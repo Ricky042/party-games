@@ -603,7 +603,7 @@ export function useGame() {
   // On unless the host turns it off. Every phone in a started game counts the watchers (the eye chip); the phone
   // that runs the room writes them the public view, only while there is one.
   const watchOff = room?.watch === false
-  const watchers = useWatcherCount(roomCode, present && !watchOff && !!room && room.phase !== 'lobby')
+  const watchers = useWatcherCount(roomCode, present && !watchOff && !!room)
   const runsRoom = !!room && (isSoloMode || !!room.players?.[myPlayerId]?.isHost)
   useSpectateMirror(roomCode, runsRoom, openKey, states, watchOff, watchers)
   /** The host turns watching off, or back on. */

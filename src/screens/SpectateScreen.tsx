@@ -2,19 +2,24 @@
 // every game: what is happening, each seat's public standing, what just happened. It reads only the public view the
 // host's phone writes (hooks/spectateStore.ts), never the room. SpectateTable draws it; the app lab shows it on pretend
 // data.
-import { useEffect, useState } from 'react'
+import { Suspense, lazy, useEffect, useMemo, useState } from 'react'
+import { ErrorBoundary } from '../components/ErrorBoundary'
 import type { CSSProperties } from 'react'
 import { C, T, RADIUS, chalkA, typeFor } from '../design/tokens'
 import { Icon } from '../design/icons'
 import { GameThemeProvider, useGameTheme } from '../design/theme'
 import { getGame, flavorForBotc } from '../design/games'
 import type { GameFlavor } from '../design/games'
-import { Screen, TopStrip, Token, SecondaryButton, EmptyState, ErrorState } from '../design/components'
+import { Screen, TopStrip, Token, PrimaryButton, SecondaryButton, EmptyState, ErrorState } from '../design/components'
 import { initialsFor } from '../design/utils'
 import { RoomCodeContext } from '../design/roomCodeContext'
 import { MAX_WATCHERS, useSpectate } from '../hooks/spectateStore'
 import type { SpectateStatus } from '../hooks/spectateStore'
 import type { SpectateSeat, SpectateView } from '../utils/spectate/publicView'
+import { decodeHarmonies } from '../utils/spectate/boards/harmonies'
+
+// each game's watch screen is its own chunk, drawn only when the view carries that game's board
+const HarmoniesWatch = lazy(() => import('./watch/HarmoniesWatch').then(m => ({ default: m.HarmoniesWatch })))
 
 const VARIANT: Record<string, string> = {
   troubleBrewing: 'Trouble Brewing', badMoonRising: 'Bad Moon Rising',
@@ -82,19 +87,22 @@ function useSecondsLeft(endsAt: number | undefined): number | null {
   return endsAt ? Math.max(0, Math.ceil((endsAt - now) / 1000)) : null
 }
 
-function Footer({ watchers, onLeave }: { watchers: number; onLeave: () => void }) {
+function Footer({ watchers, onLeave, onBoard, onSit }: { watchers: number; onLeave: () => void; onBoard?: () => void; onSit?: () => void }) {
   return (
     <div style={{ flex: 'none', display: 'flex', alignItems: 'center', gap: 12, padding: '10px 16px', paddingBottom: 'calc(14px + var(--pg-safe-bottom, env(safe-area-inset-bottom, 0px)))', boxShadow: `0 -1px 0 ${chalkA(0.1)}` }}>
       <span style={{ display: 'flex', alignItems: 'center', gap: 6, flex: 1, minWidth: 0, ...T.small, color: C.smoke }}>
         <Icon name="eye" size={18} strokeWidth={1.8} style={{ flex: 'none' }} />
-        <span style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{watchers > 1 ? watchingText(watchers) : 'You’re watching'}</span>
+        <span style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{onBoard || onSit ? (watchers > 1 ? watchers : '') : watchers > 1 ? watchingText(watchers) : 'You’re watching'}</span>
       </span>
+      {onSit && <PrimaryButton compact label="Take a seat" icon="person" onClick={onSit} style={{ width: 'auto', minWidth: 0, flex: 'none', padding: '0 16px' }} />}
+      {onBoard && <SecondaryButton compact label="The board" icon="table" onClick={onBoard} style={{ width: 'auto', minWidth: 0, flex: 'none', padding: '0 16px' }} />}
       <SecondaryButton compact label="Stop watching" icon="leave" onClick={onLeave} style={{ width: 'auto', minWidth: 0, flex: 'none', padding: '0 16px' }} />
     </div>
   )
 }
 
-function Table({ view, code, status, watchers, onLeave }: { view: SpectateView | null; code: string; status: SpectateStatus; watchers: number; onLeave: () => void }) {
+function Table({ view, code, status, watchers, onLeave, onBoard, onSit }: { view: SpectateView | null; code: string; status: SpectateStatus; watchers: number; onLeave: () => void; onBoard?: () => void; onSit?: () => Promise<boolean> }) {
+  const [sitting, setSitting] = useState<'idle' | 'busy' | 'failed'>('idle')
   const { lamp } = useGameTheme()
   const type = typeFor(lamp)
   const left = useSecondsLeft(view?.timerEndsAt)
@@ -154,25 +162,38 @@ function Table({ view, code, status, watchers, onLeave }: { view: SpectateView |
           </section>
         )}
       </div>
-      <Footer watchers={watchers} onLeave={onLeave} />
+      {sitting === 'failed' && <p role="alert" style={{ ...T.small, color: C.evil, margin: 0, padding: '0 16px 6px' }}>Couldn’t take a seat: the table may be full, or your name is already taken there.</p>}
+      <Footer watchers={watchers} onLeave={onLeave} onBoard={onBoard}
+        onSit={onSit && view.phase === 'lobby' && sitting !== 'busy' ? () => { setSitting('busy'); onSit().then(ok => setSitting(ok ? 'idle' : 'failed'), () => setSitting('failed')) } : undefined} />
       <span className="pg-sr">Room {code}</span>
     </Screen>
   )
 }
 
 /** The watcher's screen for a given view and state (no Firebase): the app lab uses it on pretend data. */
-export function SpectateTable(p: { view: SpectateView | null; code: string; status: SpectateStatus; watchers: number; onLeave: () => void }) {
+export function SpectateTable(p: { view: SpectateView | null; code: string; status: SpectateStatus; watchers: number; onLeave: () => void; onSit?: () => Promise<boolean> }) {
   const flavor = flavorOfView(p.status === 'live' ? p.view : null)
+  // a game with a real board in the view gets it; the generic table (scores, log) stays one tap away, and is what
+  // shows for a lobby, a finished game, or a board that doesn't decode
+  const [generic, setGeneric] = useState(false)
+  const st = useMemo(() => (p.status === 'live' && p.view?.game === 'harmonies' ? decodeHarmonies(p.view) : null), [p.status, p.view])
+  const board = st && (st.phase === 'playing' || st.phase === 'lastRound') && !p.view?.result
   return (
     <GameThemeProvider flavor={flavor} skyPhase={flavor?.id === 'botc' ? 'lobby' : undefined}>
       <RoomCodeContext.Provider value={p.code}>
-        <Table {...p} />
+        {board && !generic ? (
+          <ErrorBoundary fallback={<Table {...p} />}>
+            <Suspense fallback={<Screen fixedHeight><div role="status" style={{ ...T.lead, color: C.smoke, padding: 24 }}>Loading the table…</div></Screen>}>
+              <HarmoniesWatch st={st} code={p.code} watchers={p.watchers} onLeave={p.onLeave} onTable={() => setGeneric(true)} />
+            </Suspense>
+          </ErrorBoundary>
+        ) : <Table {...p} onBoard={board ? () => setGeneric(false) : undefined} />}
       </RoomCodeContext.Provider>
     </GameThemeProvider>
   )
 }
 
-export function SpectateScreen({ code, onLeave }: { code: string; onLeave: () => void }) {
+export function SpectateScreen({ code, onLeave, onSit }: { code: string; onLeave: () => void; onSit?: () => Promise<boolean> }) {
   const { view, status, watchers } = useSpectate(code)
-  return <SpectateTable view={view} code={code} status={status} watchers={watchers} onLeave={onLeave} />
+  return <SpectateTable view={view} code={code} status={status} watchers={watchers} onLeave={onLeave} onSit={onSit} />
 }

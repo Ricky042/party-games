@@ -4,6 +4,7 @@
 // out exactly as it did before, which also catches a secret number or flag. A field added to a game's state later is
 // hidden by the same test, because only the fields named in each game's `Shown` list are left alone.
 import { describe, it, expect } from 'vitest'
+import { decodeHarmonies } from './boards/harmonies'
 import { publicView, viewKey, SPECTATE_LINE_MAX, SPECTATE_NAME_MAX } from './publicView'
 import type { SpectateView } from './publicView'
 import { GAME_DEFS } from '../../hooks/gameDefs'
@@ -98,7 +99,7 @@ function checkShape(view: SpectateView, seats: number) {
   expect(view.order.map(k => view.seats[k].name)).toEqual(NAMES.slice(0, seats))
   expect(view.status.length).toBeGreaterThan(0)
   expect(view.status.length).toBeLessThanOrEqual(SPECTATE_LINE_MAX)
-  const top = ['v', 'game', 'variant', 'phase', 'status', 'at', 'seats', 'order', 'turn', 'round', 'timerEndsAt', 'log', 'result']
+  const top = ['v', 'game', 'variant', 'phase', 'status', 'at', 'seats', 'order', 'turn', 'round', 'timerEndsAt', 'log', 'result', 'board']
   expect(Object.keys(view).every(k => top.includes(k))).toBe(true)
   for (const s of Object.values(view.seats)) {
     expect(Object.keys(s).every(k => ['name', 'host', 'away', 'bot', 'out', 'score', 'side', 'note', 'role', 'won'].includes(k))).toBe(true)
@@ -308,8 +309,12 @@ function harmonies(extra: Partial<HarmoniesState> = {}): HarmoniesState {
   return { ...started, phase: 'playing', turn: B, round: 2, ...extra }
 }
 const HARMONIES_SHOWN: Shown = {
-  top: ['side', 'spirits', 'runningScores', 'turn', 'round', 'bagCount', 'endTrigger'],
+  top: ['side', 'spirits', 'runningScores', 'turn', 'round', 'bagCount', 'endTrigger', 'supply', 'row', 'deckCount'],
   player: ['board', 'cards', 'finished', 'spiritId'],
+  // the dishes and the table's open hand: only what is on show (never the turn's cube or undo log)
+  partly: (out, st) => {
+    if (st.hand) out.hand = { ...(scramble(st.hand, 'hand') as object), spot: st.hand.spot, tokens: st.hand.tokens, placed: st.hand.placed, placedFrom: st.hand.placedFrom, tookCard: st.hand.tookCard }
+  },
 }
 
 function duel(phase: DuelState['phase'], extra: Partial<DuelState> = {}): DuelState {
@@ -480,6 +485,38 @@ describe('publicView: no game leaks what the table cannot see', () => {
   it('Harmonies keeps the scores back when the room has running scores off', () => {
     const view = noLeak('harmonies', harmonies({ runningScores: false }), HARMONIES_SHOWN, 3)
     for (const s of Object.values(view.seats)) expect(s.score).toBeUndefined()
+  })
+
+  it('Harmonies carries the open table as a board a watcher can draw, and nothing else', () => {
+    const st = harmonies({ hand: { spot: 2, tokens: ['water', 'field', 'trunk'], placed: [4, -1], placedFrom: [0, 1], cubes: [{ cardId: 'XCUBEX', space: 3 }], log: ['token', 'cube'], tookCard: 'XTOOKX' } })
+    st.players[H].cards = [{ cardId: 'XSPIRITAX', cubesLeft: 1 }]
+    const view = noLeak('harmonies', st, HARMONIES_SHOWN, 3)
+    const board = view.board!
+    expect(board).toBeDefined()
+    // every string is a token word, a number or a known card id: no marker, no player id
+    const json = JSON.stringify(board)
+    expect(json).not.toMatch(/XSPIRIT|XCUBE|XTOOK|SECRET|PID_/)
+    expect(JSON.parse(json)).toEqual(board)
+    expect(board.seats.s0.spaces[0]).toBe('tl')
+    expect(board.hand).toMatchObject({ spot: 2, tokens: 'wft', placed: [4, -1], placedFrom: [0, 1] })
+    const back = decodeHarmonies(JSON.parse(JSON.stringify(view)))!
+    expect(back).not.toBeNull()
+    expect(back.seatOrder).toEqual(['s0', 's1', 's2'])
+    expect(back.turn).toBe('s1')
+    expect(back.players.s0.board[0].stack).toEqual(['trunk', 'foliage'])
+    expect(back.bag).toEqual([])
+    expect(back.deck).toEqual([])
+    expect(back.row.length).toBe(5)
+  })
+
+  it('Harmonies decodes garbage to null, never a throw', () => {
+    const view = publicView('harmonies', harmonies(), NOW)!
+    const base = { order: view.order, seats: view.seats, turn: view.turn, phase: view.phase, round: view.round }
+    expect(decodeHarmonies({ ...base, board: undefined })).toBeNull()
+    expect(decodeHarmonies({ ...base, board: 'x' })).toBeNull()
+    expect(decodeHarmonies({ ...base, board: { side: 'A', supply: 1, row: 2, seats: 3 } })).toBeNull()
+    expect(decodeHarmonies({ ...base, board: { ...view.board, seats: { s0: { spaces: ['w'] }, s1: {}, s2: null } } })).toBeNull()
+    expect(decodeHarmonies({ ...base, phase: 'lobby', board: view.board })).toBeNull()
   })
 
   for (const phase of ['draft', 'playing'] as DuelState['phase'][]) {

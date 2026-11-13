@@ -21,6 +21,8 @@ import type { LotrState } from '../../types/lotr'
 import { ROLES } from '../../data/roles'
 import { dcCard, dcHero } from '../../data/dcCards'
 import { harmoniesWinners, scorePlayer } from '../harmoniesScore'
+import { encodeHarmonies } from './boards/harmonies'
+import type { HarmoniesBoard } from './boards/harmonies'
 import { scoreFor } from '../duelLogic'
 import { SPY_WINS } from '../records/adapters'
 
@@ -68,6 +70,8 @@ export interface SpectateView {
   log?: string[]
   /** set once the game (or, in Spyfall, the round) is over: from then on nothing is hidden */
   result?: SpectateResult
+  /** a game's public table, for the watcher's real board (see utils/spectate/boards/); absent for games without one */
+  board?: HarmoniesBoard
 }
 
 export const SPECTATE_NAME_MAX = 40
@@ -429,7 +433,7 @@ function harmoniesView(st: HarmoniesState, now: number): SpectateView {
     : `${st.phase === 'lastRound' ? 'Last round' : `Round ${st.round + 1}`} · ${plural(st.bagCount, 'token')} in the bag`
   const view = start('harmonies', st.phase, t, now, status)
   view.variant = st.side
-  if (st.phase === 'playing' || st.phase === 'lastRound') { view.round = st.round + 1; setTurn(view, t, st.turn) }
+  if (st.phase === 'playing' || st.phase === 'lastRound') { view.round = st.round + 1; setTurn(view, t, st.turn); view.board = encodeHarmonies(st, t.key) }
   const ended = st.phase === 'ended'
   const ending = ended ? harmoniesWinners(st) : null
   for (const id of t.ids) {

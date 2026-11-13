@@ -29,8 +29,9 @@ import type { ThemeSkyPhase }       from './design/theme'
 import { ExecutionMoment }          from './components/botc/Execution'
 import { getGame, flavorForBotc }   from './design/games'
 import type { GameFlavor }          from './design/games'
-import { RoomCodeContext, AwayContext } from './design/roomCodeContext'
-import { hostOf, awaySeats, HOST_AWAY_MS } from './utils/roomSeats'
+import { RoomCodeContext, AwayContext, LobbyWatchContext } from './design/roomCodeContext'
+import { hostOf, awaySeats, canWatchFromLobby, heirOf, HOST_AWAY_MS } from './utils/roomSeats'
+import { getStoredName } from './utils/roomCode'
 import { PrimaryButton }            from './design/components'
 import { UpdateNotice }             from './appUpdate'
 import { ListingContext }           from './components/openRooms/Listing'
@@ -132,10 +133,18 @@ export default function App() {
   const [watchCode, setWatchCode] = useState(getWatchedRoom)
   const watch = useCallback((code: string) => { storeWatchedRoom(code); setWatchCode(code) }, [])
   useEffect(() => { if (game.roomCode && watchCode) watch('') }, [game.roomCode, watchCode, watch])
+  // A lobby's "Watch instead": leave the seat, then watch the same room (rooms.md "Watching"). The host's seat passes on.
+  const { room: lobbyRoom, myPlayerId: lobbyMe, roomCode: lobbyCode, leaveGame: lobbyLeave } = game
+  const lobbyWatch = useMemo(() => {
+    if (!lobbyRoom || !canWatchFromLobby(lobbyRoom, lobbyMe)) return null
+    const heir = hostOf(lobbyRoom)?.id === lobbyMe ? heirOf(lobbyRoom, lobbyMe)?.name : undefined
+    return { heir, onWatch: () => { void lobbyLeave().then(() => watch(lobbyCode)) } }
+  }, [lobbyRoom, lobbyMe, lobbyCode, lobbyLeave, watch])
   return (
     <GameThemeProvider flavor={flavor} lightsDown={lightsDown} skyPhase={skyPhase}>
       <RoomCodeContext.Provider value={stripCode}>
         <AwayContext.Provider value={away}>
+          <LobbyWatchContext.Provider value={lobbyWatch}>
           <ListingContext.Provider value={listing}>
             {/* someone is watching: a mark in the top strip, a menu row where there's no strip, the host's switch in a sheet */}
             <WatchHost active={!!game.room && game.room.phase !== 'lobby' && (game.isSoloMode || !!game.room.players?.[game.myPlayerId])}
@@ -149,6 +158,7 @@ export default function App() {
             </ErrorBoundary>
             </WatchHost>
           </ListingContext.Provider>
+          </LobbyWatchContext.Provider>
           <HostAwayBar game={game} />
           <ConnectionBar notice={conn} />
           {recap && <RecapBanner id={recap.id} message={recap.message} detail={recap.detail} onDone={clearRecap} />}
@@ -361,7 +371,7 @@ function AppRoutes({ game, executing, watchCode, onWatch }: { game: GameHook; ex
   // ── No active game → Home ────────────────────────────────────────────────────
   if (!gameState) {
     // watching a room: one screen for every game, fed by the host's public view
-    if (watchCode && !loading) return <SpectateScreen key={watchCode} code={watchCode} onLeave={() => onWatch('')} />
+    if (watchCode && !loading) return <SpectateScreen key={watchCode} code={watchCode} onLeave={() => onWatch('')} onSit={getStoredName() ? () => game.joinGame(watchCode, getStoredName()) : undefined} />
     if (game.retiredGame) {
       // a room of a game taken out of the app (the Rework, DC Origins): useGame left it rather than open it
       return (

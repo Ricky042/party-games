@@ -17,6 +17,8 @@ import { ConnectionBar, RecapBanner } from '../components/StatusBars'
 import { recapText, summarizeByGame } from '../utils/records/profileStats'
 import type { GameRecordV1 } from '../utils/records/types'
 import { SpectateTable } from './SpectateScreen'
+import { publicView } from '../utils/spectate/publicView'
+import { buildInitialHarmoniesState, buildHarmoniesPlayer, buildHarmoniesBot, startHarmonies } from '../utils/harmoniesLogic'
 import { WatchHost } from '../components/WatchChip'
 import { OpenRoomsView } from '../components/openRooms/Rooms'
 import type { ListedRoom } from '../utils/openRooms'
@@ -37,6 +39,7 @@ const seatsOf = (list: SpectateView['seats'][string][]): Pick<SpectateView, 'sea
 })
 const TOWN = ['Priya', 'Sam', 'Dela', 'Marcus', 'Ines', 'Tobias', 'Wren', 'Olu', 'Hana', 'Felix', 'Greta', 'Jun', 'Maximilian', 'Bea', 'Art']
 const WATCH_VIEWS: Record<string, SpectateView> = {
+  harmonies: harmoniesWatchView(),
   skull: { v: 1, game: 'skull', phase: 'bidding', status: 'Sam bid 3. Dela to bid or pass.', at: 0, round: 4, turn: 's2', timerEndsAt: Date.now() + 42_000,
     ...seatsOf([
       { name: 'Priya', host: true, score: 1, note: '3 in hand · 1 down' }, { name: 'Sam', score: 0, note: '2 in hand · 2 down' },
@@ -59,6 +62,21 @@ const WATCH_VIEWS: Record<string, SpectateView> = {
   botcOver: { v: 1, game: 'botc', variant: 'badMoonRising', phase: 'ended', status: 'Game over', at: 0,
     ...seatsOf(TOWN.slice(0, 9).map((name, i) => ({ name, role: ['Zombuul', 'Grandmother', 'Sailor', 'Godfather', 'Chambermaid', 'Exorcist', 'Tinker', 'Gambler', 'Fool'][i], side: i === 0 || i === 3 ? 'Evil' : 'Good', ...(i === 0 || i === 3 ? { won: true as const } : {}), ...(i % 3 === 2 ? { out: true as const } : {}) }))),
     result: { title: 'Evil wins', detail: 'Only two players were left alive.' } },
+}
+
+/** Harmonies mid-turn, built by the real engine and the real view, so the lab shows what a phone would be sent. */
+function harmoniesWatchView(): SpectateView {
+  const st0 = buildInitialHarmoniesState('LAB234', 'a', 'Greta')
+  st0.players.b = buildHarmoniesPlayer('b', 'Jun', false, 1)
+  st0.players.c = buildHarmoniesBot('c', 'Bea', 'medium', 2)
+  st0.seatOrder = ['a', 'b', 'c']
+  const st = startHarmonies({ ...st0, spirits: false, runningScores: true }, () => 0.42, 0)!
+  const b = st.players.a.board
+  b[0] = { stack: ['trunk', 'foliage'] }; b[1] = { stack: ['water'] }; b[2] = { stack: ['water'] }; b[5] = { stack: ['mountain', 'mountain'] }
+  b[6] = { stack: ['field'] }; b[7] = { stack: ['building'] }
+  st.players.b.board[3] = { stack: ['trunk'] }; st.players.b.board[4] = { stack: ['field'] }
+  const live = { ...st, phase: 'playing' as const, turn: 'a', round: 3, hand: { spot: 1, tokens: ['water', 'field', 'trunk'] as ('water' | 'field' | 'trunk')[], placed: [8], placedFrom: [0], cubes: [], log: ['token' as const] } }
+  return publicView('harmonies', live, Date.now())!
 }
 
 const DAY = 86_400_000
@@ -169,6 +187,7 @@ export default function AppLab() {
         {b('Skull, mid-round', { k: 'watch', view: 'skull', status: 'live' })}
         {b('Clocktower, 15 at the table', { k: 'watch', view: 'botc', status: 'live' })}
         {b('DC, with the log', { k: 'watch', view: 'dc', status: 'live' })}
+        {b('Harmonies, following the turn', { k: 'watch', view: 'harmonies', status: 'live' })}
         {b('Game over (Harmonies)', { k: 'watch', view: 'over', status: 'live' })}
         {b('Game over, roles shown', { k: 'watch', view: 'botcOver', status: 'live' })}
         {b('Open rooms, with games in play', { k: 'rooms', only: false })}

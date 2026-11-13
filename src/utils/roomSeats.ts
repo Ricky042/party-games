@@ -122,3 +122,18 @@ export function nobodyElseConnected(room: Room, exceptId: string): boolean {
 export function canJoinLate(room: Room): boolean {
   return room.gameType === 'whatOnEarth' && room.phase === 'playing' && room.allowLateJoin !== false
 }
+
+/**
+ * Whether the player in `myId`'s seat can step out of a lobby to watch it: a lobby, watching not turned off, not a solo
+ * test room, and another person at the table (so leaving never closes the room). Switching to watching is leaving the
+ * seat and then watching the same code; the host's seat passes to `heirOf`, as it does on any leave.
+ */
+export function canWatchFromLobby(room: Room | null | undefined, myId: string): boolean {
+  if (!room || room.phase !== 'lobby' || room.watch === false || room.solo || !room.players?.[myId]) return false
+  return heirOf(room, myId) !== undefined
+}
+
+/** The seat that takes over as host if `myId` leaves a lobby: the first other person (bots never host). */
+export function heirOf(room: Room, myId: string): Seat | undefined {
+  return Object.entries(room.players ?? {}).find(([id, p]) => id !== myId && !p.bot)?.[1]
+}

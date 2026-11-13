@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import {
-  awaySeats, canJoinLate, emptyWithout, hostOf, hostPaths, nextHost, nobodyElseConnected, shouldCloseRoom,
+  awaySeats, canJoinLate, canWatchFromLobby, heirOf, emptyWithout, hostOf, hostPaths, nextHost, nobodyElseConnected, shouldCloseRoom,
   EMPTY_ROOM_MS, EMPTY_SOLO_ROOM_MS, PAUSED_GAME_MS, OLD_ROOM_MS, MAX_ROOM_MS,
 } from './roomSeats'
 import type { Room, Seat } from './roomSeats'
@@ -149,5 +149,26 @@ describe('joining What On Earth late (teams)', () => {
     const after = apply(gs, joinWOELate(gs, buildWOEPlayer('new', 'New', false, 5)))
     expect(after.teams!.B.memberIds).toEqual(['p3', 'p4', 'new'])
     expect(after.teams!.A.memberIds).toEqual(['p0', 'p1', 'p2'])
+  })
+})
+
+describe('canWatchFromLobby', () => {
+  const seat = (name: string, extra: Record<string, unknown> = {}) => ({ id: name, name, ...extra })
+  const lobby = (players: Record<string, ReturnType<typeof seat>>, extra: Record<string, unknown> = {}) => ({ phase: 'lobby', players, ...extra }) as Parameters<typeof canWatchFromLobby>[0]
+  it('is offered in a lobby with another person at the table', () => {
+    expect(canWatchFromLobby(lobby({ a: seat('a'), b: seat('b') }), 'a')).toBe(true)
+  })
+  it('is not offered to the only person, or when the others are bots', () => {
+    expect(canWatchFromLobby(lobby({ a: seat('a') }), 'a')).toBe(false)
+    expect(canWatchFromLobby(lobby({ a: seat('a'), b: seat('b', { bot: 'easy' }) }), 'a')).toBe(false)
+  })
+  it('is not offered once the game has started, in a solo room, or with watching off', () => {
+    expect(canWatchFromLobby({ ...lobby({ a: seat('a'), b: seat('b') }), phase: 'playing' }, 'a')).toBe(false)
+    expect(canWatchFromLobby(lobby({ a: seat('a'), b: seat('b') }, { solo: true }), 'a')).toBe(false)
+    expect(canWatchFromLobby(lobby({ a: seat('a'), b: seat('b') }, { watch: false }), 'a')).toBe(false)
+    expect(canWatchFromLobby(lobby({ a: seat('a'), b: seat('b') }), 'zz')).toBe(false)
+  })
+  it('names the first other person as the heir', () => {
+    expect(heirOf(lobby({ a: seat('a'), x: seat('x', { bot: 'easy' }), b: seat('b') })!, 'a')?.name).toBe('b')
   })
 })

@@ -1,12 +1,13 @@
 // Shared in-room chrome built on the unified design system (src/design): the room settings sheet,
 // the leave / close room confirm, and the Clocktower HUD.
-import { useRef, useState } from 'react'
+import { useContext, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import type { Player, NightLogEntry, GameState, BotcScript } from '../types/game'
 import { ROLES } from '../data/roles'
 import { C, T, chalkA, CLOCKTOWER, CINZEL_T } from '../design/tokens'
 import { useGameTheme } from '../design/theme'
 import { Icon } from '../design/icons'
+import { LobbyWatchContext } from '../design/roomCodeContext'
 import {
   SecondaryButton, DangerButton, HUD, Sheet, SecretCard, AlignmentChip, Medallion,
 } from '../design/components'
@@ -373,6 +374,8 @@ export function RoomSettingsSheet({ amHost, onLeave, onCloseRoom, onClose, child
 export function ConfirmRoomExit({ kind, onCancel, onConfirm }: {
   kind: 'leave' | 'close'; onCancel: () => void; onConfirm: () => void
 }) {
+  // in a lobby with someone else at the table: step out of the seat and watch instead (the host's seat passes on)
+  const watch = useContext(LobbyWatchContext)
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center px-6" style={{ background: 'rgba(10,8,6,.55)' }} onClick={onCancel}>
       <div
@@ -381,6 +384,14 @@ export function ConfirmRoomExit({ kind, onCancel, onConfirm }: {
         style={{ background: 'var(--pg-raised)', borderRadius: 14, padding: 20 }}
         onClick={e => e.stopPropagation()}
       >
+        {watch && (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 6, paddingBottom: 12, boxShadow: `0 1px 0 ${chalkA(0.12)}` }}>
+            <SecondaryButton compact icon="eye" label="Watch instead" onClick={watch.onWatch} />
+            <p style={{ ...T.small, color: C.smoke, margin: 0 }}>
+              Give up your seat and watch the game from the side. You can take a seat back in the lobby.{watch.heir ? ` ${watch.heir} becomes host.` : ''}
+            </p>
+          </div>
+        )}
         <p style={{ ...T.lead, color: C.chalk, margin: 0 }}>{kind === 'leave' ? 'Leave the room?' : 'Close the room for everyone?'}</p>
         <p style={{ ...T.small, color: C.smoke, margin: 0 }}>
           {kind === 'leave' ? 'You can come back with the room code.' : 'Everyone goes back to the games list.'}

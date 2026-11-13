@@ -23,3 +23,10 @@ export function useIsAway(): (idOrName: string | undefined) => boolean {
 }
 /** Opacity for an away player's row, chip or token. */
 export const AWAY_OPACITY = 0.45
+
+/**
+ * A lobby's way to step out of a seat and watch (docs/rooms.md "Watching"): `heir` is who becomes host if this
+ * player is the host. null when it isn't on offer (not a lobby, nobody else seated, watching off, solo).
+ */
+export interface LobbyWatch { onWatch: () => void; heir?: string }
+export const LobbyWatchContext = createContext<LobbyWatch | null>(null)

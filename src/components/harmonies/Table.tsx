@@ -87,7 +87,7 @@ export function seatLabel(s: SeatView, scores: boolean): string {
 }
 
 /** Every seat in turn order. The current player's chip is raised and ringed in the accent; a chip opens that board. */
-export function PlayerStrip({ seats, scores, onOpen }: { seats: SeatView[]; scores: boolean; onOpen?: (id: string) => void }) {
+export function PlayerStrip({ seats, scores, onOpen, selected }: { seats: SeatView[]; scores: boolean; onOpen?: (id: string) => void; selected?: string }) {
   const { lamp } = useGameTheme()
   // five or six players (#127): no room for names, so each chip is the avatar (initials) and the score or status
   const tight = seats.length > 4
@@ -98,7 +98,7 @@ export function PlayerStrip({ seats, scores, onOpen }: { seats: SeatView[]; scor
           <button type="button" className="pg-focus" onClick={() => onOpen?.(s.id)} aria-label={seatLabel(s, scores)}
             style={{
               flex: 1, minWidth: 0, height: 48, borderRadius: 10, display: 'flex', alignItems: 'center', gap: 6, padding: '0 4px 0 6px',
-              background: s.playing ? lamp.raised : 'transparent', boxShadow: s.playing ? `inset 0 0 0 1.5px ${lamp.accent}` : 'none', touchAction: 'manipulation',
+              position: 'relative', background: s.playing ? lamp.raised : 'transparent', boxShadow: s.playing ? `inset 0 0 0 1.5px ${lamp.accent}` : 'none', touchAction: 'manipulation',
             }}>
             <PlayerAvatar seat={s} size={26} behind={s.playing ? lamp.raised : lamp.table} />
             <span style={{ display: 'flex', flexDirection: 'column', minWidth: 0, textAlign: 'left' }}>
@@ -108,6 +108,8 @@ export function PlayerStrip({ seats, scores, onOpen }: { seats: SeatView[]; scor
                 {s.away ? 'Away' : scores && s.score != null ? `${s.score}` : tight ? '' : s.playing ? (s.thinking ? 'Thinking' : 'Playing') : s.turnLeft ? 'One more' : s.bot ? 'Bot' : ' '}
               </span>
             </span>
+            {/* a watcher's chosen board: an underline under the seat being shown */}
+            {selected === s.id && <span aria-hidden style={{ position: 'absolute', left: 8, right: 8, bottom: 2, height: 3, borderRadius: 2, background: C.chalk }} />}
           </button>
         </div>
       ))}
