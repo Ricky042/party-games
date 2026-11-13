@@ -37,7 +37,23 @@ export interface CommitChanges {
 
 export const COMMIT_CHANGES: CommitChanges[] = [
   {
-    decision: 339, date: '2026-11-13',
+    decision: 342, date: '2026-11-14',
+    subject: 'Wingspan Pocket: the Pokémon-themed engine-building game is playable (Field Pokédex look, 106 cards, solo test 2 to 5)',
+    changes: [{
+      title: 'Wingspan Pocket, the whole game',
+      was: 'Only the card data existed; the game was a placeholder on More games.',
+      what: 'A full game: lobby, the table (Party, Day Care, Bag, Tall Grass), the three Nest actions, Moves and Abilities, goals, end and score. Its own dark teal look and item marks, sprites by dex number with a text fallback.',
+      tries: [],
+      links: [
+        { label: 'All 106 cards', href: '#/wingspan-lab', look: 'Cards at mini, row and full size, art on and off. Check long names and powers fit, and that art off falls back to text.' },
+        { label: 'Table: play', href: '#/wingspan-table/play', look: 'A local 3-seat table in play. Try each Nest action, a Move and an Ability, and the seat strip at 375 × 667.' },
+        { label: 'Table: advanced', href: '#/wingspan-table/adv', look: 'Advanced setup with two goals on the display: pick the starting Pokémon and read the goals.' },
+        { label: 'Table: end', href: '#/wingspan-table/end', look: 'The end screen: score breakdown, ranking and the tie-break.' },
+      ],
+    }],
+  },
+  {
+    decision: 339, hash: 'e32152e', date: '2026-11-13',
     subject: 'DC: play against bots, or add bots to fill the table (the host adds them in the lobby)',
     changes: [{
       title: 'Bot seats in the DC lobby',

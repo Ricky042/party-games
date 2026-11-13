@@ -10,6 +10,7 @@ import type { HarmoniesState } from '../types/harmonies'
 import type { DuelState } from '../types/duel'
 import type { DcState } from '../types/dc'
 import type { LotrState } from '../types/lotr'
+import type { WingspanState } from '../types/wingspan'
 import { buildFAPlayer } from '../utils/faGameLogic'
 import { buildSkullPlayer, buildInitialSkullState } from '../utils/skullLogic'
 import { buildWOEPlayer, buildInitialWOEState } from '../utils/woeGameLogic'
@@ -19,6 +20,7 @@ import { buildHarmoniesPlayer, buildInitialHarmoniesState, normalizeHarmonies, H
 import { buildDuelPlayer, buildInitialDuelState, normalizeDuel, DUEL_PLAYERS } from '../utils/duelLogic'
 import { buildDcPlayer, buildInitialDcState, normalizeDc, DC_MAX_PLAYERS } from '../utils/dcLogic'
 import { buildLotrPlayer, buildInitialLotrState, normalizeLotr, LOTR_PLAYERS } from '../utils/lotrLogic'
+import { buildWingspanPlayer, buildInitialWingspanState, normalizeWingspan, WINGSPAN_MAX_PLAYERS } from '../utils/wingspan/wingspanLogic'
 import { normalize, normalizeFAGame, normalizeSkullGame, normalizeWOEGame, normalizeSpyfallGame, normalizeTRBGame } from './normalize'
 
 /** Each game's state as the screens read it. Only the game the room holds is set; the rest are null. */
@@ -33,13 +35,14 @@ export interface GameStates {
   duel: DuelState | null
   dc: DcState | null
   lotr: LotrState | null
+  wingspan: WingspanState | null
 }
 
 /** A game's key is its room's `gameType`; Clocktower's rooms have none, so it's 'botc'. */
 export type GameKey = keyof GameStates
 
 export const NO_GAME: GameStates = {
-  botc: null, fakeArtist: null, skull: null, whatOnEarth: null, spyfall: null, twoRooms: null, harmonies: null, duel: null, dc: null, lotr: null,
+  botc: null, fakeArtist: null, skull: null, whatOnEarth: null, spyfall: null, twoRooms: null, harmonies: null, duel: null, dc: null, lotr: null, wingspan: null,
 }
 
 interface GameDef<K extends GameKey> {
@@ -130,6 +133,10 @@ export const GAME_DEFS: { [K in GameKey]: GameDef<K> } = {
   lotr: {
     normalize: normalizeLotr, initial: buildInitialLotrState, player: buildLotrPlayer, hostIdOnRoom: true,
     maxPlayers: LOTR_PLAYERS, fullMessage: 'This table is full: Duel for Middle-earth is for two.',
+  },
+  wingspan: {
+    normalize: normalizeWingspan, initial: buildInitialWingspanState, player: buildWingspanPlayer, hostIdOnRoom: true,
+    maxPlayers: WINGSPAN_MAX_PLAYERS, fullMessage: 'This table is full: Wingspan Pocket seats five.',
   },
 }
 

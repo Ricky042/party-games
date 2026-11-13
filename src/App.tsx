@@ -7,6 +7,7 @@ import {
   FakeArtistLobbyScreen, FakeArtistDrawScreen, FakeArtistRevealScreen,
   SkullLobbyScreen, SkullGameScreen,
   HarmoniesLobbyScreen, HarmoniesGameScreen, HarmoniesEndScreen,
+  WingspanLobbyScreen, WingspanGameScreen, WingspanEndScreen,
   DuelLobbyScreen, DuelDraftThenTable, DuelEndScreen,
   LotrLobbyScreen, LotrGameScreen,
   DcLobbyScreen, DcGameScreen, DcEndScreen,
@@ -20,6 +21,7 @@ import { RoleRevealScreen }         from './screens/RoleRevealScreen'
 import { NightScreen }              from './screens/NightScreen'
 import { DayScreen }                from './screens/DayScreen'
 import { WinScreen }                from './screens/WinScreen'
+import { WsSoloBar, SOLO_BAR } from './components/wingspan/ui'
 import { SoloSwitcher }             from './components/SoloSwitcher'
 import { Screen, ErrorState } from './design/components'
 import { ConnectionBar, RecapBanner } from './components/StatusBars'
@@ -47,7 +49,8 @@ type GameHook = ReturnType<typeof useGame>
 
 /** Which game's lamp lights the current room (House when there's no room). */
 function themeFor(game: GameHook, executing: boolean): { flavor: GameFlavor | null; lightsDown: boolean; skyPhase?: ThemeSkyPhase } {
-  const { gameState, faGameState, skullGameState, woeGameState, spyfallGameState, trbGameState, harmoniesGameState, duelGameState, dcGameState, lotrGameState } = game
+  const { gameState, faGameState, skullGameState, woeGameState, spyfallGameState, trbGameState, harmoniesGameState, duelGameState, dcGameState, lotrGameState, wingspanGameState } = game
+  if (wingspanGameState) return { flavor: getGame('wingspan')!, lightsDown: false }
   if (lotrGameState)    return { flavor: getGame('lotr')!, lightsDown: false }
   if (dcGameState)      return { flavor: getGame('dc')!, lightsDown: false }
   if (duelGameState)    return { flavor: getGame('duel')!, lightsDown: false }
@@ -214,13 +217,13 @@ function useListingState(game: GameHook): Listing | null {
 }
 
 function AppRoutes({ game, executing, watchCode, onWatch }: { game: GameHook; executing: string | null; watchCode: string; onWatch: (code: string) => void }) {
-  const { gameState, faGameState, skullGameState, woeGameState, spyfallGameState, trbGameState, harmoniesGameState, duelGameState, dcGameState, lotrGameState, loading, error, roomClosed, setRoomClosed } = game
+  const { gameState, faGameState, skullGameState, woeGameState, spyfallGameState, trbGameState, harmoniesGameState, duelGameState, dcGameState, lotrGameState, wingspanGameState, loading, error, roomClosed, setRoomClosed } = game
 
   // Solo test mode's switcher floats over the game and takes no space (SoloStrip), so every screen keeps the size it
   // has in real play. (Screens still read --pg-solo-top, which is now never set: 0.)
   const soloOffset = {} as React.CSSProperties
 
-  const inRoom = !!(gameState || faGameState || skullGameState || woeGameState || spyfallGameState || trbGameState || harmoniesGameState || duelGameState || dcGameState || lotrGameState)
+  const inRoom = !!(gameState || faGameState || skullGameState || woeGameState || spyfallGameState || trbGameState || harmoniesGameState || duelGameState || dcGameState || lotrGameState || wingspanGameState)
   useBackGuard(inRoom || !!watchCode)
 
   // While a join or create is in flight there's no room code yet, so Home stays mounted and
@@ -296,6 +299,22 @@ function AppRoutes({ game, executing, watchCode, onWatch }: { game: GameHook; ex
         <div style={soloOffset}>{harmoniesScreen}</div>
       </>
     )
+  }
+
+  // ── Wingspan Pocket routing ──────────────────────────────────────────────────
+  if (wingspanGameState) {
+    // keyed by myPlayerId so solo test mode's switcher gives each seat a fresh screen (no-op in real play)
+    const wingspanScreen = wingspanGameState.phase === 'lobby' ? <WingspanLobbyScreen game={game} />
+      : wingspanGameState.phase === 'ended' ? <WingspanEndScreen key={game.myPlayerId} game={game} />
+      : <WingspanGameScreen key={game.myPlayerId} game={game} />
+    // solo test: a slim seat strip above the screen (the screen starts below it) instead of the floating chip, which covers content
+    const soloSeats = game.soloPlayerIds.map(id => ({ id, name: wingspanGameState.players[id]?.name ?? '' })).filter(p => p.name)
+    return soloSeats.length > 0 ? (
+      <div style={{ '--pg-solo-top': `${SOLO_BAR}px` } as React.CSSProperties}>
+        <WsSoloBar players={soloSeats} activeId={game.activeSoloPlayerId} onSelect={game.switchSoloPlayer} onExit={game.leaveGame} />
+        {wingspanScreen}
+      </div>
+    ) : <>{wingspanScreen}</>
   }
 
   // ── Skull game routing ───────────────────────────────────────────────────────

@@ -208,8 +208,8 @@ export const GAMES: GameFlavor[] = [
   // stand-ins until design supplies the game's own.
   // Wingspan Pocket: hue 85 ("wheat"), 25° from Two Rooms (60) and 33° from Harmonies (118). On More games only since
   // 2026-10-28 (Middle-earth took its place beside the stack).
-  { id: 'wingspan', name: 'Wingspan Pocket', shortName: 'Wingspan', players: '1–5', shelf: 'more', comingSoon: true, moreOnly: true,
-    blurb: 'Attract birds, lay eggs and build an engine before the sixth bird lands.',
+  { id: 'wingspan', name: 'Wingspan Pocket', shortName: 'Wingspan', players: '2–5', shelf: 'more', moreOnly: true,
+    blurb: 'Catch Pokémon, lay eggs and build an engine before the sixth Pokémon joins your Party.',
     hue: 85, emblem: 'wingspan', cardBack: 'flock',
     lamp: {
       accent: '#E1B75C',       // on table 7.24 · night 9.77 · hud 8.50 · raised 6.05

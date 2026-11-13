@@ -18,6 +18,8 @@ import type { HarmoniesState } from '../../types/harmonies'
 import type { DuelState } from '../../types/duel'
 import type { DcState } from '../../types/dc'
 import type { LotrState } from '../../types/lotr'
+import type { WingspanState } from '../../types/wingspan'
+import { scoreWingspanPlayer, wingspanWinners } from '../wingspan/wingspanScore'
 import { ROLES } from '../../data/roles'
 import { dcCard, dcHero } from '../../data/dcCards'
 import { harmoniesWinners, scorePlayer } from '../harmoniesScore'
@@ -591,6 +593,32 @@ function dcView(game: 'dc', st: DcState, now: number): SpectateView {
   return view
 }
 
+// ── Wingspan Pocket ─────────────────────────────────────────────────────────────────────────────────────────────
+// Everything a player has is open (Party, Bag, eggs, trained cards), so scores show as they stand. Hidden: the decks.
+
+function wingspanPublicView(st: WingspanState, now: number): SpectateView {
+  const t = tableOf(st)
+  const status = st.phase === 'lobby' ? LOBBY : st.phase === 'ended' ? 'Game over' : st.finalRound ? 'Final round' : `Round ${st.round + 1}`
+  const view = start('wingspan', st.phase, t, now, status)
+  view.variant = st.settings?.goals ? 'goals' : 'basic'
+  if (st.phase === 'playing') { view.round = st.round + 1; setTurn(view, t, st.turn?.player) }
+  const ending = st.phase === 'ended' ? wingspanWinners(st) : null
+  for (const id of t.ids) {
+    const p = st.players[id]
+    const seat = t.seats[t.key[id]]
+    if (st.phase === 'lobby') continue
+    seat.note = `${plural((p.party ?? []).length, 'Pokémon', 'Pokémon')} · ${plural((p.bag ?? []).length, 'card')} in the Bag`
+    seat.score = ending ? ending.totals[id] ?? 0 : scoreWingspanPlayer(st, p).total
+    if (ending?.winners.includes(id)) seat.won = true
+  }
+  if (ending) {
+    const names = ending.winners.filter(id => t.key[id]).map(id => t.name(id))
+    setResult(view, names.length ? `${listOf(names)} ${names.length === 1 ? 'wins' : 'win'}` : 'Game over',
+      st.finalRound ? (st.finalRound.why === 'decks' ? 'The decks ran dry' : `${t.name(st.finalRound.by)} filled their Party`) : null)
+  }
+  return view
+}
+
 /**
  * The public view of a room, from its state as the game's normaliser gives it. Null when there's nothing to show.
  * `now` is stamped on it as `at`.
@@ -608,6 +636,7 @@ export function publicView<K extends GameKey>(key: K, state: GameStates[K] | nul
     case 'duel': return duelView(state as DuelState, now)
     case 'dc': return dcView(key, state as DcState, now)
     case 'lotr': return lotrView(state as LotrState, now)
+    case 'wingspan': return wingspanPublicView(state as WingspanState, now)
     default: return null
   }
 }

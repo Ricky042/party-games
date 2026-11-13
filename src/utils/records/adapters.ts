@@ -4,6 +4,7 @@ import type { GameKey, GameStates } from '../../hooks/gameDefs'
 import type { ResultAdapter, SeatResult } from './types'
 import { buildGameRecord } from '../stats'
 import { harmoniesWinners } from '../harmoniesScore'
+import { wingspanWinners } from '../wingspan/wingspanScore'
 import { scoreFor } from '../duelLogic'
 import type { DcState } from '../../types/dc'
 import type { SpyfallRoundResult } from '../../types/spyfall'
@@ -200,6 +201,25 @@ export const RESULT_ADAPTERS: Adapters = {
     draw: st => !!st.winner && st.winner.id === null,
     by: st => st.winner?.by,
     len: st => st.chapter,
+  },
+
+  // Wingspan Pocket: totals and winners from wingspanScore.ts (a tie on points goes to the most cards in the Bag;
+  // a tie after that is shared).
+  wingspan: {
+    isOver: st => st.phase === 'ended',
+    seats: st => {
+      const { totals, winners } = wingspanWinners(st)
+      const out: Record<string, SeatResult> = {}
+      for (const id of seatIds(st)) {
+        const p = st.players[id]
+        out[id] = { name: p.name, won: winners.includes(id), score: totals[id], uid: uidOf(p) }
+      }
+      return out
+    },
+    ranked: () => true,
+    variant: st => (st.settings.goals ? 'goals' : 'basic'),
+    by: st => st.finalRound?.why,
+    len: st => st.round,
   },
 }
 

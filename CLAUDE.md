@@ -2,7 +2,7 @@
 
 A mobile-first PWA that runs party and board games, one phone per player: Blood on the Clocktower (Trouble Brewing,
 Bad Moon Rising, Prey), A Fake Artist Goes to New York, Skull, What On Earth, Spyfall, Two Rooms and a Boom,
-Harmonies, 7 Wonders Duel, the DC Deck-Building Game and Lord of the Rings: Duel for Middle-earth. React 18 + TypeScript + Vite, Tailwind for
+Harmonies, 7 Wonders Duel, the DC Deck-Building Game, Lord of the Rings: Duel for Middle-earth and Wingspan Pocket (Pokémon-themed). React 18 + TypeScript + Vite, Tailwind for
 layout, Firebase Realtime Database for state, deployed by Vercel from `main` (`botc-controller.vercel.app`, repo
 `Ricky042/botc-controller`).
 
@@ -80,6 +80,7 @@ task unrelated to the session so far and the context is large, say once that `/c
 | Clocktower (Trouble Brewing, Bad Moon Rising) | `docs/games/clocktower.md` |
 | Prey | `docs/games/prey.md`, `PREY_SCRIPT_DESIGN.md` |
 | Fake Artist, What On Earth, Spyfall, Two Rooms, Harmonies, 7 Wonders Duel, DC, Lord of the Rings Duel (`lotr`), Infamy (not built yet) | `docs/games/<game>.md` |
+| Wingspan Pocket (`wingspan`) | `docs/games/wingspan.md` |
 | DC: Justice League Dark (the second set) | `docs/games/dc-jld.md`, then `docs/games/dc.md`; cards in `docs/data/jld/` |
 | DC: Blackest Night (our own expansion for the base set) and the hero draft | `docs/games/dc-blackest-night.md`, then `docs/games/dc.md` |
 | DC: War of Light (`wol`: our own set of its own, the Lantern Corps, in the next expansion slot) | `docs/games/dc-war-of-light.md`, then `docs/games/dc-blackest-night.md`; cards in `src/data/dcWolCards.ts` |
@@ -113,7 +114,7 @@ When a change lands, the docs change in the same commit (the `doc-keeper` agent 
   Tests sit beside them (Vitest). New rules get tests.
 - **Routing has no router**: `src/App.tsx` picks the screen from the game's state and `phase`; `src/main.tsx` splits
   off the dev pages (`/#/devices`, `/#/design`, the labs at `/#/dc-lab`, `/#/lotr-lab`, `/#/duel-lab`,
-  `/#/harmonies-lab`, `/#/changes`).
+  `/#/harmonies-lab`, `/#/wingspan-lab`, `/#/wingspan-table`, `/#/changes`).
 - **The host's phone runs the clocks** (night timers, turn timers, bots) and writes the result.
 
 ## Rules that have each cost a bug

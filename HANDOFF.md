@@ -5,23 +5,23 @@ open rulings, what to play-test) is in `docs/games/`; the history is in `docs/de
 Keep this file to one page: replace a line when it changes, remove it when it's done, and keep only the last five
 "Most recent work" lines.
 
-Last updated 2026-11-13.
+Last updated 2026-11-14.
 
 ## The games
 
 All built and playable; per-game state and open items are in each `docs/games/<game>.md`. Not yet played on two phones:
-Middle-earth, Blackest Night, War of Light. Without a solo test mode: Fake Artist, Skull. Open items:
+Middle-earth, Blackest Night, War of Light, Wingspan Pocket. Without a solo test mode: Fake Artist, Skull. Open items:
 Clocktower Prey tier 1 to 3 upgrades; What On Earth Skeleton Crew; DC Reactions; Harmonies first-game hints.
 
 Home: the stack is Clocktower, Fake Artist, What On Earth, Harmonies, 7 Wonders Duel; beside it, Middle-earth and
-the DC Deck-Building Game (#192). Spyfall, Two Rooms and the Wingspan Pocket placeholder are on More games.
+the DC Deck-Building Game (#192). Spyfall, Two Rooms and Wingspan Pocket (Pokémon-themed, #342) are on More games.
 
 ## Most recent work
 
+- **2026-11-14:** Wingspan Pocket playable (#342 to #346): Pokémon reskin, Field Pokédex look, engine, solo 2 to 5, labs `/#/wingspan-lab` and `/#/wingspan-table`. Open: Blue Jay ruling, rules sheet, host "end stalled game", bots/Automa (out of v1), which Pokémon to swap (Bald Eagle is Arcanine, Pidgeot unused).
 - **2026-11-13:** DC bots in the app (#339): the host adds Easy, Medium or Hard bots in the lobby and runs them; hard's tuned weights are placeholders until `npm run tune` passes. Open: Elo skips bots (check), BOT tag on strips, solo Add bot.
 - **2026-11-13:** Real watch boards for Harmonies, DC, 7 Wonders Duel and Middle-earth (#335 to #338); rules deploy still to run. Watching built (#328): public view, rules, host mirror, Watch in Join and Open rooms, eye chip; rules NOT deployed. Phase 1 wired, no visual change (#322): `rec` stamp, `useGameRecord`, migration, Stats fallback; legacy writes kept. DC simulator steps 1 to 3 (#113); tests need no `.env`.
 - **2026-11-12:** Phase 0, second half (#321): silent anonymous sign-in, hardened rules (written, NOT deployed), 22 rules tests, crash reports, weekly export. Plans for tutorials (#96) and DC simulations (#113).
-- **2026-11-12:** Foundations (#320): lazy screens (bundle 2.86 MB to 1.45 MB), error boundary, `?join=CODE` links, CI lockfile fixed.
 
 ## Roadmap: make it a real app (#320; free plan, friends and the odd stranger)
 
@@ -42,7 +42,7 @@ the DC Deck-Building Game (#192). Spyfall, Two Rooms and the Wingspan Pocket pla
 
 - (a) ~~Rules deploy~~ done 2026-11-13 (anonymous sign-in on, hardened rules and `admins/<uid>` live). Still: play one real multiplayer game on phones to see the recap and the You sheet fill; set `admins/<your uid>` true in the console for the developer view.
 - (b) When the history rules go live, Clocktower Stats changes from "every game anyone played" to "games I played in": confirm that is wanted.
-- (f) Run `firebase deploy --only database` for watching (#328), then watch a started game of each kind (Harmonies, DC, Duel, Middle-earth) from a second phone: nothing is checked against the live database yet.
+- (f) Run `firebase deploy --only database` for watching (#328) and Wingspan (#346), then watch a started game of each kind (Harmonies, DC, Duel, Middle-earth) from a second phone: nothing is checked against the live database yet.
 - (c) Later: `FIREBASE_SERVICE_ACCOUNT` secret for the weekly export and closing `rateLimits`.
 - (d) The You sheet is built (decision 324). To see everyone's games, set `admins/<your uid>` to true in the Firebase console (Realtime Database). Still to design and build: the end-of-game recap, Two Rooms winner, reconnect toast (docs/briefs/profile-stats.md lists the questions).
 - (e) #113: the default thresholds, and the War of Light stall (`docs/sim.md`).
@@ -50,7 +50,7 @@ the DC Deck-Building Game (#192). Spyfall, Two Rooms and the Wingspan Pocket pla
 ## Blocked on design
 
 Phase 1 brief (above);
-Blackest Night's calmer lobby and four emote sets (#267); 7 Wonders Duel's round; Infamy's and Wingspan's briefs not
+Blackest Night's calmer lobby and four emote sets (#267); 7 Wonders Duel's round; Infamy's brief not
 sent; the tutorial panel looks, entry point and hidden-role presentation (`docs/tutorials.md`); "What's new" in the app (#312).
 
 ## On hold: do not touch
@@ -68,7 +68,7 @@ Issues #99 Infamy (rules `docs/games/infamy.md`, brief `docs/briefs/infamy.md`);
 - **Rulings the user owes:** War of Light (Martian Manhunter's Adjust, White/Blue/Violet), the vague JLD cards,
   (none others open).
 - **7 Wonders Duel** layout bugs and rules checks: `docs/games/duel.md`, "Open". **Harmonies:** re-measure the Hard bot (#99).
-- **To build:** Wingspan Pocket (data done; `docs/briefs/wingspan.md`); Prey glyphs; Clocktower host night-order view,
+- **To build:** Prey glyphs; Clocktower host night-order view,
   traveller joins; skipping an away player's turn in every game; sound effects.
 - **Engine:** break up `resolveAllNightChoicesInner` (after tests per script) and `endDayInner`; split the big DC files
   (#311); majors (Firebase 13, React 19, Vite 8, Tailwind 4, TypeScript 7, ESLint 10) each on their own branch (#243, #250).

@@ -62,7 +62,7 @@
             ".validate": "newData.val() === 1"
           },
           "game": {
-            ".validate": "newData.isString() && newData.val().matches(/^(botc|fakeArtist|skull|whatOnEarth|spyfall|twoRooms|harmonies|duel|dc|dcRework|dcOrigins|lotr)$/)"
+            ".validate": "newData.isString() && newData.val().matches(/^(botc|fakeArtist|skull|whatOnEarth|spyfall|twoRooms|harmonies|duel|dc|dcRework|dcOrigins|lotr|wingspan)$/)"
           },
           "variant": {
             ".validate": "newData.isString() && newData.val().length <= 32"
@@ -272,7 +272,7 @@
             ".validate": "newData.val() === 1"
           },
           "game": {
-            ".validate": "newData.isString() && newData.val().matches(/^(botc|fakeArtist|skull|whatOnEarth|spyfall|twoRooms|harmonies|duel|dc|dcRework|dcOrigins|lotr)$/)"
+            ".validate": "newData.isString() && newData.val().matches(/^(botc|fakeArtist|skull|whatOnEarth|spyfall|twoRooms|harmonies|duel|dc|dcRework|dcOrigins|lotr|wingspan)$/)"
           },
           "at": {
             ".validate": "newData.isNumber() && newData.val() <= now + 60000"

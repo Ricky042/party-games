@@ -13,6 +13,8 @@ import type { Room, Seat } from '../utils/roomSeats'
 import { GAME_DEFS, NO_GAME, activeGameKey, gameKeyOf, retiredGameOf } from './gameDefs'
 import type { GameKey, GameStates, RetiredGameKey } from './gameDefs'
 import { normalizeWOEGame } from './normalize'
+import type { WingspanState } from '../types/wingspan'
+import { wingspanPatch } from '../utils/wingspan/wingspanLogic'
 import { useDcTalk } from './useDcTalk'
 import { publishOpenRoom, releaseOpenRoom, unpublishOpenRoom } from './openRoomsStore'
 import { listingMax, openRoomEntry } from '../utils/openRooms'
@@ -53,6 +55,7 @@ export function useGame() {
   const {
     botc: gameState, fakeArtist: faGameState, skull: skullGameState, whatOnEarth: woeGameState,
     spyfall: spyfallGameState, twoRooms: trbGameState, harmonies: harmoniesGameState, duel: duelGameState, dc: dcGameState, lotr: lotrGameState,
+    wingspan: wingspanGameState,
   } = states
   // The room as stored, for what every game shares (seats, host, who's connected): see utils/roomSeats.ts
   const [room, setRoom]               = useState<Room | null>(null)
@@ -306,6 +309,7 @@ export function useGame() {
   const createDuelGame      = useCallback((hostName: string) => createRoom('duel', hostName), [createRoom])
   const createDcGame        = useCallback((hostName: string) => createRoom('dc', hostName), [createRoom])
   const createLotrGame      = useCallback((hostName: string) => createRoom('lotr', hostName), [createRoom])
+  const createWingspanGame  = useCallback((hostName: string) => createRoom('wingspan', hostName), [createRoom])
 
   const createSoloGame          = useCallback((playerCount: number) => createSoloRoom('botc', playerCount), [createSoloRoom])
   const createWOESoloGame       = useCallback((playerCount: number) => createSoloRoom('whatOnEarth', playerCount), [createSoloRoom])
@@ -315,6 +319,7 @@ export function useGame() {
   const createDuelSoloGame      = useCallback(() => createSoloRoom('duel', 2), [createSoloRoom])
   const createDcSoloGame        = useCallback((playerCount: number) => createSoloRoom('dc', playerCount), [createSoloRoom])
   const createLotrSoloGame      = useCallback(() => createSoloRoom('lotr', 2), [createSoloRoom])
+  const createWingspanSoloGame  = useCallback((playerCount: number) => createSoloRoom('wingspan', playerCount), [createSoloRoom])
 
   // ── Switch active solo player ─────────────────────────────────────────────────
   const switchSoloPlayer = useCallback((id: string) => {
@@ -525,6 +530,20 @@ export function useGame() {
     try { await sent } finally { clearTimeout(watchdog) }
   }, [roomCode])
 
+  // ── Wingspan: apply one engine move to the room as this phone sees it, and send only what changed ──
+  // `move` is a wingspanLogic function partly applied (st => playPokemon(st, me, i, pay)); false when it's refused.
+  const wingspanRef = useRef(wingspanGameState)
+  wingspanRef.current = wingspanGameState
+  const wingspanMove = useCallback(async (move: (st: WingspanState) => WingspanState | null): Promise<boolean> => {
+    const st = wingspanRef.current
+    if (!st) return false
+    const next = move(st)
+    if (!next) return false
+    wingspanRef.current = next
+    await updateRoomPaths(wingspanPatch(st, next))
+    return true
+  }, [updateRoomPaths])
+
   // ── Close room (host only) ────────────────────────────────────────────────────
   const closeRoom = useCallback(async () => {
     if (!roomCode) return
@@ -664,6 +683,8 @@ export function useGame() {
   const dcTalk = useDcTalk(roomCode, myPlayerId, !!dcGameState)
   const lotrMyPlayer = lotrGameState?.players?.[myPlayerId] ?? null
   const lotrAmHost   = lotrMyPlayer?.isHost ?? false
+  const wingspanMyPlayer = wingspanGameState?.players?.[myPlayerId] ?? null
+  const wingspanAmHost   = wingspanMyPlayer?.isHost ?? false
 
   return {
     gameState, myPlayerId, myPlayer, amHost, roomCode,
@@ -684,5 +705,6 @@ export function useGame() {
     duelGameState, duelMyPlayer, duelAmHost, createDuelGame, createDuelSoloGame,
     dcGameState, dcMyPlayer, dcAmHost, dcTalk, createDcGame, createDcSoloGame,
     lotrGameState, lotrMyPlayer, lotrAmHost, createLotrGame, createLotrSoloGame,
+    wingspanGameState, wingspanMyPlayer, wingspanAmHost, createWingspanGame, createWingspanSoloGame, wingspanMove,
   }
 }
