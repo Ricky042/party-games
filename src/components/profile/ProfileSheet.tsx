@@ -7,13 +7,15 @@ import { C, T, chalkA } from '../../design/tokens'
 import { EmptyState, ErrorState, Field, PrimaryButton, SecondaryButton, Sheet } from '../../design/components'
 import { getGame } from '../../design/games'
 import { loadMyHistory } from '../../utils/historyStore'
-import { MIN_GAMES_FOR_RATE, rate } from '../../utils/stats'
 import { getStoredName, sanitizeName, storeName } from '../../utils/roomCode'
 import { everyoneSummary, recentGames, resultWord, shortDate, summarizeByGame } from '../../utils/records/profileStats'
 import type { EveryoneSummary } from '../../utils/records/profileStats'
 import type { GameRecordV1 } from '../../utils/records/types'
 import { StatsView } from '../botc/Stats'
 import { Leaderboards } from './Leaderboards'
+import { GameHistory, GameShelf, PlayerCard } from './ProfileParts'
+import { RATED_GAMES, loadMyRatings } from '../../utils/boardStore'
+import type { BoardEntry } from '../../utils/board/rank'
 import type { BoardsDemo } from './Leaderboards'
 
 const gameName = (key: string) => getGame(key)?.shortName ?? key
@@ -152,48 +154,65 @@ function Everyone({ demo }: { demo?: ProfileDemo }) {
   )
 }
 
+/** This player's rating in each game they've played: from the server's boards (or the lab's pretend ones). */
+function useMyRatings(played: string[], demo?: ProfileDemo) {
+  const [ratings, setRatings] = useState<Record<string, BoardEntry>>({})
+  const key = played.filter(g => (RATED_GAMES as readonly string[]).includes(g)).sort().join(',')
+  useEffect(() => {
+    const games = key ? key.split(',') : []
+    if (demo) {
+      const me = demo.boards?.me
+      const out: Record<string, BoardEntry> = {}
+      for (const g of games) { const e = demo.boards?.boards[g]?.find(x => x.uid === me); if (e) out[g] = e }
+      setRatings(out)
+      return
+    }
+    const uid = currentUid()
+    if (!uid || !games.length) return
+    let live = true
+    loadMyRatings(uid, games).then(r => { if (live) setRatings(r) }).catch(() => {})
+    return () => { live = false }
+  }, [key, demo])
+  return ratings
+}
+
 export function ProfileSheet({ onClose, demo }: { onClose: () => void; demo?: ProfileDemo }) {
   const { mine, retry } = useMine(demo)
   const dev = useIsDeveloper(demo)
-  const [more, setMore] = useState<'clocktower' | 'boards' | 'everyone' | null>(demo?.boards ? 'boards' : null)
+  const [more, setMore] = useState<'clocktower' | 'boards' | 'everyone' | null>(demo?.boards && !demo.boards.startClosed ? 'boards' : null)
+  const [renaming, setRenaming] = useState(false)
 
   const records = mine.state === 'ok' ? mine.data : null
   const lines = summarizeByGame(records)
-  const recent = recentGames(records, 15)
+  const history = recentGames(records, 100)
   const total = lines.reduce((t, l) => t + l.games, 0)
+  const ratings = useMyRatings(lines.map(l => l.game), demo)
+  const since = history.length ? history[history.length - 1].rec.at : null
 
   return (
     <Sheet title="You" onClose={onClose}>
-      <div style={{ marginTop: 8 }}><NameEditor demo={demo} /></div>
+      <div style={{ marginTop: 8 }}>
+        <PlayerCard name={getStoredName()} since={since} lines={lines} form={history.map(h => h.rec.result)} renaming={renaming} onRename={() => setRenaming(r => !r)} />
+        {renaming && <div style={{ marginTop: 12 }}><NameEditor demo={demo} /></div>}
+      </div>
 
-      <Heading>Your games</Heading>
-      {mine.state === 'loading' && <p style={{ ...T.small, color: C.smoke, margin: 0 }}>Loading…</p>}
-      {mine.state === 'error' && <ErrorState title="Couldn’t load your games" next="Check your connection and try again." actionLabel="Try again" onAction={retry} />}
+      {mine.state === 'loading' && <p style={{ ...T.small, color: C.smoke, margin: '16px 0 0' }}>Loading…</p>}
+      {mine.state === 'error' && <div style={{ marginTop: 16 }}><ErrorState title="Couldn’t load your games" next="Check your connection and try again." actionLabel="Try again" onAction={retry} /></div>}
       {mine.state === 'ok' && total === 0 && (
-        <EmptyState title="No games yet" next="Finish a game and it shows up here. Test games on your own don’t count." />
+        <div style={{ marginTop: 16 }}><EmptyState title="No games yet" next="Finish a game and it shows up here. Test games on your own don’t count." /></div>
       )}
-      {lines.map(l => {
-        const decided = l.games - l.none
-        const r = rate(l.wins, decided)
-        return (
-          <div key={l.game} style={line}>
-            <div style={{ flex: 1, minWidth: 0 }}>
-              <div style={{ ...T.body, color: C.chalk }}>{gameName(l.game)}</div>
-              <div style={{ ...T.small, color: C.smoke }}>
-                {l.games} {l.games === 1 ? 'game' : 'games'}{l.wins ? ` · ${l.wins} won` : ''}{l.draws ? ` · ${l.draws} drawn` : ''}
-              </div>
-            </div>
-            <span style={{ ...T.label, color: r ? C.chalk : C.smoke, whiteSpace: 'nowrap' }}>
-              {decided === 0 ? '' : r ? `${r} won` : `rate after ${MIN_GAMES_FOR_RATE}`}
-            </span>
-          </div>
-        )
-      })}
 
-      {recent.length > 0 && (
+      {lines.length > 0 && (
         <>
-          <Heading>Recent games</Heading>
-          {recent.map(r => <GameRow key={r.id} rec={r.rec} />)}
+          <Heading>Your games</Heading>
+          <GameShelf lines={lines} ratings={ratings} />
+        </>
+      )}
+
+      {history.length > 0 && (
+        <>
+          <Heading>Game history</Heading>
+          <GameHistory games={history} />
         </>
       )}
 

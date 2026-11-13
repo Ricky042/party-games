@@ -74,6 +74,8 @@ const BOARDS: BoardsDemo = {
       entry('u9', 'Stranger Danger With A Long', 1184, 41, 27), entry('u2', 'Mara', 1127, 18, 11), entry('me', 'You', 1061, 12, 7),
       entry('u3', 'Teo', 1033, 7, 4), entry('u7', 'Priya', 996, 5, 2), entry('u8', 'Newcomer', 1020, 3, 2),
     ],
+    skull: [entry('u2', 'Mara', 1090, 9, 6), entry('me', 'You', 1044, 8, 4), entry('u3', 'Teo', 1002, 6, 3), entry('u9', 'Stranger', 981, 5, 2)],
+    harmonies: [entry('me', 'You', 1210, 22, 15), entry('u2', 'Mara', 1105, 14, 8), entry('u3', 'Teo', 1090, 9, 5), entry('u7', 'Priya', 1031, 7, 3), entry('u9', 'Stranger', 950, 5, 1), entry('u5', 'Jo', 918, 6, 1)],
   },
 }
 
@@ -137,7 +139,7 @@ export default function AppLab() {
       <p style={{ ...small, margin: '0 0 14px' }}>Pretend data only: nothing here touches the live database or your name.</p>
 
       <Section title="The You sheet" what="Home’s round You button opens this. Games and recent games, the empty and error looks, and the developer’s everyone view.">
-        {b('With games', { k: 'sheet', demo: { records: MINE } })}
+        {b('With games', { k: 'sheet', demo: { records: MINE, boards: { ...BOARDS, startClosed: true } } })}
         {b('New player (empty)', { k: 'sheet', demo: { records: {} } })}
         {b('Loading', { k: 'sheet', demo: { records: 'loading' } })}
         {b('Couldn’t load', { k: 'sheet', demo: { records: 'error' } })}

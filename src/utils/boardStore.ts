@@ -32,6 +32,18 @@ export async function loadBoard(game: string, limit = 100): Promise<BoardEntry[]
   return Object.entries(raw).map(([uid, e]) => ({ ...e, uid }))
 }
 
+/** This player's own board entry in each of `games` (only the ones they're on). */
+export async function loadMyRatings(uid: string, games: readonly string[]): Promise<Record<string, BoardEntry>> {
+  const out: Record<string, BoardEntry> = {}
+  await Promise.all(games.map(async g => {
+    try {
+      const snap = await get(ref(db, `boards/${g}/${uid}`))
+      if (snap.exists()) out[g] = { ...(snap.val() as Omit<BoardEntry, 'uid'>), uid }
+    } catch { /* a missing rating just isn't shown */ }
+  }))
+  return out
+}
+
 /** The uids of everyone this player has shared a table with, from their own history. */
 export function playedWith(records: Record<string, GameRecordV1> | null | undefined, myUid: string): Set<string> {
   const out = new Set<string>()
