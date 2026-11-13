@@ -8,7 +8,7 @@ import { WL_HEROES, type WlOp } from '../../../data/dcWolCards'
 import type { DcCard } from '../../../types/dc'
 import { cardOf } from '../core'
 import { pick } from './rng'
-import { sensibleAnswer } from './answers'
+import { JUNK, sensibleAnswer } from './answers'
 import type { Bot, Move, Policy, View } from './types'
 
 /** A plan fixed from the first buy (a kind of bot), instead of one read off the deck. */
@@ -146,9 +146,34 @@ function playOrder(inst: string): number {
   return 1
 }
 
+const isAbility = (m: Move): m is Extract<Move, { kind: 'ability' }> => m.kind === 'ability'
+
+/** What a card is worth to me, for the answers: the plan score, with the starters and Weaknesses at the bottom. */
+export function keepOf(inst: string, view: View, owned: DcCard[], spec?: PlanSpec): number {
+  const id = inst.split('#')[0]
+  if (id === 'punch' || id === 'vulnerability' || id === 'weakness' || id === 'wlWeakness') return -1
+  return scoreOf(cardOf(inst), view, owned, spec)
+}
+/** What it is worth to hold on to when choosing what to discard: a Madness card goes off when discarded, an Undying or
+ *  Dredge one works from the pile, so they are cheaper to let go. */
+export function holdOf(inst: string, view: View, owned: DcCard[], spec?: PlanSpec): number {
+  const w = cardOf(inst).wl
+  return keepOf(inst, view, owned, spec) - (w?.madness ? 1.6 : 0) - (w?.undying ? 1 : 0) - (w?.dredge ? 1 : 0)
+}
+
 export function plannerMoveFor(spec?: PlanSpec): Policy {
   return (view, moves, rng) => {
+    const owned = ownedCards(view)
+    const junkInHand = view.hand.some(c => holdOf(c, view, owned, spec) <= JUNK)
     const play = moves.filter(m => m.kind === 'play')
+    const abilities = moves.filter(isAbility).filter(m => !m.key.includes('|'))
+    // Use a card's ability while the hand still has something to pay with (Blood Altar, Book of Parallax, Precognition,
+    // a commander asking for a discard): after the hand is played there is nothing left to pay. Calling the commander
+    // is first of all: it is a card for its cost.
+    const call = abilities.find(m => m.key.startsWith('call:'))
+    if (call) return call
+    const uses = abilities.filter(m => m.key.startsWith('use:'))
+    if (uses.length && (junkInHand || !play.length)) return pick(rng, uses)
     if (play.length) {
       const order = (m: Move) => playOrder((m as Extract<Move, { kind: 'play' }>).inst)
       const first = Math.min(...play.map(order))
@@ -156,15 +181,16 @@ export function plannerMoveFor(spec?: PlanSpec): Policy {
     }
     const sv = moves.find(m => m.kind === 'buy' && m.buy.from === 'superVillain')
     if (sv) return sv
-    const ab = moves.filter(m => m.kind === 'ability' && !m.key.includes('|'))
-    if (ab.length) return pick(rng, ab)
+    if (abilities.length) return pick(rng, abilities)
     const lineUp = moves.filter((m): m is Extract<Move, { kind: 'buy' }> => m.kind === 'buy' && m.buy.from === 'lineUp')
-    if (lineUp.length) {
-      const owned = ownedCards(view)
-      const val = (m: Extract<Move, { kind: 'buy' }>) => scoreOf(cardOf((m.buy as { inst: string }).inst), view, owned, spec)
-      const top = Math.max(...lineUp.map(val))
-      return pick(rng, lineUp.filter(m => val(m) === top))
-    }
+    const val = (m: Extract<Move, { kind: 'buy' }>) => scoreOf(cardOf((m.buy as { inst: string }).inst), view, owned, spec)
+    const best = lineUp.length ? Math.max(...lineUp.map(val)) : -Infinity
+    // a Victory Point (3 Power, 1 VP) when nothing in the Line-Up is worth more than that, or the Super-Villains are nearly gone
+    const vp = moves.find(m => m.kind === 'buy' && m.buy.from === 'kick' && view.set === 'wol')
+    if (vp && (best < 2.2 || view.superVillainsLeft <= 2)) return vp
+    if (lineUp.length) return pick(rng, lineUp.filter(m => val(m) === best))
+    const cycle = moves.find(m => m.kind === 'cycle')
+    if (cycle && !lineUp.length) return cycle
     const buy = moves.find(m => m.kind === 'buy')
     if (buy) return buy
     return moves.find(m => m.kind === 'end') ?? moves[moves.length - 1]
@@ -178,7 +204,7 @@ export function plannerFor(name: string, spec?: PlanSpec): Bot {
     move: plannerMoveFor(spec),
     answer: (view, prompt, rng) => {
       const owned = ownedCards(view)
-      return sensibleAnswer(view, prompt, rng, inst => scoreOf(cardOf(inst), view, owned, spec) - (cardOf(inst).cost === 0 ? 1 : 0))
+      return sensibleAnswer(view, prompt, rng, { keep: i => keepOf(i, view, owned, spec), hold: i => holdOf(i, view, owned, spec) })
     },
   }
 }
