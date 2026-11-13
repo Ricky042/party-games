@@ -16,7 +16,7 @@ function Keyline() {
 
 /** A two-sided card's mark in its type line: "2 sides" on a front, "BL side" on a Black Lantern side. */
 function Sides({ card, ink }: { card: CardFaceData; ink: string }) {
-  if (!card.bl) return null;
+  if (!card.bl || card.id.startsWith('wl')) return null;
   return <span style={{ display: 'inline-flex', alignItems: 'center', gap: 2, flex: 'none' }}><TwoSidesMark size={11} color={ink} />{card.bl.side === 'back' ? 'BL side' : '2 sides'}</span>;
 }
 
@@ -207,7 +207,7 @@ export const withStays = (text: string) => text
 // War of Light's tags (README_ROUND_W.md W2): TIDE N, DELIRIUM and STAYS, each a mark and a word; Tide and Delirium turn
 // gold with ✓ when met on your own hand. The whole-set rework's (#310, our own, no design round): DEVOUR N (Fallen's
 // mark), RESURRECT N (Reborn's), DREDGE N, TITHE N (gold with ✓ when met) and EVOLVE N on a Black Lantern side.
-const BN_TOKEN = /(When you discard this from your hand,|Threshold —|Madness —|Haunt —|\bRise\.|\bUndying\.$|[Ss]urveil \d\.?|\b(?:Attack|Defense|Ongoing):|Devour \d —|Resurrect [\dX]\.?|Dredge \d\.|Tithe \d+ —|Evolves: \d|Tide \d —|Delirium —|§ST§)/
+const BN_TOKEN = /(When you discard this from your hand,|Threshold —|Madness —|Haunt —|\bRise\.|\bUndying\.(?=\n|$)|Black Lantern\.|[Ss]urveil \d\.?|\b(?:Attack|Defense|Ongoing):|Devour \d —|Resurrect [\dX]\.?|Dredge \d\.|Tithe \d+ —|Evolves: \d|Tide \d —|Delirium —|§ST§)/
 function keywordTags(line: string, th?: CardFaceData['threshold'], met?: CardFaceData['wlMet']): React.ReactNode {
   if (!BN_TOKEN.test(line)) return line
   const tag = (bg: string, fg: string, extra: React.CSSProperties = {}): React.CSSProperties => ({
@@ -235,6 +235,7 @@ function keywordTags(line: string, th?: CardFaceData['threshold'], met?: CardFac
     if (part === 'Madness —') return <span key={i} style={tag(color.madness, color.white)}><MadnessMark size={11} /><span style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis' }}>MADNESS</span></span>
     if (part === 'Haunt —') return <span key={i} style={tag(color.lanternLight, color.ink, { boxShadow: 'inset 0 0 0 1.5px ' + color.ink })}><HauntMark size={11} /><span style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis' }}>HAUNT</span></span>
     if (part === 'Rise.') return <span key={i} style={tag(color.lantern, color.white)}><RiseMark size={10} />RISE</span>
+    if (part === 'Black Lantern.') return <span key={i} style={tag(color.ink, color.lanternLight, { boxShadow: 'inset 0 0 0 1.5px ' + color.lantern })}><LanternRingMark size={11} /><span style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis' }}>BLACK LANTERN</span></span>
     if (part === 'Undying.') return <span key={i} style={tag(color.lantern, color.white)}><RiseMark size={10} />UNDYING</span>
     const word = (w: string) => <span style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis' }}>{w}</span>
     const gold = tag(color.gold, color.ink, { boxShadow: 'inset 0 0 0 1.5px ' + color.ink })
@@ -274,7 +275,7 @@ function Reminders({ card }: { card: CardFaceData }) {
   if (/[Ss]urveil/.test(t)) lines.push(['Surveil N:', 'look at the top N cards of your deck. Put any into your discard pile, the rest back on top in any order.'])
   if (/Threshold/.test(t)) lines.push(['Threshold:', wl ? 'if your discard pile has more cards than your deck, this also happens.' : `if your discard pile has ${card.threshold?.line ?? 7} or more cards, this also happens.`])
   if (/\bRise\./.test(t)) lines.push(['Rise:', 'on your turn, discard a card from your hand to play this from your discard pile. Then destroy it.'])
-  if (/\bUndying\.$/.test(t)) lines.push(['Undying:', 'once each turn, you may play one card with Undying from your discard pile, as if it were in your hand.'])
+  if (/\bUndying\.(?=\n|$)/.test(t)) lines.push(['Undying:', 'once each turn, you may play one card with Undying from your discard pile, as if it were in your hand.'])
   if (/Madness —/.test(t)) lines.push(['Madness:', 'when this is discarded from your hand or the top of your deck during your turn, this happens.'])
   if (/Devour \d/.test(t)) lines.push(['Devour N:', 'you may destroy a card from your hand or discard pile. If it cost N or more, this happens.'])
   if (/Resurrect [\dX]/.test(t)) lines.push(['Resurrect N:', 'you may put a card costing N or less from any player’s Crypt into your hand. A foe’s card goes back to their Crypt at the end of the turn.'])
@@ -431,7 +432,7 @@ export function CardFace(p: CardFaceProps) {
         boxShadow: '2px 3px 0 rgba(0,0,0,.35)', display: 'flex', flexDirection: 'column', overflow: 'hidden', boxSizing: 'border-box', ...p.style }}>
         <div style={{ flex: 'none', display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '2px solid ' + L.edge, ...(co && !back ? bar : {}) }}>
           <div style={{ ...costBox(20, 20, 15, 2, L.tf), minWidth: 20, width: 'auto' }}>{card.cost}</div>
-          <div style={{ paddingRight: 3, display: 'flex', alignItems: 'center', gap: 2 }}>{card.bl ? <TwoSidesMark size={11} /> : null}<TypeMark type={card.type} size={14} outline={2} /></div>
+          <div style={{ paddingRight: 3, display: 'flex', alignItems: 'center', gap: 2 }}>{card.bl && !card.id.startsWith('wl') ? <TwoSidesMark size={11} /> : null}<TypeMark type={card.type} size={14} outline={2} /></div>
         </div>
         <div style={{ position: 'relative', flex: 1, minHeight: 0, display: 'flex' }}>
           <CardArt cardId={card.id} type={card.type} iconSize={56} dot={5} style={{ flex: 1, minHeight: 0 }} />
@@ -492,7 +493,7 @@ export function CardFace(p: CardFaceProps) {
           </div>
         )}
       </div>
-      {card.bl ? (
+      {card.bl && !card.id.startsWith('wl') ? (
         // a two-sided card's foot strip: names the other side (ink on a front, cream on a Black Lantern side)
         <div style={{ flex: 'none', height: 30, marginTop: 'auto', display: 'flex', alignItems: 'center', gap: 6, padding: '0 10px', borderTop: '3px solid ' + L.edge,
           background: back ? color.card : color.ink, color: back ? color.ink : color.card, fontFamily: font.body, fontWeight: 700, fontSize: 11.5, letterSpacing: '.07em', whiteSpace: 'nowrap' }}>

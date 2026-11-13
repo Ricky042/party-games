@@ -9,15 +9,15 @@ export type WlCorps = Exclude<NonNullable<CardFaceData['corps']>, 'none'>
 /** Each Corps: its shade (`cc`), the text on it (`ct`), its light shade (`cl`, a Line-Up row's name area), its short
  *  and full names. */
 export const CORPS: Record<WlCorps, { cc: string; ct: string; cl: string; name: string; full: string }> = {
-  yellow: { cc: '#f3d55b', ct: color.ink, cl: 'color-mix(in oklch, #f3d55b 45%, #f6eedb)', name: 'Yellow', full: 'Sinestro Corps' },
-  black: { cc: '#2b2119', ct: '#f6eedb', cl: '#ddd5c8', name: 'Black', full: 'Black Lanterns' },
-  red: { cc: '#f0877d', ct: color.ink, cl: 'color-mix(in oklch, #f0877d 45%, #f6eedb)', name: 'Red', full: 'Red Lanterns' },
+  yellow: { cc: '#f3d55b', ct: color.ink, cl: 'color-mix(in oklch, #f3d55b 65%, #f6eedb)', name: 'Yellow', full: 'Sinestro Corps' },
+  black: { cc: '#2b2119', ct: '#f6eedb', cl: '#b3a999', name: 'Black', full: 'Black Lanterns' },
+  red: { cc: '#f0877d', ct: color.ink, cl: 'color-mix(in oklch, #f0877d 65%, #f6eedb)', name: 'Red', full: 'Red Lanterns' },
   white: { cc: '#ffffff', ct: color.ink, cl: '#fffdf8', name: 'White', full: 'White Lantern' },
-  blue: { cc: '#86bdf0', ct: color.ink, cl: 'color-mix(in oklch, #86bdf0 45%, #f6eedb)', name: 'Blue', full: 'Blue Lanterns' },
-  violet: { cc: '#eaa0d6', ct: color.ink, cl: 'color-mix(in oklch, #eaa0d6 45%, #f6eedb)', name: 'Violet', full: 'Star Sapphires' },
-  orange: { cc: '#f6b06a', ct: color.ink, cl: 'color-mix(in oklch, #f6b06a 45%, #f6eedb)', name: 'Orange', full: 'Larfleeze' },
-  indigo: { cc: '#aaa6e8', ct: color.ink, cl: 'color-mix(in oklch, #aaa6e8 45%, #f6eedb)', name: 'Indigo', full: 'Indigo Tribe' },
-  green: { cc: '#8fd19d', ct: color.ink, cl: 'color-mix(in oklch, #8fd19d 45%, #f6eedb)', name: 'Green', full: 'Green Lanterns' },
+  blue: { cc: '#86bdf0', ct: color.ink, cl: 'color-mix(in oklch, #86bdf0 65%, #f6eedb)', name: 'Blue', full: 'Blue Lanterns' },
+  violet: { cc: '#eaa0d6', ct: color.ink, cl: 'color-mix(in oklch, #eaa0d6 65%, #f6eedb)', name: 'Violet', full: 'Star Sapphires' },
+  orange: { cc: '#f6b06a', ct: color.ink, cl: 'color-mix(in oklch, #f6b06a 65%, #f6eedb)', name: 'Orange', full: 'Larfleeze' },
+  indigo: { cc: '#aaa6e8', ct: color.ink, cl: 'color-mix(in oklch, #aaa6e8 65%, #f6eedb)', name: 'Indigo', full: 'Indigo Tribe' },
+  green: { cc: '#8fd19d', ct: color.ink, cl: 'color-mix(in oklch, #8fd19d 65%, #f6eedb)', name: 'Green', full: 'Green Lanterns' },
 }
 
 const CREAM = '#f6eedb'
@@ -46,7 +46,7 @@ export function corpsLook(card: CardFaceData): CorpsLook | null {
   return {
     bar: c.cc, barInk: c.ct, ...(card.corps === 'white' ? { rule: 'inset 0 -3px 0 #e2dccd' } : {}),
     // the text box takes the Corps colour, not the type's (the user, 2026-11-08: cards should be their colour more)
-    ground: card.corps === 'white' ? CREAM : card.corps === 'black' ? '#e6dfd3' : `color-mix(in oklch, ${c.cc} 28%, ${CREAM})`, light: c.cl, name: c.name, full: c.full,
+    ground: card.corps === 'white' ? CREAM : card.corps === 'black' ? '#c4baab' : `color-mix(in oklch, ${c.cc} 50%, ${CREAM})`, light: c.cl, name: c.name, full: c.full,
   }
 }
 
