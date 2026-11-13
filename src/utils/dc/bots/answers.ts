@@ -14,7 +14,7 @@ import { randomAnswer } from './random'
 import type { View } from './types'
 
 /** at or below this a card is junk: it can go without a thought */
-export const JUNK = 1.2
+export const DEFAULT_JUNK = 1.2
 
 export type Valuer = (inst: string) => number
 
@@ -32,7 +32,7 @@ export function optionScore(label: string): number {
   return GOOD.reduce((t, r) => t + (r.test(label) ? 1 : 0), 0) - BAD.reduce((t, r) => t + (r.test(label) ? 1.5 : 0), 0)
 }
 
-export function sensibleAnswer(_view: View, pr: DcPrompt, rng: Rng, v: AnswerValues): DcAnswer {
+export function sensibleAnswer(_view: View, pr: DcPrompt, rng: Rng, v: AnswerValues, JUNK = DEFAULT_JUNK): DcAnswer {
   if (pr.kind === 'option') {
     const opts = pr.options ?? []
     if (!opts.length) return randomAnswer(pr, rng)
