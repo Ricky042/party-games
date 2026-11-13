@@ -15,6 +15,8 @@ import { tuckPath } from './TableV2'
 import type { Cover } from './TableV2'
 import type { Frame } from './frame'
 import { Icon } from './icons'
+import { useWatch } from '../../design/roomCodeContext'
+import { watchLabel } from '../WatchChip'
 
 /** R1: the card, as large as the space over its rules allows; Play and Discard when it can be taken. */
 export function CardReadV2({ F, st, me, c, canTake, reveals, sending, onPlay, onDiscard, onClose, onClosed, from, phase = 'open', small, covers }: {
@@ -135,7 +137,9 @@ export function CardReadV2({ F, st, me, c, canTake, reveals, sending, onPlay, on
 /** MN1: the menu over the table: back to the game, leave the room (and How to play, kept from round 1). */
 export function MenuV2({ F, isHost, onRules, onLeave, onClose }: { F: Frame; isHost: boolean; onRules: () => void; onLeave: () => void; onClose: () => void }) {
   // MN1 (v3, item 12b): How to play stays, between Back to the game and Leave, which is set apart at the bottom
-  const top = F.H - F.sb - 12 - 52 - (F.c ? 214 : 234)
+  const watch = useWatch()
+  const extra = watch?.show ? 60 : 0 // one more row (52 + the 8 gap)
+  const top = F.H - F.sb - 12 - 52 - (F.c ? 214 : 234) - extra
   return (
     <>
       <Panel F={F} top={top} onDim={onClose}>
@@ -144,6 +148,7 @@ export function MenuV2({ F, isHost, onRules, onLeave, onClose }: { F: Frame; isH
           <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginTop: F.c ? 24 : 19 }}>
             <button className="opt" onClick={onClose}><span style={{ width: 28, display: 'flex', justifyContent: 'center' }}><Icon name="table" /></span><div>Back to the game</div></button>
             <button className="opt" onClick={onRules}><span style={{ width: 28, display: 'flex', justifyContent: 'center' }}><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinejoin="round" aria-hidden><path d="M4 5c3-1 6-1 8 1 2-2 5-2 8-1v14c-3-1-6-1-8 1-2-2-5-2-8-1z" /><path d="M12 6v14" /></svg></span><div>How to play</div></button>
+            {watch?.show && <button className="opt" onClick={() => { onClose(); watch.open() }}><span style={{ width: 28, display: 'flex', justifyContent: 'center' }}><Icon name="table" /></span><div>{watchLabel(watch)}</div></button>}
             <span style={{ height: 6 }} />
             <button className="opt" style={{ borderColor: '#E5664A' }} onClick={onLeave}>
               <span style={{ width: 28, display: 'flex', justifyContent: 'center' }}><Icon name="x" size={18} color="#E5664A" /></span>

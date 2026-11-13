@@ -7,7 +7,8 @@ import { LabPage, btn, small } from './LabPage'
 import { GameThemeProvider } from '../design/theme'
 import { getGame } from '../design/games'
 import { C, T } from '../design/tokens'
-import { ErrorState } from '../design/components'
+import { ErrorState, TopStrip } from '../design/components'
+import { RoomCodeContext } from '../design/roomCodeContext'
 import { ProfileSheet } from '../components/profile/ProfileSheet'
 import type { ProfileDemo } from '../components/profile/ProfileSheet'
 import type { BoardsDemo } from '../components/profile/Leaderboards'
@@ -16,7 +17,7 @@ import { ConnectionBar, RecapBanner } from '../components/StatusBars'
 import { recapText, summarizeByGame } from '../utils/records/profileStats'
 import type { GameRecordV1 } from '../utils/records/types'
 import { SpectateTable } from './SpectateScreen'
-import { WatchChip } from '../components/WatchChip'
+import { WatchHost } from '../components/WatchChip'
 import { OpenRoomsView } from '../components/openRooms/Rooms'
 import type { ListedRoom } from '../utils/openRooms'
 import { viewW } from '../design/simulate'
@@ -220,9 +221,10 @@ export default function AppLab() {
 function ChipStage({ show, onClose }: { show: { watchers: number; off: boolean; isHost: boolean }; onClose: () => void }) {
   const [off, setOff] = useState(show.off)
   return (
-    <Stage onClose={onClose} note="Tap the eye, top right, for the sheet.">
-      <div style={{ height: 'calc(48px + var(--pg-safe-top, env(safe-area-inset-top, 0px)))', boxSizing: 'border-box', paddingTop: 'var(--pg-safe-top, env(safe-area-inset-top, 0px))', display: 'flex', alignItems: 'center', padding: '0 16px', ...T.label, color: C.smoke }}>Skull · Round 4</div>
-      <WatchChip watchers={off ? 0 : show.watchers} off={off} isHost={show.isHost} onSet={on => setOff(!on)} />
+    <Stage onClose={onClose} note="Tap the eye in the top strip for the sheet.">
+      <WatchHost active watchers={off ? 0 : show.watchers} off={off} isHost={show.isHost} onSet={on => setOff(!on)}>
+        <RoomCodeContext.Provider value="KQXM"><TopStrip phase="Round 4 · Discussion" clock={{ secondsLeft: 184 }} /></RoomCodeContext.Provider>
+      </WatchHost>
     </Stage>
   )
 }

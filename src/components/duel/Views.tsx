@@ -12,6 +12,8 @@ import { FrontLine, Skyline } from './Pieces'
 import { ProgressBadge } from './CityView'
 import { TYPE } from './skin'
 import { ListedChip } from '../openRooms/Listing'
+import { useWatch } from '../../design/roomCodeContext'
+import { watchLabel } from '../WatchChip'
 
 const T = (size: number, extra: CSSProperties = {}): CSSProperties => ({ ...LABEL_FONT, fontSize: size, lineHeight: `${Math.round(size * 1.3)}px`, ...extra })
 
@@ -181,10 +183,12 @@ export function StarterPanel({ age, reason, theirName, onYou, onThem }: { age: A
 
 export function MenuPanel({ code, onRules, onLeave, onClose }: { code: string; onRules?: () => void; onLeave?: () => void; onClose?: () => void }) {
   const skin = useSkin()
+  const watch = useWatch()
   return (
     <Panel title="Menu" onClose={onClose}>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
         <Btn label={<span style={{ display: 'flex', alignItems: 'center', gap: 8 }}><Glyph d={ICON.rules} size={20} sw={2} />How to play</span>} onClick={onRules} />
+        {watch?.show && <Btn label={<span style={{ display: 'flex', alignItems: 'center', gap: 8 }}><Glyph d={ICON.rules} size={20} sw={2} />{watchLabel(watch)}</span>} onClick={() => { onClose?.(); watch.open() }} />}
         <p style={T(TYPE.small, { margin: '6px 2px', color: skin.plateInkSoft })}>Room {code}. Leaving keeps your seat: open the app again and you’re back at the table.</p>
         <Btn label={<span style={{ display: 'flex', alignItems: 'center', gap: 8, color: skin.danger }}><Glyph d={ICON.leave} size={20} sw={2} />Leave the room</span>} onClick={onLeave} />
       </div>

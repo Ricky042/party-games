@@ -4,6 +4,11 @@ import { createContext, useContext } from 'react'
 export const RoomCodeContext = createContext('')
 export const useStripRoomCode = () => useContext(RoomCodeContext)
 
+/** Watching, as the players' screens see it: the count, the host's switch and `open` for the sheet. null outside a started game. */
+export interface WatchInfo { watchers: number; off: boolean; isHost: boolean; show: boolean; open: () => void }
+export const WatchContext = createContext<WatchInfo | null>(null)
+export const useWatch = () => useContext(WatchContext)
+
 const NOBODY: ReadonlySet<string> = new Set()
 /**
  * Who is away during a game (their phone's connection has dropped, or they tapped Leave), as both player ids

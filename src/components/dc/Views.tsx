@@ -3,6 +3,8 @@
 // dealt. Motion classes (motion-dc.css) are applied here on mount; the screen remounts a view (by key) to replay one.
 import type React from 'react'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useWatch } from '../../design/roomCodeContext'
+import { watchLabel } from '../WatchChip'
 import { IN, OUT, play } from './bnMotion'
 import { measureEl } from './motion/anchors'
 import type { CardFaceData, CardType, HeroId } from './types'
@@ -741,6 +743,7 @@ export function CardView(p: {
 export function MenuView(p: { roomCode: string; onCards: () => void; onHero: () => void; onLeave: () => void; onBack: () => void
   /** table talk's two switches (final_A/dc-chat §6) */
   talk?: { emotes: boolean; bubbles: boolean; onEmotes: () => void; onBubbles: () => void } }) {
+  const watch = useWatch()
   const item = (label: string, note: string, onPress: () => void, danger = false) => (
     <button onClick={onPress} style={{ minHeight: 60, display: 'flex', flexDirection: 'column', alignItems: 'flex-start', justifyContent: 'center', gap: 2, padding: '8px 14px',
       background: danger ? color.ink : color.card, color: danger ? color.card : color.ink, border: '2.5px solid ' + color.ink, borderRadius: radius.tile, boxShadow: shadow.major, cursor: 'pointer', textAlign: 'left' }}>
@@ -769,6 +772,7 @@ export function MenuView(p: { roomCode: string; onCards: () => void; onHero: () 
         <div style={{ flex: '1 1 0', minHeight: 0, display: 'flex', flexDirection: 'column', gap: 10, paddingTop: 6 }}>
           {item('YOUR CARDS', 'What you played, your discard pile and your deck.', p.onCards)}
           {item('YOUR HERO', 'Read your hero\'s ability.', p.onHero)}
+          {watch?.show && item('WATCHING', watchLabel(watch) + '. People watching see only what is played in the open.', () => { p.onBack(); watch.open() })}
           {item('LEAVE THE GAME', 'Your seat is kept: come back with the room code, or Rejoin on Home.', p.onLeave, true)}
         </div>
         <BottomBar><PrimaryButton onPress={p.onBack}>BACK TO THE GAME</PrimaryButton></BottomBar>

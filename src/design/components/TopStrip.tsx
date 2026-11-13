@@ -5,6 +5,7 @@ import { useGameTheme } from '../theme'
 import { formatClock } from '../utils'
 import { useStripRoomCode } from '../roomCodeContext'
 import { ListedChip } from '../../components/openRooms/Listing'
+import { WatchMark } from '../../components/WatchChip'
 
 export interface StripClock {
   secondsLeft: number
@@ -48,6 +49,7 @@ export function TopStrip({
             {roomCode}
           </span>
         )}
+        <WatchMark />
         {clock && (
           <span className={urgent ? 'pg-last-knock' : undefined} style={{ ...T.clock, fontSize: 21, lineHeight: '25px', display: 'inline-block', color: urgent ? C.evil : C.chalk, fontWeight: urgent ? 900 : 700 }}>
             {formatClock(clock.secondsLeft)}

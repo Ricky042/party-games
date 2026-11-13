@@ -40,7 +40,7 @@ import { listingMax, listingState } from './utils/openRooms'
 import { GAME_DEFS, gameKeyOf }     from './hooks/gameDefs'
 import { SpectateScreen }           from './screens/SpectateScreen'
 import { getWatchedRoom, storeWatchedRoom } from './hooks/spectateStore'
-import { WatchChip }                from './components/WatchChip'
+import { WatchHost }                from './components/WatchChip'
 
 type GameHook = ReturnType<typeof useGame>
 
@@ -137,19 +137,19 @@ export default function App() {
       <RoomCodeContext.Provider value={stripCode}>
         <AwayContext.Provider value={away}>
           <ListingContext.Provider value={listing}>
+            {/* someone is watching: a mark in the top strip, a menu row where there's no strip, the host's switch in a sheet */}
+            <WatchHost active={!!game.room && game.room.phase !== 'lobby' && (game.isSoloMode || !!game.room.players?.[game.myPlayerId])}
+              watchers={game.watchers} off={game.watchOff} isHost={game.isSoloMode || (game.room && hostOf(game.room)?.id) === game.myPlayerId}
+              onSet={on => { game.setRoomWatch(on).catch(() => {}) }}>
             <ErrorBoundary>
               {/* each game's screens are separate chunks; the fallback shows only while one downloads */}
               <Suspense fallback={<Screen contentStyle={{ alignItems: 'center', justifyContent: 'center' }}><div role="status" style={{ ...T.lead, color: C.smoke }}>Loading…</div></Screen>}>
                 <AppRoutes game={game} executing={executing} watchCode={game.roomCode ? '' : watchCode} onWatch={watch} />
               </Suspense>
             </ErrorBoundary>
+            </WatchHost>
           </ListingContext.Provider>
           <HostAwayBar game={game} />
-          {/* someone is watching (and, for the host, the switch that turns watching off): over any started game */}
-          {game.room && game.room.phase !== 'lobby' && (game.isSoloMode || !!game.room.players?.[game.myPlayerId]) && (
-            <WatchChip watchers={game.watchers} off={game.watchOff} isHost={game.isSoloMode || hostOf(game.room)?.id === game.myPlayerId}
-              onSet={on => { game.setRoomWatch(on).catch(() => {}) }} />
-          )}
           <ConnectionBar notice={conn} />
           {recap && <RecapBanner id={recap.id} message={recap.message} detail={recap.detail} onDone={clearRecap} />}
           <UpdateNotice />
