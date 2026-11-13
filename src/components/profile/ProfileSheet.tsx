@@ -13,6 +13,8 @@ import { everyoneSummary, recentGames, resultWord, shortDate, summarizeByGame } 
 import type { EveryoneSummary } from '../../utils/records/profileStats'
 import type { GameRecordV1 } from '../../utils/records/types'
 import { StatsView } from '../botc/Stats'
+import { Leaderboards } from './Leaderboards'
+import type { BoardsDemo } from './Leaderboards'
 
 const gameName = (key: string) => getGame(key)?.shortName ?? key
 const VARIANT: Record<string, string> = { troubleBrewing: 'Trouble Brewing', badMoonRising: 'Bad Moon Rising', prey: 'Prey' }
@@ -53,6 +55,7 @@ export interface ProfileDemo {
   records: Record<string, GameRecordV1> | 'loading' | 'error'
   developer?: boolean
   everyone?: Record<string, Record<string, GameRecordV1>> | 'error'
+  boards?: BoardsDemo
 }
 
 type Load<D> = { state: 'loading' } | { state: 'error' } | { state: 'ok'; data: D }
@@ -107,8 +110,24 @@ function NameEditor({ demo }: { demo?: ProfileDemo }) {
   )
 }
 
+/** Developer only: how many results the server has counted for the boards, from `verified` (admins read it). */
+function useCounted(demo?: ProfileDemo) {
+  const [counted, setCounted] = useState<{ results: number; players: number } | null>(null)
+  useEffect(() => {
+    if (demo) return
+    let live = true
+    get(ref(db, 'verified')).then(snap => {
+      const all = (snap.val() ?? {}) as Record<string, Record<string, unknown>>
+      if (live) setCounted({ results: Object.values(all).reduce((n, rows) => n + Object.keys(rows).length, 0), players: Object.keys(all).length })
+    }).catch(() => {})
+    return () => { live = false }
+  }, [demo])
+  return counted
+}
+
 function Everyone({ demo }: { demo?: ProfileDemo }) {
   const [s, setS] = useState<Load<EveryoneSummary>>({ state: 'loading' })
+  const counted = useCounted(demo)
   useEffect(() => {
     if (demo) { setS(demo.everyone === 'error' || !demo.everyone ? { state: 'error' } : { state: 'ok', data: everyoneSummary(demo.everyone) }); return }
     let live = true
@@ -120,7 +139,7 @@ function Everyone({ demo }: { demo?: ProfileDemo }) {
   const d = s.data
   return (
     <div>
-      <p style={{ ...T.small, color: C.smoke, margin: '0 0 8px' }}>{d.games} {d.games === 1 ? 'game' : 'games'} from {d.players} {d.players === 1 ? 'phone' : 'phones'}.</p>
+      <p style={{ ...T.small, color: C.smoke, margin: '0 0 8px' }}>{d.games} {d.games === 1 ? 'game' : 'games'} from {d.players} {d.players === 1 ? 'phone' : 'phones'}.{counted ? ` ${counted.results} counted toward the boards, for ${counted.players} ${counted.players === 1 ? 'player' : 'players'}.` : ''}</p>
       {d.perGame.map(g => (
         <div key={g.game} style={line}>
           <span style={{ ...T.body, color: C.chalk, flex: 1 }}>{gameName(g.game)}</span>
@@ -136,7 +155,7 @@ function Everyone({ demo }: { demo?: ProfileDemo }) {
 export function ProfileSheet({ onClose, demo }: { onClose: () => void; demo?: ProfileDemo }) {
   const { mine, retry } = useMine(demo)
   const dev = useIsDeveloper(demo)
-  const [more, setMore] = useState<'clocktower' | 'everyone' | null>(null)
+  const [more, setMore] = useState<'clocktower' | 'boards' | 'everyone' | null>(demo?.boards ? 'boards' : null)
 
   const records = mine.state === 'ok' ? mine.data : null
   const lines = summarizeByGame(records)
@@ -180,6 +199,8 @@ export function ProfileSheet({ onClose, demo }: { onClose: () => void; demo?: Pr
 
       <Heading>More</Heading>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+        <SecondaryButton label={more === 'boards' ? 'Hide leaderboards' : 'Leaderboards'} onClick={() => setMore(more === 'boards' ? null : 'boards')} />
+        {more === 'boards' && <Leaderboards records={records} demo={demo?.boards} />}
         {total > 0 && <SecondaryButton label={more === 'clocktower' ? 'Hide Clocktower in depth' : 'Clocktower in depth'} onClick={() => setMore(more === 'clocktower' ? null : 'clocktower')} />}
         {total > 0 && more === 'clocktower' && <StatsView />}
         {dev && <SecondaryButton label={more === 'everyone' ? 'Hide everyone’s games' : 'Everyone’s games (developer)'} onClick={() => setMore(more === 'everyone' ? null : 'everyone')} />}

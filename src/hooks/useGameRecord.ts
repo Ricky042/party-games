@@ -7,6 +7,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { currentUid } from '../firebase'
 import { loadMyHistory, saveRecord } from '../utils/historyStore'
+import { reportResult } from '../utils/boardStore'
 import { getGame } from '../design/games'
 import { recapText, summarizeByGame } from '../utils/records/profileStats'
 import { roomRecord } from '../utils/records/fromRoom'
@@ -36,6 +37,7 @@ export function useGameRecord(game: Pick<GameHook, 'room' | 'myPlayerId' | 'isSo
     savedRef.current = recId
     const { id, rec } = made
     saveRecord(uid, id, rec)
+      .then(() => { void reportResult(rec.room) }) // the server counts it toward the leaderboards
       .then(() => loadMyHistory(uid))
       .then(all => {
         if (!all[id]) return // the save was refused or hasn't landed: say nothing rather than claim it

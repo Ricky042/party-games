@@ -10,6 +10,8 @@ import { C, T } from '../design/tokens'
 import { ErrorState } from '../design/components'
 import { ProfileSheet } from '../components/profile/ProfileSheet'
 import type { ProfileDemo } from '../components/profile/ProfileSheet'
+import type { BoardsDemo } from '../components/profile/Leaderboards'
+import type { BoardEntry } from '../utils/board/rank'
 import { ConnectionBar, RecapBanner } from '../components/StatusBars'
 import { recapText, summarizeByGame } from '../utils/records/profileStats'
 import type { GameRecordV1 } from '../utils/records/types'
@@ -63,6 +65,18 @@ const rec = (game: GameRecordV1['game'], result: GameRecordV1['result'], daysAgo
   v: 1, game, at: Date.now() - daysAgo * DAY, room: 'LAB234', n, me: 'a', result,
   players: { a: { name: 'You', won: result === 'win' }, b: { name: 'Priya', won: result === 'loss' } }, ...extra,
 })
+const entry = (uid: string, name: string, rating: number, g: number, w: number): BoardEntry => ({ uid, name, rating, g, w, d: 0, l: g - w, streak: 0, best: 2, last: 1_763_000_000_000 })
+const BOARDS: BoardsDemo = {
+  me: 'me',
+  records: { a: { v: 1, game: 'botc', at: 1, room: 'ABCDEF', n: 3, me: 'p1', result: 'win', players: { p1: { name: 'You', won: true, uid: 'me' }, p2: { name: 'Mara', won: false, uid: 'u2' }, p3: { name: 'Teo', won: false, uid: 'u3' } } } },
+  boards: {
+    botc: [
+      entry('u9', 'Stranger Danger With A Long', 1184, 41, 27), entry('u2', 'Mara', 1127, 18, 11), entry('me', 'You', 1061, 12, 7),
+      entry('u3', 'Teo', 1033, 7, 4), entry('u7', 'Priya', 996, 5, 2), entry('u8', 'Newcomer', 1020, 3, 2),
+    ],
+  },
+}
+
 const MINE: Record<string, GameRecordV1> = {
   a1: rec('botc', 'win', 1, 9, { variant: 'troubleBrewing', side: 'good', role: 'chef' }),
   a2: rec('botc', 'loss', 4, 7, { variant: 'badMoonRising' }),
@@ -127,6 +141,7 @@ export default function AppLab() {
         {b('New player (empty)', { k: 'sheet', demo: { records: {} } })}
         {b('Loading', { k: 'sheet', demo: { records: 'loading' } })}
         {b('Couldn’t load', { k: 'sheet', demo: { records: 'error' } })}
+        {b('Leaderboards', { k: 'sheet', demo: { records: MINE, boards: BOARDS } })}
         {b('Developer (everyone)', { k: 'sheet', demo: { records: MINE, developer: true, everyone: EVERYONE } })}
       </Section>
 

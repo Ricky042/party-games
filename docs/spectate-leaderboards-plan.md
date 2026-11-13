@@ -1,4 +1,4 @@
-# Spectating and leaderboards (plan, 2026-11-13; spectating built through step 5, leaderboards steps 1 to 4 built)
+# Spectating and leaderboards (plan, 2026-11-13; spectating built through step 5, leaderboards built end to end, untested live)
 
 Planned by a Fable Plan agent at the user's request. Spectating steps 1 to 5 are built (see "Built so far"); step 6 and the leaderboards are not. Both fit the free plan; leaderboards need one user step (a service account key in Vercel), spectating only a rules deploy.
 
@@ -57,3 +57,5 @@ Risks: a cleared-storage uid orphans an entry (account linking, Phase 3, fixes i
 ## Built so far (leaderboards)
 
 Steps 1 and 2 (2026-11-13, decision 330): `src/utils/board/{elo,tally,rank}.ts` with `board.test.ts`, and `utils/records/stampResults.ts` feeding the host's `rec` stamp (`game`, `variant?`, `res`, `rk?`, `sd?`; see `RecResults` in `adapters.ts`). Steps 3 and 4 (decision 331): rules for `verified`, `boards`, `banned` (**the user must run `firebase deploy --only database`**), and `api/_lib/{google,board}.js` + `api/board.js`, which needs `FIREBASE_SERVICE_ACCOUNT` in Vercel (set by the user 2026-11-13; not yet tried against the live database). Not built: step 5 (`boardStore.ts` and the report call beside `saveRecord`), 6 (Leaderboards view, the You-sheet note that results are public by name) and 7 (developer section).
+
+Steps 5 to 7 (decision 332): `utils/boardStore.ts`, the report call in `useGameRecord`, `components/profile/Leaderboards.tsx` in the You sheet, the developer count, and an app lab scenario "Leaderboards". Rules deployed and `FIREBASE_SERVICE_ACCOUNT` set by the user 2026-11-13; the first real game through `api/board` has not been seen yet.
