@@ -243,7 +243,13 @@ export function promptWaitsForPlay(log: { kind: string; by?: string }[], me: str
   return log[log.length - 1]?.kind !== 'turn' && log.slice(-4).some(e => e.kind === 'play' && e.by === me)
 }
 
+/** A line that can't be read (an id it doesn't know) is left blank: one bad entry stays in the room's log, so throwing
+ *  here broke the screen on every reload (#347). */
 export function logLine(st: DcState, e: DcState['log'][number]): string {
+  try { return logLineOf(st, e) } catch (err) { console.error('DC log line', e, err); return '' }
+}
+
+function logLineOf(st: DcState, e: DcState['log'][number]): string {
   const who = st.players[e.by]?.name ?? ''
   const card = e.card ? dcCard(baseId(e.card)).name : ''
   switch (e.kind) {
@@ -288,7 +294,8 @@ export function logLine(st: DcState, e: DcState['log'][number]): string {
     case 'replay': return `${who} played ${card} from their discard pile.`
     case 'salvage': return `${who} salvaged ${card}: ${e.count ?? 0} scrapped.`
     case 'cycle': return `${who} cycled ${card}.`
-    case 'take': return e.from === 'crypt' ? `${who} Resurrected ${card} from ${e.to ? anyName(e.to) + '’s' : 'their'} Crypt.` : `${who} took ${card} from their discard pile.`
+    // `to` is the foe the card came from (a player id, never a card: #347)
+    case 'take': return `${who} ${e.from === 'crypt' ? 'Resurrected' : 'took'} ${card} from ${e.to && e.to !== e.by ? (st.players[e.to]?.name ?? 'a foe') + '’s' : 'their'} ${e.from === 'crypt' ? 'Crypt' : 'discard pile'}.`
     case 'flashback': return `${card} was destroyed (Flashback).`
     case 'rebirth': return `${card} was destroyed: ${e.to ? anyName(e.to) : 'its back'} reborn into ${who}'s ${wolShown ? 'discard pile' : 'hand'}.`
     case 'offering': return `${who} offered ${e.to ? anyName(e.to) : 'a card'} to ${card}.`

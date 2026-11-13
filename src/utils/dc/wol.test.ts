@@ -5,6 +5,7 @@ import {
   ownedCards, playCard, priceOf, scoresOf, setDcBaseOptions, setDcOptions, startDc, waitingOn, wolCycle,
 } from '../dcLogic'
 import { dcCard, heroesIn } from '../../data/dcCards'
+import { logLine, logTurns } from '../../components/dc/view'
 import { WL_BACKS, WL_COMMANDERS, WL_HEROES, WL_MAIN_DECK, WL_SUPER_VILLAINS } from '../../data/dcWolCards'
 
 function lobby(n: number, o: { wol?: boolean; bn?: boolean; draft?: boolean } = { wol: true }): DcState {
@@ -243,6 +244,10 @@ describe('War of Light: the keywords', () => {
     expect(power(st)).toBe(1)
     expect(st.players.p0.hand).toEqual(['wlRazer#1'])
     expect(normalizeDc(JSON.parse(JSON.stringify(st))).turn!.wlBorrowed).toEqual(['wlFearGas#1|p1', 'wlRazer#1|p1'])
+    // #347: the log names the foe (its `to` is a player id, not a card); reading it used to throw and break the screen
+    const takes = st.log.filter(e => e.kind === 'take')
+    expect(takes.map(e => logLine(st, e))).toEqual(['Ann Resurrected Fear Gas from Ben’s Crypt.', 'Ann Resurrected Razer from Ben’s Crypt.'].map(l => l.replace('Fear Gas', dcCard('wlFearGas').name).replace('Razer', dcCard('wlRazer').name)))
+    expect(() => logTurns(st, 'p1')).not.toThrow()
     st = endTurn(st, 'p0')!
     expect(st.players.p1.crypt).toEqual(expect.arrayContaining(['wlFearGas#1', 'wlRazer#1', 'wlQward#1']))
     expect(ownedCards(st.players.p0)).not.toContain('wlFearGas#1')

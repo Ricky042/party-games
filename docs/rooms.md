@@ -1,6 +1,6 @@
 # Rooms: seats, rejoining, joining late, closing (every game)
 
-Decisions: #60, #84, #98, #100–102, #113, #122, #328.
+Decisions: #60, #84, #98, #100–102, #113, #122, #328, #347.
 
 Shared by all seven games; the pure parts are in `src/utils/roomSeats.ts` (tested in `roomSeats.test.ts`), the rest in `useGame.ts` (decision #98).
 
@@ -76,6 +76,7 @@ Spyfall, Two Rooms, Harmonies and 7 Wonders Duel (`create…SoloGame` in `useGam
 - **Room codes:** always `generateUniqueRoomCode()` when creating a room, never `generateRoomCode()` directly (#60).
 - **Android Back** is swallowed while in a room (`useBackGuard` in `App.tsx`, #84); leaving is always explicit.
 - **The app updates itself while open** (`src/appUpdate.tsx`, #100, #101, #317): on launch a loading screen with a progress bar covers the app while it checks (max 4s) and downloads a new build; then it checks when it comes to the front, when back online, and every 5 minutes, shows "Your game is out of date", reloads, then confirms the new build in a toast with one line on what came in (`__BUILD_NOTE__`, `vite.config.ts`: the commit's first line, or a merged PR's title, cut at 60 characters). Safe mid-game because seats are remembered.
+- **A screen that crashes** shows "Something broke" (`ErrorBoundary`, reported to `errors/`) with Reload, which drops the service worker and its caches first (`freshReload` in `utils/freshReload.ts`) so the newest build loads, and "Back to Home", which forgets the tab's room (the seat stays remembered, so Home still offers Rejoin). A lazy chunk that fails to load (`vite:preloadError`) does one fresh reload, at most once a minute (#347).
 
 ### Watching: real boards, and watching from a lobby (decision 335)
 

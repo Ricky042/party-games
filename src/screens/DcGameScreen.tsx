@@ -410,6 +410,8 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
   // follow, so a reload carries on from wherever the room is. The bots' code loads only when a room has one. If a bot
   // ever has nothing legal it is passed like an away player, so a room never stands still.
   const botTick = useRef(0)
+  // the bots' code failed to load (offline, or a deploy under an old build): try again shortly, never a thrown promise
+  const [botRetry, setBotRetry] = useState(0)
   useEffect(() => {
     if (!gs || !dcAmHost || busy || gs.phase !== 'playing' || !gs.seatOrder.some(id => gs.players[id]?.bot)) return
     const asked = waitingOn(gs).some(id => gs.players[id]?.bot)
@@ -417,7 +419,12 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
     if (!asked && !turnBot) return
     let off = false
     const t = setTimeout(async () => {
-      const { botStep, botToAct } = await import('../utils/dc/bots/drive')
+      let drive: typeof import('../utils/dc/bots/drive')
+      try { drive = await import('../utils/dc/bots/drive') } catch {
+        if (!off) setTimeout(() => setBotRetry(n => n + 1), 3000)
+        return
+      }
+      const { botStep, botToAct } = drive
       if (off) return
       void save(s => {
         const who = botToAct(s)
@@ -432,7 +439,7 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
     return () => { off = true; clearTimeout(t) }
     // save reads the latest state through gsRef
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [gs, dcAmHost, busy])
+  }, [gs, dcAmHost, busy, botRetry])
 
   // Vote kick: the host's phone answers a kicked player's prompts and passes their turns, as an away player's
   useEffect(() => {

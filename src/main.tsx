@@ -9,6 +9,7 @@ import { applySimulation } from './design/simulate'
 import { LaunchScreen } from './appUpdate'
 import { ensureSignedIn } from './firebase'
 import { installErrorReporting } from './utils/errorReport'
+import { installPreloadRecovery } from './utils/freshReload'
 
 // ?safe=top,bottom: pretend the phone has a notch and a home indicator this tall, in px. The phone-size preview's
 // frames use it (a browser only reports them on a real iPhone); every safe-area read in the app falls back from
@@ -25,6 +26,7 @@ if (!window.location.hash.startsWith('#/devices')) applySimulation()
 
 trackAppHeight()
 installErrorReporting()
+installPreloadRecovery()
 
 // Dev-only design-system gallery at /#/design (never in production builds).
 const DesignPreview = import.meta.env.DEV ? lazy(() => import('./design/DesignPreview')) : null
