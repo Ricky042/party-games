@@ -104,8 +104,11 @@ games and answers pending questions for away players after 4 s.
 
 `WingspanLobbyScreen`, `WingspanGameScreen` (with `WingspanTable`), `WingspanEndScreen`; parts in
 `src/components/wingspan/` (`theme.ts`, `marks.tsx`, `PokeCard.tsx`, `ui.tsx`, `TableParts.tsx`, `Sheets.tsx`). The look
-is "Field Pokédex" (decision 343): dark teal glass, red shell, VT323 and Chakra Petch, ball seats, own item marks. In
-this game a slim seat strip (`WsSoloBar`) replaces the floating Solo chip (decision 346).
+is one handheld theme, the classic menu screen (decisions 343, 346, 350): cream dialog boxes, Pixelify Sans and Silkscreen,
+a ▶ cursor, HP-bar meters, ball seats, own item marks. Card art is the PokéAPI pixel sprite (pixelated, whole-number
+scale), falling back to official artwork, then a monogram. The other eight looks (Pokédex, Notebook, Holo, Neon, Woodblock,
+Meadow, Comic, Swiss), the look picker and the gallery were removed; they are in git history at commit df28fb5. A slim seat
+strip (`WsSoloBar`) replaces the floating Solo chip.
 
 ## Labs
 

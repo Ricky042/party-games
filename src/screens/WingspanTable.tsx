@@ -1,7 +1,6 @@
 // The Wingspan Pocket local table at /#/wingspan-table: the real lobby, game and end screens on three seats, driven by
 // local state (no Firebase). Pass-the-phone: the seat follows whoever has to act; the floating chip switches by hand.
 //   /#/wingspan-table            the lobby      /#/wingspan-table/play   dealt, simple game
-//   Add ?look=notebook|menu|holo|pokedex to the hash to pick a look (the floating button at the right edge switches live); /#/wingspan-looks compares them.
 //   /#/wingspan-table/adv        dealt, advanced (goals, pick two starting Pokémon)      /#/wingspan-table/end   a finished game
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { useGame } from '../hooks/useGame'
@@ -9,8 +8,6 @@ import type { WingspanState } from '../types/wingspan'
 import { GameThemeProvider } from '../design/theme'
 import { getGame } from '../design/games'
 import { WsSoloBar, SOLO_BAR } from '../components/wingspan/ui'
-import { LookBar } from '../components/wingspan/LookBar'
-import { isPreview, useWsLook } from '../components/wingspan/looks'
 import { ALL_CARD_IDS } from '../utils/wingspan/cards'
 import {
   anyoneStarting, buildInitialWingspanState, buildWingspanPlayer, setWingspanGoals, shuffled, startWingspan,
@@ -62,7 +59,6 @@ export default function WingspanTable() {
   const stRef = useRef(st)
   stRef.current = st
   const [me, setMe] = useState('sam')
-  const look = useWsLook()
 
   // the seat follows whoever has to act
   const actor = st.phase !== 'playing' ? null
@@ -86,11 +82,11 @@ export default function WingspanTable() {
 
   return (
     <GameThemeProvider flavor={getGame('wingspan') ?? null}>
-      <div key={look.id} style={{ '--pg-solo-top': `${SOLO_BAR}px` } as React.CSSProperties}>
+      <div style={{ '--pg-solo-top': `${SOLO_BAR}px` } as React.CSSProperties}>
       {st.phase === 'lobby' ? <WingspanLobbyScreen game={game} />
         : st.phase === 'ended' ? <WingspanEndScreen key={me} game={game} />
           : <WingspanGameScreen key={me} game={game} />}
-      <WsSoloBar trailing={isPreview() ? undefined : <LookBar />} players={SEATS} activeId={me} onSelect={setMe} onExit={() => { const l = lobby(); stRef.current = l; setSt(l) }} />
+      <WsSoloBar players={SEATS} activeId={me} onSelect={setMe} onExit={() => { const l = lobby(); stRef.current = l; setSt(l) }} />
       </div>
     </GameThemeProvider>
   )

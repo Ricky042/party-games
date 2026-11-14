@@ -4,13 +4,10 @@ import { useState } from 'react'
 import { WINGSPAN_BIRDS } from '../data/wingspanCards'
 import { PokeCard } from '../components/wingspan/PokeCard'
 import { WS, WS_FONT } from '../components/wingspan/theme'
-import { LookBar } from '../components/wingspan/LookBar'
-import { useWsLook } from '../components/wingspan/looks'
 
 const SAMPLE = ['baldEagle', 'barnSwallow', 'commonOstrich', 'beeHummingbird', 'blackKite', 'blueJay', 'snowyAlbatross', 'northIslandBrownKiwi']
 
 export default function WingspanLab() {
-  const look = useWsLook()
   const [art, setArt] = useState(true)
   const [pick, setPick] = useState('baldEagle')
   const chip = (on: boolean) => ({
@@ -18,10 +15,9 @@ export default function WingspanLab() {
     background: on ? WS.glow : WS.glassRaised, color: on ? WS.onGlow : WS.ink, border: `1px solid ${on ? WS.glow : WS.glassLine}`,
   } as const)
   return (
-    <div key={look.id} style={{ minHeight: '100vh', background: WS.glass, color: WS.ink, fontFamily: WS_FONT.ui, padding: '16px 16px 48px', boxSizing: 'border-box' }}>
+    <div style={{ minHeight: '100vh', background: WS.glass, color: WS.ink, fontFamily: WS_FONT.ui, padding: '16px 16px 48px', boxSizing: 'border-box' }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 8, background: 'repeating-linear-gradient(135deg, #1D1A17 0 6px, #2C2824 6px 12px)', margin: '-16px -16px 10px', padding: '0 8px 0 16px', minHeight: 44 }}>
-        <div style={{ flex: 1, minWidth: 0, fontFamily: "'Chakra Petch', system-ui, sans-serif", fontSize: 12, fontWeight: 700, color: '#F1ECE0', letterSpacing: '.06em' }}>{look.name.toUpperCase()} · CARD LAB</div>
-        <LookBar />
+        <div style={{ flex: 1, minWidth: 0, fontFamily: "'Chakra Petch', system-ui, sans-serif", fontSize: 12, fontWeight: 700, color: '#F1ECE0', letterSpacing: '.06em' }}>MENU SCREEN · CARD LAB</div>
       </div>
       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', margin: '10px 0 16px' }}>
         <button style={chip(art)} onClick={() => setArt(true)}>Art on</button>

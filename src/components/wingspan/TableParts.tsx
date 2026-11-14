@@ -103,9 +103,9 @@ export function TallGrass({ st, colW, big, hotFace, hotDeck, anyHot, onFace, onD
   hotFace?: (slot: number) => boolean; hotDeck?: (d: number) => boolean; anyHot?: boolean
   onFace?: (slot: number) => void; onDeck?: (d: number) => void; extra?: ReactNode
 }) {
+  // small phones: the item deck gets its own strip beside the Pokémon (never over its art), at least 44 wide
+  const hitW = big ? Math.max(44, colW - (big ? colW : 44)) : 44
   const pw = big ? colW : 44
-  // small phones: the item deck gets its own strip beside the Pokémon (never over its art), at least 40 wide
-  const hitW = big ? Math.max(44, colW - pw) : Math.max(40, colW - pw - 3)
   const iw = hitW - 4
   return (
     <div>
@@ -120,7 +120,7 @@ export function TallGrass({ st, colW, big, hotFace, hotDeck, anyHot, onFace, onD
           const deckLabel = top ? `Deck ${i + 1}: top item ${foodsOf(top).map(f => WS_FOOD[f].name).join(' or ')}, ${left} cards` : 'Empty deck'
           const faceEl = face
             ? <Hit label={`Tall Grass: ${pokemonName(face)}`} onClick={onFace ? () => onFace(i) : undefined}>
-                <PokeCard id={face} width={pw} selected={hotFace?.(i)} dim={!!anyHot && !hotFace?.(i)} />
+                <PokeCard id={face} width={pw} nameBelow={!big} selected={hotFace?.(i)} dim={!!anyHot && !hotFace?.(i)} />
               </Hit>
             : <div aria-label="Gap in the Tall Grass" style={{ width: pw, height: Math.round(pw * 1.42), borderRadius: R(6), border: `${bw(1)}px dashed ${WS.glassLine}` }} />
           return (

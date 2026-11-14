@@ -121,7 +121,7 @@ export function WingspanGameScreen({ game }: { game: GameHook }) {
   const g = vh < 700 ? 5 : 8
   // the middle grows with the phone: a tall phone stacks the Tall Grass items under larger Pokémon and gets bigger Bag cards
   const big = vh >= 780
-  const grassH = big ? grassW * 1.42 + 44 + 34 : 92
+  const grassH = big ? grassW * 1.42 + 44 + 34 : 96
   const fixedH = 58 + 34 + 150 + g * 7 + (colW * 1.42 + 32) + grassH + (st.settings.goals ? 42 : 0) + 28
   // the Bag takes whatever room is left: its box is measured, so the cards grow until the dock
   const bagW = clamp(Math.floor(((bagH || vh - fixedH - 64) - 44) / 1.42), 56, 210)

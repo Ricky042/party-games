@@ -2,9 +2,9 @@
 // power) or the item side (one item, or two it pays as either). Three sizes share one layout:
 // mini (a row of seven fits 375 px), row (the Party and the Tall Grass) and full (read in a sheet).
 // Each size band has its own unit, so text and marks keep a legible floor instead of shrinking to specks.
-// A card must read with no picture: if the art is off or fails to load, a type-tinted monogram stands in.
-// The card's frame follows the active look (looks.ts): the Pokédex's glass card, a polaroid with washi tape,
-// a boxed summary page, or a holo card with a gold bevel and a rarity star row.
+// The picture is the PokéAPI pixel front sprite, drawn pixelated at a whole-number scale; if it is missing, the
+// official artwork stands in, and if that fails (or the art is off) a type-tinted monogram does.
+// The frame is the handheld menu's boxed summary page (looks.ts).
 import { useState } from 'react'
 import type { CSSProperties } from 'react'
 import { WINGSPAN_BIRDS } from '../../data/wingspanCards'
@@ -12,7 +12,7 @@ import type { WingspanBird } from '../../data/wingspanCards'
 import { WINGSPAN_POKEMON, typeGroup } from '../../data/wingspanPokemon'
 import { EggMark, FoodMark } from './marks'
 import { Meter } from './ui'
-import { WS, WS_FONT, WS_TYPE, dz, pokemonArtUrl } from './theme'
+import { WS, WS_FONT, WS_TYPE, dz, pokemonArtUrl, pokemonSpriteUrl } from './theme'
 import { getLook } from './looks'
 
 export type PokeCardSize = 'mini' | 'row' | 'full'
@@ -39,11 +39,11 @@ function roughPower(power: string): string {
     .replace(/\[(\w+)\]/g, (_, w) => words[w] ?? w)
 }
 
-/** A steady tilt for a card, from its id: -1.5 to +1.5 degrees. */
-function tiltOf(id: string): number {
-  let h = 0
-  for (let i = 0; i < id.length; i++) h = (h * 31 + id.charCodeAt(i)) >>> 0
-  return ((h % 301) - 150) / 100
+/** A sprite is 96 px native: draw it at 96 x n when there is room, else at 48, else as small as it must be. */
+function spriteSide(avail: number): number {
+  if (avail >= 96) return Math.floor(avail / 96) * 96
+  if (avail >= 48) return 48
+  return Math.max(16, Math.floor(avail / 8) * 8)
 }
 
 interface Props {
@@ -61,14 +61,17 @@ interface Props {
   selected?: boolean
   dim?: boolean
   style?: CSSProperties
+  /** a compact mini card in a tight row (the Tall Grass on a small phone): no cost column over the picture, and the name sits under the card at 9px on one line */
+  nameBelow?: boolean
 }
 
-export function PokeCard({ id, size = 'row', width, side = 'pokemon', art = true, eggs, xp, powerText, selected, dim, style }: Props) {
+export function PokeCard({ id, size = 'row', width, side = 'pokemon', art = true, eggs, xp, powerText, selected, dim, style, nameBelow }: Props) {
   const L = getLook()
   const K = L.card
   const b = BY_ID[id]
   const p = WINGSPAN_POKEMON[id]
-  const [failed, setFailed] = useState(false)
+  const [miss, setMiss] = useState<{ id: string; n: number }>({ id, n: 0 })
+  const stage = miss.id === id ? miss.n : 0   // 0 pixel sprite, 1 official artwork, 2 monogram
   if (!b || !p) return null
   const w = width ?? POKE_CARD_WIDTH[size]
   const h = Math.round(w * 1.42)
@@ -76,28 +79,25 @@ export function PokeCard({ id, size = 'row', width, side = 'pokemon', art = true
   const mini = w < 62
   const em = full ? w / 20 : mini ? w / 6 : w / 9.5
   const main = WS_TYPE[p.types[0]] ?? WS.glowDim
-  const showArt = art && !failed
+  const showArt = art && stage < 2
   const brown = b.color === 'brown'
   const icon = em * (full ? 1.6 : 1.3)
   const hair = Math.max(1, em * 0.14)
-  const tilt = K.tilt && !full ? tiltOf(id) : 0
   const frame: CSSProperties = {
     position: 'relative', width: w, height: h, flex: 'none', boxSizing: 'border-box', overflow: 'hidden',
     fontFamily: WS_FONT.ui, fontSize: em, color: WS.ink, lineHeight: 1.1,
     ...K.frame(em, hair, !!selected, full, main),
-    ...(K.boxed ? { display: 'flex', flexDirection: 'column' } : null),
-    opacity: dim ? 0.45 : 1, ...(tilt ? { transform: `rotate(${tilt}deg)` } : null),
-    ...(K.bob && selected ? { animation: 'wsBob 2.6s ease-in-out infinite' } : null), ...style,
+    display: 'flex', flexDirection: 'column',
+    opacity: dim ? 0.45 : 1, ...style,
   }
-  const deco = K.deco?.(em, w, full, main)
 
   if (side === 'item') {
     const foods = b.foodSide
     const S = L.s
-    const edgeW = K.boxed ? Math.max(hair * 2, em * 0.35) : hair
+    const edgeW = Math.max(hair * 2, em * 0.35)
     return (
       <div style={{ ...frame, background: S.itemBg, border: `${edgeW}px solid ${selected ? WS.glow : S.itemEdge}` }} aria-label={`${foods.join(' or ')} item card`}>
-        <div style={{ position: 'absolute', inset: em * 0.7, border: `${Math.max(1, em * 0.12)}px ${K.kind === 'polaroid' ? 'dashed' : 'solid'} ${S.itemInk}66`, borderRadius: em * 0.6 }} />
+        <div style={{ position: 'absolute', inset: em * 0.7, border: `${Math.max(1, em * 0.12)}px solid ${S.itemInk}66`, borderRadius: em * 0.6 }} />
         <div style={{ position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: em * 0.6 }}>
           {foods.map((f, i) => (
             <div key={f} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: em * 0.6 }}>
@@ -113,27 +113,28 @@ export function PokeCard({ id, size = 'row', width, side = 'pokemon', art = true
   const cost = costIcons(b.cost)
   const power = powerText ?? roughPower(b.power)
   const pad = em * (full ? 0.7 : 0.55)
-  const edge = K.boxed ? pad + em * 0.5 : pad
-  const headName = K.nameFont === 'head'
-  // the name gets the plate's full width: it shrinks (down to 7px on a mini) before it ever gets an ellipsis
-  const plateW = w - 2 * (K.boxed ? pad + em * 0.3 : pad)
-  const wantName = (full ? em * 1.7 : Math.max(9, mini ? em * 1.15 : em * 1.2)) * (headName ? K.nameScale : 1)
-  const nameSize = full ? wantName : Math.max(7, Math.min(wantName, plateW / (p.name.length * (K.nameCw + 0.04))))
-  const dots = mini || (K.boxed && !full && w < 76)
+  const edge = pad + em * 0.5
+  // the name gets the plate's full width: it shrinks to 9px (never smaller), then wraps on two lines (long names break at the end)
+  const plateW = w - 2 * (pad + em * 0.3)
+  const wantName = full ? em * 1.7 : Math.max(9, mini ? em * 1.15 : em * 1.2)
+  const fitName = plateW / (p.name.length * (K.nameCw + 0.04))
+  const nameSize = full ? wantName : Math.max(9, Math.min(wantName, fitName))
+  const wrapName = !full && fitName < 9
+  const dots = mini || (!full && w < 76)
   const chipText = (t: string) => (full ? t.toUpperCase() : t.slice(0, 3).toUpperCase())
-  const badge = em * (full ? 2.4 : 2)
-  const showStars = K.stars && b.points > 0 && !mini && (full || w >= 76)
-  const nStars = Math.min(5, b.points)   // 1 star a point up to 5; 6 and 7 points: five, and a gold ring on the 7
-  const gold = K.stars && b.points >= 7
+  const badge = nameBelow ? 12 : em * (full ? 2.4 : 2)
 
+  const winH = h - 2 * pad - (full ? em * 6 : em * (dots ? 5 : 6.2))
+  // compact: the 96 px sprite has about a third padding, so it is drawn larger than the window and cropped by it
+  const winW = w - 2 * (pad + em * 0.5)
+  const spx = nameBelow ? Math.round(winW * 1.45) : spriteSide(Math.min(w - 2 * (pad + em * 0.5), winH))
   const img = showArt
-    ? <img src={pokemonArtUrl(p.dex)} alt="" loading="lazy" draggable={false} onError={() => setFailed(true)}
-        style={K.boxed
-          ? { position: 'absolute', left: '50%', transform: 'translateX(-50%)', bottom: '3%', height: '94%', width: 'auto', maxWidth: '98%', objectFit: 'contain', filter: 'drop-shadow(0 2px 3px #0009)' }
-          : { position: 'absolute', left: '50%', transform: 'translateX(-50%)', top: full ? '3%' : '9%', height: full ? '61%' : '64%', width: 'auto', maxWidth: '96%', objectFit: 'contain', filter: 'drop-shadow(0 2px 3px #0009)' }} />
-    : <div style={K.boxed
-        ? { position: 'absolute', inset: 0, display: 'grid', placeItems: 'center', fontFamily: WS_FONT.dot, fontSize: dz(w * (full ? 0.36 : 0.5)), lineHeight: 1, color: main }
-        : { position: 'absolute', left: 0, right: 0, top: full ? '10%' : '16%', textAlign: 'center', fontFamily: WS_FONT.dot, fontSize: dz(w * (full ? 0.36 : 0.5)), lineHeight: 1, color: main }}>{p.name.slice(0, 1)}</div>
+    ? <img key={stage} src={stage === 0 ? pokemonSpriteUrl(p.dex) : pokemonArtUrl(p.dex)} alt="" loading="lazy" draggable={false}
+        onError={() => setMiss({ id, n: stage + 1 })}
+        style={stage === 0
+          ? { position: 'absolute', left: '50%', ...(nameBelow ? { top: '50%', transform: 'translate(-50%, -46%)' } : { bottom: '4%', transform: 'translateX(-50%)' }), width: spx, height: spx, maxWidth: 'none', imageRendering: 'pixelated', objectFit: 'contain' }
+          : { position: 'absolute', left: '50%', transform: 'translateX(-50%)', bottom: '3%', height: '94%', width: 'auto', maxWidth: '98%', objectFit: 'contain', filter: 'drop-shadow(0 2px 3px #0009)' }} />
+    : <div style={{ position: 'absolute', inset: 0, display: 'grid', placeItems: 'center', fontFamily: WS_FONT.dot, fontSize: dz(w * (full ? 0.36 : 0.5)), lineHeight: 1, color: main }}>{p.name.slice(0, 1)}</div>
 
   const costBox = (
     <div style={{ position: 'absolute', left: edge, top: edge, display: 'flex', flexDirection: 'column', gap: em * 0.25, padding: em * 0.25, borderRadius: em * 0.5, background: K.costBg }}>
@@ -141,14 +142,13 @@ export function PokeCard({ id, size = 'row', width, side = 'pokemon', art = true
     </div>
   )
   const badgeBox = (
-    <div style={{ position: 'absolute', right: edge, top: edge, minWidth: badge, height: badge, display: 'grid', placeItems: 'center', fontFamily: WS_FONT.dot, lineHeight: 1, ...(K.boxed ? { boxSizing: 'border-box' } : null), ...K.badge(em, hair, full), ...(gold ? { boxShadow: `0 0 0 ${Math.max(1.5, em * 0.2)}px #FFF3B0, 0 0 ${em}px #FFD76A` } : null), fontSize: dz(K.badge(em, hair, full).fontSize as number) }} aria-label={`${b.points} points`}>{b.points}</div>
+    <div style={{ position: 'absolute', right: edge, ...(nameBelow ? { bottom: 21 } : { top: edge }), minWidth: badge, height: badge, display: 'grid', placeItems: 'center', fontFamily: WS_FONT.dot, lineHeight: 1, boxSizing: 'border-box', ...K.badge(em, hair, full), fontSize: nameBelow ? 9 : dz(K.badge(em, hair, full).fontSize as number) }} aria-label={`${b.points} points`}>{b.points}</div>
   )
 
   const info = (
     <>
       {full && <div style={{ fontFamily: WS_FONT.dot, fontSize: dz(em * 1.25), color: WS.glow, letterSpacing: '.06em' }}>No.{String(p.dex).padStart(4, '0')}</div>}
-      <div style={{ fontFamily: headName ? WS_FONT.head : undefined, fontWeight: headName && K.kind === 'holo' ? 400 : 700, letterSpacing: K.nameTrack, fontSize: nameSize, lineHeight: headName ? 1 : 1.1, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', textShadow: K.nameShadow }}>{p.name}</div>
-      {showStars && <div aria-hidden style={{ fontSize: Math.max(9, em * 1.1), lineHeight: 1, color: WS.glow, letterSpacing: '.12em' }}>{'★'.repeat(nStars)}<span style={{ opacity: 0.35 }}>{'★'.repeat(5 - nStars)}</span></div>}
+      {!nameBelow && <div style={{ fontWeight: 700, letterSpacing: wrapName ? '0' : K.nameTrack, fontSize: nameSize, lineHeight: 1.05, ...(wrapName ? { whiteSpace: 'normal', overflowWrap: 'anywhere', hyphens: 'auto', maxHeight: '2.15em', overflow: 'hidden' } : { whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }) }}>{p.name}</div>}
       <div style={{ display: 'flex', gap: em * 0.3, alignItems: 'center', flexWrap: dots ? 'nowrap' : 'wrap', rowGap: em * 0.2 }}>
         {p.types.map(t => (
           dots
@@ -188,36 +188,20 @@ export function PokeCard({ id, size = 'row', width, side = 'pokemon', art = true
     </div>
   )
 
-  if (K.boxed) {
-    return (
-      <div style={frame} aria-label={`${p.name}, ${b.points} points`}>
-        {/* the picture window */}
-        <div style={{ position: 'relative', flex: '1 1 0', minHeight: 0, overflow: 'hidden', ...K.window(em, hair, main, full) }}>
-          {img}
-          {K.sheen && <div aria-hidden style={{ position: 'absolute', inset: 0, pointerEvents: 'none', background: 'linear-gradient(115deg, transparent 30%, rgba(255,255,255,.34) 45%, rgba(255,255,255,.07) 55%, transparent 68%)' }} />}
-        </div>
-        {/* the name plate: under the window */}
-        <div style={{ flex: 'none', display: 'flex', flexDirection: 'column', gap: em * 0.25, ...K.plate(em, hair, pad, full) }}>{info}</div>
-        {K.tape && w >= 76 && <div aria-hidden style={{ position: 'absolute', top: em * 0.1, left: '50%', width: w * 0.3, height: em * 1.5, transform: 'translateX(-50%) rotate(-3deg)', background: `repeating-linear-gradient(90deg, rgba(255,255,255,.35) 0 3px, transparent 3px 6px), ${main}b3`, boxShadow: '0 1px 2px rgba(60,40,10,.3)', pointerEvents: 'none', zIndex: 2 }} />}
-        {deco && deco.layers.map((l, i) => <div key={i} aria-hidden style={{ position: 'absolute', pointerEvents: 'none', ...l }} />)}
-        {deco?.stamp && <div aria-hidden style={{ position: 'absolute', pointerEvents: 'none', whiteSpace: 'nowrap', ...deco.stamp.style }}>{deco.stamp.text}</div>}
-        {K.bob && selected && <style>{'@keyframes wsBob{0%,100%{translate:0 0}50%{translate:0 -3px}}@media (prefers-reduced-motion:reduce){[style*="wsBob"]{animation:none!important}}'}</style>}
-        {costBox}{badgeBox}{extras}
-      </div>
-    )
-  }
-
-  return (
+  const card = (
     <div style={frame} aria-label={`${p.name}, ${b.points} points`}>
-      {/* the art well: a tint of the first type behind the Pokémon, which fills most of the card */}
-      <div style={{ position: 'absolute', left: 0, right: 0, top: 0, height: full ? '66%' : '72%', background: `radial-gradient(ellipse at 50% 62%, ${main}88 0%, ${main}33 55%, transparent 82%)` }} />
-      {img}
-      {costBox}
-      {badgeBox}
-      {/* nameplate, over the foot of the art */}
-      <div style={{ position: 'absolute', left: 0, right: 0, bottom: 0, padding: `${em * 1.6}px ${pad}px ${pad}px`, background: 'linear-gradient(180deg, transparent, #0A161CF2 38%)', display: 'flex', flexDirection: 'column', gap: em * 0.3 }}>{info}</div>
-      {/* what sits on it now: eggs and trained cards */}
-      {extras}
+      {/* the picture window */}
+      <div style={{ position: 'relative', flex: '1 1 0', minHeight: 0, overflow: 'hidden', ...K.window(em, hair, main, full) }}>{img}</div>
+      {/* the name plate: under the window */}
+      <div style={{ flex: 'none', display: 'flex', flexDirection: 'column', gap: em * 0.25, ...K.plate(em, hair, pad, full) }}>{info}</div>
+      {!nameBelow && costBox}{badgeBox}{extras}
+    </div>
+  )
+  if (!nameBelow) return card
+  return (
+    <div style={{ width: w, flex: 'none', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 1 }}>
+      {card}
+      <div aria-hidden style={{ width: w, fontFamily: WS_FONT.ui, fontWeight: 700, fontSize: 9, lineHeight: '10px', height: 10, letterSpacing: '-0.04em', textAlign: 'center', color: WS.ink, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{p.name}</div>
     </div>
   )
 }

@@ -1,6 +1,5 @@
-// Wingspan Pocket's own screen furniture, drawn in the active look (looks.ts): the Field Pokédex shell by default
-// (dark glass, scanlines, red-shell buttons and tags, ball seat tokens, a glass bottom sheet), or the Notebook,
-// Menu or Holo look. Nothing here says anything by colour alone: every state also has a word or a shape.
+// Wingspan Pocket's own screen furniture, drawn in the handheld menu look (looks.ts). Nothing here says anything by
+// colour alone: every state also has a word or a shape.
 import { useEffect, useState } from 'react'
 import type { CSSProperties, ReactNode } from 'react'
 import { viewH, viewW } from '../../design/simulate'
@@ -306,7 +305,7 @@ export function WsSoloBar({ players, activeId, onSelect, onExit, trailing }: { t
       <span style={{ fontSize: 10, color: '#cfc7bd', marginRight: 2 }}>SOLO TEST</span>
       {players.map(p => (
         <button key={p.id} type="button" onClick={() => onSelect(p.id)} aria-pressed={p.id === activeId}
-          style={{ appearance: 'none', height: 44, padding: '0 9px', borderRadius: 8, fontSize: 12, fontWeight: 700, cursor: 'pointer', border: 'none', background: p.id === activeId ? '#F1ECE0' : 'transparent', color: p.id === activeId ? '#1d1512' : '#F1ECE0' }}>{p.name}</button>
+          style={{ appearance: 'none', height: 44, minWidth: 48, padding: '0 9px', borderRadius: 8, fontSize: 12, fontWeight: 700, cursor: 'pointer', border: 'none', background: p.id === activeId ? '#F1ECE0' : 'transparent', color: p.id === activeId ? '#1d1512' : '#F1ECE0' }}>{p.name}</button>
       ))}
       <div style={{ flex: 1 }} />
       {trailing}
