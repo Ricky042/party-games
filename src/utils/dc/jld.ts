@@ -229,13 +229,17 @@ function gained(st: DcState, pid: string, inst: string, from?: string) {
 
 /** Move one of pid's own cards to another of their piles (no gaining: they own it already). */
 export function moveOwn(st: DcState, pid: string, inst: string, dest: 'hand' | 'top' | 'bottom' | 'discard'): boolean {
-  if (!pull(st, inst)) return false
+  const src = pull(st, inst)
+  if (!src) return false
   const p = P(st, pid)
   if (dest === 'hand') p.hand.push(inst)
   else if (dest === 'top') p.deck.unshift(inst)
   else if (dest === 'bottom') p.deck.push(inst)
   else p.discard.push(inst)
   if (dest === 'top') log(st, 'topdeck', pid, inst)
+  // said, so the player it happened to hears of it (Doctor Mist, Zatanna Zatara, Polymorph: the news had no line)
+  else if (dest === 'bottom') log(st, 'bottom', pid, inst, undefined, { from: src.from })
+  else if (dest === 'hand') log(st, 'take', pid, inst, undefined, { from: src.from })
   return true
 }
 

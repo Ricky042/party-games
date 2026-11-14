@@ -297,7 +297,10 @@ function logLineOf(st: DcState, e: DcState['log'][number]): string {
     case 'salvage': return `${who} salvaged ${card}: ${e.count ?? 0} scrapped.`
     case 'cycle': return `${who} cycled ${card}.`
     // `to` is the foe the card came from (a player id, never a card: #347)
-    case 'take': return `${who} ${e.from === 'crypt' ? 'Resurrected' : 'took'} ${card} from ${e.to && e.to !== e.by ? (st.players[e.to]?.name ?? 'a foe') + '’s' : 'their'} ${e.from === 'crypt' ? 'Crypt' : 'discard pile'}.`
+    case 'take': return `${who} ${e.from === 'crypt' ? 'Resurrected' : 'took'} ${card} from ${e.to && e.to !== e.by ? (st.players[e.to]?.name ?? 'a foe') + '’s' : 'their'} ${e.from === 'crypt' ? 'Crypt' : e.from === 'scorePile' ? 'score pile' : 'discard pile'}.`
+    // a card out of a hand is private: the log doesn't name it
+    case 'bottom': return e.to === 'mainDeck' ? `${who} put ${card} from their score pile on the bottom of the main deck.` : `${who} put ${e.from === 'hand' ? 'a card from their hand' : card} on the bottom of their deck.`
+    case 'shuffleIn': return `${who} shuffled ${card} from their discard pile into their deck.`
     case 'flashback': return `${card} was destroyed (Flashback).`
     case 'rebirth': return `${card} was destroyed: ${e.to ? anyName(e.to) : 'its back'} reborn into ${who}'s ${wolShown ? 'discard pile' : 'hand'}.`
     case 'offering': return `${who} offered ${e.to ? anyName(e.to) : 'a card'} to ${card}.`
@@ -370,7 +373,7 @@ export function logTurns(st: DcState, me = ''): LogTurn[] {
     if (e.kind === 'attack') continue
     if (e.kind === 'play' && e.by === cur.pid && e.card) source = `${st.players[e.by]?.name ?? ''}’s ${anyName(e.card)}`
     // a swap's card is private: its row shows no card
-    cur.rows.push({ n: e.n, line: logRowLine(st, e), ...(e.by ? { by: e.by } : {}), ...(e.card && e.kind !== 'swap' ? { card: e.card } : {}), ...logNews(st, e, cur.pid ?? '', source, me) })
+    cur.rows.push({ n: e.n, line: logRowLine(st, e), ...(e.by ? { by: e.by } : {}), ...(e.card && e.kind !== 'swap' && !(e.kind === 'bottom' && e.from === 'hand' && e.by !== me) ? { card: e.card } : {}), ...logNews(st, e, cur.pid ?? '', source, me) })
   }
   // the turn on: NOW, and the Power made so far
   const last = turns[turns.length - 1]
@@ -395,11 +398,16 @@ export interface HappenedItem {
   fx?: NewsFx
   /** what the card that did it was meant to do (the Attack's text), for the header */
   meant?: string
+  /** the Attack's entry in the log, for news that stands for the whole Attack (a card only shown): once per Attack */
+  atkN?: number
 }
 
 /** The kinds of news: each has its own headline and look (newsHead). `hit` is the general one (several things at once). */
 export type NewsFx = 'hit' | 'dredge' | 'resurrect' | 'retrieve' | 'cycle' | 'surveil' | 'madness' | 'discard' | 'topdiscard' | 'destroy'
   | 'ko' | 'weakness' | 'gain' | 'gift' | 'taken' | 'swap' | 'pass' | 'topdeck' | 'tuck' | 'seal' | 'control' | 'freeze' | 'surge' | 'tax'
+  /** a card to the bottom of your deck; a Sealed card lost to the main deck; cards shuffled into your deck; an Attack
+   *  that only turned a card of yours over (`shown`: off your deck; `revealed`: out of your hand) */
+  | 'bottom' | 'unseal' | 'shuffleIn' | 'shown' | 'revealed'
 
 export interface NewsHead { title: string; fx: NewsFx; a: string; b: string; own: boolean }
 const HEADS: Record<NewsFx, [string, string, string]> = {
@@ -427,6 +435,11 @@ const HEADS: Record<NewsFx, [string, string, string]> = {
   freeze: ['HERO FROZEN!', '#2a5f8a', '#336f9e'],
   surge: ['TO THE LINE-UP!', '#3a2e24', '#4a3b2e'],
   tax: ['COMMANDER COSTS MORE!', '#6b5320', '#7d6226'],
+  bottom: ['UNDER YOUR DECK!', '#3a2e24', '#4a3b2e'],
+  unseal: ['SEALED CARD LOST!', '#3d2a63', '#4b3378'],
+  shuffleIn: ['SHUFFLED IN!', '#3a2e24', '#4a3b2e'],
+  shown: ['CARD SHOWN!', '#1f4a73', '#2b5d8f'],
+  revealed: ['YOU REVEALED!', '#1f4a73', '#2b5d8f'],
 }
 /** Your own cards' doing, not an Attack's: nothing here reads 'you were hit'. */
 const OWN_FX: ReadonlySet<NewsFx> = new Set(['dredge', 'resurrect', 'retrieve', 'cycle', 'surveil'])
@@ -502,7 +515,7 @@ function happenedTag(e: DcState['log'][number], me: string): ResultTag {
     // War of Light W5b: a commander isn't destroyed, it's knocked out (back beside you, calling it costs 2 more)
     case 'destroy': return e.card && wlCommander(baseId(e.card)) ? ['◀ KNOCKED OUT', 'loss'] : ['✕ DESTROYED', 'loss']
     case 'gain': return e.from === 'weakness' ? ['▼ WEAKNESS', 'loss'] : ['▲ GAINED', 'gain']
-    case 'take': return e.by !== me ? ['✕ TAKEN', 'loss'] : e.source ? ['▲ DREDGED', 'gain'] : e.from === 'crypt' ? ['▲ RESURRECTED', 'gain'] : ['▲ TO HAND', 'gain']
+    case 'take': return e.by !== me ? ['✕ TAKEN', 'loss'] : isDredge(e) ? ['▲ DREDGED', 'gain'] : e.from === 'crypt' ? ['▲ RESURRECTED', 'gain'] : ['▲ TO HAND', 'gain']
     case 'buy': return ['✕ TAKEN', 'loss']
     case 'cycle': return ['↻ CYCLED', 'n']
     case 'surveil': return ['■ SURVEILLED', 'n']
@@ -516,9 +529,13 @@ function happenedTag(e: DcState['log'][number], me: string): ResultTag {
     case 'freeze': return ['❄ FROZEN', 'n']
     case 'surge': return ['▶ TO THE LINE-UP', 'n']
     case 'hit': return ['▲ COSTS 2 MORE', 'loss']
+    case 'bottom': return e.to === 'mainDeck' ? ['✕ LOST', 'loss'] : ['■ UNDER DECK', 'n']
+    case 'shuffleIn': return ['↻ SHUFFLED IN', 'n']
     default: return ['■ CHANGED', 'n']
   }
 }
+
+const PILE_WORD: Record<string, string> = { hand: 'hand', discard: 'discard pile', scorePile: 'score pile', deck: 'deck', played: 'cards in play', locations: 'cards in play' }
 
 /** What was done to `me` in this entry, in words; null when it's nothing of theirs. */
 function happenedLine(st: DcState, e: DcState['log'][number], me: string): string | null {
@@ -530,7 +547,10 @@ function happenedLine(st: DcState, e: DcState['log'][number], me: string): strin
       case 'topdeck': return `${card} went on top of your deck.`
       case 'seal': return `${card} went into your score pile.`
       case 'destroy': return e.source ? `${card}, from the top of your deck, was destroyed to pay for Dredge.` : `${card} was destroyed.`
-      case 'take': return e.source ? `You dredged ${card} back into your hand.` : e.from === 'crypt' ? `You Resurrected ${card} from your Crypt.` : `${card} came back into your hand from your discard pile.`
+      case 'take': return isDredge(e) ? `You dredged ${card} back into your hand.` : e.from === 'crypt' ? `You Resurrected ${card} from ${e.to && e.to !== me ? (st.players[e.to]?.name ?? 'a foe') + '’s' : 'your'} Crypt.` : `${card} came back into your hand from your ${e.from === 'scorePile' ? 'score pile' : 'discard pile'}.`
+      // moves that were said nowhere (the user, 2026-11-14): Doctor Mist, Zatanna Zatara, Lord Satanus, Doctor Destiny
+      case 'bottom': return e.to === 'mainDeck' ? `${card} left your score pile for the bottom of the main deck.` : `${card} went from your ${PILE_WORD[e.from ?? ''] ?? 'cards'} to the bottom of your deck.`
+      case 'shuffleIn': return `${card} was shuffled from your discard pile into your deck.`
       case 'cycle': return `You Cycled ${card}.`
       case 'surveil': return `You surveilled: ${e.count ?? 0} into the discard pile.`
       case 'gain': return e.to ? `${st.players[e.to]?.name ?? ''} gave you ${card}.` : e.from === 'weakness' ? 'You gained a Weakness.' : `You gained ${card}.`
@@ -565,13 +585,17 @@ function happenedLine(st: DcState, e: DcState['log'][number], me: string): strin
 
 /** What was done to `me` since log entry `from`: only what someone else's card did. Your own turn is left out (you did it),
  *  and so are cards you picked yourself (`picks`). Each says whose card did it. */
+/** A take that was a Dredge (a card's own effect that pays with deck cards). The Unburied also logs a source, but it is a plain
+ *  discard-for-hand trade, so it reads as a card back in your hand. */
+function isDredge(e: DcState['log'][number]): boolean { return !!e.source && baseId(e.source) !== 'bnUnburied' }
+
 /** Which kind of news an entry done to `me` is (its headline and look). */
 function fxOf(e: DcState['log'][number], me: string): NewsFx {
   if (e.by === me) {
     switch (e.kind) {
       case 'discard': return e.from === 'deck' ? 'topdiscard' : 'discard'
       case 'destroy': return e.source ? 'dredge' : e.card && wlCommander(baseId(e.card)) ? 'ko' : 'destroy'
-      case 'take': return e.source ? 'dredge' : e.from === 'crypt' ? 'resurrect' : 'retrieve'
+      case 'take': return isDredge(e) ? 'dredge' : e.from === 'crypt' ? 'resurrect' : 'retrieve'
       case 'gain': return e.to ? 'gift' : e.from === 'weakness' ? 'weakness' : 'gain'
       case 'cycle': return 'cycle'
       case 'surveil': return 'surveil'
@@ -583,6 +607,8 @@ function fxOf(e: DcState['log'][number], me: string): NewsFx {
       case 'pass': return 'pass'
       case 'surge': return 'surge'
       case 'hit': return 'tax'
+      case 'bottom': return e.to === 'mainDeck' ? 'unseal' : 'bottom'
+      case 'shuffleIn': return 'shuffleIn'
       default: return 'hit'
     }
   }
@@ -598,7 +624,63 @@ function fxOf(e: DcState['log'][number], me: string): NewsFx {
   }
 }
 
-export function happenedTo(st: DcState, me: string, from: number, picks: ReadonlySet<string>): HappenedItem[] {
+/** Where a card that isn't yours comes from (the Line-Up, a stack): destroying or Sealing it there is no news of your cards. */
+const NOT_YOURS: ReadonlySet<string> = new Set(['lineUp', 'mainDeck', 'kick', 'superVillain', 'weakness', 'destroyed', 'transformZone'])
+
+/** On your own turn: is this entry one of your cards moving in a way worth a banner? Not the plain ones (a play, a buy,
+ *  a gain, a draw, the clean-up: they have their own motion), and not a card that wasn't yours. */
+function ownNews(e: DcState['log'][number], me: string): boolean {
+  if (e.by !== me) return false
+  if (e.victim && e.victim !== me) return false
+  if (e.kind === 'gain') return e.from === 'weakness'
+  if (e.from && NOT_YOURS.has(e.from)) return false
+  return e.kind !== 'hit' && e.kind !== 'swap' && e.kind !== 'pass'
+}
+
+/** What your own cards did with your cards on your own turn since log entry `from` (a Resurrect, a card back from
+ *  your discard pile, Madness, a Dredge, a card onto or under your deck…): small news, for the banner (ownBanners). */
+/** Only what the motion layer says nothing about gets a pill: a discard, Madness, a Resurrect, a destroy, a Seal, a card on
+ *  top of or tucked under your hero, to the Line-Up, a Weakness have a beat of their own, and a Surveil its own screen. */
+const PILL_FX: ReadonlySet<NewsFx> = new Set(['dredge', 'retrieve', 'cycle', 'bottom', 'unseal', 'shuffleIn', 'tax', 'gift'])
+
+export function ownTurnNews(st: DcState, me: string, from: number): HappenedItem[] {
+  const items = happenedTo(st, me, from, new Set(), true)
+  // Madness is said by itself, not also as the discard that set it off
+  const mad = new Set(items.filter(x => x.fx === 'madness').map(x => x.card))
+  return items.filter(x => x.fx && PILL_FX.has(x.fx) && !((x.fx === 'discard' || x.fx === 'topdiscard') && mad.has(x.card)))
+}
+
+/** The small banner for your own turn's news: one for each run of the same kind of thing. */
+export interface OwnBanner { key: string; n: number; fx: NewsFx; title: string; a: string; b: string; card?: string; name: string; line: string }
+/** Your own doing reads as yours: nothing was forced. */
+const OWN_TITLE: Partial<Record<NewsFx, string>> = { discard: 'YOU DISCARDED!', destroy: 'YOU DESTROYED!', seal: 'YOU SEALED!' }
+
+export function ownBanners(items: HappenedItem[]): OwnBanner[] {
+  const groups: { fx: NewsFx; items: HappenedItem[] }[] = []
+  for (const x of items) {
+    const fx = x.fx ?? 'hit'
+    const last = groups[groups.length - 1]
+    if (last && last.fx === fx) last.items.push(x)
+    else groups.push({ fx, items: [x] })
+  }
+  return groups.map(({ fx, items: xs }) => {
+    // a Dredge is the card that came back; what it destroyed off your deck is its cost
+    const back = fx === 'dredge' ? xs.filter(x => x.tag?.[0] === '▲ DREDGED') : []
+    const first = back[0] ?? xs[0]
+    const named = (back.length ? back : xs).filter(x => x.card)
+    const names = [...new Set(named.map(x => dcCard(baseId(x.card!)).name))]
+    const cost = back.length ? xs.length - back.length : 0
+    const line = back.length ? andList(back.map(x => x.line.replace(/\.$/, ''))) + (cost ? `; ${cost} card${cost > 1 ? 's' : ''} off your deck destroyed to pay for it.` : '.')
+      : xs.length <= 2 ? xs.map(x => x.line).join(' ') : `${first.line} And ${xs.length - 1} more.`
+    const [title, a, b] = HEADS[fx]
+    return {
+      key: 'own:' + first.n, n: first.n, fx, title: OWN_TITLE[fx] ?? title, a, b, line,
+      name: names.length > 2 ? `${named.length} cards` : andList(names), ...(first.card ? { card: first.card } : {}),
+    }
+  })
+}
+
+export function happenedTo(st: DcState, me: string, from: number, picks: ReadonlySet<string>, ownTurn = false): HappenedItem[] {
   const out: HappenedItem[] = []
   let turnPid = ''
   let between = false
@@ -606,23 +688,31 @@ export function happenedTo(st: DcState, me: string, from: number, picks: Readonl
   let by = ''
   let srcCard = ''
   let fa = false
+  let defended = false
   for (const e of liveLog(st.log)) {
-    if (e.kind === 'turn') { turnPid = e.by; between = false; source = ''; by = ''; srcCard = ''; fa = false; continue }
+    if (e.kind === 'turn') { turnPid = e.by; between = false; source = ''; by = ''; srcCard = ''; fa = false; defended = false; continue }
+    if (e.kind === 'defend' && e.by === me) defended = true
+    else if (e.kind === 'attack' || e.kind === 'play' || (e.kind === 'reveal' && !e.by)) defended = false
     if (e.kind === 'cleanup' || (e.kind === 'reveal' && !e.by)) between = true
     if (e.kind === 'reveal' && !e.by && e.card) { source = `${dcCard(baseId(e.card)).name} appeared`; by = ''; srcCard = e.card; fa = true }
     else if ((e.kind === 'play' || e.kind === 'attack') && e.card && e.by) { source = `${st.players[e.by]?.name ?? ''}’s ${dcCard(baseId(e.card)).name}`; by = e.by; srcCard = e.card; fa = false }
-    if (e.n <= from || (turnPid === me && !between)) continue
+    if (e.n <= from || (turnPid === me && !between) !== ownTurn) continue
+    if (ownTurn && !ownNews(e, me)) continue
     // ... except Brainiac's swap: you picked the cards you put in, and what came of them is the news (#277); and a Dredge
     // you chose is still said (its deck cards are the cost), as it's the one thing you did that nobody else sees
     // (a discard a foe's card forced on you is still news: you chose which, they made you)
-    const forced = e.kind === 'discard' && e.from !== 'deck' && e.by === me && turnPid !== me
+    // ... and so is a card a foe's card made you put under your deck, shuffle in or take back (Doctor Mist, Zatanna
+    // Zatara, Doctor Destiny, Polymorph: the user, 2026-11-14), on your own turn too once it's over (a First Appearance)
+    const forced = e.by === me && !(defended && (e.kind === 'bottom' || e.kind === 'take')) && (turnPid !== me || between) && (e.kind === 'bottom' || e.kind === 'shuffleIn' || (e.kind === 'take' && !e.source))
+    // a Defense's own take-back or bottom-of-deck move (Sword of Night, Raeppasid) is yours, not the Attack's doing
+    if (defended && e.by === me && (e.kind === 'bottom' || e.kind === 'take') && !e.source) continue
     if (e.card && picks.has(e.card) && e.kind !== 'swap' && !forced && !(e.kind === 'take' && e.source)) continue
     let line = happenedLine(st, e, me)
     // an effect of your own card names it, never the last card played (Dredge came out as a foe's Attack)
     const own = e.by === me && !!e.source && (e.kind === 'take' || e.kind === 'destroy')
     const fx = fxOf(e, me)
     const mad = fx === 'madness' && !!e.card
-    const eSource = own ? `Your ${dcCard(baseId(e.source!)).name}` : mad ? `${dcCard(baseId(e.card!)).name} · Madness` : source
+    const eSource = own ? `Your ${dcCard(baseId(e.source!)).name}` : mad ? `${dcCard(baseId(e.card!)).name} · Madness` : ownTurn && srcCard ? `Your ${dcCard(baseId(srcCard)).name}` : source
     const eSrcCard = own ? e.source! : mad ? e.card! : srcCard
     const eBy = own ? me : mad ? '' : by
     const meant = own ? '' : mad ? '' : eSrcCard ? meantOf(eSrcCard, fa) : ''
@@ -630,7 +720,7 @@ export function happenedTo(st: DcState, me: string, from: number, picks: Readonl
     // W5b: a knocked-out commander says its new price (it was cost - 2 before, it's cost now)
     const ko = e.kind === 'destroy' && e.by === me && e.card && wlCommander(baseId(e.card)) ? wolCallCost(st, me) : null
     if (ko !== null && e.card) line = `Your ${dcCard(baseId(e.card)).name} was knocked out. Calling it now costs ${ko} (${ko - KO_TAX} + ${KO_TAX}).`
-    if (line) out.push({ n: e.n, line, source: eSource, fx, tag: happenedTag(e, me), ...(e.card ? { card: e.card } : {}), ...(eBy ? { by: eBy } : {}), ...(eSrcCard ? { srcCard: eSrcCard } : {}), ...(meant ? { meant } : {}), ...(turnPid ? { turn: st.players[turnPid]?.name ?? '' } : {}) })
+    if (line) out.push({ n: e.n, line, source: eSource, fx, tag: happenedTag(e, me), ...(e.card ? { card: e.card } : {}), ...(eBy ? { by: eBy } : {}), ...(eSrcCard ? { srcCard: eSrcCard } : {}), ...(meant ? { meant } : {}), ...(turnPid && !between && !fa ? { turn: st.players[turnPid]?.name ?? '' } : {}) })
   }
   return out
 }
@@ -638,7 +728,37 @@ export function happenedTo(st: DcState, me: string, from: number, picks: Readonl
 /** What came of an attack that hit `me` (its `hit` entry, `n`): 'going' while it isn't over (someone is still choosing),
  *  'touched' if it did something to them (or they chose something for it), or, finished having done nothing to them,
  *  who it was from, for the panel to say it didn't affect them. */
-export function untouchedBy(st: DcState, me: string, n: number): { source: string; card: string; atkN: number; by?: string } | 'going' | 'touched' {
+export interface Untouched { source: string; card: string; atkN: number; by?: string
+  /** your cards it turned over for everyone, when that's all it did (`from` 'hand': out of your hand) */
+  shown?: { card: string; note?: string; from?: string }[] }
+
+/** The news for an Attack that only turned cards of yours over (untouchedBy's `shown`): its own headline, the Attack's
+ *  words, which card, and that nothing came of it. `nothing`: none of your cards moved (zonesSig); when one did with
+ *  nothing in the log to say how, the line stops at what was shown. `n` is the hit's entry in the log. */
+export function shownItem(st: DcState, me: string, what: Untouched, n: number, nothing = true): HappenedItem {
+  const shown = what.shown ?? []
+  const hand = shown.some(c => c.from === 'hand')
+  const atk = dcCard(baseId(what.card)).name
+  const name = (c: string) => dcCard(baseId(c)).name
+  const one = shown.length === 1 ? shown[0] : null
+  const said = (c: { note?: string }) => !!c.note && !/^revealed$/i.test(c.note)
+  const note = one && said(one) ? ` (${one.note})` : ''
+  const marked = shown.filter(said).length
+  const what1 = one
+    ? (hand ? `You showed ${name(one.card)} from your hand${note}.` : `${atk} turned over ${name(one.card)}, the top of your deck${note}.`)
+    : hand ? `You showed your hand: ${shown.length} cards${marked ? `, ${marked} of them counting` : ', none that it was looking for'}.`
+      : `${atk} turned over ${shown.length} of your cards: ${andList(shown.map(c => name(c.card)))}.`
+  const meant = meantOf(what.card, !what.by)
+  const card = (one ?? shown[0])?.card
+  return {
+    n, atkN: what.atkN, fx: hand ? 'revealed' : 'shown', tag: ['■ SHOWN', 'n'], source: what.source, srcCard: what.card,
+    line: what1 + (nothing ? (one && !hand ? ' Nothing else happened to your cards.' : ' Nothing came of it.') : ''),
+    ...(card ? { card } : {}), ...(what.by ? { by: what.by } : {}), ...(meant ? { meant } : {}),
+    ...(st.turn && st.turn.pid !== me ? { turn: st.players[st.turn.pid]?.name ?? '' } : {}),
+  }
+}
+
+export function untouchedBy(st: DcState, me: string, n: number): Untouched | 'going' | 'touched' {
   const live = liveLog(st.log)
   const i = live.findIndex(e => e.n === n)
   const hit = live[i]
@@ -651,11 +771,15 @@ export function untouchedBy(st: DcState, me: string, n: number): { source: strin
   if (going(st.pending) || going(st.bg?.pending)) return 'going'
   // what came of it, up to whatever comes next at the table (another attack, a card played, a buy, the turn's end)
   let done = false
+  const shown: NonNullable<Untouched['shown']> = []
+  const see = (e: DcState['log'][number]) => { if (e.card) shown.push({ card: e.card, ...(e.note ? { note: e.note } : {}), ...(e.from ? { from: e.from } : {}) }) }
   const after = live.slice(i + 1)
   let k = 0
   for (; k < after.length; k++) {
     const e = after[k]
     if (e.kind === 'attack' || e.kind === 'turn' || e.kind === 'cleanup' || e.kind === 'buy' || e.kind === 'defeat' || (e.kind === 'play' && e.by !== me) || (e.kind === 'hit' && e.by === me)) { done = true; break }
+    // a card of yours only turned over isn't one touched: it's kept, to be said as that (CARD SHOWN!, YOU REVEALED!)
+    if (e.kind === 'show' && e.by === me) { if (!e.source || baseId(e.source) === id) see(e); continue }
     if (e.by === me || e.to === me || e.victim === me) return 'touched'
     if (e.kind === 'freeze' && st.players[me]?.heroDown) return 'touched'
   }
@@ -663,13 +787,13 @@ export function untouchedBy(st: DcState, me: string, n: number): { source: strin
   // is logged after their next card: a card of yours it turned over for everyone (Possession) names the Attack itself
   for (const e of after.slice(k)) {
     if (e.kind === 'turn' || e.kind === 'cleanup' || (e.kind === 'hit' && e.by === me)) break
-    if (e.kind === 'show' && e.by === me && e.source && baseId(e.source) === id) return 'touched'
+    if (e.kind === 'show' && e.by === me && e.source && baseId(e.source) === id) see(e)
   }
   // nothing after it yet: finished only if nothing at all is waiting
   if (!done && (st.pending || st.bg?.pending || st.queue.length)) return 'going'
   const attack = [...live.slice(0, i)].reverse().find(e => e.kind === 'attack' && e.card && baseId(e.card) === id)
   const name = dcCard(id).name
-  return { card: id, atkN: attack?.n ?? n, ...(attack?.by ? { by: attack.by } : {}), source: attack?.by ? `${st.players[attack.by]?.name ?? ''}’s ${name}` : `${name} appeared` }
+  return { card: id, atkN: attack?.n ?? n, ...(attack?.by ? { by: attack.by } : {}), source: attack?.by ? `${st.players[attack.by]?.name ?? ''}’s ${name}` : `${name} appeared`, ...(shown.length ? { shown } : {}) }
 }
 
 export interface TurnRecapData {

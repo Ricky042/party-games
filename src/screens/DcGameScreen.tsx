@@ -18,7 +18,7 @@ import { KnockSheet } from '../components/dc/KnockSheet'
 import type { KnockFoe } from '../components/dc/KnockSheet'
 import type { AnswerRow } from '../components/dc/RoundA'
 import type { ResultTag } from '../components/dc/view'
-import { LogRows, LogSheet, NewsSheet, NotAScratch, ShownScreen, TurnRecap } from '../components/dc/NewsViews'
+import { LogRows, LogSheet, NewsSheet, NotAScratch, OwnNewsBanner, ShownScreen, TurnRecap } from '../components/dc/NewsViews'
 import type { ShownCard } from '../components/dc/NewsViews'
 import { AbilityChip, CharactersView, ScoreMedal, SealToast, SpellSheet, SpreadView, TransformView, WatchNight, ZoneSheet } from '../components/dc/JldViews'
 import type { SpreadPile } from '../components/dc/JldViews'
@@ -35,9 +35,9 @@ import { EmotePicker, TalkLayer } from '../components/dc/emotes/TalkLayer'
 import { ChatPane, TalkSetRow } from '../components/dc/emotes/ChatPane'
 import {
   actOf, askingCardOf, attackText, defenseLine, faceOf, happenedTo, heroName, heroText, logLine, logTurns, playerLabel, seatsOf, takeItLine,
-  promptWaitsForPlay, scratchItem, setWolView, turnRecap, untouchedBy, zonesSig,
+  ownBanners, ownTurnNews, promptWaitsForPlay, scratchItem, setWolView, shownItem, turnRecap, untouchedBy, zonesSig,
 } from '../components/dc/view'
-import type { HappenedItem, TurnRecapData } from '../components/dc/view'
+import type { HappenedItem, OwnBanner, TurnRecapData } from '../components/dc/view'
 import { BlackLanternView, CryptPickerView, DiscardSheet, HauntsSheet, PileRail, RisePayView, RoseBand, SurveilView } from '../components/dc/BnViews'
 import { CryptMark, HauntMark } from '../components/dc/bnMarks'
 import { CardFace } from '../components/dc/CardFace'
@@ -66,6 +66,9 @@ const PLAY_ALL_GAP = 300
 const NEWS_WAIT = 900
 /** ... and nothing shows less than this after a takeover (or the news arriving), so what the takeover held back starts first (ms). */
 const AFTER_TAKEOVER = 250
+/** The own-turn banner's gap after a takeover or full screen goes, and how old it may be when it finally shows (ms). */
+const BANNER_GAP = 600
+const BANNER_STALE_MS = 6000
 const PLAY_ALL_POLL = 60
 const lastN = (st: DcState, pred: (e: DcState['log'][number]) => boolean) => [...st.log].reverse().find(pred)?.n ?? 0
 
@@ -222,6 +225,8 @@ function TableNews({ gs, me, takeover, picks, blocks, motionLeft, hold }: { hold
   const lastTurn = useRef(lastN(gs, e => e.kind === 'turn'))
   const [items, setItems] = useState<HappenedItem[]>([])
   const [recap, setRecap] = useState<TurnRecapData | null>(null)
+  // your own turn's news: small banners along the top, one at a time (the user, 2026-11-14)
+  const [banners, setBanners] = useState<OwnBanner[]>([])
   const [clear, setClear] = useState(false)
   // attacks that hit you, kept until they've finished: one that did nothing to you says so
   // with how your cards stood before it: an attack that moved any of them (the top of your deck discarded, say) did
@@ -232,8 +237,12 @@ function TableNews({ gs, me, takeover, picks, blocks, motionLeft, hold }: { hold
   // what has been put up (or dismissed) already: nothing comes up twice. News by its log entry (`n:`), an Attack's
   // NOT A SCRATCH! by the Attack's own entry (`atk:`), however many ways it's found (a hit, a Defense, hitting twice).
   const shown = useRef(new Set<string>())
+  const bannerAt = useRef(new Map<string, number>())
   useEffect(() => {
     const fresh = happenedTo(gs, me, seen.current, picks.current)
+    const own = ownBanners(ownTurnNews(gs, me, seen.current)).filter(b => !shown.current.has(b.key))
+    for (const b of own) { shown.current.add(b.key); bannerAt.current.set(b.key, Date.now()) }
+    if (own.length) setBanners(x => [...x, ...own])
     for (const e of gs.log) if (e.n > seen.current && e.kind === 'hit' && e.by === me) hits.current.push({ n: e.n, base: prevSig.current })
     // a Defense of yours stopped an Attack: NOT A SCRATCH! (Round A 2), the Attack and the Defense
     // a Defense you've just played shows its NOT A SCRATCH! now; the log's own entry, later, is then skipped
@@ -254,13 +263,16 @@ function TableNews({ gs, me, takeover, picks, blocks, motionLeft, hold }: { hold
     hits.current = hits.current.filter(({ n, base }) => {
       if (!gs.log.some(e => e.n === n)) return false
       const what = untouchedBy(gs, me, n)
-      if (typeof what === 'object' && sigNow === base) fresh.push(scratchItem(gs, me, { attack: what.card, ...(what.by ? { by: what.by } : {}), atkN: what.atkN, n }))
+      // it only turned cards of yours over: that's its news (CARD SHOWN!, YOU REVEALED!), after the shown-cards screen
+      // everyone gets (TableShown holds this one back while it's up), and never NOT A SCRATCH! as well (the same key)
+      if (typeof what === 'object' && what.shown) fresh.push(shownItem(gs, me, what, n, sigNow === base))
+      else if (typeof what === 'object' && sigNow === base) fresh.push(scratchItem(gs, me, { attack: what.card, ...(what.by ? { by: what.by } : {}), atkN: what.atkN, n }))
       // kept while it's still going; let go once it's done, whatever it did
       return what === 'going'
     })
     // the same Attack's screen, or the same news, never twice: not while it's up, and not after it's been dismissed
     const add = fresh.filter(x => {
-      const key = x.scratch ? 'atk:' + (x.scratch.atkN ?? x.n) : 'n:' + x.n
+      const key = x.scratch ? 'atk:' + (x.scratch.atkN ?? x.n) : x.atkN !== undefined ? 'atk:' + x.atkN : 'n:' + x.n
       if (shown.current.has(key)) return false
       shown.current.add(key)
       return true
@@ -281,6 +293,28 @@ function TableNews({ gs, me, takeover, picks, blocks, motionLeft, hold }: { hold
   useEffect(() => whenClear(hasRecap, setClear, takeover, motionLeft, false), [hasRecap, takeover, motionLeft])
   // each new item waits again for the motion that brought it
   useEffect(() => { setPanelClear(false); return whenClear(hasItems, setPanelClear, takeover, motionLeft, true) }, [hasItems, items.length, takeover, motionLeft])
+  // a banner waits as the panel does: for the motion that brought it, and never over a choice or a takeover
+  const banner = banners[0]
+  const bannerKey = banner?.key ?? ''
+  const [bannerClear, setBannerClear] = useState(false)
+  // ... and it keeps checking while it's up: a takeover or choice opening under it hides it at once (dropped: it was seen start, and what opened is the news now) and one older than BANNER_STALE_MS by the time it can show is dropped
+  useEffect(() => {
+    setBannerClear(false)
+    if (!bannerKey) return
+    let t0 = Date.now(), on = false
+    const tick = () => {
+      if (takeover.current || document.querySelector('[data-dc-show], [data-dc-show-wait], [data-dc-news], [data-dc-reveal]')) { t0 = Date.now(); if (on) { on = false; setBannerClear(false); setBanners(x => x.filter(y => y.key !== bannerKey)) } return }
+      if (on) return
+      const t = Date.now() - t0
+      if (t >= BANNER_GAP && (motionLeft() <= 0 || t >= NEWS_WAIT)) {
+        if (Date.now() - (bannerAt.current.get(bannerKey) ?? Date.now()) > BANNER_STALE_MS) { setBanners(x => x.filter(y => y.key !== bannerKey)); return }
+        on = true; setBannerClear(true)
+      }
+    }
+    tick()
+    const iv = window.setInterval(tick, 80)
+    return () => clearInterval(iv)
+  }, [bannerKey, takeover, motionLeft])
   // what happened to you (final_A/dc-pass, Round A 1): the news sheet under the seats
   const mine = gs.players[me]
   // an Attack that didn't affect you comes first, on its own screen (Round A 2)
@@ -290,6 +324,8 @@ function TableNews({ gs, me, takeover, picks, blocks, motionLeft, hold }: { hold
   if (hasItems && sc) return panelClear ? <ScreenFx key="scratch"><NotAScratch item={sc} me={me} heroOf={pid => gs.players[pid]?.hero || undefined} onDone={() => setItems(x => x.filter(y => y !== sc))} /></ScreenFx> : null
   if (hasItems) return panelClear ? <ScreenFx key="news"><NewsSheet items={items} heroOf={pid => gs.players[pid]?.hero || undefined} onDone={() => setItems([])}
     counts={{ hand: mine?.hand.length ?? 0, deck: mine?.deck.length ?? 0, discard: mine?.discard.length ?? 0 }} /></ScreenFx> : null
+  // your own turn's banner: after any full screen, one at a time, over the table (it blocks nothing)
+  if (banner) return bannerClear ? <ScreenFx key={banner.key} enter={false} fade><OwnNewsBanner banner={banner} onDone={() => setBanners(x => x.filter(y => y.key !== banner.key))} /></ScreenFx> : null
   return recap && clear ? <ScreenFx key={'recap' + recap.pid + lastTurn.current} fade><TurnRecap recap={recap} hero={gs.players[recap.pid]?.hero || undefined} onDone={() => setRecap(null)} /></ScreenFx> : null
 }
 

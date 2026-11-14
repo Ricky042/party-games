@@ -37,7 +37,50 @@ export interface CommitChanges {
 
 export const COMMIT_CHANGES: CommitChanges[] = [
   {
-    decision: 356, date: '2026-11-14',
+    decision: 357, date: '2026-11-14',
+    subject: 'DC: a banner for your own turn’s effects, news for reveal-only Attacks and moves that had none, a blocked Joker no longer passes',
+    changes: [
+      {
+        title: 'A small pill on your own turn',
+        was: 'Taking a card back, resurrecting, Madness or Dredge on your own turn said nothing beyond the card moving.',
+        what: 'A small pill (32 px: gold dot, headline, card name) pops in just above the bottom bar for about 2.2 s (tap to close). One at a time, never over a choice or another screen. Only dredge, back in hand, cycle, under deck, unseal, shuffle in, tax and gift get one; Madness, Resurrect, discards and the like rely on the card motion.',
+        tries: [
+          { label: 'Robin takes a card back', lab: 'dc', entry: 'own-banner-retrieve', look: 'Play Robin: a BACK IN YOUR HAND! pill pops in above the bottom bar once the card moves; the top bar stays clear.' },
+          { label: 'Resurrect', lab: 'dc', entry: 'wl-crypt', look: 'Resurrect from the Crypt: no pill, the card’s motion says it.' },
+          { label: 'The Unburied', lab: 'dc', entry: 'bn-unburied', look: 'TAKE › on the discard pile: a BACK IN YOUR HAND! pill (not a Dredge).' },
+          { label: 'Madness', lab: 'dc', entry: 'wl-mill-madness', look: 'The MADNESS! slam is all there is: no pill.' },
+          { label: 'Dredge', lab: 'dc', entry: 'wl-dredge', look: 'Answer the Dredge: a small YOU DREDGED! pill.' },
+        ],
+      },
+      {
+        title: 'An Attack that only showed your cards',
+        was: 'If an Attack only turned over your card or looked at your hand, you got neither NOT A SCRATCH! nor news.',
+        what: 'CARD SHOWN! (a deck card) or YOU REVEALED! (from your hand), tagged ■ SHOWN, once per Attack.',
+        tries: [
+          { label: 'Hand shown only', lab: 'dc', entry: 'revealed-hand-only', look: 'TAKE IT: YOU REVEALED! after the shown hand.' },
+          { label: 'Deck card shown only', lab: 'jld', entry: 'jld-shown-only', look: 'CARD SHOWN! after the shown top card.' },
+        ],
+      },
+      {
+        title: 'Moves with no line now have one',
+        was: 'Doctor Mist, Lord Satanus, Doctor Destiny and others moved your cards and said nothing.',
+        what: 'UNDER YOUR DECK!, SEALED CARD LOST! and SHUFFLED IN!, with tags ■ UNDER DECK, ✕ LOST, ↻ SHUFFLED IN.',
+        tries: [
+          { label: 'Under your deck', lab: 'jld', entry: 'jld-under-deck', look: 'The news says your card went under your deck.' },
+          { label: 'Sealed card lost', lab: 'jld', entry: 'jld-sealed-lost', look: 'Lord Satanus: SEALED CARD LOST!.' },
+          { label: 'Shuffled in', lab: 'jld', entry: 'jld-shuffled-in', look: 'Doctor Destiny: SHUFFLED IN!.' },
+        ],
+      },
+      {
+        title: 'A blocked Joker passes nothing',
+        was: 'A player who blocked The Joker’s First Appearance still passed a card.',
+        what: 'They neither pass nor receive; the card goes to the first hit player on their left.',
+        tries: [{ label: 'You block it', lab: 'dc', entry: 'joker-blocked', look: 'BLOCK it: no card is passed to you or by you.' }],
+      },
+    ],
+  },
+  {
+    decision: 356, hash: 'c6d957d', date: '2026-11-14',
     subject: 'DC: Volthoom’s First Appearance has news, Possession no longer shows a false NOT A SCRATCH!, names no longer clipped',
     changes: [
       {
@@ -78,7 +121,7 @@ export const COMMIT_CHANGES: CommitChanges[] = [
         was: 'Every hit was YOU WERE HIT!.',
         what: 'The attack screen goes into a headline for the effect.',
         tries: [
-          { label: 'Forced to discard', lab: 'dc', entry: 'hit-discard', look: 'INCOMING!, TAKE IT, pick a card: the news says FORCED TO DISCARD!.' },
+          { label: 'Forced to discard', lab: 'dc', entry: 'hit-discard', look: 'INCOMING!, TAKE IT, pick a card: no popup, since you chose it and saw it go. News is for what you did not choose or can not see (hit-topcard).' },
           { label: 'Top card discarded', lab: 'dc', entry: 'hit-topcard', look: 'INCOMING!, TAKE IT: TOP CARD DISCARDED! with the Punch.' },
           { label: 'Several effects at once', lab: 'dc', entry: 'happened', look: 'A discard and a Weakness together stay YOU WERE HIT!.' },
         ],
@@ -86,12 +129,12 @@ export const COMMIT_CHANGES: CommitChanges[] = [
       {
         title: 'Your own effects say so',
         was: 'Dredge said you were hit by your own card.',
-        what: 'YOU DREDGED! and the other news of your own cards each have their own colour and source. They are said once your turn is over (a Dredge you answer at the end of it, or one a foe sets off); on your own turn you watch the card move, so there is no screen.',
+        what: 'YOU DREDGED! and the other news of your own cards each have their own colour and source. They are said once your turn is over (a Dredge you answer at the end of it, or one a foe sets off); on your own turn you watch the card move, and a small pill says it only for some effects (decisions 357, 358).',
         tries: [
           { label: 'Dredge', lab: 'dc', entry: 'wl-dredge', look: 'End your turn and answer the Dredge: YOU DREDGED!, not a hit.' },
-          { label: 'Resurrect', lab: 'dc', entry: 'wl-crypt', look: 'The Resurrect pick; the card lands on the table (no news screen on your own turn).' },
-          { label: 'Back in your hand', lab: 'dc', entry: 'bn-unburied', look: 'Tap TAKE › on the discard pile; the card lands in your hand (no news screen on your own turn).' },
-          { label: 'Madness', lab: 'dc', entry: 'wl-mill-madness', look: 'Solomon Grundy mills Madness cards: the MADNESS! slam over the discard (no news screen).' },
+          { label: 'Resurrect', lab: 'dc', entry: 'wl-crypt', look: 'The Resurrect pick; the card lands on the table; no pill, the motion says it.' },
+          { label: 'Back in your hand', lab: 'dc', entry: 'bn-unburied', look: 'Tap TAKE › on the discard pile; the card lands in your hand, with a small BACK IN YOUR HAND! pill.' },
+          { label: 'Madness', lab: 'dc', entry: 'wl-mill-madness', look: 'Solomon Grundy mills Madness cards: the MADNESS! slam over the discard, and no pill.' },
         ],
       },
       {

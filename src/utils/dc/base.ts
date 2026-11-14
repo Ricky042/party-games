@@ -4,7 +4,7 @@ import type { DcAnswer, DcCardType, DcCont, DcOp, DcPlayer, DcState } from '../.
 import { KICK, MAIN_DECK, PUNCH, SUPER_VILLAINS, VULNERABILITY, WEAKNESS, dcCard, heroesIn } from '../../data/dcCards'
 import {
   HAND_SIZE, LINE_UP_SIZE, P, answersOf, ask, attack, baseId, canAct, cardOf, clone, copiesOf, dataList, destroy,
-  discardCard, draw, drawLogged, drawRaw, endGame, everyoneFrom, foesOf, gain, gainWeakness, heroOn, isType, leftOf,
+  discardCard, draw, drawLogged, drawRaw, endGame, everyoneFrom, foesOf, gain, gainWeakness, heroOn, isType,
   log, optionOf, picked, playBorrowed, rand, rec, refillLineUp, remove, revealHands, show, shuffle, takeFromLineUp,
   takeFromPlayer, topOfDeck, turnOf, beginTurn,
   spend,
@@ -183,7 +183,7 @@ function step(st: DcState, cont: DcCont, answers?: Record<string, DcAnswer>) {
       } }, { card: 'darkKnight', step: 'toHand', by })
     }
     case 'darkKnight/toHand':
-      for (const c of picked(cont, answers, by)) if (remove(p!.discard, c)) p!.hand.push(c)
+      for (const c of picked(cont, answers, by)) if (remove(p!.discard, c)) { p!.hand.push(c); log(st, 'take', by, c, undefined, { from: 'discard' }) }
       return
     case 'emeraldKnight/play':
       return ask(st, 'emeraldKnight', by, { [by]: {
@@ -216,7 +216,7 @@ function step(st: DcState, cont: DcCont, answers?: Record<string, DcAnswer>) {
     }
     case 'manOfSteel/play':
       power(st, 3)
-      for (const c of p!.discard.filter(x => isType(x, 'superPower'))) { remove(p!.discard, c); p!.hand.push(c) }
+      for (const c of p!.discard.filter(x => isType(x, 'superPower'))) { remove(p!.discard, c); p!.hand.push(c); log(st, 'take', by, c, undefined, { from: 'discard' }) }
       return
     case 'mera/play': return power(st, p!.discard.length ? 2 : 4)
     case 'princessDianaOfThemyscira/play':
@@ -230,7 +230,7 @@ function step(st: DcState, cont: DcCont, answers?: Record<string, DcAnswer>) {
       } }, { card: 'robin', step: 'toHand', by })
     case 'robin/toHand':
     case 'batSignal/toHand':
-      for (const c of picked(cont, answers, by)) if (remove(p!.discard, c)) p!.hand.push(c)
+      for (const c of picked(cont, answers, by)) if (remove(p!.discard, c)) { p!.hand.push(c); log(st, 'take', by, c, undefined, { from: 'discard' }) }
       return
     case 'supergirl/play': {
       const k = st.kicks.pop()
@@ -245,7 +245,7 @@ function step(st: DcState, cont: DcCont, answers?: Record<string, DcAnswer>) {
         text: 'Zatanna Zatara: you may put up to two cards from your discard pile on the bottom of your deck.',
       } }, { card: 'zatannaZatara', step: 'chosen', by })
     case 'zatannaZatara/chosen':
-      for (const c of picked(cont, answers, by)) if (remove(p!.discard, c)) p!.deck.push(c)
+      for (const c of picked(cont, answers, by)) if (remove(p!.discard, c)) { p!.deck.push(c); log(st, 'bottom', by, c, undefined, { from: 'discard' }) }
       return
     case 'highTechHero/play':
       if (t!.types.includes('superPower') || t!.types.includes('equipment')) return power(st, 3)
@@ -565,6 +565,13 @@ function step(st: DcState, cont: DcCont, answers?: Record<string, DcAnswer>) {
   if (cont.card === '_turn') return turnStep(st, cont, answers)
   if (cont.step.startsWith('fa')) return firstAppearance(st, cont, answers)
 }
+/** The Joker's First Appearance: who `pid` passes to, the first player on their left that it hit. A player who
+ *  avoided it (a Defense) neither passes nor is given a card, so the pass goes on round to the next (the user,
+ *  2026-11-14). `pid` itself when it hit nobody else. */
+export function jokerLeftOf(st: DcState, pid: string, hits: string[]): string {
+  return foesOf(st, pid).find(f => hits.includes(f)) ?? pid
+}
+
 // ── First Appearances ───────────────────────────────────────────────────────────────────────────────────────────
 
 function firstAppearance(st: DcState, cont: DcCont, answers?: Record<string, DcAnswer>) {
@@ -657,18 +664,19 @@ function firstAppearance(st: DcState, cont: DcCont, answers?: Record<string, DcA
       for (const [f, a] of Object.entries(answersOf(cont, answers))) for (const c of a.cards) { const from = takeFromPlayer(P(st, f), c); if (from) destroy(st, f, c, from) }
       return
     case 'joker/fa':
+      // a player who avoided it is skipped: the rest pass among themselves, and one player alone has nobody to pass to
+      if (hits.length < 2) return
       return ask(st, id, '', each((f, p) => ({ kind: 'choose', min: 1, max: 1, cards: [...p.hand],
-        text: `The Joker appears: choose a card from your hand to put into ${P(st, leftOf(st, f)).name}'s discard pile.` })), goOn('fa2'))
+        text: `The Joker appears: choose a card from your hand to put into ${P(st, jokerLeftOf(st, f, hits)).name}'s discard pile.` })), goOn('fa2'))
     case 'joker/fa2': {
-      // TODO(DC Q-joker): a player who avoided it neither passes a card nor takes a Weakness for the one they're given.
       const all = answersOf(cont, answers)
       for (const f of hits) {
         const c = all[f]?.cards[0]
-        if (!c || !remove(P(st, f).hand, c)) continue
-        const to = leftOf(st, f)
+        const to = jokerLeftOf(st, f, hits)
+        if (!c || to === f || !remove(P(st, f).hand, c)) continue
         P(st, to).discard.push(c)
         log(st, 'pass', f, c, to)
-        if (cardOf(c).cost >= 1 && hits.includes(to)) gainWeakness(st, to, true)
+        if (cardOf(c).cost >= 1) gainWeakness(st, to, true)
       }
       return
     }

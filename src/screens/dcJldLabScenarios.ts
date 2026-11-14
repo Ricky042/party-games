@@ -287,4 +287,40 @@ export const JLD_SCENARIOS: LabScenario[] = [
     build: () => table('p1'),
     steps: [say('p1', 'wow'), say('p2', { text: 'Nice!' }, 500), say('p1', { text: 'Too easy' }, 400)],
   },
+  // ── The news, 2026-11-14: an Attack that only shows a card, and moves that were said nowhere ──
+  {
+    id: 'jld-shown-only', title: '38 · An Attack that only showed your card: CARD SHOWN!', me: 'p0',
+    note: 'Sam plays Nergal and your top card is a Punch (no VP, so no Weakness). The top card is shown to everyone first (TOP CARD!, OK); then, once, the news: CARD SHOWN! in blue, IT WAS MEANT TO with Nergal’s words, and one row tagged ■ SHOWN: Nergal turned over Punch, nothing else happened to your cards. No NOT A SCRATCH! as well. (34 is the same Attack landing.)',
+    build: () => { const s = quiet(table('p1')); P(s, 'p1').hand = ['nergal#61']; P(s, 'p0').hand = ['punchJld#60']; P(s, 'p0').deck = ['punchJld#65', ...P(s, 'p0').deck]; return s },
+    steps: [play('p1', 'nergal#61', 500)],
+  },
+  {
+    id: 'jld-under-deck', title: '39 · Doctor Mist: your card under your deck has news', me: 'p0',
+    note: 'Sam plays Doctor Mist: pick a cost-0 card from your discard or score pile for the bottom of your deck. Then the news: UNDER YOUR DECK!, the card, tagged ■ UNDER DECK, saying where it came from.',
+    build: () => { const s = quiet(table('p1')); P(s, 'p1').hand = ['doctorMist#61']; P(s, 'p0').hand = ['punchJld#60']; P(s, 'p0').discard = ['punchJld#66', 'vulnerabilityJld#66']; return s },
+    steps: [play('p1', 'doctorMist#61', 500)],
+  },
+  {
+    id: 'jld-sealed-lost', title: '40 · Lord Satanus: Sealed Villains lost to the main deck', me: 'p0',
+    note: 'Sam ends his turn and Lord Satanus appears: pick two Sealed Villains (Ember, Nick Necro) for the bottom of the main deck. Then the news: SEALED CARD LOST!, a row each tagged ✕ LOST.',
+    build: () => {
+      const s = quiet(table('p1'))
+      s.superVillains = ['lordSatanus#0', 'merlin#0']
+      s.svFaceUp = false
+      return s
+    },
+    steps: [end('p1', 700)],
+  },
+  {
+    id: 'jld-shuffled-in', title: '41 · Doctor Destiny: cards shuffled into your deck', me: 'p0',
+    note: 'Sam ends his turn and Doctor Destiny appears: pick three different cost-0 cards from your discard pile to shuffle into your deck. Then the news: SHUFFLED IN!, a row each tagged ↻ SHUFFLED IN.',
+    build: () => {
+      const s = quiet(table('p1'))
+      s.superVillains = ['doctorDestiny#0', 'merlin#0']
+      s.svFaceUp = false
+      P(s, 'p0').discard = ['punchJld#66', 'vulnerabilityJld#66', 'incantation#66']
+      return s
+    },
+    steps: [end('p1', 700)],
+  },
 ]

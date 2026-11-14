@@ -5,6 +5,7 @@ import type React from 'react'
 import type { CardFaceData, HeroId } from './types'
 import type { ResultTag } from './view'
 import { CardFace } from './CardFace'
+import { CardArt } from './CardArt'
 import { HeroDisc } from './marks'
 import { color, font } from './tokens'
 
@@ -34,7 +35,7 @@ export function NewsLine({ card, hero, source, text, tag, small, onPress }: {
   return (
     <div role={onPress ? 'button' : undefined} onClick={onPress} style={{ display: 'grid', gridTemplateColumns: 'auto minmax(0, 1fr) auto', gap: small ? 8 : 10, alignItems: 'center', color: color.ink, cursor: onPress ? 'pointer' : undefined,
       ...(small ? { padding: '5px 2px 5px 0', borderBottom: '1.5px solid #cbbd9f' } : { background: color.card, border: '2px solid ' + color.ink, borderRadius: 5, boxShadow: '2px 2px 0 ' + color.ink, padding: '6px 8px 6px 6px' }) }}>
-      {card ? <Thumb card={card} w={w} h={h} /> : <div style={{ width: w, height: h, borderRadius: 4, border: '2px solid ' + color.ink, boxSizing: 'border-box', display: 'flex', alignItems: 'center', justifyContent: 'center',
+      {card ? (small ? <CardArt cardId={card.id} type={card.type} iconSize={22} fit style={{ width: w, height: h, boxSizing: 'border-box', border: '2px solid ' + color.ink, borderRadius: 4, boxShadow: '2px 2px 0 ' + color.ink }} /> : <Thumb card={card} w={w} h={h} />) : <div style={{ width: w, height: h, borderRadius: 4, border: '2px solid ' + color.ink, boxSizing: 'border-box', display: 'flex', alignItems: 'center', justifyContent: 'center',
         background: 'repeating-conic-gradient(from -4deg, #2b2119 0 8deg, #3a2e24 8deg 16deg)', color: color.gold, fontFamily: font.display, fontSize: 22 }}>?</div>}
       <div style={{ minWidth: 0 }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 5, fontFamily: font.display, fontSize: small ? 13 : 15, letterSpacing: '.03em', lineHeight: 1, color: color.muted, whiteSpace: 'nowrap', overflow: 'hidden' }}>

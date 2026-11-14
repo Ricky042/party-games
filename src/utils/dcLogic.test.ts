@@ -5,7 +5,7 @@ import {
   passAway, playAll, playCard, priceOf, riddlerGain, startDc, vpOf,
 } from './dcLogic'
 import { MAIN_DECK } from '../data/dcCards'
-import { happenedTo, newsHead, scratchItem, untouchedBy } from '../components/dc/view'
+import { happenedTo, newsHead, ownBanners, ownTurnNews, scratchItem, shownItem, untouchedBy, zonesSig } from '../components/dc/view'
 
 function lobby(n: number): DcState {
   const st = buildInitialDcState('ROOM', 'p0', 'Ann')
@@ -658,6 +658,119 @@ describe('DC: an attack that did nothing to you', () => {
     st = settleDc(st) ?? st
     const hit = st.log.find(e => e.kind === 'hit' && e.by === 'p1')!
     expect(untouchedBy(st, 'p1', hit.n)).toBe('going')
+  })
+})
+
+describe('DC: The Joker’s First Appearance skips a player who avoided it', () => {
+  /** The Joker on top, face down; p0 ends their turn and he appears. */
+  function jokerAppears(n: number, hands: Record<string, string[]>): DcState {
+    let st = table(n, hands)
+    st.superVillains = ['joker#0', ...st.superVillains.filter(c => baseId(c) !== 'joker')]
+    st.svFaceUp = false
+    st = endTurn(st, 'p0')!
+    for (let i = 0; i < 4 && st.pending?.cont.card === '_turn'; i++) st = answerNext(st, defaultAnswer)!
+    return st
+  }
+  const defend = (st: DcState, pid: string, cards: string[]) => settleDc(answerDc(st, pid, { cards })!) ?? answerDc(st, pid, { cards })!
+
+  it('four players, one blocks: they pass nothing and are given nothing; the player on their right passes round them', () => {
+    // seats p0 → p1 → p2 → p3 → p0 (each passes to their left, the next seat); p1 blocks
+    let st = jokerAppears(4, { p0: ['punch#30'], p1: ['superSpeed#0', 'kick#30'], p2: ['kick#31', 'punch#32'], p3: ['punch#33', 'vulnerability#34'] })
+    expect(st.pending!.prompts.p1.kind).toBe('defend')
+    st = defend(st, 'p1', ['superSpeed#0'])
+    for (let i = 0; i < 4 && st.pending?.cont.card === '_attack'; i++) st = answerNext(st, () => ({ cards: [] }))!
+    st = settleDc(st) ?? st
+    // the choice: not for p1; p0, on p1's right, is told they pass to p2
+    const pr = st.pending!.prompts
+    expect(Object.keys(pr).sort()).toEqual(['p0', 'p2', 'p3'])
+    expect(pr.p0.text).toContain('Cat')
+    const p1Before = zonesSig(st, 'p1')
+    // p0 keeps the new hand they drew: pass its first card
+    const p0Card = st.players.p0.hand[0]
+    st = answerDc(st, 'p0', { cards: [p0Card] })!
+    st = answerDc(st, 'p2', { cards: ['kick#31'] })!
+    st = answerDc(st, 'p3', { cards: ['punch#33'] })!
+    st = settleDc(st) ?? st
+    const passes = st.log.filter(e => e.kind === 'pass').map(e => [e.by, e.card, e.to])
+    expect(passes).toEqual([['p0', p0Card, 'p2'], ['p2', 'kick#31', 'p3'], ['p3', 'punch#33', 'p0']])
+    expect(st.players.p2.discard).toContain(p0Card)
+    expect(st.players.p3.discard).toContain('kick#31')
+    // the blocked player: nothing passed, nothing received, no Weakness
+    expect(zonesSig(st, 'p1')).toBe(p1Before)
+    expect(st.log.some(e => (e.kind === 'pass' && (e.by === 'p1' || e.to === 'p1')) || (e.kind === 'gain' && e.by === 'p1'))).toBe(false)
+    // a card costing 1 or more gives the player who got it a Weakness (p3 got the Kick)
+    expect(st.players.p3.deck[0].startsWith('weakness') || st.players.p3.discard.some(c => c.startsWith('weakness'))).toBe(true)
+  })
+
+  it('everyone takes it: each passes to the player on their left, as before', () => {
+    let st = jokerAppears(3, { p0: ['punch#30'], p1: ['punch#31', 'vulnerability#41'], p2: ['punch#32', 'vulnerability#42'] })
+    for (let i = 0; i < 4 && st.pending?.cont.card === '_attack'; i++) st = answerNext(st, () => ({ cards: [] }))!
+    st = settleDc(st) ?? st
+    expect(Object.keys(st.pending!.prompts).sort()).toEqual(['p0', 'p1', 'p2'])
+    const p0Card = st.players.p0.hand[0]
+    st = answerDc(st, 'p0', { cards: [p0Card] })!
+    st = answerDc(st, 'p1', { cards: ['punch#31'] })!
+    st = answerDc(st, 'p2', { cards: ['punch#32'] })!
+    st = settleDc(st) ?? st
+    expect(st.log.filter(e => e.kind === 'pass').map(e => [e.by, e.to])).toEqual([['p0', 'p1'], ['p1', 'p2'], ['p2', 'p0']])
+  })
+
+  it('only one player left in it: nobody to pass to, so nothing happens', () => {
+    let st = jokerAppears(2, { p0: ['punch#30'], p1: ['superSpeed#0', 'kick#30'] })
+    st = defend(st, 'p1', ['superSpeed#0'])
+    for (let i = 0; i < 4 && st.pending?.cont.card === '_attack'; i++) st = answerNext(st, () => ({ cards: [] }))!
+    st = settleDc(st) ?? st
+    expect(st.pending).toBeUndefined()
+    expect(st.log.some(e => e.kind === 'pass')).toBe(false)
+    expect(st.turn!.pid).toBe('p1')
+  })
+})
+
+describe('DC: news for an Attack that only showed your cards, and for your own turn', () => {
+  it('Sinestro appears and you hold no Hero: YOU REVEALED!, once for the Attack, nothing came of it', () => {
+    let st = table(2, { p0: ['punch#30'], p1: ['punch#31', 'kick#31'] })
+    st.superVillains = ['sinestro#0', ...st.superVillains.filter(c => baseId(c) !== 'sinestro')]
+    st.svFaceUp = false
+    st = endTurn(st, 'p0')!
+    for (let i = 0; i < 6 && waitingOn(st).length; i++) st = settleDc(answerNext(st, pr => (pr.kind === 'defend' ? { cards: [] } : defaultAnswer(pr)))!) ?? st
+    const hit = st.log.find(e => e.kind === 'hit' && e.by === 'p1')!
+    const what = untouchedBy(st, 'p1', hit.n)
+    if (typeof what !== 'object') throw new Error('expected it finished: ' + what)
+    expect(what.shown?.map(c => c.card)).toEqual(['punch#31', 'kick#31'])
+    const item = shownItem(st, 'p1', what, hit.n)
+    expect(item.fx).toBe('revealed')
+    expect(item.line).toBe('You showed your hand: 2 cards, none that it was looking for. Nothing came of it.')
+    expect(item.meant).toMatch(/reveals their hand/i)
+    expect(newsHead([item]).title).toBe('YOU REVEALED!')
+  })
+
+  it('your own turn: a card back from your discard pile and a card under your deck are banners; a play, a buy and a draw are not', () => {
+    let st = table(2, { p0: ['robin#0', 'zatannaZatara#0', 'kidFlash#0', 'punch#30'], p1: [] })
+    for (const e of st.log) if (e.kind === 'turn') e.by = 'p0'
+    st.players.p0.discard = ['utilityBelt#0', 'batmobile#0', 'punch#40', 'kick#40']
+    const from = st.logCount
+    st = playCard(st, 'p0', 'robin#0')!
+    st = answerDc(st, 'p0', { cards: ['utilityBelt#0'] })!
+    st = settleDc(st) ?? st
+    st = playCard(st, 'p0', 'zatannaZatara#0')!
+    st = answerDc(st, 'p0', { cards: ['punch#40', 'kick#40'] })!
+    st = settleDc(st) ?? st
+    st = playCard(st, 'p0', 'kidFlash#0')!
+    st = playCard(st, 'p0', 'punch#30')!
+    st = buyCard(st, 'p0', { from: 'kick' })!
+    expect(st.players.p0.deck.slice(-2)).toEqual(['punch#40', 'kick#40'])
+    const items = ownTurnNews(st, 'p0', from)
+    expect(items.map(x => x.fx)).toEqual(['retrieve', 'bottom', 'bottom'])
+    expect(items[0].source).toBe('Your Robin')
+    const banners = ownBanners(items)
+    expect(banners.map(b => [b.title, b.name])).toEqual([['BACK IN YOUR HAND!', 'Utility Belt'], ['UNDER YOUR DECK!', 'Punch and Kick']])
+    expect(banners[0].card).toBe('utilityBelt#0')
+    expect(new Set(banners.map(b => b.key)).size).toBe(2)
+    // the full news still leaves your own turn out, and the other player hears nothing of it
+    expect(happenedTo(st, 'p0', from, new Set())).toEqual([])
+    expect(ownTurnNews(st, 'p1', from)).toEqual([])
+    // nothing new since: nothing again
+    expect(ownTurnNews(st, 'p0', st.logCount)).toEqual([])
   })
 })
 

@@ -914,6 +914,7 @@ export function firstAppearanceStep(st: DcState, cont: DcCont, answers: Answers)
       for (const f of hits) {
         const q = P(st, f)
         const cs = (all()[f]?.cards ?? []).filter(c => remove(q.discard, c))
+        for (const c of cs) log(st, 'shuffleIn', f, c, undefined, { from: 'discard' })
         if (cs.length) { q.deck = shuffle(st, [...q.deck, ...cs]); log(st, 'shuffle', f) }
         const missing = 3 - cs.length
         if (missing > 0 && q.hand.length) prompts[f] = { kind: 'choose', min: missing, max: missing, cards: [...q.hand], verb: 'DISCARD',
@@ -983,7 +984,7 @@ export function firstAppearanceStep(st: DcState, cont: DcCont, answers: Answers)
     case 'lordSatanus/fa2':
       for (const f of hits) {
         const cs = all()[f]?.cards ?? []
-        for (const c of cs) if (remove(P(st, f).scorePile, c)) st.mainDeck.push(c)
+        for (const c of cs) if (remove(P(st, f).scorePile, c)) { st.mainDeck.push(c); log(st, 'bottom', f, c, 'mainDeck', { from: 'scorePile' }) }
         for (let i = cs.length; i < 2; i++) gainWeakness(st, f)
       }
       return

@@ -624,7 +624,7 @@ export function bnStep(st: DcState, cont: DcCont, answers?: Record<string, DcAns
       choose(mine('discard'), 0, 1, 'Indigo Staff: you may put a card from your discard pile on top of your deck.', 'put', 'ON TOP')
       return true
     case 'bnIndigoStaff/put':
-      for (const c of picked(cont, answers, by)) if (p && remove(p.discard, c)) p.deck.unshift(c)
+      for (const c of picked(cont, answers, by)) if (p && remove(p.discard, c)) { p.deck.unshift(c); log(st, 'topdeck', by, c, undefined, { from: 'discard' }) }
       return true
     case 'bnNecroticSurge/play': {
       power(1)

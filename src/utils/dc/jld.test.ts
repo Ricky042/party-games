@@ -7,7 +7,7 @@ import {
 import { JLD_MAIN_DECK, JLD_TRANSFORMED } from '../../data/dcJldCards'
 import * as cardsMod from '../../data/dcJldCards'
 import { nemesisCounts } from './jld'
-import { untouchedBy } from '../../components/dc/view'
+import { happenedTo, logLine, newsHead, shownItem, untouchedBy } from '../../components/dc/view'
 
 function lobby(n: number, length: DcState['length'] = 'standard'): DcState {
   const st = buildInitialDcState('ROOM', 'p0', 'Ann')
@@ -455,7 +455,10 @@ describe('Justice League Dark: an Attack that did something to you is never NOT 
     const shown = st.log.find(e => e.kind === 'show' && e.by === 'p1' && e.card === 'deadman#0')!
     expect(shown.n).toBeGreaterThan(play.n)
     expect(play.n).toBeGreaterThan(hit.n)
-    expect(untouchedBy(st, 'p1', hit.n)).toBe('touched')
+    // ... and a card only shown is its own news (YOU REVEALED!), never NOT A SCRATCH!
+    const what = untouchedBy(st, 'p1', hit.n)
+    expect(typeof what).toBe('object')
+    expect((what as { shown?: { card: string }[] }).shown?.map(c => c.card)).toEqual(['deadman#0'])
   })
   it('Possession with nothing to reveal did nothing', () => {
     let st = table({ p0: ['possession#0'], p1: ['punchJld#91'] })
@@ -464,5 +467,131 @@ describe('Justice League Dark: an Attack that did something to you is never NOT 
     for (let i = 0; i < 3 && waitingOn(st).length; i++) st = answerNext(st, () => ({ cards: [], none: true }))!
     const hit = st.log.find(e => e.kind === 'hit' && e.by === 'p1')!
     expect(typeof untouchedBy(st, 'p1', hit.n)).toBe('object')
+    expect((untouchedBy(st, 'p1', hit.n) as { shown?: unknown }).shown).toBeUndefined()
+  })
+})
+
+describe('Justice League Dark: an Attack that only showed your card has its own news', () => {
+  it('Nergal on a card with no VP: CARD SHOWN!, the card named, nothing came of it; with VP it is a hit', () => {
+    let st = table({ p0: ['nergal#0'], p1: [] })
+    st.players.p1.deck.unshift('punchJld#90')
+    st = playCard(st, 'p0', 'nergal#0')!
+    st = settleDc(st) ?? st
+    const hit = st.log.find(e => e.kind === 'hit' && e.by === 'p1')!
+    const atk = st.log.find(e => e.kind === 'attack')!
+    const what = untouchedBy(st, 'p1', hit.n)
+    if (typeof what !== 'object') throw new Error('expected the Attack to have finished: ' + what)
+    expect(what.shown).toEqual([{ card: 'punchJld#90', note: 'No VP: no Weakness' }])
+    const item = shownItem(st, 'p1', what, hit.n)
+    expect(item.fx).toBe('shown')
+    expect(item.atkN).toBe(atk.n)
+    expect(item.line).toMatch(/Nergal turned over Punch.*Nothing else happened/)
+    expect(item.meant).toMatch(/reveals the top card/i)
+    expect(item.scratch).toBeUndefined()
+    expect(newsHead([item]).title).toBe('CARD SHOWN!')
+    // a card with VP: Weaknesses, so it's touched and the ordinary news
+    let st2 = table({ p0: ['nergal#0'], p1: [] })
+    st2.players.p1.deck.unshift('nergal#1')
+    st2 = playCard(st2, 'p0', 'nergal#0')!
+    st2 = settleDc(st2) ?? st2
+    expect(untouchedBy(st2, 'p1', st2.log.find(e => e.kind === 'hit' && e.by === 'p1')!.n)).toBe('touched')
+  })
+})
+
+describe('Justice League Dark: moves that had no news are logged and said', () => {
+  it('Doctor Mist: the card you put under your deck', () => {
+    let st = table({ p0: ['doctorMist#0'], p1: [] })
+    for (const e of st.log) if (e.kind === 'turn') e.by = 'p0'
+    st.players.p1.discard = ['punchJld#90', 'vulnerabilityJld#90']
+    const from = st.logCount
+    st = playCard(st, 'p0', 'doctorMist#0')!
+    st = settleDc(st) ?? st
+    const hit = st.log.find(e => e.kind === 'hit' && e.by === 'p1')!
+    st = answerDc(st, 'p1', { cards: ['punchJld#90'] })!
+    st = settleDc(st) ?? st
+    expect(st.players.p1.deck[st.players.p1.deck.length - 1]).toBe('punchJld#90')
+    const e = st.log.find(x => x.kind === 'bottom')!
+    expect(e).toMatchObject({ by: 'p1', card: 'punchJld#90', from: 'discard' })
+    expect(untouchedBy(st, 'p1', hit.n)).toBe('touched')
+    // you picked it, but their card made you: it's news all the same
+    const news = happenedTo(st, 'p1', from, new Set(['punchJld#90']))
+    expect(news.map(x => x.fx)).toEqual(['bottom'])
+    expect(news[0].line).toBe('Punch went from your discard pile to the bottom of your deck.')
+    expect(news[0].tag?.[0]).toBe('■ UNDER DECK')
+    expect(newsHead(news).title).toBe('UNDER YOUR DECK!')
+    expect(logLine(st, e)).toBe('Ben put Punch on the bottom of their deck.')
+    // Firebase: no undefined anywhere in the entry
+    expect(Object.values(e).every(v => v !== undefined)).toBe(true)
+    expect(normalizeDc(JSON.parse(JSON.stringify(st))).log.find(x => x.kind === 'bottom')).toEqual(e)
+  })
+
+  it('Zatanna Zatara appears: two cards from your hand under your deck (the log keeps them private)', () => {
+    let st = table({ p0: ['punchJld#80'], p1: ['punchJld#90', 'punchJld#91', 'vulnerabilityJld#90'] })
+    st.players.p0.hand = ['punchJld#80', 'punchJld#81']
+    st.superVillains = ['hecate#0', 'zatannaZataraNemesis#0']
+    st.svFaceUp = true
+    st.turn!.power = 30
+    st = buyCard(st, 'p0', { from: 'superVillain' })!
+    for (let i = 0; i < 6 && waitingOn(st).includes('p0') && !st.turn!.ending; i++) st = answerNext(st, () => ({ cards: [], none: true })) ?? st
+    const from = st.logCount
+    st = endTurn(st, 'p0')!
+    for (let i = 0; i < 12 && waitingOn(st).length; i++) {
+      st = answerNext(st, pr => (pr.kind === 'defend' ? { cards: [] } : pr.verb === 'BOTTOM' ? { cards: pr.cards.slice(0, pr.min) } : { cards: pr.cards.slice(0, pr.min), ...(pr.options ? { option: pr.options[0].id } : {}) })) ?? st
+      st = settleDc(st) ?? st
+    }
+    const mine = st.log.filter(e => e.kind === 'bottom' && e.by === 'p1')
+    expect(mine.length).toBe(2)
+    expect(mine.every(e => e.from === 'hand')).toBe(true)
+    const news = happenedTo(st, 'p1', from, new Set(mine.map(e => e.card!))).filter(x => x.fx === 'bottom')
+    expect(news.length).toBe(2)
+    expect(news[0].line).toMatch(/went from your hand to the bottom of your deck/)
+    expect(logLine(st, mine[0])).toBe('Ben put a card from their hand on the bottom of their deck.')
+  })
+
+  it('Lord Satanus: Sealed Villains to the main deck; Polymorph: the card taken back; Doctor Destiny: shuffled in', () => {
+    // Lord Satanus's own step, on a player it hit
+    let st = table({ p0: [], p1: [] })
+    for (const e of st.log) if (e.kind === 'turn') e.by = 'p0'
+    st.players.p1.scorePile = ['ember#90', 'nickNecro#90']
+    st.pending = { id: 1, prompts: {}, answers: { p1: { cards: ['ember#90', 'nickNecro#90'] } }, cont: { card: 'lordSatanus', step: 'fa2', by: '', data: { hits: ['p1'] } } }
+    const from = st.logCount
+    st = settleDc(st)!
+    expect(st.mainDeck.slice(-2)).toEqual(['ember#90', 'nickNecro#90'])
+    const gone = st.log.filter(e => e.kind === 'bottom')
+    expect(gone).toMatchObject([{ by: 'p1', card: 'ember#90', to: 'mainDeck', from: 'scorePile' }, { by: 'p1', card: 'nickNecro#90', to: 'mainDeck', from: 'scorePile' }])
+    const news = happenedTo(st, 'p1', from, new Set(['ember#90']))
+    expect(news.map(x => x.fx)).toEqual(['unseal', 'unseal'])
+    expect(news[0].line).toBe('Ember left your score pile for the bottom of the main deck.')
+    expect(news[0].tag?.[0]).toBe('✕ LOST')
+    expect(newsHead(news).title).toBe('SEALED CARD LOST!')
+
+    // Polymorph: discard a card costing 4 or more, take a cost-0 card back
+    let pm = table({ p0: ['polymorph#0'], p1: ['nergal#1'] })
+    for (const e of pm.log) if (e.kind === 'turn') e.by = 'p0'
+    pm.players.p1.discard = ['punchJld#90']
+    const pmFrom = pm.logCount
+    pm = playCard(pm, 'p0', 'polymorph#0')!
+    pm = settleDc(pm) ?? pm
+    // (a choice with one card to pick may answer itself)
+    for (let i = 0; i < 4 && waitingOn(pm).includes('p1'); i++) pm = settleDc(answerNext(pm, pr => ({ cards: pr.cards.slice(0, pr.min) }))!) ?? pm
+    expect(pm.players.p1.hand).toEqual(['punchJld#90'])
+    expect(pm.log.find(e => e.kind === 'take')).toMatchObject({ by: 'p1', card: 'punchJld#90', from: 'discard' })
+    const pmNews = happenedTo(pm, 'p1', pmFrom, new Set(['nergal#1', 'punchJld#90']))
+    expect(pmNews.map(x => x.fx)).toEqual(['retrieve']) // (the discard you chose yourself is not news)
+    expect(pmNews[0].line).toBe('Punch came back into your hand from your discard pile.')
+
+    // Doctor Destiny's own step
+    let dd = table({ p0: [], p1: [] })
+    for (const e of dd.log) if (e.kind === 'turn') e.by = 'p0'
+    dd.players.p1.discard = ['punchJld#90', 'vulnerabilityJld#90', 'incantation#90']
+    dd.pending = { id: 1, prompts: {}, answers: { p1: { cards: ['punchJld#90', 'vulnerabilityJld#90', 'incantation#90'] } }, cont: { card: 'doctorDestiny', step: 'fa2', by: '', data: { hits: ['p1'] } } }
+    const ddFrom = dd.logCount
+    dd = settleDc(dd)!
+    expect(dd.players.p1.discard).toEqual([])
+    expect(dd.log.filter(e => e.kind === 'shuffleIn').map(e => e.card)).toEqual(['punchJld#90', 'vulnerabilityJld#90', 'incantation#90'])
+    const ddNews = happenedTo(dd, 'p1', ddFrom, new Set(['punchJld#90']))
+    expect(ddNews.map(x => x.fx)).toEqual(['shuffleIn', 'shuffleIn', 'shuffleIn'])
+    expect(ddNews[0].line).toBe('Punch was shuffled from your discard pile into your deck.')
+    expect(newsHead(ddNews).title).toBe('SHUFFLED IN!')
   })
 })

@@ -1020,7 +1020,7 @@ export const SCENARIOS: LabScenario[] = [
   },
   {
     id: 'hit-discard', title: '24c · An attack that hits: forced to discard', me: 'p0',
-    note: 'Sam plays Bane and you hold three cards: INCOMING!, TAKE IT, pick the card to discard. Then the news: FORCED TO DISCARD! in red with the card you gave up. No NOT A SCRATCH!, because it did hit.',
+    note: 'Sam plays Bane and you hold three cards: INCOMING!, TAKE IT, pick the card to discard. Then back to the table with no popup: you chose the card and watched it go, so it needs no news (the user, 2026-11-14). No NOT A SCRATCH! either, because it did hit.',
     build: () => { const s = table('p1'); P(s, 'p1').hand = ['bane#51']; P(s, 'p0').hand = ['punch#50', 'kick#50', 'superStrength#50']; return s },
     steps: [play('p1', 'bane#51', 500)],
   },
@@ -1083,6 +1083,39 @@ export const SCENARIOS: LabScenario[] = [
       s.superVillains = ['wlSvVolthoom#0', ...s.superVillains]
       s.svFaceUp = false
       P(s, 'p1').hand = ['punch#51']
+      return s
+    },
+    steps: [end('p1', 700)],
+  },
+  // ── The news, 2026-11-14: your own turn's banner, an Attack that only shows a card, a blocked Joker ──
+  {
+    id: 'own-banner-retrieve', title: '91 · Your own turn’s news: a small banner (Robin takes a card back)', me: 'p0',
+    note: 'Play Robin and pick the Utility Belt out of your discard pile: a small green banner drops in along the top, BACK IN YOUR HAND! · Utility Belt, with its tiny card. It blocks nothing, goes by itself after about 3 seconds as its gold line drains, or at a tap. Then Zatanna Zatara: pick two cards for the bottom of your deck, and one UNDER YOUR DECK! banner names both. Banners queue, one at a time. Scenarios 71, 81, 87 and 89 show YOU RESURRECTED!, MADNESS! and YOU DREDGED! the same way.',
+    build: () => { const s = table(); P(s, 'p0').hand = ['robin#51', 'zatannaZatara#51', 'punch#50']; P(s, 'p0').discard = ['utilityBelt#51', 'batmobile#51', 'punch#70', 'kick#70']; return s },
+    steps: [play('p0', 'robin#51', 500), answer('p0', ['utilityBelt#51'], 1600), play('p0', 'zatannaZatara#51', 4200), answer('p0', ['punch#70', 'kick#70'], 1600)],
+  },
+  {
+    id: 'revealed-hand-only', title: '92 · An Attack that only showed your hand: YOU REVEALED!', me: 'p0',
+    note: 'Sam ends his turn and Sinestro appears: you take it, every hand is shown (HANDS SHOWN!, OK), and you hold no Hero, so you discard nothing. Then, once, the news: YOU REVEALED! in blue, IT WAS MEANT TO with Sinestro’s words, one row tagged ■ SHOWN saying you showed your hand and nothing came of it. No NOT A SCRATCH! as well.',
+    build: () => {
+      const s = table('p1')
+      s.superVillains = ['sinestro#0', 'darkseid#0']
+      s.svFaceUp = false
+      P(s, 'p1').hand = ['punch#51']
+      P(s, 'p0').hand = ['punch#50', 'kick#50', 'vulnerability#50']
+      return s
+    },
+    steps: [end('p1', 700)],
+  },
+  {
+    id: 'joker-blocked', title: '93 · The Joker appears and you block: skipped, no card passed to you', me: 'p0',
+    note: 'Sam ends his turn and The Joker appears. Block with Super Speed: NOT A SCRATCH!, and that is all. You pass nothing, and Jo (on your right) passes her card on round you to Sam, never to you: no CARD PASSED! news, nothing new in your discard pile. Take it instead, and you pass a card to Sam and get Jo’s.',
+    build: () => {
+      const s = table('p1')
+      s.superVillains = ['joker#0', 'darkseid#0']
+      s.svFaceUp = false
+      P(s, 'p1').hand = ['punch#51']
+      P(s, 'p0').hand = ['superSpeed#50', 'punch#50', 'kick#50']
       return s
     },
     steps: [end('p1', 700)],

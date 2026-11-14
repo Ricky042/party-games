@@ -2,7 +2,7 @@
 // a player what was done to them, and the recap of what the last player bought. Not from a design round: built from the
 // Newsstand's parts at the user's request; the words come from view.ts.
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import type { HappenedItem, LogTurn, ResultTag, TurnRecapData } from './view'
+import type { HappenedItem, LogTurn, OwnBanner, ResultTag, TurnRecapData } from './view'
 import { faceOf, newsHead } from './view'
 import { CardArt } from './CardArt'
 import { CardFace } from './CardFace'
@@ -183,6 +183,7 @@ export function NewsSheet({ items, heroOf, counts, onDone }: {
 }) {
   const [reading, setReading] = useState<string | null>(null)
   const [away, setAway] = useState(false)
+  const dark = useDcNight()
   if (reading) return <div style={{ position: 'fixed', inset: 0, zIndex: 58 }}><CardView card={faceOf(reading, false)} where="WHAT HAPPENED TO YOU" power={0} onBack={() => setReading(null)} /></div>
   if (away) return <BackPill label="▶ WHAT HAPPENED TO YOU" onPress={() => setAway(false)} />
   const tight = viewH() < 700, tall = viewH() >= 900
@@ -213,7 +214,7 @@ export function NewsSheet({ items, heroOf, counts, onDone }: {
             {meant ? <div style={{ fontFamily: font.body, fontWeight: 600, fontSize: 12.5, lineHeight: 1.3, color: color.mutedOnInk }}>{head.own ? '' : 'Meant to: '}{meant.replace(/^./, c => c.toLowerCase())}</div> : null}
           </div>
         </div>
-        <SectionLabel note="Oldest first · also in the log">{head.own ? 'WHAT YOU DID' : 'WHAT HAPPENED TO YOU'} · {items.length}</SectionLabel>
+        <SectionLabel light={dark} note="Oldest first · also in the log">{head.own ? 'WHAT YOU DID' : 'WHAT HAPPENED TO YOU'} · {items.length}</SectionLabel>
         <div style={{ flex: '1 1 0', minHeight: 0, display: 'flex', flexDirection: 'column', gap: tight ? 6 : 8, overflowY: 'auto' }}>
           {items.map(x => (
             <NewsLine key={x.n} {...(x.card ? { card: faceOf(x.card) } : {})} {...(x.by && heroOf(x.by) ? { hero: heroOf(x.by)! } : {})} source={x.source || 'Their card'} text={x.line}
@@ -224,7 +225,7 @@ export function NewsSheet({ items, heroOf, counts, onDone }: {
             <div style={{ flex: 1, minHeight: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', position: 'relative' }}>
               <div style={{ position: 'relative', transform: 'rotate(-4deg)' }}>
                 <CardFace card={faceOf(one.card)} variant="mini" riseBand={false} nameSize={15} style={{ width: 108, height: 146, boxShadow: '3px 3px 0 #000' }} />
-                <Stamp ok={one.tag[1] === 'gain'}>{one.tag[0].replace(/^[^A-Z]+/, '')}!</Stamp>
+                <Stamp ok={one.tag[1] === 'gain'} style={{ fontSize: 17, padding: '2px 5px 0', maxWidth: 124 }}>{one.tag[0].replace(/^[^A-Z]+/, '')}!</Stamp>
               </div>
             </div>
           ) : null}
@@ -262,6 +263,7 @@ function SmallCover({ card, w = 146, h = 204, whole, style, children }: { card: 
  *  Defense that stopped it, big; then WHY, a line each. With no Defense, the Attack and one line (we don't know which
  *  card's cost decided it, so 2b's COST 0 card isn't drawn). */
 export function NotAScratch({ item, heroOf, me, onDone }: { item: HappenedItem; heroOf: (pid: string) => string | undefined; me: string; onDone: () => void }) {
+  const dark = useDcNight()
   if (!item.scratch) return null
   const tight = viewH() < 700
   const cw = tight ? 120 : 146, ch = tight ? 172 : 204
@@ -293,7 +295,7 @@ export function NotAScratch({ item, heroOf, me, onDone }: { item: HappenedItem; 
             ) : null}
           </div>
         </div>
-        <SectionLabel note="Nothing in your cards changed">WHY</SectionLabel>
+        <SectionLabel light={dark} note="Nothing in your cards changed">WHY</SectionLabel>
         <div style={{ flex: 'none', display: 'flex', flexDirection: 'column', gap: 8 }}>
           {defense ? <NewsLine card={faceOf(defense)} {...(heroOf(me) ? { hero: heroOf(me)! } : {})} source={'Your ' + faceOf(defense).name} text={why ?? 'You discarded it to avoid the Attack.'} tag={['✓ NO EFFECT', 'ok']} /> : null}
           {!tight || !defense ? <NewsLine card={faceOf(attack)} {...(attacker && heroOf(attacker) ? { hero: heroOf(attacker)! } : {})} source={item.source} text={defense ? 'It didn’t reach your cards.' : (why ?? 'It changed nothing in your cards.')} tag={['✓ AVOIDED', 'ok']} /> : null}
@@ -503,6 +505,32 @@ export function ShownScreen({ source, sourceBy, firstAppearance, cards, me, name
         })}
       </div>
     </>,
+  )
+}
+
+/** How long your own turn's pill stays (ms): then it goes by itself. */
+const OWN_BANNER_MS = 2200
+
+/** Your own turn's news (the user, 2026-11-14): a small pill, one line (a mark, the headline, the card), just above the
+ *  bottom bar, for what your own cards did with your cards where the motion layer says nothing (a card back from your
+ *  discard pile, a Dredge, a Cycle, a card under your deck). It blocks nothing: only the pill takes a tap (which closes
+ *  it), and it goes by itself. */
+export function OwnNewsBanner({ banner, onDone }: { banner: OwnBanner; onDone: () => void }) {
+  useEffect(() => {
+    const id = window.setTimeout(onDone, OWN_BANNER_MS)
+    return () => clearTimeout(id)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+  return (
+    <div data-dc-own-news="" style={{ position: 'fixed', left: 12, right: 12, bottom: 'calc(var(--pg-safe-bottom, env(safe-area-inset-bottom, 0px)) + 64px)', zIndex: 57, display: 'flex', justifyContent: 'center', pointerEvents: 'none' }}>
+      <button role="status" aria-live="polite" aria-label={banner.title + ' ' + banner.line} onClick={onDone} className="dc-anim dc-slam dc-ease-snap"
+        style={{ pointerEvents: 'auto', maxWidth: '100%', height: 32, boxSizing: 'border-box', display: 'inline-flex', alignItems: 'center', gap: 7, padding: '0 12px 0 8px',
+          background: banner.a, color: color.card, border: '2px solid ' + color.ink, borderRadius: 16, boxShadow: '2px 2px 0 #000', cursor: 'pointer', ...mo({ '--d': '220ms', '--k': 0.6, '--ra': '0deg', '--rb': '0deg' }) }}>
+        <i aria-hidden style={{ flex: 'none', width: 12, height: 12, borderRadius: '50%', background: color.gold, border: '2px solid ' + color.ink, boxSizing: 'border-box' }} />
+        <span style={{ flex: 'none', fontFamily: font.display, fontSize: 16, letterSpacing: '.04em', lineHeight: 1, whiteSpace: 'nowrap', paddingTop: 2 }}>{banner.title}</span>
+        {banner.name ? <span style={{ minWidth: 0, fontFamily: font.body, fontWeight: 700, fontSize: 12.5, color: color.gold, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{banner.name}</span> : null}
+      </button>
+    </div>
   )
 }
 
