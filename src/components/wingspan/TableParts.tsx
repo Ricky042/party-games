@@ -31,8 +31,12 @@ export function SeatBar({ st, me, onSeat, onMenu }: { st: WingspanState; me: str
           return (
             <Hit key={id} label={`${p.name}${id === me ? ' (you)' : ''}${isTurn ? ', their turn' : ''}. ${n} of 6 Pokémon`} onClick={() => onSeat(id)}
               style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 2, minWidth: 0, flex: 1 }}>
-              <Ball size={28} letter={initialOf(p.name)} lit={isTurn} dim={p.connected === false} />
+              <span className={isTurn ? 'ws-hop' : undefined} style={{ display: 'block' }}><Ball size={28} letter={initialOf(p.name)} lit={isTurn} dim={p.connected === false} /></span>
               <div style={{ fontSize: 10, fontWeight: 600, lineHeight: 1, maxWidth: 70, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', color: id === me ? WS.ink : WS.inkDim }}>{isTurn && getLook().s.cursor && <span aria-hidden style={{ color: WS.shell }}>▶</span>}{p.name}</div>
+              <div style={{ display: 'flex', gap: 3, alignItems: 'center' }}>
+                <span style={{ fontFamily: WS_FONT.dot, fontSize: Math.max(9, dz(11)), lineHeight: 1, color: WS.ink }}>HP</span>
+                <Meter value={n} max={PARTY_MAX} width={34} height={7} label={`${n} of 6 Pokémon in the Party`} />
+              </div>
               <div style={{ display: 'flex', gap: 2, minHeight: 13, alignItems: 'center' }}>
                 {id === me && <Tag kind="you" />}
                 {isTurn && <Tag kind="turn" />}
@@ -185,7 +189,7 @@ export function BagTray({ player, cardW, hot, anyHot, onCard, catchable, flash }
           <div ref={tray} style={{ display: 'flex', gap: 6, overflowX: 'auto', overflowY: 'hidden', padding: '4px 2px 4px', WebkitOverflowScrolling: 'touch', scrollbarWidth: 'none',
             maskImage: 'linear-gradient(90deg, #000 90%, transparent)', WebkitMaskImage: 'linear-gradient(90deg, #000 90%, transparent)' }}>
             {player.bag.map((c, i) => (
-              <Hit key={`${i}-${c.card}`} data-bag={i} label={c.side === 'bird' ? `Bag: ${pokemonName(c.card)}` : `Bag: item, ${foodsOf(c.card).map(f => WS_FOOD[f].name).join(' or ')}`} onClick={onCard ? () => onCard(i) : undefined}>
+              <Hit key={`${i}-${c.card}`} data-bag={i} className={flash === i ? 'ws-pop' : undefined} label={c.side === 'bird' ? `Bag: ${pokemonName(c.card)}` : `Bag: item, ${foodsOf(c.card).map(f => WS_FOOD[f].name).join(' or ')}`} onClick={onCard ? () => onCard(i) : undefined}>
                 <PokeCard id={c.card} width={cardW} side={c.side === 'bird' ? 'pokemon' : 'item'} selected={hot?.(i) || flash === i} dim={!!anyHot && !hot?.(i) && flash !== i} />
                 <div style={{ height: 13, textAlign: 'center', fontFamily: WS_FONT.dot, fontSize: Math.max(9, dz(12)), lineHeight: '13px', color: catchable?.(i) ? WS.catchInk : WS.inkDim, fontWeight: catchable?.(i) ? 700 : undefined, marginTop: 1, whiteSpace: 'nowrap', overflow: 'hidden' }}>
                   {getLook().s.cursor && (hot?.(i) || flash === i) && <span aria-hidden style={{ color: WS.shell }}>▶</span>}{flash === i ? 'NEW' : c.side === 'food' ? foodsOf(c.card).map(f => WS_FOOD[f].short).join('/') : catchable?.(i) ? 'CAN CATCH' : ''}

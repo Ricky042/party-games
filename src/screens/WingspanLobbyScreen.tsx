@@ -6,6 +6,7 @@ import { ConfirmRoomExit } from '../components/shared'
 import { setWingspanGoals, startWingspan, WINGSPAN_MAX_PLAYERS, WINGSPAN_MIN_PLAYERS } from '../utils/wingspan/wingspanLogic'
 import { WS, WS_FONT, R, bw, dz } from '../components/wingspan/theme'
 import { Ball, BallOutline, Btn, Cap, Tag, WsScreen } from '../components/wingspan/ui'
+import { viewH } from '../design/simulate'
 import { initialOf } from '../components/wingspan/text'
 import { getLook } from '../components/wingspan/looks'
 
@@ -42,13 +43,19 @@ export function WingspanLobbyScreen({ game }: { game: GameHook }) {
     <WsScreen>
       <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '8px 12px', flex: 'none' }}>
         <Btn kind="ghost" small onClick={() => setConfirming(amHost ? 'close' : 'leave')} label={amHost ? 'Close room' : 'Leave room'} style={{ width: 64 }}>{amHost ? 'Close' : 'Leave'}</Btn>
-        <div style={{ flex: 1, textAlign: 'center', fontFamily: WS_FONT.dot, fontSize: dz(20), letterSpacing: '.12em', color: WS.glowDim, lineHeight: 1 }}>WINGSPAN POCKET</div>
+        <div style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8 }}>
+          <span className="ws-hop" style={{ display: 'block' }}><Ball size={30} lit /></span>
+          <div style={{ textAlign: 'center', fontFamily: WS_FONT.dot, lineHeight: 1, color: WS.ink, textShadow: '2px 2px 0 #FFFFFF, 3px 3px 0 #D83A2E' }}>
+            <div style={{ fontSize: dz(25), letterSpacing: '.08em' }}>WINGSPAN</div>
+            <div style={{ fontSize: dz(17), letterSpacing: '.3em', color: WS.shell, textShadow: '1px 1px 0 #202020', marginTop: 3 }}>POCKET</div>
+          </div>
+        </div>
         <div style={{ width: 64 }} />
       </div>
       <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', gap: 10, padding: '2px 12px 10px', overflow: 'hidden' }}>
         {/* the room code: large enough to read aloud */}
         <div style={{ flex: 'none', textAlign: 'center', padding: '10px 8px 8px', borderRadius: R(14), background: WS.glassRaised, border: `${bw(1)}px solid ${WS.glassLine}`, boxShadow: getLook().s.fx.code }}>
-          <Cap>Room code · say it aloud</Cap>
+          <Cap>▶ Room code · say it aloud</Cap>
           <div aria-label={`Room code ${st.roomCode.split('').join(' ')}`} style={{ fontFamily: WS_FONT.dot, fontSize: dz(64), lineHeight: 0.95, letterSpacing: '.16em', color: WS.glow, textShadow: getLook().s.fx.codeText, paddingLeft: '.16em' }}>{st.roomCode}</div>
         </div>
 
@@ -88,7 +95,7 @@ export function WingspanLobbyScreen({ game }: { game: GameHook }) {
           </button>
         </div>
 
-        <div style={{ flex: 'none' }}>
+        {viewH() >= 740 && <div style={{ flex: 'none' }}>
           <Cap style={{ marginBottom: 4 }}>How a turn goes</Cap>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 5 }}>
             {STEPS.map(s => (
@@ -101,14 +108,16 @@ export function WingspanLobbyScreen({ game }: { game: GameHook }) {
               </div>
             ))}
           </div>
-        </div>
+        </div>}
         <div style={{ flex: 1 }} />
       </div>
       <div style={{ flex: 'none', padding: '8px 12px 10px', background: WS.glassRaised, borderTop: `3px solid ${getLook().s.rule}` }}>
         {error && <div role="alert" style={{ fontSize: 12.5, color: WS.warn, marginBottom: 6 }}>{error}</div>}
         {amHost
-          ? <Btn disabled={!enough || starting} onDisabled={() => setError(`Wait for at least ${WINGSPAN_MIN_PLAYERS} players to sit down.`)} onClick={start}>{starting ? 'Starting…' : enough ? 'Start the game' : `Waiting for players (${seated.length}/${WINGSPAN_MIN_PLAYERS})`}</Btn>
-          : <div style={{ textAlign: 'center', fontSize: 14, color: WS.inkDim, minHeight: 48, display: 'grid', placeItems: 'center' }}>Waiting for the host to start the game…</div>}
+          ? <Btn disabled={!enough || starting} onDisabled={() => setError(`Wait for at least ${WINGSPAN_MIN_PLAYERS} players to sit down.`)} onClick={start}>
+              <span className={enough && !starting ? 'ws-flash' : undefined}>{starting ? 'Starting…' : enough ? 'PRESS START' : `Waiting for players (${seated.length}/${WINGSPAN_MIN_PLAYERS})`}</span>
+            </Btn>
+          : <div style={{ textAlign: 'center', fontSize: 14, color: WS.inkDim, minHeight: 48, display: 'grid', placeItems: 'center' }}>Waiting for the host to press start…</div>}
       </div>
       {confirming && (
         <ConfirmRoomExit kind={confirming} onCancel={() => setConfirming(null)}

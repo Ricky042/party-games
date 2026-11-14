@@ -17,11 +17,12 @@ import { canAfford } from '../utils/wingspan/cost'
 import { autoAnswer, cardPowerText, copyableGreens, logLine, pendingPrompt, whyDisabled } from '../utils/wingspan/wingspanView'
 import type { WingspanAction } from '../utils/wingspan/wingspanView'
 import { PokeCard } from '../components/wingspan/PokeCard'
-import { WS, WS_FONT, R, dz } from '../components/wingspan/theme'
+import { WS, WS_FONT, dz } from '../components/wingspan/theme'
 import { getLook } from '../components/wingspan/looks'
 import { BagTray, GoalChips, PartyRow, SeatBar, TallGrass } from '../components/wingspan/TableParts'
 import { CardSheet, CopySheet, DiscardSheet, MenuSheet, PartySheet, PaySheet } from '../components/wingspan/Sheets'
 import { Btn, Cap, Hit, Tag, WsScreen, useBox } from '../components/wingspan/ui'
+import { BattleMenu, DialogBox } from '../components/wingspan/Battle'
 
 type GameHook = ReturnType<typeof useGame>
 type Mode = null | 'play' | 'draw' | 'eggs'
@@ -212,14 +213,13 @@ export function WingspanGameScreen({ game }: { game: GameHook }) {
   const Trio = ({ small }: { small?: boolean }) => {
     const reasons = { play: no('play'), draw: no('draw'), eggs: no('eggs') }
     const off = !myTurn || answering || !!me.starting
-    const mk = (a: 'play' | 'draw' | 'eggs', top: string, sub: string, m: Mode) => (
-      <Btn key={a} kind={mode === m && !off ? 'glass' : 'shell'} active={mode === m && !off} small={small} disabled={off || !!reasons[a]}
-        onDisabled={() => setFlash(off ? coach : reasons[a])}
-        onClick={() => { setMode(m); setEggSel([]) }} style={{ flex: 1, minWidth: 0 }}>
-        <span style={{ fontSize: small ? 13 : 15 }}>{top}</span><span style={{ fontSize: 10.5, fontWeight: 500, opacity: 0.9 }}>{sub}</span>
-      </Btn>
-    )
-    return <div style={{ display: 'flex', gap: 8 }}>{mk('play', 'Catch', 'a Pokémon', 'play')}{mk('draw', 'Draw', '2 cards', 'draw')}{mk('eggs', 'Lay', '3 eggs', 'eggs')}</div>
+    const mk = (a: 'play' | 'draw' | 'eggs', top: string, sub: string, m: Mode) => ({
+      key: a, top, sub, active: mode === m && !off, disabled: off || !!reasons[a],
+      onDisabled: () => setFlash(off ? coach : reasons[a]), onClick: () => { setMode(m); setEggSel([]) },
+    })
+    const items = [mk('play', 'Catch', 'a Pokémon', 'play'), mk('draw', 'Draw', '2 cards', 'draw'), mk('eggs', 'Lay eggs', 'up to 3', 'eggs')]
+    if (small) return <BattleMenu compact items={items} />
+    return <BattleMenu items={[...items, { key: 'menu', top: 'Menu', sub: 'log, room, leave', onClick: () => setSheet({ kind: 'menu' }) }]} />
   }
 
   let dock: React.ReactNode
@@ -358,10 +358,7 @@ export function WingspanGameScreen({ game }: { game: GameHook }) {
     <WsScreen>
       <SeatBar st={st} me={meId} onSeat={id => setSheet({ kind: 'party', id })} onMenu={() => setSheet({ kind: 'menu' })} />
       <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', gap: g, padding: `${g}px ${pad}px 0`, overflow: 'hidden' }}>
-        <div role="status" aria-live="polite" style={{ flex: 'none', display: 'flex', gap: 8, alignItems: 'center', minHeight: 34, padding: '5px 8px', boxShadow: getLook().s.fx.panel, borderRadius: R(8), background: WS.banner, borderLeft: `4px solid ${myTurn || answering ? getLook().s.rule : WS.glowDim}` }}>
-          {(myTurn || answering) && <Tag kind="turn">{answering && !myTurn ? 'YOUR ANSWER' : 'YOUR TURN'}</Tag>}
-          <div style={{ fontSize: 12.5, lineHeight: 1.25, color: flash ? WS.warn : WS.ink }}>{flash ?? coach}</div>
-        </div>
+        <DialogBox text={flash ?? coach} warn={!!flash} tag={myTurn || answering ? (answering && !myTurn ? 'YOUR ANSWER' : 'YOUR TURN') : undefined} />
         {middle}
       </div>
       <div style={{ flex: 'none', padding: `8px ${pad}px 8px`, background: WS.glassRaised, borderTop: `3px solid ${myTurn || answering ? getLook().s.rule : WS.glassLine}` }}>{dock}</div>

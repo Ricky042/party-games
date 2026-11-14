@@ -108,7 +108,7 @@ is one handheld theme, the classic menu screen (decisions 343, 346, 350): cream 
 a ▶ cursor, HP-bar meters, ball seats, own item marks. Card art is the PokéAPI pixel sprite (pixelated, whole-number
 scale), falling back to official artwork, then a monogram. The other eight looks (Pokédex, Notebook, Holo, Neon, Woodblock,
 Meadow, Comic, Swiss), the look picker and the gallery were removed; they are in git history at commit df28fb5. A slim seat
-strip (`WsSoloBar`) replaces the floating Solo chip.
+strip (`WsSoloBar`) replaces the floating Solo chip. Phase 2 (decision 361, `Battle.tsx`): pixel item sprites, dialogue box, 2 x 2 battle menu, seat HP bars, title-screen lobby, stepped motion.
 
 ## Labs
 

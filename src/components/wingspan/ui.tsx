@@ -23,6 +23,26 @@ export function useBox() {
 export const SAFE_TOP = 'var(--pg-safe-top, env(safe-area-inset-top, 0px))'
 export const SAFE_BOTTOM = 'var(--pg-safe-bottom, env(safe-area-inset-bottom, 0px))'
 
+/** The handheld's motion: stepped, never smooth (it moves in frames). All of it stops for reduced motion. */
+const WS_CSS = `
+@keyframes ws-blink { 0%,100% { transform: translateY(0) } 50% { transform: translateY(2px) } }
+@keyframes ws-cursor { 0%,100% { transform: translateY(-50%) translateX(0) } 50% { transform: translateY(-50%) translateX(3px) } }
+@keyframes ws-pop { 0% { transform: scale(.6); opacity: 0 } 60% { transform: scale(1.08); opacity: 1 } 100% { transform: scale(1) } }
+@keyframes ws-slide { from { transform: translateY(100%) } to { transform: translateY(0) } }
+@keyframes ws-fade { from { opacity: 0 } to { opacity: 1 } }
+@keyframes ws-hop { 0%,100% { transform: translateY(0) } 50% { transform: translateY(-4px) } }
+@keyframes ws-flash { 0%,100% { opacity: 1 } 50% { opacity: .35 } }
+.ws-blink { animation: ws-blink .7s steps(2, jump-none) infinite }
+.ws-cursor { animation: ws-cursor .6s steps(3, jump-none) infinite }
+.ws-pop { animation: ws-pop .28s steps(5, jump-none) both }
+.ws-hop { animation: ws-hop .6s steps(4, jump-none) infinite }
+.ws-flash { animation: ws-flash .8s steps(2, jump-none) infinite }
+.ws-sheet { animation: ws-slide .22s steps(6, jump-none) both }
+.ws-scrim { animation: ws-fade .2s linear both }
+.ws-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap }
+@media (prefers-reduced-motion: reduce) { .ws-blink, .ws-cursor, .ws-pop, .ws-hop, .ws-flash, .ws-sheet, .ws-scrim { animation: none } }
+`
+
 /** The full-phone screen. Children lay out in a column up to 480 wide. */
 export function WsScreen({ children }: { children: ReactNode }) {
   const S = getLook().s
@@ -32,6 +52,7 @@ export function WsScreen({ children }: { children: ReactNode }) {
       background: S.screenBg, color: WS.ink, fontFamily: WS_FONT.ui,
       overflow: 'hidden', paddingTop: SAFE_TOP, paddingBottom: SAFE_BOTTOM, boxSizing: 'border-box',
     }}>
+      <style>{WS_CSS}</style>
       {/* the texture: scanlines, paper lines, pixels or foil, never over the controls */}
       <div aria-hidden style={{ position: 'absolute', inset: 0, pointerEvents: 'none', zIndex: 0, ...S.screenOverlay }} />
       <div style={{ position: 'relative', zIndex: 1, maxWidth: 480, margin: '0 auto', height: '100%', display: 'flex', flexDirection: 'column', boxSizing: 'border-box' }}>
@@ -264,8 +285,8 @@ export function WsSheet({ title, onClose, children, tall }: { title: string; onC
   }, [onClose])
   return (
     <div style={{ position: 'fixed', inset: 0, zIndex: 80, fontFamily: WS_FONT.ui }}>
-      <div onClick={onClose} style={{ position: 'absolute', inset: 0, background: SH.scrim }} />
-      <div role="dialog" aria-modal="true" aria-label={title} style={{
+      <div className="ws-scrim" onClick={onClose} style={{ position: 'absolute', inset: 0, background: SH.scrim }} />
+      <div role="dialog" aria-modal="true" aria-label={title} className="ws-sheet" style={{
         position: 'absolute', left: 0, right: 0, bottom: 0, margin: '0 auto', maxWidth: 480, boxSizing: 'border-box',
         maxHeight: 'calc(var(--pg-app-h, 100dvh) * 0.9)', height: tall ? 'calc(var(--pg-app-h, 100dvh) * 0.9)' : undefined, display: 'flex', flexDirection: 'column',
         color: WS.ink, padding: `10px 16px calc(14px + ${SAFE_BOTTOM})`, ...SH.panel,
@@ -316,9 +337,9 @@ export function WsSoloBar({ players, activeId, onSelect, onExit, trailing }: { t
 export const SOLO_BAR = 44
 
 /** A tapped card: a real button with a focus ring when it's a target. */
-export function Hit({ onClick, label, children, style, ...rest }: { onClick?: () => void; label: string; children: ReactNode; style?: CSSProperties; 'data-bag'?: number }) {
+export function Hit({ onClick, label, children, style, className, ...rest }: { onClick?: () => void; label: string; children: ReactNode; style?: CSSProperties; className?: string; 'data-bag'?: number }) {
   return (
-    <button type="button" aria-label={label} {...rest} onClick={onClick} disabled={!onClick}
+    <button type="button" aria-label={label} className={className} {...rest} onClick={onClick} disabled={!onClick}
       style={{ appearance: 'none', background: 'none', border: 'none', padding: 0, margin: 0, cursor: onClick ? 'pointer' : 'default', color: 'inherit', font: 'inherit', flex: 'none', WebkitTapHighlightColor: 'transparent', ...style }}>
       {children}
     </button>
