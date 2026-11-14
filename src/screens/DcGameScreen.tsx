@@ -107,6 +107,8 @@ export function DcGameScreen({ game, lab, onSettled }: { game: GameHook; lab?: D
   const picks = useRef(new Set<string>())
   const [logOpen, setLogOpen] = useState(false)
   const [shownUp, setShownUp] = useState(false)
+  // a Black Lantern flip is on screen: the news and shown cards take their turn after it (one screen at a time)
+  const [flipUp, setFlipUp] = useState(false)
   // Table talk (final_A/dc-chat): emotes and bubbles over the game, CHAT in the LOG sheet, the picker on a hold of YOU.
   // The LOG sheet opens on CHAT if anything is unread, else on the tab used last.
   const [logTab, setLogTab] = useState<'log' | 'chat'>('log')
@@ -130,10 +132,10 @@ export function DcGameScreen({ game, lab, onSettled }: { game: GameHook; lab?: D
           </Profiler>
         ) : <DcGameBody game={game} motion={motion.api} initialView={lab?.view} takeover={takeover} picks={picks} onLog={openLog} onCovered={setCovered} />}
         {/* Blackest Night's flips: inside the motion root, whose animations they use */}
-        {(gs?.bn || gs?.wol) ? <BnFlips gs={gs} me={me} /> : null}
+        {(gs?.bn || gs?.wol) ? <BnFlips gs={gs} me={me} wait={shownUp} onUp={setFlipUp} /> : null}
       </MotionRoot>
-      {gs ? <TableNews gs={gs} me={me} takeover={takeover} picks={picks} motionLeft={motion.api.timeLeft} hold={shownUp} /> : null}
-      {gs ? <TableShown gs={gs} me={me} takeover={takeover} motionLeft={motion.api.timeLeft} onUp={setShownUp} /> : null}
+      {gs ? <TableNews gs={gs} me={me} takeover={takeover} picks={picks} motionLeft={motion.api.timeLeft} hold={shownUp || flipUp} /> : null}
+      {gs ? <TableShown gs={gs} me={me} takeover={takeover} motionLeft={motion.api.timeLeft} onUp={setShownUp} behind={flipUp} /> : null}
       {/* not over the hero draft: it has no seats for the bubbles and the tip to point at */}
       {gs && gs.turn && talk.enabled ? <TalkLayer talk={talk} players={players} seatOrder={gs.seatOrder} me={me} covered={covered} /> : null}
       {talk.enabled && talk.picker.open ? <EmotePicker hero={myHero} heroName={heroName(myHero ?? '')} coolLeft={talk.picker.coolLeft} onSend={talk.picker.send} onClose={talk.picker.close}
@@ -150,7 +152,7 @@ export function DcGameScreen({ game, lab, onSettled }: { game: GameHook; lab?: D
 /** Cards shown to everyone (final_A/dc-pass, Round A 5): each run of 'show' entries from one card is a screen, queued,
  *  until OK. It doesn't wait for a takeover: a hand shown comes before the choice it leads to, which is a takeover. It
  *  starts from now on loading, so a reload replays nothing. */
-function TableShown({ gs, me, takeover, motionLeft, onUp }: { gs: DcState; me: string; takeover: React.MutableRefObject<boolean>; motionLeft: () => number; onUp: (up: boolean) => void }) {
+function TableShown({ gs, me, takeover, motionLeft, onUp, behind }: { gs: DcState; me: string; takeover: React.MutableRefObject<boolean>; motionLeft: () => number; onUp: (up: boolean) => void; behind: boolean }) {
   const seen = useRef(gs.logCount)
   const [queue, setQueue] = useState<{ source: string; sourceBy?: string; fa: boolean; cards: ShownCard[] }[]>([])
   useEffect(() => {
@@ -194,7 +196,7 @@ function TableShown({ gs, me, takeover, motionLeft, onUp }: { gs: DcState; me: s
   // sheet in the gap and bring it back with a new clock, flipping between the two (the user's playtest, 2026-11-10)
   const curKey = cur?.cards[0]?.n ?? -1
   const [upKey, setUpKey] = useState(-1)
-  const up = !!cur && (upKey === curKey || (!revealUp && !blockedNow()))
+  const up = !!cur && (upKey === curKey || (!revealUp && !behind && !blockedNow()))
   // (checked again here: the first render, before the poll has run, must not count as clear and stick)
   useEffect(() => { if (up && upKey !== curKey && !blockedNow()) setUpKey(curKey) }, [up, upKey, curKey]) // eslint-disable-line react-hooks/exhaustive-deps
   if (!cur) return null
@@ -220,10 +222,13 @@ function TableNews({ gs, me, takeover, picks, motionLeft, hold }: { hold: boolea
   const [recap, setRecap] = useState<TurnRecapData | null>(null)
   const [clear, setClear] = useState(false)
   // attacks that hit you, kept until they've finished: one that did nothing to you says so
-  const hits = useRef<number[]>([])
+  // with how your cards stood before it: an attack that moved any of them (the top of your deck discarded, say) did
+  // something to you, whatever the log says (the user: NOT A SCRATCH! showed on an attack that discarded a deck card)
+  const hits = useRef<{ n: number; base: string }[]>([])
+  const prevSig = useRef(zonesSig(gs, me))
   useEffect(() => {
     const fresh = happenedTo(gs, me, seen.current, picks.current)
-    for (const e of gs.log) if (e.n > seen.current && e.kind === 'hit' && e.by === me) hits.current.push(e.n)
+    for (const e of gs.log) if (e.n > seen.current && e.kind === 'hit' && e.by === me) hits.current.push({ n: e.n, base: prevSig.current })
     // a Defense of yours stopped an Attack: NOT A SCRATCH! (Round A 2), the Attack and the Defense
     for (const e of gs.log) {
       if (e.n <= seen.current || e.kind !== 'defend' || e.by !== me || !e.card || !e.to) continue
@@ -232,10 +237,12 @@ function TableNews({ gs, me, takeover, picks, motionLeft, hold }: { hold: boolea
       fresh.push({ n: e.n, card: e.card, line: `You avoided ${name}.`, source: atk?.by ? `${gs.players[atk.by]?.name ?? ''}’s ${name}` : name, ...(atk?.by ? { by: atk.by } : {}), scratch: { attack: e.to, defense: e.card } })
     }
     seen.current = gs.logCount
-    hits.current = hits.current.filter(n => {
+    const sigNow = zonesSig(gs, me)
+    prevSig.current = sigNow
+    hits.current = hits.current.filter(({ n, base }) => {
       if (!gs.log.some(e => e.n === n)) return false
       const what = untouchedBy(gs, me, n)
-      if (typeof what === 'object') fresh.push({ n, card: what.card, line: `${dcCard(what.card).name} didn’t affect you.`, source: what.source, scratch: { attack: what.card } })
+      if (typeof what === 'object' && sigNow === base) fresh.push({ n, card: what.card, line: `${dcCard(what.card).name} didn’t affect you.`, source: what.source, scratch: { attack: what.card } })
       // kept while it's still going; let go once it's done, whatever it did
       return what === 'going'
     })
@@ -265,6 +272,12 @@ function TableNews({ gs, me, takeover, picks, motionLeft, hold }: { hold: boolea
   if (hasItems) return panelClear ? <ScreenFx key="news"><NewsSheet items={items} heroOf={pid => gs.players[pid]?.hero || undefined} onDone={() => setItems([])}
     counts={{ hand: mine?.hand.length ?? 0, deck: mine?.deck.length ?? 0, discard: mine?.discard.length ?? 0 }} /></ScreenFx> : null
   return recap && clear ? <ScreenFx key={'recap' + recap.pid + lastTurn.current} fade><TurnRecap recap={recap} hero={gs.players[recap.pid]?.hero || undefined} onDone={() => setRecap(null)} /></ScreenFx> : null
+}
+
+/** Where your cards are, as one string: it changes when anything of yours moves. */
+function zonesSig(gs: DcState, me: string): string {
+  const p = gs.players[me]
+  return p ? JSON.stringify([p.hand, p.deck.length, p.deck[0] ?? '', p.discard, p.scorePile, p.heroDown ?? false]) : ''
 }
 
 /** Sets `set` once the news can show: nothing taking over the screen, no cards being shown (a show panel), and with
@@ -1334,6 +1347,15 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
       ...(playing ? [{ id: 'played', label: 'Played', cards: group(t.played) }] : [{ id: 'hand', label: 'Hand', cards: group(p.hand) }]),
       { id: 'discard', label: 'Discard', cards: group(p.discard), note: p.discard.length ? `Top card: ${cardOf(p.discard[p.discard.length - 1]).name}. Others see only that one.` : undefined },
       { id: 'deck', label: 'Deck', cards: group(p.deck), note: 'Your deck, in no order: what’s left to draw before the next shuffle.' },
+      // War of Light: the Victory Points you have bought (the user, 2026-11-14: a count of them in the game)
+      ...(gs.wol ? [{ id: 'vp', label: 'VP', cards: group(p.wlVp ?? []), note: 'Bought with 3 Power each and kept in front of you, never in your deck. Each is worth 1 VP at the end.',
+        caption: (
+          <div style={{ flex: 'none', display: 'flex', alignItems: 'center', gap: 10, padding: '8px 10px', background: color.white, border: '2px solid ' + color.ink, boxShadow: '3px 3px 0 ' + color.ink }}>
+            <VpMark size={24} />
+            <span style={{ flex: 1, fontFamily: font.body, fontWeight: 700, fontSize: 13, lineHeight: 1.25 }}>{(p.wlVp ?? []).length ? 'In front of you. These count at the end.' : 'None bought yet. 3 Power buys one.'}</span>
+            <span style={{ display: 'flex', alignItems: 'center', gap: 4, fontFamily: font.display, fontSize: 24 }}><VpMark size={20} />{(p.wlVp ?? []).length}</span>
+          </div>
+        ) }] : []),
       // your Ongoing cards, Locations and commander in play, on any turn (the user, 2026-11-08: off-turn there was no way to see them)
       ...(p.locations.length ? [{ id: 'inplay', label: 'In play', cards: group(p.locations), note: 'In front of you: they work on every turn their text says. Tap one to read it.' }] : []),
       ...(p.underHero.length ? [{ id: 'under', label: 'Under hero', cards: group(p.underHero), note: 'Atrocitus put these under your hero. They go back on top of your deck when he’s defeated.' }] : []),
@@ -1780,22 +1802,26 @@ function riseDoes(inst: string): string {
 
 /** Blackest Night's flips (frames 6a, 6b): each new `rebirth` in the log, one at a time: its owner gets the takeover,
  *  everyone else the band. A flip from before this phone joined isn't replayed. */
-function BnFlips({ gs, me }: { gs: DcState; me: string }) {
+function BnFlips({ gs, me, wait, onUp }: { gs: DcState; me: string; wait: boolean; onUp: (up: boolean) => void }) {
   const seen = useRef(gs.log.reduce((m, e) => Math.max(m, e.n), 0))
   const [flip, setFlip] = useState<DcState['log'][number] | null>(null)
+  // cards being shown come first; once the flip is up it stays until it's done
+  const [live, setLive] = useState(false)
+  useEffect(() => { if (!flip) setLive(false); else if (!wait) setLive(true) }, [flip, wait])
+  useEffect(() => { onUp(live && !!flip); return () => onUp(false) }, [live, flip, onUp])
   useEffect(() => {
     if (flip) return
     // a Black Lantern side coming back as its hero is the motion's quick turn (RESTORED!, MOTION_ROUND_W W3), not this takeover
     const next = gs.log.find(e => e.kind === 'rebirth' && e.n > seen.current && !(e.card && cardOf(e.card).blFront))
     if (next) { seen.current = next.n; setFlip(next) }
   }, [gs.log, flip])
-  if (!flip?.card || !flip.to) return null
+  if (!flip?.card || !flip.to || !live) return null
   const front = faceOf(flip.card, false)
   const back = faceOf(flip.to + '#' + flip.card.split('#')[1], false)
   const owner = gs.players[flip.by]?.name ?? ''
   if (flip.by === me) {
-    return <BlackLanternView key={flip.n} front={front} back={back} onDone={() => setFlip(null)} toPile={!!gs.wol}
-      caption={gs.wol ? `Your ${front.name} was destroyed. Its Black Lantern side goes into your discard pile.` : `Your ${front.name} was destroyed. It comes back to your hand as its other side.`} />
+    return <ScreenFx key={flip.n} enter={false}><BlackLanternView front={front} back={back} onDone={() => setFlip(null)} toPile={!!gs.wol}
+      caption={gs.wol ? `Your ${front.name} was destroyed. Its Black Lantern side goes into your discard pile.` : `Your ${front.name} was destroyed. It comes back to your hand as its other side.`} /></ScreenFx>
   }
   // what destroyed it: the last card its owner played before it fell (itself, after a Rise)
   const cause = [...gs.log].reverse().find(e => e.n < flip.n && (e.kind === 'play' || e.kind === 'replay') && e.card)

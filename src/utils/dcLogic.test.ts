@@ -614,6 +614,18 @@ describe('DC: an attack that did nothing to you', () => {
     expect(untouchedBy(st2, 'p1', hit2.n)).toBe('touched')
   })
 
+  it('is touched when the top card of your deck was discarded, whatever came of it', () => {
+    for (const [card, top] of [['poisonIvy#0', 'punch#9'], ['poisonIvy#0', 'robin#0']] as const) {
+      let st = table(2, { p0: [card], p1: [] })
+      st.players.p1.deck.unshift(top)
+      st = playCard(st, 'p0', card)!
+      st = settleDc(st) ?? st
+      const hit = st.log.find(e => e.kind === 'hit' && e.by === 'p1')!
+      expect(st.log.some(e => e.kind === 'discard' && e.by === 'p1' && e.from === 'deck'), card + top).toBe(true)
+      expect(untouchedBy(st, 'p1', hit.n), card + ' ' + top).toBe('touched')
+    }
+  })
+
   it('waits while it is still going', () => {
     // two cards: p1 is still choosing which to discard
     let st = table(2, { p0: ['bane#0'], p1: ['punch#9', 'kick#9'] })

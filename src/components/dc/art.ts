@@ -51,6 +51,51 @@ export const cardArt: Partial<Record<string, CardArtData>> = {
     ],
     sfx: "SIGH"
   },
+  wlVp: {
+    rays: [
+      "#f3ecd6",
+      "#ddd2b0"
+    ],
+    layers: [
+      {
+        d: "M30 50L18 94L36 84L50 96L50 60Z",
+        fill: "#e6443a",
+        stroke: "#2b2119",
+        strokeWidth: 3.5
+      },
+      {
+        d: "M70 50L82 94L64 84L50 96L50 60Z",
+        fill: "#cc2823",
+        stroke: "#2b2119",
+        strokeWidth: 3.5
+      },
+      {
+        d: "M50 8A32 32 0 1 1 49.99 8Z",
+        fill: "#f4cd4b",
+        stroke: "#2b2119",
+        strokeWidth: 3.5
+      },
+      {
+        d: "M50 18A22 22 0 1 1 49.99 18Z",
+        fill: "#faf5e6",
+        stroke: "#2b2119",
+        strokeWidth: 2.5
+      },
+      {
+        d: "M50.0 24.0L54.4 34.9L66.2 35.7L57.1 43.3L60.0 54.8L50.0 48.5L40.0 54.8L42.9 43.3L33.8 35.7L45.6 34.9Z",
+        fill: "#f4cd4b",
+        stroke: "#2b2119",
+        strokeWidth: 3
+      },
+      {
+        d: "M31 70Q50 78 69 70",
+        fill: "none",
+        stroke: "#2b2119",
+        strokeWidth: 2.5
+      }
+    ],
+    sfx: "+1 VP"
+  },
   kick: {
     rays: [
       "#e6443a",

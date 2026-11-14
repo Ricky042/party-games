@@ -2,7 +2,7 @@ import { CryptMark } from './bnMarks';
 import { CommanderMark } from './wlMarks';
 import React, { useEffect, useLayoutEffect, useRef } from 'react';
 import type { HeroId } from './types';
-import { HeroDisc } from './marks';
+import { HeroDisc, VpMark } from './marks';
 import { color, font, night } from './tokens';
 import { useDcNight } from './night';
 import { SealMark } from './jldMarks';
@@ -61,6 +61,8 @@ export interface Seat {
   lending?: boolean;
   /** Blackest Night: how many cards are in their Crypt (every seat shows it) */
   crypt?: number;
+  /** War of Light: how many Victory Point cards they have bought */
+  vp?: number;
   /** War of Light: their commander's crown on their token (W3), filled in its Corps colour in play, dashed waiting */
   cmd?: { hex: string; light: boolean; inPlay: boolean; name: string };
 }
@@ -81,6 +83,14 @@ function CryptCount({ n }: { n: number }) {
   return (
     <span aria-label={n + ' in their Crypt'} style={{ position: 'absolute', left: -6, bottom: -4, height: 16, padding: '0 3px 0 2px', borderRadius: 8, background: color.card, color: color.ink,
       border: '1.5px solid ' + color.ink, display: 'inline-flex', alignItems: 'center', gap: 1, fontFamily: font.display, fontSize: 11.5, lineHeight: 1, boxSizing: 'border-box' }}><CryptMark size={10} />{n}</span>
+  );
+}
+
+/** War of Light: the Victory Point cards a seat has bought, a gold star and the number on the disc's upper right. */
+function VpCount({ n }: { n: number }) {
+  return (
+    <span key={n} className="dc-anim dc-pop dc-ease-snap" data-dc="vpCount" aria-label={n + ' Victory Points bought'} style={{ ['--d' as string]: '160ms', position: 'absolute', right: -7, top: -5, minWidth: 18, height: 16, padding: '0 3px 0 2px', borderRadius: 8, background: color.gold, color: color.ink,
+      border: '1.5px solid ' + color.ink, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 1, fontFamily: font.display, fontSize: 11.5, lineHeight: 1, boxSizing: 'border-box', zIndex: 2 }}><VpMark size={10} />{n}</span>
   );
 }
 
@@ -232,7 +242,7 @@ function DayStrip({ seats, note, onSeatPress, onLog, selected }: PlayerStripProp
             <div key={s.id} data-dc={'seat:' + s.id} style={{ ...hit, ...(hold ? noCallout : {}) }} onClick={press} {...hold} aria-label={'You' + (s.isTurn ? ', your turn' : '') + ': menu' + (hold ? '; hold to react' : '')}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 7, background: color.ink, color: color.card, borderRadius: 20, padding: '3px 12px 3px 3px', border: s.lending ? '2px dashed ' + night.mystic : undefined,
                 boxShadow: hold && talk?.you === 'open' ? '0 0 0 3px ' + color.gold + ', 0 0 0 5px ' + color.ink : undefined }}>
-                <div data-dc={'disc:' + s.id} data-talk-disc={s.id} style={{ position: 'relative', width: 30, height: 30, borderRadius: '50%', background: color.gold, color: color.ink, display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: font.display, fontSize: 18 }}>{s.hero ? <HeroDisc hero={s.hero} size={30} faceDown={s.heroFaceDown} /> : s.initial}{s.sealed !== undefined ? <SealCount n={s.sealed} /> : null}{s.crypt !== undefined ? <CryptCount n={s.crypt} /> : null}{s.cmd ? <CmdCrown c={s.cmd} /> : null}
+                <div data-dc={'disc:' + s.id} data-talk-disc={s.id} style={{ position: 'relative', width: 30, height: 30, borderRadius: '50%', background: color.gold, color: color.ink, display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: font.display, fontSize: 18 }}>{s.hero ? <HeroDisc hero={s.hero} size={30} faceDown={s.heroFaceDown} /> : s.initial}{s.sealed !== undefined ? <SealCount n={s.sealed} /> : null}{s.crypt !== undefined ? <CryptCount n={s.crypt} /> : null}{s.vp !== undefined && (s.vp > 0 || s.isYou) ? <VpCount n={s.vp} /> : null}{s.cmd ? <CmdCrown c={s.cmd} /> : null}
                   {hold && talk ? <YouRing state={talk.you} disc={30} coolLeft={talk.coolLeft} dark={false} /> : null}</div>
                 <div style={{ fontFamily: font.display, fontSize: 17, letterSpacing: '.04em' }}>{s.isTurn ? '▶ YOU' : 'YOU'}</div>
                 {/* the menu (room code, your cards, your hero, leave) is behind YOU */}
@@ -246,7 +256,7 @@ function DayStrip({ seats, note, onSeatPress, onLog, selected }: PlayerStripProp
           return (
             <div key={s.id} data-dc={'seat:' + s.id} style={{ ...hit, flex: '0 1 auto', minWidth: 0 }} onClick={press} aria-label={s.name + "'s turn"}>
               <div style={{ minWidth: 0, color: color.ink, display: 'flex', alignItems: 'center', gap: 6, background: color.gold, border: '2px ' + (s.lending ? 'dashed' : 'solid') + ' ' + color.ink, borderRadius: 20, padding: '1px 10px 1px 1px' }}>
-                <span data-dc={'disc:' + s.id} data-talk-disc={s.id} style={{ position: 'relative', display: 'inline-flex', flex: 'none' }}><HeroDisc hero={s.hero} size={30} faceDown={s.heroFaceDown} away={s.away} />{s.sealed !== undefined ? <SealCount n={s.sealed} /> : null}{s.crypt !== undefined ? <CryptCount n={s.crypt} /> : null}{s.cmd && !s.isYou ? <CmdCrown c={s.cmd} /> : null}{talk?.muted.has(s.id) ? <MuteMark /> : null}</span>
+                <span data-dc={'disc:' + s.id} data-talk-disc={s.id} style={{ position: 'relative', display: 'inline-flex', flex: 'none' }}><HeroDisc hero={s.hero} size={30} faceDown={s.heroFaceDown} away={s.away} />{s.sealed !== undefined ? <SealCount n={s.sealed} /> : null}{s.crypt !== undefined ? <CryptCount n={s.crypt} /> : null}{s.vp !== undefined && (s.vp > 0 || s.isYou) ? <VpCount n={s.vp} /> : null}{s.cmd && !s.isYou ? <CmdCrown c={s.cmd} /> : null}{talk?.muted.has(s.id) ? <MuteMark /> : null}</span>
                 <FitName size={17} min={12} style={{ fontFamily: font.display, letterSpacing: '.04em' }}>▶ {s.name.toUpperCase()}</FitName>
               </div>
               {selected === s.id ? <SelectedBar dark={false} /> : null}
@@ -255,7 +265,7 @@ function DayStrip({ seats, note, onSeatPress, onLog, selected }: PlayerStripProp
         }
         return (
           <div key={s.id} data-dc={'seat:' + s.id} style={{ ...hit, width: seats.length >= 5 ? 32 : 44, justifyContent: 'center', margin: seats.length >= 5 ? '-4px 0' : '-4px -5px' }} onClick={press} aria-label={s.name + (s.heroName ? ', ' + s.heroName : '') + (s.away ? ', away' : '')}>
-            <span data-dc={'disc:' + s.id} style={{ position: 'relative', display: 'inline-flex', borderRadius: '50%', outline: s.lending ? '2px dashed ' + night.mystic : undefined, outlineOffset: 1 }} data-talk-disc={s.id}><HeroDisc hero={s.hero} size={seats.length >= 5 ? 30 : 34} faceDown={s.heroFaceDown} away={s.away} />{s.sealed !== undefined ? <SealCount n={s.sealed} /> : null}{s.crypt !== undefined ? <CryptCount n={s.crypt} /> : null}{s.cmd && !s.isYou ? <CmdCrown c={s.cmd} /> : null}{talk?.muted.has(s.id) ? <MuteMark /> : null}</span>
+            <span data-dc={'disc:' + s.id} style={{ position: 'relative', display: 'inline-flex', borderRadius: '50%', outline: s.lending ? '2px dashed ' + night.mystic : undefined, outlineOffset: 1 }} data-talk-disc={s.id}><HeroDisc hero={s.hero} size={seats.length >= 5 ? 30 : 34} faceDown={s.heroFaceDown} away={s.away} />{s.sealed !== undefined ? <SealCount n={s.sealed} /> : null}{s.crypt !== undefined ? <CryptCount n={s.crypt} /> : null}{s.vp !== undefined && (s.vp > 0 || s.isYou) ? <VpCount n={s.vp} /> : null}{s.cmd && !s.isYou ? <CmdCrown c={s.cmd} /> : null}{talk?.muted.has(s.id) ? <MuteMark /> : null}</span>
             {selected === s.id ? <SelectedBar dark={false} /> : null}
           </div>
         );

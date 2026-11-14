@@ -165,6 +165,7 @@ export function DcEndScreen({ game }: { game: GameHook }) {
                   <div style={{ display: 'flex', flexWrap: 'wrap', gap: 5 }}>
                     {chip('Deck ' + deckNow, color.mutedOnInk, color.ink)}
                     {elapsed >= 1250 + 80 * i ? <span className="dc-anim dc-slam dc-ease-snap" style={{ display: 'inline-flex', ...mo({ '--d': '220ms', '--t': '0ms', '--k': 1.8 }) }}>{chip('⦿ Score pile ' + pileNow, night.mysticDeep, color.white)}</span> : chip('⦿ Score pile ' + 0, night.mysticDeep, color.white)}
+                    {gs.wol && q?.wlVp?.length ? chip('★ Victory Points ×' + q.wlVp.length, color.gold, color.ink) : null}
                     {sc.weaknesses ? chip('Weakness ×' + sc.weaknesses + ' · −' + 2 * sc.weaknesses, color.muted, color.card) : null}
                   </div>
                   <div style={{ fontFamily: font.body, fontWeight: 600, fontSize: 12, lineHeight: 1.2, color: color.muted }}>
@@ -223,7 +224,7 @@ export function DcEndScreen({ game }: { game: GameHook }) {
                     {(gs.bn || gs.wol) && s.pid === me ? 'YOU' : (p?.name ?? '').toUpperCase()}{s.pid === me && !(gs.bn || gs.wol) ? <span style={{ marginLeft: 5, background: color.ink, color: color.card, fontFamily: font.body, fontSize: 10.5, padding: '1px 4px' }}>YOU</span> : null}
                   </div>
                   <div style={{ fontFamily: font.body, fontWeight: 600, fontSize: 11, color: color.muted, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                    {jld ? splitLine(s.pid) : [heroName(p?.hero ?? ''), fivesLine(s.pid), 'tap for cards'].filter(Boolean).join(' · ')}
+                    {jld ? splitLine(s.pid) : [heroName(p?.hero ?? ''), gs.wol && p?.wlVp?.length ? `★ ${p.wlVp.length} VP bought` : '', fivesLine(s.pid), 'tap for cards'].filter(Boolean).join(' · ')}
                   </div>
                 </div>
               </div>
@@ -266,8 +267,9 @@ export function DcEndScreen({ game }: { game: GameHook }) {
         const fives = fivesOf(cards).map(f => `${faceOf(f.id).name}${f.copies > 1 ? ' ×' + f.copies : ''}: ${f.met ? 'met' : 'not met'}, ${f.others} other ${f.id === 'greenArrow' ? 'Heroes' : 'Equipment'} (needs 4)`)
         const score = scores.find(x => x.pid === viewing)
         const kinds: [string, string, (c: string) => boolean][] = [
+          ...(gs.wol ? [['wlvp', 'VP cards', (c: string) => baseId(c) === 'wlVp'] as [string, string, (c: string) => boolean]] : []),
           ['sv', 'Super-Villains', c => !!cardOf(c).superVillain],
-          ...(['hero', 'villain', 'equipment', 'superPower', 'location', 'starter', 'weakness', 'none'] as const).map(t => [t, typeLabel[t] || 'No type', (c: string) => cardOf(c).type === t && !cardOf(c).superVillain] as [string, string, (c: string) => boolean]),
+          ...(['hero', 'villain', 'equipment', 'superPower', 'location', 'starter', 'weakness', 'none'] as const).map(t => [t, typeLabel[t] || 'No type', (c: string) => cardOf(c).type === t && !cardOf(c).superVillain && baseId(c) !== 'wlVp'] as [string, string, (c: string) => boolean]),
         ]
         const pile = gs.players[viewing].scorePile
         const tabs: PileTab[] = [

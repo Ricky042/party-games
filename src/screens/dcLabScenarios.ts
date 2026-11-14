@@ -1019,6 +1019,18 @@ export const SCENARIOS: LabScenario[] = [
     ],
   },
   {
+    id: 'wl-vp', title: 'zz · WoL VP badges', me: 'p0',
+    note: 'Check: VP badges on the strip, Victory Points tab.',
+    build: () => { const s = wlTable(); P(s, 'p0').wlVp = ['wlVp#10', 'wlVp#11', 'wlVp#12']; P(s, 'p1').wlVp = ['wlVp#13']; P(s, 'p0').crypt = ['wlJasonTodd#60', 'wlBleez#60']; P(s, 'p1').crypt = ['wlQward#61']; s.kicks = s.kicks.filter(c => !['wlVp#10','wlVp#11','wlVp#12','wlVp#13'].includes(c)); return s },
+    steps: [],
+  },
+  {
+    id: 'wl-vp-end', title: 'zz · WoL VP end', me: 'p0',
+    note: 'Check: end screen chip.',
+    build: () => { const s = wlTable(); P(s, 'p0').wlVp = ['wlVp#10', 'wlVp#11', 'wlVp#12']; P(s, 'p1').wlVp = ['wlVp#13']; s.phase = 'ended'; delete s.turn; s.scores = scoresOf(s); const best = Math.max(...s.scores.map(x => x.vp)); s.winners = s.scores.filter(x => x.vp === best).map(x => x.pid); return s },
+    steps: [],
+  },
+  {
     id: 'wl-dredge', title: '89 · War of Light: Dredge in a draw\'s place, and Tithe', me: 'p0',
     note: '#310. Skallox (Dredge 2) is in your discard pile. Veon: +1. Soranik Natu draws a card: first you\'re asked, and Skallox comes back instead of the draw; the top two cards of your deck (Fear Gas, Arkillo) are destroyed into your Crypt, which now costs 6. Play Skallox: Tithe 8 isn\'t met yet (1 Power). Then end your turn yourself: before the five cards you\'re asked again (Veon and Skallox, both played, are in your pile). Each one taken back replaces one card of the five and destroys two more from your deck.',
     build: () => {

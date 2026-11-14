@@ -73,7 +73,12 @@ An Attack that destroys a foe's Ongoing card or Location (or puts one on top of 
   (`WL_SV_IN_GAME`, 8 a game). Each First Appearance hits every player.
 - **Victory Points** (`WL_VP`, #308, Wes's idea from the playtest): in the Kicks' place, sixty, 3 Power each, as many as
   you like. Bought, one goes in front of the player (`DcPlayer.wlVp`, `wolGained`), never into the deck, and is worth
-  1 VP at the end (its own line in the final count, "Victory Points"). The Lantern Charge is gone.
+  1 VP at the end (its own line in the final count, "Victory Points"). The Lantern Charge is gone. Since #353 they show:
+  a gold ★ count badge on every seat's disc (`Seat.vp`, `VpCount` in `PlayerStrip.tsx`; yours always, a foe's when above
+  0), a VP tab in YOUR CARDS with a caption, vector art for the card (`wlVp` in `art.ts`: gold medal, star, red ribbon),
+  and the end screen shows "★ N VP bought" on each row and a VP cards tab in their cards. Lab scenarios `wl-vp` and
+  `wl-vp-end` (`dcLabScenarios.ts`). A Black Lantern flip goes through ScreenFx (fades out), waits for shown cards, and
+  the news waits for it (`BnFlips` `wait`/`onUp`, `behind` on `TableShown`).
 - **Black Lantern cards (#310):** three in each colour, eighteen in all (`WL_BACKS`, the sides; a front names its
   side in `blBack`). They start on their front. A front destroyed flips to its Black Lantern side, which goes into its
   owner's **discard pile** with its first **Evolve** counter (Evolve 1, #349). The Black Lantern side destroyed goes

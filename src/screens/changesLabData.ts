@@ -37,7 +37,34 @@ export interface CommitChanges {
 
 export const COMMIT_CHANGES: CommitChanges[] = [
   {
-    decision: 352, date: '2026-11-14',
+    decision: 353, date: '2026-11-14',
+    subject: 'DC: War of Light Victory Point cards show, NOT A SCRATCH! checks your cards, the news says more, the recap goes by itself again',
+    changes: [
+      {
+        title: 'Victory Point cards are seen',
+        was: 'Bought Victory Points had no badge, tab, art or line at the end.',
+        what: 'A gold star count on each seat’s disc, a VP tab in YOUR CARDS, the card’s own art, and ★ N VP bought on the end screen with a VP cards tab.',
+        tries: [
+          { label: 'Badges and tab', lab: 'dc', entry: 'wl-vp', look: 'Star counts on the discs (yours always, foes above 0); open YOUR CARDS and the VP tab.' },
+          { label: 'End screen', lab: 'dc', entry: 'wl-vp-end', look: '★ N VP bought on each row; the VP cards tab in their cards.' },
+        ],
+      },
+      {
+        title: 'NOT A SCRATCH! only when nothing of yours moved',
+        was: 'It showed when an attack moved your deck cards.',
+        what: 'It checks your hand, deck, discard and score pile from before the hit. The news also covers cards taken from your discard or Crypt, and Madness discards.',
+        tries: [{ label: 'An attack that is blocked', lab: 'dc', entry: 'attack-block', look: 'A blocked attack still says NOT A SCRATCH!; one that moved your cards shows in the news instead.' }],
+      },
+      {
+        title: 'Recap goes by itself; Black Lantern flip fades',
+        was: 'The recap waited for OK; the flip popped and could clash with shown cards.',
+        what: 'The recap leaves after 7 s with a gold line. The flip fades out, waits for shown cards, and the news waits for it.',
+        tries: [{ label: 'Cards shown', lab: 'dc', entry: 'sinestro-fa', look: 'Shown cards wait for OK; the recap after them drains and goes.' }],
+      },
+    ],
+  },
+  {
+    decision: 352, hash: 'fe4da33', date: '2026-11-14',
     subject: 'DC: overlays rise and fade one at a time, cards shown and the recap wait for OK, and every set turns its screens',
     changes: [{
       title: 'Overlays come and go smoothly, and wait for you',

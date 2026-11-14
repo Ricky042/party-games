@@ -116,6 +116,8 @@ export function seatsOf(st: DcState, me: string, isAway: (id: string) => boolean
       ...(st.set === 'jld' ? { sealed: p.scorePile.length, ...(lentBy(st, id).length ? { lending: true } : {}) } : {}),
       // Blackest Night: every seat shows its Crypt
       ...((st.bn || st.wol) ? { crypt: (p.crypt ?? []).length } : {}),
+      // War of Light: the Victory Points they have bought (every seat shows it)
+      ...(st.wol ? { vp: (p.wlVp ?? []).length } : {}),
       // War of Light: their commander's crown (W3)
       ...(st.wol ? crownOf(st, id) : {}),
     }
@@ -397,7 +399,8 @@ function happenedTag(e: DcState['log'][number], me: string): ResultTag {
     // War of Light W5b: a commander isn't destroyed, it's knocked out (back beside you, calling it costs 2 more)
     case 'destroy': return e.card && wlCommander(baseId(e.card)) ? ['◀ KNOCKED OUT', 'loss'] : ['✕ DESTROYED', 'loss']
     case 'gain': return e.from === 'weakness' ? ['▼ WEAKNESS', 'loss'] : ['▲ GAINED', 'gain']
-    case 'buy': return ['✕ TAKEN', 'loss']
+    case 'buy': case 'take': return ['✕ TAKEN', 'loss']
+    case 'madness': return ['▼ DISCARDED', 'loss']
     case 'topdeck': case 'untuck': return ['■ ON TOP', 'n']
     case 'tuck': return ['■ UNDER HERO', 'n']
     case 'seal': return ['⦿ SEALED', 'loss']
@@ -426,6 +429,8 @@ function happenedLine(st: DcState, e: DcState['log'][number], me: string): strin
       // Brainiac (#277): say whose card it was, so a card back in your own hand reads as luck, not as nothing happening
       case 'swap': return !e.victim ? `You were dealt ${card} in the swap.` : e.victim === me ? `Your own ${card} came back to you in the swap.` : `You were dealt ${st.players[e.victim]?.name ?? ''}’s ${card} in the swap.`
       case 'pass': return e.to ? `${card} went to ${st.players[e.to]?.name ?? ''}’s discard pile.` : `${card} went from your hand into the Line-Up.`
+      // Madness: the discard that played itself (it was said nowhere on your screen)
+      case 'madness': return `${card} was discarded, and its Madness played it.`
       case 'surge': return e.from === 'discard' ? `${card} went from your discard pile into the Line-Up.` : null
       default: return null
     }
@@ -436,6 +441,8 @@ function happenedLine(st: DcState, e: DcState['log'][number], me: string): strin
   if ((e.kind === 'gain' || e.kind === 'buy') && e.victim === me) return `${who} took your ${card}.`
   if (e.kind === 'control' && e.to === me) return `${who} took control of your ${card} until the end of their turn.`
   if (e.kind === 'pass' && e.to === me) return `${who} passed you ${card}.`
+  // a card taken out of your discard pile or Crypt (Resurrect, Dredge-like effects): nothing said so before
+  if (e.kind === 'take' && e.to === me && e.by !== me) return `${who} took your ${card} out of your ${e.from === 'crypt' ? 'Crypt' : 'discard pile'}.`
   if (e.kind === 'freeze' && st.players[me]?.heroDown) return 'Your hero was frozen.'
   return null
 }

@@ -1,7 +1,7 @@
 // What happened at the table, for both sets: the log (read from the seats' row, the ribbon's sheet), the panel that tells
 // a player what was done to them, and the recap of what the last player bought. Not from a design round: built from the
 // Newsstand's parts at the user's request; the words come from view.ts.
-import { useLayoutEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { HappenedItem, LogTurn, ResultTag, TurnRecapData } from './view'
 import { faceOf } from './view'
 import { CardArt } from './CardArt'
@@ -305,11 +305,19 @@ export function NotAScratch({ item, heroOf, me, onDone }: { item: HappenedItem; 
  *  rack, never over the seats. Their cards stood up with a result tag each, the Power they made, a sentence; a gold
  *  line along the top drains over 7 s (once), then it drops by itself. Tap a card to read it (the clock pauses while
  *  you do), anywhere above the sheet to close it. More cards than fit scroll sideways (design drew four). */
-export function TurnRecap({ recap, hero, onDone }: { recap: TurnRecapData; hero?: string; onDone: () => void }) {
+export function TurnRecap({ recap, hero, onDone, ms = 7000 }: { recap: TurnRecapData; hero?: string; onDone: () => void; ms?: number }) {
   const t = useTone()
   const [reading, setReading] = useState<string | null>(null)
   // the clock: ms from when it shows, paused while a card is read (a timer, not the line's animation, which a
-  // motion skip can finish early)
+  // motion skip can finish early). The user's call (2026-11-14): the recap, unlike the other screens, goes by itself.
+  const left = useRef(ms + 320)
+  useEffect(() => {
+    if (reading) return
+    const t0 = performance.now()
+    const id = window.setTimeout(onDone, left.current)
+    return () => { clearTimeout(id); left.current = Math.max(0, left.current - (performance.now() - t0)) }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [reading])
   const tight = viewH() < 700
   const w = tight ? 60 : 74, h = tight ? 86 : 106
   const tag = (how: TurnRecapData['cards'][number]['how']): ResultTag =>
@@ -328,6 +336,9 @@ export function TurnRecap({ recap, hero, onDone }: { recap: TurnRecapData; hero?
         style={{ pointerEvents: 'auto', position: 'fixed', left: 0, right: 0, bottom: 0, zIndex: 43, display: 'flex', flexDirection: 'column', gap: 10, overflow: 'hidden',
           padding: tight ? '14px 12px calc(var(--pg-safe-bottom, env(safe-area-inset-bottom, 0px)) + 14px)' : '14px 12px calc(var(--pg-safe-bottom, env(safe-area-inset-bottom, 0px)) + 18px)',
           background: t.band, color: color.card, borderTop: '3px solid ' + color.gold, borderRadius: '18px 18px 0 0', boxShadow: '0 -4px 0 #000', ...mo({ '--d': '320ms', '--y': '100%' }) }}>
+        {/* the gold line: drains once over 7 s, paused while a card is read; its end drops the sheet */}
+        <div className="dc-anim dc-drain-x dc-ease-linear" aria-hidden
+          style={{ position: 'absolute', left: 0, top: 0, width: '100%', height: 4, background: color.gold, animationPlayState: reading ? 'paused' : 'running', ...mo({ '--d': ms + 'ms', '--t': '320ms' }) }} />
         <div aria-hidden style={{ position: 'absolute', top: 6, left: '50%', width: 44, height: 5, marginLeft: -22, borderRadius: 3, background: '#5a4a3a' }} />
         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
           {hero ? <span style={{ display: 'inline-flex', flex: 'none' }}><HeroDisc hero={hero as HeroId} size={26} /></span> : null}
