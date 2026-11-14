@@ -443,6 +443,14 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [gs, dcAmHost, busy, botRetry])
 
+  // Back from a closed or locked phone: the timers may have been frozen or a write left hanging, so look again at once
+  useEffect(() => {
+    const back = () => { if (document.visibilityState === 'visible') { acting.current = false; setBusy(false); setBotRetry(n => n + 1) } }
+    document.addEventListener('visibilitychange', back)
+    window.addEventListener('focus', back)
+    return () => { document.removeEventListener('visibilitychange', back); window.removeEventListener('focus', back) }
+  }, [])
+
   // Vote kick: the host's phone answers a kicked player's prompts and passes their turns, as an away player's
   useEffect(() => {
     const out = gs?.kicked ?? []
