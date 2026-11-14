@@ -141,7 +141,7 @@ Laira, Red Lantern Oath, Osiris, Entity's Grace, Trickster, Foresight, Sapphire 
   gives and before the five at the end of the turn; each card taken back replaces one card of the draw. Not offered
   when the deck has fewer than N cards (never a reshuffle).
 - **Tithe N —** if the cards in your Crypt cost N or more in total, this also happens (`{ tithe }`, `wolTithe`).
-  Starters cost 0.
+  Starters cost 0. Since #354 you can see it without counting: the pile rail shows TITHE N beside the CRYPT count (the total cost of your Crypt, `PileRail`'s `tithe` prop), and the Crypt tab's caption has a gold TITHE chip.
 - **Evolve.** A Black Lantern side's counters (above: the first flip is Evolve 1, each later destruction one more), read by `{ of: 'evolve' }` and `{ evolved }`.
 - **Surveil N.** Blackest Night's.
 - **Tide N —** if N or more cards went from your deck or your hand into your discard pile this turn (not cards played

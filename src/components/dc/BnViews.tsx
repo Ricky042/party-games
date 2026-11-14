@@ -85,7 +85,9 @@ export function PileRail(props: { discard: number; line: number; rise: number; c
   /** Round B 17a: The Unburied in your pile: a gold UNBURIED › on the gauge (it opens the pile, where TAKE › is) */
   unburied?: boolean
   /** Round B 15a: the Haunts in your Crypt: a ghost badge, N HAUNTS, which opens their list */
-  haunts?: number; onHaunts?: () => void }) {
+  haunts?: number; onHaunts?: () => void
+  /** War of Light: what the cards in your Crypt cost in all, which Tithe N cards are checked against (the user, 2026-11-14) */
+  tithe?: number }) {
   const types = props.delirium
   const p = { ...props, ...(types ? { discard: types.length, line: 4 } : {}), cards: props.discard }
   const on = p.discard >= p.line
@@ -142,6 +144,12 @@ export function PileRail(props: { discard: number; line: number; rise: number; c
           <span style={{ fontFamily: font.body, fontWeight: 700, fontSize: 9.5, letterSpacing: '.08em', lineHeight: 1 }}>CRYPT</span>
           <span style={{ fontFamily: font.display, fontSize: 24, lineHeight: 1 }}>{p.crypt}</span>
         </span>
+        {p.tithe !== undefined ? (
+          <span key={p.tithe} className="dc-anim dc-pop dc-ease-snap" data-dc="tithe" aria-label={`Tithe: your Crypt’s cards cost ${p.tithe} in all`} style={{ ['--d' as string]: '160ms', display: 'flex', flexDirection: 'column', paddingLeft: tight ? 5 : 7, borderLeft: '2px solid ' + color.ink }}>
+            <span style={{ fontFamily: font.body, fontWeight: 700, fontSize: 9.5, letterSpacing: '.08em', lineHeight: 1 }}>TITHE</span>
+            <span style={{ fontFamily: font.display, fontSize: tight ? 20 : 24, lineHeight: 1 }}>{p.tithe}</span>
+          </span>
+        ) : null}
         {p.haunts ? <span key={p.haunts} className="dc-anim dc-pop dc-ease-snap" data-dc="haunts" style={{ ['--d' as string]: '160ms', flex: 'none', display: 'inline-flex', alignItems: 'center', gap: 3, height: 26, padding: '0 8px', background: color.lanternLight, color: color.ink, border: '2px solid ' + color.lantern, borderRadius: 13, fontFamily: font.display, fontSize: 14, letterSpacing: '.03em', whiteSpace: 'nowrap' }}><HauntMark size={13} />{p.haunts} HAUNT{p.haunts > 1 ? 'S' : ''}</span> : null}
       </button>
     </div>

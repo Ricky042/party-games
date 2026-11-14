@@ -2,6 +2,7 @@ import React from 'react';
 import { color, font, onGround, radius } from './tokens';
 import { Shimmer } from './motion/pieces';
 import { useDcNight } from './night';
+import { viewW } from '../../design/simulate';
 
 /** Ink bar: padding 10 / 12 / 40 (the bottom is the home indicator + 6), 102 tall. Replaces the design-system ActionTray. */
 export function BottomBar({ children }: { children: React.ReactNode }) {
@@ -36,7 +37,7 @@ export function SecondaryButton({ children, onPress, tight, anchor }: { children
 export function WaitingButton({ children }: { children: React.ReactNode }) {
   return (
     <button disabled style={{ flex: 1, minWidth: 0, height: 52, padding: '0 8px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', border: '2.5px dashed ' + color.card, background: 'transparent', borderRadius: radius.button,
-      fontFamily: font.display, fontSize: 22, letterSpacing: '.05em', color: color.card }}>{children}</button>
+      fontFamily: font.display, fontSize: viewW() < 390 ? 19 : 22, letterSpacing: '.05em', color: color.card }}>{children}</button>
   );
 }
 

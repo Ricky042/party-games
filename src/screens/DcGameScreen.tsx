@@ -63,7 +63,7 @@ const PROMPT_TAIL = 440
  *  looks whether it can go (ms). */
 const PLAY_ALL_GAP = 300
 /** The panel of what was done to you waits for the motion that did it, at most this long (ms). */
-const NEWS_WAIT = 1200
+const NEWS_WAIT = 900
 /** ... and nothing shows less than this after a takeover (or the news arriving), so what the takeover held back starts first (ms). */
 const AFTER_TAKEOVER = 250
 const PLAY_ALL_POLL = 60
@@ -1367,6 +1367,9 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
           <div style={{ flex: 'none', display: 'flex', alignItems: 'center', gap: 10, padding: '8px 10px', background: color.white, border: '2px solid ' + color.ink, boxShadow: '3px 3px 0 ' + color.ink }}>
             <CryptMark size={24} />
             <span style={{ flex: 1, fontFamily: font.body, fontWeight: 700, fontSize: 13, lineHeight: 1.25 }}>{(p.crypt ?? []).length ? 'Face up in front of you. These still count at the end.' : 'Nothing in your Crypt yet.'}</span>
+            {gs.wol ? <span aria-label={`Tithe ${wolTithe(gs, me)}`} style={{ flex: 'none', display: 'flex', flexDirection: 'column', alignItems: 'center', padding: '2px 8px', background: color.gold, border: '2px solid ' + color.ink, lineHeight: 1 }}>
+              <span style={{ fontFamily: font.body, fontWeight: 700, fontSize: 9.5, letterSpacing: '.08em' }}>TITHE</span>
+              <span style={{ fontFamily: font.display, fontSize: 24 }}>{wolTithe(gs, me)}</span></span> : null}
             <span style={{ display: 'flex', alignItems: 'center', gap: 4, fontFamily: font.display, fontSize: 24 }}><VpMark size={20} />{vpOf(p.crypt ?? [])}</span>
           </div>
         ),
@@ -1571,7 +1574,7 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
         {...(atkWait && p.hand.length <= 4 ? { answers: <AttackAnswers attack={atkWait.name} rows={atkWait.rows} /> } : {})}
         underHero={underCards} onUnder={readUnder} handScroll={handScroll}
         pileRail={(gs.bn || gs.wol) ? <PileRail discard={p.discard.length} line={thresholdLine(gs, me)} rise={gs.wol ? wolUndyingCards(gs, me).length : p.discard.filter(c => hasRise(gs, c, me)).length} crypt={(p.crypt ?? []).length}
-          {...(gs.wol ? { delirium: wolPileTypeList(gs, me), riseWord: 'UNDYING' } : {})}
+          {...(gs.wol ? { delirium: wolPileTypeList(gs, me), riseWord: 'UNDYING', tithe: wolTithe(gs, me) } : {})}
           unburied={gs.bn ? p.discard.some(c => baseId(c) === 'bnUnburied') : false}
           haunts={gs.bn ? (p.crypt ?? []).filter(c => /Haunt —/.test(cardOf(c).text)).length : 0} onHaunts={() => setHauntsOpen(true)}
           onPile={() => setPileOpen(true)} onCrypt={() => setSheet({ kind: 'piles', tab: 'crypt' })} /> : undefined} />

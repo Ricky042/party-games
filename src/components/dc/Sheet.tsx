@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useLayoutEffect, useRef } from 'react';
 import { color, font, night, radius } from './tokens';
 import { useDcNight } from './night';
 
@@ -43,13 +43,19 @@ export function Sheet(p: SheetProps) {
 /** Segmented tabs: active is ink with ▶. Drawn 40 high: the row keeps a 44 hit area. */
 export function Tabs({ tabs, active, onTab }: { tabs: SheetTab[]; active?: string; onTab?: (id: string) => void }) {
   const dark = useDcNight();
+  // a narrow phone with many tabs: the tabs keep their words and the bar scrolls sideways, the open one kept in view
+  const bar = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const el = bar.current?.querySelector<HTMLElement>('[aria-selected="true"]');
+    if (el && bar.current && bar.current.scrollWidth > bar.current.clientWidth) el.scrollIntoView({ inline: 'nearest', block: 'nearest' });
+  }, [active]);
   return (
-    <div role="tablist" style={{ flex: 'none', display: 'grid', gridTemplateColumns: 'repeat(' + tabs.length + ', 1fr)', border: '2px solid ' + color.ink, borderRadius: radius.tile, overflow: 'hidden' }}>
+    <div ref={bar} role="tablist" style={{ flex: 'none', display: 'flex', overflowX: 'auto', scrollbarWidth: 'none', border: '2px solid ' + color.ink, borderRadius: radius.tile }}>
       {tabs.map((t, i) => {
         const on = t.id === active;
         return (
           <button key={t.id} role="tab" aria-selected={on} onClick={() => onTab?.(t.id)}
-            style={{ height: 40, border: 0, borderLeft: i ? '2px solid ' + color.ink : 0, background: on ? (dark ? night.mysticDeep : color.ink) : (dark ? color.mutedOnInk : color.card), color: on ? (dark ? color.white : color.card) : color.ink,
+            style={{ flex: '1 0 auto', whiteSpace: 'nowrap', padding: '0 10px', height: 40, border: 0, borderLeft: i ? '2px solid ' + color.ink : 0, background: on ? (dark ? night.mysticDeep : color.ink) : (dark ? color.mutedOnInk : color.card), color: on ? (dark ? color.white : color.card) : color.ink,
               fontFamily: font.display, fontSize: 17, letterSpacing: '.05em', cursor: 'pointer' }}>
             {(on ? '▶ ' : '') + t.label.toUpperCase() + (t.count !== undefined ? ' · ' + t.count : '')}
           </button>

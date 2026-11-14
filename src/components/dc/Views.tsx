@@ -438,19 +438,22 @@ export function AttackView(p: {
   const layer = p.exit === 'blocked' ? 'dc-anim dc-unwipe dc-ease-in dc-fwd' : p.exit === 'taken' ? 'dc-anim dc-drain dc-ease-in dc-fwd' : 'dc-anim dc-wipe dc-ease-out'
   const layerVars = p.exit === 'blocked' ? { '--d': '320ms', '--t': '700ms', '--cx': '50%', '--cy': '45%' } : p.exit === 'taken' ? { '--d': '520ms', '--t': '240ms' } : { '--d': '320ms', '--cx': '100%', '--cy': '0%' }
   const mid = { x: viewW() / 2, y: viewH() * 0.42 }
+  // Leaving, the screen is drawn again as it was: its contents must not play their way in a second time (they rose from
+  // nothing again as the red drained, which read as a flash of empty red and a second entrance)
+  const inn = (c: string) => (p.exit ? undefined : c)
   return (
     <div role="alertdialog" aria-label="Incoming attack" data-dc="takeover" style={{ position: 'fixed', inset: 0, zIndex: 50, pointerEvents: p.exit ? 'none' : undefined }}>
       <div className={layer} style={{ position: 'absolute', inset: 0, overflow: 'hidden', background: color.alarm, ...mo(layerVars as Record<string, string>) }}>
         {p.exit === 'taken' ? <div aria-hidden className="dc-anim dc-desat dc-ease-out" style={{ position: 'absolute', inset: 0, zIndex: 5, background: '#6f655a', opacity: 0, ...mo({ '--d': '240ms' }) }} /> : null}
         <RaysLayer a={color.alarm} b={color.alarmDark} />
-        <div className="dc-anim dc-shake dc-ease-shake" style={{ position: 'absolute', inset: 0, ...mo({ '--d': '300ms', '--t': '360ms' }) }}>
+        <div className={inn('dc-anim dc-shake dc-ease-shake')} style={{ position: 'absolute', inset: 0, ...mo({ '--d': '300ms', '--t': '360ms' }) }}>
           <DcFrame on="none">
             {p.onLook && !p.exit ? <div style={{ flex: 'none', display: 'flex', margin: '-4px 0 -8px' }}><Pill onPress={p.onLook}>← Look at the table</Pill></div> : null}
             <div style={{ flex: 'none', display: 'flex', flexDirection: 'column', gap: 6 }}>
-              <Shout size={p.compact ? 46 : 60} className="dc-anim dc-slam dc-ease-snap" style={mo({ '--d': '240ms', '--t': '120ms', '--k': 2.2, '--ra': '-12deg', '--rb': '-3deg' })}>INCOMING!</Shout>
-              <div className="dc-anim dc-rise dc-ease-out" style={mo({ '--d': '200ms', '--t': '420ms', '--y': '-12px' })}><Caption>{p.caption}</Caption></div>
+              <Shout size={p.compact ? 46 : 60} className={inn('dc-anim dc-slam dc-ease-snap')} style={mo({ '--d': '240ms', '--t': '40ms', '--k': 2.2, '--ra': '-12deg', '--rb': '-3deg' })}>INCOMING!</Shout>
+              <div className={inn('dc-anim dc-rise dc-ease-out')} style={mo({ '--d': '200ms', '--t': '240ms', '--y': '-12px' })}><Caption>{p.caption}</Caption></div>
             </div>
-            <div className="dc-anim dc-rise dc-ease-out" style={{ color: color.ink, flex: 'none', display: 'flex', position: 'relative', minHeight: p.compact ? 92 : 112, background: typeTint[p.attackCard.type], border: '2.5px solid ' + color.ink, borderRadius: radius.cover, boxShadow: '4px 4px 0 ' + color.ink, overflow: 'hidden', ...mo({ '--d': '240ms', '--t': '480ms' }) }}>
+            <div className={inn('dc-anim dc-rise dc-ease-out')} style={{ color: color.ink, flex: 'none', display: 'flex', position: 'relative', minHeight: p.compact ? 92 : 112, background: typeTint[p.attackCard.type], border: '2.5px solid ' + color.ink, borderRadius: radius.cover, boxShadow: '4px 4px 0 ' + color.ink, overflow: 'hidden', ...mo({ '--d': '240ms', '--t': '200ms' }) }}>
               {p.exit === 'blocked' ? (
                 <div aria-hidden style={{ position: 'absolute', right: 10, top: 6, zIndex: 2, pointerEvents: 'none' }}>
                   <Shout size={44} className="dc-anim dc-slam dc-ease-snap" style={mo({ '--d': '220ms', '--t': '160ms', '--k': 1.9, '--ra': '-6deg', '--rb': '10deg' })}>CLANG!</Shout>
@@ -472,8 +475,8 @@ export function AttackView(p: {
             </div>
             <div style={{ flex: '1 1 0', minHeight: 0, display: 'flex', flexDirection: 'column', gap: 8, overflowY: 'auto', scrollbarWidth: 'none' }}>
               {p.defenses.map((d, i) => (
-                <div key={d.key} data-dc={'defense:' + d.key} className={p.exit === 'blocked' && p.blockedKey === d.key ? 'dc-anim dc-lift dc-ease-out' : 'dc-anim dc-rise dc-ease-out'} style={{ color: color.ink, flex: '1 0 auto', minHeight: p.compact ? 60 : 62, maxHeight: 96, display: 'flex', background: typeTint[d.card.type], border: '2.5px solid ' + color.ink,
-                  position: 'relative', borderRadius: radius.tile, boxShadow: shadow.major, overflow: 'hidden', ...mo(p.exit === 'blocked' && p.blockedKey === d.key ? { '--d': '160ms' } : { '--d': '240ms', '--t': `${600 + 60 * i}ms` }) }}>
+                <div key={d.key} data-dc={'defense:' + d.key} className={p.exit === 'blocked' && p.blockedKey === d.key ? 'dc-anim dc-lift dc-ease-out' : inn('dc-anim dc-rise dc-ease-out')} style={{ color: color.ink, flex: '1 0 auto', minHeight: p.compact ? 60 : 62, maxHeight: 96, display: 'flex', background: typeTint[d.card.type], border: '2.5px solid ' + color.ink,
+                  position: 'relative', borderRadius: radius.tile, boxShadow: shadow.major, overflow: 'hidden', ...mo(p.exit === 'blocked' && p.blockedKey === d.key ? { '--d': '160ms' } : { '--d': '240ms', '--t': `${300 + 50 * i}ms` }) }}>
                   {p.exit === 'blocked' && p.blockedKey === d.key ? (
                     <div aria-hidden style={{ position: 'absolute', inset: 0, zIndex: 2, display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'rgba(246,238,219,.55)', pointerEvents: 'none' }}>
                       <div className="dc-anim dc-slam dc-ease-snap" style={mo({ '--d': '200ms', '--t': '120ms', '--k': 2.2, '--ra': '-20deg', '--rb': '-8deg' })}>
@@ -491,7 +494,7 @@ export function AttackView(p: {
               ))}
             </div>
             {p.others ? <div style={{ flex: 'none', minHeight: 30, margin: '0 -12px', padding: '6px 12px', background: 'rgba(43,33,25,.88)', color: color.card, fontFamily: font.body, fontWeight: 700, fontSize: 12.5 }}>{p.others}</div> : null}
-            <div className="dc-anim dc-rise dc-ease-out" style={{ flex: 'none', ...mo({ '--d': '200ms', '--t': '700ms', '--y': '60px' }) }}>
+            <div className={inn('dc-anim dc-rise dc-ease-out')} style={{ flex: 'none', ...mo({ '--d': '200ms', '--t': '400ms', '--y': '60px' }) }}>
               <BottomBar>
                 <TakeItButton onPress={p.onTake}>TAKE IT{p.takeIt ? ' · ' + p.takeIt : ''}</TakeItButton>
               </BottomBar>
@@ -1138,7 +1141,7 @@ export function HeroesDealtView(p: { hero: HeroId; heroName: string; ability: st
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
               {p.others.map((o, i) => (
                 <div key={o} className="dc-anim dc-rise dc-ease-out" style={{ background: color.card, color: color.ink, border: '2px solid ' + color.ink, borderRadius: 14, padding: '3px 10px',
-                  fontFamily: font.display, fontSize: 15, letterSpacing: '.04em', ...mo({ '--d': '200ms', '--t': `${600 + 60 * i}ms` }) }}>{o}</div>
+                  fontFamily: font.display, fontSize: 15, letterSpacing: '.04em', ...mo({ '--d': '200ms', '--t': `${300 + 50 * i}ms` }) }}>{o}</div>
               ))}
             </div>
           </div>

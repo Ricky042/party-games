@@ -37,7 +37,31 @@ export interface CommitChanges {
 
 export const COMMIT_CHANGES: CommitChanges[] = [
   {
-    decision: 353, date: '2026-11-14',
+    decision: 354, date: '2026-11-14',
+    subject: 'DC: the attack screen stops flashing, tabs scroll, the destroy bar fits at 375, Tithe is shown',
+    changes: [
+      {
+        title: 'No flash on the attack screen',
+        was: 'Tapping BLOCK or TAKE IT replayed INCOMING! and flashed empty red, then showed the bare table for a moment before NOT A SCRATCH!.',
+        what: 'The attack leaves without replaying its entrance, comes in faster, and NOT A SCRATCH! or the news rise as it ends.',
+        tries: [{ label: 'An attack that is blocked', lab: 'dc', entry: 'attack-block', look: 'Block it: no second INCOMING!, no red flash, no peek of the table before NOT A SCRATCH!.' }],
+      },
+      {
+        title: 'Tabs scroll; narrow phones fit',
+        was: 'Five tabs wrapped or were clipped; the destroy bar text was cut at 375 wide.',
+        what: 'The tab bar scrolls sideways and keeps the open tab in view. The bar text is smaller under 390 wide.',
+        tries: [{ label: 'YOUR CARDS in War of Light', lab: 'dc', entry: 'wl-vp', look: 'Open YOUR CARDS: all tabs reachable, the open one in view. At 375 wide the bottom bar text fits.' }],
+      },
+      {
+        title: 'Tithe is easy to see',
+        was: 'You had to add up your Crypt to know your Tithe.',
+        what: 'TITHE N sits beside the CRYPT count, and the Crypt tab has a gold TITHE chip.',
+        tries: [{ label: 'The pile rail', lab: 'dc', entry: 'wl-vp', look: 'TITHE N beside CRYPT; open YOUR CARDS and the Crypt tab for the gold chip.' }],
+      },
+    ],
+  },
+  {
+    decision: 353, hash: 'def0358', date: '2026-11-14',
     subject: 'DC: War of Light Victory Point cards show, NOT A SCRATCH! checks your cards, the news says more, the recap goes by itself again',
     changes: [
       {
