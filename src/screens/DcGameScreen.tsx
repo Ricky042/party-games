@@ -403,7 +403,9 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
     acting.current = true
     setBusy(true)
     const t0 = performance.now()
-    try { await updateRoomPaths(patch) } finally { acting.current = false; setBusy(false); monitor.write(performance.now() - t0) }
+    // A write on a dead connection (the app was closed for a moment) can stay pending for good, which froze the bots:
+    // let go of the screen after a while; the SDK still sends it once it reconnects.
+    try { await Promise.race([updateRoomPaths(patch), new Promise<void>(r => setTimeout(r, 8000))]) } finally { acting.current = false; setBusy(false); monitor.write(performance.now() - t0) }
   }
 
   // Bots (the user, 2026-11-13): the host's phone plays their seats, one move or answer at a time, at a pace the table can
