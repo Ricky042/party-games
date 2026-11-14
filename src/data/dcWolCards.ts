@@ -24,7 +24,7 @@ export type WlCount =
   | { of: 'foes' }
   /** the cards with Undying in your discard pile (William Hand) */
   | { of: 'pileUndying' }
-  /** this card's Evolve counters (a Black Lantern side: one each time it's been destroyed, up to 2) */
+  /** this card's Evolve counters (a Black Lantern side: one each time it's been destroyed, up to 5) */
   | { of: 'evolve' }
 export type WlCond =
   /** Tide N: N or more cards went from your deck or your hand into your discard pile this turn */
@@ -341,18 +341,18 @@ export const WL_MAIN_DECK: DcCard[] = [
 
 /** The Black Lantern sides, three a colour (#310): never in the main deck. A front destroyed flips to its Black Lantern
  *  side and goes into its owner's discard pile. The Black Lantern side destroyed goes into the Crypt with an Evolve
- *  counter (up to 2); Resurrect brings it back still Black Lantern, with its counters. Each side is stronger than its front
- *  once flipped (the user, 2026-11-14), and Evolve stops at 2. */
+ *  counter (up to 5); Resurrect brings it back still Black Lantern, with its counters. Each side is stronger than its front
+ *  once flipped (the user, 2026-11-14). */
 const back = (id: string, front: string, name: string, colour: WlColour, cost: number, text: string, wl: Omit<WlInfo, 'colour'>, o: Opt = {}): DcCard =>
   ({ ...card(id, 'Black Lantern ' + name, 'villain', cost, 0, text, { colour, ...wl }, o), blFront: front })
-const EVP = (n = 0): WlOp => ({ k: 'power', n, per: EV, max: 2 })
+const EVP = (n = 0): WlOp => ({ k: 'power', n, per: EV, max: 5 })
 export const WL_BACKS: DcCard[] = [
   back('wlBlFirestorm', 'wlFirestorm', 'Firestorm', 'yellow', 4, '+2 Power, and +1 Power for each Evolve.\nMadness — Draw a card.', { fx: [EVP(2)], madness: [DRAW(1)] }),
-  back('wlBlBlueBeetle', 'wlBlueBeetle', 'Blue Beetle', 'yellow', 3, '+2 Power\nDraw a card for each Evolve, then discard a card.\nMadness — +2 Power.', { fx: [P(2), { k: 'draw', n: 0, per: EV, max: 2 }, { k: 'discard', n: 1 }], madness: [P(2)] }),
+  back('wlBlBlueBeetle', 'wlBlueBeetle', 'Blue Beetle', 'yellow', 3, '+2 Power\nDraw a card for each Evolve (up to 3), then discard a card.\nMadness — +2 Power.', { fx: [P(2), { k: 'draw', n: 0, per: EV, max: 3 }, { k: 'discard', n: 1 }], madness: [P(2)] }),
   back('wlBlAmonSur', 'wlAmonSur', 'Amon Sur', 'yellow', 3, '+2 Power, and +1 Power for each Evolve.\nMadness — Draw two cards.', { fx: [EVP(2)], madness: [DRAW(2)] }),
   back('wlBlMartianManhunter', 'wlMartianManhunter', 'Martian Manhunter', 'black', 5, '+3 Power, and +1 Power for each Evolve.\nDraw a card.' + U, { fx: [EVP(3), DRAW(1)], undying: true }),
   back('wlBlSuperboy', 'wlSuperboy', 'Superboy', 'black', 5, '+3 Power, and +1 Power for each Evolve.' + U, { fx: [EVP(3)], undying: true }),
-  back('wlBlDeadman', 'wlDeadman', 'Deadman', 'black', 3, '+1 Power\nDraw a card for each Evolve.' + U, { fx: [P(1), { k: 'draw', n: 0, per: EV, max: 2 }], undying: true }),
+  back('wlBlDeadman', 'wlDeadman', 'Deadman', 'black', 3, '+1 Power\nDraw a card for each Evolve (up to 3).' + U, { fx: [P(1), { k: 'draw', n: 0, per: EV, max: 3 }], undying: true }),
   back('wlBlHawk', 'wlHawk', 'Hawk', 'red', 4, '+2 Power, and +1 Power for each Evolve.\nAttack: Each foe gains a Weakness.', { fx: [EVP(2), WEAK] }, { attack: true }),
   back('wlBlIce', 'wlIce', 'Ice', 'red', 3, '+1 Power, and +1 Power for each Evolve.\nDevour 1 — +2 Power.', { fx: [EVP(1), DEV(1, [P(2)])] }),
   back('wlBlRatchet', 'wlRatchet', 'Ratchet', 'red', 5, '+2 Power, and +1 Power for each Evolve.\nDevour 3 — +3 Power.', { fx: [EVP(2), DEV(3, [P(3)])] }),

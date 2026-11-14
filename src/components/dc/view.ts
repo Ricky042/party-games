@@ -74,7 +74,7 @@ export function faceOf(instOrId: string, short = true): CardFaceData {
   const corps = corpsOf(c)
   return {
     // a War of Light Black Lantern side says its own Evolve counters (an instance, in a game)
-    id: c.id, name: c.name, type: c.type, cost: c.cost, vp: c.vp ?? '*', text: withBlackLantern(textOf(c.id, short), wolShown && !!c.blBack && c.id.startsWith('wl')) + (wolShown && c.blFront && instOrId.includes('#') ? `\nEvolves: ${Math.min(2, wolEvolves[instOrId.replace(/#/g, '_')] ?? 0)}` : ''),
+    id: c.id, name: c.name, type: c.type, cost: c.cost, vp: c.vp ?? '*', text: withBlackLantern(textOf(c.id, short), wolShown && !!c.blBack && c.id.startsWith('wl')) + (wolShown && c.blFront && instOrId.includes('#') ? `\nEvolves: ${Math.min(5, wolEvolves[instOrId.replace(/#/g, '_')] ?? 0)}` : ''),
     ...(rev ? { revised: { printed: textOf(c.id, short, true), ...(rev.rise ? { rise: true } : {}) } } : {}),
     ...(c.superVillain ? { superVillain: true } : {}),
     ...(pw !== undefined ? { power: pw } : {}),

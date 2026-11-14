@@ -710,3 +710,12 @@ describe('Vote kick (2026-11-08)', () => {
     expect(st.turn?.pid).toBe('p1')
   })
 })
+
+describe('Evolve cap', () => {
+  it('counts every destruction up to five, then stops', async () => {
+    const { wolEvolve, WL_EVOLVE_MAX } = await import('./wol')
+    expect(WL_EVOLVE_MAX).toBe(5)
+    const at = (n: number) => wolEvolve({ wlEvolve: { wlBlHawk_0: n } } as unknown as DcState, 'wlBlHawk#0')
+    expect([1, 2, 3, 4, 5, 6, 9].map(at)).toEqual([1, 2, 3, 4, 5, 5, 5])
+  })
+})

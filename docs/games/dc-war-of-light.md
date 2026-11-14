@@ -84,7 +84,7 @@ An Attack that destroys a foe's Ongoing card or Location (or puts one on top of 
 - **Black Lantern cards (#310):** three in each colour, eighteen in all (`WL_BACKS`, the sides; a front names its
   side in `blBack`). They start on their front. A front destroyed flips to its Black Lantern side, which goes into its
   owner's **discard pile** with its first **Evolve** counter (Evolve 1, #349). The Black Lantern side destroyed goes
-  into the Crypt with one more (`st.wlEvolve`, by instance, up to 2: #351). Resurrect brings it back still Black Lantern, with its counters; its text
+  into the Crypt with one more (`st.wlEvolve`, by instance, up to 5: #351, #352). Resurrect brings it back still Black Lantern, with its counters; its text
   reads them ("+1 Power for each Evolve"). Every Black Lantern side is stronger than its front once flipped (#351).
 - **The Crypt:** each player's destroyed cards stay theirs, face up, and score. A Weakness destroyed goes back to its
   stack. Cards destroyed from the Line-Up or the main deck go to the destroyed pile.

@@ -66,8 +66,8 @@ export const wolPileTypeList = (st: DcState, pid: string) => [...new Set(P(st, p
 /** Tide's count: cards that went from the deck or the hand into the discard pile this turn (two more with Aquaman). */
 const tide = (st: DcState) => mem(st, 'milled') + mem(st, 'discHand')
   + (st.turn && st.players[st.turn.pid] ? Math.max(0, ...P(st, st.turn.pid).locations.map(l => info(l)?.tidePlus ?? 0)) : 0)
-/** A Black Lantern side's Evolve counters: one each time it's been destroyed, up to two. */
-export const WL_EVOLVE_MAX = 2
+/** A Black Lantern side's Evolve counters: one each time it's been destroyed, up to five. */
+export const WL_EVOLVE_MAX = 5
 const evKey = (inst: string) => inst.replace(/#/g, '_')
 export const wolEvolve = (st: DcState, inst: string) => Math.min(WL_EVOLVE_MAX, st.wlEvolve?.[evKey(inst)] ?? 0)
 /** Tithe's count: what the cards in pid's Crypt cost in total (starters cost 0). */
