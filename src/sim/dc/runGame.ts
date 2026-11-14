@@ -3,7 +3,7 @@
 // a state that doesn't survive Firebase, a stall) stops the game and is kept with what's needed to replay it.
 import type { DcLogEntry, DcScore, DcState } from '../../types/dc'
 import {
-  canAct, defaultAnswer, normalizeDc, ownedCards, promptOf, settleDc, startDc, waitingOn,
+  baseId, canAct, cardOf, defaultAnswer, normalizeDc, ownedCards, promptOf, settleDc, startDc, waitingOn, wolHolds,
 } from '../../utils/dcLogic'
 import { newTracker, type Behaviour } from './behaviour'
 import { applyMove, describeMove, legalMoves } from './moves'
@@ -55,6 +55,31 @@ export interface GameRecord {
   issues: Issue[]
   /** what each bot did and was offered (behaviour.ts), by bot name */
   behaviour?: Behaviour
+  /** by seat, when asked for (RunOptions.stats) */
+  stats?: SeatStats[]
+  /** the seat that took the first turn */
+  firstSeat?: number
+  /** card id → player-turns in which it lay in the Line-Up and the player could pay for it (RunOptions.stats) */
+  offered?: Record<string, number>
+  /** the room as it ended (RunOptions.keepEnd) */
+  end?: DcState
+}
+
+/** What one seat did over a game, for the balance scorecard (balance.ts). */
+export interface SeatStats {
+  turns: number
+  /** the most Power made in one turn, the most cards drawn in one, the most moves in one */
+  peakPower: number
+  peakDraws: number
+  peakMoves: number
+  powerTotal: number
+  draws: number
+  /** [the player's own turn number, card id, the Power made that turn so far] for each Line-Up card bought; 'vp' and 'sv' too */
+  buys: [number, string, number][]
+  /** the player's own turn number the commander was first called on (-1: never) */
+  called: number
+  /** conditional lines met and seen when their card was played: tide, delirium, tithe, two (discards), other */
+  conds: Record<string, [number, number]>
 }
 
 export interface RunOptions {
@@ -76,6 +101,17 @@ export interface RunOptions {
   answerFirst?: number
   /** called with each new state (debugging, repro tools) */
   onState?: (st: DcState) => void
+  /** keep what each seat did (SeatStats) and what was offered */
+  stats?: boolean
+  /** keep the room as it ended */
+  keepEnd?: boolean
+  /** keep the whole log (default true; the pool turns it off) */
+  keepLog?: boolean
+  /** carry on from this room instead of dealing (the search oracle's rollouts); with `maxTurns`, stop after that many more turns */
+  from?: DcState
+  maxTurns?: number
+  /** the seat each bot takes, instead of the rotation by game: bots[botAt[seat]] */
+  botAt?: number[]
 }
 
 const REPRO_LOG = 20
@@ -180,7 +216,7 @@ export function runGame(o: RunOptions): GameRecord {
   // (more bots than seats: a seeded draw of who sits, so every pairing comes up in time)
   const sitting = bots.length > seats.length ? shuffled(bots, policyRng(o.seed + 7919, game)).slice(0, seats.length) : bots
   const botOf0 = (pid: string) => botOf(pid).name
-  const botOf = (pid: string) => sitting[(seats.indexOf(pid) + game) % sitting.length]
+  const botOf = (pid: string) => (o.botAt ? bots[o.botAt[seats.indexOf(pid)] % bots.length] : sitting[(seats.indexOf(pid) + game) % sitting.length])
   const log: DcLogEntry[] = []
   const lineUpSeen: Record<string, number> = {}
   const issues: Issue[] = []
@@ -192,7 +228,22 @@ export function runGame(o: RunOptions): GameRecord {
   let ended: EndReason | null = null
 
   const track = newTracker()
-  let st = startDc(lobby, seed) as DcState
+  let st = o.from ?? startDc(lobby, seed) as DcState
+  // heroes named for the seats (a measurement of one hero, or a hero against the field): dealt before the first move
+  if (!o.from && o.setup?.heroes) seats.forEach((pid, i) => { const h = o.setup!.heroes![i]; if (h) st.players[pid].hero = h })
+  const firstSeat = Math.max(0, seats.indexOf(st.turn?.pid ?? seats[0]))
+  const startTurn = st.turnCount ?? 0
+  const stats: SeatStats[] | null = o.stats ? seats.map(() => ({ turns: 0, peakPower: 0, peakDraws: 0, peakMoves: 0, powerTotal: 0, draws: 0, buys: [], called: -1, conds: {} })) : null
+  const offered: Record<string, number> = {}
+  let cur = { pid: '', power: 0, draws: 0, moves: 0, seen: new Set<string>() }
+  const closeTurn = () => {
+    if (!stats || !cur.pid) return
+    const x = stats[seats.indexOf(cur.pid)]
+    x.turns += 1; x.powerTotal += cur.power; x.draws += cur.draws
+    x.peakPower = Math.max(x.peakPower, cur.power); x.peakDraws = Math.max(x.peakDraws, cur.draws); x.peakMoves = Math.max(x.peakMoves, cur.moves)
+    for (const id of cur.seen) offered[id] = (offered[id] ?? 0) + 1
+  }
+  const condKey = (c: Record<string, unknown>) => ('tide' in c ? 'tide' : 'delirium' in c ? 'delirium' : 'tithe' in c ? 'tithe' : 'mem' in c && c.mem === 'discHand' && Number(c.min ?? 1) >= 2 ? 'two' : 'other')
   const fail = (kind: IssueKind, message: string) => {
     issues.push({ kind, message, set: o.set, players: o.players, seed: o.seed, game, dealSeed: seed, move: moves, lastMoves: lastMoves.slice(-10), lastLog: log.slice(-REPRO_LOG) })
     ended = kind === 'moveCap' || kind === 'noBuy' ? 'stall' : 'error'
@@ -204,6 +255,14 @@ export function runGame(o: RunOptions): GameRecord {
       lastN = e.n
       if (e.kind === 'turn') quietTurns += 1
       if (e.kind === 'buy' || e.kind === 'defeat') quietTurns = 0
+      if (stats) {
+        if (e.kind === 'turn') { closeTurn(); cur = { pid: e.by, power: 0, draws: 0, moves: 0, seen: new Set() } }
+        else if (e.kind === 'draw' && e.by === cur.pid) cur.draws += e.count ?? 1
+        else if ((e.kind === 'buy' || e.kind === 'defeat') && e.by === cur.pid) {
+          const x = stats[seats.indexOf(e.by)]
+          x.buys.push([x.turns + 1, e.kind === 'defeat' ? 'sv' : e.from === 'kick' ? 'vp' : e.card ? baseId(e.card) : '?', Math.max(cur.power, (s.turn?.power ?? 0) + (s.turn?.spent ?? 0))])
+        }
+      }
     }
     const turn = s.turnCount ?? 0
     for (const c of s.lineUp) if (c && lineUpSeen[c] === undefined) lineUpSeen[c] = turn
@@ -211,6 +270,7 @@ export function runGame(o: RunOptions): GameRecord {
   take(st)
 
   while (st.phase === 'playing' && !ended) {
+    if (o.maxTurns !== undefined && (st.turnCount ?? 0) - startTurn >= o.maxTurns) break
     if (moves >= moveCap) { fail('moveCap', `no end after ${moves} moves`); break }
     if (quietTurns > noBuyTurns) { fail('noBuy', `${quietTurns} turns with nothing bought or defeated`); break }
     // every answer is in but nothing has carried on (an attack answered while the turn's player was busy): the turn's
@@ -223,7 +283,9 @@ export function runGame(o: RunOptions): GameRecord {
     // the turn's player with nothing to do but wait (End turn waits for an attack being answered) answers nothing
     const legal = turnCan ? legalMoves(st, turnPid) : []
     let move: Move
-    if (waiting.length && (!legal.length || rng() < answerFirst)) {
+    // a bot that looks ahead with the engine plans its own move; 'wait': it wants nothing until the others have answered
+    const planned = turnCan && legal.length ? botOf(turnPid).plan?.(st, turnPid, legal, rng) ?? null : null
+    if (waiting.length && (!legal.length || planned === 'wait' || rng() < answerFirst)) {
       const pid = waiting[0]
       const found = promptOf(st, pid)
       if (!found) { fail('stuck', `waiting on ${pid}, who has no prompt`); break }
@@ -231,8 +293,20 @@ export function runGame(o: RunOptions): GameRecord {
       track.answered(botOf(pid).name, found.prompt, move.answer.cards)
     } else if (turnCan) {
       if (!legal.length) { fail('stuck', `${turnPid} can act but has no legal move (attack track: ${JSON.stringify(st.bg).slice(0, 200)})`); break }
-      move = botOf(turnPid).move(viewOf(st, turnPid, o.set), legal, rng)
+      move = planned && planned !== 'wait' ? planned : botOf(turnPid).move(viewOf(st, turnPid, o.set), legal, rng)
       track.decided(botOf(turnPid).name, o.set, legal, move)
+      if (stats) {
+        for (const m of legal) if (m.kind === 'buy' && m.buy.from === 'lineUp') cur.seen.add(baseId(m.buy.inst))
+        const x = stats[seats.indexOf(turnPid)]
+        if (move.kind === 'ability' && move.key.startsWith('call:') && x.called < 0) x.called = x.turns + 1
+        const inst = move.kind === 'play' ? move.inst : move.kind === 'ability' && move.key.startsWith('undying:') ? move.key.slice(8) : ''
+        for (const op of (inst ? cardOf(inst).wl?.fx : undefined) ?? []) {
+          if (op.k !== 'if') continue
+          const r = (x.conds[condKey(op.c as Record<string, unknown>)] ??= [0, 0])
+          r[1] += 1
+          if (wolHolds(st, turnPid, inst, op.c)) r[0] += 1
+        }
+      }
     } else { fail('stuck', `nobody can act and no prompt is waiting`); break }
 
     lastMoves.push(describeMove(move))
@@ -250,6 +324,7 @@ export function runGame(o: RunOptions): GameRecord {
     track.moved(botOf(move.pid).name, st, next)
     st = next
     moves += 1
+    if (stats && st.turn && st.turn.pid === cur.pid) { cur.moves += 1; cur.power = Math.max(cur.power, st.turn.power + (st.turn.spent ?? 0)) }
     o.onState?.(st)
     take(st)
 
@@ -263,6 +338,7 @@ export function runGame(o: RunOptions): GameRecord {
   }
 
   track.fromLog(log, botOf0)
+  closeTurn()
   const scores = st.scores ?? []
   return {
     set: o.set, players: o.players, seed: o.seed, game, dealSeed: seed, seats,
@@ -271,6 +347,7 @@ export function runGame(o: RunOptions): GameRecord {
     winners: st.phase === 'ended' ? st.winners ?? [] : [],
     scores, turns: st.turnCount ?? 0, moves,
     endReason: ended ?? (st.phase === 'ended' ? whyEnded(st) : 'error'),
-    log, lineUpSeen, issues, behaviour: track.behaviour,
+    log: o.keepLog === false ? [] : log, lineUpSeen, issues, behaviour: track.behaviour, firstSeat,
+    ...(stats ? { stats, offered } : {}), ...(o.keepEnd ? { end: st } : {}),
   }
 }

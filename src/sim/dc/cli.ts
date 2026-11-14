@@ -3,6 +3,7 @@
 //   npm run sim -- --set base --players 2-4 --games 1000 --report   (greedy and heuristic both; prints only what both flag)
 // --policy: random | greedy | heuristic | planner | plans (every plan kind: a colour, a keyword, attack, power) | a kind by name, or a list dealt to the seats in turn (planner,greedy: seat 1 plays
 //   the planner, seat 2 greedy, …), and the table's "by policy" line says who wins
+// --balance (with --set wol): the balance scorecard on --games games a count (balance.ts), the expert in every seat
 // --behaviour: also print what each bot did and was offered (keywords, abilities, Defenses…) and what it never did
 // --set: dc (the base set) | base | bn | bnPrinted | wol | jld | all
 // --players: a count, or a range (2-5) dealt in turn; --draft on|off (the base set's hero draft);
@@ -10,6 +11,7 @@
 // invariants are checked after every move). Prints a table; --json writes every number and every repro.
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { dirname } from 'node:path'
+import { Score, scoreMd } from './balance'
 import { neverHappens, totalsOf, type BehaviourTotals } from './behaviour'
 import { metricsOf, type Metrics } from './metrics'
 import { GREEDY } from './policies/greedy'
@@ -19,6 +21,7 @@ import { PLANNER, PLAN_KINDS } from './policies/planner'
 import { botFor } from '../../utils/dc/bots/drive'
 import type { BotSet } from '../../utils/dc/bots/types'
 import { RANDOM } from './policies/random'
+import { chunks, playTask } from './pool'
 import { runGame, type GameRecord } from './runGame'
 import { PLAYERS, SET_KEYS, setKeyOf, type SetKey } from './setups'
 import type { Bot } from './types'
@@ -53,6 +56,19 @@ function playersFor(set: SetKey): number[] {
   const range = y ? [x, y] : [x, x]
   if (!(range[0] >= lo && range[1] <= hi && range[0] <= range[1])) die(`${set} seats ${lo} to ${hi} players, not ${spec}`)
   return Array.from({ length: range[1] - range[0] + 1 }, (_, i) => range[0] + i)
+}
+
+// --balance: War of Light's scorecard on a few games in this one process (CI's smoke run; the lab plays the real numbers:
+// npm run sim:lab -- score --games 3000)
+if (a.balance) {
+  if (sets[0] !== 'wol') die('--balance is the War of Light scorecard: --set wol')
+  const sc = new Score()
+  const counts = a.players ? playersFor('wol') : [3, 4, 5]
+  for (const t of chunks({ set: 'wol', seed, bots: [a.policy ?? 'expert'], detail: 2 }, counts, Number(a.games ?? 20))) for (const r of playTask(t)) sc.add(r)
+  const res = sc.result()
+  console.log(scoreMd('War of Light scorecard', res))
+  if (a.json) { mkdirSync(dirname(a.json), { recursive: true }); writeFileSync(a.json, JSON.stringify(res, null, 1)) }
+  process.exit(res.issues ? 1 : 0)
 }
 
 const pct = (x: number) => `${(100 * x).toFixed(1)}%`

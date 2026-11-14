@@ -79,6 +79,9 @@ export const wolTideCount = (st: DcState) => (st.wol && st.turn ? tide(st) : 0)
 /** A commander's card (in its owner's in-play row while called). */
 /** What a knock-out adds to calling a commander again (the user, 2026-11-08: +1, was +2). */
 export const KO_TAX = 1
+/** The set's global numbers as the engine reads them. The app never changes them (they are the constants beside each rule);
+ *  the simulator's patches do (src/sim/dc/patch.ts), to test a rule change without touching the game. */
+export const WL_RULES = { koTax: 1, sweep: 2, colourCap: 2, cycleCost: 1, svInGame: WL_SV_IN_GAME }
 const isCommander = (inst: string) => !!wlCommander(baseId(inst))
 /** pid's commander card, called or not: one instance, named for its owner. */
 const commanderOf = (st: DcState, pid: string): string | undefined => {
@@ -132,6 +135,10 @@ function holds(st: DcState, pid: string, src: string, c: WlCond): boolean {
 
 /** The cards an op may play: from the pile, your Crypt or anyone's, never a card that stays in play (its effect is
  *  being in play) nor the card playing it. */
+/** For the bots: whether this condition on one of pid's cards holds now (Tide, Delirium, Tithe, "discarded two"…).
+ *  Reads only what pid can see. */
+export const wolHolds = (st: DcState, pid: string, inst: string, c: WlCond): boolean => holds(st, pid, inst, c)
+
 function playable(st: DcState, pid: string, src: string, op: Extract<WlOp, { k: 'play' }>): string[] {
   const p = P(st, pid)
   const pool = op.from === 'pile' ? p.discard : op.from === 'crypt' ? (p.crypt ?? []) : st.seatOrder.flatMap(id => P(st, id).crypt ?? [])
@@ -550,7 +557,7 @@ export function wolBuried(st: DcState, pid: string, inst: string, from?: DcLogEn
   if (c.type === 'weakness') { st.weaknesses.push(inst); return true }
   const p = P(st, pid)
   // a commander is knocked out: back beside its player, calling it costs 2 more
-  if (isCommander(inst)) { p.cmdTax = (p.cmdTax ?? 0) + KO_TAX; p.cmdKo = (p.cmdKo ?? 0) + 1; return true }
+  if (isCommander(inst)) { p.cmdTax = (p.cmdTax ?? 0) + WL_RULES.koTax; p.cmdKo = (p.cmdKo ?? 0) + 1; return true }
   // a Black Lantern card's front flips to its Black Lantern side, into the discard pile (#310)
   if (c.blBack) {
     const back = `${c.blBack}#${inst.split('#')[1]}`
@@ -620,7 +627,7 @@ export function wolSetup(s: DcState) {
   s.kicks = copiesOf(WL_VP)
   s.weaknesses = copiesOf(WEAKNESS)
   const [top, ...others] = WL_SUPER_VILLAINS
-  s.superVillains = [`${top.id}#0`, ...shuffle(s, others.map(c => `${c.id}#0`)).slice(0, WL_SV_IN_GAME - 1)]
+  s.superVillains = [`${top.id}#0`, ...shuffle(s, others.map(c => `${c.id}#0`)).slice(0, WL_RULES.svInGame - 1)]
   refillLineUp(s)
   wolLineUpOrder(s)
   s.log = []
@@ -637,7 +644,7 @@ export function wolSetup(s: DcState) {
 export const WL_SWEEP = 2
 export function wolSweep(st: DcState) {
   if (!st.wol) return
-  for (let n = 0; n < WL_SWEEP && st.mainDeck.length; n++) {
+  for (let n = 0; n < WL_RULES.sweep && st.mainDeck.length; n++) {
     const live = st.lineUp.slice(0, LINE_UP_SIZE).filter((c): c is string => !!c)
     if (!live.length) return
     const old = (st.wlOrder ?? []).find(c => live.includes(c)) ?? live[0]
@@ -654,7 +661,7 @@ export const WL_COLOUR_CAP = 2
 export function wolNextIn(st: DcState): string | undefined {
   const colour = (c: string) => cardOf(c).wl?.colour
   const there = st.lineUp.filter(Boolean).map(colour)
-  const full = (c: string) => { const k = colour(c); return !!k && there.filter(x => x === k).length >= WL_COLOUR_CAP }
+  const full = (c: string) => { const k = colour(c); return !!k && there.filter(x => x === k).length >= WL_RULES.colourCap }
   const i = st.mainDeck.findIndex(c => !full(c))
   if (i < 0) return st.mainDeck.shift()
   const passed = st.mainDeck.splice(0, i)
@@ -675,11 +682,11 @@ export function wolGained(st: DcState, pid: string, inst: string) {
  *  the Line-Up goes to the bottom of the main deck, oldest first; it refills from the top. */
 export const WL_CYCLE_COST = 1
 export const wolCanCycle = (st: DcState, pid: string) => !!st.wol && canAct(st, pid) && !!st.turn && !st.turn.ending
-  && st.turn.power >= WL_CYCLE_COST && !bnMem(st, 'cycled') && st.mainDeck.length > 0 && st.lineUp.some(Boolean)
+  && st.turn.power >= WL_RULES.cycleCost && !bnMem(st, 'cycled') && st.mainDeck.length > 0 && st.lineUp.some(Boolean)
 export function wolCycle(st: DcState, pid: string): DcState | null {
   if (!wolCanCycle(st, pid)) return null
   const s: DcState = clone(st)
-  spend(s, WL_CYCLE_COST)
+  spend(s, WL_RULES.cycleCost)
   bnBump(s, 'cycled')
   const live = s.lineUp.slice(0, LINE_UP_SIZE).filter((c): c is string => !!c)
   const order = [...(s.wlOrder ?? []).filter(c => live.includes(c)), ...live.filter(c => !(s.wlOrder ?? []).includes(c))]

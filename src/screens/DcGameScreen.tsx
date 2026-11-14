@@ -504,7 +504,7 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
         const who = botToAct(s)
         if (!who) return null
         const step = botStep(s, who.pid, botTick.current++)
-        if (step) return step.next
+        if (step) return step.wait ? null : step.next
         if (who.kind === 'turn') return passAway(s, who.pid, me)
         const n = answerForAway(s, who.pid)
         return n ? settleDc(n) ?? n : null

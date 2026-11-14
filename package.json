@@ -11,6 +11,7 @@
     "icons": "node tools/make-icons.mjs",
     "prebuild": "node tools/make-icons.mjs",
     "sim": "tsx src/sim/dc/cli.ts",
+    "sim:lab": "esbuild src/sim/dc/lab.ts --bundle --platform=node --format=esm --outfile=sim-out/bundle/lab.mjs --log-level=warning && node sim-out/bundle/lab.mjs",
     "tune": "tsx src/sim/dc/tune.ts",
     "test:rules": "npx --yes firebase-tools@14.27.0 emulators:exec --only database --project demo-botc-rules \"vitest run --config vitest.rules.config.ts\""
   },

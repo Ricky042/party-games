@@ -23,6 +23,8 @@ export interface SetupOptions {
   draft?: boolean
   /** Justice League Dark's length */
   length?: DcLength
+  /** heroes named for the seats, in seat order ('' leaves the deal's); with the draft off the deal is uniform */
+  heroes?: string[]
 }
 
 /** A lobby of `players` seats (p0 the host) for this set, ready for startDc. */

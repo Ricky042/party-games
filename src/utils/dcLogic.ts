@@ -19,7 +19,7 @@ export { characterName, lentBy, nemesisCounts, transformReady, transformSource, 
 export type { DcAbility } from './dc/jld'
 export { jldPrintedPower } from './dc/jldCards'
 export { abilityUsed, hauntWent, crypts, draftOf, draftPool, draftWith, hasRise, risesFree, threshold, thresholdLine } from './dc/bn'
-export { KO_TAX, WL_CYCLE_COST, WL_SWEEP, wolCanCycle, wolCycle, wolCallCost, wolCommanderInst, wolPileTypeList, wolPileTypes, wolTideCount, wolTithe, wolEvolve, wolDredgeCards, wolWorksFromPile, wolUndyingPlayable, wolUndyingCards, wolUndyingLeft } from './dc/wol'
+export { KO_TAX, WL_RULES, wolHolds, WL_CYCLE_COST, WL_SWEEP, wolCanCycle, wolCycle, wolCallCost, wolCommanderInst, wolPileTypeList, wolPileTypes, wolTideCount, wolTithe, wolEvolve, wolDredgeCards, wolWorksFromPile, wolUndyingPlayable, wolUndyingCards, wolUndyingLeft } from './dc/wol'
 
 /** The abilities pid can use now: Justice League Dark's characters and Locations, Blackest Night's Cycling and
  *  Flashback, War of Light's. */

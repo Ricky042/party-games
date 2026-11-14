@@ -8,7 +8,8 @@ import { GREEDY } from './greedy'
 import { applyMove, describeMove, legalMoves } from './moves'
 import { PLANNER, plannerFor } from './planner'
 import { mix, mulberry32 } from './rng'
-import { tunedWeights } from './tuned'
+import { expertModel, tunedWeights } from './tuned'
+import { expertFor } from './expert'
 import type { Bot, BotSet, Move } from './types'
 import { viewOf } from './view'
 import type { BotLevel } from './levels'
@@ -22,15 +23,17 @@ export function botSetOf(st: DcState): BotSet {
   return st.bn ? 'bn' : 'base'
 }
 
-/** easy: greedy buys with sensible answers; medium: the planner; hard: the planner with the tuned weights for the set. */
+/** easy: greedy buys with sensible answers; medium: the planner; hard: the planner with the tuned weights for the set;
+ *  expert: the turn search and the learned buy values (War of Light; Hard's play on the other sets). */
 export function botFor(level: BotLevel, set: BotSet): Bot {
   if (level === 'easy') return { name: 'easy', move: GREEDY.move, answer: PLANNER.answer }
   if (level === 'hard') return plannerFor('hard', undefined, tunedWeights(set))
+  if (level === 'expert') return expertFor('expert', set, expertModel(set), tunedWeights(set))
   return PLANNER
 }
 
 /** What a bot did, for the log's note when it had to fall back. */
-export interface BotStep { next: DcState; what: string; fallback?: boolean }
+export interface BotStep { next: DcState; what: string; fallback?: boolean; /** nothing to write: it waits for the others' answers */ wait?: true }
 
 /** The seats that are bots, in seat order. */
 export const botSeats = (st: DcState) => st.seatOrder.filter(id => st.players[id]?.bot)
@@ -74,7 +77,10 @@ export function botStep(st: DcState, pid: string, tick = 0): BotStep | null {
   }
   const legal = legalMoves(st, pid)
   if (!legal.length) return null
-  const move = bot.move(viewOf(st, pid, set), legal, rng)
+  const planned = bot.plan?.(st, pid, legal, rng) ?? null
+  // it wants nothing more but can't end yet (its Attack is still being answered): stand still, the room moves on an answer
+  if (planned === 'wait' && waitingOn(st).some(id => id !== pid)) return { next: st, what: 'waiting', wait: true }
+  const move = planned && planned !== 'wait' ? planned : bot.move(viewOf(st, pid, set), legal, rng)
   const next = applyMove(st, move)
   if (next) return { next, what: describeMove(move) }
   // a legal move refused: end the turn rather than stand still

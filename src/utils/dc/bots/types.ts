@@ -48,6 +48,8 @@ export type Policy = (view: View, moves: readonly Move[], rng: Rng) => Move
 /** Answers a prompt put to the player. */
 export type AnswerPolicy = (view: View, prompt: DcPrompt, rng: Rng) => DcAnswer
 
-export interface Bot { name: string; move: Policy; answer: AnswerPolicy }
+/** `plan`: a bot that looks ahead with the engine takes the whole room's state (and must read only what its seat can
+ *  see); it returns its move, null to leave it to `move`, or 'wait' when it wants nothing until the others have answered. */
+export interface Bot { name: string; move: Policy; answer: AnswerPolicy; plan?: (st: DcState, pid: string, legal: readonly Move[], rng: Rng) => Move | null | 'wait' }
 
 export type { DcState }

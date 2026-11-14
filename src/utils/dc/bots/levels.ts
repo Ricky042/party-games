@@ -2,4 +2,4 @@
 import type { DcPlayer } from '../../../types/dc'
 
 export type BotLevel = NonNullable<DcPlayer['bot']>
-export const BOT_LEVELS: BotLevel[] = ['easy', 'medium', 'hard']
+export const BOT_LEVELS: BotLevel[] = ['easy', 'medium', 'hard', 'expert']

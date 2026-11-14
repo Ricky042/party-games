@@ -1,0 +1,465 @@
+// The expert bot (the user, 2026-11-15: "as strong as possible without slowing the game", a fourth level above Hard).
+// War of Light only for now; on the other sets it plays as Hard.
+//   · Its turn is ordered by a small search over its own moves with the real engine (applyMove), counting NODES, never
+//     milliseconds, so every phone gives the same answer. It only follows moves that reveal nothing hidden (no draw, no
+//     look at a deck, nothing a foe answers): those it can truly look ahead on. Cards that draw go first when their
+//     conditions are met, cards that discard before drawing go last, and junk is kept back to pay for a discard.
+//   · What it buys comes from a table of learned values (tuned/wolExpert.json, fitted from self-play by src/sim/dc/fit.ts):
+//     what buying this card at this stage of the game adds to the chance of winning, with a few slopes for how the card
+//     fits the deck. A Victory Point, the Super-Villain, calling the commander, cycling the Line-Up and stopping are
+//     options in the same table, so they are weighed against each other instead of fired on sight.
+// It reads only what its seat can see: its own hand and piles, what is face up, and the sizes of the rest.
+import { WL_HEROES, type WlCond, type WlOp } from '../../../data/dcWolCards'
+import type { DcAnswer, DcCard, DcPrompt, DcState } from '../../../types/dc'
+import { defaultAnswer, priceOf, promptOf, scoresOf, waitingOn, wolCallCost, wolHolds } from '../../dcLogic'
+import { baseId, cardOf, staysInPlay } from '../core'
+import { applyMove, legalMoves } from './moves'
+import { holdOf, keepOf, madnessGain, plannerFor, scoreOf, tagsOf, dredgeMinOf, madnessEdge } from './planner'
+import { sensibleAnswer } from './answers'
+import { mix, mulberry32, type Rng } from './rng'
+import type { Bot, BotSet, Move, View } from './types'
+import { viewOf } from './view'
+import type { BotWeights } from './weights'
+
+// ── The model ────────────────────────────────────────────────────────────────────────────────────────────────────
+
+/** The stages of a game: by the Super-Villains left (8 a game). */
+export const PHASES = 3
+export const phaseOf = (svLeft: number) => (svLeft >= 6 ? 0 : svLeft >= 3 ? 1 : 2)
+
+export const SLOPES = ['colourShare', 'heroColour', 'tagFit', 'heroTag', 'drawNeed', 'dupes', 'attackFoes', 'powerLeft', 'vpLead', 'svLosing', 'cyclePower', 'ownedCount', 'lateVp'] as const
+export type SlopeKey = typeof SLOPES[number]
+
+export interface ExpertModel {
+  /** what choosing this option adds to the chance of winning, by stage: a card id, 'vp', 'sv', 'cycle', 'call:<commander id>' */
+  values: Record<string, number[]>
+  slopes: Partial<Record<SlopeKey, number>>
+  /** a card with no value of its own: by stage, then cost */
+  costCurve?: number[][]
+  /** nodes the turn search may look at for one move */
+  nodes?: number
+  trainedAt?: string
+  note?: string
+}
+
+/** A buy-phase option: what the table calls it, and the move that takes it. */
+export interface BuyOption { id: string; move: Move; price: number; card?: DcCard }
+export interface BuyCtx {
+  phase: number
+  players: number
+  power: number
+  svLeft: number
+  owned: DcCard[]
+  hero: string
+  /** my score less the best foe's, in tens of VP (clamped to -1..1) */
+  lead: number
+  /** the Super-Villain on top is the last and buying it would leave me behind */
+  svLosing: boolean
+}
+
+const HERO_TAGS: Record<string, string[]> = {
+  wlhPsychoPirate: ['discard', 'madness'], wlhSinestro: ['madness', 'discard'], wlhHawkman: ['undying'], wlhBlackHand: ['undying'],
+  wlhBlackRacer: ['devour', 'destroy'], wlhMera: ['devour', 'destroy'], wlhDeadEarth: ['resurrect'], wlhKyle: ['resurrect'],
+  wlhAtom: ['mill', 'tide'], wlhAquaman: ['tide', 'mill'], wlhStarSapphire: ['discard', 'surveil'], wlhWonderWoman: ['delirium'],
+}
+const isStarter = (c: DcCard) => c.type === 'starter' || c.type === 'weakness'
+const hasOp = (ops: WlOp[] | undefined, k: string): boolean => JSON.stringify(ops ?? []).includes(`"k":"${k}"`)
+
+/** The numbers a buy option's value leans on besides its own entry in the table. The fit (src/sim/dc/fit.ts) and the bot
+ *  both read them from here. */
+export function buyFeatures(o: BuyOption, x: BuyCtx): Partial<Record<SlopeKey, number>> {
+  const f: Partial<Record<SlopeKey, number>> = {}
+  if (o.id !== 'stop') f.powerLeft = Math.min(8, x.power - o.price) / 8
+  if (o.id === 'vp') { f.vpLead = x.lead; return f }
+  if (o.id === 'sv') { if (x.svLosing) f.svLosing = 1; return f }
+  if (o.id === 'cycle') { f.cyclePower = Math.min(10, x.power - o.price) / 10; return f }
+  const c = o.card
+  if (!c?.wl) return f
+  const mine = x.owned.filter(q => !isStarter(q) && q.wl)
+  if (mine.length >= 2) f.colourShare = mine.filter(q => q.wl!.colour === c.wl!.colour).length / mine.length
+  const hero = WL_HEROES.find(h => h.id === x.hero)
+  if (hero && hero.wl.colour === c.wl.colour) f.heroColour = 1
+  const tags = tagsOf(c)
+  let fit = 0
+  for (const q of mine) { const t = tagsOf(q); for (const k of tags) if (t.has(k)) { fit += 1; break } }
+  f.tagFit = Math.min(6, fit) / 6
+  if ((HERO_TAGS[x.hero] ?? []).some(t => tags.has(t))) f.heroTag = 1
+  if (hasOp(c.wl.fx, 'draw')) f.drawNeed = Math.min(30, x.owned.length) / 30
+  const same = x.owned.filter(q => q.id === c.id).length
+  if (same) f.dupes = same
+  if (c.attack) f.attackFoes = (x.players - 3) / 2
+  f.ownedCount = (Math.min(40, x.owned.length) - 15) / 25
+  if (x.phase === 2) f.lateVp = (c.vp ?? 0) / 2
+  return f
+}
+
+/** The value before any model is fitted (and the fall-back for an option a model has no entry for). */
+function priorValue(o: BuyOption, x: BuyCtx, view: View, bw: BotWeights | undefined): number {
+  if (o.id === 'stop') return 0
+  if (o.id === 'sv') return x.svLosing ? -0.2 : 0.25
+  if (o.id === 'vp') return [-0.012, 0.0, 0.05][x.phase] + 0.02 * Math.max(0, -x.lead)
+  if (o.id.startsWith('call:')) return 0.08
+  if (o.id === 'cycle') return -0.045 + 0.011 * (x.power - o.price)
+  return o.card ? 0.012 * (scoreOf(o.card, view, x.owned, undefined, bw) - 1.5) : -1
+}
+
+export function optionValue(o: BuyOption, x: BuyCtx, view: View, model: ExpertModel | undefined, bw?: BotWeights): number {
+  if (o.id === 'stop') return 0
+  if (!model) return priorValue(o, x, view, bw)
+  const base = model.values[o.id]?.[x.phase] ?? (o.card ? model.costCurve?.[x.phase]?.[Math.min(8, o.card.cost)] : undefined)
+  if (base === undefined) return priorValue(o, x, view, bw)
+  let v = base
+  const f = buyFeatures(o, x)
+  for (const k of Object.keys(f) as SlopeKey[]) v += (model.slopes[k] ?? 0) * (f[k] ?? 0)
+  return v
+}
+
+/** What the seat may choose between once its cards are played: each Line-Up card it can pay for, a Victory Point, the
+ *  Super-Villain, its commander, a cycle of the Line-Up, or stopping. */
+export function buyOptions(st: DcState, pid: string, legal: readonly Move[]): BuyOption[] {
+  const out: BuyOption[] = []
+  for (const m of legal) {
+    if (m.kind === 'buy') {
+      const price = priceOf(st, m.buy) ?? 0
+      if (m.buy.from === 'lineUp') out.push({ id: baseId(m.buy.inst), move: m, price, card: cardOf(m.buy.inst) })
+      else if (m.buy.from === 'kick') { if (st.wol) out.push({ id: 'vp', move: m, price }) }
+      else out.push({ id: 'sv', move: m, price })
+    } else if (m.kind === 'ability' && m.key.startsWith('call:')) out.push({ id: `call:${baseId(m.key.slice(5))}`, move: m, price: wolCallCost(st, pid) ?? 0 })
+    else if (m.kind === 'cycle') out.push({ id: 'cycle', move: m, price: 1 })
+    else if (m.kind === 'end') out.push({ id: 'stop', move: m, price: 0 })
+  }
+  // one copy of a card is enough
+  return out.filter((o, i) => out.findIndex(q => q.id === o.id) === i)
+}
+
+export function buyCtxOf(st: DcState, pid: string, view: View): BuyCtx {
+  const svLeft = st.superVillains.length
+  const scores = scoresOf(st)
+  const mine = scores.find(s => s.pid === pid)?.vp ?? 0
+  const foe = Math.max(0, ...scores.filter(s => s.pid !== pid).map(s => s.vp))
+  const top = st.svFaceUp ? st.superVillains[0] : undefined
+  return {
+    phase: phaseOf(svLeft), players: st.seatOrder.length, power: st.turn?.power ?? 0, svLeft,
+    owned: view.owned.map(cardOf), hero: st.players[pid].hero,
+    lead: Math.max(-1, Math.min(1, (mine - foe) / 10)),
+    svLosing: svLeft === 1 && !!top && mine + (cardOf(top).vp ?? 0) < foe,
+  }
+}
+
+// ── The turn: what to play next ──────────────────────────────────────────────────────────────────────────────────
+
+type Kind = 'det' | 'reveal' | 'attack'
+
+/** What a card is worth played on an ordinary turn, in Power (a draw about a card and a half of Power). `holds` says
+ *  whether an "if" line would happen (absent: half the time). */
+function opsWorth(ops: WlOp[] | undefined, holds?: (c: WlCond) => boolean): number {
+  let v = 0
+  for (const o of ops ?? []) {
+    switch (o.k) {
+      case 'power': v += (o.n ?? 0) + (o.per ? Math.min(o.max ?? 3, 1.5) : 0); break
+      case 'draw': v += 1.5 * (o.n + (o.per ? 1 : 0)); break
+      case 'surveil': v += 0.25 * o.n; break
+      case 'mill': v += 0.15 * o.n; break
+      case 'devour': v += 0.3 + 0.55 * opsWorth(o.then, holds); break
+      case 'resurrect': v += 0.5 + 0.12 * o.n; break
+      case 'if': v += (holds ? (holds(o.c) ? 1 : 0.2) : 0.5) * opsWorth(o.then, holds); break
+      case 'discard': v += o.may ? 0.5 * opsWorth(o.then, holds) : -0.4 * o.n; break
+      case 'destroy': v += 0.3 + 0.5 * opsWorth(o.then, holds); break
+      case 'gain': v += 2; break
+      case 'take': v += 1.2; break
+      case 'play': v += 1.5; break
+      case 'undying': v += 1; break
+      default: break
+    }
+  }
+  return v
+}
+export function playWorth(inst: string, st?: DcState, pid?: string): number {
+  const c = cardOf(inst)
+  if (!c.wl) return c.type === 'starter' ? (c.id === 'punch' ? 1 : 0) : c.type === 'weakness' ? 0 : c.cost * 0.6
+  return opsWorth(c.wl.fx, st && pid ? cond => wolHolds(st, pid, inst, cond) : undefined)
+}
+
+/** Whether these ops would show something hidden as things stand (a draw, a look at the deck, cards off its top). */
+function revealsNow(ops: WlOp[] | undefined, holds: (c: WlCond) => boolean): boolean | 'maybe' {
+  let maybe = false
+  for (const o of ops ?? []) {
+    if (o.k === 'draw' || o.k === 'surveil' || o.k === 'mill' || o.k === 'eachFoe') return true
+    if (o.k === 'if') { const r = revealsNow(holds(o.c) ? o.then : o.else, holds); if (r === true) return true; if (r) maybe = true }
+    if ((o.k === 'devour' || o.k === 'discard' || o.k === 'destroy') && o.then && hasOp(o.then, 'draw')) maybe = true
+    if (o.k === 'devour' || o.k === 'destroy' || o.k === 'resurrect' || o.k === 'take' || o.k === 'play' || o.k === 'gain') maybe = true
+  }
+  return maybe ? 'maybe' : false
+}
+const hasAttack = (ops: WlOp[] | undefined, holds: (c: WlCond) => boolean): boolean =>
+  (ops ?? []).some(o => o.k === 'attack' || o.k === 'destroyInPlay' || (o.k === 'if' && hasAttack(holds(o.c) ? o.then : o.else, holds)) || (o.k === 'devour' && hasAttack(o.then, holds)))
+/** A card or ability that discards before it draws: best with junk kept back for it, or last. */
+const discardsFirst = (ops: WlOp[] | undefined) => !!ops?.length && ops[0].k === 'discard' && hasOp(ops, 'draw')
+/** The "if" lines on a card that would not happen now. */
+const unmet = (ops: WlOp[] | undefined, holds: (c: WlCond) => boolean) => (ops ?? []).filter(o => o.k === 'if' && !holds(o.c)).length
+
+const instOf = (m: Move): string => (m.kind === 'play' ? m.inst : m.kind === 'ability' ? m.key.slice(m.key.indexOf(':') + 1).split('|')[0] : '')
+const opsOf = (m: Move): WlOp[] | undefined => {
+  const w = cardOf(instOf(m)).wl
+  return m.kind === 'ability' && m.key.startsWith('use:') ? w?.use?.ops : w?.fx
+}
+
+/** Nothing hidden came to light between the two states, and no one else was touched or asked. */
+function sameHidden(a: DcState, b: DcState, pid: string): boolean {
+  if (b.phase !== 'playing' || b.turn?.pid !== pid || b.turn.ending) return false
+  if (a.seed !== b.seed || a.mainDeck.length !== b.mainDeck.length || a.mainDeck[0] !== b.mainDeck[0]) return false
+  if ((b.turn.mem?.seen ?? 0) !== (a.turn?.mem?.seen ?? 0)) return false
+  if (waitingOn(b).some(id => id !== pid)) return false
+  if (!!b.bg !== !!a.bg) return false
+  for (const id of b.seatOrder) {
+    const p = a.players[id], q = b.players[id]
+    if (p.deck.length !== q.deck.length || p.deck[0] !== q.deck[0]) return false
+    if (id !== pid && (p.hand.length !== q.hand.length || p.discard.length !== q.discard.length || p.locations.length !== q.locations.length || (p.crypt?.length ?? 0) !== (q.crypt?.length ?? 0))) return false
+  }
+  return true
+}
+
+/** counters for the simulator's speed checks */
+export const SOLVES = { n: 0, nodes: 0, steps: 0 }
+interface Solver { st: DcState; pid: string; set: BotSet; answer: Bot['answer']; nodes: number; cap: number }
+
+/** Make the move and answer my own questions about it. null when the engine refuses. */
+function simulate(z: Solver, st: DcState, m: Move): { s: DcState; kind: Kind } | null {
+  z.nodes += 1
+  let s = applyMove(st, m)
+  if (!s) return null
+  for (let i = 0; i < 8; i++) {
+    const w = waitingOn(s)
+    if (!w.length) break
+    if (w.some(id => id !== z.pid)) return { s, kind: 'attack' }
+    const found = promptOf(s, z.pid)
+    if (!found) break
+    const rng = mulberry32(mix(s.seed, s.logCount, 7))
+    const next: DcState | null = applyMove(s, { kind: 'answer', pid: z.pid, answer: z.answer(viewOf(s, z.pid, z.set), found.prompt, rng) })
+      ?? applyMove(s, { kind: 'answer', pid: z.pid, answer: defaultAnswer(found.prompt) })
+    if (!next) return null
+    s = next
+  }
+  return { s, kind: sameHidden(st, s, z.pid) ? 'det' : 'reveal' }
+}
+
+/** What thinning or flipping this card is worth to the deck, in Power: junk gone is a gain, a good card gone a loss. */
+function goneWorth(inst: string, svLeft: number): number {
+  const c = cardOf(inst)
+  const k = 0.25 + 0.06 * svLeft
+  if (c.type === 'weakness') return 1.6 * k + 0.5
+  if (c.blBack) return 0.8
+  const avg = 1.5
+  return (avg - playWorth(inst)) * k + (c.type === 'starter' ? 0 : 0.05 * c.cost)
+}
+
+/** How good the turn looks from here: the Power in hand, what the cards still to play should bring, and what the deck
+ *  gained or lost for good. */
+function leafEval(z: Solver, s: DcState): number {
+  const p = s.players[z.pid], p0 = z.st.players[z.pid]
+  let v = s.turn?.power ?? 0
+  for (const c of p.hand) v += Math.max(0, playWorth(c, s, z.pid)) * 0.9
+  // cards that left my deck for good this turn (into my Crypt, or a Weakness back to its stack)
+  const before = new Set(p0.crypt ?? [])
+  for (const c of p.crypt ?? []) if (!before.has(c)) v += goneWorth(c, s.superVillains.length)
+  const weak = (q: typeof p) => [...q.hand, ...q.discard, ...q.deck].filter(c => cardOf(c).type === 'weakness').length
+  v += (weak(p0) - weak(p)) * goneWorth('weakness#0', s.superVillains.length)
+  // a card resurrected into my hand is in the hand's count already; a Location put into play is worth its keep
+  v += (p.locations.length - p0.locations.length) * 1.5
+  return v
+}
+
+interface Cand { m: Move; inst: string; ops: WlOp[] | undefined }
+
+/** The moves that play something: cards from the hand, Undying cards from the pile, abilities. One of each card. */
+function candidates(legal: readonly Move[]): Cand[] {
+  const seen = new Set<string>()
+  const out: Cand[] = []
+  for (const m of legal) {
+    if (m.kind !== 'play' && !(m.kind === 'ability' && !m.key.includes('|') && (m.key.startsWith('undying:') || m.key.startsWith('use:')))) continue
+    const inst = instOf(m)
+    const key = m.kind + ':' + (m.kind === 'ability' ? m.key.split(':')[0] : '') + baseId(inst)
+    if (seen.has(key)) continue
+    seen.add(key)
+    out.push({ m, inst, ops: opsOf(m) })
+  }
+  // Undying is one card a turn as a rule: the best one stands for them all (with no limit, the next is found next move)
+  const undying = out.filter(c => c.m.kind === 'ability' && c.m.key.startsWith('undying:'))
+  if (undying.length > 1) {
+    const top = undying.reduce((a, b) => (playWorth(b.inst) > playWorth(a.inst) ? b : a))
+    return out.filter(c => !undying.includes(c) || c === top)
+  }
+  return out
+}
+
+function search(z: Solver, s: DcState, depth: number): number {
+  let best = leafEval(z, s)
+  if (depth >= 7 || z.nodes >= z.cap) return best
+  const holds = (inst: string) => (c: WlCond) => wolHolds(s, z.pid, inst, c)
+  // answers are in before anything else is tried
+  for (const c of candidates(legalMoves(s, z.pid))) {
+    if (z.nodes >= z.cap) break
+    const h = holds(c.inst)
+    if (revealsNow(c.ops, h) === true || hasAttack(c.ops, h)) continue
+    const r = simulate(z, s, c.m)
+    if (!r || r.kind !== 'det') continue
+    best = Math.max(best, search(z, r.s, depth + 1))
+  }
+  return best
+}
+
+/** The next card or ability to play, or null when the playing is done and it is time to buy. */
+export function nextPlay(st: DcState, pid: string, set: BotSet, legal: readonly Move[], answer: Bot['answer'], view: View, cap: number, bw?: BotWeights): Move | null {
+  // an any-number ability (Book of Parallax) is left alone after sixty discards in a turn: with a Madness card that draws
+  // itself back from an empty deck it would never stop
+  const spent = (st.turn?.mem?.discHand ?? 0) >= 60
+  const all = candidates(legal).filter(c => !(spent && c.m.kind === 'ability' && cardOf(c.inst).wl?.use?.any))
+  if (!all.length) return null
+  const owned = view.owned.map(cardOf)
+  const holds = (inst: string) => (c: WlCond) => wolHolds(st, pid, inst, c)
+  // a card that stays in play goes down first: it works for the rest of the turn
+  const stays = all.find(c => c.m.kind === 'play' && staysInPlay(c.inst, st))
+  if (stays) return stays.m
+
+  // junk (and Madness cards better discarded than played) kept back for the cards and abilities that discard
+  const outlets = all.filter(c => discardsFirst(c.ops) || (c.m.kind === 'ability' && c.m.key.startsWith('use:') && cardOf(c.inst).wl?.use?.cost.k === 'discard'))
+  const need = outlets.reduce((n, c) => n + (c.ops?.[0]?.k === 'discard' ? c.ops[0].n : 1), 0)
+  const hand = st.players[pid].hand
+  const net = (inst: string) => playWorth(inst, st, pid) - madnessGain(inst, view, owned, bw)
+  const fodder = need ? [...hand].filter(c => !outlets.some(o => o.inst === c) && net(c) <= 0.05).sort((a, b) => net(a) - net(b)).slice(0, need) : []
+  const kept = new Set(fodder)
+  const free = all.filter(c => !(c.m.kind === 'play' && kept.has(c.inst)))
+  const others = (c: Cand) => free.filter(o => o !== c && !outlets.includes(o))
+
+  type Seen = Cand & { kind: Kind; ready: boolean }
+  const seen: Seen[] = free.map(c => {
+    const h = holds(c.inst)
+    const first = discardsFirst(c.ops)
+    const isUse = c.m.kind === 'ability' && c.m.key.startsWith('use:')
+    const kind: Kind = hasAttack(c.ops, h) ? 'attack' : revealsNow(c.ops, h) === true || first ? 'reveal' : 'det'
+    // a discard-then-draw: once the junk for it is in hand, or once everything else is played
+    const d = first && c.ops![0].k === 'discard' ? c.ops![0] : null
+    const ready = d ? others(c).length === 0 || (fodder.length > 0 && (!!d.may || fodder.length >= Math.min(d.n, hand.length - (c.m.kind === 'play' ? 1 : 0))))
+      : isUse && kind !== 'det' ? true
+        : unmet(c.ops, h) === 0
+    return { ...c, kind, ready }
+  })
+
+  // 1. cards that show new cards, conditions met: the sooner the hand is known the better the rest is ordered
+  const ready = seen.filter(c => c.kind === 'reveal' && c.ready)
+  if (ready.length) {
+    const rank = (c: Seen) => (discardsFirst(c.ops) ? 0 : 10) + (hasOp(c.ops, 'draw') ? 2 : 0) + (hasOp(c.ops, 'discard') ? 1 : 0)
+    return ready.reduce((a, b) => (rank(b) > rank(a) ? b : a)).m
+  }
+  // 2. the cards the engine can be asked about: the order that leaves the turn best
+  const det = seen.filter(c => c.kind === 'det')
+  if (det.length) {
+    const plain = (c: Seen) => { const w = cardOf(c.inst).wl; return c.m.kind === 'play' && (!w || (!w.madness && (w.fx ?? []).every(o => o.k === 'power' && !o.per))) }
+    const waiting = seen.some(c => c.kind !== 'det' && !c.ready)
+    const tricky = det.filter(c => !plain(c))
+    if (!tricky.length || (det.length === 1 && !waiting)) return (tricky[0] ?? det[0]).m
+    // one tricky card among plain ones: the plain ones first (a Devour or a discard then can't take them), no search needed
+    if (tricky.length === 1 && !waiting && det.length > 1) return det.find(plain)!.m
+    const z: Solver = { st, pid, set, answer, nodes: 0, cap }
+    let best: Seen | null = null, bestV = -Infinity
+    // the tricky ones first; one plain card stands for all of them
+    const tries = [...tricky, ...det.filter(plain).slice(0, 1)]
+    for (const c of tries) {
+      const r = simulate(z, st, c.m)
+      if (!r) continue
+      // it showed something after all (a Devour that drew): worth it now if nothing waits on a condition
+      const v = r.kind === 'det' ? search(z, r.s, 1) : leafEval(z, st) + playWorth(c.inst, st, pid) * (waiting ? 0.5 : 1.2)
+      if (v > bestV + 1e-9) { bestV = v; best = c }
+    }
+    SOLVES.n += 1; SOLVES.nodes += z.nodes
+    if (best) return best.m
+    return det[0].m
+  }
+  // 3. Attacks (nothing can be looked ahead on while the foes answer), then what still waits on a condition
+  const attack = seen.find(c => c.kind === 'attack')
+  if (attack) return attack.m
+  const rest = seen.filter(c => c.kind === 'reveal')
+  if (rest.length) {
+    const cost = (c: Seen) => (discardsFirst(c.ops) ? 50 : 0) + unmet(c.ops, holds(c.inst)) * 10 + playWorth(c.inst)
+    return rest.reduce((a, b) => (cost(b) < cost(a) ? b : a)).m
+  }
+  // only the junk kept back is left: play what plays
+  const last = all.find(c => c.m.kind === 'play')
+  return last ? last.m : null
+}
+
+// ── The bot ──────────────────────────────────────────────────────────────────────────────────────────────────────
+
+export interface ExpertHooks {
+  /** a buy decision is about to be made: return an index to take that option instead (the simulator's exploring and forced buys) */
+  onBuy?: (options: BuyOption[], values: number[], ctx: BuyCtx, pid: string, st: DcState, rng: Rng) => number | undefined
+  /** never call the commander / only from this many Super-Villains left or fewer (the simulator's ablation) */
+  call?: 'never' | 'always'
+}
+
+/** The app's node cap for one move's search. The simulator's research bots may use more. */
+export const EXPERT_NODES = 40
+
+function expertAnswer(view: View, pr: DcPrompt, rng: Rng, bw: BotWeights | undefined): DcAnswer {
+  const owned = view.owned.map(cardOf)
+  // a card in play to destroy (Relic, The Anti-Monitor, an aimed Attack): a foe's, the dearest; never my own
+  if (pr.kind === 'choose' && /Ongoing card or (a )?Location/i.test(pr.text) && /destroy|put on top/i.test(pr.text) && pr.cards.length) {
+    const mine = new Set(view.locations)
+    const foes = pr.cards.filter(c => !mine.has(c))
+    const pool = foes.length ? foes : pr.cards
+    const worth = (c: string) => (baseId(c).startsWith('wlc') ? 5 : cardOf(c).cost)
+    if (foes.length || pr.min > 0) return { cards: [pool.reduce((a, b) => (worth(b) > worth(a) ? b : a))] }
+    return { cards: [] }
+  }
+  return sensibleAnswer(view, pr, rng, { keep: i => keepOf(i, view, owned, undefined, bw), hold: i => holdOf(i, view, owned, undefined, bw), dredgeMin: dredgeMinOf(view, owned, bw), madnessEdge: i => madnessEdge(i, view, owned, bw) }, bw?.junk)
+}
+
+/** The expert: `model` absent, it buys by the planner's own scores (its first generation, before any fit). */
+export function expertFor(name: string, set: BotSet, model: ExpertModel | undefined, bw: BotWeights | undefined, hooks: ExpertHooks = {}): Bot {
+  const hard = plannerFor(name, undefined, bw)
+  if (set !== 'wol') return hard
+  const answer: Bot['answer'] = (view, pr, rng) => expertAnswer(view, pr, rng, bw)
+  const cap = model?.nodes ?? EXPERT_NODES
+  return {
+    name,
+    move: hard.move,
+    answer,
+    plan(st, pid, legal, rng) {
+      SOLVES.steps += 1
+      const view = viewOf(st, pid, set)
+      const canCall = hooks.call !== 'never' && legal.some(m => m.kind === 'ability' && m.key.startsWith('call:'))
+      const weigh = () => {
+        const ctx = buyCtxOf(st, pid, view)
+        const options = buyOptions(st, pid, legal).filter(o => !(hooks.call === 'never' && o.id.startsWith('call:')))
+        return { ctx, options, values: options.map(o => optionValue(o, ctx, view, model, bw)) }
+      }
+      let w: ReturnType<typeof weigh> | null = null
+      // the commander, as soon as it can be paid for, when it is the best thing this Power could buy now: called before
+      // the rest of the hand is played, it works this turn
+      if (canCall) {
+        w = weigh()
+        const { options, values, ctx } = w
+        const call = options.findIndex(o => o.id.startsWith('call:'))
+        if (call >= 0 && hooks.call === 'always') return options[call].move
+        if (call >= 0 && values[call] > 0 && values.every((v, k) => k === call || options[k].id === 'cycle' || v <= values[call])) {
+          const svPrice = st.svFaceUp && st.superVillains.length ? priceOf(st, { from: 'superVillain' }) : null
+          const coming = st.players[pid].hand.reduce((n, c) => n + Math.max(0, playWorth(c, st, pid)), 0)
+          const svSoon = svPrice !== null && ctx.power < svPrice && ctx.power + coming >= svPrice && ctx.power + coming < svPrice + options[call].price
+          if (!svSoon) return options[call].move
+        }
+      }
+      const play = nextPlay(st, pid, set, legal, answer, view, cap, bw)
+      if (play) return play
+      const { options, values, ctx } = w ?? weigh()
+      if (!options.length) return null
+      const forced = hooks.onBuy?.(options, values, ctx, pid, st, rng)
+      if (forced !== undefined && options[forced]) return options[forced].move
+      let best = 0
+      for (let k = 1; k < options.length; k++) if (values[k] > values[best] + 1e-12) best = k
+      if (values[best] > 0 && options[best].id !== 'stop') return options[best].move
+      // nothing worth more than stopping: stop, or wait while End isn't offered (an Attack of mine still being answered)
+      const stop = options.findIndex(o => o.id === 'stop')
+      return stop >= 0 ? options[stop].move : 'wait'
+    },
+  }
+}

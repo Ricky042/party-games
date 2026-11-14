@@ -1,0 +1,32 @@
+{
+  "weights": {
+    "openingBuys": 5,
+    "colourOn": 2.3822135736812746,
+    "colourOff": 1.0577975581052619,
+    "heroColour": 5,
+    "tagFit": 0.15596909168511058,
+    "payoff": 0.1253815218802996,
+    "draw": 2.415798547236514,
+    "attack": 1.4967290343935442,
+    "surveil": 0.37011885828989,
+    "resurrect": 1.5928467320586785,
+    "use": 1.8962071839709305,
+    "undying": 1.6270137617828693,
+    "vpBelow": 1.824161055850305,
+    "vpLateSv": 1,
+    "junk": 1.0628651483026899,
+    "dredge": 0.2897631328948446,
+    "heroTag": 2.357086750008325,
+    "balance": 0.23272623467768117,
+    "lateVp": 1.7375758079240275,
+    "useSlack": 0.8302271365168143
+  },
+  "trainedAt": "2026-11-14",
+  "generations": 14,
+  "holdout": {
+    "vsDefaultPts": 10.9,
+    "vsUnseenPts": 11.6,
+    "vsGreedyShare": 79.4,
+    "games": 1000
+  }
+}
