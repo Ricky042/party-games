@@ -9,7 +9,7 @@ import { cardPowerText, logLine } from '../../utils/wingspan/wingspanView'
 import { scoreWingspanPlayer } from '../../utils/wingspan/wingspanScore'
 import { EggMark, FoodMark } from './marks'
 import { PokeCard } from './PokeCard'
-import { WS, WS_FONT, WS_FOOD } from './theme'
+import { WS, WS_FONT, WS_FOOD, R, bw, dz } from './theme'
 import { Btn, Cap, Hit, ItemChip, WsSheet, useBox } from './ui'
 
 const itemWords = (id: string) => foodsOf(id).map(f => WS_FOOD[f].name).join(' or ')
@@ -76,7 +76,7 @@ export function PaySheet({ me, bagIndex, greens, onConfirm, onClose }: {
           <Cap style={{ marginBottom: 4 }}>You pay</Cap>
           <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'flex-end' }}>
             {food.map(i => me.bag[i] && <ItemChip key={i} foods={foodsOf(me.bag[i].card)} on />)}
-            {eggs.map((s, i) => <div key={i} style={{ display: 'flex', alignItems: 'center', gap: 3, fontSize: 11, color: WS.ink, background: WS.glassRaised, border: `1px solid ${WS.glassLine}`, borderRadius: 8, padding: '4px 6px' }}><EggMark size={16} />{eggLabel(s)}</div>)}
+            {eggs.map((s, i) => <div key={i} style={{ display: 'flex', alignItems: 'center', gap: 3, fontSize: 11, color: WS.ink, background: WS.glassRaised, border: `${bw(1)}px solid ${WS.glassLine}`, borderRadius: R(8), padding: '4px 6px' }}><EggMark size={16} />{eggLabel(s)}</div>)}
             {food.length + eggs.length === 0 && <div style={{ fontSize: 13, color: WS.inkDim }}>Nothing: it's free.</div>}
           </div>
         </div>
@@ -89,7 +89,7 @@ export function PaySheet({ me, bagIndex, greens, onConfirm, onClose }: {
               {foodIdx.map(i => (
                 <Hit key={i} label={`${itemWords(me.bag[i].card)}${food.includes(i) ? ', paying' : ''}`} onClick={() => toggleFood(i)}>
                   <ItemChip foods={foodsOf(me.bag[i].card)} on={food.includes(i)} dim={!food.includes(i)} />
-                  <div style={{ textAlign: 'center', fontFamily: WS_FONT.dot, fontSize: 13, color: food.includes(i) ? WS.glow : WS.inkDim }}>{food.includes(i) ? 'PAYING' : 'KEEP'}</div>
+                  <div style={{ textAlign: 'center', fontFamily: WS_FONT.dot, fontSize: dz(13), color: food.includes(i) ? WS.glow : WS.inkDim }}>{food.includes(i) ? 'PAYING' : 'KEEP'}</div>
                 </Hit>
               ))}
               {foodIdx.length === 0 && <div style={{ fontSize: 13, color: WS.inkDim }}>No items in your Bag.</div>}
@@ -101,7 +101,7 @@ export function PaySheet({ me, bagIndex, greens, onConfirm, onClose }: {
                   <div key={s} style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13 }}>
                     <div style={{ flex: 1 }}>{eggLabel(s)} <span style={{ color: WS.inkDim }}>({haveAt(s)})</span></div>
                     <Btn kind="glass" small onClick={() => bump(s, -1)} label="One fewer egg" style={{ width: 52 }}>−</Btn>
-                    <div style={{ fontFamily: WS_FONT.dot, fontSize: 22, minWidth: 18, textAlign: 'center' }}>{countAt(s)}</div>
+                    <div style={{ fontFamily: WS_FONT.dot, fontSize: dz(22), minWidth: 18, textAlign: 'center' }}>{countAt(s)}</div>
                     <Btn kind="glass" small onClick={() => bump(s, 1)} label="One more egg" style={{ width: 52 }}>+</Btn>
                   </div>
                 ))}
@@ -129,7 +129,7 @@ export function PartySheet({ st, id, pick, onPick, onClose }: {
   return (
     <WsSheet title={`${p.name}'s Party`} onClose={onClose}>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-        <div style={{ display: 'flex', gap: 14, alignItems: 'baseline', fontFamily: WS_FONT.dot, fontSize: 20, color: WS.glow }}>
+        <div style={{ display: 'flex', gap: 14, alignItems: 'baseline', fontFamily: WS_FONT.dot, fontSize: dz(20), color: WS.glow }}>
           <span>{sc.total} PTS</span><span style={{ color: WS.inkDim, fontSize: 16 }}>DAY CARE {p.dayCareEggs} EGGS · BAG {p.bag.length}</span>
         </div>
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
@@ -158,7 +158,7 @@ export function MenuSheet({ st, amHost, onLeave, onClose }: { st: WingspanState;
     <WsSheet title="Menu" onClose={onClose}>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
         <div style={{ display: 'flex', alignItems: 'baseline', gap: 10 }}>
-          <Cap>Room</Cap><div style={{ fontFamily: WS_FONT.dot, fontSize: 34, letterSpacing: '.12em', color: WS.glow, lineHeight: 1 }}>{st.roomCode}</div>
+          <Cap>Room</Cap><div style={{ fontFamily: WS_FONT.dot, fontSize: dz(34), letterSpacing: '.12em', color: WS.glow, lineHeight: 1 }}>{st.roomCode}</div>
         </div>
         <Cap>Log, newest first</Cap>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
@@ -197,7 +197,7 @@ export function CopySheet({ st, options, onPick, onClose }: {
         {options.map(o => {
           const card = st.players[o.owner].party[o.at].card
           return (
-            <Hit key={`${o.owner}-${o.at}`} label={`Copy ${pokemonName(card)}`} onClick={() => onPick(o.owner, o.at)} style={{ textAlign: 'left', display: 'flex', gap: 10, alignItems: 'center', padding: 8, borderRadius: 10, background: WS.glassRaised, border: `1px solid ${WS.glassLine}` }}>
+            <Hit key={`${o.owner}-${o.at}`} label={`Copy ${pokemonName(card)}`} onClick={() => onPick(o.owner, o.at)} style={{ textAlign: 'left', display: 'flex', gap: 10, alignItems: 'center', padding: 8, borderRadius: R(10), background: WS.glassRaised, border: `${bw(1)}px solid ${WS.glassLine}` }}>
               <PokeCard id={card} width={54} />
               <div style={{ fontSize: 13, lineHeight: 1.3 }}><b>{st.players[o.owner].name}: {pokemonName(card)}</b><br /><span style={{ color: WS.inkDim }}>{cardPowerText(card)}</span></div>
             </Hit>

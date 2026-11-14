@@ -17,7 +17,8 @@ import { canAfford } from '../utils/wingspan/cost'
 import { autoAnswer, cardPowerText, copyableGreens, logLine, pendingPrompt, whyDisabled } from '../utils/wingspan/wingspanView'
 import type { WingspanAction } from '../utils/wingspan/wingspanView'
 import { PokeCard } from '../components/wingspan/PokeCard'
-import { WS, WS_FONT } from '../components/wingspan/theme'
+import { WS, WS_FONT, R, dz } from '../components/wingspan/theme'
+import { getLook } from '../components/wingspan/looks'
 import { BagTray, GoalChips, PartyRow, SeatBar, TallGrass } from '../components/wingspan/TableParts'
 import { CardSheet, CopySheet, DiscardSheet, MenuSheet, PartySheet, PaySheet } from '../components/wingspan/Sheets'
 import { Btn, Cap, Hit, Tag, WsScreen, useBox } from '../components/wingspan/ui'
@@ -212,7 +213,7 @@ export function WingspanGameScreen({ game }: { game: GameHook }) {
     const reasons = { play: no('play'), draw: no('draw'), eggs: no('eggs') }
     const off = !myTurn || answering || !!me.starting
     const mk = (a: 'play' | 'draw' | 'eggs', top: string, sub: string, m: Mode) => (
-      <Btn key={a} kind={mode === m && !off ? 'glass' : 'shell'} small={small} disabled={off || !!reasons[a]}
+      <Btn key={a} kind={mode === m && !off ? 'glass' : 'shell'} active={mode === m && !off} small={small} disabled={off || !!reasons[a]}
         onDisabled={() => setFlash(off ? coach : reasons[a])}
         onClick={() => { setMode(m); setEggSel([]) }} style={{ flex: 1, minWidth: 0 }}>
         <span style={{ fontSize: small ? 13 : 15 }}>{top}</span><span style={{ fontSize: 10.5, fontWeight: 500, opacity: 0.9 }}>{sub}</span>
@@ -272,7 +273,7 @@ export function WingspanGameScreen({ game }: { game: GameHook }) {
       <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
         {drawingNow && (
           <div style={{ fontSize: 12.5, lineHeight: 1.3 }}>
-            <b style={{ fontFamily: WS_FONT.dot, fontSize: 17, color: WS.glow }}>CARD {Math.min(took + 1, 2)} OF 2</b>
+            <b style={{ fontFamily: WS_FONT.dot, fontSize: dz(17), color: WS.glow }}>CARD {Math.min(took + 1, 2)} OF 2</b>
             {took > 0 ? <> · {took} taken{lastE && lastE.p === meId ? `: ${logLine(st, lastE)}` : ''} <b>{2 - took} more to take.</b> The gaps in the Tall Grass refill when your turn ends.</> : ' · take two cards, from the Tall Grass or the decks.'}
           </div>
         )}
@@ -288,7 +289,7 @@ export function WingspanGameScreen({ game }: { game: GameHook }) {
     dock = <Btn onClick={() => act(s => passAction(s, meId))}>Nothing to do: move on to your Moves</Btn>
   } else if (myTurn) {
     const why = (['play', 'draw', 'eggs'] as const).filter(a => no(a)).map(a => `${a === 'play' ? 'Catch' : a === 'draw' ? 'Draw' : 'Lay eggs'}: ${no(a)}`)
-    dock = <div style={{ display: 'flex', flexDirection: 'column', gap: 5 }}><Trio />{why.map(l => <div key={l} style={{ fontSize: 11, lineHeight: 1.25, color: '#A9C7C0' }}>{l}</div>)}</div>
+    dock = <div style={{ display: 'flex', flexDirection: 'column', gap: 5 }}><Trio />{why.map(l => <div key={l} style={{ fontSize: 11, lineHeight: 1.25, color: WS.disabledInk }}>{l}</div>)}</div>
   } else {
     const active = t ? st.players[t.player] : undefined
     dock = (
@@ -329,7 +330,7 @@ export function WingspanGameScreen({ game }: { game: GameHook }) {
         return (
           <Hit key={id} label={`${pokemonName(id)}${on ? ', kept as a Pokémon' : ''}`} onClick={() => setStartSel(sel => (sel.includes(id) ? sel.filter(x => x !== id) : sel.length < 2 ? [...sel, id] : sel))}>
             <PokeCard id={id} width={startW} selected={on} dim={startSel.length === 2 && !on} />
-            <div style={{ textAlign: 'center', fontFamily: WS_FONT.dot, fontSize: 14, color: on ? WS.glow : WS.inkDim }}>{on ? 'KEEP: POKÉMON' : 'ITEM'}</div>
+            <div style={{ textAlign: 'center', fontFamily: WS_FONT.dot, fontSize: dz(14), color: on ? WS.glow : WS.inkDim }}>{on ? 'KEEP: POKÉMON' : 'ITEM'}</div>
           </Hit>
         )
       })}
@@ -344,7 +345,7 @@ export function WingspanGameScreen({ game }: { game: GameHook }) {
         onFace={tapFace} onDeck={tapDeck} />
       <GoalChips st={st} player={me} />
       <div style={{ flex: 'none', display: 'flex', gap: 10, alignItems: 'center', minHeight: 24, fontSize: 11.5, color: WS.inkDim }}>
-        <span style={{ fontFamily: WS_FONT.dot, fontSize: 18, color: WS.glow, lineHeight: 1, whiteSpace: 'nowrap' }}>{score.total} PTS</span>
+        <span style={{ fontFamily: WS_FONT.dot, fontSize: dz(18), color: WS.glow, lineHeight: 1, whiteSpace: 'nowrap' }}>{score.total} PTS</span>
         <span style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', minWidth: 0 }}>{score.printed} Pokémon · {score.eggs} eggs · {score.xp} XP{score.goals.length ? ` · ${score.goals.reduce((a, b) => a + b, 0)} goals` : ''}{vh >= 720 && st.log.length ? ` · ${logLine(st, st.log[st.log.length - 1])}` : ''}</span>
       </div>
       <div ref={setBagEl} style={{ flex: 1, minHeight: 0, overflow: 'hidden' }}>
@@ -357,13 +358,13 @@ export function WingspanGameScreen({ game }: { game: GameHook }) {
     <WsScreen>
       <SeatBar st={st} me={meId} onSeat={id => setSheet({ kind: 'party', id })} onMenu={() => setSheet({ kind: 'menu' })} />
       <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', gap: g, padding: `${g}px ${pad}px 0`, overflow: 'hidden' }}>
-        <div role="status" aria-live="polite" style={{ flex: 'none', display: 'flex', gap: 8, alignItems: 'center', minHeight: 34, padding: '5px 8px', borderRadius: 8, background: '#0f2a2c', borderLeft: `4px solid ${myTurn || answering ? WS.shell : WS.glowDim}` }}>
+        <div role="status" aria-live="polite" style={{ flex: 'none', display: 'flex', gap: 8, alignItems: 'center', minHeight: 34, padding: '5px 8px', boxShadow: getLook().s.fx.panel, borderRadius: R(8), background: WS.banner, borderLeft: `4px solid ${myTurn || answering ? getLook().s.rule : WS.glowDim}` }}>
           {(myTurn || answering) && <Tag kind="turn">{answering && !myTurn ? 'YOUR ANSWER' : 'YOUR TURN'}</Tag>}
           <div style={{ fontSize: 12.5, lineHeight: 1.25, color: flash ? WS.warn : WS.ink }}>{flash ?? coach}</div>
         </div>
         {middle}
       </div>
-      <div style={{ flex: 'none', padding: `8px ${pad}px 8px`, background: WS.glassRaised, borderTop: `3px solid ${myTurn || answering ? WS.shell : WS.glassLine}` }}>{dock}</div>
+      <div style={{ flex: 'none', padding: `8px ${pad}px 8px`, background: WS.glassRaised, borderTop: `3px solid ${myTurn || answering ? getLook().s.rule : WS.glassLine}` }}>{dock}</div>
 
       {sheet?.kind === 'card' && <CardSheet id={sheet.id} side={sheet.side} eggs={sheet.eggs} xp={sheet.xp} action={sheet.action} onClose={() => setSheet(null)} />}
       {sheet?.kind === 'pay' && me.bag[sheet.index] && (
