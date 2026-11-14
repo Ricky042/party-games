@@ -25,6 +25,8 @@ export interface AnswerValues {
   hold: Valuer
   /** the least a card is worth taking back by Dredge (default 2.2) */
   dredgeMin?: number
+  /** discarding a Madness card gains this much more than playing it would bring (above 0: discard it; absent: not weighed) */
+  madnessEdge?: Valuer
 }
 
 /** Words in an option's label that say it is good for me (+) or for a foe (-). */
@@ -104,7 +106,7 @@ export function sensibleAnswer(_view: View, pr: DcPrompt, rng: Rng, v: AnswerVal
     const val = verb === 'DESTROY' || /destroy/i.test(text) ? v.keep : v.hold
     // a Madness card goes off when discarded, so an optional discard takes one even if it is worth a fair amount
     const mad = (c: string) => !!cardOf(c).wl?.madness
-    const junk = order.filter(c => val(c) <= JUNK || (verb === 'DISCARD' && mad(c) && val(c) <= JUNK + 2.2))
+    const junk = order.filter(c => val(c) <= JUNK || (verb === 'DISCARD' && mad(c) && (v.madnessEdge ? v.madnessEdge(c) > 0 : val(c) <= JUNK + 2.2)))
     const want = pr.min > 0 ? nearest(pr.min) : nearest(Math.min(pr.max, junk.length))
     return done(take(pr.min > 0 ? order : junk, want))
   }

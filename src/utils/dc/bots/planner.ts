@@ -156,6 +156,7 @@ function playOrder(inst: string): number {
   return 1
 }
 
+const undyingInst = (m: Move) => (m as Extract<Move, { kind: 'ability' }>).key.slice('undying:'.length)
 const isAbility = (m: Move): m is Extract<Move, { kind: 'ability' }> => m.kind === 'ability'
 
 /** What a card is worth to me, for the answers: the plan score, with the starters and Weaknesses at the bottom. */
@@ -168,7 +169,22 @@ export function keepOf(inst: string, view: View, owned: DcCard[], spec?: PlanSpe
  *  Dredge one works from the pile, so they are cheaper to let go. */
 export function holdOf(inst: string, view: View, owned: DcCard[], spec?: PlanSpec, bw: BotWeights = DEFAULT_WEIGHTS): number {
   const w = cardOf(inst).wl
-  return keepOf(inst, view, owned, spec, bw) - (w?.madness ? 1.6 : 0) - (w?.undying ? 1 : 0) - (w?.dredge ? 1 : 0)
+  return keepOf(inst, view, owned, spec, bw) - madnessGain(inst, view, owned, bw) - (w?.undying ? 1 : 0) - (w?.dredge ? 1 : 0)
+}
+
+/** What discarding a Madness card gains me: its Madness effect in full, and the keywords it feeds in this deck (a Tide, Delirium,
+ *  Devour or discard payoff the discard helps to meet). 0 for a card without Madness. */
+export function madnessGain(inst: string, view: View, owned: DcCard[], bw: BotWeights = DEFAULT_WEIGHTS): number {
+  const w = cardOf(inst).wl
+  if (!w?.madness) return 0
+  const plan = planOf(view, owned, bw)
+  const feeds = (plan.tags.get('tide') ?? 0) + (plan.tags.get('delirium') ?? 0) + (plan.tags.get('devour') ?? 0) + (plan.tags.get('discard') ?? 0) * 0.5
+  return opValue(w.madness, bw) + Math.min(1.5, feeds * 0.25) + 0.3
+}
+/** Discarding the Madness card beats playing it when this is above 0: what the discard gains less what playing it brings. */
+export function madnessEdge(inst: string, view: View, owned: DcCard[], bw: BotWeights = DEFAULT_WEIGHTS): number {
+  const w = cardOf(inst).wl
+  return w?.madness ? madnessGain(inst, view, owned, bw) - opValue(w.fx, bw) : -99
 }
 
 /** The least a card is worth taking back by Dredge: anything but junk in a deck that wants cards destroyed, and in the opening (the
@@ -190,6 +206,10 @@ export function plannerMoveFor(spec?: PlanSpec, bw: BotWeights = DEFAULT_WEIGHTS
     // is first of all: it is a card for its cost.
     const call = abilities.find(m => m.key.startsWith('call:'))
     if (call) return call
+    // Undying is a free card each turn: the best one first, with the hand's feeders (it costs nothing and is never worse than waiting)
+    const undyings = abilities.filter(m => m.key.startsWith('undying:'))
+    const undyingBest = undyings.length ? undyings.reduce((a, b) => (scoreOf(cardOf(undyingInst(b)), view, owned, spec, bw) >= scoreOf(cardOf(undyingInst(a)), view, owned, spec, bw) ? b : a)) : null
+    if (undyingBest && (!play.length || playOrder(undyingInst(undyingBest)) <= Math.min(...play.map(m => playOrder((m as Extract<Move, { kind: 'play' }>).inst))))) return undyingBest
     const uses = abilities.filter(m => m.key.startsWith('use:'))
     if (uses.length && (junkInHand || !play.length)) return pick(rng, uses)
     if (play.length) {
@@ -222,7 +242,7 @@ export function plannerFor(name: string, spec?: PlanSpec, bw: BotWeights = DEFAU
     move: plannerMoveFor(spec, bw),
     answer: (view, prompt, rng) => {
       const owned = ownedCards(view)
-      return sensibleAnswer(view, prompt, rng, { keep: i => keepOf(i, view, owned, spec, bw), hold: i => holdOf(i, view, owned, spec, bw), dredgeMin: dredgeMinOf(view, owned, bw) }, bw.junk)
+      return sensibleAnswer(view, prompt, rng, { keep: i => keepOf(i, view, owned, spec, bw), hold: i => holdOf(i, view, owned, spec, bw), dredgeMin: dredgeMinOf(view, owned, bw), madnessEdge: i => madnessEdge(i, view, owned, bw) }, bw.junk)
     },
   }
 }

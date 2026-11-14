@@ -16,6 +16,8 @@ import { GREEDY } from './policies/greedy'
 import { HEURISTIC } from './policies/heuristic'
 import { agreed, reportOf } from './report'
 import { PLANNER, PLAN_KINDS } from './policies/planner'
+import { botFor } from '../../utils/dc/bots/drive'
+import type { BotSet } from '../../utils/dc/bots/types'
 import { RANDOM } from './policies/random'
 import { runGame, type GameRecord } from './runGame'
 import { PLAYERS, SET_KEYS, setKeyOf, type SetKey } from './setups'
@@ -41,7 +43,7 @@ const setName = a.set ?? 'dc'
 const sets: SetKey[] = setName === 'all' ? [...SET_KEYS] : [setKeyOf(setName) ?? die(`unknown set ${setName}: ${['dc', ...SET_KEYS, 'all'].join(' | ')}`)]
 const games = Number(a.games ?? 100)
 const seed = Number(a.seed ?? 1)
-const bots = (a.policy ?? 'random').split(',').flatMap(n => (n === 'plans' ? PLAN_KINDS : [POLICIES[n] ?? PLAN_KINDS.find(b => b.name === n) ?? die(`unknown policy ${n}: ${[...Object.keys(POLICIES), 'plans', ...PLAN_KINDS.map(b => b.name)].join(' | ')}`)]))
+const bots = (a.policy ?? 'random').split(',').flatMap(n => (n === 'plans' ? PLAN_KINDS : n === 'hard' ? [botFor('hard', sets[0] as BotSet)] : [POLICIES[n] ?? PLAN_KINDS.find(b => b.name === n) ?? die(`unknown policy ${n}: ${[...Object.keys(POLICIES), 'plans', ...PLAN_KINDS.map(b => b.name)].join(' | ')}`)]))
 const checkEvery = Number(a['check-every'] ?? 10)
 const draft = a.draft === undefined ? undefined : a.draft === 'on' || a.draft === 'true'
 function playersFor(set: SetKey): number[] {
@@ -104,14 +106,16 @@ function print(set: SetKey, m: Metrics, secs: number) {
 if (a.report) {
   for (const set of sets) {
     const counts = playersFor(set)
-    const lists = [GREEDY, HEURISTIC].map(bot => {
+    const names = (a['report-bots'] ?? 'greedy,heuristic').split(',')
+    const pick = (n: string) => (n === 'hard' ? botFor('hard', set as BotSet) : POLICIES[n] ?? die('unknown report bot ' + n))
+    const lists = names.map(pick).map(bot => {
       const recs: GameRecord[] = []
       for (let g = 0; g < games; g++) recs.push(runGame({ set, players: counts[g % counts.length], seed, game: g, bots: [bot], roundTripEvery: 0, setup: draft === undefined ? {} : { draft } }))
       return reportOf(recs)
     })
     const both = agreed(lists)
     console.log(`
-== ${set}: ${games} games per policy (greedy, heuristic); flagged by both: ${both.length || 'none'}`)
+== ${set}: ${games} games per policy (${names.join(", ")}); flagged by both: ${both.length || 'none'}`)
     for (const f of both) console.log(`  ${f.what} ${f.key}: ${(100 * f.rate).toFixed(1)}% (95% ${(100 * f.low).toFixed(1)}–${(100 * f.high).toFixed(1)}, even is ${(100 * f.even).toFixed(1)}%, n ${Math.round(f.n)})`)
   }
   process.exit(0)
