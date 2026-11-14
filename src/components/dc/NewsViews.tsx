@@ -1,7 +1,7 @@
 // What happened at the table, for both sets: the log (read from the seats' row, the ribbon's sheet), the panel that tells
 // a player what was done to them, and the recap of what the last player bought. Not from a design round: built from the
 // Newsstand's parts at the user's request; the words come from view.ts.
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useLayoutEffect, useRef, useState } from 'react'
 import type { HappenedItem, LogTurn, ResultTag, TurnRecapData } from './view'
 import { faceOf } from './view'
 import { CardArt } from './CardArt'
@@ -305,19 +305,11 @@ export function NotAScratch({ item, heroOf, me, onDone }: { item: HappenedItem; 
  *  rack, never over the seats. Their cards stood up with a result tag each, the Power they made, a sentence; a gold
  *  line along the top drains over 7 s (once), then it drops by itself. Tap a card to read it (the clock pauses while
  *  you do), anywhere above the sheet to close it. More cards than fit scroll sideways (design drew four). */
-export function TurnRecap({ recap, hero, onDone, ms = 7000 }: { recap: TurnRecapData; hero?: string; onDone: () => void; ms?: number }) {
+export function TurnRecap({ recap, hero, onDone }: { recap: TurnRecapData; hero?: string; onDone: () => void }) {
   const t = useTone()
   const [reading, setReading] = useState<string | null>(null)
   // the clock: ms from when it shows, paused while a card is read (a timer, not the line's animation, which a
   // motion skip can finish early)
-  const left = useRef(ms + 320)
-  useEffect(() => {
-    if (reading) return
-    const t0 = performance.now()
-    const id = window.setTimeout(onDone, left.current)
-    return () => { clearTimeout(id); left.current = Math.max(0, left.current - (performance.now() - t0)) }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [reading])
   const tight = viewH() < 700
   const w = tight ? 60 : 74, h = tight ? 86 : 106
   const tag = (how: TurnRecapData['cards'][number]['how']): ResultTag =>
@@ -328,17 +320,14 @@ export function TurnRecap({ recap, hero, onDone, ms = 7000 }: { recap: TurnRecap
   ]
   const safeTop = 'var(--pg-safe-top, env(safe-area-inset-top, 0px))'
   return (
-    <>
+    <div style={{ position: 'fixed', inset: 0, zIndex: 42, pointerEvents: 'none' }}>
       {/* above the sheet: a tap closes it, or puts a card being read back */}
       <div onClick={() => (reading ? setReading(null) : onDone())} aria-hidden
-        style={{ position: 'fixed', inset: 0, zIndex: 42, background: reading ? 'rgba(43,33,25,.72)' : 'rgba(43,33,25,.38)', transition: 'background 200ms' }} />
+        style={{ pointerEvents: 'auto', position: 'fixed', inset: 0, zIndex: 42, background: reading ? 'rgba(43,33,25,.72)' : 'rgba(43,33,25,.38)', transition: 'background 200ms' }} />
       <div role="status" data-dc="recap" className="dc-anim dc-rise dc-ease-out"
-        style={{ position: 'fixed', left: 0, right: 0, bottom: 0, zIndex: 43, display: 'flex', flexDirection: 'column', gap: 10, overflow: 'hidden',
+        style={{ pointerEvents: 'auto', position: 'fixed', left: 0, right: 0, bottom: 0, zIndex: 43, display: 'flex', flexDirection: 'column', gap: 10, overflow: 'hidden',
           padding: tight ? '14px 12px calc(var(--pg-safe-bottom, env(safe-area-inset-bottom, 0px)) + 14px)' : '14px 12px calc(var(--pg-safe-bottom, env(safe-area-inset-bottom, 0px)) + 18px)',
           background: t.band, color: color.card, borderTop: '3px solid ' + color.gold, borderRadius: '18px 18px 0 0', boxShadow: '0 -4px 0 #000', ...mo({ '--d': '320ms', '--y': '100%' }) }}>
-        {/* the gold line: drains once over 7 s, paused while a card is read; its end drops the sheet */}
-        <div className="dc-anim dc-drain-x dc-ease-linear" aria-hidden
-          style={{ position: 'absolute', left: 0, top: 0, width: '100%', height: 4, background: color.gold, animationPlayState: reading ? 'paused' : 'running', ...mo({ '--d': ms + 'ms', '--t': '320ms' }) }} />
         <div aria-hidden style={{ position: 'absolute', top: 6, left: '50%', width: 44, height: 5, marginLeft: -22, borderRadius: 3, background: '#5a4a3a' }} />
         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
           {hero ? <span style={{ display: 'inline-flex', flex: 'none' }}><HeroDisc hero={hero as HeroId} size={26} /></span> : null}
@@ -370,7 +359,7 @@ export function TurnRecap({ recap, hero, onDone, ms = 7000 }: { recap: TurnRecap
           <span style={{ position: 'absolute', right: -8, top: -14, zIndex: 2, height: 36, display: 'inline-flex', alignItems: 'center', padding: '0 12px', borderRadius: 18, border: '2px solid ' + color.ink, background: color.card, color: color.ink, boxShadow: '2px 2px 0 ' + color.ink, fontFamily: font.display, fontSize: 17, letterSpacing: '.04em', whiteSpace: 'nowrap' }}>× CLOSE</span>
         </div>
       ) : null}
-    </>
+    </div>
   )
 }
 
@@ -410,17 +399,8 @@ export function ShownScreen({ source, sourceBy, firstAppearance, cards, me, name
   choice?: string; onDone: () => void
 }) {
   const [top, setTop] = useState<number | null>(null)
-  // the user's call (2026-11-08): it's news, not a question, so it never holds play up: it goes by itself (a gold line
-  // drains), and a tap anywhere closes it; only a hand shown before your choice waits for you
-  const hold = !!choice
-  const life = cards.some(c => c.from === 'hand') ? 6000 : 3500
-  useEffect(() => {
-    if (hold) return
-    const t = window.setTimeout(onDone, life)
-    return () => clearTimeout(t)
-    // the moment it shows starts the clock
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [hold])
+  // (2026-11-08 it went by itself; since 2026-11-14 it waits for OK, as every screen does)
+  // every screen waits for OK now (the user, 2026-11-14: two of them auto-dismissing blinked from one to the next)
   useLayoutEffect(() => {
     const el = document.querySelector('[data-dc="logButton"]')
     // no LOG to measure (a screen over the strip): the strip's own height
@@ -436,8 +416,7 @@ export function ShownScreen({ source, sourceBy, firstAppearance, cards, me, name
   const hands = cards.some(c => c.from === 'hand')
   const button = <BottomBar><PrimaryButton onPress={onDone}>{choice ? choice + ' →' : 'OK · CARRY ON'}</PrimaryButton></BottomBar>
   const frame = (body: React.ReactNode) => (
-    <div role="alertdialog" aria-label={hands ? 'Hands shown' : 'Top card'} data-dc-show="" onClick={hold ? undefined : onDone} style={{ position: 'fixed', left: 0, right: 0, top: topAt, bottom: 0, zIndex: 60, cursor: hold ? undefined : 'pointer' }}>
-      {hold ? null : <div className="dc-anim dc-drain-x dc-ease-linear" style={{ position: 'absolute', left: 0, top: 0, zIndex: 3, width: '100%', height: 4, background: color.gold, ...mo({ '--d': life + 'ms' }) }} />}
+    <div role="alertdialog" aria-label={hands ? 'Hands shown' : 'Top card'} data-dc-show="" style={{ position: 'fixed', left: 0, right: 0, top: topAt, bottom: 0, zIndex: 60 }}>
       <DcFrame style={{ height: '100%', paddingTop: top < 0 ? 'var(--pg-safe-top, env(safe-area-inset-top, 0px))' : 0, gap: tight ? 8 : 10 }}>{body}{button}</DcFrame>
     </div>
   )

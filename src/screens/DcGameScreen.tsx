@@ -28,7 +28,7 @@ import {
   AttackView, CardView, ChoiceView, DraftView, HandView, HeroView, MenuView, HeroesDealtView, PilesView, PlayerView, RackView, RevealView, WatchView, YourTurnBanner,
 } from '../components/dc/Views'
 import type { ChoiceCard, PileTab, TableCard } from '../components/dc/Views'
-import { MotionRoot, MotionMonitor, monitor, motionDebug, useDcMotion, useExit, EXIT, A, T, ms } from '../components/dc/motion'
+import { MotionRoot, MotionMonitor, monitor, motionDebug, useDcMotion, useExit, EXIT, A, T, ms, ScreenFx } from '../components/dc/motion'
 import type { DcMotionApi } from '../components/dc/motion'
 import { StripTalkContext, TalkSettingsContext, useTableTalk, useTalkSettings } from '../components/dc/emotes/useTableTalk'
 import { EmotePicker, TalkLayer } from '../components/dc/emotes/TalkLayer'
@@ -106,6 +106,7 @@ export function DcGameScreen({ game, lab, onSettled }: { game: GameHook; lab?: D
   const takeover = useRef(false)
   const picks = useRef(new Set<string>())
   const [logOpen, setLogOpen] = useState(false)
+  const [shownUp, setShownUp] = useState(false)
   // Table talk (final_A/dc-chat): emotes and bubbles over the game, CHAT in the LOG sheet, the picker on a hold of YOU.
   // The LOG sheet opens on CHAT if anything is unread, else on the tab used last.
   const [logTab, setLogTab] = useState<'log' | 'chat'>('log')
@@ -131,8 +132,8 @@ export function DcGameScreen({ game, lab, onSettled }: { game: GameHook; lab?: D
         {/* Blackest Night's flips: inside the motion root, whose animations they use */}
         {(gs?.bn || gs?.wol) ? <BnFlips gs={gs} me={me} /> : null}
       </MotionRoot>
-      {gs ? <TableNews gs={gs} me={me} takeover={takeover} picks={picks} motionLeft={motion.api.timeLeft} /> : null}
-      {gs ? <TableShown gs={gs} me={me} takeover={takeover} motionLeft={motion.api.timeLeft} /> : null}
+      {gs ? <TableNews gs={gs} me={me} takeover={takeover} picks={picks} motionLeft={motion.api.timeLeft} hold={shownUp} /> : null}
+      {gs ? <TableShown gs={gs} me={me} takeover={takeover} motionLeft={motion.api.timeLeft} onUp={setShownUp} /> : null}
       {/* not over the hero draft: it has no seats for the bubbles and the tip to point at */}
       {gs && gs.turn && talk.enabled ? <TalkLayer talk={talk} players={players} seatOrder={gs.seatOrder} me={me} covered={covered} /> : null}
       {talk.enabled && talk.picker.open ? <EmotePicker hero={myHero} heroName={heroName(myHero ?? '')} coolLeft={talk.picker.coolLeft} onSend={talk.picker.send} onClose={talk.picker.close}
@@ -149,7 +150,7 @@ export function DcGameScreen({ game, lab, onSettled }: { game: GameHook; lab?: D
 /** Cards shown to everyone (final_A/dc-pass, Round A 5): each run of 'show' entries from one card is a screen, queued,
  *  until OK. It doesn't wait for a takeover: a hand shown comes before the choice it leads to, which is a takeover. It
  *  starts from now on loading, so a reload replays nothing. */
-function TableShown({ gs, me, takeover, motionLeft }: { gs: DcState; me: string; takeover: React.MutableRefObject<boolean>; motionLeft: () => number }) {
+function TableShown({ gs, me, takeover, motionLeft, onUp }: { gs: DcState; me: string; takeover: React.MutableRefObject<boolean>; motionLeft: () => number; onUp: (up: boolean) => void }) {
   const seen = useRef(gs.logCount)
   const [queue, setQueue] = useState<{ source: string; sourceBy?: string; fa: boolean; cards: ShownCard[] }[]>([])
   useEffect(() => {
@@ -177,20 +178,25 @@ function TableShown({ gs, me, takeover, motionLeft }: { gs: DcState; me: string;
   // top cards also wait for an attack's takeover and its motion, so the attack is seen first (Zilius Zox, the user
   // 2026-11-08); a hand shown comes before the choice it leads to, which is a takeover, so it doesn't wait for one
   const handsFirst = !!queue[0]?.cards.some(c => c.from === 'hand')
-  useEffect(() => {
+  const blockedNow = () => !!document.querySelector('[data-dc-reveal]') || (!handsFirst && (takeover.current || motionLeft() > 0))
+  useLayoutEffect(() => {
     if (!queue.length) return
-    const check = () => setRevealUp(!!document.querySelector('[data-dc-reveal]') || (!handsFirst && (takeover.current || motionLeft() > 0)))
+    const check = () => setRevealUp(blockedNow())
     check()
     const iv = window.setInterval(check, 150)
     return () => clearInterval(iv)
-  }, [queue.length, handsFirst, takeover, motionLeft])
+  }, [queue.length, handsFirst, takeover, motionLeft]) // eslint-disable-line react-hooks/exhaustive-deps
   const cur = queue[0]
+  // the news waits while cards are shown: one screen at a time, each until OK
+  const showing = !!cur
+  useEffect(() => { onUp(showing); return () => onUp(false) }, [showing, onUp])
   // once a screen is up it stays until it's done: a motion or takeover starting under it used to hide it, show the news
   // sheet in the gap and bring it back with a new clock, flipping between the two (the user's playtest, 2026-11-10)
   const curKey = cur?.cards[0]?.n ?? -1
   const [upKey, setUpKey] = useState(-1)
-  const up = !!cur && (upKey === curKey || !revealUp)
-  useEffect(() => { if (up && upKey !== curKey) setUpKey(curKey) }, [up, upKey, curKey])
+  const up = !!cur && (upKey === curKey || (!revealUp && !blockedNow()))
+  // (checked again here: the first render, before the poll has run, must not count as clear and stick)
+  useEffect(() => { if (up && upKey !== curKey && !blockedNow()) setUpKey(curKey) }, [up, upKey, curKey]) // eslint-disable-line react-hooks/exhaustive-deps
   if (!cur) return null
   // waiting to show: the news waits too (whenClear), so the top card comes before what it did to you
   if (!up) return <div data-dc-show-wait="" hidden />
@@ -199,15 +205,15 @@ function TableShown({ gs, me, takeover, motionLeft }: { gs: DcState; me: string;
   const choice = cur.cards.some(c => c.from === 'hand') && pr && pr.kind !== 'defend'
     ? /discard/i.test(pr.text ?? '') ? 'CHOOSE YOUR DISCARD' : /destroy/i.test(pr.text ?? '') ? 'CHOOSE WHAT TO DESTROY' : 'YOUR CHOICE'
     : undefined
-  return <ShownScreen key={cur.cards[0].n} source={cur.source} {...(cur.sourceBy ? { sourceBy: cur.sourceBy } : {})} firstAppearance={cur.fa} cards={cur.cards} me={me}
-    nameOf={pid => gs.players[pid]?.name ?? ''} heroOf={pid => gs.players[pid]?.hero || undefined} {...(choice ? { choice } : {})} onDone={() => setQueue(q => q.slice(1))} />
+  return <ScreenFx key={'shown' + cur.cards[0].n}><ShownScreen source={cur.source} {...(cur.sourceBy ? { sourceBy: cur.sourceBy } : {})} firstAppearance={cur.fa} cards={cur.cards} me={me}
+    nameOf={pid => gs.players[pid]?.name ?? ''} heroOf={pid => gs.players[pid]?.hero || undefined} {...(choice ? { choice } : {})} onDone={() => setQueue(q => q.slice(1))} /></ScreenFx>
 }
 
 /** What the table should hear about, over whatever screen is up: what was just done to your cards (a panel you dismiss) and
  *  what the last player took (a recap that goes by itself). Neither shows over a takeover or a choice, or cards being
  *  shown; the panel also waits, briefly, for the motion that did it (whenClear). Both start from now on loading, so a
  *  reload replays nothing. */
-function TableNews({ gs, me, takeover, picks, motionLeft }: { gs: DcState; me: string; takeover: React.MutableRefObject<boolean>; picks: React.MutableRefObject<Set<string>>; motionLeft: () => number }) {
+function TableNews({ gs, me, takeover, picks, motionLeft, hold }: { hold: boolean; gs: DcState; me: string; takeover: React.MutableRefObject<boolean>; picks: React.MutableRefObject<Set<string>>; motionLeft: () => number }) {
   const seen = useRef(gs.logCount)
   const lastTurn = useRef(lastN(gs, e => e.kind === 'turn'))
   const [items, setItems] = useState<HappenedItem[]>([])
@@ -253,10 +259,12 @@ function TableNews({ gs, me, takeover, picks, motionLeft }: { gs: DcState; me: s
   const mine = gs.players[me]
   // an Attack that didn't affect you comes first, on its own screen (Round A 2)
   const sc = items.find(x => x.scratch)
-  if (hasItems && sc) return panelClear ? <NotAScratch item={sc} me={me} heroOf={pid => gs.players[pid]?.hero || undefined} onDone={() => setItems(x => x.filter(y => y !== sc))} /> : null
-  if (hasItems) return panelClear ? <NewsSheet items={items} heroOf={pid => gs.players[pid]?.hero || undefined} onDone={() => setItems([])}
-    counts={{ hand: mine?.hand.length ?? 0, deck: mine?.deck.length ?? 0, discard: mine?.discard.length ?? 0 }} /> : null
-  return recap && clear ? <TurnRecap key={recap.pid + lastTurn.current} recap={recap} hero={gs.players[recap.pid]?.hero || undefined} onDone={() => setRecap(null)} /> : null
+  // cards being shown come first, then this: never two screens at once
+  if (hold) return null
+  if (hasItems && sc) return panelClear ? <ScreenFx key="scratch"><NotAScratch item={sc} me={me} heroOf={pid => gs.players[pid]?.hero || undefined} onDone={() => setItems(x => x.filter(y => y !== sc))} /></ScreenFx> : null
+  if (hasItems) return panelClear ? <ScreenFx key="news"><NewsSheet items={items} heroOf={pid => gs.players[pid]?.hero || undefined} onDone={() => setItems([])}
+    counts={{ hand: mine?.hand.length ?? 0, deck: mine?.deck.length ?? 0, discard: mine?.discard.length ?? 0 }} /></ScreenFx> : null
+  return recap && clear ? <ScreenFx key={'recap' + recap.pid + lastTurn.current} fade><TurnRecap recap={recap} hero={gs.players[recap.pid]?.hero || undefined} onDone={() => setRecap(null)} /></ScreenFx> : null
 }
 
 /** Sets `set` once the news can show: nothing taking over the screen, no cards being shown (a show panel), and with
@@ -958,13 +966,13 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
     takeover.current = true
     // data-dc-reveal: the shown screen (Round A 5) waits for it, so a First Appearance's hands come after its card
     return (
-      <div data-dc-reveal="" style={{ display: 'contents' }}><RevealView card={faceOf(sv, false)} left={gs.superVillains.length} firstAppearance={attackText(baseId(sv), true)} chips={chips} compact={compact}
+      <div data-dc-reveal="" style={{ display: 'contents' }}><ScreenFx enter={false}><RevealView card={faceOf(sv, false)} left={gs.superVillains.length} firstAppearance={attackText(baseId(sv), true)} chips={chips} compact={compact}
         reward={cardOf(sv).reward} unavoidable={!!cardOf(sv).unavoidable}
         track={jld ? (() => {
           const defeated = gs.seatOrder.reduce((n, id) => n + gs.players[id].scorePile.filter(c => cardOf(c).superVillain).length, 0)
           return { defeated, total: defeated + gs.superVillains.length }
         })() : undefined}
-        action={prompt ? 'YOUR CALL' : 'OK'} onAction={() => setSeenReveal(reveal.n)} /></div>
+        action={prompt ? 'YOUR CALL' : 'OK'} onAction={() => setSeenReveal(reveal.n)} /></ScreenFx></div>
     )
   }
 
@@ -1012,7 +1020,7 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
   // ── Which screen, and how you get to it (Justice League Dark): read while rendering, as the old screen is still drawn.
   // The earlier takeovers (a reveal, an attack) have entrances of their own, and return before this.
   const sealMode = !!prompt && prompt.kind === 'choose' && prompt.verb === 'SEAL' && !!prompt.cards.length && prompt.cards.every(c => gs.lineUp.includes(c))
-  if (jld) {
+  {
     const k = tfKey && !tfHeld ? tfKey : prompt && !peek && !held ? (sealMode ? 'seal' : 'prompt:' + promptKey) : menuOpen || heroOpen || zoom || sheet ? 'other' : myTurn && !t.ending ? 'table' : 'watch'
     screenNow.current = k
     const was = lastScreen.current

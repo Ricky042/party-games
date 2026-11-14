@@ -461,3 +461,6 @@
 .dc-drain-x { animation-name: dc-drain-x; transform-origin: left center; }
 @media (prefers-reduced-motion: reduce) { .dc-drain-x { animation-name: dc-hold; } }
 [data-dc-reduced] .dc-drain-x { animation-name: dc-hold; }
+
+/* A copy of a screen that is leaving (motion/ScreenFx): nothing in it moves while it fades */
+.dc-ghost, .dc-ghost * { animation: none !important; transition: none !important }

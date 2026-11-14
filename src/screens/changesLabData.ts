@@ -37,6 +37,20 @@ export interface CommitChanges {
 
 export const COMMIT_CHANGES: CommitChanges[] = [
   {
+    decision: 352, date: '2026-11-14',
+    subject: 'DC: overlays rise and fade one at a time, cards shown and the recap wait for OK, and every set turns its screens',
+    changes: [{
+      title: 'Overlays come and go smoothly, and wait for you',
+      was: 'NOT A SCRATCH!, the news, cards shown and the recap popped in and out, could stack, and the shown cards and recap went away by themselves. Pick screens only slid in on Justice League Dark. Shown cards could flash over a Super-Villain reveal.',
+      what: 'Each overlay rises and fades in and leaves through a fading copy. One at a time: shown cards, NOT A SCRATCH!, news, recap. Shown cards and the recap stay until OK (no draining line). Choice and pick screens slide over the table and turn away in every set.',
+      tries: [
+        { label: 'Attack avoided', lab: 'dc', entry: 'attack-block', look: 'NOT A SCRATCH! rises in; tap through it and the table fades back. Still to fix: a short peek of the table before it.' },
+        { label: 'Cards shown', lab: 'dc', entry: 'sinestro-fa', look: 'The shown hands come first and stay until you press OK; nothing drains. Then the next overlay rises in.' },
+        { label: 'A pick screen', lab: 'dc', entry: 'choice-discard', look: 'The pick screen slides in over the table; confirm and it turns away.' },
+      ],
+    }],
+  },
+  {
     decision: 342, hash: '76fe51a', date: '2026-11-14',
     subject: 'Wingspan Pocket: the Pokémon-themed engine-building game is playable (Field Pokédex look, 106 cards, solo test 2 to 5)',
     changes: [{
