@@ -437,7 +437,7 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
         const n = answerForAway(s, who.pid)
         return n ? settleDc(n) ?? n : null
       })
-    }, (asked ? 500 : 1000) + (takeover.current ? 700 : 0))
+    }, (asked ? 250 : 450) + (takeover.current ? 700 : 0))
     return () => { off = true; clearTimeout(t) }
     // save reads the latest state through gsRef
     // eslint-disable-next-line react-hooks/exhaustive-deps
