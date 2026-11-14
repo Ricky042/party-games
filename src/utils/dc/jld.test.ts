@@ -6,7 +6,7 @@ import {
 } from '../dcLogic'
 import { JLD_MAIN_DECK, JLD_TRANSFORMED } from '../../data/dcJldCards'
 import * as cardsMod from '../../data/dcJldCards'
-import { nemesisCounts } from './jld'
+import { moveOwn, nemesisCounts } from './jld'
 import { happenedTo, logLine, newsHead, shownItem, untouchedBy } from '../../components/dc/view'
 
 function lobby(n: number, length: DcState['length'] = 'standard'): DcState {
@@ -468,6 +468,49 @@ describe('Justice League Dark: an Attack that did something to you is never NOT 
     const hit = st.log.find(e => e.kind === 'hit' && e.by === 'p1')!
     expect(typeof untouchedBy(st, 'p1', hit.n)).toBe('object')
     expect((untouchedBy(st, 'p1', hit.n) as { shown?: unknown }).shown).toBeUndefined()
+  })
+})
+
+describe('Justice League Dark: a card taken back says where it came from', () => {
+  it('from play, from the score pile, from the discard pile', () => {
+    for (const [from, words, logWords] of [['played', 'from play', 'their cards in play'], ['scorePile', 'from your score pile', 'their score pile'], ['discard', 'from your discard pile', 'their discard pile']] as const) {
+      const st = table({ p0: [], p1: [] })
+      // Ben's card, taken back on Ann's turn (a First Appearance or an Attack made him): in play it is one he played
+      for (const e of st.log) if (e.kind === 'turn') e.by = 'p0'
+      if (from === 'played') { st.turn!.pid = 'p1'; st.turn!.played.push('punchJld#90') } else st.players.p1[from].push('punchJld#90')
+      const at = st.logCount
+      expect(moveOwn(st, 'p1', 'punchJld#90', 'hand')).toBe(true)
+      const e = st.log.find(x => x.n > at && x.kind === 'take')!
+      expect(e.from).toBe(from)
+      const news = happenedTo(st, 'p1', at, new Set())
+      expect(news.map(x => x.line), from).toEqual([`Punch came back into your hand ${words}.`])
+      expect(logLine(st, e), from).toBe(`Ben took Punch from ${logWords}.`)
+    }
+  })
+})
+
+describe('Justice League Dark: Deadman plays the top card of your deck', () => {
+  it('says who played which card, and that it comes back: after the turn it is back on your deck', () => {
+    let st = table({ p0: ['nergal#0'], p1: [] })
+    for (const e of st.log) if (e.kind === 'turn') e.by = 'p0'
+    st.players.p0.hero = 'deadmanCharacter'
+    st.players.p1.deck.unshift('punchJld#90')
+    const from = st.logCount
+    st = activateDcAbility(st, 'p0', 'deadmanCharacter')!
+    for (let i = 0; i < 4 && waitingOn(st).includes('p0'); i++) st = answerNext(st, pr => (pr.kind === 'option' ? { cards: [], option: 'p1' } : { cards: [pr.cards[0]] }))!
+    st = settleDc(st) ?? st
+    expect(st.log.some(e => e.kind === 'play' && e.by === 'p0' && e.card === 'punchJld#90')).toBe(true)
+    expect(st.players.p1.deck).not.toContain('punchJld#90')
+    let news = happenedTo(st, 'p1', from, new Set())
+    expect(news).toHaveLength(1)
+    expect(news[0]).toMatchObject({ fx: 'borrowed', card: 'punchJld#90', by: 'p0', source: 'Ann’s Deadman', srcCard: 'deadmanCharacter',
+      line: 'Ann played your Punch, the top card of your deck. It goes back on top of your deck when Ann’s turn ends.' })
+    expect(newsHead(news).title).toBe('YOUR CARD PLAYED!')
+    st = endTurn(st, 'p0')!
+    for (let i = 0; i < 6 && waitingOn(st).length; i++) st = answerNext(st, () => ({ cards: [], none: true }))!
+    expect(st.players.p1.deck[0] === 'punchJld#90' || st.players.p1.hand.includes('punchJld#90')).toBe(true)
+    news = happenedTo(st, 'p1', from, new Set()).filter(x => x.fx === 'borrowed')
+    if (st.players.p1.deck.includes('punchJld#90')) expect(news[0].line).toBe('Ann played your Punch, the top card of your deck. It is back on top of your deck.')
   })
 })
 

@@ -5,6 +5,7 @@ import {
   passAway, playAll, playCard, priceOf, riddlerGain, startDc, vpOf,
 } from './dcLogic'
 import { MAIN_DECK } from '../data/dcCards'
+import { attack as coreAttack, run as coreRun } from './dc/core'
 import { happenedTo, newsHead, ownBanners, ownTurnNews, scratchItem, shownItem, unmovedBy, untouchedBy, zonesHash, zonesSig } from '../components/dc/view'
 
 function lobby(n: number): DcState {
@@ -698,10 +699,11 @@ describe('DC: two Attacks landing in one update are each judged on their own', (
     expect(happenedTo(st, 'p1', before.logCount, new Set()).map(x => [x.fx, baseId(x.srcCard ?? '')])).toEqual([['weakness', 'scarecrow']])
   })
 
-  it('a change the log doesn’t say counts against the Attack it came under, not the other', () => {
+  it('a change the log doesn’t say counts against the Attack it came under, not the other (hits from before the engine closed them)', () => {
     // two Banes on an empty hand: the log has nothing for either. A card of p1's moved with no entry, under one of them
     const before = table(2, { p0: ['bane#0', 'bane#1'], p1: [] })
-    const move = (s: DcState) => { s.players.p1.discard.push(s.players.p1.deck.shift()!); return s }
+    // (a room from before hits said `moved` themselves: the signatures are all there is)
+    const move = (s: DcState) => { for (const e of s.log) delete e.moved; s.players.p1.discard.push(s.players.p1.deck.shift()!); return s }
     const hitsOf = (s: DcState) => s.log.filter(e => e.kind === 'hit' && e.by === 'p1').map(e => e.n)
     const base = zonesHash(before, 'p1')
     // under the first
@@ -718,19 +720,131 @@ describe('DC: two Attacks landing in one update are each judged on their own', (
     // neither moved anything: both NOT A SCRATCH!
     st = run(run(clone(before), 'bane#0'), 'bane#1')
     ;[h1, h2] = hitsOf(st)
+    // (the engine closed both hits: nothing of p1's moved in either Attack)
+    expect(st.log.filter(e => e.kind === 'hit' && e.by === 'p1').map(e => e.moved)).toEqual([false, false])
+    expect([unmovedBy(st, 'p1', h1, base, true), unmovedBy(st, 'p1', h2, base, true)]).toEqual([true, true])
+    for (const e of st.log) delete e.moved
     expect([unmovedBy(st, 'p1', h1, base, true), unmovedBy(st, 'p1', h2, base, true)]).toEqual([true, true])
   })
 
   it('a hit written without its own signature falls back on the phone’s last look (it may under-show, never wrongly show)', () => {
     const before = table(2, { p0: ['scarecrow#0', 'bane#0'], p1: [] })
     const st = run(run(clone(before), 'scarecrow#0'), 'bane#0')
-    for (const e of st.log) delete e.sig
+    for (const e of st.log) { delete e.sig; delete e.moved; delete e.atk }
     expect(judged(before, st)).toEqual({ scarecrow: 'news', bane: 'news' })
     // one Attack alone, nothing moved: still NOT A SCRATCH!
     const one = run(clone(table(2, { p0: ['bane#0'], p1: [] })), 'bane#0')
-    for (const e of one.log) delete e.sig
+    for (const e of one.log) { delete e.sig; delete e.moved; delete e.atk }
     const hit = one.log.find(e => e.kind === 'hit' && e.by === 'p1')!
     expect(unmovedBy(one, 'p1', hit.n, zonesHash(table(2, { p0: ['bane#0'], p1: [] }), 'p1'), true)).toBe(true)
+  })
+})
+
+describe('DC: two Attacks open at once are told apart by the Attack each log entry was written under', () => {
+  const wire = (s: DcState): DcState => normalizeDc(JSON.parse(JSON.stringify(s)))
+  /** Bane (Ann's, on the attack track) has hit Ben and Cat and waits on Cat, who has two cards to choose from; Ben's
+   *  one card is already his answer. Ben's deck and discard pile are empty. */
+  function baneOpen(): DcState {
+    let st = table(3, { p0: ['bane#0'], p1: ['punch#9'], p2: ['punch#8', 'kick#9'] })
+    for (const e of st.log) if (e.kind === 'turn') e.by = 'p0'
+    st.players.p1.deck = []
+    st.players.p1.discard = []
+    st = playCard(st, 'p0', 'bane#0')!
+    return settleDc(st) ?? st
+  }
+  /** ... then an Attack of Cat's lands on Ben from the main track (as a Madness card would): Poison Ivy, which finds no
+   *  top card on his deck and does nothing. */
+  function ivyLands(st: DcState): DcState {
+    const s = wire(st)
+    coreAttack(s, 'p2', 'poisonIvy', ['p1'], 'hit')
+    coreRun(s)
+    return s
+  }
+  /** ... then Cat answers Bane, and it finishes: Ben's one card is discarded, after Poison Ivy's entries in the log. */
+  function baneEnds(st: DcState): DcState {
+    const s = answerDc(wire(st), 'p2', { cards: ['punch#8'] })!
+    return settleDc(s) ?? s
+  }
+  const hitsOn = (s: DcState) => s.log.filter(e => e.kind === 'hit' && e.by === 'p1')
+
+  it('every entry of an Attack carries its id, through Firebase and a prompt, and the hit says whether it moved your cards', () => {
+    const open = baneOpen()
+    expect(waitingOn(open)).toEqual(['p2'])
+    const atk = open.log.find(e => e.kind === 'attack')!
+    expect(atk.atk).toBe(atk.n)
+    expect(hitsOn(open)[0]).toMatchObject({ card: 'bane', atk: atk.n })
+    expect(hitsOn(open)[0].moved).toBeUndefined()
+    expect(wire(open).bg?.pending?.atk).toBe(atk.n)
+    const st = baneEnds(ivyLands(open))
+    const [a, b] = hitsOn(st)
+    expect([baseId(a.card!), baseId(b.card!)]).toEqual(['bane', 'poisonIvy'])
+    expect(b.atk).not.toBe(a.atk)
+    expect([a.moved, b.moved]).toEqual([true, false])
+    const gone = st.log.find(e => e.kind === 'discard' && e.by === 'p1')!
+    expect(gone.atk).toBe(a.atk)
+    expect(gone.n).toBeGreaterThan(b.n)
+    // nothing undefined goes to Firebase, and what isn't an Attack's has no id
+    for (const e of st.log) expect(Object.values(e).every(v => v !== undefined)).toBe(true)
+    expect(st.log.filter(e => e.kind === 'turn' || e.kind === 'play').every(e => e.atk === undefined)).toBe(true)
+    expect(wire(st).log).toEqual(st.log)
+  })
+
+  it('the second did nothing and says so, though the first’s effect is logged after it; the first has its news, under its own name', () => {
+    const before = baneOpen()
+    const base = zonesHash(before, 'p1')
+    const mid = ivyLands(before)
+    const [a0, b0] = hitsOn(mid)
+    // while Bane still waits on Cat: it is going; Poison Ivy has finished, having done nothing
+    expect(untouchedBy(mid, 'p1', a0.n)).toBe('going')
+    expect(untouchedBy(mid, 'p1', b0.n)).toMatchObject({ card: 'poisonIvy', by: 'p2' })
+    expect(unmovedBy(mid, 'p1', b0.n, base, true)).toBe(true)
+    const st = baneEnds(mid)
+    const [a, b] = hitsOn(st)
+    expect(untouchedBy(st, 'p1', a.n)).toBe('touched')
+    expect(untouchedBy(st, 'p1', b.n)).toMatchObject({ card: 'poisonIvy', by: 'p2' })
+    expect(unmovedBy(st, 'p1', b.n, base, true)).toBe(true)
+    expect(unmovedBy(st, 'p1', b.n, base, false)).toBe(true)
+    // the discard is Bane's, not the Attack whose entry comes last before it
+    expect(happenedTo(st, 'p1', before.logCount - 1, new Set()).map(x => [x.fx, baseId(x.srcCard ?? ''), x.by, x.source])).toEqual([['discard', 'bane', 'p0', 'Ann’s Bane']])
+  })
+
+  it('the first moved a card with nothing in the log to say so: it is not NOT A SCRATCH!, and the second still is', () => {
+    const before = baneOpen()
+    const base = zonesHash(before, 'p1')
+    const st = baneEnds(ivyLands(before))
+    // (as if Bane's discard had been written nowhere)
+    st.log = st.log.filter(e => !(e.kind === 'discard' && e.by === 'p1'))
+    const [a, b] = hitsOn(st)
+    // by position and signature alone the first looked unmoved: its cards stood the same when the second reached them
+    expect(a.sig).toBe(b.sig)
+    expect(typeof untouchedBy(st, 'p1', a.n)).toBe('object')
+    expect(unmovedBy(st, 'p1', a.n, base, true)).toBe(false)
+    expect(unmovedBy(st, 'p1', a.n, base, false)).toBe(false)
+    expect(typeof untouchedBy(st, 'p1', b.n)).toBe('object')
+    expect(unmovedBy(st, 'p1', b.n, base, true)).toBe(true)
+  })
+})
+
+describe('DC: a foe who plays a card of yours without taking it is news', () => {
+  it('X-Ray Vision: the top card of your deck was played and is still there; shown and not played is no news', () => {
+    let st = table(2, { p0: ['xRayVision#0'], p1: [] })
+    for (const e of st.log) if (e.kind === 'turn') e.by = 'p0'
+    st.players.p1.deck.unshift('kick#9')
+    const from = st.logCount
+    st = playCard(st, 'p0', 'xRayVision#0')!
+    const pass = answerDc(st, 'p0', { cards: [] })!
+    expect(happenedTo(settleDc(pass) ?? pass, 'p1', from, new Set())).toEqual([])
+    st = answerDc(st, 'p0', { cards: ['kick#9'] })!
+    st = settleDc(st) ?? st
+    expect(st.players.p1.deck[0]).toBe('kick#9')
+    const news = happenedTo(st, 'p1', from, new Set())
+    expect(news).toHaveLength(1)
+    expect(news[0]).toMatchObject({ fx: 'borrowed', card: 'kick#9', by: 'p0', source: 'Ann’s X-Ray Vision', srcCard: 'xRayVision', tag: ['▶ PLAYED', 'n'],
+      line: 'Ann played your Kick, the top card of your deck. It is back on top of your deck.' })
+    expect(newsHead(news).title).toBe('YOUR CARD PLAYED!')
+    // Ann herself hears nothing of it
+    expect(happenedTo(st, 'p0', from, new Set())).toEqual([])
+    expect(ownTurnNews(st, 'p0', from)).toEqual([])
   })
 })
 

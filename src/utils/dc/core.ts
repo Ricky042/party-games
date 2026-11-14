@@ -130,7 +130,7 @@ export type LogExtra = Partial<Pick<DcLogEntry, 'from' | 'slot' | 'count' | 'slo
 export function log(st: DcState, kind: DcLogEntry['kind'], by: string, card?: string, to?: string, extra: LogExtra = {}) {
   st.logCount += 1
   const more = Object.fromEntries(Object.entries(extra).filter(([, v]) => v !== undefined && v !== null))
-  st.log.push({ n: st.logCount, kind, by, ...(card ? { card } : {}), ...(to ? { to } : {}), ...more })
+  st.log.push({ n: st.logCount, kind, by, ...(card ? { card } : {}), ...(to ? { to } : {}), ...more, ...(atkNow !== undefined ? { atk: atkNow } : {}) })
   if (st.log.length > LOG_KEEP) st.log.splice(0, st.log.length - LOG_KEEP)
 }
 
@@ -149,6 +149,35 @@ export function zonesHash(gs: DcState, me: string): number {
   for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 0x01000193) }
   return h >>> 0
 }
+
+// ── Which Attack is running ─────────────────────────────────────────────────────────────────────────────────────
+// Two Attacks can be open at once (one on the attack track waiting on a player, another landing meanwhile), so their
+// log entries interleave. Each Attack has an id (DcLogEntry.atk); everything written while its steps run carries it,
+// and so does the work it leaves behind (queued ops, the prompt it waits on), which is how the next step knows.
+
+let atkNow: number | undefined
+
+/** Run `fn` as part of Attack `atk`: its log entries, and the ops and prompt it leaves, are marked as that Attack's.
+ *  Then each player it hit is checked: did any card of theirs move in this step (the hit's `moved`, for what the log
+ *  doesn't say)? When nothing of the Attack is left to run, every hit of it gets its answer (`moved`: false). */
+export function withAtk(st: DcState, atk: number, fn: () => void) {
+  const prev = atkNow
+  const ops = new Set<DcOp>(st.queue), pend = st.pending
+  const hitsOf = () => st.log.filter(e => e.kind === 'hit' && e.atk === atk)
+  const before = new Map(hitsOf().map(e => [e.n, zonesHash(st, e.by)]))
+  atkNow = atk
+  try { fn() } finally { atkNow = prev }
+  for (const op of st.queue) if (!ops.has(op) && op.atk === undefined) op.atk = atk
+  if (st.pending && st.pending !== pend && st.pending.atk === undefined) st.pending.atk = atk
+  const hits = hitsOf()
+  for (const e of hits) {
+    const was = before.get(e.n) ?? e.sig
+    if (!e.moved && was !== undefined && zonesHash(st, e.by) !== was) e.moved = true
+  }
+  // (an Attack's work stays on the track it began on, which is the one swapped in now)
+  if (st.pending?.atk !== atk && !st.queue.some(op => op.atk === atk)) for (const e of hits) e.moved ??= false
+}
+const maybeAtk = (st: DcState, atk: number | undefined, fn: () => void) => (atk === undefined ? fn() : withAtk(st, atk, fn))
 
 /** An Attack reached pid (no Defense): the 'hit' entry, with how their cards stood just then. */
 export function logHit(st: DcState, pid: string, attackId: string) {
@@ -468,20 +497,23 @@ export function attack(st: DcState, by: string, cardId: string, targets: string[
     st.bg.queue.push({ k: 'attack', by, cardId, targets, step, data })
     return
   }
-  if (by) log(st, 'attack', by, cardId, targets.length === 1 ? targets[0] : undefined)
-  const prompts: Record<string, PromptIn> = {}
-  if (!dcCard(cardId).unavoidable) {
-    for (const pid of targets) {
-      const defenses = rulesOf(st).defenses(st, pid)
-      if (defenses.length) {
-        prompts[pid] = {
-          kind: 'defend', cards: defenses, min: 0, max: 1,
-          text: `${dcCard(cardId).name} attacks: play a Defense to avoid it, or take it.`,
+  // the Attack's id: its first log entry's number (the 'attack' entry, when a player made it)
+  withAtk(st, st.logCount + 1, () => {
+    if (by) log(st, 'attack', by, cardId, targets.length === 1 ? targets[0] : undefined)
+    const prompts: Record<string, PromptIn> = {}
+    if (!dcCard(cardId).unavoidable) {
+      for (const pid of targets) {
+        const defenses = rulesOf(st).defenses(st, pid)
+        if (defenses.length) {
+          prompts[pid] = {
+            kind: 'defend', cards: defenses, min: 0, max: 1,
+            text: `${dcCard(cardId).name} attacks: play a Defense to avoid it, or take it.`,
+          }
         }
       }
     }
-  }
-  ask(st, cardId, by, prompts, { card: '_attack', step: 'defended', by, data: { cardId, step, targets, ...data } })
+    ask(st, cardId, by, prompts, { card: '_attack', step: 'defended', by, data: { cardId, step, targets, ...data } })
+  })
 }
 
 /** Play a card borrowed for the turn: from a foe, from the Super-Villain stack, or again (it doesn't move). */
@@ -559,23 +591,27 @@ export function run(st: DcState) {
   while (!st.pending && st.queue.length && st.phase === 'playing') {
     if (++guard > 5000) throw new Error('DC engine: the queue did not settle')
     const op = st.queue.shift() as DcOp
-    if (op.k === 'play') rulesOf(st).play(st, op.pid, op.inst)
-    else if (op.k === 'attack') attack(st, op.by, op.cardId, op.targets, op.step, op.data ?? {})
-    else if (op.k === 'cont') step(st, op.cont)
-    else if (op.k === 'after') {
-      // each Location (or Cyborg) draws its own card, so each draw says where it came from
-      const srcs = op.srcs ?? []
-      if (srcs.length) for (const src of srcs) draw(st, op.pid, 1, src)
-      else if (op.draws) draw(st, op.pid, op.draws)
-      const t = st.turn
-      if (t && t.flashOwed) { t.flashOwed = false; drawLogged(st, op.pid, 1, 'flash') }
-      // the play's log entry gets the Power it made, now that it has resolved
-      const entry = op.logN ? st.log.find(x => x.n === op.logN && x.kind === 'play') : undefined
-      if (entry && t && op.p0 !== undefined && t.power > op.p0) entry.power = t.power - op.p0
-    }
+    maybeAtk(st, op.atk, () => runOp(st, op))
   }
   // the main track is idle: an attack waiting on the other track can start
   if (!threadDepth && !st.pending && !st.queue.length && st.phase === 'playing' && st.bg && !st.bg.pending) onThread(st, () => {})
+}
+
+function runOp(st: DcState, op: DcOp) {
+  if (op.k === 'play') rulesOf(st).play(st, op.pid, op.inst)
+  else if (op.k === 'attack') attack(st, op.by, op.cardId, op.targets, op.step, op.data ?? {})
+  else if (op.k === 'cont') step(st, op.cont)
+  else if (op.k === 'after') {
+    // each Location (or Cyborg) draws its own card, so each draw says where it came from
+    const srcs = op.srcs ?? []
+    if (srcs.length) for (const src of srcs) draw(st, op.pid, 1, src)
+    else if (op.draws) draw(st, op.pid, op.draws)
+    const t = st.turn
+    if (t && t.flashOwed) { t.flashOwed = false; drawLogged(st, op.pid, 1, 'flash') }
+    // the play's log entry gets the Power it made, now that it has resolved
+    const entry = op.logN ? st.log.find(x => x.n === op.logN && x.kind === 'play') : undefined
+    if (entry && t && op.p0 !== undefined && t.power > op.p0) entry.power = t.power - op.p0
+  }
 }
 
 // ── The attack track ────────────────────────────────────────────────────────────────────────────────────────────
@@ -895,9 +931,9 @@ export function settleDc(st: DcState): DcState | null {
   if (pend) {
     if (Object.keys(pend.prompts).some(pid => !pend.answers[pid])) return null
     const s: DcState = clone(st)
-    const { cont, answers } = s.pending as DcPending
+    const { cont, answers, atk } = s.pending as DcPending
     delete s.pending
-    step(s, cont, answers)
+    maybeAtk(s, atk, () => step(s, cont, answers))
     run(s)
     return s
   }
@@ -905,9 +941,9 @@ export function settleDc(st: DcState): DcState | null {
   if (!track || st.queue.length || Object.keys(track.prompts).some(pid => !track.answers[pid])) return null
   const s: DcState = clone(st)
   onThread(s, () => {
-    const { cont, answers } = s.pending as DcPending
+    const { cont, answers, atk } = s.pending as DcPending
     delete s.pending
-    step(s, cont, answers)
+    maybeAtk(s, atk, () => step(s, cont, answers))
   })
   run(s)
   return s
@@ -1093,6 +1129,7 @@ export function normalizeDc(raw: unknown): DcState {
     prompts: Object.fromEntries(Object.entries(rec(pend.prompts)).map(([k, v]) => [k, normalizePrompt(v)])),
     answers: Object.fromEntries(Object.entries(rec<DcAnswer>(pend.answers)).map(([k, a]) => [k, { cards: arr<string>(a?.cards), ...(a?.option ? { option: a.option } : {}) }])),
     cont: pend.cont,
+    ...(pend.atk !== undefined ? { atk: pend.atk } : {}),
   } : undefined)
   const pending = normalizePending(g.pending)
   const trackPending = normalizePending(g.bg?.pending)

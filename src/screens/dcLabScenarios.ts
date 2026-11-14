@@ -1120,6 +1120,18 @@ export const SCENARIOS: LabScenario[] = [
     },
     steps: [end('p1', 700)],
   },
+  {
+    id: 'news-borrowed', title: '94 · Sam plays the top card of your deck (X-Ray Vision): YOUR CARD PLAYED!', me: 'p0',
+    note: 'Sam plays X-Ray Vision: every foe’s top card is shown (TOP CARD!, OK), and he plays your Kick. It never leaves your deck. Then the news, once: YOUR CARD PLAYED! in blue, Sam’s X-Ray Vision, ▶ PLAYED, "Sam played your Kick, the top card of your deck. It is back on top of your deck." No NOT A SCRATCH!, and nothing about "nothing came of it".',
+    build: () => {
+      const s = table('p1')
+      P(s, 'p1').hand = ['xRayVision#51', 'punch#51']
+      P(s, 'p0').deck.unshift('kick#58')
+      return s
+    },
+    // (one step: the lab's other seats would answer Sam's choice for him, with no card)
+    steps: [{ wait: 500, run: s => { const a = playCard(s, 'p1', 'xRayVision#51'); return a && answerDc(a, 'p1', { cards: ['kick#58'] }) } }],
+  },
 ]
 
 /** Frames 5a, 5b: Crypts round the table (one empty), and the card that plays from them in your hand. */

@@ -173,14 +173,18 @@ export interface DcPending {
   prompts: Record<string, DcPrompt>
   answers: Record<string, DcAnswer>
   cont: DcCont
+  /** the Attack this prompt is part of (its id: see DcLogEntry.atk) */
+  atk?: number
 }
 
 /** Work the engine still has to do, in order (a card's effect waits behind a prompt; its "after" step behind that). */
-export type DcOp =
+export type DcOp = (
   | { k: 'play'; pid: string; inst: string; replay?: true }
   | { k: 'after'; pid: string; draws: number; logN?: number; p0?: number; srcs?: string[] }
   | { k: 'cont'; cont: DcCont }
   | { k: 'attack'; by: string; cardId: string; targets: string[]; step: string; data?: Record<string, unknown> }
+  /** `atk`: the Attack this work is part of (its id: see DcLogEntry.atk) */
+) & { atk?: number }
 
 /** The attack track (core.ts): attacks played on your turn resolve here, so you can keep playing meanwhile. */
 export interface DcThread {
@@ -308,6 +312,14 @@ export interface DcLogEntry {
   /** hit: by's cards as they stood when the Attack reached them (zonesHash), so each Attack is judged on what came of
    *  it alone, even when a phone sees several land in one update (NOT A SCRATCH!) */
   sig?: number
+  /** the Attack this entry was written under, from its Defense prompts to its last step: the Attack's id, which is
+   *  the `n` of its first log entry (its 'attack' entry, when a player made it; a First Appearance has none). Entries
+   *  of two Attacks open at once are told apart by it, wherever they fall in the log. Rooms from before it have
+   *  none (the screens then read the log by position). */
+  atk?: number
+  /** hit: written once the Attack has finished: whether any of by's cards moved during the Attack's own steps
+   *  (true as soon as one has). What another Attack open at the same time did is not counted. */
+  moved?: boolean
 }
 
 // ── Table talk (final_A/dc-chat §8): hero emotes and chat, at `talk/{roomCode}`, beside the room rather than in it, so

@@ -37,7 +37,30 @@ export interface CommitChanges {
 
 export const COMMIT_CHANGES: CommitChanges[] = [
   {
-    decision: 359, date: '2026-11-14',
+    decision: 360, date: '2026-11-15',
+    subject: 'DC: each Attack has an id so news follows what it leaves behind; a borrowed card played says YOUR CARD PLAYED!; take-backs say where the card came from',
+    changes: [
+      {
+        title: 'News tied to its own Attack',
+        was: 'With two Attacks open at once, one could be judged by the other’s moves: a late discard might be named after the wrong attacker, NOT A SCRATCH! could show wrongly, and the second Attack could be under-shown.',
+        what: 'Each Attack now has an id, and what it leaves behind (queued steps, a choice waiting on you) carries it. Each hit remembers whether a card of yours moved during its own Attack. The news names the right attacker and waits while that Attack still has something to run.',
+        tries: [
+          { label: 'Nothing moved', lab: 'dc', entry: 'untouched', look: 'One Attack that did nothing: NOT A SCRATCH! once. (Two Attacks open at once has no lab situation; the tests cover it.)' },
+          { label: 'Something moved', lab: 'dc', entry: 'hit-topcard', look: 'One Attack that did something: the news, no NOT A SCRATCH!.' },
+        ],
+      },
+      {
+        title: 'A borrowed card played',
+        was: 'When Sam played the top card of your deck (X-Ray Vision, Deadman), the news said nothing came of it. A take-back from play also read as from your discard pile.',
+        what: 'New news: YOUR CARD PLAYED! (blue, tag ▶ PLAYED) with a line that the card is back on top of your deck (Deadman: when the turn ends). A card only shown, not played, gives no news. Take-backs now say where the card really came from.',
+        tries: [
+          { label: 'X-Ray Vision', lab: 'dc', entry: 'news-borrowed', look: 'Sam plays your top card: YOUR CARD PLAYED!, “Sam played your Kick, the top card of your deck.” and that it is back on top of your deck.' },
+        ],
+      },
+    ],
+  },
+  {
+    decision: 359, hash: '1f3c5ad', date: '2026-11-14',
     subject: 'DC: two Attacks landing together are each judged on their own cards; Polymorph has a lab scenario',
     changes: [
       {
