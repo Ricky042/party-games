@@ -110,7 +110,7 @@ export function seatsOf(st: DcState, me: string, isAway: (id: string) => boolean
   return st.seatOrder.filter(id => st.players[id]).map(id => {
     const p = st.players[id]
     return {
-      id, name: p.name, initial: (p.name.trim()[0] ?? '?').toUpperCase(),
+      id, name: p.bot ? `${p.name} · bot` : p.name, initial: (p.name.trim()[0] ?? '?').toUpperCase(),
       ...(p.hero ? { hero: p.hero as HeroId, heroName: heroName(p.hero) } : {}),
       isYou: id === me, isTurn: st.turn?.pid === id, away: isAway(id), heroFaceDown: !!p.heroDown,
       ...(st.set === 'jld' ? { sealed: p.scorePile.length, ...(lentBy(st, id).length ? { lending: true } : {}) } : {}),

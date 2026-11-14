@@ -37,7 +37,7 @@ function dcAdapter(): ResultAdapter<DcState> {
       const out: Record<string, SeatResult> = {}
       for (const id of seatIds(st)) {
         const p = st.players[id]
-        out[id] = { name: p.name, won: winners.includes(id), score: vp.get(id), role: p.hero || undefined, uid: uidOf(p) }
+        out[id] = { name: p.name, won: winners.includes(id), score: vp.get(id), role: p.hero || undefined, bot: p.bot ? true : undefined, uid: uidOf(p) }
       }
       return out
     },

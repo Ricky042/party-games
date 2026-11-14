@@ -27,6 +27,16 @@ export interface PlanSpec {
 /** A deck starts at 10 cards. */
 const START_DECK = 10
 
+/** What each War of Light hero's commander rewards, as the tags a deck builds toward. */
+const HERO_TAGS: Record<string, string[]> = {
+  wlhPsychoPirate: ['discard', 'madness'], wlhSinestro: ['madness', 'discard'],
+  wlhHawkman: ['undying'], wlhBlackHand: ['undying'],
+  wlhBlackRacer: ['devour', 'destroy'], wlhMera: ['devour', 'destroy'],
+  wlhDeadEarth: ['resurrect'], wlhKyle: ['resurrect'],
+  wlhAtom: ['mill', 'tide'], wlhAquaman: ['tide', 'mill'],
+  wlhStarSapphire: ['discard', 'surveil'], wlhWonderWoman: ['delirium'],
+}
+
 const KEYS = new Set(['tide', 'delirium', 'mem', 'evolved', 'tithe', 'cryptMin', 'handEmpty'])
 /** What a card is about: its op kinds and the conditions it asks for ('madness', 'undying', 'tide', 'devour'…). */
 export function tagsOf(c: DcCard): Set<string> {
@@ -93,6 +103,8 @@ export function planOf(v: View, owned: DcCard[], bw: BotWeights = DEFAULT_WEIGHT
   }
   const hero = WL_HEROES.find(h => h.id === v.players.find(p => p.pid === v.me)?.hero)
   if (hero) colours.set(hero.wl.colour, (colours.get(hero.wl.colour) ?? 0) + bw.heroColour)
+  // the hero's own commander pulls the deck toward what it rewards (the user, 2026-11-14: hero-aware play)
+  for (const t of HERO_TAGS[v.players.find(p => p.pid === v.me)?.hero ?? ''] ?? []) tags.set(t, (tags.get(t) ?? 0) + bw.heroTag)
   const top = (m: Map<string, number>) => [...m.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? null
   return { colour: top(colours), type: top(types), tags }
 }
@@ -124,6 +136,11 @@ export function scoreOf(c: DcCard, v: View, owned: DcCard[], spec?: PlanSpec, bw
     const role = c.wl.role ?? []
     if (role.includes('payoff')) s += Math.min(2, (plan.tags.get('discard') ?? 0) * bw.payoff + (plan.tags.get('madness') ?? 0) * bw.payoff * 0.7)
   } else if (c.type === plan.type) s += 1.5
+  // a deck with too few draws wants one (look-ahead: the next hand needs a way to reach its payoffs)
+  const draws = owned.filter(o => JSON.stringify(o.wl?.fx ?? []).includes('"k":"draw"')).length
+  if (c.wl && JSON.stringify(c.wl.fx ?? []).includes('"k":"draw"')) s += bw.balance * Math.max(0, Math.min(2, 0.1 * owned.length - draws))
+  // late in the game points are what is left to win
+  if (v.superVillainsLeft <= 3) s += (c.vp ?? 0) * bw.lateVp * (4 - v.superVillainsLeft) / 3
   return s + c.cost * 0.01
 }
 
@@ -198,7 +215,7 @@ export function dredgeMinOf(view: View, owned: DcCard[], bw: BotWeights = DEFAUL
 export function plannerMoveFor(spec?: PlanSpec, bw: BotWeights = DEFAULT_WEIGHTS): Policy {
   return (view, moves, rng) => {
     const owned = ownedCards(view)
-    const junkInHand = view.hand.some(c => holdOf(c, view, owned, spec, bw) <= bw.junk)
+    const junkInHand = view.hand.some(c => holdOf(c, view, owned, spec, bw) <= bw.junk + bw.useSlack)
     const play = moves.filter(m => m.kind === 'play')
     const abilities = moves.filter(isAbility).filter(m => !m.key.includes('|'))
     // Use a card's ability while the hand still has something to pay with (Blood Altar, Book of Parallax, Precognition,
