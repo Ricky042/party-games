@@ -56,7 +56,7 @@ export function DropZone({ source, verb, words, picked, limit, onBack, onReadSou
   const empty = Math.max(0, Math.min(limit, 2) - shown.length)
   const mini = (card: CardFaceData, st?: React.CSSProperties) => <CardFace card={card} variant="mini" riseBand={false} nameSize={12.5} style={{ width: w, height: h, boxShadow: '3px 3px 0 #000', ...st }} />
   return (
-    <div style={{ flex: 'none', position: 'relative', overflow: 'hidden', margin: '0 -12px', padding: destroy ? '12px 12px 20px' : '12px 12px 16px', display: 'flex', alignItems: 'center', gap: 12,
+    <div style={{ flex: 'none', position: 'relative', overflow: 'hidden', margin: '0 -12px', padding: destroy ? '12px 12px 38px' : '12px 12px 34px', display: 'flex', alignItems: 'center', gap: 12,
       background: destroy ? color.alarm : color.ink, color: color.card, ...(destroy ? { clipPath: TORN } : {}) }}>
       <RaysLayer a={destroy ? '#c51f1c' : '#2b2119'} b={destroy ? '#d8392f' : '#3a2e24'} />
       <div style={{ position: 'relative', display: 'flex', gap: 6, flex: 'none' }}>
@@ -65,7 +65,7 @@ export function DropZone({ source, verb, words, picked, limit, onBack, onReadSou
             {mini(c.card)}
             {ordered ? <span style={{ position: 'absolute', left: -8, top: -8, zIndex: 3, width: 26, height: 26, borderRadius: '50%', border: '2px solid ' + color.ink, background: color.gold, color: color.ink, display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: font.display, fontSize: 16 }}>{picked.length - shown.length + i + 1}</span> : null}
             {destroy ? <span aria-hidden style={{ position: 'absolute', left: '50%', top: '42%', transform: 'translate(-50%,-50%) rotate(-12deg)', fontFamily: font.display, fontSize: 24, color: color.gold, WebkitTextStroke: '1.5px ' + color.ink, letterSpacing: '.03em', whiteSpace: 'nowrap' }}>RRRIP!</span> : null}
-            <button onClick={() => onBack(c.key)} style={{ position: 'absolute', left: '50%', bottom: -8, transform: 'translateX(-50%)', height: 26, padding: '0 9px', borderRadius: 13, border: '2px solid ' + color.ink, background: color.card, color: color.ink, fontFamily: font.display, fontSize: 13, letterSpacing: '.04em', whiteSpace: 'nowrap', cursor: 'pointer' }}>↩ BACK</button>
+            <button onClick={() => onBack(c.key)} style={{ position: 'absolute', left: '50%', bottom: -29, transform: 'translateX(-50%)', height: 26, padding: '0 9px', borderRadius: 13, border: '2px solid ' + color.ink, background: color.card, color: color.ink, fontFamily: font.display, fontSize: 13, letterSpacing: '.04em', whiteSpace: 'nowrap', cursor: 'pointer' }}>↩ BACK</button>
           </div>
         ))}
         {Array.from({ length: empty }, (_, i) => (

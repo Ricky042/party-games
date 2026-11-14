@@ -270,8 +270,8 @@ export function NotAScratch({ item, heroOf, me, onDone }: { item: HappenedItem; 
   // the whole phone, over the seats and whatever takeover is under it (the user, 2026-11-14)
   return (
     <div role="alertdialog" aria-label="Not a scratch" data-dc-news="" style={{ position: 'fixed', inset: 0, zIndex: 58 }}>
-      <DcFrame style={{ height: '100%', gap: tight ? 8 : 12 }}>
-        <div style={{ flex: '1 1 0', minHeight: 0, position: 'relative', overflow: 'hidden', margin: '0 -12px', background: color.ink, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: tight ? 8 : 14, padding: 12 }}>
+      <DcFrame style={{ height: '100%', gap: tight ? 8 : 12, paddingTop: 0 }}>
+        <div style={{ flex: '1 1 0', minHeight: 0, position: 'relative', overflow: 'hidden', margin: '0 -12px', background: color.ink, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: tight ? 8 : 14, padding: 'calc(var(--pg-safe-top, env(safe-area-inset-top, 0px)) + 12px) 12px 12px' }}>
           <RaysLayer a="#2b2119" b="#3a2e24" />
           <div style={{ position: 'relative', textAlign: 'center' }}>
             <Shout size={tight ? 40 : 50} className="dc-anim dc-slam dc-ease-snap" style={{ color: '#9fd0f5', ...mo({ '--d': '260ms', '--t': '120ms', '--k': 1.8, '--ra': '-6deg', '--rb': '-1deg' }) }}>NOT A SCRATCH!</Shout>
@@ -423,7 +423,7 @@ export function ShownScreen({ source, sourceBy, firstAppearance, cards, me, name
   const button = <BottomBar><PrimaryButton onPress={onDone}>{choice ? choice + ' →' : 'OK · CARRY ON'}</PrimaryButton></BottomBar>
   const frame = (body: React.ReactNode) => (
     <div role="alertdialog" aria-label={hands ? 'Hands shown' : 'Top card'} data-dc-show="" style={{ position: 'fixed', inset: 0, zIndex: 60 }}>
-      <DcFrame style={{ height: '100%', gap: tight ? 8 : 10 }}>{body}{button}</DcFrame>
+      <DcFrame style={{ height: '100%', gap: tight ? 8 : 10, paddingTop: 0 }}>{body}{button}</DcFrame>
     </div>
   )
   if (hands) {
@@ -433,7 +433,7 @@ export function ShownScreen({ source, sourceBy, firstAppearance, cards, me, name
     const rule = firstAppearance ? (dcCard(baseId(source)).firstAppearance ?? '') : ''
     return frame(
       <>
-        <div style={{ flex: 'none', position: 'relative', overflow: 'hidden', margin: '0 -12px', minHeight: tight ? 92 : 112, background: color.ink, color: color.card, padding: 12, display: 'flex', gap: 12, alignItems: 'center' }}>
+        <div style={{ flex: 'none', position: 'relative', overflow: 'hidden', margin: '0 -12px', minHeight: tight ? 92 : 112, background: color.ink, color: color.card, padding: 'calc(var(--pg-safe-top, env(safe-area-inset-top, 0px)) + 12px) 12px 12px', display: 'flex', gap: 12, alignItems: 'center' }}>
           <RaysLayer a="#2b2119" b="#3a2e24" />
           <Thumb card={src} w={tight ? 52 : 62} h={tight ? 74 : 88} style={{ position: 'relative', transform: 'rotate(-5deg)', boxShadow: '4px 4px 0 #000' }} />
           <div style={{ position: 'relative', flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 6 }}>
@@ -479,7 +479,7 @@ export function ShownScreen({ source, sourceBy, firstAppearance, cards, me, name
   const ch = Math.round(cw * 1.45)
   return frame(
     <>
-      <div style={{ flex: '1 1 0', minHeight: 0, position: 'relative', overflow: 'hidden', margin: '0 -12px', background: color.ink, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 12, padding: 12 }}>
+      <div style={{ flex: '1 1 0', minHeight: 0, position: 'relative', overflow: 'hidden', margin: '0 -12px', background: color.ink, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 12, padding: 'calc(var(--pg-safe-top, env(safe-area-inset-top, 0px)) + 12px) 12px 12px' }}>
         <RaysLayer a="#2b2119" b="#3a2e24" />
         <div style={{ position: 'relative', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 4, textAlign: 'center' }}>
           <Shout size={tight ? 38 : 44}>{n > 1 ? 'TOP CARDS!' : 'TOP CARD!'}</Shout>

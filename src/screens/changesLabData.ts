@@ -63,12 +63,12 @@ export const COMMIT_CHANGES: CommitChanges[] = [
       {
         title: 'Your own effects say so',
         was: 'Dredge said you were hit by your own card.',
-        what: 'YOU DREDGED!, YOU RESURRECTED!, BACK IN YOUR HAND!, MADNESS!, each in its own colour with its source.',
+        what: 'YOU DREDGED! and the other news of your own cards each have their own colour and source. They are said once your turn is over (a Dredge you answer at the end of it, or one a foe sets off); on your own turn you watch the card move, so there is no screen.',
         tries: [
           { label: 'Dredge', lab: 'dc', entry: 'wl-dredge', look: 'End your turn and answer the Dredge: YOU DREDGED!, not a hit.' },
-          { label: 'Resurrect', lab: 'dc', entry: 'wl-crypt', look: 'White Light brings a card back: YOU RESURRECTED!.' },
-          { label: 'Back in your hand', lab: 'dc', entry: 'bn-unburied', look: 'Tap TAKE › on the discard pile: BACK IN YOUR HAND!.' },
-          { label: 'Madness', lab: 'dc', entry: 'wl-mill-madness', look: 'Solomon Grundy mills Madness cards: MADNESS!.' },
+          { label: 'Resurrect', lab: 'dc', entry: 'wl-crypt', look: 'The Resurrect pick; the card lands on the table (no news screen on your own turn).' },
+          { label: 'Back in your hand', lab: 'dc', entry: 'bn-unburied', look: 'Tap TAKE › on the discard pile; the card lands in your hand (no news screen on your own turn).' },
+          { label: 'Madness', lab: 'dc', entry: 'wl-mill-madness', look: 'Solomon Grundy mills Madness cards: the MADNESS! slam over the discard (no news screen).' },
         ],
       },
       {

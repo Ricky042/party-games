@@ -9,6 +9,7 @@ import { BottomBar, PrimaryButton, WaitingButton } from './BottomBar'
 import { CommanderMark } from './wlMarks'
 import { color, font } from './tokens'
 import { KO_TAX } from '../../utils/dcLogic'
+import { viewW } from '../../design/simulate'
 
 export interface KnockFoe {
   pid: string; name: string
@@ -29,11 +30,13 @@ export function KnockSheet({ title, rule, foes, onTop, onPick, onRead }: {
   const all = foes.flatMap(f => [...(f.commander ? [{ ...f.commander, f, cmd: true }] : []), ...f.cards.map(c => ({ ...c, f, cmd: false }))])
   const picked = all.find(x => x.key === sel)
   const verb = (cmd: boolean) => (onTop ? 'ON TOP' : cmd ? 'KNOCK OUT' : 'DESTROY')
+  // narrow, a row is taller and its name and text wrap instead of being cut short
+  const narrow = viewW() < 400
   const row = (key: string, card: CardFaceData, cmd: boolean) => {
     const on = sel === key
     return (
-      <div key={key} style={{ height: 66, flex: 'none', display: 'flex' }}>
-        <CardFace card={card} variant="row" onPress={() => onRead(key)} style={{ flex: 1, borderTopRightRadius: 0, borderBottomRightRadius: 0 }} />
+      <div key={key} style={{ height: narrow ? 86 : 66, flex: 'none', display: 'flex' }}>
+        <CardFace card={card} variant="row" wrap={narrow} onPress={() => onRead(key)} style={{ flex: 1, borderTopRightRadius: 0, borderBottomRightRadius: 0 }} />
         <button onClick={() => setSel(on ? null : key)} aria-pressed={on} style={{ width: 76, flex: 'none', cursor: 'pointer', border: '2px solid ' + color.ink, borderLeft: '2px dashed ' + color.ink, borderRadius: '0 6px 6px 0',
           boxShadow: '2px 2px 0 ' + color.ink, background: on ? color.gold : cmd ? color.alarm : color.card, color: on ? color.ink : cmd ? color.white : color.ink,
           fontFamily: font.display, fontSize: 15, letterSpacing: '.03em', lineHeight: 1.05, padding: 4 }}>{on ? '✓ ' : ''}{verb(cmd)}</button>

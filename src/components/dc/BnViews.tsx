@@ -356,17 +356,17 @@ function SurveilCard(p: { card: CardFaceData; n: number; h: number; left: boolea
           <div style={{ width: 30, background: color.white, borderRight: '2.5px solid ' + color.ink, display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: font.display, fontSize: 20 }}>{p.card.cost}</div>
           <div style={{ marginLeft: 'auto', paddingRight: 6, display: 'flex', alignItems: 'center' }}><TypeMark type={p.card.type} size={16} /></div>
         </div>
-        <div style={{ position: 'relative', alignSelf: 'stretch', flex: '1 1 0', minHeight: 0, borderBottom: '2.5px solid ' + color.ink, overflow: 'hidden' }}>
+        <div style={{ position: 'relative', alignSelf: 'stretch', flex: '1 1 0', minHeight: 46, borderBottom: '2.5px solid ' + color.ink, overflow: 'hidden' }}>
           <CardArt cardId={p.card.id} type={p.card.type} iconSize={40} dot={3} fit style={{ position: 'absolute', inset: 0 }} />
         </div>
         <div style={{ alignSelf: 'stretch', flex: 'none', padding: '6px 8px 2px', fontFamily: font.display, fontSize: 17, lineHeight: 1, letterSpacing: '.02em', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{p.card.name.toUpperCase()}</div>
-        <div style={{ alignSelf: 'stretch', flex: 'none', padding: '0 8px 8px', fontFamily: font.body, fontWeight: 700, fontSize: 12, lineHeight: 1.28, maxHeight: 12 * 1.28 * 3 + 8, overflow: 'hidden' }}>
+        <div style={{ alignSelf: 'stretch', flex: '0 1 auto', minHeight: 0, padding: '0 8px 8px', fontFamily: font.body, fontWeight: 700, fontSize: 12, lineHeight: 1.28, overflow: 'hidden' }}>
           <CardText text={p.card.text} gap="0" />
         </div>
       </button>
       {/* READ over the card's corner (tapping the card moves it, so reading is its own button, as in any choice) */}
       <div style={{ position: 'absolute', left: 0, right: 0, top: 0, height: p.h, borderRadius: radius.tile, overflow: 'hidden', pointerEvents: 'none', zIndex: 3 }}>
-        <div style={{ pointerEvents: 'auto' }}><ReadButton name={p.card.name} onRead={p.onRead} small={p.h < 200} /></div>
+        <div style={{ pointerEvents: 'auto' }}><ReadButton name={p.card.name} onRead={p.onRead} small={p.h < 200} top={33} /></div>
       </div>
       {p.arrows ? <div style={{ display: 'flex', gap: 4 }}>{arrow(p.left, true, p.onLeft)}{arrow(p.right, false, p.onRight)}</div> : null}
     </div>
@@ -385,7 +385,8 @@ export function SurveilView(p: {
   onLook?: () => void
 }) {
   const tight = viewH() < 740
-  const cardH = tight ? 150 : 226
+  const cardH = tight ? 180 : 226
+  const trayW = tight ? 56 : 74, trayH = tight ? 82 : 108
   const byKey = (k: string) => p.cards.find(c => c.key === k)!.card
   const cols = Math.max(3, p.n)
   const pay = p.per * p.binned.length
@@ -460,12 +461,12 @@ export function SurveilView(p: {
             {p.binned.map((k, i) => (
               <div key={k} data-flip={k} style={{ position: 'relative', zIndex: 2, flex: 'none', transform: `rotate(${i % 2 ? 4 : -6}deg)` }}>
                 <div className={leaving ? 'dc-anim dc-sink dc-ease-in' : undefined} style={{ ['--d' as string]: '300ms', ['--y' as string]: '70px' } as React.CSSProperties}>
-                <CardFace card={byKey(k)} variant="mini" riseBand={false} onPress={() => move(k)} style={{ width: 74, height: 108, cursor: 'pointer' }} />
+                <CardFace card={byKey(k)} variant="mini" riseBand={false} onPress={() => move(k)} style={{ width: trayW, height: trayH, cursor: 'pointer' }} />
                 </div>
                 {p.per ? <span style={{ position: 'absolute', right: -2, top: 22, background: color.gold, color: color.ink, border: '2px solid ' + color.ink, fontFamily: font.display, fontSize: 15, padding: '2px 5px 1px' }}>+{p.per}</span> : null}
               </div>
             ))}
-            {p.binned.length < p.n ? <div aria-hidden style={{ width: 74, height: 108, flex: 'none', border: '2px dashed #5a4a3a', borderRadius: 4, transform: 'rotate(4deg)' }} /> : null}
+            {p.binned.length < p.n ? <div aria-hidden style={{ width: trayW, height: trayH, flex: 'none', border: '2px dashed #5a4a3a', borderRadius: 4, transform: 'rotate(4deg)' }} /> : null}
             <div style={{ marginLeft: 'auto', display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 6, fontFamily: font.body, fontWeight: 700, fontSize: 12, lineHeight: 1.25, textAlign: 'right' }}>
               {p.noGauge ? null : <span style={{ background: color.card, padding: '4px 6px 2px', borderRadius: 4 }}><Pips n={after} line={p.line} small live t={560} /></span>}
               Pile after: {after}
@@ -668,7 +669,7 @@ export function CryptPickerView(p: {
                             ...(on && leaving ? { ['--d' as string]: '420ms', ['--y' as string]: '-' + Math.round(viewH() * 0.6) + 'px' }
                               : { ['--d' as string]: '160ms', ['--t' as string]: 320 + si * 90 + i * 40 + 'ms', ['--k0' as string]: 0.6, ['--o0' as string]: 0, ['--r1' as string]: '0deg' }) } as React.CSSProperties}>
                           <CardFace card={c.card} variant="mini" riseBand={false} style={{ width: mw, height: mh }} />
-                          {leaving ? null : <ReadButton name={c.card.name} onRead={() => p.onReadCard(c.key)} small={small} />}
+                          {leaving ? null : <ReadButton name={c.card.name} onRead={() => p.onReadCard(c.key)} small={small} top={small ? 22 : 24} />}
                           {on ? <span aria-hidden style={{ position: 'absolute', top: -8, right: -8, width: 22, height: 22, borderRadius: '50%', background: color.gold, border: '2px solid ' + color.ink,
                             display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: font.body, fontWeight: 700, fontSize: 13, color: color.ink }}>✓</span> : null}
                           {ok ? null : <span style={{ position: 'absolute', left: -2, right: -2, top: '34%', background: color.card, border: '2px solid ' + color.ink, fontFamily: font.body, fontWeight: 700, fontSize: 10.5,
