@@ -44,8 +44,8 @@ const listeners = new Set<() => void>()
 // a launch (not the first install, not right after an update, not offline) a loading screen covers the app
 // while it asks for the new version. Nothing new: it lifts in under a second, never later than CHECK_CAP_MS.
 // A new version found: it stays while that downloads (at most DOWNLOAD_CAP_MS), then the app reloads into it.
-const CHECK_CAP_MS = 4000
-const DOWNLOAD_CAP_MS = 25000
+const CHECK_CAP_MS = 8000
+const DOWNLOAD_CAP_MS = 60000
 type Gate = 'off' | 'checking' | 'updating' | 'done'
 let gate: Gate = (!import.meta.env.DEV && !justUpdated && typeof navigator !== 'undefined' && navigator.onLine
   && 'serviceWorker' in navigator && !!navigator.serviceWorker.controller) ? 'checking' : 'off'
@@ -72,7 +72,12 @@ const applyUpdate = registerSW({
     if (gate === 'checking') {
       registration.addEventListener('updatefound', () => setGate('updating', DOWNLOAD_CAP_MS))
       registration.update()
-        .then(() => { if (gate === 'checking' && !registration.installing && !registration.waiting) setGate('done') })
+        .then(() => {
+          if (gate !== 'checking') return
+          // A worker already downloading or waiting means a new version is on its way: keep the screen up for it.
+          if (registration.installing || registration.waiting) setGate('updating', DOWNLOAD_CAP_MS)
+          else setGate('done')
+        })
         .catch(() => setGate('done'))
     }
     const check = () => { if (navigator.onLine) registration.update().catch(() => { /* offline or mid-deploy: next time */ }) }
