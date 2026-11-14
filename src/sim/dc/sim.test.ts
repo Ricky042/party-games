@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { DcLogEntry, DcState } from '../../types/dc'
 import { botStep, botToAct } from '../../utils/dc/bots/drive'
-import { kickNeed, normalizeDc, settleDc, startDc, voteKick } from '../../utils/dcLogic'
+import { answerDc, canAct, defaultAnswer, kickNeed, normalizeDc, passAway, promptOf, settleDc, startDc, voteKick } from '../../utils/dcLogic'
 import { metricsOf } from './metrics'
 import { legalMoves } from './moves'
 import { GREEDY } from './policies/greedy'
@@ -195,4 +195,36 @@ describe('DC bots in a room: botStep drives whole games through the same entry p
     expect(voteKick(st, 'p0', 'p2')).toBeNull()
     expect(kickNeed(st, 'p1')).toBe(1)
   })
+})
+
+describe('DC bots beside a person: the room as the phones drive it', () => {
+  // The person only ever passes their turn and answers what they're asked, the way the screen writes it: an answer on a
+  // bot's attack track is written alone (only the turn's phone carries the track on, and a bot has no phone), so the host's
+  // bot driver has to settle it or the table stands still, the bot at 0 Power with nothing left to play.
+  it('a bot\'s attack, answered by the person, carries on (it used to stand still)', () => {
+    const st0 = lobbyFor('base', 3)
+    st0.players.p1.bot = 'medium'
+    st0.players.p2.bot = 'medium'
+    let st = startDc(st0, 77)!
+    let steps = 0
+    let answeredBotAttack = 0
+    for (; st.phase === 'playing' && steps < 6000; steps++) {
+      let next: DcState | null = null
+      const ask = promptOf(st, 'p0')
+      if (ask) {
+        if (st.bg?.pending && st.turn?.pid !== 'p0') answeredBotAttack++
+        const a = answerDc(st, 'p0', defaultAnswer(ask.prompt))
+        next = a && (a.pending ? settleDc(a) ?? a : a)
+      } else if (st.turn?.pid === 'p0' && canAct(st, 'p0')) next = passAway(st, 'p0', 'p0')
+      else {
+        const who = botToAct(st)
+        if (who) next = botStep(st, who.pid, steps)?.next ?? (who.kind === 'turn' ? passAway(st, who.pid, 'p0') : null)
+        else next = st.pending ? settleDc(st) : null
+      }
+      if (!next) throw new Error(`stuck at step ${steps}: turn ${st.turn?.pid}, track ${JSON.stringify(st.bg?.pending ?? null).slice(0, 120)}`)
+      st = normalizeDc(JSON.parse(JSON.stringify(next)))
+    }
+    expect(st.phase).toBe('ended')
+    expect(answeredBotAttack).toBeGreaterThan(0)
+  }, 120_000)
 })

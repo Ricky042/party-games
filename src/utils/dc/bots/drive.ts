@@ -61,6 +61,12 @@ export function botStep(st: DcState, pid: string, tick = 0): BotStep | null {
     const plain = applyMove(st, { kind: 'answer', pid, answer: defaultAnswer(found.prompt) })
     return plain ? { next: plain, what: 'answered plainly', fallback: true } : null
   }
+  // The attack track of a bot's own turn, every answer in (a human answered last): only the turn's phone carries it on
+  // (trackSettler), a bot has no phone, and a turn can't end while the track is open, so the table stood still. The host does it.
+  if (st.turn?.pid === pid && st.bg?.pending && !st.pending && !st.queue.length) {
+    const settled = settleDc(st)
+    if (settled) return { next: settled, what: 'settled the attack' }
+  }
   if (!canAct(st, pid)) {
     // every answer is in and nothing has carried on: settle it
     const settled = waitingOn(st).length ? null : settleDc(st)
