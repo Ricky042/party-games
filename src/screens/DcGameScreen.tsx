@@ -25,7 +25,7 @@ import type { SpreadPile } from '../components/dc/JldViews'
 import { JLD_TRANSFORMED } from '../data/dcJldCards'
 import type { CharacterChoice } from '../components/dc/JldViews'
 import {
-  AttackView, CardView, ChoiceView, DraftView, HandView, HeroView, MenuView, HeroesDealtView, PilesView, PlayerView, RackView, RevealView, WatchView, YourTurnBanner,
+  AttackView, ConfirmedView, CardView, ChoiceView, DraftView, HandView, HeroView, MenuView, HeroesDealtView, PilesView, PlayerView, RackView, RevealView, WatchView, YourTurnBanner,
 } from '../components/dc/Views'
 import type { ChoiceCard, PileTab, TableCard } from '../components/dc/Views'
 import { MotionRoot, MotionMonitor, monitor, motionDebug, useDcMotion, useExit, EXIT, A, T, ms, ScreenFx } from '../components/dc/motion'
@@ -624,6 +624,8 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
   const incoming = gs ? attackOn(gs, me) : null
   const incomingId = incoming && incoming.by && !incoming.pending.prompts[me] ? incoming.pending.id : 0
   const [ackAttack, setAckAttack] = useState(0)
+  // the "Confirmed · waiting for…" screen, stepped out of to look at the table (the pending question's id)
+  const [confirmAway, setConfirmAway] = useState(0)
   useEffect(() => { if (incomingId) { buzz(); chime('call') } }, [incomingId])
   // the sound needs a tap first (sound.ts)
   useEffect(() => { armSound() }, [])
@@ -916,8 +918,22 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
   const lookingFrom = prompt?.kind === 'defend' ? null
     : incomingOpen && lookAway === 'i:' + incomingId ? incoming!.cardId
     : hitOpen && lookAway === 'h:' + hitOpen.hit.n ? hitOpen.card : null
+  // Everyone is answering at once (a first appearance, an Attack) and you've answered: you wait here, on a screen that
+  // says so and who for, rather than on the table; the news of it comes when the last one has answered
+  const lockedIn = [gs.pending, gs.bg?.pending].find(q => q && q.cont.card !== '_setup' && q.prompts[me] && (q.answers[me] || sent.current?.id === q.id)
+    && Object.keys(q.prompts).some(id => id !== me && !q.answers[id]))
+  const confirmedEl = lockedIn && !prompt ? (() => {
+    const a = lockedIn.answers[me] ?? (sent.current?.id === lockedIn.id ? sent.current.a : undefined)
+    const pr = lockedIn.prompts[me]
+    const what = pr?.kind === 'defend' ? (a?.cards.length ? 'Your Defense is played.' : 'You’ll take it.') : 'Your answer is in.'
+    const names = Object.keys(lockedIn.prompts).filter(id => id !== me && !lockedIn.answers[id]).map(id => gs.players[id]?.name ?? '').filter(Boolean)
+    return confirmAway === lockedIn.id
+      ? <BackToCall name="Confirmed" line={'Waiting for ' + names.join(' and ')} onPress={() => setConfirmAway(0)} />
+      : <ConfirmedView what={what} waiting={names} onLook={() => { setZoom(null); setSheet(null); setConfirmAway(lockedIn.id) }} />
+  })() : null
   const banner = (
     <>
+      {confirmedEl}
       {lookingFrom ? <BackToCall name={dcCard(lookingFrom).name} onPress={() => { setZoom(null); setSheet(null); setLookAway('') }} /> : null}
       {turnBanner && !jld ? <YourTurnBanner key={turnBanner} /> : null}
       {/* After BLOCK or TAKE IT the takeover plays its exit over the screen beneath (it was drawn alone, and the screen

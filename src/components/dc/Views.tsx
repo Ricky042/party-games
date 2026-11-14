@@ -509,6 +509,24 @@ export function AttackView(p: {
   )
 }
 
+/** You've answered something every player is answering at once (a first appearance, an Attack): it holds you here,
+ *  saying so, until the last one has answered and it resolves. */
+export function ConfirmedView({ what, waiting, onLook }: { what: string; waiting: string[]; onLook: () => void }) {
+  return (
+    <div role="status" aria-live="polite" data-dc="confirmed" style={{ position: 'fixed', inset: 0, zIndex: 49, overflow: 'hidden', background: color.ink }}>
+      <RaysLayer a="#2b2119" b="#3a2e24" />
+      <DcFrame on="none" style={{ color: color.card, justifyContent: 'center', alignItems: 'center', textAlign: 'center' }}>
+        <Shout size={viewH() < 700 ? 40 : 54} className="dc-anim dc-slam dc-ease-snap" style={mo({ '--d': '240ms', '--t': '0ms', '--k': 1.8, '--ra': '-6deg', '--rb': '-1deg' })}>CONFIRMED</Shout>
+        <div className="dc-anim dc-rise dc-ease-out" style={{ fontFamily: font.body, fontWeight: 700, fontSize: 15, ...mo({ '--d': '220ms', '--t': '160ms', '--y': '-10px' }) }}>{what}</div>
+        <div style={{ fontFamily: font.display, fontSize: 22, letterSpacing: '.04em', color: color.gold, marginTop: 6 }}>
+          WAITING FOR {waiting.length ? waiting.join(' AND ').toUpperCase() : 'THE OTHERS'}…
+        </div>
+        <div style={{ marginTop: 14 }}><Pill dark onPress={onLook}>← Look at the table</Pill></div>
+      </DcFrame>
+    </div>
+  )
+}
+
 // ── S5 · A choice a card asks for ───────────────────────────────────────────────────────────────────────────────
 
 export interface ChoiceCard { key: string; card: CardFaceData; pile: string }
