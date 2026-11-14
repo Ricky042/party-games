@@ -5,7 +5,7 @@ import {
   ownedCards, playCard, priceOf, scoresOf, setDcBaseOptions, setDcOptions, startDc, waitingOn, wolCycle,
 } from '../dcLogic'
 import { dcCard, heroesIn } from '../../data/dcCards'
-import { happenedTo, logLine, logTurns, newsHead } from '../../components/dc/view'
+import { happenedTo, logLine, logTurns, newsHead, untouchedBy, zonesSig } from '../../components/dc/view'
 import { WL_BACKS, WL_COMMANDERS, WL_HEROES, WL_MAIN_DECK, WL_SUPER_VILLAINS } from '../../data/dcWolCards'
 
 function lobby(n: number, o: { wol?: boolean; bn?: boolean; draft?: boolean } = { wol: true }): DcState {
@@ -610,6 +610,51 @@ describe('War of Light: Ongoing cards, Attacks, Defenses, Super-Villains', () =>
     st = endTurn(st, 'p0')!
     for (let i = 0; i < 4 && waitingOn(st).length; i++) st = answerNext(st, () => ({ cards: [] }))!
     for (const id of st.seatOrder) expect(st.players[id].discard.some(c => c.startsWith('weakness'))).toBe(true)
+  })
+  it('Volthoom appears: no card of yours moves and nothing else is logged, yet it is news of its own, never NOT A SCRATCH!', () => {
+    let st = table(2, {}, { p1: WL_HEROES[0].id })
+    st.superVillains = ['wlSvVolthoom#0', ...st.superVillains.filter(c => c !== 'wlSvVolthoom#0')]
+    st.svFaceUp = false
+    const from = st.logCount
+    const before = { p1: zonesSig(st, 'p1') }
+    const cost = dcCard(WL_HEROES[0].cmd).cost
+    st = endTurn(st, 'p0')!
+    for (let i = 0; i < 4 && waitingOn(st).length; i++) st = answerNext(st, () => ({ cards: [] }))!
+    for (const pid of ['p0', 'p1'] as const) {
+      expect(st.players[pid].cmdTax).toBe(2)
+      const hit = st.log.find(e => e.kind === 'hit' && e.by === pid && e.card === 'wlSvVolthoom')!
+      // nothing in the log but the hit names them
+      expect(st.log.filter(e => e.n > hit.n && e.kind !== 'hit' && (e.by === pid || e.to === pid || e.victim === pid) && e.kind !== 'turn' && e.kind !== 'draw')).toEqual([])
+      expect(untouchedBy(st, pid, hit.n)).toBe('touched')
+      const news = happenedTo(st, pid, from, new Set()).filter(x => x.fx === 'tax')
+      expect(news).toHaveLength(1)
+      expect(news[0].n).toBe(hit.n)
+      expect(news[0].source).toBe('Volthoom appeared')
+      expect(news[0].tag).toEqual(['▲ COSTS 2 MORE', 'loss'])
+      expect(newsHead(news).title).toBe('COMMANDER COSTS MORE!')
+    }
+    // with a commander it says the new price; without one, the rule
+    expect(happenedTo(st, 'p1', from, new Set()).find(x => x.fx === 'tax')!.line).toBe(`Calling ${dcCard(WL_HEROES[0].cmd).name} now costs ${cost + 2}: 2 more, for the rest of the game.`)
+    expect(happenedTo(st, 'p0', from, new Set()).find(x => x.fx === 'tax')!.line).toMatch(/costs you 2 more/)
+    // and the snapshot of what's yours sees it too
+    expect(zonesSig(st, 'p1')).not.toBe(before.p1)
+    expect(zonesSig({ ...st, players: { ...st.players, p1: { ...st.players.p1, cmdTax: 0 } } }, 'p1')).toBe(before.p1)
+  })
+  it('the snapshot of what is yours changes when a card moves inside your deck', () => {
+    const st = table(2, {})
+    const sig = zonesSig(st, 'p1')
+    const d = st.players.p1.deck
+    ;[d[3], d[4]] = [d[4], d[3]]
+    expect(zonesSig(st, 'p1')).not.toBe(sig)
+  })
+  it('an ordinary hit is no news by itself', () => {
+    let st = table(2, {})
+    st.superVillains = ['wlSvAgentOrange#0', ...st.superVillains.filter(c => c !== 'wlSvAgentOrange#0')]
+    st.svFaceUp = false
+    const from = st.logCount
+    st = endTurn(st, 'p0')!
+    for (let i = 0; i < 4 && waitingOn(st).length; i++) st = answerNext(st, () => ({ cards: [] }))!
+    expect(happenedTo(st, 'p1', from, new Set()).some(x => x.fx === 'tax')).toBe(false)
   })
 })
 

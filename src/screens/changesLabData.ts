@@ -37,7 +37,30 @@ export interface CommitChanges {
 
 export const COMMIT_CHANGES: CommitChanges[] = [
   {
-    decision: 355, date: '2026-11-14',
+    decision: 356, date: '2026-11-14',
+    subject: 'DC: Volthoom’s First Appearance has news, Possession no longer shows a false NOT A SCRATCH!, names no longer clipped',
+    changes: [
+      {
+        title: 'COMMANDER COSTS MORE!',
+        was: 'Volthoom’s First Appearance raised every commander’s cost and showed you nothing.',
+        what: 'The news says COMMANDER COSTS MORE!, tags it ▲ COSTS 2 MORE and says what calling your commander costs now.',
+        tries: [{ label: 'Volthoom appears', lab: 'dc', entry: 'wl-volthoom', look: 'TAKE IT: the news names your commander and its new cost, for the rest of the game.' }],
+      },
+      {
+        title: 'Names and chips no longer clipped',
+        was: 'READ covered card names in the Crypt picker and Surveil, long names were cut on mini cards, Knock rows ran off at 375, the discard picker’s back chip sat on the card.',
+        what: 'READ sits over the art, names shrink until the longest word fits, Knock rows wrap under 400 wide, the back chip clears the card, overlays reach the top edge.',
+        tries: [
+          { label: 'Crypt picker', lab: 'dc', entry: 'bn-crypts-scroll', look: 'Names are whole beside READ.' },
+          { label: 'Shown hands', lab: 'dc', entry: 'sinestro-fa', look: 'VULNERABILITY fits on every mini card.' },
+          { label: 'Knock sheet', lab: 'dc', entry: 'wl-knock', look: 'At 375 the rows wrap.' },
+          { label: 'Surveil', lab: 'dc', entry: 'bn-surveil-screen', look: 'Names are whole beside READ.' },
+        ],
+      },
+    ],
+  },
+  {
+    decision: 355, hash: '7b11d70', date: '2026-11-14',
     subject: 'DC: NOT A SCRATCH! once per attack with a reason, the news names what happened, every overlay fills the phone, card motion fixes',
     changes: [
       {

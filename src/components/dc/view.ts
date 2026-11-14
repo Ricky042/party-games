@@ -399,7 +399,7 @@ export interface HappenedItem {
 
 /** The kinds of news: each has its own headline and look (newsHead). `hit` is the general one (several things at once). */
 export type NewsFx = 'hit' | 'dredge' | 'resurrect' | 'retrieve' | 'cycle' | 'surveil' | 'madness' | 'discard' | 'topdiscard' | 'destroy'
-  | 'ko' | 'weakness' | 'gain' | 'gift' | 'taken' | 'swap' | 'pass' | 'topdeck' | 'tuck' | 'seal' | 'control' | 'freeze' | 'surge'
+  | 'ko' | 'weakness' | 'gain' | 'gift' | 'taken' | 'swap' | 'pass' | 'topdeck' | 'tuck' | 'seal' | 'control' | 'freeze' | 'surge' | 'tax'
 
 export interface NewsHead { title: string; fx: NewsFx; a: string; b: string; own: boolean }
 const HEADS: Record<NewsFx, [string, string, string]> = {
@@ -426,6 +426,7 @@ const HEADS: Record<NewsFx, [string, string, string]> = {
   control: ['CARD TAKEN OVER!', '#d02d27', '#b8231e'],
   freeze: ['HERO FROZEN!', '#2a5f8a', '#336f9e'],
   surge: ['TO THE LINE-UP!', '#3a2e24', '#4a3b2e'],
+  tax: ['COMMANDER COSTS MORE!', '#6b5320', '#7d6226'],
 }
 /** Your own cards' doing, not an Attack's: nothing here reads 'you were hit'. */
 const OWN_FX: ReadonlySet<NewsFx> = new Set(['dredge', 'resurrect', 'retrieve', 'cycle', 'surveil'])
@@ -480,6 +481,20 @@ export function scratchItem(st: DcState, me: string, a: { attack: string; defens
   }
 }
 
+/** An Attack whose effect on the players it hits is written nowhere but in their state: `e` is `me` being hit by a
+ *  First Appearance that makes calling a commander cost more (War of Light's Volthoom). The hit itself is the news. */
+function taxHit(e: DcState['log'][number], me: string): boolean {
+  return e.kind === 'hit' && e.by === me && !!e.card && !!wlCardOrNull(baseId(e.card))?.wl?.fa?.some(o => o.k === 'taxUp')
+}
+
+/** Where your cards are, and what stands against you, as one string: it changes when anything of yours does (an Attack
+ *  that changed it did something to you, whatever the log says). The whole deck, so a shuffle or a card moved inside it
+ *  counts; the hero frozen; what calling your commander costs. */
+export function zonesSig(gs: DcState, me: string): string {
+  const p = gs.players[me]
+  return p ? JSON.stringify([p.hand, p.deck, p.discard, p.scorePile, p.crypt ?? [], p.locations, p.underHero, p.wlVp ?? [], p.heroDown ?? false, p.cmdKo ?? 0, p.cmdTax ?? 0]) : ''
+}
+
 /** The result tag for a log entry done to you (design's words: DISCARDED, WEAKNESS, SWAPPED, TO HAND…). */
 function happenedTag(e: DcState['log'][number], me: string): ResultTag {
   switch (e.kind) {
@@ -500,6 +515,7 @@ function happenedTag(e: DcState['log'][number], me: string): ResultTag {
     case 'control': return ['⇄ TAKEN FOR A TURN', 'n']
     case 'freeze': return ['❄ FROZEN', 'n']
     case 'surge': return ['▶ TO THE LINE-UP', 'n']
+    case 'hit': return ['▲ COSTS 2 MORE', 'loss']
     default: return ['■ CHANGED', 'n']
   }
 }
@@ -526,6 +542,12 @@ function happenedLine(st: DcState, e: DcState['log'][number], me: string): strin
       // Madness: the discard that played itself (it was said nowhere on your screen)
       case 'madness': return `${card} was discarded, and its Madness played it.`
       case 'surge': return e.from === 'discard' ? `${card} went from your discard pile into the Line-Up.` : null
+      // Volthoom's First Appearance: nothing of yours moves and nothing else is logged, so the hit says it
+      case 'hit': {
+        if (!taxHit(e, me)) return null
+        const cmd = wolCommanderInst(st, me), cost = wolCallCost(st, me)
+        return cmd && cost !== null ? `Calling ${dcCard(baseId(cmd)).name} now costs ${cost}: 2 more, for the rest of the game.` : 'Calling a commander costs you 2 more for the rest of the game.'
+      }
       default: return null
     }
   }
@@ -560,6 +582,7 @@ function fxOf(e: DcState['log'][number], me: string): NewsFx {
       case 'swap': return 'swap'
       case 'pass': return 'pass'
       case 'surge': return 'surge'
+      case 'hit': return 'tax'
       default: return 'hit'
     }
   }
@@ -621,15 +644,26 @@ export function untouchedBy(st: DcState, me: string, n: number): { source: strin
   const hit = live[i]
   if (!hit || hit.kind !== 'hit' || hit.by !== me || !hit.card) return 'touched'
   const id = baseId(hit.card)
+  // its effect is in the hit itself (Volthoom: your commander costs more), and has its own news
+  if (taxHit(hit, me)) return 'touched'
   // still going: a prompt of this attack's open on either track
   const going = (q: DcState['pending']) => !!q && (q.cont.card === id || q.cont.data?.cardId === id || (q.cont.data?.next as { card?: string } | undefined)?.card === id)
   if (going(st.pending) || going(st.bg?.pending)) return 'going'
   // what came of it, up to whatever comes next at the table (another attack, a card played, a buy, the turn's end)
   let done = false
-  for (const e of live.slice(i + 1)) {
+  const after = live.slice(i + 1)
+  let k = 0
+  for (; k < after.length; k++) {
+    const e = after[k]
     if (e.kind === 'attack' || e.kind === 'turn' || e.kind === 'cleanup' || e.kind === 'buy' || e.kind === 'defeat' || (e.kind === 'play' && e.by !== me) || (e.kind === 'hit' && e.by === me)) { done = true; break }
     if (e.by === me || e.to === me || e.victim === me) return 'touched'
     if (e.kind === 'freeze' && st.players[me]?.heroDown) return 'touched'
+  }
+  // the attacker played on while you answered (attacks run on their own track), so what it then did with your answer
+  // is logged after their next card: a card of yours it turned over for everyone (Possession) names the Attack itself
+  for (const e of after.slice(k)) {
+    if (e.kind === 'turn' || e.kind === 'cleanup' || (e.kind === 'hit' && e.by === me)) break
+    if (e.kind === 'show' && e.by === me && e.source && baseId(e.source) === id) return 'touched'
   }
   // nothing after it yet: finished only if nothing at all is waiting
   if (!done && (st.pending || st.bg?.pending || st.queue.length)) return 'going'

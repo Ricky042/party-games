@@ -35,7 +35,7 @@ import { EmotePicker, TalkLayer } from '../components/dc/emotes/TalkLayer'
 import { ChatPane, TalkSetRow } from '../components/dc/emotes/ChatPane'
 import {
   actOf, askingCardOf, attackText, defenseLine, faceOf, happenedTo, heroName, heroText, logLine, logTurns, playerLabel, seatsOf, takeItLine,
-  promptWaitsForPlay, scratchItem, setWolView, turnRecap, untouchedBy,
+  promptWaitsForPlay, scratchItem, setWolView, turnRecap, untouchedBy, zonesSig,
 } from '../components/dc/view'
 import type { HappenedItem, TurnRecapData } from '../components/dc/view'
 import { BlackLanternView, CryptPickerView, DiscardSheet, HauntsSheet, PileRail, RisePayView, RoseBand, SurveilView } from '../components/dc/BnViews'
@@ -291,12 +291,6 @@ function TableNews({ gs, me, takeover, picks, blocks, motionLeft, hold }: { hold
   if (hasItems) return panelClear ? <ScreenFx key="news"><NewsSheet items={items} heroOf={pid => gs.players[pid]?.hero || undefined} onDone={() => setItems([])}
     counts={{ hand: mine?.hand.length ?? 0, deck: mine?.deck.length ?? 0, discard: mine?.discard.length ?? 0 }} /></ScreenFx> : null
   return recap && clear ? <ScreenFx key={'recap' + recap.pid + lastTurn.current} fade><TurnRecap recap={recap} hero={gs.players[recap.pid]?.hero || undefined} onDone={() => setRecap(null)} /></ScreenFx> : null
-}
-
-/** Where your cards are, as one string: it changes when anything of yours moves. */
-function zonesSig(gs: DcState, me: string): string {
-  const p = gs.players[me]
-  return p ? JSON.stringify([p.hand, p.deck.length, p.deck[0] ?? '', p.deck[p.deck.length - 1] ?? '', p.discard, p.scorePile, p.crypt ?? [], p.locations, p.underHero, p.wlVp ?? [], p.heroDown ?? false, p.cmdKo ?? 0, p.cmdTax ?? 0]) : ''
 }
 
 /** Sets `set` once the news can show: nothing taking over the screen, no cards being shown (a show panel), and with

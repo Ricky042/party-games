@@ -6,7 +6,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { OUT, SNAP, play, useFlip } from './bnMotion'
 import type { CardFaceData, CardType } from './types'
 import type { HandCard } from './Hand'
-import { CardFace, CardText, ReadButton } from './CardFace'
+import { CardFace, CardText, ReadButton, WholeLines } from './CardFace'
 import { CardArt } from './CardArt'
 import { Hand } from './Hand'
 import { BottomBar, PrimaryButton, SecondaryButton, WaitingButton } from './BottomBar'
@@ -360,8 +360,8 @@ function SurveilCard(p: { card: CardFaceData; n: number; h: number; left: boolea
           <CardArt cardId={p.card.id} type={p.card.type} iconSize={40} dot={3} fit style={{ position: 'absolute', inset: 0 }} />
         </div>
         <div style={{ alignSelf: 'stretch', flex: 'none', padding: '6px 8px 2px', fontFamily: font.display, fontSize: 17, lineHeight: 1, letterSpacing: '.02em', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{p.card.name.toUpperCase()}</div>
-        <div style={{ alignSelf: 'stretch', flex: '0 1 auto', minHeight: 0, padding: '0 8px 8px', fontFamily: font.body, fontWeight: 700, fontSize: 12, lineHeight: 1.28, overflow: 'hidden' }}>
-          <CardText text={p.card.text} gap="0" />
+        <div style={{ alignSelf: 'stretch', flex: '0 1 auto', minHeight: 0, display: 'flex', flexDirection: 'column', padding: '0 8px 8px', fontFamily: font.body, fontWeight: 700, fontSize: 12, lineHeight: 1.28, overflow: 'hidden' }}>
+          <WholeLines style={{ flex: '0 1 auto', minHeight: 0, overflow: 'hidden' }}><CardText text={p.card.text} gap="0" /></WholeLines>
         </div>
       </button>
       {/* READ over the card's corner (tapping the card moves it, so reading is its own button, as in any choice) */}

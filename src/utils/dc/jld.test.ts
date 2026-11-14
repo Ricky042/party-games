@@ -7,6 +7,7 @@ import {
 import { JLD_MAIN_DECK, JLD_TRANSFORMED } from '../../data/dcJldCards'
 import * as cardsMod from '../../data/dcJldCards'
 import { nemesisCounts } from './jld'
+import { untouchedBy } from '../../components/dc/view'
 
 function lobby(n: number, length: DcState['length'] = 'standard'): DcState {
   const st = buildInitialDcState('ROOM', 'p0', 'Ann')
@@ -435,5 +436,33 @@ describe('Justice League Dark: attacks on every phone at once', () => {
     expect(st.players.p1.deck[st.players.p1.deck.length - 1]).toBe('ember#0')
     expect(st.players.p2.scorePile).toContain('nickNecro#0')
     expect(st.bg).toBeUndefined()
+  })
+})
+
+describe('Justice League Dark: an Attack that did something to you is never NOT A SCRATCH!', () => {
+  it('Possession: the card you revealed counts, though the attacker played another card before you answered', () => {
+    let st = table({ p0: ['possession#0', 'punchJld#90'], p1: ['deadman#0', 'nergal#0'] })
+    st = playCard(st, 'p0', 'possession#0')!
+    st = settleDc(st) ?? st
+    const hit = st.log.find(e => e.kind === 'hit' && e.by === 'p1')!
+    expect(untouchedBy(st, 'p1', hit.n)).toBe('going')
+    // attacks run on their own track: the attacker plays on while p1 chooses what to reveal
+    st = playCard(st, 'p0', 'punchJld#90')!
+    st = answerDc(st, 'p1', { cards: ['deadman#0'] })!
+    st = settleDc(st) ?? st
+    for (let i = 0; i < 3 && waitingOn(st).includes('p0'); i++) st = answerDc(st, 'p0', { cards: [], none: true })!
+    const play = st.log.find(e => e.kind === 'play' && e.card === 'punchJld#90')!
+    const shown = st.log.find(e => e.kind === 'show' && e.by === 'p1' && e.card === 'deadman#0')!
+    expect(shown.n).toBeGreaterThan(play.n)
+    expect(play.n).toBeGreaterThan(hit.n)
+    expect(untouchedBy(st, 'p1', hit.n)).toBe('touched')
+  })
+  it('Possession with nothing to reveal did nothing', () => {
+    let st = table({ p0: ['possession#0'], p1: ['punchJld#91'] })
+    st = playCard(st, 'p0', 'possession#0')!
+    st = settleDc(st) ?? st
+    for (let i = 0; i < 3 && waitingOn(st).length; i++) st = answerNext(st, () => ({ cards: [], none: true }))!
+    const hit = st.log.find(e => e.kind === 'hit' && e.by === 'p1')!
+    expect(typeof untouchedBy(st, 'p1', hit.n)).toBe('object')
   })
 })

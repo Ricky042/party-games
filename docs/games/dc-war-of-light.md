@@ -80,7 +80,7 @@ An Attack that destroys a foe's Ongoing card or Location (or puts one on top of 
   `wl-vp-end` (`dcLabScenarios.ts`). A Black Lantern flip goes through ScreenFx (fades out), waits for shown cards, and
   the news waits for it (`BnFlips` `wait`/`onUp`, `behind` on `TableShown`). Since #355 the news, NOT A SCRATCH!,
   shown cards and the knock sheet cover the whole phone, and Dredge's log entries carry `source` so the news says
-  YOU DREDGED! rather than a hit by your own card.
+  YOU DREDGED! rather than a hit by your own card. Since #356 Volthoom's hit is news (`taxHit` in `view.ts`; `untouchedBy` says 'touched' for it).
 - **Black Lantern cards (#310):** three in each colour, eighteen in all (`WL_BACKS`, the sides; a front names its
   side in `blBack`). They start on their front. A front destroyed flips to its Black Lantern side, which goes into its
   owner's **discard pile** with its first **Evolve** counter (Evolve 1, #349). The Black Lantern side destroyed goes
@@ -162,7 +162,7 @@ Each hero is a commander (`WL_COMMANDERS`, a card each, `wlc…`; `WlHero.cmd` n
 does nothing (no ability while it waits: too strong, the user) until called: on your turn, pay its cost in Power and it
 goes into your in-play row, where it stays like an Ongoing card. An Attack or effect that destroys an Ongoing card can
 pick it: it's **knocked out**, back beside its player, and calling it again costs 1 more (`cmdTax`, `KO_TAX`, also raised by 2 for
-everyone by Volthoom's First Appearance). A commander put on top of its deck (Warth's Staff) is knocked out instead.
+everyone by Volthoom's First Appearance, which has news since #356: COMMANDER COSTS MORE!, tag ▲ COSTS 2 MORE, "Calling <commander> now costs N: 2 more, for the rest of the game"; lab `wl-volthoom`). A commander put on top of its deck (Warth's Staff) is knocked out instead.
 It's never a card of the deck: it scores nothing and doesn't count as destroyed for Red's payoffs.
 
 | Colour | Commander | Cost | Kind | In play |

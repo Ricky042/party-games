@@ -186,6 +186,39 @@ const clamp = (lines: number): React.CSSProperties => ({ display: '-webkit-box',
  *  each ability reads as its own block. */
 const KEYWORD = /^((?:UNAVOIDABLE )?First Appearance — Attack|Attack|Defense|Transform|Revert|Ongoing|Reward|Otherwise|Once per (?:your )?turns?|Discard [^:]{1,40}|Ongoing: Defense)(:|,)/
 
+/** A tile's rules box that shows whole lines only: whatever doesn't fit is hidden, and the last paragraph that is cut
+ *  keeps the lines that fit and ends in an ellipsis (no sliver of a further line). */
+export function WholeLines({ style, children }: { style: React.CSSProperties; children: React.ReactNode }) {
+  const ref = React.useRef<HTMLDivElement>(null);
+  React.useLayoutEffect(() => {
+    const box = ref.current;
+    if (!box) return;
+    const fit = () => {
+      const paras = Array.from((box.firstElementChild?.children ?? []) as HTMLCollectionOf<HTMLElement>);
+      for (const p of paras) { p.style.display = ''; p.style.webkitLineClamp = ''; p.style.webkitBoxOrient = ''; p.style.overflow = ''; }
+      const H = box.clientHeight; const top0 = box.getBoundingClientRect().top; const topOf = (p: HTMLElement) => p.getBoundingClientRect().top - top0;
+      const lh = parseFloat(getComputedStyle(box).lineHeight) || 14;
+      if (!H || box.scrollHeight <= H + 0.5) return;
+      let cut = false;
+      let prev: HTMLElement | null = null;
+      for (const p of paras) {
+        if (cut) { p.style.display = 'none'; continue; }
+        if (topOf(p) + p.offsetHeight <= H + 0.5) { prev = p; continue; }
+        cut = true;
+        const lines = Math.floor((H - topOf(p) + 0.5) / lh);
+        if (lines >= 1) { clampTo(p, lines); }
+        else { p.style.display = 'none'; if (prev) { const n = Math.round(prev.offsetHeight / lh); if (n > 1) clampTo(prev, n - 1); else clampTo(prev, 1); } }
+      }
+    };
+    const clampTo = (p: HTMLElement, n: number) => { p.style.display = '-webkit-box'; p.style.webkitBoxOrient = 'vertical'; p.style.webkitLineClamp = String(n); p.style.overflow = 'hidden'; };
+    fit();
+    const ro = new ResizeObserver(fit);
+    ro.observe(box);
+    return () => ro.disconnect();
+  });
+  return <div ref={ref} style={style}>{children}</div>;
+}
+
 /** A card's text as printed: each line its own paragraph with a gap between, the Power line first (the user asked for
  *  "+2 Power" apart from "Attack: …"), an ability's opening word set off. Blackest Night's keywords are tags
  *  (keywordTags). */
@@ -355,7 +388,7 @@ export function CardFace(p: CardFaceProps) {
           </div>
           <div style={{ position: 'relative', flex: 1, minWidth: 0, padding: '5px 7px', display: 'flex', flexDirection: 'column', gap: 3, overflow: 'hidden' }}>
             {card.revised ? <RevisedFold /> : null}
-            <div style={{ fontFamily: font.body, fontWeight: 700, fontSize: 'clamp(' + size.rulesTile + 'px, 9cqh, 19px)', lineHeight: 1.15, color: L.ink, minHeight: 0, overflow: 'hidden' }}><CardText text={card.text} gap="0.35em" threshold={card.threshold} met={card.wlMet} stays={stays} /></div>
+            <WholeLines style={{ fontFamily: font.body, fontWeight: 700, fontSize: 'clamp(' + size.rulesTile + 'px, 9cqh, 19px)', lineHeight: 1.15, color: L.ink, minHeight: 0, overflow: 'hidden' }}><CardText text={card.text} gap="0.35em" threshold={card.threshold} met={card.wlMet} stays={stays} /></WholeLines>
             <div style={{ flex: 'none', marginTop: 'auto', display: 'flex', alignItems: 'center', gap: 4, fontFamily: font.body, fontWeight: 600, fontSize: 'clamp(' + size.meta + 'px, 7cqh, 14px)', lineHeight: 1, color: L.meta, whiteSpace: 'nowrap', overflow: 'hidden' }}>
               <TypeMark type={card.type} />
               {/* a two-sided card's tile has no room for both: its type mark says Hero or Villain, the words say ↻ 2 sides */}

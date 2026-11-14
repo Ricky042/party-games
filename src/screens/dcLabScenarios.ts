@@ -1075,6 +1075,18 @@ export const SCENARIOS: LabScenario[] = [
       play('p0', 'wlSkallox#50', 1600),
     ],
   },
+  {
+    id: 'wl-volthoom', title: '90 · War of Light: Volthoom appears (your commander costs 2 more)', me: 'p0',
+    note: 'Sam ends his turn and Volthoom turns up: his First Appearance makes calling a commander cost each player 2 more for the rest of the game. No card of yours moves, so it used to pass in silence (and must never read NOT A SCRATCH!). After the reveal: COMMANDER COSTS MORE!, Volthoom in the header, one row tagged ▲ COSTS 2 MORE saying what calling Sinestro costs now. OK · GOT IT; the CALL price under the table is 2 higher.',
+    build: () => {
+      const s = wlTable('p1')
+      s.superVillains = ['wlSvVolthoom#0', ...s.superVillains]
+      s.svFaceUp = false
+      P(s, 'p1').hand = ['punch#51']
+      return s
+    },
+    steps: [end('p1', 700)],
+  },
 ]
 
 /** Frames 5a, 5b: Crypts round the table (one empty), and the card that plays from them in your hand. */
