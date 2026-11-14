@@ -85,7 +85,7 @@
 @media (prefers-reduced-motion: reduce) { .dc-press { animation:none; } }
 
 /* lift — A Defense row lifting before BLOCKED!. Reduced: none. */
-@keyframes dc-lift { to { transform:translateY(-8px) scale(1.03) } }
+@keyframes dc-lift { to { transform:translateY(-4px) scale(1.02) } }
 .dc-lift { animation-name: dc-lift; }
 @media (prefers-reduced-motion: reduce) { .dc-lift { animation:none; } }
 

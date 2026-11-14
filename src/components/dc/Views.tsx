@@ -473,7 +473,7 @@ export function AttackView(p: {
             <div style={{ flex: 'none', alignSelf: 'flex-start', background: color.ink, color: color.card, borderRadius: 20, padding: '6px 12px', fontFamily: font.display, fontSize: 16, letterSpacing: '.04em' }}>
               {p.defenses.length ? `BLOCK IT WITH A DEFENSE · ${p.defenses.length} IN HAND` : 'NO DEFENSE IN HAND'}
             </div>
-            <div style={{ flex: '1 1 0', minHeight: 0, display: 'flex', flexDirection: 'column', gap: 8, overflowY: 'auto', scrollbarWidth: 'none' }}>
+            <div style={{ flex: '1 1 0', minHeight: 0, display: 'flex', flexDirection: 'column', gap: 8, overflowY: p.exit ? 'visible' : 'auto', scrollbarWidth: 'none' }}>
               {p.defenses.map((d, i) => (
                 <div key={d.key} data-dc={'defense:' + d.key} className={p.exit === 'blocked' && p.blockedKey === d.key ? 'dc-anim dc-lift dc-ease-out' : inn('dc-anim dc-rise dc-ease-out')} style={{ color: color.ink, flex: '1 0 auto', minHeight: p.compact ? 60 : 62, maxHeight: 96, display: 'flex', background: typeTint[d.card.type], border: '2.5px solid ' + color.ink,
                   position: 'relative', borderRadius: radius.tile, boxShadow: shadow.major, overflow: 'hidden', ...mo(p.exit === 'blocked' && p.blockedKey === d.key ? { '--d': '160ms' } : { '--d': '240ms', '--t': `${300 + 50 * i}ms` }) }}>

@@ -260,12 +260,13 @@ function SmallCover({ card, w = 146, h = 204, whole, style, children }: { card: 
  *  Defense that stopped it, big; then WHY, a line each. With no Defense, the Attack and one line (we don't know which
  *  card's cost decided it, so 2b's COST 0 card isn't drawn). */
 export function NotAScratch({ item, heroOf, me, onDone }: { item: HappenedItem; heroOf: (pid: string) => string | undefined; me: string; onDone: () => void }) {
-  const [top, setTop] = useState<number | null>(null)
-  useLayoutEffect(() => {
+  // read at once, so ScreenFx finds the screen already drawn and can play its way in (it was drawn a beat late, and
+  // came in with no transition at all)
+  const [top] = useState<number>(() => {
     const el = document.querySelector('[data-dc="logButton"]')
-    setTop(el ? Math.round(el.getBoundingClientRect().bottom + 4) : -1)
-  }, [])
-  if (top === null || !item.scratch) return null
+    return el ? Math.round(el.getBoundingClientRect().bottom + 4) : -1
+  })
+  if (!item.scratch) return null
   const tight = viewH() < 700
   const cw = tight ? 120 : 146, ch = tight ? 172 : 204
   const { attack, defense } = item.scratch
@@ -276,7 +277,7 @@ export function NotAScratch({ item, heroOf, me, onDone }: { item: HappenedItem; 
         <div style={{ flex: '1 1 0', minHeight: 0, position: 'relative', overflow: 'hidden', margin: '0 -12px', background: color.ink, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: tight ? 8 : 14, padding: 12 }}>
           <RaysLayer a="#2b2119" b="#3a2e24" />
           <div style={{ position: 'relative', textAlign: 'center' }}>
-            <Shout size={tight ? 40 : 50} style={{ color: '#9fd0f5' }}>NOT A SCRATCH!</Shout>
+            <Shout size={tight ? 40 : 50} className="dc-anim dc-slam dc-ease-snap" style={{ color: '#9fd0f5', ...mo({ '--d': '260ms', '--t': '120ms', '--k': 1.8, '--ra': '-6deg', '--rb': '-1deg' }) }}>NOT A SCRATCH!</Shout>
             <div style={{ fontFamily: font.body, fontWeight: 700, fontSize: 14, color: color.card, marginTop: 4 }}><b style={{ color: color.gold }}>{item.source}</b> didn’t affect you</div>
           </div>
           <div style={{ position: 'relative', display: 'flex', gap: 14, alignItems: 'flex-end', marginTop: defense ? 12 : 0 }}>

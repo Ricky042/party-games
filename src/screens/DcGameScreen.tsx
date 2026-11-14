@@ -105,6 +105,8 @@ export function DcGameScreen({ game, lab, onSettled }: { game: GameHook; lab?: D
   // the screen says when a takeover or a choice is up, so the news waits for it; and which cards you picked yourself
   const takeover = useRef(false)
   const picks = useRef(new Set<string>())
+  // Defenses you've just played on an Attack, so NOT A SCRATCH! shows at once and not when the last foe has answered
+  const blocks = useRef<{ attack: string; defense: string; by: string }[]>([])
   const [logOpen, setLogOpen] = useState(false)
   const [shownUp, setShownUp] = useState(false)
   // a Black Lantern flip is on screen: the news and shown cards take their turn after it (one screen at a time)
@@ -128,13 +130,13 @@ export function DcGameScreen({ game, lab, onSettled }: { game: GameHook; lab?: D
         {/* React's own timing of the screen's redraw, for the monitor (reported by development builds only) */}
         {watch ? (
           <Profiler id="dc" onRender={(_id, _phase, ms) => monitor.rendered(ms)}>
-            <DcGameBody game={game} motion={motion.api} initialView={lab?.view} takeover={takeover} picks={picks} onLog={openLog} onCovered={setCovered} />
+            <DcGameBody game={game} motion={motion.api} initialView={lab?.view} takeover={takeover} picks={picks} blocks={blocks} onLog={openLog} onCovered={setCovered} />
           </Profiler>
-        ) : <DcGameBody game={game} motion={motion.api} initialView={lab?.view} takeover={takeover} picks={picks} onLog={openLog} onCovered={setCovered} />}
+        ) : <DcGameBody game={game} motion={motion.api} initialView={lab?.view} takeover={takeover} picks={picks} blocks={blocks} onLog={openLog} onCovered={setCovered} />}
         {/* Blackest Night's flips: inside the motion root, whose animations they use */}
         {(gs?.bn || gs?.wol) ? <BnFlips gs={gs} me={me} wait={shownUp} onUp={setFlipUp} /> : null}
       </MotionRoot>
-      {gs ? <TableNews gs={gs} me={me} takeover={takeover} picks={picks} motionLeft={motion.api.timeLeft} hold={shownUp || flipUp} /> : null}
+      {gs ? <TableNews gs={gs} me={me} takeover={takeover} picks={picks} blocks={blocks} motionLeft={motion.api.timeLeft} hold={shownUp || flipUp} /> : null}
       {gs ? <TableShown gs={gs} me={me} takeover={takeover} motionLeft={motion.api.timeLeft} onUp={setShownUp} behind={flipUp} /> : null}
       {/* not over the hero draft: it has no seats for the bubbles and the tip to point at */}
       {gs && gs.turn && talk.enabled ? <TalkLayer talk={talk} players={players} seatOrder={gs.seatOrder} me={me} covered={covered} /> : null}
@@ -215,7 +217,7 @@ function TableShown({ gs, me, takeover, motionLeft, onUp, behind }: { gs: DcStat
  *  what the last player took (a recap that goes by itself). Neither shows over a takeover or a choice, or cards being
  *  shown; the panel also waits, briefly, for the motion that did it (whenClear). Both start from now on loading, so a
  *  reload replays nothing. */
-function TableNews({ gs, me, takeover, picks, motionLeft, hold }: { hold: boolean; gs: DcState; me: string; takeover: React.MutableRefObject<boolean>; picks: React.MutableRefObject<Set<string>>; motionLeft: () => number }) {
+function TableNews({ gs, me, takeover, picks, blocks, motionLeft, hold }: { hold: boolean; blocks: React.MutableRefObject<{ attack: string; defense: string; by: string }[]>; gs: DcState; me: string; takeover: React.MutableRefObject<boolean>; picks: React.MutableRefObject<Set<string>>; motionLeft: () => number }) {
   const seen = useRef(gs.logCount)
   const lastTurn = useRef(lastN(gs, e => e.kind === 'turn'))
   const [items, setItems] = useState<HappenedItem[]>([])
@@ -225,13 +227,22 @@ function TableNews({ gs, me, takeover, picks, motionLeft, hold }: { hold: boolea
   // with how your cards stood before it: an attack that moved any of them (the top of your deck discarded, say) did
   // something to you, whatever the log says (the user: NOT A SCRATCH! showed on an attack that discarded a deck card)
   const hits = useRef<{ n: number; base: string }[]>([])
+  const localBlocks = useRef<string[]>([])
   const prevSig = useRef(zonesSig(gs, me))
   useEffect(() => {
     const fresh = happenedTo(gs, me, seen.current, picks.current)
     for (const e of gs.log) if (e.n > seen.current && e.kind === 'hit' && e.by === me) hits.current.push({ n: e.n, base: prevSig.current })
     // a Defense of yours stopped an Attack: NOT A SCRATCH! (Round A 2), the Attack and the Defense
+    // a Defense you've just played shows its NOT A SCRATCH! now; the log's own entry, later, is then skipped
+    for (const b of blocks.current.splice(0)) {
+      const bname = dcCard(baseId(b.attack)).name
+      localBlocks.current.push(baseId(b.attack))
+      fresh.push({ n: gs.logCount + 0.5, card: b.defense, line: `You avoided ${bname}.`, source: b.by ? `${gs.players[b.by]?.name ?? ''}’s ${bname}` : bname, ...(b.by ? { by: b.by } : {}), scratch: { attack: b.attack, defense: b.defense } })
+    }
     for (const e of gs.log) {
       if (e.n <= seen.current || e.kind !== 'defend' || e.by !== me || !e.card || !e.to) continue
+      const li = localBlocks.current.indexOf(baseId(e.to))
+      if (li >= 0) { localBlocks.current.splice(li, 1); continue }
       const atk = [...gs.log].reverse().find(x => x.n < e.n && x.kind === 'attack' && x.card && baseId(x.card) === baseId(e.to!))
       const name = dcCard(baseId(e.to)).name
       fresh.push({ n: e.n, card: e.card, line: `You avoided ${name}.`, source: atk?.by ? `${gs.players[atk.by]?.name ?? ''}’s ${name}` : name, ...(atk?.by ? { by: atk.by } : {}), scratch: { attack: e.to, defense: e.card } })
@@ -253,7 +264,7 @@ function TableNews({ gs, me, takeover, picks, motionLeft, hold }: { hold: boolea
       const r = turnRecap(gs, me)
       setRecap(r)
     }
-  }, [gs, me, picks])
+  }, [gs, me, picks, blocks])
   // Shown as soon as they can be (they waited for all the motion and a second more, so came late): never over a takeover
   // or cards being shown (a show panel); the recap, along the top, doesn't wait for the motion; the panel of what was
   // done to you waits for the motion that did it, at most NEWS_WAIT.
@@ -298,7 +309,7 @@ function whenClear(on: boolean, set: (v: boolean) => void, takeover: React.Mutab
 
 /** The screen itself; DcGameScreen wraps it in the motion layer (components/dc/motion). */
 /** Memoised: it re-renders when the room (`game`) or its own state changes, not when a beat starts or ends. */
-const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand', takeover, picks, onLog, onCovered }: { game: GameHook; motion: DcMotionApi; initialView?: 'hand' | 'rack'
+const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand', takeover, picks, blocks, onLog, onCovered }: { game: GameHook; blocks: React.MutableRefObject<{ attack: string; defense: string; by: string }[]>; motion: DcMotionApi; initialView?: 'hand' | 'rack'
   /** a sheet covers the game (the menu, your hero, piles, a player): table talk's layer hides under it */
   onCovered?: (covered: boolean) => void
   takeover: React.MutableRefObject<boolean>; picks: React.MutableRefObject<Set<string>>; onLog: (open: boolean) => void }) {
@@ -1003,7 +1014,7 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
     }
     return (
       <AttackView {...attackProps} onLook={() => { setZoom(null); setPeek(true) }}
-        onBlock={key => { closedAttacks.current.add(attackN(prompt.cardId, prompt.by)); attackExit.start(attackProps, 'blocked', EXIT.blocked, key); void answerMe({ cards: [key] }) }}
+        onBlock={key => { blocks.current.push({ attack: prompt.cardId, defense: key, by: prompt.by }); closedAttacks.current.add(attackN(prompt.cardId, prompt.by)); attackExit.start(attackProps, 'blocked', EXIT.blocked, key); void answerMe({ cards: [key] }) }}
         onTake={() => { closedAttacks.current.add(attackN(prompt.cardId, prompt.by)); attackExit.start(attackProps, 'taken', EXIT.taken); void answerMe({ cards: [] }) }} />
     )
   }

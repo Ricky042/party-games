@@ -16,6 +16,7 @@ export function ScreenFx({ children, fade, enter = true }: { children: React.Rea
     const first = box?.firstElementChild as HTMLElement | null
     if (enter && first?.animate) {
       const reduced = prefersReduced() || !!fade
+      first.style.willChange = 'transform, opacity'
       first.animate(
         reduced ? [{ opacity: 0 }, { opacity: 1 }] : [{ opacity: 0, transform: 'translateY(22px)' }, { opacity: 1, transform: 'none' }],
         { duration: ms(reduced ? 120 : IN), easing: 'cubic-bezier(.2,.8,.2,1)' },
