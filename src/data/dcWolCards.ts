@@ -24,7 +24,7 @@ export type WlCount =
   | { of: 'foes' }
   /** the cards with Undying in your discard pile (William Hand) */
   | { of: 'pileUndying' }
-  /** this card's Evolve counters (a Black Lantern side: one each time it's been destroyed, up to 5) */
+  /** this card's Evolve counters (a Black Lantern side: one each time it's been destroyed, up to 2) */
   | { of: 'evolve' }
 export type WlCond =
   /** Tide N: N or more cards went from your deck or your hand into your discard pile this turn */
@@ -341,29 +341,30 @@ export const WL_MAIN_DECK: DcCard[] = [
 
 /** The Black Lantern sides, three a colour (#310): never in the main deck. A front destroyed flips to its Black Lantern
  *  side and goes into its owner's discard pile. The Black Lantern side destroyed goes into the Crypt with an Evolve
- *  counter (up to 5); Resurrect brings it back still Black Lantern, with its counters. */
+ *  counter (up to 2); Resurrect brings it back still Black Lantern, with its counters. Each side is stronger than its front
+ *  once flipped (the user, 2026-11-14), and Evolve stops at 2. */
 const back = (id: string, front: string, name: string, colour: WlColour, cost: number, text: string, wl: Omit<WlInfo, 'colour'>, o: Opt = {}): DcCard =>
   ({ ...card(id, 'Black Lantern ' + name, 'villain', cost, 0, text, { colour, ...wl }, o), blFront: front })
-const EVP = (n = 0): WlOp => ({ k: 'power', n, per: EV, max: 5 })
+const EVP = (n = 0): WlOp => ({ k: 'power', n, per: EV, max: 2 })
 export const WL_BACKS: DcCard[] = [
   back('wlBlFirestorm', 'wlFirestorm', 'Firestorm', 'yellow', 4, '+2 Power, and +1 Power for each Evolve.\nMadness — Draw a card.', { fx: [EVP(2)], madness: [DRAW(1)] }),
-  back('wlBlBlueBeetle', 'wlBlueBeetle', 'Blue Beetle', 'yellow', 3, '+1 Power\nDraw a card for each Evolve, then discard a card.', { fx: [P(1), { k: 'draw', n: 0, per: EV, max: 5 }, { k: 'discard', n: 1 }] }),
-  back('wlBlAmonSur', 'wlAmonSur', 'Amon Sur', 'yellow', 3, '+1 Power for each Evolve.\nMadness — Draw two cards.', { fx: [EVP()], madness: [DRAW(2)] }),
-  back('wlBlMartianManhunter', 'wlMartianManhunter', 'Martian Manhunter', 'black', 5, '+3 Power\nEvolved 2 or more: draw a card.' + U, { fx: [P(3), { k: 'if', c: { evolved: 2 }, then: [DRAW(1)] }], undying: true }),
-  back('wlBlSuperboy', 'wlSuperboy', 'Superboy', 'black', 5, '+2 Power, and +1 Power for each Evolve.' + U, { fx: [EVP(2)], undying: true }),
-  back('wlBlDeadman', 'wlDeadman', 'Deadman', 'black', 3, '+1 Power\nDraw a card for each Evolve (up to 2).' + U, { fx: [P(1), { k: 'draw', n: 0, per: EV, max: 2 }], undying: true }),
+  back('wlBlBlueBeetle', 'wlBlueBeetle', 'Blue Beetle', 'yellow', 3, '+2 Power\nDraw a card for each Evolve, then discard a card.\nMadness — +2 Power.', { fx: [P(2), { k: 'draw', n: 0, per: EV, max: 2 }, { k: 'discard', n: 1 }], madness: [P(2)] }),
+  back('wlBlAmonSur', 'wlAmonSur', 'Amon Sur', 'yellow', 3, '+2 Power, and +1 Power for each Evolve.\nMadness — Draw two cards.', { fx: [EVP(2)], madness: [DRAW(2)] }),
+  back('wlBlMartianManhunter', 'wlMartianManhunter', 'Martian Manhunter', 'black', 5, '+3 Power, and +1 Power for each Evolve.\nDraw a card.' + U, { fx: [EVP(3), DRAW(1)], undying: true }),
+  back('wlBlSuperboy', 'wlSuperboy', 'Superboy', 'black', 5, '+3 Power, and +1 Power for each Evolve.' + U, { fx: [EVP(3)], undying: true }),
+  back('wlBlDeadman', 'wlDeadman', 'Deadman', 'black', 3, '+1 Power\nDraw a card for each Evolve.' + U, { fx: [P(1), { k: 'draw', n: 0, per: EV, max: 2 }], undying: true }),
   back('wlBlHawk', 'wlHawk', 'Hawk', 'red', 4, '+2 Power, and +1 Power for each Evolve.\nAttack: Each foe gains a Weakness.', { fx: [EVP(2), WEAK] }, { attack: true }),
-  back('wlBlIce', 'wlIce', 'Ice', 'red', 3, '+1 Power for each Evolve.\nDevour 1 — +2 Power.', { fx: [EVP(), DEV(1, [P(2)])] }),
-  back('wlBlRatchet', 'wlRatchet', 'Ratchet', 'red', 5, '+1 Power for each Evolve.\nDevour 3 — +3 Power.', { fx: [EVP(), DEV(3, [P(3)])] }),
+  back('wlBlIce', 'wlIce', 'Ice', 'red', 3, '+1 Power, and +1 Power for each Evolve.\nDevour 1 — +2 Power.', { fx: [EVP(1), DEV(1, [P(2)])] }),
+  back('wlBlRatchet', 'wlRatchet', 'Ratchet', 'red', 5, '+2 Power, and +1 Power for each Evolve.\nDevour 3 — +3 Power.', { fx: [EVP(2), DEV(3, [P(3)])] }),
   back('wlBlSuperman', 'wlSupermanE2', 'Superman', 'white', 6, '+3 Power, and +1 Power for each Evolve.\nAttack: Each foe gains a Weakness.', { fx: [EVP(3), WEAK] }, { attack: true }),
-  back('wlBlAquaman', 'wlAquamanReborn', 'Aquaman', 'white', 5, '+1 Power\nResurrect X, where X is 2 plus this card\'s Evolves.', { fx: [P(1), { k: 'resurrect', n: 2, evolve: true }] }),
+  back('wlBlAquaman', 'wlAquamanReborn', 'Aquaman', 'white', 5, '+2 Power\nResurrect X, where X is 3 plus this card\'s Evolves.', { fx: [P(2), { k: 'resurrect', n: 3, evolve: true }] }),
   back('wlBlJasonTodd', 'wlJasonTodd', 'Jason Todd', 'white', 3, '+2 Power, and +1 Power for each Evolve.\nResurrect 2.', { fx: [EVP(2), RES(2)] }),
-  back('wlBlElongatedMan', 'wlElongatedMan', 'Elongated Man', 'blue', 3, '+1 Power for each Evolve.\nTide 3 — Draw a card.', { fx: [EVP(), TIDE(3, [DRAW(1)])] }),
-  back('wlBlJade', 'wlJade', 'Jade', 'blue', 3, '+2 Power\nPut the top card of your deck into your discard pile for each Evolve.', { fx: [P(2), { k: 'mill', n: 0, per: EV }] }),
-  back('wlBlFlash', 'wlBlueFlash', 'Flash', 'blue', 5, '+2 Power\nTide 3 — +1 Power for each Evolve.', { fx: [P(2), TIDE(3, [EVP()])] }),
-  back('wlBlDove', 'wlDove', 'Dove', 'violet', 3, '+1 Power for each Evolve.\nDelirium — +2 Power.', { fx: [EVP(), DELI([P(2)])] }),
-  back('wlBlHawkgirl', 'wlHawkgirl', 'Hawkgirl', 'violet', 4, '+2 Power\nDelirium — +1 Power for each Evolve.', { fx: [P(2), DELI([EVP()])] }),
-  back('wlBlDeborah', 'wlDeborah', 'Deborah Darnell', 'violet', 4, '+1 Power for each Evolve.\nDelirium — Draw two cards.', { fx: [EVP(), DELI([DRAW(2)])] }),
+  back('wlBlElongatedMan', 'wlElongatedMan', 'Elongated Man', 'blue', 3, '+1 Power, and +1 Power for each Evolve.\nTide 2 — +2 Power and draw a card.', { fx: [EVP(1), TIDE(2, [P(2), DRAW(1)])] }),
+  back('wlBlJade', 'wlJade', 'Jade', 'blue', 3, '+3 Power\nPut the top card of your deck into your discard pile for each Evolve.', { fx: [P(3), { k: 'mill', n: 0, per: EV }] }),
+  back('wlBlFlash', 'wlBlueFlash', 'Flash', 'blue', 5, '+3 Power\nTide 2 — +1 Power for each Evolve.', { fx: [P(3), TIDE(2, [EVP()])] }),
+  back('wlBlDove', 'wlDove', 'Dove', 'violet', 3, '+1 Power, and +1 Power for each Evolve.\nDelirium — +2 Power.', { fx: [EVP(1), DELI([P(2)])] }),
+  back('wlBlHawkgirl', 'wlHawkgirl', 'Hawkgirl', 'violet', 4, '+2 Power\nDelirium — Draw a card and +1 Power for each Evolve.', { fx: [P(2), DELI([DRAW(1), EVP()])] }),
+  back('wlBlDeborah', 'wlDeborah', 'Deborah Darnell', 'violet', 4, '+2 Power, and +1 Power for each Evolve.\nDelirium — Draw two cards.', { fx: [EVP(2), DELI([DRAW(2)])] }),
 ]
 
 /** War of Light's Victory Points (the user, 2026-11-10, after Wes's idea: buy VP with spare Power rather than a card

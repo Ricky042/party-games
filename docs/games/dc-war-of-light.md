@@ -77,8 +77,8 @@ An Attack that destroys a foe's Ongoing card or Location (or puts one on top of 
 - **Black Lantern cards (#310):** three in each colour, eighteen in all (`WL_BACKS`, the sides; a front names its
   side in `blBack`). They start on their front. A front destroyed flips to its Black Lantern side, which goes into its
   owner's **discard pile** with its first **Evolve** counter (Evolve 1, #349). The Black Lantern side destroyed goes
-  into the Crypt with one more (`st.wlEvolve`, by instance, up to 5). Resurrect brings it back still Black Lantern, with its counters; its text
-  reads them ("+1 Power for each Evolve").
+  into the Crypt with one more (`st.wlEvolve`, by instance, up to 2: #351). Resurrect brings it back still Black Lantern, with its counters; its text
+  reads them ("+1 Power for each Evolve"). Every Black Lantern side is stronger than its front once flipped (#351).
 - **The Crypt:** each player's destroyed cards stay theirs, face up, and score. A Weakness destroyed goes back to its
   stack. Cards destroyed from the Line-Up or the main deck go to the destroyed pile.
 - **The line-up moves on (#281, #308):** at the end of every turn, whatever was bought, the two cards that have been
@@ -130,7 +130,7 @@ Laira, Red Lantern Oath, Osiris, Entity's Grace, Trickster, Foresight, Sapphire 
   is yours again. A foe's is borrowed (`turn.wlBorrowed`): at the end of the turn, played or not, it goes back to their
   Crypt (`wolReturnBorrowed`); destroyed meanwhile, it goes back there too. Never a foe's card that stays in play.
   Hal Jordan Reborn keeps a foe's card (`keep`); Ghostly Possession takes only from a foe (`foe`); Black Lantern
-  Aquaman's N is 2 plus his Evolves.
+  Aquaman's N is 3 plus his Evolves.
 - **Dredge N.** When you would draw a card, you may instead destroy the top N cards of your deck and put this card from
   your discard pile into your hand (`wl.dredge`, `wolDredgeAsk`, `wolDredgeTake`). Asked before every draw a card
   gives and before the five at the end of the turn; each card taken back replaces one card of the draw. Not offered
