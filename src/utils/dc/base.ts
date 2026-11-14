@@ -5,7 +5,7 @@ import { KICK, MAIN_DECK, PUNCH, SUPER_VILLAINS, VULNERABILITY, WEAKNESS, dcCard
 import {
   HAND_SIZE, LINE_UP_SIZE, P, answersOf, ask, attack, baseId, canAct, cardOf, clone, copiesOf, dataList, destroy,
   discardCard, draw, drawLogged, drawRaw, endGame, everyoneFrom, foesOf, gain, gainWeakness, heroOn, isType,
-  log, optionOf, picked, playBorrowed, rand, rec, refillLineUp, remove, revealHands, show, shuffle, takeFromLineUp,
+  log, logHit, optionOf, picked, playBorrowed, rand, rec, refillLineUp, remove, revealHands, show, shuffle, takeFromLineUp,
   takeFromPlayer, topOfDeck, turnOf, beginTurn,
   spend,
 } from './core'
@@ -546,7 +546,7 @@ function step(st: DcState, cont: DcCont, answers?: Record<string, DcAnswer>) {
         else if (id === 'bulletproof') { drawLogged(st, f, 1, d); bullet.push(f) }
         else if (BN_DEFENSES.has(id) || wlInfo(id)?.defend) more.push([f, d])
       }
-      for (const f of hits) log(st, 'hit', f, (cont.data?.cardId as string) ?? '')
+      for (const f of hits) logHit(st, f, (cont.data?.cardId as string) ?? '')
       const next: DcCont = { card: cont.data?.cardId as string, step: cont.data?.step as string, by, data: { ...(cont.data ?? {}), hits, answers: {} } }
       // Blackest Night's Defenses that surveil or take a card back, one defender after another, before the hit
       if (more.length && st.wol) return wolDefends(st, more, next)

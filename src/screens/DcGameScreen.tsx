@@ -35,7 +35,7 @@ import { EmotePicker, TalkLayer } from '../components/dc/emotes/TalkLayer'
 import { ChatPane, TalkSetRow } from '../components/dc/emotes/ChatPane'
 import {
   actOf, askingCardOf, attackText, defenseLine, faceOf, happenedTo, heroName, heroText, logLine, logTurns, playerLabel, seatsOf, takeItLine,
-  ownBanners, ownTurnNews, promptWaitsForPlay, scratchItem, setWolView, shownItem, turnRecap, untouchedBy, zonesSig,
+  ownBanners, ownTurnNews, promptWaitsForPlay, scratchItem, setWolView, shownItem, turnRecap, unmovedBy, untouchedBy, zonesHash,
 } from '../components/dc/view'
 import type { HappenedItem, OwnBanner, TurnRecapData } from '../components/dc/view'
 import { BlackLanternView, CryptPickerView, DiscardSheet, HauntsSheet, PileRail, RisePayView, RoseBand, SurveilView } from '../components/dc/BnViews'
@@ -231,9 +231,11 @@ function TableNews({ gs, me, takeover, picks, blocks, motionLeft, hold }: { hold
   // attacks that hit you, kept until they've finished: one that did nothing to you says so
   // with how your cards stood before it: an attack that moved any of them (the top of your deck discarded, say) did
   // something to you, whatever the log says (the user: NOT A SCRATCH! showed on an attack that discarded a deck card)
-  const hits = useRef<{ n: number; base: string }[]>([])
+  // (each from its own hit: the entry carries how your cards stood then, so two Attacks landing in one update are
+  // judged apart; `base`, this phone's last look, is only for a hit written without it)
+  const hits = useRef<{ n: number; base: number }[]>([])
   const localBlocks = useRef<string[]>([])
-  const prevSig = useRef(zonesSig(gs, me))
+  const prevSig = useRef(zonesHash(gs, me))
   // what has been put up (or dismissed) already: nothing comes up twice. News by its log entry (`n:`), an Attack's
   // NOT A SCRATCH! by the Attack's own entry (`atk:`), however many ways it's found (a hit, a Defense, hitting twice).
   const shown = useRef(new Set<string>())
@@ -243,7 +245,8 @@ function TableNews({ gs, me, takeover, picks, blocks, motionLeft, hold }: { hold
     const own = ownBanners(ownTurnNews(gs, me, seen.current)).filter(b => !shown.current.has(b.key))
     for (const b of own) { shown.current.add(b.key); bannerAt.current.set(b.key, Date.now()) }
     if (own.length) setBanners(x => [...x, ...own])
-    for (const e of gs.log) if (e.n > seen.current && e.kind === 'hit' && e.by === me) hits.current.push({ n: e.n, base: prevSig.current })
+    const arrived = new Set<number>()
+    for (const e of gs.log) if (e.n > seen.current && e.kind === 'hit' && e.by === me) { hits.current.push({ n: e.n, base: prevSig.current }); arrived.add(e.n) }
     // a Defense of yours stopped an Attack: NOT A SCRATCH! (Round A 2), the Attack and the Defense
     // a Defense you've just played shows its NOT A SCRATCH! now; the log's own entry, later, is then skipped
     for (const b of blocks.current.splice(0)) {
@@ -258,15 +261,14 @@ function TableNews({ gs, me, takeover, picks, blocks, motionLeft, hold }: { hold
       fresh.push(scratchItem(gs, me, { attack: e.to, defense: e.card, ...(atk?.by ? { by: atk.by } : {}), ...(atk ? { atkN: atk.n } : {}), n: e.n }))
     }
     seen.current = gs.logCount
-    const sigNow = zonesSig(gs, me)
-    prevSig.current = sigNow
+    prevSig.current = zonesHash(gs, me)
     hits.current = hits.current.filter(({ n, base }) => {
       if (!gs.log.some(e => e.n === n)) return false
       const what = untouchedBy(gs, me, n)
       // it only turned cards of yours over: that's its news (CARD SHOWN!, YOU REVEALED!), after the shown-cards screen
       // everyone gets (TableShown holds this one back while it's up), and never NOT A SCRATCH! as well (the same key)
-      if (typeof what === 'object' && what.shown) fresh.push(shownItem(gs, me, what, n, sigNow === base))
-      else if (typeof what === 'object' && sigNow === base) fresh.push(scratchItem(gs, me, { attack: what.card, ...(what.by ? { by: what.by } : {}), atkN: what.atkN, n }))
+      if (typeof what === 'object' && what.shown) fresh.push(shownItem(gs, me, what, n, unmovedBy(gs, me, n, base, arrived.has(n))))
+      else if (typeof what === 'object' && unmovedBy(gs, me, n, base, arrived.has(n))) fresh.push(scratchItem(gs, me, { attack: what.card, ...(what.by ? { by: what.by } : {}), atkN: what.atkN, n }))
       // kept while it's still going; let go once it's done, whatever it did
       return what === 'going'
     })

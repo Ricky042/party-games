@@ -305,6 +305,9 @@ export interface DcLogEntry {
   note?: string
   /** the player `card` was taken from, when it wasn't by's own (destroy, gain, control) */
   victim?: string
+  /** hit: by's cards as they stood when the Attack reached them (zonesHash), so each Attack is judged on what came of
+   *  it alone, even when a phone sees several land in one update (NOT A SCRATCH!) */
+  sig?: number
 }
 
 // ── Table talk (final_A/dc-chat §8): hero emotes and chat, at `talk/{roomCode}`, beside the room rather than in it, so

@@ -11,7 +11,7 @@ export {
   DC_MAX_PLAYERS, DC_MIN_PLAYERS, HAND_SIZE, LINE_UP_SIZE, UNDO_MAX,
   answerDc, answerForAway, voteKick, kickNeed, baseId, buildDcBot, buildDcPlayer, buildInitialDcState, buyCard, canAct, cardOf, dcPatch, dcToLobby,
   answerNext, attackOn, defaultAnswer, endTurn, foesOf, liveLog, nextPlayAll, nextToPlay, normalizeDc, ownedCards, passAway, playAll, playCard, playerSummary, priceOf, promptOf, scoresOf,
-  setDcBaseOptions, setDcOptions, settleDc, startDc, superVillainCost, trackSettler, undoTo, undoable, vpGroups, vpOf, waitingOn,
+  setDcBaseOptions, setDcOptions, settleDc, startDc, superVillainCost, trackSettler, undoTo, undoable, vpGroups, vpOf, waitingOn, zonesHash, zonesSig,
 } from './dc/core'
 export type { DcBuy, VpGroup } from './dc/core'
 export { SUPER_VILLAINS_IN_GAME, fivesOf, printedPower, riddlerGain } from './dc/base'

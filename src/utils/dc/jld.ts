@@ -10,7 +10,7 @@ import {
 import { dcCard, dcHero } from '../../data/dcCards'
 import {
   HAND_SIZE, LINE_UP_SIZE, P, answersOf, ask, attack, baseId, beginTurn, canAct, cardOf, clone, copiesOf, dataList,
-  defeatTop, draw, drawLogged, drawRaw, endGame, everyoneFrom, foesOf, log, noteGained, optionOf, picked, rand, remove,
+  defeatTop, draw, drawLogged, drawRaw, endGame, everyoneFrom, foesOf, log, logHit, noteGained, optionOf, picked, rand, remove,
   run, shuffle, staysInPlay, turnOf,
   spend,
 } from './core'
@@ -447,7 +447,7 @@ function defended(st: DcState, cont: DcCont, answers?: Record<string, DcAnswer>)
     log(st, 'defend', f, d, attackId)
     follow.push({ pid: f, d })
   }
-  for (const f of hits) log(st, 'hit', f, attackId)
+  for (const f of hits) logHit(st, f, attackId)
   // the attack's step once every Defense has done its part; Defenses that ask something queue before it
   andThen(st, { card: attackId, step: cont.data?.step as string, by, data: { ...(cont.data ?? {}), hits, answers: {} } })
   // every Defense at once: those that ask something ask together, each player carrying on with their own step

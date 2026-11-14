@@ -37,7 +37,21 @@ export interface CommitChanges {
 
 export const COMMIT_CHANGES: CommitChanges[] = [
   {
-    decision: 357, date: '2026-11-14',
+    decision: 359, date: '2026-11-14',
+    subject: 'DC: two Attacks landing together are each judged on their own cards; Polymorph has a lab scenario',
+    changes: [
+      {
+        title: 'Two Attacks in one update',
+        was: 'If two Attacks landed in one update, the second could skip its NOT A SCRATCH! or news, because the phone only compared against its last look.',
+        what: 'Each hit is logged with a signature of your cards at that moment, so each Attack is judged against its own before and after. The log still decides first; the signature catches changes it didn’t record. Old rooms fall back to the last look.',
+        tries: [
+          { label: 'Polymorph’s take-back', lab: 'jld', entry: 'jld-polymorph', look: 'Sam plays Polymorph: BACK IN YOUR HAND! for the card taken back; the discard you chose yourself is not news.' },
+        ],
+      },
+    ],
+  },
+  {
+    decision: 357, hash: '3fe9091', date: '2026-11-14',
     subject: 'DC: a banner for your own turn’s effects, news for reveal-only Attacks and moves that had none, a blocked Joker no longer passes',
     changes: [
       {

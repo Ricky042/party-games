@@ -4,7 +4,7 @@ import type { DcPrompt, DcState } from '../../types/dc'
 import type { CardFaceData, HeroId } from './types'
 import type { Seat } from './PlayerStrip'
 import { SUPER_HEROES, dcCard, dcHero } from '../../data/dcCards'
-import { baseId, jldPrintedPower, lentBy, liveLog, printedPower, KO_TAX, wolCallCost, wolCommanderInst } from '../../utils/dcLogic'
+import { baseId, jldPrintedPower, lentBy, liveLog, printedPower, KO_TAX, wolCallCost, wolCommanderInst, zonesHash, zonesSig } from '../../utils/dcLogic'
 import { CORPS_HEX } from './wlLook'
 import { JLD_CHARACTERS, JLD_MAIN_DECK, JLD_STARTERS, jldCardOrNull } from '../../data/dcJldCards'
 import { BN_REVISED_HERO_TEXT, revisedCard, revisedView, revisionOf } from '../../data/dcBnRevised'
@@ -500,12 +500,21 @@ function taxHit(e: DcState['log'][number], me: string): boolean {
   return e.kind === 'hit' && e.by === me && !!e.card && !!wlCardOrNull(baseId(e.card))?.wl?.fa?.some(o => o.k === 'taxUp')
 }
 
-/** Where your cards are, and what stands against you, as one string: it changes when anything of yours does (an Attack
- *  that changed it did something to you, whatever the log says). The whole deck, so a shuffle or a card moved inside it
- *  counts; the hero frozen; what calling your commander costs. */
-export function zonesSig(gs: DcState, me: string): string {
-  const p = gs.players[me]
-  return p ? JSON.stringify([p.hand, p.deck, p.discard, p.scorePile, p.crypt ?? [], p.locations, p.underHero, p.wlVp ?? [], p.heroDown ?? false, p.cmdKo ?? 0, p.cmdTax ?? 0]) : ''
+// Where your cards are, and what stands against you (the engine's, so a hit's log entry can carry it: utils/dc/core)
+export { zonesHash, zonesSig }
+
+/** Whether none of `me`'s cards moved over the Attack whose hit is log entry `n`: for what the log doesn't say
+ *  (untouchedBy reads the log first; this is only the net under it). From how their cards stood when it reached them
+ *  (the hit's own `sig`; `base`, the phone's last look before it, for a hit written without one) to how they stood
+ *  when the next Attack reached them, or now if none has. `fresh`: the hit came and finished in the one update, so
+ *  the next hit is a true end to it; one that was still going when the last update came (someone was choosing) may
+ *  have done its work after a later Attack landed, so it is judged against now. Two Attacks seen in one update are
+ *  each judged on their own this way (the second's NOT A SCRATCH! used to be lost to what the first did). */
+export function unmovedBy(st: DcState, me: string, n: number, base: number, fresh: boolean): boolean {
+  const hit = st.log.find(e => e.n === n)
+  const from = hit?.sig ?? base
+  const next = fresh ? st.log.find(e => e.n > n && e.kind === 'hit' && e.by === me && e.sig !== undefined) : undefined
+  return from === (next?.sig ?? zonesHash(st, me))
 }
 
 /** The result tag for a log entry done to you (design's words: DISCARDED, WEAKNESS, SWAPPED, TO HAND…). */

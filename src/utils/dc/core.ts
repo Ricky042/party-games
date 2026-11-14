@@ -125,13 +125,34 @@ export function heroOn(st: DcState, pid: string, hero: string): boolean {
   return !!st.turn && st.turn.pid === pid && (p.hero === hero || p.hero2 === hero) && !p.heroDown
 }
 
-export type LogExtra = Partial<Pick<DcLogEntry, 'from' | 'slot' | 'count' | 'slots' | 'power' | 'bonus' | 'source' | 'note' | 'victim'>>
+export type LogExtra = Partial<Pick<DcLogEntry, 'from' | 'slot' | 'count' | 'slots' | 'power' | 'bonus' | 'source' | 'note' | 'victim' | 'sig'>>
 /** One entry in the room's log: what the screens' live line and the motion (components/dc/motion) are drawn from. */
 export function log(st: DcState, kind: DcLogEntry['kind'], by: string, card?: string, to?: string, extra: LogExtra = {}) {
   st.logCount += 1
   const more = Object.fromEntries(Object.entries(extra).filter(([, v]) => v !== undefined && v !== null))
   st.log.push({ n: st.logCount, kind, by, ...(card ? { card } : {}), ...(to ? { to } : {}), ...more })
   if (st.log.length > LOG_KEEP) st.log.splice(0, st.log.length - LOG_KEEP)
+}
+
+/** Where pid's cards are, and what stands against them, as one string: it changes when anything of theirs does (an
+ *  Attack that changed it did something to them, whatever the log says). The whole deck, so a shuffle or a card moved
+ *  inside it counts; the hero frozen; what calling their commander costs. */
+export function zonesSig(gs: DcState, me: string): string {
+  const p = gs.players[me]
+  return p ? JSON.stringify([p.hand, p.deck, p.discard, p.scorePile, p.crypt ?? [], p.locations, p.underHero, p.wlVp ?? [], p.heroDown ?? false, p.cmdKo ?? 0, p.cmdTax ?? 0]) : ''
+}
+
+/** zonesSig as one number (FNV-1a, 32 bits): small enough to ride in a log entry (a hit's `sig`). */
+export function zonesHash(gs: DcState, me: string): number {
+  const s = zonesSig(gs, me)
+  let h = 0x811c9dc5
+  for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 0x01000193) }
+  return h >>> 0
+}
+
+/** An Attack reached pid (no Defense): the 'hit' entry, with how their cards stood just then. */
+export function logHit(st: DcState, pid: string, attackId: string) {
+  log(st, 'hit', pid, attackId, undefined, { sig: zonesHash(st, pid) })
 }
 
 // ── Piles ───────────────────────────────────────────────────────────────────────────────────────────────────────

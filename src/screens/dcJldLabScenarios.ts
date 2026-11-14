@@ -323,4 +323,10 @@ export const JLD_SCENARIOS: LabScenario[] = [
     },
     steps: [end('p1', 700)],
   },
+  {
+    id: 'jld-polymorph', title: '42 · Polymorph: the card you take back has news', me: 'p0',
+    note: 'Sam plays Polymorph: discard a card costing 4 or more (Klarion or Jinx), then pick a cost-0 card from your discard pile for your hand. Then the news: BACK IN YOUR HAND!, one row tagged ▲ TO HAND saying the card came back into your hand from your discard pile. The discard you chose yourself is not in it (you saw it go).',
+    build: () => { const s = quiet(table('p1')); P(s, 'p1').hand = ['polymorph#61']; P(s, 'p0').hand = ['klarion#62', 'jinx#62', 'punchJld#60']; P(s, 'p0').discard = ['punchJld#66', 'vulnerabilityJld#66']; return s },
+    steps: [play('p1', 'polymorph#61', 500)],
+  },
 ]

@@ -5,7 +5,7 @@ import {
   passAway, playAll, playCard, priceOf, riddlerGain, startDc, vpOf,
 } from './dcLogic'
 import { MAIN_DECK } from '../data/dcCards'
-import { happenedTo, newsHead, ownBanners, ownTurnNews, scratchItem, shownItem, untouchedBy, zonesSig } from '../components/dc/view'
+import { happenedTo, newsHead, ownBanners, ownTurnNews, scratchItem, shownItem, unmovedBy, untouchedBy, zonesHash, zonesSig } from '../components/dc/view'
 
 function lobby(n: number): DcState {
   const st = buildInitialDcState('ROOM', 'p0', 'Ann')
@@ -658,6 +658,79 @@ describe('DC: an attack that did nothing to you', () => {
     st = settleDc(st) ?? st
     const hit = st.log.find(e => e.kind === 'hit' && e.by === 'p1')!
     expect(untouchedBy(st, 'p1', hit.n)).toBe('going')
+  })
+})
+
+describe('DC: two Attacks landing in one update are each judged on their own', () => {
+  /** What TableNews makes of p1's hits when its last look was `before` and its next is `st` (everything between unseen):
+   *  for each Attack, 'scratch' (NOT A SCRATCH!), 'news' (it did something) or 'going'. */
+  function judged(before: DcState, st: DcState): Record<string, string> {
+    const base = zonesHash(before, 'p1')
+    const out: Record<string, string> = {}
+    for (const hit of st.log.filter(e => e.n > before.logCount && e.kind === 'hit' && e.by === 'p1')) {
+      const what = untouchedBy(st, 'p1', hit.n)
+      out[baseId(hit.card!)] = what === 'going' ? 'going' : typeof what === 'object' && unmovedBy(st, 'p1', hit.n, base, true) ? 'scratch' : 'news'
+    }
+    return out
+  }
+  const clone = (s: DcState): DcState => JSON.parse(JSON.stringify(s))
+  const run = (st: DcState, card: string) => { const s = playCard(st, 'p0', card)!; return settleDc(s) ?? s }
+
+  it('the first gives a Weakness, the second does nothing: the second is NOT A SCRATCH!, the first has its news', () => {
+    // Scarecrow: each foe gains a Weakness. Bane: each foe discards a card (an empty hand: nothing)
+    const before = table(2, { p0: ['scarecrow#0', 'bane#0'], p1: [] })
+    for (const e of before.log) if (e.kind === 'turn') e.by = 'p0'
+    const st = run(run(clone(before), 'scarecrow#0'), 'bane#0')
+    expect(st.log.filter(e => e.kind === 'hit' && e.by === 'p1').every(e => typeof e.sig === 'number')).toBe(true)
+    expect(judged(before, st)).toEqual({ scarecrow: 'news', bane: 'scratch' })
+    expect(happenedTo(st, 'p1', before.logCount, new Set()).map(x => [x.fx, baseId(x.srcCard ?? '')])).toEqual([['weakness', 'scarecrow']])
+    // Firebase: the hit's `sig` is a plain number and survives the round trip
+    const hit = st.log.find(e => e.kind === 'hit' && e.by === 'p1')!
+    expect(Object.values(hit).every(v => v !== undefined)).toBe(true)
+    expect(normalizeDc(JSON.parse(JSON.stringify(st))).log.find(e => e.n === hit.n)).toEqual(hit)
+  })
+
+  it('the first does nothing, the second gives a Weakness: the first is NOT A SCRATCH!, the second has its news', () => {
+    const before = table(2, { p0: ['scarecrow#0', 'bane#0'], p1: [] })
+    for (const e of before.log) if (e.kind === 'turn') e.by = 'p0'
+    const st = run(run(clone(before), 'bane#0'), 'scarecrow#0')
+    expect(judged(before, st)).toEqual({ bane: 'scratch', scarecrow: 'news' })
+    expect(happenedTo(st, 'p1', before.logCount, new Set()).map(x => [x.fx, baseId(x.srcCard ?? '')])).toEqual([['weakness', 'scarecrow']])
+  })
+
+  it('a change the log doesn’t say counts against the Attack it came under, not the other', () => {
+    // two Banes on an empty hand: the log has nothing for either. A card of p1's moved with no entry, under one of them
+    const before = table(2, { p0: ['bane#0', 'bane#1'], p1: [] })
+    const move = (s: DcState) => { s.players.p1.discard.push(s.players.p1.deck.shift()!); return s }
+    const hitsOf = (s: DcState) => s.log.filter(e => e.kind === 'hit' && e.by === 'p1').map(e => e.n)
+    const base = zonesHash(before, 'p1')
+    // under the first
+    let st = run(move(run(clone(before), 'bane#0')), 'bane#1')
+    let [h1, h2] = hitsOf(st)
+    expect(typeof untouchedBy(st, 'p1', h1)).toBe('object')
+    expect([unmovedBy(st, 'p1', h1, base, true), unmovedBy(st, 'p1', h2, base, true)]).toEqual([false, true])
+    // under the second
+    st = move(run(run(clone(before), 'bane#0'), 'bane#1'))
+    ;[h1, h2] = hitsOf(st)
+    expect([unmovedBy(st, 'p1', h1, base, true), unmovedBy(st, 'p1', h2, base, true)]).toEqual([true, false])
+    // an Attack that was still going at the last look is judged against now, whatever landed after it
+    expect(unmovedBy(st, 'p1', h1, base, false)).toBe(false)
+    // neither moved anything: both NOT A SCRATCH!
+    st = run(run(clone(before), 'bane#0'), 'bane#1')
+    ;[h1, h2] = hitsOf(st)
+    expect([unmovedBy(st, 'p1', h1, base, true), unmovedBy(st, 'p1', h2, base, true)]).toEqual([true, true])
+  })
+
+  it('a hit written without its own signature falls back on the phone’s last look (it may under-show, never wrongly show)', () => {
+    const before = table(2, { p0: ['scarecrow#0', 'bane#0'], p1: [] })
+    const st = run(run(clone(before), 'scarecrow#0'), 'bane#0')
+    for (const e of st.log) delete e.sig
+    expect(judged(before, st)).toEqual({ scarecrow: 'news', bane: 'news' })
+    // one Attack alone, nothing moved: still NOT A SCRATCH!
+    const one = run(clone(table(2, { p0: ['bane#0'], p1: [] })), 'bane#0')
+    for (const e of one.log) delete e.sig
+    const hit = one.log.find(e => e.kind === 'hit' && e.by === 'p1')!
+    expect(unmovedBy(one, 'p1', hit.n, zonesHash(table(2, { p0: ['bane#0'], p1: [] }), 'p1'), true)).toBe(true)
   })
 })
 
