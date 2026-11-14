@@ -26,7 +26,7 @@ import { oracleFor } from './policies/search'
 
 /** A buy decision an exploring bot made at random: what it chose among what, and where the game stood. `y` (its win
  *  share) is filled in when the game ends. */
-export interface Decision { pid: string; id: string; ph: number; n: number; pw: number; f: Record<string, number>; k: number; y?: number }
+export interface Decision { pid: string; id: string; ph: number; n: number; pw: number; f: Record<string, number>; k: number; /** where the seat stood, whatever it chose: its lead (tens of VP, -1..1), cards owned, Super-Villains left */ s?: [number, number, number]; y?: number }
 /** Where the exploring bots of the game being played put their decisions (the worker reads and clears it). */
 export const DECISIONS: Decision[] = []
 
@@ -68,7 +68,7 @@ export function botOf(spec: string, set: BotSet): Bot {
         if (eps > 0 && options.length > 1 && rng() < eps) {
           const k = Math.floor(rng() * options.length)
           const q = options[k]
-          DECISIONS.push({ pid, id: q.id, ph: ctx.phase, n: ctx.players, pw: Math.min(14, ctx.power), f: buyFeatures(q, ctx) as Record<string, number>, k: options.length })
+          DECISIONS.push({ pid, id: q.id, ph: ctx.phase, n: ctx.players, pw: Math.min(14, ctx.power), f: buyFeatures(q, ctx) as Record<string, number>, k: options.length, s: [ctx.lead, ctx.owned.length, ctx.svLeft] })
           return k
         }
         if (never.length) {

@@ -17,7 +17,7 @@ const MAXPOW = 14
 export const FIT_IDS = [...WL_MAIN_DECK.map(c => c.id), 'vp', 'sv', 'cycle', ...WL_COMMANDERS.map(c => `call:${c.id}`)]
 const AT = new Map(FIT_IDS.map((id, i) => [id, i]))
 const nOpt = FIT_IDS.length
-// columns: option×stage | cost×stage | slopes | power×stage | players
+// columns: option×stage | cost×stage | slopes | power×stage | players | the seat's standing×stage
 const cOpt = (i: number, ph: number) => i * PHASES + ph
 const baseCurve = nOpt * PHASES
 const cCurve = (cost: number, ph: number) => baseCurve + Math.min(MAXCOST, cost) * PHASES + ph
@@ -25,7 +25,9 @@ const baseSlope = baseCurve + (MAXCOST + 1) * PHASES
 const basePow = baseSlope + SLOPES.length
 const cPow = (pw: number, ph: number) => basePow + Math.min(MAXPOW, Math.max(0, pw)) * PHASES + ph
 const basePlayers = basePow + (MAXPOW + 1) * PHASES
-const N = basePlayers + 4
+// where the seat stood when it chose, whatever it chose (a seat ahead wins more: that must not be put down to the option)
+const baseState = basePlayers + 4
+const N = baseState + 3 * PHASES
 
 /** The sums a fit needs, added to decision by decision (so the games never have to be kept). */
 export class FitSums {
@@ -52,6 +54,11 @@ export class FitSums {
     }
     col.push(cPow(d.pw, ph)); val.push(1)
     col.push(basePlayers + Math.min(3, Math.max(0, d.n - 2))); val.push(1)
+    if (d.s) {
+      col.push(baseState + ph); val.push(d.s[0])
+      col.push(baseState + PHASES + ph); val.push(d.s[1] / 10)
+      col.push(baseState + 2 * PHASES + ph); val.push(d.s[2] / 8)
+    }
     for (let x = 0; x < col.length; x++) {
       this.b[col[x]] += weight * val[x] * d.y
       for (let y = 0; y < col.length; y++) this.A[col[x] * N + col[y]] += weight * val[x] * val[y]
