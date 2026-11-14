@@ -5,7 +5,7 @@ import {
   ownedCards, playCard, priceOf, scoresOf, setDcBaseOptions, setDcOptions, startDc, waitingOn, wolCycle,
 } from '../dcLogic'
 import { dcCard, heroesIn } from '../../data/dcCards'
-import { logLine, logTurns } from '../../components/dc/view'
+import { happenedTo, logLine, logTurns, newsHead } from '../../components/dc/view'
 import { WL_BACKS, WL_COMMANDERS, WL_HEROES, WL_MAIN_DECK, WL_SUPER_VILLAINS } from '../../data/dcWolCards'
 
 function lobby(n: number, o: { wol?: boolean; bn?: boolean; draft?: boolean } = { wol: true }): DcState {
@@ -340,6 +340,16 @@ describe('War of Light: the keywords', () => {
     expect(p.hand).toEqual(expect.arrayContaining(['wlVeon#0', 'wlLastRites#0']))
     expect(p.crypt).toHaveLength(4)
     expect(p.deck).toHaveLength(10 - 4 - 3)
+    // the news names the Dredge card as the source, never the last card played, and reads as a Dredge, not a hit
+    const news = happenedTo(st, 'p0', 0, new Set(['wlVeon#0', 'wlLastRites#0']))
+    expect(news.length).toBeGreaterThan(0)
+    for (const x of news) {
+      expect(x.fx).toBe('dredge')
+      expect(x.source).toMatch(/^Your /)
+      expect(['wlVeon#0', 'wlLastRites#0']).toContain(x.srcCard)
+    }
+    expect(newsHead(news).title).toBe('YOU DREDGED!')
+    expect(news.some(x => /dredged/i.test(x.line))).toBe(true)
   })
   it('Tithe: the Crypt\'s cards cost 8 or more in all (starters cost nothing)', () => {
     let st = table(2, { p0: ['wlSkallox#0', 'wlSkallox#1'] })

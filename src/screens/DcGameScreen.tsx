@@ -35,7 +35,7 @@ import { EmotePicker, TalkLayer } from '../components/dc/emotes/TalkLayer'
 import { ChatPane, TalkSetRow } from '../components/dc/emotes/ChatPane'
 import {
   actOf, askingCardOf, attackText, defenseLine, faceOf, happenedTo, heroName, heroText, logLine, logTurns, playerLabel, seatsOf, takeItLine,
-  promptWaitsForPlay, setWolView, turnRecap, untouchedBy,
+  promptWaitsForPlay, scratchItem, setWolView, turnRecap, untouchedBy,
 } from '../components/dc/view'
 import type { HappenedItem, TurnRecapData } from '../components/dc/view'
 import { BlackLanternView, CryptPickerView, DiscardSheet, HauntsSheet, PileRail, RisePayView, RoseBand, SurveilView } from '../components/dc/BnViews'
@@ -229,23 +229,24 @@ function TableNews({ gs, me, takeover, picks, blocks, motionLeft, hold }: { hold
   const hits = useRef<{ n: number; base: string }[]>([])
   const localBlocks = useRef<string[]>([])
   const prevSig = useRef(zonesSig(gs, me))
+  // what has been put up (or dismissed) already: nothing comes up twice. News by its log entry (`n:`), an Attack's
+  // NOT A SCRATCH! by the Attack's own entry (`atk:`), however many ways it's found (a hit, a Defense, hitting twice).
+  const shown = useRef(new Set<string>())
   useEffect(() => {
     const fresh = happenedTo(gs, me, seen.current, picks.current)
     for (const e of gs.log) if (e.n > seen.current && e.kind === 'hit' && e.by === me) hits.current.push({ n: e.n, base: prevSig.current })
     // a Defense of yours stopped an Attack: NOT A SCRATCH! (Round A 2), the Attack and the Defense
     // a Defense you've just played shows its NOT A SCRATCH! now; the log's own entry, later, is then skipped
     for (const b of blocks.current.splice(0)) {
-      const bname = dcCard(baseId(b.attack)).name
       localBlocks.current.push(baseId(b.attack))
-      fresh.push({ n: gs.logCount + 0.5, card: b.defense, line: `You avoided ${bname}.`, source: b.by ? `${gs.players[b.by]?.name ?? ''}’s ${bname}` : bname, ...(b.by ? { by: b.by } : {}), scratch: { attack: b.attack, defense: b.defense } })
+      fresh.push(scratchItem(gs, me, { attack: b.attack, defense: b.defense, ...(b.by ? { by: b.by } : {}), n: gs.logCount + 0.5 }))
     }
     for (const e of gs.log) {
       if (e.n <= seen.current || e.kind !== 'defend' || e.by !== me || !e.card || !e.to) continue
       const li = localBlocks.current.indexOf(baseId(e.to))
       if (li >= 0) { localBlocks.current.splice(li, 1); continue }
       const atk = [...gs.log].reverse().find(x => x.n < e.n && x.kind === 'attack' && x.card && baseId(x.card) === baseId(e.to!))
-      const name = dcCard(baseId(e.to)).name
-      fresh.push({ n: e.n, card: e.card, line: `You avoided ${name}.`, source: atk?.by ? `${gs.players[atk.by]?.name ?? ''}’s ${name}` : name, ...(atk?.by ? { by: atk.by } : {}), scratch: { attack: e.to, defense: e.card } })
+      fresh.push(scratchItem(gs, me, { attack: e.to, defense: e.card, ...(atk?.by ? { by: atk.by } : {}), ...(atk ? { atkN: atk.n } : {}), n: e.n }))
     }
     seen.current = gs.logCount
     const sigNow = zonesSig(gs, me)
@@ -253,11 +254,18 @@ function TableNews({ gs, me, takeover, picks, blocks, motionLeft, hold }: { hold
     hits.current = hits.current.filter(({ n, base }) => {
       if (!gs.log.some(e => e.n === n)) return false
       const what = untouchedBy(gs, me, n)
-      if (typeof what === 'object' && sigNow === base) fresh.push({ n, card: what.card, line: `${dcCard(what.card).name} didn’t affect you.`, source: what.source, scratch: { attack: what.card } })
+      if (typeof what === 'object' && sigNow === base) fresh.push(scratchItem(gs, me, { attack: what.card, ...(what.by ? { by: what.by } : {}), atkN: what.atkN, n }))
       // kept while it's still going; let go once it's done, whatever it did
       return what === 'going'
     })
-    if (fresh.length) setItems(x => [...x, ...fresh].sort((a, b) => a.n - b.n))
+    // the same Attack's screen, or the same news, never twice: not while it's up, and not after it's been dismissed
+    const add = fresh.filter(x => {
+      const key = x.scratch ? 'atk:' + (x.scratch.atkN ?? x.n) : 'n:' + x.n
+      if (shown.current.has(key)) return false
+      shown.current.add(key)
+      return true
+    })
+    if (add.length) setItems(x => [...x, ...add].sort((a, b) => a.n - b.n))
     const turnN = lastN(gs, e => e.kind === 'turn')
     if (turnN > lastTurn.current) {
       lastTurn.current = turnN
@@ -288,7 +296,7 @@ function TableNews({ gs, me, takeover, picks, blocks, motionLeft, hold }: { hold
 /** Where your cards are, as one string: it changes when anything of yours moves. */
 function zonesSig(gs: DcState, me: string): string {
   const p = gs.players[me]
-  return p ? JSON.stringify([p.hand, p.deck.length, p.deck[0] ?? '', p.discard, p.scorePile, p.heroDown ?? false]) : ''
+  return p ? JSON.stringify([p.hand, p.deck.length, p.deck[0] ?? '', p.deck[p.deck.length - 1] ?? '', p.discard, p.scorePile, p.crypt ?? [], p.locations, p.underHero, p.wlVp ?? [], p.heroDown ?? false, p.cmdKo ?? 0, p.cmdTax ?? 0]) : ''
 }
 
 /** Sets `set` once the news can show: nothing taking over the screen, no cards being shown (a show panel), and with

@@ -5,7 +5,7 @@ import {
   passAway, playAll, playCard, priceOf, riddlerGain, startDc, vpOf,
 } from './dcLogic'
 import { MAIN_DECK } from '../data/dcCards'
-import { happenedTo, untouchedBy } from '../components/dc/view'
+import { happenedTo, newsHead, scratchItem, untouchedBy } from '../components/dc/view'
 
 function lobby(n: number): DcState {
   const st = buildInitialDcState('ROOM', 'p0', 'Ann')
@@ -605,7 +605,13 @@ describe('DC: an attack that did nothing to you', () => {
     st = playCard(st, 'p0', 'bane#0')!
     st = settleDc(st) ?? st
     const hit = st.log.find(e => e.kind === 'hit' && e.by === 'p1')!
-    expect(untouchedBy(st, 'p1', hit.n)).toEqual({ card: 'bane', source: 'Ann’s Bane' })
+    const atk = st.log.find(e => e.kind === 'attack')!
+    expect(untouchedBy(st, 'p1', hit.n)).toEqual({ card: 'bane', source: 'Ann’s Bane', atkN: atk.n, by: 'p0' })
+    // the screen says what the Attack was meant to do, why it did nothing, and is keyed by the Attack (not the hit)
+    const sc = scratchItem(st, 'p1', { attack: 'bane', by: 'p0', atkN: atk.n, n: hit.n })
+    expect(sc.scratch!.meant).toMatch(/discard/i)
+    expect(sc.scratch!.why).toMatch(/no cards in your hand/i)
+    expect(sc.scratch!.atkN).toBe(atk.n)
     // one card: it's discarded
     let st2 = table(2, { p0: ['bane#0'], p1: ['punch#9'] })
     st2 = playCard(st2, 'p0', 'bane#0')!
@@ -624,6 +630,25 @@ describe('DC: an attack that did nothing to you', () => {
       expect(st.log.some(e => e.kind === 'discard' && e.by === 'p1' && e.from === 'deck'), card + top).toBe(true)
       expect(untouchedBy(st, 'p1', hit.n), card + ' ' + top).toBe('touched')
     }
+  })
+
+  it('news from an Attack says what it was meant to do, once for each log entry, under a headline for what it did', () => {
+    let st = table(2, { p0: ['poisonIvy#0'], p1: ['punch#9'] })
+    for (const e of st.log) if (e.kind === 'turn') e.by = 'p0'
+    st.players.p1.deck.unshift('vulnerability#9')
+    const from = st.logCount
+    st = playCard(st, 'p0', 'poisonIvy#0')!
+    st = settleDc(st) ?? st
+    const news = happenedTo(st, 'p1', from, new Set())
+    expect(news.length).toBeGreaterThan(0)
+    expect(new Set(news.map(x => x.n)).size).toBe(news.length)
+    expect(news.every(x => x.srcCard === 'poisonIvy#0' || baseId(x.srcCard ?? '') === 'poisonIvy')).toBe(true)
+    expect(news[0].meant).toMatch(/top card/i)
+    expect(news.find(x => x.fx === 'topdiscard')).toBeTruthy()
+    // all one kind of thing: its own headline; a mix of them is a hit
+    expect(newsHead([{ fx: 'topdiscard' }]).title).toBe('TOP CARD DISCARDED!')
+    expect(newsHead([{ fx: 'topdiscard' }, { fx: 'weakness' }]).title).toBe('YOU WERE HIT!')
+    expect(newsHead([{ fx: 'dredge' }, { fx: 'resurrect' }]).own).toBe(true)
   })
 
   it('waits while it is still going', () => {

@@ -465,10 +465,10 @@ export function wolDredgeTake(st: DcState, pid: string, cards: string[], n: numb
     const need = info(c)?.dredge
     if (!need || left <= 0 || p.deck.length < need || !p.discard.includes(c)) continue
     log(st, 'ongoing', pid, c)
-    for (const top of p.deck.splice(0, need)) destroy(st, pid, top, 'deck')
+    for (const top of p.deck.splice(0, need)) destroy(st, pid, top, 'deck', undefined, c)
     if (!remove(p.discard, c)) continue
     p.hand.push(c)
-    log(st, 'take', pid, c, undefined, { from: 'discard' })
+    log(st, 'take', pid, c, undefined, { from: 'discard', source: c })
     left -= 1
   }
   return left

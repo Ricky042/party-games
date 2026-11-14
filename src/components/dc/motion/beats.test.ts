@@ -236,3 +236,35 @@ describe('DC motion: Justice League Dark (round 3)', () => {
     expect(p.pieces).toEqual(expect.arrayContaining(['HeldCard', 'Shatter', 'Motes', 'Stamp', 'FloatTag']))
   })
 })
+
+describe('DC motion: the deal follows the card', () => {
+  // The hand closing up under a deal still playing (Play All plays the next card): the back that turns over has to be
+  // where the card is now, or the back turns over in one place and the card turns in at another, a flip twice.
+  it('a drawn card\'s back turns over where its tile is when it lands, not where it was when the deal was planned', () => {
+    const g = globalThis as { window?: unknown }
+    const hadWindow = 'window' in g
+    if (!hadWindow) g.window = {}
+    try {
+      const noop = () => {}
+      const root = { offsetLeft: 0, offsetTop: 0, offsetParent: null, offsetWidth: 375, offsetHeight: 812, querySelector: (sel: string) => (sel.includes('hand:kidFlash#0') ? tile : null) }
+      const tile = { offsetLeft: 12, offsetTop: 550, offsetWidth: 172, offsetHeight: 118, offsetParent: root, parentElement: root,
+        style: { visibility: '', setProperty: noop }, classList: { add: noop, remove: noop, [Symbol.iterator]: function* () {} } }
+      const added: ReactNode[] = []
+      const c: PlanCtx = {
+        root: root as unknown as HTMLElement, prev: screen(), now: screen([handTile('kidFlash#0', 2)]), me: 'p0', seats: ['p0', 'p1', 'p2'],
+        face: inst => faceOf(inst), isWeakness: () => false, lineUpBefore: [], lineUpNow: [], handBefore: [], handNow: ['kidFlash#0'], turnBefore: 'p0',
+        ghosts: { add: n => { added.push(n); return added.length }, remove: () => {} },
+      }
+      const p = planBatch([{ n: 1, kind: 'draw', by: 'p0', count: 1 } as DcMotionEntry], c)
+      // a card played from the hand meanwhile: the tile moves up a row
+      tile.offsetLeft = 191; tile.offsetTop = 425
+      for (const s of [...p.steps].sort((a, b) => a.at - b.at)) s.run()
+      const flip = added.find(n => isValidElement(n) && (n.type as { name?: string }).name === 'RefillFlip')
+      expect(isValidElement(flip) && (flip.props as { box: Box }).box).toEqual(box(191, 425, 172, 118))
+      const fly = added.find(n => isValidElement(n) && (n.type as { name?: string }).name === 'FlyingCard')
+      expect(isValidElement(fly) && (fly.props as { to: Box }).to).toEqual(box(191, 425, 172, 118))
+    } finally {
+      if (!hadWindow) delete g.window
+    }
+  })
+})

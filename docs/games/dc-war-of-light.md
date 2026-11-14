@@ -78,7 +78,9 @@ An Attack that destroys a foe's Ongoing card or Location (or puts one on top of 
   0), a VP tab in YOUR CARDS with a caption, vector art for the card (`wlVp` in `art.ts`: gold medal, star, red ribbon),
   and the end screen shows "★ N VP bought" on each row and a VP cards tab in their cards. Lab scenarios `wl-vp` and
   `wl-vp-end` (`dcLabScenarios.ts`). A Black Lantern flip goes through ScreenFx (fades out), waits for shown cards, and
-  the news waits for it (`BnFlips` `wait`/`onUp`, `behind` on `TableShown`).
+  the news waits for it (`BnFlips` `wait`/`onUp`, `behind` on `TableShown`). Since #355 the news, NOT A SCRATCH!,
+  shown cards and the knock sheet cover the whole phone, and Dredge's log entries carry `source` so the news says
+  YOU DREDGED! rather than a hit by your own card.
 - **Black Lantern cards (#310):** three in each colour, eighteen in all (`WL_BACKS`, the sides; a front names its
   side in `blBack`). They start on their front. A front destroyed flips to its Black Lantern side, which goes into its
   owner's **discard pile** with its first **Evolve** counter (Evolve 1, #349). The Black Lantern side destroyed goes

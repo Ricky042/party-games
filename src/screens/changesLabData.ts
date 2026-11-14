@@ -37,7 +37,66 @@ export interface CommitChanges {
 
 export const COMMIT_CHANGES: CommitChanges[] = [
   {
-    decision: 354, date: '2026-11-14',
+    decision: 355, date: '2026-11-14',
+    subject: 'DC: NOT A SCRATCH! once per attack with a reason, the news names what happened, every overlay fills the phone, card motion fixes',
+    changes: [
+      {
+        title: 'NOT A SCRATCH! once, and says why',
+        was: 'It could show more than once for one attack and gave no real reason.',
+        what: 'Once per attack: IT WAS MEANT TO · the Attack’s text, then the reason (blocked by Defense, no cards in hand, empty deck, cost 0).',
+        tries: [
+          { label: 'Blocked by a Defense', lab: 'dc', entry: 'attack-block', look: 'BLOCK it: one NOT A SCRATCH!, with what Bane was meant to do and your Lasso as the reason.' },
+          { label: 'Nothing in your hand', lab: 'dc', entry: 'untouched', look: 'TAKE IT: NOT A SCRATCH!, the reason is no cards in your hand to discard.' },
+          { label: 'Nothing in your deck', lab: 'dc', entry: 'untouched-deck', look: 'TAKE IT: the reason is your deck had no card for it to take.' },
+        ],
+      },
+      {
+        title: 'An attack that hits names its effect',
+        was: 'Every hit was YOU WERE HIT!.',
+        what: 'The attack screen goes into a headline for the effect.',
+        tries: [
+          { label: 'Forced to discard', lab: 'dc', entry: 'hit-discard', look: 'INCOMING!, TAKE IT, pick a card: the news says FORCED TO DISCARD!.' },
+          { label: 'Top card discarded', lab: 'dc', entry: 'hit-topcard', look: 'INCOMING!, TAKE IT: TOP CARD DISCARDED! with the Punch.' },
+          { label: 'Several effects at once', lab: 'dc', entry: 'happened', look: 'A discard and a Weakness together stay YOU WERE HIT!.' },
+        ],
+      },
+      {
+        title: 'Your own effects say so',
+        was: 'Dredge said you were hit by your own card.',
+        what: 'YOU DREDGED!, YOU RESURRECTED!, BACK IN YOUR HAND!, MADNESS!, each in its own colour with its source.',
+        tries: [
+          { label: 'Dredge', lab: 'dc', entry: 'wl-dredge', look: 'End your turn and answer the Dredge: YOU DREDGED!, not a hit.' },
+          { label: 'Resurrect', lab: 'dc', entry: 'wl-crypt', look: 'White Light brings a card back: YOU RESURRECTED!.' },
+          { label: 'Back in your hand', lab: 'dc', entry: 'bn-unburied', look: 'Tap TAKE › on the discard pile: BACK IN YOUR HAND!.' },
+          { label: 'Madness', lab: 'dc', entry: 'wl-mill-madness', look: 'Solomon Grundy mills Madness cards: MADNESS!.' },
+        ],
+      },
+      {
+        title: 'Overlays cover the whole phone',
+        was: 'The player strip peeked above the news, NOT A SCRATCH!, shown cards and the knock sheet.',
+        what: 'All of them are full screen.',
+        tries: [
+          { label: 'A choice', lab: 'dc', entry: 'choice-destroy', look: 'The pick screen covers everything.' },
+          { label: 'The news sheet', lab: 'dc', entry: 'happened', look: 'No seats above the news.' },
+          { label: 'Cards shown', lab: 'dc', entry: 'sinestro-fa', look: 'The shown hands fill the phone.' },
+          { label: 'The knock sheet', lab: 'dc', entry: 'wl-knock', look: 'Fills the phone.' },
+        ],
+      },
+      {
+        title: 'Cards move cleanly',
+        was: 'The Crypt picker had a line cutting a Crypt as the yard scrolled; a drawn card flipped twice, especially in Play All; Surveil’s cards slid in twice.',
+        what: 'The ground strip shows only when the yard fits. A dealt card reads its place as it starts. Surveil measures against its own screen.',
+        tries: [
+          { label: 'Crypts that scroll', lab: 'dc', entry: 'bn-crypts-scroll', look: 'Scroll the yard: no line across a Crypt.' },
+          { label: 'Draw two', lab: 'dc', entry: 'draw', look: 'Each card flips once.' },
+          { label: 'Play All', lab: 'dc', entry: 'play-all', look: 'Tap PLAY ALL: the cards drawn on the way flip once.' },
+          { label: 'Surveil', lab: 'dc', entry: 'bn-surveil-screen', look: 'Run: the top cards slide in once.' },
+        ],
+      },
+    ],
+  },
+  {
+    decision: 354, hash: 'f9cee32', date: '2026-11-14',
     subject: 'DC: the attack screen stops flashing, tabs scroll, the destroy bar fits at 375, Tithe is shown',
     changes: [
       {

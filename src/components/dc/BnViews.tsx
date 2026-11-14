@@ -681,7 +681,9 @@ export function CryptPickerView(p: {
               </div>
             )
           })}
-          <div aria-hidden style={{ position: 'absolute', left: -12, right: -12, bottom: -6, height: 10, background: 'radial-gradient(rgba(246,238,219,.18) 1px, transparent 1.4px) 0 0/5px 5px, #1b140f', borderTop: '2px solid #000' }} />
+          {/* the ground under the stones; not in a yard that scrolls, where an absolute strip is drawn at the yard's
+              first screen height and scrolls with the stones, a line through the middle of a Crypt (the user, 2026-11-14) */}
+          {stacked ? null : <div aria-hidden style={{ position: 'absolute', left: -12, right: -12, bottom: -6, height: 10, background: 'radial-gradient(rgba(246,238,219,.18) 1px, transparent 1.4px) 0 0/5px 5px, #1b140f', borderTop: '2px solid #000' }} />}
         </div>
         <BottomBar>
           {chosen.length ? <PrimaryButton onPress={playNow}>{go}</PrimaryButton> : p.onSkip ? <SecondaryButton onPress={p.onSkip}>{p.waiting}</SecondaryButton> : <WaitingButton>{p.waiting}</WaitingButton>}

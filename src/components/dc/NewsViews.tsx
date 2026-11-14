@@ -3,7 +3,7 @@
 // Newsstand's parts at the user's request; the words come from view.ts.
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { HappenedItem, LogTurn, ResultTag, TurnRecapData } from './view'
-import { faceOf } from './view'
+import { faceOf, newsHead } from './view'
 import { CardArt } from './CardArt'
 import { CardFace } from './CardFace'
 import { CardView } from './Views'
@@ -182,36 +182,38 @@ export function NewsSheet({ items, heroOf, counts, onDone }: {
   items: HappenedItem[]; heroOf: (pid: string) => string | undefined; counts: { hand: number; deck: number; discard: number }; onDone: () => void
 }) {
   const [reading, setReading] = useState<string | null>(null)
-  const [top, setTop] = useState<number | null>(null)
   const [away, setAway] = useState(false)
-  useLayoutEffect(() => {
-    const el = document.querySelector('[data-dc="logButton"]')
-    setTop(el ? Math.round(el.getBoundingClientRect().bottom + 4) : -1)
-  }, [away])
   if (reading) return <div style={{ position: 'fixed', inset: 0, zIndex: 58 }}><CardView card={faceOf(reading, false)} where="WHAT HAPPENED TO YOU" power={0} onBack={() => setReading(null)} /></div>
   if (away) return <BackPill label="▶ WHAT HAPPENED TO YOU" onPress={() => setAway(false)} />
-  if (top === null) return null
   const tight = viewH() < 700, tall = viewH() >= 900
+  // no two lines for one log entry, whatever the list was built from
+  items = items.filter((x, i) => items.findIndex(y => y.n === x.n) === i)
+  const head = newsHead(items)
   const sources = [...new Set(items.map(x => x.source).filter(Boolean))]
   const first = items.find(x => x.srcCard)
   const one = items.length === 1 ? items[0] : null
   const weak = items.filter(x => x.tag?.[0] === '▼ WEAKNESS').length
+  // what the card meant to do, once for each source card: its words under the header
+  const meant = items.find(x => x.meant)?.meant
   const words = (list: string[]) => list.map((s, i) => <span key={s}>{i ? (i === list.length - 1 ? ' and ' : ', ') : ''}<b style={{ color: color.gold }}>{s}</b></span>)
+  const shoutSize = (tight ? 38 : tall ? 52 : 46) * (head.title.length > 17 ? 0.7 : head.title.length > 13 ? 0.82 : 1)
+  // the whole phone, over the seats and whatever takeover is under it (the user, 2026-11-14)
   return (
-    <div role="alertdialog" aria-label="What happened to you" style={{ position: 'fixed', left: 0, right: 0, top: Math.max(0, top), bottom: 0, zIndex: 58 }}>
-      <DcFrame style={{ height: '100%', paddingTop: top < 0 ? 'var(--pg-safe-top, env(safe-area-inset-top, 0px))' : 0, gap: tight ? 8 : 12 }}>
-        <div style={{ flex: 'none', display: 'flex', margin: top < 0 ? '8px 0 0' : '6px 0 -4px' }}><Pill onPress={() => setAway(true)}>← Look at the table</Pill></div>
+    <div role="alertdialog" aria-label="What happened to you" data-dc-news="" style={{ position: 'fixed', inset: 0, zIndex: 58 }}>
+      <DcFrame style={{ height: '100%', gap: tight ? 8 : 12 }}>
+        <div style={{ flex: 'none', display: 'flex', margin: '2px 0 0' }}><Pill onPress={() => setAway(true)}>← Look at the table</Pill></div>
         <div style={{ flex: 'none', position: 'relative', overflow: 'hidden', margin: '0 -12px', minHeight: tight ? 112 : tall ? 150 : 136, display: 'flex', alignItems: 'center', gap: 14, padding: '10px 14px', background: color.ink, color: color.card }}>
-          <RaysLayer a="#d02d27" b="#b8231e" />
+          <RaysLayer a={head.a} b={head.b} />
           {first?.srcCard ? <div style={{ position: 'relative', flex: 'none' }}><Thumb card={faceOf(first.srcCard)} w={tight ? 62 : tall ? 82 : 72} h={tight ? 88 : tall ? 116 : 102} style={{ transform: 'rotate(-5deg)', boxShadow: '4px 4px 0 #000' }} /></div> : null}
           <div style={{ position: 'relative', flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 6 }}>
-            <Shout size={tight ? 38 : tall ? 52 : 46}>YOU WERE HIT!</Shout>
+            <Shout size={shoutSize}>{head.title}</Shout>
             <div style={{ fontFamily: font.body, fontWeight: 700, fontSize: 14, lineHeight: 1.3, color: color.card }}>
-              {one ? <>{words([one.source || 'Their card'])}{one.turn ? ` · while it was ${one.turn}’s turn` : ''}</> : <>{words(sources)} · {items.length} things happened to your cards</>}
+              {one ? <>{words([one.source || 'Their card'])}{one.turn && !head.own ? ` · while it was ${one.turn}’s turn` : ''}</> : <>{words(sources)} · {items.length} things happened to your cards</>}
             </div>
+            {meant ? <div style={{ fontFamily: font.body, fontWeight: 600, fontSize: 12.5, lineHeight: 1.3, color: color.mutedOnInk }}>{head.own ? '' : 'Meant to: '}{meant.replace(/^./, c => c.toLowerCase())}</div> : null}
           </div>
         </div>
-        <SectionLabel note="Oldest first · also in the log">WHAT HAPPENED TO YOU · {items.length}</SectionLabel>
+        <SectionLabel note="Oldest first · also in the log">{head.own ? 'WHAT YOU DID' : 'WHAT HAPPENED TO YOU'} · {items.length}</SectionLabel>
         <div style={{ flex: '1 1 0', minHeight: 0, display: 'flex', flexDirection: 'column', gap: tight ? 6 : 8, overflowY: 'auto' }}>
           {items.map(x => (
             <NewsLine key={x.n} {...(x.card ? { card: faceOf(x.card) } : {})} {...(x.by && heroOf(x.by) ? { hero: heroOf(x.by)! } : {})} source={x.source || 'Their card'} text={x.line}
@@ -222,7 +224,7 @@ export function NewsSheet({ items, heroOf, counts, onDone }: {
             <div style={{ flex: 1, minHeight: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', position: 'relative' }}>
               <div style={{ position: 'relative', transform: 'rotate(-4deg)' }}>
                 <CardFace card={faceOf(one.card)} variant="mini" riseBand={false} nameSize={15} style={{ width: 108, height: 146, boxShadow: '3px 3px 0 #000' }} />
-                <Stamp>{one.tag[0].replace(/^[^A-Z]+/, '')}!</Stamp>
+                <Stamp ok={one.tag[1] === 'gain'}>{one.tag[0].replace(/^[^A-Z]+/, '')}!</Stamp>
               </div>
             </div>
           ) : null}
@@ -260,25 +262,25 @@ function SmallCover({ card, w = 146, h = 204, whole, style, children }: { card: 
  *  Defense that stopped it, big; then WHY, a line each. With no Defense, the Attack and one line (we don't know which
  *  card's cost decided it, so 2b's COST 0 card isn't drawn). */
 export function NotAScratch({ item, heroOf, me, onDone }: { item: HappenedItem; heroOf: (pid: string) => string | undefined; me: string; onDone: () => void }) {
-  // read at once, so ScreenFx finds the screen already drawn and can play its way in (it was drawn a beat late, and
-  // came in with no transition at all)
-  const [top] = useState<number>(() => {
-    const el = document.querySelector('[data-dc="logButton"]')
-    return el ? Math.round(el.getBoundingClientRect().bottom + 4) : -1
-  })
   if (!item.scratch) return null
   const tight = viewH() < 700
   const cw = tight ? 120 : 146, ch = tight ? 172 : 204
-  const { attack, defense } = item.scratch
+  const { attack, defense, meant, why } = item.scratch
   const attacker = item.by
+  // the whole phone, over the seats and whatever takeover is under it (the user, 2026-11-14)
   return (
-    <div role="alertdialog" aria-label="Not a scratch" style={{ position: 'fixed', left: 0, right: 0, top: Math.max(0, top), bottom: 0, zIndex: 58 }}>
-      <DcFrame style={{ height: '100%', paddingTop: top < 0 ? 'var(--pg-safe-top, env(safe-area-inset-top, 0px))' : 0, gap: tight ? 8 : 12 }}>
+    <div role="alertdialog" aria-label="Not a scratch" data-dc-news="" style={{ position: 'fixed', inset: 0, zIndex: 58 }}>
+      <DcFrame style={{ height: '100%', gap: tight ? 8 : 12 }}>
         <div style={{ flex: '1 1 0', minHeight: 0, position: 'relative', overflow: 'hidden', margin: '0 -12px', background: color.ink, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: tight ? 8 : 14, padding: 12 }}>
           <RaysLayer a="#2b2119" b="#3a2e24" />
           <div style={{ position: 'relative', textAlign: 'center' }}>
             <Shout size={tight ? 40 : 50} className="dc-anim dc-slam dc-ease-snap" style={{ color: '#9fd0f5', ...mo({ '--d': '260ms', '--t': '120ms', '--k': 1.8, '--ra': '-6deg', '--rb': '-1deg' }) }}>NOT A SCRATCH!</Shout>
             <div style={{ fontFamily: font.body, fontWeight: 700, fontSize: 14, color: color.card, marginTop: 4 }}><b style={{ color: color.gold }}>{item.source}</b> didn’t affect you</div>
+            {meant ? (
+              <div style={{ margin: '8px auto 0', maxWidth: 330, fontFamily: font.body, fontWeight: 600, fontSize: tight ? 12 : 13.5, lineHeight: 1.3, color: color.mutedOnInk }}>
+                <span style={{ fontFamily: font.display, fontWeight: 400, letterSpacing: '.05em', color: color.card }}>IT WAS MEANT TO · </span>{meant.replace(/^./, c => c.toLowerCase())}
+              </div>
+            ) : null}
           </div>
           <div style={{ position: 'relative', display: 'flex', gap: 14, alignItems: 'flex-end', marginTop: defense ? 12 : 0 }}>
             <SmallCover card={attack} w={cw} h={ch} style={{ transform: 'rotate(-6deg)' }}>
@@ -293,8 +295,8 @@ export function NotAScratch({ item, heroOf, me, onDone }: { item: HappenedItem; 
         </div>
         <SectionLabel note="Nothing in your cards changed">WHY</SectionLabel>
         <div style={{ flex: 'none', display: 'flex', flexDirection: 'column', gap: 8 }}>
-          {defense ? <NewsLine card={faceOf(defense)} {...(heroOf(me) ? { hero: heroOf(me)! } : {})} source={'Your ' + faceOf(defense).name} text="You discarded it to avoid the Attack." tag={['✓ NO EFFECT', 'ok']} /> : null}
-          {!tight || !defense ? <NewsLine card={faceOf(attack)} {...(attacker && heroOf(attacker) ? { hero: heroOf(attacker)! } : {})} source={item.source} text={defense ? 'It didn’t reach your cards.' : 'It changed nothing in your cards.'} tag={['✓ AVOIDED', 'ok']} /> : null}
+          {defense ? <NewsLine card={faceOf(defense)} {...(heroOf(me) ? { hero: heroOf(me)! } : {})} source={'Your ' + faceOf(defense).name} text={why ?? 'You discarded it to avoid the Attack.'} tag={['✓ NO EFFECT', 'ok']} /> : null}
+          {!tight || !defense ? <NewsLine card={faceOf(attack)} {...(attacker && heroOf(attacker) ? { hero: heroOf(attacker)! } : {})} source={item.source} text={defense ? 'It didn’t reach your cards.' : (why ?? 'It changed nothing in your cards.')} tag={['✓ AVOIDED', 'ok']} /> : null}
         </div>
         <BottomBar><PrimaryButton onPress={onDone}>OK</PrimaryButton></BottomBar>
       </DcFrame>
@@ -410,17 +412,9 @@ export function ShownScreen({ source, sourceBy, firstAppearance, cards, me, name
   /** your choice that comes next (the bar's words), if any */
   choice?: string; onDone: () => void
 }) {
-  const [top, setTop] = useState<number | null>(null)
   // (2026-11-08 it went by itself; since 2026-11-14 it waits for OK, as every screen does)
   // every screen waits for OK now (the user, 2026-11-14: two of them auto-dismissing blinked from one to the next)
-  useLayoutEffect(() => {
-    const el = document.querySelector('[data-dc="logButton"]')
-    // no LOG to measure (a screen over the strip): the strip's own height
-    setTop(el ? Math.round(el.getBoundingClientRect().bottom + 4) : -1)
-  }, [])
-  if (top === null) return null
-  // no strip to hang from (a takeover is up under it): the whole screen, below the safe area
-  const topAt = top < 0 ? 0 : top
+  // the whole phone, over the seats and whatever takeover is under it (the user, 2026-11-14)
   const tight = viewH() < 700
   const src = faceOf(source)
   const whose = (pid: string) => (pid === me ? 'your' : nameOf(pid) + '’s')
@@ -428,8 +422,8 @@ export function ShownScreen({ source, sourceBy, firstAppearance, cards, me, name
   const hands = cards.some(c => c.from === 'hand')
   const button = <BottomBar><PrimaryButton onPress={onDone}>{choice ? choice + ' →' : 'OK · CARRY ON'}</PrimaryButton></BottomBar>
   const frame = (body: React.ReactNode) => (
-    <div role="alertdialog" aria-label={hands ? 'Hands shown' : 'Top card'} data-dc-show="" style={{ position: 'fixed', left: 0, right: 0, top: topAt, bottom: 0, zIndex: 60 }}>
-      <DcFrame style={{ height: '100%', paddingTop: top < 0 ? 'var(--pg-safe-top, env(safe-area-inset-top, 0px))' : 0, gap: tight ? 8 : 10 }}>{body}{button}</DcFrame>
+    <div role="alertdialog" aria-label={hands ? 'Hands shown' : 'Top card'} data-dc-show="" style={{ position: 'fixed', inset: 0, zIndex: 60 }}>
+      <DcFrame style={{ height: '100%', gap: tight ? 8 : 10 }}>{body}{button}</DcFrame>
     </div>
   )
   if (hands) {

@@ -5,7 +5,7 @@ import React from 'react'
 import type { CardFaceData } from '../types'
 import type { DcMotionEntry } from './logKinds'
 import type { Box, Snapshot } from './anchors'
-import { A, centre, findEl, findPrefix, hold, kick, kickEl, release, stillCopy } from './anchors'
+import { A, centre, findEl, findPrefix, hold, kick, kickEl, measure, release, stillCopy } from './anchors'
 import { powerGate, sealGate } from './powerGate'
 import type { Step } from './sequencer'
 import { Beacon, Bolt, BonusTag, CardBack, Coins, Comet, Copy, Cracks, Shatter, DiscFlip, FloatTag, FlyingCard, Glint, GlyphFlight, HeldCard, LineBurst, Motes, PillBody, RaysBurst, RefillFlip, RewardRead, Ring, ScreenCopy, Sfx, Sigil, Stamp, TurnBackCard, Streak, TornCard, TravelTag, TurnBanner, Veil, WhiteFlash, ZipLine, boxAt } from './pieces'
@@ -62,10 +62,11 @@ class Beat {
   lock = 0
   constructor(public c: PlanCtx, public t0: number) {}
   at(t: number, run: () => void) { this.steps.push({ at: ms(this.t0 + t), run }); this.end = Math.max(this.end, t) }
-  /** A ghost on screen from t for `life` ms. */
-  ghost(t: number, life: number, node: React.ReactNode) {
+  /** A ghost on screen from t for `life` ms. Given a function, the ghost is drawn when it starts (from where things
+   *  are then, not where they were when the beat was planned). */
+  ghost(t: number, life: number, node: React.ReactNode | (() => React.ReactNode)) {
     let id = -1
-    this.at(t, () => { id = this.c.ghosts.add(node) })
+    this.at(t, () => { id = this.c.ghosts.add(typeof node === 'function' ? node() : node) })
     this.at(t + life, () => { if (id >= 0) this.c.ghosts.remove(id) })
   }
   kick(t: number, name: string, kf: string, d: number, ease: Parameters<typeof kick>[5] = 'out', vars: Record<string, string | number> = {}) {
@@ -767,12 +768,16 @@ export function dealIn(b: Beat, keys: string[], t0: number, dealt: Set<string>) 
     const t = t0 + STEP * i++
     const from = boxAt(centre(deck), 30, 44)
     // A card back flies from the deck to where the card will sit, turns away, and the card turns in: drawn.
+    // Where it sits is read as each piece starts: the hand can close up under a deal still playing (Play All plays
+    // the next card, or you do), and a back turning over in the card's old place while the card itself turned in
+    // at its new one was a card flipping twice (the user, 2026-11-14).
+    const at = () => measure(c.root, name) ?? to
     b.hide(name)
-    b.ghost(t, DEAL + 20, <FlyingCard from={from} to={to} dur={DEAL} lift={70} r0={24} />)
-    b.ghost(t + DEAL, FLIP + 20, <RefillFlip box={to} dur={FLIP} />)
+    b.ghost(t, DEAL + 20, () => <FlyingCard from={from} to={at()} dur={DEAL} lift={70} r0={24} />)
+    b.ghost(t + DEAL, FLIP + 20, () => <RefillFlip box={at()} dur={FLIP} />)
     b.at(t + DEAL + FLIP, () => { release(c.root, name); kick(c.root, name, 'flip-b', FLIP + 40, 0, 'out') })
     c.dealtAt?.set(key, b.t0 + t + DEAL + FLIP * 2)
-    b.ghost(t + DEAL + FLIP * 2 + 40, 460, <Glint box={to} />)
+    b.ghost(t + DEAL + FLIP * 2 + 40, 460, () => <Glint box={at()} />)
   }
   return i ? t0 + STEP * (i - 1) + DEAL + FLIP * 2 + 260 : 0
 }

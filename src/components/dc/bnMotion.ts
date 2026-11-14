@@ -41,33 +41,62 @@ export const arcFrom = (dx: number, dy: number, lift: number): Keyframe[] => [
 
 export interface FlipStyle { d: number; ease: string; lift: number; squash?: boolean }
 
+/** A card's box inside the FLIP root (left, top from the root's corner). */
+export interface FlipBox { left: number; top: number; width: number; height: number }
+
+/** Where `r` sits inside `host` (both as the screen draws them): what moves the whole screen (the screen turning in
+ *  over the last one) moves both, so it isn't a card moving. */
+export const boxIn = (r: FlipBox, host: { left: number; top: number }): FlipBox => ({ left: r.left - host.left, top: r.top - host.top, width: r.width, height: r.height })
+
+/** How far a card's centre has come from where it was (old minus new), or null if it hasn't moved. */
+export function flipDelta(was: FlipBox | undefined, now: FlipBox): { dx: number; dy: number } | null {
+  if (!was) return null
+  const dx = was.left + was.width / 2 - (now.left + now.width / 2), dy = was.top + was.height / 2 - (now.top + now.height / 2)
+  return Math.abs(dx) < 2 && Math.abs(dy) < 2 ? null : { dx, dy }
+}
+
+/** The root or something around it is mid-motion (a screen turning in): boxes read now are part way through that, not
+ *  where the cards stand. Loops (rays) don't count. */
+function shifting(root: HTMLElement): boolean {
+  for (let e: HTMLElement | null = root; e; e = e.parentElement) {
+    if (e.getAnimations().some(a => a.playState === 'running' && a.effect?.getComputedTiming().iterations !== Infinity)) return true
+  }
+  return false
+}
+
 /** FLIP for every [data-flip="key"] inside ref: after each render, a card whose key was somewhere else last time
  *  arcs from there. `how(key)` gives its motion (or null to jump). A key can move between two lists: the element is
- *  new, the key is the same. */
+ *  new, the key is the same. Places are read inside the root, and not while the screen itself is moving: Surveil
+ *  turning in over the table read its cards a screen-width to the side, and its next render (the deal ending) slid
+ *  them all in from there a second time (the user, 2026-11-14). */
 export function useFlip(ref: React.RefObject<HTMLElement | null>, how: (key: string, el: HTMLElement) => FlipStyle | null) {
-  const last = useRef(new Map<string, DOMRect>())
+  const last = useRef(new Map<string, FlipBox>())
   // a still copy of each card as it was drawn, for a card that shrinks on its way (below)
   const shots = useRef(new Map<string, HTMLElement>())
   useLayoutEffect(() => {
     const root = ref.current
     if (!root) return
     const els = [...root.querySelectorAll<HTMLElement>('[data-flip]')]
-    const now = new Map<string, DOMRect>()
+    const now = new Map<string, FlipBox>()
     const nowShots = new Map<string, HTMLElement>()
+    const host = root.getBoundingClientRect()
+    const moving = shifting(root)
     for (const el of els) {
       const key = el.dataset.flip!
       // where it stands when still: a move still playing is ended first
       el.getAnimations().forEach(a => { if (a instanceof CSSAnimation) return; a.finish() })
-      const r = el.getBoundingClientRect()
       const pr = last.current.get(key)
+      // mid screen-turn: keep the place it had (or this one, for a card that's new), and move nothing
+      if (moving) { now.set(key, pr ?? boxIn(el.getBoundingClientRect(), host)); const s = shots.current.get(key); if (s) nowShots.set(key, s); continue }
+      const r = boxIn(el.getBoundingClientRect(), host)
       const shot = shots.current.get(key)
       now.set(key, r)
       nowShots.set(key, el.cloneNode(true) as HTMLElement)
-      if (!pr) continue
       // centre to centre, and from its old size: a card moving between a big row and a small pile starts as the card
       // it was (not a small card at the big one's corner) and grows or shrinks on the way
-      const dx = pr.left + pr.width / 2 - (r.left + r.width / 2), dy = pr.top + pr.height / 2 - (r.top + r.height / 2)
-      if (Math.abs(dx) < 2 && Math.abs(dy) < 2) continue
+      const d = flipDelta(pr, r)
+      if (!pr || !d) continue
+      const { dx, dy } = d
       const s = how(key, el)
       if (!s) continue
       if (reducedAt(el)) { play(el, [], { d: 150, fade: 'in' }); continue }
@@ -96,9 +125,9 @@ export function useFlip(ref: React.RefObject<HTMLElement | null>, how: (key: str
 }
 
 /** Fly a still copy of a card from its old box (from) to the new one (to), shrinking, then take it away. */
-function shrinkInto(root: HTMLElement, shot: HTMLElement, from: DOMRect, to: DOMRect, s: FlipStyle, k: number) {
-  const host = root.getBoundingClientRect()
-  Object.assign(shot.style, { position: 'absolute', left: from.left - host.left + root.scrollLeft + 'px', top: from.top - host.top + root.scrollTop + 'px',
+function shrinkInto(root: HTMLElement, shot: HTMLElement, from: FlipBox, to: FlipBox, s: FlipStyle, k: number) {
+  // (both boxes are already inside the root)
+  Object.assign(shot.style, { position: 'absolute', left: from.left + root.scrollLeft + 'px', top: from.top + root.scrollTop + 'px',
     width: from.width + 'px', height: from.height + 'px', margin: '0', zIndex: '80', pointerEvents: 'none', transformOrigin: 'center' })
   shot.removeAttribute('data-flip')
   // the card alone: not the order arrows under it

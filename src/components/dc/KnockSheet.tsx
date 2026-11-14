@@ -7,8 +7,7 @@ import type { CardFaceData } from './types'
 import { CardFace } from './CardFace'
 import { BottomBar, PrimaryButton, WaitingButton } from './BottomBar'
 import { CommanderMark } from './wlMarks'
-import { color, font, radius } from './tokens'
-import { viewH } from '../../design/simulate'
+import { color, font } from './tokens'
 import { KO_TAX } from '../../utils/dcLogic'
 
 export interface KnockFoe {
@@ -41,12 +40,12 @@ export function KnockSheet({ title, rule, foes, onTop, onPick, onRead }: {
       </div>
     )
   }
-  const top = viewH() < 700 ? 90 : 150
+  const top = 0
   return (
     <div style={{ position: 'fixed', inset: 0, zIndex: 47 }}>
       <div style={{ position: 'absolute', inset: 0, background: 'rgba(43,33,25,.6)' }} />
       <div className="dc-anim dc-rise dc-ease-out" style={{ position: 'absolute', left: 0, right: 0, bottom: 0, top, display: 'flex', flexDirection: 'column', background: color.card, color: color.ink,
-        borderTop: '2.5px solid ' + color.ink, borderRadius: radius.sheet + 'px ' + radius.sheet + 'px 0 0', padding: '14px 12px 0' }}>
+        padding: 'calc(var(--pg-safe-top, env(safe-area-inset-top, 0px)) + 14px) 12px 0' }}>
         <div style={{ flex: 'none', fontFamily: font.display, fontSize: 26, letterSpacing: '.03em', lineHeight: 1 }}>{title.toUpperCase()} · ATTACK</div>
         <div style={{ flex: 'none', fontFamily: font.body, fontWeight: 600, fontSize: 12.5, marginTop: 4, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{rule}</div>
         <div role="tablist" style={{ flex: 'none', display: 'flex', gap: 6, marginTop: 10 }}>

@@ -32,6 +32,7 @@ for Blackest Night games, with its own REVISED mark (#270, below); The Flash and
   for the card to discard, then the card is played from the pile and destroyed when its effect is done (`_bn/destroy`;
   Restless Spirit's goes to the bottom, `_bn/bottom`). Grave Chill and White Lantern Ring hand their defenders here from
   base.ts's defences (`_bn/defend`). The turn's memory (`turn.mem`): `pile`, `mera` (Star Sapphire), `deadman` (The Black Racer), `pit`, `coast`, `seen` (a Surveil looked at the deck: no undo back past it).
+- **Screens (#355):** the Crypt picker draws its ground strip only when the yard doesn't scroll (scenario `bn-crypts-scroll`); Surveil's cards slide in once (positions measured relative to its screen); overlays are full screen.
 - **Tests:** `src/utils/dc/bn.test.ts` (the counts, the deal, the Crypt and its save, the backs, Rise, Surveil,
   Threshold, the discard cards, the heroes, Crypt plays, a Defense, 60 random games checking no card is lost or
   copied). **Motion lab** (`/#/dc-lab?s=<id>`, `&shot` hides the panel): 40 the draft, 41 Rise and the owner's

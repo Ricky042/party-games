@@ -523,7 +523,7 @@ export function bnStep(st: DcState, cont: DcCont, answers?: Record<string, DcAns
       const c = picked(cont, answers, by)[0]
       if (!c || !inst || !p?.discard.includes(inst)) return true
       discardCard(st, by, c)
-      if (remove(p.discard, inst)) { p.hand.push(inst); log(st, 'take', by, inst) }
+      if (remove(p.discard, inst)) { p.hand.push(inst); log(st, 'take', by, inst, undefined, { source: inst }) }
       surveil(st, by, 2, inst)
       return true
     }

@@ -1019,6 +1019,35 @@ export const SCENARIOS: LabScenario[] = [
     ],
   },
   {
+    id: 'hit-discard', title: '24c · An attack that hits: forced to discard', me: 'p0',
+    note: 'Sam plays Bane and you hold three cards: INCOMING!, TAKE IT, pick the card to discard. Then the news: FORCED TO DISCARD! in red with the card you gave up. No NOT A SCRATCH!, because it did hit.',
+    build: () => { const s = table('p1'); P(s, 'p1').hand = ['bane#51']; P(s, 'p0').hand = ['punch#50', 'kick#50', 'superStrength#50']; return s },
+    steps: [play('p1', 'bane#51', 500)],
+  },
+  {
+    id: 'hit-topcard', title: '24d · An attack that hits: top card discarded', me: 'p0',
+    note: 'Sam plays Poison Ivy and your top card is a Punch (cost 0, so no Weakness): INCOMING!, TAKE IT, then the news says TOP CARD DISCARDED! with the Punch. (Scenario 24 has the costlier top card that also gives a Weakness: YOU WERE HIT!, several effects at once.)',
+    build: () => { const s = table('p1'); P(s, 'p1').hand = ['poisonIvy#51']; P(s, 'p0').hand = ['kick#50', 'vulnerability#50']; P(s, 'p0').deck = ['punch#61', ...P(s, 'p0').deck]; return s },
+    steps: [play('p1', 'poisonIvy#51', 500)],
+  },
+  {
+    id: 'untouched-deck', title: '24e · It didn’t affect you: no card in your deck', me: 'p0',
+    note: 'Sam plays Poison Ivy and your deck and discard pile are empty: after TAKE IT, NOT A SCRATCH! once, with IT WAS MEANT TO · the Attack’s own text and the reason: your deck had no card for it to take. Scenario 24b is the empty hand, 9 the Defense.',
+    build: () => { const s = table('p1'); P(s, 'p1').hand = ['poisonIvy#51']; P(s, 'p0').hand = ['punch#50', 'kick#50']; P(s, 'p0').deck = []; P(s, 'p0').discard = []; return s },
+    steps: [play('p1', 'poisonIvy#51', 500)],
+  },
+  {
+    id: 'bn-crypts-scroll', title: '65b · Nekron: five long Crypts, the yard scrolls', me: 'p0',
+    note: 'Five seats with 14 cards in each Crypt, so the yard scrolls down. No line cuts across a Crypt as it moves (the ground strip only shows when the yard fits). Scroll up and down and look at the Crypts’ lower edges. Scenario 65 is where it all fits and the ground shows.',
+    build: () => {
+      const s = fiveSeats(cryptTable('bnNekron#50'))
+      const ids = ['bnGentlemanGhost', 'bnBlFirestorm', 'bnJade', 'bnBlackMask', 'bnSuperboy', 'bnVandalSavage', 'bnLifeDrain']
+      s.seatOrder.forEach((id, i) => { P(s, id).crypt = Array.from({ length: 14 }, (_, k) => ids[k % ids.length] + '#' + (60 + i * 20 + k)) })
+      return s
+    },
+    steps: [play('p0', 'bnNekron#50', 300)],
+  },
+  {
     id: 'wl-vp', title: 'zz · WoL VP badges', me: 'p0',
     note: 'Check: VP badges on the strip, Victory Points tab.',
     build: () => { const s = wlTable(); P(s, 'p0').wlVp = ['wlVp#10', 'wlVp#11', 'wlVp#12']; P(s, 'p1').wlVp = ['wlVp#13']; P(s, 'p0').crypt = ['wlJasonTodd#60', 'wlBleez#60']; P(s, 'p1').crypt = ['wlQward#61']; s.kicks = s.kicks.filter(c => !['wlVp#10','wlVp#11','wlVp#12','wlVp#13'].includes(c)); return s },

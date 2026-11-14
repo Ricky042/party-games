@@ -223,8 +223,9 @@ export function takeFromPlayer(p: DcPlayer, inst: string): 'hand' | 'discard' | 
   return remove(p.hand, inst) ? 'hand' : remove(p.discard, inst) ? 'discard' : remove(p.deck, inst) ? 'deck' : null
 }
 
-export function destroy(st: DcState, pid: string, inst: string, from?: DcLogEntry['from'], slot?: number) {
-  log(st, 'destroy', pid, inst, undefined, { from, slot })
+export function destroy(st: DcState, pid: string, inst: string, from?: DcLogEntry['from'], slot?: number, source?: string) {
+  // `source`: the card of pid's own that made it happen (Dredge), so the news names it and not the last card played
+  log(st, 'destroy', pid, inst, undefined, { from, slot, source })
   if (!rulesOf(st).buried?.(st, pid, inst, from)) st.destroyed.push(inst)
   rulesOf(st).destroyedBy?.(st, pid, inst, from)
 }
