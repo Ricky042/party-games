@@ -6,7 +6,7 @@ import type { TendSheet } from '../../types/tend'
 
 export const slotCount = (a: TendCostArea) => a.lines.reduce((n, l) => n + l.slots.length, 0)
 
-function lineStart(a: TendCostArea, line: number) {
+export function lineStart(a: TendCostArea, line: number) {
   let s = 0
   for (let i = 0; i < line; i++) s += a.lines[i].slots.length
   return s
@@ -52,7 +52,8 @@ function slotFor(sheet: TendSheet, a: TendCostArea, line: number, good: string):
   return -1
 }
 
-function blocked(sheet: TendSheet, a: TendCostArea, line: number): boolean {
+/** A line that takes no more boxes: crossed out, or the other line of a choose-one area is started. */
+export function blocked(sheet: TendSheet, a: TendCostArea, line: number): boolean {
   if (lineDone(sheet, a, line)) return true
   if (a.exclusive) return a.lines.some((_l, i) => i !== line && lineFilled(sheet, a, i) > 0)
   return false

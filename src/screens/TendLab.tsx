@@ -4,7 +4,7 @@
 // preview at /#/devices for 375, 390 and 430 wide. `/#/tend-lab?farm` opens the farm sheet first; `/#/tend-lab?scene`
 // opens the Valley Road panorama (decision 377) with its stops, a round slider and the sky. `/#/tend-lab?valley` plays the
 // farm sheet on the Valley Road stage, with deep links for checks: &stop=woods|farm|pond|mines|shop|depot,
-// &task=tend|chop|mine|fish (a running task), &sheet=tasks|menu, &fresh (a fresh sheet and an empty hand).
+// &task=tend|chop|mine|fish (a running task), &sheet=tasks|menu|neighbors|picker, &fresh (a fresh sheet and an empty hand).
 // `/#/tend-lab?icons` is the icon contact sheet (every drawing at 24, 32 and 44 px).
 import { useState } from 'react'
 import { TendLobby } from '../components/tend/Lobby'
@@ -103,7 +103,7 @@ export default function TendLab() {
         <TendPlay round={round} nb={nb} neighbors={{ hand: labHand, onGift: (side) => { const i = side === 'left' ? 0 : 1; if (!labHand[i]) return null; setLabHand(labHand.map((x, j) => (j === i ? '' : x))); setLabTray((t) => [...t, 'red-card']); return ['red-card'] } }} season={round <= 5 ? 1 : round <= 9 ? 2 : 3} sheet={sheet} tray={labTray} work={labWork} cards={labCards} free={labFree} onPlay={(c) => { if (c.sheet) setSheet(c.sheet); if (c.tray) setLabTray(c.tray); if (c.work !== undefined) setLabWork(c.work); if (c.cards) setLabCards(c.cards); if (c.free) setLabFree(c.free) }} done={done} amHost allDone={done} doneCount={done ? 1 : 0} seatCount={1}
           faceUp={table.faceUp} picks={picks} onPick={(ids) => { setPicks(ids); setLabCards('0000') }}
           onFinish={() => setDone(true)} onNext={() => { setRound(Math.min(12, round + 1)); setDone(false); setPicks([]); setLabCards('0000'); setLabWork(null); setLabFree([]); setLabTray([]); setTable(dealTable(Math.min(12, round + 1))) }} onExit={() => setOpen(!open)} exitLabel="Lab"
-          look={look} valleyStart={{ stop: STOP_IDS.includes(hashOpt('stop') ?? '') ? hashOpt('stop') as StopId : undefined, sheet: hashOpt('sheet') === 'tasks' ? 'tasks' : hashOpt('sheet') === 'menu' ? 'menu' : undefined }} />
+          look={look} valleyStart={{ stop: STOP_IDS.includes(hashOpt('stop') ?? '') ? hashOpt('stop') as StopId : undefined, sheet: (['tasks', 'menu', 'neighbors', 'picker'] as const).find((k) => k === hashOpt('sheet')) }} />
         {open && strip(62, <>
           <button style={chip(false)} onClick={() => { setSheet(buildLabSheet()); setDone(false); setOpen(false) }}>Mid-game</button>
           <button style={chip(false)} onClick={() => { setSheet(newSheet()); setDone(false); setOpen(false) }}>Fresh</button>

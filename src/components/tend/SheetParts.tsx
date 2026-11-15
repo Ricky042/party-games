@@ -7,7 +7,7 @@ import {
 } from '../../data/tend/sheets'
 import type { TendCostArea, TendDieKind, TendLineReward } from '../../types/tendData'
 import type { TendSheet, TendWork } from '../../types/tend'
-import type { TendGain, TendTask } from '../../types/tendData'
+import type { TendGain, TendTask, TendTaskCard } from '../../types/tendData'
 import { canClaimBottom, claimBottom, claimTop, gainNeedsChoice, skipTop, startTask, topDone, bottomDone } from '../../utils/tend/tendTask'
 import { areaMarks, lineFilled } from '../../utils/tend/tendAreas'
 import { onBoard, squareAt } from '../../utils/tend/tendFarm'
@@ -40,7 +40,7 @@ export const TASK_NAME: Record<TendTask, string> = { tend: 'Tend', fish: 'Fish',
 const TASK_LIST: TendTask[] = ['tend', 'fish', 'mine', 'chop']
 
 /** A gain in words, for a button. */
-function gainLabel(g: TendGain): string {
+export function gainLabel(g: TendGain): string {
   const bits: string[] = []
   if (g.items) bits.push(g.items.map(goodName).join(' + '))
   if (g.anyOf?.length === 1) bits.push(g.anyOf[0].map(goodName).join(' + '))
@@ -271,19 +271,39 @@ export function LedgerList({ play, sheet, disabled, orders = true }: { play: Pla
 /** Where a good's choice leads: the farm (till, fence), the cargo manifest, or the Geode card. */
 export type GoodGo = 'field' | 'cargo' | 'geode'
 
-export function GoodMenu({ play, disabled, go, style }: { play: PlayApi; disabled?: boolean; go: (to: GoodGo) => void; style?: CSSProperties }) {
+/**
+ * What can be done with the good whose menu is open, for either look to draw: till (only a coin tills; `n` 0 means it
+ * can't), fence, open a geode, sell, place in cargo (`n` boxes), drop. Each option's `run` does it.
+ */
+export interface GoodOption { key: 'till' | 'fence' | 'geode' | 'sell' | 'cargo' | 'drop'; n: number; off: boolean; run: () => void }
+
+export function goodOptions(play: PlayApi, disabled: boolean | undefined, go: (to: GoodGo) => void): GoodOption[] {
   const { menuGood, menu, groundRow, empties, setMode, setPicked, closeMenu, setNote, dropAt, setPlace } = play
+  if (!menuGood || menu === null) return []
+  const out: GoodOption[] = []
+  const item = TEND_ITEM_BY_ID[menuGood]
+  if (groundRow) {
+    out.push({ key: 'till', n: groundRow.tills ?? 0, off: !!disabled || empties === 0 || !groundRow.tills, run: () => { go('field'); setMode({ k: 'ground', good: menuGood, kind: 'till', budget: groundRow.tills! }); setPicked([]); closeMenu() } })
+    out.push({ key: 'fence', n: groundRow.fences, off: !!disabled || empties === 0, run: () => { go('field'); setMode({ k: 'ground', good: menuGood, kind: 'fence', budget: groundRow.fences }); setPicked([]); closeMenu() } })
+  }
+  if (menuGood === 'geode') out.push({ key: 'geode', n: 0, off: !!disabled, run: () => { go('geode'); setNote(null); closeMenu() } })
+  if (menuGood !== 'coin' && sellValue(menuGood) > 0) out.push({ key: 'sell', n: sellValue(menuGood), off: !!disabled, run: () => dropAt(menu, Array<string>(sellValue(menuGood)).fill('coin')) })
+  if (item?.shape && item.family !== 'wood') out.push({ key: 'cargo', n: item.shape.flat().filter(Boolean).length, off: !!disabled, run: () => { setPlace({ itemId: menuGood, from: menu }); go('cargo'); closeMenu() } })
+  out.push({ key: 'drop', n: 0, off: !!disabled, run: () => dropAt(menu) })
+  return out
+}
+
+export function GoodMenu({ play, disabled, go, style }: { play: PlayApi; disabled?: boolean; go: (to: GoodGo) => void; style?: CSSProperties }) {
+  const { menuGood, menu, groundRow, closeMenu } = play
   if (!menuGood || menu === null) return null
+  const opts = goodOptions(play, disabled, go)
+  const text = (o: GoodOption) => (o.key === 'till' ? `Till ${o.n}` : o.key === 'fence' ? `Fence up to ${o.n}` : o.key === 'geode' ? 'Open geode' : o.key === 'sell' ? `Sell for ${o.n}¢` : o.key === 'cargo' ? 'Place in cargo' : 'Drop')
   return (
     <div style={{ position: 'absolute', left: 10, right: 10, bottom: 10, zIndex: 3, boxShadow: '0 -6px 24px rgba(0,0,0,.45)', background: TEND.paper, color: TEND.ink, borderRadius: 12, padding: 10, border: `1.5px solid ${TEND.paperRule}`, display: 'flex', flexDirection: 'column', gap: 6, ...style }}>
       <div style={{ fontFamily: TEND_FONT.display, fontWeight: 700, fontSize: 16 }}>{goodName(menuGood)}</div>
       <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-        {groundRow?.tills ? <Btn disabled={disabled || empties === 0} onClick={() => { go('field'); setMode({ k: 'ground', good: menuGood, kind: 'till', budget: groundRow.tills! }); setPicked([]); closeMenu() }}>Till {groundRow.tills}</Btn> : null}
-        {groundRow ? <Btn disabled={disabled || empties === 0} onClick={() => { go('field'); setMode({ k: 'ground', good: menuGood, kind: 'fence', budget: groundRow.fences }); setPicked([]); closeMenu() }}>Fence up to {groundRow.fences}</Btn> : null}
-        {menuGood === 'geode' ? <Btn disabled={disabled} onClick={() => { go('geode'); setNote(null); closeMenu() }}>Open geode</Btn> : null}
-        {menuGood !== 'coin' && sellValue(menuGood) > 0 ? <Btn disabled={disabled} onClick={() => dropAt(menu, Array<string>(sellValue(menuGood)).fill('coin'))}>Sell for {sellValue(menuGood)}¢</Btn> : null}
-        {TEND_ITEM_BY_ID[menuGood]?.shape && TEND_ITEM_BY_ID[menuGood].family !== 'wood' ? <Btn disabled={disabled} onClick={() => { setPlace({ itemId: menuGood, from: menu }); go('cargo'); closeMenu() }}>Place in cargo</Btn> : null}
-        <Btn disabled={disabled} onClick={() => dropAt(menu)}>Drop</Btn>
+        {/* the ledger look shows Till only for a good that tills */}
+        {opts.filter((o) => o.key !== 'till' || o.n > 0).map((o) => <Btn key={o.key} disabled={o.off} onClick={o.run}>{text(o)}</Btn>)}
         <Btn onClick={closeMenu}>Close</Btn>
       </div>
       {!groundRow && menuGood !== 'coin' && menuGood !== 'geode' && <div style={{ fontSize: 12, color: TEND.inkSoft, fontWeight: 600 }}>Tap a matching box in the Ledger to cross it out.</div>}
@@ -293,10 +313,60 @@ export function GoodMenu({ play, disabled, go, style }: { play: PlayApi; disable
 
 // ================================================================= the panels
 
+/** One thing a task card lets you do now, for either look to draw: do a task, take a gain, skip the top, claim the bottom. */
+export interface TaskAct { key: string; kind: 'do' | 'take' | 'skip' | 'claim'; task?: TendTask; n?: number; text: string; choice: boolean; off: boolean; run: () => void }
+
+/** The top half's acts (none once it's done). */
+export function topActs(play: PlayApi, sheet: TendSheet, card: TendTaskCard, i: number, work: TendWork | null, disabled?: boolean): TaskAct[] {
+  const { doStart, doClaim, cur } = play
+  const out: TaskAct[] = []
+  card.top.forEach((t, ti) => {
+    if (typeof t === 'string') {
+      const n = actionsFor(sheet, t, false)
+      out.push({ key: `${ti}`, kind: 'do', task: t, n, text: `Do ${TASK_NAME[t]} ×${n}`, choice: false, off: !!disabled || !!work, run: () => doStart(claimTop(cur, card, i, ti), `${TASK_NAME[t]} started.`) })
+    } else if (gainNeedsChoice(t.gain)) {
+      choicesOf(t.gain).forEach((lab, ci) => out.push({ key: `${ti}-${ci}`, kind: 'take', text: `Take ${lab}`, choice: true, off: !!disabled, run: () => doClaim(claimTop(cur, card, i, ti, ci), 'Taken.') }))
+    } else {
+      out.push({ key: `${ti}`, kind: 'take', text: `Take ${gainLabel(t.gain)}`, choice: false, off: !!disabled, run: () => doClaim(claimTop(cur, card, i, ti), 'Taken.') })
+    }
+  })
+  if (card.condition) out.push({ key: 'skip', kind: 'skip', text: 'Skip the top', choice: false, off: !!disabled, run: () => doClaim(skipTop(cur, i), 'Top half skipped.') })
+  return out
+}
+
+/** The bottom half's claim (one per choice), whether it can be claimed now. */
+export function bottomActs(play: PlayApi, card: TendTaskCard, i: number, disabled?: boolean): TaskAct[] {
+  const { doClaim, cur } = play
+  if (!card.condition || !card.bottom) return []
+  const ok = canClaimBottom(cur, card, i)
+  if (gainNeedsChoice(card.bottom)) {
+    return choicesOf(card.bottom).map((lab, ci) => ({ key: `${ci}`, kind: 'claim' as const, text: `Claim ${lab}`, choice: true, off: !!disabled || !ok, run: () => doClaim(claimBottom(cur, card, i, ci), 'Reward claimed.') }))
+  }
+  return [{ key: '0', kind: 'claim', text: `Claim ${gainLabel(card.bottom)}`, choice: false, off: !!disabled || !ok, run: () => doClaim(claimBottom(cur, card, i), 'Reward claimed.') }]
+}
+
+/** Why the bottom half can't be claimed yet (null when it can, or is done). */
+export function bottomWhy(play: PlayApi, card: TendTaskCard, i: number, cards: string, work: TendWork | null): string | null {
+  if (!card.condition || !card.bottom || bottomDone(cards, i) || canClaimBottom(play.cur, card, i)) return null
+  return !topDone(cards, i) ? 'Do or skip the top half first.' : work ? 'Finish your task first.' : 'The condition isn’t met yet.'
+}
+
+/** The free tasks waiting, one act per task you could start ('any' gives four). */
+export function freeActs(play: PlayApi, sheet: TendSheet, free: string[], work: TendWork | null, disabled?: boolean): Array<TaskAct & { any: boolean }> {
+  const { doStart, cur } = play
+  return free.flatMap((f, i) => (f === 'any' ? TASK_LIST : [f as TendTask]).map((t) => {
+    const n = actionsFor(sheet, t, false)
+    return {
+      key: `${i}-${t}`, kind: 'do' as const, task: t, n, any: f === 'any', choice: false, text: `${f === 'any' ? 'Any: ' : 'Free '}${TASK_NAME[t]} ×${n}`, off: !!disabled || !!work,
+      run: () => doStart(startTask({ ...cur, free: free.map((x, k) => (k === i ? t : x)) }, t, 'free'), `Free ${TASK_NAME[t]} task started.`),
+    }
+  }))
+}
+
 export function TasksPanel({ play, sheet, work, cards, free, picks, disabled }: {
   play: PlayApi; sheet: TendSheet; work: TendWork | null; cards: string; free: string[]; picks: string[]; disabled?: boolean
 }) {
-  const { edit, setEdit, setShowTasks, doStart, doClaim, cur } = play
+  const { edit, setEdit, setShowTasks } = play
   return (
     <div style={cover}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
@@ -310,11 +380,7 @@ export function TasksPanel({ play, sheet, work, cards, free, picks, disabled }: 
           <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
             <div style={{ ...label, color: TEND.paperTextSoft }}>Free tasks waiting</div>
             <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-              {free.map((f, i) => (f === 'any' ? TASK_LIST : [f as TendTask]).map((t) => (
-                <Btn key={`${i}-${t}`} disabled={disabled || !!work} onClick={() => doStart(startTask({ ...cur, free: free.map((x, k) => (k === i ? t : x)) }, t, 'free'), `Free ${TASK_NAME[t]} task started.`)}>
-                  {f === 'any' ? 'Any: ' : 'Free '}{TASK_NAME[t]} ×{actionsFor(sheet, t, false)}
-                </Btn>
-              )))}
+              {freeActs(play, sheet, free, work, disabled).map((a) => <Btn key={a.key} disabled={a.off} onClick={a.run}>{a.text}</Btn>)}
             </div>
           </div>
         )}
@@ -327,25 +393,18 @@ export function TasksPanel({ play, sheet, work, cards, free, picks, disabled }: 
               <TaskCard card={card} sheet={sheet} />
               {!topClaimed ? (
                 <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-                  {card.top.map((t, ti) => typeof t === 'string'
-                    ? <Btn key={ti} disabled={disabled || !!work} onClick={() => doStart(claimTop(cur, card, i, ti), `${TASK_NAME[t]} started.`)}>Do {TASK_NAME[t]} ×{actionsFor(sheet, t, false)}</Btn>
-                    : gainNeedsChoice(t.gain)
-                      ? choicesOf(t.gain).map((lab, ci) => <Btn key={`${ti}-${ci}`} disabled={disabled} onClick={() => doClaim(claimTop(cur, card, i, ti, ci), 'Taken.')}>Take {lab}</Btn>)
-                      : <Btn key={ti} disabled={disabled} onClick={() => doClaim(claimTop(cur, card, i, ti), 'Taken.')}>Take {gainLabel(t.gain)}</Btn>)}
-                  {card.condition && <Btn disabled={disabled} onClick={() => doClaim(skipTop(cur, i), 'Top half skipped.')}>Skip the top</Btn>}
+                  {topActs(play, sheet, card, i, work, disabled).map((a) => <Btn key={a.key} disabled={a.off} onClick={a.run}>{a.text}</Btn>)}
                 </div>
               ) : <div style={{ fontSize: 12, fontWeight: 700, color: TEND.mint }}>✓ Top half done</div>}
               {card.condition && card.bottom && (bottomDone(cards, i)
                 ? <div style={{ fontSize: 12, fontWeight: 700, color: TEND.mint }}>✓ Reward claimed</div>
-                : canClaimBottom(cur, card, i)
+                : !bottomWhy(play, card, i, cards, work)
                   ? (
                     <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-                      {gainNeedsChoice(card.bottom)
-                        ? choicesOf(card.bottom).map((lab, ci) => <Btn key={ci} disabled={disabled} on onClick={() => doClaim(claimBottom(cur, card, i, ci), 'Reward claimed.')}>Claim {lab}</Btn>)
-                        : <Btn disabled={disabled} on onClick={() => doClaim(claimBottom(cur, card, i), 'Reward claimed.')}>Claim {gainLabel(card.bottom)}</Btn>}
+                      {bottomActs(play, card, i, disabled).map((a) => <Btn key={a.key} disabled={a.off} on onClick={a.run}>{a.text}</Btn>)}
                     </div>
                   )
-                  : <div style={{ fontSize: 12, fontWeight: 600, color: TEND.paperTextSoft }}>{!topClaimed ? 'Do or skip the top half first.' : work ? 'Finish your task first.' : 'The condition isn’t met yet.'}</div>)}
+                  : <div style={{ fontSize: 12, fontWeight: 600, color: TEND.paperTextSoft }}>{bottomWhy(play, card, i, cards, work)}</div>)}
             </div>
           )
         })}

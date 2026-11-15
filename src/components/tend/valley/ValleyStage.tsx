@@ -12,8 +12,11 @@ import { CargoView } from '../CargoView'
 import { Dig } from '../Dig'
 import { Fish } from '../Fish'
 import { goodName } from '../Goods'
-import { Btn, GoodMenu, LedgerList, NeighborsPanel, OrdersList, PickerPanel, TASK_NAME, TasksPanel } from '../SheetParts'
+import { Btn, OrdersList, TASK_NAME } from '../SheetParts'
 import { HomesteadBoard } from './boards/HomesteadBoard'
+import { CommissaryBoard, SHOP_BG } from './boards/CommissaryBoard'
+import { TendSheet } from './sheets/TendSheet'
+import { EditToggle, GoodBody, NeighborsBody, PickerBody, TASK_COLOR, TASK_ICON, TasksBody } from './sheets/Sheets'
 import { GoodIcon } from './icons/GoodIcon'
 import { TEND, TEND_FONT, SAFE_BOTTOM, SAFE_TOP } from '../theme'
 import { TEND_ITEM_BY_ID } from '../../../data/tend/items'
@@ -28,13 +31,10 @@ import { EASE, MS, reduced } from './motion'
 import { FAMILY, SKY, TINT, VR, type Family } from './palette'
 
 /** The lab's deep links: open at a stop, or with a sheet up. */
-export interface ValleyStart { stop?: StopId; sheet?: 'tasks' | 'menu' }
+export interface ValleyStart { stop?: StopId; sheet?: 'tasks' | 'menu' | 'neighbors' | 'picker' }
 
 const UI = TEND_FONT.ui
 const RED = FAMILY.social
-const TASK_COLOR: Record<TendTask, { bg: string; fg: string }> = {
-  tend: { bg: FAMILY.farm, fg: VR.ink }, chop: { bg: FAMILY.wood, fg: VR.cream }, mine: { bg: FAMILY.mining, fg: VR.ink }, fish: { bg: FAMILY.fish, fg: VR.ink },
-}
 
 const CSS = `
 @keyframes tv-rise{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:none}}
@@ -107,7 +107,9 @@ export function ValleyStage(p: TendPlayProps & { start?: ValleyStart }) {
   // the lab's deep links: a sheet open at the start
   useEffect(() => {
     if (p.start?.sheet === 'tasks') setShowTasks(true)
-    if (p.start?.sheet === 'menu' && tray.length) setMenu(0)
+    if (p.start?.sheet === 'menu' && tray.length) setMenu(Math.max(0, tray.findIndex((g) => g !== 'coin' && g !== 'wood')))
+    if (p.start?.sheet === 'neighbors') setShowNeighbors(true)
+    if (p.start?.sheet === 'picker') { setEdit(true); setPicker(true) }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
@@ -132,7 +134,7 @@ export function ValleyStage(p: TendPlayProps & { start?: ValleyStart }) {
       board = <HomesteadBoard play={play} sheet={sheet} disabled={disabled} />
       break
     case 'shop':
-      board = <LedgerList play={play} sheet={sheet} disabled={disabled} orders={false} />
+      board = <CommissaryBoard play={play} sheet={sheet} tray={tray} disabled={disabled} onDepot={() => { setDepotPage('orders'); travel('depot') }} />
       break
     case 'depot':
       board = (
@@ -177,7 +179,7 @@ export function ValleyStage(p: TendPlayProps & { start?: ValleyStart }) {
 
   const statusText = note ? note.text
     : stop === 'farm' ? (play.mode.k === 'none' && !disabled ? 'Pick a tool below. Goods pay for boxes at the Shop.' : hint)
-      : stop === 'shop' ? 'Tap a box to cross it out with a good in hand.'
+      : stop === 'shop' ? 'Dashed boxes can be paid from your hand: tap the line.'
         : stop === 'depot' ? (depotPage === 'orders' ? 'Projects and badges: tap a box to pay it.' : place ? 'Tap a box where it should go. Dotted boxes fit.' : 'Fill rows for free tasks and stalls for points.')
           : stop === 'pond' ? (work?.task === 'fish' ? 'Set the dice or Roll for me, then tap a square.' : 'Look around: fishing needs a Fish task.')
             : work?.task === (stop === 'woods' ? 'chop' : 'mine') ? 'Dig a square in the top row or next to an open one.' : `Look around: digging needs a ${stop === 'woods' ? 'Chop' : 'Mine'} task.`
@@ -222,6 +224,8 @@ export function ValleyStage(p: TendPlayProps & { start?: ValleyStart }) {
   const sheetUp = picker ? 'picker' : showFish === 'geode' ? 'geode' : menu !== null && play.menuGood ? 'menu' : showNeighbors && neighbors ? 'neighbors' : showTasks ? 'tasks' : null
   const closeSheets = () => { setPicker(false); setShowFish(null); setMenu(null); setShowNeighbors(false); setShowTasks(false) }
   const tall = Math.round((fr.H - fr.st) * 0.86)
+  // the back pill while a sheet is lowered to look around: just over the hand row, clear of the road and the bar
+  const peekBottom = `calc(${z.hand + z.road + z.bar + 12 + 6}px + ${SAFE_BOTTOM})`
 
   return (
     <div className="tv-stage" style={{
@@ -241,7 +245,7 @@ export function ValleyStage(p: TendPlayProps & { start?: ValleyStart }) {
             </div>
           </div>
           <span style={{ flex: '1 0 0' }} />
-          <div aria-label={`${coins} coins in hand, ${energy} energy uses`} style={{ flex: 'none', height: fr.c ? 36 : 40, padding: fr.c ? '0 7px' : '0 10px', borderRadius: 11, background: VR.cream, boxShadow: '0 3px 0 rgba(35,32,47,.35)', display: 'flex', alignItems: 'center', gap: fr.c ? 3 : 5, fontWeight: 800, fontSize: fr.c ? 15 : 18, fontVariantNumeric: 'tabular-nums' }}>
+          <div data-coin-chip aria-label={`${coins} coins in hand, ${energy} energy uses`} style={{ flex: 'none', height: fr.c ? 36 : 40, padding: fr.c ? '0 7px' : '0 10px', borderRadius: 11, background: VR.cream, boxShadow: '0 3px 0 rgba(35,32,47,.35)', display: 'flex', alignItems: 'center', gap: fr.c ? 3 : 5, fontWeight: 800, fontSize: fr.c ? 15 : 18, fontVariantNumeric: 'tabular-nums' }}>
             <GoodIcon id="coin" size={fr.c ? 18 : 22} label="" />{coins}<i style={{ width: 1.5, height: 18, background: 'rgba(35,32,47,.25)', margin: fr.c ? '0 2px' : '0 3px' }} /><GoodIcon id="bolt" size={fr.c ? 16 : 19} label="" />{energy}
           </div>
           <button type="button" aria-label="Menu" aria-expanded={menuOpen} onClick={() => setMenuOpen(!menuOpen)} style={{
@@ -273,7 +277,7 @@ export function ValleyStage(p: TendPlayProps & { start?: ValleyStart }) {
       {/* the board */}
       <div ref={zoneRef} style={{ flex: 1, minHeight: 0, position: 'relative', margin: stop === 'farm' ? '6px 2px 0' : '6px 8px 0' }}>
         <div ref={boardRef} key={stop} className={moved ? 'tv-rise' : undefined} aria-label={at.title}
-          style={{ position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column', gap: 6, color: TEND.paperText, background: stop === 'farm' ? 'transparent' : TEND.field, borderRadius: 14, padding: stop === 'farm' ? 0 : 6, boxSizing: 'border-box' }}>
+          style={{ position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column', gap: 6, color: TEND.paperText, background: stop === 'farm' ? 'transparent' : stop === 'shop' ? SHOP_BG : TEND.field, borderRadius: 14, padding: stop === 'farm' || stop === 'shop' ? 0 : 6, overflow: stop === 'shop' ? 'hidden' : undefined, boxSizing: 'border-box' }}>
           {board}
         </div>
         <div ref={ghostRef} aria-hidden style={{ position: 'absolute', inset: 0, pointerEvents: 'none' }} />
@@ -292,8 +296,20 @@ export function ValleyStage(p: TendPlayProps & { start?: ValleyStart }) {
           appearance: 'none', flex: 'none', width: 112, height: z.hand - 6, borderRadius: 11, border: `1.5px solid ${VR.ink}`, boxShadow: `0 3px 0 ${VR.ink}`, transform: 'rotate(-2deg)',
           background: tc ? tc.bg : VR.cream, color: tc ? tc.fg : VR.ink, padding: '5px 8px', display: 'flex', flexDirection: 'column', justifyContent: 'space-between', textAlign: 'left', cursor: 'pointer', fontFamily: UI,
         }}>
-          <b style={{ fontWeight: 800, fontSize: 15, lineHeight: 1 }}>{work ? TASK_NAME[work.task as TendTask] ?? work.task : 'Tasks'}</b>
-          <span style={{ fontWeight: 700, fontSize: 12, lineHeight: 1 }}>{work ? `${work.left} left${work.energy ? ' · +1 used' : ''}` : p.final ? 'none this round' : `${toDo} to do`}</span>
+          <b style={{ fontWeight: 800, fontSize: 15, lineHeight: 1, display: 'flex', alignItems: 'center', gap: 5 }}>
+            {work && TASK_ICON[work.task as TendTask] && <GoodIcon id={TASK_ICON[work.task as TendTask]} size={17} label="" />}
+            {work ? TASK_NAME[work.task as TendTask] ?? work.task : 'Tasks'}
+          </b>
+          <span style={{ fontWeight: 700, fontSize: 12, lineHeight: 1, display: 'flex', alignItems: 'center', gap: 4, whiteSpace: 'nowrap' }}>
+            {work
+              ? (
+                <>
+                  {Array.from({ length: Math.min(work.left, 4) }, (_v, i) => <i key={i} aria-hidden style={{ width: 9, height: 9, borderRadius: '50%', border: `2px solid ${tc!.fg}`, boxSizing: 'border-box', flex: 'none' }} />)}
+                  {work.left} left{work.energy ? ' · ⚡' : ''}
+                </>
+              )
+              : p.final ? 'none this round' : `${toDo} to do`}
+          </span>
         </button>
         {neighbors && (
           <button type="button" aria-label={`Neighbor cards, ${neighbors.hand.filter(Boolean).length} held`} onClick={() => setShowNeighbors(true)} style={{ appearance: 'none', flex: 'none', position: 'relative', width: 44, height: z.hand - 4, background: 'none', border: 0, padding: 0, cursor: 'pointer' }}>
@@ -308,7 +324,7 @@ export function ValleyStage(p: TendPlayProps & { start?: ValleyStart }) {
             const fam = (TEND_ITEM_BY_ID[g.id]?.family ?? (g.id === 'geode' ? 'mining' : null)) as Family | null
             const on = menu !== null && tray[menu] === g.id
             return (
-              <button key={g.id} type="button" aria-label={`${goodName(g.id)}${g.n > 1 ? ` ×${g.n}` : ''}: options`} onClick={() => setMenu(on ? null : g.first)} style={{
+              <button key={g.id} data-hand-good={g.id} type="button" aria-label={`${goodName(g.id)}${g.n > 1 ? ` ×${g.n}` : ''}: options`} onClick={() => setMenu(on ? null : g.first)} style={{
                 appearance: 'none', flex: 'none', position: 'relative', width: 44, height: Math.min(50, z.hand - 8), borderRadius: 10, padding: 0, cursor: 'pointer', display: 'grid', placeItems: 'center',
                 background: fam && TINT[fam] ? TINT[fam] : '#EFE2C8', border: `1.5px solid ${on ? VR.ink : 'transparent'}`, boxShadow: '0 3px 0 rgba(35,32,47,.28)',
               }}>
@@ -351,26 +367,32 @@ export function ValleyStage(p: TendPlayProps & { start?: ValleyStart }) {
       </div>
 
       {/* the sheets */}
-      {sheetUp && (
+      {sheetUp && sheetUp !== 'geode' && (
+        <TendSheet key={sheetUp} onClose={closeSheets} peekBottom={peekBottom}
+          back={sheetUp === 'tasks' ? 'Tasks' : sheetUp === 'neighbors' ? 'cards' : sheetUp === 'picker' ? 'goods' : play.menuGood ? goodName(play.menuGood) : 'the good'}
+          title={sheetUp === 'tasks' ? 'Tasks' : sheetUp === 'neighbors' ? 'Neighbor cards' : sheetUp === 'picker' ? 'Place a good' : play.menuGood
+            ? <><GoodIcon id={play.menuGood} size={34} label="" /><span style={{ minWidth: 0 }}>{goodName(play.menuGood)}</span></> : ''}
+          extra={sheetUp === 'tasks' ? <EditToggle on={edit} onChange={setEdit} /> : undefined}>
+          {sheetUp === 'tasks' && <TasksBody play={play} sheet={sheet} work={work} cards={p.cards} free={p.free} picks={p.picks} disabled={disabled} />}
+          {sheetUp === 'neighbors' && neighbors && <NeighborsBody play={play} sheet={sheet} neighbors={neighbors} disabled={disabled} />}
+          {sheetUp === 'picker' && <PickerBody play={play} />}
+          {sheetUp === 'menu' && <GoodBody play={play} sheet={sheet} disabled={disabled} toShop={() => { setMenu(null); travel('shop') }}
+            go={(to) => { if (to === 'geode') setShowFish('geode'); else if (to === 'cargo') { setDepotPage('manifest'); travel('depot') } else travel('farm') }} />}
+        </TendSheet>
+      )}
+      {sheetUp === 'geode' && (
         <>
           <div className="tv-veil" onClick={closeSheets} style={{ position: 'absolute', inset: 0, zIndex: 10, background: 'rgba(35,32,47,.62)' }} />
           <div className="tv-sheet" style={{
             position: 'absolute', left: 0, right: 0, bottom: 0, zIndex: 11, borderRadius: '22px 22px 0 0', background: TEND.field, color: TEND.paperText, overflow: 'hidden',
-            height: sheetUp === 'menu' ? undefined : tall, paddingTop: 14, paddingBottom: sheetUp === 'menu' ? `calc(10px + ${SAFE_BOTTOM})` : 0, boxSizing: 'border-box',
+            height: tall, paddingTop: 14, boxSizing: 'border-box',
           }}>
             <span aria-hidden style={{ position: 'absolute', left: '50%', top: 5, width: 44, height: 5, marginLeft: -22, borderRadius: 3, background: TEND.fieldEdge }} />
-            {sheetUp === 'menu'
-              ? <GoodMenu play={play} disabled={disabled} style={{ position: 'relative', left: 'auto', right: 'auto', bottom: 'auto', margin: '0 10px', boxShadow: 'none' }}
-                  go={(to) => { if (to === 'geode') setShowFish('geode'); else if (to === 'cargo') { setDepotPage('manifest'); travel('depot') } else travel('farm') }} />
-              : (
-                <div style={{ position: 'relative', height: '100%' }}>
-                  {sheetUp === 'tasks' && <TasksPanel play={play} sheet={sheet} work={work} cards={p.cards} free={p.free} picks={p.picks} disabled={disabled} />}
-                  {sheetUp === 'neighbors' && neighbors && <NeighborsPanel play={play} neighbors={neighbors} disabled={disabled} />}
-                  {sheetUp === 'picker' && <PickerPanel play={play} />}
-                  {sheetUp === 'geode' && <Fish key={`g${geodes}`} mode="geode" work={work} rod={fishingRod(sheet)} places={fishUnlocked(cur)} geodes={geodes} note={note} disabled={disabled}
-                    onTarget={fishTarget} onCatch={fishCatch} onGeode={geodeOpen} onClose={() => setShowFish(null)} />}
-                </div>
-              )}
+            {/* the Geode card keeps the ledger look until the Pond step */}
+            <div style={{ position: 'relative', height: '100%' }}>
+              <Fish key={`g${geodes}`} mode="geode" work={work} rod={fishingRod(sheet)} places={fishUnlocked(cur)} geodes={geodes} note={note} disabled={disabled}
+                onTarget={fishTarget} onCatch={fishCatch} onGeode={geodeOpen} onClose={() => setShowFish(null)} />
+            </div>
           </div>
         </>
       )}
