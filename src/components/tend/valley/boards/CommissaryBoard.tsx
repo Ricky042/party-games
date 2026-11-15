@@ -4,34 +4,24 @@
 // cost area as a shopfront with a striped awning in its family colour, one line per purchase (its real boxes, wrapped
 // in rows when long, then the reward and a tick when the line is done). A box a good in hand can pay now has a dashed
 // red rim (one pulse when it turns payable); a crossed box is stamped. Tapping a line crosses it through usePlay's
-// crossBox, unchanged. The Stamp (motion.html): the good flies from the hand to its box on a 70 px arc (420 ms,
-// settle), then the cross lands from 1.6 and -8 degrees (240 ms, land). Reduced motion: no flight, a 120 ms fade.
+// crossBox, unchanged. The box and the Stamp live in stamp.tsx (shared with the Depot's Orders).
 // Projects and badges (the Orders) are at the Depot.
 import { useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
-import { createPortal } from 'react-dom'
 import { CHOP_TRACK, FARM_AREAS, LEFT_NEIGHBOR_TRACK, MINE_TRACK, RIGHT_NEIGHBOR_TRACK, TEND_DICE } from '../../../../data/tend/sheets'
 import type { TendCostArea, TendDieKind } from '../../../../types/tendData'
 import type { TendSheet } from '../../../../types/tend'
 import { areaMarks, lineDone, lineStart } from '../../../../utils/tend/tendAreas'
 import { energyUsesLeft } from '../../../../utils/tend/tendSheet'
-import { linePayment, lineRows, newlyCrossed, payableSlots } from '../../../../utils/tend/tendShop'
+import { lineRows, payableSlots } from '../../../../utils/tend/tendShop'
 import { goodName } from '../../Goods'
 import { rewardLabel, type PlayApi } from '../../SheetParts'
 import { TEND_FONT } from '../../theme'
-import { TEND_ITEM_BY_ID } from '../../../../data/tend/items'
 import { GoodIcon } from '../icons/GoodIcon'
-import { arc, EASE, reduced } from '../motion'
-import { FAMILY, TINT, VR, type Family } from '../palette'
+import { FAMILY, VR } from '../palette'
+import { Box, STAMP_CSS, useStamp } from './stamp'
 
 export const SHOP_BG = '#F3E2C6'
 const SOFT = '#5C5670'
-const CROSSED = '#E9DCC4'
-
-const CSS = `
-@keyframes tv-pay{0%{transform:scale(1)}45%{transform:scale(1.14)}100%{transform:scale(1)}}
-.tv-shop .tv-can{animation:tv-pay 520ms ${EASE.settle} 1}
-@media (prefers-reduced-motion: reduce){.tv-shop .tv-can{animation:none}}
-`
 
 /** Each unlock's mark on its shopfront line. */
 const UNLOCK_ICON: Record<string, string> = {
@@ -59,28 +49,6 @@ function areaNote(a: TendCostArea): string | null {
   return null
 }
 
-/** A box: the good it costs (or gives) drawn faintly inside; payable has a dashed red rim; crossed is stamped. */
-function Box({ id, good, size, state, next }: { id: string; good: string; size: number; state: 'open' | 'can' | 'x'; next?: boolean }) {
-  return (
-    <span data-box={id} className={state === 'can' ? 'tv-can' : undefined} style={{
-      position: 'relative', flex: 'none', width: size, height: size, boxSizing: 'border-box', borderRadius: 7, display: 'grid', placeItems: 'center',
-      background: state === 'x' ? CROSSED : '#fff', border: state === 'can' ? `2.5px dashed ${FAMILY.social}` : `1.5px solid ${VR.ink}`,
-      boxShadow: next ? `0 0 0 2px ${VR.gold}` : undefined,
-    }}>
-      <GoodIcon id={good} size={Math.round(size * 0.62)} label="" style={{ opacity: state === 'can' ? 1 : state === 'x' ? 0.5 : 0.55 }} />
-      {state === 'x' && (
-        <span data-x aria-hidden style={{ position: 'absolute', inset: 0, display: 'grid', placeItems: 'center' }}>
-          <svg width={size} height={size} viewBox="0 0 30 30" style={{ transform: 'rotate(-4deg)' }}>
-            <path d="M5 5L25 25M25 5L5 25" stroke={VR.ink} strokeWidth="2.6" strokeLinecap="round" />
-          </svg>
-        </span>
-      )}
-    </span>
-  )
-}
-
-interface Flight { key: number; good: string; x: number; y: number; dx: number; dy: number }
-
 export function CommissaryBoard({ play, sheet, tray, disabled, onDepot }: { play: PlayApi; sheet: TendSheet; tray: string[]; disabled?: boolean; onDepot: () => void }) {
   const root = useRef<HTMLDivElement>(null)
   const [w, setW] = useState(360)
@@ -100,60 +68,16 @@ export function CommissaryBoard({ play, sheet, tray, disabled, onDepot }: { play
   const colW = (inner - 8) / 2
   const box = Math.max(26, Math.min(32, Math.floor((colW - 12 - 30 - 9) / 4)))
 
-  // ---------------------------------------------------------------- the stamp
-  const pending = useRef<{ area: string; good: string; from: DOMRect | null } | null>(null)
-  const seen = useRef<{ marks: Record<string, string>; tracks: Record<string, string> } | null>(null)
-  const [flights, setFlights] = useState<Flight[]>([])
+  // ---------------------------------------------------------------- the stamp (stamp.tsx)
   const trackMarks = {
     chop: CHOP_TRACK.map((_g, i) => (i < sheet.chop ? '1' : '0')).join(''),
     mine: MINE_TRACK.map((_g, i) => (i < sheet.mine ? '1' : '0')).join(''),
     left: sheet.left, right: sheet.right,
   }
-  useLayoutEffect(() => {
-    const marks = Object.fromEntries(FARM_AREAS.map((a) => [a.id, areaMarks(sheet, a)]))
-    const prev = seen.current
-    seen.current = { marks, tracks: trackMarks }
-    const el = root.current
-    if (!prev || !el) return
-    const stamp = (target: Element | null, delay: number) => {
-      const x = target?.querySelector('[data-x]') as HTMLElement | null
-      if (!x?.animate) return
-      if (reduced()) { x.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 120, delay: Math.min(delay, 120), fill: 'backwards' }); return }
-      x.animate([
-        { opacity: 0, transform: 'scale(1.6) rotate(-8deg)' },
-        { opacity: 1, transform: 'scale(1.6) rotate(-8deg)', offset: 0.02 },
-        { opacity: 1, transform: 'none' },
-      ], { duration: 240, delay, easing: EASE.land, fill: 'backwards' })
-    }
-    const p = pending.current
-    pending.current = null
-    for (const a of FARM_AREAS) {
-      const fresh = newlyCrossed(prev.marks[a.id] ?? '', marks[a.id])
-      fresh.forEach((i, k) => {
-        const target = el.querySelector(`[data-box="${a.id}:${i}"]`)
-        const fly = k === 0 && p?.area === a.id && p.from && target && !reduced()
-        if (fly) {
-          const to = target.getBoundingClientRect()
-          const from = p.from!
-          setFlights((f) => [...f, { key: Date.now() + Math.random(), good: p.good, x: from.left + from.width / 2, y: from.top + from.height / 2, dx: to.left + to.width / 2 - (from.left + from.width / 2), dy: to.top + to.height / 2 - (from.top + from.height / 2) }])
-          stamp(target, 420)
-        } else stamp(target, 0)
-      })
-    }
-    for (const [k, v] of Object.entries(trackMarks)) {
-      newlyCrossed(prev.tracks[k] ?? '', v).forEach((i) => stamp(el.querySelector(`[data-box="${k}:${i}"]`), 0))
-    }
-  }) // every render: cheap string compares
-
+  const stampApi = useStamp(root, FARM_AREAS, sheet, trackMarks)
   function tapLine(area: TendCostArea, line: number) {
     if (disabled) return
-    const pay = linePayment(sheet, tray, area, line)
-    if (pay) {
-      const stage = root.current?.closest('.tv-stage') ?? document
-      const src = stage.querySelector(`[data-hand-good="${pay.good}"]`) ?? (pay.good === 'coin' ? stage.querySelector('[data-coin-chip]') : null)
-      pending.current = { area: area.id, good: pay.good, from: src ? src.getBoundingClientRect() : null }
-    } else pending.current = null
-    crossBox(area, line)
+    stampApi.tapLine(area, line, tray, crossBox)
   }
 
   // ---------------------------------------------------------------- the tracks
@@ -239,7 +163,7 @@ export function CommissaryBoard({ play, sheet, tray, disabled, onDepot }: { play
 
   return (
     <div ref={root} className="tv-shop" style={{ flex: 1, minHeight: 0, overflowY: 'auto', WebkitOverflowScrolling: 'touch', padding: '6px 8px 14px', display: 'flex', flexDirection: 'column', gap: 6, color: VR.ink, fontFamily: TEND_FONT.ui }}>
-      <style>{CSS}</style>
+      <style>{STAMP_CSS}</style>
       {track('chop', 'Chop', 'axe', CHOP_TRACK, (i) => i < sheet.chop, () => tapTrack('chop'))}
       {track('mine', 'Mine', 'pick', MINE_TRACK, (i) => i < sheet.mine, () => tapTrack('mine'))}
       {track('left', 'Left neighbor', 'gift', LEFT_NEIGHBOR_TRACK, (i) => sheet.left[i] === '1', () => tapNeighbor('left'))}
@@ -274,29 +198,7 @@ export function CommissaryBoard({ play, sheet, tray, disabled, onDepot }: { play
       </div>
       {edit && <div style={{ fontSize: 12, fontWeight: 700, color: SOFT }}>Edit is on: a tapped line crosses its next box even with nothing in hand.</div>}
 
-      {flights.length > 0 && createPortal(
-        <>{flights.map((f) => <Fly key={f.key} f={f} onDone={() => setFlights((all) => all.filter((x) => x.key !== f.key))} />)}</>,
-        document.body,
-      )}
-    </div>
-  )
-}
-
-/** The good on its way to its box: a copy in its family tint, 70 px arc, 420 ms settle. */
-function Fly({ f, onDone }: { f: Flight; onDone: () => void }) {
-  const ref = useRef<HTMLDivElement>(null)
-  useLayoutEffect(() => {
-    const a = ref.current?.animate(arc(f.dx, f.dy, 70, 1, 0.86, 12), { duration: 420, easing: EASE.settle, fill: 'forwards' })
-    if (!a) { onDone(); return }
-    a.finished.then(onDone, onDone)
-  }, []) // eslint-disable-line react-hooks/exhaustive-deps
-  const fam = (TEND_ITEM_BY_ID[f.good]?.family ?? (f.good === 'coin' ? 'mining' : 'farm')) as Family
-  return (
-    <div ref={ref} aria-hidden style={{
-      position: 'fixed', left: f.x - 17, top: f.y - 17, width: 34, height: 34, zIndex: 1000, pointerEvents: 'none', borderRadius: 9, display: 'grid', placeItems: 'center',
-      background: TINT[fam] ?? '#EFE2C8', border: `1.5px solid ${VR.ink}`, boxShadow: '0 4px 0 rgba(35,32,47,.3)',
-    }}>
-      <GoodIcon id={f.good} size={26} label="" />
+      {stampApi.layer}
     </div>
   )
 }

@@ -1,6 +1,7 @@
 // Tend's cargo manifest: 8 rows by 12 columns in three stalls. Pick a good (from the tray, or "Place a good"), tap a
 // box to see where it fits, Rotate to cycle the legal turns that cover that box, then Place. Presentational: the
-// FarmSheet owns the sheet, the tray and undo, and hands the chosen squares back through onPlace.
+// FarmSheet owns the sheet, the tray and undo, and hands the chosen squares back through onPlace. The placing logic is
+// useCargoPlacing, shared with the Valley Road DepotBoard.
 import { useMemo, useState } from 'react'
 import { MANIFEST_ROW_TASKS, MANIFEST_STALLS } from '../../data/tend/sheets'
 import { TEND_ITEM_BY_ID } from '../../data/tend/items'
@@ -15,15 +16,11 @@ export interface CargoPlace { itemId: string; /** index in the tray, or -1 for a
 const TASK_LETTER = { tend: 'T', fish: 'F', chop: 'C', mine: 'M' } as const
 const GUT = 1.25 // the left gutter that shows each row's free task
 
-export function CargoView({ sheet, place, disabled, onPlace, onCancel, onPick, say }: {
-  sheet: TendSheet
-  place: CargoPlace | null
-  disabled?: boolean
-  onPlace: (cells: Cell[]) => void
-  onCancel: () => void
-  onPick: () => void
-  say: (text: string, bad?: boolean) => void
-}) {
+/**
+ * The placing logic both looks share (the ledger's CargoView, the Valley Road DepotBoard): the legal placements of the
+ * good being placed, the box tapped (`anchor`), the turns that cover it and which one is shown (Rotate steps `idx`).
+ */
+export function useCargoPlacing({ sheet, place, disabled, say }: { sheet: TendSheet; place: CargoPlace | null; disabled?: boolean; say: (text: string, bad?: boolean) => void }) {
   const manifest = useMemo(() => decodeManifest(sheet.manifest), [sheet.manifest])
   const item = place ? TEND_ITEM_BY_ID[place.itemId] : null
   const legal = useMemo(() => (item?.shape && item.family !== 'wood' ? legalPlacements(manifest, item.shape, item.family) : []), [manifest, item])
@@ -55,7 +52,20 @@ export function CargoView({ sheet, place, disabled, onPlace, onCancel, onPick, s
     }
     setAnchor([r, c]); setIdx(0); say(`${cand.length} way${cand.length === 1 ? '' : 's'} to fit here${cand.length > 1 ? '. Rotate to cycle.' : '.'}`)
   }
+  const reset = () => { setAnchor(null); setIdx(0) }
+  return { manifest, item, legal, anchor, idx, setIdx, candidates, chosen, hint, preview, pieceOf, tap, reset }
+}
 
+export function CargoView({ sheet, place, disabled, onPlace, onCancel, onPick, say }: {
+  sheet: TendSheet
+  place: CargoPlace | null
+  disabled?: boolean
+  onPlace: (cells: Cell[]) => void
+  onCancel: () => void
+  onPick: () => void
+  say: (text: string, bad?: boolean) => void
+}) {
+  const { manifest, item, idx, setIdx, candidates, chosen, hint, preview, pieceOf, tap, reset } = useCargoPlacing({ sheet, place, disabled, say })
   const stalls = stallScores(sheet)
   const edges: JSX.Element[] = []
   const cells: JSX.Element[] = []
@@ -113,8 +123,8 @@ export function CargoView({ sheet, place, disabled, onPlace, onCancel, onPick, s
           <>
             <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontWeight: 700, fontSize: 13 }}><GoodChip id={place.itemId} size={28} />{goodName(place.itemId)}</span>
             <button type="button" disabled={candidates.length < 2} onClick={() => setIdx(idx + 1)} style={btn(false, candidates.length < 2)}>Rotate ↻</button>
-            <button type="button" disabled={!chosen || disabled} onClick={() => { onPlace(chosen!); setAnchor(null); setIdx(0) }} style={btn(true, !chosen || !!disabled)}>Place</button>
-            <button type="button" onClick={() => { setAnchor(null); setIdx(0); onCancel() }} style={btn(false, false)}>Cancel</button>
+            <button type="button" disabled={!chosen || disabled} onClick={() => { onPlace(chosen!); reset() }} style={btn(true, !chosen || !!disabled)}>Place</button>
+            <button type="button" onClick={() => { reset(); onCancel() }} style={btn(false, false)}>Cancel</button>
           </>
         ) : (
           <>

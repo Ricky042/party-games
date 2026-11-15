@@ -4,7 +4,8 @@
 // preview at /#/devices for 375, 390 and 430 wide. `/#/tend-lab?farm` opens the farm sheet first; `/#/tend-lab?scene`
 // opens the Valley Road panorama (decision 377) with its stops, a round slider and the sky. `/#/tend-lab?valley` plays the
 // farm sheet on the Valley Road stage, with deep links for checks: &stop=woods|farm|pond|mines|shop|depot,
-// &task=tend|chop|mine|fish (a running task), &sheet=tasks|menu|neighbors|picker, &fresh (a fresh sheet and an empty hand).
+// &task=tend|chop|mine|fish (a running task), &sheet=tasks|menu|neighbors|picker, &fresh (a fresh sheet and an empty hand),
+// &depot=row (manifest row 1 at 11 of 12: place the Red card in hand at the row's end for a free Tend task).
 // `/#/tend-lab?icons` is the icon contact sheet (every drawing at 24, 32 and 44 px).
 import { useState } from 'react'
 import { TendLobby } from '../components/tend/Lobby'
@@ -14,7 +15,7 @@ import { IconsLab } from '../components/tend/valley/icons/IconsLab'
 import { TEND, TEND_FONT } from '../components/tend/theme'
 import { newTendGame, nextRound, TASK_CARD_BY_ID, type TendGame } from '../utils/tend/tendRound'
 import { TEND_MAX_PLAYERS } from '../utils/tend/tendLogic'
-import { buildLabSheet } from '../utils/tend/tendLabSheet'
+import { buildLabRowSheet, buildLabSheet } from '../utils/tend/tendLabSheet'
 import { newSheet } from '../utils/tend/tendSheet'
 import { withScratchSeed } from '../utils/tend/tendScratch'
 import type { TendSheet, TendWork } from '../types/tend'
@@ -58,7 +59,7 @@ export default function TendLab() {
   const [note, setNote] = useState<string | null>(null)
   const [view, setView] = useState<'lobby' | 'farm' | 'scene' | 'icons'>(() => (window.location.hash.includes('icons') ? 'icons' : window.location.hash.includes('scene') ? 'scene' : window.location.hash.includes('farm') || VALLEY ? 'farm' : 'lobby'))
   const [look, setLook] = useState<'ledger' | 'valley'>(VALLEY ? 'valley' : 'ledger')
-  const [start] = useState(() => hashTask(FRESH ? newSheet() : buildLabSheet()))
+  const [start] = useState(() => hashTask(FRESH ? newSheet() : hashOpt('depot') === 'row' ? buildLabRowSheet() : buildLabSheet()))
   const [sheet, setSheet] = useState<TendSheet>(start.sheet)
   const [done, setDone] = useState(false)
   const [round, setRound] = useState(4)

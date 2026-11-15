@@ -29,3 +29,11 @@ export function buildLabSheet(): TendSheet {
   s = claimRowTasks(s).sheet
   return s
 }
+
+/** The lab's mid-game sheet with row 1 of the manifest one box short (11 of 12): a Red card in (0, 11) completes it. */
+export function buildLabRowSheet(): TendSheet {
+  let s = buildLabSheet()
+  const put = (id: string, cells: Array<[number, number]>) => { s = placeGood(s, id, cells) ?? s }
+  put('red-card', [[0, 2]]); put('blue-sea-creature', [[0, 4]]); put('pink-lotus', [[0, 6], [0, 7], [0, 8]]); put('fossil', [[0, 9], [0, 10]])
+  return s
+}

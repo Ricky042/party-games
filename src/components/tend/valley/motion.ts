@@ -1,6 +1,6 @@
 // Tend "Valley Road" motion (SPEC.md section 5): the same curves and helpers as Duel for Middle-earth's toolkit.
 // Only transform, opacity and clip-path animate; reduced motion turns travel into a snap and stops the loops.
-export { EASE, reduced, an, T, transient, arc, boxIn, useOnChange, type Ease } from '../../lotr/motion'
+export { EASE, reduced, an, T, transient, arc, boxIn, useOnChange, Fx, type Ease } from '../../lotr/motion'
 
 /** Moment timings in ms (SPEC.md section 5). */
 export const MS = {

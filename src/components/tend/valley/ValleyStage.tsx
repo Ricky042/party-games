@@ -3,18 +3,19 @@
 // the hand row (the task card, the neighbor cards, the goods), the road (six stops) and the bar. One `stop` replaces
 // the ledger shell's tabs and overlays: Farm is the farm grid and tools, Shop the ledger, Depot the manifest and the
 // Orders, Woods and Mines the scratch cards, Pond the fishing card. Tasks, neighbor cards, a good's menu, the good
-// picker and the Geode card are sheets over the stage. The boards keep the farm-ledger look for now (step 3); state
+// picker and the Geode card are sheets over the stage. Farm, Shop, Depot, Woods and Mines are painted boards (boards/);
+// the Pond keeps the farm-ledger look until its step. State
 // and handlers are usePlay's, shared with FarmSheet.
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import type { TendPlayProps } from '../Play'
 import { usePlay } from '../usePlay'
-import { CargoView } from '../CargoView'
-import { Dig } from '../Dig'
 import { Fish } from '../Fish'
 import { goodName } from '../Goods'
-import { Btn, OrdersList, TASK_NAME } from '../SheetParts'
+import { Btn, TASK_NAME } from '../SheetParts'
 import { HomesteadBoard } from './boards/HomesteadBoard'
 import { CommissaryBoard, SHOP_BG } from './boards/CommissaryBoard'
+import { DEPOT_BG, DepotBoard, type DepotPage } from './boards/DepotBoard'
+import { DIG_BG, DigBoard } from './boards/DigBoard'
 import { TendSheet } from './sheets/TendSheet'
 import { EditToggle, GoodBody, NeighborsBody, PickerBody, TASK_COLOR, TASK_ICON, TasksBody } from './sheets/Sheets'
 import { GoodIcon } from './icons/GoodIcon'
@@ -62,7 +63,7 @@ export function ValleyStage(p: TendPlayProps & { start?: ValleyStart }) {
   const disabled = p.done
   const neighbors = p.final ? undefined : p.neighbors
   const [stop, setStop] = useState<StopId>(() => p.start?.stop ?? stopForWork(p.work))
-  const [depotPage, setDepotPage] = useState<'manifest' | 'orders'>('manifest')
+  const [depotPage, setDepotPage] = useState<DepotPage>('manifest')
   const [menuOpen, setMenuOpen] = useState(false)
   const [confirmLose, setConfirmLose] = useState(false)
   const boardRef = useRef<HTMLDivElement>(null)
@@ -101,7 +102,7 @@ export function ValleyStage(p: TendPlayProps & { start?: ValleyStart }) {
     onStart: (next) => { if (next.work) travel(stopForWork(next.work)) },
   })
   const { sheet, tray, work } = { sheet: p.sheet, tray: p.tray, work: p.work }
-  const { note, edit, setEdit, place, setPlace, setPicker, say, placeInCargo, hint, history, undo, tapEnergy, send, cur,
+  const { note, edit, setEdit, place, setPicker, hint, history, undo, tapEnergy, send, cur,
     showTasks, setShowTasks, showNeighbors, setShowNeighbors, picker, menu, setMenu, showFish, setShowFish, geodes, fishTarget, fishCatch, geodeOpen, tapDig } = play
 
   // the lab's deep links: a sheet open at the start
@@ -137,34 +138,12 @@ export function ValleyStage(p: TendPlayProps & { start?: ValleyStart }) {
       board = <CommissaryBoard play={play} sheet={sheet} tray={tray} disabled={disabled} onDepot={() => { setDepotPage('orders'); travel('depot') }} />
       break
     case 'depot':
-      board = (
-        <>
-          <div role="tablist" style={{ display: 'flex', background: TEND.fieldRaised, borderRadius: 10, border: `1.5px solid ${TEND.fieldEdge}`, padding: 2, flex: 'none' }}>
-            {(['manifest', 'orders'] as const).map((v) => (
-              <button key={v} role="tab" aria-selected={depotPage === v} type="button" onClick={() => setDepotPage(v)} style={{
-                appearance: 'none', flex: 1, minHeight: 44, borderRadius: 8, border: 0, cursor: 'pointer', fontFamily: UI, fontWeight: 800, fontSize: 14,
-                background: depotPage === v ? TEND.paper : 'transparent', color: depotPage === v ? TEND.ink : TEND.paperTextSoft,
-              }}>{v === 'manifest' ? 'Manifest' : 'Orders'}</button>
-            ))}
-          </div>
-          {depotPage === 'manifest'
-            ? <CargoView sheet={sheet} place={place} disabled={disabled} onPlace={placeInCargo} onCancel={() => setPlace(null)} onPick={() => (edit ? setPicker(true) : say('Place goods from your hand (tap a good, Place in cargo). Edit lets you place any good.', true))} say={say} />
-            : <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 8, paddingBottom: 4 }}><OrdersList play={play} sheet={sheet} /></div>}
-        </>
-      )
+      board = <DepotBoard play={play} sheet={sheet} tray={tray} disabled={disabled} page={depotPage} onPage={setDepotPage} />
       break
     case 'woods':
-    case 'mines': {
-      const task: TendTask = stop === 'woods' ? 'chop' : 'mine'
-      board = (
-        <>
-          {banner(task, 'dig')}
-          <Dig inline note={null} sheet={sheet} area={stop} work={work} disabled={disabled || work?.task !== task} onReveal={tapDig} onClose={() => travel('farm')}
-            gridMax={Math.max(200, Math.min(fr.W - 36, boardH - (work?.task === task ? 96 : 156)))} />
-        </>
-      )
+    case 'mines':
+      board = <DigBoard sheet={sheet} area={stop} work={work} disabled={disabled} onDig={tapDig} onOpenTasks={() => setShowTasks(true)} />
       break
-    }
     case 'pond':
       board = (
         <>
@@ -180,7 +159,7 @@ export function ValleyStage(p: TendPlayProps & { start?: ValleyStart }) {
   const statusText = note ? note.text
     : stop === 'farm' ? (play.mode.k === 'none' && !disabled ? 'Pick a tool below. Goods pay for boxes at the Shop.' : hint)
       : stop === 'shop' ? 'Dashed boxes can be paid from your hand: tap the line.'
-        : stop === 'depot' ? (depotPage === 'orders' ? 'Projects and badges: tap a box to pay it.' : place ? 'Tap a box where it should go. Dotted boxes fit.' : 'Fill rows for free tasks and stalls for points.')
+        : stop === 'depot' ? (depotPage === 'orders' ? 'Projects and badges: tap a box to pay it.' : place ? 'Tap a box where it should go. Dotted boxes fit.' : 'Full rows give free tasks; stalls score points.')
           : stop === 'pond' ? (work?.task === 'fish' ? 'Set the dice or Roll for me, then tap a square.' : 'Look around: fishing needs a Fish task.')
             : work?.task === (stop === 'woods' ? 'chop' : 'mine') ? 'Dig a square in the top row or next to an open one.' : `Look around: digging needs a ${stop === 'woods' ? 'Chop' : 'Mine'} task.`
 
@@ -277,7 +256,7 @@ export function ValleyStage(p: TendPlayProps & { start?: ValleyStart }) {
       {/* the board */}
       <div ref={zoneRef} style={{ flex: 1, minHeight: 0, position: 'relative', margin: stop === 'farm' ? '6px 2px 0' : '6px 8px 0' }}>
         <div ref={boardRef} key={stop} className={moved ? 'tv-rise' : undefined} aria-label={at.title}
-          style={{ position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column', gap: 6, color: TEND.paperText, background: stop === 'farm' ? 'transparent' : stop === 'shop' ? SHOP_BG : TEND.field, borderRadius: 14, padding: stop === 'farm' || stop === 'shop' ? 0 : 6, overflow: stop === 'shop' ? 'hidden' : undefined, boxSizing: 'border-box' }}>
+          style={{ position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column', gap: 6, color: TEND.paperText, background: stop === 'farm' ? 'transparent' : stop === 'shop' ? SHOP_BG : stop === 'depot' ? DEPOT_BG : stop === 'woods' || stop === 'mines' ? DIG_BG[stop] : TEND.field, borderRadius: 14, padding: stop === 'pond' ? 6 : 0, overflow: stop === 'pond' ? undefined : 'hidden', boxSizing: 'border-box' }}>
           {board}
         </div>
         <div ref={ghostRef} aria-hidden style={{ position: 'absolute', inset: 0, pointerEvents: 'none' }} />
@@ -292,7 +271,7 @@ export function ValleyStage(p: TendPlayProps & { start?: ValleyStart }) {
 
       {/* the hand row */}
       <div aria-label="Your hand" style={{ flex: 'none', height: z.hand, display: 'flex', alignItems: 'center', gap: 6, padding: '0 8px' }}>
-        <button type="button" aria-label={work ? `${TASK_NAME[work.task as TendTask]} task, ${work.left} left. Open tasks` : 'Tasks'} onClick={() => setShowTasks(true)} style={{
+        <button type="button" data-task-card aria-label={work ? `${TASK_NAME[work.task as TendTask]} task, ${work.left} left. Open tasks` : 'Tasks'} onClick={() => setShowTasks(true)} style={{
           appearance: 'none', flex: 'none', width: 112, height: z.hand - 6, borderRadius: 11, border: `1.5px solid ${VR.ink}`, boxShadow: `0 3px 0 ${VR.ink}`, transform: 'rotate(-2deg)',
           background: tc ? tc.bg : VR.cream, color: tc ? tc.fg : VR.ink, padding: '5px 8px', display: 'flex', flexDirection: 'column', justifyContent: 'space-between', textAlign: 'left', cursor: 'pointer', fontFamily: UI,
         }}>
@@ -322,7 +301,7 @@ export function ValleyStage(p: TendPlayProps & { start?: ValleyStart }) {
           {grouped.length === 0 && <span style={{ fontSize: 12, fontWeight: 700, color: 'rgba(35,32,47,.6)', paddingLeft: 4 }}>No goods in hand</span>}
           {grouped.map((g) => {
             const fam = (TEND_ITEM_BY_ID[g.id]?.family ?? (g.id === 'geode' ? 'mining' : null)) as Family | null
-            const on = menu !== null && tray[menu] === g.id
+            const on = (menu !== null && tray[menu] === g.id) || (stop === 'depot' && !!place && tray[place.from] === g.id)
             return (
               <button key={g.id} data-hand-good={g.id} type="button" aria-label={`${goodName(g.id)}${g.n > 1 ? ` ×${g.n}` : ''}: options`} onClick={() => setMenu(on ? null : g.first)} style={{
                 appearance: 'none', flex: 'none', position: 'relative', width: 44, height: Math.min(50, z.hand - 8), borderRadius: 10, padding: 0, cursor: 'pointer', display: 'grid', placeItems: 'center',
@@ -346,7 +325,7 @@ export function ValleyStage(p: TendPlayProps & { start?: ValleyStart }) {
           const b = badges[s.id]
           const here = s.id === stop
           return (
-            <button key={s.id} type="button" aria-current={here ? 'location' : undefined} aria-label={`${s.label}${b.count ? `, ${b.count} to do` : ''}${b.task ? ', your task is here' : ''}`} onClick={() => travel(s.id)} style={{
+            <button key={s.id} type="button" data-stop={s.id} aria-current={here ? 'location' : undefined} aria-label={`${s.label}${b.count ? `, ${b.count} to do` : ''}${b.task ? ', your task is here' : ''}`} onClick={() => travel(s.id)} style={{
               appearance: 'none', background: 'none', border: 0, padding: `0 0 ${fr.c ? 4 : 5}px`, minHeight: 44, cursor: 'pointer', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'flex-end', gap: 2,
               fontFamily: UI, fontWeight: here ? 800 : 700, fontSize: 12, color: VR.ink, position: 'relative',
             }}>
