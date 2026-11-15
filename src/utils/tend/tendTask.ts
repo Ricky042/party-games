@@ -8,7 +8,8 @@
 import type { TendGain, TendTask, TendTaskCard } from '../../types/tendData'
 import type { TendSheet, TendWork } from '../../types/tend'
 import { conditionMet } from './tendConditions'
-import { actionsFor, sheetMetrics, useEnergy as spendEnergy } from './tendSheet'
+import { actionsFor, levelUp, sheetMetrics, useEnergy as spendEnergy } from './tendSheet'
+import { reveal, type ScratchArea } from './tendScratch'
 
 export interface TendPlay { sheet: TendSheet; tray: string[]; work: TendWork | null; cards: string; free: string[] }
 
@@ -55,6 +56,36 @@ export function addActions(p: TendPlay, n: number): TendPlay | null {
 /** Stop the task; any actions left are lost. */
 export function endTask(p: TendPlay): TendPlay | null {
   return p.work ? { ...p, work: null } : null
+}
+
+// ---------------------------------------------------------------- digging (the scratch-off card)
+
+export const digTask = (area: ScratchArea): TendTask => (area === 'woods' ? 'chop' : 'mine')
+
+/**
+ * Reveal a square of the woods (Chop task) or mines (Mine task): 1 action in the top rows, 2 in the bottom. The reward is
+ * collected at once: goods and geodes into the tray, a level up crosses the next track box (its good into the tray), a
+ * mushroom gives +1 action and a coin, '+1'/'+2' squares add actions. Null if no matching task runs, too few actions, or
+ * the square can't be revealed.
+ */
+export function dig(p: TendPlay, area: ScratchArea, r: number, c: number): { play: TendPlay; text: string } | null {
+  const task = digTask(area)
+  if (!p.work || p.work.task !== task) return null
+  const res = reveal(p.sheet, area, r, c)
+  if (!res || p.work.left < res.cost) return null
+  let sheet = res.sheet
+  const tray = [...p.tray, ...res.goods]
+  const bits: string[] = res.goods.length ? [`found ${res.goods.join(', ')}`] : []
+  let extra = res.extraActions
+  if (res.extraActions) bits.push(`+${res.extraActions} action${res.extraActions === 1 ? '' : 's'}`)
+  if (res.mushroom) { extra += 1; tray.push('coin'); bits.push('mushroom: +1 action and a coin') }
+  if (res.geode) { tray.push('geode'); bits.push('a geode') }
+  if (res.levelUp) {
+    const l = levelUp(sheet, task === 'chop' ? 'chop' : 'mine')
+    if (l) { sheet = l.sheet; tray.push(l.good); bits.push(`level up (${l.good})`) } else bits.push('level up (track full)')
+  }
+  if (res.unlocked) bits.push(`${res.unlocked} unlocked`)
+  return { play: { ...p, sheet, tray, work: { ...p.work, left: p.work.left - res.cost + extra } }, text: bits.length ? bits.join(', ') : 'nothing here' }
 }
 
 // ---------------------------------------------------------------- gains

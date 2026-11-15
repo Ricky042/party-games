@@ -9,7 +9,7 @@ import {
 import type { TendCostArea, TendDieKind, TendLineReward } from '../../types/tendData'
 import type { TendSheet, TendWork } from '../../types/tend'
 import type { TendGain, TendTask } from '../../types/tendData'
-import { canClaimBottom, claimBottom, claimTop, endTask, energyUp, gainNeedsChoice, skipTop, startTask, tendActionCost, topDone, bottomDone, type TendPlay } from '../../utils/tend/tendTask'
+import { canClaimBottom, claimBottom, claimTop, dig, endTask, energyUp, gainNeedsChoice, skipTop, startTask, tendActionCost, topDone, bottomDone, type TendPlay } from '../../utils/tend/tendTask'
 import { areaMarks, lineFilled, spendOn, unlockCount } from '../../utils/tend/tendAreas'
 import {
   animalProblem, grow, groundskeeping, moveAnimal, onBoard, placeAnimal, placeTrellis, plant, plantingProblem, squareAt, till, water,
@@ -25,6 +25,7 @@ import { TASK_CARD_BY_ID } from '../../utils/tend/tendRound'
 import { actionsFor, energyBarsOwned, energyUsesLeft, giftNeighbor, levelUp, sellValue, useEnergy as spendEnergy } from '../../utils/tend/tendSheet'
 import { GoodChip, goodName } from './Goods'
 import { NeighborCardView } from './NeighborCards'
+import { Dig } from './Dig'
 import { HAND_VARIATION, TEND, TEND_FONT } from './theme'
 
 type Mode =
@@ -228,6 +229,7 @@ function Track({ title, goods, crossed, onNext, note }: { title: string; goods: 
 
 export function FarmSheet({ sheet, tray, work, cards, free, onPlay, disabled, picks = [], neighbors }: FarmSheetProps) {
   const [showTasks, setShowTasks] = useState(false)
+  const [showDig, setShowDig] = useState(false)
   const [showNeighbors, setShowNeighbors] = useState(false)
   const [view, setView] = useState<'field' | 'ledger' | 'cargo'>('field')
   const [place, setPlace] = useState<CargoPlace | null>(null)
@@ -451,6 +453,15 @@ export function FarmSheet({ sheet, tray, work, cards, free, onPlay, disabled, pi
     if (!next) return say('Finish the task you are doing first.', true)
     send(next, text)
     setShowTasks(false)
+    if (next.work && (next.work.task === 'chop' || next.work.task === 'mine')) setShowDig(true)
+  }
+  const digArea = work?.task === 'mine' ? 'mines' : 'woods'
+  const digOpen = showDig && !!work && (work.task === 'chop' || work.task === 'mine')
+  function tapDig(r: number, c: number) {
+    if (disabled) return
+    const res = dig(cur, digArea, r, c)
+    if (!res) return say('That square can’t be dug now.', true)
+    send(res.play, `Dug: ${res.text}.`)
   }
   function doClaim(next: TendPlay | null, text: string) {
     if (!next) return say('That can’t be claimed right now.', true)
@@ -538,6 +549,7 @@ export function FarmSheet({ sheet, tray, work, cards, free, onPlay, disabled, pi
           <span style={{ flex: 1, minWidth: 90, fontWeight: 800, fontSize: 13 }}>
             <span style={{ ...label, color: TEND.mint }}>{TASK_NAME[work.task as TendTask] ?? work.task}</span> · {work.left} action{work.left === 1 ? '' : 's'} left
           </span>
+          {(work.task === 'chop' || work.task === 'mine') && <Btn onClick={() => setShowDig(true)}>{work.task === 'chop' ? 'Woods' : 'Mines'}</Btn>}
           <Btn disabled={disabled || work.energy >= 1 || energyUsesLeft(sheet) === 0} onClick={tapEnergy}>Energy +1</Btn>
           <Btn disabled={disabled} on onClick={() => { const e = endTask(cur); if (e) send(e, 'Task finished.') }}>Done</Btn>
         </div>
@@ -574,6 +586,8 @@ export function FarmSheet({ sheet, tray, work, cards, free, onPlay, disabled, pi
           {!groundRow && menuGood !== 'coin' && <div style={{ fontSize: 12, color: TEND.inkSoft, fontWeight: 600 }}>Tap a matching box in the Ledger to cross it out.</div>}
         </div>
       )}
+
+      {digOpen && <Dig note={note} sheet={sheet} area={digArea} work={work} disabled={disabled} onReveal={tapDig} onClose={() => setShowDig(false)} />}
 
       {showTasks && (
         <div style={{ position: 'absolute', inset: 0, zIndex: 4, background: TEND.field, borderRadius: 12, display: 'flex', flexDirection: 'column', gap: 8, padding: 10 }}>

@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import { TASK_CARD_BY_ID } from './tendRound'
 import { newSheet } from './tendSheet'
+import { generateScratchCard, withScratchSeed } from './tendScratch'
 import {
   addActions, applyGain, bottomDone, canClaimBottom, claimBottom, claimTop, endTask, energyUp, gainNeedsChoice, queueFree, skipTop, spendActions,
-  startTask, tendActionCost, topDone, type TendPlay,
+  dig, startTask, tendActionCost, topDone, type TendPlay,
 } from './tendTask'
 
 const play = (over: Partial<TendPlay> = {}): TendPlay => ({ sheet: newSheet(), tray: [], work: null, cards: '0000', free: [], ...over })
@@ -68,5 +69,40 @@ describe('tend tasks', () => {
     expect(bottomDone(p.cards, 1)).toBe(true)
     expect(bottomDone(p.cards, 0)).toBe(false)
     expect(claimBottom(p, farmMiner, 1)).toBeNull() // once
+  })
+})
+
+describe('digging', () => {
+  const sheet = withScratchSeed(newSheet(), 11)
+  const card = generateScratchCard(11)
+  const find = (area: 'woods' | 'mines', ch: string, rows: [number, number]) => {
+    for (let r = rows[0]; r < rows[1]; r++) { const c = card[area][r].indexOf(ch); if (c >= 0) return [r, c] as const }
+    return null
+  }
+  const chop = (left = 5) => play({ sheet, work: { task: 'chop', from: 'c0', left, energy: 0 } })
+
+  it('needs the matching running task', () => {
+    expect(dig(play({ sheet }), 'woods', 0, 0)).toBeNull()
+    expect(dig(play({ sheet, work: { task: 'mine', from: 'c0', left: 5, energy: 0 } }), 'woods', 0, 0)).toBeNull()
+  })
+  it('top row costs 1, bottom costs 2, and needs the actions', () => {
+    const top = dig(chop(), 'woods', 0, 0)!
+    expect(top.play.work!.left).toBeLessThanOrEqual(5 - 1 + 2 + 1)
+    expect(dig(chop(0), 'woods', 0, 0)).toBeNull()
+    // a bottom-row square can't be reached from the top, so reveal a column down (cost check on a prepared sheet)
+    const deep = { ...sheet, scratch: { ...sheet.scratch, woods: '1'.repeat(21) + '0'.repeat(28) } }
+    const r = dig(play({ sheet: deep, work: { task: 'chop', from: 'c0', left: 1, energy: 0 } }), 'woods', 3, 0)
+    expect(r).toBeNull() // 2 actions needed, 1 left
+  })
+  it('collects goods, level ups, mushrooms and geodes', () => {
+    const w = find('woods', 'w', [0, 1]); const m = find('woods', 'm', [0, 1])
+    if (w) { const r = dig(chop(), 'woods', w[0], w[1])!; expect(r.play.tray).toContain('wood'); expect(r.play.work!.left).toBe(4) }
+    if (m) { const r = dig(chop(), 'woods', m[0], m[1])!; expect(r.play.tray).toContain('coin'); expect(r.play.work!.left).toBe(5) }
+    const u = find('woods', 'u', [0, 1])
+    if (u) { const r = dig(chop(), 'woods', u[0], u[1])!; expect(r.play.sheet.chop).toBe(1) }
+  })
+  it('a revealed square cannot be revealed again', () => {
+    const a = dig(chop(), 'woods', 0, 0)!
+    expect(dig(a.play, 'woods', 0, 0)).toBeNull()
   })
 })
