@@ -4,8 +4,8 @@
 import { YOU_GOLD, YOU_HIGHLIGHTER } from './tokens'
 import type { Lamp } from './tokens'
 
-export type EmblemId = 'clocktower' | 'neuromod' | 'brush' | 'saucer' | 'pin' | 'doors' | 'skull' | 'harmonies' | 'duel' | 'wingspan' | 'dc' | 'lotr'
-export type CardBackId = 'lattice' | 'grid' | 'dots' | 'rays' | 'pinstripe' | 'chevron' | 'rings' | 'meadow' | 'horizon' | 'flock' | 'newsstand' | 'nightfall'
+export type EmblemId = 'clocktower' | 'neuromod' | 'brush' | 'saucer' | 'pin' | 'doors' | 'skull' | 'harmonies' | 'duel' | 'wingspan' | 'dc' | 'lotr' | 'tend'
+export type CardBackId = 'lattice' | 'grid' | 'dots' | 'rays' | 'pinstripe' | 'chevron' | 'rings' | 'meadow' | 'horizon' | 'flock' | 'newsstand' | 'nightfall' | 'furrow'
 export type MotifId = 'clockHand' | 'neuromodHex' | 'brokenStroke' | 'saucer' | 'redaction' | 'door' | 'coaster'
 export type TeamId = 'red' | 'blue' | 'green' | 'grey'
 
@@ -268,6 +268,28 @@ export const GAMES: GameFlavor[] = [
       foil: '#FED8CA',        // card-back second ink (non-text on deep, 6.22)
       wood: '#75412F',        // = deep: token / chip lower edge
       ...YOU_HIGHLIGHTER,       // you #F6DC2E on table 9.69 · pool 8.24
+      display: 'bodoni',
+    } },
+
+  // Tend (IV Studio's flip-and-write, docs/games/tend.md): hue 170 ("sprout"), 20° from Neuromod (190) and Spyfall (150).
+  // On More games only. This entry themes the shared screens (the Home box, Create room); the game has its own
+  // look, a farm ledger (components/tend/), and the lamp is the Lord of the Rings formulas at hue 170.
+  { id: 'tend', name: 'Tend', shortName: 'Tend', players: '1–6', shelf: 'more', moreOnly: true,
+    blurb: 'Everyone farms their own sheet: till, plant, trade and fish across twelve rounds.',
+    hue: 170, emblem: 'tend', cardBack: 'furrow',
+    lamp: {
+      accent: '#61D7B2',       // oklch(.80 .12 170)
+      table: '#12352A',        // oklch(.30 .045 170)
+      raised: '#1C4336',       // oklch(.35 .05 170)
+      pool: '#1A4235',         // oklch(.345 .05 170)
+      night: '#041812',        // oklch(.19 .03 170)
+      nightRaised: '#0B251D',  // oklch(.24 .035 170)
+      nightPool: '#03271D',    // oklch(.245 .045 170)
+      hud: '#09281F',          // oklch(.25 .04 170)
+      deep: '#035B46',         // oklch(.42 .10 170)
+      foil: '#B0EED7',         // oklch(.90 .07 170)
+      wood: '#035B46',         // = deep
+      ...YOU_HIGHLIGHTER,
       display: 'bodoni',
     } },
 

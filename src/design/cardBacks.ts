@@ -85,6 +85,7 @@ export const LAMP_FOILS: Record<string, string> = {
   '#54CFF5': '#ACE9FF', // duel
   '#E1B75C': '#F3DBA9', // wingspan (coming soon)
   '#FFAD91': '#FED8CA', // dc
+  '#61D7B2': '#B0EED7', // tend
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -220,6 +221,8 @@ export const PATTERNS: Record<PrintedBackId, PatternDef> = {
       { d: 'M1.5 4c1.2-1.2 2.3-1.2 3 0 .7-1.2 1.8-1.2 3 0M8.5 10c1.2-1.2 2.3-1.2 3 0 .7-1.2 1.8-1.2 3 0', ink: 'accent', sw: 1.1 },
     ],
   },
+  // Tend: crossed-out boxes of a farm sheet, 10 px staggered
+  furrow: { kind: 'tile', w: 10, h: 10, layers: [{ d: 'M1.2 1.2l3.6 3.6M4.8 1.2L1.2 4.8M6.2 6.2l3.6 3.6M9.8 6.2L6.2 9.8', ink: 'accent', sw: 1 }] },
   // The DC Comics Deck-Building Game (final_A/dc/HANDOFF_DC.md §8.4): staggered Ben-Day dots on an 8 × 8 tile
   // Duel for Middle-earth (final_A/lotr): design drew a whole back (svg/card/back.svg, PrintedCardBack draws it); this
   // pattern is only the fallback: two stars on a 14 px tile
@@ -249,13 +252,14 @@ export const EMBLEM_PATHS: Record<EmblemId, string> = {
   duel: 'M2.5 20.5h19M3.5 5.5h6M4.2 5.5v1.6h4.6V5.5M5.3 7.1v11.4M7.7 7.1v11.4M3.8 18.5h5.4M12 18.5L16.75 6l4.75 12.5M14.3 12.4h4.9M13.1 15.5h7.3',
   wingspan: 'M3.5 20.5l4-4M19.5 4.5C11 4.5 7.5 9.5 7.5 16.5c7 0 12-3.5 12-12zM7.5 16.5l8-8M10.2 13.8h3.6M12.4 11.6h3.4',
   lotr: 'M2.5 20.5L9 10.5l3 4 4-6 5.5 12zM16 1.8c1.8 1.8 2.8 3.3 2.8 4.8a2.8 2.8 0 0 1-5.6 0c0-1.2.9-2.1 1.4-2.8 0 .9.5 1.4.9 1.4 0-1.4-.5-2.3.5-3.4z',
+  tend: 'M12 20.5V11M12 11c0-3.2-2-5-5.2-5 0 3.2 2 5 5.2 5zM12 14c0-2.6 1.7-4.2 4.6-4.2 0 2.6-1.7 4.2-4.6 4.2zM3.5 20.5h17',
   dc: 'M9 5.6L3.6 6.8L6.6 20.6L9 20.1M9 3.5h10.5v17H9zM14.25 7.70L15.05 10.61L17.97 9.85L15.85 12.00L17.97 14.15L15.05 13.39L14.25 16.30L13.45 13.39L10.53 14.15L12.65 12.00L10.53 9.85L13.45 10.61Z',
 }
 
 /** The emblem each of the seven backs carries in its corner index. */
 export const BACK_EMBLEM: Record<CardBackId, EmblemId> = {
   lattice: 'clocktower', grid: 'neuromod', dots: 'brush', rays: 'saucer', pinstripe: 'pin', chevron: 'doors', rings: 'skull', meadow: 'harmonies', horizon: 'duel',
-  flock: 'wingspan', newsstand: 'dc', nightfall: 'lotr',
+  flock: 'wingspan', newsstand: 'dc', nightfall: 'lotr', furrow: 'tend',
 }
 
 /** Extra games: which fallback back and emblem (24-grid path) each uses. */
@@ -438,6 +442,8 @@ export const MEDALLIONS: Record<CardBackId, MedallionDef> & { fallback: Medallio
   },
   // Coming soon: the plain medallion with the stand-in emblem at the hub
   flock: { layers: [disc(), ring(0.5), { d: EMBLEM_PATHS.wingspan, ink: 'foil', sw: 2.6, t: [26, 26, 2] }] },
+  // Tend: the sprout on the plain medallion
+  furrow: { layers: [disc(), ring(0.5), { d: EMBLEM_PATHS.tend, ink: 'foil', sw: 2.6, t: [26, 26, 2] }] },
   // DC (HANDOFF_DC.md §8.4): two cards fanned, the front one with the Power burst
   newsstand: {
     layers: [
@@ -474,7 +480,7 @@ export type BorderKind =
   | 'plain'      // extra games: rim (+ rule) only
 export const BORDERS: Record<PrintedBackId, BorderKind> = {
   lattice: 'numerals', grid: 'reticle', dots: 'dotted', rays: 'stars', pinstripe: 'hairline', chevron: 'fuse', rings: 'groove', meadow: 'leaves', horizon: 'keys',
-  flock: 'plain', newsstand: 'dotted', nightfall: 'plain',
+  flock: 'plain', newsstand: 'dotted', nightfall: 'plain', furrow: 'plain',
   rules: 'plain', hatch: 'plain', dotgrid: 'plain', stripes: 'plain', fineRings: 'plain',
 }
 /** Aura: drawn between pattern and medallion at print/deck. */
@@ -512,6 +518,8 @@ export function cardBackBackground(id: CardBackId, lamp: Pick<Lamp, 'accent' | '
       return `radial-gradient(ellipse 3px 1.5px,${A} 90%,transparent) 0 0/14px 12px,radial-gradient(ellipse 3px 1.5px,${A} 90%,transparent) 7px 6px/14px 12px,${D}`
     case 'newsstand':
       return `radial-gradient(circle 1.25px at 2px 2px,${A} 90%,transparent) 0 0/8px 8px,radial-gradient(circle 1.25px at 6px 6px,${A} 90%,transparent) 0 0/8px 8px,${D}`
+    case 'furrow':
+      return `linear-gradient(45deg,transparent 46%,${A} 46% 54%,transparent 54%) 0 0/10px 10px,linear-gradient(-45deg,transparent 46%,${A} 46% 54%,transparent 54%) 0 0/10px 10px,${D}`
     case 'nightfall':
       return `linear-gradient(#0E1222 0 34%,#161B31 34% 54%,#232842 54% 70%,#3A3350 70% 84%,#55405A 84%),${D}`
     case 'horizon':

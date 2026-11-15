@@ -46,6 +46,7 @@ const BnSetList = lazy(() => import('./screens/BnSetList'))
 // Harmonies' own animal cards at /#/harmonies-cards.
 const HarmoniesLab = lazy(() => import('./screens/HarmoniesLab'))
 const WingspanLab = lazy(() => import('./screens/WingspanLab'))
+const TendLab = lazy(() => import('./screens/TendLab'))
 const WingspanTable = lazy(() => import('./screens/WingspanTable'))
 const HarmoniesCardsLab = lazy(() => import('./screens/HarmoniesCardsLab'))
 // /#/labs: pick a game's motion lab.
@@ -85,6 +86,7 @@ function Root() {
   if (hash.startsWith('#/lotr-lab')) return <Suspense fallback={null}><LotrLab /></Suspense>
   if (hash.startsWith('#/duel-lab')) return <Suspense fallback={null}><DuelLab /></Suspense>
   if (hash.startsWith('#/harmonies-lab')) return <Suspense fallback={null}><HarmoniesLab /></Suspense>
+  if (hash.startsWith('#/tend-lab')) return <Suspense fallback={null}><TendLab /></Suspense>
   if (hash.startsWith('#/wingspan-table')) return <Suspense fallback={null}><WingspanTable /></Suspense>
   if (hash.startsWith('#/wingspan-lab')) return <Suspense fallback={null}><WingspanLab /></Suspense>
   if (hash.startsWith('#/bn-set')) return <Suspense fallback={null}><BnSetList /></Suspense>

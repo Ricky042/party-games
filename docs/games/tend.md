@@ -1,7 +1,6 @@
 # Tend (IV Studio, flip-and-write)
 
-On the More games shelf (`moreOnly`, hue 170). Not wired into a room yet: only the printed data and the rules engine
-exist. Source photos and the rulebook are in `A:\claude-work\tend\` (not in the repo). The user owns the real game.
+On the More games shelf (`moreOnly`, hue 170). A room game (1-6 players, solo test mode works) with a lobby and a lab; the play screens are not built yet. Source photos and the rulebook are in `A:\claude-work\tend\` (not in the repo). The user owns the real game.
 
 ## What is built
 
@@ -55,6 +54,14 @@ exist. Source photos and the rulebook are in `A:\claude-work\tend\` (not in the 
 
 `tendLogic.ts` (state type in `src/types/tend.ts`): each phone writes only its own `players/<id>/*`; the host writes `table`. Moves: `startTend` (deals the table, a scratch-off seed and a two-card neighbor hand each), `chooseTasks`, `setSheet` (after any engine move), `finishRound`, `advanceRound` (host, once `everyoneDone`). Registered in `gameDefs`, `useGame` (`tendMove`), records adapter, spectator view and `database.rules.json`.
 
+## Home, lobby and look
+
+- `src/design/games.ts`: `tend`, `moreOnly`, hue 170, emblem `tend` (a sprout in a furrow), card back `furrow` (crossed-out boxes tile). The lamp uses the Lord of the Rings formulas at hue 170. Hue 170 is within 20 degrees of Spyfall (150) and Prey/Neuromod (190) and no free hue is 25 degrees from all, so `src/design/utils.test.ts` allows the pairs spyfall/tend and prey/tend.
+- Own theme, "the farm ledger" (`src/components/tend/theme.ts`): a dark field-green table with a graph grid, cream ledger paper, Bodoni Moda for display, Recursive (casual hand) for names and the code.
+- `src/components/tend/Lobby.tsx` (`TendLobby`, `TendFrame`, presentational): the code in six ruled boxes, six "plots" as seats (2x3), an Advanced tasks switch (`settings.advanced`: the harder task cards join the deck), a 3-step strip at height 740 and over, a mint Start the season button. `src/screens/TendLobbyScreen.tsx` wires it to `game.tendMove` (`startTend`, `setTendAdvanced`).
+- `src/screens/TendGameScreen.tsx` is a placeholder ("Round N of 12" and a leave/close button). `App.tsx` and `SoloSwitcher` route `tendGameState`: lobby to the lobby screen, playing and ended to the game screen. Lazy chunks are in `lazyScreens.ts`.
+- Lab: `src/screens/TendLab.tsx` at `/#/tend-lab` (listed in `/#/labs`), pretend data: seat count 1-6, host or guest, away.
+
 ## Next
 
-Deploy the database rules (`firebase deploy --only database`), neighbor gifting and choosing which neighbor card to keep, Home entry and lobby (`docs/adding-a-game.md` steps 3-4), lab page, the play screens, bots.
+Deploy the database rules (`firebase deploy --only database`), neighbor gifting and choosing which neighbor card to keep, the farm and cargo play screens, bots.

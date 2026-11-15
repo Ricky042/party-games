@@ -8,6 +8,7 @@ import {
   SkullLobbyScreen, SkullGameScreen,
   HarmoniesLobbyScreen, HarmoniesGameScreen, HarmoniesEndScreen,
   WingspanLobbyScreen, WingspanGameScreen, WingspanEndScreen,
+  TendLobbyScreen, TendGameScreen,
   DuelLobbyScreen, DuelDraftThenTable, DuelEndScreen,
   LotrLobbyScreen, LotrGameScreen,
   DcLobbyScreen, DcGameScreen, DcEndScreen,
@@ -49,7 +50,8 @@ type GameHook = ReturnType<typeof useGame>
 
 /** Which game's lamp lights the current room (House when there's no room). */
 function themeFor(game: GameHook, executing: boolean): { flavor: GameFlavor | null; lightsDown: boolean; skyPhase?: ThemeSkyPhase } {
-  const { gameState, faGameState, skullGameState, woeGameState, spyfallGameState, trbGameState, harmoniesGameState, duelGameState, dcGameState, lotrGameState, wingspanGameState } = game
+  const { gameState, faGameState, skullGameState, woeGameState, spyfallGameState, trbGameState, harmoniesGameState, duelGameState, dcGameState, lotrGameState, wingspanGameState, tendGameState } = game
+  if (tendGameState)    return { flavor: getGame('tend')!, lightsDown: false }
   if (wingspanGameState) return { flavor: getGame('wingspan')!, lightsDown: false }
   if (lotrGameState)    return { flavor: getGame('lotr')!, lightsDown: false }
   if (dcGameState)      return { flavor: getGame('dc')!, lightsDown: false }
@@ -217,13 +219,13 @@ function useListingState(game: GameHook): Listing | null {
 }
 
 function AppRoutes({ game, executing, watchCode, onWatch }: { game: GameHook; executing: string | null; watchCode: string; onWatch: (code: string) => void }) {
-  const { gameState, faGameState, skullGameState, woeGameState, spyfallGameState, trbGameState, harmoniesGameState, duelGameState, dcGameState, lotrGameState, wingspanGameState, loading, error, roomClosed, setRoomClosed } = game
+  const { gameState, faGameState, skullGameState, woeGameState, spyfallGameState, trbGameState, harmoniesGameState, duelGameState, dcGameState, lotrGameState, wingspanGameState, tendGameState, loading, error, roomClosed, setRoomClosed } = game
 
   // Solo test mode's switcher floats over the game and takes no space (SoloStrip), so every screen keeps the size it
   // has in real play. (Screens still read --pg-solo-top, which is now never set: 0.)
   const soloOffset = {} as React.CSSProperties
 
-  const inRoom = !!(gameState || faGameState || skullGameState || woeGameState || spyfallGameState || trbGameState || harmoniesGameState || duelGameState || dcGameState || lotrGameState || wingspanGameState)
+  const inRoom = !!(gameState || faGameState || skullGameState || woeGameState || spyfallGameState || trbGameState || harmoniesGameState || duelGameState || dcGameState || lotrGameState || wingspanGameState || tendGameState)
   useBackGuard(inRoom || !!watchCode)
 
   // While a join or create is in flight there's no room code yet, so Home stays mounted and
@@ -315,6 +317,17 @@ function AppRoutes({ game, executing, watchCode, onWatch }: { game: GameHook; ex
         {wingspanScreen}
       </div>
     ) : <>{wingspanScreen}</>
+  }
+
+  // ── Tend routing ─────────────────────────────────────────────────────────────
+  if (tendGameState) {
+    const tendScreen = tendGameState.phase === 'lobby' ? <TendLobbyScreen game={game} /> : <TendGameScreen key={game.myPlayerId} game={game} />
+    return (
+      <>
+        <SoloSwitcher game={game} />
+        <div style={soloOffset}>{tendScreen}</div>
+      </>
+    )
   }
 
   // ── Skull game routing ───────────────────────────────────────────────────────

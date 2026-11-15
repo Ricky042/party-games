@@ -37,7 +37,18 @@ export interface CommitChanges {
 
 export const COMMIT_CHANGES: CommitChanges[] = [
   {
-    decision: 360, date: '2026-11-15',
+    decision: 367, date: '2026-11-15',
+    subject: 'Tend: on the More games shelf, with its own theme, a lobby and a lab',
+    changes: [{
+      title: 'Tend has a Home entry and a lobby',
+      was: 'Tend had rules and a room engine but no way to open it.',
+      what: 'A Tend card on the More games shelf makes a room (solo test mode works, 1 to 6 players). The lobby is the farm ledger: the room code in ruled boxes, six plots as seats, an Advanced tasks switch and a Start the season button. After starting, a placeholder shows the round until the sheets are built.',
+      tries: [],
+      links: [{ label: 'The Tend lab', href: '#/tend-lab', look: 'Pick 1 to 6 players, host or guest, and away. Check the six plots, the code boxes and the Start the season button at 375 × 667, 390 × 844 and 430 × 932.' }],
+    }],
+  },
+  {
+    decision: 360, hash: '6aa9997', date: '2026-11-15',
     subject: 'DC: each Attack has an id so news follows what it leaves behind; a borrowed card played says YOUR CARD PLAYED!; take-backs say where the card came from',
     changes: [
       {

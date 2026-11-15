@@ -21,6 +21,8 @@ export const HarmoniesEndScreen       = screen(() => import('./screens/Harmonies
 export const WingspanLobbyScreen     = screen(() => import('./screens/WingspanLobbyScreen'), 'WingspanLobbyScreen')
 export const WingspanGameScreen      = screen(() => import('./screens/WingspanGameScreen'), 'WingspanGameScreen')
 export const WingspanEndScreen       = screen(() => import('./screens/WingspanEndScreen'), 'WingspanEndScreen')
+export const TendLobbyScreen          = screen(() => import('./screens/TendLobbyScreen'), 'TendLobbyScreen')
+export const TendGameScreen           = screen(() => import('./screens/TendGameScreen'), 'TendGameScreen')
 export const DuelLobbyScreen          = screen(() => import('./screens/DuelLobbyScreen'), 'DuelLobbyScreen')
 export const DuelDraftThenTable       = screen(() => import('./screens/DuelDraftScreen'), 'DuelDraftThenTable')
 export const DuelEndScreen            = screen(() => import('./screens/DuelEndScreen'), 'DuelEndScreen')
