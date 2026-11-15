@@ -1,10 +1,12 @@
 // The Tend lab at /#/tend-lab: the lobby and the farm sheet on pretend data. The lobby: seat count 1-6, host or guest,
 // away, the Advanced tasks switch and a pretend Start. The farm sheet: a mid-game sheet built with the real engine
 // (or a fresh one), every tool live, and a pretend round end. Nothing here touches the database. Use the phone-size
-// preview at /#/devices for 375, 390 and 430 wide. `/#/tend-lab?farm` opens the farm sheet first.
+// preview at /#/devices for 375, 390 and 430 wide. `/#/tend-lab?farm` opens the farm sheet first; `/#/tend-lab?scene`
+// opens the Valley Road panorama (decision 377) with its stops, a round slider and the sky.
 import { useState } from 'react'
 import { TendLobby } from '../components/tend/Lobby'
 import { TendPlay } from '../components/tend/Play'
+import { SceneLab } from '../components/tend/valley/SceneLab'
 import { TEND, TEND_FONT } from '../components/tend/theme'
 import { newTendGame, nextRound, TASK_CARD_BY_ID, type TendGame } from '../utils/tend/tendRound'
 import { TEND_MAX_PLAYERS } from '../utils/tend/tendLogic'
@@ -33,7 +35,7 @@ export default function TendLab() {
   const [away, setAway] = useState(false)
   const [open, setOpen] = useState(false)
   const [note, setNote] = useState<string | null>(null)
-  const [view, setView] = useState<'lobby' | 'farm'>(() => (window.location.hash.includes('farm') ? 'farm' : 'lobby'))
+  const [view, setView] = useState<'lobby' | 'farm' | 'scene'>(() => (window.location.hash.includes('scene') ? 'scene' : window.location.hash.includes('farm') ? 'farm' : 'lobby'))
   const [sheet, setSheet] = useState<TendSheet>(() => buildLabSheet())
   const [done, setDone] = useState(false)
   const [round, setRound] = useState(4)
@@ -68,6 +70,8 @@ export default function TendLab() {
       {children}
     </div>
   )
+
+  if (view === 'scene') return <SceneLab onBack={() => setView('lobby')} />
 
   if (view === 'farm') {
     return (
@@ -105,6 +109,7 @@ export default function TendLab() {
         <button style={chip(host)} onClick={() => setHost(!host)}>{host ? 'Host' : 'Guest'}</button>
         <button style={chip(away)} onClick={() => setAway(!away)}>Away</button>
         <button style={chip(false)} onClick={() => { setView('farm'); setOpen(false) }}>Farm sheet</button>
+        <button style={chip(false)} onClick={() => { setView('scene'); setOpen(false) }}>Valley scene</button>
         <button style={chip(false)} onClick={() => { window.location.hash = '#/labs' }}>Labs</button>
       </>)}
     </>
