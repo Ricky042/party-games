@@ -45,6 +45,8 @@ export function newSheet(): TendSheet {
     energy: '000',
     manifest: encodeManifest(decodeManifest([])),
     rowsPaid: '0'.repeat(MANIFEST_ROWS),
+    goods: {},
+    scratch: { seed: 0, woods: '0'.repeat(49), mines: '0'.repeat(49) },
     locations: {},
     doubled: '',
   }
@@ -76,6 +78,12 @@ export function normalizeSheet(raw: Partial<TendSheet> | null | undefined): Tend
     energy: str(raw.energy, 3, '0'),
     manifest,
     rowsPaid: str(raw.rowsPaid, MANIFEST_ROWS, '0'),
+    goods: { ...(raw.goods ?? {}) },
+    scratch: {
+      seed: typeof raw.scratch?.seed === 'number' ? raw.scratch.seed : 0,
+      woods: str(raw.scratch?.woods, 49, '0'),
+      mines: str(raw.scratch?.mines, 49, '0'),
+    },
     locations: { ...(raw.locations ?? {}) },
     doubled: raw.doubled ?? '',
   }
@@ -158,7 +166,24 @@ export function placeGood(sheet: TendSheet, itemId: string, cells: Cell[]): Tend
   const want = new Set(orientations(item.shape).map((o) => norm(o)))
   if (!want.has(norm(cells))) return null
   const placed = placeShape(decodeManifest(sheet.manifest), cells, item.family)
-  return placed ? { ...sheet, manifest: encodeManifest(placed) } : null
+  if (!placed) return null
+  const sorted = [...cells].sort((a, b) => a[0] - b[0] || a[1] - b[1])
+  const goods = { ...sheet.goods, [`${sorted[0][0]}_${sorted[0][1]}`]: `${itemId}|${sorted.map(([r, c]) => `${r},${c}`).join(';')}` }
+  return { ...sheet, manifest: encodeManifest(placed), goods }
+}
+
+export interface PlacedGood { itemId: string; family: TendFamily; cells: Cell[] }
+
+/** The goods placed in the manifest, read back from the sheet. */
+export function placedGoods(sheet: TendSheet): PlacedGood[] {
+  const out: PlacedGood[] = []
+  for (const v of Object.values(sheet.goods)) {
+    const [itemId, rest] = v.split('|')
+    const item = TEND_ITEM_BY_ID[itemId]
+    if (!item || !rest || item.family === 'wood') continue
+    out.push({ itemId, family: item.family, cells: rest.split(';').map((p) => p.split(',').map(Number) as Cell) })
+  }
+  return out
 }
 
 /** Rows newly complete and not yet claimed: each gives one free task of the row's printed kind. */

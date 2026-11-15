@@ -41,7 +41,13 @@ exist. Source photos and the rulebook are in `A:\claude-work\tend\` (not in the 
   the rulebook drawing shows more), and whether stall values vary between print runs.
 - "Projects completed" counts special projects plus badge lines; "animals owned" counts animals bought.
 
+## Objectives and scratch-off cards
+
+- `tendObjectives.ts`: one scorer per objective card (`objectiveScore(id, sheet)`). The sheet keeps `goods` (item id and squares of every placed good, `placedGoods()`) for the size, stall-spanning and empty-area cards.
+- `tendScratch.ts`: `generateScratchCard(seed)` (7x7 woods and mines, a route to the bottom), `canReveal`, `reveal` (reward, level up, extra actions, geode, unlocks Lake/Grotto at the bottom row). Cost: 1 action in rows 1-3, 2 in rows 4-7.
+- Unconfirmed readings: a "type of good" is a family; an "edge" is a square on the manifest rim; "neighbor request completed" is a crossed neighbor-track box; a "medal" is a completed badge line; empty areas join side to side; where the scratch halves split (rows 3/4), the reward mix per half, what a mushroom gives (nothing yet), and the geode roll.
+
 ## Next
 
-Season objective scoring (27 cards, text only so far), scratch-off cards, the round loop, room wiring
+The round loop, room wiring
 (`docs/adding-a-game.md`), lab page, screens, bots.
