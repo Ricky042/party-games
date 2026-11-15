@@ -3,7 +3,7 @@
 import { TEND_ITEM_BY_ID } from '../../data/tend/items'
 import { TEND, TEND_FONT } from './theme'
 
-const FAMILY_COLOR: Record<string, string> = {
+export const FAMILY_COLOR: Record<string, string> = {
   farm: '#3E8F4F', mining: '#5C7C9C', fish: '#2E9AA6', social: '#B5557A', badge: '#7D5BB0', wood: '#8B6A3E',
 }
 

@@ -1,7 +1,7 @@
 // Tend lab: a farm sheet part-way through a game, built with the real engine moves so the lab shows what play makes.
 import { spendOn } from './tendAreas'
 import { groundskeeping, grow, placeAnimal, placeTrellis, plant, till } from './tendFarm'
-import { newSheet } from './tendSheet'
+import { claimRowTasks, newSheet, placeGood } from './tendSheet'
 import type { TendSheet } from '../../types/tend'
 
 export function buildLabSheet(): TendSheet {
@@ -23,5 +23,9 @@ export function buildLabSheet(): TendSheet {
   s = plant(s, 'crop-m', 8, 4) ?? s
   s = placeAnimal(s, 'animal-s', 6, 2) ?? s
   s = grow(s).sheet
+  const put = (id: string, cells: Array<[number, number]>) => { s = placeGood(s, id, cells) ?? s }
+  put('yellow-fish', [[0, 0], [0, 1]]); put('bone', [[1, 0], [1, 1], [1, 2]]); put('purple-flower', [[2, 0], [3, 0], [3, 1]])
+  put('pineapple', [[0, 3]]); put('blue-rock', [[0, 5]]); put('white-bucket', [[4, 4], [4, 5], [4, 6], [5, 4], [5, 6]]); put('blue-gem', [[2, 8], [3, 7], [3, 8], [3, 9]])
+  s = claimRowTasks(s).sheet
   return s
 }

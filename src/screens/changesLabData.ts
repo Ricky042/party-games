@@ -37,7 +37,18 @@ export interface CommitChanges {
 
 export const COMMIT_CHANGES: CommitChanges[] = [
   {
-    decision: 368, date: '2026-11-15',
+    decision: 369, date: '2026-11-15',
+    subject: 'Tend: the cargo tab',
+    changes: [{
+      title: 'Place goods in the cargo',
+      was: 'The cargo sheet was in the engine but not on screen, so goods could not be placed.',
+      what: 'A third tab, Cargo, shows the manifest and the three stalls. Pick a good, tap a box, turn through the legal placements and Place it. Each row’s free task ticks once paid. A Place a good picker covers goods from tasks the app does not track, and the Ledger now lists the special projects and badges.',
+      tries: [],
+      links: [{ label: 'The cargo tab', href: '#/tend-lab?farm', look: 'Tap the Cargo tab. Pick a good, tap a box, press Rotate, then Place. Check 375 × 667, 390 × 844 and 430 × 932.' }],
+    }],
+  },
+  {
+    decision: 368, hash: 'dee73be', date: '2026-11-15',
     subject: 'Tend: the farm sheet play screen',
     changes: [{
       title: 'Play the farm sheet',

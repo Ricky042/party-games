@@ -33,7 +33,7 @@ export function TendPlay(p: TendPlayProps) {
       <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '8px 12px 8px', flex: 'none' }}>
         <div style={{ flex: 1, minWidth: 0 }}>
           <div style={{ fontFamily: TEND_FONT.display, fontWeight: 700, fontSize: 22, lineHeight: 1.05 }}>Round {p.round} <span style={{ color: TEND.paperTextSoft, fontSize: 15 }}>of 12</span></div>
-          <div style={{ fontSize: 11, fontWeight: 800, letterSpacing: '.12em', textTransform: 'uppercase', color: TEND.mint }}>Season {p.season} · Farm sheet</div>
+          <div style={{ fontSize: 11, fontWeight: 800, letterSpacing: '.12em', textTransform: 'uppercase', color: TEND.mint }}>Season {p.season} · Your sheets</div>
         </div>
         {p.extra}
         <button type="button" onClick={p.onExit} style={{ appearance: 'none', minHeight: 44, padding: '0 12px', borderRadius: 10, cursor: 'pointer', background: 'transparent', color: TEND.paperTextSoft, border: `1.5px solid ${TEND.fieldEdge}`, fontFamily: TEND_FONT.ui, fontWeight: 700, fontSize: 13 }}>{p.exitLabel}</button>

@@ -4,7 +4,7 @@
 // line) wait in a tray until they are spent, so "a gained good is spent at once" stays true.
 import { useMemo, useState, type CSSProperties, type ReactNode } from 'react'
 import {
-  CHOP_TRACK, FARM_AREAS, FARM_COLS, FARM_LAYOUT, FARM_ROWS, GROUNDSKEEPING, LEFT_NEIGHBOR_TRACK, MINE_TRACK, RIGHT_NEIGHBOR_TRACK, TEND_DICE,
+  CARGO_AREAS, CHOP_TRACK, FARM_AREAS, FARM_COLS, FARM_LAYOUT, FARM_ROWS, GROUNDSKEEPING, LEFT_NEIGHBOR_TRACK, MINE_TRACK, RIGHT_NEIGHBOR_TRACK, TEND_DICE,
 } from '../../data/tend/sheets'
 import type { TendCostArea, TendDieKind, TendLineReward } from '../../types/tendData'
 import type { TendSheet } from '../../types/tend'
@@ -14,6 +14,10 @@ import {
   emptySquares, type AnimalKind, type CropKind,
 } from '../../utils/tend/tendFarm'
 import { coveredSquares, dieAtSquare, moveSpots, sizeOf, spotCovering, spotsFor, type Placing, type Spot } from '../../utils/tend/tendFarmView'
+import { TEND_ITEMS, TEND_ITEM_BY_ID } from '../../data/tend/items'
+import { claimRowTasks, placeGood } from '../../utils/tend/tendSheet'
+import type { Cell } from '../../utils/tend/tendShapes'
+import { CargoView, type CargoPlace } from './CargoView'
 import { energyBarsOwned, energyUsesLeft, giftNeighbor, levelUp, sellValue, useEnergy as spendEnergy } from '../../utils/tend/tendSheet'
 import { GoodChip, goodName } from './Goods'
 import { HAND_VARIATION, TEND, TEND_FONT } from './theme'
@@ -189,7 +193,9 @@ function Track({ title, goods, crossed, onNext, note }: { title: string; goods: 
 // ================================================================= the sheet
 
 export function FarmSheet({ sheet, onSheet, disabled }: FarmSheetProps) {
-  const [view, setView] = useState<'field' | 'ledger'>('field')
+  const [view, setView] = useState<'field' | 'ledger' | 'cargo'>('field')
+  const [place, setPlace] = useState<CargoPlace | null>(null)
+  const [picker, setPicker] = useState(false)
   const [tray, setTray] = useState<string[]>([])
   const [note, setNote] = useState<Note | null>(null)
   const [mode, setMode] = useState<Mode>({ k: 'none' })
@@ -251,6 +257,16 @@ export function FarmSheet({ sheet, onSheet, disabled }: FarmSheetProps) {
     const base = inHand >= 0 && j >= 0 ? tray.filter((_g, i) => i !== inHand) : tray
     const r = takeReward(res.reward, base)
     commit(res.sheet, r.tray, r.text || `Crossed out ${goodName(good)}.`)
+  }
+
+  function placeInCargo(cells: Cell[]) {
+    if (!place || disabled) return
+    const next = placeGood(sheet, place.itemId, cells)
+    if (!next) return say('That doesn’t fit.', true)
+    const claimed = claimRowTasks(next)
+    const nextTray = place.from >= 0 && tray[place.from] === place.itemId ? tray.filter((_g, i) => i !== place.from) : tray
+    setPlace(null)
+    commit(claimed.sheet, nextTray, claimed.tasks.length ? `Placed. Row complete: free ${claimed.tasks.join(' + ')} task.` : 'Placed in the manifest.')
   }
 
   function tapTrack(which: 'chop' | 'mine') {
@@ -399,11 +415,11 @@ export function FarmSheet({ sheet, onSheet, disabled }: FarmSheetProps) {
     <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', gap: 8, padding: '0 10px 10px', position: 'relative' }}>
       <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
         <div role="tablist" style={{ flex: 1, display: 'flex', background: TEND.fieldRaised, borderRadius: 10, border: `1.5px solid ${TEND.fieldEdge}`, padding: 2 }}>
-          {(['field', 'ledger'] as const).map((v) => (
+          {(['field', 'ledger', 'cargo'] as const).map((v) => (
             <button key={v} role="tab" aria-selected={view === v} type="button" onClick={() => { setView(v); setMenu(null) }} style={{
               appearance: 'none', flex: 1, minHeight: 44, borderRadius: 8, border: 0, cursor: 'pointer', fontFamily: TEND_FONT.ui, fontWeight: 800, fontSize: 14,
               background: view === v ? TEND.paper : 'transparent', color: view === v ? TEND.ink : TEND.paperTextSoft,
-            }}>{v === 'field' ? 'Field' : 'Ledger'}</button>
+            }}>{v === 'field' ? 'Field' : v === 'ledger' ? 'Ledger' : 'Cargo'}</button>
           ))}
         </div>
         <Btn aria="Undo" disabled={disabled || !history.length} onClick={undo}>Undo</Btn>
@@ -414,6 +430,8 @@ export function FarmSheet({ sheet, onSheet, disabled }: FarmSheetProps) {
         <div style={{ flex: 1, minHeight: 0, position: 'relative', borderRadius: 12, background: TEND.fieldRaised, border: `1.5px solid ${TEND.fieldEdge}` }}>
           <FarmGrid sheet={sheet} picked={picked} highlight={highlight} selectedDie={mode.k === 'move' ? mode.from : undefined} onTap={tapSquare} />
         </div>
+      ) : view === 'cargo' ? (
+        <CargoView sheet={sheet} place={place} disabled={disabled} onPlace={placeInCargo} onCancel={() => setPlace(null)} onPick={() => setPicker(true)} say={say} />
       ) : (
         <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 8, paddingBottom: 4, WebkitOverflowScrolling: 'touch' }}>
           <Track title="Chop" goods={CHOP_TRACK} crossed={(i) => i < sheet.chop} onNext={() => tapTrack('chop')} />
@@ -430,12 +448,16 @@ export function FarmSheet({ sheet, onSheet, disabled }: FarmSheetProps) {
             </div>
             <Btn disabled={disabled || energyUsesLeft(sheet) === 0} onClick={tapEnergy} style={{ background: TEND.leafDeep, color: TEND.paper, border: 0 }}>Use +1</Btn>
           </div>
+          <div style={{ ...label, color: TEND.paperTextSoft, padding: '6px 2px 0' }}>Cargo sheet · projects</div>
+          {CARGO_AREAS.filter((a) => !a.badge).map((a) => <AreaCard key={a.id} area={a} sheet={sheet} onCross={crossBox} />)}
+          <div style={{ ...label, color: TEND.paperTextSoft, padding: '6px 2px 0' }}>Cargo sheet · badges (two lines each)</div>
+          {CARGO_AREAS.filter((a) => a.badge).map((a) => <AreaCard key={a.id} area={a} sheet={sheet} onCross={crossBox} />)}
         </div>
       )}
 
       {/* what just happened */}
       <div style={{ minHeight: 20, fontSize: 13, fontWeight: 700, color: note?.bad ? TEND.warn : note ? TEND.mint : TEND.paperTextSoft, lineHeight: 1.25 }} role="status" aria-live="polite">
-        {note ? note.text : view === 'field' ? hint : 'Tap a box to cross it out. Goods you gain wait below.'}
+        {note ? note.text : view === 'field' ? hint : view === 'cargo' ? (place ? 'Tap a box where it should go. Dotted boxes fit.' : 'Fill rows for free tasks and stalls for points.') : 'Tap a box to cross it out. Goods you gain wait below.'}
       </div>
 
       {/* goods waiting to be spent */}
@@ -457,10 +479,28 @@ export function FarmSheet({ sheet, onSheet, disabled }: FarmSheetProps) {
             {groundRow?.tills ? <Btn disabled={disabled || empties === 0} onClick={() => { setView('field'); setMode({ k: 'ground', good: menuGood, kind: 'till', budget: groundRow.tills! }); setPicked([]); closeMenu() }}>Till {groundRow.tills}</Btn> : null}
             {groundRow ? <Btn disabled={disabled || empties === 0} onClick={() => { setView('field'); setMode({ k: 'ground', good: menuGood, kind: 'fence', budget: groundRow.fences }); setPicked([]); closeMenu() }}>Fence up to {groundRow.fences}</Btn> : null}
             {menuGood !== 'coin' && sellValue(menuGood) > 0 ? <Btn disabled={disabled} onClick={() => dropAt(menu, Array<string>(sellValue(menuGood)).fill('coin'))}>Sell for {sellValue(menuGood)}¢</Btn> : null}
+            {TEND_ITEM_BY_ID[menuGood]?.shape && TEND_ITEM_BY_ID[menuGood].family !== 'wood' ? <Btn disabled={disabled} onClick={() => { setPlace({ itemId: menuGood, from: menu }); setView('cargo'); closeMenu() }}>Place in cargo</Btn> : null}
             <Btn disabled={disabled} onClick={() => dropAt(menu)}>Drop</Btn>
             <Btn onClick={closeMenu}>Close</Btn>
           </div>
-          {!groundRow && menuGood !== 'coin' && <div style={{ fontSize: 12, color: TEND.inkSoft, fontWeight: 600 }}>Tap a matching box in the Ledger to cross it out. Cargo placing comes with the cargo sheet.</div>}
+          {!groundRow && menuGood !== 'coin' && <div style={{ fontSize: 12, color: TEND.inkSoft, fontWeight: 600 }}>Tap a matching box in the Ledger to cross it out.</div>}
+        </div>
+      )}
+
+      {picker && (
+        <div style={{ position: 'absolute', inset: 0, zIndex: 4, background: 'rgba(14,36,27,.97)', borderRadius: 12, display: 'flex', flexDirection: 'column', gap: 8, padding: 10 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+            <span style={{ flex: 1, fontFamily: TEND_FONT.display, fontWeight: 700, fontSize: 20 }}>Place which good?</span>
+            <Btn onClick={() => setPicker(false)}>Close</Btn>
+          </div>
+          <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(150px, 1fr))', gap: 6, alignContent: 'start' }}>
+            {TEND_ITEMS.filter((i) => i.shape && i.family !== 'wood').map((i) => (
+              <button key={i.id} type="button" onClick={() => { setPlace({ itemId: i.id, from: -1 }); setPicker(false) }} style={{
+                appearance: 'none', minHeight: 48, display: 'flex', alignItems: 'center', gap: 8, padding: '4px 8px', borderRadius: 10, cursor: 'pointer', textAlign: 'left',
+                background: TEND.fieldRaised, color: TEND.paperText, border: `1.5px solid ${TEND.fieldEdge}`, fontFamily: TEND_FONT.ui, fontWeight: 700, fontSize: 12, lineHeight: 1.15,
+              }}><GoodChip id={i.id} size={28} /><span style={{ flex: 1 }}>{i.name}</span><span style={{ color: TEND.paperTextSoft }}>{i.shape!.flat().filter(Boolean).length}▪</span></button>
+            ))}
+          </div>
         </div>
       )}
 
