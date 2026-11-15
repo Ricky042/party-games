@@ -82,6 +82,8 @@ export default function TendLab() {
           <button style={chip(false)} onClick={() => { setPicks([]); setOpen(false) }}>Choose tasks</button>
           <button style={chip(false)} onClick={() => { setSheet(withScratchSeed(sheet, 11)); setLabWork({ task: 'chop', from: 'c0', left: 6, energy: 0 }); setOpen(false) }}>Chop task</button>
           <button style={chip(false)} onClick={() => { setSheet(withScratchSeed(sheet, 11)); setLabWork({ task: 'mine', from: 'c0', left: 6, energy: 0 }); setOpen(false) }}>Mine task</button>
+          <button style={chip(false)} onClick={() => { setSheet({ ...sheet, locations: { lake: 1, grotto: 1 } }); setLabWork({ task: 'fish', from: 'c0', left: 3, energy: 0 }); setOpen(false) }}>Fish task</button>
+          <button style={chip(false)} onClick={() => { setLabTray((t) => [...t, 'geode', 'geode']); setOpen(false) }}>Geodes</button>
           <button style={chip(false)} onClick={() => { setNbMode('round1'); setLabHand(['nb-pineapple', 'nb-blue-sea-creature-or-yellow-fish']); setNbOffer([]); setOpen(false) }}>Neighbor r1</button>
           <button style={chip(false)} onClick={() => { setNbMode('gifts'); setNbPending(true); setLabHand(['', 'nb-orange-nest']); setNbOffer([]); setOpen(false) }}>Neighbor gifts</button>
           <button style={chip(false)} onClick={() => { setView('lobby'); setOpen(false) }}>Lobby</button>

@@ -44,7 +44,7 @@ export function normalizeTend(raw: unknown): TendState {
       sheet: normalizeSheet(p.sheet), picks: arr<string>(p.picks), doneRound: num(p.doneRound),
       seasonPoints: [sp[0] ?? 0, sp[1] ?? 0, sp[2] ?? 0], hand: pair(p.hand),
       gifted: pair(p.gifted), taken: pair(p.taken), offer: arr<string>(p.offer), nbRound: num(p.nbRound), tray: arr<string>(p.tray),
-      work: p.work && typeof p.work === 'object' ? { task: String(p.work.task), from: p.work.from === 'c0' || p.work.from === 'c1' ? p.work.from : 'free', left: num(p.work.left), energy: num(p.work.energy) } : null,
+      work: p.work && typeof p.work === 'object' ? { task: String(p.work.task), from: p.work.from === 'c0' || p.work.from === 'c1' ? p.work.from : 'free', left: num(p.work.left), energy: num(p.work.energy), ...(typeof p.work.fish === 'string' && p.work.fish ? { fish: p.work.fish } : {}) } : null,
       cards: typeof p.cards === 'string' && p.cards.length === 4 ? p.cards : '0000', free: arr<string>(p.free),
     }
   }

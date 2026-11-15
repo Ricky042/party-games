@@ -22,10 +22,13 @@ import type { Cell } from '../../utils/tend/tendShapes'
 import { CargoView, type CargoPlace } from './CargoView'
 import { TaskCard } from './TaskCards'
 import { TASK_CARD_BY_ID } from '../../utils/tend/tendRound'
-import { actionsFor, energyBarsOwned, energyUsesLeft, giftNeighbor, levelUp, sellValue, useEnergy as spendEnergy } from '../../utils/tend/tendSheet'
+import { actionsFor, fishingRod, energyBarsOwned, energyUsesLeft, giftNeighbor, levelUp, sellValue, useEnergy as spendEnergy } from '../../utils/tend/tendSheet'
 import { GoodChip, goodName } from './Goods'
 import { NeighborCardView } from './NeighborCards'
 import { Dig } from './Dig'
+import { Fish } from './Fish'
+import { payment } from '../../utils/tend/tendCross'
+import { catchFish, fishUnlocked, resolveGeode, setFishTarget } from '../../utils/tend/tendFishing'
 import { HAND_VARIATION, TEND, TEND_FONT } from './theme'
 
 type Mode =
@@ -230,6 +233,9 @@ function Track({ title, goods, crossed, onNext, note }: { title: string; goods: 
 export function FarmSheet({ sheet, tray, work, cards, free, onPlay, disabled, picks = [], neighbors }: FarmSheetProps) {
   const [showTasks, setShowTasks] = useState(false)
   const [showDig, setShowDig] = useState(false)
+  // Edit: a local correction mode (never saved). Off, a box needs its good in hand and farm work needs a running Tend task.
+  const [edit, setEdit] = useState(false)
+  const [showFish, setShowFish] = useState<'fish' | 'geode' | null>(null)
   const [showNeighbors, setShowNeighbors] = useState(false)
   const [view, setView] = useState<'field' | 'ledger' | 'cargo'>('field')
   const [place, setPlace] = useState<CargoPlace | null>(null)
@@ -263,10 +269,15 @@ export function FarmSheet({ sheet, tray, work, cards, free, onPlay, disabled, pi
   function commit(next: TendSheet, nextTray: string[], text?: string, extra: Partial<TendPlay> = {}) {
     send({ ...cur, ...extra, sheet: next, tray: nextTray }, text)
   }
-  /** Planting and watering use up one action of a running Tend task (no task running: the pencil model lets it through). */
+  /** Planting and watering use up one action of a running Tend task (no task running: refused unless Edit is on). */
   function charge(kind: Parameters<typeof tendActionCost>[0]): { ok: boolean; extra: Partial<TendPlay> } {
     const cost = tendActionCost(kind)
-    if (!work || work.task !== 'tend' || !cost) return { ok: true, extra: {} }
+    if (!cost) return { ok: true, extra: {} }
+    if (!work || work.task !== 'tend') {
+      if (edit) return { ok: true, extra: {} }
+      say('Start a Tend task first (Tasks). Edit lets you correct the sheet without one.', true)
+      return { ok: false, extra: {} }
+    }
     if (work.left < cost) { say('No Tend actions left. Use an energy bar, or finish the task.', true); return { ok: false, extra: {} } }
     return { ok: true, extra: { work: { ...work, left: work.left - cost } } }
   }
@@ -301,16 +312,20 @@ export function FarmSheet({ sheet, tray, work, cards, free, onPlay, disabled, pi
     let start = 0
     for (let i = 0; i < line; i++) start += area.lines[i].slots.length
     const slots = area.lines[line].slots
-    const j = slots.findIndex((g, i) => marks[start + i] === '0' && (tray.includes(g) || (area.badge && g !== 'coin' && tray.includes('wild'))))
-    // a box with the good in hand uses it; otherwise the pencil crosses the next box of the line
-    const free = slots.findIndex((_g, i) => marks[start + i] === '0')
-    const use = j >= 0 ? j : free
-    if (use < 0) return say('That line is already crossed out.', true)
+    const open = slots.map((_g, i) => i).filter((i) => marks[start + i] === '0')
+    if (!open.length) return say('That line is already crossed out.', true)
+    // what pays: the good, a wild, or a cross token; Edit lets the pencil cross the next box with nothing in hand
+    let use = -1
+    let pay: ReturnType<typeof payment> = null
+    for (const i of open) { pay = payment(tray, area, slots[i]); if (pay) { use = i; break } }
+    if (use < 0) {
+      if (!edit) return say(`You need ${goodName(slots[open[0]])} in hand to cross that box. Turn on Edit (Tasks) to correct your sheet.`, true)
+      use = open[0]
+    }
     const good = slots[use]
-    const res = spendOn(sheet, area.id, line, good) ?? (area.badge && tray.includes('wild') ? spendOn(sheet, area.id, line, 'wild') : null)
+    const res = spendOn(sheet, area.id, line, good) ?? (pay?.kind === 'wild' ? spendOn(sheet, area.id, line, 'wild') : null)
     if (!res) return say(area.exclusive ? 'Only one of these can be chosen.' : 'That box can’t be crossed out.', true)
-    const inHand = tray.indexOf(tray.includes(good) ? good : 'wild')
-    const base = inHand >= 0 && j >= 0 ? tray.filter((_g, i) => i !== inHand) : tray
+    const base = pay ? tray.filter((_g, i) => i !== pay!.index) : tray
     const r = takeReward(res.reward, base)
     commit(res.sheet, r.tray, r.text || `Crossed out ${goodName(good)}.`, { free: r.free })
   }
@@ -454,9 +469,28 @@ export function FarmSheet({ sheet, tray, work, cards, free, onPlay, disabled, pi
     send(next, text)
     setShowTasks(false)
     if (next.work && (next.work.task === 'chop' || next.work.task === 'mine')) setShowDig(true)
+    if (next.work?.task === 'fish') setShowFish('fish')
   }
   const digArea = work?.task === 'mine' ? 'mines' : 'woods'
   const digOpen = showDig && !!work && (work.task === 'chop' || work.task === 'mine')
+  const geodes = tray.filter((g) => g === 'geode').length
+  const fishOpen = showFish === 'geode' || (showFish === 'fish' && work?.task === 'fish')
+  const goodsText = (g: string | null) => (g ? goodName(g) : 'nothing')
+  function fishTarget(loc: Parameters<typeof setFishTarget>[1], b: Parameters<typeof setFishTarget>[2], w: Parameters<typeof setFishTarget>[3], r: number, c: number) {
+    const next = setFishTarget(cur, loc, b, w, r, c)
+    if (!next) return say('That roll can’t be used here.', true)
+    send(next, 'Rolled. Tap a square to catch what is there.')
+  }
+  function fishCatch(r: number, c: number) {
+    const res = catchFish(cur, r, c)
+    if (!res) return say('Nothing to catch there (or no fishing actions left).', true)
+    send(res.play, `Caught: ${goodName(res.good)}.`)
+  }
+  function geodeOpen(b: Parameters<typeof setFishTarget>[2], w: Parameters<typeof setFishTarget>[3], r: number, c: number) {
+    const res = resolveGeode(cur, b, w, r, c)
+    if (!res) return say('That geode can’t be opened there.', true)
+    send(res.play, `Geode: ${goodsText(res.good)}.`)
+  }
   function tapDig(r: number, c: number) {
     if (disabled) return
     const res = dig(cur, digArea, r, c)
@@ -509,7 +543,7 @@ export function FarmSheet({ sheet, tray, work, cards, free, onPlay, disabled, pi
           ))}
         </div>
         {neighbors && <Btn aria="Neighbor cards" on={showNeighbors} onClick={() => setShowNeighbors(!showNeighbors)}>Cards</Btn>}
-        {(picks.length > 0 || free.length > 0) && <Btn aria="This round's tasks" on={showTasks} onClick={() => setShowTasks(!showTasks)}>Tasks{free.length > 0 ? ` +${free.length}` : ''}</Btn>}
+        {<Btn aria="This round's tasks" on={showTasks} onClick={() => setShowTasks(!showTasks)}>Tasks{free.length > 0 ? ` +${free.length}` : ''}</Btn>}
         <Btn aria="Undo" disabled={disabled || !history.length} onClick={undo}>Undo</Btn>
       </div>
 
@@ -519,7 +553,7 @@ export function FarmSheet({ sheet, tray, work, cards, free, onPlay, disabled, pi
           <FarmGrid sheet={sheet} picked={picked} highlight={highlight} selectedDie={mode.k === 'move' ? mode.from : undefined} onTap={tapSquare} />
         </div>
       ) : view === 'cargo' ? (
-        <CargoView sheet={sheet} place={place} disabled={disabled} onPlace={placeInCargo} onCancel={() => setPlace(null)} onPick={() => setPicker(true)} say={say} />
+        <CargoView sheet={sheet} place={place} disabled={disabled} onPlace={placeInCargo} onCancel={() => setPlace(null)} onPick={() => (edit ? setPicker(true) : say('Place goods from your hand (tap a good, Place in cargo). Edit lets you place any good.', true))} say={say} />
       ) : (
         <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 8, paddingBottom: 4, WebkitOverflowScrolling: 'touch' }}>
           <Track title="Chop" goods={CHOP_TRACK} crossed={(i) => i < sheet.chop} onNext={() => tapTrack('chop')} />
@@ -550,10 +584,13 @@ export function FarmSheet({ sheet, tray, work, cards, free, onPlay, disabled, pi
             <span style={{ ...label, color: TEND.mint }}>{TASK_NAME[work.task as TendTask] ?? work.task}</span> · {work.left} action{work.left === 1 ? '' : 's'} left
           </span>
           {(work.task === 'chop' || work.task === 'mine') && <Btn onClick={() => setShowDig(true)}>{work.task === 'chop' ? 'Woods' : 'Mines'}</Btn>}
+          {work.task === 'fish' && <Btn onClick={() => setShowFish('fish')}>Fishing</Btn>}
           <Btn disabled={disabled || work.energy >= 1 || energyUsesLeft(sheet) === 0} onClick={tapEnergy}>Energy +1</Btn>
           <Btn disabled={disabled} on onClick={() => { const e = endTask(cur); if (e) send(e, 'Task finished.') }}>Done</Btn>
         </div>
       )}
+
+      {edit && <button type="button" onClick={() => setEdit(false)} style={{ appearance: 'none', minHeight: 44, border: `1.5px dashed ${TEND.warn}`, borderRadius: 10, background: 'transparent', color: TEND.warn, fontWeight: 800, fontSize: 12, cursor: 'pointer' }}>Edit mode on: corrections are not checked. Tap to turn off.</button>}
 
       {/* what just happened */}
       <div style={{ minHeight: 20, fontSize: 13, fontWeight: 700, color: note?.bad ? TEND.warn : note ? TEND.mint : TEND.paperTextSoft, lineHeight: 1.25 }} role="status" aria-live="polite">
@@ -578,24 +615,28 @@ export function FarmSheet({ sheet, tray, work, cards, free, onPlay, disabled, pi
           <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
             {groundRow?.tills ? <Btn disabled={disabled || empties === 0} onClick={() => { setView('field'); setMode({ k: 'ground', good: menuGood, kind: 'till', budget: groundRow.tills! }); setPicked([]); closeMenu() }}>Till {groundRow.tills}</Btn> : null}
             {groundRow ? <Btn disabled={disabled || empties === 0} onClick={() => { setView('field'); setMode({ k: 'ground', good: menuGood, kind: 'fence', budget: groundRow.fences }); setPicked([]); closeMenu() }}>Fence up to {groundRow.fences}</Btn> : null}
+            {menuGood === 'geode' ? <Btn disabled={disabled} onClick={() => { setShowFish('geode'); setNote(null); closeMenu() }}>Open geode</Btn> : null}
             {menuGood !== 'coin' && sellValue(menuGood) > 0 ? <Btn disabled={disabled} onClick={() => dropAt(menu, Array<string>(sellValue(menuGood)).fill('coin'))}>Sell for {sellValue(menuGood)}¢</Btn> : null}
             {TEND_ITEM_BY_ID[menuGood]?.shape && TEND_ITEM_BY_ID[menuGood].family !== 'wood' ? <Btn disabled={disabled} onClick={() => { setPlace({ itemId: menuGood, from: menu }); setView('cargo'); closeMenu() }}>Place in cargo</Btn> : null}
             <Btn disabled={disabled} onClick={() => dropAt(menu)}>Drop</Btn>
             <Btn onClick={closeMenu}>Close</Btn>
           </div>
-          {!groundRow && menuGood !== 'coin' && <div style={{ fontSize: 12, color: TEND.inkSoft, fontWeight: 600 }}>Tap a matching box in the Ledger to cross it out.</div>}
+          {!groundRow && menuGood !== 'coin' && menuGood !== 'geode' && <div style={{ fontSize: 12, color: TEND.inkSoft, fontWeight: 600 }}>Tap a matching box in the Ledger to cross it out.</div>}
         </div>
       )}
 
+      {fishOpen && <Fish key={showFish === 'geode' ? `g${geodes}` : 'f'} mode={showFish === 'geode' ? 'geode' : 'fish'} work={work} rod={fishingRod(sheet)} places={fishUnlocked(cur)} geodes={geodes} note={note} disabled={disabled}
+        onTarget={fishTarget} onCatch={fishCatch} onGeode={geodeOpen} onClose={() => setShowFish(null)} />}
       {digOpen && <Dig note={note} sheet={sheet} area={digArea} work={work} disabled={disabled} onReveal={tapDig} onClose={() => setShowDig(false)} />}
 
       {showTasks && (
         <div style={{ position: 'absolute', inset: 0, zIndex: 4, background: TEND.field, borderRadius: 12, display: 'flex', flexDirection: 'column', gap: 8, padding: 10 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
             <span style={{ flex: 1, fontFamily: TEND_FONT.display, fontWeight: 700, fontSize: 20 }}>This round’s tasks</span>
+            <Btn aria="Edit mode" on={edit} onClick={() => setEdit(!edit)}>{edit ? 'Edit: on' : 'Edit'}</Btn>
             <Btn onClick={() => setShowTasks(false)}>Close</Btn>
           </div>
-          <div style={{ fontSize: 12, fontWeight: 600, color: TEND.paperTextSoft, lineHeight: 1.3 }}>×N is how many actions the task gives you now, with your upgrades. An energy bar adds one more, once per task. Do one task at a time.</div>
+          <div style={{ fontSize: 12, fontWeight: 600, color: TEND.paperTextSoft, lineHeight: 1.3 }}>×N is how many actions the task gives you now, with your upgrades. An energy bar adds one more, once per task. Do one task at a time. Edit corrects your own sheet (crossing a box without the good, farm work without a task, placing any good); it is not saved and turns off when you reload.</div>
           <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 10 }}>
             {free.length > 0 && (
               <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>

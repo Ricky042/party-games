@@ -14,6 +14,8 @@ export interface TendWork {
   left: number
   /** An energy bar use has been spent on this task (only one per task). */
   energy: number
+  /** Fishing: the location, centre square and caught squares of this task's roll (tendFishing.ts); absent until rolled. */
+  fish?: string
 }
 
 export interface TendSheet {
