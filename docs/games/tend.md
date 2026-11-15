@@ -86,4 +86,4 @@ On the More games shelf (`moreOnly`, hue 170). A room game (1-6 players, solo te
 
 ## Next
 
-Real icons and art (the design direction is being reworked), a results screen check. Bots are not wanted. Fishing dice: 1-2-3-4-5-T, T wild (the rulebook text says "1 is wild": unconfirmed which face). Rods: plus then 3x3 (user).
+The look is being rebuilt as "Valley Road" (decision 377; plan: shared `usePlay.ts` hook done, then scene kit, stage and road, boards per stop, icons, motion, flip). A results screen check. Bots are not wanted. Fishing dice: 1-2-3-4-5-T, T wild (the rulebook text says "1 is wild": unconfirmed which face). Rods: plus then 3x3 (user).
