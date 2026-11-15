@@ -41,7 +41,7 @@ const act = (kind: 'dark' | 'quiet' | 'go', off: boolean): CSSProperties => ({
 })
 
 /** A task as a coloured tag: its mark, its name and how many actions it gives now. */
-function Tag({ t, n }: { t: TendTask; n?: number }) {
+export function Tag({ t, n }: { t: TendTask; n?: number }) {
   const c = TASK_COLOR[t]
   return (
     <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, height: 28, padding: '0 8px', borderRadius: 8, background: c.bg, color: c.fg, fontWeight: 800, fontSize: 13, whiteSpace: 'nowrap' }}>
@@ -49,10 +49,10 @@ function Tag({ t, n }: { t: TendTask; n?: number }) {
     </span>
   )
 }
-const Or = () => <span style={{ fontWeight: 800, fontSize: 12, color: SHEET_SOFT }}>or</span>
+export const Or = () => <span style={{ fontWeight: 800, fontSize: 12, color: SHEET_SOFT }}>or</span>
 
 /** A gain as icons: goods, coins, a free task, a choice, a cross-out. */
-function Gain({ gain }: { gain: TendGain }) {
+export function Gain({ gain }: { gain: TendGain }) {
   const bits: ReactNode[] = []
   gain.items?.forEach((id, i) => bits.push(<GoodIcon key={`i${i}`} id={id} size={24} />))
   gain.anyOf?.forEach((set, i) => bits.push(<span key={`a${i}`} style={{ display: 'inline-flex', alignItems: 'center', gap: 3 }}>{i > 0 && <Or />}{set.map((id, j) => <GoodIcon key={j} id={id} size={24} />)}</span>))

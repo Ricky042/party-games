@@ -3,27 +3,27 @@
 // the hand row (the task card, the neighbor cards, the goods), the road (six stops) and the bar. One `stop` replaces
 // the ledger shell's tabs and overlays: Farm is the farm grid and tools, Shop the ledger, Depot the manifest and the
 // Orders, Woods and Mines the scratch cards, Pond the fishing card. Tasks, neighbor cards, a good's menu, the good
-// picker and the Geode card are sheets over the stage. Farm, Shop, Depot, Woods and Mines are painted boards (boards/);
-// the Pond keeps the farm-ledger look until its step. State
-// and handlers are usePlay's, shared with FarmSheet.
+// picker and the Geode card are sheets over the stage. Every stop is a painted board (boards/). State and handlers are
+// usePlay's, shared with FarmSheet. When this player has finished the round, a "Round N done" sheet lists who has
+// finished (with the table's seats) and the bar shows the host's Next round or how many are still working.
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import type { TendPlayProps } from '../Play'
 import { usePlay } from '../usePlay'
-import { Fish } from '../Fish'
 import { goodName } from '../Goods'
-import { Btn, TASK_NAME } from '../SheetParts'
+import { TASK_NAME } from '../SheetParts'
 import { HomesteadBoard } from './boards/HomesteadBoard'
 import { CommissaryBoard, SHOP_BG } from './boards/CommissaryBoard'
 import { DEPOT_BG, DepotBoard, type DepotPage } from './boards/DepotBoard'
 import { DIG_BG, DigBoard } from './boards/DigBoard'
+import { GeodeCard, POND_BG, PondBoard } from './boards/PondBoard'
+import { RoundDoneBody } from './phases/RoundDone'
 import { TendSheet } from './sheets/TendSheet'
 import { EditToggle, GoodBody, NeighborsBody, PickerBody, TASK_COLOR, TASK_ICON, TasksBody } from './sheets/Sheets'
 import { GoodIcon } from './icons/GoodIcon'
 import { TEND, TEND_FONT, SAFE_BOTTOM, SAFE_TOP } from '../theme'
 import { TEND_ITEM_BY_ID } from '../../../data/tend/items'
 import { endTask, topDone } from '../../../utils/tend/tendTask'
-import { energyUsesLeft, fishingRod } from '../../../utils/tend/tendSheet'
-import { fishUnlocked } from '../../../utils/tend/tendFishing'
+import { energyUsesLeft } from '../../../utils/tend/tendSheet'
 import { nextScoring, seasonFor, STOPS, stopBadges, stopForWork, stopIndex, type StopId } from '../../../utils/tend/tendValley'
 import type { TendTask } from '../../../types/tendData'
 import { useFrame } from '../../lotr/frame'
@@ -57,7 +57,7 @@ function zones(c: boolean) {
   return { hand: c ? 54 : 60, road: c ? 58 : 68, bar: 46, status: c ? 20 : 22 }
 }
 
-export function ValleyStage(p: TendPlayProps & { start?: ValleyStart }) {
+export function ValleyStage(p: TendPlayProps & { start?: ValleyStart; onResults?: () => void }) {
   const fr = useFrame()
   const z = zones(fr.c)
   const disabled = p.done
@@ -69,16 +69,14 @@ export function ValleyStage(p: TendPlayProps & { start?: ValleyStart }) {
   const boardRef = useRef<HTMLDivElement>(null)
   const ghostRef = useRef<HTMLDivElement>(null)
   const [moved, setMoved] = useState(false)
-  // the board's height, to size the scratch and water grids so they fit without scrolling
-  const zoneRef = useRef<HTMLDivElement>(null)
-  const [boardH, setBoardH] = useState(400)
+  // the Round done sheet rises by itself when this player finishes (and on arriving finished)
+  const [doneOpen, setDoneOpen] = useState(p.done && !p.onResults)
+  const wasDone = useRef(p.done)
   useEffect(() => {
-    const el = zoneRef.current
-    if (!el || typeof ResizeObserver === 'undefined') return
-    const ro = new ResizeObserver(() => setBoardH(el.clientHeight))
-    ro.observe(el)
-    return () => ro.disconnect()
-  }, [])
+    if (p.done && !wasDone.current && !p.onResults) setDoneOpen(true)
+    if (!p.done) setDoneOpen(false)
+    wasDone.current = p.done
+  }, [p.done, p.onResults])
 
   function travel(to: StopId) {
     if (to === stop) return
@@ -103,7 +101,7 @@ export function ValleyStage(p: TendPlayProps & { start?: ValleyStart }) {
   })
   const { sheet, tray, work } = { sheet: p.sheet, tray: p.tray, work: p.work }
   const { note, edit, setEdit, place, setPicker, hint, history, undo, tapEnergy, send, cur,
-    showTasks, setShowTasks, showNeighbors, setShowNeighbors, picker, menu, setMenu, showFish, setShowFish, geodes, fishTarget, fishCatch, geodeOpen, tapDig } = play
+    showTasks, setShowTasks, showNeighbors, setShowNeighbors, picker, menu, setMenu, showFish, setShowFish, geodes, tapDig } = play
 
   // the lab's deep links: a sheet open at the start
   useEffect(() => {
@@ -122,13 +120,6 @@ export function ValleyStage(p: TendPlayProps & { start?: ValleyStart }) {
 
 
   // ---------------------------------------------------------------- the boards
-  const banner = (task: TendTask, place: string) => (work?.task === task ? null : (
-    <div style={{ display: 'flex', alignItems: 'center', gap: 8, background: VR.cream, color: VR.ink, borderRadius: 11, border: `1.5px solid ${VR.ink}`, padding: '4px 4px 4px 10px', flex: 'none' }}>
-      <span style={{ flex: 1, fontSize: 13, fontWeight: 700, lineHeight: 1.2 }}>No {TASK_NAME[task]} task is running. Start one from your Tasks to {place}.</span>
-      <Btn onClick={() => setShowTasks(true)} style={{ background: VR.ink, color: VR.cream, border: 0 }}>Open Tasks</Btn>
-    </div>
-  ))
-
   let board: ReactNode
   switch (stop) {
     case 'farm':
@@ -145,14 +136,7 @@ export function ValleyStage(p: TendPlayProps & { start?: ValleyStart }) {
       board = <DigBoard sheet={sheet} area={stop} work={work} disabled={disabled} onDig={tapDig} onOpenTasks={() => setShowTasks(true)} />
       break
     case 'pond':
-      board = (
-        <>
-          {banner('fish', 'fish')}
-          <Fish inline key="pond" mode="fish" work={work?.task === 'fish' ? work : null} rod={fishingRod(sheet)} places={fishUnlocked(cur)} geodes={geodes} note={null}
-            disabled={disabled || work?.task !== 'fish'} onTarget={fishTarget} onCatch={fishCatch} onGeode={geodeOpen} onClose={() => travel('farm')}
-            gridMax={Math.max(170, Math.min(340, fr.W - 36, boardH - (work?.task !== 'fish' ? 300 : work.fish ? 64 : 240)))} />
-        </>
-      )
+      board = <PondBoard play={play} sheet={sheet} work={work} disabled={disabled} onOpenTasks={() => setShowTasks(true)} />
       break
   }
 
@@ -160,7 +144,7 @@ export function ValleyStage(p: TendPlayProps & { start?: ValleyStart }) {
     : stop === 'farm' ? (play.mode.k === 'none' && !disabled ? 'Pick a tool below. Goods pay for boxes at the Shop.' : hint)
       : stop === 'shop' ? 'Dashed boxes can be paid from your hand: tap the line.'
         : stop === 'depot' ? (depotPage === 'orders' ? 'Projects and badges: tap a box to pay it.' : place ? 'Tap a box where it should go. Dotted boxes fit.' : 'Full rows give free tasks; stalls score points.')
-          : stop === 'pond' ? (work?.task === 'fish' ? 'Set the dice or Roll for me, then tap a square.' : 'Look around: fishing needs a Fish task.')
+          : stop === 'pond' ? (work?.task === 'fish' ? (work.fish ? 'Each catch costs one fishing action.' : 'Set both dice or Roll for me, then tap a gold square to cast.') : 'Look around: fishing needs a Fish task.')
             : work?.task === (stop === 'woods' ? 'chop' : 'mine') ? 'Dig a square in the top row or next to an open one.' : `Look around: digging needs a ${stop === 'woods' ? 'Chop' : 'Mine'} task.`
 
   // ---------------------------------------------------------------- the hand row
@@ -171,6 +155,7 @@ export function ValleyStage(p: TendPlayProps & { start?: ValleyStart }) {
 
   // ---------------------------------------------------------------- the bar
   const last = p.round >= 12
+  const nextLabel = last || p.final ? 'Score the game' : 'Next round'
   const barBtn = (bg: string, fg: string, off = false): CSSProperties => ({
     appearance: 'none', height: z.bar, borderRadius: 13, border: `1.5px solid ${VR.ink}`, background: bg, color: fg, fontFamily: UI, fontWeight: 800, fontSize: 16,
     display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6, cursor: off ? 'default' : 'pointer', opacity: off ? 0.45 : 1,
@@ -193,16 +178,22 @@ export function ValleyStage(p: TendPlayProps & { start?: ValleyStart }) {
         {confirmLose ? `Lose ${tray.length} good${tray.length === 1 ? '' : 's'}? Tap again` : 'Finish round'}
       </button>
     )
+  } else if (p.onResults) {
+    main = <button type="button" onClick={p.onResults} style={{ ...barBtn(VR.gold, VR.ink), flex: 1 }}>See the results</button>
   } else if (p.amHost && p.allDone) {
-    main = <button type="button" onClick={p.onNext} style={{ ...barBtn(VR.gold, VR.ink), flex: 1 }}>{last || p.final ? 'Score the game' : 'Next round'}</button>
+    main = <button type="button" onClick={p.onNext} style={{ ...barBtn(VR.gold, VR.ink), flex: 1 }}>{nextLabel}</button>
   } else {
-    main = <button type="button" disabled style={{ ...barBtn(VR.cream, VR.ink, true), flex: 1 }}>Done {p.doneCount}/{p.seatCount}</button>
+    // dim, but it still opens the Round done sheet
+    main = (
+      <button type="button" onClick={() => setDoneOpen(true)} style={{ ...barBtn(VR.cream, VR.ink), opacity: 0.6, boxShadow: 'none', flex: 1 }}>
+        {p.allDone ? `Done ${p.doneCount}/${p.seatCount}` : `${nextLabel} · waiting for ${p.seatCount - p.doneCount}`}
+      </button>
+    )
   }
 
   // ---------------------------------------------------------------- the sheets
-  const sheetUp = picker ? 'picker' : showFish === 'geode' ? 'geode' : menu !== null && play.menuGood ? 'menu' : showNeighbors && neighbors ? 'neighbors' : showTasks ? 'tasks' : null
-  const closeSheets = () => { setPicker(false); setShowFish(null); setMenu(null); setShowNeighbors(false); setShowTasks(false) }
-  const tall = Math.round((fr.H - fr.st) * 0.86)
+  const sheetUp = picker ? 'picker' : showFish === 'geode' ? 'geode' : menu !== null && play.menuGood ? 'menu' : showNeighbors && neighbors ? 'neighbors' : showTasks ? 'tasks' : doneOpen && p.done ? 'done' : null
+  const closeSheets = () => { setPicker(false); setShowFish(null); setMenu(null); setShowNeighbors(false); setShowTasks(false); setDoneOpen(false) }
   // the back pill while a sheet is lowered to look around: just over the hand row, clear of the road and the bar
   const peekBottom = `calc(${z.hand + z.road + z.bar + 12 + 6}px + ${SAFE_BOTTOM})`
 
@@ -254,9 +245,9 @@ export function ValleyStage(p: TendPlayProps & { start?: ValleyStart }) {
       )}
 
       {/* the board */}
-      <div ref={zoneRef} style={{ flex: 1, minHeight: 0, position: 'relative', margin: stop === 'farm' ? '6px 2px 0' : '6px 8px 0' }}>
+      <div style={{ flex: 1, minHeight: 0, position: 'relative', margin: stop === 'farm' ? '6px 2px 0' : '6px 8px 0' }}>
         <div ref={boardRef} key={stop} className={moved ? 'tv-rise' : undefined} aria-label={at.title}
-          style={{ position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column', gap: 6, color: TEND.paperText, background: stop === 'farm' ? 'transparent' : stop === 'shop' ? SHOP_BG : stop === 'depot' ? DEPOT_BG : stop === 'woods' || stop === 'mines' ? DIG_BG[stop] : TEND.field, borderRadius: 14, padding: stop === 'pond' ? 6 : 0, overflow: stop === 'pond' ? undefined : 'hidden', boxSizing: 'border-box' }}>
+          style={{ position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column', gap: 6, color: TEND.paperText, background: stop === 'farm' ? 'transparent' : stop === 'shop' ? SHOP_BG : stop === 'depot' ? DEPOT_BG : stop === 'woods' || stop === 'mines' ? DIG_BG[stop] : POND_BG, borderRadius: 14, padding: 0, overflow: 'hidden', boxSizing: 'border-box' }}>
           {board}
         </div>
         <div ref={ghostRef} aria-hidden style={{ position: 'absolute', inset: 0, pointerEvents: 'none' }} />
@@ -346,7 +337,12 @@ export function ValleyStage(p: TendPlayProps & { start?: ValleyStart }) {
       </div>
 
       {/* the sheets */}
-      {sheetUp && sheetUp !== 'geode' && (
+      {sheetUp === 'done' && (
+        <TendSheet key="done" onClose={closeSheets} peekBottom={peekBottom} back="who is done" title={p.final ? 'Last neighbors done' : `Round ${p.round} done`}>
+          <RoundDoneBody seats={p.table?.seats} doneCount={p.doneCount} seatCount={p.seatCount} amHost={p.amHost} allDone={p.allDone} nextLabel={nextLabel} onNext={() => { setDoneOpen(false); p.onNext() }} />
+        </TendSheet>
+      )}
+      {sheetUp && sheetUp !== 'geode' && sheetUp !== 'done' && (
         <TendSheet key={sheetUp} onClose={closeSheets} peekBottom={peekBottom}
           back={sheetUp === 'tasks' ? 'Tasks' : sheetUp === 'neighbors' ? 'cards' : sheetUp === 'picker' ? 'goods' : play.menuGood ? goodName(play.menuGood) : 'the good'}
           title={sheetUp === 'tasks' ? 'Tasks' : sheetUp === 'neighbors' ? 'Neighbor cards' : sheetUp === 'picker' ? 'Place a good' : play.menuGood
@@ -360,20 +356,10 @@ export function ValleyStage(p: TendPlayProps & { start?: ValleyStart }) {
         </TendSheet>
       )}
       {sheetUp === 'geode' && (
-        <>
-          <div className="tv-veil" onClick={closeSheets} style={{ position: 'absolute', inset: 0, zIndex: 10, background: 'rgba(35,32,47,.62)' }} />
-          <div className="tv-sheet" style={{
-            position: 'absolute', left: 0, right: 0, bottom: 0, zIndex: 11, borderRadius: '22px 22px 0 0', background: TEND.field, color: TEND.paperText, overflow: 'hidden',
-            height: tall, paddingTop: 14, boxSizing: 'border-box',
-          }}>
-            <span aria-hidden style={{ position: 'absolute', left: '50%', top: 5, width: 44, height: 5, marginLeft: -22, borderRadius: 3, background: TEND.fieldEdge }} />
-            {/* the Geode card keeps the ledger look until the Pond step */}
-            <div style={{ position: 'relative', height: '100%' }}>
-              <Fish key={`g${geodes}`} mode="geode" work={work} rod={fishingRod(sheet)} places={fishUnlocked(cur)} geodes={geodes} note={note} disabled={disabled}
-                onTarget={fishTarget} onCatch={fishCatch} onGeode={geodeOpen} onClose={() => setShowFish(null)} />
-            </div>
-          </div>
-        </>
+        <TendSheet key="geode" onClose={closeSheets} peekBottom={peekBottom} back="the Geode card"
+          title={<><GoodIcon id="geode" size={32} label="" /><span style={{ minWidth: 0 }}>Geode card</span></>}>
+          <GeodeCard play={play} geodes={geodes} disabled={disabled} />
+        </TendSheet>
       )}
     </div>
   )

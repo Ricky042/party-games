@@ -5,12 +5,12 @@ import { useMemo, useState } from 'react'
 import type { useGame } from '../hooks/useGame'
 import { ConfirmRoomExit } from '../components/shared'
 import { TendPlay } from '../components/tend/Play'
-import { advanceRound, chooseTasks, everyoneDone, finishRound, setPlay } from '../utils/tend/tendLogic'
+import { advanceRound, chooseTasks, everyoneDone, finishRound, resetTend, setPlay } from '../utils/tend/tendLogic'
 import {
   NEIGHBOR_CARD_BY_ID, claimGifts, drawOffer, finishNeighbor, giftCard, pendingGifts, pickOffer, swapCard, type NeighborSide,
 } from '../utils/tend/tendNeighbors'
 import { giftNeighbor, normalizeSheet } from '../utils/tend/tendSheet'
-import { FINAL_NEIGHBOR_ROUND, seasonOf } from '../utils/tend/tendRound'
+import { FINAL_NEIGHBOR_ROUND, finalScores, seasonOf } from '../utils/tend/tendRound'
 
 type GameHook = ReturnType<typeof useGame>
 
@@ -30,6 +30,15 @@ export function TendGameScreen({ game }: { game: GameHook }) {
   // The neighbor phase opens each round. In the extra round it only lasts until the gifts are taken (the goods are then
   // spent on the sheets before the player finishes).
   const nbOpen = !done && me.nbRound < round && (!final || pending.length > 0)
+  const ended = st.phase === 'ended'
+  // The table, for the Valley Road's Round done sheet, season scoring and results (the ledger look ignores it).
+  const seats = st.seatOrder.map((id) => st.players[id]).filter(Boolean)
+  const table = {
+    seats: seats.map((p) => ({ id: p.id, name: p.name, you: p.id === myId, host: p.isHost, done: p.doneRound >= round, seasonPoints: p.seasonPoints })),
+    objectives: st.table.objectives, ended,
+    final: ended ? finalScores(seats.map((p) => normalizeSheet(p.sheet)), seats.map((p) => p.seasonPoints)) : undefined,
+    onPlayAgain: amHost ? () => { void game.tendMove((s) => resetTend(s)) } : undefined,
+  }
   const deckEmpty = st.table.neighborDeck.length + st.table.neighborDiscard.length === 0
   return (
     <>
@@ -40,6 +49,7 @@ export function TendGameScreen({ game }: { game: GameHook }) {
         tray={me.tray} work={me.work} cards={me.cards} free={me.free} onPlay={(change) => { void game.tendMove((s) => setPlay(s, myId, change)) }}
         onFinish={() => { void game.tendMove((s) => (final ? finishNeighbor(s, myId) : finishRound(s, myId))) }}
         onNext={() => { void game.tendMove((s) => advanceRound(s)) }}
+        table={table}
         onExit={() => setConfirming(amHost ? 'close' : 'leave')} exitLabel={amHost ? 'Close' : 'Leave'}
         nb={nbOpen ? {
           round, final, hand: me.hand, offer: me.offer, pending: pending.map((g) => ({ side: g.side, card: g.card })), deckEmpty,

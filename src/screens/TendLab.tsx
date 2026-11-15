@@ -4,8 +4,9 @@
 // preview at /#/devices for 375, 390 and 430 wide. `/#/tend-lab?farm` opens the farm sheet first; `/#/tend-lab?scene`
 // opens the Valley Road panorama (decision 377) with its stops, a round slider and the sky. `/#/tend-lab?valley` plays the
 // farm sheet on the Valley Road stage, with deep links for checks: &stop=woods|farm|pond|mines|shop|depot,
-// &task=tend|chop|mine|fish (a running task), &sheet=tasks|menu|neighbors|picker, &fresh (a fresh sheet and an empty hand),
-// &depot=row (manifest row 1 at 11 of 12: place the Red card in hand at the row's end for a free Tend task).
+// &task=tend|chop|mine|fish (a running task; with fish, &rod=1|2 pays a rod), &sheet=tasks|menu|neighbors|picker, &fresh (a fresh sheet and an empty hand),
+// &depot=row (manifest row 1 at 11 of 12: place the Red card in hand at the row's end for a free Tend task),
+// &phase=neighbors|gifts|choose|done|season|season2|results (the round's full-screen phases, on a pretend table of four).
 // `/#/tend-lab?icons` is the icon contact sheet (every drawing at 24, 32 and 44 px).
 import { useState } from 'react'
 import { TendLobby } from '../components/tend/Lobby'
@@ -13,7 +14,8 @@ import { TendPlay } from '../components/tend/Play'
 import { SceneLab } from '../components/tend/valley/SceneLab'
 import { IconsLab } from '../components/tend/valley/icons/IconsLab'
 import { TEND, TEND_FONT } from '../components/tend/theme'
-import { newTendGame, nextRound, TASK_CARD_BY_ID, type TendGame } from '../utils/tend/tendRound'
+import { finalScores, newTendGame, nextRound, TASK_CARD_BY_ID, type TendGame } from '../utils/tend/tendRound'
+import type { TendTableView } from '../components/tend/Play'
 import { TEND_MAX_PLAYERS } from '../utils/tend/tendLogic'
 import { buildLabRowSheet, buildLabSheet } from '../utils/tend/tendLabSheet'
 import { newSheet } from '../utils/tend/tendSheet'
@@ -25,6 +27,8 @@ import type { StopId } from '../utils/tend/tendValley'
 const hashOpt = (k: string): string | null => new URLSearchParams(window.location.hash.split('?')[1] ?? '').get(k)
 const VALLEY = new URLSearchParams(window.location.hash.split('?')[1] ?? '').has('valley')
 const FRESH = new URLSearchParams(window.location.hash.split('?')[1] ?? '').has('fresh')
+const PHASE = hashOpt('phase')
+const PHASE_ROUND = PHASE === 'season' ? 6 : PHASE === 'season2' ? 10 : PHASE === 'results' ? 12 : 4
 const STOP_IDS = ['woods', 'farm', 'pond', 'mines', 'shop', 'depot']
 const TASK_IDS = ['tend', 'chop', 'mine', 'fish']
 /** A running task from the hash, with the sheet it needs (a scratch card for Chop and Mine, more water for Fish). */
@@ -33,7 +37,12 @@ function hashTask(sheet: TendSheet): { sheet: TendSheet; work: TendWork | null }
   if (!t || !TASK_IDS.includes(t)) return { sheet, work: null }
   const work: TendWork = { task: t as TendWork['task'], from: 'c0', left: t === 'fish' ? 3 : t === 'tend' ? 2 : 6, energy: 0 }
   if (t === 'chop' || t === 'mine') return { sheet: withScratchSeed(sheet, 11), work }
-  if (t === 'fish') return { sheet: { ...sheet, locations: { lake: 1, grotto: 1 } }, work }
+  if (t === 'fish') {
+    // &rod=1|2: the rod's line paid, to see the catch widen
+    const rod = hashOpt('rod')
+    const marks = rod === '1' || rod === '2' ? { ...sheet.marks, [`rod-${rod}`]: '1111' } : sheet.marks
+    return { sheet: { ...sheet, marks, locations: { lake: 1, grotto: 1 } }, work }
+  }
   return { sheet, work }
 }
 
@@ -61,16 +70,16 @@ export default function TendLab() {
   const [look, setLook] = useState<'ledger' | 'valley'>(VALLEY ? 'valley' : 'ledger')
   const [start] = useState(() => hashTask(FRESH ? newSheet() : hashOpt('depot') === 'row' ? buildLabRowSheet() : buildLabSheet()))
   const [sheet, setSheet] = useState<TendSheet>(start.sheet)
-  const [done, setDone] = useState(false)
-  const [round, setRound] = useState(4)
-  const [table, setTable] = useState(() => dealTable(4))
-  const [picks, setPicks] = useState<string[]>(() => twoCards(table))
+  const [done, setDone] = useState(PHASE === 'done' || PHASE === 'results')
+  const [round, setRound] = useState(PHASE_ROUND)
+  const [table, setTable] = useState(() => dealTable(PHASE_ROUND))
+  const [picks, setPicks] = useState<string[]>(() => (PHASE && PHASE !== 'done' && PHASE !== 'results' ? [] : twoCards(table)))
   const [labTray, setLabTray] = useState<string[]>(() => (VALLEY && !FRESH ? ['wood', 'wood', 'orange-rock', 'pineapple', 'coin', 'coin', 'red-card'] : []))
   const [labWork, setLabWork] = useState<TendWork | null>(start.work)
   const [labCards, setLabCards] = useState('0000')
   const [labFree, setLabFree] = useState<string[]>([])
-  const [labHand, setLabHand] = useState<string[]>(['nb-pineapple', 'nb-blue-sea-creature-or-yellow-fish'])
-  const [nbMode, setNbMode] = useState<'off' | 'round1' | 'gifts'>('off')
+  const [labHand, setLabHand] = useState<string[]>(PHASE === 'gifts' ? ['', 'nb-orange-nest'] : ['nb-pineapple', 'nb-blue-sea-creature-or-yellow-fish'])
+  const [nbMode, setNbMode] = useState<'off' | 'round1' | 'gifts'>(PHASE === 'neighbors' ? 'round1' : PHASE === 'gifts' ? 'gifts' : 'off')
   const [nbOffer, setNbOffer] = useState<string[]>([])
   const [nbPending, setNbPending] = useState(true)
   const nb = nbMode === 'off' ? null : {
@@ -84,6 +93,16 @@ export default function TendLab() {
     onSwap: () => setNbOffer([]),
     onFinish: () => setNbMode('off'),
   }
+  // &phase: a pretend table of four (you are the host, two have finished)
+  const labSeats = NAMES.slice(0, 4).map((name, i) => ({
+    id: `p${i}`, name, you: i === 0, host: i === 0, done: i === 0 ? done : i < 3,
+    seasonPoints: [[14, 9, 11], [11, 16, 8], [17, 7, 12], [9, 12, 10]][i].map((n, k) => (k < (round >= 10 || PHASE === 'results' ? (PHASE === 'results' ? 3 : 2) : round >= 6 ? 1 : 0) ? n : 0)),
+  }))
+  const labTable: TendTableView | undefined = PHASE ? {
+    seats: labSeats, objectives: table.objectives, ended: PHASE === 'results',
+    final: PHASE === 'results' ? finalScores([sheet, buildLabSheet(), newSheet(), buildLabSheet()], labSeats.map((s) => s.seasonPoints)) : undefined,
+    onPlayAgain: () => setNote('Play again'),
+  } : undefined
   const seats = NAMES.slice(0, count).map((name, i) => ({ id: `p${i}`, name, isHost: i === 0, away: away && i === 1 }))
   const chip = (on: boolean) => ({
     appearance: 'none', minHeight: 44, padding: '0 12px', borderRadius: 10, cursor: 'pointer', fontFamily: TEND_FONT.ui, fontWeight: 700, fontSize: 13,
@@ -101,10 +120,10 @@ export default function TendLab() {
   if (view === 'farm') {
     return (
       <>
-        <TendPlay round={round} nb={nb} neighbors={{ hand: labHand, onGift: (side) => { const i = side === 'left' ? 0 : 1; if (!labHand[i]) return null; setLabHand(labHand.map((x, j) => (j === i ? '' : x))); setLabTray((t) => [...t, 'red-card']); return ['red-card'] } }} season={round <= 5 ? 1 : round <= 9 ? 2 : 3} sheet={sheet} tray={labTray} work={labWork} cards={labCards} free={labFree} onPlay={(c) => { if (c.sheet) setSheet(c.sheet); if (c.tray) setLabTray(c.tray); if (c.work !== undefined) setLabWork(c.work); if (c.cards) setLabCards(c.cards); if (c.free) setLabFree(c.free) }} done={done} amHost allDone={done} doneCount={done ? 1 : 0} seatCount={1}
+        <TendPlay round={round} nb={nb} neighbors={{ hand: labHand, onGift: (side) => { const i = side === 'left' ? 0 : 1; if (!labHand[i]) return null; setLabHand(labHand.map((x, j) => (j === i ? '' : x))); setLabTray((t) => [...t, 'red-card']); return ['red-card'] } }} season={round <= 5 ? 1 : round <= 9 ? 2 : 3} sheet={sheet} tray={labTray} work={labWork} cards={labCards} free={labFree} onPlay={(c) => { if (c.sheet) setSheet(c.sheet); if (c.tray) setLabTray(c.tray); if (c.work !== undefined) setLabWork(c.work); if (c.cards) setLabCards(c.cards); if (c.free) setLabFree(c.free) }} done={done} amHost allDone={labTable ? labSeats.every((x) => x.done) : done} doneCount={labTable ? labSeats.filter((x) => x.done).length : done ? 1 : 0} seatCount={labTable ? 4 : 1}
           faceUp={table.faceUp} picks={picks} onPick={(ids) => { setPicks(ids); setLabCards('0000') }}
           onFinish={() => setDone(true)} onNext={() => { setRound(Math.min(12, round + 1)); setDone(false); setPicks([]); setLabCards('0000'); setLabWork(null); setLabFree([]); setLabTray([]); setTable(dealTable(Math.min(12, round + 1))) }} onExit={() => setOpen(!open)} exitLabel="Lab"
-          look={look} valleyStart={{ stop: STOP_IDS.includes(hashOpt('stop') ?? '') ? hashOpt('stop') as StopId : undefined, sheet: (['tasks', 'menu', 'neighbors', 'picker'] as const).find((k) => k === hashOpt('sheet')) }} />
+          look={look} table={labTable} valleyStart={{ stop: STOP_IDS.includes(hashOpt('stop') ?? '') ? hashOpt('stop') as StopId : undefined, sheet: (['tasks', 'menu', 'neighbors', 'picker'] as const).find((k) => k === hashOpt('sheet')) }} />
         {open && strip(62, <>
           <button style={chip(false)} onClick={() => { setSheet(buildLabSheet()); setDone(false); setOpen(false) }}>Mid-game</button>
           <button style={chip(false)} onClick={() => { setSheet(newSheet()); setDone(false); setOpen(false) }}>Fresh</button>

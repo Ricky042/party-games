@@ -8,6 +8,24 @@ import { TaskPicker } from './TaskCards'
 import { TEND, TEND_FONT } from './theme'
 import type { TendSheet, TendWork } from '../../types/tend'
 import { ValleyStage, type ValleyStart } from './valley/ValleyStage'
+import { NeighborsPhase } from './valley/phases/NeighborsPhase'
+import { MorningPost } from './valley/phases/MorningPost'
+import { FinalResults, SeasonScoring, type TendSeatView } from './valley/phases/Scoring'
+import type { FinalScore } from '../../utils/tend/tendRound'
+import { seasonToShow } from '../../utils/tend/tendPhases'
+
+/** Valley only: the table, for the Round done sheet, season scoring and the results. */
+export interface TendTableView {
+  seats: TendSeatView[]
+  /** The three objective cards, one per season. */
+  objectives: string[]
+  /** The game is over (after round 12 and the last gifts). */
+  ended: boolean
+  /** finalScores, in seat order, once ended. */
+  final?: FinalScore[]
+  /** The host starts a new game. */
+  onPlayAgain?: () => void
+}
 
 export interface TendPlayProps {
   round: number
@@ -45,6 +63,8 @@ export interface TendPlayProps {
   look?: 'ledger' | 'valley'
   /** Valley only: the lab's deep links (a stop, a sheet). */
   valleyStart?: ValleyStart
+  /** Valley only: the table (seats, objectives, the end). */
+  table?: TendTableView
 }
 
 export function TendPlay(p: TendPlayProps) {
@@ -52,7 +72,7 @@ export function TendPlay(p: TendPlayProps) {
   const [confirmLose, setConfirmLose] = useState(false)
   // The neighbor phase and choosing tasks stay full screens; the rest of the round plays on the chosen shell.
   const picking = !p.final && p.picks.length < 2 && !p.done
-  if (p.look === 'valley' && !p.nb && !picking) return <ValleyStage {...p} start={p.valleyStart} />
+  if (p.look === 'valley') return <ValleyPlay {...p} picking={picking} />
   return (
     <TendFrame>
       <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '8px 12px 8px', flex: 'none' }}>
@@ -77,4 +97,34 @@ export function TendPlay(p: TendPlayProps) {
           : <FarmSheet sheet={p.sheet} tray={p.tray} work={p.work} cards={p.cards} free={p.free} onPlay={p.onPlay} disabled={p.done} picks={p.picks} neighbors={p.final ? undefined : p.neighbors} />}
     </TendFrame>
   )
+}
+
+/**
+ * The Valley Road's round, phase by phase: season scoring (once per season, at the start of rounds 6 and 10 and when
+ * the game ends), the results, the neighbor phase, the Morning post, then the stage.
+ */
+function ValleyPlay(p: TendPlayProps & { picking: boolean }) {
+  const t = p.table
+  const ended = !!t?.ended
+  const [seen, setSeen] = useState<number[]>([])
+  const [viewSheets, setViewSheets] = useState(false)
+  const common = { onExit: p.onExit, exitLabel: p.exitLabel, extra: p.extra }
+  const season = t ? seasonToShow(p.round, ended) : 0
+  if (t && season && !seen.includes(season) && (ended || (p.picking && !p.nb))) {
+    return <SeasonScoring key={season} season={season} seats={t.seats} objectives={t.objectives} round={Math.min(p.round, 12)} {...common}
+      doneLabel={season === 3 ? 'See the results' : `On to round ${p.round}`} onDone={() => setSeen([...seen, season])} />
+  }
+  if (t && ended && t.final && !viewSheets) {
+    return <FinalResults seats={t.seats} scores={t.final} sheet={p.sheet} amHost={p.amHost} onSheets={() => setViewSheets(true)} onPlayAgain={t.onPlayAgain} {...common} />
+  }
+  if (p.nb) {
+    const names: Partial<Record<'left' | 'right', string>> = {}
+    if (t) {
+      const ids = t.seats.map((s) => s.id), me = t.seats.find((s) => s.you)?.id
+      if (me && ids.length > 1) for (const side of ['left', 'right'] as const) { const i = ids.indexOf(me), id = ids[(i + (side === 'left' ? ids.length - 1 : 1)) % ids.length]; const s = t.seats.find((x) => x.id === id); if (s && id !== me) names[side] = s.name }
+    }
+    return <NeighborsPhase {...p.nb} names={names} {...common} />
+  }
+  if (p.picking) return <MorningPost key={p.round} faceUp={p.faceUp} round={p.round} sheet={p.sheet} onConfirm={p.onPick} {...common} />
+  return <ValleyStage {...p} start={p.valleyStart} onResults={ended && t?.final ? () => setViewSheets(false) : undefined} />
 }
