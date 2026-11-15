@@ -52,8 +52,16 @@ export interface TendPlayer {
   doneRound: number
   /** Points taken at each season's scoring (seasons 1-3). */
   seasonPoints: number[]
-  /** Neighbor cards held beside the two tracks: ids, left track first. */
+  /** Neighbor cards held beside the two tracks: ids, left track first; '' for an empty place. */
   hand: string[]
+  /** Cards given away, [to the left neighbor, to the right neighbor]: 'cardId@round', '' for none. The receiver redeems it. */
+  gifted: string[]
+  /** The last gift redeemed from [the left neighbor, the right neighbor] (the same 'cardId@round' strings). */
+  taken: string[]
+  /** Two neighbor cards drawn and waiting for this player to keep one (empty when none). */
+  offer: string[]
+  /** The last round this player finished the neighbor phase (0 before the first). */
+  nbRound: number
 }
 
 export interface TendState {

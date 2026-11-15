@@ -38,6 +38,21 @@ export default function TendLab() {
   const [round, setRound] = useState(4)
   const [table, setTable] = useState(() => dealTable(4))
   const [picks, setPicks] = useState<string[]>(() => twoCards(table))
+  const [labHand, setLabHand] = useState<string[]>(['nb-pineapple', 'nb-blue-sea-creature-or-yellow-fish'])
+  const [nbMode, setNbMode] = useState<'off' | 'round1' | 'gifts'>('off')
+  const [nbOffer, setNbOffer] = useState<string[]>([])
+  const [nbPending, setNbPending] = useState(true)
+  const nb = nbMode === 'off' ? null : {
+    round: nbMode === 'round1' ? 1 : round, final: false,
+    hand: nbMode === 'round1' ? ['', labHand[1]] : labHand, offer: nbOffer,
+    pending: nbMode === 'gifts' && nbPending ? [{ side: 'left' as const, card: 'nb-red-mask-fish-or-pink-squid' }, { side: 'right' as const, card: 'nb-pineapple' }] : [],
+    deckEmpty: false,
+    onClaim: () => { setNbPending(false); return ['pineapple', 'red-mask-fish'] },
+    onDraw: () => setNbOffer(['nb-exo-wood', 'nb-orange-nest']),
+    onPick: (c: string) => { setLabHand([c, labHand[1]]); setNbOffer([]); setNbMode('off') },
+    onSwap: () => setNbOffer([]),
+    onFinish: () => setNbMode('off'),
+  }
   const seats = NAMES.slice(0, count).map((name, i) => ({ id: `p${i}`, name, isHost: i === 0, away: away && i === 1 }))
   const chip = (on: boolean) => ({
     appearance: 'none', minHeight: 44, padding: '0 12px', borderRadius: 10, cursor: 'pointer', fontFamily: TEND_FONT.ui, fontWeight: 700, fontSize: 13,
@@ -52,7 +67,7 @@ export default function TendLab() {
   if (view === 'farm') {
     return (
       <>
-        <TendPlay round={round} season={round <= 5 ? 1 : round <= 9 ? 2 : 3} sheet={sheet} onSheet={setSheet} done={done} amHost allDone={done} doneCount={done ? 1 : 0} seatCount={1}
+        <TendPlay round={round} nb={nb} neighbors={{ hand: labHand, onGift: (side) => { const i = side === 'left' ? 0 : 1; if (!labHand[i]) return null; setLabHand(labHand.map((x, j) => (j === i ? '' : x))); return ['red-card'] } }} season={round <= 5 ? 1 : round <= 9 ? 2 : 3} sheet={sheet} onSheet={setSheet} done={done} amHost allDone={done} doneCount={done ? 1 : 0} seatCount={1}
           faceUp={table.faceUp} picks={picks} onPick={setPicks}
           onFinish={() => setDone(true)} onNext={() => { setRound(Math.min(12, round + 1)); setDone(false); setPicks([]); setTable(dealTable(Math.min(12, round + 1))) }} onExit={() => setOpen(!open)} exitLabel="Lab" />
         {open && strip(62, <>
@@ -60,6 +75,8 @@ export default function TendLab() {
           <button style={chip(false)} onClick={() => { setSheet(newSheet()); setDone(false); setOpen(false) }}>Fresh</button>
           <button style={chip(done)} onClick={() => setDone(!done)}>Round done</button>
           <button style={chip(false)} onClick={() => { setPicks([]); setOpen(false) }}>Choose tasks</button>
+          <button style={chip(false)} onClick={() => { setNbMode('round1'); setLabHand(['nb-pineapple', 'nb-blue-sea-creature-or-yellow-fish']); setNbOffer([]); setOpen(false) }}>Neighbor r1</button>
+          <button style={chip(false)} onClick={() => { setNbMode('gifts'); setNbPending(true); setLabHand(['', 'nb-orange-nest']); setNbOffer([]); setOpen(false) }}>Neighbor gifts</button>
           <button style={chip(false)} onClick={() => { setView('lobby'); setOpen(false) }}>Lobby</button>
           <button style={chip(false)} onClick={() => { window.location.hash = '#/labs' }}>Labs</button>
         </>)}

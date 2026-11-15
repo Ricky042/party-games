@@ -29,7 +29,8 @@ describe('tend rounds', () => {
     expect(g.seasonDecks.map((d) => d.length)).toEqual([0, 0])
     g = nextRound(g, rng(99))
     expect(isOver(g)).toBe(true)
-    expect([...scored, g.scoreSeason]).toEqual([1, 2, 3])
+    expect(g.round).toBe(13) // the extra neighbor phase; season 3 is scored when it ends (tendLogic)
+    expect(scored).toEqual([1, 2])
   })
   it('keeps the starter deck going by reshuffling the discard pile', () => {
     let g = newTendGame(rng(3))

@@ -1,13 +1,16 @@
-// Tend's play screen: the task choice, then the sheets (field, ledger, cargo) in the farm ledger look (components/tend/Play.tsx). Every mark goes through the
-// engine and is saved as this player's own sheet; Finish round flips the guide card, and the host turns the round once
-// everyone has finished. (docs/games/tend.md)
+// Tend's play screen: the neighbor phase, the task choice, then the sheets (field, ledger, cargo) in the farm ledger look
+// (components/tend/Play.tsx). Every mark goes through the engine and is saved as this player's own sheet; Finish round flips
+// the guide card, and the host turns the round once everyone has finished. (docs/games/tend.md)
 import { useMemo, useState } from 'react'
 import type { useGame } from '../hooks/useGame'
 import { ConfirmRoomExit } from '../components/shared'
 import { TendPlay } from '../components/tend/Play'
 import { advanceRound, chooseTasks, everyoneDone, finishRound, setSheet } from '../utils/tend/tendLogic'
-import { normalizeSheet } from '../utils/tend/tendSheet'
-import { seasonOf } from '../utils/tend/tendRound'
+import {
+  NEIGHBOR_CARD_BY_ID, claimGifts, drawOffer, finishNeighbor, giftCard, pendingGifts, pickOffer, swapCard, type NeighborSide,
+} from '../utils/tend/tendNeighbors'
+import { giftNeighbor, normalizeSheet } from '../utils/tend/tendSheet'
+import { FINAL_NEIGHBOR_ROUND, seasonOf } from '../utils/tend/tendRound'
 import type { TendSheet } from '../types/tend'
 
 type GameHook = ReturnType<typeof useGame>
@@ -20,19 +23,48 @@ export function TendGameScreen({ game }: { game: GameHook }) {
   if (!st || !st.table || !me) return null
   const amHost = game.tendAmHost
   const round = st.table.round
+  const final = round >= FINAL_NEIGHBOR_ROUND
   const done = me.doneRound >= round
   const doneCount = st.seatOrder.filter((id) => (st.players[id]?.doneRound ?? 0) >= round).length
   const myId = me.id
+  const pending = pendingGifts(st, myId)
+  // The neighbor phase opens each round. In the extra round it only lasts until the gifts are taken (the goods are then
+  // spent on the sheets before the player finishes).
+  const nbOpen = !done && me.nbRound < round && (!final || pending.length > 0)
+  const deckEmpty = st.table.neighborDeck.length + st.table.neighborDiscard.length === 0
   return (
     <>
       <TendPlay
-        round={Math.min(round, 12)} season={seasonOf(st.table)} sheet={sheet} done={done} amHost={amHost}
+        round={Math.min(round, 12)} season={seasonOf(st.table)} sheet={sheet} done={done} amHost={amHost} final={final}
         faceUp={st.table.faceUp} picks={me.picks ?? []} onPick={(ids) => { void game.tendMove((s) => chooseTasks(s, myId, ids)) }}
         allDone={everyoneDone(st)} doneCount={doneCount} seatCount={st.seatOrder.length}
         onSheet={(next: TendSheet) => { void game.tendMove((s) => setSheet(s, myId, next)) }}
-        onFinish={() => { void game.tendMove((s) => finishRound(s, myId)) }}
+        onFinish={() => { void game.tendMove((s) => (final ? finishNeighbor(s, myId) : finishRound(s, myId))) }}
         onNext={() => { void game.tendMove((s) => advanceRound(s)) }}
         onExit={() => setConfirming(amHost ? 'close' : 'leave')} exitLabel={amHost ? 'Close' : 'Leave'}
+        nb={nbOpen ? {
+          round, final, hand: me.hand, offer: me.offer, pending: pending.map((g) => ({ side: g.side, card: g.card })), deckEmpty,
+          onClaim: (choices) => {
+            const r = claimGifts(st, myId, choices)
+            if (!r) return []
+            void game.tendMove((s) => claimGifts(s, myId, choices)?.state ?? null)
+            return r.goods
+          },
+          onDraw: () => { void game.tendMove((s) => drawOffer(s, myId)) },
+          onPick: (card) => { void game.tendMove((s) => pickOffer(s, myId, card)) },
+          onSwap: (side: NeighborSide) => { void game.tendMove((s) => swapCard(s, myId, side)) },
+          onFinish: () => { void game.tendMove((s) => finishNeighbor(s, myId)) },
+        } : null}
+        neighbors={{
+          hand: me.hand,
+          onGift: (side) => {
+            const card = NEIGHBOR_CARD_BY_ID[me.hand[side === 'left' ? 0 : 1]]
+            if (!card || !giftCard(st, myId, side)) return null
+            const goods = giftNeighbor(sheet, side, card.bonus).goods
+            void game.tendMove((s) => giftCard(s, myId, side)?.state ?? null)
+            return goods
+          },
+        }}
       />
       {confirming && (
         <ConfirmRoomExit kind={confirming} onCancel={() => setConfirming(null)}

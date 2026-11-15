@@ -107,7 +107,9 @@ export function normalizeTendGame(raw: Partial<TendGame> | null | undefined): Te
 }
 
 export const seasonOf = (game: TendGame): 1 | 2 | 3 => SEASON_OF_ROUND(Math.min(game.round, TEND_ROUNDS))
-export const isOver = (game: TendGame) => game.round > TEND_ROUNDS
+/** Round 13 is the extra neighbor phase after round 12 (no tasks); the game ends when it is finished. */
+export const FINAL_NEIGHBOR_ROUND = TEND_ROUNDS + 1
+export const isOver = (game: TendGame) => game.round >= FINAL_NEIGHBOR_ROUND
 
 /** Is this a legal pair of task cards for the round: two different cards that are face up. */
 export function validTaskChoice(game: TendGame, picks: string[]): boolean {
@@ -117,7 +119,7 @@ export function validTaskChoice(game: TendGame, picks: string[]): boolean {
 /** Everyone has finished the task phase: begin the next round (setup phase), or end the game after round 12. */
 export function nextRound(game: TendGame, rand: () => number): TendGame {
   if (isOver(game)) return game
-  if (game.round >= TEND_ROUNDS) return { ...game, round: TEND_ROUNDS + 1, scoreSeason: 3 }
+  if (game.round >= TEND_ROUNDS) return { ...game, round: FINAL_NEIGHBOR_ROUND, faceUp: [], scoreSeason: 0 }
   const round = game.round + 1
   // Setup: all face-up cards to the discard pile, 3 new from the task deck, the top card of each season deck below.
   const taskDiscard = [...game.taskDiscard, ...game.faceUp]
@@ -139,6 +141,12 @@ export function nextRound(game: TendGame, rand: () => number): TendGame {
 export function drawNeighborPair(game: TendGame, rand: () => number): { game: TendGame; pair: string[] } {
   const d = draw(game.neighborDeck, game.neighborDiscard, 2, rand)
   return { game: { ...game, neighborDeck: d.deck, neighborDiscard: d.discard }, pair: d.drawn }
+}
+
+/** Draw `n` neighbor cards one at a time (a replacement for a card you discarded). */
+export function drawNeighborCards(game: TendGame, n: number, rand: () => number): { game: TendGame; cards: string[] } {
+  const d = draw(game.neighborDeck, game.neighborDiscard, n, rand)
+  return { game: { ...game, neighborDeck: d.deck, neighborDiscard: d.discard }, cards: d.drawn }
 }
 
 export const discardNeighbor = (game: TendGame, ids: string[]): TendGame => ({ ...game, neighborDiscard: [...game.neighborDiscard, ...ids] })

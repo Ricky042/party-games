@@ -2,7 +2,7 @@
 // of cost boxes, chop/mine/neighbor tracks and energy bars. Presentational: the sheet comes in and every change goes
 // out through onSheet, built with the engine in src/utils/tend/. Goods gained (a harvest, a track box, a finished
 // line) wait in a tray until they are spent, so "a gained good is spent at once" stays true.
-import { useMemo, useState, type CSSProperties, type ReactNode } from 'react'
+import { useEffect, useMemo, useState, type CSSProperties, type ReactNode } from 'react'
 import {
   CARGO_AREAS, CHOP_TRACK, FARM_AREAS, FARM_COLS, FARM_LAYOUT, FARM_ROWS, GROUNDSKEEPING, LEFT_NEIGHBOR_TRACK, MINE_TRACK, RIGHT_NEIGHBOR_TRACK, TEND_DICE,
 } from '../../data/tend/sheets'
@@ -22,6 +22,7 @@ import { TaskCard } from './TaskCards'
 import { TASK_CARD_BY_ID } from '../../utils/tend/tendRound'
 import { energyBarsOwned, energyUsesLeft, giftNeighbor, levelUp, sellValue, useEnergy as spendEnergy } from '../../utils/tend/tendSheet'
 import { GoodChip, goodName } from './Goods'
+import { NeighborCardView } from './NeighborCards'
 import { HAND_VARIATION, TEND, TEND_FONT } from './theme'
 
 type Mode =
@@ -35,6 +36,9 @@ type Mode =
 interface Snapshot { sheet: TendSheet; tray: string[] }
 interface Note { text: string; bad: boolean }
 
+/** Giving neighbor cards away: the cards beside the two tracks, and the move (it returns the goods the crossed boxes gave). */
+export interface FarmNeighbors { hand: string[]; onGift: (side: 'left' | 'right') => string[] | null }
+
 export interface FarmSheetProps {
   sheet: TendSheet
   onSheet: (next: TendSheet) => void
@@ -42,6 +46,10 @@ export interface FarmSheetProps {
   disabled?: boolean
   /** The two task cards chosen this round (ids). */
   picks?: string[]
+  neighbors?: FarmNeighbors
+  /** Goods gained outside the sheet (neighbor gifts taken): moved into the tray once. */
+  inbox?: string[]
+  onInboxTaken?: () => void
 }
 
 const UNLOCK_NAME: Record<string, string> = {
@@ -196,8 +204,9 @@ function Track({ title, goods, crossed, onNext, note }: { title: string; goods: 
 
 // ================================================================= the sheet
 
-export function FarmSheet({ sheet, onSheet, disabled, picks = [] }: FarmSheetProps) {
+export function FarmSheet({ sheet, onSheet, disabled, picks = [], neighbors, inbox, onInboxTaken }: FarmSheetProps) {
   const [showTasks, setShowTasks] = useState(false)
+  const [showNeighbors, setShowNeighbors] = useState(false)
   const [view, setView] = useState<'field' | 'ledger' | 'cargo'>('field')
   const [place, setPlace] = useState<CargoPlace | null>(null)
   const [picker, setPicker] = useState(false)
@@ -209,6 +218,20 @@ export function FarmSheet({ sheet, onSheet, disabled, picks = [] }: FarmSheetPro
   const [menu, setMenu] = useState<number | null>(null)
 
   const say = (text: string, bad = false) => setNote({ text, bad })
+
+  useEffect(() => {
+    if (inbox?.length) { setTray((t) => [...t, ...inbox]); setNote({ text: `Gifts taken: ${inbox.map(goodName).join(', ')}.`, bad: false }); onInboxTaken?.() }
+  }, [inbox, onInboxTaken])
+
+  function giveCard(side: 'left' | 'right') {
+    const goods = neighbors?.onGift(side)
+    if (!goods) return say('That card can’t be given right now.', true)
+    // the track and the card changed in the room, so earlier steps can't be undone any more
+    setHistory([])
+    setTray((t) => [...t, ...goods])
+    say(`Given to your ${side} neighbor: gained ${goods.map(goodName).join(', ') || 'nothing'}.`)
+    setShowNeighbors(false)
+  }
 
   /** Every change goes through here: remember how things were, send the sheet, keep the tray. */
   function commit(next: TendSheet, nextTray: string[], text?: string) {
@@ -427,6 +450,7 @@ export function FarmSheet({ sheet, onSheet, disabled, picks = [] }: FarmSheetPro
             }}>{v === 'field' ? 'Field' : v === 'ledger' ? 'Ledger' : 'Cargo'}</button>
           ))}
         </div>
+        {neighbors && <Btn aria="Neighbor cards" on={showNeighbors} onClick={() => setShowNeighbors(!showNeighbors)}>Cards</Btn>}
         {picks.length > 0 && <Btn aria="This round's tasks" on={showTasks} onClick={() => setShowTasks(!showTasks)}>Tasks</Btn>}
         <Btn aria="Undo" disabled={disabled || !history.length} onClick={undo}>Undo</Btn>
       </div>
@@ -502,6 +526,29 @@ export function FarmSheet({ sheet, onSheet, disabled, picks = [] }: FarmSheetPro
           <div style={{ fontSize: 12, fontWeight: 600, color: TEND.paperTextSoft, lineHeight: 1.3 }}>×N is how many actions the task gives you now, with your upgrades. Energy adds one more.</div>
           <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 7 }}>
             {picks.map((id) => TASK_CARD_BY_ID[id] ? <TaskCard key={id} card={TASK_CARD_BY_ID[id]} sheet={sheet} /> : null)}
+          </div>
+        </div>
+      )}
+      {showNeighbors && neighbors && (
+        <div style={{ position: 'absolute', inset: 0, zIndex: 4, background: TEND.field, borderRadius: 12, display: 'flex', flexDirection: 'column', gap: 8, padding: 10 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+            <span style={{ flex: 1, fontFamily: TEND_FONT.display, fontWeight: 700, fontSize: 20 }}>Neighbor cards</span>
+            <Btn onClick={() => setShowNeighbors(false)}>Close</Btn>
+          </div>
+          <div style={{ fontSize: 12, fontWeight: 600, color: TEND.paperTextSoft, lineHeight: 1.3 }}>Gained a good that a card shows? Give the card to that neighbor instead: cross its bonus in boxes on the track and gain the goods there. They collect their good next round.</div>
+          <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 12 }}>
+            {(['left', 'right'] as const).map((side, i) => (
+              <div key={side} style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                {neighbors.hand[i]
+                  ? (
+                    <>
+                      <NeighborCardView id={neighbors.hand[i]} label={`${side === 'left' ? 'Left' : 'Right'} neighbor`} />
+                      <Btn disabled={disabled} onClick={() => giveCard(side)} style={{ background: TEND.mint, color: TEND.field, border: 0 }}>Give to your {side} neighbor</Btn>
+                    </>
+                  )
+                  : <div style={{ borderRadius: 12, border: `2px dashed ${TEND.fieldEdge}`, padding: 14, textAlign: 'center', color: TEND.paperTextSoft, fontSize: 13, fontWeight: 700 }}>{side === 'left' ? 'Left' : 'Right'}: given away. A new card comes next round.</div>}
+              </div>
+            ))}
           </div>
         </div>
       )}

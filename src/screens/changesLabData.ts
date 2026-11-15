@@ -37,7 +37,18 @@ export interface CommitChanges {
 
 export const COMMIT_CHANGES: CommitChanges[] = [
   {
-    decision: 370, date: '2026-11-15',
+    decision: 371, date: '2026-11-15',
+    subject: 'Tend: neighbor gifting and card choice',
+    changes: [{
+      title: 'Give cards to your neighbors, and choose the ones you keep',
+      was: 'Neighbor cards were dealt at the start and could not be given away, drawn or swapped.',
+      what: 'Each round opens on a neighbor phase before the task picker. Round 1: draw 2 cards and keep 1 for each track. Later rounds: take the gifts your neighbors left you, refill any empty place (draw 2, keep 1), or swap a held card for a new one. A Cards button on the sheets gives a held card to the left or right neighbor and crosses that track at once. A last neighbor phase after round 12 lets you take final gifts before the host scores the game.',
+      tries: [],
+      links: [{ label: 'Neighbor phase', href: '#/tend-lab?farm', look: 'Open the lab panel and tap Neighbor r1, then Neighbor gifts. Draw 2 and keep 1, open Cards and give one away, then take a gift. Check 375 × 667, 390 × 844 and 430 × 932.' }],
+    }],
+  },
+  {
+    decision: 370, hash: 'dda1364', date: '2026-11-15',
     subject: 'Tend: choosing your tasks',
     changes: [{
       title: 'Choose two of the five task cards',

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { advanceRound, buildInitialTendState, buildTendPlayer, chooseTasks, everyoneDone, finishRound, normalizeTend, startTend, tendPatch } from './tendLogic'
 import { rng } from './tendScratch'
+import { drawOffer, finishNeighbor, pickOffer } from './tendNeighbors'
 import { finalScores } from './tendRound'
 import type { TendState } from '../../types/tend'
 
@@ -12,8 +13,17 @@ function lobby(n: number): TendState {
   return st
 }
 
+/** A player's neighbor phase: keep the first of each drawn pair, then finish. */
+function neighborPhase(st: TendState, id: string): TendState {
+  while (st.players[id].hand.includes('')) {
+    st = drawOffer(st, id, rng(7))!
+    st = pickOffer(st, id, st.players[id].offer[0])!
+  }
+  return finishNeighbor(st, id)!
+}
+
 describe('tend room', () => {
-  it('deals a game: table, scratch seed and a neighbor hand each', () => {
+  it('deals a game: table, scratch seed and empty neighbor places each', () => {
     const st = startTend(lobby(3), rng(1))!
     expect(st.phase).toBe('playing')
     expect(st.table!.round).toBe(1)
@@ -21,13 +31,15 @@ describe('tend room', () => {
       expect(st.players[id].hand).toHaveLength(2)
       expect(st.players[id].sheet.scratch.seed).toBeGreaterThan(0)
     }
-    expect(st.table!.neighborDeck.length + st.table!.neighborDiscard.length + 6).toBe(36)
+    expect(st.table!.neighborDeck.length + st.table!.neighborDiscard.length).toBe(36)
   })
   it('plays twelve rounds to the end for two players, scoring each season', () => {
     let st = startTend(lobby(2), rng(2))!
     for (let r = 1; r <= 12; r++) {
       expect(advanceRound(st, rng(r))).toBeNull() // nobody is done yet
       for (const id of st.seatOrder) {
+        expect(finishRound(st, id)).toBeNull() // the neighbor phase comes first
+        st = neighborPhase(st, id)
         st = chooseTasks(st, id, [st.table!.faceUp[0], st.table!.faceUp[1]])!
         expect(chooseTasks(st, id, [st.table!.faceUp[0], st.table!.faceUp[0]])).toBeNull()
         st = finishRound(st, id)!
@@ -36,6 +48,12 @@ describe('tend room', () => {
       expect(everyoneDone(st)).toBe(true)
       st = advanceRound(st, rng(100 + r))!
     }
+    // Round 13: the extra neighbor phase, then the game ends.
+    expect(st.phase).toBe('playing')
+    expect(st.table!.round).toBe(13)
+    for (const id of st.seatOrder) st = finishNeighbor(st, id)!
+    expect(everyoneDone(st)).toBe(true)
+    st = advanceRound(st)!
     expect(st.phase).toBe('ended')
     const scores = finalScores(st.seatOrder.map((id) => st.players[id].sheet), st.seatOrder.map((id) => st.players[id].seasonPoints))
     expect(scores).toHaveLength(2)
