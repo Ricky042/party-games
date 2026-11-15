@@ -14,7 +14,7 @@ const firebaseConfig = {
 }
 
 const app = initializeApp(firebaseConfig)
-export const db = getDatabase(app)
+export const db = (() => { try { return getDatabase(app) } catch (e) { throw new Error('DIAG url=' + JSON.stringify(firebaseConfig.databaseURL) + ' mode=' + import.meta.env.MODE + ' :: ' + String(e)) } })()
 
 // ── Silent sign-in ──────────────────────────────────────────────────────────────────────────────────────────────────
 // Every phone gets an anonymous Firebase account the first time it opens the app; there is no login screen. The account
