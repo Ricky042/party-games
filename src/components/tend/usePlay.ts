@@ -42,7 +42,8 @@ export const UNLOCK_NAME: Record<string, string> = {
   river: 'The river', 'energy-1': 'Energy bar', 'energy-2': 'Energy bar', 'energy-3': 'Energy bar',
 }
 
-export function usePlay({ sheet, tray, work, cards, free, onPlay, disabled, neighbors }: FarmSheetProps) {
+/** `onStart`: a shell that travels (the Valley Road stage) takes a started task here instead of opening the dig or fishing overlay. */
+export function usePlay({ sheet, tray, work, cards, free, onPlay, disabled, neighbors }: FarmSheetProps, opts: { onStart?: (next: TendPlay) => void } = {}) {
   const [showTasks, setShowTasks] = useState(false)
   const [showDig, setShowDig] = useState(false)
   // Edit: a local correction mode (never saved). Off, a box needs its good in hand and farm work needs a running Tend task.
@@ -280,6 +281,7 @@ export function usePlay({ sheet, tray, work, cards, free, onPlay, disabled, neig
     if (!next) return say('Finish the task you are doing first.', true)
     send(next, text)
     setShowTasks(false)
+    if (opts.onStart) return opts.onStart(next)
     if (next.work && (next.work.task === 'chop' || next.work.task === 'mine')) setShowDig(true)
     if (next.work?.task === 'fish') setShowFish('fish')
   }

@@ -16,7 +16,10 @@ const btn = (on = false, disabled = false) => ({
   border: `1.5px solid ${on ? TEND.mint : TEND.fieldEdge}`,
 } as const)
 
-export function Fish({ mode, work, rod, places, geodes, note, disabled, onTarget, onCatch, onGeode, onClose }: {
+export function Fish({ mode, work, rod, places, geodes, note, disabled, onTarget, onCatch, onGeode, onClose, inline = false, gridMax = 300 }: {
+  /** At a Valley Road stop: in the page, no Close; `gridMax` caps the grid's width so it fits the board. */
+  inline?: boolean
+  gridMax?: number
   mode: 'fish' | 'geode'
   work: TendWork | null
   rod: 'base' | 'rod-1' | 'rod-2'
@@ -55,11 +58,11 @@ export function Fish({ mode, work, rod, places, geodes, note, disabled, onTarget
   )
 
   return (
-    <div style={{ position: 'absolute', inset: 0, zIndex: 5, background: TEND.field, borderRadius: 12, display: 'flex', flexDirection: 'column', gap: 8, padding: 10, overflowY: 'auto' }} aria-label={mode === 'geode' ? 'Geode' : 'Fishing'}>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+    <div style={{ ...(inline ? { position: 'relative', flex: 1, minHeight: 0 } : { position: 'absolute', inset: 0, zIndex: 5 }), background: TEND.field, borderRadius: 12, display: 'flex', flexDirection: 'column', gap: 8, padding: 10, overflowY: 'auto' }} aria-label={mode === 'geode' ? 'Geode' : 'Fishing'}>
+      {!inline && <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
         <span style={{ flex: 1, fontFamily: TEND_FONT.display, fontWeight: 700, fontSize: 20 }}>{mode === 'geode' ? `Geode${geodes > 1 ? ` (${geodes} in hand)` : ''}` : `Fishing · ${left} action${left === 1 ? '' : 's'} left`}</span>
         <button type="button" onClick={onClose} style={btn()}>Close</button>
-      </div>
+      </div>}
       {mode === 'fish' && !fished && (
         <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
           {places.map((p) => <button key={p} type="button" aria-pressed={loc === p} onClick={() => setLoc(p)} style={btn(loc === p)}>{PLACE[p]}</button>)}
@@ -79,10 +82,10 @@ export function Fish({ mode, work, rod, places, geodes, note, disabled, onTarget
           </div>
         </>
       )}
-      <div style={{ minHeight: 18, fontSize: 13, fontWeight: 700, color: note?.bad ? TEND.warn : TEND.mint }} role="status" aria-live="polite">
+      {!inline && <div style={{ minHeight: 18, fontSize: 13, fontWeight: 700, color: note?.bad ? TEND.warn : TEND.mint }} role="status" aria-live="polite">
         {note?.text ?? (!fished && black && white ? 'Tap a dashed square.' : '')}
-      </div>
-      <div style={{ display: 'grid', gridTemplateColumns: `repeat(${GRID}, 1fr)`, gap: 4, alignContent: 'start', width: '100%', maxWidth: 300, alignSelf: 'center' }}>
+      </div>}
+      <div style={{ display: 'grid', gridTemplateColumns: `repeat(${GRID}, 1fr)`, gap: 4, alignContent: 'start', width: '100%', maxWidth: gridMax, alignSelf: 'center' }}>
         {grid.map((row, r) => row.map((g, c) => {
           const pickable = has(centres, r, c)
           const inArea = fished ? has(area, r, c) : false

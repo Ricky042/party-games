@@ -1,7 +1,16 @@
 // Tend "Valley Road" (decision 377): the valley's geometry as pure data. Six stops on the road, how far each of the
 // panorama's four layers slides to show a stop, where the sun sits in a round and which season a round is in.
-// Drawing lives in src/components/tend/valley/; this file has no React and no DOM.
-import type { TendWork } from '../../types/tend'
+// Drawing lives in src/components/tend/valley/; this file has no React and no DOM. stopBadges reads the sheet and the
+// hand with the engine to mark the road.
+import type { TendSheet, TendWork } from '../../types/tend'
+import type { TendCostArea } from '../../types/tendData'
+import { CARGO_AREAS, FARM_AREAS } from '../../data/tend/sheets'
+import { TEND_ITEM_BY_ID } from '../../data/tend/items'
+import { areaMarks, spendOn } from './tendAreas'
+import { payment } from './tendCross'
+import { legalPlacements } from './tendShapes'
+import { decodeManifest } from './tendSheet'
+import type { TendPlay } from './tendTask'
 
 export type StopId = 'woods' | 'farm' | 'pond' | 'mines' | 'shop' | 'depot'
 
@@ -87,4 +96,63 @@ export function sunFor(round: number): Sun {
 export function panoHeight(w: number, h: number): number {
   if (h < 700) return 56
   return w >= 420 ? 150 : w >= 385 ? 132 : 96
+}
+
+// ---------------------------------------------------------------- road badges
+
+export interface StopBadge {
+  /** How many things can be done here now (payable lines at the Shop; placeable goods and payable orders at the Depot). */
+  count: number
+  /** The running task is done at this stop. */
+  task: boolean
+}
+
+/** Lines of these areas that a good in hand can pay a box of right now (the same test as crossing a box: the good, a wild, or a cross token). */
+function payableLines(sheet: TendSheet, tray: string[], areas: readonly TendCostArea[]): number {
+  let n = 0
+  for (const area of areas) {
+    const marks = areaMarks(sheet, area)
+    let start = 0
+    area.lines.forEach((line, li) => {
+      const ok = line.slots.some((good, i) => {
+        if (marks[start + i] !== '0') return false
+        const pay = payment(tray, area, good)
+        if (!pay) return false
+        return !!(spendOn(sheet, area.id, li, good) ?? (pay.kind === 'wild' ? spendOn(sheet, area.id, li, 'wild') : null))
+      })
+      if (ok) n++
+      start += line.slots.length
+    })
+  }
+  return n
+}
+
+/** Goods in hand that fit somewhere on the cargo manifest now (wood has no shape). */
+function placeableGoods(sheet: TendSheet, tray: string[]): number {
+  const manifest = decodeManifest(sheet.manifest)
+  const fits = new Map<string, boolean>()
+  let n = 0
+  for (const g of tray) {
+    if (!fits.has(g)) {
+      const item = TEND_ITEM_BY_ID[g]
+      fits.set(g, !!item?.shape && item.family !== 'wood' && legalPlacements(manifest, item.shape, item.family).length > 0)
+    }
+    if (fits.get(g)) n++
+  }
+  return n
+}
+
+/** What the road marks on each stop: a red count where something can be paid or placed, and where the running task is. */
+export function stopBadges(play: Pick<TendPlay, 'sheet' | 'tray' | 'work'>): Record<StopId, StopBadge> {
+  const { sheet, tray, work } = play
+  const out = Object.fromEntries(STOPS.map((s) => [s.id, { count: 0, task: false }])) as Record<StopId, StopBadge>
+  out.shop.count = payableLines(sheet, tray, FARM_AREAS)
+  out.depot.count = placeableGoods(sheet, tray) + payableLines(sheet, tray, CARGO_AREAS)
+  if (work) out[stopForWork(work)].task = true
+  return out
+}
+
+/** The panorama's title pill: when the next scoring is (seasons score at the start of rounds 6 and 10, the game after 12). */
+export function nextScoring(round: number): string {
+  return round < 6 ? 'scores at 6' : round < 10 ? 'scores at 10' : 'scores after 12'
 }

@@ -2,7 +2,9 @@
 // away, the Advanced tasks switch and a pretend Start. The farm sheet: a mid-game sheet built with the real engine
 // (or a fresh one), every tool live, and a pretend round end. Nothing here touches the database. Use the phone-size
 // preview at /#/devices for 375, 390 and 430 wide. `/#/tend-lab?farm` opens the farm sheet first; `/#/tend-lab?scene`
-// opens the Valley Road panorama (decision 377) with its stops, a round slider and the sky.
+// opens the Valley Road panorama (decision 377) with its stops, a round slider and the sky. `/#/tend-lab?valley` plays the
+// farm sheet on the Valley Road stage, with deep links for checks: &stop=woods|farm|pond|mines|shop|depot,
+// &task=tend|chop|mine|fish (a running task), &sheet=tasks|menu.
 import { useState } from 'react'
 import { TendLobby } from '../components/tend/Lobby'
 import { TendPlay } from '../components/tend/Play'
@@ -14,6 +16,22 @@ import { buildLabSheet } from '../utils/tend/tendLabSheet'
 import { newSheet } from '../utils/tend/tendSheet'
 import { withScratchSeed } from '../utils/tend/tendScratch'
 import type { TendSheet, TendWork } from '../types/tend'
+import type { StopId } from '../utils/tend/tendValley'
+
+/** The lab's hash options: `?valley&stop=shop&task=chop&sheet=tasks`. */
+const hashOpt = (k: string): string | null => new URLSearchParams(window.location.hash.split('?')[1] ?? '').get(k)
+const VALLEY = new URLSearchParams(window.location.hash.split('?')[1] ?? '').has('valley')
+const STOP_IDS = ['woods', 'farm', 'pond', 'mines', 'shop', 'depot']
+const TASK_IDS = ['tend', 'chop', 'mine', 'fish']
+/** A running task from the hash, with the sheet it needs (a scratch card for Chop and Mine, more water for Fish). */
+function hashTask(sheet: TendSheet): { sheet: TendSheet; work: TendWork | null } {
+  const t = hashOpt('task')
+  if (!t || !TASK_IDS.includes(t)) return { sheet, work: null }
+  const work: TendWork = { task: t as TendWork['task'], from: 'c0', left: t === 'fish' ? 3 : t === 'tend' ? 2 : 6, energy: 0 }
+  if (t === 'chop' || t === 'mine') return { sheet: withScratchSeed(sheet, 11), work }
+  if (t === 'fish') return { sheet: { ...sheet, locations: { lake: 1, grotto: 1 } }, work }
+  return { sheet, work }
+}
 
 /** A table as it stands at a round: dealt, then turned through the real round steps. */
 const dealTable = (round: number): TendGame => {
@@ -35,14 +53,16 @@ export default function TendLab() {
   const [away, setAway] = useState(false)
   const [open, setOpen] = useState(false)
   const [note, setNote] = useState<string | null>(null)
-  const [view, setView] = useState<'lobby' | 'farm' | 'scene'>(() => (window.location.hash.includes('scene') ? 'scene' : window.location.hash.includes('farm') ? 'farm' : 'lobby'))
-  const [sheet, setSheet] = useState<TendSheet>(() => buildLabSheet())
+  const [view, setView] = useState<'lobby' | 'farm' | 'scene'>(() => (window.location.hash.includes('scene') ? 'scene' : window.location.hash.includes('farm') || VALLEY ? 'farm' : 'lobby'))
+  const [look, setLook] = useState<'ledger' | 'valley'>(VALLEY ? 'valley' : 'ledger')
+  const [start] = useState(() => hashTask(buildLabSheet()))
+  const [sheet, setSheet] = useState<TendSheet>(start.sheet)
   const [done, setDone] = useState(false)
   const [round, setRound] = useState(4)
   const [table, setTable] = useState(() => dealTable(4))
   const [picks, setPicks] = useState<string[]>(() => twoCards(table))
-  const [labTray, setLabTray] = useState<string[]>([])
-  const [labWork, setLabWork] = useState<TendWork | null>(null)
+  const [labTray, setLabTray] = useState<string[]>(() => (VALLEY ? ['wood', 'wood', 'orange-rock', 'pineapple', 'coin', 'coin', 'red-card'] : []))
+  const [labWork, setLabWork] = useState<TendWork | null>(start.work)
   const [labCards, setLabCards] = useState('0000')
   const [labFree, setLabFree] = useState<string[]>([])
   const [labHand, setLabHand] = useState<string[]>(['nb-pineapple', 'nb-blue-sea-creature-or-yellow-fish'])
@@ -78,7 +98,8 @@ export default function TendLab() {
       <>
         <TendPlay round={round} nb={nb} neighbors={{ hand: labHand, onGift: (side) => { const i = side === 'left' ? 0 : 1; if (!labHand[i]) return null; setLabHand(labHand.map((x, j) => (j === i ? '' : x))); setLabTray((t) => [...t, 'red-card']); return ['red-card'] } }} season={round <= 5 ? 1 : round <= 9 ? 2 : 3} sheet={sheet} tray={labTray} work={labWork} cards={labCards} free={labFree} onPlay={(c) => { if (c.sheet) setSheet(c.sheet); if (c.tray) setLabTray(c.tray); if (c.work !== undefined) setLabWork(c.work); if (c.cards) setLabCards(c.cards); if (c.free) setLabFree(c.free) }} done={done} amHost allDone={done} doneCount={done ? 1 : 0} seatCount={1}
           faceUp={table.faceUp} picks={picks} onPick={(ids) => { setPicks(ids); setLabCards('0000') }}
-          onFinish={() => setDone(true)} onNext={() => { setRound(Math.min(12, round + 1)); setDone(false); setPicks([]); setLabCards('0000'); setLabWork(null); setLabFree([]); setLabTray([]); setTable(dealTable(Math.min(12, round + 1))) }} onExit={() => setOpen(!open)} exitLabel="Lab" />
+          onFinish={() => setDone(true)} onNext={() => { setRound(Math.min(12, round + 1)); setDone(false); setPicks([]); setLabCards('0000'); setLabWork(null); setLabFree([]); setLabTray([]); setTable(dealTable(Math.min(12, round + 1))) }} onExit={() => setOpen(!open)} exitLabel="Lab"
+          look={look} valleyStart={{ stop: STOP_IDS.includes(hashOpt('stop') ?? '') ? hashOpt('stop') as StopId : undefined, sheet: hashOpt('sheet') === 'tasks' ? 'tasks' : hashOpt('sheet') === 'menu' ? 'menu' : undefined }} />
         {open && strip(62, <>
           <button style={chip(false)} onClick={() => { setSheet(buildLabSheet()); setDone(false); setOpen(false) }}>Mid-game</button>
           <button style={chip(false)} onClick={() => { setSheet(newSheet()); setDone(false); setOpen(false) }}>Fresh</button>
@@ -90,6 +111,7 @@ export default function TendLab() {
           <button style={chip(false)} onClick={() => { setLabTray((t) => [...t, 'geode', 'geode']); setOpen(false) }}>Geodes</button>
           <button style={chip(false)} onClick={() => { setNbMode('round1'); setLabHand(['nb-pineapple', 'nb-blue-sea-creature-or-yellow-fish']); setNbOffer([]); setOpen(false) }}>Neighbor r1</button>
           <button style={chip(false)} onClick={() => { setNbMode('gifts'); setNbPending(true); setLabHand(['', 'nb-orange-nest']); setNbOffer([]); setOpen(false) }}>Neighbor gifts</button>
+          <button style={chip(look === 'valley')} onClick={() => { setLook(look === 'valley' ? 'ledger' : 'valley'); setOpen(false) }}>Valley look</button>
           <button style={chip(false)} onClick={() => { setView('lobby'); setOpen(false) }}>Lobby</button>
           <button style={chip(false)} onClick={() => { window.location.hash = '#/labs' }}>Labs</button>
         </>)}

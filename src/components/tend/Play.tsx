@@ -7,6 +7,7 @@ import { NeighborPhase, type NeighborPhaseProps } from './NeighborCards'
 import { TaskPicker } from './TaskCards'
 import { TEND, TEND_FONT } from './theme'
 import type { TendSheet, TendWork } from '../../types/tend'
+import { ValleyStage, type ValleyStart } from './valley/ValleyStage'
 
 export interface TendPlayProps {
   round: number
@@ -40,11 +41,18 @@ export interface TendPlayProps {
   exitLabel: string
   /** The lab's own control, placed in the header. */
   extra?: ReactNode
+  /** Which shell plays the round: the farm ledger (the live game) or the Valley Road stage (decision 377, being built). */
+  look?: 'ledger' | 'valley'
+  /** Valley only: the lab's deep links (a stop, a sheet). */
+  valleyStart?: ValleyStart
 }
 
 export function TendPlay(p: TendPlayProps) {
   const last = p.round >= 12
   const [confirmLose, setConfirmLose] = useState(false)
+  // The neighbor phase and choosing tasks stay full screens; the rest of the round plays on the chosen shell.
+  const picking = !p.final && p.picks.length < 2 && !p.done
+  if (p.look === 'valley' && !p.nb && !picking) return <ValleyStage {...p} start={p.valleyStart} />
   return (
     <TendFrame>
       <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '8px 12px 8px', flex: 'none' }}>
@@ -64,7 +72,7 @@ export function TendPlay(p: TendPlayProps) {
       </div>
       {p.nb
         ? <NeighborPhase {...p.nb} />
-        : !p.final && p.picks.length < 2 && !p.done
+        : picking
           ? <TaskPicker key={p.round} faceUp={p.faceUp} round={p.round} onConfirm={p.onPick} />
           : <FarmSheet sheet={p.sheet} tray={p.tray} work={p.work} cards={p.cards} free={p.free} onPlay={p.onPlay} disabled={p.done} picks={p.picks} neighbors={p.final ? undefined : p.neighbors} />}
     </TendFrame>

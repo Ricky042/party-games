@@ -10,24 +10,26 @@ const CELL: Record<ScratchCell, { t: string; name: string }> = {
   u: { t: '▲', name: 'a level up' }, '1': { t: '+1', name: '+1 action' }, '2': { t: '+2', name: '+2 actions' },
 }
 
-export function Dig({ sheet, area, work, onReveal, onClose, disabled, note }: {
+export function Dig({ sheet, area, work, onReveal, onClose, disabled, note, inline = false, gridMax }: {
   sheet: TendSheet; area: ScratchArea; work: TendWork | null; onReveal: (r: number, c: number) => void; onClose: () => void; disabled?: boolean; note?: { text: string; bad?: boolean } | null
+  /** At a Valley Road stop: in the page, no Close; `gridMax` caps the grid's width so it fits the board. */
+  inline?: boolean; gridMax?: number
 }) {
   const card = generateScratchCard(sheet.scratch.seed)[area]
   const task = area === 'woods' ? 'Chop' : 'Mine'
   const running = !!work && work.task === (area === 'woods' ? 'chop' : 'mine')
   const left = running ? work!.left : 0
   return (
-    <div style={{ position: 'absolute', inset: 0, zIndex: 5, background: TEND.field, borderRadius: 12, display: 'flex', flexDirection: 'column', gap: 8, padding: 10 }} aria-label={area === 'woods' ? 'The woods' : 'The mines'}>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+    <div style={{ ...(inline ? { position: 'relative', flex: 1, minHeight: 0, overflowY: 'auto' } : { position: 'absolute', inset: 0, zIndex: 5 }), background: TEND.field, borderRadius: 12, display: 'flex', flexDirection: 'column', gap: 8, padding: 10 }} aria-label={area === 'woods' ? 'The woods' : 'The mines'}>
+      {!inline && <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
         <span style={{ flex: 1, fontFamily: TEND_FONT.display, fontWeight: 700, fontSize: 20 }}>{area === 'woods' ? 'The woods' : 'The mines'}</span>
-        <button type="button" onClick={onClose} style={{ appearance: 'none', minHeight: 44, padding: '0 14px', borderRadius: 10, border: `1.5px solid ${TEND.fieldEdge}`, background: TEND.fieldRaised, color: TEND.paper, fontWeight: 800, cursor: 'pointer' }}>Close</button>
-      </div>
+        {!inline && <button type="button" onClick={onClose} style={{ appearance: 'none', minHeight: 44, padding: '0 14px', borderRadius: 10, border: `1.5px solid ${TEND.fieldEdge}`, background: TEND.fieldRaised, color: TEND.paper, fontWeight: 800, cursor: 'pointer' }}>Close</button>}
+      </div>}
       <div style={{ fontSize: 12, fontWeight: 600, color: TEND.paperTextSoft, lineHeight: 1.3 }}>
         {running ? `${task} task · ${left} action${left === 1 ? '' : 's'} left.` : `Start a ${task} task to dig.`} Start in the top row or beside a dug square. Top rows cost 1 action, the lower rows 2. Reaching the bottom row opens {area === 'woods' ? 'the Lake' : 'the Grotto'}.
       </div>
-      <div style={{ minHeight: 18, fontSize: 13, fontWeight: 700, color: note?.bad ? TEND.warn : TEND.mint }} role="status" aria-live="polite">{note?.text ?? ''}</div>
-      <div style={{ flex: 1, minHeight: 0, display: 'grid', gridTemplateColumns: `repeat(${SCRATCH_SIZE}, 1fr)`, gap: 3, alignContent: 'start' }}>
+      {!inline && <div style={{ minHeight: 18, fontSize: 13, fontWeight: 700, color: note?.bad ? TEND.warn : TEND.mint }} role="status" aria-live="polite">{note?.text ?? ''}</div>}
+      <div style={{ flex: inline ? 'none' : 1, minHeight: 0, display: 'grid', gridTemplateColumns: `repeat(${SCRATCH_SIZE}, 1fr)`, gap: 3, alignContent: 'start', ...(gridMax ? { width: '100%', maxWidth: gridMax, alignSelf: 'center' } : {}) }}>
         {Array.from({ length: SCRATCH_SIZE * SCRATCH_SIZE }, (_v, i) => {
           const r = Math.floor(i / SCRATCH_SIZE), c = i % SCRATCH_SIZE
           const done = isRevealed(sheet, area, r, c)
@@ -36,7 +38,7 @@ export function Dig({ sheet, area, work, onReveal, onClose, disabled, note }: {
           const cell = card[r][c] as ScratchCell
           return (
             <button key={i} type="button" disabled={!ok} aria-label={done ? `Row ${r + 1}, ${CELL[cell].name}` : `Row ${r + 1}, column ${c + 1}, ${open ? `dig for ${actionCost(r)} action${actionCost(r) === 1 ? '' : 's'}` : 'covered'}`} onClick={() => onReveal(r, c)} style={{
-              appearance: 'none', padding: 0, aspectRatio: '1', minHeight: 36, borderRadius: 6, display: 'grid', placeItems: 'center', cursor: ok ? 'pointer' : 'default',
+              appearance: 'none', padding: 0, aspectRatio: '1', minHeight: inline ? 0 : 36, borderRadius: 6, display: 'grid', placeItems: 'center', cursor: ok ? 'pointer' : 'default',
               fontFamily: TEND_FONT.ui, fontWeight: 800, fontSize: 11, lineHeight: 1,
               background: done ? TEND.paper : open ? TEND.fieldRaised : '#27402F',
               color: done ? TEND.ink : TEND.paperTextSoft,
