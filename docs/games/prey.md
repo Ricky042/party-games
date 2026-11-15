@@ -7,7 +7,7 @@ Third `BotcScript` value (`'prey'`), riding the **exact same** BotC engine as TB
 signatures. Full design record (roster history, the neuromod economy's design rationale, and the
 still-undesigned tier 1/2/3 upgrade content) lives in `PREY_SCRIPT_DESIGN.md`.
 
-**Getting in:** only from Home → More games → Prey, which creates the room with `initialScript: 'prey'`. The lobby
+**Getting in:** only from Home → All games → Prey, which creates the room with `initialScript: 'prey'`. The lobby
 has no script switcher for Prey, in either direction (#61). It uses the same screens as Clocktower, on Direction A's
 plain teal lamp (yellow "you", Bodoni, plain role icons), and its lobby is round 8's séance
 (`components/botc/SeancePrey.tsx`, #76). 19 of its role glyphs are still to draw.

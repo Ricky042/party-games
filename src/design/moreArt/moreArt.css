@@ -1,4 +1,4 @@
-/* More games tiles: the press state and each banner's small ambient life (none under reduced motion). */
+/* All games tiles: the press state and each banner's small ambient life (none under reduced motion). */
 .ma-tile { transition: transform 120ms ease, filter 120ms ease, opacity 200ms ease; -webkit-tap-highlight-color: transparent; }
 .ma-tile:active { transform: translateY(3px) scale(.985); filter: brightness(.88); }
 .ma-tile:active .ma-shadow { box-shadow: 0 2px 0 rgba(0,0,0,.45) !important; }
@@ -15,6 +15,8 @@
 .ma-art .ma-flap    { transform-box: fill-box; transform-origin: 50% 100%; animation: ma-flap .5s ease-in-out infinite; }
 .ma-art .ma-sweep   { transform-box: fill-box; transform-origin: 50% 100%; animation: ma-sweep var(--d, 7s) ease-in-out infinite; }
 .ma-art .ma-drift   { animation: ma-drift var(--d, 6s) ease-in-out infinite; animation-delay: var(--dl, 0s); }
+/* a line drawing itself (the path carries pathLength="100"); still, it shows whole */
+.ma-art .ma-draw    { stroke-dasharray: 100; animation: ma-draw var(--d, 7s) ease-in-out infinite; animation-delay: var(--dl, 0s); }
 
 @keyframes ma-cloud   { from { transform: translateX(-120px); } to { transform: translateX(480px); } }
 @keyframes ma-flicker { 0% { opacity: 1; } 37% { opacity: .72; } 41% { opacity: 1; } 68% { opacity: .85; } 72% { opacity: 1; } }
@@ -28,6 +30,7 @@
 @keyframes ma-flap    { 0%, 100% { transform: scaleY(1); } 50% { transform: scaleY(-.6); } }
 @keyframes ma-sweep   { 0%, 100% { transform: rotate(-5deg); } 50% { transform: rotate(6deg); } }
 @keyframes ma-drift   { 0%, 100% { transform: translateX(0); } 50% { transform: translateX(-6px); } }
+@keyframes ma-draw    { 0% { stroke-dashoffset: 100; opacity: 1; } 55%, 88% { stroke-dashoffset: 0; opacity: 1; } 100% { stroke-dashoffset: 0; opacity: 0; } }
 
 @media (prefers-reduced-motion: reduce) {
   .ma-tile, .ma-tile:active { transition: none; transform: none; }

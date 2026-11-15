@@ -497,7 +497,7 @@ export interface TabletopSceneProps<G extends SceneGame = SceneGame> {
 
 export function TabletopScene<G extends SceneGame = SceneGame>(props: TabletopSceneProps<G>) {
   const { games, extras, width: W, height: H, safeTop, safeBottom, compact, codeError, placeCard, onPick, onSeeAll, onMore, onDevtools, entrance, onEntranceDone } = props
-  const copy = { title: 'Party Games', host: 'Host a game', more: 'More games', devtools: 'Development tools', ...props.copy }
+  const copy = { title: 'Party Games', host: 'Host a game', more: 'All games', devtools: 'Development tools', ...props.copy }
   const L = tabletopLayout({ width: W, height: H, safeTop, safeBottom, extras: extras.length, compact, codeError })
   const byKey = new Map<string, GameFlavor | G>()
   L.stack.forEach((b, i) => { if (games[i]) byKey.set(b.key, games[i]) })
@@ -566,7 +566,7 @@ export function TabletopScene<G extends SceneGame = SceneGame>(props: TabletopSc
         const veilDelay = anim ? ENTRANCE.row.at + i * ENTRANCE.row.stagger : undefined
         if (b.key === 'seeAll') {
           return (
-            <SceneBox key={b.key} b={b} label={`See all ${extras.length} more games`} onClick={onSeeAll}
+            <SceneBox key={b.key} b={b} label="See all games" onClick={onSeeAll}
               lifting={false} ring={focusKey === b.key} liftX={0} focusProps={focusProps(b.key)} veilDelay={veilDelay}>
               <BoxFace d={b} lit={false} seeAll={{ n: extras.length, games: extras }} />
             </SceneBox>

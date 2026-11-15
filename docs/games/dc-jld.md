@@ -24,7 +24,7 @@ The tutorial (`/#/tutorials/dc` and `/dc/2`, `docs/tutorials.md`) teaches this s
 ## Decided
 
 - **It is a set inside the DC game, not a new game.** The host picks *Base set* or *Justice League Dark* in the DC
-  lobby. One Home box, so nothing moves to More games. Same Newsstand look, same motion layer, same screens.
+  lobby. One Home box, so nothing moves off Home. Same Newsstand look, same motion layer, same screens.
 - **No published art.** As with the base set: DC names as text, our own ComfyUI pictures (`tools/dc-art/`), never the
   card images the fan site hosts.
 

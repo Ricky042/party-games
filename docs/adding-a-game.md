@@ -4,7 +4,7 @@ Every place a new game has to be registered, in the order that keeps the build g
 (for example `harmonies`): it is the room's `gameType`, the key in `GAME_DEFS`, and the id in `games.ts`.
 
 Before starting, agree with the user: the player range, which rules are in scope, whether it goes on Home's front
-page (at most five on the stack and two beside it, so another game may have to move to More games), and whether
+page (at most five on the stack and two beside it, so another game may have to move off Home, onto All games only), and whether
 design is supplying a handoff. If the game has printed cards or tiles, get that data from the user's copy first;
 data written from memory has had to be corrected every time.
 

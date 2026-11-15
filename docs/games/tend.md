@@ -1,6 +1,6 @@
 # Tend (IV Studio, flip-and-write)
 
-On the More games shelf (`moreOnly`, hue 170). A room game (1-6 players, solo test mode works) with a lobby, a lab and the sheets play screen (field, ledger, cargo); task choosing is built; bots are not. Source photos and the rulebook are in `A:\claude-work\tend\` (not in the repo). The user owns the real game.
+Off Home, on the All games screen only (`moreOnly`, hue 170). A room game (1-6 players, solo test mode works) with a lobby, a lab and the sheets play screen (field, ledger, cargo); task choosing is built; bots are not. Source photos and the rulebook are in `A:\claude-work\tend\` (not in the repo). The user owns the real game.
 
 ## What is built
 

@@ -14,7 +14,7 @@ Middle-earth, Blackest Night, War of Light, Wingspan Pocket. Without a solo test
 Clocktower Prey tier 1 to 3 upgrades; What On Earth Skeleton Crew; DC Reactions; Harmonies first-game hints.
 
 Home: the stack is Clocktower, Fake Artist, What On Earth, Harmonies, 7 Wonders Duel; beside it, Middle-earth and
-the DC Deck-Building Game (#192). Spyfall, Two Rooms and Wingspan Pocket (Pokémon-themed, #342) are on More games.
+the DC Deck-Building Game (#192). Spyfall, Two Rooms and Wingspan Pocket (Pokémon-themed, #342) are on the All games screen only (it lists every game, #379).
 
 ## Most recent work
 

@@ -1,4 +1,4 @@
-// More games: one tall banner tile per game (358 × 150 on a 390 phone, scaled with the width), each a painted scene
+// All games: one tall banner tile per playable game (the five front-page games first, in Home's order) (358 × 150 on a 390 phone, scaled with the width), each a painted scene
 // in that game's own world (the files beside this one). The name sits on a dark scrim, the player count on an ink
 // badge. Tiles that don't fit the player-count filter drop below a divider, dimmed (still tappable).
 import type { ComponentType } from 'react'
@@ -13,9 +13,15 @@ import { WingspanArt } from './Wingspan'
 import { LotrArt } from './Lotr'
 import { DcArt } from './Dc'
 import { TendArt } from './Tend'
+import { ClocktowerArt } from './Clocktower'
+import { FakeArtistArt } from './FakeArtist'
+import { WhatOnEarthArt } from './WhatOnEarth'
+import { HarmoniesArt } from './Harmonies'
+import { DuelArt } from './Duel'
 import './moreArt.css'
 
 const ART: Record<string, ComponentType> = {
+  botc: ClocktowerArt, fakeArtist: FakeArtistArt, whatOnEarth: WhatOnEarthArt, harmonies: HarmoniesArt, duel: DuelArt,
   spyfall: SpyfallArt, twoRooms: TwoRoomsArt, prey: PreyArt, skull: SkullArt,
   wingspan: WingspanArt, lotr: LotrArt, dc: DcArt, tend: TendArt,
 }

@@ -1,4 +1,4 @@
-// The frame every More games banner draws in: 358 × 150 user units, scaled to fill the tile (the tile keeps that
+// The frame every All games banner draws in: 358 × 150 user units, scaled to fill the tile (the tile keeps that
 // ratio, so nothing crops). Ids inside a banner carry the game's prefix: each banner is on the page once.
 import type { CSSProperties, ReactNode } from 'react'
 

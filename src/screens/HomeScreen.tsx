@@ -61,8 +61,10 @@ const SOLO_GAMES: { id: 'botc' | 'whatOnEarth' | 'spyfall' | 'twoRooms' | 'harmo
 // a game set aside (hidden) is on neither shelf, nor in solo test mode
 const MAIN_GAMES = GAMES.filter(g => g.shelf === 'main' && !g.hidden)
 const MORE_GAMES = GAMES.filter(g => g.shelf === 'more' && !g.hidden)
-/** Home's table row: the 'more' games not marked moreOnly (Prey is on the More games screen only). */
+/** Home's table row: the 'more' games not marked moreOnly (Prey is on the All games screen only). */
 const HOME_EXTRAS = MORE_GAMES.filter(g => !g.moreOnly)
+/** All games: every playable game, the five on Home's stack first (Home's order), then the rest (catalogue order). */
+const ALL_GAMES = [...MAIN_GAMES, ...MORE_GAMES]
 
 // Name-related join errors go under the name field; the rest go under the code.
 function isNameError(raw: string) {
@@ -434,7 +436,7 @@ export function HomeScreen({ game, onWatch }: { game: GameHook; onWatch: (code: 
     )
   }
 
-  // ── More games (menu list with a player-count filter) ─────────────────────────
+  // ── All games (view 'moreGames': every game as a banner, with a player-count filter) ──
   if (view === 'moreGames') {
     return <MoreGamesView onBack={() => go('home')} onPick={pick} />
   }
@@ -708,7 +710,7 @@ function SeatPicker({ choice, busy, onClose, onClaim, onJoinLate }: {
   )
 }
 
-// ── More games (the set-aside pile, with a player-count filter) ─────────────
+// ── All games (every playable game, with a player-count filter) ─────────────
 
 const FILTERS: (number | '10+' | 'any')[] = ['any', 3, 4, 5, 6, 8, '10+']
 
@@ -716,17 +718,17 @@ function MoreGamesView({ onBack, onPick }: { onBack: () => void; onPick: (g: Gam
   const [filter, setFilter] = useState<(typeof FILTERS)[number]>('any')
   const { w, safeTop, safeBottom, Probe } = useViewport()
   const fits = (g: GameFlavor) => filter === 'any' || fitsPlayers(g.players, filter)
-  const fit = MORE_GAMES.filter(fits)
-  const rest = MORE_GAMES.filter(g => !fits(g))
+  const fit = ALL_GAMES.filter(fits)
+  const rest = ALL_GAMES.filter(g => !fits(g))
   return (
     <Screen fixedHeight style={{ paddingTop: 0, background: TABLETOP.wall, overflowY: 'auto', ...HOME_PIN }}>
       {Probe}
       <div style={{ width: w, margin: '0 auto', boxSizing: 'border-box', padding: `${safeTop + 4}px 16px ${safeBottom + 28}px`, color: C.chalk }}>
         <div style={{ display: 'flex', alignItems: 'center', height: 52, marginLeft: -12 }}>
           <IconButton icon="back" label="Back" onClick={onBack} />
-          <h1 style={{ ...T.heading, color: C.chalk, margin: 0 }}>More games</h1>
+          <h1 style={{ ...T.heading, color: C.chalk, margin: 0 }}>All games</h1>
         </div>
-        <p style={{ ...T.small, color: C.smoke, margin: '0 0 12px' }}>Off the front page, still one tap away</p>
+        <p style={{ ...T.small, color: C.smoke, margin: '0 0 12px' }}>Every game on the shelf, front page first</p>
         <div id="more-filter" style={{ ...T.label, color: C.smoke, marginBottom: 2 }}>How many of you?</div>
         <div role="group" aria-labelledby="more-filter" style={{ display: 'flex', gap: 3, overflowX: 'auto', scrollbarWidth: 'none', margin: '0 -16px 0 -2px' }}>
           {FILTERS.map(f => (
