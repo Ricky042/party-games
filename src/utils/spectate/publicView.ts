@@ -20,6 +20,8 @@ import type { DcState } from '../../types/dc'
 import type { LotrState } from '../../types/lotr'
 import type { WingspanState } from '../../types/wingspan'
 import { scoreWingspanPlayer, wingspanWinners } from '../wingspan/wingspanScore'
+import type { TendState } from '../../types/tend'
+import { finalScores } from '../tend/tendRound'
 import { ROLES } from '../../data/roles'
 import { dcCard, dcHero } from '../../data/dcCards'
 import { harmoniesWinners, scorePlayer } from '../harmoniesScore'
@@ -619,6 +621,34 @@ function wingspanPublicView(st: WingspanState, now: number): SpectateView {
   return view
 }
 
+// ── Tend ─────────────────────────────────────────────────────────────────────────────────────────────────────────
+// Sheets are open on the table in the real game, but a watcher only needs standing: each seat's round progress and
+// points so far (stalls, badges, neighbor and the seasons scored), the final totals once the game is over.
+
+function tendPublicView(st: TendState, now: number): SpectateView {
+  const t = tableOf(st)
+  const round = st.table?.round ?? 1
+  const status = st.phase === 'lobby' ? LOBBY : st.phase === 'ended' ? 'Game over' : `Round ${Math.min(round, 12)} of 12`
+  const view = start('tend', st.phase, t, now, status)
+  view.variant = st.settings?.advanced ? 'advanced' : 'basic'
+  if (st.phase === 'playing') view.round = round
+  if (st.phase === 'lobby') return view
+  const ids = t.ids.filter(id => st.players[id])
+  const scores = finalScores(ids.map(id => st.players[id].sheet), ids.map(id => st.players[id].seasonPoints))
+  const best = Math.max(...scores.map(s => s.total))
+  ids.forEach((id, i) => {
+    const seat = t.seats[t.key[id]]
+    seat.score = scores[i].total
+    if (st.phase === 'playing') seat.note = st.players[id].doneRound >= round ? 'Done this round' : 'Choosing tasks'
+    if (st.phase === 'ended' && scores[i].total === best) seat.won = true
+  })
+  if (st.phase === 'ended') {
+    const names = ids.filter((_, i) => scores[i].total === best).map(id => t.name(id))
+    setResult(view, `${listOf(names)} ${names.length === 1 ? 'wins' : 'win'}`, null)
+  }
+  return view
+}
+
 /**
  * The public view of a room, from its state as the game's normaliser gives it. Null when there's nothing to show.
  * `now` is stamped on it as `at`.
@@ -637,6 +667,7 @@ export function publicView<K extends GameKey>(key: K, state: GameStates[K] | nul
     case 'dc': return dcView(key, state as DcState, now)
     case 'lotr': return lotrView(state as LotrState, now)
     case 'wingspan': return wingspanPublicView(state as WingspanState, now)
+    case 'tend': return tendPublicView(state as TendState, now)
     default: return null
   }
 }

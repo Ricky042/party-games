@@ -36,3 +36,35 @@ export interface TendSheet {
   /** Single-use medals doubled by the Seasoned Explorer: id of the badge area, or '' */
   doubled: string
 }
+
+// ---------------------------------------------------------------- the room
+
+export interface TendPlayer {
+  id: string
+  name: string
+  isHost: boolean
+  connected: boolean
+  seatIndex: number
+  sheet: TendSheet
+  /** The two task cards chosen this round (ids). */
+  picks: string[]
+  /** The last round this player finished the task phase (0 before the first). */
+  doneRound: number
+  /** Points taken at each season's scoring (seasons 1-3). */
+  seasonPoints: number[]
+  /** Neighbor cards held beside the two tracks: ids, left track first. */
+  hand: string[]
+}
+
+export interface TendState {
+  gameType: 'tend'
+  roomCode: string
+  phase: 'lobby' | 'playing' | 'ended'
+  hostId: string
+  createdAt: number
+  players: Record<string, TendPlayer>
+  seatOrder: string[]
+  settings: { advanced: boolean }
+  /** The shared table, written by the host; absent in the lobby. */
+  table?: import('../utils/tend/tendRound').TendGame
+}

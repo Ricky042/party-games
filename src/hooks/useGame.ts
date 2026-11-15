@@ -15,6 +15,8 @@ import type { GameKey, GameStates, RetiredGameKey } from './gameDefs'
 import { normalizeWOEGame } from './normalize'
 import type { WingspanState } from '../types/wingspan'
 import { wingspanPatch } from '../utils/wingspan/wingspanLogic'
+import type { TendState } from '../types/tend'
+import { tendPatch } from '../utils/tend/tendLogic'
 import { useDcTalk } from './useDcTalk'
 import { publishOpenRoom, releaseOpenRoom, unpublishOpenRoom } from './openRoomsStore'
 import { listingMax, openRoomEntry } from '../utils/openRooms'
@@ -55,7 +57,7 @@ export function useGame() {
   const {
     botc: gameState, fakeArtist: faGameState, skull: skullGameState, whatOnEarth: woeGameState,
     spyfall: spyfallGameState, twoRooms: trbGameState, harmonies: harmoniesGameState, duel: duelGameState, dc: dcGameState, lotr: lotrGameState,
-    wingspan: wingspanGameState,
+    wingspan: wingspanGameState, tend: tendGameState,
   } = states
   // The room as stored, for what every game shares (seats, host, who's connected): see utils/roomSeats.ts
   const [room, setRoom]               = useState<Room | null>(null)
@@ -310,6 +312,7 @@ export function useGame() {
   const createDcGame        = useCallback((hostName: string) => createRoom('dc', hostName), [createRoom])
   const createLotrGame      = useCallback((hostName: string) => createRoom('lotr', hostName), [createRoom])
   const createWingspanGame  = useCallback((hostName: string) => createRoom('wingspan', hostName), [createRoom])
+  const createTendGame       = useCallback((hostName: string) => createRoom('tend', hostName), [createRoom])
 
   const createSoloGame          = useCallback((playerCount: number) => createSoloRoom('botc', playerCount), [createSoloRoom])
   const createWOESoloGame       = useCallback((playerCount: number) => createSoloRoom('whatOnEarth', playerCount), [createSoloRoom])
@@ -320,6 +323,7 @@ export function useGame() {
   const createDcSoloGame        = useCallback((playerCount: number) => createSoloRoom('dc', playerCount), [createSoloRoom])
   const createLotrSoloGame      = useCallback(() => createSoloRoom('lotr', 2), [createSoloRoom])
   const createWingspanSoloGame  = useCallback((playerCount: number) => createSoloRoom('wingspan', playerCount), [createSoloRoom])
+  const createTendSoloGame      = useCallback((playerCount: number) => createSoloRoom('tend', playerCount), [createSoloRoom])
 
   // ── Switch active solo player ─────────────────────────────────────────────────
   const switchSoloPlayer = useCallback((id: string) => {
@@ -544,6 +548,19 @@ export function useGame() {
     return true
   }, [updateRoomPaths])
 
+  // ── Tend: apply one engine move to the room as this phone sees it, and send only what changed ──
+  const tendRef = useRef(tendGameState)
+  tendRef.current = tendGameState
+  const tendMove = useCallback(async (move: (st: TendState) => TendState | null): Promise<boolean> => {
+    const st = tendRef.current
+    if (!st) return false
+    const next = move(st)
+    if (!next) return false
+    tendRef.current = next
+    await updateRoomPaths(tendPatch(st, next))
+    return true
+  }, [updateRoomPaths])
+
   // ── Close room (host only) ────────────────────────────────────────────────────
   const closeRoom = useCallback(async () => {
     if (!roomCode) return
@@ -685,6 +702,8 @@ export function useGame() {
   const lotrAmHost   = lotrMyPlayer?.isHost ?? false
   const wingspanMyPlayer = wingspanGameState?.players?.[myPlayerId] ?? null
   const wingspanAmHost   = wingspanMyPlayer?.isHost ?? false
+  const tendMyPlayer = tendGameState?.players?.[myPlayerId] ?? null
+  const tendAmHost   = tendMyPlayer?.isHost ?? false
 
   return {
     gameState, myPlayerId, myPlayer, amHost, roomCode,
@@ -706,5 +725,6 @@ export function useGame() {
     dcGameState, dcMyPlayer, dcAmHost, dcTalk, createDcGame, createDcSoloGame,
     lotrGameState, lotrMyPlayer, lotrAmHost, createLotrGame, createLotrSoloGame,
     wingspanGameState, wingspanMyPlayer, wingspanAmHost, createWingspanGame, createWingspanSoloGame, wingspanMove,
+    tendGameState, tendMyPlayer, tendAmHost, createTendGame, createTendSoloGame, tendMove,
   }
 }

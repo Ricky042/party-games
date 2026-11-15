@@ -6,6 +6,7 @@ import { buildGameRecord } from '../stats'
 import { harmoniesWinners } from '../harmoniesScore'
 import { wingspanWinners } from '../wingspan/wingspanScore'
 import { scoreFor } from '../duelLogic'
+import { finalScores } from '../tend/tendRound'
 import type { DcState } from '../../types/dc'
 import type { SpyfallRoundResult } from '../../types/spyfall'
 import type { WOETeamId } from '../../types/whatOnEarth'
@@ -220,6 +221,22 @@ export const RESULT_ADAPTERS: Adapters = {
     variant: st => (st.settings.goals ? 'goals' : 'basic'),
     by: st => st.finalRound?.why,
     len: st => st.round,
+  },
+
+  // Tend: total points from finalScores (objectives, stalls, badges, neighbor); a tie on points is shared.
+  tend: {
+    isOver: st => st.phase === 'ended',
+    seats: st => {
+      const ids = seatIds(st)
+      const totals = finalScores(ids.map(id => st.players[id].sheet), ids.map(id => st.players[id].seasonPoints)).map(s => s.total)
+      const best = Math.max(...totals)
+      const out: Record<string, SeatResult> = {}
+      ids.forEach((id, i) => { out[id] = { name: st.players[id].name, won: totals[i] === best, score: totals[i], uid: uidOf(st.players[id]) } })
+      return out
+    },
+    ranked: () => true,
+    variant: st => (st.settings.advanced ? 'advanced' : 'basic'),
+    len: st => st.table?.round ?? 0,
   },
 }
 

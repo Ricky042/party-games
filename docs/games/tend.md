@@ -51,7 +51,10 @@ exist. Source photos and the rulebook are in `A:\claude-work\tend\` (not in the 
 
 `tendRound.ts`: `TendGame` (shared: round, face-up cards, decks, objectives), `newTendGame(rand, advanced)`, `nextRound` (round 2-12 setup: 3 task-deck cards + the top of each season deck; `scoreSeason` set at rounds 6, 10 and after 12), `drawNeighborPair`, `validTaskChoice`, `finalScores` (seats in table order; 2 players are each other's both neighbors; solo scores 3 per neighbor box). Per-player state to store at room wiring: `doneRound`, season points for each scoring.
 
+## The room
+
+`tendLogic.ts` (state type in `src/types/tend.ts`): each phone writes only its own `players/<id>/*`; the host writes `table`. Moves: `startTend` (deals the table, a scratch-off seed and a two-card neighbor hand each), `chooseTasks`, `setSheet` (after any engine move), `finishRound`, `advanceRound` (host, once `everyoneDone`). Registered in `gameDefs`, `useGame` (`tendMove`), records adapter, spectator view and `database.rules.json`.
+
 ## Next
 
-Room wiring (the per-player state above), room wiring
-(`docs/adding-a-game.md`), lab page, screens, bots.
+Deploy the database rules (`firebase deploy --only database`), neighbor gifting and choosing which neighbor card to keep, Home entry and lobby (`docs/adding-a-game.md` steps 3-4), lab page, the play screens, bots.
