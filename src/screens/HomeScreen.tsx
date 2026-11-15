@@ -19,8 +19,9 @@ import { ENTRANCE, TICKET_PART, codeBoxWidth, isCompact } from '../design/tablet
 import { getAppHeight, onAppHeight } from '../design/appHeight'
 import {
   Screen, IconButton, PrimaryButton, SecondaryButton, ActionTray, Field, CodeEntry, Stepper, ErrorState,
-  TabletopScene, MoreGamesScene, PlaceCard, HangingLamp, PrintedCardBack, Sheet,
+  TabletopScene, PlaceCard, HangingLamp, PrintedCardBack, Sheet,
 } from '../design/components'
+import { MoreGamesTiles } from '../design/moreArt/MoreGamesTiles'
 import { StatsView } from '../components/botc/Stats'
 import { ProfileSheet } from '../components/profile/ProfileSheet'
 import { useOpenRooms } from '../hooks/openRoomsStore'
@@ -713,27 +714,29 @@ const FILTERS: (number | '10+' | 'any')[] = ['any', 3, 4, 5, 6, 8, '10+']
 
 function MoreGamesView({ onBack, onPick }: { onBack: () => void; onPick: (g: GameFlavor) => void }) {
   const [filter, setFilter] = useState<(typeof FILTERS)[number]>('any')
-  const { w, h, safeTop, safeBottom, Probe } = useViewport()
-  const list = MORE_GAMES.filter(g => filter === 'any' || fitsPlayers(g.players, filter))
+  const { w, safeTop, safeBottom, Probe } = useViewport()
+  const fits = (g: GameFlavor) => filter === 'any' || fitsPlayers(g.players, filter)
+  const fit = MORE_GAMES.filter(fits)
+  const rest = MORE_GAMES.filter(g => !fits(g))
   return (
     <Screen fixedHeight style={{ paddingTop: 0, background: TABLETOP.wall, overflowY: 'auto', ...HOME_PIN }}>
       {Probe}
-      <MoreGamesScene
-        games={list} width={w} height={h} safeTop={safeTop} safeBottom={safeBottom} compact={isCompact(h, safeTop, safeBottom)}
-        onPick={onPick}
-        header={<><IconButton icon="back" label="Back" onClick={onBack} /><h1 style={{ ...T.heading, color: C.chalk, margin: 0 }}>More games</h1></>}
-        filter={<>
-          <div id="more-filter" style={{ ...T.label, color: C.smoke, marginBottom: 4 }}>How many of you?</div>
-          <div role="group" aria-labelledby="more-filter" style={{ display: 'flex', gap: 3, overflowX: 'auto', scrollbarWidth: 'none' }}>
-            {FILTERS.map(f => (
-              <Chip key={String(f)} label={f === 'any' ? 'Any' : String(f)} on={filter === f} onClick={() => setFilter(f)}
-                height={36} radius={18} minWidth={40} padX={10} offBg={TABLETOP.wall} />
-            ))}
-          </div>
-        </>}
-        hint={<p style={{ ...T.small, color: C.smoke, margin: 0 }}>Tap a box to host a game</p>}
-        empty={<p style={{ ...T.small, color: C.smoke, margin: 0 }}>No games here fit that many players. Try another number.</p>}
-      />
+      <div style={{ width: w, margin: '0 auto', boxSizing: 'border-box', padding: `${safeTop + 4}px 16px ${safeBottom + 28}px`, color: C.chalk }}>
+        <div style={{ display: 'flex', alignItems: 'center', height: 52, marginLeft: -12 }}>
+          <IconButton icon="back" label="Back" onClick={onBack} />
+          <h1 style={{ ...T.heading, color: C.chalk, margin: 0 }}>More games</h1>
+        </div>
+        <p style={{ ...T.small, color: C.smoke, margin: '0 0 12px' }}>Off the front page, still one tap away</p>
+        <div id="more-filter" style={{ ...T.label, color: C.smoke, marginBottom: 2 }}>How many of you?</div>
+        <div role="group" aria-labelledby="more-filter" style={{ display: 'flex', gap: 3, overflowX: 'auto', scrollbarWidth: 'none', margin: '0 -16px 0 -2px' }}>
+          {FILTERS.map(f => (
+            <Chip key={String(f)} label={f === 'any' ? 'Any' : String(f)} on={filter === f} onClick={() => setFilter(f)}
+              height={36} radius={18} minWidth={40} padX={10} offBg={TABLETOP.wall} />
+          ))}
+        </div>
+        <p style={{ ...T.small, color: C.smoke, margin: '8px 0 12px' }}>Tap a game to host it</p>
+        <MoreGamesTiles fit={fit} rest={rest} width={w - 32} filterLabel={String(filter)} onPick={onPick} />
+      </div>
     </Screen>
   )
 }
