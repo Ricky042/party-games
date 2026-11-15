@@ -13,7 +13,7 @@ import { actionsFor, sheetMetrics } from '../../../../utils/tend/tendSheet'
 import { conditionText } from '../../TaskCards'
 import { useFrame } from '../../../lotr/frame'
 import { GoodIcon } from '../icons/GoodIcon'
-import { Gain, Tag, TASK_COLOR } from '../sheets/Sheets'
+import { Gain, Tag, TASK_COLOR, TASK_ICON } from '../sheets/Sheets'
 import { an, transient } from '../motion'
 import { FAMILY, VR } from '../palette'
 import { bigBtn, PhaseFrame, SOFT, UI } from './PhaseFrame'
@@ -24,13 +24,22 @@ function Card({ card, sheet, w, h, on }: { card: TendTaskCard; sheet: TendSheet;
   const first = card.top.find((t): t is TendTask => typeof t === 'string')
   const head = first ? TASK_COLOR[first] : { bg: VR.gold, fg: VR.ink }
   const met = card.condition ? conditionMet(card, sheetMetrics(sheet)) : false
+  const basic = !card.condition || !card.bottom
   return (
     <span style={{
       width: w, height: h, boxSizing: 'border-box', display: 'flex', flexDirection: 'column', borderRadius: 12, overflow: 'hidden', background: '#fff', textAlign: 'left',
       border: `1.5px solid ${VR.ink}`, boxShadow: on ? `0 0 0 3px ${VR.gold}, 0 10px 0 rgba(35,32,47,.28)` : `0 4px 0 ${VR.ink}`,
     }}>
       <span style={{ flex: 'none', minHeight: 34, padding: '4px 8px', display: 'flex', alignItems: 'center', background: head.bg, color: head.fg, borderBottom: `1.5px solid ${VR.ink}`, fontWeight: 800, fontSize: 14, lineHeight: 1.1 }}>{card.name}</span>
-      <span style={{ flex: 1, minHeight: 0, padding: '6px 6px', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 4 }}>
+      <span style={{ flex: 1, minHeight: 0, padding: '6px 6px', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: basic ? 8 : 4 }}>
+        {/* a basic card has one task and no bottom half: its mark fills the face */}
+        {basic && (
+          <span aria-hidden style={{ width: 54, height: 54, borderRadius: 27, background: first ? TASK_COLOR[first].bg : PAPER, border: `1.5px solid ${VR.ink}`, display: 'grid', placeItems: 'center', boxShadow: `0 3px 0 rgba(35,32,47,.25)` }}>
+            <span style={{ width: 40, height: 40, borderRadius: 20, background: 'rgba(255,248,232,.9)', display: 'grid', placeItems: 'center' }}>
+              <GoodIcon id={first ? TASK_ICON[first] : 'coin'} size={30} label="" />
+            </span>
+          </span>
+        )}
         {card.top.map((t, k) => (
           <span key={k} style={{ display: 'inline-flex', alignItems: 'center', gap: 4, maxWidth: '100%' }}>
             {typeof t === 'string' ? <Tag t={t} n={actionsFor(sheet, t, false)} /> : <Gain gain={t.gain} />}
@@ -45,6 +54,12 @@ function Card({ card, sheet, w, h, on }: { card: TendTaskCard; sheet: TendSheet;
             <span style={{ minWidth: 0 }}>{conditionText(card.condition)}</span>
           </span>
           <span style={{ flex: 'none', minHeight: 32, background: PAPER, borderTop: `1.5px solid ${VR.ink}`, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '2px 4px' }}><Gain gain={card.bottom} /></span>
+        </>
+      )}
+      {basic && (
+        <>
+          <span style={{ flex: 'none', borderTop: '2px dashed rgba(35,32,47,.35)', padding: '5px 6px', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 700, fontSize: 12, lineHeight: 1.1, color: SOFT }}>No condition</span>
+          <span style={{ flex: 'none', minHeight: 32, background: PAPER, borderTop: `1.5px solid ${VR.ink}`, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '2px 4px', fontWeight: 800, fontSize: 12, color: SOFT }}>Basic card</span>
         </>
       )}
     </span>

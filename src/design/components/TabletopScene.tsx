@@ -30,6 +30,9 @@ import {
 } from '../tabletop'
 import type { BoxLayout, BoxTier, Pt, Rect, TabletopLayout } from '../tabletop'
 
+/** Draws a stacked box's whole front (lab only): the game, then the front's width and height in px. */
+export type StackSkin = (g: SceneGame, w: number, h: number) => ReactNode
+
 /** Anything with a lamp, an emblem and a back: a shipped game or a planned one (EXTRA_GAMES). */
 export type SceneGame = GameFlavor | PlannedGame
 
@@ -166,8 +169,9 @@ function FlatText({ g, avail, gap }: { g: SceneGame; avail: number; gap: number 
 // ── one box (lid + side + front), in its own coordinates ─────────────────────
 interface BoxDims { tier: BoxTier; w: number; lidH: number; frontH: number; inset: number; lidDepth: number; light: number; showEmblem: boolean }
 
-function BoxFace({ d, g, lit, frontBg, seeAll }: {
+function BoxFace({ d, g, lit, frontBg, seeAll, skin }: {
   d: BoxDims; g?: SceneGame; lit: boolean; frontBg?: string; seeAll?: { n: number; games: SceneGame[] }
+  skin?: StackSkin
 }) {
   const S = BOX_TIERS[d.tier]
   const k = seeAll ? Math.max(1, seeAll.games.length) : 1
@@ -204,6 +208,15 @@ function BoxFace({ d, g, lit, frontBg, seeAll }: {
     )
   }
   if (!g) return lid
+  if (skin) {
+    // a lab's alternative front (Home banners lab): the skin draws the whole front, the lid is unchanged
+    return (
+      <>
+        {lid}
+        <span style={{ ...frontBase, background: g.lamp.night, display: 'block', boxShadow: 'inset 0 -2px 0 rgba(10,8,6,.35)' }}>{skin(g, d.w, d.frontH)}</span>
+      </>
+    )
+  }
   const a = lit ? d.light : 0
   const bg = frontBg ?? (a > 0 ? litHex(g.lamp.table, a) : g.lamp.table)
   const side = S.side > 0 && (
@@ -493,6 +506,8 @@ export interface TabletopSceneProps<G extends SceneGame = SceneGame> {
   onEntranceDone?: () => void
   /** Copy (defaults are the spec's strings). */
   copy?: { title?: string; host?: string; more?: string; devtools?: string }
+  /** Lab only: replaces the front of each stacked box (Home banners lab). Home itself never passes it. */
+  stackSkin?: StackSkin
 }
 
 export function TabletopScene<G extends SceneGame = SceneGame>(props: TabletopSceneProps<G>) {
@@ -558,7 +573,7 @@ export function TabletopScene<G extends SceneGame = SceneGame>(props: TabletopSc
           <SceneBox key={b.key} b={b} label={hostLabel(g)} onClick={() => pick(b.key)}
             lifting={lifting === b.key} ring={focusKey === b.key || tapRing === b.key} liftX={TAP_LIFT.slide.x}
             focusProps={focusProps(b.key)} veilDelay={anim ? ENTRANCE.boxes.at + i * ENTRANCE.boxes.stagger : undefined}>
-            <BoxFace d={b} g={g} lit />
+            <BoxFace d={b} g={g} lit skin={props.stackSkin} />
           </SceneBox>
         )
       })}

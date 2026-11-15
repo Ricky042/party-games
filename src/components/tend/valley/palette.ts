@@ -1,6 +1,14 @@
 // Tend "Valley Road" colours (docs/design/tend-valley-road/SPEC.md section 2, decision 377). Tend has its own world,
 // so these are the game's own tokens rather than the shared lamp.
 import type { Season } from '../../../utils/tend/tendValley'
+import { TEND_FONT } from '../theme'
+
+/** Type (SPEC.md section 2): Bricolage Grotesque (600 and 800, loaded in index.html) for display text: titles, painted
+ *  buttons and key numbers. Body text stays in the UI face; both fall back to Figtree, then the system face. */
+export const VR_FONT = {
+  display: `'Bricolage Grotesque', ${TEND_FONT.ui}`,
+  ui: TEND_FONT.ui,
+} as const
 
 export const VR = {
   ink: '#23202F',

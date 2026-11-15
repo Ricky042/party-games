@@ -54,7 +54,7 @@ export function DigBoard({ sheet, area, work, disabled, onDig, onOpenTasks }: {
   const card = generateScratchCard(sheet.scratch.seed)[area]
   const marks = sheet.scratch[area]
   const COST_W = 28, GAP = 8
-  const cell = Math.max(34, Math.min(52, Math.floor((size.w - 16 - COST_W - GAP) / SCRATCH_SIZE), Math.floor((size.h - 16 - 30) / SCRATCH_SIZE)))
+  const cell = Math.max(34, Math.min(56, Math.floor((size.w - 16 - COST_W - GAP) / SCRATCH_SIZE), Math.floor((size.h - 16 - 30) / SCRATCH_SIZE)))
   const open = openCount(sheet, area)
 
   // ---------------------------------------------------------------- the scratch
@@ -116,8 +116,8 @@ export function DigBoard({ sheet, area, work, disabled, onDig, onOpenTasks }: {
 
   const gridW = SCRATCH_SIZE * cell
   return (
-    <div ref={root} style={{ flex: 1, minHeight: 0, overflowY: 'auto', WebkitOverflowScrolling: 'touch', padding: 8, color: VR.cream, fontFamily: UI }} aria-label={area === 'woods' ? 'The woods' : 'The mines'}>
-      <div style={{ width: COST_W + GAP + gridW, margin: '0 auto' }}>
+    <div ref={root} style={{ flex: 1, minHeight: 0, overflowY: 'auto', WebkitOverflowScrolling: 'touch', padding: 8, color: VR.cream, fontFamily: UI, display: 'flex', flexDirection: 'column' }} aria-label={area === 'woods' ? 'The woods' : 'The mines'}>
+      <div style={{ width: COST_W + GAP + gridW, margin: 'auto', flex: 'none' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, fontWeight: 700, fontSize: 13, height: 22, alignItems: 'center', whiteSpace: 'nowrap' }}>
           <span style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>{running ? 'Dig a square next to an open one' : `Look only: no ${Task} task is running`}</span>
           <span style={{ flex: 'none' }}>{open} of 49 open</span>

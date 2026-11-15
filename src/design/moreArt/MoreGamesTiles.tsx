@@ -20,7 +20,7 @@ import { HarmoniesArt } from './Harmonies'
 import { DuelArt } from './Duel'
 import './moreArt.css'
 
-const ART: Record<string, ComponentType> = {
+export const ART: Record<string, ComponentType> = {
   botc: ClocktowerArt, fakeArtist: FakeArtistArt, whatOnEarth: WhatOnEarthArt, harmonies: HarmoniesArt, duel: DuelArt,
   spyfall: SpyfallArt, twoRooms: TwoRoomsArt, prey: PreyArt, skull: SkullArt,
   wingspan: WingspanArt, lotr: LotrArt, dc: DcArt, tend: TendArt,

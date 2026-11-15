@@ -1,5 +1,5 @@
-// Tend's play screen: the neighbor phase, the task choice, then the sheets (field, ledger, cargo) in the farm ledger look
-// (components/tend/Play.tsx). Every mark goes through the engine and is saved as this player's own sheet; Finish round flips
+// Tend's play screen: the neighbor phase, the task choice, then the round on the Valley Road stage (components/tend/Play.tsx,
+// decision 377). Every mark goes through the engine and is saved as this player's own sheet; Finish round flips
 // the guide card, and the host turns the round once everyone has finished. (docs/games/tend.md)
 import { useMemo, useState } from 'react'
 import type { useGame } from '../hooks/useGame'
@@ -31,11 +31,11 @@ export function TendGameScreen({ game }: { game: GameHook }) {
   // spent on the sheets before the player finishes).
   const nbOpen = !done && me.nbRound < round && (!final || pending.length > 0)
   const ended = st.phase === 'ended'
-  // The table, for the Valley Road's Round done sheet, season scoring and results (the ledger look ignores it).
+  // The table, for the Round done sheet, season scoring (shown once per season, remembered for the tab) and the results.
   const seats = st.seatOrder.map((id) => st.players[id]).filter(Boolean)
   const table = {
     seats: seats.map((p) => ({ id: p.id, name: p.name, you: p.id === myId, host: p.isHost, done: p.doneRound >= round, seasonPoints: p.seasonPoints })),
-    objectives: st.table.objectives, ended,
+    objectives: st.table.objectives, ended, memory: `${st.roomCode}:${st.createdAt}:${st.table.objectives.join('.')}`,
     final: ended ? finalScores(seats.map((p) => normalizeSheet(p.sheet)), seats.map((p) => p.seasonPoints)) : undefined,
     onPlayAgain: amHost ? () => { void game.tendMove((s) => resetTend(s)) } : undefined,
   }

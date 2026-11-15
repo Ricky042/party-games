@@ -101,30 +101,49 @@ export function panoHeight(w: number, h: number): number {
 // ---------------------------------------------------------------- road badges
 
 export interface StopBadge {
-  /** How many things can be done here now (payable lines at the Shop; placeable goods and payable orders at the Depot). */
+  /**
+   * How many things a good in hand (not a coin) can do here now: lines it can pay at the Shop; goods that fit the
+   * manifest and order lines it can pay at the Depot. Coins pay a box on nearly every line, so counting them made a
+   * constant "9+"; lines only coins can pay show as `coinOnly` (a plain dot) instead.
+   */
   count: number
+  /** Some line here can be paid with a coin in hand, and no other good counts. */
+  coinOnly: boolean
   /** The running task is done at this stop. */
   task: boolean
 }
 
-/** Lines of these areas that a good in hand can pay a box of right now (the same test as crossing a box: the good, a wild, or a cross token). */
-function payableLines(sheet: TendSheet, tray: string[], areas: readonly TendCostArea[]): number {
-  let n = 0
+/** The road badge's text: the count (9 at most, then "9+"), a dot ('') for coin-only, null for nothing. */
+export function badgeText(b: Pick<StopBadge, 'count' | 'coinOnly'>): string | null {
+  if (b.count > 0) return b.count > 9 ? '9+' : String(b.count)
+  return b.coinOnly ? '' : null
+}
+
+/**
+ * Lines of these areas that a good in hand can pay a box of right now (the same test as crossing a box: the good, a
+ * wild, or a cross token), split into lines a non-coin good can pay and lines only a coin can.
+ */
+function payableLines(sheet: TendSheet, tray: string[], areas: readonly TendCostArea[]): { goods: number; coins: number } {
+  let goods = 0, coins = 0
   for (const area of areas) {
     const marks = areaMarks(sheet, area)
     let start = 0
     area.lines.forEach((line, li) => {
-      const ok = line.slots.some((good, i) => {
-        if (marks[start + i] !== '0') return false
+      let byGood = false, byCoin = false
+      line.slots.forEach((good, i) => {
+        if (marks[start + i] !== '0' || (byGood && byCoin)) return
         const pay = payment(tray, area, good)
-        if (!pay) return false
-        return !!(spendOn(sheet, area.id, li, good) ?? (pay.kind === 'wild' ? spendOn(sheet, area.id, li, 'wild') : null))
+        if (!pay) return
+        if (!(spendOn(sheet, area.id, li, good) ?? (pay.kind === 'wild' ? spendOn(sheet, area.id, li, 'wild') : null))) return
+        if (good === 'coin' && pay.kind === 'good') byCoin = true
+        else byGood = true
       })
-      if (ok) n++
+      if (byGood) goods++
+      else if (byCoin) coins++
       start += line.slots.length
     })
   }
-  return n
+  return { goods, coins }
 }
 
 /** Goods in hand that fit somewhere on the cargo manifest now (wood has no shape). */
@@ -145,11 +164,34 @@ function placeableGoods(sheet: TendSheet, tray: string[]): number {
 /** What the road marks on each stop: a red count where something can be paid or placed, and where the running task is. */
 export function stopBadges(play: Pick<TendPlay, 'sheet' | 'tray' | 'work'>): Record<StopId, StopBadge> {
   const { sheet, tray, work } = play
-  const out = Object.fromEntries(STOPS.map((s) => [s.id, { count: 0, task: false }])) as Record<StopId, StopBadge>
-  out.shop.count = payableLines(sheet, tray, FARM_AREAS)
-  out.depot.count = placeableGoods(sheet, tray) + payableLines(sheet, tray, CARGO_AREAS)
+  const out = Object.fromEntries(STOPS.map((s) => [s.id, { count: 0, coinOnly: false, task: false }])) as Record<StopId, StopBadge>
+  const shop = payableLines(sheet, tray, FARM_AREAS)
+  out.shop.count = shop.goods
+  out.shop.coinOnly = shop.goods === 0 && shop.coins > 0
+  const orders = payableLines(sheet, tray, CARGO_AREAS)
+  out.depot.count = placeableGoods(sheet, tray) + orders.goods
+  out.depot.coinOnly = out.depot.count === 0 && orders.coins > 0
   if (work) out[stopForWork(work)].task = true
   return out
+}
+
+// ---------------------------------------------------------------- golden hour (the ambient loops)
+
+/** The ambient loops' timings (motion.html, approved): clouds drift 44 and 58 s linear, crops sway ±2.5° on a 3.6 s sine, the windmill turns once in 14 s. */
+export const AMBIENT = { cloudA: 44_000, cloudB: 58_000, sway: 3_600, swayDeg: 2.5, mill: 14_000 } as const
+
+/**
+ * Whether the ambient loops (clouds, sway, the windmill) run: off under reduced motion (no loops at all), paused while
+ * the tab is hidden (no work for a phone in a pocket), running otherwise. Nothing in the valley pulses forever.
+ */
+export function ambientState(reducedMotion: boolean, hidden: boolean): 'off' | 'paused' | 'running' {
+  return reducedMotion ? 'off' : hidden ? 'paused' : 'running'
+}
+
+/** A crop icon's sway delay (s, negative so it starts mid-swing): neighbours differ, so the field ripples rather than ticks together. */
+export function swayDelay(r: number, c: number): number {
+  const k = (((r * 7 + c * 3) % 12) + 12) % 12
+  return k === 0 ? 0 : -k * (AMBIENT.sway / 12000)
 }
 
 /** The panorama's title pill: when the next scoring is (seasons score at the start of rounds 6 and 10, the game after 12). */

@@ -28,6 +28,14 @@ export function seasonToShow(round: number, ended: boolean): 0 | 1 | 2 | 3 {
   return round === 6 ? 1 : round === 10 ? 2 : 0
 }
 
+/**
+ * The sessionStorage key that remembers a season's scoring was seen on this phone, so a reload doesn't show it again:
+ * per room and game (`memory`, e.g. the room code and the objectives dealt), round and season.
+ */
+export function seasonSeenKey(memory: string, round: number, season: number): string {
+  return `tend-season-seen:${memory}:${round}:${season}`
+}
+
 /** When each season scores, for the three season marks. */
 export const SEASON_WHEN = ['round 6', 'round 10', 'after 12'] as const
 

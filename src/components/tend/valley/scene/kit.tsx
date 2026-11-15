@@ -79,7 +79,7 @@ export function MidHills() {
 /** A swaying crop tuft (the farm's rows and the pond's reeds): sways from its foot. */
 function Tuft({ x, y, h, c, delay }: { x: number; y: number; h: number; c: string; delay: number }) {
   return (
-    <g className="tv-sway" style={{ animationDelay: `${-delay}s` }}>
+    <g className="tv-sway tv-amb" style={{ animationDelay: `${-delay}s` }}>
       <path d={`M${x} ${y}q-1-${h * 0.6} -4-${h}M${x} ${y}q1-${h * 0.6} 4-${h}M${x} ${y}v-${h * 0.8}`} stroke={c} strokeWidth={1.8} strokeLinecap="round" fill="none" />
     </g>
   )
@@ -116,7 +116,7 @@ export function FarmMark({ dx }: { dx: number }) {
       <rect x={x + 18} y={66} width={15} height={51} rx={2} fill="#FFE9CC" />
       <path d={`M${x + 18} 68q7.5-12 15 0z`} fill="#E8705A" />
       <rect x={x + 48} y={80} width={3} height={37} fill="#FFE9CC" />
-      <g className="tv-mill" style={{ transformOrigin: `${x + 49.5}px 80px` }}>
+      <g className="tv-mill tv-amb" style={{ transformOrigin: `${x + 49.5}px 80px` }}>
         <path d={`M${x + 49.5} 80l-3-17h6zM${x + 49.5} 80l17-3v6zM${x + 49.5} 80l3 17h-6zM${x + 49.5} 80l-17 3v-6z`} fill="#FFF8EA" />
       </g>
       {[-70, -62, -54].map((d) => <rect key={d} x={x + d} y={106} width={2.5} height={11} fill="#FFE9CC" />)}
@@ -136,7 +136,7 @@ export function PondMark({ dx }: { dx: number }) {
       <rect x={x + 16} y={119} width={36} height={4} fill="#C98A6A" />
       <rect x={x + 22} y={119} width={3} height={12} fill="#A86A4A" />
       <rect x={x + 44} y={119} width={3} height={12} fill="#A86A4A" />
-      <g className="tv-sway" style={{ animationDelay: '-1.2s' }}>
+      <g className="tv-sway tv-amb" style={{ animationDelay: '-1.2s' }}>
         <path d={`M${x - 50} 122v-18M${x - 44} 122v-13M${x - 56} 122v-11`} stroke="#4E8A5E" strokeWidth={2.5} />
         <ellipse cx={x - 50} cy={103} rx={2.5} ry={5} fill="#8A5A3A" />
       </g>

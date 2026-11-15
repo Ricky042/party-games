@@ -1,6 +1,6 @@
 # Tend (IV Studio, flip-and-write)
 
-Off Home, on the All games screen only (`moreOnly`, hue 170). A room game (1-6 players, solo test mode works) with a lobby, a lab and the sheets play screen (field, ledger, cargo); task choosing is built; bots are not. Source photos and the rulebook are in `A:\claude-work\tend\` (not in the repo). The user owns the real game.
+Off Home, on the All games screen only (`moreOnly`, hue 170). A room game (1-6 players, solo test mode works), played on the "Valley Road" look (decision 377, live since decision 380): a painted valley with six stops on a road, from the create screen to the results. Task choosing, neighbors, digging, fishing and season scoring are built; bots are not wanted. Source photos and the rulebook are in `A:\claude-work\tend\` (not in the repo). The user owns the real game.
 
 ## What is built
 
@@ -59,14 +59,27 @@ Off Home, on the All games screen only (`moreOnly`, hue 170). A room game (1-6 p
 ## Home, lobby and look
 
 - `src/design/games.ts`: `tend`, `moreOnly`, hue 170, emblem `tend` (a sprout in a furrow), card back `furrow` (crossed-out boxes tile). The lamp uses the Lord of the Rings formulas at hue 170. Hue 170 is within 20 degrees of Spyfall (150) and Prey/Neuromod (190) and no free hue is 25 degrees from all, so `src/design/utils.test.ts` allows the pairs spyfall/tend and prey/tend.
-- Own theme, "the farm ledger" (`src/components/tend/theme.ts`): a dark field-green table with a graph grid, cream ledger paper, Bodoni Moda for display, Recursive (casual hand) for names and the code.
-- `src/components/tend/Lobby.tsx` (`TendLobby`, `TendFrame`, presentational): the code in six ruled boxes, six "plots" as seats (2x3), an Advanced tasks switch (`settings.advanced`: the harder task cards join the deck), a 3-step strip at height 740 and over, a mint Start the season button. `src/screens/TendLobbyScreen.tsx` wires it to `game.tendMove` (`startTend`, `setTendAdvanced`).
-- `src/screens/TendGameScreen.tsx` shows the farm sheet (see "The sheets screen"); it saves through `game.tendMove(setSheet)`, `finishRound` and `advanceRound`. `App.tsx` and `SoloSwitcher` route `tendGameState`: lobby to the lobby screen, playing and ended to the game screen. Lazy chunks are in `lazyScreens.ts`.
-- Lab: `src/screens/TendLab.tsx` at `/#/tend-lab` (listed in `/#/labs`), pretend data: seat count 1-6, host or guest, away.
+- The Home tile is the painted Tend banner on All games (`src/design/moreArt/`, decision 378).
+- **Create or join** (`TendCreate` in `src/components/tend/Lobby.tsx`, lazy via `lazyScreens.ts`): Home's Create room shows it instead of the shared create view when Tend is picked. The valley at 1.35 scale (up to half the phone), "Tend" at 76px (64 on short phones) in Bricolage Grotesque, "a season in the valley · 1 to 6 players", Your name, green Start a room (`handleCreate`, unchanged), then "Or join one": a code field (room-code letters only) and Join, which runs Home's own code check and opens the shared Join room with the code and name filled (seat picker, watch and errors unchanged). Back returns Home.
+- **Waiting room** (`TendLobby`, same file; `src/screens/TendLobbyScreen.tsx` wires it to `game.tendMove`: `startTend`, `setTendAdvanced`, leave/close confirm): a sunset panorama (196/164/132/96px by phone height) with a "Tend · waiting for players" chip and Close (host) or Leave; the code in six white boxes; six seats in two columns (a disc in the seat's colour from `seatColor` in `tendPhases.ts`, the same colours as Round done and results; name in Bricolage; "host · you", "you", "ready" or "away"; open seats dashed) that grow to fill tall phones; the Advanced tasks switch (`settings.advanced`); three numbered steps; the host's green Start the season pinned at the foot (guests read "Waiting for the host to start…").
+- **Type:** Bricolage Grotesque 600/800 (Google Fonts link in `index.html`, like every other game face; offline it falls back to Figtree, then the system face) through `VR_FONT.display` in `valley/palette.ts`: titles, the place chip, the coin/energy counts, painted buttons, sheet and phase titles, season totals, the lobby. Body text stays Figtree (`VR_FONT.ui`).
+- `src/screens/TendGameScreen.tsx` plays the round (see "The Valley Road"); it saves through `game.tendMove(setSheet)`, `finishRound` and `advanceRound`. `App.tsx` and `SoloSwitcher` route `tendGameState`: lobby to the lobby screen, playing and ended to the game screen.
+- The old theme, "the farm ledger" (`src/components/tend/theme.ts`, `TendFrame`), survives only for the lab's `?ledger` comparison of the play screen.
 
-## The sheets screen
+## The Valley Road
 
-`src/components/tend/FarmSheet.tsx` (with `CargoView.tsx`, `Play.tsx` and `Goods.tsx`), on `TendGameScreen`. Three tabs: Field | Ledger | Cargo.
+The live look (decision 377; design in `docs/design/tend-valley-road/`: `index.html`, `SPEC.md`, `motion.html`). Files in `src/components/tend/valley/`: `palette.ts` (colours, family tints, sky bands, `VR_FONT`), `motion.ts`, `scene/` (`kit.tsx`, `Panorama.tsx`: four parallax layers, sun by round, sky by season, golden-hour ambience that pauses when hidden and stops under reduced motion), `ValleyStage.tsx` (the stage: panorama with the place chip and coins/energy, the road of six stops, the board, the hand row, the bottom bar), `boards/` (one per stop), `sheets/` (`TendSheet` bottom sheets, Look around), `phases/` (neighbors, Morning post, Round done, season scoring, results), `icons/` (own goods, finds, tools and marks). Pure helpers in `src/utils/tend/tendValley.ts` and `tendPhases.ts` (tested). `Play.tsx` picks the valley unless `look: 'ledger'`; `usePlay.ts` holds the state both shells share.
+
+- **Stops:** Woods and Mines (the scratch card, `DigBoard`), Farm (`HomesteadBoard`: the whole farm fits the width, about 38/35/33px cells at 430/390/375, with the tool belt), Pond (`PondBoard`: dice and the Geode card), Shop (`CommissaryBoard`), Depot (`DepotBoard`: the manifest, stalls and the Orders). A red dot on a stop means something there can be paid now.
+- **Bar:** Undo and the main button: Finish round; while a task runs it swaps to Energy +1 (one use per task) and "Done with <task>"; once finished, the host's Next round (dim with "waiting for N" until everyone is done; tapping it opens Round done) or See the results.
+- **Season scoring** shows once per season per phone: the seen flag is kept in `sessionStorage` under the room code, deal and objectives (`table.memory`), so a reload doesn't replay it; blocked storage just shows it again.
+- **Icons:** drawn from each item's name (the printed icons were unclear in the photos); fish and creatures follow the mockup's flat style.
+- **Unconfirmed in the look:** player colours are stand-ins; how many objectives show per season; the lines inside the badge cards; the "Your game" tiles on the results.
+- **Lab** (`/#/tend-lab`, pretend data): plain = the waiting room (Lab panel: seats 1-6, host or guest, away, Create screen); `?create` the create-or-join screen; `?valley` (or `?farm`) the round on the stage, with `&stop=`, `&task=`, `&rod=`, `&sheet=`, `&fresh`, `&depot=row`, `&phase=neighbors|gifts|choose|done|season|season2|results`; `?scene` the panorama alone; `?icons` the icon contact sheet; `?ledger` the old ledger shell.
+
+## The sheets screen (old ledger shell, lab `?ledger` only)
+
+`src/components/tend/FarmSheet.tsx` (with `CargoView.tsx`, `Play.tsx` and `Goods.tsx`). Three tabs: Field | Ledger | Cargo. The rules below (tasks as moves, strict crossing, digging, fishing) are the engine's and hold on the Valley Road too.
 
 - **Header** (`Play.tsx`, labelled "Your sheets"): round, season, Finish round, and the host's Next round once everyone is done.
 - **Field tab:** an SVG farm grid. Tools: Till, Trellis, Crop S/M/L, Berries, Water, Animal S/M/L, Move, Grow (a 6x2 grid). `tendFarmView.ts` (tested) gives the die under a square, the legal spots for a tool and the spot covering a tapped square. The grid is width-limited: about 36px cells at 430.
@@ -86,4 +99,4 @@ Off Home, on the All games screen only (`moreOnly`, hue 170). A room game (1-6 p
 
 ## Next
 
-The look is being rebuilt as "Valley Road" (decision 377; plan: shared `usePlay.ts` hook done, then scene kit, stage and road, boards per stop, icons, motion, flip). A results screen check. Bots are not wanted. Fishing dice: 1-2-3-4-5-T, T wild (the rulebook text says "1 is wild": unconfirmed which face). Rods: plus then 3x3 (user).
+A real playtest on two phones (the whole season on the Valley Road, lobby to results). Check the objectives and season scoring against the printed cards. The unconfirmed readings above. Bots are not wanted. Fishing dice: 1-2-3-4-5-T, T wild (the rulebook text says "1 is wild": unconfirmed which face). Rods: plus then 3x3 (user).

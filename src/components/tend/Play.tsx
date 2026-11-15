@@ -1,5 +1,6 @@
-// Tend's play frame: the round and season on a ledger strip, the farm sheet, and the round's end (Finish, then the
-// host's Next round). Presentational, so the real screen and the lab (/#/tend-lab) both feed it.
+// Tend's play frame. The live look is the Valley Road (decision 377: ValleyPlay, phase by phase, then ValleyStage); the
+// old farm-ledger shell below (a ledger strip, the farm sheet, Finish then the host's Next round) is kept only for the
+// lab's `?ledger` comparison. Presentational, so the real screen and the lab (/#/tend-lab) both feed it.
 import { useState, type ReactNode } from 'react'
 import { TendFrame } from './Lobby'
 import { FarmSheet, type FarmNeighbors, type PlayChange } from './FarmSheet'
@@ -12,7 +13,7 @@ import { NeighborsPhase } from './valley/phases/NeighborsPhase'
 import { MorningPost } from './valley/phases/MorningPost'
 import { FinalResults, SeasonScoring, type TendSeatView } from './valley/phases/Scoring'
 import type { FinalScore } from '../../utils/tend/tendRound'
-import { seasonToShow } from '../../utils/tend/tendPhases'
+import { seasonSeenKey, seasonToShow } from '../../utils/tend/tendPhases'
 
 /** Valley only: the table, for the Round done sheet, season scoring and the results. */
 export interface TendTableView {
@@ -25,6 +26,18 @@ export interface TendTableView {
   final?: FinalScore[]
   /** The host starts a new game. */
   onPlayAgain?: () => void
+  /** What this game is called in sessionStorage (the room code and the deal), so a season's scoring shows once even across a reload. */
+  memory?: string
+}
+
+/** sessionStorage, wrapped: private mode or blocked storage just forgets (the scoring then shows again after a reload). */
+function seenBefore(key: string | null): boolean {
+  if (!key) return false
+  try { return window.sessionStorage.getItem(key) === '1' } catch { return false }
+}
+function rememberSeen(key: string | null) {
+  if (!key) return
+  try { window.sessionStorage.setItem(key, '1') } catch { /* not kept */ }
 }
 
 export interface TendPlayProps {
@@ -59,7 +72,7 @@ export interface TendPlayProps {
   exitLabel: string
   /** The lab's own control, placed in the header. */
   extra?: ReactNode
-  /** Which shell plays the round: the farm ledger (the live game) or the Valley Road stage (decision 377, being built). */
+  /** Which shell plays the round: the Valley Road stage (decision 377, the default) or the old farm ledger (the lab's `?ledger`, to compare). */
   look?: 'ledger' | 'valley'
   /** Valley only: the lab's deep links (a stop, a sheet). */
   valleyStart?: ValleyStart
@@ -72,7 +85,7 @@ export function TendPlay(p: TendPlayProps) {
   const [confirmLose, setConfirmLose] = useState(false)
   // The neighbor phase and choosing tasks stay full screens; the rest of the round plays on the chosen shell.
   const picking = !p.final && p.picks.length < 2 && !p.done
-  if (p.look === 'valley') return <ValleyPlay {...p} picking={picking} />
+  if (p.look !== 'ledger') return <ValleyPlay {...p} picking={picking} />
   return (
     <TendFrame>
       <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '8px 12px 8px', flex: 'none' }}>
@@ -110,9 +123,10 @@ function ValleyPlay(p: TendPlayProps & { picking: boolean }) {
   const [viewSheets, setViewSheets] = useState(false)
   const common = { onExit: p.onExit, exitLabel: p.exitLabel, extra: p.extra }
   const season = t ? seasonToShow(p.round, ended) : 0
-  if (t && season && !seen.includes(season) && (ended || (p.picking && !p.nb))) {
+  const seenKey = t?.memory && season ? seasonSeenKey(t.memory, p.round, season) : null
+  if (t && season && !seen.includes(season) && !seenBefore(seenKey) && (ended || (p.picking && !p.nb))) {
     return <SeasonScoring key={season} season={season} seats={t.seats} objectives={t.objectives} round={Math.min(p.round, 12)} {...common}
-      doneLabel={season === 3 ? 'See the results' : `On to round ${p.round}`} onDone={() => setSeen([...seen, season])} />
+      doneLabel={season === 3 ? 'See the results' : `On to round ${p.round}`} onDone={() => { rememberSeen(seenKey); setSeen([...seen, season]) }} />
   }
   if (t && ended && t.final && !viewSheets) {
     return <FinalResults seats={t.seats} scores={t.final} sheet={p.sheet} amHost={p.amHost} onSheets={() => setViewSheets(true)} onPlayAgain={t.onPlayAgain} {...common} />
@@ -126,5 +140,6 @@ function ValleyPlay(p: TendPlayProps & { picking: boolean }) {
     return <NeighborsPhase {...p.nb} names={names} {...common} />
   }
   if (p.picking) return <MorningPost key={p.round} faceUp={p.faceUp} round={p.round} sheet={p.sheet} onConfirm={p.onPick} {...common} />
-  return <ValleyStage {...p} start={p.valleyStart} onResults={ended && t?.final ? () => setViewSheets(false) : undefined} />
+  // keyed on the round so Undo history never carries across a round (round 13 has no choosing phase to remount it)
+  return <ValleyStage key={`${p.round}${p.final ? 'f' : ''}`} {...p} start={p.valleyStart} onResults={ended && t?.final ? () => setViewSheets(false) : undefined} />
 }

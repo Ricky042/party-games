@@ -14,7 +14,7 @@ import type { TendSheet } from '../../../../types/tend'
 import { useFrame } from '../../../lotr/frame'
 import { GoodIcon } from '../icons/GoodIcon'
 import { an, reduced, transient } from '../motion'
-import { VR } from '../palette'
+import { VR, VR_FONT } from '../palette'
 import { bigBtn, label, PhaseFrame, SOFT, UI } from './PhaseFrame'
 
 /** A seat at the table, as the phases need it. */
@@ -37,7 +37,7 @@ function ObjectiveRow({ id, points, dashed, note }: { id: string; points?: numbe
         <div style={{ fontWeight: 800, fontSize: 15 }}>{card.name}{note && <span style={{ fontWeight: 600, fontSize: 12, color: SOFT }}> · {note}</span>}</div>
         <div style={{ fontWeight: 500, fontSize: 12, lineHeight: 1.25, color: dashed ? SOFT : VR.ink }}>{card.points}</div>
       </div>
-      {points !== undefined && <em data-pts style={{ fontStyle: 'normal', fontWeight: 800, fontSize: 22, flex: 'none', display: 'inline-block' }}>{points}</em>}
+      {points !== undefined && <em data-pts style={{ fontStyle: 'normal', fontFamily: VR_FONT.display, fontWeight: 800, fontSize: 22, flex: 'none', display: 'inline-block' }}>{points}</em>}
     </div>
   )
 }
@@ -112,7 +112,7 @@ export function SeasonScoring({ season, seats, objectives, round, onDone, doneLa
         <div style={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', marginTop: 16, gap: 10 }}>
           <span style={{ fontWeight: 800, fontSize: 15, lineHeight: 1.2 }}>Your season {season}{season > 1 && <span style={{ display: 'block', fontWeight: 600, fontSize: 12, color: SOFT }}>{sofar} points over {season} seasons</span>}</span>
           <span style={{ position: 'relative', display: 'inline-block' }}>
-            <span ref={totalRef} style={{ display: 'inline-block', fontWeight: 800, fontSize: 34, lineHeight: 1, fontVariantNumeric: 'tabular-nums' }}>{shown}</span>
+            <span ref={totalRef} style={{ display: 'inline-block', fontFamily: VR_FONT.display, fontWeight: 800, fontSize: 34, lineHeight: 1, fontVariantNumeric: 'tabular-nums' }}>{shown}</span>
             {burst && <Burst />}
           </span>
         </div>
@@ -191,10 +191,10 @@ export function FinalResults({ seats, scores, sheet, amHost, onSheets, onPlayAga
         <div style={{ display: 'flex', alignItems: 'center', gap: 12, background: '#fff', border: `1.5px solid ${VR.ink}`, borderRadius: 14, boxShadow: `0 4px 0 ${VR.ink}`, padding: '12px 14px' }}>
           <Disc color={seatColor(top.i)} size={42} />
           <div style={{ flex: 1, minWidth: 0 }}>
-            <div style={{ fontWeight: 800, fontSize: 20, lineHeight: 1.1 }}>{names.length > 1 ? `${names.join(' and ')} share the win` : `${top.you ? 'You win' : `${top.name} wins`}`}</div>
+            <div style={{ fontFamily: VR_FONT.display, fontWeight: 800, fontSize: 20, lineHeight: 1.1 }}>{names.length > 1 ? `${names.join(' and ')} share the win` : `${top.you ? 'You win' : `${top.name} wins`}`}</div>
             <div style={{ fontWeight: 600, fontSize: 13 }}>{names.length > 1 ? 'a tie at the top' : win.margin ? `by ${win.margin} point${win.margin === 1 ? '' : 's'}` : seats.length === 1 ? 'a season alone' : ''}</div>
           </div>
-          <span style={{ fontWeight: 800, fontSize: 34, lineHeight: 1 }}>{top.score?.total ?? 0}</span>
+          <span style={{ fontFamily: VR_FONT.display, fontWeight: 800, fontSize: 34, lineHeight: 1 }}>{top.score?.total ?? 0}</span>
         </div>
       )}
       <div role="table" aria-label="Scores" style={{ marginTop: 14 }}>
@@ -222,7 +222,7 @@ export function FinalResults({ seats, scores, sheet, amHost, onSheets, onPlayAga
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 8, marginTop: 6 }}>
         {tiles.map((t) => (
           <div key={t.label} style={{ borderRadius: 11, background: '#fff', border: `1.5px solid ${VR.ink}`, padding: '8px 9px', fontSize: 12, fontWeight: 700, lineHeight: 1.2, fontFamily: UI }}>
-            <b style={{ display: 'block', fontWeight: 800, fontSize: 20, lineHeight: 1.1 }}>{t.value}</b>{t.label}
+            <b style={{ display: 'block', fontFamily: VR_FONT.display, fontWeight: 800, fontSize: 20, lineHeight: 1.1 }}>{t.value}</b>{t.label}
           </div>
         ))}
       </div>

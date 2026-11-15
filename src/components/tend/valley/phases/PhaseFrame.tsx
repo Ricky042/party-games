@@ -8,7 +8,7 @@ import { Panorama } from '../scene/Panorama'
 import { panoHeight, seasonFor, type StopId } from '../../../../utils/tend/tendValley'
 import { ROUND_STEPS, type RoundStep } from '../../../../utils/tend/tendPhases'
 import { SAFE_BOTTOM, SAFE_TOP, TEND_FONT } from '../../theme'
-import { SKY, VR } from '../palette'
+import { SKY, VR, VR_FONT } from '../palette'
 
 export const UI = TEND_FONT.ui
 export const SOFT = '#5C5670'
@@ -21,7 +21,7 @@ export function bigBtn(kind: 'ink' | 'go' | 'gold' | 'cream', off = false): CSSP
   const bg = { ink: VR.ink, go: '#6BBF4A', gold: VR.gold, cream: VR.cream }[kind]
   return {
     appearance: 'none', width: '100%', height: 56, borderRadius: 14, border: `1.5px solid ${VR.ink}`, cursor: off ? 'default' : 'pointer',
-    background: off ? '#9C8F87' : bg, color: kind === 'ink' || off ? VR.cream : VR.ink, fontFamily: UI, fontWeight: 800, fontSize: 18,
+    background: off ? '#9C8F87' : bg, color: kind === 'ink' || off ? VR.cream : VR.ink, fontFamily: VR_FONT.display, fontWeight: 800, fontSize: 18,
     boxShadow: off ? 'none' : `0 4px 0 ${kind === 'ink' ? 'rgba(35,32,47,.45)' : VR.ink}`, opacity: off ? 0.62 : 1, padding: '0 12px',
   }
 }
@@ -53,7 +53,7 @@ export function PhaseFrame({ round, stop = 'farm', title, sub, step, onExit, exi
         <Panorama stop={stop} round={Math.min(round, 12)} />
         <div style={{ position: 'absolute', left: 10, right: 10, bottom: overlap + (fr.c ? 7 : 8), display: 'flex', alignItems: 'center', gap: 8 }}>
           <div style={{ minWidth: 0, flex: '0 1 auto', padding: fr.c ? '5px 10px' : '6px 12px', borderRadius: 11, background: VR.ink, color: VR.cream, lineHeight: 1.12 }}>
-            <div style={{ fontWeight: 800, fontSize: fr.c ? 15 : 17, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{title}</div>
+            <div style={{ fontFamily: VR_FONT.display, fontWeight: 800, fontSize: fr.c ? 15 : 17, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{title}</div>
             <div style={{ fontSize: 12, fontWeight: 600, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{sub}</div>
           </div>
           <span style={{ flex: '1 0 0' }} />

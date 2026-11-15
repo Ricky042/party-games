@@ -5,26 +5,24 @@ open rulings, what to play-test) is in `docs/games/`; the history is in `docs/de
 Keep this file to one page: replace a line when it changes, remove it when it's done, and keep only the last five
 "Most recent work" lines.
 
-Last updated 2026-11-15.
+Last updated 2026-11-16.
 
 ## The games
 
 All built and playable; per-game state and open items are in each `docs/games/<game>.md`. Not yet played on two phones:
-Middle-earth, Blackest Night, War of Light, Wingspan Pocket. Without a solo test mode: Fake Artist, Skull. Open items:
+Middle-earth, Blackest Night, War of Light, Wingspan Pocket, Tend. Without a solo test mode: Fake Artist, Skull. Open items:
 Clocktower Prey tier 1 to 3 upgrades; What On Earth Skeleton Crew; DC Reactions; Harmonies first-game hints.
 
 Home: the stack is Clocktower, Fake Artist, What On Earth, Harmonies, 7 Wonders Duel; beside it, Middle-earth and
-the DC Deck-Building Game (#192). Spyfall, Two Rooms and Wingspan Pocket (Pokémon-themed, #342) are on the All games screen only (it lists every game, #379).
+the DC Deck-Building Game (#192). Spyfall, Two Rooms, Wingspan Pocket (Pokémon-themed, #342) and Tend (#363, Valley Road look #380) are on the All games screen only (it lists every game, #379).
 
 ## Most recent work
 
+- **2026-11-16:** Tend plays on the Valley Road (#377, flipped live #380): a painted valley with six stops on a road (Woods, Farm, Pond, Mines, Shop, Depot), boards per stop, own icons, golden-hour motion, round phases and season scoring, the lobby (own create-or-join and waiting room) and Bricolage Grotesque for Tend. Lab `/#/tend-lab` (`?create`, `?valley`, `?scene`, `?icons`, `?ledger`). Open: a real two-phone season, the objectives and season scoring against the printed cards, the unconfirmed readings in `docs/games/tend.md`.
 - **2026-11-15:** DC Expert bot (fitted generation 1 shipped; the overnight run and a better fit are still to come), a fourth level for War of Light (#362), and the War of Light lab (`npm run sim:lab`, `docs/sim.md`): league, self-play fit, balance scorecard, commander ablation, forced-buy and pair trials, patch tests. Results in `sim-out/overnight/` (`status.json`, `summary.md`); proposals are patch files in `sim-out/patches/`. Nothing in the card data changed.
 - **2026-11-14:** DC overlays (#352): `ScreenFx` rise/fade, one at a time, cards shown wait for OK, the recap dismisses itself after 7 s again (#353), screen turns in every set. #353: War of Light VP badges, NOT A SCRATCH! checks your zones, Black Lantern flip is an overlay. #355: NOT A SCRATCH! once per attack with a reason, news headline per effect, every overlay full screen, Crypt picker/deal/Surveil motion fixes. #354: attack screen flashes fixed, tabs scroll, 375 fits, Tithe shown (TITHE N by the Crypt count). #356: Volthoom has news (COMMANDER COSTS MORE!), Possession's false NOT A SCRATCH! fixed, name clipping fixed. #357/#358: a small pill (not a banner) for your own turn's small effects (dredge, back in hand, cycle, bottom, unseal, shuffle in, tax, gift), news for reveal-only Attacks and for no-log moves (UNDER YOUR DECK!, SEALED CARD LOST!, SHUFFLED IN!), a blocked Joker no longer passes. #359: each hit is logged with a signature of your cards, so two Attacks in one update are each judged alone (`unmovedBy`); Polymorph lab `jld-polymorph`. #360: each Attack has an id (`atk`) and each hit a `moved` flag, so news follows what an Attack leaves behind and names the right attacker; a borrowed card played says YOUR CARD PLAYED!; take-backs say where from; remaining gaps in dc.md.
 - **2026-11-15:** Wingspan Pocket handheld phase 2 (#361): pixel items, dialogue box, battle menu, seat HP bars, title lobby, motion. Open: item marks crowd names on 375 Bag cards.
 - **2026-11-14:** Wingspan Pocket playable (#342 to #346): Pokémon reskin, Field Pokédex look, engine, solo 2 to 5, labs `/#/wingspan-lab` and `/#/wingspan-table`. Open: Blue Jay ruling, rules sheet, host "end stalled game", bots/Automa (out of v1), which Pokémon to swap (Bald Eagle is Arcanine, Pidgeot unused).
-- **2026-11-13:** DC bots in the app (#339): the host adds Easy, Medium or Hard bots in the lobby and runs them; hard's tuned weights are placeholders until `npm run tune` passes. Open: Elo skips bots (check), BOT tag on strips, solo Add bot.
-- **2026-11-13:** Real watch boards for Harmonies, DC, 7 Wonders Duel and Middle-earth (#335 to #338); rules deploy still to run. Watching built (#328): public view, rules, host mirror, Watch in Join and Open rooms, eye chip; rules NOT deployed. Phase 1 wired, no visual change (#322): `rec` stamp, `useGameRecord`, migration, Stats fallback; legacy writes kept. DC simulator steps 1 to 3 (#113); tests need no `.env`.
-- **2026-11-12:** Phase 0, second half (#321): silent anonymous sign-in, hardened rules (written, NOT deployed), 22 rules tests, crash reports, weekly export. Plans for tutorials (#96) and DC simulations (#113).
 
 ## Roadmap: make it a real app (#320; free plan, friends and the odd stranger)
 
@@ -65,6 +63,7 @@ Issues #99 Infamy (rules `docs/games/infamy.md`, brief `docs/briefs/infamy.md`);
 - **Fable goal (user, 2026-11-13):** 50% of this week's usage on Fable before the reset expires 2026-11-17 18:59 GMT+11: send big building to Fable agents. Next Fable-sized work, in order: **Elo leaderboards** (spectating is built, #328; its per-game boards, step 6, come later) (both in `docs/spectate-leaderboards-plan.md`, with the user's rulings at the end: Elo per game, always on, watching on by default, open rooms watchable after they start; the service account key is undecided), the #96 tutorial engine, the #113 per-set runs for base and War of Light.
 - **Simulations (#113):** steps 1 to 6 done (greedy, heuristic, `--report`, in-browser run in the app lab); step 7 (per-set runs into docs) waits for the user; conclusions only for base and War of Light.
 - **Tutorials (#96):** plan in `docs/tutorials.md`; first step is the `TutorialHost` refactor with LOTR and DC ported.
+- **Tend:** play a whole season on two phones (lobby to results); check objectives and season scoring against the cards; the unconfirmed readings (die faces, `x:` token scopes, objectives per season) in `docs/games/tend.md`.
 - **Play on phones:** War of Light (Dredge's question above all), Blackest Night, Justice League Dark at 375 × 667,
   the base set's attack-played-on-through (#228), Middle-earth; the connection fixes (#232, #234), the `useGame`
   rewrite (#126), open rooms (#260) and the app's self-update (#100) are untested on real phones.

@@ -23,18 +23,22 @@ import { GoodIcon } from './icons/GoodIcon'
 import { TEND, TEND_FONT, SAFE_BOTTOM, SAFE_TOP } from '../theme'
 import { TEND_ITEM_BY_ID } from '../../../data/tend/items'
 import { endTask, topDone } from '../../../utils/tend/tendTask'
-import { energyUsesLeft } from '../../../utils/tend/tendSheet'
-import { nextScoring, seasonFor, STOPS, stopBadges, stopForWork, stopIndex, type StopId } from '../../../utils/tend/tendValley'
+import { energyUsesLeft, fishingRod, stallScores } from '../../../utils/tend/tendSheet'
+import { rodNote } from '../../../utils/tend/tendPond'
+import { CHOP_TRACK, MINE_TRACK } from '../../../data/tend/sheets'
+import { badgeText, nextScoring, seasonFor, STOPS, stopBadges, stopForWork, stopIndex, type StopId } from '../../../utils/tend/tendValley'
 import type { TendTask } from '../../../types/tendData'
 import { useFrame } from '../../lotr/frame'
 import { Panorama } from './scene/Panorama'
-import { EASE, MS, reduced } from './motion'
-import { FAMILY, SKY, TINT, VR, type Family } from './palette'
+import { AMBIENT_CSS, EASE, MS, reduced } from './motion'
+import { FAMILY, SKY, TINT, VR, VR_FONT, type Family } from './palette'
 
 /** The lab's deep links: open at a stop, or with a sheet up. */
 export interface ValleyStart { stop?: StopId; sheet?: 'tasks' | 'menu' | 'neighbors' | 'picker' }
 
 const UI = TEND_FONT.ui
+/** How long a floating note stays on the short phone's farm. */
+const NOTE_MS = 2600
 const RED = FAMILY.social
 
 const CSS = `
@@ -45,16 +49,21 @@ const CSS = `
 .tv-stage .tv-veil{animation:tv-fade 240ms ${EASE.settle} both}
 .tv-stage .tv-sheet{animation:tv-up 420ms ${EASE.settle} both}
 .tv-stage .tv-rover{transition:transform ${MS.travel}ms ${EASE.slide}}
+.tv-stage .tv-note{animation:tv-fade 160ms linear both}
 @media (prefers-reduced-motion: reduce){
   .tv-stage .tv-rise,.tv-stage .tv-sheet{animation:tv-fade 120ms linear both}
   .tv-stage .tv-veil{animation-duration:120ms}
   .tv-stage .tv-rover{transition:none}
 }
+${AMBIENT_CSS}
 `
 
-/** Zone sizes in px: the short phone's bands are a little tighter so the board keeps room. */
+/**
+ * Zone sizes in px. The short phone (375 × 667) tightens the hand row, road and bar and, at the Farm, drops the status
+ * line (a note floats over the farm's foot instead), so the farm gets 33 px squares, its full width, not 29.
+ */
 function zones(c: boolean) {
-  return { hand: c ? 54 : 60, road: c ? 58 : 68, bar: 46, status: c ? 20 : 22 }
+  return { hand: c ? 50 : 60, road: c ? 54 : 68, bar: c ? 44 : 46, barPad: c ? 4 : 6, status: c ? 20 : 22, top: c ? 3 : 6 }
 }
 
 export function ValleyStage(p: TendPlayProps & { start?: ValleyStart; onResults?: () => void }) {
@@ -117,13 +126,20 @@ export function ValleyStage(p: TendPlayProps & { start?: ValleyStart; onResults?
   const coins = tray.filter((g) => g === 'coin').length
   const energy = energyUsesLeft(sheet)
   const pano = p.final ? 'Last neighbors' : `Round ${p.round} · ${nextScoring(p.round)}`
+  // the title chip's second line: what this stop tracks (SPEC.md section 3), the round at the Farm
+  const stopInfo = stop === 'woods' ? `Chop level ${sheet.chop} of ${CHOP_TRACK.length}`
+    : stop === 'mines' ? `Mine level ${sheet.mine} of ${MINE_TRACK.length}`
+      : stop === 'pond' ? rodNote(fishingRod(sheet)).name
+        : stop === 'depot' ? `Cargo · ${stallScores(sheet).reduce((a, b) => a + b, 0)} points`
+          : stop === 'shop' ? `${coins} coin${coins === 1 ? '' : 's'} to spend`
+            : pano
 
 
   // ---------------------------------------------------------------- the boards
   let board: ReactNode
   switch (stop) {
     case 'farm':
-      board = <HomesteadBoard play={play} sheet={sheet} disabled={disabled} />
+      board = <HomesteadBoard play={play} sheet={sheet} disabled={disabled} compact={fr.c} />
       break
     case 'shop':
       board = <CommissaryBoard play={play} sheet={sheet} tray={tray} disabled={disabled} onDepot={() => { setDepotPage('orders'); travel('depot') }} />
@@ -147,6 +163,16 @@ export function ValleyStage(p: TendPlayProps & { start?: ValleyStart; onResults?
           : stop === 'pond' ? (work?.task === 'fish' ? (work.fish ? 'Each catch costs one fishing action.' : 'Set both dice or Roll for me, then tap a gold square to cast.') : 'Look around: fishing needs a Fish task.')
             : work?.task === (stop === 'woods' ? 'chop' : 'mine') ? 'Dig a square in the top row or next to an open one.' : `Look around: digging needs a ${stop === 'woods' ? 'Chop' : 'Mine'} task.`
 
+  // on the small phone the farm gets the floating note, except while a tool is in use or the round is done (the hint matters then)
+  const floatNote = fr.c && stop === 'farm' && play.mode.k === 'none' && !disabled
+  // a floating note clears itself after a moment (the status line keeps its text; this one covers the farm)
+  const { setNote } = play
+  useEffect(() => {
+    if (!floatNote || !note) return
+    const t = window.setTimeout(() => setNote(null), NOTE_MS)
+    return () => window.clearTimeout(t)
+  }, [floatNote, note, setNote])
+
   // ---------------------------------------------------------------- the hand row
   const grouped: Array<{ id: string; n: number; first: number }> = []
   tray.forEach((g, i) => { const e = grouped.find((x) => x.id === g); if (e) e.n++; else grouped.push({ id: g, n: 1, first: i }) })
@@ -157,7 +183,7 @@ export function ValleyStage(p: TendPlayProps & { start?: ValleyStart; onResults?
   const last = p.round >= 12
   const nextLabel = last || p.final ? 'Score the game' : 'Next round'
   const barBtn = (bg: string, fg: string, off = false): CSSProperties => ({
-    appearance: 'none', height: z.bar, borderRadius: 13, border: `1.5px solid ${VR.ink}`, background: bg, color: fg, fontFamily: UI, fontWeight: 800, fontSize: 16,
+    appearance: 'none', height: z.bar, borderRadius: 13, border: `1.5px solid ${VR.ink}`, background: bg, color: fg, fontFamily: VR_FONT.display, fontWeight: 800, fontSize: 16,
     display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6, cursor: off ? 'default' : 'pointer', opacity: off ? 0.45 : 1,
     boxShadow: off ? 'none' : `0 3px 0 ${VR.ink}`, padding: '0 10px', whiteSpace: 'nowrap', minWidth: 0,
   })
@@ -174,8 +200,8 @@ export function ValleyStage(p: TendPlayProps & { start?: ValleyStart; onResults?
     )
   } else if (!p.done) {
     main = (
-      <button type="button" onClick={() => { if (tray.length && !confirmLose) setConfirmLose(true); else { setConfirmLose(false); p.onFinish() } }} style={{ ...barBtn(confirmLose ? RED : VR.ink, VR.cream), flex: 1 }}>
-        {confirmLose ? `Lose ${tray.length} good${tray.length === 1 ? '' : 's'}? Tap again` : 'Finish round'}
+      <button type="button" onClick={() => { if (tray.length) setConfirmLose(true); else p.onFinish() }} style={{ ...barBtn(VR.ink, VR.cream), flex: 1 }}>
+        Finish round
       </button>
     )
   } else if (p.onResults) {
@@ -195,7 +221,7 @@ export function ValleyStage(p: TendPlayProps & { start?: ValleyStart; onResults?
   const sheetUp = picker ? 'picker' : showFish === 'geode' ? 'geode' : menu !== null && play.menuGood ? 'menu' : showNeighbors && neighbors ? 'neighbors' : showTasks ? 'tasks' : doneOpen && p.done ? 'done' : null
   const closeSheets = () => { setPicker(false); setShowFish(null); setMenu(null); setShowNeighbors(false); setShowTasks(false); setDoneOpen(false) }
   // the back pill while a sheet is lowered to look around: just over the hand row, clear of the road and the bar
-  const peekBottom = `calc(${z.hand + z.road + z.bar + 12 + 6}px + ${SAFE_BOTTOM})`
+  const peekBottom = `calc(${z.hand + z.road + z.bar + 2 * z.barPad + 6}px + ${SAFE_BOTTOM})`
 
   return (
     <div className="tv-stage" style={{
@@ -209,13 +235,13 @@ export function ValleyStage(p: TendPlayProps & { start?: ValleyStart; onResults?
         <Panorama stop={stop} round={Math.min(p.round, 12)} />
         <div style={{ position: 'absolute', left: fr.c ? 8 : 10, right: fr.c ? 8 : 10, bottom: fr.c ? 6 : 10, display: 'flex', alignItems: 'center', gap: fr.c ? 6 : 8 }}>
           <div style={{ minWidth: 0, flex: '0 1 auto', padding: fr.c ? '6px 10px' : '6px 11px', borderRadius: 11, background: VR.ink, color: VR.cream, lineHeight: 1.12 }}>
-            {!fr.c && <div style={{ fontWeight: 800, fontSize: 16 }}>{at.title}</div>}
+            {!fr.c && <div style={{ fontFamily: VR_FONT.display, fontWeight: 800, fontSize: 16 }}>{at.title}</div>}
             <div style={{ fontSize: fr.c ? 13 : 12, fontWeight: fr.c ? 700 : 500, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-              {fr.c ? <><b style={{ fontWeight: 800 }}>{at.label}</b> · {pano}</> : <>{at.label} · {pano}</>}
+              {fr.c ? <><b style={{ fontWeight: 800 }}>{at.label}</b> · {stopInfo}</> : stopInfo}
             </div>
           </div>
           <span style={{ flex: '1 0 0' }} />
-          <div data-coin-chip aria-label={`${coins} coins in hand, ${energy} energy uses`} style={{ flex: 'none', height: fr.c ? 36 : 40, padding: fr.c ? '0 7px' : '0 10px', borderRadius: 11, background: VR.cream, boxShadow: '0 3px 0 rgba(35,32,47,.35)', display: 'flex', alignItems: 'center', gap: fr.c ? 3 : 5, fontWeight: 800, fontSize: fr.c ? 15 : 18, fontVariantNumeric: 'tabular-nums' }}>
+          <div data-coin-chip aria-label={`${coins} coins in hand, ${energy} energy uses`} style={{ flex: 'none', height: fr.c ? 36 : 40, padding: fr.c ? '0 7px' : '0 10px', borderRadius: 11, background: VR.cream, boxShadow: '0 3px 0 rgba(35,32,47,.35)', display: 'flex', alignItems: 'center', gap: fr.c ? 3 : 5, fontFamily: VR_FONT.display, fontWeight: 800, fontSize: fr.c ? 15 : 18, fontVariantNumeric: 'tabular-nums' }}>
             <GoodIcon id="coin" size={fr.c ? 18 : 22} label="" />{coins}<i style={{ width: 1.5, height: 18, background: 'rgba(35,32,47,.25)', margin: fr.c ? '0 2px' : '0 3px' }} /><GoodIcon id="bolt" size={fr.c ? 16 : 19} label="" />{energy}
           </div>
           <button type="button" aria-label="Menu" aria-expanded={menuOpen} onClick={() => setMenuOpen(!menuOpen)} style={{
@@ -245,20 +271,30 @@ export function ValleyStage(p: TendPlayProps & { start?: ValleyStart; onResults?
       )}
 
       {/* the board */}
-      <div style={{ flex: 1, minHeight: 0, position: 'relative', margin: stop === 'farm' ? '6px 2px 0' : '6px 8px 0' }}>
+      <div style={{ flex: 1, minHeight: 0, position: 'relative', margin: stop === 'farm' ? `${z.top}px 2px 0` : `${z.top}px 8px 0` }}>
         <div ref={boardRef} key={stop} className={moved ? 'tv-rise' : undefined} aria-label={at.title}
           style={{ position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column', gap: 6, color: TEND.paperText, background: stop === 'farm' ? 'transparent' : stop === 'shop' ? SHOP_BG : stop === 'depot' ? DEPOT_BG : stop === 'woods' || stop === 'mines' ? DIG_BG[stop] : POND_BG, borderRadius: 14, padding: 0, overflow: 'hidden', boxSizing: 'border-box' }}>
           {board}
         </div>
         <div ref={ghostRef} aria-hidden style={{ position: 'absolute', inset: 0, pointerEvents: 'none' }} />
+        {/* the short phone's Farm: no status line, so a note floats over the farm's top edge for a moment; taps go through it */}
+        {floatNote && note && (
+          <div key={note.text} role="status" aria-live="polite" className="tv-note" style={{
+            position: 'absolute', left: 10, right: 10, top: 6, zIndex: 3, padding: '7px 12px', borderRadius: 11, pointerEvents: 'none',
+            border: `1.5px solid ${VR.ink}`, boxShadow: `0 3px 0 ${VR.ink}`, background: note.bad ? '#F6C4C1' : VR.cream, color: VR.ink,
+            fontSize: 13, fontWeight: 700, lineHeight: 1.25,
+          }}>{note.text}</div>
+        )}
       </div>
 
       {/* what just happened */}
-      <div role="status" aria-live="polite" style={{
-        flex: 'none', minHeight: z.status, padding: '3px 12px 0', fontSize: 13, fontWeight: 700, lineHeight: 1.25,
-        color: note?.bad ? '#A8322E' : note ? '#2E6B1F' : 'rgba(35,32,47,.72)',
-        display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden',
-      }}>{statusText}</div>
+      {!floatNote && (
+        <div role="status" aria-live="polite" style={{
+          flex: 'none', minHeight: z.status, padding: '3px 12px 0', fontSize: 13, fontWeight: 700, lineHeight: 1.25,
+          color: note?.bad ? '#A8322E' : note ? '#2E6B1F' : 'rgba(35,32,47,.72)',
+          display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden',
+        }}>{statusText}</div>
+      )}
 
       {/* the hand row */}
       <div aria-label="Your hand" style={{ flex: 'none', height: z.hand, display: 'flex', alignItems: 'center', gap: 6, padding: '0 8px' }}>
@@ -315,13 +351,19 @@ export function ValleyStage(p: TendPlayProps & { start?: ValleyStart; onResults?
         {STOPS.map((s) => {
           const b = badges[s.id]
           const here = s.id === stop
+          const bt = badgeText(b)
           return (
-            <button key={s.id} type="button" data-stop={s.id} aria-current={here ? 'location' : undefined} aria-label={`${s.label}${b.count ? `, ${b.count} to do` : ''}${b.task ? ', your task is here' : ''}`} onClick={() => travel(s.id)} style={{
+            <button key={s.id} type="button" data-stop={s.id} aria-current={here ? 'location' : undefined} aria-label={`${s.label}${b.count ? `, ${b.count} to do` : b.coinOnly ? ', coins can pay here' : ''}${b.task ? ', your task is here' : ''}`} onClick={() => { if (s.id === 'depot' && stop !== 'depot') setDepotPage('manifest'); travel(s.id) }} style={{
               appearance: 'none', background: 'none', border: 0, padding: `0 0 ${fr.c ? 4 : 5}px`, minHeight: 44, cursor: 'pointer', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'flex-end', gap: 2,
               fontFamily: UI, fontWeight: here ? 800 : 700, fontSize: 12, color: VR.ink, position: 'relative',
             }}>
-              <span style={{ position: 'relative', width: fr.c ? 28 : 30, height: fr.c ? 28 : 30, borderRadius: '50%', background: s.color, border: `2px solid ${VR.ink}`, boxSizing: 'border-box', boxShadow: here ? `0 0 0 3px ${VR.cream},0 0 0 5px ${VR.ink}` : 'none' }}>
-                {b.count > 0 && <em style={{ position: 'absolute', right: -11, bottom: -6, minWidth: 18, height: 18, padding: '0 4px', boxSizing: 'border-box', borderRadius: 9, background: RED, border: `2px solid ${VR.cream}`, color: VR.cream, fontStyle: 'normal', fontSize: 11, fontWeight: 800, lineHeight: '14px', textAlign: 'center' }}>{b.count > 9 ? '9+' : b.count}</em>}
+              <span style={{ position: 'relative', width: fr.c ? 30 : 34, height: fr.c ? 30 : 34, borderRadius: '50%', background: s.color, border: `2px solid ${VR.ink}`, boxSizing: 'border-box', boxShadow: here ? `0 0 0 3px ${VR.cream},0 0 0 5px ${VR.ink}` : 'none', display: 'grid', placeItems: 'center' }}>
+                <span aria-hidden style={{ width: fr.c ? 21 : 24, height: fr.c ? 21 : 24, borderRadius: '50%', background: 'rgba(255,248,232,.85)', display: 'grid', placeItems: 'center' }}>
+                  <GoodIcon id={s.icon === 'drop' ? 'yellow-fish' : s.icon} size={fr.c ? 16 : 19} label="" />
+                </span>
+                {bt !== null && (bt
+                  ? <em style={{ position: 'absolute', right: -11, bottom: -6, minWidth: 18, height: 18, padding: '0 4px', boxSizing: 'border-box', borderRadius: 9, background: RED, border: `2px solid ${VR.cream}`, color: VR.cream, fontStyle: 'normal', fontSize: 11, fontWeight: 800, lineHeight: '14px', textAlign: 'center' }}>{bt}</em>
+                  : <em aria-hidden style={{ position: 'absolute', right: -5, bottom: -3, width: 12, height: 12, boxSizing: 'border-box', borderRadius: 6, background: RED, border: `2px solid ${VR.cream}` }} />)}
                 {b.task && <em aria-hidden style={{ position: 'absolute', left: -10, bottom: -6, width: 18, height: 18, borderRadius: 9, background: VR.gold, border: `2px solid ${VR.ink}`, boxSizing: 'border-box', fontStyle: 'normal', fontSize: 10, lineHeight: '14px', textAlign: 'center' }}>★</em>}
               </span>
               {s.label}
@@ -331,7 +373,7 @@ export function ValleyStage(p: TendPlayProps & { start?: ValleyStart; onResults?
       </nav>
 
       {/* the bar */}
-      <div style={{ flex: 'none', display: 'flex', gap: 8, padding: '6px 8px', paddingBottom: `calc(6px + ${SAFE_BOTTOM})` }}>
+      <div style={{ flex: 'none', display: 'flex', gap: 8, padding: `${z.barPad}px 8px`, paddingBottom: `calc(${z.barPad}px + ${SAFE_BOTTOM})` }}>
         <button type="button" disabled={disabled || !history.length} onClick={undo} style={{ ...barBtn(VR.cream, VR.ink, disabled || !history.length), width: fr.c ? 80 : 92, flex: 'none' }}>Undo</button>
         {main}
       </div>
@@ -353,6 +395,28 @@ export function ValleyStage(p: TendPlayProps & { start?: ValleyStart; onResults?
           {sheetUp === 'picker' && <PickerBody play={play} />}
           {sheetUp === 'menu' && <GoodBody play={play} sheet={sheet} disabled={disabled} toShop={() => { setMenu(null); travel('shop') }}
             go={(to) => { if (to === 'geode') setShowFish('geode'); else if (to === 'cargo') { setDepotPage('manifest'); travel('depot') } else travel('farm') }} />}
+        </TendSheet>
+      )}
+      {confirmLose && !sheetUp && !work && !p.done && tray.length > 0 && (
+        <TendSheet key="finish" plain onClose={() => setConfirmLose(false)} peekBottom={peekBottom} back="Finish round" title={p.final ? 'Finish the last neighbors?' : `Finish round ${p.round}?`}>
+          <p style={{ margin: '0 0 12px', fontSize: 15, fontWeight: 700, lineHeight: 1.35 }}>
+            You still hold {tray.length} good{tray.length === 1 ? '' : 's'}. {tray.length === 1 ? 'It is' : 'They are'} lost when the round ends.
+          </p>
+          <div aria-label="Goods in hand" style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginBottom: 16 }}>
+            {grouped.map((g) => {
+              const fam = (TEND_ITEM_BY_ID[g.id]?.family ?? (g.id === 'geode' ? 'mining' : null)) as Family | null
+              return (
+                <span key={g.id} style={{ position: 'relative', width: 48, height: 52, borderRadius: 11, display: 'grid', placeItems: 'center', background: fam && TINT[fam] ? TINT[fam] : '#EFE2C8', boxShadow: '0 3px 0 rgba(35,32,47,.28)' }}>
+                  <GoodIcon id={g.id} size={32} />
+                  <i style={{ position: 'absolute', right: -3, bottom: -3, minWidth: 20, height: 20, borderRadius: 10, background: VR.ink, color: VR.cream, fontStyle: 'normal', fontSize: 12, fontWeight: 800, lineHeight: '20px', textAlign: 'center' }}>{g.n}</i>
+                </span>
+              )
+            })}
+          </div>
+          <div style={{ display: 'flex', gap: 10 }}>
+            <button type="button" onClick={() => setConfirmLose(false)} style={{ ...barBtn(VR.cream, VR.ink), height: 52, flex: 1, background: '#FFFDF6' }}>Keep playing</button>
+            <button type="button" onClick={() => { setConfirmLose(false); p.onFinish() }} style={{ ...barBtn(VR.ink, VR.cream), height: 52, flex: 1 }}>Finish round</button>
+          </div>
         </TendSheet>
       )}
       {sheetUp === 'geode' && (

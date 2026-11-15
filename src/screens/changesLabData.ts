@@ -37,14 +37,30 @@ export interface CommitChanges {
 
 export const COMMIT_CHANGES: CommitChanges[] = [
   {
-    decision: 371, date: '2026-11-15',
+    decision: 380, date: '2026-11-16',
+    subject: 'Tend: the Valley Road is the live look',
+    changes: [{
+      title: 'Tend moves into the valley',
+      was: 'Tend played on the farm ledger: a dark green table with three tabs of printed sheets (Field, Ledger, Cargo), and a ledger-style lobby.',
+      what: 'The whole game now sits in a painted sunset valley. The road under it has six stops (Woods, Farm, Pond, Mines, Shop, Depot); tap one to travel and its board shows below, with what you hold in a hand row. The farm fits the width, fish and creatures have their own drawings, Orders are at the Depot, and the bar swaps Finish round for Energy +1 and Done while a task runs. Season scoring shows once per season, even after a reload. Creating a Tend room opens its own valley screen, the waiting room shows each player in their colour, and Tend’s titles use Bricolage Grotesque.',
+      tries: [],
+      links: [
+        { label: 'Create or join', href: '#/tend-lab?create', look: 'The valley drawn big with "Tend" over it, then Your name, Start a room and a room code field with Join (lights up at six letters). Check 375 × 667, 390 × 844 and 430 × 932.' },
+        { label: 'Waiting room', href: '#/tend-lab', look: 'Open Lab and try 1 to 6 seats, Guest and Away. Each seat has its colour disc; the Advanced tasks switch and Start the season sit under them.' },
+        { label: 'The round', href: '#/tend-lab?valley', look: 'Tap the stops on the road and watch the valley slide. At the Farm, the belt and the whole farm fit the width; start a task from Tasks and see the bar change to Energy +1 and Done.' },
+        { label: 'Season scoring', href: '#/tend-lab?valley&phase=season', look: 'The season marks, the objectives with their points and your season total in the new type.' },
+      ],
+    }],
+  },
+  {
+    decision: 371, hash: '160f1ba', date: '2026-11-15',
     subject: 'Tend: neighbor gifting and card choice',
     changes: [{
       title: 'Give cards to your neighbors, and choose the ones you keep',
       was: 'Neighbor cards were dealt at the start and could not be given away, drawn or swapped.',
       what: 'Each round opens on a neighbor phase before the task picker. Round 1: draw 2 cards and keep 1 for each track. Later rounds: take the gifts your neighbors left you, refill any empty place (draw 2, keep 1), or swap a held card for a new one. A Cards button on the sheets gives a held card to the left or right neighbor and crosses that track at once. A last neighbor phase after round 12 lets you take final gifts before the host scores the game.',
       tries: [],
-      links: [{ label: 'Neighbor phase', href: '#/tend-lab?farm', look: 'Open the lab panel and tap Neighbor r1, then Neighbor gifts. Draw 2 and keep 1, open Cards and give one away, then take a gift. Check 375 × 667, 390 × 844 and 430 × 932.' }],
+      links: [{ label: 'Neighbor phase', href: '#/tend-lab?ledger', look: 'Open the lab panel and tap Neighbor r1, then Neighbor gifts. Draw 2 and keep 1, open Cards and give one away, then take a gift. Check 375 × 667, 390 × 844 and 430 × 932.' }],
     }],
   },
   {
@@ -55,7 +71,7 @@ export const COMMIT_CHANGES: CommitChanges[] = [
       was: 'The round started with no task choice, so the sheet never showed which tasks you had.',
       what: 'Each round opens on the five face-up cards. Each card shows its actions, its condition (ticked or open for your sheet) and its rewards. Choose two and tap Take these two. A Tasks button beside Undo shows your two cards again.',
       tries: [],
-      links: [{ label: 'Choose tasks', href: '#/tend-lab?farm', look: 'Open the lab panel and tap Choose tasks (a round-4 table, so conditional cards show). Pick two, tap Take these two, then tap Tasks beside Undo. Check 375 × 667, 390 × 844 and 430 × 932.' }],
+      links: [{ label: 'Choose tasks', href: '#/tend-lab?ledger', look: 'Open the lab panel and tap Choose tasks (a round-4 table, so conditional cards show). Pick two, tap Take these two, then tap Tasks beside Undo. Check 375 × 667, 390 × 844 and 430 × 932.' }],
     }],
   },
   {
@@ -66,7 +82,7 @@ export const COMMIT_CHANGES: CommitChanges[] = [
       was: 'The cargo sheet was in the engine but not on screen, so goods could not be placed.',
       what: 'A third tab, Cargo, shows the manifest and the three stalls. Pick a good, tap a box, turn through the legal placements and Place it. Each row’s free task ticks once paid. A Place a good picker covers goods from tasks the app does not track, and the Ledger now lists the special projects and badges.',
       tries: [],
-      links: [{ label: 'The cargo tab', href: '#/tend-lab?farm', look: 'Tap the Cargo tab. Pick a good, tap a box, press Rotate, then Place. Check 375 × 667, 390 × 844 and 430 × 932.' }],
+      links: [{ label: 'The cargo tab', href: '#/tend-lab?ledger', look: 'Tap the Cargo tab. Pick a good, tap a box, press Rotate, then Place. Check 375 × 667, 390 × 844 and 430 × 932.' }],
     }],
   },
   {
@@ -77,7 +93,7 @@ export const COMMIT_CHANGES: CommitChanges[] = [
       was: 'After Start the season, Tend showed only the round number.',
       what: 'The farm sheet: a Field tab to till, fence, plant, water, grow and place animals, and a Ledger tab with the tracks, cost areas and energy. Gained goods wait in an In hand tray. Undo keeps 40 steps, and Finish round and the host’s Next round are in the header.',
       tries: [],
-      links: [{ label: 'The farm sheet', href: '#/tend-lab?farm', look: 'Try Mid-game, Fresh and Round done. Tap a tool, then the field; switch to Ledger and cross a cost box; open a good in the tray. Check 375 × 667, 390 × 844 and 430 × 932.' }],
+      links: [{ label: 'The farm sheet', href: '#/tend-lab?ledger', look: 'Try Mid-game, Fresh and Round done. Tap a tool, then the field; switch to Ledger and cross a cost box; open a good in the tray. Check 375 × 667, 390 × 844 and 430 × 932.' }],
     }],
   },
   {

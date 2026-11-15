@@ -1,15 +1,17 @@
-// The Tend lab at /#/tend-lab: the lobby and the farm sheet on pretend data. The lobby: seat count 1-6, host or guest,
+// The Tend lab at /#/tend-lab: the lobby and the round on pretend data. The lobby: seat count 1-6, host or guest,
 // away, the Advanced tasks switch and a pretend Start. The farm sheet: a mid-game sheet built with the real engine
 // (or a fresh one), every tool live, and a pretend round end. Nothing here touches the database. Use the phone-size
 // preview at /#/devices for 375, 390 and 430 wide. `/#/tend-lab?farm` opens the farm sheet first; `/#/tend-lab?scene`
-// opens the Valley Road panorama (decision 377) with its stops, a round slider and the sky. `/#/tend-lab?valley` plays the
-// farm sheet on the Valley Road stage, with deep links for checks: &stop=woods|farm|pond|mines|shop|depot,
+// opens the Valley Road panorama (decision 377) with its stops, a round slider and the sky. `/#/tend-lab?valley` (or ?farm)
+// plays the round on the Valley Road stage, the live look; `?ledger` shows the old farm-ledger shell to compare (the
+// lab menu's "Valley look" switches). Deep links for checks: &stop=woods|farm|pond|mines|shop|depot,
 // &task=tend|chop|mine|fish (a running task; with fish, &rod=1|2 pays a rod), &sheet=tasks|menu|neighbors|picker, &fresh (a fresh sheet and an empty hand),
 // &depot=row (manifest row 1 at 11 of 12: place the Red card in hand at the row's end for a free Tend task),
 // &phase=neighbors|gifts|choose|done|season|season2|results (the round's full-screen phases, on a pretend table of four).
 // `/#/tend-lab?icons` is the icon contact sheet (every drawing at 24, 32 and 44 px).
+// `/#/tend-lab?create` is the valley's create-or-join screen (Home's Create room for Tend); the plain lab is the waiting room.
 import { useState } from 'react'
-import { TendLobby } from '../components/tend/Lobby'
+import { TendCreate, TendLobby } from '../components/tend/Lobby'
 import { TendPlay } from '../components/tend/Play'
 import { SceneLab } from '../components/tend/valley/SceneLab'
 import { IconsLab } from '../components/tend/valley/icons/IconsLab'
@@ -26,6 +28,7 @@ import type { StopId } from '../utils/tend/tendValley'
 /** The lab's hash options: `?valley&stop=shop&task=chop&sheet=tasks`. */
 const hashOpt = (k: string): string | null => new URLSearchParams(window.location.hash.split('?')[1] ?? '').get(k)
 const VALLEY = new URLSearchParams(window.location.hash.split('?')[1] ?? '').has('valley')
+const LEDGER = new URLSearchParams(window.location.hash.split('?')[1] ?? '').has('ledger')
 const FRESH = new URLSearchParams(window.location.hash.split('?')[1] ?? '').has('fresh')
 const PHASE = hashOpt('phase')
 const PHASE_ROUND = PHASE === 'season' ? 6 : PHASE === 'season2' ? 10 : PHASE === 'results' ? 12 : 4
@@ -66,15 +69,16 @@ export default function TendLab() {
   const [away, setAway] = useState(false)
   const [open, setOpen] = useState(false)
   const [note, setNote] = useState<string | null>(null)
-  const [view, setView] = useState<'lobby' | 'farm' | 'scene' | 'icons'>(() => (window.location.hash.includes('icons') ? 'icons' : window.location.hash.includes('scene') ? 'scene' : window.location.hash.includes('farm') || VALLEY ? 'farm' : 'lobby'))
-  const [look, setLook] = useState<'ledger' | 'valley'>(VALLEY ? 'valley' : 'ledger')
+  const [labName, setLabName] = useState('Mara')
+  const [view, setView] = useState<'lobby' | 'create' | 'farm' | 'scene' | 'icons'>(() => (window.location.hash.includes('icons') ? 'icons' : window.location.hash.includes('create') ? 'create' : window.location.hash.includes('scene') ? 'scene' : window.location.hash.includes('farm') || VALLEY || LEDGER ? 'farm' : 'lobby'))
+  const [look, setLook] = useState<'ledger' | 'valley'>(LEDGER ? 'ledger' : 'valley')
   const [start] = useState(() => hashTask(FRESH ? newSheet() : hashOpt('depot') === 'row' ? buildLabRowSheet() : buildLabSheet()))
   const [sheet, setSheet] = useState<TendSheet>(start.sheet)
   const [done, setDone] = useState(PHASE === 'done' || PHASE === 'results')
   const [round, setRound] = useState(PHASE_ROUND)
   const [table, setTable] = useState(() => dealTable(PHASE_ROUND))
   const [picks, setPicks] = useState<string[]>(() => (PHASE && PHASE !== 'done' && PHASE !== 'results' ? [] : twoCards(table)))
-  const [labTray, setLabTray] = useState<string[]>(() => (VALLEY && !FRESH ? ['wood', 'wood', 'orange-rock', 'pineapple', 'coin', 'coin', 'red-card'] : []))
+  const [labTray, setLabTray] = useState<string[]>(() => (!LEDGER && (VALLEY || window.location.hash.includes('farm')) && !FRESH ? ['wood', 'wood', 'orange-rock', 'pineapple', 'coin', 'coin', 'red-card'] : []))
   const [labWork, setLabWork] = useState<TendWork | null>(start.work)
   const [labCards, setLabCards] = useState('0000')
   const [labFree, setLabFree] = useState<string[]>([])
@@ -116,6 +120,7 @@ export default function TendLab() {
 
   if (view === 'scene') return <SceneLab onBack={() => setView('lobby')} />
   if (view === 'icons') return <IconsLab onBack={() => setView('lobby')} />
+  if (view === 'create') return <TendCreate name={labName} setName={setLabName} busy={false} nameErr={note} onBack={() => setView('lobby')} onCreate={() => setNote(labName.trim() ? null : 'Enter your name so everyone knows who you are.')} onJoin={() => setView('lobby')} />
 
   if (view === 'farm') {
     return (
@@ -155,6 +160,7 @@ export default function TendLab() {
         <button style={chip(host)} onClick={() => setHost(!host)}>{host ? 'Host' : 'Guest'}</button>
         <button style={chip(away)} onClick={() => setAway(!away)}>Away</button>
         <button style={chip(false)} onClick={() => { setView('farm'); setOpen(false) }}>Farm sheet</button>
+        <button style={chip(false)} onClick={() => { setView('create'); setOpen(false) }}>Create screen</button>
         <button style={chip(false)} onClick={() => { setView('scene'); setOpen(false) }}>Valley scene</button>
         <button style={chip(false)} onClick={() => { window.location.hash = '#/labs' }}>Labs</button>
       </>)}

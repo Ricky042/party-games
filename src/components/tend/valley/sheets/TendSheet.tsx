@@ -7,12 +7,14 @@
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { an, transient } from '../motion'
 import { SAFE_BOTTOM, SAFE_TOP, TEND_FONT } from '../../theme'
-import { VR } from '../palette'
+import { VR, VR_FONT } from '../palette'
 
 export const SHEET_SOFT = '#5C5670'
 
-export function TendSheet({ title, extra, onClose, back, peekBottom, children }: {
+export function TendSheet({ title, extra, onClose, back, peekBottom, plain, children }: {
   title: ReactNode
+  /** a short confirmation: no Look around or Close (the veil still closes it) */
+  plain?: boolean
   extra?: ReactNode
   onClose: () => void
   /** what the back pill names while looking around ("Tasks") */
@@ -72,10 +74,10 @@ export function TendSheet({ title, extra, onClose, back, peekBottom, children }:
       }}>
         <span aria-hidden style={{ position: 'absolute', left: '50%', top: 7, width: 44, height: 5, marginLeft: -22, borderRadius: 3, background: '#B9A88A' }} />
         <div style={{ flex: 'none', display: 'flex', alignItems: 'center', gap: 6, padding: '0 10px 0 12px' }}>
-          <h2 style={{ flex: 1, minWidth: 0, margin: 0, fontWeight: 800, fontSize: 24, lineHeight: 1.1, letterSpacing: '-.01em', display: 'flex', alignItems: 'center', gap: 6 }}>{title}</h2>
+          <h2 style={{ flex: 1, minWidth: 0, margin: 0, fontFamily: VR_FONT.display, fontWeight: 800, fontSize: 24, lineHeight: 1.1, letterSpacing: '-.01em', display: 'flex', alignItems: 'center', gap: 6 }}>{title}</h2>
           {extra}
-          <button type="button" onClick={() => look(true)} style={btn(false)}>Look around</button>
-          <button type="button" onClick={close} style={btn(true)}>Close</button>
+          {!plain && <button type="button" onClick={() => look(true)} style={btn(false)}>Look around</button>}
+          {!plain && <button type="button" onClick={close} style={btn(true)}>Close</button>}
         </div>
         <div style={{ flex: '0 1 auto', minHeight: 0, overflowY: 'auto', WebkitOverflowScrolling: 'touch', padding: '10px 12px', paddingBottom: `calc(14px + ${SAFE_BOTTOM})` }}>
           {children}

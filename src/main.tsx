@@ -59,6 +59,8 @@ const DcTutorial = lazy(() => import('./screens/DcTutorial'))
 const AppLab = lazy(() => import('./screens/AppLab'))
 // The changes lab at /#/changes: pick a commit and try what it changed.
 const ChangesLab = lazy(() => import('./screens/ChangesLab'))
+// The Home banners lab at /#/home-lab: Home's stack re-skinned in the All games art.
+const HomeBannersLab = lazy(() => import('./screens/HomeBannersLab'))
 
 /** Holds the app back until the silent sign-in settles (a stored account comes back at once; a first launch takes a moment). Never longer than 6 s. */
 function AuthGate({ children }: { children: ReactNode }) {
@@ -95,6 +97,7 @@ function Root() {
   if (hash.startsWith('#/labs')) return <Suspense fallback={null}><MotionLabs /></Suspense>
   if (hash.startsWith('#/app-lab')) return <Suspense fallback={null}><AppLab /></Suspense>
   if (hash.startsWith('#/changes')) return <Suspense fallback={null}><ChangesLab /></Suspense>
+  if (hash.startsWith('#/home-lab')) return <Suspense fallback={null}><HomeBannersLab /></Suspense>
   if (hash.startsWith('#/tutorials/lotr')) return <Suspense fallback={null}><LotrTutorial /></Suspense>
   if (hash.startsWith('#/tutorials/dc')) return <Suspense fallback={null}><DcTutorial /></Suspense>
   if (hash.startsWith('#/tutorials')) return <Suspense fallback={null}><Tutorials /></Suspense>

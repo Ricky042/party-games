@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { gameTiles, roundStep, seasonToShow, seatColor, standings, winnerLine } from './tendPhases'
+import { gameTiles, roundStep, seasonSeenKey, seasonToShow, seatColor, standings, winnerLine } from './tendPhases'
 import { newSheet } from './tendSheet'
 
 describe('tend round phases', () => {
@@ -33,5 +33,14 @@ describe('tend round phases', () => {
     expect(t).toHaveLength(6)
     expect(t[0]).toEqual({ value: '0 of 96', label: 'cargo boxes filled' })
     expect(t[3].value).toBe('0 of 10')
+  })
+})
+
+describe('seasonSeenKey', () => {
+  it('differs per game, round and season', () => {
+    const k = seasonSeenKey('K7QM2D:1:a.b.c', 6, 1)
+    expect(k).toContain('K7QM2D')
+    expect(seasonSeenKey('K7QM2D:2:a.b.c', 6, 1)).not.toBe(k)
+    expect(seasonSeenKey('K7QM2D:1:a.b.c', 10, 2)).not.toBe(k)
   })
 })

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { Suspense, useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import type { useGame } from '../hooks/useGame'
 import { storeName, sanitizeName, getStoredName } from '../utils/roomCode'
@@ -22,6 +22,7 @@ import {
   TabletopScene, PlaceCard, HangingLamp, PrintedCardBack, Sheet,
 } from '../design/components'
 import { MoreGamesTiles } from '../design/moreArt/MoreGamesTiles'
+import { TendCreate } from '../lazyScreens'
 import { StatsView } from '../components/botc/Stats'
 import { ProfileSheet } from '../components/profile/ProfileSheet'
 import { useOpenRooms } from '../hooks/openRoomsStore'
@@ -354,6 +355,18 @@ export function HomeScreen({ game, onWatch }: { game: GameHook; onWatch: (code: 
   if (pokerOpen) return <PokerScreen onBack={() => setPokerOpen(false)} /> // hidden for now
 
   // ── Create room (takes the chosen game's lamp) ────────────────────────────────
+  // Tend has its own world (decision 380): the valley's create-or-join screen. Its Join checks the code like Home's
+  // code boxes, then opens the shared Join room with the code and name filled (seat picker, watch, errors unchanged).
+  if (view === 'create' && picked.id === 'tend') {
+    return (
+      <Suspense fallback={null}><TendCreate
+        name={name} setName={(v: string) => { setName(v); if (nameErr) setNameErr(null) }}
+        nameErr={nameErr ?? serverNameErr ?? serverCodeErr} codeErr={homeCodeErr}
+        busy={busy} checking={checkingCode} onBack={() => go('home')} onCreate={handleCreate}
+        onJoin={(code: string) => { void checkHomeCode(code) }}
+      /></Suspense>
+    )
+  }
   if (view === 'create') {
     return (
       <GameThemeProvider flavor={picked} skyPhase={picked.id === 'botc' ? 'lobby' : undefined}>

@@ -90,10 +90,10 @@ function DieRow({ name, note, kind, value, fixed, spin, disabled, labelW, onSet 
 }) {
   const soft = 'rgba(247,241,227,.86)'
   return (
-    <div style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
+    <div style={{ display: 'flex', alignItems: 'center', gap: labelW < 84 ? 4 : 5 }}>
       <div style={{ width: labelW, flex: 'none', lineHeight: 1.15 }}>
-        <div style={{ fontWeight: 800, fontSize: 13, color: VR.cream }}>{name}</div>
-        <div style={{ fontWeight: 600, fontSize: 12, color: soft }}>{note}</div>
+        <div style={{ fontWeight: 800, fontSize: 13, color: VR.cream }}>{labelW < 60 ? name.replace(' die', '') : name}</div>
+        <div style={{ fontWeight: 600, fontSize: 12, color: soft }}>{labelW < 60 ? note.replace('picks the ', '').replace('wild: any ', 'any ') : note}</div>
       </div>
       {DIE_FACES.map((d, i) => {
         const on = spin !== null ? spin === i : value === d
@@ -102,7 +102,7 @@ function DieRow({ name, note, kind, value, fixed, spin, disabled, labelW, onSet 
           <button key={d} type="button" aria-label={`${name} ${d === 'T' ? 'T, wild' : d}`} aria-pressed={value === d} disabled={disabled || fixed} onClick={() => onSet(d)}
             className={spin === i ? 'tv-wob' : undefined}
             style={{
-              appearance: 'none', flex: '1 1 0', minWidth: 0, height: 44, borderRadius: 10, padding: 0, cursor: disabled || fixed ? 'default' : 'pointer',
+              appearance: 'none', flex: '1 1 0', minWidth: 44, height: 44, borderRadius: 10, padding: 0, cursor: disabled || fixed ? 'default' : 'pointer',
               fontFamily: UI, fontWeight: 800, fontSize: 18, display: 'grid', placeItems: 'center',
               background: kind === 'black' ? VR.ink : VR.cream, color: kind === 'black' ? VR.cream : VR.ink,
               border: `1.5px solid ${kind === 'black' ? 'rgba(247,241,227,.28)' : VR.ink}`,
@@ -212,7 +212,8 @@ function measure(w: number, h: number, chrome: number) {
   const gap = 2
   const fromW = Math.floor((w - 26 - 6 - 8 - sideW - (GRID - 1) * gap) / GRID)
   const fromH = Math.floor((h - chrome - 26 - 4 - (GRID - 1) * gap) / GRID)
-  return { sideW, gap, cell: Math.max(36, Math.min(56, fromW, fromH)), labelW: w >= 370 ? 84 : 66 }
+  // the dice faces stay 44 wide: on a narrow board the label column gives way
+  return { sideW, gap, cell: Math.max(36, Math.min(56, fromW, fromH)), labelW: w >= 370 ? 84 : Math.max(40, Math.min(66, w - 6 * 44 - 6 * 4)) }
 }
 
 // ================================================================= the Pond stop
@@ -236,13 +237,14 @@ export function PondBoard({ play, sheet, work, disabled, onOpenTasks }: {
   const left = running && !disabled ? work!.left : 0
   const place = fished ? fished.loc : loc
   const live = running && !disabled
-  const faces = fished ? castFaces(fished, black, white) : { black, white }
+  // with no Fish task running nothing is named (no stale gold squares once a task is done)
+  const faces = fished ? castFaces(fished, black, white) : running ? { black, white } : { black: null, white: null }
 
   // a new Fish task: fresh dice
   const fishKey = running ? `${work!.from}:${fished ? 'cast' : 'open'}` : 'none'
   const lastKey = useRef(fishKey)
   useEffect(() => {
-    if (lastKey.current !== fishKey && fishKey.endsWith('open')) { setBlack(null); setWhite(null) }
+    if (lastKey.current !== fishKey && (fishKey.endsWith('open') || fishKey === 'none')) { setBlack(null); setWhite(null) }
     lastKey.current = fishKey
   }, [fishKey])
 
