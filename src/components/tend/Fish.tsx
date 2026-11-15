@@ -3,13 +3,12 @@
 // action, never the same square twice. Geode: the dice name one square of the Geode card, no action. Presentational:
 // FarmSheet runs the moves (tendFishing.ts) and saves. Dice are local: the roll is fixed once the target is set.
 import { useState } from 'react'
-import { catchArea, centresFor, FISH_BY_ID, GRID, parseFish, rollDie, type Die, type FishLocation } from '../../utils/tend/tendFishing'
+import { catchArea, centresFor, FISH_BY_ID, GRID, parseFish, rollDie, DIE_FACES, type Die, type FishLocation } from '../../utils/tend/tendFishing'
 import type { TendWork } from '../../types/tend'
 import { GoodChip } from './Goods'
 import { TEND, TEND_FONT } from './theme'
 
 const PLACE: Record<string, string> = { pond: 'Pond', river: 'River', lake: 'Lake', grotto: 'Grotto' }
-const DICE: Die[] = [1, 2, 3, 4, 5]
 
 const btn = (on = false, disabled = false) => ({
   appearance: 'none', minHeight: 44, minWidth: 44, padding: '0 12px', borderRadius: 10, cursor: disabled ? 'default' : 'pointer', opacity: disabled ? 0.5 : 1,
@@ -51,7 +50,7 @@ export function Fish({ mode, work, rod, places, geodes, note, disabled, onTarget
   const dieRow = (name: string, v: Die | null, set: (d: Die) => void) => (
     <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
       <span style={{ width: 44, fontSize: 12, fontWeight: 800, color: TEND.paperTextSoft }}>{name}</span>
-      {DICE.map((d) => <button key={d} type="button" aria-label={`${name} die ${d === 1 ? '1, wild' : d}`} aria-pressed={v === d} disabled={!!fished || disabled} onClick={() => set(d)} style={{ ...btn(v === d, !!fished), flex: 1, minWidth: 0 }}>{d === 1 ? '1★' : d}</button>)}
+      {DIE_FACES.map((d) => <button key={d} type="button" aria-label={`${name} die ${d === 'T' ? 'T, wild' : d}`} aria-pressed={v === d} disabled={!!fished || disabled} onClick={() => set(d)} style={{ ...btn(v === d, !!fished), flex: 1, minWidth: 0 }}>{d}</button>)}
     </div>
   )
 
@@ -75,7 +74,7 @@ export function Fish({ mode, work, rod, places, geodes, note, disabled, onTarget
           <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
             <button type="button" disabled={disabled} onClick={roll} style={btn()}>Roll for me</button>
             <span style={{ flex: 1, fontSize: 12, fontWeight: 600, color: TEND.paperTextSoft, lineHeight: 1.3 }}>
-              Black picks the row, white the column; ★ is the wild 1 and may pick any. Once per {mode === 'geode' ? 'geode' : 'fish task'}.
+              Black picks the row, white the column; T is wild and may pick any. Once per {mode === 'geode' ? 'geode' : 'fish task'}.
             </span>
           </div>
         </>

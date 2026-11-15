@@ -6,10 +6,10 @@ import type { TendPlay } from './tendTask'
 const fishing = (left = 3, tray: string[] = []): TendPlay => ({ sheet: newSheet(), tray, work: { task: 'fish', from: 'c0', left, energy: 0 }, cards: '0000', free: [] })
 
 describe('tend fishing', () => {
-  it('a number names one row or column, a 1 names any', () => {
+  it('a number names one row or column, a T names any', () => {
     expect(centresFor(3, 4)).toEqual([[2, 3]])
-    expect(centresFor(1, 4)).toHaveLength(5)
-    expect(centresFor(1, 1)).toHaveLength(25)
+    expect(centresFor('T', 4)).toHaveLength(5)
+    expect(centresFor('T', 'T')).toHaveLength(25)
   })
   it('the rod widens the area and the grid clips it', () => {
     expect(catchArea('base', 2, 2)).toHaveLength(1)

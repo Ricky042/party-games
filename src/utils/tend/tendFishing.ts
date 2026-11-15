@@ -1,10 +1,10 @@
 // Tend: fishing and geodes. Pure: a `TendPlay` in, the next one out (or null when the move isn't allowed).
 // Rules (rulebook p.18): choose an unlocked location and roll the black and white dice once per fish task. The black die
-// picks the row, the white die the column of the location's 5x5 table; a 1 (the Tend logo) is wild and picks any row or
+// picks the row, the white die the column of the location's 5x5 table; a T (the Tend logo face) is wild and picks any row or
 // column. A rod widens the catch area around that square (plus, then 3x3; only one rod applies). Each fishing action
 // catches the good on one square of the area, never the same square twice in a task. Lures and energy bars add actions.
 // A geode (from a scratch-off square or a track) is resolved with the same dice on the Geode card, costing no action.
-// Unconfirmed: which of the six die faces are wild (here: 1 shows twice) and that a square with nothing printed can't be caught.
+// The die's faces are 1-2-3-4-5-T (the user). The rulebook says "1 is wild" but the user reads the T as the wild face. Unconfirmed: that a square with nothing printed can't be caught.
 import { FISH_CARDS } from '../../data/tend/fishing'
 import { ROD_AREAS } from '../../data/tend/sheets'
 import type { TendFishCard } from '../../types/tendData'
@@ -15,14 +15,15 @@ export const FISH_BY_ID: Record<string, TendFishCard> = Object.fromEntries(FISH_
 export type FishLocation = 'pond' | 'river' | 'lake' | 'grotto'
 export const GRID = 5
 
-/** A die face: 1 is the logo (wild), 2-5 are numbers. */
-export type Die = 1 | 2 | 3 | 4 | 5
-export const rollDie = (rand: () => number): Die => ([1, 2, 3, 4, 5, 1] as Die[])[Math.floor(rand() * 6)]
+/** A die face: 1-5, or T (the Tend logo, wild: it names any row or column). */
+export type Die = 1 | 2 | 3 | 4 | 5 | 'T'
+export const DIE_FACES: Die[] = [1, 2, 3, 4, 5, 'T']
+export const rollDie = (rand: () => number): Die => DIE_FACES[Math.floor(rand() * 6)]
 
 /** The squares a roll can name: a number picks its row/column, a 1 picks any. Squares are [row, col], 0-based. */
 export function centresFor(black: Die, white: Die): Array<[number, number]> {
-  const rows = black === 1 ? [0, 1, 2, 3, 4] : [black - 1]
-  const cols = white === 1 ? [0, 1, 2, 3, 4] : [white - 1]
+  const rows = black === 'T' ? [0, 1, 2, 3, 4] : [black - 1]
+  const cols = white === 'T' ? [0, 1, 2, 3, 4] : [white - 1]
   return rows.flatMap((r) => cols.map((c) => [r, c] as [number, number]))
 }
 
