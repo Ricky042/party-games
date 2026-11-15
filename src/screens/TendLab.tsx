@@ -1,10 +1,15 @@
-// The Tend lab at /#/tend-lab: the lobby on pretend data, as the host or a guest, with 1 to 6 seated, the Advanced tasks
-// switch, and a pretend (not saved) Start. Nothing here touches the database. Use the phone-size preview at /#/devices
-// for 375, 390 and 430 wide.
+// The Tend lab at /#/tend-lab: the lobby and the farm sheet on pretend data. The lobby: seat count 1-6, host or guest,
+// away, the Advanced tasks switch and a pretend Start. The farm sheet: a mid-game sheet built with the real engine
+// (or a fresh one), every tool live, and a pretend round end. Nothing here touches the database. Use the phone-size
+// preview at /#/devices for 375, 390 and 430 wide. `/#/tend-lab?farm` opens the farm sheet first.
 import { useState } from 'react'
 import { TendLobby } from '../components/tend/Lobby'
+import { TendPlay } from '../components/tend/Play'
 import { TEND, TEND_FONT } from '../components/tend/theme'
 import { TEND_MAX_PLAYERS } from '../utils/tend/tendLogic'
+import { buildLabSheet } from '../utils/tend/tendLabSheet'
+import { newSheet } from '../utils/tend/tendSheet'
+import type { TendSheet } from '../types/tend'
 
 const NAMES = ['Mara', 'Jonas', 'Priya', 'Tomasz', 'Beatrix', 'Ollie']
 
@@ -15,11 +20,37 @@ export default function TendLab() {
   const [away, setAway] = useState(false)
   const [open, setOpen] = useState(false)
   const [note, setNote] = useState<string | null>(null)
+  const [view, setView] = useState<'lobby' | 'farm'>(() => (window.location.hash.includes('farm') ? 'farm' : 'lobby'))
+  const [sheet, setSheet] = useState<TendSheet>(() => buildLabSheet())
+  const [done, setDone] = useState(false)
+  const [round, setRound] = useState(4)
   const seats = NAMES.slice(0, count).map((name, i) => ({ id: `p${i}`, name, isHost: i === 0, away: away && i === 1 }))
   const chip = (on: boolean) => ({
     appearance: 'none', minHeight: 44, padding: '0 12px', borderRadius: 10, cursor: 'pointer', fontFamily: TEND_FONT.ui, fontWeight: 700, fontSize: 13,
     background: on ? TEND.mint : TEND.fieldRaised, color: on ? TEND.field : TEND.paperText, border: `1.5px solid ${on ? TEND.mint : TEND.fieldEdge}`,
   } as const)
+  const strip = (top: number, children: React.ReactNode) => (
+    <div style={{ position: 'fixed', left: 8, right: 8, top: `calc(var(--pg-safe-top, 0px) + ${top}px)`, zIndex: 5, display: 'flex', gap: 6, flexWrap: 'wrap', justifyContent: 'center', background: 'rgba(14,36,27,.96)', borderRadius: 12, padding: 6 }}>
+      {children}
+    </div>
+  )
+
+  if (view === 'farm') {
+    return (
+      <>
+        <TendPlay round={round} season={round <= 5 ? 1 : round <= 9 ? 2 : 3} sheet={sheet} onSheet={setSheet} done={done} amHost allDone={done} doneCount={done ? 1 : 0} seatCount={1}
+          onFinish={() => setDone(true)} onNext={() => { setRound(Math.min(12, round + 1)); setDone(false) }} onExit={() => setOpen(!open)} exitLabel="Lab" />
+        {open && strip(62, <>
+          <button style={chip(false)} onClick={() => { setSheet(buildLabSheet()); setDone(false); setOpen(false) }}>Mid-game</button>
+          <button style={chip(false)} onClick={() => { setSheet(newSheet()); setDone(false); setOpen(false) }}>Fresh</button>
+          <button style={chip(done)} onClick={() => setDone(!done)}>Round done</button>
+          <button style={chip(false)} onClick={() => { setView('lobby'); setOpen(false) }}>Lobby</button>
+          <button style={chip(false)} onClick={() => { window.location.hash = '#/labs' }}>Labs</button>
+        </>)}
+      </>
+    )
+  }
+
   return (
     <>
       <TendLobby roomCode="K7QM2D" seats={seats} maxSeats={TEND_MAX_PLAYERS} minSeats={1} meId={host ? 'p0' : `p${Math.min(1, count - 1)}`} amHost={host && count > 0}
@@ -27,14 +58,13 @@ export default function TendLab() {
         onAdvanced={setAdvanced} onStart={() => setNote('Start deals the table in the real room.')} />
       {/* the lab's own controls: a small button that opens the strip, so the code and Start stay visible */}
       <button style={{ ...chip(open), position: 'fixed', right: 8, top: 'calc(var(--pg-safe-top, 0px) + 60px)', zIndex: 6, minWidth: 44 }} onClick={() => setOpen(!open)}>Lab</button>
-      {open && (
-        <div style={{ position: 'fixed', left: 8, right: 8, top: 'calc(var(--pg-safe-top, 0px) + 108px)', zIndex: 5, display: 'flex', gap: 6, flexWrap: 'wrap', justifyContent: 'center', background: 'rgba(14,36,27,.96)', borderRadius: 12, padding: 6 }}>
-          {[1, 2, 3, 4, 5, 6].map(n => <button key={n} style={{ ...chip(count === n), minWidth: 44 }} onClick={() => setCount(n)}>{n}</button>)}
-          <button style={chip(host)} onClick={() => setHost(!host)}>{host ? 'Host' : 'Guest'}</button>
-          <button style={chip(away)} onClick={() => setAway(!away)}>Away</button>
-          <button style={chip(false)} onClick={() => { window.location.hash = '#/labs' }}>Labs</button>
-        </div>
-      )}
+      {open && strip(108, <>
+        {[1, 2, 3, 4, 5, 6].map(n => <button key={n} style={{ ...chip(count === n), minWidth: 44 }} onClick={() => setCount(n)}>{n}</button>)}
+        <button style={chip(host)} onClick={() => setHost(!host)}>{host ? 'Host' : 'Guest'}</button>
+        <button style={chip(away)} onClick={() => setAway(!away)}>Away</button>
+        <button style={chip(false)} onClick={() => { setView('farm'); setOpen(false) }}>Farm sheet</button>
+        <button style={chip(false)} onClick={() => { window.location.hash = '#/labs' }}>Labs</button>
+      </>)}
     </>
   )
 }

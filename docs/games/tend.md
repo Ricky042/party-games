@@ -1,6 +1,6 @@
 # Tend (IV Studio, flip-and-write)
 
-On the More games shelf (`moreOnly`, hue 170). A room game (1-6 players, solo test mode works) with a lobby and a lab; the play screens are not built yet. Source photos and the rulebook are in `A:\claude-work\tend\` (not in the repo). The user owns the real game.
+On the More games shelf (`moreOnly`, hue 170). A room game (1-6 players, solo test mode works) with a lobby, a lab and the farm sheet play screen; the cargo sheet, task choosing and bots are not built yet. Source photos and the rulebook are in `A:\claude-work\tend\` (not in the repo). The user owns the real game.
 
 ## What is built
 
@@ -59,9 +59,22 @@ On the More games shelf (`moreOnly`, hue 170). A room game (1-6 players, solo te
 - `src/design/games.ts`: `tend`, `moreOnly`, hue 170, emblem `tend` (a sprout in a furrow), card back `furrow` (crossed-out boxes tile). The lamp uses the Lord of the Rings formulas at hue 170. Hue 170 is within 20 degrees of Spyfall (150) and Prey/Neuromod (190) and no free hue is 25 degrees from all, so `src/design/utils.test.ts` allows the pairs spyfall/tend and prey/tend.
 - Own theme, "the farm ledger" (`src/components/tend/theme.ts`): a dark field-green table with a graph grid, cream ledger paper, Bodoni Moda for display, Recursive (casual hand) for names and the code.
 - `src/components/tend/Lobby.tsx` (`TendLobby`, `TendFrame`, presentational): the code in six ruled boxes, six "plots" as seats (2x3), an Advanced tasks switch (`settings.advanced`: the harder task cards join the deck), a 3-step strip at height 740 and over, a mint Start the season button. `src/screens/TendLobbyScreen.tsx` wires it to `game.tendMove` (`startTend`, `setTendAdvanced`).
-- `src/screens/TendGameScreen.tsx` is a placeholder ("Round N of 12" and a leave/close button). `App.tsx` and `SoloSwitcher` route `tendGameState`: lobby to the lobby screen, playing and ended to the game screen. Lazy chunks are in `lazyScreens.ts`.
+- `src/screens/TendGameScreen.tsx` shows the farm sheet (see "The farm sheet screen"); it saves through `game.tendMove(setSheet)`, `finishRound` and `advanceRound`. `App.tsx` and `SoloSwitcher` route `tendGameState`: lobby to the lobby screen, playing and ended to the game screen. Lazy chunks are in `lazyScreens.ts`.
 - Lab: `src/screens/TendLab.tsx` at `/#/tend-lab` (listed in `/#/labs`), pretend data: seat count 1-6, host or guest, away.
+
+## The farm sheet screen
+
+`src/components/tend/FarmSheet.tsx` (with `Play.tsx` and `Goods.tsx`), on `TendGameScreen`.
+
+- **Header** (`Play.tsx`): round, season, Finish round, and the host's Next round once everyone is done.
+- **Field tab:** an SVG farm grid. Tools: Till, Trellis, Crop S/M/L, Berries, Water, Animal S/M/L, Move, Grow (a 6x2 grid). `tendFarmView.ts` (tested) gives the die under a square, the legal spots for a tool and the spot covering a tapped square. The grid is width-limited: about 36px cells at 430.
+- **Ledger tab:** the chop, mine and neighbor tracks, every farm cost area, and energy "Use +1".
+- **In hand tray:** goods the sheet itself yields (harvests, track boxes, finished-line rewards). Tap one for Till/Fence, Sell or Drop. Local state, not saved.
+- **Undo** keeps the last 40 sheets.
+- **Pencil model:** tapping a cost box crosses it even without the good in hand, because goods from fishing and other tasks are not modelled yet. Tasks and actions per task are not enforced.
+- **Goods** (`Goods.tsx`) are family-colour chips with initials, since the printed icons are not in the app.
+- **Lab:** `/#/tend-lab?farm` opens the farm sheet (`tendLabSheet.ts` builds a mid-game sheet with engine moves; views Mid-game, Fresh, Round done).
 
 ## Next
 
-Deploy the database rules (`firebase deploy --only database`), neighbor gifting and choosing which neighbor card to keep, the farm and cargo play screens, bots.
+Deploy the database rules (`firebase deploy --only database`), neighbor gifting and choosing which neighbor card to keep, the cargo sheet screen and cargo placing, task choosing, goods from fishing and tasks, enforcing actions per task, bots.

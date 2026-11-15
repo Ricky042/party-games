@@ -37,7 +37,18 @@ export interface CommitChanges {
 
 export const COMMIT_CHANGES: CommitChanges[] = [
   {
-    decision: 367, date: '2026-11-15',
+    decision: 368, date: '2026-11-15',
+    subject: 'Tend: the farm sheet play screen',
+    changes: [{
+      title: 'Play the farm sheet',
+      was: 'After Start the season, Tend showed only the round number.',
+      what: 'The farm sheet: a Field tab to till, fence, plant, water, grow and place animals, and a Ledger tab with the tracks, cost areas and energy. Gained goods wait in an In hand tray. Undo keeps 40 steps, and Finish round and the host’s Next round are in the header.',
+      tries: [],
+      links: [{ label: 'The farm sheet', href: '#/tend-lab?farm', look: 'Try Mid-game, Fresh and Round done. Tap a tool, then the field; switch to Ledger and cross a cost box; open a good in the tray. Check 375 × 667, 390 × 844 and 430 × 932.' }],
+    }],
+  },
+  {
+    decision: 367, hash: '0a81549', date: '2026-11-15',
     subject: 'Tend: on the More games shelf, with its own theme, a lobby and a lab',
     changes: [{
       title: 'Tend has a Home entry and a lobby',

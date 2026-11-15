@@ -1,0 +1,27 @@
+// Tend lab: a farm sheet part-way through a game, built with the real engine moves so the lab shows what play makes.
+import { spendOn } from './tendAreas'
+import { groundskeeping, grow, placeAnimal, placeTrellis, plant, till } from './tendFarm'
+import { newSheet } from './tendSheet'
+import type { TendSheet } from '../../types/tend'
+
+export function buildLabSheet(): TendSheet {
+  let s = newSheet()
+  const cross = (area: string, good: string, n: number, line = 0) => { for (let i = 0; i < n; i++) s = spendOn(s, area, line, good)?.sheet ?? s }
+  cross('trellis', 'wood', 2); cross('trellis', 'coin', 1)
+  cross('animals-s', 'coin', 2)
+  cross('animals-m', 'coin', 3)
+  cross('energy-1', 'coin', 3)
+  cross('rod-1', 'wood', 1)
+  s = { ...s, chop: 4, mine: 3, left: '11000000', right: '10000000' }
+  s = till(s, [[6, 5], [6, 6], [6, 7], [7, 5], [7, 6], [7, 7]]) ?? s
+  s = till(s, [[8, 4], [8, 5], [8, 6], [9, 4], [9, 5], [9, 6]]) ?? s
+  s = groundskeeping(s, 'orange-rock', 'fence', [[5, 2], [5, 3], [6, 1], [7, 1]]) ?? s
+  s = groundskeeping(s, 'orange-rock', 'fence', [[6, 4], [7, 4], [8, 2], [8, 3]]) ?? s
+  s = placeTrellis(s, 6, 5) ?? s
+  s = plant(s, 'crop-t', 6, 5) ?? s
+  s = plant(s, 'crop-s', 10, 4) ?? s
+  s = plant(s, 'crop-m', 8, 4) ?? s
+  s = placeAnimal(s, 'animal-s', 6, 2) ?? s
+  s = grow(s).sheet
+  return s
+}

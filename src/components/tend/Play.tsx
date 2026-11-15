@@ -1,0 +1,51 @@
+// Tend's play frame: the round and season on a ledger strip, the farm sheet, and the round's end (Finish, then the
+// host's Next round). Presentational, so the real screen and the lab (/#/tend-lab) both feed it.
+import type { ReactNode } from 'react'
+import { TendFrame } from './Lobby'
+import { FarmSheet } from './FarmSheet'
+import { TEND, TEND_FONT } from './theme'
+import type { TendSheet } from '../../types/tend'
+
+export interface TendPlayProps {
+  round: number
+  season: 1 | 2 | 3
+  sheet: TendSheet
+  onSheet: (next: TendSheet) => void
+  /** This player has finished the round. */
+  done: boolean
+  amHost: boolean
+  /** Everyone has finished, so the host may turn the round. */
+  allDone: boolean
+  doneCount: number
+  seatCount: number
+  onFinish: () => void
+  onNext: () => void
+  onExit: () => void
+  exitLabel: string
+  /** The lab's own control, placed in the header. */
+  extra?: ReactNode
+}
+
+export function TendPlay(p: TendPlayProps) {
+  const last = p.round >= 12
+  return (
+    <TendFrame>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '8px 12px 8px', flex: 'none' }}>
+        <div style={{ flex: 1, minWidth: 0 }}>
+          <div style={{ fontFamily: TEND_FONT.display, fontWeight: 700, fontSize: 22, lineHeight: 1.05 }}>Round {p.round} <span style={{ color: TEND.paperTextSoft, fontSize: 15 }}>of 12</span></div>
+          <div style={{ fontSize: 11, fontWeight: 800, letterSpacing: '.12em', textTransform: 'uppercase', color: TEND.mint }}>Season {p.season} · Farm sheet</div>
+        </div>
+        {p.extra}
+        <button type="button" onClick={p.onExit} style={{ appearance: 'none', minHeight: 44, padding: '0 12px', borderRadius: 10, cursor: 'pointer', background: 'transparent', color: TEND.paperTextSoft, border: `1.5px solid ${TEND.fieldEdge}`, fontFamily: TEND_FONT.ui, fontWeight: 700, fontSize: 13 }}>{p.exitLabel}</button>
+        {!p.done ? (
+          <button type="button" onClick={p.onFinish} style={{ appearance: 'none', minHeight: 44, padding: '0 16px', borderRadius: 10, cursor: 'pointer', background: TEND.mint, color: TEND.field, border: 0, fontFamily: TEND_FONT.ui, fontWeight: 800, fontSize: 14 }}>Finish round</button>
+        ) : p.amHost && p.allDone ? (
+          <button type="button" onClick={p.onNext} style={{ appearance: 'none', minHeight: 44, padding: '0 16px', borderRadius: 10, cursor: 'pointer', background: TEND.you, color: TEND.ink, border: 0, fontFamily: TEND_FONT.ui, fontWeight: 800, fontSize: 14 }}>{last ? 'Score the game' : 'Next round'}</button>
+        ) : (
+          <span style={{ fontSize: 12, fontWeight: 700, color: TEND.paperTextSoft, maxWidth: 96, textAlign: 'right', lineHeight: 1.2 }}>Done. {p.doneCount}/{p.seatCount} finished</span>
+        )}
+      </div>
+      <FarmSheet sheet={p.sheet} onSheet={p.onSheet} disabled={p.done} />
+    </TendFrame>
+  )
+}
