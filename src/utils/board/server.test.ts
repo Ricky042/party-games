@@ -70,6 +70,7 @@ describe('POST /api/board', () => {
   let writes: Record<string, unknown>[]
   const get = (path: string) => path.split('/').reduce<unknown>((o, k) => (o && typeof o === 'object' ? (o as Record<string, unknown>)[k] : undefined), db) ?? null
 
+  const saved = { url: process.env.VITE_FIREBASE_DATABASE_URL as string, key: process.env.VITE_FIREBASE_API_KEY as string }
   beforeEach(() => {
     const { privateKey } = generateKeyPairSync('rsa', { modulusLength: 2048, privateKeyEncoding: { type: 'pkcs8', format: 'pem' }, publicKeyEncoding: { type: 'spki', format: 'pem' } })
     process.env.FIREBASE_SERVICE_ACCOUNT = JSON.stringify({ client_email: 'svc@x.iam', private_key: privateKey })
@@ -102,7 +103,11 @@ describe('POST /api/board', () => {
       return ok(get(u.replace('https://db.test/', '').replace(/\.json$/, '')))
     }))
   })
-  afterEach(() => { vi.unstubAllGlobals(); delete process.env.FIREBASE_SERVICE_ACCOUNT })
+  afterEach(() => {
+    vi.unstubAllGlobals(); delete process.env.FIREBASE_SERVICE_ACCOUNT
+    // process.env is shared by every suite on the runner: put back what the placeholder project set, or src/firebase.ts breaks elsewhere
+    process.env.VITE_FIREBASE_DATABASE_URL = saved.url; process.env.VITE_FIREBASE_API_KEY = saved.key
+  })
 
   const call = async (body: object, method = 'POST') => {
     const out: { status: number; body: Record<string, unknown> } = { status: 0, body: {} }
