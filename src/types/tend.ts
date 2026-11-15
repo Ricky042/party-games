@@ -1,0 +1,34 @@
+// Tend: one player's marked-up sheets (farm and cargo). Lives at games/{room}/players/{id}/sheet; only that player's
+// phone writes it. Everything is strings, numbers and maps so Firebase keeps it intact (it drops empty arrays and
+// objects: normalizeSheet() in utils/tend/tendSheet.ts rebuilds them).
+
+export interface TendDie {
+  k: string // TendDieKind
+  v: number // index into the die's faces
+}
+
+export interface TendSheet {
+  /** Cost areas: area id -> one '0'/'1' per slot, the lines laid end to end. A '1' is crossed out. */
+  marks: Record<string, string>
+  /** Farm area, FARM_ROWS strings of FARM_COLS: '.' empty, '~' tilled soil, '=' fence. Off-board squares stay '.'. */
+  farm: string[]
+  /** Crop and animal dice by the top-left square they cover, 'row_col'. */
+  dice: Record<string, TendDie>
+  /** Trellises by the top-left square of the 2x2 they sit on, 'row_col'. */
+  trellis: Record<string, 1>
+  chop: number // chop track levels reached (0-10)
+  mine: number
+  /** Neighbor reward tracks, 8 chars of '0'/'1' each. */
+  left: string
+  right: string
+  /** Energy bar uses spent, one digit (0-2) per bar. */
+  energy: string
+  /** Cargo manifest, MANIFEST_ROWS strings of MANIFEST_COLS: '.' empty, else a family letter (see FAMILY_CODE). */
+  manifest: string[]
+  /** One '0'/'1' per manifest row: the free row task has been claimed. */
+  rowsPaid: string
+  /** Fishing locations unlocked from the scratch-off card ('lake', 'grotto'); the river comes from the bridge. */
+  locations: Record<string, 1>
+  /** Single-use medals doubled by the Seasoned Explorer: id of the badge area, or '' */
+  doubled: string
+}

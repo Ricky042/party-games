@@ -1,0 +1,107 @@
+// Tend: Season 2 and Season 3 task cards. Transcribed from photos of the physical copy.
+// Reward icons are matched to the nearest commissary id; 'check' cards need a look at the printed icon.
+import type { TendCondition, TendGain, TendTask, TendTaskCard } from '../../types/tendData'
+
+type Top = TendTask | { gain: TendGain }
+
+function card(
+  id: string,
+  name: string,
+  deck: 's2' | 's3',
+  advanced: boolean,
+  top: Top[],
+  condition: TendCondition | undefined,
+  bottom: TendGain | undefined,
+  confidence: 'sure' | 'check' = 'sure',
+  topNote?: string,
+): TendTaskCard {
+  return {
+    id,
+    name,
+    deck,
+    advanced,
+    top,
+    ...(condition ? { condition } : {}),
+    ...(bottom ? { bottom } : {}),
+    ...(topNote ? { topNote } : {}),
+    copies: 1,
+    confidence,
+  }
+}
+
+const other = (text: string): TendCondition => ({ kind: 'other', text })
+const MINE_OR_CHOP: TendGain = { other: 'execute the pickaxe (mine) task OR the hatchet (chop) task' }
+
+export const TASK_CARDS_B: TendTaskCard[] = [
+  // Season 2 (16 from IMG_4276, 4 from IMG_4277)
+  card('s2-lure-master', 'Lure Master', 's2', true, ['mine', 'chop', 'fish'], other('EITHER FISHING LURE UNLOCKED'),
+    { items: ['pink-lotus', 'orange-badge'] }, 'check'),
+  card('s2-medal-earner', 'Medal Earner', 's2', true, ['tend', 'fish'], other('1+ FISHING, PLANT OR ANIMAL MEDALS'),
+    { other: 'CROSS OUT 1 GOOD IN ANY OF YOUR PROJECTS.' }),
+  card('s2-energizer', 'Energizer', 's2', true, ['tend', 'fish'], { kind: 'energyBars', atLeast: 2 }, MINE_OR_CHOP),
+  card('s2-re-tooler', 'Re-Tooler', 's2', true, ['mine', 'chop'], other('2+ UPGRADED EQUIPMENT'),
+    { other: 'execute the trowel (tend) task OR gain the fire creature', anyOf: [['orange-nest']] }, 'check'),
+  card('s2-collector', 'Collector', 's2', true, ['tend', 'fish'], { kind: 'cargoBoxes', atLeast: 12 }, { coins: 2 }),
+  card('s2-furnisher', 'Furnisher', 's2', true, ['mine', 'chop'], other('BASIC WOOD OR MINE BADGE UNLOCKED'),
+    { anyOf: [['blue-rock'], ['exo-wood']] }, 'check'),
+  card('s2-generalist-medal-earner', 'Generalist Medal Earner', 's2', true, [{ gain: { task: 'any' } }], other('1+ GENERALIST MEDAL'),
+    { other: 'CROSS OUT 1 GOOD IN YOUR GENERALIST BADGE.' }, 'sure', 'EXECUTE ANY 1 OF THE 4 MAIN TASKS.'),
+  card('s2-excavator', 'Excavator', 's2', false, ['mine'], other('9+ BOXES COVERED WITH MINING GOODS'),
+    { task: 'tend', items: ['exo-wood'] }),
+  card('s2-extrovert', 'Extrovert', 's2', true, ['tend', 'chop', 'fish'], { kind: 'neighborRewards', atLeast: 5 },
+    { anyOf: [['purple-card'], ['red-card']] }),
+  card('s2-pragmatist', 'Pragmatist', 's2', true, ['tend', 'chop', 'fish'], other('2+ COMPLETED COLUMNS IN CARGO MANIFEST'),
+    { coins: 2, items: ['wood', 'orange-rock'] }, 'check'),
+  card('s2-jack-of-all-trades', 'Jack of All Trades', 's2', true, ['tend', 'mine', 'fish'], other('2+ COMPLETED COLUMNS IN CARGO MANIFEST'),
+    { anyOf: [['orange-nest'], ['pineapple'], ['pink-lotus']] }, 'check'),
+  card('s2-woods-clearer', 'Woods Clearer', 's2', false, ['chop'], { kind: 'chopLevels', atLeast: 5 },
+    { items: ['blue-rock', 'orange-rock'] }, 'check'),
+  card('s2-farm-excavator', 'Farm Excavator', 's2', true, ['tend', 'mine', 'chop'], other('20+ TILLED SOIL'),
+    { items: ['blue-rock'] }, 'check'),
+  card('s2-project-dabbler', 'Project Dabbler', 's2', true, ['mine', 'chop'], other('4+ PROJECTS COMPLETED'),
+    { anyOf: [['blue-rock'], ['exo-wood']] }, 'check'),
+  card('s2-lumberjack-fisher', 'Lumberjack Fisher', 's2', false, ['chop', 'fish'], other('LAKE FISHING UNLOCKED'),
+    { items: ['blue-rock', 'orange-rock'] }, 'check'),
+  card('s2-cavern-grower', 'Cavern Grower', 's2', false, ['tend', 'mine'], { kind: 'mineLevels', atLeast: 5 },
+    { anyOf: [['purple-badge'], ['pink-lotus']] }, 'check'),
+  card('s2-secret-mine-fisher', 'Secret Mine Fisher', 's2', false, ['mine', 'fish'], other('GROTTO FISHING UNLOCKED'),
+    { items: ['wood', 'exo-wood'] }),
+  card('s2-farm-forester', 'Farm Forester', 's2', false, ['tend', 'chop'], { kind: 'animals', atLeast: 2 },
+    { items: ['exo-wood'] }),
+  card('s2-expert-fisher', 'Expert Fisher', 's2', false, ['fish'], other('9+ BOXES COVERED WITH FISHING GOODS'), MINE_OR_CHOP),
+  card('s2-amateur-farmer', 'Amateur Farmer', 's2', false, ['tend'], other('9+ BOXES COVERED WITH FARMING GOODS'), MINE_OR_CHOP),
+
+  // Season 3 (16 from IMG_4278, 4 from IMG_4280)
+  card('s3-grotto-fisher', 'Grotto Fisher', 's3', false, ['mine', 'fish'], other('GROTTO FISHING UNLOCKED'),
+    { items: ['blue-gem'] }, 'check'),
+  card('s3-fresh-farmer', 'Fresh Farmer', 's3', false, ['tend'], other('15+ BOXES COVERED WITH FARMING GOODS'), { task: 'tend' }),
+  card('s3-market-wizard', 'Market Wizard', 's3', true, ['tend', 'mine'], other('1+ COMPLETED ROWS IN CARGO MANIFEST'),
+    { other: 'execute the hatchet (chop) task OR gain the fire creature', anyOf: [['orange-nest']] }, 'check'),
+  card('s3-woods-explorer', 'Woods Explorer', 's3', true, ['mine', 'chop'], other('2+ BADGES UNLOCKED'), { items: ['heart'] }),
+  card('s3-complete-builder', 'Complete Builder', 's3', true, ['tend', 'chop'], { kind: 'cargoBoxes', atLeast: 25 },
+    { items: ['wood', 'exo-wood'] }),
+  card('s3-fish-hunter', 'Fish Hunter', 's3', true, ['fish'], other('LAKE AND GROTTO FISHING UNLOCKED'), { items: ['heart'] }),
+  card('s3-anti-anti-social', 'Anti-Anti-Social', 's3', true, ['chop', 'fish'], { kind: 'neighborRewards', atLeast: 8 }, { items: ['heart'] }),
+  card('s3-market-cultivator', 'Market Cultivator', 's3', true, ['tend', 'mine', 'chop'], other('3+ COMPLETED COLUMNS IN CARGO MANIFEST'),
+    { other: 'CROSS OUT 1 GOOD IN ANY OF YOUR PROJECTS.' }),
+  card('s3-research-badge-master', 'Research Badge Master', 's3', true, ['tend', 'fish'], other('FISHING, PLANT OR ANIMAL BADGE UNLOCKED'),
+    { other: 'CROSS OUT 1 GOOD IN YOUR FISHING OR FARMING BADGES.' }),
+  card('s3-market-delver', 'Market Delver', 's3', true, ['mine', 'fish'], other('3+ COMPLETED COLUMNS IN CARGO MANIFEST'),
+    { other: 'execute the trowel (tend) task OR the hatchet (chop) task' }),
+  card('s3-energy-monster', 'Energy Monster', 's3', true, ['chop'], { kind: 'energyBars', atLeast: 3 },
+    { anyOf: [['pink-lotus'], ['blue-gem'], ['orange-nest']] }, 'check'),
+  card('s3-completist', 'Completist', 's3', true, ['tend', 'mine', 'fish'], other('5+ MINING LEVELS AND 20+ TILLED SOIL'),
+    { anyOf: [['orange-badge'], ['purple-badge']] }, 'check'),
+  card('s3-master-builder', 'Master Builder', 's3', true, ['mine', 'chop'], other('ADVANCED WOOD OR MINE BADGE UNLOCKED'),
+    { anyOf: [['orange-badge'], ['blue-red-badge']] }, 'check'),
+  card('s3-market-master', 'Market Master', 's3', true, ['tend', 'fish'], other('1+ COMPLETED ROWS IN CARGO MANIFEST'), MINE_OR_CHOP),
+  card('s3-delver', 'Delver', 's3', false, ['tend', 'mine'], { kind: 'mineLevels', atLeast: 8 },
+    { other: 'execute the trowel (tend) task OR gain the fire creature', anyOf: [['orange-nest']] }, 'check'),
+  card('s3-lake-fisher', 'Lake Fisher', 's3', false, ['chop', 'fish'], other('LAKE FISHING UNLOCKED'), { items: ['bone'] }),
+  card('s3-kingfisher', 'Kingfisher', 's3', false, ['fish'], other('15+ BOXES COVERED WITH FISHING GOODS'),
+    { anyOf: [['blue-orb-creature'], ['yellow-fish']] }, 'check'),
+  card('s3-master-farmer', 'Master Farmer', 's3', false, ['tend', 'chop'], other('25+ TILLED SOIL OR 3+ ANIMALS OWNED'), { task: 'tend' }),
+  card('s3-geologist', 'Geologist', 's3', false, ['mine'], other('15+ BOXES COVERED WITH MINING GOODS'), { task: 'mine' }),
+  card('s3-woodsman', 'Woodsman', 's3', false, ['chop'], { kind: 'chopLevels', atLeast: 8 },
+    { other: 'execute the trowel (tend) task OR the fishing rod (fish) task' }),
+]
