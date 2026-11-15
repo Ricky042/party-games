@@ -96,7 +96,7 @@ function Front({ g, w, h }: { g: SceneGame; w: number; h: number }) {
         WebkitMaskImage: 'linear-gradient(90deg, transparent 0%, #000 55%)', maskImage: 'linear-gradient(90deg, transparent 0%, #000 55%)',
       }}>
         <svg viewBox="0 0 120 48" width="100%" height="100%" preserveAspectRatio="xMaxYMid meet" style={{ display: 'block' }}>
-          <Drawing id={g.id} ink={g.lamp.accent} soft={g.lamp.deep} />
+          <Drawing id={g.id} ink={g.lamp.accent} soft={g.lamp.deep} rich={false} />
         </svg>
       </span>
       <span style={{ position: 'relative', paddingLeft: 14, ...T.heading, fontWeight: 700, fontSize: size, lineHeight: `${size + 4}px`, color: C.chalk, whiteSpace: 'nowrap' }}>{name}</span>
