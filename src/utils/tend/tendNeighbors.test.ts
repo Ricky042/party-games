@@ -52,6 +52,7 @@ describe('tend neighbor cards', () => {
     st = r.state
     expect(st.players.p1.hand[0]).toBe('')
     expect(st.players.p1.sheet.left.includes('1')).toBe(true)
+    expect(st.players.p1.tray).toEqual(r.goods) // the goods printed in the crossed boxes are in hand
     expect(pendingGifts(st, 'p0')).toEqual([]) // not redeemable until the next neighbor phase
     st = { ...st, table: { ...st.table!, round: 3 } }
     const pend = pendingGifts(st, 'p0')
@@ -61,6 +62,7 @@ describe('tend neighbor cards', () => {
     expect(claimGifts(st, 'p0', { right: 'not-on-the-card' })).toBeNull()
     const claimed = claimGifts(st, 'p0', {})!
     expect(claimed.goods).toHaveLength(1)
+    expect(claimed.state.players.p0.tray).toEqual(claimed.goods)
     expect(pendingGifts(claimed.state, 'p0')).toEqual([])
     expect(claimed.state.table!.neighborDiscard).toContain(card)
     expect(finishNeighbor(st, 'p1')).toBeNull() // p1 has an empty place to refill

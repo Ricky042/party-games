@@ -5,13 +5,12 @@ import { useMemo, useState } from 'react'
 import type { useGame } from '../hooks/useGame'
 import { ConfirmRoomExit } from '../components/shared'
 import { TendPlay } from '../components/tend/Play'
-import { advanceRound, chooseTasks, everyoneDone, finishRound, setSheet } from '../utils/tend/tendLogic'
+import { advanceRound, chooseTasks, everyoneDone, finishRound, setPlay } from '../utils/tend/tendLogic'
 import {
   NEIGHBOR_CARD_BY_ID, claimGifts, drawOffer, finishNeighbor, giftCard, pendingGifts, pickOffer, swapCard, type NeighborSide,
 } from '../utils/tend/tendNeighbors'
 import { giftNeighbor, normalizeSheet } from '../utils/tend/tendSheet'
 import { FINAL_NEIGHBOR_ROUND, seasonOf } from '../utils/tend/tendRound'
-import type { TendSheet } from '../types/tend'
 
 type GameHook = ReturnType<typeof useGame>
 
@@ -38,18 +37,13 @@ export function TendGameScreen({ game }: { game: GameHook }) {
         round={Math.min(round, 12)} season={seasonOf(st.table)} sheet={sheet} done={done} amHost={amHost} final={final}
         faceUp={st.table.faceUp} picks={me.picks ?? []} onPick={(ids) => { void game.tendMove((s) => chooseTasks(s, myId, ids)) }}
         allDone={everyoneDone(st)} doneCount={doneCount} seatCount={st.seatOrder.length}
-        onSheet={(next: TendSheet) => { void game.tendMove((s) => setSheet(s, myId, next)) }}
+        tray={me.tray} onPlay={(change) => { void game.tendMove((s) => setPlay(s, myId, change)) }}
         onFinish={() => { void game.tendMove((s) => (final ? finishNeighbor(s, myId) : finishRound(s, myId))) }}
         onNext={() => { void game.tendMove((s) => advanceRound(s)) }}
         onExit={() => setConfirming(amHost ? 'close' : 'leave')} exitLabel={amHost ? 'Close' : 'Leave'}
         nb={nbOpen ? {
           round, final, hand: me.hand, offer: me.offer, pending: pending.map((g) => ({ side: g.side, card: g.card })), deckEmpty,
-          onClaim: (choices) => {
-            const r = claimGifts(st, myId, choices)
-            if (!r) return []
-            void game.tendMove((s) => claimGifts(s, myId, choices)?.state ?? null)
-            return r.goods
-          },
+          onClaim: (choices) => { void game.tendMove((s) => claimGifts(s, myId, choices)?.state ?? null) },
           onDraw: () => { void game.tendMove((s) => drawOffer(s, myId)) },
           onPick: (card) => { void game.tendMove((s) => pickOffer(s, myId, card)) },
           onSwap: (side: NeighborSide) => { void game.tendMove((s) => swapCard(s, myId, side)) },

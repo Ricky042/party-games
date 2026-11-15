@@ -12,7 +12,8 @@ export interface TendPlayProps {
   round: number
   season: 1 | 2 | 3
   sheet: TendSheet
-  onSheet: (next: TendSheet) => void
+  tray: string[]
+  onPlay: (change: { sheet?: TendSheet; tray?: string[] }) => void
   /** This player has finished the round. */
   done: boolean
   amHost: boolean
@@ -24,8 +25,8 @@ export interface TendPlayProps {
   faceUp: string[]
   picks: string[]
   onPick: (ids: string[]) => void
-  /** The neighbor phase, while this player still has to finish it (it comes before the tasks). `onClaim` returns the goods gained. */
-  nb?: (Omit<NeighborPhaseProps, 'onClaim'> & { onClaim: (choices: Parameters<NeighborPhaseProps['onClaim']>[0]) => string[] }) | null
+  /** The neighbor phase, while this player still has to finish it (it comes before the tasks). the goods go straight into the tray. */
+  nb?: NeighborPhaseProps | null
   /** Giving neighbor cards away from the sheets. */
   neighbors?: FarmNeighbors
   /** Round 13 (the extra neighbor phase after the last round): no tasks. */
@@ -40,7 +41,7 @@ export interface TendPlayProps {
 
 export function TendPlay(p: TendPlayProps) {
   const last = p.round >= 12
-  const [inbox, setInbox] = useState<string[]>([])
+  const [confirmLose, setConfirmLose] = useState(false)
   return (
     <TendFrame>
       <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '8px 12px 8px', flex: 'none' }}>
@@ -51,7 +52,7 @@ export function TendPlay(p: TendPlayProps) {
         {p.extra}
         <button type="button" onClick={p.onExit} style={{ appearance: 'none', minHeight: 44, padding: '0 12px', borderRadius: 10, cursor: 'pointer', background: 'transparent', color: TEND.paperTextSoft, border: `1.5px solid ${TEND.fieldEdge}`, fontFamily: TEND_FONT.ui, fontWeight: 700, fontSize: 13 }}>{p.exitLabel}</button>
         {p.nb ? null : !p.done ? (
-          <button type="button" onClick={p.onFinish} style={{ appearance: 'none', minHeight: 44, padding: '0 16px', borderRadius: 10, cursor: 'pointer', background: TEND.mint, color: TEND.field, border: 0, fontFamily: TEND_FONT.ui, fontWeight: 800, fontSize: 14 }}>Finish round</button>
+          <button type="button" onClick={() => { if (p.tray.length && !confirmLose) setConfirmLose(true); else { setConfirmLose(false); p.onFinish() } }} style={{ appearance: 'none', minHeight: 44, padding: '0 16px', borderRadius: 10, cursor: 'pointer', background: confirmLose ? TEND.you : TEND.mint, color: confirmLose ? TEND.ink : TEND.field, border: 0, fontFamily: TEND_FONT.ui, fontWeight: 800, fontSize: 14 }}>{confirmLose ? `Lose ${p.tray.length} good${p.tray.length === 1 ? '' : 's'}?` : 'Finish round'}</button>
         ) : p.amHost && p.allDone ? (
           <button type="button" onClick={p.onNext} style={{ appearance: 'none', minHeight: 44, padding: '0 16px', borderRadius: 10, cursor: 'pointer', background: TEND.you, color: TEND.ink, border: 0, fontFamily: TEND_FONT.ui, fontWeight: 800, fontSize: 14 }}>{last || p.final ? 'Score the game' : 'Next round'}</button>
         ) : (
@@ -59,11 +60,10 @@ export function TendPlay(p: TendPlayProps) {
         )}
       </div>
       {p.nb
-        ? <NeighborPhase {...p.nb} onClaim={(c) => { const g = p.nb!.onClaim(c); if (g.length) setInbox((i) => [...i, ...g]) }} />
+        ? <NeighborPhase {...p.nb} />
         : !p.final && p.picks.length < 2 && !p.done
           ? <TaskPicker key={p.round} faceUp={p.faceUp} round={p.round} onConfirm={p.onPick} />
-          : <FarmSheet sheet={p.sheet} onSheet={p.onSheet} disabled={p.done} picks={p.picks} neighbors={p.final ? undefined : p.neighbors}
-              inbox={inbox} onInboxTaken={() => setInbox([])} />}
+          : <FarmSheet sheet={p.sheet} tray={p.tray} onPlay={p.onPlay} disabled={p.done} picks={p.picks} neighbors={p.final ? undefined : p.neighbors} />}
     </TendFrame>
   )
 }

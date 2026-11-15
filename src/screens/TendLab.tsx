@@ -38,6 +38,7 @@ export default function TendLab() {
   const [round, setRound] = useState(4)
   const [table, setTable] = useState(() => dealTable(4))
   const [picks, setPicks] = useState<string[]>(() => twoCards(table))
+  const [labTray, setLabTray] = useState<string[]>([])
   const [labHand, setLabHand] = useState<string[]>(['nb-pineapple', 'nb-blue-sea-creature-or-yellow-fish'])
   const [nbMode, setNbMode] = useState<'off' | 'round1' | 'gifts'>('off')
   const [nbOffer, setNbOffer] = useState<string[]>([])
@@ -47,7 +48,7 @@ export default function TendLab() {
     hand: nbMode === 'round1' ? ['', labHand[1]] : labHand, offer: nbOffer,
     pending: nbMode === 'gifts' && nbPending ? [{ side: 'left' as const, card: 'nb-red-mask-fish-or-pink-squid' }, { side: 'right' as const, card: 'nb-pineapple' }] : [],
     deckEmpty: false,
-    onClaim: () => { setNbPending(false); return ['pineapple', 'red-mask-fish'] },
+    onClaim: () => { setNbPending(false); setLabTray((t) => [...t, 'pineapple', 'red-mask-fish']) },
     onDraw: () => setNbOffer(['nb-exo-wood', 'nb-orange-nest']),
     onPick: (c: string) => { setLabHand([c, labHand[1]]); setNbOffer([]); setNbMode('off') },
     onSwap: () => setNbOffer([]),
@@ -67,7 +68,7 @@ export default function TendLab() {
   if (view === 'farm') {
     return (
       <>
-        <TendPlay round={round} nb={nb} neighbors={{ hand: labHand, onGift: (side) => { const i = side === 'left' ? 0 : 1; if (!labHand[i]) return null; setLabHand(labHand.map((x, j) => (j === i ? '' : x))); return ['red-card'] } }} season={round <= 5 ? 1 : round <= 9 ? 2 : 3} sheet={sheet} onSheet={setSheet} done={done} amHost allDone={done} doneCount={done ? 1 : 0} seatCount={1}
+        <TendPlay round={round} nb={nb} neighbors={{ hand: labHand, onGift: (side) => { const i = side === 'left' ? 0 : 1; if (!labHand[i]) return null; setLabHand(labHand.map((x, j) => (j === i ? '' : x))); setLabTray((t) => [...t, 'red-card']); return ['red-card'] } }} season={round <= 5 ? 1 : round <= 9 ? 2 : 3} sheet={sheet} tray={labTray} onPlay={(c) => { if (c.sheet) setSheet(c.sheet); if (c.tray) setLabTray(c.tray) }} done={done} amHost allDone={done} doneCount={done ? 1 : 0} seatCount={1}
           faceUp={table.faceUp} picks={picks} onPick={setPicks}
           onFinish={() => setDone(true)} onNext={() => { setRound(Math.min(12, round + 1)); setDone(false); setPicks([]); setTable(dealTable(Math.min(12, round + 1))) }} onExit={() => setOpen(!open)} exitLabel="Lab" />
         {open && strip(62, <>

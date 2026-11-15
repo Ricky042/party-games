@@ -2,7 +2,7 @@
 // of cost boxes, chop/mine/neighbor tracks and energy bars. Presentational: the sheet comes in and every change goes
 // out through onSheet, built with the engine in src/utils/tend/. Goods gained (a harvest, a track box, a finished
 // line) wait in a tray until they are spent, so "a gained good is spent at once" stays true.
-import { useEffect, useMemo, useState, type CSSProperties, type ReactNode } from 'react'
+import { useMemo, useState, type CSSProperties, type ReactNode } from 'react'
 import {
   CARGO_AREAS, CHOP_TRACK, FARM_AREAS, FARM_COLS, FARM_LAYOUT, FARM_ROWS, GROUNDSKEEPING, LEFT_NEIGHBOR_TRACK, MINE_TRACK, RIGHT_NEIGHBOR_TRACK, TEND_DICE,
 } from '../../data/tend/sheets'
@@ -41,15 +41,15 @@ export interface FarmNeighbors { hand: string[]; onGift: (side: 'left' | 'right'
 
 export interface FarmSheetProps {
   sheet: TendSheet
-  onSheet: (next: TendSheet) => void
+  /** Goods in hand (saved with the player). */
+  tray: string[]
+  /** Any change: the new sheet and/or the new tray, sent together. */
+  onPlay: (change: { sheet?: TendSheet; tray?: string[] }) => void
   /** Frozen: the round is finished, or this is a spectator. */
   disabled?: boolean
   /** The two task cards chosen this round (ids). */
   picks?: string[]
   neighbors?: FarmNeighbors
-  /** Goods gained outside the sheet (neighbor gifts taken): moved into the tray once. */
-  inbox?: string[]
-  onInboxTaken?: () => void
 }
 
 const UNLOCK_NAME: Record<string, string> = {
@@ -204,13 +204,12 @@ function Track({ title, goods, crossed, onNext, note }: { title: string; goods: 
 
 // ================================================================= the sheet
 
-export function FarmSheet({ sheet, onSheet, disabled, picks = [], neighbors, inbox, onInboxTaken }: FarmSheetProps) {
+export function FarmSheet({ sheet, tray, onPlay, disabled, picks = [], neighbors }: FarmSheetProps) {
   const [showTasks, setShowTasks] = useState(false)
   const [showNeighbors, setShowNeighbors] = useState(false)
   const [view, setView] = useState<'field' | 'ledger' | 'cargo'>('field')
   const [place, setPlace] = useState<CargoPlace | null>(null)
   const [picker, setPicker] = useState(false)
-  const [tray, setTray] = useState<string[]>([])
   const [note, setNote] = useState<Note | null>(null)
   const [mode, setMode] = useState<Mode>({ k: 'none' })
   const [picked, setPicked] = useState<Spot[]>([])
@@ -219,16 +218,11 @@ export function FarmSheet({ sheet, onSheet, disabled, picks = [], neighbors, inb
 
   const say = (text: string, bad = false) => setNote({ text, bad })
 
-  useEffect(() => {
-    if (inbox?.length) { setTray((t) => [...t, ...inbox]); setNote({ text: `Gifts taken: ${inbox.map(goodName).join(', ')}.`, bad: false }); onInboxTaken?.() }
-  }, [inbox, onInboxTaken])
-
   function giveCard(side: 'left' | 'right') {
     const goods = neighbors?.onGift(side)
     if (!goods) return say('That card can’t be given right now.', true)
     // the track and the card changed in the room, so earlier steps can't be undone any more
     setHistory([])
-    setTray((t) => [...t, ...goods])
     say(`Given to your ${side} neighbor: gained ${goods.map(goodName).join(', ') || 'nothing'}.`)
     setShowNeighbors(false)
   }
@@ -236,8 +230,7 @@ export function FarmSheet({ sheet, onSheet, disabled, picks = [], neighbors, inb
   /** Every change goes through here: remember how things were, send the sheet, keep the tray. */
   function commit(next: TendSheet, nextTray: string[], text?: string) {
     setHistory((h) => [...h.slice(-40), { sheet, tray }])
-    setTray(nextTray)
-    onSheet(next)
+    onPlay({ sheet: next, tray: nextTray })
     setPicked([])
     if (text !== undefined) say(text)
     else setNote(null)
@@ -246,8 +239,7 @@ export function FarmSheet({ sheet, onSheet, disabled, picks = [], neighbors, inb
     const last = history[history.length - 1]
     if (!last) return
     setHistory(history.slice(0, -1))
-    setTray(last.tray)
-    onSheet(last.sheet)
+    onPlay({ sheet: last.sheet, tray: last.tray })
     setPicked([])
     say('Undone.')
   }

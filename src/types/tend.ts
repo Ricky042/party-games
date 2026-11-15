@@ -62,6 +62,8 @@ export interface TendPlayer {
   offer: string[]
   /** The last round this player finished the neighbor phase (0 before the first). */
   nbRound: number
+  /** Goods in hand: item ids, 'coin', 'wild', 'geode'. Spent at once on the sheets; whatever is left when the round is finished is lost. */
+  tray: string[]
 }
 
 export interface TendState {

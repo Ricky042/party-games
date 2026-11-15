@@ -84,6 +84,7 @@ export interface NeighborPhaseProps {
   pending: Array<{ side: NeighborSide; card: string }>
   /** Nothing left to draw (the deck and discard are both empty). */
   deckEmpty: boolean
+  /** The goods go straight into the player's tray. */
   onClaim: (choices: Partial<Record<NeighborSide, string>>) => void
   onDraw: () => void
   onPick: (card: string) => void

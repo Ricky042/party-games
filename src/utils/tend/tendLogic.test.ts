@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { advanceRound, buildInitialTendState, buildTendPlayer, chooseTasks, everyoneDone, finishRound, normalizeTend, startTend, tendPatch } from './tendLogic'
+import { advanceRound, buildInitialTendState, buildTendPlayer, chooseTasks, everyoneDone, finishRound, normalizeTend, setPlay, startTend, tendPatch } from './tendLogic'
 import { rng } from './tendScratch'
 import { drawOffer, finishNeighbor, pickOffer } from './tendNeighbors'
 import { finalScores } from './tendRound'
@@ -69,5 +69,22 @@ describe('tend room', () => {
     expect(back.players.p0.picks).toEqual([])
     const next = chooseTasks(back, 'p0', [back.table!.faceUp[0], back.table!.faceUp[1]])!
     expect(Object.keys(tendPatch(back, next))).toEqual(['players/p0/picks'])
+  })
+})
+
+describe('tend goods in hand', () => {
+  it('saves the sheet and tray together in one patch, keeps them through Firebase, and loses leftovers when the round is finished', () => {
+    let st = startTend(lobby(2), rng(6))!
+    st = neighborPhase(st, 'p0')
+    const prev = st
+    st = setPlay(st, 'p0', { sheet: st.players.p0.sheet, tray: ['coin', 'wild'] })!
+    expect(Object.keys(tendPatch(prev, st))).toEqual(['players/p0/tray'])
+    const stripped = JSON.parse(JSON.stringify(prev, (_k, v) => (Array.isArray(v) && !v.length ? undefined : v)))
+    expect(normalizeTend(stripped).players.p0.tray).toEqual([])
+    expect(normalizeTend(JSON.parse(JSON.stringify(st))).players.p0.tray).toEqual(['coin', 'wild'])
+    st = chooseTasks(st, 'p0', [st.table!.faceUp[0], st.table!.faceUp[1]])!
+    st = finishRound(st, 'p0')!
+    expect(st.players.p0.tray).toEqual([])
+    expect(setPlay(st, 'nobody', { tray: [] })).toBeNull()
   })
 })

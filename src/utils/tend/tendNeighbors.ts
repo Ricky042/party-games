@@ -76,6 +76,7 @@ export function giftCard(st: TendState, pid: string, side: NeighborSide): { stat
   const next = clone(st)
   const q = next.players[pid]
   q.sheet = r.sheet
+  q.tray = [...q.tray, ...r.goods]
   q.hand[idx] = ''
   q.gifted[idx] = giftSerial(card.id, st.table.round)
   return { state: next, goods: r.goods }
@@ -94,6 +95,7 @@ export function claimGifts(st: TendState, pid: string, choices: Partial<Record<N
     if (!card || !pick || !card.items.includes(pick)) return null
     goods.push(pick)
     next.players[pid].taken[SIDE_INDEX[g.side]] = g.serial
+    next.players[pid].tray = [...next.players[pid].tray, pick]
     next.table = discardNeighbor(next.table!, [g.card])
   }
   return { state: next, goods }
@@ -146,6 +148,6 @@ export function finishNeighbor(st: TendState, pid: string): TendState | null {
   if (!final && emptyPlace(p) >= 0 && st.table.neighborDeck.length + st.table.neighborDiscard.length > 0) return null
   const next = clone(st)
   next.players[pid].nbRound = st.table.round
-  if (final) next.players[pid].doneRound = st.table.round
+  if (final) { next.players[pid].doneRound = st.table.round; next.players[pid].tray = [] }
   return next
 }

@@ -11,7 +11,7 @@ export const TEND_MAX_PLAYERS = 6
 type Rng = () => number
 
 export function buildTendPlayer(id: string, name: string, isHost: boolean, seatIndex: number): TendPlayer {
-  return { id, name, isHost, connected: true, seatIndex, sheet: newSheet(), picks: [], doneRound: 0, seasonPoints: [0, 0, 0], hand: ['', ''], gifted: ['', ''], taken: ['', ''], offer: [], nbRound: 0 }
+  return { id, name, isHost, connected: true, seatIndex, sheet: newSheet(), picks: [], doneRound: 0, seasonPoints: [0, 0, 0], hand: ['', ''], gifted: ['', ''], taken: ['', ''], offer: [], nbRound: 0, tray: [] }
 }
 
 export function buildInitialTendState(roomCode: string, hostId: string, hostName: string): TendState {
@@ -43,7 +43,7 @@ export function normalizeTend(raw: unknown): TendState {
       id, name: p.name, isHost: !!p.isHost, connected: p.connected !== false, seatIndex: num(p.seatIndex),
       sheet: normalizeSheet(p.sheet), picks: arr<string>(p.picks), doneRound: num(p.doneRound),
       seasonPoints: [sp[0] ?? 0, sp[1] ?? 0, sp[2] ?? 0], hand: pair(p.hand),
-      gifted: pair(p.gifted), taken: pair(p.taken), offer: arr<string>(p.offer), nbRound: num(p.nbRound),
+      gifted: pair(p.gifted), taken: pair(p.taken), offer: arr<string>(p.offer), nbRound: num(p.nbRound), tray: arr<string>(p.tray),
     }
   }
   return {
@@ -85,13 +85,17 @@ export function chooseTasks(st: TendState, pid: string, picks: string[]): TendSt
   return next
 }
 
-/** A player's sheet after a move (every sheet change goes through the engine functions, then lands here). */
-export function setSheet(st: TendState, pid: string, sheet: TendSheet): TendState | null {
+/** A player's sheet and goods in hand after a move (every change goes through the engine functions, then lands here together). */
+export function setPlay(st: TendState, pid: string, change: { sheet?: TendSheet; tray?: string[] }): TendState | null {
   if (st.phase !== 'playing' || !st.players[pid]) return null
   const next = clone(st)
-  next.players[pid].sheet = sheet
+  if (change.sheet) next.players[pid].sheet = change.sheet
+  if (change.tray) next.players[pid].tray = [...change.tray]
   return next
 }
+
+/** Kept for callers that only change the sheet. */
+export const setSheet = (st: TendState, pid: string, sheet: TendSheet) => setPlay(st, pid, { sheet })
 
 /** A player finishes the task phase for the round (flips the guide card). */
 export function finishRound(st: TendState, pid: string): TendState | null {
@@ -99,6 +103,7 @@ export function finishRound(st: TendState, pid: string): TendState | null {
   if (st.phase !== 'playing' || !st.table || !p || p.doneRound >= st.table.round || p.nbRound < st.table.round || st.table.round > TEND_ROUNDS) return null
   const next = clone(st)
   next.players[pid].doneRound = st.table.round
+  next.players[pid].tray = [] // no storage: goods not spent are lost
   return next
 }
 
@@ -137,7 +142,7 @@ export function resetTend(st: TendState): TendState {
 }
 
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
-const PLAYER_FIELDS: Array<keyof TendPlayer> = ['name', 'isHost', 'seatIndex', 'sheet', 'picks', 'doneRound', 'seasonPoints', 'hand', 'gifted', 'taken', 'offer', 'nbRound']
+const PLAYER_FIELDS: Array<keyof TendPlayer> = ['name', 'isHost', 'seatIndex', 'sheet', 'picks', 'doneRound', 'seasonPoints', 'hand', 'gifted', 'taken', 'offer', 'nbRound', 'tray']
 
 /** What to send to Firebase for a move: only changed fields, `connected` left to presence, gone keys as null. */
 export function tendPatch(prev: TendState, next: TendState): Record<string, unknown> {
