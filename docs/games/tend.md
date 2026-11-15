@@ -47,7 +47,11 @@ exist. Source photos and the rulebook are in `A:\claude-work\tend\` (not in the 
 - `tendScratch.ts`: `generateScratchCard(seed)` (7x7 woods and mines, a route to the bottom), `canReveal`, `reveal` (reward, level up, extra actions, geode, unlocks Lake/Grotto at the bottom row). Cost: 1 action in rows 1-3, 2 in rows 4-7.
 - Unconfirmed readings: a "type of good" is a family; an "edge" is a square on the manifest rim; "neighbor request completed" is a crossed neighbor-track box; a "medal" is a completed badge line; empty areas join side to side; where the scratch halves split (rows 3/4), the reward mix per half, what a mushroom gives (nothing yet), and the geode roll.
 
+## Round loop
+
+`tendRound.ts`: `TendGame` (shared: round, face-up cards, decks, objectives), `newTendGame(rand, advanced)`, `nextRound` (round 2-12 setup: 3 task-deck cards + the top of each season deck; `scoreSeason` set at rounds 6, 10 and after 12), `drawNeighborPair`, `validTaskChoice`, `finalScores` (seats in table order; 2 players are each other's both neighbors; solo scores 3 per neighbor box). Per-player state to store at room wiring: `doneRound`, season points for each scoring.
+
 ## Next
 
-The round loop, room wiring
+Room wiring (the per-player state above), room wiring
 (`docs/adding-a-game.md`), lab page, screens, bots.
