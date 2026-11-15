@@ -34,6 +34,9 @@ function GainRow({ gain }: { gain: TendGain }) {
     <span key={`a${i}`} style={{ display: 'inline-flex', alignItems: 'center', gap: 3 }}>{i > 0 && <b style={{ fontSize: 11 }}>or</b>}{set.map((id, j) => <GoodChip key={j} id={id} size={24} />)}</span>))
   if (gain.coins) bits.push(<span key="c" style={{ display: 'inline-flex', alignItems: 'center', gap: 3, fontWeight: 800 }}>{gain.coins}<GoodChip id="coin" size={22} /></span>)
   if (gain.task) bits.push(<span key="t" style={{ fontWeight: 800, fontSize: 12 }}>free {gain.task === 'any' ? 'task (any)' : TASK_NAME[gain.task]}</span>)
+  gain.options?.forEach((o, i) => bits.push(
+    <span key={`o${i}`} style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>{i > 0 && <b style={{ fontSize: 11 }}>or</b>}<GainRow gain={o} /></span>))
+  if (gain.cross) bits.push(<span key="x" style={{ fontWeight: 700, fontSize: 12 }}>cross out 1 good in {gain.cross === 'projects' ? 'any project' : gain.cross === 'generalist' ? 'your generalist badge' : 'your fishing or farming badges'}</span>)
   if (gain.other) bits.push(<span key="o" style={{ fontWeight: 700, fontSize: 12 }}>{gain.other}</span>)
   return <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5, flexWrap: 'wrap' }}>{bits}</span>
 }

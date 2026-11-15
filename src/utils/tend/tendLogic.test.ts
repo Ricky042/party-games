@@ -88,3 +88,21 @@ describe('tend goods in hand', () => {
     expect(setPlay(st, 'nobody', { tray: [] })).toBeNull()
   })
 })
+
+describe('tend task state in the room', () => {
+  it('keeps the running task, claimed card halves and free tasks through Firebase, and resets them with the round', () => {
+    let st = startTend(lobby(1), rng(8))!
+    st = neighborPhase(st, 'p0')
+    st = chooseTasks(st, 'p0', [st.table!.faceUp[0], st.table!.faceUp[1]])!
+    expect(st.players.p0.cards).toBe('0000')
+    const work = { task: 'fish', from: 'free' as const, left: 2, energy: 0 }
+    const next = setPlay(st, 'p0', { work, cards: '1000', free: ['any'] })!
+    expect(Object.keys(tendPatch(st, next)).sort()).toEqual(['players/p0/cards', 'players/p0/free', 'players/p0/work'])
+    const back = normalizeTend(JSON.parse(JSON.stringify(next, (_k, v) => (Array.isArray(v) && !v.length ? undefined : v))))
+    expect(back.players.p0).toMatchObject({ work, cards: '1000', free: ['any'] })
+    expect(normalizeTend(JSON.parse(JSON.stringify(st))).players.p0.work).toBeNull()
+    const cleared = setPlay(next, 'p0', { work: null })!
+    expect(cleared.players.p0.work).toBeNull()
+    expect(finishRound(next, 'p0')!.players.p0).toMatchObject({ work: null, free: [], tray: [] })
+  })
+})

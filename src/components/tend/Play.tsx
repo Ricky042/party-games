@@ -2,18 +2,21 @@
 // host's Next round). Presentational, so the real screen and the lab (/#/tend-lab) both feed it.
 import { useState, type ReactNode } from 'react'
 import { TendFrame } from './Lobby'
-import { FarmSheet, type FarmNeighbors } from './FarmSheet'
+import { FarmSheet, type FarmNeighbors, type PlayChange } from './FarmSheet'
 import { NeighborPhase, type NeighborPhaseProps } from './NeighborCards'
 import { TaskPicker } from './TaskCards'
 import { TEND, TEND_FONT } from './theme'
-import type { TendSheet } from '../../types/tend'
+import type { TendSheet, TendWork } from '../../types/tend'
 
 export interface TendPlayProps {
   round: number
   season: 1 | 2 | 3
   sheet: TendSheet
   tray: string[]
-  onPlay: (change: { sheet?: TendSheet; tray?: string[] }) => void
+  work: TendWork | null
+  cards: string
+  free: string[]
+  onPlay: (change: PlayChange) => void
   /** This player has finished the round. */
   done: boolean
   amHost: boolean
@@ -63,7 +66,7 @@ export function TendPlay(p: TendPlayProps) {
         ? <NeighborPhase {...p.nb} />
         : !p.final && p.picks.length < 2 && !p.done
           ? <TaskPicker key={p.round} faceUp={p.faceUp} round={p.round} onConfirm={p.onPick} />
-          : <FarmSheet sheet={p.sheet} tray={p.tray} onPlay={p.onPlay} disabled={p.done} picks={p.picks} neighbors={p.final ? undefined : p.neighbors} />}
+          : <FarmSheet sheet={p.sheet} tray={p.tray} work={p.work} cards={p.cards} free={p.free} onPlay={p.onPlay} disabled={p.done} picks={p.picks} neighbors={p.final ? undefined : p.neighbors} />}
     </TendFrame>
   )
 }

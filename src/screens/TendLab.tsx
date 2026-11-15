@@ -10,7 +10,7 @@ import { newTendGame, nextRound, TASK_CARD_BY_ID, type TendGame } from '../utils
 import { TEND_MAX_PLAYERS } from '../utils/tend/tendLogic'
 import { buildLabSheet } from '../utils/tend/tendLabSheet'
 import { newSheet } from '../utils/tend/tendSheet'
-import type { TendSheet } from '../types/tend'
+import type { TendSheet, TendWork } from '../types/tend'
 
 /** A table as it stands at a round: dealt, then turned through the real round steps. */
 const dealTable = (round: number): TendGame => {
@@ -39,6 +39,9 @@ export default function TendLab() {
   const [table, setTable] = useState(() => dealTable(4))
   const [picks, setPicks] = useState<string[]>(() => twoCards(table))
   const [labTray, setLabTray] = useState<string[]>([])
+  const [labWork, setLabWork] = useState<TendWork | null>(null)
+  const [labCards, setLabCards] = useState('0000')
+  const [labFree, setLabFree] = useState<string[]>([])
   const [labHand, setLabHand] = useState<string[]>(['nb-pineapple', 'nb-blue-sea-creature-or-yellow-fish'])
   const [nbMode, setNbMode] = useState<'off' | 'round1' | 'gifts'>('off')
   const [nbOffer, setNbOffer] = useState<string[]>([])
@@ -68,9 +71,9 @@ export default function TendLab() {
   if (view === 'farm') {
     return (
       <>
-        <TendPlay round={round} nb={nb} neighbors={{ hand: labHand, onGift: (side) => { const i = side === 'left' ? 0 : 1; if (!labHand[i]) return null; setLabHand(labHand.map((x, j) => (j === i ? '' : x))); setLabTray((t) => [...t, 'red-card']); return ['red-card'] } }} season={round <= 5 ? 1 : round <= 9 ? 2 : 3} sheet={sheet} tray={labTray} onPlay={(c) => { if (c.sheet) setSheet(c.sheet); if (c.tray) setLabTray(c.tray) }} done={done} amHost allDone={done} doneCount={done ? 1 : 0} seatCount={1}
-          faceUp={table.faceUp} picks={picks} onPick={setPicks}
-          onFinish={() => setDone(true)} onNext={() => { setRound(Math.min(12, round + 1)); setDone(false); setPicks([]); setTable(dealTable(Math.min(12, round + 1))) }} onExit={() => setOpen(!open)} exitLabel="Lab" />
+        <TendPlay round={round} nb={nb} neighbors={{ hand: labHand, onGift: (side) => { const i = side === 'left' ? 0 : 1; if (!labHand[i]) return null; setLabHand(labHand.map((x, j) => (j === i ? '' : x))); setLabTray((t) => [...t, 'red-card']); return ['red-card'] } }} season={round <= 5 ? 1 : round <= 9 ? 2 : 3} sheet={sheet} tray={labTray} work={labWork} cards={labCards} free={labFree} onPlay={(c) => { if (c.sheet) setSheet(c.sheet); if (c.tray) setLabTray(c.tray); if (c.work !== undefined) setLabWork(c.work); if (c.cards) setLabCards(c.cards); if (c.free) setLabFree(c.free) }} done={done} amHost allDone={done} doneCount={done ? 1 : 0} seatCount={1}
+          faceUp={table.faceUp} picks={picks} onPick={(ids) => { setPicks(ids); setLabCards('0000') }}
+          onFinish={() => setDone(true)} onNext={() => { setRound(Math.min(12, round + 1)); setDone(false); setPicks([]); setLabCards('0000'); setLabWork(null); setLabFree([]); setLabTray([]); setTable(dealTable(Math.min(12, round + 1))) }} onExit={() => setOpen(!open)} exitLabel="Lab" />
         {open && strip(62, <>
           <button style={chip(false)} onClick={() => { setSheet(buildLabSheet()); setDone(false); setOpen(false) }}>Mid-game</button>
           <button style={chip(false)} onClick={() => { setSheet(newSheet()); setDone(false); setOpen(false) }}>Fresh</button>

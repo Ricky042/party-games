@@ -11,6 +11,7 @@ export function goodName(id: string): string {
   if (id === 'coin') return 'Coin'
   if (id === 'geode') return 'Geode'
   if (id === 'wild') return 'Any good'
+  if (id.startsWith('x:')) return 'Cross out a good'
   return TEND_ITEM_BY_ID[id]?.name ?? id
 }
 

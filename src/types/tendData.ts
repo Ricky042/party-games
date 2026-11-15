@@ -22,6 +22,10 @@ export interface TendGain {
   anyOf?: string[][] // 'A OR B': choose one set
   coins?: number
   task?: TendTask | 'any' // execute a free task (any = 'execute any 1 of the 4 main tasks')
+  /** Choose exactly one of these gains ('execute the trowel task OR gain the fire creature'). */
+  options?: TendGain[]
+  /** Cross out one good in your projects: any project, the generalist badge, or the fishing/farming badges. */
+  cross?: 'projects' | 'generalist' | 'fishing-farming'
   other?: string // anything else, in words (flag it for review)
 }
 

@@ -7,6 +7,15 @@ export interface TendDie {
   v: number // index into the die's faces
 }
 
+/** The task a player is performing now (one at a time): where it came from and how many actions are left. */
+export interface TendWork {
+  task: string // TendTask
+  from: 'c0' | 'c1' | 'free'
+  left: number
+  /** An energy bar use has been spent on this task (only one per task). */
+  energy: number
+}
+
 export interface TendSheet {
   /** Cost areas: area id -> one '0'/'1' per slot, the lines laid end to end. A '1' is crossed out. */
   marks: Record<string, string>
@@ -64,6 +73,12 @@ export interface TendPlayer {
   nbRound: number
   /** Goods in hand: item ids, 'coin', 'wild', 'geode'. Spent at once on the sheets; whatever is left when the round is finished is lost. */
   tray: string[]
+  /** The task being performed, or null. */
+  work: TendWork | null
+  /** Which halves of the two chosen cards are claimed: 4 chars, [card 0 top, card 0 bottom, card 1 top, card 1 bottom]. */
+  cards: string
+  /** Free tasks waiting to be done ('tend' | 'fish' | 'mine' | 'chop' | 'any'). */
+  free: string[]
 }
 
 export interface TendState {

@@ -148,6 +148,6 @@ export function finishNeighbor(st: TendState, pid: string): TendState | null {
   if (!final && emptyPlace(p) >= 0 && st.table.neighborDeck.length + st.table.neighborDiscard.length > 0) return null
   const next = clone(st)
   next.players[pid].nbRound = st.table.round
-  if (final) { next.players[pid].doneRound = st.table.round; next.players[pid].tray = [] }
+  if (final) { next.players[pid].doneRound = st.table.round; Object.assign(next.players[pid], { tray: [], work: null, free: [] }) }
   return next
 }

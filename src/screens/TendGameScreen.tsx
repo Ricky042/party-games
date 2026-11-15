@@ -37,7 +37,7 @@ export function TendGameScreen({ game }: { game: GameHook }) {
         round={Math.min(round, 12)} season={seasonOf(st.table)} sheet={sheet} done={done} amHost={amHost} final={final}
         faceUp={st.table.faceUp} picks={me.picks ?? []} onPick={(ids) => { void game.tendMove((s) => chooseTasks(s, myId, ids)) }}
         allDone={everyoneDone(st)} doneCount={doneCount} seatCount={st.seatOrder.length}
-        tray={me.tray} onPlay={(change) => { void game.tendMove((s) => setPlay(s, myId, change)) }}
+        tray={me.tray} work={me.work} cards={me.cards} free={me.free} onPlay={(change) => { void game.tendMove((s) => setPlay(s, myId, change)) }}
         onFinish={() => { void game.tendMove((s) => (final ? finishNeighbor(s, myId) : finishRound(s, myId))) }}
         onNext={() => { void game.tendMove((s) => advanceRound(s)) }}
         onExit={() => setConfirming(amHost ? 'close' : 'leave')} exitLabel={amHost ? 'Close' : 'Leave'}

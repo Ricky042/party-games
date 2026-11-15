@@ -7,7 +7,9 @@ import {
   CARGO_AREAS, CHOP_TRACK, FARM_AREAS, FARM_COLS, FARM_LAYOUT, FARM_ROWS, GROUNDSKEEPING, LEFT_NEIGHBOR_TRACK, MINE_TRACK, RIGHT_NEIGHBOR_TRACK, TEND_DICE,
 } from '../../data/tend/sheets'
 import type { TendCostArea, TendDieKind, TendLineReward } from '../../types/tendData'
-import type { TendSheet } from '../../types/tend'
+import type { TendSheet, TendWork } from '../../types/tend'
+import type { TendGain, TendTask } from '../../types/tendData'
+import { canClaimBottom, claimBottom, claimTop, endTask, energyUp, gainNeedsChoice, skipTop, startTask, tendActionCost, topDone, bottomDone, type TendPlay } from '../../utils/tend/tendTask'
 import { areaMarks, lineFilled, spendOn, unlockCount } from '../../utils/tend/tendAreas'
 import {
   animalProblem, grow, groundskeeping, moveAnimal, onBoard, placeAnimal, placeTrellis, plant, plantingProblem, squareAt, till, water,
@@ -20,7 +22,7 @@ import type { Cell } from '../../utils/tend/tendShapes'
 import { CargoView, type CargoPlace } from './CargoView'
 import { TaskCard } from './TaskCards'
 import { TASK_CARD_BY_ID } from '../../utils/tend/tendRound'
-import { energyBarsOwned, energyUsesLeft, giftNeighbor, levelUp, sellValue, useEnergy as spendEnergy } from '../../utils/tend/tendSheet'
+import { actionsFor, energyBarsOwned, energyUsesLeft, giftNeighbor, levelUp, sellValue, useEnergy as spendEnergy } from '../../utils/tend/tendSheet'
 import { GoodChip, goodName } from './Goods'
 import { NeighborCardView } from './NeighborCards'
 import { HAND_VARIATION, TEND, TEND_FONT } from './theme'
@@ -33,7 +35,8 @@ type Mode =
   | { k: 'water' }
   | { k: 'move'; from?: string }
 
-interface Snapshot { sheet: TendSheet; tray: string[] }
+type Snapshot = TendPlay
+export type PlayChange = Partial<TendPlay>
 interface Note { text: string; bad: boolean }
 
 /** Giving neighbor cards away: the cards beside the two tracks, and the move (it returns the goods the crossed boxes gave). */
@@ -41,10 +44,13 @@ export interface FarmNeighbors { hand: string[]; onGift: (side: 'left' | 'right'
 
 export interface FarmSheetProps {
   sheet: TendSheet
-  /** Goods in hand (saved with the player). */
+  /** Goods in hand, the task being performed, which card halves are claimed and the free tasks waiting (all saved with the player). */
   tray: string[]
-  /** Any change: the new sheet and/or the new tray, sent together. */
-  onPlay: (change: { sheet?: TendSheet; tray?: string[] }) => void
+  work: TendWork | null
+  cards: string
+  free: string[]
+  /** Any change, sent together as one update. */
+  onPlay: (change: PlayChange) => void
   /** Frozen: the round is finished, or this is a spectator. */
   disabled?: boolean
   /** The two task cards chosen this round (ids). */
@@ -68,6 +74,22 @@ function rewardLabel(r: TendLineReward): string {
   if (r.doubleBadge) return 'Double a medal'
   return ''
 }
+
+const TASK_NAME: Record<TendTask, string> = { tend: 'Tend', fish: 'Fish', mine: 'Mine', chop: 'Chop' }
+const TASK_LIST: TendTask[] = ['tend', 'fish', 'mine', 'chop']
+
+/** A gain in words, for a button. */
+function gainLabel(g: TendGain): string {
+  const bits: string[] = []
+  if (g.items) bits.push(g.items.map(goodName).join(' + '))
+  if (g.anyOf?.length === 1) bits.push(g.anyOf[0].map(goodName).join(' + '))
+  if (g.coins) bits.push(`${g.coins} coins`)
+  if (g.task) bits.push(g.task === 'any' ? 'any free task' : `a free ${TASK_NAME[g.task]} task`)
+  if (g.cross) bits.push('a cross-out')
+  return bits.join(' + ') || 'it'
+}
+/** The ways to take a gain that needs a choice, in words (one per choice, in order). */
+const choicesOf = (g: TendGain): string[] => (g.options ? g.options.map(gainLabel) : (g.anyOf ?? []).map((set) => set.map(goodName).join(' + ')))
 
 const label: CSSProperties = { fontSize: 11, fontWeight: 800, letterSpacing: '.12em', textTransform: 'uppercase' }
 
@@ -204,7 +226,7 @@ function Track({ title, goods, crossed, onNext, note }: { title: string; goods: 
 
 // ================================================================= the sheet
 
-export function FarmSheet({ sheet, tray, onPlay, disabled, picks = [], neighbors }: FarmSheetProps) {
+export function FarmSheet({ sheet, tray, work, cards, free, onPlay, disabled, picks = [], neighbors }: FarmSheetProps) {
   const [showTasks, setShowTasks] = useState(false)
   const [showNeighbors, setShowNeighbors] = useState(false)
   const [view, setView] = useState<'field' | 'ledger' | 'cargo'>('field')
@@ -227,26 +249,38 @@ export function FarmSheet({ sheet, tray, onPlay, disabled, picks = [], neighbors
     setShowNeighbors(false)
   }
 
-  /** Every change goes through here: remember how things were, send the sheet, keep the tray. */
-  function commit(next: TendSheet, nextTray: string[], text?: string) {
-    setHistory((h) => [...h.slice(-40), { sheet, tray }])
-    onPlay({ sheet: next, tray: nextTray })
+  const cur: TendPlay = { sheet, tray, work, cards, free }
+  /** Every change goes through here: remember how things were, send what changed. */
+  function send(next: TendPlay, text?: string) {
+    setHistory((h) => [...h.slice(-40), cur])
+    onPlay({ sheet: next.sheet, tray: next.tray, work: next.work, cards: next.cards, free: next.free })
     setPicked([])
     if (text !== undefined) say(text)
     else setNote(null)
+  }
+  function commit(next: TendSheet, nextTray: string[], text?: string, extra: Partial<TendPlay> = {}) {
+    send({ ...cur, ...extra, sheet: next, tray: nextTray }, text)
+  }
+  /** Planting and watering use up one action of a running Tend task (no task running: the pencil model lets it through). */
+  function charge(kind: Parameters<typeof tendActionCost>[0]): { ok: boolean; extra: Partial<TendPlay> } {
+    const cost = tendActionCost(kind)
+    if (!work || work.task !== 'tend' || !cost) return { ok: true, extra: {} }
+    if (work.left < cost) { say('No Tend actions left. Use an energy bar, or finish the task.', true); return { ok: false, extra: {} } }
+    return { ok: true, extra: { work: { ...work, left: work.left - cost } } }
   }
   function undo() {
     const last = history[history.length - 1]
     if (!last) return
     setHistory(history.slice(0, -1))
-    onPlay({ sheet: last.sheet, tray: last.tray })
+    onPlay({ sheet: last.sheet, tray: last.tray, work: last.work, cards: last.cards, free: last.free })
     setPicked([])
     say('Undone.')
   }
 
   /** What a finished line gives: goods into the tray, the rest said aloud. */
-  function takeReward(reward: TendLineReward | undefined, base: string[]): { tray: string[]; text: string } {
-    if (!reward) return { tray: base, text: '' }
+  function takeReward(reward: TendLineReward | undefined, base: string[]): { tray: string[]; text: string; free: string[] } {
+    if (!reward) return { tray: base, text: '', free }
+    const nextFree = reward.tasks ? [...free, reward.tasks === 'any' || reward.tasks.length > 1 ? 'any' : reward.tasks[0]] : free
     const out = [...base]
     const bits: string[] = []
     if (reward.unlock) bits.push(`${UNLOCK_NAME[reward.unlock] ?? reward.unlock} unlocked`)
@@ -256,7 +290,7 @@ export function FarmSheet({ sheet, tray, onPlay, disabled, picks = [], neighbors
     if (reward.medal) { out.push(reward.medal); bits.push(`Gained ${goodName(reward.medal)}`) }
     if (reward.wild) { out.push('wild'); bits.push('Gained any one good') }
     if (reward.doubleBadge) bits.push('Double one badge (cargo sheet)')
-    return { tray: out, text: bits.join('. ') + '.' }
+    return { tray: out, text: bits.join('. ') + '.', free: nextFree }
   }
 
   function crossBox(area: TendCostArea, line: number) {
@@ -276,7 +310,7 @@ export function FarmSheet({ sheet, tray, onPlay, disabled, picks = [], neighbors
     const inHand = tray.indexOf(tray.includes(good) ? good : 'wild')
     const base = inHand >= 0 && j >= 0 ? tray.filter((_g, i) => i !== inHand) : tray
     const r = takeReward(res.reward, base)
-    commit(res.sheet, r.tray, r.text || `Crossed out ${goodName(good)}.`)
+    commit(res.sheet, r.tray, r.text || `Crossed out ${goodName(good)}.`, { free: r.free })
   }
 
   function placeInCargo(cells: Cell[]) {
@@ -286,7 +320,7 @@ export function FarmSheet({ sheet, tray, onPlay, disabled, picks = [], neighbors
     const claimed = claimRowTasks(next)
     const nextTray = place.from >= 0 && tray[place.from] === place.itemId ? tray.filter((_g, i) => i !== place.from) : tray
     setPlace(null)
-    commit(claimed.sheet, nextTray, claimed.tasks.length ? `Placed. Row complete: free ${claimed.tasks.join(' + ')} task.` : 'Placed in the manifest.')
+    commit(claimed.sheet, nextTray, claimed.tasks.length ? `Placed. Row complete: free ${claimed.tasks.join(' + ')} task.` : 'Placed in the manifest.', claimed.tasks.length ? { free: [...free, ...claimed.tasks] } : {})
   }
 
   function tapTrack(which: 'chop' | 'mine') {
@@ -304,9 +338,14 @@ export function FarmSheet({ sheet, tray, onPlay, disabled, picks = [], neighbors
   }
   function tapEnergy() {
     if (disabled) return
+    if (work) {
+      if (work.energy >= 1) return say('Only one energy bar use per task.', true)
+      const e = energyUp(cur)
+      return e ? send(e, '+1 action for this task.') : say('No energy bar use left.', true)
+    }
     const next = spendEnergy(sheet)
     if (!next) return say('No energy bar use left.', true)
-    commit(next, tray, '+1 action for this task.')
+    commit(next, tray, 'Energy used. Start a task to add its action.')
   }
 
   // ---------------------------------------------------------------- the field
@@ -350,12 +389,16 @@ export function FarmSheet({ sheet, tray, onPlay, disabled, picks = [], neighbors
       }
       const next = kind === 'trellis' ? placeTrellis(sheet, spot[0], spot[1]) : kind.startsWith('crop') ? plant(sheet, kind as CropKind, spot[0], spot[1]) : placeAnimal(sheet, kind as AnimalKind, spot[0], spot[1])
       if (!next) return say('Can’t go there.', true)
-      return commit(next, tray, kind === 'trellis' ? 'Trellis drawn.' : kind.startsWith('crop') ? 'Planted.' : 'Animal placed.')
+      const ch = charge(kind.startsWith('crop') ? 'plant' : kind === 'trellis' ? 'trellis' : 'animal')
+      if (!ch.ok) return
+      return commit(next, tray, kind === 'trellis' ? 'Trellis drawn.' : kind.startsWith('crop') ? 'Planted.' : 'Animal placed.', ch.extra)
     }
     if (mode.k === 'water') {
       const res = water(sheet, r, c)
       if (!res) return say('Tap a crop to water it.', true)
-      return commit(res.sheet, [...tray, ...res.goods], res.goods.length ? `Watered: gained ${res.goods.map(goodName).join(', ')}.` : 'Watered.')
+      const ch = charge('water')
+      if (!ch.ok) return
+      return commit(res.sheet, [...tray, ...res.goods], res.goods.length ? `Watered: gained ${res.goods.map(goodName).join(', ')}.` : 'Watered.', ch.extra)
     }
     if (mode.k === 'move') {
       if (!mode.from) {
@@ -377,8 +420,10 @@ export function FarmSheet({ sheet, tray, onPlay, disabled, picks = [], neighbors
     if (mode.k === 'till') {
       const next = till(sheet, picked, mode.budget)
       if (!next) return say(`Mark exactly ${mode.budget} empty squares.`, true)
+      const ch = charge('till')
+      if (!ch.ok) return
       setMode({ k: 'none' })
-      return commit(next, tray, 'Tilled.')
+      return commit(next, tray, 'Tilled.', ch.extra)
     }
     if (mode.k === 'ground') {
       const next = groundskeeping(sheet, mode.good, mode.kind, picked)
@@ -401,6 +446,16 @@ export function FarmSheet({ sheet, tray, onPlay, disabled, picks = [], neighbors
     setMode(m.k === mode.k && JSON.stringify(m) === JSON.stringify(mode) ? { k: 'none' } : m)
   }
   const isMode = (m: Mode) => JSON.stringify(m) === JSON.stringify(mode)
+
+  function doStart(next: TendPlay | null, text: string) {
+    if (!next) return say('Finish the task you are doing first.', true)
+    send(next, text)
+    setShowTasks(false)
+  }
+  function doClaim(next: TendPlay | null, text: string) {
+    if (!next) return say('That can’t be claimed right now.', true)
+    send(next, text)
+  }
 
   const hint = (() => {
     if (disabled) return 'This round is finished. Your sheet is saved.'
@@ -443,7 +498,7 @@ export function FarmSheet({ sheet, tray, onPlay, disabled, picks = [], neighbors
           ))}
         </div>
         {neighbors && <Btn aria="Neighbor cards" on={showNeighbors} onClick={() => setShowNeighbors(!showNeighbors)}>Cards</Btn>}
-        {picks.length > 0 && <Btn aria="This round's tasks" on={showTasks} onClick={() => setShowTasks(!showTasks)}>Tasks</Btn>}
+        {(picks.length > 0 || free.length > 0) && <Btn aria="This round's tasks" on={showTasks} onClick={() => setShowTasks(!showTasks)}>Tasks{free.length > 0 ? ` +${free.length}` : ''}</Btn>}
         <Btn aria="Undo" disabled={disabled || !history.length} onClick={undo}>Undo</Btn>
       </div>
 
@@ -474,6 +529,17 @@ export function FarmSheet({ sheet, tray, onPlay, disabled, picks = [], neighbors
           {CARGO_AREAS.filter((a) => !a.badge).map((a) => <AreaCard key={a.id} area={a} sheet={sheet} onCross={crossBox} />)}
           <div style={{ ...label, color: TEND.paperTextSoft, padding: '6px 2px 0' }}>Cargo sheet · badges (two lines each)</div>
           {CARGO_AREAS.filter((a) => a.badge).map((a) => <AreaCard key={a.id} area={a} sheet={sheet} onCross={crossBox} />)}
+        </div>
+      )}
+
+      {/* the task being performed */}
+      {work && (
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', background: TEND.fieldRaised, border: `1.5px solid ${TEND.mint}`, borderRadius: 10, padding: '4px 4px 4px 10px' }} aria-label="Task being performed">
+          <span style={{ flex: 1, minWidth: 90, fontWeight: 800, fontSize: 13 }}>
+            <span style={{ ...label, color: TEND.mint }}>{TASK_NAME[work.task as TendTask] ?? work.task}</span> · {work.left} action{work.left === 1 ? '' : 's'} left
+          </span>
+          <Btn disabled={disabled || work.energy >= 1 || energyUsesLeft(sheet) === 0} onClick={tapEnergy}>Energy +1</Btn>
+          <Btn disabled={disabled} on onClick={() => { const e = endTask(cur); if (e) send(e, 'Task finished.') }}>Done</Btn>
         </div>
       )}
 
@@ -515,9 +581,51 @@ export function FarmSheet({ sheet, tray, onPlay, disabled, picks = [], neighbors
             <span style={{ flex: 1, fontFamily: TEND_FONT.display, fontWeight: 700, fontSize: 20 }}>This round’s tasks</span>
             <Btn onClick={() => setShowTasks(false)}>Close</Btn>
           </div>
-          <div style={{ fontSize: 12, fontWeight: 600, color: TEND.paperTextSoft, lineHeight: 1.3 }}>×N is how many actions the task gives you now, with your upgrades. Energy adds one more.</div>
-          <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 7 }}>
-            {picks.map((id) => TASK_CARD_BY_ID[id] ? <TaskCard key={id} card={TASK_CARD_BY_ID[id]} sheet={sheet} /> : null)}
+          <div style={{ fontSize: 12, fontWeight: 600, color: TEND.paperTextSoft, lineHeight: 1.3 }}>×N is how many actions the task gives you now, with your upgrades. An energy bar adds one more, once per task. Do one task at a time.</div>
+          <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 10 }}>
+            {free.length > 0 && (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                <div style={{ ...label, color: TEND.paperTextSoft }}>Free tasks waiting</div>
+                <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                  {free.map((f, i) => (f === 'any' ? TASK_LIST : [f as TendTask]).map((t) => (
+                    <Btn key={`${i}-${t}`} disabled={disabled || !!work} onClick={() => doStart(startTask({ ...cur, free: free.map((x, k) => (k === i ? t : x)) }, t, 'free'), `Free ${TASK_NAME[t]} task started.`)}>
+                      {f === 'any' ? 'Any: ' : 'Free '}{TASK_NAME[t]} ×{actionsFor(sheet, t, false)}
+                    </Btn>
+                  )))}
+                </div>
+              </div>
+            )}
+            {picks.map((id, i) => {
+              const card = TASK_CARD_BY_ID[id]
+              if (!card) return null
+              const topClaimed = topDone(cards, i)
+              return (
+                <div key={id} style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                  <TaskCard card={card} sheet={sheet} />
+                  {!topClaimed ? (
+                    <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                      {card.top.map((t, ti) => typeof t === 'string'
+                        ? <Btn key={ti} disabled={disabled || !!work} onClick={() => doStart(claimTop(cur, card, i, ti), `${TASK_NAME[t]} started.`)}>Do {TASK_NAME[t]} ×{actionsFor(sheet, t, false)}</Btn>
+                        : gainNeedsChoice(t.gain)
+                          ? choicesOf(t.gain).map((lab, ci) => <Btn key={`${ti}-${ci}`} disabled={disabled} onClick={() => doClaim(claimTop(cur, card, i, ti, ci), 'Taken.')}>Take {lab}</Btn>)
+                          : <Btn key={ti} disabled={disabled} onClick={() => doClaim(claimTop(cur, card, i, ti), 'Taken.')}>Take {gainLabel(t.gain)}</Btn>)}
+                      {card.condition && <Btn disabled={disabled} onClick={() => doClaim(skipTop(cur, i), 'Top half skipped.')}>Skip the top</Btn>}
+                    </div>
+                  ) : <div style={{ fontSize: 12, fontWeight: 700, color: TEND.mint }}>✓ Top half done</div>}
+                  {card.condition && card.bottom && (bottomDone(cards, i)
+                    ? <div style={{ fontSize: 12, fontWeight: 700, color: TEND.mint }}>✓ Reward claimed</div>
+                    : canClaimBottom(cur, card, i)
+                      ? (
+                        <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                          {gainNeedsChoice(card.bottom)
+                            ? choicesOf(card.bottom).map((lab, ci) => <Btn key={ci} disabled={disabled} on onClick={() => doClaim(claimBottom(cur, card, i, ci), 'Reward claimed.')}>Claim {lab}</Btn>)
+                            : <Btn disabled={disabled} on onClick={() => doClaim(claimBottom(cur, card, i), 'Reward claimed.')}>Claim {gainLabel(card.bottom)}</Btn>}
+                        </div>
+                      )
+                      : <div style={{ fontSize: 12, fontWeight: 600, color: TEND.paperTextSoft }}>{!topClaimed ? 'Do or skip the top half first.' : work ? 'Finish your task first.' : 'The condition isn’t met yet.'}</div>)}
+                </div>
+              )
+            })}
           </div>
         </div>
       )}

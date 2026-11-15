@@ -94,3 +94,13 @@ describe('commissary shapes', () => {
     }
   })
 })
+
+describe('task card gains are structured', () => {
+  it('has no gain left as free text that code must read', () => {
+    const gains = (g: TendGain | undefined): TendGain[] => (g ? [g, ...(g.options ?? []).flatMap(gains)] : [])
+    for (const c of TASKS) {
+      const all = [...gains(c.bottom), ...c.top.flatMap((t) => (typeof t === 'string' ? [] : gains(t.gain)))]
+      for (const g of all) expect(g.other, c.id).toBeUndefined()
+    }
+  })
+})
