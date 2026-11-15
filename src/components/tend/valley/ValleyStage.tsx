@@ -11,8 +11,10 @@ import { usePlay } from '../usePlay'
 import { CargoView } from '../CargoView'
 import { Dig } from '../Dig'
 import { Fish } from '../Fish'
-import { GoodChip, goodName } from '../Goods'
-import { Btn, FarmGrid, GoodMenu, LedgerList, NeighborsPanel, OrdersList, PickerPanel, TASK_NAME, TasksPanel, ToolBelt } from '../SheetParts'
+import { goodName } from '../Goods'
+import { Btn, GoodMenu, LedgerList, NeighborsPanel, OrdersList, PickerPanel, TASK_NAME, TasksPanel } from '../SheetParts'
+import { HomesteadBoard } from './boards/HomesteadBoard'
+import { GoodIcon } from './icons/GoodIcon'
 import { TEND, TEND_FONT, SAFE_BOTTOM, SAFE_TOP } from '../theme'
 import { TEND_ITEM_BY_ID } from '../../../data/tend/items'
 import { endTask, topDone } from '../../../utils/tend/tendTask'
@@ -99,7 +101,7 @@ export function ValleyStage(p: TendPlayProps & { start?: ValleyStart }) {
     onStart: (next) => { if (next.work) travel(stopForWork(next.work)) },
   })
   const { sheet, tray, work } = { sheet: p.sheet, tray: p.tray, work: p.work }
-  const { note, edit, setEdit, place, setPlace, setPicker, say, placeInCargo, picked, highlight, mode, tapSquare, hint, history, undo, tapEnergy, send, cur,
+  const { note, edit, setEdit, place, setPlace, setPicker, say, placeInCargo, hint, history, undo, tapEnergy, send, cur,
     showTasks, setShowTasks, showNeighbors, setShowNeighbors, picker, menu, setMenu, showFish, setShowFish, geodes, fishTarget, fishCatch, geodeOpen, tapDig } = play
 
   // the lab's deep links: a sheet open at the start
@@ -127,14 +129,7 @@ export function ValleyStage(p: TendPlayProps & { start?: ValleyStart }) {
   let board: ReactNode
   switch (stop) {
     case 'farm':
-      board = (
-        <>
-          <div style={{ flex: 1, minHeight: 0, position: 'relative', borderRadius: 12, background: TEND.fieldRaised, border: `1.5px solid ${TEND.fieldEdge}` }}>
-            <FarmGrid sheet={sheet} picked={picked} highlight={highlight} selectedDie={mode.k === 'move' ? mode.from : undefined} onTap={tapSquare} />
-          </div>
-          <ToolBelt play={play} sheet={sheet} disabled={disabled} row={fr.c} />
-        </>
-      )
+      board = <HomesteadBoard play={play} sheet={sheet} disabled={disabled} />
       break
     case 'shop':
       board = <LedgerList play={play} sheet={sheet} disabled={disabled} orders={false} />
@@ -181,7 +176,7 @@ export function ValleyStage(p: TendPlayProps & { start?: ValleyStart }) {
   }
 
   const statusText = note ? note.text
-    : stop === 'farm' ? hint
+    : stop === 'farm' ? (play.mode.k === 'none' && !disabled ? 'Pick a tool below. Goods pay for boxes at the Shop.' : hint)
       : stop === 'shop' ? 'Tap a box to cross it out with a good in hand.'
         : stop === 'depot' ? (depotPage === 'orders' ? 'Projects and badges: tap a box to pay it.' : place ? 'Tap a box where it should go. Dotted boxes fit.' : 'Fill rows for free tasks and stalls for points.')
           : stop === 'pond' ? (work?.task === 'fish' ? 'Set the dice or Roll for me, then tap a square.' : 'Look around: fishing needs a Fish task.')
@@ -247,7 +242,7 @@ export function ValleyStage(p: TendPlayProps & { start?: ValleyStart }) {
           </div>
           <span style={{ flex: '1 0 0' }} />
           <div aria-label={`${coins} coins in hand, ${energy} energy uses`} style={{ flex: 'none', height: fr.c ? 36 : 40, padding: fr.c ? '0 7px' : '0 10px', borderRadius: 11, background: VR.cream, boxShadow: '0 3px 0 rgba(35,32,47,.35)', display: 'flex', alignItems: 'center', gap: fr.c ? 3 : 5, fontWeight: 800, fontSize: fr.c ? 15 : 18, fontVariantNumeric: 'tabular-nums' }}>
-            <GoodChip id="coin" size={fr.c ? 17 : 20} />{coins}<i style={{ width: 1.5, height: 18, background: 'rgba(35,32,47,.25)', margin: fr.c ? '0 2px' : '0 3px' }} />⚡{energy}
+            <GoodIcon id="coin" size={fr.c ? 18 : 22} label="" />{coins}<i style={{ width: 1.5, height: 18, background: 'rgba(35,32,47,.25)', margin: fr.c ? '0 2px' : '0 3px' }} /><GoodIcon id="bolt" size={fr.c ? 16 : 19} label="" />{energy}
           </div>
           <button type="button" aria-label="Menu" aria-expanded={menuOpen} onClick={() => setMenuOpen(!menuOpen)} style={{
             appearance: 'none', flex: 'none', width: 44, height: 44, borderRadius: 11, background: VR.cream, border: `1.5px solid ${VR.ink}`, boxShadow: `0 3px 0 ${VR.ink}`,
@@ -276,9 +271,9 @@ export function ValleyStage(p: TendPlayProps & { start?: ValleyStart }) {
       )}
 
       {/* the board */}
-      <div ref={zoneRef} style={{ flex: 1, minHeight: 0, position: 'relative', margin: '6px 8px 0' }}>
+      <div ref={zoneRef} style={{ flex: 1, minHeight: 0, position: 'relative', margin: stop === 'farm' ? '6px 2px 0' : '6px 8px 0' }}>
         <div ref={boardRef} key={stop} className={moved ? 'tv-rise' : undefined} aria-label={at.title}
-          style={{ position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column', gap: 6, color: TEND.paperText, background: TEND.field, borderRadius: 14, padding: 6, boxSizing: 'border-box' }}>
+          style={{ position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column', gap: 6, color: TEND.paperText, background: stop === 'farm' ? 'transparent' : TEND.field, borderRadius: 14, padding: stop === 'farm' ? 0 : 6, boxSizing: 'border-box' }}>
           {board}
         </div>
         <div ref={ghostRef} aria-hidden style={{ position: 'absolute', inset: 0, pointerEvents: 'none' }} />
@@ -317,7 +312,7 @@ export function ValleyStage(p: TendPlayProps & { start?: ValleyStart }) {
                 appearance: 'none', flex: 'none', position: 'relative', width: 44, height: Math.min(50, z.hand - 8), borderRadius: 10, padding: 0, cursor: 'pointer', display: 'grid', placeItems: 'center',
                 background: fam && TINT[fam] ? TINT[fam] : '#EFE2C8', border: `1.5px solid ${on ? VR.ink : 'transparent'}`, boxShadow: '0 3px 0 rgba(35,32,47,.28)',
               }}>
-                <GoodChip id={g.id} size={28} />
+                <GoodIcon id={g.id} size={30} label="" />
                 {g.n > 1 && <i style={{ position: 'absolute', right: -3, bottom: -3, minWidth: 18, height: 18, borderRadius: 9, background: VR.ink, color: VR.cream, fontStyle: 'normal', fontSize: 12, fontWeight: 800, lineHeight: '18px', textAlign: 'center' }}>{g.n}</i>}
               </button>
             )

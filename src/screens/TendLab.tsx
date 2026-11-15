@@ -4,11 +4,13 @@
 // preview at /#/devices for 375, 390 and 430 wide. `/#/tend-lab?farm` opens the farm sheet first; `/#/tend-lab?scene`
 // opens the Valley Road panorama (decision 377) with its stops, a round slider and the sky. `/#/tend-lab?valley` plays the
 // farm sheet on the Valley Road stage, with deep links for checks: &stop=woods|farm|pond|mines|shop|depot,
-// &task=tend|chop|mine|fish (a running task), &sheet=tasks|menu.
+// &task=tend|chop|mine|fish (a running task), &sheet=tasks|menu, &fresh (a fresh sheet and an empty hand).
+// `/#/tend-lab?icons` is the icon contact sheet (every drawing at 24, 32 and 44 px).
 import { useState } from 'react'
 import { TendLobby } from '../components/tend/Lobby'
 import { TendPlay } from '../components/tend/Play'
 import { SceneLab } from '../components/tend/valley/SceneLab'
+import { IconsLab } from '../components/tend/valley/icons/IconsLab'
 import { TEND, TEND_FONT } from '../components/tend/theme'
 import { newTendGame, nextRound, TASK_CARD_BY_ID, type TendGame } from '../utils/tend/tendRound'
 import { TEND_MAX_PLAYERS } from '../utils/tend/tendLogic'
@@ -21,6 +23,7 @@ import type { StopId } from '../utils/tend/tendValley'
 /** The lab's hash options: `?valley&stop=shop&task=chop&sheet=tasks`. */
 const hashOpt = (k: string): string | null => new URLSearchParams(window.location.hash.split('?')[1] ?? '').get(k)
 const VALLEY = new URLSearchParams(window.location.hash.split('?')[1] ?? '').has('valley')
+const FRESH = new URLSearchParams(window.location.hash.split('?')[1] ?? '').has('fresh')
 const STOP_IDS = ['woods', 'farm', 'pond', 'mines', 'shop', 'depot']
 const TASK_IDS = ['tend', 'chop', 'mine', 'fish']
 /** A running task from the hash, with the sheet it needs (a scratch card for Chop and Mine, more water for Fish). */
@@ -53,15 +56,15 @@ export default function TendLab() {
   const [away, setAway] = useState(false)
   const [open, setOpen] = useState(false)
   const [note, setNote] = useState<string | null>(null)
-  const [view, setView] = useState<'lobby' | 'farm' | 'scene'>(() => (window.location.hash.includes('scene') ? 'scene' : window.location.hash.includes('farm') || VALLEY ? 'farm' : 'lobby'))
+  const [view, setView] = useState<'lobby' | 'farm' | 'scene' | 'icons'>(() => (window.location.hash.includes('icons') ? 'icons' : window.location.hash.includes('scene') ? 'scene' : window.location.hash.includes('farm') || VALLEY ? 'farm' : 'lobby'))
   const [look, setLook] = useState<'ledger' | 'valley'>(VALLEY ? 'valley' : 'ledger')
-  const [start] = useState(() => hashTask(buildLabSheet()))
+  const [start] = useState(() => hashTask(FRESH ? newSheet() : buildLabSheet()))
   const [sheet, setSheet] = useState<TendSheet>(start.sheet)
   const [done, setDone] = useState(false)
   const [round, setRound] = useState(4)
   const [table, setTable] = useState(() => dealTable(4))
   const [picks, setPicks] = useState<string[]>(() => twoCards(table))
-  const [labTray, setLabTray] = useState<string[]>(() => (VALLEY ? ['wood', 'wood', 'orange-rock', 'pineapple', 'coin', 'coin', 'red-card'] : []))
+  const [labTray, setLabTray] = useState<string[]>(() => (VALLEY && !FRESH ? ['wood', 'wood', 'orange-rock', 'pineapple', 'coin', 'coin', 'red-card'] : []))
   const [labWork, setLabWork] = useState<TendWork | null>(start.work)
   const [labCards, setLabCards] = useState('0000')
   const [labFree, setLabFree] = useState<string[]>([])
@@ -92,6 +95,7 @@ export default function TendLab() {
   )
 
   if (view === 'scene') return <SceneLab onBack={() => setView('lobby')} />
+  if (view === 'icons') return <IconsLab onBack={() => setView('lobby')} />
 
   if (view === 'farm') {
     return (
