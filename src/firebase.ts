@@ -5,7 +5,8 @@ import { getAuth, signInAnonymously } from 'firebase/auth'
 const firebaseConfig = {
   apiKey:            import.meta.env.VITE_FIREBASE_API_KEY,
   authDomain:        import.meta.env.VITE_FIREBASE_AUTH_DOMAIN,
-  databaseURL:       import.meta.env.VITE_FIREBASE_DATABASE_URL,
+  // Under Vitest only: a placeholder project when no .env is present (CI has none), so importing this file never throws.
+  databaseURL:       import.meta.env.VITE_FIREBASE_DATABASE_URL || (import.meta.env.MODE === 'test' ? 'https://demo-test-default-rtdb.firebaseio.com' : undefined),
   projectId:         import.meta.env.VITE_FIREBASE_PROJECT_ID,
   storageBucket:     import.meta.env.VITE_FIREBASE_STORAGE_BUCKET,
   messagingSenderId: import.meta.env.VITE_FIREBASE_MESSAGING_SENDER_ID,

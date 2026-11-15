@@ -4,7 +4,7 @@ import { defineConfig } from 'vitest/config'
 // pure game-logic functions (no DOM, no React, no PWA plugin needed), so pulling in the app's
 // full Vite config (PWA manifest generation, etc.) would just be extra surface area to break.
 export default defineConfig({
-  // Compile-time copies of the placeholder project too: on the CI runner (Linux, Node 20) the  values did not reach
+  // Compile-time copies of the placeholder project too: on the CI runner (Linux, Node 20) the `test.env` values did not reach
   // import.meta.env inside the vmThreads sandbox, so four suites that import src/firebase.ts failed with 'Cannot parse Firebase url'.
   define: {
     'import.meta.env.VITE_FIREBASE_API_KEY': JSON.stringify('test'),
