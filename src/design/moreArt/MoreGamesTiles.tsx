@@ -45,7 +45,7 @@ function Tile({ g, width, dim, onPick }: { g: GameFlavor; width: number; dim: bo
       }}>
       <span className="ma-shadow" style={{
         position: 'absolute', inset: 0, borderRadius: 18, overflow: 'hidden', background: g.lamp.night,
-        boxShadow: `0 0 0 2px ${g.lamp.foil}, 0 6px 0 rgba(0,0,0,.45)`, transition: 'box-shadow 120ms ease',
+        boxShadow: `0 6px 0 rgba(0,0,0,.45)`, transition: 'box-shadow 120ms ease',
       }}>
         {Art && <Art />}
         <span aria-hidden style={{
