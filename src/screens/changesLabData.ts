@@ -37,7 +37,18 @@ export interface CommitChanges {
 
 export const COMMIT_CHANGES: CommitChanges[] = [
   {
-    decision: 369, date: '2026-11-15',
+    decision: 370, date: '2026-11-15',
+    subject: 'Tend: choosing your tasks',
+    changes: [{
+      title: 'Choose two of the five task cards',
+      was: 'The round started with no task choice, so the sheet never showed which tasks you had.',
+      what: 'Each round opens on the five face-up cards. Each card shows its actions, its condition (ticked or open for your sheet) and its rewards. Choose two and tap Take these two. A Tasks button beside Undo shows your two cards again.',
+      tries: [],
+      links: [{ label: 'Choose tasks', href: '#/tend-lab?farm', look: 'Open the lab panel and tap Choose tasks (a round-4 table, so conditional cards show). Pick two, tap Take these two, then tap Tasks beside Undo. Check 375 × 667, 390 × 844 and 430 × 932.' }],
+    }],
+  },
+  {
+    decision: 369, hash: 'b7ec23a', date: '2026-11-15',
     subject: 'Tend: the cargo tab',
     changes: [{
       title: 'Place goods in the cargo',

@@ -1,11 +1,11 @@
-// Tend's play screen: the farm sheet in the farm ledger look (components/tend/Play.tsx). Every mark goes through the
+// Tend's play screen: the task choice, then the sheets (field, ledger, cargo) in the farm ledger look (components/tend/Play.tsx). Every mark goes through the
 // engine and is saved as this player's own sheet; Finish round flips the guide card, and the host turns the round once
-// everyone has finished. (The cargo sheet screen comes next, docs/games/tend.md.)
+// everyone has finished. (docs/games/tend.md)
 import { useMemo, useState } from 'react'
 import type { useGame } from '../hooks/useGame'
 import { ConfirmRoomExit } from '../components/shared'
 import { TendPlay } from '../components/tend/Play'
-import { advanceRound, everyoneDone, finishRound, setSheet } from '../utils/tend/tendLogic'
+import { advanceRound, chooseTasks, everyoneDone, finishRound, setSheet } from '../utils/tend/tendLogic'
 import { normalizeSheet } from '../utils/tend/tendSheet'
 import { seasonOf } from '../utils/tend/tendRound'
 import type { TendSheet } from '../types/tend'
@@ -27,6 +27,7 @@ export function TendGameScreen({ game }: { game: GameHook }) {
     <>
       <TendPlay
         round={Math.min(round, 12)} season={seasonOf(st.table)} sheet={sheet} done={done} amHost={amHost}
+        faceUp={st.table.faceUp} picks={me.picks ?? []} onPick={(ids) => { void game.tendMove((s) => chooseTasks(s, myId, ids)) }}
         allDone={everyoneDone(st)} doneCount={doneCount} seatCount={st.seatOrder.length}
         onSheet={(next: TendSheet) => { void game.tendMove((s) => setSheet(s, myId, next)) }}
         onFinish={() => { void game.tendMove((s) => finishRound(s, myId)) }}

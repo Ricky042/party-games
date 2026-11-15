@@ -1,6 +1,6 @@
 # Tend (IV Studio, flip-and-write)
 
-On the More games shelf (`moreOnly`, hue 170). A room game (1-6 players, solo test mode works) with a lobby, a lab and the sheets play screen (field, ledger, cargo); task choosing and bots are not built yet. Source photos and the rulebook are in `A:\claude-work\tend\` (not in the repo). The user owns the real game.
+On the More games shelf (`moreOnly`, hue 170). A room game (1-6 players, solo test mode works) with a lobby, a lab and the sheets play screen (field, ledger, cargo); task choosing is built; bots are not. Source photos and the rulebook are in `A:\claude-work\tend\` (not in the repo). The user owns the real game.
 
 ## What is built
 
@@ -73,10 +73,11 @@ On the More games shelf (`moreOnly`, hue 170). A room game (1-6 players, solo te
 - **Placing goods:** the In hand menu has "Place in cargo" for goods with a shape. "Place a good..." lists every placeable item, so goods from tasks that are not modelled can be placed directly (pencil model).
 - **In hand tray:** goods the sheet itself yields (harvests, track boxes, finished-line rewards). Tap one for Till/Fence, Sell or Drop. Local state, not saved.
 - **Undo** keeps the last 40 sheets.
+- **Task choosing** (`TaskCards.tsx`): each round `Play.tsx` shows `TaskPicker` until the player has two picks this round and has not finished. It lists the five face-up cards (scrolls) with "Take these two" pinned at the bottom (`onPick` -> `chooseTasks`). A `TaskCard` has tags with x actions (`actionsFor`), an OR between options or a gain, a dashed divider, the condition with a tick or open circle (`conditionMet(sheetMetrics)`), and reward chips. A "Tasks" button beside Undo opens an opaque overlay with the two chosen cards (all overlays are opaque now). Not enforced: actions per task, or that a card's bottom half was claimed.
 - **Pencil model:** tapping a cost box crosses it even without the good in hand, because goods from fishing and other tasks are not modelled yet. Tasks and actions per task are not enforced.
 - **Goods** (`Goods.tsx`) are family-colour chips with initials, since the printed icons are not in the app.
-- **Lab:** `/#/tend-lab?farm` opens the sheets (`tendLabSheet.ts` builds a mid-game sheet with engine moves, including placed goods; views Mid-game, Fresh, Round done).
+- **Lab:** `/#/tend-lab?farm` opens the sheets, with a Choose tasks button (a round-4 table dealt through `newTendGame` + `nextRound` so conditional cards show) (`tendLabSheet.ts` builds a mid-game sheet with engine moves, including placed goods; views Mid-game, Fresh, Round done).
 
 ## Next
 
-Deploy the database rules (`firebase deploy --only database`), neighbor gifting and choosing which neighbor card to keep, task choosing, goods from fishing and tasks, enforcing actions per task, bots.
+Deploy the database rules (`firebase deploy --only database`), neighbor gifting and choosing which neighbor card to keep, goods from fishing and tasks, enforcing actions per task, bots.

@@ -3,6 +3,7 @@
 import type { ReactNode } from 'react'
 import { TendFrame } from './Lobby'
 import { FarmSheet } from './FarmSheet'
+import { TaskPicker } from './TaskCards'
 import { TEND, TEND_FONT } from './theme'
 import type { TendSheet } from '../../types/tend'
 
@@ -18,6 +19,10 @@ export interface TendPlayProps {
   allDone: boolean
   doneCount: number
   seatCount: number
+  /** The five task cards face up, and the two this player chose (empty until they do). */
+  faceUp: string[]
+  picks: string[]
+  onPick: (ids: string[]) => void
   onFinish: () => void
   onNext: () => void
   onExit: () => void
@@ -45,7 +50,9 @@ export function TendPlay(p: TendPlayProps) {
           <span style={{ fontSize: 12, fontWeight: 700, color: TEND.paperTextSoft, maxWidth: 96, textAlign: 'right', lineHeight: 1.2 }}>Done. {p.doneCount}/{p.seatCount} finished</span>
         )}
       </div>
-      <FarmSheet sheet={p.sheet} onSheet={p.onSheet} disabled={p.done} />
+      {p.picks.length < 2 && !p.done
+        ? <TaskPicker key={p.round} faceUp={p.faceUp} round={p.round} onConfirm={p.onPick} />
+        : <FarmSheet sheet={p.sheet} onSheet={p.onSheet} disabled={p.done} picks={p.picks} />}
     </TendFrame>
   )
 }

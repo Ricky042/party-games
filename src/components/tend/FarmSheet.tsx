@@ -18,6 +18,8 @@ import { TEND_ITEMS, TEND_ITEM_BY_ID } from '../../data/tend/items'
 import { claimRowTasks, placeGood } from '../../utils/tend/tendSheet'
 import type { Cell } from '../../utils/tend/tendShapes'
 import { CargoView, type CargoPlace } from './CargoView'
+import { TaskCard } from './TaskCards'
+import { TASK_CARD_BY_ID } from '../../utils/tend/tendRound'
 import { energyBarsOwned, energyUsesLeft, giftNeighbor, levelUp, sellValue, useEnergy as spendEnergy } from '../../utils/tend/tendSheet'
 import { GoodChip, goodName } from './Goods'
 import { HAND_VARIATION, TEND, TEND_FONT } from './theme'
@@ -38,6 +40,8 @@ export interface FarmSheetProps {
   onSheet: (next: TendSheet) => void
   /** Frozen: the round is finished, or this is a spectator. */
   disabled?: boolean
+  /** The two task cards chosen this round (ids). */
+  picks?: string[]
 }
 
 const UNLOCK_NAME: Record<string, string> = {
@@ -192,7 +196,8 @@ function Track({ title, goods, crossed, onNext, note }: { title: string; goods: 
 
 // ================================================================= the sheet
 
-export function FarmSheet({ sheet, onSheet, disabled }: FarmSheetProps) {
+export function FarmSheet({ sheet, onSheet, disabled, picks = [] }: FarmSheetProps) {
+  const [showTasks, setShowTasks] = useState(false)
   const [view, setView] = useState<'field' | 'ledger' | 'cargo'>('field')
   const [place, setPlace] = useState<CargoPlace | null>(null)
   const [picker, setPicker] = useState(false)
@@ -422,6 +427,7 @@ export function FarmSheet({ sheet, onSheet, disabled }: FarmSheetProps) {
             }}>{v === 'field' ? 'Field' : v === 'ledger' ? 'Ledger' : 'Cargo'}</button>
           ))}
         </div>
+        {picks.length > 0 && <Btn aria="This round's tasks" on={showTasks} onClick={() => setShowTasks(!showTasks)}>Tasks</Btn>}
         <Btn aria="Undo" disabled={disabled || !history.length} onClick={undo}>Undo</Btn>
       </div>
 
@@ -487,8 +493,20 @@ export function FarmSheet({ sheet, onSheet, disabled }: FarmSheetProps) {
         </div>
       )}
 
+      {showTasks && (
+        <div style={{ position: 'absolute', inset: 0, zIndex: 4, background: TEND.field, borderRadius: 12, display: 'flex', flexDirection: 'column', gap: 8, padding: 10 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+            <span style={{ flex: 1, fontFamily: TEND_FONT.display, fontWeight: 700, fontSize: 20 }}>This round’s tasks</span>
+            <Btn onClick={() => setShowTasks(false)}>Close</Btn>
+          </div>
+          <div style={{ fontSize: 12, fontWeight: 600, color: TEND.paperTextSoft, lineHeight: 1.3 }}>×N is how many actions the task gives you now, with your upgrades. Energy adds one more.</div>
+          <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 7 }}>
+            {picks.map((id) => TASK_CARD_BY_ID[id] ? <TaskCard key={id} card={TASK_CARD_BY_ID[id]} sheet={sheet} /> : null)}
+          </div>
+        </div>
+      )}
       {picker && (
-        <div style={{ position: 'absolute', inset: 0, zIndex: 4, background: 'rgba(14,36,27,.97)', borderRadius: 12, display: 'flex', flexDirection: 'column', gap: 8, padding: 10 }}>
+        <div style={{ position: 'absolute', inset: 0, zIndex: 4, background: TEND.field, borderRadius: 12, display: 'flex', flexDirection: 'column', gap: 8, padding: 10 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
             <span style={{ flex: 1, fontFamily: TEND_FONT.display, fontWeight: 700, fontSize: 20 }}>Place which good?</span>
             <Btn onClick={() => setPicker(false)}>Close</Btn>

@@ -6,10 +6,22 @@ import { useState } from 'react'
 import { TendLobby } from '../components/tend/Lobby'
 import { TendPlay } from '../components/tend/Play'
 import { TEND, TEND_FONT } from '../components/tend/theme'
+import { newTendGame, nextRound, TASK_CARD_BY_ID, type TendGame } from '../utils/tend/tendRound'
 import { TEND_MAX_PLAYERS } from '../utils/tend/tendLogic'
 import { buildLabSheet } from '../utils/tend/tendLabSheet'
 import { newSheet } from '../utils/tend/tendSheet'
 import type { TendSheet } from '../types/tend'
+
+/** A table as it stands at a round: dealt, then turned through the real round steps. */
+const dealTable = (round: number): TendGame => {
+  let t = newTendGame(Math.random, true)
+  for (let r = 1; r < round; r++) t = nextRound(t, Math.random)
+  return t
+}
+const twoCards = (t: TendGame) => {
+  const cond = t.faceUp.find((id) => TASK_CARD_BY_ID[id]?.condition)
+  return [t.faceUp[0], cond && cond !== t.faceUp[0] ? cond : t.faceUp[1]]
+}
 
 const NAMES = ['Mara', 'Jonas', 'Priya', 'Tomasz', 'Beatrix', 'Ollie']
 
@@ -24,6 +36,8 @@ export default function TendLab() {
   const [sheet, setSheet] = useState<TendSheet>(() => buildLabSheet())
   const [done, setDone] = useState(false)
   const [round, setRound] = useState(4)
+  const [table, setTable] = useState(() => dealTable(4))
+  const [picks, setPicks] = useState<string[]>(() => twoCards(table))
   const seats = NAMES.slice(0, count).map((name, i) => ({ id: `p${i}`, name, isHost: i === 0, away: away && i === 1 }))
   const chip = (on: boolean) => ({
     appearance: 'none', minHeight: 44, padding: '0 12px', borderRadius: 10, cursor: 'pointer', fontFamily: TEND_FONT.ui, fontWeight: 700, fontSize: 13,
@@ -39,11 +53,13 @@ export default function TendLab() {
     return (
       <>
         <TendPlay round={round} season={round <= 5 ? 1 : round <= 9 ? 2 : 3} sheet={sheet} onSheet={setSheet} done={done} amHost allDone={done} doneCount={done ? 1 : 0} seatCount={1}
-          onFinish={() => setDone(true)} onNext={() => { setRound(Math.min(12, round + 1)); setDone(false) }} onExit={() => setOpen(!open)} exitLabel="Lab" />
+          faceUp={table.faceUp} picks={picks} onPick={setPicks}
+          onFinish={() => setDone(true)} onNext={() => { setRound(Math.min(12, round + 1)); setDone(false); setPicks([]); setTable(dealTable(Math.min(12, round + 1))) }} onExit={() => setOpen(!open)} exitLabel="Lab" />
         {open && strip(62, <>
           <button style={chip(false)} onClick={() => { setSheet(buildLabSheet()); setDone(false); setOpen(false) }}>Mid-game</button>
           <button style={chip(false)} onClick={() => { setSheet(newSheet()); setDone(false); setOpen(false) }}>Fresh</button>
           <button style={chip(done)} onClick={() => setDone(!done)}>Round done</button>
+          <button style={chip(false)} onClick={() => { setPicks([]); setOpen(false) }}>Choose tasks</button>
           <button style={chip(false)} onClick={() => { setView('lobby'); setOpen(false) }}>Lobby</button>
           <button style={chip(false)} onClick={() => { window.location.hash = '#/labs' }}>Labs</button>
         </>)}
