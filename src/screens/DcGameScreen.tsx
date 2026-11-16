@@ -138,6 +138,8 @@ export function DcGameScreen({ game, lab, onSettled }: { game: GameHook; lab?: D
     playing: gs?.phase === 'playing' && !!gs.turn, myTurn: gs?.turn?.pid === me, canEnd: !!gs?.turn && !gs.turn.ending, power: gs?.turn?.power ?? 0,
     defending: !!gs && promptOf(gs, me)?.prompt.kind === 'defend', hasWeakness: !!myP?.hand.some(c => baseId(c).startsWith('weakness')),
     wol: !!gs?.wol, crypt: myP?.crypt?.length ?? 0,
+    black: Object.keys(gs?.wlEvolve ?? {}).length > 0,
+    keywords: gs?.wol && myP ? [...new Set([...myP.hand, ...myP.discard].flatMap(c => cardOf(c).text.toLowerCase().match(/\b(devour|resurrect|dredge|tithe|madness|undying|tide|delirium)\b/g) ?? []))] : [],
   })
   const helper = useHelper(gs?.wol ? WOL_HELP : DC_HELP, helperCtx, {
     roomKey: gs ? `${gs.roomCode}:${gs.createdAt}` : '', enabled: typeof window !== 'undefined' && !!gs && !onSettled && !game.isSoloMode && (!lab || /[?&]helper/.test(window.location?.hash ?? '')),
@@ -169,7 +171,7 @@ export function DcGameScreen({ game, lab, onSettled }: { game: GameHook; lab?: D
       {watch ? <MotionMonitor /> : null}
     </StripTalkContext.Provider>
     </TalkSettingsContext.Provider>
-    <HelperLayer helper={helper} skin={DC_HELPER_SKIN} learnLink="#/tutorials/dc" />
+    <HelperLayer helper={helper} skin={DC_HELPER_SKIN} learnLink={gs?.wol ? undefined : "#/tutorials/dc"} />
     </DcHelperContext.Provider>
     </DcNight.Provider>
   )

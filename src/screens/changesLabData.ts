@@ -37,7 +37,21 @@ export interface CommitChanges {
 
 export const COMMIT_CHANGES: CommitChanges[] = [
   {
-    decision: 382, date: '2026-11-16',
+    decision: 383, date: '2026-11-16',
+    subject: 'The Helper: War of Light news since the rework, an "I’ve played" button, deeper Tend tips',
+    changes: [{
+      title: 'A veteran gets everything that changed',
+      was: 'War of Light had two news items and dropped two tips; Tend’s tips were one short line each.',
+      what: 'The first-game offer has an "I’ve played" button; it shows the nine changes since the Dredge rework in a list that scrolls with OK and Show me pinned. Keyword tips fire from the cards in your hand and pile. Tend has fifteen tips of three or four lines.',
+      tries: [],
+      links: [
+        { label: 'War of Light: the offer', href: '#/dc-lab?shot&helper&s=wl-pile', look: 'Three buttons: I’ve played, No thanks, Show me. Tap I’ve played for the list.' },
+        { label: 'Tend: the depot tip', href: '#/tend-lab?valley&helper=tip&stop=depot', look: 'A longer tip that leaves its target visible. Check 375 × 667.' },
+      ],
+    }],
+  },
+  {
+    decision: 382, hash: 'f324cb0', date: '2026-11-16',
     subject: "The Helper: first-game tips and what's new on Tend, DC and War of Light",
     changes: [{
       title: 'Tips for a first game, news for a returning player',

@@ -5,7 +5,8 @@ Decision #382. On Tend, the DC Deck-Building Game and War of Light. It is not Le
 ## What a player sees
 
 - A fresh phone is offered help, then gets one tip at a time, over the real screen.
-- A returning phone behind the content version gets a What's new card (up to three items). "Show me" queues the linked tips.
+- A returning phone behind the content version gets a What's new card (up to twelve items, the list scrolls with OK and Show me pinned under it). "Show me" queues the linked tips.
+- **"I've played":** content may set a `baseline` version (War of Light: 1). Its offer then has a third button, "I've played", which skips the tutorial and sets the phone to the baseline, so the news lists everything since. A phone with no saved state looks new, so this is how a veteran gets the news the first time.
 - Priority: offer, then news, then one tip. A tip is the first unseen one whose pure `when(ctx)` holds.
 - Menu rows: Tips on/off and Show tips again.
 - Off in solo test mode, in the tutorial (`onSettled`) and in labs unless `&helper`.
@@ -24,7 +25,7 @@ localStorage only, per phone: `pg-helper-<game>` = `{offer, seen[], version, pla
 
 ## Rule
 
-A player-noticeable change to Tend, DC or War of Light bumps that game's content version in `src/helper/content/<game>.ts` and adds a news item (fits the `patch-notes` skill). War of Light is at version 2 (Cycle the Line-Up; the knock-out tax now +1).
+A player-noticeable change to Tend, DC or War of Light bumps that game's content version in `src/helper/content/<game>.ts` and adds a news item (fits the `patch-notes` skill). War of Light is at version 2 with baseline 1: nobody had played since before the whole-set rework (#310, where Dredge, Devour, Resurrect, Tithe and Evolve came in), so its news lists that and everything after (keywords, Crypt, Black Lanterns, Undying, VP for 3 Power, Cycle, the Line-Up moving, commanders and the +1 knock-out tax). Its keyword tips fire from the keywords on cards in your hand or discard pile (`kw_<word>` flags in `dcHelperCtx`); the Black Lantern tip once any side has flipped. Tend's tips follow `docs/games/tend.md` (3 to 4 lines each).
 
 ## Known gaps
 

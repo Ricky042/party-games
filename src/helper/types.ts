@@ -38,6 +38,8 @@ export interface HelperContent {
   title: string
   /** bump with every change a player would notice, and add a news item */
   version: number
+  /** the version a phone is taken to have when its player says they have played before (the offer's "I've played"): a game nobody has played since an update sets it below `version` so the news shows. */
+  baseline?: number
   /** in priority order */
   tips: HelperTip[]
   news: WhatsNewItem[]

@@ -25,6 +25,9 @@ export const shouldOffer = (s: HelperSaved) => s.offer === undefined
 
 export const acceptOffer = (s: HelperSaved): HelperSaved => ({ ...s, offer: 'on' })
 export const declineOffer = (s: HelperSaved): HelperSaved => ({ ...s, offer: 'off' })
+/** "I've played before": no tutorial, and the phone is taken to be at the baseline version, so the news shows. */
+export const playedBefore = (s: HelperSaved, baseline: number): HelperSaved => ({ ...s, offer: 'off', version: baseline, plays: Math.max(1, s.plays) })
+
 export const setTipsOn = (s: HelperSaved, on: boolean): HelperSaved => ({ ...s, offer: on ? 'on' : 'off' })
 
 export function markSeen(s: HelperSaved, id: string): HelperSaved {
@@ -63,7 +66,7 @@ export function nextTip(content: HelperContent, ctx: HelperCtx, s: HelperSaved):
 /** News for a player who has played before and whose last-seen version is behind. A fresh phone sees none. */
 export function newsFor(content: HelperContent, s: HelperSaved): WhatsNewItem[] {
   if (s.plays <= 0 || s.version >= content.version) return []
-  return content.news.filter(n => n.version > s.version && n.version <= content.version).slice(0, 3)
+  return content.news.filter(n => n.version > s.version && n.version <= content.version).slice(0, 12)
 }
 
 /** The news card was closed: the phone is now up to date. "Show me" queues the tips the items link to. */

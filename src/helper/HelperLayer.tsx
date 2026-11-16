@@ -88,17 +88,19 @@ export function HelperLayer({ helper, skin, learnLink }: { helper: HelperApi; sk
       {offer ? (
         <div style={base} role="dialog" aria-label="First game tips">
           <div style={title}>First game?</div>
-          <div style={body}>I can point things out as you play. You can turn it off any time.</div>
+          <div style={body}>{helper.played ? 'New here? I can point things out as you play. Played before? I will show what has changed.' : 'I can point things out as you play. You can turn it off any time.'}</div>
           <div style={row}>
             {learnLink && <a href={learnLink} style={{ marginRight: 'auto', color: skin.ink, fontWeight: 700, fontSize: 14 }}>Learn to play first</a>}
+            {helper.played && <button type="button" style={btn(false)} onClick={helper.played}>I&rsquo;ve played</button>}
             <button type="button" style={btn(false)} onClick={helper.skip}>No thanks</button>
             <button type="button" style={btn(true)} onClick={helper.accept}>Show me</button>
           </div>
         </div>
       ) : news.length > 0 ? (
-        <div style={base} role="dialog" aria-label="What's new">
+        <div style={{ ...base, display: 'flex', flexDirection: 'column', overflow: 'hidden', maxHeight: '55%' }} role="dialog" aria-label="What's new">
           <div style={title}>What&rsquo;s new</div>
-          <ul style={{ margin: '4px 0 0', padding: 0, listStyle: 'none', display: 'grid', gap: 4 }}>
+          {/* the list scrolls; OK and Show me stay in view under it */}
+          <ul style={{ margin: '4px 0 0', padding: 0, listStyle: 'none', display: 'grid', gap: 6, flex: '1 1 auto', minHeight: 0, overflowY: 'auto', overscrollBehavior: 'contain' }}>
             {news.map(n => <li key={n.title} style={body}><b>{n.title}.</b> {n.text}</li>)}
           </ul>
           <div style={row}>

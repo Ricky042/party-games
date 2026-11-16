@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { HelperContent, HelperCtx, HelperSaved, HelperTip, WhatsNewItem } from './types'
 import {
-  acceptOffer, closeNews, countPlay, declineOffer, loadSaved, markSeen, newsFor, nextTip, resetTips, saveSaved, setTipsOn, shouldOffer,
+  acceptOffer, closeNews, countPlay, declineOffer, loadSaved, markSeen, newsFor, nextTip, playedBefore, resetTips, saveSaved, setTipsOn, shouldOffer,
 } from '../utils/helper/helperLogic'
 
 export interface HelperApi {
@@ -14,6 +14,8 @@ export interface HelperApi {
   on: boolean
   accept: () => void
   skip: () => void
+  /** "I've played before" (only for content with a baseline) */
+  played: (() => void) | null
   dismissTip: () => void
   closeNews: (showMe: boolean) => void
   setOn: (on: boolean) => void
@@ -57,6 +59,7 @@ export function useHelper(content: HelperContent, ctx: HelperCtx, o: { roomKey: 
     offer, news, tip, on: saved.offer === 'on',
     accept: () => update(acceptOffer),
     skip: () => update(declineOffer),
+    played: content.baseline === undefined ? null : () => update(s => playedBefore(s, content.baseline as number)),
     dismissTip: () => { if (tip) update(s => markSeen(s, tip.id)) },
     closeNews: showMe => update(s => closeNews(content, s, showMe)),
     setOn: on => update(s => setTipsOn(s, on)),

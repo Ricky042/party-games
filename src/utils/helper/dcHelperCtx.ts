@@ -11,6 +11,10 @@ export interface DcHelperInput {
   hasWeakness: boolean
   wol: boolean
   crypt: number
+  /** War of Light: the keywords on cards in your hand and discard pile (lower case) */
+  keywords?: string[]
+  /** War of Light: a Black Lantern side has been flipped somewhere */
+  black?: boolean
 }
 
 /** What the DC screen tells the Helper. Phases: play (a game running) or none. */
@@ -25,6 +29,8 @@ export function dcHelperCtx(i: DcHelperInput): HelperCtx {
       canEnd: i.canEnd,
       hasCommander: i.wol,
       crypt: i.crypt > 0,
+      black: !!i.black,
+      ...Object.fromEntries((i.keywords ?? []).map(k => ['kw_' + k, true])),
     },
   }
 }

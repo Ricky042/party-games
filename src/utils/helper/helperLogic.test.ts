@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { acceptOffer, closeNews, countPlay, declineOffer, emptySaved, markSeen, newsFor, nextTip, parseSaved, resetTips, shouldOffer } from './helperLogic'
+import { acceptOffer, closeNews, countPlay, declineOffer, emptySaved, markSeen, newsFor, nextTip, parseSaved, playedBefore, resetTips, shouldOffer } from './helperLogic'
 import type { HelperContent, HelperCtx } from '../../helper/types'
 import { TEND_HELP } from '../../helper/content/tend'
 import { DC_HELP } from '../../helper/content/dc'
@@ -50,6 +50,12 @@ describe('helper logic', () => {
     expect(nextTip(content, ctx(), s)?.id).toBe('b')
     expect(markSeen(s, 'b').queued).toBeUndefined()
   })
+  it("'I've played' puts the phone at the baseline so every news item shows", () => {
+    const s = playedBefore(emptySaved(3), 1)
+    expect(shouldOffer(s)).toBe(false)
+    expect(newsFor(content, s).map(n => n.version)).toEqual([2, 3])
+    expect(newsFor(WOL_HELP, playedBefore(emptySaved(2), WOL_HELP.baseline as number)).length).toBe(WOL_HELP.news.length)
+  })
   it('resets to show tips again', () => {
     const r = resetTips(markSeen(declineOffer(emptySaved(1)), 'a'))
     expect(r.seen).toEqual([])
@@ -69,7 +75,7 @@ describe('helper content', () => {
       it('has unique ids and short text', () => {
         const ids = c.tips.map(t => t.id)
         expect(new Set(ids).size).toBe(ids.length)
-        for (const t of c.tips) { expect(t.text.length).toBeLessThanOrEqual(110); expect(t.title.length).toBeLessThanOrEqual(30) }
+        for (const t of c.tips) { expect(t.text.length).toBeLessThanOrEqual(190); expect(t.title.length).toBeLessThanOrEqual(32) }
       })
       it('only aims at known anchors', () => {
         for (const t of c.tips) for (const a of t.aim ?? []) for (const s of a.sel) expect(anchors).toContain(s)
