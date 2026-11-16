@@ -17,7 +17,6 @@ export interface HeatLive {
   onLeave: () => void
   leaveLabel: string
   /** the host's phone plays this away driver's turn (or plan) with a bot */
-  driveFor: (pid: string) => void
 }
 
 export const HeatLiveCtx = createContext<HeatLive | null>(null)

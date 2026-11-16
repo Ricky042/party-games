@@ -236,7 +236,7 @@ export function ResolveControls({ state, rs, w, h, pad, D }: { state: HeatState;
           <div style={{ flex: 1, display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6 }}>
             <ReactBtn on={boosted || (!!live && turn.boosted)} disabled={turn.boosted || p.engine < 1} onClick={() => (live ? void live.move((s) => boostMove(s, p.id)) : setBoosted((b) => !b))} icon={<Chevrons size={20} />} title="Boost" sub={turn.boosted ? 'used' : boosted ? 'on · −1 Heat' : 'costs 1 Heat'} />
             <ReactBtn on={adr} disabled={!turn.adrenaline || turn.adrUsed} onClick={() => (live ? void live.move((s) => takeAdrenaline(s, p.id)) : setAdr((a) => !a))} icon={<Pulse size={20} />} title="Adrenaline" sub={turn.adrenaline ? (turn.adrUsed ? 'used' : '+1 speed') : 'back cars only'} />
-            <ReactBtn on={cool > 0} disabled={cd < 1 || (!!live && !p.hand.includes('H'))} onClick={() => (live ? void live.move((s) => cooldown(s, p.id, 1)) : setCool((c) => (c >= cd ? 0 : c + 1)))} icon={<Snow size={19} color={cd < 1 ? '#8A7068' : '#1E5C8C'} />} title="Cool down" sub={live ? (cd > 0 ? `${cd} left${p.hand.includes('H') ? '' : ' · no Heat in hand'}` : `none in gear ${p.gear}`) : cd > 0 ? `${cool} of ${cd} Heat` : `none in ${p.gear}th`} />
+            <ReactBtn on={cool > 0} disabled={cd < 1 || (!!live && !p.hand.includes('H'))} onClick={() => (live ? void live.move((s) => cooldown(s, p.id, 1)) : setCool((c) => (c >= cd ? 0 : c + 1)))} icon={<Snow size={19} color={cd < 1 ? '#8A7068' : '#1E5C8C'} />} title="Cool down" sub={live ? (cd > 0 ? (p.hand.includes('H') ? `${cd} left` : 'no Heat in hand') : `none in gear ${p.gear}`) : cd > 0 ? `${cool} of ${cd} Heat` : `none in ${p.gear}th`} />
             <Btn tone="jade" onClick={() => { if (live) void live.move((s) => endReact(s, p.id)) }} style={{ minHeight: 44, fontSize: 18 }}>Go <Chevrons size={19} color="#06291F" /></Btn>
           </div>
           <Dial value={heatNow} max={6} size={D} label="HEAT" display={`${heatNow}`} redTo={1} glow />
@@ -316,21 +316,18 @@ export function OrderChip({ state, moverId }: { state: HeatState; moverId: strin
 }
 
 
-/** The host's phone can drive for a human who is away and holds the race up (their plan, or their turn). */
-export function AwayDrive({ state }: { state: HeatState }) {
-  const live = useLive()
+/** A driver who is away and holds the race up is only shown as away: the race waits for them like any turn (nothing drives for them). */
+export function AwayNote({ state }: { state: HeatState }) {
   const t = useT()
-  if (!live || !live.runsRoom) return null
   const away = mustAct(state).filter((id) => !state.players[id].bot && state.players[id].connected === false)
   if (!away.length) return null
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
       {away.map((id) => (
-        <button key={id} onClick={() => live.driveFor(id)} style={{ border: 0, cursor: 'pointer', borderRadius: 12, padding: '8px 12px', display: 'flex', alignItems: 'center', gap: 8, background: 'rgba(255,170,100,.16)', boxShadow: 'inset 0 0 0 1.5px rgba(255,180,120,.7)', color: '#FFE8D0', fontFamily: FL, fontWeight: 800, fontSize: 15, letterSpacing: 0.5, textTransform: 'uppercase', textAlign: 'left' }}>
+        <div key={id} style={{ borderRadius: 12, padding: '8px 12px', display: 'flex', alignItems: 'center', gap: 8, background: 'rgba(255,170,100,.16)', boxShadow: 'inset 0 0 0 1.5px rgba(255,180,120,.7)', color: '#FFE8D0', fontFamily: FL, fontWeight: 800, fontSize: 15, letterSpacing: 0.5, textTransform: 'uppercase', textAlign: 'left' }}>
           <CarIcon color={colorOf(state.players[id].seatIndex)} size={18} />
-          <span style={{ flex: 1, minWidth: 0 }}>{short(state.players[id].name, 12)} is away<span style={{ display: 'block', fontSize: 11.5, fontWeight: 700, letterSpacing: 0.3, textTransform: 'none', color: t.soft }}>A bot takes this turn for them</span></span>
-          <b style={{ color: BRASS_LIT }}>Drive</b>
-        </button>
+          <span style={{ flex: 1, minWidth: 0 }}>{short(state.players[id].name, 12)} is away<span style={{ display: 'block', fontSize: 11.5, fontWeight: 700, letterSpacing: 0.3, textTransform: 'none', color: t.soft }}>The race waits for them</span></span>
+        </div>
       ))}
     </div>
   )

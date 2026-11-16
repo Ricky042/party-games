@@ -55,3 +55,7 @@
   .ao .ao-needle, .ao .ao-knob, .ao .ao-card { transition: none !important; }
   .ao .ao-leaf { opacity: .75; transform: translate3d(0,var(--y,300px),0); }
 }
+
+@keyframes ao-fade { from { opacity: 0; } to { opacity: 1; } }
+.ao .ao-fade { animation: ao-fade .25s ease-out both; }
+@media (prefers-reduced-motion: reduce) { .ao .ao-fade { animation: none; } }

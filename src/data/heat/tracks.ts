@@ -14,7 +14,8 @@ export const HEAT_TRACKS: Record<'usa' | 'gb', HeatTrack> = {
   gb: {
     id: 'gb', name: 'Great Britain', spaces: 63, laps: 2, heat: 6, stress: 3, confirmed: false,
     corners: [{ at: 16, limit: 10, name: 'The Sweep' }, { at: 31, limit: 6, name: 'Far Corner' }, { at: 38, limit: 5, name: 'The S' }, { at: 44, limit: 4, name: 'Lake Hairpin' }, { at: 49, limit: 3, name: 'The Loop' }],
-    // traced from the real board photo: an outer loop with a serpentine pushed up from the bottom
-    path: [[91, 36], [93, 76], [92, 116], [80, 142], [56, 150], [30, 144], [10, 126], [18, 108], [38, 104], [58, 94], [64, 80], [54, 68], [38, 66], [22, 56], [12, 40], [16, 22], [38, 10], [68, 10], [86, 20]],
+    // traced from the real board photo: the outer loop, and inside it the S: up the right of the grass to a hairpin (the 5), back
+    // along the top to a second turn at the left (the 4), then back down the middle to a last hairpin (the 3) and out along the diagonal
+    path: [[65, 14], [77, 17], [84, 26], [90, 36], [90, 90], [88, 128], [78, 141], [53, 147], [33, 144], [20, 135], [13, 118], [17, 108], [31, 106], [45, 108], [56, 108], [63, 101], [64, 88], [62, 68], [60, 54], [53, 46], [46, 47], [42, 56], [42, 66], [40, 73], [33, 81], [25, 79], [22, 70], [22, 56], [28, 42], [38, 24], [52, 16]],
   },
 }

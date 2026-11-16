@@ -11,7 +11,7 @@ import { BRASS_LIT, FL, FN, chipOf, eyebrowOf, hashParam, short, useT } from './
 import { Btn, CarIcon, Dial, Flame, HeatCardFace, colorOf, useSize } from './u/kit'
 import { Lobby } from './u/Lobby'
 import { usePlan, useResolve } from './u/logic'
-import { AwayDrive, GearGate, ResolveControls, ell } from './u/parts'
+import { AwayNote, GearGate, ResolveControls, ell } from './u/parts'
 import { Floating, HANDLE, LIP, MapLayer, Note, PacePill, PopTray, Pages, SheetShell, Stage, StandingsRow, TOP_ROW, useSheet } from './u/sheet'
 
 type Mode = 'peek' | 'half' | 'full'
@@ -36,7 +36,9 @@ export function PlanBody({ state, me, w, h, st, sb }: HeatDesignProps & { w: num
   const slotPeek = visPeek + LIP - POP, slotHalf = visHalf + LIP - POP
   const peek = slotPeek + GAP + GEAR_PEEK + AIR + LOCK + BOT
   const half = slotHalf + GAP + ROW_HALF + STATUS + AIR + LOCK + BOT
-  const full = Math.max(half + 120, Math.min(Math.round(h * 0.74), half + 320))
+  // the full sheet stops below the top row, so the hand that pops out of it never covers the chips or the menu button
+  const fullCap = h - (st + 8 + TOP_ROW + 6 + 28 + POP + LIFT + 10)
+  const full = Math.max(half + 40, Math.min(fullCap, Math.round(h * 0.74), half + 320))
   const forced = hashParam('sheet')
   const sheet = useSheet([peek, half, full], { key: 'heatU.plan', start: h < 720 ? 0 : 1, force: forced !== null ? Math.max(0, Math.min(2, +forced)) : null })
   const mode: Mode = sheet.h < (peek + half) / 2 ? 'peek' : sheet.h < (half + full) / 2 ? 'half' : 'full'
@@ -114,7 +116,7 @@ export function ResolveBody({ state, me, w, h, st, sb }: HeatDesignProps & { w: 
   const speed = (turn?.speed ?? 0) + (mine && step === 'react' ? rs.bonus : 0)
 
   const crossedLine = (
-    <div style={{ fontSize: 11.5, fontWeight: 700, lineHeight: 1.35, color: '#FFF6E2', minHeight: 16 }}>
+    <div style={{ fontSize: 11.5, fontWeight: 700, lineHeight: 1.35, color: '#FFF6E2', minHeight: 16, padding: '0 4px 4px' }}>
       {crossed.length === 0 ? <span style={{ opacity: 0.85 }}>No corner crossed this move.</span> : crossed.map((c) => {
         const heat = Math.max(0, speed - c.corner.limit)
         return <span key={c.index} style={{ marginRight: 10, whiteSpace: 'nowrap' }}>{short(c.corner.name, 12)} ({c.corner.limit}) <b style={{ color: heat ? '#FF8A6A' : '#8FE0BE' }}>{heat ? `-${heat} Heat` : 'free'}</b></span>
@@ -149,7 +151,7 @@ export function ResolveBody({ state, me, w, h, st, sb }: HeatDesignProps & { w: 
       <SheetShell h={sheet.h} dragging={sheet.dragging} handlers={sheet.handlers} pad={pad}>
         <div ref={mainRef} style={{ flex: 'none', paddingBottom: sb + 8, paddingTop: 2, display: 'flex', flexDirection: 'column', gap: 8 }}>
           <ResolveControls state={state} rs={rs} w={w} h={h} pad={pad} D={D} />
-          {!mine && <AwayDrive state={state} />}
+          {!mine && <AwayNote state={state} />}
           {!mine && turn && mover.played.length > 0 && (
             <div style={{ display: 'flex', gap: 4, justifyContent: 'center', padding: '5px 0 4px', background: t.tray, borderRadius: 12, boxShadow: 'inset 0 3px 7px rgba(0,0,0,.6)' }}>
               {mover.played.map((c, i) => <div key={`${moverId}${i}`} className="ao-flip" style={{ ['--i' as string]: i } as React.CSSProperties}><HeatCardFace kind={c} w={cwP} still /></div>)}

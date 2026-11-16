@@ -11,7 +11,7 @@ import { HeatLobbyScreen } from './HeatLobbyScreen'
 type GameHook = ReturnType<typeof useGame>
 
 function initial(q: URLSearchParams): HeatState {
-  let s = buildInitialHeatState('LAB123', 'me', 'Eric')
+  let s = buildInitialHeatState(q.get('code') ?? 'LAB123', 'me', 'Eric')
   if (q.get('track') === 'gb') s = setTrack(s, 'gb') ?? s
   for (let i = 0; i < +(q.get('humans') ?? 0); i++) {
     const id = `h${i + 1}`
@@ -50,7 +50,7 @@ export default function HeatPlayLab() {
           {humans.map((id) => <button key={id} onClick={() => setMe(id)} style={{ opacity: me === id ? 1 : 0.5, fontSize: 11 }}>{id}</button>)}
         </div>
       )}
-      <div style={{ ['--pg-app-h' as string]: '100vh', height: '100vh' }}>
+      <div style={{ ['--pg-app-h' as string]: '100vh', height: '100vh', ...(q.get('notch') === '1' ? { ['--pg-safe-top' as string]: '59px', ['--pg-safe-bottom' as string]: '34px' } : {}) }}>
         {st.phase === 'lobby' ? <HeatLobbyScreen game={game} /> : <HeatGameScreen key={me} game={game} />}
       </div>
     </div>

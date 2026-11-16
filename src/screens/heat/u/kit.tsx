@@ -11,16 +11,20 @@ export const safeTop = 'var(--pg-safe-top, env(safe-area-inset-top, 0px))'
 export const safeBottom = 'var(--pg-safe-bottom, env(safe-area-inset-bottom, 0px))'
 
 /** The full-bleed frame: the track's world, content on top, a few big leaves over everything. */
-export function Root({ track, hzPx, hzFrac, dim, children, className }: { track: 'usa' | 'gb'; hzPx: number; hzFrac?: number; dim?: number; className?: string; children: (s: { w: number; h: number }) => ReactNode }) {
+export function Root({ track, hzPx, hzFrac, dim, children, className, crossfade }: { track: 'usa' | 'gb'; hzPx: number; hzFrac?: number; dim?: number; className?: string; crossfade?: boolean; children: (s: { w: number; h: number }) => ReactNode }) {
   const t = THEMES[track]
   const ref = useRef<HTMLDivElement>(null)
   const s = useSize(ref)
   return (
     <ThemeCtx.Provider value={t}>
       <div ref={ref} className={`ao au ${className ?? ''}`} style={{ position: 'absolute', inset: 0, overflow: 'hidden', fontFamily: FU, color: CREAM, background: t.night, overscrollBehavior: 'none' }}>
-        <World t={t} horizon={hzFrac ?? (s.h > 0 ? hzPx / s.h : 0.25)} dim={dim} />
-        <div style={{ position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column' }}>{s.w > 0 && children(s)}</div>
+        {crossfade
+          // both worlds stay mounted, so a track switch is a quick crossfade with nothing to build
+          ? (['usa', 'gb'] as const).map((id) => <div key={id} aria-hidden style={{ position: 'absolute', inset: 0, opacity: id === track ? 1 : 0, transition: 'opacity .28s ease-out', pointerEvents: 'none' }}><World t={THEMES[id]} horizon={hzFrac ?? (s.h > 0 ? hzPx / s.h : 0.25)} dim={dim} /></div>)
+          : <World t={t} horizon={hzFrac ?? (s.h > 0 ? hzPx / s.h : 0.25)} dim={dim} />}
+        {/* the falling leaves go behind the screen's content, so they never land on text */}
         {s.w > 0 && <div style={{ position: 'absolute', inset: 0, pointerEvents: 'none', overflow: 'hidden' }}><Leaves t={t} w={s.w} h={s.h} count={5} seed={77} front /></div>}
+        <div style={{ position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column' }}>{s.w > 0 && children(s)}</div>
       </div>
     </ThemeCtx.Provider>
   )

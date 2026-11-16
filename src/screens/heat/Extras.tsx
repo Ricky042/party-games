@@ -11,7 +11,7 @@ import { shareRoom, useLive } from './live'
 import { useState } from 'react'
 import { BRASS_LIT, CREAM, FD, FL, FN, THEMES, ThemeCtx, chipOf, eyebrowOf, hashParam, lacquerOf, ord, short, useT, washiOf } from './u/theme'
 import { Btn, CarIcon, Flame, HeatCardFace, Leaf, Root, colorOf, safeBottom, safeTop } from './u/kit'
-import { AwayDrive, ell } from './u/parts'
+import { AwayNote, ell } from './u/parts'
 import { Floating, HANDLE, MapLayer, Note, Pages, RULES, SheetShell, Stage, StandingsRow, TOP_ROW, useSheet } from './u/sheet'
 import './u/w.css'
 import V from './PlanResolve'
@@ -87,7 +87,7 @@ function MenuBody({ state, me, w, h, st, sb, ui }: HeatDesignProps & { w: number
   const live = useLive()
   const pad = padOf(w)
   const mapTop = st + 8 + TOP_ROW + 6 + 28
-  const [open, setOpen] = useState<string>(hashParam('open') ?? 'rules')
+  const [open, setOpen] = useState<string>(hashParam('open') ?? '')
   const [copied, setCopied] = useState(false)
   const row = (label: string, sub: string, key: string, danger?: boolean, go?: () => void) => (
     <button key={key} onClick={() => (go ? go() : setOpen(open === key ? '' : key))} style={{ border: 0, textAlign: 'left', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 10, padding: '9px 12px', borderRadius: 14, background: open === key ? 'rgba(251,230,162,.14)' : 'rgba(255,255,255,.06)', boxShadow: `inset 0 0 0 1px ${open === key ? 'rgba(251,230,162,.6)' : 'rgba(232,190,100,.25)'}`, color: CREAM }}>
@@ -110,7 +110,7 @@ function MenuBody({ state, me, w, h, st, sb, ui }: HeatDesignProps & { w: number
             <div style={{ ...eyebrowOf(t, 15), color: BRASS_LIT }}>Menu</div>
             <span style={{ ...chipOf(t), padding: '3px 12px', fontFamily: FD, fontWeight: 800, fontSize: 14, letterSpacing: 4, color: BRASS_LIT }}>{state.roomCode}</span>
           </div>
-          <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 7, paddingBottom: 8 }}>
+          <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 7, paddingBottom: 14 }}>
             {row('How to play', 'The rules, in five short cards', 'rules')}
             {open === 'rules' && <div style={{ background: 'rgba(0,0,0,.28)', borderRadius: 12, padding: '6px 10px', boxShadow: 'inset 0 2px 6px rgba(0,0,0,.4)' }}>{RULES.map(([k, x]) => <div key={k} style={{ fontSize: 12.5, lineHeight: 1.4, fontWeight: 600, padding: '4px 0' }}><b style={{ color: BRASS_LIT }}>{k}.</b> {x}</div>)}</div>}
             {row('Share the room', copied ? 'Link copied' : 'Send the code to a friend', 'share', false, () => { void shareRoom(state.roomCode).then((c) => { if (c) { setCopied(true); window.setTimeout(() => setCopied(false), 2000) } }) })}
@@ -205,7 +205,7 @@ export function WatchingBody({ state, me, w, h, st, sb }: HeatDesignProps & { w:
         <div style={{ flex: 'none', height: peek - HANDLE - sb, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 10, textAlign: 'center', fontFamily: FL, fontWeight: 700, fontSize: 16, letterSpacing: 0.5, color: ink(t) }}>
           <i className="au-await" style={{ width: 9, height: 9, borderRadius: '50%', background: t.accentLit }} />Nothing to plan. Watch the others finish.
         </div>
-        <AwayDrive state={state} />
+        <AwayNote state={state} />
         {sheet.idx === 1 && <Pages state={state} me={me} first="standings" sb={sb} />}
       </SheetShell>
     </>
@@ -225,7 +225,7 @@ export function WaitingBody({ state, me, w, h, st, sb }: HeatDesignProps & { w: 
   const done = others.filter((p) => p.plan).length + 1
   const wait = others.filter((p) => !p.plan)
   const hasAway = others.some((p) => !p.bot && !p.plan && p.connected === false)
-  const sheetH = sb + 268 + (hasAway && live?.runsRoom ? 62 : 0)
+  const sheetH = sb + 286 + (others.length > 3 ? 30 : 0) + (hasAway ? 62 : 0)
   const mapTop = st + 8 + TOP_ROW + 6 + 28
   const cw = Math.min(54, Math.floor((w - pad * 2) / 5 - 6))
   return (
@@ -259,8 +259,8 @@ export function WaitingBody({ state, me, w, h, st, sb }: HeatDesignProps & { w: 
           ))}
         </div>
         <div style={{ flex: 1 }} />
-        <AwayDrive state={state} />
-        <Btn big tone="slate" onClick={() => { void live?.move((s) => clearPlan(s, me)) }} style={{ width: '100%', margin: `8px 0 ${sb + 10}px`, flex: 'none' }}>Locked in · tap to change</Btn>
+        <AwayNote state={state} />
+        <Btn big tone="slate" onClick={() => { void live?.move((s) => clearPlan(s, me)) }} style={{ width: '100%', margin: `8px 0 ${sb + 14}px`, flex: 'none' }}>Locked in · tap to change</Btn>
       </SheetShell>
     </>
   )

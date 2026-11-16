@@ -1,6 +1,6 @@
 // Designs U and V: the lobby. The grid of six bays, the room code on a lantern-hung plaque, and two painted postcards for the
 // tracks (each one its own world). The world behind switches with the chosen postcard.
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { HeatState } from '../../../types/heat'
 import { addBot, removeBot, setBotLevel, setTrack, startRace } from '../../../utils/heat/heatLogic'
 import { HEAT_TRACKS } from '../../../data/heat/tracks'
@@ -91,7 +91,7 @@ function Bay({ i, p, me, small, tileH, cycle, mv, canEdit }: { i: number; p: Hea
 
 /** How tall the title zone is: the title sits lower than the top edge so the lantern and the room code are never clipped, and the world's horizon sits under it. */
 const lobbyDrop = (h: number) => (h < 720 ? 10 : 22)
-const lobbyZone = (h: number) => Math.round(Math.max(150, Math.min(200, h * 0.2))) + lobbyDrop(h) + 14
+const lobbyZone = (h: number) => Math.round(Math.max(h < 720 ? 106 : 150, Math.min(200, h * 0.2))) + lobbyDrop(h) + 14
 
 function LobbyBody({ st, mv, me, w, h, ui }: { st: HeatState; mv: Mv; me: string; w: number; h: number; ui: LobbyUi }) {
   const [copied, setCopied] = useState(false)
@@ -102,22 +102,31 @@ function LobbyBody({ st, mv, me, w, h, ui }: { st: HeatState; mv: Mv; me: string
   const slots = Array.from({ length: 6 }, (_, i) => ids[i] ?? null)
   const cycle = (id: string) => { const lv = st.players[id].bot; if (lv) mv((s) => setBotLevel(s, id, lv === 'easy' ? 'medium' : lv === 'medium' ? 'hard' : 'easy')) }
   const rowRef = useRef<HTMLDivElement>(null)
+  // the postcards rise in once; after that a pick must not replay it (ao-lamp's animation replaced ao-rise, so the card that lost the lamp rose again, slowly)
+  const [entered, setEntered] = useState(false)
+  useEffect(() => { const timer = window.setTimeout(() => setEntered(true), 1600); return () => window.clearTimeout(timer) }, [])
+  const wordRef = useRef<HTMLDivElement>(null)
+  const word = useSize(wordRef)
   const row = useSize(rowRef)
   const cardW = Math.floor((w - pad * 2 - 8) / 2)
-  const tileH = small ? 46 : 56
+  const tileH = small ? 38 : 56
   const zone = lobbyZone(h)
   const artH = Math.max(36, row.h - (small ? 40 : 46))
+  // the room code is sized to the room left beside the wordmark, so the plaque never runs past the edge of the phone
+  const plaqueMax = Math.max(120, w - pad * 2 - 10 - word.w)
+  const codeFs = Math.max(15, Math.min(small ? 26 : 32, Math.floor((plaqueMax - (small ? 28 : 32)) / (Math.max(4, st.roomCode.length) * 0.86))))
   const mapH = Math.max(34, Math.min(artH - 8, 74))
   return (
-    <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', padding: `calc(${safeTop} + ${small ? 8 : 14}px) ${pad}px calc(${safeBottom} + 12px)`, gap: small ? 8 : 11 }}>
+    <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', padding: `calc(${safeTop} + ${small ? 8 : 14}px) ${pad}px calc(${safeBottom} + 6px)`, gap: small ? 8 : 11 }}>
       <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 10, flex: 'none', height: zone - (small ? 8 : 14) - 8 - 14, position: 'relative' }}>
-        <div className="ao-rise" key={st.settings.track} style={{ marginTop: lobbyDrop(h) }}><Wordmark small={small} /></div>
-        <Panel className="ao-rise" onClick={() => { void shareRoom(st.roomCode).then((c) => { if (c) { setCopied(true); window.setTimeout(() => setCopied(false), 2000) } }) }} style={{ cursor: 'pointer', ['--i' as string]: 1, textAlign: 'center', padding: small ? '6px 14px 6px' : '8px 16px 8px', borderRadius: 10, marginTop: (small ? 10 : 16) + lobbyDrop(h) } as React.CSSProperties} radius={10} line={2.5}>
+        <div ref={wordRef} className="ao-fade" key={st.settings.track} style={{ marginTop: lobbyDrop(h), flex: 'none' }}><Wordmark small={small} /></div>
+        <Panel className="ao-rise" onClick={() => { void shareRoom(st.roomCode).then((c) => { if (c) { setCopied(true); window.setTimeout(() => setCopied(false), 2000) } }) }} style={{ cursor: 'pointer', ['--i' as string]: 1, textAlign: 'center', padding: small ? '6px 14px 6px' : '8px 16px 8px', borderRadius: 10, marginTop: (small ? 10 : 16) + lobbyDrop(h), minWidth: 0, maxWidth: plaqueMax, boxSizing: 'border-box' } as React.CSSProperties} radius={10} line={2.5}>
           <Lantern size={18} cord={10} hue={t.id === 'usa' ? undefined : '#F2C04A'} style={{ left: 4, top: small ? -26 : -30 }} />
           <div style={{ position: 'relative', ...eyebrowOf(t, 10) }}>Room code</div>
-          <div style={{ position: 'relative', fontFamily: FD, fontWeight: 800, fontSize: small ? 26 : 32, letterSpacing: 5, lineHeight: 1.05, color: BRASS_LIT }}>{st.roomCode}</div>
+          <div style={{ position: 'relative', fontFamily: FD, fontWeight: 800, fontSize: codeFs, letterSpacing: Math.round(codeFs * 0.15), paddingLeft: Math.round(codeFs * 0.15), lineHeight: 1.05, color: BRASS_LIT, whiteSpace: 'nowrap' }}>{st.roomCode}</div>
           <div style={{ position: 'relative', fontFamily: FL, fontSize: 11, fontWeight: 700, color: '#8FE0BE' }}>{copied ? 'link copied' : 'tap to share'}</div>
         </Panel>
+        {ui.extra && <div style={{ position: 'absolute', right: 0, top: (small ? 10 : 16) + lobbyDrop(h) + (small ? 78 : 92) }}>{ui.extra}</div>}
       </div>
 
       <Panel className="ao-rise" style={{ ['--i' as string]: 2, flex: 'none', borderRadius: 18, padding: small ? '8px 10px 10px' : '10px 12px 13px' } as React.CSSProperties} radius={18} line={4} studs>
@@ -134,7 +143,7 @@ function LobbyBody({ st, mv, me, w, h, ui }: { st: HeatState; mv: Mv; me: string
         {row.h > 0 && (['usa', 'gb'] as const).map((id, k) => {
           const tr = HEAT_TRACKS[id], on = st.settings.track === id, th = THEMES[id]
           return (
-            <button key={id} disabled={!ui.canEdit} onClick={() => mv((s) => setTrack(s, id))} className={`ao-rise${on ? ' ao-lamp' : ''}`} style={{ ['--i' as string]: k + 9, ...washiOf(th), flex: 1, minWidth: 0, padding: 4, display: 'flex', flexDirection: 'column', gap: 4, alignItems: 'stretch', cursor: ui.canEdit ? 'pointer' : 'default', position: 'relative', border: 0, transform: on ? 'translateY(-3px)' : 'none', filter: on ? 'none' : 'saturate(.7) brightness(.88)', transition: 'transform .25s, filter .25s' }}>
+            <button key={id} disabled={!ui.canEdit} onClick={() => mv((s) => setTrack(s, id))} className={`${entered ? '' : 'ao-rise'}${on ? ' ao-lamp' : ''}`} style={{ ['--i' as string]: k + 9, ...washiOf(th), flex: 1, minWidth: 0, padding: 4, display: 'flex', flexDirection: 'column', gap: 4, alignItems: 'stretch', cursor: ui.canEdit ? 'pointer' : 'default', position: 'relative', border: 0, transform: on ? 'translateY(-3px)' : 'none', filter: on ? 'none' : 'saturate(.7) brightness(.88)', transition: 'transform .25s, filter .25s' }}>
               <div style={{ position: 'relative', flex: 1, minHeight: 0, borderRadius: 9, overflow: 'hidden', boxShadow: `0 0 0 1.5px ${th.lacqDeep}`, display: 'flex', justifyContent: 'center' }}>
                 <div style={{ position: 'absolute', inset: 0 }}><Scenelet id={id} w={cardW - 8} h={artH} /></div>
                 <div style={{ position: 'absolute', right: 5, bottom: 4, borderRadius: 7, overflow: 'hidden', lineHeight: 0, boxShadow: '0 0 0 1.5px rgba(255,246,226,.85), 0 3px 6px rgba(0,0,0,.4)' }}><Circuit state={st} w={mapH * 0.74} h={mapH} trackId={id} showCars={false} minimal /></div>
@@ -142,7 +151,7 @@ function LobbyBody({ st, mv, me, w, h, ui }: { st: HeatState; mv: Mv; me: string
               </div>
               <div style={{ textAlign: 'center', flex: 'none', paddingBottom: 1 }}>
                 <div style={{ fontFamily: FD, fontWeight: 800, fontSize: 14, lineHeight: 1, textTransform: 'uppercase', color: th.ink, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 4 }}><Leaf kind={id === 'usa' ? 'maple' : 'ginkgo'} color={id === 'usa' ? '#D8452B' : '#E0A52A'} size={13} />{th.name}</div>
-                <div style={{ fontFamily: FL, fontWeight: 700, fontSize: 12.5, letterSpacing: 0.8, color: th.inkSoft }}>{tr.name} · {tr.laps} laps · {tr.corners.length} corners</div>
+                <div style={{ fontFamily: FL, fontWeight: 700, fontSize: 12.5, letterSpacing: 0.8, color: th.inkSoft }}>{w < 400 ? id.toUpperCase() : tr.name} · {tr.laps} laps · {tr.corners.length} corners</div>
               </div>
             </button>
           )
@@ -156,7 +165,6 @@ function LobbyBody({ st, mv, me, w, h, ui }: { st: HeatState; mv: Mv; me: string
       </div>
       <div style={{ flex: 'none', display: 'flex', justifyContent: 'center', alignItems: 'center', gap: 10, minHeight: 28 }}>
         <button onClick={ui.onLeave} style={{ border: 0, cursor: 'pointer', background: 'rgba(0,0,0,.35)', color: '#FFE8D0', borderRadius: 99, padding: '5px 16px', fontFamily: FL, fontWeight: 800, fontSize: 13.5, letterSpacing: 1, textTransform: 'uppercase', boxShadow: 'inset 0 0 0 1px rgba(232,190,100,.5)' }}>{ui.leaveLabel}</button>
-        {ui.extra}
       </div>
     </div>
   )
@@ -167,8 +175,21 @@ export function Lobby({ state, me, ui }: HeatDesignProps & { ui?: LobbyUi }) {
   const [local, setSt] = useState(state)
   const [prevT, setPrevT] = useState(state.settings.track)
   if (prevT !== state.settings.track) { setPrevT(state.settings.track); setSt(state) }
-  const st = live ? state : local
-  const mv: Mv = (fn) => { if (live) void live.move(fn); else { const n = fn(local); if (n) setSt(n) } }
+  // a track pick shows at once (the room's write may take a moment to come back), and is dropped if it never lands
+  const [pending, setPending] = useState<TrackId | null>(null)
+  const shown = live ? state : local
+  const st = pending && pending !== shown.settings.track ? { ...shown, settings: { ...shown.settings, track: pending } } : shown
+  useEffect(() => {
+    if (!pending) return
+    if (pending === shown.settings.track) { setPending(null); return }
+    const timer = window.setTimeout(() => setPending(null), 2500)
+    return () => window.clearTimeout(timer)
+  }, [pending, shown.settings.track])
+  const mv: Mv = (fn) => {
+    const probe = fn(shown)
+    if (probe && probe.settings.track !== shown.settings.track) setPending(probe.settings.track)
+    if (live) void live.move(fn); else { const n = fn(local); if (n) setSt(n) }
+  }
   const base: LobbyUi = ui ?? { canEdit: true, leaveLabel: 'Leave the room', onLeave: () => {} }
   const u: LobbyUi = live ? { ...base, onLeave: live.onLeave } : base
   const ref = useRef<HTMLDivElement>(null)
@@ -179,7 +200,7 @@ export function Lobby({ state, me, ui }: HeatDesignProps & { ui?: LobbyUi }) {
   return (
     <div ref={ref} style={{ position: 'absolute', inset: 0 }}>
       <div ref={probe} aria-hidden style={{ position: "absolute", left: 0, top: 0, width: 1, height: safeTop, pointerEvents: "none" }} />
-      <Root track={st.settings.track} hzPx={zone - 6 + sat} dim={0.5}>
+      <Root track={st.settings.track} hzPx={zone - 6 + sat} dim={0.5} crossfade>
         {(s) => <LobbyBody st={st} mv={mv} me={me} w={s.w} h={s.h} ui={u} />}
       </Root>
     </div>

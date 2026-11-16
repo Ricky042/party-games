@@ -6,7 +6,7 @@
 import { useEffect, useRef, useState } from 'react'
 import type { useGame } from '../hooks/useGame'
 import type { HeatState } from '../types/heat'
-import { botMoveFor, botStep } from '../utils/heat/heatBot'
+import { botStep } from '../utils/heat/heatBot'
 import { applyHeatMove, mustAct } from '../utils/heat/heatLogic'
 import { standings } from '../utils/heat/heatView'
 import { HeatShell } from './heat/HeatShell'
@@ -17,8 +17,6 @@ import { THEMES, ThemeCtx } from './heat/u/theme'
 
 type GameHook = ReturnType<typeof useGame>
 
-/** After this long away, the host's phone drives for a human who holds the race up (they can still drive sooner by hand). */
-export const HEAT_AWAY_AUTO_MS = 60_000
 const reduced = () => typeof window !== 'undefined' && !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
 
 const Waiting = (p: { state: HeatState; me: string }) => <Stage track={p.state.settings.track}>{(s) => <WaitingBody {...p} {...s} />}</Stage>
@@ -56,21 +54,6 @@ function Game({ game, st }: { game: GameHook; st: HeatState }) {
     return () => window.clearTimeout(timer)
   }, [stepKey, due, delay, heatMove, tick])
 
-  // a human who is away and holds the race up: a bot drives for them after a while (the host can also tap Drive)
-  // The wait is once per driver per turn: after it, the rest of that turn goes at bot speed. In the plan it is not restarted
-  // when other cars lock in.
-  const awayWaiting = runsRoom ? mustAct(st).find((id) => !st.players[id].bot && st.players[id].connected === false) : undefined
-  const awayKey = awayWaiting ? `${st.round}-${st.phase === 'plan' ? 'plan' : st.turnIdx}-${awayWaiting}` : ''
-  const awayFired = useRef(new Set<string>())
-  useEffect(() => {
-    if (!awayWaiting) return
-    const quick = awayFired.current.has(awayKey)
-    const timer = window.setTimeout(() => {
-      awayFired.current.add(awayKey)
-      void heatMove((s) => { const m = botMoveFor(s, awayWaiting, 'medium'); return m ? applyHeatMove(s, m) : null })
-    }, quick ? 600 : HEAT_AWAY_AUTO_MS)
-    return () => window.clearTimeout(timer)
-  }, [awayWaiting, awayKey, st.phase === 'plan' ? '' : stepKey, heatMove]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // ── moments: the start lights, the lap banner, the spin-out stamp ──
   const lightsKey = `heat_lights_${st.roomCode}`
