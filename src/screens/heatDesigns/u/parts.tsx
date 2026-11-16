@@ -1,0 +1,315 @@
+// Designs U and V: the screen pieces both layouts use (top bar, standings, pace notes, gear gate, hand, the resolve steps).
+import type { ReactNode } from 'react'
+import type { HeatCard, HeatGear, HeatPlayer, HeatState } from '../../../types/heat'
+import { cornersCrossed } from '../../../utils/heat/heatTrack'
+import { trackOf } from '../../../utils/heat/heatLogic'
+import { legalGears, paceNotes, standings } from '../../../utils/heat/heatView'
+import { BRASS_LIT, CREAM, FD, FL, FN, FU, chipOf, eyebrowOf, short, useT, washiOf } from './theme'
+import { CarIcon, CarShape, Chevrons, Dial, Flame, HeatCardFace, Panel, Plaque, Pulse, Snow, Btn, colorOf, safeTop } from './kit'
+import { logLine, type Step, useResolve } from './logic'
+
+export const ell = { whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' } as const
+
+export function TopBar({ title, sub, right, pad }: { title: string; sub: string; right: ReactNode; pad: number }) {
+  const t = useT()
+  return (
+    <div style={{ padding: `calc(${safeTop} + 8px) ${pad}px 6px`, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, flex: 'none' }}>
+      <Panel className="ao-rise" style={{ padding: '5px 16px 6px 14px', borderRadius: 11 }} radius={11} line={2.5}>
+        <div style={{ position: 'relative', fontFamily: FD, fontWeight: 800, fontSize: 17, lineHeight: 1.05, letterSpacing: 1.4, textTransform: 'uppercase', color: BRASS_LIT }}>{title}</div>
+        <div style={{ position: 'relative', fontFamily: FL, fontWeight: 700, fontSize: 12, letterSpacing: 2, textTransform: 'uppercase', color: t.eyebrow }}>{sub}</div>
+      </Panel>
+      {right}
+    </div>
+  )
+}
+
+/* ------------------------------------------------------------------ standings, pace notes */
+
+export function Standings({ state, me }: { state: HeatState; me: string }) {
+  const t = useT()
+  const rows = standings(state)
+  return (
+    <Panel style={{ borderRadius: 13, padding: '7px 8px 6px', flex: 1, minHeight: 0, overflow: 'hidden', display: 'flex', flexDirection: 'column' }} radius={13} line={3}>
+      <div style={{ ...eyebrowOf(t), color: BRASS_LIT, marginBottom: 3, position: 'relative' }}>Standings</div>
+      <div style={{ display: 'flex', flexDirection: 'column', flex: 1, justifyContent: 'space-between', position: 'relative' }}>
+        {rows.map((r) => {
+          const p = state.players[r.id], you = r.id === me
+          return (
+            <div key={r.id} style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '1px 5px 1px 4px', borderRadius: 7, background: you ? 'linear-gradient(90deg, rgba(251,230,162,.34), rgba(251,230,162,.08))' : 'transparent', boxShadow: you ? 'inset 0 0 0 1px rgba(251,230,162,.6)' : 'none', minHeight: 20 }}>
+              <span style={{ width: 12, fontFamily: FN, fontWeight: 800, fontSize: 15, color: r.place === 1 ? t.accentLit : t.soft }}>{r.place}</span>
+              <CarIcon color={colorOf(p.seatIndex)} size={17} />
+              <span style={{ ...ell, flex: 1, minWidth: 0, fontWeight: 800, fontSize: 12.5, color: CREAM }}>{p.name}</span>
+              <span style={{ fontFamily: FL, fontSize: 12.5, fontWeight: 700, color: t.soft, whiteSpace: 'nowrap' }}>L{r.lap} · {r.space}</span>
+            </div>
+          )
+        })}
+      </div>
+    </Panel>
+  )
+}
+
+export function PaceCard({ state, me, speed, shiftHeat }: { state: HeatState; me: string; speed: number; shiftHeat: number }) {
+  const t = useT()
+  const n = paceNotes(state, me, speed, shiftHeat)
+  if (!n) return null
+  return (
+    <div style={{ ...washiOf(t), padding: '8px 9px', flex: '1 1 auto', position: 'relative', overflow: 'hidden' }}>
+      <div style={{ ...eyebrowOf(t, 10), color: t.tag, display: 'flex', justifyContent: 'space-between', marginBottom: 4, whiteSpace: 'nowrap', letterSpacing: 1.1 }}><span>Pace notes</span><span>Lap {n.lap}/{n.laps}</span></div>
+      <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+        <Plaque n={n.corner.limit} size={40} hot />
+        <div style={{ minWidth: 0 }}>
+          <div style={{ ...ell, fontFamily: FD, fontWeight: 800, fontSize: 13.5, lineHeight: 1.1, textTransform: 'uppercase' }}>{n.corner.name}</div>
+          <div style={{ fontSize: 11.5, fontWeight: 700, color: t.inkSoft }}>{n.corner.away} spaces ahead</div>
+        </div>
+      </div>
+      <div style={{ marginTop: 6, paddingTop: 5, borderTop: `1.5px dashed ${t.id === 'usa' ? 'rgba(150,100,50,.5)' : 'rgba(60,110,120,.5)'}`, fontSize: 11.5, fontWeight: 700, lineHeight: 1.3, color: n.spin ? t.hot : t.inkSoft }}>
+        {n.spin ? 'Not enough Heat: you will spin out!' : n.crossed.length === 0 ? `Clear road at ${speed}.` : n.crossed.map((c) => (
+          <div key={c.index} style={{ display: 'flex', justifyContent: 'space-between', gap: 4 }}><span>{short(c.name, 11)} ({c.limit})</span><b style={{ color: c.heat ? t.hot : '#3E7A58' }}>{c.heat ? `−${c.heat} Heat` : 'free'}</b></div>
+        ))}
+      </div>
+    </div>
+  )
+}
+
+/* ------------------------------------------------------------------ gear gate */
+
+export function GearGate({ p, gear, setGear, w, locked, compact }: { p: HeatPlayer; gear: HeatGear; setGear: (g: HeatGear) => void; w: number; locked: boolean; compact?: boolean }) {
+  const t = useT()
+  const legal = legalGears(p)
+  const cost = legal.find((l) => l.gear === gear)?.heat ?? 0
+  const innerW = w - 12
+  const kw = innerW / 4
+  const kn = Math.min(compact ? 30 : 40, kw - 3)
+  return (
+    <div style={{ width: w, flex: 'none', display: 'flex', flexDirection: 'column', gap: 4 }}>
+      {!compact && <div style={{ ...eyebrowOf(t), color: BRASS_LIT, textAlign: 'center', display: 'flex', justifyContent: 'center', gap: 6, alignItems: 'center' }}>
+        <span>Gear</span>
+        {cost > 0 && <span style={{ display: 'inline-flex', alignItems: 'center', gap: 2, color: '#FF9A6A' }}>shift <Flame size={10} still />−{cost}</span>}
+      </div>}
+      <div style={{ position: 'relative', height: kn + 10, borderRadius: 99, background: t.tray, boxShadow: 'inset 0 3px 7px rgba(0,0,0,.8), 0 1px 0 rgba(232,190,100,.5), 0 0 0 1px rgba(232,190,100,.25)', padding: 5 }}>
+        {[0, 1, 2, 3].map((i) => i > 0 && <i key={i} style={{ position: 'absolute', top: 12, bottom: 12, left: 6 + i * kw, width: 1, background: 'rgba(232,190,100,.18)' }} />)}
+        <span className="ao-knob" style={{ position: 'absolute', top: 5, left: 6 + (gear - 1) * kw + (kw - kn) / 2, width: kn, height: kn, borderRadius: kn, background: 'radial-gradient(circle at 35% 28%, #FFFBE0, #FFC866 55%, #D8902A)', boxShadow: `0 0 0 2px #FBE6A2, 0 0 16px 4px rgba(${t.glowRGB},.85), 0 3px 3px rgba(0,0,0,.5)`, transition: 'left .45s cubic-bezier(.3,1.55,.5,1), box-shadow .3s' }} />
+        {([1, 2, 3, 4] as HeatGear[]).map((g) => {
+          const ok = legal.find((l) => l.gear === g), on = g === gear
+          return (
+            <button key={g} disabled={!ok || locked} onClick={() => setGear(g)} aria-label={`Gear ${g}`}
+              style={{ position: 'absolute', top: 5, left: 6 + (g - 1) * kw + (kw - kn) / 2, width: kn, height: kn, borderRadius: kn, border: 0, padding: 0, background: 'transparent', cursor: ok ? 'pointer' : 'default', fontFamily: FN, fontWeight: 800, fontSize: kn * 0.58, color: on ? '#3A1606' : ok ? BRASS_LIT : '#6D5A5A', textShadow: on ? '0 1px 0 rgba(255,255,255,.6)' : '0 -1px 0 rgba(0,0,0,.6)' }}>
+              {g}
+              {ok && ok.heat > 0 && !on && <span style={{ position: 'absolute', right: -1, top: -3, width: 12, height: 12, borderRadius: 12, background: t.hot, boxShadow: '0 0 6px rgba(255,100,50,.9)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: FL, fontSize: 9, lineHeight: 1, color: '#fff' }}>1</span>}
+            </button>
+          )
+        })}
+      </div>
+    </div>
+  )
+}
+
+/* ------------------------------------------------------------------ the hand */
+
+export function Hand({ hand, w, maxH, selected, setPick, dimHeat, still, overlap = 0.16 }: { hand: HeatCard[]; w: number; maxH: number; selected: number[]; setPick: (i: number) => void; dimHeat?: boolean; still?: boolean; overlap?: number }) {
+  const n = hand.length
+  const cw = Math.max(34, Math.min(76, Math.floor(w / (n - (n - 1) * overlap)), Math.floor(maxH / 1.42)))
+  const mid = (n - 1) / 2
+  const key = hand.join('')
+  return (
+    <div key={key} style={{ display: 'flex', justifyContent: 'center', alignItems: 'flex-end', height: Math.round(cw * 1.42) + 10, marginTop: -12 }}>
+      {hand.map((c, i) => {
+        const pos = selected.indexOf(i)
+        return (
+          <div key={i} style={{ marginLeft: i === 0 ? 0 : -cw * overlap, zIndex: pos >= 0 ? 6 : i }}>
+            <HeatCardFace kind={c} w={cw} delay={i} still={still} rot={(i - mid) * 2.3} lift={Math.abs(i - mid) ** 2 * 0.9} selected={pos >= 0} order={pos + 1} dim={dimHeat && c === 'H'} onClick={() => setPick(i)} />
+          </div>
+        )
+      })}
+    </div>
+  )
+}
+
+export const Tray = ({ children, top = 34 }: { children: ReactNode; top?: number }) => {
+  const t = useT()
+  return <div style={{ position: 'relative', background: t.tray, borderRadius: 14, padding: '2px 6px 0', marginTop: top, boxShadow: `inset 0 5px 10px rgba(0,0,0,.75), 0 1px 0 ${t.trayEdge}` }}>{children}</div>
+}
+
+/* ------------------------------------------------------------------ resolve: who is moving, the log */
+
+export function NowMoving({ state, pid, pw, speedBonus }: { state: HeatState; pid: string; pw: number; speedBonus: number }) {
+  const t = useT()
+  const p = state.players[pid]
+  const tr = trackOf(state)
+  const turn = state.turn
+  if (!p) return null
+  const crossed = turn ? cornersCrossed(tr, turn.from, p.dist) : []
+  const n = Math.max(1, p.played.length)
+  const cw = Math.max(20, Math.min(44, Math.floor((pw - 22 - 3 * (n - 1)) / n)))
+  const speed = (turn?.speed ?? 0) + speedBonus
+  const next = paceNotes(state, pid, 0, 0)
+  return (
+    <div style={{ ...washiOf(t), padding: '8px 9px', flex: 1, minHeight: 0, overflow: 'hidden', display: 'flex', flexDirection: 'column', gap: 5, position: 'relative' }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+        <CarIcon color={colorOf(p.seatIndex)} size={28} />
+        <div style={{ minWidth: 0, flex: 1 }}>
+          <div style={{ ...ell, fontFamily: FL, fontWeight: 800, fontSize: 19, lineHeight: 1, textTransform: 'uppercase' }}>{p.name}</div>
+          <div style={{ ...eyebrowOf(t, 9), ...ell, letterSpacing: 1.1, color: t.tag }}>Gear {p.gear}</div>
+        </div>
+        <div style={{ textAlign: 'right', lineHeight: 0.85 }}>
+          <div key={speed} style={{ fontFamily: FN, fontWeight: 800, fontSize: 36, color: t.tag, textShadow: "0 2px 0 rgba(255,255,255,.5)", animation: "ao-rise .4s both" }}>{speed}</div>
+          <div style={{ ...eyebrowOf(t, 9), letterSpacing: 1.4, color: t.inkSoft }}>Speed</div>
+        </div>
+      </div>
+      <div style={{ display: 'flex', gap: 3, justifyContent: 'center', padding: '6px 0 4px', background: t.tray, borderRadius: 10, boxShadow: 'inset 0 3px 7px rgba(0,0,0,.7)' }}>
+        {p.played.map((c, i) => <div key={`${pid}${i}`} className="ao-flip" style={{ ['--i' as string]: i }}><HeatCardFace kind={c} w={cw} still /></div>)}
+      </div>
+      {turn && <div style={{ fontFamily: FL, fontWeight: 700, fontSize: 14, letterSpacing: 0.5, color: t.inkSoft, display: 'flex', justifyContent: 'space-between' }}><span>Space {turn.from} → {p.dist}</span><span style={{ color: t.tag }}>{turn.boosted ? 'boosted' : ''}</span></div>}
+      <div style={{ borderTop: `1.5px dashed ${t.id === 'usa' ? 'rgba(150,100,50,.5)' : 'rgba(60,110,120,.5)'}`, paddingTop: 4, fontSize: 11.5, fontWeight: 700, lineHeight: 1.3, color: t.inkSoft, minHeight: 0, overflow: 'hidden' }}>
+        {crossed.length === 0 ? (
+          <span>No corner crossed.{next && <> Next: <b style={{ color: t.ink }}>{short(next.corner.name, 12)}</b> ({next.corner.limit}) in {next.corner.away}.</>}</span>
+        ) : crossed.map((c) => {
+          const heat = Math.max(0, speed - c.corner.limit)
+          return <div key={c.index} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 4 }}><span style={{ display: 'flex', alignItems: 'center', gap: 4 }}><Plaque n={c.corner.limit} size={18} />{short(c.corner.name, 9)}</span><b style={{ color: heat ? t.hot : '#3E7A58', display: 'flex', alignItems: 'center', gap: 2 }}>{heat ? <><Flame size={10} still />−{heat}</> : 'free'}</b></div>
+        })}
+        {turn && turn.spun >= 0 && <div className="ao-stamp" style={{ ...eyebrowOf(t, 13), display: 'inline-block', marginTop: 3, color: t.hot, border: `2px solid ${t.hot}`, borderRadius: 5, padding: '0 6px' }}>Spun out</div>}
+      </div>
+    </div>
+  )
+}
+
+export function Ledger({ state, maxH = 118 }: { state: HeatState; maxH?: number }) {
+  const t = useT()
+  const rows = state.log.filter((e) => e.r === state.round).slice(-5).reverse()
+  return (
+    <Panel style={{ borderRadius: 13, padding: '7px 9px', flex: 'none', maxHeight: maxH, overflow: 'hidden' }} radius={13} line={3}>
+      <div style={{ ...eyebrowOf(t), color: BRASS_LIT, marginBottom: 2, position: 'relative' }}>This round</div>
+      {rows.length === 0 && <div style={{ fontSize: 11.5, color: t.soft, position: 'relative' }}>Nobody has moved yet.</div>}
+      {rows.map((e) => {
+        const p = state.players[e.pid]
+        return (
+          <div key={e.n} style={{ display: 'flex', alignItems: 'center', gap: 5, fontSize: 11.5, lineHeight: 1.4, fontWeight: 700, color: CREAM, position: 'relative' }}>
+            <CarIcon color={colorOf(p?.seatIndex ?? 0)} size={11} />
+            <span style={ell}><b>{short(p?.name ?? '', 7)}</b> {logLine(state, e)}</span>
+          </div>
+        )
+      })}
+    </Panel>
+  )
+}
+
+/* ------------------------------------------------------------------ the resolve controls (react, slipstream, discard, waiting) */
+
+const ReactBtn = ({ icon, title, sub, disabled, onClick, on }: { icon: ReactNode; title: string; sub: string; disabled?: boolean; onClick?: () => void; on?: boolean }) => {
+  const t = useT()
+  return (
+    <button disabled={disabled} onClick={onClick} className={`ao-btn${on ? ' ao-lamp' : ''}`} style={{ border: 0, borderRadius: 12, display: 'flex', alignItems: 'center', gap: 2, padding: '4px 4px', textAlign: 'left', minWidth: 0, overflow: 'hidden', minHeight: 44, cursor: disabled ? 'default' : 'pointer', fontFamily: FU, position: 'relative',
+      background: disabled ? `linear-gradient(${t.lacqLit}66, ${t.lacq}aa)` : on ? 'linear-gradient(#FFF3C0, #FFC866)' : 'linear-gradient(#FBE6A2, #D4A94E 60%, #7A5A18)', color: disabled ? '#9A8E94' : '#2D1A05',
+      boxShadow: disabled ? 'inset 0 2px 4px rgba(0,0,0,.45)' : `0 3px 0 ${on ? '#9A4E0E' : '#7A5A18'}, 0 7px 10px rgba(6,10,30,.45), inset 0 1.5px 0 rgba(255,255,255,.8)` }}>
+      <span style={{ width: 20, display: 'flex', justifyContent: 'center', flex: 'none' }}>{icon}</span>
+      <span style={{ minWidth: 0 }}>
+        <span style={{ ...ell, display: 'block', fontFamily: FL, fontWeight: 800, fontSize: 15, lineHeight: 1.05, textTransform: 'uppercase', letterSpacing: 0.4 }}>{title}</span>
+        <span style={{ ...ell, display: 'block', fontSize: 10.5, fontWeight: 700, lineHeight: 1.2, opacity: 0.8 }}>{sub}</span>
+      </span>
+    </button>
+  )
+}
+
+function DraftArt() {
+  const t = useT()
+  return (
+    <div style={{ position: 'relative', width: 64, height: 64, flex: 'none', borderRadius: 14, background: t.tray, boxShadow: 'inset 0 3px 7px rgba(0,0,0,.7), 0 0 0 1px rgba(232,190,100,.45)', overflow: 'hidden', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+      {[0, 1, 2].map((k) => <span key={k} className="au-draft" style={{ position: 'absolute', top: 10 + k * 17, left: 8 + k * 8, width: 22 - k * 3, height: 2.5, borderRadius: 3, background: `rgba(255,225,170,${0.85 - k * 0.2})`, ['--dl' as string]: `${-k * 0.3}s` }} />)}
+      <svg width="28" height="46" viewBox="-3.4 -6.4 6.8 12.8" style={{ position: 'relative', overflow: 'visible' }}><g className="ao-flash"><path d="M-3 -6.2 L0 -9 L3 -6.2" fill="none" stroke="#FFE9A8" strokeWidth=".7" /></g><g transform="translate(0 1)"><circle className="ao-puff" cx="0" cy="6" r="1.8" fill="#EAD9F0" /><circle className="ao-puff" cx="0.8" cy="6" r="1.8" fill="#EAD9F0" style={{ ['--dl' as string]: '-.5s' }} /></g><g transform="translate(0 1)"><CarShape color="#F7F3EA" /></g></svg>
+    </div>
+  )
+}
+
+/** What sits in the tray during Resolve, for the step we are on. `w` is the tray's inner width. */
+export function ResolveControls({ state, rs, w, h, pad, D }: { state: HeatState; rs: ReturnType<typeof useResolve>; w: number; h: number; pad: number; D: number }) {
+  const t = useT()
+  const { turn, step, mine, p, mover, boosted, setBoosted, adr, setAdr, cool, setCool, discard, setDiscard, pick, setPick, bonus, heatNow, cd } = rs
+  void state
+  const sp = (s: Step) => mine && step === s
+  return (
+    <>
+      {sp('react') && turn && (
+        <div style={{ position: 'relative', display: 'flex', alignItems: 'center', gap: 8 }}>
+          <Dial value={turn.speed + bonus} max={20} size={D} label="SPEED" display={`${turn.speed + bonus}`} />
+          <div style={{ flex: 1, display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6 }}>
+            <ReactBtn on={boosted} disabled={turn.boosted || p.engine < 1} onClick={() => setBoosted((b) => !b)} icon={<Chevrons size={20} />} title="Boost" sub={turn.boosted ? 'used' : boosted ? 'on · −1 Heat' : 'costs 1 Heat'} />
+            <ReactBtn on={adr} disabled={!turn.adrenaline || turn.adrUsed} onClick={() => setAdr((a) => !a)} icon={<Pulse size={20} />} title="Adrenaline" sub={turn.adrenaline ? '+1 speed' : 'back cars only'} />
+            <ReactBtn on={cool > 0} disabled={cd < 1} onClick={() => setCool((c) => (c >= cd ? 0 : c + 1))} icon={<Snow size={19} color={cd < 1 ? '#8A7068' : '#1E5C8C'} />} title="Cool down" sub={cd > 0 ? `${cool} of ${cd} Heat` : `none in ${p.gear}th`} />
+            <Btn tone="jade" style={{ minHeight: 44, fontSize: 18 }}>Go <Chevrons size={19} color="#06291F" /></Btn>
+          </div>
+          <Dial value={heatNow} max={6} size={D} label="HEAT" display={`${heatNow}`} redTo={1} glow />
+        </div>
+      )}
+      {sp('slipstream') && (
+        <div style={{ position: 'relative' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 8 }}>
+            <DraftArt />
+            <div>
+              <div style={{ fontFamily: FD, fontWeight: 800, fontSize: 20, lineHeight: 1, textTransform: 'uppercase', color: BRASS_LIT }}>Slipstream?</div>
+              <div style={{ fontSize: 12.5, fontWeight: 700, marginTop: 3, color: t.soft, lineHeight: 1.3 }}>You are tucked in the wake of another car: 2 more spaces for free, with no extra speed.</div>
+            </div>
+          </div>
+          <div style={{ display: 'flex', gap: 8 }}>
+            <Btn tone="jade" big onClick={() => setPick(true)} style={{ flex: 1, fontSize: 14.5, padding: '0 8px', letterSpacing: 0.6, whiteSpace: 'nowrap', outline: pick === true ? '2px solid #FBE6A2' : 'none' }}>Yes, draft +2</Btn>
+            <Btn tone="slate" big onClick={() => setPick(false)} style={{ flex: 1, fontSize: 14.5, padding: '0 8px', letterSpacing: 0.6, whiteSpace: 'nowrap', outline: pick === false ? '2px solid #FBE6A2' : 'none' }}>No, stay</Btn>
+          </div>
+        </div>
+      )}
+      {sp('discard') && (
+        <div style={{ position: 'relative' }}>
+          <div style={{ fontFamily: FD, fontWeight: 800, fontSize: 15, textTransform: 'uppercase', letterSpacing: 0.8, color: BRASS_LIT, marginBottom: 6 }}>Discard any cards, then draw to 7</div>
+          <Tray><Hand hand={p.hand} w={w - pad * 2 - 30 - 8} maxH={h < 700 ? 78 : 106} selected={discard} setPick={(i) => setDiscard((d) => (d.includes(i) ? d.filter((x) => x !== i) : [...d, i]))} /></Tray>
+          <div style={{ height: 8 }} />
+          <Btn big style={{ width: '100%' }}>{discard.length ? `Discard ${discard.length} and draw` : 'Keep them all and draw'}</Btn>
+        </div>
+      )}
+      {!mine && (
+        <div style={{ position: 'relative', display: 'flex', alignItems: 'center', gap: 10 }}>
+          <Dial value={p.engine} max={6} size={D} label="HEAT" display={`${p.engine}`} redTo={1} glow />
+          <div style={{ flex: 1, minWidth: 0 }}>
+            <div style={{ fontFamily: FD, fontWeight: 800, fontSize: 16, textTransform: 'uppercase', color: BRASS_LIT }}>{mover ? `${mover.name} is driving` : 'The cars are moving'}</div>
+            <div style={{ fontSize: 12.5, fontWeight: 700, color: t.soft, marginTop: 2 }}>You react when it is your turn. You are in gear {p.gear}.</div>
+          </div>
+        </div>
+      )}
+    </>
+  )
+}
+
+export const Chip = ({ children, style }: { children: ReactNode; style?: React.CSSProperties }) => {
+  const t = useT()
+  return <div style={{ ...chipOf(t), ...style }}>{children}</div>
+}
+
+export function StatusLine({ text }: { text: string }) {
+  const t = useT()
+  return <div style={{ minHeight: 16, position: 'relative', fontFamily: FL, fontWeight: 700, fontSize: 14, letterSpacing: 0.6, textAlign: 'center', color: t.id === 'usa' ? '#F6CFA0' : '#E6EEF4', margin: '5px 0 6px' }}>{text}</div>
+}
+
+export function LockedChip({ others, lockedCount }: { others: HeatState['players'][string][]; lockedCount: number }) {
+  const t = useT()
+  return (
+    <div style={chipOf(t)}>
+      {others.map((o) => <span key={o.id} style={{ position: 'relative', opacity: o.plan ? 1 : 0.4, display: 'flex', transition: 'opacity .4s' }}><CarIcon color={colorOf(o.seatIndex)} size={19} />{o.plan && <i style={{ position: 'absolute', right: -3, bottom: -2, width: 8, height: 8, borderRadius: 8, background: '#6AF0B4', boxShadow: '0 0 6px #6AF0B4' }} />}</span>)}
+      <span style={{ fontFamily: FL, fontWeight: 800, fontSize: 13, letterSpacing: 0.8, marginLeft: 2, color: BRASS_LIT }}>{lockedCount}/{others.length + 1} LOCKED</span>
+    </div>
+  )
+}
+
+export function OrderChip({ state, moverId }: { state: HeatState; moverId: string }) {
+  const t = useT()
+  return (
+    <div style={{ ...chipOf(t), gap: 4, padding: '4px 8px' }}>
+      {state.order.map((id, i) => {
+        const o = state.players[id], on = id === moverId
+        return (
+          <span key={id} style={{ display: 'flex', alignItems: 'center', gap: 2, padding: '1px 5px', borderRadius: 99, background: on ? BRASS_LIT : 'transparent', opacity: i < state.turnIdx ? 0.5 : 1, color: on ? t.lacq : '#FFF6E2', boxShadow: on ? '0 0 10px rgba(255,190,90,.85)' : 'none', transition: 'background .3s' }}>
+            <CarIcon color={colorOf(o.seatIndex)} size={16} />
+            <span style={{ fontFamily: FL, fontWeight: 800, fontSize: 12.5 }}>{i + 1}</span>
+          </span>
+        )
+      })}
+    </div>
+  )
+}
+

@@ -1,0 +1,86 @@
+// Designs U and V: the screen state both layouts share (what is picked, the speed preview, the resolve step), built on the
+// real helpers in src/utils/heat/.
+import { useMemo, useState } from 'react'
+import type { HeatCard, HeatGear, HeatLogEntry, HeatState } from '../../../types/heat'
+import { isCluttered, planAllowed, shiftCost, trackOf } from '../../../utils/heat/heatLogic'
+import { cardSets, paceNotes, speedPreview } from '../../../utils/heat/heatView'
+import { isPlayable, speedOf } from '../../../utils/heat/heatDeck'
+import { hashParam, ord } from './theme'
+
+export function bestSet(hand: HeatCard[], gear: number): number[] {
+  const sets = cardSets(hand, gear)
+  const val = (s: HeatCard[]) => s.reduce((a, c) => a + (c === 'X' ? 2.5 : speedOf(c)), 0)
+  const best = [...sets].sort((a, b) => val(b) - val(a))[0] ?? []
+  const used = new Set<number>(), out: number[] = []
+  for (const c of best) { const i = hand.findIndex((h, k) => h === c && !used.has(k)); if (i >= 0) { used.add(i); out.push(i) } }
+  return out
+}
+
+export function usePlan(state: HeatState, me: string) {
+  const p = state.players[me]
+  const [gear, setGearS] = useState<HeatGear>(p.gear)
+  const [sel, setSel] = useState<number[]>(() => bestSet(p.hand, p.gear))
+  const [locked, setLocked] = useState(false)
+  const cluttered = isCluttered(p.hand, gear)
+  const chosenIdx = useMemo(() => {
+    if (!cluttered) return sel.slice(0, gear)
+    const play = p.hand.map((c, i) => (isPlayable(c) ? i : -1)).filter((i) => i >= 0)
+    const need = Math.min(gear - play.length, p.hand.length - play.length)
+    const hs = p.hand.map((c, i) => (c === 'H' ? i : -1)).filter((i) => i >= 0).slice(0, need)
+    return [...play, ...hs]
+  }, [cluttered, sel, gear, p.hand])
+  const chosen = chosenIdx.map((i) => p.hand[i])
+  const ok = planAllowed(p, gear, chosen)
+  const prev = speedPreview(p, chosen)
+  const shiftHeat = shiftCost(p, gear) ?? 0
+  const mid = prev.stuck ? 0 : Math.round((prev.min + prev.max) / 2)
+  const notes = paceNotes(state, me, mid, shiftHeat)
+  const setGear = (g: HeatGear) => { if (locked) return; setGearS(g); setSel(bestSet(p.hand, g)) }
+  const tap = (i: number) => {
+    if (locked || cluttered || p.hand[i] === 'H') return
+    setSel((s) => (s.includes(i) ? s.filter((x) => x !== i) : s.length >= gear ? [...s.slice(1), i] : [...s, i]))
+  }
+  const others = state.seatOrder.filter((id) => id !== me).map((id) => state.players[id])
+  const lockedCount = others.filter((o) => o.plan).length + (locked ? 1 : 0)
+  const heatLeft = Math.max(0, p.engine - shiftHeat)
+  const speedTxt = prev.stuck ? '0' : prev.stress ? `${prev.min}-${prev.max}` : `${prev.fixed}`
+  const status = cluttered ? 'Too few playable cards: you will stall and drop to 1st.' : ok ? `${chosen.length} card${chosen.length === 1 ? '' : 's'} set` : `Pick ${gear} card${gear === 1 ? '' : 's'} (${chosen.length}/${gear})`
+  return { p, gear, setGear, sel, locked, setLocked, cluttered, chosenIdx, chosen, ok, prev, shiftHeat, mid, notes, tap, others, lockedCount, heatLeft, speedTxt, status }
+}
+
+export type Step = 'react' | 'slipstream' | 'discard'
+
+export function useResolve(state: HeatState, me: string) {
+  const turn = state.turn
+  const stepQ = hashParam('step') as Step | null
+  const step: Step = stepQ ?? turn?.step ?? 'react'
+  const whoOther = hashParam('who') === 'other'
+  const mine = !whoOther && (turn?.pid === me || !!stepQ)
+  const p = state.players[me]
+  const moverId = mine ? me : turn?.pid && turn.pid !== me ? turn.pid : state.order.find((id) => id !== me) ?? me
+  const [boosted, setBoosted] = useState(!!turn?.boosted)
+  const [adr, setAdr] = useState(false)
+  const [cool, setCool] = useState(0)
+  const [discard, setDiscard] = useState<number[]>([])
+  const [pick, setPick] = useState<boolean | null>(null)
+  const bonus = (boosted && !turn?.boosted ? 2 : 0) + (adr ? 1 : 0)
+  const heatNow = Math.max(0, p.engine - (boosted && !turn?.boosted ? 1 : 0))
+  return { turn, step, mine, p, moverId, mover: state.players[moverId], boosted, setBoosted, adr, setAdr, cool, setCool, discard, setDiscard, pick, setPick, bonus, heatNow, cd: turn ? turn.coolLeft : 0 }
+}
+
+export const logLine = (state: HeatState, e: HeatLogEntry): string => {
+  const t = trackOf(state)
+  const c = e.c >= 0 ? t.corners[e.c]?.name ?? 'corner' : ''
+  switch (e.k) {
+    case 'shift': return `shifted to gear ${e.v}`
+    case 'move': return `drove ${e.v}`
+    case 'stuck': return 'stalled'
+    case 'adr': return 'took adrenaline'
+    case 'cool': return `cooled ${e.v}`
+    case 'boost': return `boosted +${e.v}`
+    case 'slip': return `slipstream +${e.v}`
+    case 'corner': return `${c}: paid ${e.v} Heat`
+    case 'spin': return `spun out at ${c}`
+    case 'finish': return `finished ${ord(e.v)}`
+  }
+}
