@@ -2,7 +2,7 @@
 
 A mobile-first PWA that runs party and board games, one phone per player: Blood on the Clocktower (Trouble Brewing,
 Bad Moon Rising, Prey), A Fake Artist Goes to New York, Skull, What On Earth, Spyfall, Two Rooms and a Boom,
-Harmonies, 7 Wonders Duel, the DC Deck-Building Game, Lord of the Rings: Duel for Middle-earth and Wingspan Pocket (Pokémon-themed) and Tend (More games shelf). React 18 + TypeScript + Vite, Tailwind for
+Harmonies, 7 Wonders Duel, the DC Deck-Building Game, Lord of the Rings: Duel for Middle-earth and Wingspan Pocket (Pokémon-themed), Tend and Heat: Pedal to the Metal (More games shelf). React 18 + TypeScript + Vite, Tailwind for
 layout, Firebase Realtime Database for state, deployed by Vercel from `main` (`botc-controller.vercel.app`, repo
 `Ricky042/botc-controller`).
 
@@ -85,7 +85,7 @@ task unrelated to the session so far and the context is large, say once that `/c
 | DC: Blackest Night (our own expansion for the base set) and the hero draft | `docs/games/dc-blackest-night.md`, then `docs/games/dc.md` |
 | DC: War of Light (`wol`: our own set of its own, the Lantern Corps, in the next expansion slot) | `docs/games/dc-war-of-light.md`, then `docs/games/dc-blackest-night.md`; cards in `src/data/dcWolCards.ts` |
 | Tend (`tend`, More games shelf) | `docs/games/tend.md` |
-| Heat: Pedal to the Metal (`heat`, hidden while it is built) | `docs/games/heat.md`, rules in `docs/games/heat-rules.md` |
+| Heat: Pedal to the Metal (`heat`, More games shelf) | `docs/games/heat.md`, rules in `docs/games/heat-rules.md` |
 | Skull | no doc; `src/utils/skullLogic.ts`, `src/screens/SkullGameScreen.tsx` |
 | Joining, rejoining, hosts, rooms closing, solo test mode, app updates | `docs/rooms.md` |
 | Anything visual, Home, lobbies, safe areas, phone sizes | `docs/design-system.md` |

@@ -296,7 +296,7 @@ export const GAMES: GameFlavor[] = [
   // Heat: Pedal to the Metal (docs/games/heat.md): hue 28 ("brake red"), 12° from DC (40) and 18° from Skull (10).
   // Hidden while it is being built (engine and bots are in, the screens are placeholders): no Home box, not on All
   // games. The emblem and card back are stand-ins until its own are drawn.
-  { id: 'heat', name: 'Heat: Pedal to the Metal', shortName: 'Heat', players: '1–6', shelf: 'more', moreOnly: true, hidden: true,
+  { id: 'heat', name: 'Heat: Pedal to the Metal', shortName: 'Heat', players: '1–6', shelf: 'more', moreOnly: true,
     blurb: 'Race your own deck of cards: push the engine through the corners without spinning out.',
     hue: 28, emblem: 'heat', cardBack: 'chevron',
     lamp: {

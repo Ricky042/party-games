@@ -37,7 +37,21 @@ export interface CommitChanges {
 
 export const COMMIT_CHANGES: CommitChanges[] = [
   {
-    decision: 385, date: '2026-11-17',
+    decision: 386, hash: 'f9870d4', date: '2026-11-17',
+    subject: 'Heat: the real lobby and race screens, bots on the host phone, the tile and emblem, confirmed corner limits',
+    changes: [{
+      title: 'Heat plays for real',
+      was: 'Heat was hidden behind plain placeholder screens.',
+      what: 'The lobby and the whole race (plan, react, slipstream, discard, spin-out stamp, lap banner, start lights, podium) run on the Autumn Touge look. Play it in a browser with no Firebase at /#/heat-play.',
+      tries: [],
+      links: [
+        { label: 'Play a race', href: '#/heat-play?bots=3&start=1', look: 'Lock in a plan, then react as the cars move; bots drive the others.' },
+        { label: 'Great Britain', href: '#/heat-play?bots=2&start=1&track=gb', look: 'Ginkgo Valley at dawn.' },
+      ],
+    }],
+  },
+  {
+    decision: 385, hash: '5ba1a69', date: '2026-11-17',
     subject: 'Heat: the chosen look (Autumn Touge) drawn as a full set, with a design board, spec and motion page',
     changes: [{
       title: 'Every Heat screen, both tracks',
