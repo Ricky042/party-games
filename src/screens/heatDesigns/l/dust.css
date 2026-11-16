@@ -1,0 +1,55 @@
+/* Design L "Dust Rally": motion for the painted desert. Everything is scoped under .dl. */
+.dl { --dl-ease: cubic-bezier(.2,.9,.25,1.15); }
+.dl svg { overflow: visible; }
+@keyframes dl-drift { from { transform: translate3d(0,0,0); } to { transform: translate3d(-50%,0,0); } }
+.dl .dl-drift { position: absolute; left: 0; width: 200%; will-change: transform; animation: dl-drift var(--d, 120s) linear infinite; }
+@keyframes dl-spin { to { transform: translate(-50%,-50%) rotate(360deg); } }
+@keyframes dl-breathe { 0%,100% { opacity: .55; transform: translate(-50%,-50%) scale(1); } 50% { opacity: 1; transform: translate(-50%,-50%) scale(1.07); } }
+.dl .dl-rays { position: absolute; border-radius: 50%; transform: translate(-50%,-50%); animation: dl-spin 140s linear infinite; }
+.dl .dl-rays-b { animation: dl-breathe 7s ease-in-out infinite; }
+@keyframes dl-glow { 0%,100% { transform: translate(-50%,-50%) scale(1); opacity: .9; } 50% { transform: translate(-50%,-50%) scale(1.05); opacity: 1; } }
+.dl .dl-sunglow { position: absolute; border-radius: 50%; transform: translate(-50%,-50%); animation: dl-glow 6s ease-in-out infinite; }
+@keyframes dl-haze { 0% { transform: translate3d(-8%,0,0) scaleY(1); opacity: .0; } 20% { opacity: .55; } 50% { transform: translate3d(2%,-3px,0) scaleY(1.25); } 80% { opacity: .5; } 100% { transform: translate3d(10%,0,0) scaleY(1); opacity: 0; } }
+.dl .dl-haze { position: absolute; left: -10%; width: 120%; height: 7px; border-radius: 50%; background: linear-gradient(90deg, transparent, rgba(255,240,200,.55), transparent); animation: dl-haze var(--d, 7s) ease-in-out infinite; animation-delay: var(--dl, 0s); }
+@keyframes dl-wave { 0%,100% { transform: translateY(0) skewX(0deg); } 50% { transform: translateY(-2px) skewX(1.6deg); } }
+.dl .dl-shimmer { animation: dl-wave 3.2s ease-in-out infinite; }
+@keyframes dl-mote { 0% { transform: translate3d(0,0,0) scale(.6); opacity: 0; } 15% { opacity: .75; } 100% { transform: translate3d(-150px,-36px,0) scale(1.2); opacity: 0; } }
+.dl .dl-mote { position: absolute; border-radius: 50%; background: radial-gradient(circle, rgba(255,226,170,.9), rgba(255,200,120,0) 70%); animation: dl-mote var(--d, 11s) linear infinite; animation-delay: var(--dl, 0s); }
+@keyframes dl-roll { from { transform: translate3d(-70px,0,0); } to { transform: translate3d(calc(100% + 110px),0,0); } }
+@keyframes dl-hop { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-9px); } }
+@keyframes dl-rot { to { transform: rotate(-720deg); } }
+.dl .dl-weed-run { position: absolute; left: 0; width: 100%; animation: dl-roll 24s linear infinite; animation-delay: var(--dl, 6s); }
+.dl .dl-weed-hop { animation: dl-hop .9s ease-in-out infinite; }
+.dl .dl-weed-rot { animation: dl-rot 6s linear infinite; }
+@keyframes dl-puff { 0% { opacity: .6; transform: translate(0,0) scale(.35); } 100% { opacity: 0; transform: translate(var(--px,0),9px) scale(1.9); } }
+.dl .dl-puff { transform-box: fill-box; transform-origin: center; animation: dl-puff 1.15s ease-out infinite; animation-delay: var(--dl, 0s); }
+@keyframes dl-ring { 0%,100% { transform: scale(.9); opacity: .95; } 50% { transform: scale(1.3); opacity: .35; } }
+.dl .dl-ring { transform-box: fill-box; transform-origin: center; animation: dl-ring 1.4s ease-in-out infinite; }
+@keyframes dl-flash { 0%,100% { filter: drop-shadow(0 0 0 rgba(255,214,90,0)); transform: scale(1); } 50% { filter: drop-shadow(0 0 5px rgba(255,214,90,1)); transform: scale(1.18); } }
+.dl .dl-flash { transform-box: fill-box; transform-origin: center; animation: dl-flash 1.1s ease-in-out infinite; }
+@keyframes dl-flame { 0%,100% { transform: scale(1,1) skewX(0); } 25% { transform: scale(.94,1.07) skewX(-3deg); } 55% { transform: scale(1.05,.95) skewX(2.5deg); } 80% { transform: scale(.97,1.05) skewX(-1.5deg); } }
+.dl .dl-flame { transform-box: fill-box; transform-origin: 50% 95%; animation: dl-flame .75s ease-in-out infinite; }
+@keyframes dl-deal { 0% { opacity: 0; transform: translate3d(0,140px,0) rotate(-16deg) scale(.6); } 60% { opacity: 1; } 100% { opacity: 1; transform: translate3d(0,var(--ty,0px),0) rotate(var(--rot,0deg)) scale(1); } }
+.dl .dl-card { animation: dl-deal .62s var(--dl-ease) both; animation-delay: calc(var(--i, 0) * 55ms + 120ms); transform: translate3d(0,var(--ty,0px),0) rotate(var(--rot,0deg)); transition: transform .22s var(--dl-ease), box-shadow .2s, filter .2s; }
+@keyframes dl-flip { 0% { transform: perspective(500px) rotateY(90deg) translateY(-12px); opacity: 0; } 100% { transform: perspective(500px) rotateY(0) translateY(0); opacity: 1; } }
+.dl .dl-flip { animation: dl-flip .5s var(--dl-ease) both; animation-delay: calc(var(--i, 0) * 120ms + 150ms); }
+@keyframes dl-rise { from { opacity: 0; transform: translate3d(0,18px,0) scale(.97); } to { opacity: 1; transform: none; } }
+.dl .dl-rise { animation: dl-rise .55s var(--dl-ease) both; animation-delay: calc(var(--i, 0) * 70ms + 80ms); }
+@keyframes dl-sheen { 0% { transform: translateX(-130%) skewX(-18deg); } 55%,100% { transform: translateX(260%) skewX(-18deg); } }
+.dl .dl-sheen { position: absolute; top: 0; bottom: 0; width: 38%; background: linear-gradient(90deg, transparent, rgba(255,255,255,.6), transparent); animation: dl-sheen 3.6s ease-in-out infinite; pointer-events: none; }
+@keyframes dl-glowpulse { 0%,100% { box-shadow: 0 0 0 2px rgba(255,214,110,.9), 0 0 14px 2px rgba(255,190,80,.55); } 50% { box-shadow: 0 0 0 2px rgba(255,236,170,1), 0 0 26px 7px rgba(255,190,80,.85); } }
+.dl .dl-glowpulse { animation: dl-glowpulse 1.7s ease-in-out infinite; }
+@keyframes dl-stamp { 0% { opacity: 0; transform: rotate(-9deg) scale(2.2); } 60% { opacity: 1; transform: rotate(-9deg) scale(.94); } 100% { opacity: 1; transform: rotate(-9deg) scale(1); } }
+.dl .dl-stamp { animation: dl-stamp .5s ease-out both; }
+@keyframes dl-bar { from { transform: translateX(0); } to { transform: translateX(-24px); } }
+.dl .dl-hazard { animation: dl-bar 1.4s linear infinite; }
+.dl .dl-needle { transition: transform .75s cubic-bezier(.3,1.5,.5,1); transform-origin: 50px 50px; }
+.dl .dl-knob { transition: left .38s var(--dl-ease), box-shadow .3s; }
+.dl button { -webkit-tap-highlight-color: transparent; }
+.dl button:not(:disabled):active { filter: brightness(.92); }
+.dl .dl-btn:not(:disabled):active { transform: translateY(2px); }
+.dl-noscroll { overscroll-behavior: none; }
+@media (prefers-reduced-motion: reduce) {
+  .dl *, .dl *::before, .dl *::after { animation: none !important; }
+  .dl .dl-needle, .dl .dl-knob, .dl .dl-card { transition: none !important; }
+}

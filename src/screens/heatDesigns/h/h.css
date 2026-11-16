@@ -1,0 +1,84 @@
+/* Design H "Pixel Pole Position": every keyframe is stepped like sprite frames. */
+.hx-root { image-rendering: pixelated; -webkit-font-smoothing: none; font-smooth: never; user-select: none; -webkit-tap-highlight-color: transparent }
+.hx-root button { font-family: inherit; -webkit-appearance: none; appearance: none }
+.hx-root svg, .hx-root canvas { image-rendering: pixelated }
+.hx-root *::-webkit-scrollbar { display: none }
+
+.hx-crt { position: absolute; inset: 0; pointer-events: none; z-index: 50;
+  background: repeating-linear-gradient(0deg, rgba(0,0,0,.2) 0 1px, transparent 1px 3px), radial-gradient(ellipse at 50% 45%, transparent 55%, rgba(0,0,0,.5) 100%);
+  mix-blend-mode: multiply; animation: hx-flick 4s steps(1) infinite }
+.hx-crt-glow { position: absolute; inset: 0; pointer-events: none; z-index: 49; box-shadow: inset 0 0 38px rgba(25,227,255,.16), inset 0 0 6px rgba(255,46,136,.25) }
+.hx-roll { position: absolute; left: 0; right: 0; height: 22%; z-index: 51; pointer-events: none; background: linear-gradient(transparent, rgba(255,255,255,.045), transparent); animation: hx-roll 7s steps(40) infinite }
+@keyframes hx-roll { from { top: -25% } to { top: 110% } }
+@keyframes hx-flick { 0%, 92%, 100% { opacity: 1 } 93% { opacity: .86 } 95% { opacity: 1 } 97% { opacity: .92 } }
+
+.hx-blink { animation: hx-blink 1s steps(1) infinite }
+.hx-blink-f { animation: hx-blink .5s steps(1) infinite }
+@keyframes hx-blink { 0% { opacity: 1 } 50% { opacity: 0 } }
+
+/* road palette cycling: four frames, one visible at a time */
+.hx-ph { visibility: hidden; animation: hx-ph .44s steps(1) infinite }
+@keyframes hx-ph { 0% { visibility: visible } 25% { visibility: hidden } }
+.hx-ph.hx-slow { animation-duration: 1.4s }
+
+.hx-star { animation: hx-tw 1.6s steps(1) infinite }
+@keyframes hx-tw { 0% { opacity: 1 } 40% { opacity: .15 } 60% { opacity: 1 } }
+
+.hx-bulbA { animation: hx-bA .8s steps(1) infinite }
+.hx-bulbB { animation: hx-bB .8s steps(1) infinite }
+@keyframes hx-bA { 0% { opacity: 1 } 50% { opacity: .25 } }
+@keyframes hx-bB { 0% { opacity: .25 } 50% { opacity: 1 } }
+
+.hx-fl1 { animation: hx-fl1 .36s steps(1) infinite }
+.hx-fl2 { animation: hx-fl2 .36s steps(1) infinite }
+@keyframes hx-fl1 { 0% { opacity: 1 } 50% { opacity: 0 } }
+@keyframes hx-fl2 { 0% { opacity: 0 } 50% { opacity: 1 } }
+
+.hx-bob { animation: hx-bob .5s steps(1) infinite }
+@keyframes hx-bob { 0% { transform: translateY(0) } 50% { transform: translateY(-2px) } }
+.hx-idle { animation: hx-idle 1.2s steps(1) infinite }
+@keyframes hx-idle { 0% { transform: translateY(0) } 50% { transform: translateY(1px) } }
+
+.hx-rise { animation: hx-rise .5s steps(5) both }
+@keyframes hx-rise { from { transform: translateY(26px); opacity: 0 } to { transform: none; opacity: 1 } }
+.hx-drop { animation: hx-drop .5s steps(5) both }
+@keyframes hx-drop { from { transform: translateY(-22px); opacity: 0 } to { transform: none; opacity: 1 } }
+.hx-slide { animation: hx-slide .5s steps(6) both }
+@keyframes hx-slide { from { transform: translateX(110%) } to { transform: none } }
+.hx-deal { animation: hx-deal .56s steps(7) both }
+@keyframes hx-deal { from { transform: translate(var(--dx, 0px), 90px) scale(.5); opacity: 0 } to { transform: none; opacity: 1 } }
+.hx-flip { animation: hx-flip .5s steps(5) both }
+@keyframes hx-flip { 0% { transform: scaleX(0) } 100% { transform: scaleX(1) } }
+.hx-pop { animation: hx-pop .35s steps(3) both }
+@keyframes hx-pop { 0% { transform: scale(.4) } 60% { transform: scale(1.2) } 100% { transform: scale(1) } }
+.hx-num { animation: hx-num .3s steps(3) }
+@keyframes hx-num { 0% { transform: translateY(-5px) scale(1.25); filter: brightness(1.8) } 100% { transform: none } }
+
+.hx-pulse { animation: hx-pulse .8s steps(1) infinite }
+@keyframes hx-pulse { 0% { box-shadow: 0 0 0 0 var(--c, #ffe14a) } 50% { box-shadow: 0 0 0 3px var(--c, #ffe14a) } }
+.hx-ring { animation: hx-ring 1.2s steps(4) infinite }
+@keyframes hx-ring { 0% { transform: scale(.6); opacity: 1 } 100% { transform: scale(2.1); opacity: 0 } }
+.hx-flash { animation: hx-flash .9s steps(1) infinite }
+@keyframes hx-flash { 0% { filter: brightness(1) } 50% { filter: brightness(1.35) } }
+.hx-shake { animation: hx-shake .4s steps(1) infinite }
+@keyframes hx-shake { 0% { transform: translate(0,0) } 25% { transform: translate(2px,-1px) } 50% { transform: translate(-2px,1px) } 75% { transform: translate(1px,2px) } }
+.hx-drive { transition: transform .6s steps(8) }
+
+.hx-boom { animation: hx-boom .9s steps(6) infinite }
+@keyframes hx-boom { 0% { transform: scale(.2); opacity: 1 } 70% { transform: scale(1.5); opacity: 1 } 100% { transform: scale(1.9); opacity: 0 } }
+.hx-boom2 { animation: hx-boom .9s steps(6) infinite; animation-delay: .25s }
+.hx-spinc { animation: hx-spinc .6s steps(8) infinite }
+@keyframes hx-spinc { to { transform: rotate(360deg) } }
+.hx-marq { animation: hx-marq 6s steps(24) infinite }
+@keyframes hx-marq { from { background-position: 0 0 } to { background-position: 48px 0 } }
+
+.hx-btn { cursor: pointer; transition: transform .08s steps(1) }
+.hx-btn:active:not(:disabled) { transform: translateY(3px) }
+.hx-btn:disabled { cursor: default }
+
+@media (prefers-reduced-motion: reduce) {
+  .hx-root *, .hx-root *::before, .hx-root *::after { animation: none !important; transition: none !important }
+  .hx-ph { visibility: hidden !important }
+  .hx-ph0 { visibility: visible !important }
+  .hx-fl2, .hx-bulbB { opacity: 0 !important }
+}

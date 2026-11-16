@@ -1,0 +1,44 @@
+/* Design I, Speed Constructivist: motion. Everything is prefixed hi- and switched off for reduced motion. */
+@keyframes hi-wipe { from { transform: translateX(-12%) skewX(-16deg); } to { transform: translateX(var(--to, 260%)) skewX(-16deg); } }
+@keyframes hi-slideL { from { transform: translateX(-115%) skewX(10deg); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes hi-slideR { from { transform: translateX(115%) skewX(-10deg); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes hi-slideU { from { transform: translateY(70%); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes hi-slideD { from { transform: translateY(-120%); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes hi-deal { from { transform: translate(140px, -50px) rotate(18deg) scale(.7); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes hi-flip { 0% { transform: perspective(500px) rotateY(95deg) translateY(-18px); opacity: 0; } 100% { transform: none; opacity: 1; } }
+@keyframes hi-snap { 0% { transform: scale(1.7) skewX(-8deg); } 55% { transform: scale(.94); } 100% { transform: none; } }
+@keyframes hi-ping { 0% { transform: scale(.6); opacity: .95; } 100% { transform: scale(2.6); opacity: 0; } }
+@keyframes hi-flash { 0%, 100% { transform: scale(1); } 20% { transform: scale(1.55); } 40% { transform: scale(1); } 60% { transform: scale(1.35); } }
+@keyframes hi-flick { 0%, 100% { transform: scaleY(1) skewX(0); } 30% { transform: scaleY(1.14) skewX(-4deg); } 65% { transform: scaleY(.93) skewX(3deg); } }
+@keyframes hi-streak { 0% { transform: translateX(-130%) skewX(-24deg); opacity: 0; } 20% { opacity: 1; } 100% { transform: translateX(260%) skewX(-24deg); opacity: 0; } }
+@keyframes hi-drift { from { background-position: 0 0; } to { background-position: -160px 160px; } }
+@keyframes hi-bar { from { transform: scaleY(0); } to { transform: scaleY(1); } }
+@keyframes hi-blink { 0%, 100% { opacity: 1; } 50% { opacity: .35; } }
+@keyframes hi-march { to { stroke-dashoffset: -24; } }
+
+.hi-wipe { position: absolute; inset: 0; overflow: hidden; pointer-events: none; z-index: 50; }
+.hi-wipe > i { position: absolute; top: 0; bottom: 0; left: -30%; width: 70%; background: #E8372B; animation: hi-wipe .75s cubic-bezier(.7, 0, .2, 1) both; }
+.hi-wipe > i + i { --to: 480%; background: #14110F; left: -42%; width: 40%; animation-delay: .06s; }
+.hi-slideL { animation: hi-slideL .6s cubic-bezier(.2, 1.35, .35, 1) both; animation-delay: var(--d, 0ms); }
+.hi-slideR { animation: hi-slideR .6s cubic-bezier(.2, 1.35, .35, 1) both; animation-delay: var(--d, 0ms); }
+.hi-slideU { animation: hi-slideU .55s cubic-bezier(.2, 1.3, .35, 1) both; animation-delay: var(--d, 0ms); }
+.hi-slideD { animation: hi-slideD .55s cubic-bezier(.2, 1.3, .35, 1) both; animation-delay: var(--d, 0ms); }
+.hi-deal { animation: hi-deal .55s cubic-bezier(.2, 1.3, .4, 1) both; animation-delay: var(--d, 0ms); }
+.hi-flip { animation: hi-flip .5s cubic-bezier(.2, 1.2, .4, 1) both; animation-delay: var(--d, 0ms); }
+.hi-snap { animation: hi-snap .42s cubic-bezier(.2, 1.4, .4, 1) both; }
+.hi-ping { transform-box: fill-box; transform-origin: center; animation: hi-ping 1.3s ease-out infinite; }
+.hi-flash { transform-box: fill-box; transform-origin: center; animation: hi-flash .9s ease-in-out both; animation-delay: var(--d, 0ms); }
+.hi-flick { transform-origin: 50% 100%; animation: hi-flick .8s ease-in-out infinite; }
+.hi-blink { animation: hi-blink 1.1s ease-in-out infinite; }
+.hi-streaks { position: absolute; inset: 0; overflow: hidden; pointer-events: none; z-index: 5; }
+.hi-streaks > i { position: absolute; left: 0; height: 13%; width: 60%; background: linear-gradient(90deg, transparent, #F2EBDC 40%, #F4B400); animation: hi-streak .55s ease-out both; }
+.hi-lines { background-image: repeating-linear-gradient(115deg, transparent 0 22px, rgba(20, 17, 15, .09) 22px 24px, transparent 24px 61px, rgba(20, 17, 15, .06) 61px 62px); background-size: 160px 160px; animation: hi-drift 7s linear infinite; }
+.hi-march { animation: hi-march 1.1s linear infinite; }
+.hi-bar { transform-origin: 50% 100%; animation: hi-bar .4s cubic-bezier(.2, 1.4, .4, 1) both; animation-delay: var(--d, 0ms); }
+.hi-btn { transition: transform .12s cubic-bezier(.3, 1.6, .5, 1), box-shadow .12s; }
+.hi-btn:active:not(:disabled) { transform: translate(3px, 3px) !important; box-shadow: 0 0 0 #14110F !important; }
+@media (prefers-reduced-motion: reduce) {
+  .hi-wipe > i, .hi-slideL, .hi-slideR, .hi-slideU, .hi-slideD, .hi-deal, .hi-flip, .hi-snap, .hi-ping, .hi-flash, .hi-flick, .hi-blink, .hi-streaks > i, .hi-lines, .hi-march, .hi-bar { animation: none !important; }
+  .hi-wipe { display: none; }
+  .hi-btn { transition: none; }
+}
