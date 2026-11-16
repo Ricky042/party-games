@@ -120,7 +120,7 @@ export default function TendLab() {
 
   if (view === 'scene') return <SceneLab onBack={() => setView('lobby')} />
   if (view === 'icons') return <IconsLab onBack={() => setView('lobby')} />
-  if (view === 'create') return <TendCreate name={labName} setName={setLabName} busy={false} nameErr={note} onBack={() => setView('lobby')} onCreate={() => setNote(labName.trim() ? null : 'Enter your name so everyone knows who you are.')} onJoin={() => setView('lobby')} />
+  if (view === 'create') return <TendCreate name={labName} setName={setLabName} busy={false} nameErr={note} onBack={() => setView('lobby')} onCreate={() => setNote(labName.trim() ? null : 'Enter your name so everyone knows who you are.')} />
 
   if (view === 'farm') {
     return (

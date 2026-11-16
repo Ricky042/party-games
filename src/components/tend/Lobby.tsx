@@ -4,11 +4,11 @@
 // Advanced tasks switch, three numbered steps and the host's Start the season). Presentational: Home, the lobby screen
 // and the lab (/#/tend-lab, ?create) feed them, so they show on pretend data too. TendFrame is the old ledger frame,
 // kept for the ?ledger look of the play screen.
-import { useState, type CSSProperties, type ReactNode } from 'react'
+import type { CSSProperties, ReactNode } from 'react'
+import { ListedChip } from '../openRooms/Listing'
 import { useFrame } from '../lotr/frame'
 import { Panorama } from './valley/scene/Panorama'
 import { seatColor } from '../../utils/tend/tendPhases'
-import { ROOM_CODE_CHARS } from '../../utils/roomCode'
 import { FAMILY, SKY, VR, VR_FONT } from './valley/palette'
 import { TEND, TEND_FONT, SAFE_TOP, SAFE_BOTTOM } from './theme'
 
@@ -55,6 +55,9 @@ export function TendFrame({ children }: { children: ReactNode }) {
 const SOFT = '#5C5670'
 const RED_TEXT = '#A3261F'
 const GREEN_EDGE = '#3F7A2A'
+
+/** The Listed pill in the valley's cream and ink, with the green light. */
+const LISTING_SKIN = { font: VR_FONT.display, surface: VR.cream, under: VR.ink, accent: GREEN_EDGE, ink: VR.ink, edge: VR.ink }
 
 const lab: CSSProperties = { fontSize: 12, fontWeight: 800, letterSpacing: '.08em', textTransform: 'uppercase', color: SOFT }
 
@@ -105,27 +108,19 @@ export interface TendCreateProps {
   name: string
   setName: (v: string) => void
   nameErr?: string | null
-  codeErr?: string | null
   busy: boolean
-  checking?: boolean
   onBack: () => void
   onCreate: () => void
-  /** A full six-character code: Home checks the room exists, then opens Join room with the code filled. */
-  onJoin: (code: string) => void
 }
-
-const cleanCode = (v: string) => v.toUpperCase().split('').filter(ch => ROOM_CODE_CHARS.includes(ch)).join('').slice(0, 6)
 
 export function TendCreate(p: TendCreateProps) {
   const fr = useFrame()
-  const [code, setCode] = useState('')
   // the valley takes what the form leaves, up to a little over half the phone (SPEC: 420 of 844; more on tall phones)
   const h = Math.round(Math.max(220, Math.min(fr.H * 0.6, fr.H - fr.st - fr.sb - 336)))
   const zoom = 1.35
   const land = 156 * (fr.W / 390) * zoom
   const big = fr.c ? 64 : 76
   const textTop = Math.max(52, Math.round((h - land - big - 26) / 2))
-  const full = code.length === 6
   return (
     <Stage>
       <div style={{ position: 'relative', flex: 'none', height: h, background: SKY[2][0] }}>
@@ -144,16 +139,6 @@ export function TendCreate(p: TendCreateProps) {
         <button type="button" disabled={p.busy} onClick={p.onCreate} style={{ ...paint('go', p.busy), marginTop: 6, width: '100%' }}>
           {p.busy ? 'Starting a room…' : 'Start a room'}
         </button>
-        <label htmlFor="tend-code" style={{ ...lab, marginTop: 10 }}>Or join one</label>
-        <div style={{ display: 'flex', gap: 8 }}>
-          <input id="tend-code" value={code} placeholder="ROOM CODE" autoCapitalize="characters" autoComplete="off" spellCheck={false} inputMode="text"
-            aria-invalid={!!p.codeErr} onChange={e => setCode(cleanCode(e.target.value))} onKeyDown={e => { if (e.key === 'Enter' && full) p.onJoin(code) }}
-            style={{ ...field, flex: 1, letterSpacing: '.3em', fontFamily: VR_FONT.display, fontWeight: 800, borderColor: p.codeErr ? RED_TEXT : VR.ink }} />
-          <button type="button" disabled={!full || p.checking} onClick={() => p.onJoin(code)} style={{ ...paint('ink', !full || !!p.checking, 50), width: 110, flex: 'none' }}>
-            {p.checking ? '…' : 'Join'}
-          </button>
-        </div>
-        {p.codeErr && <div role="alert" style={{ fontSize: 13, fontWeight: 700, color: RED_TEXT, marginTop: -4 }}>{p.codeErr}</div>}
         <div style={{ fontSize: 13, fontWeight: 700, lineHeight: 1.3, marginTop: 4 }}>Each player uses their own phone. No bots.</div>
       </div>
     </Stage>
@@ -200,7 +185,8 @@ export function TendLobby(p: TendLobbyProps) {
           <div style={{ fontFamily: VR_FONT.display, fontWeight: 800, fontSize: fr.c ? 15 : 17 }}>Tend</div>
           <div style={{ fontSize: 12, fontWeight: 600 }}>waiting for players · {players}</div>
         </div>
-        <div style={{ position: 'absolute', right: 10, top: 6 }}>
+        <div style={{ position: 'absolute', right: 10, top: 6, display: 'flex', alignItems: 'center', gap: 8 }}>
+          <ListedChip skin={LISTING_SKIN} />
           <SkyButton label={p.amHost ? 'Close' : 'Leave'} aria={p.amHost ? 'Close room' : 'Leave room'} onClick={p.onLeave} />
         </div>
       </div>

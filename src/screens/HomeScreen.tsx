@@ -355,15 +355,13 @@ export function HomeScreen({ game, onWatch }: { game: GameHook; onWatch: (code: 
   if (pokerOpen) return <PokerScreen onBack={() => setPokerOpen(false)} /> // hidden for now
 
   // ── Create room (takes the chosen game's lamp) ────────────────────────────────
-  // Tend has its own world (decision 380): the valley's create-or-join screen. Its Join checks the code like Home's
-  // code boxes, then opens the shared Join room with the code and name filled (seat picker, watch, errors unchanged).
+  // Tend has its own world (decision 380): the valley's create screen. Joining is Home's code boxes or Open rooms.
   if (view === 'create' && picked.id === 'tend') {
     return (
       <Suspense fallback={null}><TendCreate
         name={name} setName={(v: string) => { setName(v); if (nameErr) setNameErr(null) }}
-        nameErr={nameErr ?? serverNameErr ?? serverCodeErr} codeErr={homeCodeErr}
-        busy={busy} checking={checkingCode} onBack={() => go('home')} onCreate={handleCreate}
-        onJoin={(code: string) => { void checkHomeCode(code) }}
+        nameErr={nameErr ?? serverNameErr ?? serverCodeErr}
+        busy={busy} onBack={() => go('home')} onCreate={handleCreate}
       /></Suspense>
     )
   }
