@@ -21,7 +21,7 @@ export function useSize(ref: RefObject<HTMLElement | null>): { w: number; h: num
     ro.observe(el)
     seen.current.ro = ro
   })
-  useEffect(() => () => seen.current.ro?.disconnect(), [])
+  useEffect(() => () => { seen.current.ro?.disconnect(); seen.current.el = null }, []) // StrictMode mounts twice: forget the element so the next render observes it again
   return s
 }
 

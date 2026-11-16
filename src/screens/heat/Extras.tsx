@@ -52,7 +52,7 @@ function LightsBody({ state, me, w, h, st, sb, play }: HeatDesignProps & { w: nu
   const lit = Math.max(0, Math.min(5, +(hashParam('lamps') ?? 5)))
   const pad = padOf(w)
   const sheetH = sb + 150
-  const mapTop = st + 8 + TOP_ROW + 6 + 28
+  const mapTop = st + 8 + TOP_ROW + 6 + (h < 720 ? 12 : 28)
   const slot = Math.max(0, state.seatOrder.indexOf(me)) + 1
   const stat = (k: string, v: string) => (
     <div style={{ ...chipOf(t), flex: 1, flexDirection: 'column', gap: 0, padding: '7px 6px', borderRadius: 14 }}>
@@ -86,7 +86,7 @@ function MenuBody({ state, me, w, h, st, sb, ui }: HeatDesignProps & { w: number
   const t = useT()
   const live = useLive()
   const pad = padOf(w)
-  const mapTop = st + 8 + TOP_ROW + 6 + 28
+  const mapTop = st + 8 + TOP_ROW + 6 + (h < 720 ? 12 : 28)
   const [open, setOpen] = useState<string>(hashParam('open') ?? '')
   const [copied, setCopied] = useState(false)
   const row = (label: string, sub: string, key: string, danger?: boolean, go?: () => void) => (
@@ -184,7 +184,7 @@ export function WatchingBody({ state, me, w, h, st, sb }: HeatDesignProps & { w:
   const peek = sb + 128 + (mustAct(state).some((id) => !state.players[id].bot && state.players[id].connected === false) ? 62 : 0), half = Math.max(peek + 150, Math.round(h * 0.56))
   const forced = hashParam('sheet')
   const sheet = useSheet([peek, half], { start: 0, force: forced !== null ? Math.min(1, +forced) : null })
-  const mapTop = st + 8 + TOP_ROW + 6 + 28
+  const mapTop = st + 8 + TOP_ROW + 6 + (h < 720 ? 12 : 28)
   const hh = Math.max(60, h - sheet.h - mapTop - (sheet.idx ? 6 : 70))
   return (
     <>
@@ -226,11 +226,11 @@ export function WaitingBody({ state, me, w, h, st, sb }: HeatDesignProps & { w: 
   const wait = others.filter((p) => !p.plan)
   const hasAway = others.some((p) => !p.bot && !p.plan && p.connected === false)
   const sheetH = sb + 286 + (others.length > 3 ? 30 : 0) + (hasAway ? 62 : 0)
-  const mapTop = st + 8 + TOP_ROW + 6 + 28
+  const mapTop = st + 8 + TOP_ROW + 6 + (h < 720 ? 12 : 28)
   const cw = Math.min(54, Math.floor((w - pad * 2) / 5 - 6))
   return (
     <>
-      <MapLayer state={state} me={me} w={w} top={mapTop} h0={Math.max(100, h - sheetH - mapTop - 76)} h={Math.max(100, h - sheetH - mapTop - 76)} dragging={false} nextCorner={paceNotes(state, me)?.corner.index} />
+      <MapLayer state={state} me={me} w={w} top={mapTop} h0={Math.max(100, h - sheetH - mapTop - (h < 720 ? 46 : 76))} h={Math.max(100, h - sheetH - mapTop - (h < 720 ? 46 : 76))} dragging={false} nextCorner={paceNotes(state, me)?.corner.index} />
       <StandingsRow state={state} me={me} pad={pad} st={st} />
       <Chips st={st} pad={pad}><Chip><span style={{ fontFamily: FN, color: t.accentLit }}>R{state.round}</span>Plan</Chip><Chip>{done}/{others.length + 1} locked</Chip></Chips>
       <Floating sheetH={sheetH} dragging={false} pad={pad}>

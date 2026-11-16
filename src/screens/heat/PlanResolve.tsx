@@ -43,8 +43,8 @@ export function PlanBody({ state, me, w, h, st, sb }: HeatDesignProps & { w: num
   const sheet = useSheet([peek, half, full], { key: 'heatU.plan', start: h < 720 ? 0 : 1, force: forced !== null ? Math.max(0, Math.min(2, +forced)) : null })
   const mode: Mode = sheet.h < (peek + half) / 2 ? 'peek' : sheet.h < (half + full) / 2 ? 'half' : 'full'
 
-  const mapTop = st + 8 + TOP_ROW + 6 + 28
-  const reserve = 70 + POP + LIFT
+  const mapTop = st + 8 + TOP_ROW + 6 + (h < 720 ? 12 : 28)
+  const reserve = (h < 720 ? 46 : 70) + POP + LIFT
   const h0 = Math.max(80, h - peek - mapTop - reserve)
   const hNow = Math.max(60, h - sheet.h - mapTop - (mode === 'full' ? 6 : reserve))
   const speedChip = <span style={{ ...chipOf(t), flex: 'none', gap: 4, padding: '5px 9px' }}><span style={{ ...eyebrowOf(t, 8.5), color: BRASS_LIT }}>Spd</span><b style={{ fontFamily: FN, fontSize: 15 }}>{speedTxt}</b></span>
@@ -102,14 +102,15 @@ export function ResolveBody({ state, me, w, h, st, sb }: HeatDesignProps & { w: 
 
   const pad = w < 400 ? 10 : 14
   const D = Math.max(54, Math.min(76, Math.round(w * 0.16)))
-  const lo = Math.max(HANDLE + 60, HANDLE + mh)
+  // never shorter than the controls need above the safe area (the measure can lag a card animation)
+  const lo = Math.max(HANDLE + 60, HANDLE + mh, HANDLE + (mine ? 150 : 172) + sb)
   const hi = Math.max(lo + 140, Math.min(Math.round(h * 0.78), lo + 320))
   const forced = hashParam('sheet')
   const sheet = useSheet([lo, hi], { start: 0, force: forced !== null ? Math.min(1, +forced) : null })
   const full = sheet.idx === 1
 
-  const mapTop = st + 8 + TOP_ROW + 6 + 28
-  const reserve = 70
+  const mapTop = st + 8 + TOP_ROW + 6 + (h < 720 ? 12 : 28)
+  const reserve = h < 720 ? 46 : 70
   const h0 = Math.max(80, h - lo - mapTop - reserve)
   const hNow = Math.max(60, h - sheet.h - mapTop - (full ? 6 : reserve))
   const crossed = turn ? cornersCrossed(track, turn.from, mover.dist) : []

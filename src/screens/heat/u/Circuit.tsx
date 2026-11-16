@@ -107,9 +107,20 @@ function lake(x: number, y: number, lr: number, id: TrackId, uid: string, r: () 
   )
 }
 
+const nrm = (a: number) => ({ x: -Math.sin(a), y: Math.cos(a) })
+/** Where a corner's marker sits: out from the road on the roomier side, kept well inside the map's edge. */
+function markerOf(t: HeatTrack, g: Geo, v: { x: number; y: number; w: number; h: number }, at: number) {
+  const p = g.at((at - 1) / t.spaces), n = nrm(p.a)
+  let out = (p.x - g.cx) * n.x + (p.y - g.cy) * n.y >= 0 ? 1 : -1
+  const inView = (o: number) => { const x = p.x + n.x * o * 11, y = p.y + n.y * o * 11; return x > v.x + 11 && x < v.x + v.w - 11 && y > v.y + 9 && y < v.y + v.h - 9 }
+  if (!inView(out) && inView(-out)) out = -out
+  return { p, n, out, sx: p.x + n.x * out * 11, sy: p.y + n.y * out * 11 }
+}
+
 function terrain(g: Geo, land: boolean, id: TrackId, uid: string): ReactNode[] {
   const v = mapView(land), r = seeded(id === 'usa' ? 31 : 77), out: ReactNode[] = []
   const usa = id === 'usa'
+  const marks = HEAT_TRACKS[id].corners.map((c) => markerOf(HEAT_TRACKS[id], g, v, c.at))
   const raw = roomy(g, v, 5, 22)
   const room = (p: { x: number; y: number; d: number }) => Math.min(14, p.d - 9, (Math.min(p.x - v.x, v.x + v.w - p.x, p.y - v.y, v.y + v.h - p.y) - 3) / 1.4)
   const spots = [...raw].sort((a, b) => room(b) - room(a))
@@ -156,7 +167,7 @@ function terrain(g: Geo, land: boolean, id: TrackId, uid: string): ReactNode[] {
   let c = 0
   for (let i = 0; i < 180 && c < 44; i++) {
     const x = v.x + 3 + r() * (v.w - 6), y = v.y + 3 + r() * (v.h - 6)
-    if (dist(g, x, y) < 10.5 || (pond && Math.hypot((x - lx) / 1.3, (y - ly) / 0.88) < lr * 1.12) || spots.slice(1, 4).some((s) => Math.hypot(s.x - x, s.y - y) < (id === 'gb' ? 14 : 0))) continue
+    if (marks.some((m) => Math.hypot(m.sx - x, m.sy - y) < 11) || dist(g, x, y) < 10.5 || (pond && Math.hypot((x - lx) / 1.3, (y - ly) / 0.88) < lr * 1.12) || spots.slice(1, 4).some((s) => Math.hypot(s.x - x, s.y - y) < (id === 'gb' ? 14 : 0))) continue
     if (usa && feat && Math.hypot(x - feat.x, y - feat.y) < 14 * hs) continue
     c++
     const R = 2.2 + r() * 2.4, c1 = pal[Math.floor(r() * 5)], c2 = pal[Math.floor(r() * 5)]
@@ -192,15 +203,10 @@ export function Circuit({ state, w, h, land = false, meId, activeId, nextCorner,
   const sc = Math.min(w / v.w, h / v.h)
   const W = Math.floor(v.w * sc), H = Math.floor(v.h * sc)
   const N = t.spaces
-  const nrm = (a: number) => ({ x: -Math.sin(a), y: Math.cos(a) })
   const ring = usa ? '#D12A18' : '#2D6A8E', ringHot = usa ? '#FF4A2C' : '#E2412B'
 
   const corners = t.corners.map((c, i) => {
-    const p = g.at((c.at - 1) / N), n = nrm(p.a)
-    let out = (p.x - g.cx) * n.x + (p.y - g.cy) * n.y >= 0 ? 1 : -1
-    const inView = (o: number) => { const x = p.x + n.x * o * 11, y = p.y + n.y * o * 11; return x > v.x + 6 && x < v.x + v.w - 6 && y > v.y + 6 && y < v.y + v.h - 6 }
-    if (!inView(out) && inView(-out)) out = -out
-    const sx = p.x + n.x * out * 11, sy = p.y + n.y * out * 11
+    const { p, n, out, sx, sy } = markerOf(t, g, v, c.at)
     const hot = nextCorner === i
     const s = minimal ? 0.78 : 1
     return (
@@ -273,18 +279,23 @@ export function Circuit({ state, w, h, land = false, meId, activeId, nextCorner,
           const q = g.at((spaceOf(t, p.dist) - 0.5 + (p.lane === 0 ? 0.18 : -0.12)) / N)
           const deg = (q.a * 180) / Math.PI + 90
           const lx = p.lane === 0 ? -2.3 : 2.3
-          const on = activeId === p.id, me = meId === p.id
+          const on = activeId === p.id
           return (
             <g key={p.id} transform={`translate(${q.x} ${q.y}) rotate(${deg})`}>
               <g transform={`translate(${lx} 0)`}>
                 {[0, 1, 2].map((i) => <circle key={i} className="ao-puff" cx={(i - 1) * 1.1} cy={5.6} r="1.9" fill={usa ? '#EAD9F0' : '#FFFFFF'} style={{ ['--dl' as string]: `${-i * 0.4}s`, ['--px' as string]: `${(i - 1) * 2}px` }} />)}
                 <path d="M-1.8 -5 L-3.8 -13 L3.8 -13 L1.8 -5Z" fill="rgba(255,236,170,.2)" />
                 {on && <circle className="ao-ring" r="8" fill="rgba(255,220,150,.26)" stroke="#FFF6E2" strokeWidth="1.2" />}
-                <g transform={`scale(${minimal ? 0.82 : 0.96})`}><CarShape color={colorOf(p.seatIndex)} number={p.seatIndex + 1} /></g>
+                <g transform={`scale(${minimal ? 0.7 : 0.8})`}><CarShape color={colorOf(p.seatIndex)} number={p.seatIndex + 1} /></g>
               </g>
-              {me && <g transform={`rotate(${-deg}) translate(0 -9)`}><rect x="-3.8" y="-2.1" width="7.6" height="4.2" rx="2.1" fill={usa ? '#3B0F14' : '#12304A'} stroke="#FBE6A2" strokeWidth=".4" /><text y="1.1" textAnchor="middle" fontFamily={FL} fontWeight={800} fontSize="3.2" fill="#FBE6A2" letterSpacing=".3">YOU</text></g>}
             </g>
           )
+        })}
+        {/* the YOU tag is drawn after every car, so a neighbour never covers it */}
+        {cars.filter((p) => meId === p.id).map((p) => {
+          const q = g.at((spaceOf(t, p.dist) - 0.5 + (p.lane === 0 ? 0.18 : -0.12)) / N)
+          const deg = (q.a * 180) / Math.PI + 90
+          return <g key={`you${p.id}`} transform={`translate(${q.x} ${q.y}) rotate(${deg})`}>              <g transform={`rotate(${-deg}) translate(0 -11)`}><rect x="-3.8" y="-2.1" width="7.6" height="4.2" rx="2.1" fill={usa ? '#3B0F14' : '#12304A'} stroke="#FBE6A2" strokeWidth=".4" /><text y="1.1" textAnchor="middle" fontFamily={FL} fontWeight={800} fontSize="3.2" fill="#FBE6A2" letterSpacing=".3">YOU</text></g></g>
         })}
       </g>
     </svg>
