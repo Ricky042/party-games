@@ -11,8 +11,8 @@ import { BRASS_LIT, FL, FN, chipOf, eyebrowOf, hashParam, short, useT } from './
 import { Btn, CarIcon, Dial, Flame, HeatCardFace, colorOf, useSize } from './u/kit'
 import { Lobby } from './u/Lobby'
 import { usePlan, useResolve } from './u/logic'
-import { GearGate, Hand, ResolveControls, ell } from './u/parts'
-import { Floating, HANDLE, MapLayer, Note, PacePill, Pages, SheetShell, Stage, StandingsRow, TOP_ROW, useSheet } from './u/sheet'
+import { GearGate, ResolveControls, ell } from './u/parts'
+import { Floating, HANDLE, LIP, MapLayer, Note, PacePill, PopTray, Pages, SheetShell, Stage, StandingsRow, TOP_ROW, useSheet } from './u/sheet'
 
 type Mode = 'peek' | 'half' | 'full'
 
@@ -29,18 +29,20 @@ function PlanBody({ state, me, w, h, st, sb }: HeatDesignProps & { w: number; h:
   const pad = w < 400 ? 10 : 14
   const cw = Math.min(70, Math.floor((w - pad * 2 - 16) / 6.04))
   const D = Math.max(58, Math.min(80, Math.round(w * 0.18)))
-  const trayPeek = Math.round(cw * 0.8) + 32
-  const trayFull = Math.round(cw * 1.42) + 38
-  const GEAR_PEEK = 44, ROW_HALF = D + 14, LOCK = 48, STATUS = 20, GAP = 8, BOT = sb + 8
-  const peek = HANDLE + GEAR_PEEK + GAP + trayPeek + GAP + LOCK + BOT
-  const half = HANDLE + ROW_HALF + GAP + trayFull + STATUS + LOCK + BOT
+  const ch = Math.round(cw * 1.42)
+  const POP = Math.round(ch * 0.4), LIFT = Math.round(cw * 0.45)
+  const visPeek = Math.round(ch * 0.72), visHalf = Math.round(ch * 0.96)
+  const GEAR_PEEK = 44, ROW_HALF = D + 14, LOCK = 48, STATUS = 24, GAP = 8, AIR = 14, BOT = sb + 8
+  const slotPeek = visPeek + LIP - POP, slotHalf = visHalf + LIP - POP
+  const peek = slotPeek + GAP + GEAR_PEEK + AIR + LOCK + BOT
+  const half = slotHalf + GAP + ROW_HALF + STATUS + AIR + LOCK + BOT
   const full = Math.max(half + 120, Math.min(Math.round(h * 0.74), half + 320))
   const forced = hashParam('sheet')
   const sheet = useSheet([peek, half, full], { key: 'heatU.plan', start: 1, force: forced !== null ? Math.max(0, Math.min(2, +forced)) : null })
   const mode: Mode = sheet.h < (peek + half) / 2 ? 'peek' : sheet.h < (half + full) / 2 ? 'half' : 'full'
 
   const mapTop = st + 8 + TOP_ROW + 6 + 28
-  const reserve = 70
+  const reserve = 70 + POP + LIFT
   const h0 = Math.max(80, h - peek - mapTop - reserve)
   const hNow = Math.max(60, h - sheet.h - mapTop - (mode === 'full' ? 6 : reserve))
   const speedChip = <span style={{ ...chipOf(t), flex: 'none', gap: 4, padding: '5px 9px' }}><span style={{ ...eyebrowOf(t, 8.5), color: BRASS_LIT }}>Spd</span><b style={{ fontFamily: FN, fontSize: 15 }}>{speedTxt}</b></span>
@@ -56,8 +58,10 @@ function PlanBody({ state, me, w, h, st, sb }: HeatDesignProps & { w: number; h:
         <Chip><span style={{ fontFamily: FN, color: t.accentLit }}>R{state.round}</span>Plan</Chip>
         <Chip>{lockedCount}/{others.length + 1} locked</Chip>
       </div>
-      <Floating sheetH={sheet.h} dragging={sheet.dragging} pad={pad} hidden={mode === 'full'}>{notes && <PacePill n={notes} speed={mid} />}</Floating>
-      <SheetShell h={sheet.h} dragging={sheet.dragging} handlers={sheet.handlers} pad={pad}>
+      <Floating sheetH={sheet.h} dragging={sheet.dragging} pad={pad} hidden={mode === 'full'} lift={POP + LIFT}>{notes && <PacePill n={notes} speed={mid} />}</Floating>
+      <SheetShell h={sheet.h} dragging={sheet.dragging} handlers={sheet.handlers} pad={pad} pop>
+        <PopTray hand={p.hand} cw={cw} pop={POP} vis={mode === 'peek' ? visPeek : visHalf} inner={inner} pad={pad} selected={chosenIdx} setPick={tap} dimHeat={!cluttered} handlers={sheet.handlers} />
+        <div style={{ height: GAP, flex: 'none' }} />
         {mode === 'peek' ? (
           <div style={{ height: GEAR_PEEK, flex: 'none', display: 'flex', alignItems: 'center', gap: 7 }}>
             <GearGate p={p} gear={gear} setGear={setGear} w={inner - 128} locked={locked} compact />{heatChip}{speedChip}
@@ -69,12 +73,8 @@ function PlanBody({ state, me, w, h, st, sb }: HeatDesignProps & { w: number; h:
             <Dial value={heatLeft} max={6} size={D} label="HEAT" display={`${heatLeft}`} redTo={1} glow />
           </div>
         )}
-        <div style={{ height: mode === 'peek' ? trayPeek : trayFull, flex: 'none', marginTop: GAP, overflow: 'hidden', background: t.tray, borderRadius: 16, padding: '22px 8px 0', boxShadow: `inset 0 4px 10px rgba(0,0,0,.65), 0 1px 0 ${t.trayEdge}`, transition: 'height .3s cubic-bezier(.25,.9,.3,1)' }}>
-          <div style={{ marginTop: 6 }}><Hand hand={p.hand} w={inner - 16} maxH={cw * 1.42} selected={chosenIdx} setPick={tap} dimHeat={!cluttered} overlap={0.12} /></div>
-        </div>
-        {mode !== 'peek'
-          ? <div style={{ height: STATUS, flex: 'none', fontFamily: FL, fontSize: 14, fontWeight: 700, letterSpacing: 0.5, textAlign: 'center', color: t.id === 'usa' ? '#F6CFA0' : '#E6EEF4', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>{status}</div>
-          : <div style={{ height: GAP, flex: 'none' }} />}
+        {mode !== 'peek' && <div style={{ height: STATUS, flex: 'none', fontFamily: FL, fontSize: 14, fontWeight: 700, letterSpacing: 0.5, textAlign: 'center', color: t.id === 'usa' ? '#F6CFA0' : '#E6EEF4', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>{status}</div>}
+        <div style={{ height: AIR, flex: 'none' }} />
         <Btn big tone={locked ? 'slate' : 'sun'} disabled={!ok && !cluttered} onClick={() => setLocked((l) => !l)} style={{ width: '100%', height: LOCK, minHeight: LOCK, flex: 'none', fontSize: 17 }}>
           {locked ? lockLabel : <><Flame size={19} /> {lockLabel}</>}
         </Btn>

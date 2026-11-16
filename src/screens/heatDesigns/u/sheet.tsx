@@ -9,7 +9,7 @@ import { BRASS_LIT, CREAM, FD, FL, FN, chipOf, eyebrowOf, lacquerOf, short, useT
 import { Brassline, CarIcon, Plaque, Root, colorOf, safeBottom, safeTop, useSize } from './kit'
 import { Circuit } from './Circuit'
 import { logLine } from './logic'
-import { ell } from './parts'
+import { Hand, ell } from './parts'
 
 export { EASE, HANDLE, useSheet }
 export const TOP_ROW = 36
@@ -77,9 +77,9 @@ export function StandingsRow({ state, me, activeId, pad, st }: { state: HeatStat
 }
 
 /** A chip anchored just above the sheet. */
-export function Floating({ sheetH, dragging, pad, hidden, children }: { sheetH: number; dragging: boolean; pad: number; hidden?: boolean; children: ReactNode }) {
+export function Floating({ sheetH, dragging, pad, hidden, lift = 0, children }: { sheetH: number; dragging: boolean; pad: number; hidden?: boolean; lift?: number; children: ReactNode }) {
   return (
-    <div style={{ position: 'absolute', left: pad, right: pad, bottom: sheetH + 10, transition: dragging ? 'none' : `bottom .36s ${EASE}, opacity .25s`, opacity: hidden ? 0 : 1, pointerEvents: hidden ? 'none' : 'auto' }}>{children}</div>
+    <div style={{ position: 'absolute', left: pad, right: pad, bottom: sheetH + 10 + lift, transition: dragging ? 'none' : `bottom .36s ${EASE}, opacity .25s`, opacity: hidden ? 0 : 1, pointerEvents: hidden ? 'none' : 'auto' }}>{children}</div>
   )
 }
 
@@ -110,15 +110,59 @@ export function PacePill({ n, speed }: { n: NonNullable<ReturnType<typeof import
 }
 
 /** The lacquered sheet: a brass grabber, then a column of content. */
-export function SheetShell({ h, dragging, handlers, pad, children }: { h: number; dragging: boolean; handlers: ReturnType<typeof useSheet>['handlers']; pad: number; children: ReactNode }) {
+export function SheetShell({ h, dragging, handlers, pad, children, pop }: { h: number; dragging: boolean; handlers: ReturnType<typeof useSheet>['handlers']; pad: number; children: ReactNode; pop?: boolean }) {
   const t = useT()
+  const r = '26px 26px 0 0'
   return (
-    <div className="au-sheet" style={{ ...lacquerOf(t), borderRadius: '26px 26px 0 0', position: 'absolute', left: 0, right: 0, bottom: 0, height: h, overflow: 'hidden', transition: dragging ? 'none' : `height .36s ${EASE}`, boxShadow: '0 -10px 28px rgba(3,16,30,.55), inset 0 2px 0 rgba(255,255,255,.3), 0 -2px 0 rgba(232,190,100,.75)', display: 'flex', flexDirection: 'column' }}>
-      <Brassline inset={4} radius={22} />
-      <div {...handlers} role="button" aria-label="Drag the sheet" style={{ height: HANDLE, flex: 'none', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'grab', touchAction: 'none', position: 'relative' }}>
+    <div className="au-sheet" style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: h, transition: dragging ? 'none' : `height .36s ${EASE}` }}>
+      <div style={{ ...lacquerOf(t), borderRadius: r, position: 'absolute', inset: 0, overflow: 'hidden', boxShadow: '0 -10px 28px rgba(3,16,30,.55), inset 0 2px 0 rgba(255,255,255,.3), 0 -2px 0 rgba(232,190,100,.75)' }}>
+        <Brassline inset={4} radius={22} />
+      </div>
+      {!pop && (
+        <div {...handlers} role="button" aria-label="Drag the sheet" style={{ position: 'absolute', left: 0, right: 0, top: 0, height: HANDLE, display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'grab', touchAction: 'none', zIndex: 5 }}>
+          <span style={{ width: 52, height: 6, borderRadius: 6, background: 'linear-gradient(#FBE6A2, #D4A94E 60%, #7A5A18)', boxShadow: '0 1px 2px rgba(0,0,0,.6), inset 0 1px 0 rgba(255,255,255,.7)' }} />
+        </div>
+      )}
+      <div style={{ position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column', padding: `${pop ? 0 : HANDLE}px ${pad}px 0`, borderRadius: r, overflow: pop ? 'visible' : 'hidden' }}>{children}</div>
+    </div>
+  )
+}
+
+export const LIP = 24
+
+/** The hand as cards lifting out of a box: they rise above the sheet's top edge, the box's front lip hides their feet, and the lip
+ *  is also the grabber (a brass clasp). Dragging up or down on the cards moves the sheet too; a tap still picks a card. */
+export function PopTray({ hand, cw, pop, vis, inner, pad, selected, setPick, dimHeat, handlers }: {
+  hand: Parameters<typeof Hand>[0]['hand']; cw: number; pop: number; vis: number; inner: number; pad: number; selected: number[]; setPick: (i: number) => void; dimHeat: boolean
+  handlers: ReturnType<typeof useSheet>['handlers']
+}) {
+  const t = useT()
+  const slot = vis + LIP - pop
+  const fwd = useRef<{ x: number; y: number; on: boolean } | null>(null)
+  type Ev = Parameters<typeof handlers.onPointerDown>[0]
+  const down = (e: React.PointerEvent) => { fwd.current = { x: e.clientX, y: e.clientY, on: false } }
+  const move = (e: React.PointerEvent) => {
+    const f = fwd.current
+    if (!f) return
+    if (!f.on && Math.abs(e.clientY - f.y) > 10 && Math.abs(e.clientY - f.y) > Math.abs(e.clientX - f.x)) {
+      f.on = true
+      e.currentTarget.setPointerCapture(e.pointerId)
+      handlers.onPointerDown({ currentTarget: e.currentTarget, pointerId: e.pointerId, clientY: f.y } as unknown as Ev)
+    }
+    if (f.on) handlers.onPointerMove(e as unknown as Ev)
+  }
+  const up = () => { const f = fwd.current; fwd.current = null; if (f?.on) handlers.onPointerUp() }
+  const side = Math.max(4, pad - 4)
+  return (
+    <div style={{ position: 'relative', flex: 'none', height: slot, margin: `0 ${-pad}px`, clipPath: 'inset(-400px 0 0 0)', transition: 'height .3s cubic-bezier(.25,.9,.3,1)' }}>
+      <div style={{ position: 'absolute', left: side, right: side, top: 8, bottom: 0, background: t.tray, borderRadius: '16px 16px 0 0', boxShadow: `inset 0 5px 12px rgba(0,0,0,.7), 0 0 0 1.5px ${t.trayEdge}` }} />
+      <div onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} style={{ position: 'absolute', left: pad + 8, width: inner - 16, top: 2 - pop, touchAction: 'none' }}>
+        <Hand hand={hand} w={inner - 16} maxH={cw * 1.42} selected={selected} setPick={setPick} dimHeat={dimHeat} overlap={0.12} />
+      </div>
+      <div {...handlers} role="button" aria-label="Drag the sheet" style={{ position: 'absolute', left: side, right: side, bottom: 0, height: LIP, zIndex: 20, touchAction: 'none', cursor: 'grab', display: 'flex', alignItems: 'center', justifyContent: 'center',
+        background: `linear-gradient(${t.lacqLit}, ${t.lacq} 90%)`, borderRadius: '12px 12px 0 0', boxShadow: '0 -8px 12px rgba(0,0,0,.5), 0 -1.5px 0 rgba(232,190,100,.8), inset 0 1.5px 0 rgba(255,255,255,.35)' }}>
         <span style={{ width: 52, height: 6, borderRadius: 6, background: 'linear-gradient(#FBE6A2, #D4A94E 60%, #7A5A18)', boxShadow: '0 1px 2px rgba(0,0,0,.6), inset 0 1px 0 rgba(255,255,255,.7)' }} />
       </div>
-      <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', padding: `0 ${pad}px`, position: 'relative' }}>{children}</div>
     </div>
   )
 }

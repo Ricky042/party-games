@@ -144,6 +144,7 @@ export function World({ t, horizon = 0.3, dim = 0.3 }: WorldProps) {
           <svg width="0" height="0" style={{ position: 'absolute' }}><defs>
             <linearGradient id={`fm${uid}`} x1="0" y1="0" x2="0" y2="1">{usa ? <><stop offset="0" stopColor="#3C4F87" /><stop offset=".7" stopColor="#B86A98" /><stop offset="1" stopColor="#F2A58E" /></> : <><stop offset="0" stopColor="#7C9CC0" /><stop offset=".65" stopColor="#C2D0DE" /><stop offset="1" stopColor="#F3DCD0" /></>}</linearGradient>
             <linearGradient id={`mm${uid}`} x1="0" y1="0" x2="0" y2="1">{usa ? <><stop offset="0" stopColor="#1F4660" /><stop offset=".6" stopColor="#58588A" /><stop offset="1" stopColor="#C77A98" /></> : <><stop offset="0" stopColor="#3E6E7E" /><stop offset=".6" stopColor="#7FA5A6" /><stop offset="1" stopColor="#D3DDD0" /></>}</linearGradient>
+            <linearGradient id={`fh${uid}`} x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#F2A58E" stopOpacity="0" /><stop offset="1" stopColor="#F2A58E" stopOpacity=".75" /></linearGradient>
             <linearGradient id={`hl${uid}`} x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#1A3C4C" /><stop offset="1" stopColor="#4A3A66" /></linearGradient>
           </defs></svg>
           <div style={{ position: 'absolute', left: 0, right: 0, top: 0, height: hz + 4, background: t.sky }} />
@@ -165,7 +166,7 @@ export function World({ t, horizon = 0.3, dim = 0.3 }: WorldProps) {
               </div>
             ))}
           </div>
-          {tile(<path d={far} fill={`url(#fm${uid})`} />, 120, farH, hz - farH + 1, 320)}
+          {tile(<g><path d={far} fill={`url(#fm${uid})`} />{usa && (<g><path d="M214 120 L252 66 L268 74 L300 14 L322 36 L336 28 L372 84 L392 76 L440 120Z" fill={`url(#fm${uid})`} /><path d="M300 14 L322 36 L336 28 L346 44 L336 40 L328 50 L318 42 L308 54 L302 44 L292 50 L286 36Z" fill="#FFD9DC" fillOpacity=".7" /><path d="M300 14 L286 36 L270 72 L252 66 L214 120 L300 120Z" fill="#2A3A78" fillOpacity=".3" /><path d="M210 120 L210 84 L450 84 L450 120Z" fill={`url(#fh${uid})`} /></g>)}</g>, 120, farH, hz - farH + 1, 320)}
           {tile(<g>{farTrees}</g>, 70, farTreeH, hz - farTreeH * 0.55, 260, 0.9)}
           {tile(
             <g>

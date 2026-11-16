@@ -152,10 +152,10 @@ export function HeatCardFace({ kind, w, selected, order, dim, delay = 0, rot = 0
   const bg = kind === 'H' ? `linear-gradient(180deg, ${usa ? '#34121A' : '#10202E'}, #0D0509)` : kind === 'X' ? 'linear-gradient(180deg, #B52B22, #5A0F18)' : metal ? `linear-gradient(135deg, ${BRASS_LIT}, ${BRASS} 55%, ${BRASS_DEEP})` : `${fibres}, linear-gradient(180deg, ${f.top}, ${f.bot})`
   return (
     <button type="button" disabled={!onClick} onClick={onClick} className={still ? undefined : 'ao-card'} aria-label={`card ${kind}`}
-      style={{ ['--i' as string]: delay, ['--rot' as string]: `${rot}deg`, ['--ty' as string]: `${selected ? -Math.max(10, w * 0.28) : lift}px`, position: 'relative', width: w, height: h, flex: 'none', padding: 0, border: 0, background: 'none', cursor: onClick ? 'pointer' : 'default', transformOrigin: '50% 100%',
-        transform: still ? `translateY(${selected ? -w * 0.28 : lift}px) rotate(${rot}deg)` : undefined, zIndex: selected ? 5 : 1, filter: dim ? 'saturate(.35) brightness(.65)' : undefined }}>
+      style={{ ['--i' as string]: delay, ['--rot' as string]: `${rot}deg`, ['--ty' as string]: `${selected ? -Math.max(14, w * 0.42) : lift}px`, position: 'relative', width: w, height: h, flex: 'none', padding: 0, border: 0, background: 'none', cursor: onClick ? 'pointer' : 'default', transformOrigin: '50% 100%',
+        transform: still ? `translateY(${selected ? -w * 0.42 : lift}px) rotate(${rot}deg)` : undefined, zIndex: selected ? 5 : 1, filter: dim ? 'saturate(.35) brightness(.65)' : undefined }}>
       <div className={selected && !still && pick !== false ? 'au-pick' : undefined} style={{ position: 'absolute', inset: 0, borderRadius: r, background: bg, overflow: 'hidden',
-        boxShadow: selected ? `0 0 0 2.5px ${BRASS_LIT}, 0 0 22px 6px rgba(${t.glowRGB},.75), 0 10px 14px rgba(6,10,30,.5)` : `0 0 0 1.5px ${kind === 'H' || kind === 'X' ? BRASS : t.lacqDeep}, 0 4px 6px rgba(6,10,30,.5)` }}>
+        boxShadow: selected ? `0 0 0 2.5px ${BRASS_LIT}, 0 0 26px 8px rgba(${t.glowRGB},.85), 0 16px 20px rgba(2,4,16,.7)` : `0 0 0 1.5px ${kind === 'H' || kind === 'X' ? BRASS : t.lacqDeep}, 0 4px 6px rgba(6,10,30,.5)` }}>
         {inner}
         <i style={{ position: 'absolute', inset: Math.max(2.5, w * 0.05), borderRadius: Math.max(2, r - 2), border: `1px solid ${metal ? 'rgba(90,55,5,.55)' : 'rgba(212,169,78,.8)'}`, pointerEvents: 'none' }} />
         <div style={{ position: 'absolute', inset: 0, background: 'radial-gradient(60% 40% at 25% 8%, rgba(255,255,255,.34), transparent 70%)', pointerEvents: 'none' }} />
