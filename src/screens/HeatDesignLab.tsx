@@ -17,6 +17,13 @@ const DESIGNS: { id: string; name: string; note: string; load: () => Promise<{ d
   { id: 'J', name: 'Golden Coast', note: 'round 2, painted-world craft: seaside grand prix at golden hour', load: () => import('./heatDesigns/DesignJ') },
   { id: 'K', name: 'Alpine Pass', note: 'round 2, painted-world craft: misty mountains and hairpins', load: () => import('./heatDesigns/DesignK') },
   { id: 'L', name: 'Dust Rally', note: 'round 2, painted-world craft: desert dunes and heat haze', load: () => import('./heatDesigns/DesignL') },
+  { id: 'M', name: 'Neon Rain City', note: 'round 3, theme: rain-slick neon city night, painted-world craft', load: () => import('./heatDesigns/DesignM') },
+  { id: 'N', name: 'Volcanic Isle', note: 'round 3, theme: black sand, lava glow and tropical green, painted-world craft', load: () => import('./heatDesigns/DesignN') },
+  { id: 'O', name: 'Autumn Touge', note: 'round 3, theme: maple-red mountain road at dusk with lanterns, painted-world craft', load: () => import('./heatDesigns/DesignO') },
+  { id: 'Q', name: 'Layout: Road Ahead', note: 'round 3, LAYOUT test in the Golden Coast look: a straight road-ahead strip of the next spaces instead of the whole circuit', load: () => import('./heatDesigns/DesignQ') },
+  { id: 'R', name: 'Layout: Hand First', note: 'round 3, LAYOUT test in the Golden Coast look: big hand and cockpit, a compact mini-map you can expand', load: () => import('./heatDesigns/DesignR') },
+  { id: 'S', name: 'Layout: Map + Sheet', note: 'round 3, LAYOUT test in the Golden Coast look: full-bleed map with a draggable bottom sheet', load: () => import('./heatDesigns/DesignS') },
+  { id: 'T', name: 'Layout: Chase Cam', note: 'round 3, LAYOUT test in the Golden Coast look: a perspective chase-cam road with the next corner looming', load: () => import('./heatDesigns/DesignT') },
 ]
 const SIZES = [[430, 932], [390, 844], [375, 667]] as const
 const SCREENS = ['Lobby', 'Plan', 'Resolve'] as const
