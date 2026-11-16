@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest'
 import type { HeatBotLevel as BotLevel } from '../../types/heat'
 import { botStep } from './heatBot'
-import { upgradeCopies } from './heatCards'
+import { cardDef, upgradeCopies } from './heatCards'
 import { applyHeatMove, boost, startRace } from './heatLogic'
 import { legalMoves } from './heatView'
 import { BOT_LEVELS, TRACK_IDS, botGrid, cardCounts, lobbyOf, pass, playRace, randomMove, reveal, seeded, setUp } from './raceSim'
@@ -174,4 +174,135 @@ describe('heat Garage: whole races', () => {
       }
     }, 300000)
   }
+})
+
+describe('heat Garage: reacting with upgrades (step 6)', () => {
+  const mv = (st: Parameters<typeof applyHeatMove>[0], m: Parameters<typeof applyHeatMove>[1]) => applyHeatMove(st, m, seeded(5))
+  it('Cooldown #: adds to the gear cooldown and takes Heat from the hand back to the engine', () => {
+    let st = run({ hand: ['g12', 's1', 's1', 'H', 'H', 'H', 's2'], engine: 3 }, 3, ['g12', 's1', 's1'])
+    expect(st.turn!.coolLeft).toBe(2) // 3rd gear gives none
+    expect(mv(st, { t: 'cool', pid: 'p1', n: 3 })).toBeNull()
+    st = mv(st, { t: 'cool', pid: 'p1', n: 2 })!
+    expect(st.players.p1.engine).toBe(3 - 1 + 2) // the two-gear shift cost 1
+    expect(st.players.p1.hand.filter((c) => c === 'H')).toHaveLength(1)
+    st = run({ hand: ['g3', 'H', 'H', 'H', 'H', 's1', 's1'], engine: 2, deck: ['s1'] }, 1, ['g3'])
+    expect(st.turn!.coolLeft).toBe(3 + 3) // 1st gear 3 and the card's 3
+  })
+  it('Reduce Stress #: discards up to that many Stress cards from the hand', () => {
+    let st = run({ hand: ['g4', 'X', 'X', 'X', 's1', 's1', 's1'] }, 1, ['g4'])
+    expect(st.turn!.destress).toBe(2)
+    expect(mv(st, { t: 'destress', pid: 'p1', n: 3 })).toBeNull()
+    st = mv(st, { t: 'destress', pid: 'p1', n: 2 })!
+    expect(st.players.p1.hand.filter((c) => c === 'X')).toHaveLength(1)
+    expect(st.players.p1.discard.filter((c) => c === 'X')).toHaveLength(2)
+    expect(st.turn!.destress).toBe(0)
+    expect(mv(st, { t: 'destress', pid: 'p1', n: 1 })).toBeNull()
+    // only as many as the hand has
+    st = run({ hand: ['g6', 'X', 's1', 's1', 's1', 's1', 's1'] }, 1, ['g6'])
+    expect(mv(st, { t: 'destress', pid: 'p1', n: 2 })).toBeNull()
+    expect(mv(st, { t: 'destress', pid: 'p1', n: 1 })).not.toBeNull()
+  })
+  it('Salvage #: shuffles up to that many chosen discard cards into the deck', () => {
+    let st = run({ hand: ['g22', 's1', 's1', 's1', 's1', 's1', 's1'], deck: ['s3'], discard: ['s4', 's4', 'H', 's1'] }, 1, ['g22'])
+    expect(st.turn!.salvage).toBe(2)
+    expect(mv(st, { t: 'salvage', pid: 'p1', cards: ['s4', 's4', 'H'] })).toBeNull()
+    expect(mv(st, { t: 'salvage', pid: 'p1', cards: ['s2'] })).toBeNull() // not in the discard pile
+    expect(mv(st, { t: 'salvage', pid: 'p1', cards: [] })).toBeNull()
+    st = mv(st, { t: 'salvage', pid: 'p1', cards: ['s4', 'H'] })!
+    expect(st.players.p1.deck.slice().sort()).toEqual(['H', 's3', 's4'])
+    expect(st.players.p1.discard.slice().sort()).toEqual(['s1', 's4'])
+    expect(st.turn!.salvage).toBe(0)
+  })
+  it('Direct Play: an upgrade from the hand is played in the react step as if revealed, and needs its Heat', () => {
+    let st = run({ hand: ['g25', 'g27', 's1', 's1', 's1', 's1', 's1'], deck: ['s1', 's2', 's3', 's4'], engine: 3 }, 1, ['s1'])
+    expect(st.players.p1.dist).toBe(21)
+    expect(legalMoves(st, 'p1').some((m) => m.t === 'direct' && m.card === 'g25')).toBe(true)
+    expect(mv(st, { t: 'direct', pid: 'p1', card: 's1' })).toBeNull() // not a Direct Play card
+    st = mv(st, { t: 'direct', pid: 'p1', card: 'g25' })!
+    expect(st.turn!.speed).toBe(3)
+    expect(st.players.p1.dist).toBe(23)
+    expect(st.players.p1.played).toEqual(['s1', 'g25'])
+    expect(st.players.p1.hand).not.toContain('g25')
+    expect(st.players.p1.deck).toEqual(['s3', 's4']) // Scrap 2 went to the discard pile
+    expect(st.players.p1.discard).toEqual(['s1', 's2'])
+    st = mv(st, { t: 'direct', pid: 'p1', card: 'g27' })! // Heat 1 paid, Cooldown 1 added
+    expect(st.players.p1.engine).toBe(2)
+    expect(st.turn!.speed).toBe(7)
+    expect(st.turn!.coolLeft).toBe(3 + 1)
+    // without the Heat it is refused
+    const dry = run({ hand: ['g27', 's1', 's1', 's1', 's1', 's1', 's1'], engine: 0 }, 1, ['s1'])
+    expect(mv(dry, { t: 'direct', pid: 'p1', card: 'g27' })).toBeNull()
+    expect(legalMoves(dry, 'p1').some((m) => m.t === 'direct')).toBe(false)
+    // its Speed counts at a corner: 1 + 3 = 4 over the USA corner at 34 (limit 3) costs 1
+    const near = mv(run({ dist: 30, hand: ['g26', 's2', 's1', 's1', 's1', 's1', 's1'] }, 1, ['s1']), { t: 'direct', pid: 'p1', card: 'g26' })!
+    expect(near.players.p1.dist).toBe(34)
+    expect(near.turn!.speed).toBe(4)
+    expect(pass(near).players.p1.engine).toBe(5)
+  })
+  it('Accelerate: +1 Speed for each "+" so far, once per card, and each later "+" adds one more; it counts at corners', () => {
+    let st = run({ hand: ['g47', 's1', 's1', 's1', 's1', 's1', 's1'], deck: ['s2', 's3', 's4', 's1'] }, 1, ['g47'])
+    expect(st.turn!.speed).toBe(2)
+    expect(st.turn!.accelLeft).toBe(1)
+    st = mv(st, { t: 'accel', pid: 'p1' })!
+    expect(st.turn!.speed).toBe(3)
+    expect(st.players.p1.dist).toBe(23)
+    expect(mv(st, { t: 'accel', pid: 'p1' })).toBeNull()
+    st = mv(st, { t: 'boost', pid: 'p1' })! // flips s3: +3 and +1 for the armed card
+    expect(st.turn!.speed).toBe(7)
+    expect(st.turn!.plus).toBe(2)
+    // at a corner: Speed 4 over limit 3 pays 1; with Accelerate it is checked at 5 and pays 2
+    const c = run({ dist: 30, hand: ['g47', 's1', 's1', 's1', 's1', 's1', 's1'], deck: ['s4', 's1', 's1'] }, 1, ['g47'])
+    expect(pass(c).players.p1.engine).toBe(6 - 1)
+    expect(pass(mv(c, { t: 'accel', pid: 'p1' })!).players.p1.engine).toBe(6 - 2)
+    // the Direct Play kind (28) arms in the react step
+    let d = run({ hand: ['g28', 's1', 's1', 's1', 's1', 's1', 's1'], deck: ['s1', 's2', 's3', 's4', 's1', 's2', 's3'] }, 1, ['s1'])
+    d = mv(d, { t: 'direct', pid: 'p1', card: 'g28' })!
+    expect(d.turn!.accelLeft).toBe(1)
+    expect(d.turn!.speed).toBe(2)
+    expect(mv(d, { t: 'accel', pid: 'p1' })!.turn!.speed).toBe(2) // no "+" yet: nothing added, but the card is armed
+    // a car with no Accelerate card can not
+    expect(mv(run({}, 1, ['s1']), { t: 'accel', pid: 'p1' })).toBeNull()
+  })
+  it('Slipstream boost: each card all or none, so the slipstream is 2 plus any total of them', () => {
+    const st0 = setUp(2, { p2: { dist: 23, hand: ['u0', 's1', 's1', 's1', 's1', 's1', 's1'] }, p1: { dist: 20, gear: 2, hand: ['g14', 'g15', 's1', 's1', 's1', 's1', 's1'] } }, G)
+    let st = pass(reveal(st0, { p2: [1, ['u0']], p1: [2, ['g14', 'g15']] }))
+    expect(st.turn!.pid).toBe('p1')
+    expect(st.players.p1.dist).toBe(23)
+    expect(st.turn!.slipAdds).toEqual([1, 2])
+    st = applyHeatMove(st, { t: 'endReact', pid: 'p1' })!
+    expect(st.turn!.step).toBe('slipstream')
+    expect(legalMoves(st, 'p1').filter((m) => m.t === 'slip' && m.yes).map((m) => (m as { add?: number }).add ?? 0).sort()).toEqual([0, 1, 2, 3])
+    expect(mv(st, { t: 'slip', pid: 'p1', yes: true, add: 4 })).toBeNull()
+    expect(mv(st, { t: 'slip', pid: 'p1', yes: false })).not.toBeNull()
+    for (const [add, to] of [[0, 25], [1, 26], [2, 27], [3, 28]] as const) expect(mv(st, { t: 'slip', pid: 'p1', yes: true, ...(add ? { add } : {}) })!.players.p1.dist).toBe(to)
+    // the Speed for the corner check is not raised by slipstream
+    expect(mv(st, { t: 'slip', pid: 'p1', yes: true, add: 3 })!.turn!.speed).toBe(3)
+    // never over the finish line
+    const near = JSON.parse(JSON.stringify(st)) as typeof st
+    near.players.p1.dist = 134
+    expect(mv(near, { t: 'slip', pid: 'p1', yes: true, add: 3 })).toBeNull()
+  })
+  it('Refresh: the card goes back on top of the deck instead of the discard pile, so it is drawn again', () => {
+    let st = run({ hand: ['g34', 's1', 's1', 's1', 's1', 's1', 's1'], deck: ['s2', 's3', 's4', 's1', 's2'] }, 1, ['g34'])
+    st = applyHeatMove(st, { t: 'endReact', pid: 'p1' })!
+    if (st.turn!.step === 'slipstream') st = applyHeatMove(st, { t: 'slip', pid: 'p1', yes: false })!
+    expect(mv(st, { t: 'discard', pid: 'p1', cards: [], refresh: ['g1'] })).toBeNull()
+    const plain = mv(st, { t: 'discard', pid: 'p1', cards: [] })!
+    expect(plain.players.p1.discard).toContain('g34')
+    expect(plain.players.p1.hand).not.toContain('g34')
+    const fresh = mv(st, { t: 'discard', pid: 'p1', cards: [], refresh: ['g34'] })!
+    expect(fresh.players.p1.hand).toContain('g34')
+    expect(fresh.players.p1.discard).not.toContain('g34')
+    expect(fresh.players.p1.hand).toHaveLength(7)
+    expect(legalMoves(st, 'p1').some((m) => m.t === 'discard' && (m.refresh ?? []).includes('g34'))).toBe(true)
+  })
+  it('a one-time card leaves the game when the turn ends', () => {
+    const d = cardDef('g34')!
+    d.once = true
+    try {
+      const st = pass(run({ hand: ['g34', 's1', 's1', 's1', 's1', 's1', 's1'], deck: ['s2', 's3', 's4', 's1', 's2'] }, 1, ['g34']))
+      const all = [...st.players.p1.deck, ...st.players.p1.hand, ...st.players.p1.discard, ...st.players.p1.played]
+      expect(all).not.toContain('g34')
+    } finally { d.once = false }
+  })
 })

@@ -256,7 +256,8 @@ function moveTo(st: HeatState, p: HeatPlayer, target: number) {
 
 /** Step 9 for the car in `p`: the play area to the discard pile, then back up to seven cards. */
 function replenish(p: HeatPlayer, rand: Rng) {
-  p.discard.push(...p.played)
+  // a one-time card leaves the game once played
+  p.discard.push(...p.played.filter((c) => !cardDef(c)?.once))
   p.played = []
   Object.assign(p, drawToSeven({ deck: p.deck, hand: p.hand, discard: p.discard }, rand))
 }
@@ -462,12 +463,75 @@ export function boost(st: HeatState, pid: string, rand: Rng = Math.random): Heat
   if (!m || m.turn.boosted || m.p.engine < 1) return null
   payHeat(m.p, 1)
   m.turn.boosted = true
-  const v = flip(m.p, rand)
+  const v = flip(m.p, rand) + m.turn.accel // each armed Accelerate adds 1 to a later "+"
   m.turn.plus += 1
   m.turn.speed += v
   moveTo(m.next, m.p, m.p.dist + v)
   note(m.next, pid, 'boost', v)
   return m.next
+}
+
+/** React: Reduce Stress: discard up to `n` Stress cards from the hand (the upgrades played this turn allow that many in all). */
+export function reduceStress(st: HeatState, pid: string, n: number): HeatState | null {
+  const m = myTurn(st, pid, 'react')
+  if (!m || !Number.isInteger(n) || n < 1 || n > m.turn.destress || n > m.p.hand.filter((c) => c === 'X').length) return null
+  m.p.hand = without(m.p.hand, Array<HeatCard>(n).fill('X')) as HeatCard[]
+  m.p.discard.push(...Array<HeatCard>(n).fill('X'))
+  m.turn.destress -= n
+  note(m.next, pid, 'destress', n)
+  return m.next
+}
+
+/** React: Salvage: look through the discard pile and shuffle up to the allowed number of those cards into the draw deck. */
+export function salvage(st: HeatState, pid: string, chosen: HeatCard[], rand: Rng = Math.random): HeatState | null {
+  const m = myTurn(st, pid, 'react')
+  if (!m || chosen.length < 1 || chosen.length > m.turn.salvage) return null
+  const rest = without(m.p.discard, chosen)
+  if (!rest) return null
+  m.p.discard = rest
+  m.p.deck = shuffle([...m.p.deck, ...chosen], rand)
+  m.turn.salvage -= chosen.length
+  note(m.next, pid, 'salvage', chosen.length)
+  return m.next
+}
+
+/** React: Direct Play: put an upgrade with that symbol from the hand into the play area and resolve it as if it had been
+ *  revealed (its Heat must be payable). Its Speed moves the car on. */
+export function directPlay(st: HeatState, pid: string, card: HeatCard, rand: Rng = Math.random): HeatState | null {
+  const m = myTurn(st, pid, 'react')
+  const d = cardDef(card)
+  if (!m || !d?.direct || d.heat > m.p.engine || speedChoices(card).length !== 1) return null
+  const hand = without(m.p.hand, [card])
+  if (!hand) return null
+  m.p.hand = hand
+  m.p.played.push(card)
+  const fx = revealCards(m.next, m.p, m.turn, m.p.played.length - 1, rand)
+  m.turn.plus += fx.plus
+  m.turn.speed += fx.speed
+  moveTo(m.next, m.p, m.p.dist + fx.speed)
+  note(m.next, pid, 'direct', fx.speed)
+  return m.next
+}
+
+/** React: Accelerate (one use per card): +1 Speed for every "+" symbol resolved so far, and the card stays armed so each later
+ *  "+" adds one more. It counts for the corner check. */
+export function accelerate(st: HeatState, pid: string): HeatState | null {
+  const m = myTurn(st, pid, 'react')
+  if (!m || m.turn.accelLeft < 1) return null
+  const add = m.turn.plus
+  m.turn.accelLeft -= 1
+  m.turn.accel += 1
+  m.turn.speed += add
+  moveTo(m.next, m.p, m.p.dist + add)
+  note(m.next, pid, 'accel', add)
+  return m.next
+}
+
+/** Every total a car's played slipstream-boost cards can add (each card all or none), 0 first. */
+export function slipSums(adds: number[]): number[] {
+  let sums = new Set([0])
+  for (const a of adds) sums = new Set([...sums, ...[...sums].map((s) => s + a)])
+  return [...sums].sort((a, b) => a - b)
 }
 
 /** Done reacting: on to the slipstream offer if there is one, else straight to the corners. */
@@ -479,14 +543,16 @@ export function endReact(st: HeatState, pid: string): HeatState | null {
   return m.next
 }
 
-/** Slipstream: two spaces forward (no Speed added), or decline. Then the corners. */
-export function slipstream(st: HeatState, pid: string, yes: boolean): HeatState | null {
+/** Slipstream: two spaces forward (no Speed added), or decline. `add`: the slipstream boost of played upgrades (each card all
+ *  or none, so any subset's total); the move may not reach the finish line. Then the corners. */
+export function slipstream(st: HeatState, pid: string, yes: boolean, add = 0): HeatState | null {
   const m = myTurn(st, pid, 'slipstream')
   if (!m) return null
   if (yes) {
+    if (!slipSums(m.turn.slipAdds).includes(add) || m.p.dist + 2 + add >= finishDist(trackOf(m.next))) return null
     m.turn.slipped = true
     const was = m.p.dist
-    moveTo(m.next, m.p, was + 2)
+    moveTo(m.next, m.p, was + 2 + add)
     note(m.next, pid, 'slip', m.p.dist - was)
   }
   settleCorners(m.next, m.p, m.turn)
@@ -495,13 +561,18 @@ export function slipstream(st: HeatState, pid: string, yes: boolean): HeatState 
 
 /** Steps 8 and 9: discard any cards but Stress and Heat, clear the play area, draw to seven. Then the next car goes,
  *  or the round ends (finishers are placed; the race ends when every car is home). */
-export function discardAndDraw(st: HeatState, pid: string, dropped: HeatCard[], rand: Rng = Math.random): HeatState | null {
+export function discardAndDraw(st: HeatState, pid: string, dropped: HeatCard[], rand: Rng = Math.random, refresh: HeatCard[] = []): HeatState | null {
   const m = myTurn(st, pid, 'discard')
   if (!m || dropped.some((c) => c === 'H' || c === 'X')) return null
   const hand = without(m.p.hand, dropped)
-  if (!hand) return null
+  const kept = without(m.p.played, refresh)
+  if (!hand || !kept || refresh.some((c) => !cardDef(c)?.refresh)) return null
   m.p.hand = hand
   m.p.discard.push(...dropped)
+  // Refresh: the card goes back on top of the deck instead of the discard pile (so it is drawn again at once)
+  m.p.played = kept
+  m.p.deck.unshift(...refresh)
+  if (refresh.length) note(m.next, pid, 'refresh', refresh.length)
   replenish(m.p, rand)
   m.next.turnIdx += 1
   openTurn(m.next, rand)
@@ -532,8 +603,12 @@ export type HeatMove =
   | { t: 'cool'; pid: string; n: number }
   | { t: 'boost'; pid: string }
   | { t: 'endReact'; pid: string }
-  | { t: 'slip'; pid: string; yes: boolean }
-  | { t: 'discard'; pid: string; cards: HeatCard[] }
+  | { t: 'slip'; pid: string; yes: boolean; add?: number }
+  | { t: 'discard'; pid: string; cards: HeatCard[]; refresh?: HeatCard[] }
+  | { t: 'direct'; pid: string; card: HeatCard }
+  | { t: 'accel'; pid: string }
+  | { t: 'destress'; pid: string; n: number }
+  | { t: 'salvage'; pid: string; cards: HeatCard[] }
 
 export function applyHeatMove(st: HeatState, m: HeatMove, rand: Rng = Math.random): HeatState | null {
   switch (m.t) {
@@ -544,8 +619,12 @@ export function applyHeatMove(st: HeatState, m: HeatMove, rand: Rng = Math.rando
     case 'cool': return cooldown(st, m.pid, m.n)
     case 'boost': return boost(st, m.pid, rand)
     case 'endReact': return endReact(st, m.pid)
-    case 'slip': return slipstream(st, m.pid, m.yes)
-    case 'discard': return discardAndDraw(st, m.pid, m.cards, rand)
+    case 'slip': return slipstream(st, m.pid, m.yes, m.add ?? 0)
+    case 'discard': return discardAndDraw(st, m.pid, m.cards, rand, m.refresh ?? [])
+    case 'direct': return directPlay(st, m.pid, m.card, rand)
+    case 'accel': return accelerate(st, m.pid)
+    case 'destress': return reduceStress(st, m.pid, m.n)
+    case 'salvage': return salvage(st, m.pid, m.cards, rand)
   }
 }
 

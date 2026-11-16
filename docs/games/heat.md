@@ -192,3 +192,11 @@ The plan and its rulings are in [`heat-modules-plan.md`](heat-modules-plan.md); 
   the cards' Cooldown, slipstream boost, Reduce Stress, Salvage and Accelerate are added to the turn (`HeatTurn`); the limit change
   goes to the corner check (`checkCorners(..., adj)`). Cards with a choice of Speed ("1 or 3") stop the turn at step
   `pick` (the car has not moved) until `pickValues` sets them. Modes off: the turn is exactly the base game's.
+- **Garage, react effects** (moves in `heatLogic.ts`, all `HeatMove`s): Cooldown # (added to `coolLeft` at the reveal), `reduceStress`
+  (`destress`: up to the played cards' total, from the hand to the discard pile), `salvage` (chosen discard cards shuffled into
+  the deck, up to the total), `directPlay` (`direct`: a Direct Play card from the hand joins the play area and is revealed
+  then and there; its Heat must be payable; its Speed moves the car on), `accelerate` (`accel`: once per Accelerate card, +1 Speed
+  per "+" so far, and each later "+", such as a boost, adds 1 per armed card; counts at corners), slipstream boost (`slip`
+  gets `add`: any total of the played cards' boosts, each all or none, never reaching the finish line), Refresh (`discard`
+  gets `refresh`: those played cards go on top of the deck instead of the discard pile, so they are drawn again) and one-time
+  cards (`once` in the table: none of the 48 owned cards is one; they leave the game at step 9). `legalMoves` lists them all.

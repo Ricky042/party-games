@@ -4,7 +4,7 @@ import type { HeatCard, HeatGear, HeatPlayer, HeatState } from '../../types/heat
 import type { HeatTrack } from '../../types/heatData'
 import { hasSpeedIcon, isPlayable } from './heatDeck'
 import { cardDef, plusOf, speedChoices, speedOf } from './heatCards'
-import { carsOf, isCluttered, shiftCost, trackOf } from './heatLogic'
+import { carsOf, isCluttered, shiftCost, slipSums, trackOf } from './heatLogic'
 import type { HeatMove } from './heatLogic'
 import { checkCorners, cornerLines, raceOrder } from './heatMove'
 import { finishDist, lapOf, nextCorner, spaceOf } from './heatTrack'
@@ -179,6 +179,10 @@ export function legalMoves(st: HeatState, pid: string): HeatMove[] {
     const heat = p.hand.filter((c) => c === 'H').length
     for (let n = 1; n <= Math.min(turn.coolLeft, heat); n++) out.push({ t: 'cool', pid, n })
     if (!turn.boosted && p.engine >= 1) out.push({ t: 'boost', pid })
+    if (turn.accelLeft > 0) out.push({ t: 'accel', pid })
+    for (let n = 1; n <= Math.min(turn.destress, p.hand.filter((c) => c === 'X').length); n++) out.push({ t: 'destress', pid, n })
+    for (const c of new Set(p.hand)) if (cardDef(c)?.direct && (cardDef(c)?.heat ?? 0) <= p.engine) out.push({ t: 'direct', pid, card: c })
+    if (turn.salvage > 0) for (const c of new Set(p.discard)) out.push({ t: 'salvage', pid, cards: [c] })
     out.push({ t: 'endReact', pid })
   } else if (turn.step === 'pick') {
     // every way to set the choice cards
@@ -186,10 +190,12 @@ export function legalMoves(st: HeatState, pid: string): HeatMove[] {
     for (const i of turn.pick) combos = combos.flatMap((cs) => speedChoices(p.played[i]).map((v) => [...cs, v]))
     for (const values of combos) out.push({ t: 'pick', pid, values })
   } else if (turn.step === 'slipstream') {
-    out.push({ t: 'slip', pid, yes: true }, { t: 'slip', pid, yes: false })
+    for (const add of slipSums(turn.slipAdds)) if (p.dist + 2 + add < finishDist(trackOf(st))) out.push(add ? { t: 'slip', pid, yes: true, add } : { t: 'slip', pid, yes: true })
+    out.push({ t: 'slip', pid, yes: false })
   } else {
     out.push({ t: 'discard', pid, cards: [] })
     for (const c of new Set(p.hand.filter((x) => x !== 'H' && x !== 'X'))) out.push({ t: 'discard', pid, cards: [c] })
+    for (const c of new Set(p.played.filter((x) => cardDef(x)?.refresh))) out.push({ t: 'discard', pid, cards: [], refresh: [c] })
   }
   return out
 }
