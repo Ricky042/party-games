@@ -1,7 +1,7 @@
 // Designs U and V: the shared kit. Dials, cards, buttons, plaques and panels, all drawn in the track's palette (useT()).
 import { useId, useRef, type CSSProperties, type ReactNode } from 'react'
 import type { HeatCard } from '../../../types/heat'
-import { CarIcon, CarShape, Chevrons, Flame, Lantern, Leaf, Pulse, Snow, Stud, colorOf, seeded, useSize } from '../o/kit'
+import { CarIcon, CarShape, Chevrons, Flame, Lantern, Leaf, Pulse, Snow, Stud, colorOf, seeded, useSize } from './base'
 import { BRASS, BRASS_DEEP, BRASS_LIT, CREAM, FD, FL, FN, FU, THEMES, ThemeCtx, lacquerOf, useT, type Theme } from './theme'
 import { Leaves, Motes, World } from './World'
 import './u.css'
@@ -32,10 +32,10 @@ export const Brassline = ({ inset = 4, radius = 12, color = 'rgba(232,190,100,.5
 )
 
 /** A lacquer panel with a brass line, four corner studs and an optional sheen that crosses it now and then. */
-export function Panel({ children, style, className, studs, sheen, radius = 16, line = 4 }: { children: ReactNode; style?: CSSProperties; className?: string; studs?: boolean; sheen?: boolean; radius?: number; line?: number }) {
+export function Panel({ children, style, className, onClick, studs, sheen, radius = 16, line = 4 }: { children: ReactNode; style?: CSSProperties; className?: string; onClick?: () => void; studs?: boolean; sheen?: boolean; radius?: number; line?: number }) {
   const t = useT()
   return (
-    <div className={className} style={{ ...lacquerOf(t), position: "relative", borderRadius: radius, ...style }}>
+    <div className={className} onClick={onClick} style={{ ...lacquerOf(t), position: "relative", borderRadius: radius, ...style }}>
       <Brassline inset={line} radius={Math.max(4, radius - line)} />
       {studs && <>
         <Stud style={{ left: 3, top: 3, transform: 'scale(.7)' }} /><Stud style={{ right: 3, top: 3, transform: 'scale(.7)' }} />

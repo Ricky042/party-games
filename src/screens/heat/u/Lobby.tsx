@@ -2,13 +2,20 @@
 // tracks (each one its own world). The world behind switches with the chosen postcard.
 import { useRef, useState } from 'react'
 import type { HeatState } from '../../../types/heat'
-import { addBot, removeBot, setBotLevel, setTrack } from '../../../utils/heat/heatLogic'
+import { addBot, removeBot, setBotLevel, setTrack, startRace } from '../../../utils/heat/heatLogic'
 import { HEAT_TRACKS } from '../../../data/heat/tracks'
-import type { HeatDesignProps } from '../types'
+import type { HeatState as HS } from '../../../types/heat'
+type HeatDesignProps = { state: HS; me: string }
 import { BRASS_LIT, FD, FL, THEMES, eyebrowOf, washiOf, useT, type TrackId } from './theme'
 import { Btn, CarIcon, Flame, Lantern, Leaf, Panel, Root, Wordmark, colorOf, safeBottom, safeTop, useSize } from './kit'
 import { Circuit } from './Circuit'
 import { Pagoda } from './World'
+import { shareRoom, useLive } from '../live'
+import type { ReactNode } from 'react'
+
+type Mv = (fn: (s: HS) => HS | null) => void
+/** What the real lobby adds: who may change the grid, and what Leave does. In the lab every control works. */
+export interface LobbyUi { canEdit: boolean; leaveLabel: string; onLeave: () => void; extra?: ReactNode }
 
 /** A little painted scene of one of the two worlds, for the postcards. */
 export function Scenelet({ id, w, h }: { id: TrackId; w: number; h: number }) {
@@ -51,12 +58,12 @@ export function Scenelet({ id, w, h }: { id: TrackId; w: number; h: number }) {
   )
 }
 
-function Bay({ i, p, me, small, tileH, cycle, upd, st }: { i: number; p: HeatState['players'][string] | null; me: string; small: boolean; tileH: number; cycle: (id: string) => void; upd: (n: HeatState | null) => void; st: HeatState }) {
+function Bay({ i, p, me, small, tileH, cycle, mv, canEdit }: { i: number; p: HeatState['players'][string] | null; me: string; small: boolean; tileH: number; cycle: (id: string) => void; mv: Mv; canEdit: boolean }) {
   const t = useT()
   const stag = i % 2 === 1 ? (small ? 8 : 14) : 0
   if (!p) return (
-    <button onClick={() => upd(addBot(st, 'medium'))} className="ao-rise" style={{ ['--i' as string]: i + 3, marginTop: stag, height: tileH, borderRadius: 11, border: '2px dashed rgba(232,190,100,.6)', background: 'rgba(232,190,100,.07)', color: '#F4D8A2', fontFamily: FD, fontWeight: 700, fontSize: 13, letterSpacing: 1, textTransform: 'uppercase', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6, cursor: 'pointer' }}>
-      <span style={{ fontSize: 22, lineHeight: 1 }}>+</span> Add a bot
+    <button disabled={!canEdit} onClick={() => mv((s) => addBot(s, 'medium'))} className="ao-rise" style={{ ['--i' as string]: i + 3, marginTop: stag, height: tileH, borderRadius: 11, border: '2px dashed rgba(232,190,100,.6)', background: 'rgba(232,190,100,.07)', color: '#F4D8A2', fontFamily: FD, fontWeight: 700, fontSize: 13, letterSpacing: 1, textTransform: 'uppercase', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6, cursor: canEdit ? 'pointer' : 'default', opacity: canEdit ? 1 : 0.6 }}>
+      <span style={{ fontSize: 22, lineHeight: 1 }}>{canEdit ? '+' : ''}</span> {canEdit ? 'Add a bot' : 'Open seat'}
     </button>
   )
   const you = p.id === me
@@ -70,13 +77,13 @@ function Bay({ i, p, me, small, tileH, cycle, upd, st }: { i: number; p: HeatSta
         <div style={{ minWidth: 0, flex: 1 }}>
           <div style={{ fontFamily: FL, fontWeight: 800, fontSize: 19, lineHeight: 1.05, textTransform: 'uppercase', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{p.name}</div>
           {p.bot ? (
-            <button onClick={() => cycle(p.id)} style={{ border: 0, background: 'none', padding: 0, display: 'flex', alignItems: 'center', gap: 4, cursor: 'pointer', fontFamily: FL, fontWeight: 800, fontSize: 12.5, letterSpacing: 1, color: t.inkSoft, textTransform: 'uppercase' }}>
+            <button disabled={!canEdit} onClick={() => cycle(p.id)} style={{ border: 0, background: 'none', padding: 0, display: 'flex', alignItems: 'center', gap: 4, cursor: canEdit ? 'pointer' : 'default', fontFamily: FL, fontWeight: 800, fontSize: 12.5, letterSpacing: 1, color: t.inkSoft, textTransform: 'uppercase' }}>
               Bot {[1, 2, 3].map((k) => <i key={k} style={{ width: 7, height: 9, borderRadius: 2, transform: 'skewX(-14deg)', background: k <= lv ? (lv === 3 ? t.hot : lv === 2 ? '#E8982A' : '#5C8A55') : 'rgba(60,70,80,.22)' }} />)}
               <span style={{ color: lv === 3 ? t.hot : t.inkSoft }}>{p.bot}</span>
             </button>
-          ) : <div style={{ fontFamily: FL, fontWeight: 800, fontSize: 12.5, letterSpacing: 1, textTransform: 'uppercase', color: t.inkSoft }}>{p.isHost ? 'Host' : 'Driver'}{you ? ' · you' : ''}</div>}
+          ) : <div style={{ fontFamily: FL, fontWeight: 800, fontSize: 12.5, letterSpacing: 1, textTransform: 'uppercase', color: t.inkSoft }}>{p.isHost ? 'Host' : 'Driver'}{you ? ' · you' : ''}{p.connected === false ? ' · away' : ''}</div>}
         </div>
-        {p.bot && <button aria-label="Remove bot" onClick={() => upd(removeBot(st, p.id))} style={{ border: 0, width: 20, height: 20, borderRadius: 20, background: 'rgba(60,70,80,.16)', color: t.inkSoft, fontWeight: 800, fontSize: 12, lineHeight: '20px', padding: 0, cursor: 'pointer' }}>×</button>}
+        {p.bot && canEdit && <button aria-label="Remove bot" onClick={() => mv((s) => removeBot(s, p.id))} style={{ border: 0, width: 20, height: 20, borderRadius: 20, background: 'rgba(60,70,80,.16)', color: t.inkSoft, fontWeight: 800, fontSize: 12, lineHeight: '20px', padding: 0, cursor: 'pointer' }}>×</button>}
       </div>
     </div>
   )
@@ -86,13 +93,14 @@ function Bay({ i, p, me, small, tileH, cycle, upd, st }: { i: number; p: HeatSta
 const lobbyDrop = (h: number) => (h < 720 ? 10 : 22)
 const lobbyZone = (h: number) => Math.round(Math.max(150, Math.min(200, h * 0.2))) + lobbyDrop(h) + 14
 
-function LobbyBody({ st, upd, me, w, h }: { st: HeatState; upd: (n: HeatState | null) => void; me: string; w: number; h: number }) {
+function LobbyBody({ st, mv, me, w, h, ui }: { st: HeatState; mv: Mv; me: string; w: number; h: number; ui: LobbyUi }) {
+  const [copied, setCopied] = useState(false)
   const t = useT()
   const small = h < 720
   const pad = w < 400 ? 12 : 16
   const ids = st.seatOrder
   const slots = Array.from({ length: 6 }, (_, i) => ids[i] ?? null)
-  const cycle = (id: string) => { const lv = st.players[id].bot; if (lv) upd(setBotLevel(st, id, lv === 'easy' ? 'medium' : lv === 'medium' ? 'hard' : 'easy')) }
+  const cycle = (id: string) => { const lv = st.players[id].bot; if (lv) mv((s) => setBotLevel(s, id, lv === 'easy' ? 'medium' : lv === 'medium' ? 'hard' : 'easy')) }
   const rowRef = useRef<HTMLDivElement>(null)
   const row = useSize(rowRef)
   const cardW = Math.floor((w - pad * 2 - 8) / 2)
@@ -104,11 +112,11 @@ function LobbyBody({ st, upd, me, w, h }: { st: HeatState; upd: (n: HeatState | 
     <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', padding: `calc(${safeTop} + ${small ? 8 : 14}px) ${pad}px calc(${safeBottom} + 12px)`, gap: small ? 8 : 11 }}>
       <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 10, flex: 'none', height: zone - (small ? 8 : 14) - 8 - 14, position: 'relative' }}>
         <div className="ao-rise" key={st.settings.track} style={{ marginTop: lobbyDrop(h) }}><Wordmark small={small} /></div>
-        <Panel className="ao-rise" style={{ ['--i' as string]: 1, textAlign: 'center', padding: small ? '6px 14px 6px' : '8px 16px 8px', borderRadius: 10, marginTop: (small ? 10 : 16) + lobbyDrop(h) } as React.CSSProperties} radius={10} line={2.5}>
+        <Panel className="ao-rise" onClick={() => { void shareRoom(st.roomCode).then((c) => { if (c) { setCopied(true); window.setTimeout(() => setCopied(false), 2000) } }) }} style={{ cursor: 'pointer', ['--i' as string]: 1, textAlign: 'center', padding: small ? '6px 14px 6px' : '8px 16px 8px', borderRadius: 10, marginTop: (small ? 10 : 16) + lobbyDrop(h) } as React.CSSProperties} radius={10} line={2.5}>
           <Lantern size={18} cord={10} hue={t.id === 'usa' ? undefined : '#F2C04A'} style={{ left: 4, top: small ? -26 : -30 }} />
           <div style={{ position: 'relative', ...eyebrowOf(t, 10) }}>Room code</div>
           <div style={{ position: 'relative', fontFamily: FD, fontWeight: 800, fontSize: small ? 26 : 32, letterSpacing: 5, lineHeight: 1.05, color: BRASS_LIT }}>{st.roomCode}</div>
-          <div style={{ position: 'relative', fontFamily: FL, fontSize: 11, fontWeight: 700, color: '#8FE0BE' }}>tap to share</div>
+          <div style={{ position: 'relative', fontFamily: FL, fontSize: 11, fontWeight: 700, color: '#8FE0BE' }}>{copied ? 'link copied' : 'tap to share'}</div>
         </Panel>
       </div>
 
@@ -118,7 +126,7 @@ function LobbyBody({ st, upd, me, w, h }: { st: HeatState; upd: (n: HeatState | 
           <span style={{ fontFamily: FL, fontWeight: 700, fontSize: 13, letterSpacing: 1, color: t.soft }}>{ids.length} of 6 cars</span>
         </div>
         <div style={{ position: 'relative', display: 'grid', gridTemplateColumns: 'minmax(0,1fr) minmax(0,1fr)', columnGap: 8, rowGap: small ? 5 : 8 }}>
-          {slots.map((id, i) => <Bay key={i} i={i} p={id ? st.players[id] : null} me={me} small={small} tileH={tileH} cycle={cycle} upd={upd} st={st} />)}
+          {slots.map((id, i) => <Bay key={i} i={i} p={id ? st.players[id] : null} me={me} small={small} tileH={tileH} cycle={cycle} mv={mv} canEdit={ui.canEdit} />)}
         </div>
       </Panel>
 
@@ -126,7 +134,7 @@ function LobbyBody({ st, upd, me, w, h }: { st: HeatState; upd: (n: HeatState | 
         {row.h > 0 && (['usa', 'gb'] as const).map((id, k) => {
           const tr = HEAT_TRACKS[id], on = st.settings.track === id, th = THEMES[id]
           return (
-            <button key={id} onClick={() => upd(setTrack(st, id))} className={`ao-rise${on ? ' ao-lamp' : ''}`} style={{ ['--i' as string]: k + 9, ...washiOf(th), flex: 1, minWidth: 0, padding: 4, display: 'flex', flexDirection: 'column', gap: 4, alignItems: 'stretch', cursor: 'pointer', position: 'relative', border: 0, transform: on ? 'translateY(-3px)' : 'none', filter: on ? 'none' : 'saturate(.7) brightness(.88)', transition: 'transform .25s, filter .25s' }}>
+            <button key={id} disabled={!ui.canEdit} onClick={() => mv((s) => setTrack(s, id))} className={`ao-rise${on ? ' ao-lamp' : ''}`} style={{ ['--i' as string]: k + 9, ...washiOf(th), flex: 1, minWidth: 0, padding: 4, display: 'flex', flexDirection: 'column', gap: 4, alignItems: 'stretch', cursor: ui.canEdit ? 'pointer' : 'default', position: 'relative', border: 0, transform: on ? 'translateY(-3px)' : 'none', filter: on ? 'none' : 'saturate(.7) brightness(.88)', transition: 'transform .25s, filter .25s' }}>
               <div style={{ position: 'relative', flex: 1, minHeight: 0, borderRadius: 9, overflow: 'hidden', boxShadow: `0 0 0 1.5px ${th.lacqDeep}`, display: 'flex', justifyContent: 'center' }}>
                 <div style={{ position: 'absolute', inset: 0 }}><Scenelet id={id} w={cardW - 8} h={artH} /></div>
                 <div style={{ position: 'absolute', right: 5, bottom: 4, borderRadius: 7, overflow: 'hidden', lineHeight: 0, boxShadow: '0 0 0 1.5px rgba(255,246,226,.85), 0 3px 6px rgba(0,0,0,.4)' }}><Circuit state={st} w={mapH * 0.74} h={mapH} trackId={id} showCars={false} minimal /></div>
@@ -142,17 +150,27 @@ function LobbyBody({ st, upd, me, w, h }: { st: HeatState; upd: (n: HeatState | 
       </div>
 
       <div className="ao-rise" style={{ ['--i' as string]: 11, flex: 'none' } as React.CSSProperties}>
-        <Btn big disabled={ids.length < 2} style={{ width: '100%' }}><Flame size={22} /> Lights out: start</Btn>
+        {ui.canEdit
+          ? <Btn big disabled={ids.length < 2} onClick={() => mv((s) => startRace(s))} style={{ width: '100%' }}><Flame size={22} /> {ids.length < 2 ? 'Needs two cars' : 'Lights out: start'}</Btn>
+          : <div style={{ ...washiOf(t), borderRadius: 16, minHeight: 52, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, fontFamily: FD, fontWeight: 800, fontSize: 14, letterSpacing: 1, textTransform: 'uppercase' }}><i className="au-await" style={{ width: 9, height: 9, borderRadius: '50%', background: t.tag }} />Waiting for the host to start</div>}
+      </div>
+      <div style={{ flex: 'none', display: 'flex', justifyContent: 'center', alignItems: 'center', gap: 10, minHeight: 28 }}>
+        <button onClick={ui.onLeave} style={{ border: 0, cursor: 'pointer', background: 'rgba(0,0,0,.35)', color: '#FFE8D0', borderRadius: 99, padding: '5px 16px', fontFamily: FL, fontWeight: 800, fontSize: 13.5, letterSpacing: 1, textTransform: 'uppercase', boxShadow: 'inset 0 0 0 1px rgba(232,190,100,.5)' }}>{ui.leaveLabel}</button>
+        {ui.extra}
       </div>
     </div>
   )
 }
 
-export function Lobby({ state, me }: HeatDesignProps) {
-  const [st, setSt] = useState(state)
+export function Lobby({ state, me, ui }: HeatDesignProps & { ui?: LobbyUi }) {
+  const live = useLive()
+  const [local, setSt] = useState(state)
   const [prevT, setPrevT] = useState(state.settings.track)
   if (prevT !== state.settings.track) { setPrevT(state.settings.track); setSt(state) }
-  const upd = (n: HeatState | null) => { if (n) setSt(n) }
+  const st = live ? state : local
+  const mv: Mv = (fn) => { if (live) void live.move(fn); else { const n = fn(local); if (n) setSt(n) } }
+  const base: LobbyUi = ui ?? { canEdit: true, leaveLabel: 'Leave the room', onLeave: () => {} }
+  const u: LobbyUi = live ? { ...base, onLeave: live.onLeave } : base
   const ref = useRef<HTMLDivElement>(null)
   const { h } = useSize(ref)
   const probe = useRef<HTMLDivElement>(null)
@@ -162,7 +180,7 @@ export function Lobby({ state, me }: HeatDesignProps) {
     <div ref={ref} style={{ position: 'absolute', inset: 0 }}>
       <div ref={probe} aria-hidden style={{ position: "absolute", left: 0, top: 0, width: 1, height: safeTop, pointerEvents: "none" }} />
       <Root track={st.settings.track} hzPx={zone - 6 + sat} dim={0.5}>
-        {(s) => <LobbyBody st={st} upd={upd} me={me} w={s.w} h={s.h} />}
+        {(s) => <LobbyBody st={st} mv={mv} me={me} w={s.w} h={s.h} ui={u} />}
       </Root>
     </div>
   )

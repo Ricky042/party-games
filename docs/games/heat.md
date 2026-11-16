@@ -98,9 +98,9 @@ the host for a player who is away.
 
 ## Unchecked against the printed boards
 
-`confirmed: false` on both tracks. Space counts and corner positions are certain. **The limits read from the rotated
-circles (USA 4 and 3, Great Britain 4 and 3) and the 2 laps are likely but unconfirmed**: check them against the boards
-and set `confirmed`. France and Italy are not entered.
+`confirmed: false` on both tracks. **The corner speed limits are confirmed by the user, in order from the start: USA
+7, 3, 3, 2; Great Britain 10, 6, 5, 4, 3.** The corner positions and the 2 laps are likely but not confirmed: check
+them against the boards and then set `confirmed`. France and Italy are not entered.
 
 ## Design (chosen 2026-11-17)
 

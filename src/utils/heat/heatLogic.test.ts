@@ -291,14 +291,14 @@ describe('heat: slipstream and corners (steps 6 and 7)', () => {
     expect(lead.turn).toMatchObject({ pid: 'p1', step: 'discard' })
   })
   it('a corner crossed by slipstream is checked at the Speed without it', () => {
-    // Turn One: line before space 13, limit 4
-    const st = setUp(2, { p1: { dist: 12 }, p2: { dist: 6, gear: 2, engine: 6, hand: ['u5', 's1', 's1', 's1', 's1', 's1', 's1'] } })
+    // Dust Bend: line before space 34, limit 3
+    const st = setUp(2, { p1: { dist: 33 }, p2: { dist: 27, gear: 2, engine: 6, hand: ['u5', 's1', 's1', 's1', 's1', 's1', 's1'] } })
     let cur = pass(reveal(st, { p1: [1, ['s1']], p2: [2, ['u5', 's1']] }))
-    expect(cur.players.p2.dist).toBe(12)
+    expect(cur.players.p2.dist).toBe(33)
     cur = slipstream(endReact(cur, 'p2')!, 'p2', true)!
-    expect(cur.players.p2.dist).toBe(14)
-    expect(cur.turn).toMatchObject({ speed: 6, paid: 2 })
-    expect(cur.players.p2.engine).toBe(4)
+    expect(cur.players.p2.dist).toBe(35)
+    expect(cur.turn).toMatchObject({ speed: 6, paid: 3 })
+    expect(cur.players.p2.engine).toBe(3)
   })
   it('pays the Speed over the limit at a corner, and nothing at or under it', () => {
     expect(cornerLines(USA, 10, 14).map((c) => c.index)).toEqual([0])
@@ -306,13 +306,13 @@ describe('heat: slipstream and corners (steps 6 and 7)', () => {
     expect(cornerLines(USA, 13, 20)).toHaveLength(0)
     expect(cornerLines(USA, 9, 12)).toHaveLength(0)
     expect(checkCorners(USA, 10, 14, 4, 6)).toMatchObject({ paid: 0, engine: 6, spun: null })
-    expect(checkCorners(USA, 8, 14, 6, 6)).toMatchObject({ paid: 2, engine: 4, spun: null })
-    const st = setUp(2, { p1: { dist: 8, gear: 2, hand: ['s3', 's3', 's1', 's1', 's1', 's1', 's1'] }, p2: { dist: 1 } })
-    const cur = endReact(reveal(st, { p1: [2, ['s3', 's3']] }), 'p1')!
+    expect(checkCorners(USA, 8, 14, 9, 6)).toMatchObject({ paid: 2, engine: 4, spun: null })
+    const st = setUp(2, { p1: { dist: 8, gear: 3, hand: ['s4', 's4', 's1', 's1', 's1', 's1', 's1'] }, p2: { dist: 1 } })
+    const cur = endReact(reveal(st, { p1: [3, ['s4', 's4', 's1']] }), 'p1')!
     expect(cur.turn).toMatchObject({ step: 'discard', paid: 2, spun: -1 })
     expect(cur.players.p1.engine).toBe(4)
     expect(count(cur.players.p1.discard, 'H')).toBe(2)
-    expect(paceNotes(st, 'p1', 6)).toMatchObject({ corner: { index: 0, limit: 4, away: 5 }, heat: 2, spin: false, lap: 1, laps: 2 })
+    expect(paceNotes(st, 'p1', 9)).toMatchObject({ corner: { index: 0, limit: 7, away: 5 }, heat: 2, spin: false, lap: 1, laps: 2 })
     expect(paceNotes(st, 'p1', 4)).toMatchObject({ heat: 0, crossed: [] })
   })
   it('pays several corners in the order crossed and spins at the one it cannot pay', () => {

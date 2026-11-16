@@ -2,7 +2,8 @@
 import type { ReactNode } from 'react'
 import type { HeatCard, HeatGear, HeatPlayer, HeatState } from '../../../types/heat'
 import { cornersCrossed } from '../../../utils/heat/heatTrack'
-import { trackOf } from '../../../utils/heat/heatLogic'
+import { boost as boostMove, cooldown, discardAndDraw, endReact, mustAct, slipstream, takeAdrenaline, trackOf } from '../../../utils/heat/heatLogic'
+import { useLive } from '../live'
 import { legalGears, paceNotes, standings } from '../../../utils/heat/heatView'
 import { BRASS_LIT, CREAM, FD, FL, FN, FU, chipOf, eyebrowOf, short, useT, washiOf } from './theme'
 import { CarIcon, CarShape, Chevrons, Dial, Flame, HeatCardFace, Panel, Plaque, Pulse, Snow, Btn, colorOf, safeTop } from './kit'
@@ -106,7 +107,7 @@ export function GearGate({ p, gear, setGear, w, locked, compact }: { p: HeatPlay
 
 /* ------------------------------------------------------------------ the hand */
 
-export function Hand({ hand, w, maxH, selected, setPick, dimHeat, still, overlap = 0.16 }: { hand: HeatCard[]; w: number; maxH: number; selected: number[]; setPick: (i: number) => void; dimHeat?: boolean; still?: boolean; overlap?: number }) {
+export function Hand({ hand, w, maxH, selected, setPick, dimHeat, dimStress, still, overlap = 0.16 }: { hand: HeatCard[]; w: number; maxH: number; selected: number[]; setPick: (i: number) => void; dimHeat?: boolean; dimStress?: boolean; still?: boolean; overlap?: number }) {
   const n = hand.length
   const cw = Math.max(34, Math.min(76, Math.floor(w / (n - (n - 1) * overlap)), Math.floor(maxH / 1.42)))
   const mid = (n - 1) / 2
@@ -117,7 +118,7 @@ export function Hand({ hand, w, maxH, selected, setPick, dimHeat, still, overlap
         const pos = selected.indexOf(i)
         return (
           <div key={i} style={{ marginLeft: i === 0 ? 0 : -cw * overlap, zIndex: pos >= 0 ? 6 : i }}>
-            <HeatCardFace kind={c} w={cw} delay={i} still={still} rot={(i - mid) * 2.3} lift={Math.abs(i - mid) ** 2 * 0.9} selected={pos >= 0} order={pos + 1} dim={dimHeat && c === 'H'} onClick={() => setPick(i)} />
+            <HeatCardFace kind={c} w={cw} delay={i} still={still} rot={(i - mid) * 2.3} lift={Math.abs(i - mid) ** 2 * 0.9} selected={pos >= 0} order={pos + 1} dim={(dimHeat && c === 'H') || (dimStress && c === 'X')} onClick={() => setPick(i)} />
           </div>
         )
       })}
@@ -225,6 +226,7 @@ export function ResolveControls({ state, rs, w, h, pad, D }: { state: HeatState;
   const t = useT()
   const { turn, step, mine, p, mover, boosted, setBoosted, adr, setAdr, cool, setCool, discard, setDiscard, pick, setPick, bonus, heatNow, cd } = rs
   void state
+  const live = useLive()
   const sp = (s: Step) => mine && step === s
   return (
     <>
@@ -232,10 +234,10 @@ export function ResolveControls({ state, rs, w, h, pad, D }: { state: HeatState;
         <div style={{ position: 'relative', display: 'flex', alignItems: 'center', gap: 8 }}>
           <Dial value={turn.speed + bonus} max={20} size={D} label="SPEED" display={`${turn.speed + bonus}`} />
           <div style={{ flex: 1, display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6 }}>
-            <ReactBtn on={boosted} disabled={turn.boosted || p.engine < 1} onClick={() => setBoosted((b) => !b)} icon={<Chevrons size={20} />} title="Boost" sub={turn.boosted ? 'used' : boosted ? 'on · −1 Heat' : 'costs 1 Heat'} />
-            <ReactBtn on={adr} disabled={!turn.adrenaline || turn.adrUsed} onClick={() => setAdr((a) => !a)} icon={<Pulse size={20} />} title="Adrenaline" sub={turn.adrenaline ? '+1 speed' : 'back cars only'} />
-            <ReactBtn on={cool > 0} disabled={cd < 1} onClick={() => setCool((c) => (c >= cd ? 0 : c + 1))} icon={<Snow size={19} color={cd < 1 ? '#8A7068' : '#1E5C8C'} />} title="Cool down" sub={cd > 0 ? `${cool} of ${cd} Heat` : `none in ${p.gear}th`} />
-            <Btn tone="jade" style={{ minHeight: 44, fontSize: 18 }}>Go <Chevrons size={19} color="#06291F" /></Btn>
+            <ReactBtn on={boosted || (!!live && turn.boosted)} disabled={turn.boosted || p.engine < 1} onClick={() => (live ? void live.move((s) => boostMove(s, p.id)) : setBoosted((b) => !b))} icon={<Chevrons size={20} />} title="Boost" sub={turn.boosted ? 'used' : boosted ? 'on · −1 Heat' : 'costs 1 Heat'} />
+            <ReactBtn on={adr} disabled={!turn.adrenaline || turn.adrUsed} onClick={() => (live ? void live.move((s) => takeAdrenaline(s, p.id)) : setAdr((a) => !a))} icon={<Pulse size={20} />} title="Adrenaline" sub={turn.adrenaline ? (turn.adrUsed ? 'used' : '+1 speed') : 'back cars only'} />
+            <ReactBtn on={cool > 0} disabled={cd < 1 || (!!live && !p.hand.includes('H'))} onClick={() => (live ? void live.move((s) => cooldown(s, p.id, 1)) : setCool((c) => (c >= cd ? 0 : c + 1)))} icon={<Snow size={19} color={cd < 1 ? '#8A7068' : '#1E5C8C'} />} title="Cool down" sub={live ? (cd > 0 ? `${cd} left${p.hand.includes('H') ? '' : ' · no Heat in hand'}` : `none in gear ${p.gear}`) : cd > 0 ? `${cool} of ${cd} Heat` : `none in ${p.gear}th`} />
+            <Btn tone="jade" onClick={() => { if (live) void live.move((s) => endReact(s, p.id)) }} style={{ minHeight: 44, fontSize: 18 }}>Go <Chevrons size={19} color="#06291F" /></Btn>
           </div>
           <Dial value={heatNow} max={6} size={D} label="HEAT" display={`${heatNow}`} redTo={1} glow />
         </div>
@@ -250,17 +252,17 @@ export function ResolveControls({ state, rs, w, h, pad, D }: { state: HeatState;
             </div>
           </div>
           <div style={{ display: 'flex', gap: 8 }}>
-            <Btn tone="jade" big onClick={() => setPick(true)} style={{ flex: 1, fontSize: 14.5, padding: '0 8px', letterSpacing: 0.6, whiteSpace: 'nowrap', outline: pick === true ? '2px solid #FBE6A2' : 'none' }}>Yes, draft +2</Btn>
-            <Btn tone="slate" big onClick={() => setPick(false)} style={{ flex: 1, fontSize: 14.5, padding: '0 8px', letterSpacing: 0.6, whiteSpace: 'nowrap', outline: pick === false ? '2px solid #FBE6A2' : 'none' }}>No, stay</Btn>
+            <Btn tone="jade" big onClick={() => { if (live) void live.move((s) => slipstream(s, p.id, true)); else setPick(true) }} style={{ flex: 1, fontSize: 14.5, padding: '0 8px', letterSpacing: 0.6, whiteSpace: 'nowrap', outline: pick === true ? '2px solid #FBE6A2' : 'none' }}>Yes, draft +2</Btn>
+            <Btn tone="slate" big onClick={() => { if (live) void live.move((s) => slipstream(s, p.id, false)); else setPick(false) }} style={{ flex: 1, fontSize: 14.5, padding: '0 8px', letterSpacing: 0.6, whiteSpace: 'nowrap', outline: pick === false ? '2px solid #FBE6A2' : 'none' }}>No, stay</Btn>
           </div>
         </div>
       )}
       {sp('discard') && (
         <div style={{ position: 'relative' }}>
           <div style={{ fontFamily: FD, fontWeight: 800, fontSize: 15, textTransform: 'uppercase', letterSpacing: 0.8, color: BRASS_LIT, marginBottom: 6 }}>Discard any cards, then draw to 7</div>
-          <Tray><Hand hand={p.hand} w={w - pad * 2 - 30 - 8} maxH={h < 700 ? 78 : 106} selected={discard} setPick={(i) => setDiscard((d) => (d.includes(i) ? d.filter((x) => x !== i) : [...d, i]))} /></Tray>
+          <Tray><Hand hand={p.hand} w={w - pad * 2 - 30 - 8} maxH={h < 700 ? 78 : 106} selected={discard} setPick={(i) => { if (p.hand[i] === 'H' || p.hand[i] === 'X') return; setDiscard((d) => (d.includes(i) ? d.filter((x) => x !== i) : [...d, i])) }} dimHeat dimStress /></Tray>
           <div style={{ height: 8 }} />
-          <Btn big style={{ width: '100%' }}>{discard.length ? `Discard ${discard.length} and draw` : 'Keep them all and draw'}</Btn>
+          <Btn big onClick={() => { if (live) void live.move((s) => discardAndDraw(s, p.id, discard.map((i) => p.hand[i]))) }} style={{ width: '100%' }}>{discard.length ? `Discard ${discard.length} and draw` : 'Keep them all and draw'}</Btn>
         </div>
       )}
       {!mine && (
@@ -313,3 +315,23 @@ export function OrderChip({ state, moverId }: { state: HeatState; moverId: strin
   )
 }
 
+
+/** The host's phone can drive for a human who is away and holds the race up (their plan, or their turn). */
+export function AwayDrive({ state }: { state: HeatState }) {
+  const live = useLive()
+  const t = useT()
+  if (!live || !live.runsRoom) return null
+  const away = mustAct(state).filter((id) => !state.players[id].bot && state.players[id].connected === false)
+  if (!away.length) return null
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+      {away.map((id) => (
+        <button key={id} onClick={() => live.driveFor(id)} style={{ border: 0, cursor: 'pointer', borderRadius: 12, padding: '8px 12px', display: 'flex', alignItems: 'center', gap: 8, background: 'rgba(255,170,100,.16)', boxShadow: 'inset 0 0 0 1.5px rgba(255,180,120,.7)', color: '#FFE8D0', fontFamily: FL, fontWeight: 800, fontSize: 15, letterSpacing: 0.5, textTransform: 'uppercase', textAlign: 'left' }}>
+          <CarIcon color={colorOf(state.players[id].seatIndex)} size={18} />
+          <span style={{ flex: 1, minWidth: 0 }}>{short(state.players[id].name, 12)} is away<span style={{ display: 'block', fontSize: 11.5, fontWeight: 700, letterSpacing: 0.3, textTransform: 'none', color: t.soft }}>A bot takes this turn for them</span></span>
+          <b style={{ color: BRASS_LIT }}>Drive</b>
+        </button>
+      ))}
+    </div>
+  )
+}

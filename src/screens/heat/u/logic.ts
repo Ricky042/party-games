@@ -2,7 +2,8 @@
 // real helpers in src/utils/heat/.
 import { useMemo, useState } from 'react'
 import type { HeatCard, HeatGear, HeatLogEntry, HeatState } from '../../../types/heat'
-import { isCluttered, planAllowed, shiftCost, trackOf } from '../../../utils/heat/heatLogic'
+import { isCluttered, planAllowed, shiftCost, submitPlan, trackOf } from '../../../utils/heat/heatLogic'
+import { recallPlan, rememberPlan, useLive } from '../live'
 import { cardSets, paceNotes, speedPreview } from '../../../utils/heat/heatView'
 import { isPlayable, speedOf } from '../../../utils/heat/heatDeck'
 import { hashParam, ord } from './theme'
@@ -16,10 +17,19 @@ export function bestSet(hand: HeatCard[], gear: number): number[] {
   return out
 }
 
+/** Places in `hand` for these cards (cards of a kind are alike). */
+function idxOf(hand: HeatCard[], cards: HeatCard[]): number[] {
+  const used = new Set<number>(), out: number[] = []
+  for (const c of cards) { const i = hand.findIndex((h, k) => h === c && !used.has(k)); if (i >= 0) { used.add(i); out.push(i) } }
+  return out
+}
+
 export function usePlan(state: HeatState, me: string) {
   const p = state.players[me]
-  const [gear, setGearS] = useState<HeatGear>(p.gear)
-  const [sel, setSel] = useState<number[]>(() => bestSet(p.hand, p.gear))
+  const live = useLive()
+  const was = live ? recallPlan(state.roomCode, state.round, me) : null
+  const [gear, setGearS] = useState<HeatGear>((was?.gear as HeatGear | undefined) ?? p.gear)
+  const [sel, setSel] = useState<number[]>(() => (was ? idxOf(p.hand, was.cards as HeatCard[]) : bestSet(p.hand, p.gear)))
   const [locked, setLocked] = useState(false)
   const cluttered = isCluttered(p.hand, gear)
   const chosenIdx = useMemo(() => {
@@ -40,12 +50,18 @@ export function usePlan(state: HeatState, me: string) {
     if (locked || cluttered || p.hand[i] === 'H') return
     setSel((s) => (s.includes(i) ? s.filter((x) => x !== i) : s.length >= gear ? [...s.slice(1), i] : [...s, i]))
   }
+  const toggleLock = () => {
+    if (!live) { setLocked((l) => !l); return }
+    if (!ok) return
+    rememberPlan(state.roomCode, state.round, me, gear, chosen)
+    void live.move((s) => submitPlan(s, me, gear, chosen))
+  }
   const others = state.seatOrder.filter((id) => id !== me).map((id) => state.players[id])
   const lockedCount = others.filter((o) => o.plan).length + (locked ? 1 : 0)
   const heatLeft = Math.max(0, p.engine - shiftHeat)
   const speedTxt = prev.stuck ? '0' : prev.stress ? `${prev.min}-${prev.max}` : `${prev.fixed}`
   const status = cluttered ? 'Too few playable cards: you will stall and drop to 1st.' : ok ? `${chosen.length} card${chosen.length === 1 ? '' : 's'} set` : `Pick ${gear} card${gear === 1 ? '' : 's'} (${chosen.length}/${gear})`
-  return { p, gear, setGear, sel, locked, setLocked, cluttered, chosenIdx, chosen, ok, prev, shiftHeat, mid, notes, tap, others, lockedCount, heatLeft, speedTxt, status }
+  return { p, gear, setGear, sel, locked, setLocked, toggleLock, cluttered, chosenIdx, chosen, ok, prev, shiftHeat, mid, notes, tap, others, lockedCount, heatLeft, speedTxt, status }
 }
 
 export type Step = 'react' | 'slipstream' | 'discard'

@@ -3,13 +3,14 @@
 import { useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import type { HeatState } from '../../../types/heat'
 import { standings } from '../../../utils/heat/heatView'
-import { Flame } from '../o/kit'
-import { EASE, HANDLE, useSheet } from '../s/parts'
+import { Flame } from './base'
+import { EASE, HANDLE, useSheet } from './useSheet'
 import { BRASS_LIT, CREAM, FD, FL, FN, chipOf, eyebrowOf, lacquerOf, short, useT, washiOf, THEMES } from './theme'
 import { Brassline, CarIcon, Plaque, Root, colorOf, safeBottom, safeTop, useSize } from './kit'
 import { Circuit } from './Circuit'
 import { logLine } from './logic'
 import { Hand, ell } from './parts'
+import { useLive } from '../live'
 
 export { EASE, HANDLE, useSheet }
 export const TOP_ROW = 36
@@ -58,9 +59,11 @@ export function StandingsRow({ state, me, activeId, pad, st }: { state: HeatStat
   const t = useT()
   const rows = standings(state)
   const mine = state.players[me]
+  const live = useLive()
   return (
     <>
-    <span style={{ ...eyebrowOf(t, 9), position: 'absolute', right: pad + 6, top: st + 8 + TOP_ROW + 9, color: '#FFF1D8', textShadow: '0 1px 3px rgba(0,0,0,.9)', pointerEvents: 'none', whiteSpace: 'nowrap' }}>Standings</span>
+    {live && <button aria-label="Menu and rules" onClick={live.openMenu} style={{ ...chipOf(t), position: 'absolute', right: pad, top: st + 8 + TOP_ROW + 5, width: 30, height: 30, padding: 0, justifyContent: 'center', cursor: 'pointer', border: 0, zIndex: 20 }}><span style={{ display: 'flex', flexDirection: 'column', gap: 3 }}>{[0, 1, 2].map((k) => <i key={k} style={{ width: 13, height: 2, borderRadius: 2, background: BRASS_LIT }} />)}</span></button>}
+    <span style={{ ...eyebrowOf(t, 9), position: 'absolute', right: pad + (live ? 38 : 6), top: st + 8 + TOP_ROW + 9, color: '#FFF1D8', textShadow: '0 1px 3px rgba(0,0,0,.9)', pointerEvents: 'none', whiteSpace: 'nowrap' }}>Standings</span>
     <div style={{ ...chipOf(t), position: 'absolute', left: pad, right: pad, top: st + 8, height: TOP_ROW, padding: '0 8px', gap: 2, justifyContent: 'space-between' }}>
       {rows.map((r) => {
         const p = state.players[r.id]

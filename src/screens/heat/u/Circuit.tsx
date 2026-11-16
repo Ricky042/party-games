@@ -7,7 +7,7 @@ import { HEAT_TRACKS } from '../../../data/heat/tracks'
 import type { HeatState } from '../../../types/heat'
 import type { HeatTrack } from '../../../types/heatData'
 import { spaceOf } from '../../../utils/heat/heatTrack'
-import { CarShape, colorOf, seeded } from '../o/kit'
+import { CarShape, colorOf, seeded } from './base'
 import { FL, FN, type TrackId } from './theme'
 
 interface Geo { pts: { x: number; y: number }[]; len: number; d: string; cx: number; cy: number; at: (f: number) => { x: number; y: number; a: number } }

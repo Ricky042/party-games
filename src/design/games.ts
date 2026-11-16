@@ -4,7 +4,7 @@
 import { YOU_GOLD, YOU_HIGHLIGHTER } from './tokens'
 import type { Lamp } from './tokens'
 
-export type EmblemId = 'clocktower' | 'neuromod' | 'brush' | 'saucer' | 'pin' | 'doors' | 'skull' | 'harmonies' | 'duel' | 'wingspan' | 'dc' | 'lotr' | 'tend'
+export type EmblemId = 'clocktower' | 'neuromod' | 'brush' | 'saucer' | 'pin' | 'doors' | 'skull' | 'harmonies' | 'duel' | 'wingspan' | 'dc' | 'lotr' | 'tend' | 'heat'
 export type CardBackId = 'lattice' | 'grid' | 'dots' | 'rays' | 'pinstripe' | 'chevron' | 'rings' | 'meadow' | 'horizon' | 'flock' | 'newsstand' | 'nightfall' | 'furrow'
 export type MotifId = 'clockHand' | 'neuromodHex' | 'brokenStroke' | 'saucer' | 'redaction' | 'door' | 'coaster'
 export type TeamId = 'red' | 'blue' | 'green' | 'grey'
@@ -298,7 +298,7 @@ export const GAMES: GameFlavor[] = [
   // games. The emblem and card back are stand-ins until its own are drawn.
   { id: 'heat', name: 'Heat: Pedal to the Metal', shortName: 'Heat', players: '1–6', shelf: 'more', moreOnly: true, hidden: true,
     blurb: 'Race your own deck of cards: push the engine through the corners without spinning out.',
-    hue: 28, emblem: 'duel', cardBack: 'chevron',
+    hue: 28, emblem: 'heat', cardBack: 'chevron',
     lamp: {
       accent: '#FF9F92',       // oklch(.80 .12 28)
       table: '#422521',        // oklch(.30 .045 28)

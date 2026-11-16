@@ -60,6 +60,7 @@ const AppLab = lazy(() => import('./screens/AppLab'))
 // The changes lab at /#/changes: pick a commit and try what it changed.
 const ChangesLab = lazy(() => import('./screens/ChangesLab'))
 const HeatDesignLab = lazy(() => import('./screens/HeatDesignLab'))
+const HeatPlayLab = lazy(() => import('./screens/HeatPlayLab'))
 // The Home banners lab at /#/home-lab: Home's stack re-skinned in the All games art.
 const HomeBannersLab = lazy(() => import('./screens/HomeBannersLab'))
 
@@ -95,6 +96,7 @@ function Root() {
   if (hash.startsWith('#/bn-set')) return <Suspense fallback={null}><BnSetList /></Suspense>
   if (hash.startsWith('#/bn-cards')) return <Suspense fallback={null}><BnCardsLab /></Suspense>
   if (hash.startsWith('#/harmonies-cards')) return <Suspense fallback={null}><HarmoniesCardsLab /></Suspense>
+  if (hash.startsWith('#/heat-play')) return <Suspense fallback={null}><HeatPlayLab /></Suspense>
   if (hash.startsWith('#/heat-designs')) return <Suspense fallback={null}><HeatDesignLab /></Suspense>
   if (hash.startsWith('#/labs')) return <Suspense fallback={null}><MotionLabs /></Suspense>
   if (hash.startsWith('#/app-lab')) return <Suspense fallback={null}><AppLab /></Suspense>

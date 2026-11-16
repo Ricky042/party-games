@@ -2,9 +2,9 @@
 // orange sky, a roadside arch, stone lanterns, embers) and Ginkgo Valley at dawn (golden ginkgo, cold blue mist, a temple
 // village with a pagoda, rice terraces, cranes, slow rays of light). Parallax ridges drift, leaves fall, lanterns breathe.
 import { useId, useMemo, useRef, type ReactNode } from 'react'
-import { Leaf, seeded, useSize } from '../o/kit'
+import { Leaf, seeded, useSize } from './base'
 import { type Theme } from './theme'
-import '../o/autumn.css'
+import './autumn.css'
 import './u.css'
 
 const TILE = 600
