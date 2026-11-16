@@ -11,6 +11,12 @@ const DESIGNS: { id: string; name: string; note: string; load: () => Promise<{ d
   { id: 'D', name: "Cartographer's Map", note: 'Middle-earth style: parchment atlas', load: () => import('./heatDesigns/DesignD') },
   { id: 'E', name: 'Illuminated Manuscript', note: 'Middle-earth style: gold leaf and ink', load: () => import('./heatDesigns/DesignE') },
   { id: 'F', name: 'Painted Valley', note: 'Tend style: soft painted landscape', load: () => import('./heatDesigns/DesignF') },
+  { id: 'G', name: 'Papercraft Rally', note: 'round 2, new: layered cut-paper shadowboxes', load: () => import('./heatDesigns/DesignG') },
+  { id: 'H', name: 'Pixel Pole Position', note: 'round 2, new: 16-bit arcade and CRT', load: () => import('./heatDesigns/DesignH') },
+  { id: 'I', name: 'Speed Constructivist', note: 'round 2, new: bold flat colour poster type', load: () => import('./heatDesigns/DesignI') },
+  { id: 'J', name: 'Golden Coast', note: 'round 2, painted-world craft: seaside grand prix at golden hour', load: () => import('./heatDesigns/DesignJ') },
+  { id: 'K', name: 'Alpine Pass', note: 'round 2, painted-world craft: misty mountains and hairpins', load: () => import('./heatDesigns/DesignK') },
+  { id: 'L', name: 'Dust Rally', note: 'round 2, painted-world craft: desert dunes and heat haze', load: () => import('./heatDesigns/DesignL') },
 ]
 const SIZES = [[430, 932], [390, 844], [375, 667]] as const
 const SCREENS = ['Lobby', 'Plan', 'Resolve'] as const
