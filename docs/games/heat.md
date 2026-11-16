@@ -160,3 +160,13 @@ seat and the host can drive it.
 - Deploy the database rules (`firebase deploy --only database`).
 - Play a real two-phone race; check the live screens at 375x667 and with the notch, and Great Britain's live run.
 - Confirm the corner positions and the 2 laps against the boards (the limits are confirmed).
+
+## Advanced modules (build in progress: `heat-modules-plan.md`)
+
+The plan and its rulings are in [`heat-modules-plan.md`](heat-modules-plan.md); the card list in
+[`../data/heat-upgrades.md`](../data/heat-upgrades.md). Built so far:
+
+- **Card registry** (`src/utils/heat/heatCards.ts`, table `src/data/heat/upgrades.ts`): a card is a string; upgrades are `g1` to
+  `g66` (1-17 Regular, 18-48 Advanced, 49-66 expansions with 0 copies). `cardDef`, `isHeatCard`, `speedChoices`, `speedOf`,
+  `plusOf`, `upgradeCopies(pool)`. `normalizeHeat` keeps any id `isHeatCard` accepts (a card missing from the table vanishes on
+  read). The data test reads the markdown list and compares every row symbol by symbol.

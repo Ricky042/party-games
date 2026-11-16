@@ -1,15 +1,12 @@
 // Heat: one car's deck. Pure: state in, new state out. `rand` is injected so tests are seeded.
 import type { HeatCard, HeatDeckState } from '../../types/heat'
+import { cardDef, hasSpeedIcon, isPlayable, speedOf } from './heatCards'
 
 export const HAND_SIZE = 7
 export type Rng = () => number
 
-/** The value a card adds when played from the hand (a Stress card adds what its flip finds; Heat can't be played). */
-export const speedOf = (c: HeatCard): number => (c === 's1' ? 1 : c === 's2' ? 2 : c === 's3' ? 3 : c === 's4' ? 4 : c === 'u5' ? 5 : 0)
-/** Any card but Heat can be played (Stress too: playing it is the only way to be rid of it). */
-export const isPlayable = (c: HeatCard) => c !== 'H'
-/** Only the basic 1-4 cards carry a speedometer icon: a Stress or Boost flip stops on one of these. */
-export const hasSpeedIcon = (c: HeatCard) => c === 's1' || c === 's2' || c === 's3' || c === 's4'
+// the card rules live in heatCards.ts; re-exported here for the old import sites
+export { hasSpeedIcon, isPlayable, speedOf }
 
 export function shuffle<T>(list: T[], rand: Rng): T[] {
   const a = [...list]
@@ -62,4 +59,14 @@ export function flipForSpeed(d: HeatDeckState, rand: Rng): { state: HeatDeckStat
     cur = { ...cur, deck: cur.deck.slice(1), discard: [...cur.discard, card] }
     if (hasSpeedIcon(card)) return { state: cur, card }
   }
+}
+
+/** The Garage module's deck: 12 basic cards, the car's upgrades (a plain-Heat upgrade is just an 'H') and the track's Stress
+ *  cards, shuffled; the first `hand` are the opening hand. No 0, 5 or extra Heat card: the upgrades replace them. */
+export function buildDeck(o: { upgrades: HeatCard[]; stress: number; hand?: number }, rand: Rng): HeatDeckState {
+  const ups = o.upgrades.map((c): HeatCard => (cardDef(c)?.asHeat ? 'H' : c))
+  const all: HeatCard[] = ['s1', 's1', 's1', 's2', 's2', 's2', 's3', 's3', 's3', 's4', 's4', 's4', ...ups, ...Array<HeatCard>(o.stress).fill('X')]
+  const shuffled = shuffle(all, rand)
+  const n = o.hand ?? HAND_SIZE
+  return { deck: shuffled.slice(n), hand: shuffled.slice(0, n), discard: [] }
 }

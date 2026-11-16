@@ -1,6 +1,7 @@
 // Heat: card kinds. s1-s4 basic speed cards (speedometer icon), u0/u5 starting upgrades (speed 0/5, no icon),
 // H a Heat card, X a Stress card. docs/games/heat-rules.md
-export type HeatCard = 's1' | 's2' | 's3' | 's4' | 'u0' | 'u5' | 'H' | 'X'
+// Upgrade cards are `g${no}` (1 to 66, docs/data/heat-upgrades.md); the table is src/data/heat/upgrades.ts.
+export type HeatCard = 's1' | 's2' | 's3' | 's4' | 'u0' | 'u5' | 'H' | 'X' | `g${number}`
 export interface HeatDeckState { deck: HeatCard[]; hand: HeatCard[]; discard: HeatCard[] }
 
 // The room (docs/games/heat.md). Lives at games/{room}; Firebase drops empty lists and absent keys, so normalizeHeat

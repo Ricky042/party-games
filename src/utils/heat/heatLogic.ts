@@ -4,6 +4,7 @@
 // (beginResolve), then the cars move one at a time, leader first (phase 'resolve'): react, slipstream, corners, discard.
 import type { HeatBotLevel, HeatCard, HeatGear, HeatLogEntry, HeatLogKind, HeatPlan, HeatPlayer, HeatState, HeatTrackId, HeatTurn } from '../../types/heat'
 import { HEAT_TRACKS } from '../../data/heat/tracks'
+import { isHeatCard } from './heatCards'
 import { drawToSeven, flipForSpeed, isPlayable, speedOf, startingDeck, shuffle } from './heatDeck'
 import type { Rng } from './heatDeck'
 import { canSlipstream, checkCorners, landing, raceOrder, spinLanding } from './heatMove'
@@ -16,7 +17,6 @@ export const HEAT_LOG_MAX = 30
 /** Cooldown by gear (the user's ruling: 3rd and 4th give none). */
 export const HEAT_COOLDOWN: Record<HeatGear, number> = { 1: 3, 2: 1, 3: 0, 4: 0 }
 export const HEAT_BOT_NAMES = ['Ricci', 'Moss', 'Varga', 'Okafor', 'Lindqvist', 'Tanaka']
-const CARDS: HeatCard[] = ['s1', 's2', 's3', 's4', 'u0', 'u5', 'H', 'X']
 const LEVELS: HeatBotLevel[] = ['easy', 'medium', 'hard']
 
 export function buildHeatPlayer(id: string, name: string, isHost: boolean, seatIndex: number): HeatPlayer {
@@ -41,7 +41,7 @@ export function buildInitialHeatState(roomCode: string, hostId: string, hostName
 const clone = <T,>(v: T): T => JSON.parse(JSON.stringify(v)) as T
 const arr = <T,>(v: unknown): T[] => (Array.isArray(v) ? v as T[] : v && typeof v === 'object' ? Object.values(v as object) as T[] : [])
 const num = (v: unknown, d = 0) => (typeof v === 'number' && Number.isFinite(v) ? v : d)
-const cards = (v: unknown): HeatCard[] => arr<HeatCard>(v).filter((c) => CARDS.includes(c))
+const cards = (v: unknown): HeatCard[] => arr<HeatCard>(v).filter(isHeatCard)
 const gearOf = (v: unknown): HeatGear => (v === 2 || v === 3 || v === 4 ? v : 1)
 
 /** The room as Firebase returns it (empty lists and objects dropped) -> the state the screens read. */

@@ -258,7 +258,7 @@ export function TrackMap({ state, track, focus, ghost, trail, names = true }: Ma
 
 export const cardName = (c: HeatCard) => (c === 'H' ? 'Heat' : c === 'X' ? 'Stress' : c === 'u0' ? 'Idle' : c === 'u5' ? 'Surge' : 'Speed')
 const cardNum = (c: HeatCard) => (c === 'u0' ? '0' : c === 'u5' ? '5' : c[1])
-const cardCol = (c: HeatCard) => ({ s1: '#7A5B30', s2: P.green, s3: P.indigo, s4: P.wax, u0: '#55555B', u5: '#A87A12', H: '#B3321F', X: P.plum })[c]
+const cardCol = (c: HeatCard) => ({ s1: '#7A5B30', s2: P.green, s3: P.indigo, s4: P.wax, u0: '#55555B', u5: '#A87A12', H: '#B3321F', X: P.plum } as Record<string, string>)[c] ?? '#55555B'
 
 /** A printed playing card. Everything inside scales with the card's own width. */
 export function PlayCard({ card, selected, dim, onClick }: { card: HeatCard; selected?: boolean; dim?: boolean; onClick?: () => void }) {

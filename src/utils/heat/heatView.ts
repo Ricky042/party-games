@@ -7,7 +7,12 @@ import { carsOf, isCluttered, shiftCost, trackOf } from './heatLogic'
 import { checkCorners, cornerLines, raceOrder } from './heatMove'
 import { finishDist, lapOf, nextCorner, spaceOf } from './heatTrack'
 
-const KINDS: HeatCard[] = ['s1', 's2', 's3', 's4', 'u0', 'u5', 'X']
+const BASIC: HeatCard[] = ['s1', 's2', 's3', 's4', 'u0', 'u5']
+/** The kinds in a hand that can be played, in a steady order: basic cards, then upgrades by number, then Stress. */
+const kindsIn = (hand: HeatCard[]): HeatCard[] => {
+  const ups = [...new Set(hand.filter((c) => !BASIC.includes(c) && c !== 'H' && c !== 'X'))].sort((a, b) => Number(a.slice(1)) - Number(b.slice(1)))
+  return [...BASIC, ...ups, 'X']
+}
 
 /** The gears a driver can be in this round, with the Heat the shift costs (two steps cost one). */
 export function legalGears(p: Pick<HeatPlayer, 'gear' | 'engine'>): { gear: HeatGear; heat: number }[] {
@@ -26,6 +31,7 @@ export function cardSets(hand: HeatCard[], gear: number): HeatCard[][] {
     const playable = hand.filter(isPlayable)
     return [[...playable, ...Array<HeatCard>(Math.min(gear - playable.length, hand.length - playable.length)).fill('H')]]
   }
+  const KINDS = kindsIn(hand)
   const have = KINDS.map((k) => hand.filter((c) => c === k).length)
   const out: HeatCard[][] = []
   const pick = (i: number, left: number, cur: HeatCard[]) => {
