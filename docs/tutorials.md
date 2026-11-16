@@ -7,6 +7,8 @@ Firebase. Decisions: #257, #261, #262.
 the basics, then the rest of the game to its end (#262). Every other game shows "Not built yet". Next is Clocktower's shared flow (role reveal, night, day,
 nominations and votes, the end), with Trouble Brewing as the example.
 
+Not the Helper: the first-game tips and What's new in a real room are in `docs/helper.md`.
+
 ## Where it is
 
 - **Home › Development tools › Tutorials** (for now, the page's first item, shown to everyone), which opens `/#/tutorials`: every game, the built ones first, each with

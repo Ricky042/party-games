@@ -37,7 +37,22 @@ export interface CommitChanges {
 
 export const COMMIT_CHANGES: CommitChanges[] = [
   {
-    decision: 380, date: '2026-11-16',
+    decision: 382, date: '2026-11-16',
+    subject: "The Helper: first-game tips and what's new on Tend, DC and War of Light",
+    changes: [{
+      title: 'Tips for a first game, news for a returning player',
+      was: 'A new player got no pointers in a real game, and nobody was told what had changed.',
+      what: 'A fresh phone is offered help, then shown one tip at a time over the real screen; a phone that has played before gets a What’s new card. Menu rows Tips on/off and Show tips again. Tend’s create screen also lost its room-code field.',
+      tries: [],
+      links: [
+        { label: 'Tend: the offer', href: '#/tend-lab?valley&helper=offer', look: 'A card offering help. Check 375 × 667.' },
+        { label: 'Tend: a tip', href: '#/tend-lab?valley&helper=tip', look: 'A tip pointing at part of the board; the screen under it still takes taps.' },
+        { label: 'DC', href: '#/dc-lab?shot&helper', look: 'Add &s=<situation>. Open the menu for the Tips rows.' },
+      ],
+    }],
+  },
+  {
+    decision: 380, hash: '1287a1e', date: '2026-11-16',
     subject: 'Tend: the Valley Road is the live look',
     changes: [{
       title: 'Tend moves into the valley',

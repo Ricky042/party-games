@@ -1,0 +1,30 @@
+import type { HelperCtx } from '../../helper/types'
+
+export interface DcHelperInput {
+  /** nobody has a turn yet (draft, lobby) or the game is over: no tips */
+  playing: boolean
+  myTurn: boolean
+  /** the player's turn is still running (not ending) */
+  canEnd: boolean
+  power: number
+  defending: boolean
+  hasWeakness: boolean
+  wol: boolean
+  crypt: number
+}
+
+/** What the DC screen tells the Helper. Phases: play (a game running) or none. */
+export function dcHelperCtx(i: DcHelperInput): HelperCtx {
+  return {
+    phase: i.playing ? 'play' : 'none',
+    myTurn: i.playing && i.myTurn,
+    flags: {
+      power: i.power,
+      defending: i.defending,
+      hasWeakness: i.hasWeakness,
+      canEnd: i.canEnd,
+      hasCommander: i.wol,
+      crypt: i.crypt > 0,
+    },
+  }
+}

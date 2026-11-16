@@ -192,7 +192,7 @@ export function ValleyStage(p: TendPlayProps & { start?: ValleyStart; onResults?
   if (work) {
     main = (
       <>
-        <button type="button" disabled={energyOff} onClick={tapEnergy} style={{ ...barBtn(VR.gold, VR.ink, energyOff), width: fr.c ? 112 : 128, flex: 'none' }}>⚡ Energy +1</button>
+        <button type="button" data-tend="energy" disabled={energyOff} onClick={tapEnergy} style={{ ...barBtn(VR.gold, VR.ink, energyOff), width: fr.c ? 112 : 128, flex: 'none' }}>⚡ Energy +1</button>
         <button type="button" disabled={disabled} onClick={() => { const e = endTask(cur); if (e) send(e, 'Task finished.') }} style={{ ...barBtn(FAMILY.farm, VR.ink, disabled), flex: 1 }}>
           Done with {TASK_NAME[work.task as TendTask] ?? work.task}
         </button>
@@ -200,7 +200,7 @@ export function ValleyStage(p: TendPlayProps & { start?: ValleyStart; onResults?
     )
   } else if (!p.done) {
     main = (
-      <button type="button" onClick={() => { if (tray.length) setConfirmLose(true); else p.onFinish() }} style={{ ...barBtn(VR.ink, VR.cream), flex: 1 }}>
+      <button type="button" data-tend="finish" onClick={() => { if (tray.length) setConfirmLose(true); else p.onFinish() }} style={{ ...barBtn(VR.ink, VR.cream), flex: 1 }}>
         Finish round
       </button>
     )
@@ -272,7 +272,7 @@ export function ValleyStage(p: TendPlayProps & { start?: ValleyStart; onResults?
 
       {/* the board */}
       <div style={{ flex: 1, minHeight: 0, position: 'relative', margin: stop === 'farm' ? `${z.top}px 2px 0` : `${z.top}px 8px 0` }}>
-        <div ref={boardRef} key={stop} className={moved ? 'tv-rise' : undefined} aria-label={at.title}
+        <div ref={boardRef} data-tend="board" key={stop} className={moved ? 'tv-rise' : undefined} aria-label={at.title}
           style={{ position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column', gap: 6, color: TEND.paperText, background: stop === 'farm' ? 'transparent' : stop === 'shop' ? SHOP_BG : stop === 'depot' ? DEPOT_BG : stop === 'woods' || stop === 'mines' ? DIG_BG[stop] : POND_BG, borderRadius: 14, padding: 0, overflow: 'hidden', boxSizing: 'border-box' }}>
           {board}
         </div>
@@ -374,7 +374,7 @@ export function ValleyStage(p: TendPlayProps & { start?: ValleyStart; onResults?
 
       {/* the bar */}
       <div style={{ flex: 'none', display: 'flex', gap: 8, padding: `${z.barPad}px 8px`, paddingBottom: `calc(${z.barPad}px + ${SAFE_BOTTOM})` }}>
-        <button type="button" disabled={disabled || !history.length} onClick={undo} style={{ ...barBtn(VR.cream, VR.ink, disabled || !history.length), width: fr.c ? 80 : 92, flex: 'none' }}>Undo</button>
+        <button type="button" data-tend="undo" disabled={disabled || !history.length} onClick={undo} style={{ ...barBtn(VR.cream, VR.ink, disabled || !history.length), width: fr.c ? 80 : 92, flex: 'none' }}>Undo</button>
         {main}
       </div>
 

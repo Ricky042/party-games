@@ -8,9 +8,15 @@
 // &task=tend|chop|mine|fish (a running task; with fish, &rod=1|2 pays a rod), &sheet=tasks|menu|neighbors|picker, &fresh (a fresh sheet and an empty hand),
 // &depot=row (manifest row 1 at 11 of 12: place the Red card in hand at the row's end for a free Tend task),
 // &phase=neighbors|gifts|choose|done|season|season2|results (the round's full-screen phases, on a pretend table of four).
+// `&helper=offer|tip|news` shows the Helper (first-game offer, a tip, or what's new) on the round; it resets its saved state first.
 // `/#/tend-lab?icons` is the icon contact sheet (every drawing at 24, 32 and 44 px).
 // `/#/tend-lab?create` is the valley's create-or-join screen (Home's Create room for Tend); the plain lab is the waiting room.
 import { useState } from 'react'
+import { HelperLayer } from '../helper/HelperLayer'
+import { useHelper } from '../helper/useHelper'
+import { TEND_HELP } from '../helper/content/tend'
+import { TEND_HELPER_SKIN } from '../components/tend/valley/HelperSkin'
+import { tendHelperCtx } from '../utils/helper/tendHelperCtx'
 import { TendCreate, TendLobby } from '../components/tend/Lobby'
 import { TendPlay } from '../components/tend/Play'
 import { SceneLab } from '../components/tend/valley/SceneLab'
@@ -61,6 +67,25 @@ const twoCards = (t: TendGame) => {
 }
 
 const NAMES = ['Mara', 'Jonas', 'Priya', 'Tomasz', 'Beatrix', 'Ollie']
+
+/** The Helper on the lab's round: &helper=offer|tip|news sets this phone's saved state first, then it plays for real. */
+function LabHelper({ round, picking, done, nbOpen, hasWork, trayCount }: { round: number; picking: boolean; done: boolean; nbOpen: boolean; hasWork: boolean; trayCount: number }) {
+  const mode = hashOpt('helper')
+  // seeded before useHelper first reads its saved state (a later effect would be overwritten by its own save)
+  useState(() => {
+    try {
+      const v = TEND_HELP.version
+      if (mode === 'offer') localStorage.removeItem('pg-helper-tend')
+      else if (mode === 'tip') localStorage.setItem('pg-helper-tend', JSON.stringify({ offer: 'on', seen: [], version: v, plays: 1 }))
+      else if (mode === 'news') localStorage.setItem('pg-helper-tend', JSON.stringify({ offer: 'on', seen: [], version: v - 1, plays: 2 }))
+    } catch { /* the lab shows what it can */ }
+    return true
+  })
+  const stop = hashOpt('stop') ?? 'farm'
+  const ctx = tendHelperCtx({ ended: false, nbOpen, picking, done, round, stop, workLeft: hasWork ? 3 : null, trayCount, canEnergy: hasWork })
+  const helper = useHelper(TEND_HELP, ctx, { roomKey: 'lab', enabled: !!mode })
+  return <HelperLayer helper={helper} skin={TEND_HELPER_SKIN} />
+}
 
 export default function TendLab() {
   const [count, setCount] = useState(3)
@@ -129,6 +154,7 @@ export default function TendLab() {
           faceUp={table.faceUp} picks={picks} onPick={(ids) => { setPicks(ids); setLabCards('0000') }}
           onFinish={() => setDone(true)} onNext={() => { setRound(Math.min(12, round + 1)); setDone(false); setPicks([]); setLabCards('0000'); setLabWork(null); setLabFree([]); setLabTray([]); setTable(dealTable(Math.min(12, round + 1))) }} onExit={() => setOpen(!open)} exitLabel="Lab"
           look={look} table={labTable} valleyStart={{ stop: STOP_IDS.includes(hashOpt('stop') ?? '') ? hashOpt('stop') as StopId : undefined, sheet: (['tasks', 'menu', 'neighbors', 'picker'] as const).find((k) => k === hashOpt('sheet')) }} />
+        <LabHelper round={round} picking={picks.length < 2 && !done} done={done} nbOpen={nbMode !== 'off'} hasWork={!!labWork} trayCount={labTray.length} />
         {open && strip(62, <>
           <button style={chip(false)} onClick={() => { setSheet(buildLabSheet()); setDone(false); setOpen(false) }}>Mid-game</button>
           <button style={chip(false)} onClick={() => { setSheet(newSheet()); setDone(false); setOpen(false) }}>Fresh</button>

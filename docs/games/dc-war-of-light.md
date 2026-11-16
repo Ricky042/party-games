@@ -272,6 +272,10 @@ The bottom of the Line-Up (Second Chance 22.1%, Yellow Ring 22.7%, Memory 23.4%)
 rate also rises with how late a card is bought (Blackest Night turn 15.7), so part of it is the winner's deck being
 richer, not the card.
 
+## The Helper (#382)
+
+War of Light shares the DC Helper (`docs/helper.md`); content is `src/helper/content/wol.ts`, version 2, with news for Cycle the Line-Up and the knock-out tax now +1. The Black Lanterns and Undying tips were dropped: no state yet to trigger them. A player-noticeable War of Light change bumps the version.
+
 ## Open
 
 - Design's round (`docs/briefs/wl-design.md`, answering design's first questions); it now owes the #310 screens too:

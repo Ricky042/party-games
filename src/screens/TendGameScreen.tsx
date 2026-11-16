@@ -1,7 +1,13 @@
 // Tend's play screen: the neighbor phase, the task choice, then the round on the Valley Road stage (components/tend/Play.tsx,
 // decision 377). Every mark goes through the engine and is saved as this player's own sheet; Finish round flips
 // the guide card, and the host turns the round once everyone has finished. (docs/games/tend.md)
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
+import { HelperLayer, HelperMenuRows } from '../helper/HelperLayer'
+import { useHelper } from '../helper/useHelper'
+import { TEND_HELP } from '../helper/content/tend'
+import { TEND_HELPER_SKIN } from '../components/tend/valley/HelperSkin'
+import { VR, VR_FONT } from '../components/tend/valley/palette'
+import { tendHelperCtx } from '../utils/helper/tendHelperCtx'
 import type { useGame } from '../hooks/useGame'
 import { ConfirmRoomExit } from '../components/shared'
 import { TendPlay } from '../components/tend/Play'
@@ -14,11 +20,34 @@ import { FINAL_NEIGHBOR_ROUND, finalScores, seasonOf } from '../utils/tend/tendR
 
 type GameHook = ReturnType<typeof useGame>
 
+/** The stop the player stands at and whether Energy is open: read off the stage (they are its own state). */
+function useStageFacts(): { stop: string | null; canEnergy: boolean } {
+  const [f, setF] = useState<{ stop: string | null; canEnergy: boolean }>({ stop: null, canEnergy: false })
+  useEffect(() => {
+    const read = () => {
+      const stop = document.querySelector<HTMLElement>('[data-stop][aria-current="location"]')?.dataset.stop ?? null
+      const canEnergy = !!document.querySelector('[data-tend="energy"]:not(:disabled)')
+      setF(was => (was.stop === stop && was.canEnergy === canEnergy ? was : { stop, canEnergy }))
+    }
+    read()
+    const t = window.setInterval(read, 400)
+    return () => clearInterval(t)
+  }, [])
+  return f
+}
+
 export function TendGameScreen({ game }: { game: GameHook }) {
   const st = game.tendGameState
   const me = game.tendMyPlayer
   const [confirming, setConfirming] = useState<'leave' | 'close' | null>(null)
   const sheet = useMemo(() => normalizeSheet(me?.sheet), [me?.sheet])
+  const facts = useStageFacts()
+  const helperCtx = st && st.table && me ? tendHelperCtx({
+    ended: st.phase === 'ended', nbOpen: !(me.doneRound >= st.table.round) && me.nbRound < st.table.round && (st.table.round < FINAL_NEIGHBOR_ROUND || pendingGifts(st, me.id).length > 0),
+    picking: st.table.round < FINAL_NEIGHBOR_ROUND && (me.picks ?? []).length < 2 && !(me.doneRound >= st.table.round),
+    done: me.doneRound >= st.table.round, round: st.table.round, stop: facts.stop, workLeft: me.work?.left ?? null, trayCount: me.tray?.length ?? 0, canEnergy: facts.canEnergy,
+  }) : { phase: 'none', myTurn: false, flags: {} }
+  const helper = useHelper(TEND_HELP, helperCtx, { roomKey: st ? `${st.roomCode}:${st.createdAt}` : '', enabled: !!st && !game.isSoloMode })
   if (!st || !st.table || !me) return null
   const amHost = game.tendAmHost
   const round = st.table.round
@@ -50,6 +79,9 @@ export function TendGameScreen({ game }: { game: GameHook }) {
         onFinish={() => { void game.tendMove((s) => (final ? finishNeighbor(s, myId) : finishRound(s, myId))) }}
         onNext={() => { void game.tendMove((s) => advanceRound(s)) }}
         table={table}
+        extra={<HelperMenuRows helper={helper} button={(label, onClick) => (
+          <button key={label} type="button" onClick={onClick} style={{ appearance: 'none', height: 44, borderRadius: 12, border: `1.5px solid ${VR.ink}`, background: VR.cream, color: VR.ink, fontFamily: VR_FONT.display, fontWeight: 800, fontSize: 15, cursor: 'pointer' }}>{label}</button>
+        )} />}
         onExit={() => setConfirming(amHost ? 'close' : 'leave')} exitLabel={amHost ? 'Close' : 'Leave'}
         nb={nbOpen ? {
           round, final, hand: me.hand, offer: me.offer, pending: pending.map((g) => ({ side: g.side, card: g.card })), deckEmpty,
@@ -70,6 +102,7 @@ export function TendGameScreen({ game }: { game: GameHook }) {
           },
         }}
       />
+      <HelperLayer helper={helper} skin={TEND_HELPER_SKIN} />
       {confirming && (
         <ConfirmRoomExit kind={confirming} onCancel={() => setConfirming(null)}
           onConfirm={async () => { const k = confirming; setConfirming(null); await (k === 'close' ? game.closeRoom() : game.leaveGame()) }} />

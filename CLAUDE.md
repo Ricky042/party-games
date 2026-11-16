@@ -92,6 +92,7 @@ task unrelated to the session so far and the context is large, say once that `/c
 | A new game | `docs/adding-a-game.md` |
 | Designing a screen | `docs/design-system.md`; `docs/design-brief.md` and `docs/design-context.md` are background only (no handoffs now) |
 | Tutorials (Learn to play: a guided game on the real screens) | `docs/tutorials.md` |
+| Helper (first-game tips, what's new) | `docs/helper.md` |
 | Where things stand and what's next | `HANDOFF.md` |
 | Why something is the way it is | `docs/decisions.md` — **search it by number, never read it whole** |
 

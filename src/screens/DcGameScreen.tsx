@@ -1,3 +1,10 @@
+import { HelperLayer } from '../helper/HelperLayer'
+import { useHelper } from '../helper/useHelper'
+import { DC_HELP } from '../helper/content/dc'
+import { WOL_HELP } from '../helper/content/wol'
+import { DC_HELPER_SKIN } from '../components/dc/HelperSkin'
+import { DcHelperContext } from '../components/dc/helperContext'
+import { dcHelperCtx } from '../utils/helper/dcHelperCtx'
 import { memo, Profiler, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import type { useGame } from '../hooks/useGame'
@@ -125,8 +132,20 @@ export function DcGameScreen({ game, lab, onSettled }: { game: GameHook; lab?: D
   const players = useMemo(() => Object.fromEntries((gs?.seatOrder ?? []).map(id => [id, { name: gs?.players[id]?.name ?? '', hero: gs?.players[id]?.hero || undefined }])), [gs?.seatOrder, gs?.players])
   const myHero = gs?.players[me]?.hero || undefined
   useEffect(() => { onSettled?.(!motion.busy) }, [motion.busy]) // eslint-disable-line react-hooks/exhaustive-deps
+  // The Helper (src/helper): first-game tips and what's new, never in a lab, the tutorial or solo test mode
+  const myP = gs?.players[me]
+  const helperCtx = dcHelperCtx({
+    playing: gs?.phase === 'playing' && !!gs.turn, myTurn: gs?.turn?.pid === me, canEnd: !!gs?.turn && !gs.turn.ending, power: gs?.turn?.power ?? 0,
+    defending: !!gs && promptOf(gs, me)?.prompt.kind === 'defend', hasWeakness: !!myP?.hand.some(c => baseId(c).startsWith('weakness')),
+    wol: !!gs?.wol, crypt: myP?.crypt?.length ?? 0,
+  })
+  const helper = useHelper(gs?.wol ? WOL_HELP : DC_HELP, helperCtx, {
+    roomKey: gs ? `${gs.roomCode}:${gs.createdAt}` : '', enabled: typeof window !== 'undefined' && !!gs && !onSettled && !game.isSoloMode && (!lab || /[?&]helper/.test(window.location?.hash ?? '')),
+    settled: !motion.busy && !covered && !shownUp && !flipUp && !logOpen,
+  })
   return (
     <DcNight.Provider value={gs?.set === 'jld'}>
+    <DcHelperContext.Provider value={helper}>
     <TalkSettingsContext.Provider value={talk.enabled ? talk.settings : null}>
     <StripTalkContext.Provider value={talk.enabled ? talk.strip : null}>
       <MotionRoot {...motion.root} reduced={lab?.reduced}>
@@ -150,6 +169,8 @@ export function DcGameScreen({ game, lab, onSettled }: { game: GameHook; lab?: D
       {watch ? <MotionMonitor /> : null}
     </StripTalkContext.Provider>
     </TalkSettingsContext.Provider>
+    <HelperLayer helper={helper} skin={DC_HELPER_SKIN} learnLink="#/tutorials/dc" />
+    </DcHelperContext.Provider>
     </DcNight.Provider>
   )
 }

@@ -296,6 +296,10 @@ what both policies flag beyond the thresholds is listed. Nothing was changed.
 - Read with care: these bots buy the dearest card they can afford and the Super-Villain on sight, so a hero whose
   strength is a plan (Aquaman, Batman) is probably under-rated by this play.
 
+## The Helper (#382)
+
+First-game tips and a What's new card for returning players: content `src/helper/content/dc.ts`, context `src/utils/helper/dcHelperCtx.ts`, skin `src/components/dc/HelperSkin.ts`, menu rows (Tips on/off, Show tips again) through `src/components/dc/helperContext.ts` into `MenuView`. See `docs/helper.md`. A player-noticeable DC change bumps the content version and adds a news item. Gap: no tip for the log yet.
+
 ## Open
 
 - **Not built:** the Reactions speech balloons (§11 Q8, a new feature to approve or drop); the debug menu that

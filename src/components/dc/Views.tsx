@@ -2,7 +2,7 @@
 // S2 hand and rack, S3 watching, S4 attack, S5 choice, S6 card / piles / player, S7 Super-Villain revealed, 1c heroes
 // dealt. Motion classes (motion-dc.css) are applied here on mount; the screen remounts a view (by key) to replay one.
 import type React from 'react'
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useContext, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useWatch } from '../../design/roomCodeContext'
 import { watchLabel } from '../WatchChip'
 import { IN, OUT, play } from './bnMotion'
@@ -29,6 +29,7 @@ import { BottomBar, PrimaryButton, SecondaryButton, TakeItButton, WaitingButton 
 import { HeroDisc, PowerBurst, TypeMark, VpMark } from './marks'
 import { heroArt } from './art'
 import { color, font, night, onGround, radius, shadow, typeLabel, typeTint } from './tokens'
+import { DcHelperContext } from './helperContext'
 import { Caption, DcFrame, Label, Pill, RaysLayer, Shout, mo } from './Frame'
 import { viewH, viewW } from '../../design/simulate'
 import { RollingNumber } from './motion/RollingNumber'
@@ -767,6 +768,7 @@ export function MenuView(p: { roomCode: string; onCards: () => void; onHero: () 
   /** table talk's two switches (final_A/dc-chat §6) */
   talk?: { emotes: boolean; bubbles: boolean; onEmotes: () => void; onBubbles: () => void } }) {
   const watch = useWatch()
+  const helper = useContext(DcHelperContext)
   const item = (label: string, note: string, onPress: () => void, danger = false) => (
     <button onClick={onPress} style={{ minHeight: 60, display: 'flex', flexDirection: 'column', alignItems: 'flex-start', justifyContent: 'center', gap: 2, padding: '8px 14px',
       background: danger ? color.ink : color.card, color: danger ? color.card : color.ink, border: '2.5px solid ' + color.ink, borderRadius: radius.tile, boxShadow: shadow.major, cursor: 'pointer', textAlign: 'left' }}>
@@ -795,6 +797,8 @@ export function MenuView(p: { roomCode: string; onCards: () => void; onHero: () 
         <div style={{ flex: '1 1 0', minHeight: 0, display: 'flex', flexDirection: 'column', gap: 10, paddingTop: 6 }}>
           {item('YOUR CARDS', 'What you played, your discard pile and your deck.', p.onCards)}
           {item('YOUR HERO', 'Read your hero\'s ability.', p.onHero)}
+          {helper && item(helper.on ? 'TIPS: ON' : 'TIPS: OFF', 'Pointers as you play. Tap to turn them ' + (helper.on ? 'off.' : 'on.'), () => helper.setOn(!helper.on))}
+          {helper && item('SHOW TIPS AGAIN', 'Start the first-game tips over.', () => { helper.replay(); p.onBack() })}
           {watch?.show && item('WATCHING', watchLabel(watch) + '. People watching see only what is played in the open.', () => { p.onBack(); watch.open() })}
           {item('LEAVE THE GAME', 'Your seat is kept: come back with the room code, or Rejoin on Home.', p.onLeave, true)}
         </div>
