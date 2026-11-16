@@ -102,6 +102,12 @@ the host for a player who is away.
 circles (USA 4 and 3, Great Britain 4 and 3) and the 2 laps are likely but unconfirmed**: check them against the boards
 and set `confirmed`. France and Italy are not entered.
 
+## Design (chosen 2026-11-17)
+
+The look is design V, "Autumn Touge": `src/screens/heatDesigns/DesignV.tsx` and `DesignVFull.tsx` (lab at `/#/heat-designs?d=W`, every screen
+on both tracks, `&track=usa|gb`). Board, spec and motion page: `docs/design/heat-autumn-touge/` (`index.html`, `SPEC.md`,
+`motion.html`). The real screens are still the placeholders; building them from this is next.
+
 ## Open
 
 - The real screens (lobby, track, hand, the turn), an emblem, a card back and an All games banner; then unhide it.

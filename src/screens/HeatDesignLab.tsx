@@ -26,6 +26,7 @@ const DESIGNS: { id: string; name: string; note: string; load: () => Promise<{ d
   { id: 'T', name: 'Layout: Chase Cam', note: 'round 3, LAYOUT test in the Golden Coast look: a perspective chase-cam road with the next corner looming', load: () => import('./heatDesigns/DesignT') },
   { id: 'U', name: 'Autumn: O layout, two tracks', note: 'round 4: O leaned all the way in, a different scene per track (switch USA / Great Britain above)', load: () => import('./heatDesigns/DesignU') },
   { id: 'V', name: 'Autumn: Map + Sheet, two tracks', note: 'round 4: the same autumn worlds on the Map + Sheet layout', load: () => import('./heatDesigns/DesignV') },
+  { id: 'W', name: 'Autumn Touge: the full set', note: 'round 5: V plus every other screen (join, lights, menu, lap, spin out, locked in, finished, podium); the design page and spec live in docs/design/heat-autumn-touge', load: () => import('./heatDesigns/DesignVFull') },
 ]
 const SIZES = [[430, 932], [390, 844], [375, 667]] as const
 const SCREENS = ['Lobby', 'Plan', 'Resolve'] as const
@@ -73,12 +74,13 @@ export default function HeatDesignLab() {
 function OneDesign() {
   const q = new URLSearchParams(window.location.hash.split('?')[1] ?? '')
   const [d, setD] = useState(Math.max(0, DESIGNS.findIndex((x) => x.id === q.get('d'))))
-  const [s, setS] = useState<(typeof SCREENS)[number]>((SCREENS.find((x) => x.toLowerCase() === q.get('s')) ?? 'Lobby'))
+  const [s, setS] = useState<string>(SCREENS.find((x) => x.toLowerCase() === q.get('s')) ?? q.get('s') ?? 'Lobby')
   const [z, setZ] = useState(Math.max(0, Number(q.get('z') ?? 0)))
   const [track, setTrack] = useState<'usa' | 'gb'>(q.get('track') === 'gb' ? 'gb' : 'usa')
   const [design, setDesign] = useState<HeatDesign | null>(null)
   useEffect(() => { let on = true; setDesign(null); DESIGNS[d].load().then((m) => { if (on) setDesign(m.default) }); return () => { on = false } }, [d])
-  const state = useMemo(() => { const b = s === 'Lobby' ? lobbySample() : s === 'Plan' ? planSample() : resolveSample(); return { ...b, settings: { ...b.settings, track } } }, [s, track])
+  const extra = design?.extras?.[s]
+  const state = useMemo(() => { const b = extra ? extra.state() : s === 'Lobby' ? lobbySample() : s === 'Plan' ? planSample() : resolveSample(); return { ...b, settings: { ...b.settings, track } } }, [s, track, extra])
   const [w, h] = SIZES[Math.min(z, 2)]
   const chip = (on: boolean) => ({ padding: '6px 10px', borderRadius: 8, border: '1px solid #666', background: on ? '#fff' : 'transparent', color: on ? '#000' : '#ddd', fontSize: 12 })
   return (
@@ -87,13 +89,13 @@ function OneDesign() {
         {DESIGNS.map((x, i) => <button key={x.id} style={chip(i === d)} onClick={() => setD(i)}>{x.id} · {x.name}</button>)}
       </div>
       <div style={{ display: 'flex', gap: 6, marginBottom: 6 }}>
-        {SCREENS.map((x) => <button key={x} style={chip(x === s)} onClick={() => setS(x)}>{x}</button>)}
+        {[...SCREENS, ...Object.keys(design?.extras ?? {})].map((x) => <button key={x} style={chip(x === s)} onClick={() => setS(x)}>{design?.extras?.[x]?.label ?? x}</button>)}
         {SIZES.map(([a, b], i) => <button key={a} style={chip(i === z)} onClick={() => setZ(i)}>{a}×{b}</button>)}
         {(['usa', 'gb'] as const).map((t) => <button key={t} style={chip(t === track)} onClick={() => setTrack(t)}>{t === 'usa' ? 'USA' : 'Great Britain'}</button>)}
       </div>
       <div style={{ fontSize: 12, opacity: 0.7, marginBottom: 8 }}>{DESIGNS[d].note}</div>
       <div id="heat-frame" style={{ width: w, height: h, maxWidth: '100%', position: 'relative', overflow: 'hidden', borderRadius: 18, boxShadow: '0 0 0 2px #333' }}>
-        {design && (() => { const C = design[s]; return <C state={state} me={ME} /> })()}
+        {design && (() => { const C = extra ? extra.C : design[s as (typeof SCREENS)[number]]; return C ? <C state={state} me={ME} /> : null })()}
       </div>
     </div>
   )

@@ -167,7 +167,7 @@ export function PopTray({ hand, cw, pop, vis, inner, pad, selected, setPick, dim
   )
 }
 
-const RULES = [
+export const RULES = [
   ['Gear', 'Your gear is how many cards you play: 1st gear 1 card up to 4th gear 4. Shift one gear free; two cost 1 Heat.'],
   ['Corners', 'Cross a corner faster than its limit and you pay 1 Heat for each point over. Too little Heat in your engine and you spin out.'],
   ['Heat', 'Hot gears (3rd, 4th) fill your hand with Heat cards. Low gears cool the engine down.'],

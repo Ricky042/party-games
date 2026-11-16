@@ -68,3 +68,57 @@ export function resolveSample(): HeatState {
   }
   return s
 }
+
+/** Drives the whole room with the bot policy (your seat too) and hands back the first state `stop` likes, or the last one reached. */
+function drive(seed: number, stop: (s: HeatState) => boolean): HeatState {
+  const rand = seeded(seed)
+  let s = must(startRace(lobbySample(), rand))
+  for (let guard = 0; guard < 6000; guard++) {
+    if (stop(s) || s.phase === 'ended') return s
+    let mv = botStep(s, rand)
+    if (!mv) {
+      const me = s.players[ME]
+      mv = s.phase === 'plan' && me && !me.plan && me.rank === 0 ? botMoveFor(s, ME, 'medium', rand) : null
+      if (!mv && s.turn?.pid === ME) mv = botMoveFor(s, ME, 'medium', rand)
+      if (!mv) break
+    }
+    s = must(applyHeatMove(s, mv, rand))
+  }
+  return s
+}
+
+/** The race is over: the podium is filled and every heat card left is on show. */
+export function endedSample(): HeatState { return drive(5, () => false) }
+
+/** You have crossed the line and watch the rest race on (the plan phase, nothing for you to do). */
+export function watchingSample(): HeatState {
+  let best: HeatState | null = null
+  for (let seed = 5; seed < 40 && !best; seed++) {
+    const s = drive(seed, (x) => x.phase === 'plan' && x.players[ME].rank > 0 && x.podium.length < x.starters - 1)
+    if (s.phase === 'plan' && s.players[ME].rank > 0) best = s
+  }
+  return best ?? planSample()
+}
+
+/** A car has just spun out at a corner (turn.spun is set), seen on the cars-move screen. */
+export function spinSample(): HeatState {
+  let best: HeatState | null = null
+  for (let seed = 3; seed < 60 && !best; seed++) {
+    const s = drive(seed, (x) => x.phase === 'resolve' && !!x.turn && x.turn.spun >= 0)
+    if (s.turn && s.turn.spun >= 0) best = s
+  }
+  return best ?? resolveSample()
+}
+
+/** You have locked in and wait for the others (one of them is away). */
+export function waitingSample(): HeatState {
+  let s = planSample()
+  const m = botMoveFor(s, ME, 'medium', seeded(5))
+  if (m && m.t === 'plan') s = must(applyHeatMove(s, m, seeded(5)))
+  const last = s.seatOrder.filter((id) => id !== ME).pop()
+  if (last) { const { plan: _plan, ...away } = s.players[last]; void _plan; s = { ...s, players: { ...s.players, [last]: { ...away, connected: false } } } }
+  return s
+}
+
+/** The grid before the first round: every car at its slot, nothing planned. */
+export function startSample(): HeatState { return raceStart().s }

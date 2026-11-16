@@ -37,7 +37,22 @@ export interface CommitChanges {
 
 export const COMMIT_CHANGES: CommitChanges[] = [
   {
-    decision: 383, date: '2026-11-16',
+    decision: 385, date: '2026-11-17',
+    subject: 'Heat: the chosen look (Autumn Touge) drawn as a full set, with a design board, spec and motion page',
+    changes: [{
+      title: 'Every Heat screen, both tracks',
+      was: 'Only the lobby, plan and resolve screens existed in the chosen look.',
+      what: 'Join / create, start lights, menu and rules, lap banner, spin-out stamp, locked in, finished and watching, and the results podium, on USA and Great Britain. Board, spec and motion clips are in docs/design/heat-autumn-touge.',
+      tries: [],
+      links: [
+        { label: 'Podium', href: '#/heat-designs?d=W&s=podium&track=usa', look: 'Plinths rise, cars pop up, leaves fall. Switch to Great Britain above.' },
+        { label: 'Start lights', href: '#/heat-designs?d=W&s=lights&anim=1&track=gb', look: 'Five lamps light, go out together, GO!.' },
+        { label: 'Spin out', href: '#/heat-designs?d=W&s=spin&track=usa', look: 'The SPUN OUT stamp lands with a shake.' },
+      ],
+    }],
+  },
+  {
+    decision: 383, hash: '3b7646b', date: '2026-11-16',
     subject: 'The Helper: War of Light news since the rework, an "I’ve played" button, deeper Tend tips',
     changes: [{
       title: 'A veteran gets everything that changed',
