@@ -2,8 +2,9 @@
 // Pure: state in, next state (or null when the move isn't allowed) out; `rand` is injected so tests are seeded.
 // A round: everyone puts down a gear and cards (phase 'plan', each phone writes only its own plan), the host reveals
 // (beginResolve), then the cars move one at a time, leader first (phase 'resolve'): react, slipstream, corners, discard.
-import type { HeatBotLevel, HeatCard, HeatGear, HeatLogEntry, HeatLogKind, HeatPlan, HeatPlayer, HeatState, HeatTrackId, HeatTurn } from '../../types/heat'
+import type { HeatBotLevel, HeatModules, HeatCard, HeatGear, HeatLogEntry, HeatLogKind, HeatPlan, HeatPlayer, HeatState, HeatTrackId, HeatTurn } from '../../types/heat'
 import { HEAT_TRACKS } from '../../data/heat/tracks'
+import { trackOf } from './heatRace'
 import { isHeatCard } from './heatCards'
 import { drawToSeven, flipForSpeed, isPlayable, speedOf, startingDeck, shuffle } from './heatDeck'
 import type { Rng } from './heatDeck'
@@ -18,9 +19,10 @@ export const HEAT_LOG_MAX = 30
 export const HEAT_COOLDOWN: Record<HeatGear, number> = { 1: 3, 2: 1, 3: 0, 4: 0 }
 export const HEAT_BOT_NAMES = ['Ricci', 'Moss', 'Varga', 'Okafor', 'Lindqvist', 'Tanaka']
 const LEVELS: HeatBotLevel[] = ['easy', 'medium', 'hard']
+export const DEFAULT_MODULES: HeatModules = { garage: 'off', pool: 'regular', legends: false, pro: 0, weather: false, road: false, tournament: false, champ: 'off' }
 
 export function buildHeatPlayer(id: string, name: string, isHost: boolean, seatIndex: number): HeatPlayer {
-  return { id, name, isHost, connected: true, seatIndex, deck: [], hand: [], discard: [], engine: 0, gear: 1, dist: 0, lane: 0, played: [], rank: 0 }
+  return { id, name, isHost, connected: true, seatIndex, deck: [], hand: [], discard: [], engine: 0, gear: 1, dist: 0, lane: 0, upgrades: [], played: [], rank: 0 }
 }
 
 /** A bot's seat. The host's phone plays it (heatBot.ts). */
@@ -33,7 +35,7 @@ export function buildInitialHeatState(roomCode: string, hostId: string, hostName
     gameType: 'heat', roomCode, phase: 'lobby', hostId, createdAt: Date.now(),
     players: { [hostId]: buildHeatPlayer(hostId, hostName, true, 0) },
     seatOrder: [hostId],
-    settings: { track: 'usa' },
+    settings: { track: 'usa', modules: { ...DEFAULT_MODULES } },
     round: 0, starters: 0, order: [], turnIdx: 0, adrenaline: [], podium: [], log: [],
   }
 }
@@ -43,6 +45,19 @@ const arr = <T,>(v: unknown): T[] => (Array.isArray(v) ? v as T[] : v && typeof 
 const num = (v: unknown, d = 0) => (typeof v === 'number' && Number.isFinite(v) ? v : d)
 const cards = (v: unknown): HeatCard[] => arr<HeatCard>(v).filter(isHeatCard)
 const gearOf = (v: unknown): HeatGear => (v === 2 || v === 3 || v === 4 ? v : 1)
+
+/** The modules setting as stored: a room from before the modules, or a bad value, gets the defaults (everything off). */
+export function modulesOf(v: unknown): HeatModules {
+  const m = (v && typeof v === 'object' ? v : {}) as Record<string, unknown>
+  const D = DEFAULT_MODULES
+  const pick = <T extends string>(x: unknown, ok: readonly T[], d: T): T => (ok.includes(x as T) ? (x as T) : d)
+  const champ = pick(m.champ, ['off', 'custom', '1961', '1962', '1963'] as const, D.champ)
+  return {
+    garage: pick(m.garage, ['off', 'quick', 'draft'] as const, D.garage), pool: pick(m.pool, ['regular', 'advanced', 'all'] as const, D.pool),
+    legends: m.legends === true, pro: m.pro === 1 || m.pro === 2 ? m.pro : 0, weather: m.weather === true, road: m.road === true,
+    tournament: m.tournament === true, champ,
+  }
+}
 
 /** The room as Firebase returns it (empty lists and objects dropped) -> the state the screens read. */
 export function normalizeHeat(raw: unknown): HeatState {
@@ -54,7 +69,7 @@ export function normalizeHeat(raw: unknown): HeatState {
       id, name: typeof p.name === 'string' ? p.name : '', isHost: !!p.isHost, connected: p.connected !== false, seatIndex: num(p.seatIndex),
       ...(p.bot && LEVELS.includes(p.bot) ? { bot: p.bot } : {}),
       deck: cards(p.deck), hand: cards(p.hand), discard: cards(p.discard), engine: Math.max(0, num(p.engine)), gear: gearOf(p.gear),
-      dist: num(p.dist), lane: p.lane === 1 ? 1 : 0, played: cards(p.played),
+      dist: num(p.dist), lane: p.lane === 1 ? 1 : 0, upgrades: cards(p.upgrades), played: cards(p.played),
       ...(p.plan && typeof p.plan === 'object' ? { plan: { gear: gearOf(p.plan.gear), cards: cards(p.plan.cards) } } : {}),
       rank: num(p.rank),
     }
@@ -70,7 +85,7 @@ export function normalizeHeat(raw: unknown): HeatState {
   return {
     gameType: 'heat', roomCode: g.roomCode ?? '', phase, hostId: g.hostId ?? '', createdAt: num(g.createdAt),
     players, seatOrder: ids(g.seatOrder),
-    settings: { track: g.settings?.track === 'gb' ? 'gb' : 'usa' },
+    settings: { track: g.settings?.track === 'gb' ? 'gb' : 'usa', modules: modulesOf(g.settings?.modules) },
     round: num(g.round), starters: num(g.starters), order: ids(g.order), turnIdx: num(g.turnIdx),
     ...(turn ? { turn } : {}),
     adrenaline: ids(g.adrenaline), podium: ids(g.podium),
@@ -80,7 +95,7 @@ export function normalizeHeat(raw: unknown): HeatState {
 
 // ── Reading the state ────────────────────────────────────────────────────────────────────────────────────────────
 
-export const trackOf = (st: HeatState) => HEAT_TRACKS[st.settings.track]
+export { trackOf }
 /** The cars still on the track (a finisher stays until the end of its round). */
 export const racing = (st: HeatState): HeatPlayer[] => st.seatOrder.map((id) => st.players[id]).filter((p) => p && p.rank === 0)
 export const carsOf = (st: HeatState): CarPos[] => racing(st).map((p) => ({ id: p.id, dist: p.dist, lane: p.lane }))
@@ -126,7 +141,17 @@ export function planAllowed(p: Pick<HeatPlayer, 'gear' | 'engine' | 'hand'>, gea
 // ── Lobby ────────────────────────────────────────────────────────────────────────────────────────────────────────
 
 export function setTrack(st: HeatState, track: HeatTrackId): HeatState | null {
-  return st.phase === 'lobby' && HEAT_TRACKS[track] ? { ...clone(st), settings: { track } } : null
+  return st.phase === 'lobby' && HEAT_TRACKS[track] ? { ...clone(st), settings: { ...st.settings, track } } : null
+}
+
+/** Host, lobby: change some of the modules. Null when a value is not allowed. */
+export function setModules(st: HeatState, patch: Partial<HeatModules>): HeatState | null {
+  if (st.phase !== 'lobby') return null
+  const next = clone(st)
+  const merged = modulesOf({ ...next.settings.modules, ...patch })
+  for (const [k, v] of Object.entries(patch)) if ((merged as unknown as Record<string, unknown>)[k] !== v) return null
+  next.settings.modules = merged
+  return next
 }
 
 export function addBot(st: HeatState, level: HeatBotLevel = 'medium'): HeatState | null {
@@ -415,7 +440,7 @@ export function playAgain(st: HeatState): HeatState | null {
   }
   return {
     gameType: 'heat', roomCode: st.roomCode, phase: 'lobby', hostId: st.hostId, createdAt: st.createdAt, players, seatOrder: [...st.seatOrder],
-    settings: { ...st.settings }, round: 0, starters: 0, order: [], turnIdx: 0, adrenaline: [], podium: [], log: [],
+    settings: { ...st.settings, modules: { ...st.settings.modules } }, round: 0, starters: 0, order: [], turnIdx: 0, adrenaline: [], podium: [], log: [],
   }
 }
 
@@ -447,7 +472,7 @@ export function applyHeatMove(st: HeatState, m: HeatMove, rand: Rng = Math.rando
 // ── Writing ──────────────────────────────────────────────────────────────────────────────────────────────────────
 
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
-const PLAYER_FIELDS: Array<keyof HeatPlayer> = ['name', 'isHost', 'seatIndex', 'bot', 'deck', 'hand', 'discard', 'engine', 'gear', 'dist', 'lane', 'played', 'plan', 'rank']
+const PLAYER_FIELDS: Array<keyof HeatPlayer> = ['name', 'isHost', 'seatIndex', 'bot', 'deck', 'hand', 'discard', 'engine', 'gear', 'dist', 'lane', 'upgrades', 'played', 'plan', 'rank']
 
 /** What to send to Firebase for a move: only changed fields, `connected` left to presence, gone keys as null. */
 export function heatPatch(prev: HeatState, next: HeatState): Record<string, unknown> {

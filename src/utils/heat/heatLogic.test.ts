@@ -3,7 +3,7 @@ import type { HeatCard, HeatGear, HeatState } from '../../types/heat'
 import { HEAT_TRACKS } from '../../data/heat/tracks'
 import {
   addBot, adrenalineFor, applyHeatMove, beginResolve, boost, buildHeatPlayer, buildInitialHeatState, clearPlan, cooldown, discardAndDraw, endReact,
-  heatPatch, mustAct, normalizeHeat, planAllowed, playAgain, removeBot, setBotLevel, setTrack, slipstream, startRace, submitPlan, takeAdrenaline,
+  heatPatch, mustAct, normalizeHeat, planAllowed, playAgain, removeBot, setBotLevel, setModules, setTrack, slipstream, startRace, submitPlan, takeAdrenaline,
 } from './heatLogic'
 import { canSlipstream, checkCorners, cornerLines, freeLane, landing, raceOrder, spinLanding } from './heatMove'
 import { finishDist } from './heatTrack'
@@ -520,5 +520,36 @@ describe('heat: a plan written late', () => {
     for (let i = 0; i < 4 && cur.phase === 'resolve'; i++) cur = pass(cur)
     expect(cur.phase).toBe('plan')
     for (const id of cur.seatOrder) expect(cur.players[id].plan).toBeUndefined()
+  })
+})
+
+describe('heat: the modules setting', () => {
+  it('a room from before the modules reads as the base game, and bad values fall back', () => {
+    const old = JSON.parse(JSON.stringify(lobby(2))) as { settings: Record<string, unknown> }
+    old.settings = { track: 'gb' }
+    const st = normalizeHeat(old)
+    expect(st.settings).toEqual({ track: 'gb', modules: { garage: 'off', pool: 'regular', legends: false, pro: 0, weather: false, road: false, tournament: false, champ: 'off' } })
+    old.settings = { track: 'usa', modules: { garage: 'bogus', pool: 7, pro: 3, weather: 'yes', champ: 'x' } }
+    expect(normalizeHeat(old).settings.modules).toEqual(st.settings.modules)
+  })
+  it('the lobby changes modules (host moves only), keeps them for another race, and refuses bad values', () => {
+    let st = lobby(2)
+    st = setModules(st, { garage: 'quick', pool: 'all' })!
+    expect(st.settings.modules).toMatchObject({ garage: 'quick', pool: 'all' })
+    expect(setModules(st, { garage: 'nope' as never })).toBeNull()
+    expect(setModules(st, { pro: 5 as never })).toBeNull()
+    expect(setTrack(st, 'gb')!.settings.modules.garage).toBe('quick')
+    const raced = startRace(st, seeded())!
+    expect(raced.settings.modules.garage).toBe('quick')
+    expect(setModules(raced, { garage: 'off' })).toBeNull()
+    const again = playAgain({ ...raced, phase: 'ended' })!
+    expect(again.settings.modules.pool).toBe('all')
+    expect(again.settings.modules).not.toBe(raced.settings.modules)
+  })
+  it('modules and upgrades come back from Firebase with every list empty', () => {
+    const st = setModules(lobby(2), { garage: 'quick', weather: true, champ: 'custom' })!
+    const back = normalizeHeat(JSON.parse(JSON.stringify(st)))
+    expect(back).toEqual(st)
+    expect(back.players.p1.upgrades).toEqual([])
   })
 })

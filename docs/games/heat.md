@@ -170,3 +170,8 @@ The plan and its rulings are in [`heat-modules-plan.md`](heat-modules-plan.md); 
   `g66` (1-17 Regular, 18-48 Advanced, 49-66 expansions with 0 copies). `cardDef`, `isHeatCard`, `speedChoices`, `speedOf`,
   `plusOf`, `upgradeCopies(pool)`. `normalizeHeat` keeps any id `isHeatCard` accepts (a card missing from the table vanishes on
   read). The data test reads the markdown list and compares every row symbol by symbol.
+- **Modules setting** (`settings.modules`: `garage` off/quick/draft, `pool` regular/advanced/all, `legends`, `pro`, `weather`,
+  `road`, `tournament`, `champ`): `modulesOf` reads it (an old room or a bad value is all off), `setModules` is a lobby-only
+  move, `playAgain` keeps it. `HeatPlayer.upgrades` lists the cards a car owns. `src/utils/heat/heatRace.ts` holds `trackOf`
+  (the effective track; the printed track until weather and road arrive) and `HEAT_MODULES_READY`, which the Modes sheet
+  reads so only finished modules are listed.

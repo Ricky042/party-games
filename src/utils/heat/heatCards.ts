@@ -1,13 +1,13 @@
 // Heat: the card registry. Basic cards are strings ('s1'-'s4', 'u0', 'u5', 'H', 'X'); an upgrade is `g${no}` and its
 // printed symbols are in src/data/heat/upgrades.ts. Everything that asks "what does this card do" goes through here.
-import type { HeatCard } from '../../types/heat'
+import type { HeatCard, HeatPool } from '../../types/heat'
 import type { HeatCardDef } from '../../types/heatData'
 import { HEAT_UPGRADES } from '../../data/heat/upgrades'
 
 const BASE: string[] = ['s1', 's2', 's3', 's4', 'u0', 'u5', 'H', 'X']
 const DEFS = new Map<string, HeatCardDef>(HEAT_UPGRADES.map((d) => [d.id, d]))
 
-export type HeatPool = 'regular' | 'advanced' | 'all'
+export type { HeatPool }
 
 /** The upgrade's printed symbols, or null for a basic card (and for an id that isn't a card). */
 export const cardDef = (c: string): HeatCardDef | null => DEFS.get(c) ?? null

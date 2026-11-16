@@ -2,6 +2,7 @@
 // H a Heat card, X a Stress card. docs/games/heat-rules.md
 // Upgrade cards are `g${no}` (1 to 66, docs/data/heat-upgrades.md); the table is src/data/heat/upgrades.ts.
 export type HeatCard = 's1' | 's2' | 's3' | 's4' | 'u0' | 'u5' | 'H' | 'X' | `g${number}`
+export type HeatPool = 'regular' | 'advanced' | 'all'
 export interface HeatDeckState { deck: HeatCard[]; hand: HeatCard[]; discard: HeatCard[] }
 
 // The room (docs/games/heat.md). Lives at games/{room}; Firebase drops empty lists and absent keys, so normalizeHeat
@@ -9,6 +10,22 @@ export interface HeatDeckState { deck: HeatCard[]; hand: HeatCard[]; discard: He
 export type HeatTrackId = 'usa' | 'gb'
 export type HeatBotLevel = 'easy' | 'medium' | 'hard'
 export type HeatGear = 1 | 2 | 3 | 4
+
+/** The Advanced rules modules a room can switch on in the lobby (docs/games/heat.md, heat-modules-plan.md). All off is the base game. */
+export type HeatChamp = 'off' | 'custom' | '1961' | '1962' | '1963'
+export interface HeatModules {
+  /** Garage: 'quick' deals 3 random upgrades each, 'draft' drafts them after the grid; the upgrades replace the 0, the 5 and the extra Heat */
+  garage: 'off' | 'quick' | 'draft'
+  /** which upgrades the Garage uses */
+  pool: HeatPool
+  legends: boolean
+  /** Legends' Top Speed bonus */
+  pro: 0 | 1 | 2
+  weather: boolean
+  road: boolean
+  tournament: boolean
+  champ: HeatChamp
+}
 
 /** The gear and cards a driver has put down for this round (steps 1 and 2), until everyone has and they are revealed. */
 export interface HeatPlan { gear: HeatGear; cards: HeatCard[] }
@@ -31,6 +48,8 @@ export interface HeatPlayer {
   dist: number
   /** the spot in the space: 0 is on the race line (ahead), 1 beside it */
   lane: number
+  /** the upgrade cards this car owns (Garage and Championship); they are shuffled into its deck at the start of a race */
+  upgrades: HeatCard[]
   /** the play area this round: the cards played, then any speed cards flipped for Stress or Boost */
   played: HeatCard[]
   plan?: HeatPlan
@@ -72,7 +91,7 @@ export interface HeatState {
   createdAt: number
   players: Record<string, HeatPlayer>
   seatOrder: string[]
-  settings: { track: HeatTrackId }
+  settings: { track: HeatTrackId; modules: HeatModules }
   round: number
   /** cars that started the race (adrenaline counts these, not the cars still racing) */
   starters: number
