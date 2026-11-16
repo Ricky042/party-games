@@ -293,6 +293,28 @@ export const GAMES: GameFlavor[] = [
       display: 'bodoni',
     } },
 
+  // Heat: Pedal to the Metal (docs/games/heat.md): hue 28 ("brake red"), 12° from DC (40) and 18° from Skull (10).
+  // Hidden while it is being built (engine and bots are in, the screens are placeholders): no Home box, not on All
+  // games. The emblem and card back are stand-ins until its own are drawn.
+  { id: 'heat', name: 'Heat: Pedal to the Metal', shortName: 'Heat', players: '1–6', shelf: 'more', moreOnly: true, hidden: true,
+    blurb: 'Race your own deck of cards: push the engine through the corners without spinning out.',
+    hue: 28, emblem: 'duel', cardBack: 'chevron',
+    lamp: {
+      accent: '#FF9F92',       // oklch(.80 .12 28)
+      table: '#422521',        // oklch(.30 .045 28)
+      raised: '#52302C',       // oklch(.35 .05 28)
+      pool: '#502F2B',         // oklch(.345 .05 28)
+      night: '#200E0C',        // oklch(.19 .03 28)
+      nightRaised: '#2E1916',  // oklch(.24 .035 28)
+      nightPool: '#331714',    // oklch(.245 .045 28)
+      hud: '#321A17',          // oklch(.25 .04 28)
+      deep: '#7A342D',         // oklch(.42 .10 28)
+      foil: '#FFCDC4',         // oklch(.90 .07 28)
+      wood: '#7A342D',         // = deep
+      ...YOU_HIGHLIGHTER,
+      display: 'bodoni',
+    } },
+
 ]
 
 export function getGame(id: string): GameFlavor | undefined {

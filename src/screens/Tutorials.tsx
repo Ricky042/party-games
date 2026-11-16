@@ -32,7 +32,7 @@ function status(game: string, steps: number): { label: string; started: boolean 
 export default function Tutorials() {
   const [, redraw] = useState(0)
   // the built ones first
-  const games = GAMES.filter(g => !g.comingSoon).sort((a, b) => Number(!BUILT[a.id]) - Number(!BUILT[b.id]))
+  const games = GAMES.filter(g => !g.comingSoon && !g.hidden).sort((a, b) => Number(!BUILT[a.id]) - Number(!BUILT[b.id]))
   return (
     <LabPage title="Tutorials">
       <p style={{ ...small, margin: '0 0 12px' }}>Learn a game on its real screens, against a pretend opponent.</p>

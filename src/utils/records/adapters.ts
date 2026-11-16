@@ -238,6 +238,24 @@ export const RESULT_ADAPTERS: Adapters = {
     variant: st => (st.settings.advanced ? 'advanced' : 'basic'),
     len: st => st.table?.round ?? 0,
   },
+
+  // Heat: the winner is first on the podium; score is seats beaten (so a higher score ranks higher, as the stamp reads it).
+  heat: {
+    isOver: st => st.phase === 'ended',
+    seats: st => {
+      const ids = seatIds(st)
+      const out: Record<string, SeatResult> = {}
+      for (const id of ids) {
+        const p = st.players[id]
+        const place = p.rank > 0 ? p.rank : ids.length
+        out[id] = { name: p.name, won: place === 1, score: ids.length - place, bot: p.bot ? true : undefined, uid: uidOf(p) }
+      }
+      return out
+    },
+    ranked: () => true,
+    variant: st => st.settings.track,
+    len: st => st.round,
+  },
 }
 
 /** A record's id: the room and the time it ended, `ABCDEF-mhx2k9q0`. Matches the rules' regex. */

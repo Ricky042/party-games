@@ -1,0 +1,88 @@
+// Heat: card kinds. s1-s4 basic speed cards (speedometer icon), u0/u5 starting upgrades (speed 0/5, no icon),
+// H a Heat card, X a Stress card. docs/games/heat-rules.md
+export type HeatCard = 's1' | 's2' | 's3' | 's4' | 'u0' | 'u5' | 'H' | 'X'
+export interface HeatDeckState { deck: HeatCard[]; hand: HeatCard[]; discard: HeatCard[] }
+
+// The room (docs/games/heat.md). Lives at games/{room}; Firebase drops empty lists and absent keys, so normalizeHeat
+// (utils/heat/heatLogic.ts) rebuilds every list and the optional keys (`bot`, `plan`, `turn`) are left out, never undefined.
+export type HeatTrackId = 'usa' | 'gb'
+export type HeatBotLevel = 'easy' | 'medium' | 'hard'
+export type HeatGear = 1 | 2 | 3 | 4
+
+/** The gear and cards a driver has put down for this round (steps 1 and 2), until everyone has and they are revealed. */
+export interface HeatPlan { gear: HeatGear; cards: HeatCard[] }
+
+export interface HeatPlayer {
+  id: string
+  name: string
+  isHost: boolean
+  connected: boolean
+  seatIndex: number
+  /** a bot seat: its level. The host's phone makes its moves (utils/heat/heatBot.ts). */
+  bot?: HeatBotLevel
+  deck: HeatCard[]
+  hand: HeatCard[]
+  discard: HeatCard[]
+  /** Heat cards in the engine */
+  engine: number
+  gear: HeatGear
+  /** spaces from the start line (heatTrack.ts): the grid is <= 0, the race is over at finishDist */
+  dist: number
+  /** the spot in the space: 0 is on the race line (ahead), 1 beside it */
+  lane: number
+  /** the play area this round: the cards played, then any speed cards flipped for Stress or Boost */
+  played: HeatCard[]
+  plan?: HeatPlan
+  /** finishing place, 0 while still racing */
+  rank: number
+}
+
+/** The turn of the car now moving (steps 3 to 9). */
+export interface HeatTurn {
+  pid: string
+  /** where the car stood before it moved: corners are checked from here */
+  from: number
+  /** Speed so far: cards, flips and adrenaline (slipstream adds none) */
+  speed: number
+  step: 'react' | 'slipstream' | 'discard'
+  /** this car is last (or one of the last two with 5+ starters): +1 cooldown, and it may add 1 speed */
+  adrenaline: boolean
+  /** the adrenaline +1 speed has been taken */
+  adrUsed: boolean
+  /** cooldown still to use this turn */
+  coolLeft: number
+  boosted: boolean
+  slipped: boolean
+  /** Heat paid at corners this turn */
+  paid: number
+  /** the corner (index in the track's list) that spun the car out, or -1 */
+  spun: number
+}
+
+export type HeatLogKind = 'shift' | 'move' | 'stuck' | 'adr' | 'cool' | 'boost' | 'slip' | 'corner' | 'spin' | 'finish'
+/** One line of what happened. `v` is the amount (speed, spaces, Heat, place), `c` the corner's index, `to` where the car ended. */
+export interface HeatLogEntry { n: number; r: number; pid: string; k: HeatLogKind; v: number; c: number; to: number }
+
+export interface HeatState {
+  gameType: 'heat'
+  roomCode: string
+  phase: 'lobby' | 'plan' | 'resolve' | 'ended'
+  hostId: string
+  createdAt: number
+  players: Record<string, HeatPlayer>
+  seatOrder: string[]
+  settings: { track: HeatTrackId }
+  round: number
+  /** cars that started the race (adrenaline counts these, not the cars still racing) */
+  starters: number
+  /** this round's order of play: the cars still racing, leader first */
+  order: string[]
+  turnIdx: number
+  turn?: HeatTurn
+  /** the cars with adrenaline this round */
+  adrenaline: string[]
+  /** finishers, winner first */
+  podium: string[]
+  /** the last 30 things that happened, oldest first */
+  log: HeatLogEntry[]
+}

@@ -17,6 +17,8 @@ import type { WingspanState } from '../types/wingspan'
 import { wingspanPatch } from '../utils/wingspan/wingspanLogic'
 import type { TendState } from '../types/tend'
 import { tendPatch } from '../utils/tend/tendLogic'
+import type { HeatState } from '../types/heat'
+import { heatPatch } from '../utils/heat/heatLogic'
 import { useDcTalk } from './useDcTalk'
 import { publishOpenRoom, releaseOpenRoom, unpublishOpenRoom } from './openRoomsStore'
 import { listingMax, openRoomEntry } from '../utils/openRooms'
@@ -57,7 +59,7 @@ export function useGame() {
   const {
     botc: gameState, fakeArtist: faGameState, skull: skullGameState, whatOnEarth: woeGameState,
     spyfall: spyfallGameState, twoRooms: trbGameState, harmonies: harmoniesGameState, duel: duelGameState, dc: dcGameState, lotr: lotrGameState,
-    wingspan: wingspanGameState, tend: tendGameState,
+    wingspan: wingspanGameState, tend: tendGameState, heat: heatGameState,
   } = states
   // The room as stored, for what every game shares (seats, host, who's connected): see utils/roomSeats.ts
   const [room, setRoom]               = useState<Room | null>(null)
@@ -313,6 +315,7 @@ export function useGame() {
   const createLotrGame      = useCallback((hostName: string) => createRoom('lotr', hostName), [createRoom])
   const createWingspanGame  = useCallback((hostName: string) => createRoom('wingspan', hostName), [createRoom])
   const createTendGame       = useCallback((hostName: string) => createRoom('tend', hostName), [createRoom])
+  const createHeatGame       = useCallback((hostName: string) => createRoom('heat', hostName), [createRoom])
 
   const createSoloGame          = useCallback((playerCount: number) => createSoloRoom('botc', playerCount), [createSoloRoom])
   const createWOESoloGame       = useCallback((playerCount: number) => createSoloRoom('whatOnEarth', playerCount), [createSoloRoom])
@@ -324,6 +327,7 @@ export function useGame() {
   const createLotrSoloGame      = useCallback(() => createSoloRoom('lotr', 2), [createSoloRoom])
   const createWingspanSoloGame  = useCallback((playerCount: number) => createSoloRoom('wingspan', playerCount), [createSoloRoom])
   const createTendSoloGame      = useCallback((playerCount: number) => createSoloRoom('tend', playerCount), [createSoloRoom])
+  const createHeatSoloGame      = useCallback((playerCount: number) => createSoloRoom('heat', playerCount), [createSoloRoom])
 
   // ── Switch active solo player ─────────────────────────────────────────────────
   const switchSoloPlayer = useCallback((id: string) => {
@@ -561,6 +565,19 @@ export function useGame() {
     return true
   }, [updateRoomPaths])
 
+  // ── Heat: the same (a phone writes its own plan; the car whose turn it is, or the host for a bot, writes the turn) ──
+  const heatRef = useRef(heatGameState)
+  heatRef.current = heatGameState
+  const heatMove = useCallback(async (move: (st: HeatState) => HeatState | null): Promise<boolean> => {
+    const st = heatRef.current
+    if (!st) return false
+    const next = move(st)
+    if (!next) return false
+    heatRef.current = next
+    await updateRoomPaths(heatPatch(st, next))
+    return true
+  }, [updateRoomPaths])
+
   // ── Close room (host only) ────────────────────────────────────────────────────
   const closeRoom = useCallback(async () => {
     if (!roomCode) return
@@ -704,6 +721,8 @@ export function useGame() {
   const wingspanAmHost   = wingspanMyPlayer?.isHost ?? false
   const tendMyPlayer = tendGameState?.players?.[myPlayerId] ?? null
   const tendAmHost   = tendMyPlayer?.isHost ?? false
+  const heatMyPlayer = heatGameState?.players?.[myPlayerId] ?? null
+  const heatAmHost   = heatMyPlayer?.isHost ?? false
 
   return {
     gameState, myPlayerId, myPlayer, amHost, roomCode,
@@ -726,5 +745,6 @@ export function useGame() {
     lotrGameState, lotrMyPlayer, lotrAmHost, createLotrGame, createLotrSoloGame,
     wingspanGameState, wingspanMyPlayer, wingspanAmHost, createWingspanGame, createWingspanSoloGame, wingspanMove,
     tendGameState, tendMyPlayer, tendAmHost, createTendGame, createTendSoloGame, tendMove,
+    heatGameState, heatMyPlayer, heatAmHost, createHeatGame, createHeatSoloGame, heatMove,
   }
 }

@@ -21,6 +21,8 @@ import type { LotrState } from '../../types/lotr'
 import type { WingspanState } from '../../types/wingspan'
 import { scoreWingspanPlayer, wingspanWinners } from '../wingspan/wingspanScore'
 import type { TendState } from '../../types/tend'
+import type { HeatState } from '../../types/heat'
+import { HEAT_TRACKS } from '../../data/heat/tracks'
 import { finalScores } from '../tend/tendRound'
 import { ROLES } from '../../data/roles'
 import { dcCard, dcHero } from '../../data/dcCards'
@@ -649,6 +651,32 @@ function tendPublicView(st: TendState, now: number): SpectateView {
   return view
 }
 
+// ── Heat ─────────────────────────────────────────────────────────────────────────────────────────────────────────
+// The track is open to everyone at the table: a watcher gets each car's place, lap and gear. Hands, decks and the
+// cards put down for the round are never shown.
+
+function heatPublicView(st: HeatState, now: number): SpectateView {
+  const t = tableOf(st)
+  const track = HEAT_TRACKS[st.settings.track]
+  const status = st.phase === 'lobby' ? LOBBY : st.phase === 'ended' ? 'Race over' : `${track.name} · round ${st.round}`
+  const view = start('heat', st.phase, t, now, status)
+  view.variant = st.settings.track
+  if (st.phase === 'lobby') return view
+  view.round = st.round
+  if (st.phase === 'resolve') setTurn(view, t, st.turn?.pid)
+  const onTrack = t.ids.filter(id => st.players[id].rank === 0).sort((a, b) => st.players[b].dist - st.players[a].dist || st.players[a].lane - st.players[b].lane)
+  for (const id of t.ids) {
+    const p = st.players[id]
+    const seat = t.seats[t.key[id]]
+    const place = p.rank > 0 ? p.rank : st.podium.length + onTrack.indexOf(id) + 1
+    seat.score = t.ids.length - place
+    if (p.rank > 0) { seat.note = `Finished ${place}`; if (p.rank === 1) seat.won = true }
+    else seat.note = `Place ${place} · lap ${Math.min(track.laps, Math.max(1, Math.floor((p.dist - 1) / track.spaces) + 1))} of ${track.laps} · gear ${p.gear}`
+  }
+  if (st.phase === 'ended') setResult(view, `${t.name(st.podium[0])} wins`, track.name)
+  return view
+}
+
 /**
  * The public view of a room, from its state as the game's normaliser gives it. Null when there's nothing to show.
  * `now` is stamped on it as `at`.
@@ -668,6 +696,7 @@ export function publicView<K extends GameKey>(key: K, state: GameStates[K] | nul
     case 'lotr': return lotrView(state as LotrState, now)
     case 'wingspan': return wingspanPublicView(state as WingspanState, now)
     case 'tend': return tendPublicView(state as TendState, now)
+    case 'heat': return heatPublicView(state as HeatState, now)
     default: return null
   }
 }

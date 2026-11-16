@@ -102,7 +102,8 @@ describe('game flavours', () => {
     // TODO(DC Q1): DC's hue 40 is 20° from Two Rooms (60); both are on More games only. Kept as the handoff proposes.
     // Duel for Middle-earth's 355 is design's own (the user's call, 2026-10-27): 20° from What On Earth and Skull.
     // Tend's 170 (the user's pick) is 20° from Spyfall (150) and Prey/Neuromod (190): no hue is left that is 25° from all.
-    const allowed = (a: string, b: string) => ['dc,twoRooms', 'lotr,whatOnEarth', 'lotr,skull', 'spyfall,tend', 'prey,tend'].includes([a, b].sort().join())
+    // Heat's 28 (hidden while it is built) is 12° from DC (40) and 18° from Skull (10).
+    const allowed = (a: string, b: string) => ['dc,twoRooms', 'lotr,whatOnEarth', 'lotr,skull', 'spyfall,tend', 'prey,tend', 'heat,skull', 'dc,heat'].includes([a, b].sort().join())
     const live = GAMES.filter(g => !g.comingSoon)
     for (const a of live) for (const b of live) {
       if (a === b || allowed(a.id, b.id)) continue

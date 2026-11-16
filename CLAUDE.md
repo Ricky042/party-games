@@ -85,6 +85,7 @@ task unrelated to the session so far and the context is large, say once that `/c
 | DC: Blackest Night (our own expansion for the base set) and the hero draft | `docs/games/dc-blackest-night.md`, then `docs/games/dc.md` |
 | DC: War of Light (`wol`: our own set of its own, the Lantern Corps, in the next expansion slot) | `docs/games/dc-war-of-light.md`, then `docs/games/dc-blackest-night.md`; cards in `src/data/dcWolCards.ts` |
 | Tend (`tend`, More games shelf) | `docs/games/tend.md` |
+| Heat: Pedal to the Metal (`heat`, hidden while it is built) | `docs/games/heat.md`, rules in `docs/games/heat-rules.md` |
 | Skull | no doc; `src/utils/skullLogic.ts`, `src/screens/SkullGameScreen.tsx` |
 | Joining, rejoining, hosts, rooms closing, solo test mode, app updates | `docs/rooms.md` |
 | Anything visual, Home, lobbies, safe areas, phone sizes | `docs/design-system.md` |

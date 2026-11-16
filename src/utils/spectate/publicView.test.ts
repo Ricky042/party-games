@@ -846,7 +846,7 @@ describe('publicView: no game leaks what the table cannot see', () => {
   })
 
   it('every game the app has is covered here', () => {
-    const covered: GameKey[] = ['botc', 'fakeArtist', 'skull', 'whatOnEarth', 'spyfall', 'twoRooms', 'harmonies', 'duel', 'dc', 'lotr', 'wingspan', 'tend']
+    const covered: GameKey[] = ['botc', 'fakeArtist', 'skull', 'whatOnEarth', 'spyfall', 'twoRooms', 'harmonies', 'duel', 'dc', 'lotr', 'wingspan', 'tend', 'heat']
     expect([...covered].sort()).toEqual((Object.keys(GAME_DEFS) as GameKey[]).sort())
     for (const key of covered) expect(publicView(key, null, NOW)).toBeNull()
   })

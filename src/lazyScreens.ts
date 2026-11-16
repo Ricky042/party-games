@@ -23,6 +23,8 @@ export const WingspanGameScreen      = screen(() => import('./screens/WingspanGa
 export const WingspanEndScreen       = screen(() => import('./screens/WingspanEndScreen'), 'WingspanEndScreen')
 export const TendLobbyScreen          = screen(() => import('./screens/TendLobbyScreen'), 'TendLobbyScreen')
 export const TendGameScreen           = screen(() => import('./screens/TendGameScreen'), 'TendGameScreen')
+export const HeatLobbyScreen          = screen(() => import('./screens/HeatLobbyScreen'), 'HeatLobbyScreen')
+export const HeatGameScreen           = screen(() => import('./screens/HeatGameScreen'), 'HeatGameScreen')
 export const TendCreate               = screen(() => import('./components/tend/Lobby'), 'TendCreate')
 export const DuelLobbyScreen          = screen(() => import('./screens/DuelLobbyScreen'), 'DuelLobbyScreen')
 export const DuelDraftThenTable       = screen(() => import('./screens/DuelDraftScreen'), 'DuelDraftThenTable')

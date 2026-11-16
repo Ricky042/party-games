@@ -33,7 +33,7 @@ import { checkWatchable } from '../hooks/spectateStore'
 import type { WatchCheck } from '../hooks/spectateStore'
 
 type GameHook = ReturnType<typeof useGame>
-type GameType = 'botc' | 'fakeArtist' | 'skull' | 'whatOnEarth' | 'spyfall' | 'twoRooms' | 'harmonies' | 'duel' | 'dc' | 'lotr' | 'wingspan' | 'tend'
+type GameType = 'botc' | 'fakeArtist' | 'skull' | 'whatOnEarth' | 'spyfall' | 'twoRooms' | 'harmonies' | 'duel' | 'dc' | 'lotr' | 'wingspan' | 'tend' | 'heat'
 /** ?watch= on a room whose host turned watching off */
 const WATCH_OFF = 'The host has turned watching off for that room.'
 
@@ -46,7 +46,7 @@ function launchFor(flavor: GameFlavor): { gameType: GameType; script?: BotcScrip
 }
 
 // Solo test mode supports these eight (Fake Artist and Skull have no solo entry point).
-const SOLO_GAMES: { id: 'botc' | 'whatOnEarth' | 'spyfall' | 'twoRooms' | 'harmonies' | 'duel' | 'dc' | 'lotr' | 'wingspan' | 'tend'; min: number; max: number }[] = [
+const SOLO_GAMES: { id: 'botc' | 'whatOnEarth' | 'spyfall' | 'twoRooms' | 'harmonies' | 'duel' | 'dc' | 'lotr' | 'wingspan' | 'tend' | 'heat'; min: number; max: number }[] = [
   { id: 'botc', min: 5, max: 15 },
   { id: 'whatOnEarth', min: 4, max: 10 },
   { id: 'spyfall', min: 3, max: 10 },
@@ -57,6 +57,7 @@ const SOLO_GAMES: { id: 'botc' | 'whatOnEarth' | 'spyfall' | 'twoRooms' | 'harmo
   { id: 'lotr', min: 2, max: 2 },
   { id: 'wingspan', min: 2, max: 5 },
   { id: 'tend', min: 1, max: 6 },
+  { id: 'heat', min: 1, max: 6 },
 ]
 
 // a game set aside (hidden) is on neither shelf, nor in solo test mode
@@ -299,6 +300,7 @@ export function HomeScreen({ game, onWatch }: { game: GameHook; onWatch: (code: 
       else if (gameType === 'lotr') await game.createLotrGame(clean)
       else if (gameType === 'wingspan') await game.createWingspanGame(clean)
       else if (gameType === 'tend') await game.createTendGame(clean)
+      else if (gameType === 'heat') await game.createHeatGame(clean)
       else await game.createGame(clean, script)
     } catch (e) {
       setNameErr((e as Error).message)
@@ -345,6 +347,7 @@ export function HomeScreen({ game, onWatch }: { game: GameHook; onWatch: (code: 
       else if (soloGame === 'lotr') await game.createLotrSoloGame()
       else if (soloGame === 'wingspan') await game.createWingspanSoloGame(soloCount)
       else if (soloGame === 'tend') await game.createTendSoloGame(soloCount)
+      else if (soloGame === 'heat') await game.createHeatSoloGame(soloCount)
       else await game.createSoloGame(soloCount)
     } catch (e) {
       setCodeErr((e as Error).message)
