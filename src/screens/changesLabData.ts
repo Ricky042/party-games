@@ -42,7 +42,7 @@ export const COMMIT_CHANGES: CommitChanges[] = [
     changes: [{
       title: 'Every Heat screen, both tracks',
       was: 'Only the lobby, plan and resolve screens existed in the chosen look.',
-      what: 'Join / create, start lights, menu and rules, lap banner, spin-out stamp, locked in, finished and watching, and the results podium, on USA and Great Britain. Board, spec and motion clips are in docs/design/heat-autumn-touge.',
+      what: 'Start lights, menu and rules, lap banner, spin-out stamp, locked in, finished and watching, and the results podium, on USA and Great Britain. Board, spec and motion clips are in docs/design/heat-autumn-touge.',
       tries: [],
       links: [
         { label: 'Podium', href: '#/heat-designs?d=W&s=podium&track=usa', look: 'Plinths rise, cars pop up, leaves fall. Switch to Great Britain above.' },

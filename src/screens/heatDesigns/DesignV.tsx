@@ -38,7 +38,7 @@ function PlanBody({ state, me, w, h, st, sb }: HeatDesignProps & { w: number; h:
   const half = slotHalf + GAP + ROW_HALF + STATUS + AIR + LOCK + BOT
   const full = Math.max(half + 120, Math.min(Math.round(h * 0.74), half + 320))
   const forced = hashParam('sheet')
-  const sheet = useSheet([peek, half, full], { key: 'heatU.plan', start: 1, force: forced !== null ? Math.max(0, Math.min(2, +forced)) : null })
+  const sheet = useSheet([peek, half, full], { key: 'heatU.plan', start: h < 720 ? 0 : 1, force: forced !== null ? Math.max(0, Math.min(2, +forced)) : null })
   const mode: Mode = sheet.h < (peek + half) / 2 ? 'peek' : sheet.h < (half + full) / 2 ? 'half' : 'full'
 
   const mapTop = st + 8 + TOP_ROW + 6 + 28

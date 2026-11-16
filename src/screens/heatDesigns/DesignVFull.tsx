@@ -1,6 +1,6 @@
-// Heat design W, "Autumn Touge: the full set": design V's world, kit and sheet, plus every screen V did not draw. Join / create a
-// room, the starting lights, the menu and rules sheet, a lap banner, the spin-out stamp, you-finished-and-watching, locked-in-and-
-// waiting (with an away driver), and the results podium. Lobby, Plan and Resolve are V's own. Each extra screen runs on a real
+// Heat design W, "Autumn Touge: the full set": design V's world, kit and sheet, plus every screen V did not draw: the starting lights,
+// the menu and rules sheet, a lap banner, the spin-out stamp, you-finished-and-watching, locked-in-and-
+// waiting (with an away driver), and the results podium. Joining and creating a room is Home's job, so there is no join screen here. Lobby, Plan and Resolve are V's own. Each extra screen runs on a real
 // engine state (samples.ts). All scenery and kit are shared with U and V (./u/).
 import type { ComponentType } from 'react'
 import type { HeatDesign, HeatDesignProps } from './types'
@@ -8,7 +8,7 @@ import { paceNotes } from '../../utils/heat/heatView'
 import { standings } from '../../utils/heat/heatView'
 import { trackOf } from '../../utils/heat/heatLogic'
 import { BRASS_LIT, CREAM, FD, FL, FN, THEMES, ThemeCtx, chipOf, eyebrowOf, hashParam, lacquerOf, ord, short, useT, washiOf } from './u/theme'
-import { Btn, CarIcon, Flame, HeatCardFace, Lantern, Leaf, Panel, Root, Wordmark, colorOf, safeBottom, safeTop } from './u/kit'
+import { Btn, CarIcon, Flame, HeatCardFace, Leaf, Root, colorOf, safeBottom, safeTop } from './u/kit'
 import { ell } from './u/parts'
 import { Floating, HANDLE, MapLayer, Note, Pages, RULES, SheetShell, Stage, StandingsRow, TOP_ROW, useSheet } from './u/sheet'
 import './u/w.css'
@@ -25,58 +25,6 @@ function Chips({ children, st, pad }: { children: React.ReactNode; st: number; p
 function Chip({ children }: { children: React.ReactNode }) {
   const t = useT()
   return <span style={{ ...chipOf(t), gap: 5, padding: '4px 10px', fontFamily: FL, fontWeight: 800, fontSize: 13, letterSpacing: 0.6, whiteSpace: 'nowrap' }}>{children}</span>
-}
-
-/** A washi text field. */
-function Field({ label, value, big }: { label: string; value: string; big?: boolean }) {
-  const t = useT()
-  return (
-    <label style={{ display: 'block' }}>
-      <span style={{ ...eyebrowOf(t, 10), display: 'block', marginBottom: 4 }}>{label}</span>
-      <input defaultValue={value} readOnly style={{ ...washiOf(t), width: '100%', border: 0, height: big ? 56 : 48, padding: '0 14px', fontFamily: big ? FD : FL, fontWeight: 800, fontSize: big ? 28 : 22, letterSpacing: big ? 8 : 1, textTransform: 'uppercase', textAlign: big ? 'center' : 'left', outline: 'none', color: t.ink }} />
-    </label>
-  )
-}
-
-/* ------------------------------------------------------------------ join / create */
-
-function Join({ state }: HeatDesignProps) {
-  return (
-    <Root track={state.settings.track} hzPx={210} dim={0.45}>
-      {({ w, h }) => <JoinBody w={w} h={h} />}
-    </Root>
-  )
-}
-function JoinBody({ w, h }: { w: number; h: number }) {
-  const t = useT()
-  {
-    {
-      {
-        const small = h < 720
-        const pad = w < 400 ? 14 : 18
-        return (
-          <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', padding: `calc(${safeTop} + ${small ? 12 : 22}px) ${pad}px calc(${safeBottom} + 14px)`, gap: small ? 10 : 16 }}>
-            <div className="ao-rise" style={{ flex: 'none' }}><Wordmark small={small} /></div>
-            <div style={{ flex: 1, minHeight: small ? 4 : 30 }} />
-            <Panel className="ao-rise" style={{ ['--i' as string]: 2, flex: 'none', padding: small ? '14px 14px 14px' : '18px 16px 18px' } as React.CSSProperties} radius={20} line={4} studs>
-              <div style={{ position: 'relative', display: 'flex', flexDirection: 'column', gap: small ? 9 : 13 }}>
-                <Lantern size={18} cord={10} style={{ right: 6, top: small ? -34 : -40 }} />
-                <div style={{ ...eyebrowOf(t, 14), color: BRASS_LIT }}>Take your seat</div>
-                <Field label="Your name" value="Eric" />
-                <Field label="Room code" value="DEMO" big />
-                <Btn big style={{ width: '100%' }}><Flame size={20} /> Join the grid</Btn>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 10, color: '#E8B9A0', fontFamily: FL, fontWeight: 700, fontSize: 13, letterSpacing: 2, textTransform: 'uppercase' }}>
-                  <i style={{ flex: 1, height: 1, background: 'rgba(232,190,100,.4)' }} />or<i style={{ flex: 1, height: 1, background: 'rgba(232,190,100,.4)' }} />
-                </div>
-                <Btn big tone="lacquer" style={{ width: '100%' }}>Start a new room</Btn>
-              </div>
-            </Panel>
-            <div className="ao-rise" style={{ ['--i' as string]: 4, flex: 'none', textAlign: 'center', fontFamily: FL, fontWeight: 700, fontSize: 13.5, letterSpacing: 1, color: '#FFE8D0', textShadow: '0 1px 4px rgba(0,0,0,.7)' }}>2 to 6 cars · bots fill the grid · one phone each</div>
-          </div>
-        )
-      }
-    }
-  }
 }
 
 /* ------------------------------------------------------------------ race start lights */
@@ -389,7 +337,6 @@ function PodiumBody({ state, me, w, h }: HeatDesignProps & { w: number; h: numbe
 /* ------------------------------------------------------------------ the set */
 
 const extras: NonNullable<HeatDesign['extras']> = {
-  join: { label: 'Join / create', state: () => startSample(), C: Join },
   lights: { label: 'Start lights', state: () => startSample(), C: Lights },
   menu: { label: 'Menu + rules', state: () => watchingSampleOrPlan(), C: Menu },
   lap: { label: 'Lap banner', state: () => watchingSampleOrPlan(), C: over(V.Plan, LapOverlay) },

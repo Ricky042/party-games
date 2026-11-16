@@ -59,6 +59,8 @@ export function StandingsRow({ state, me, activeId, pad, st }: { state: HeatStat
   const rows = standings(state)
   const mine = state.players[me]
   return (
+    <>
+    <span style={{ ...eyebrowOf(t, 9), position: 'absolute', right: pad + 6, top: st + 8 + TOP_ROW + 9, color: '#FFF1D8', textShadow: '0 1px 3px rgba(0,0,0,.9)', pointerEvents: 'none', whiteSpace: 'nowrap' }}>Standings</span>
     <div style={{ ...chipOf(t), position: 'absolute', left: pad, right: pad, top: st + 8, height: TOP_ROW, padding: '0 8px', gap: 2, justifyContent: 'space-between' }}>
       {rows.map((r) => {
         const p = state.players[r.id]
@@ -73,6 +75,7 @@ export function StandingsRow({ state, me, activeId, pad, st }: { state: HeatStat
         )
       })}
     </div>
+    </>
   )
 }
 

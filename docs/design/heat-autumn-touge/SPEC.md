@@ -7,9 +7,9 @@ Resolve) and `DesignVFull.tsx` (design id **W** in `/#/heat-designs`: the rest o
 `src/screens/heatDesigns/u/` (`theme.tsx`, `kit.tsx`, `World.tsx`, `Circuit.tsx`, `sheet.tsx`, `parts.tsx`, `u.css`,
 `w.css`). Every screen runs on real engine states from `samples.ts`.
 
-Lab URLs: `/#/heat-designs?d=W&s=<screen>&track=usa|gb&z=0|1|2`. Screens: `lobby plan resolve join lights menu lap spin
+Lab URLs: `/#/heat-designs?d=W&s=<screen>&track=usa|gb&z=0|1|2`. Screens: `lobby plan resolve lights menu lap spin
 waiting watching podium`. Extra params: `sheet=0|1|2` (plan sheet snap), `step=slipstream|discard`, `who=other`,
-`lamps=0..5`, `anim=1` (start-light sequence), `open=rules|sound|share|leave`.
+`lamps=0..5`, `anim=1` (start-light sequence), `open=rules|sound|share|leave`, `notch=1` (simulates an iPhone: `--pg-safe-top` 59 px, `--pg-safe-bottom` 34 px on the frame; all board shots use it).
 
 ## Principles
 
@@ -59,8 +59,9 @@ else 14 (16 on the lobby and join).
 - **MapLayer / Circuit**: the track, drawn to the space above the sheet and eased to size as the sheet moves; its edges
   fade into the world. Cars are small top-down car shapes with a number plaque for each corner limit; the next corner
   pulses; your car carries a YOU tag; the moving car carries a ring.
-- **StandingsRow**: one pill across the top, a slot per car: place, car, and the gap in spaces to you (you show "You").
-  The moving car's slot turns brass.
+- **StandingsRow**: the bar across the top is the **standings**, not the turn order (they coincide in Cars move, because cars
+  move leader first). One slot per car in race order: place, car, and the gap in spaces to you (+2 is two ahead; you show
+  "You"). A small "Standings" label sits under its right end. The moving car's slot turns brass. It starts below the top safe area.
 - **Chips**: round state chips under it (`R3 Plan`, `4/5 locked`).
 - **Note** (washi card above the sheet): pace note in Plan, "now moving" in Resolve, "You finished" when watching,
   "Waiting for" when locked in. **PacePill**: next corner, spaces away, the cost at your speed (Clear road, Free, -N Heat,
@@ -80,10 +81,8 @@ else 14 (16 on the lobby and join).
 
 Each screen below exists on both tracks; the board shows them side by side.
 
-1. **Join / create.** Wordmark top, a lacquer panel low: name field, a big room-code field (4 letters, centred, wide
-   tracking), `Join the grid` (sun), "or", `Start a new room` (lacquer). A lantern hangs off the panel corner. Footer: "2 to 6
-   cars, bots fill the grid, one phone each".
-2. **Lobby.** Wordmark and a lantern-hung room-code plaque (tap to share); "The grid": six bays in two staggered columns
+1. **No join screen.** Joining and creating a room (name, code, open rooms) is Home's job and already built; Heat starts at its lobby.
+2. **Lobby.** Wordmark and a lantern-hung room-code plaque (tap to share), placed below the safe area with the title, so neither is clipped (title drop 22 px, 10 px on short phones); "The grid": six bays in two staggered columns
    (car, name, Host / Driver / Bot with a three-pip level you tap to cycle, a remove cross; empty bays say "Add a bot"); two
    track postcards (a painted scene, a mini circuit, laps and corners; the chosen one lifts and wears a CHOSEN seal);
    `Lights out: start` (sun, needs 2 cars).
@@ -132,7 +131,7 @@ Everything is built from the measured size of the stage (`useSize`), not from fi
 - **375 × 667**: padding 10, cards about 58 wide, dials 58 (minimum), lobby uses its small mode (tile height 46, wordmark
   52). The start-light screen shrinks the map, not the gantry; the podium's plinths drop to 54 to 92 tall.
 
-Safe areas use `var(--pg-safe-top / --pg-safe-bottom)`; the stage measures them and the sheet pads its bottom with them.
+Safe areas use `var(--pg-safe-top, env(safe-area-inset-top, 0px))` and the bottom twin; the stage measures them, the top bar, lobby, podium, menu and every overlay start below the top one, and the sheet pads its bottom with the other. 375 × 667 opens the plan sheet at peek so the map stays visible with a notch.
 
 ## Motion (details on `motion.html`)
 

@@ -82,6 +82,10 @@ function Bay({ i, p, me, small, tileH, cycle, upd, st }: { i: number; p: HeatSta
   )
 }
 
+/** How tall the title zone is: the title sits lower than the top edge so the lantern and the room code are never clipped, and the world's horizon sits under it. */
+const lobbyDrop = (h: number) => (h < 720 ? 10 : 22)
+const lobbyZone = (h: number) => Math.round(Math.max(150, Math.min(200, h * 0.2))) + lobbyDrop(h) + 14
+
 function LobbyBody({ st, upd, me, w, h }: { st: HeatState; upd: (n: HeatState | null) => void; me: string; w: number; h: number }) {
   const t = useT()
   const small = h < 720
@@ -93,14 +97,14 @@ function LobbyBody({ st, upd, me, w, h }: { st: HeatState; upd: (n: HeatState | 
   const row = useSize(rowRef)
   const cardW = Math.floor((w - pad * 2 - 8) / 2)
   const tileH = small ? 46 : 56
-  const zone = Math.round(Math.max(150, Math.min(200, h * 0.2)))
+  const zone = lobbyZone(h)
   const artH = Math.max(36, row.h - (small ? 40 : 46))
   const mapH = Math.max(34, Math.min(artH - 8, 74))
   return (
     <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', padding: `calc(${safeTop} + ${small ? 8 : 14}px) ${pad}px calc(${safeBottom} + 12px)`, gap: small ? 8 : 11 }}>
-      <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 10, flex: 'none', height: zone - (small ? 8 : 14) - 8, position: 'relative' }}>
-        <div className="ao-rise" key={st.settings.track}><Wordmark small={small} /></div>
-        <Panel className="ao-rise" style={{ ['--i' as string]: 1, textAlign: 'center', padding: small ? '6px 14px 6px' : '8px 16px 8px', borderRadius: 10, marginTop: small ? 10 : 16 } as React.CSSProperties} radius={10} line={2.5}>
+      <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 10, flex: 'none', height: zone - (small ? 8 : 14) - 8 - 14, position: 'relative' }}>
+        <div className="ao-rise" key={st.settings.track} style={{ marginTop: lobbyDrop(h) }}><Wordmark small={small} /></div>
+        <Panel className="ao-rise" style={{ ['--i' as string]: 1, textAlign: 'center', padding: small ? '6px 14px 6px' : '8px 16px 8px', borderRadius: 10, marginTop: (small ? 10 : 16) + lobbyDrop(h) } as React.CSSProperties} radius={10} line={2.5}>
           <Lantern size={18} cord={10} hue={t.id === 'usa' ? undefined : '#F2C04A'} style={{ left: 4, top: small ? -26 : -30 }} />
           <div style={{ position: 'relative', ...eyebrowOf(t, 10) }}>Room code</div>
           <div style={{ position: 'relative', fontFamily: FD, fontWeight: 800, fontSize: small ? 26 : 32, letterSpacing: 5, lineHeight: 1.05, color: BRASS_LIT }}>{st.roomCode}</div>
@@ -151,10 +155,13 @@ export function Lobby({ state, me }: HeatDesignProps) {
   const upd = (n: HeatState | null) => { if (n) setSt(n) }
   const ref = useRef<HTMLDivElement>(null)
   const { h } = useSize(ref)
-  const zone = Math.round(Math.max(150, Math.min(200, h * 0.2)))
+  const probe = useRef<HTMLDivElement>(null)
+  const sat = useSize(probe).h
+  const zone = lobbyZone(h)
   return (
     <div ref={ref} style={{ position: 'absolute', inset: 0 }}>
-      <Root track={st.settings.track} hzPx={zone - 6} dim={0.5}>
+      <div ref={probe} aria-hidden style={{ position: "absolute", left: 0, top: 0, width: 1, height: safeTop, pointerEvents: "none" }} />
+      <Root track={st.settings.track} hzPx={zone - 6 + sat} dim={0.5}>
         {(s) => <LobbyBody st={st} upd={upd} me={me} w={s.w} h={s.h} />}
       </Root>
     </div>

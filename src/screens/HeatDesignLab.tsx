@@ -94,7 +94,7 @@ function OneDesign() {
         {(['usa', 'gb'] as const).map((t) => <button key={t} style={chip(t === track)} onClick={() => setTrack(t)}>{t === 'usa' ? 'USA' : 'Great Britain'}</button>)}
       </div>
       <div style={{ fontSize: 12, opacity: 0.7, marginBottom: 8 }}>{DESIGNS[d].note}</div>
-      <div id="heat-frame" style={{ width: w, height: h, maxWidth: '100%', position: 'relative', overflow: 'hidden', borderRadius: 18, boxShadow: '0 0 0 2px #333' }}>
+      <div id="heat-frame" style={{ width: w, height: h, maxWidth: '100%', position: 'relative', overflow: 'hidden', borderRadius: 18, boxShadow: '0 0 0 2px #333', ...(q.get('notch') === '1' ? ({ '--pg-safe-top': '59px', '--pg-safe-bottom': '34px' } as React.CSSProperties) : {}) }}>
         {design && (() => { const C = extra ? extra.C : design[s as (typeof SCREENS)[number]]; return C ? <C state={state} me={ME} /> : null })()}
       </div>
     </div>
