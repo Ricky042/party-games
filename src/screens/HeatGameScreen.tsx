@@ -43,26 +43,34 @@ function Game({ game, st }: { game: GameHook; st: HeatState }) {
   const next = runsRoom ? botStep(st) : null
   const due = !!next
   const delay = st.phase === 'plan' ? (next?.t === 'begin' ? 1100 : 350) : st.turn?.step === 'react' ? 650 : 450
+  // a step skipped because the last write was still on its way is tried again once it lands (the tick), never dropped
   const busy = useRef(false)
+  const [tick, setTick] = useState(0)
   useEffect(() => {
     if (!due) return
     const timer = window.setTimeout(() => {
       if (busy.current) return
       busy.current = true
-      void heatMove((s) => { const m = botStep(s); return m ? applyHeatMove(s, m) : null }).finally(() => { busy.current = false })
+      void heatMove((s) => { const m = botStep(s); return m ? applyHeatMove(s, m) : null }).finally(() => { busy.current = false; setTick((n) => n + 1) })
     }, delay)
     return () => window.clearTimeout(timer)
-  }, [stepKey, due, delay, heatMove])
+  }, [stepKey, due, delay, heatMove, tick])
 
   // a human who is away and holds the race up: a bot drives for them after a while (the host can also tap Drive)
+  // The wait is once per driver per turn: after it, the rest of that turn goes at bot speed. In the plan it is not restarted
+  // when other cars lock in.
   const awayWaiting = runsRoom ? mustAct(st).find((id) => !st.players[id].bot && st.players[id].connected === false) : undefined
+  const awayKey = awayWaiting ? `${st.round}-${st.phase === 'plan' ? 'plan' : st.turnIdx}-${awayWaiting}` : ''
+  const awayFired = useRef(new Set<string>())
   useEffect(() => {
     if (!awayWaiting) return
+    const quick = awayFired.current.has(awayKey)
     const timer = window.setTimeout(() => {
+      awayFired.current.add(awayKey)
       void heatMove((s) => { const m = botMoveFor(s, awayWaiting, 'medium'); return m ? applyHeatMove(s, m) : null })
-    }, HEAT_AWAY_AUTO_MS)
+    }, quick ? 600 : HEAT_AWAY_AUTO_MS)
     return () => window.clearTimeout(timer)
-  }, [awayWaiting, stepKey, heatMove])
+  }, [awayWaiting, awayKey, st.phase === 'plan' ? '' : stepKey, heatMove]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // ── moments: the start lights, the lap banner, the spin-out stamp ──
   const lightsKey = `heat_lights_${st.roomCode}`

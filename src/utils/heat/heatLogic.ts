@@ -241,6 +241,7 @@ function endRound(st: HeatState) {
   }
   delete st.turn
   st.turnIdx = 0
+  for (const c of racing(st)) delete c.plan // a plan written late, after the reveal, must not carry into the next round
   const left = raceOrder(carsOf(st)).map((c) => c.id)
   st.order = left
   st.adrenaline = adrenalineFor(left, st.starters)
@@ -305,6 +306,13 @@ function myTurn(st: HeatState, pid: string, step: HeatTurn['step']): { next: Hea
 export function beginResolve(st: HeatState, rand: Rng = Math.random): HeatState | null {
   if (!allPlanned(st)) return null
   const next = clone(st)
+  // a plan that no longer fits the hand (a stale write) counts as not planned: drop it, and the driver plans again
+  let dropped = false
+  for (const p of racing(next)) {
+    const plan = p.plan as HeatPlan
+    if (shiftCost(p, plan.gear) === null || !without(p.hand, plan.cards)) { delete p.plan; dropped = true }
+  }
+  if (dropped) return next
   for (const p of racing(next)) {
     const plan = p.plan as HeatPlan
     const cost = shiftCost(p, plan.gear)

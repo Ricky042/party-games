@@ -500,3 +500,25 @@ describe('heat: the room in Firebase', () => {
     expect(applyHeatMove(st, { t: 'endReact', pid: 'p1' })).toBeNull()
   })
 })
+
+describe('heat: a plan written late', () => {
+  it('a plan that no longer fits the hand is dropped at the reveal, not a frozen race', () => {
+    const st = setUp(2, {})
+    let cur = submitPlan(st, 'p1', 1, ['s1'])!
+    cur = submitPlan(cur, 'p2', 1, ['s1'])!
+    cur.players.p2.hand = ['s2', 's2', 's2', 's3', 's3', 's3', 's4'] // the hand has moved on since that plan
+    const out = beginResolve(cur)!
+    expect(out).not.toBeNull()
+    expect(out.phase).toBe('plan')
+    expect(out.players.p2.plan).toBeUndefined()
+    expect(out.players.p1.plan).toBeDefined()
+    expect(submitPlan(out, 'p2', 1, ['s2'])).not.toBeNull()
+  })
+  it('no plan survives into the next round', () => {
+    let cur = reveal(setUp(2, {}), {})
+    cur.players.p1.plan = { gear: 1, cards: ['s1'] } // written just after the reveal
+    for (let i = 0; i < 4 && cur.phase === 'resolve'; i++) cur = pass(cur)
+    expect(cur.phase).toBe('plan')
+    for (const id of cur.seatOrder) expect(cur.players[id].plan).toBeUndefined()
+  })
+})

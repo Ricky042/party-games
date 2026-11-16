@@ -1,8 +1,8 @@
 # Heat: Pedal to the Metal
 
-Hidden while it is being built (`hidden: true` in `src/design/games.ts`, hue 28): no Home box, not on All games, not in
-the tutorials list. The rules engine, our own bots and the room wiring are in; the two screens are **placeholders**
-(plain text and buttons that play a whole race through the real engine). Base game only: no Garage, Legends, weather,
+Live on the All games shelf (More games only, hue 28; `moreOnly`, so not on the Home stack). The rules engine, our own bots,
+the room wiring and the real lobby and race screens (the Autumn Touge design) are in; the engine is tested and a whole
+bot race has been auto-played in a browser, but no real room has been opened on two phones. Base game only: no Garage, Legends, weather,
 championship or tournament mode. 1 to 6 seats, 2 or more cars (bots fill the grid). It can be opened from solo test
 mode (Development tools, owner only) or by a room code. The user owns the real game.
 
@@ -61,7 +61,9 @@ corner's `at` is the first space after its line.
 | `src/utils/heat/heatLogic.ts` | builders, `normalizeHeat`, every move (`setTrack`, `addBot`, `setBotLevel`, `removeBot`, `startRace`, `submitPlan`, `clearPlan`, `beginResolve`, `takeAdrenaline`, `cooldown`, `boost`, `endReact`, `slipstream`, `discardAndDraw`, `playAgain`), `HeatMove` and `applyHeatMove` (a move as data), `heatPatch` |
 | `src/utils/heat/heatView.ts` | for the screens: `legalGears`, `cardSets`, `planOptions`, `flipOutcomes`, `speedPreview`, `paceNotes`, `standings` |
 | `src/utils/heat/heatBot.ts` | the bots: `botStep`, `botMoveFor`, `HEAT_BOT_WEIGHTS` |
-| `src/screens/HeatLobbyScreen.tsx`, `HeatGameScreen.tsx`, `heatPlaceholder.ts` | the placeholder screens |
+| `src/screens/HeatLobbyScreen.tsx`, `HeatGameScreen.tsx` | the real screens: which one shows follows the state (start lights, plan, locked in, cars move with react, slipstream and discard, watching, podium), with the lap banner and spin-out stamp over it |
+| `src/screens/heat/` | `HeatShell` (menu, leaving), `live.tsx` (`HeatLiveCtx`: null in the design lab, set by the real screens, so one component set serves both), `PlanResolve.tsx`, `Extras.tsx` (lights, menu, lap, spin, watching, waiting, podium), `u/` (kit, parts, sheet, world, circuit, lobby, theme, `autumn.css`) |
+| `src/screens/HeatPlayLab.tsx` | `/#/heat-play`: the real screens on a room held in the page, no Firebase (`?bots=3&humans=1&start=1&track=gb&level=hard&away=h1`) |
 
 Wiring: `gameDefs.ts`, `useGame.ts` (`createHeatGame`, `createHeatSoloGame`, `heatMove`, `heatMyPlayer`,
 `heatAmHost`), `App.tsx`, `lazyScreens.ts`, `HomeScreen.tsx` (create call and solo test mode), `SoloSwitcher.tsx`,
@@ -75,8 +77,11 @@ The adrenaline move is `takeAdrenaline`, not `useAdrenaline`: a `use` name trips
 
 Our own driver, not the box's Legends (which hold no cards). It returns one move at a time (`botStep(state, rand)`) and
 the host's phone applies it (any seat in solo test mode), so a bot's turn can be watched and survives a reload. It also
-returns the reveal once every plan is in. `botMoveFor(state, pid, level)` drives any car: the placeholder offers it to
-the host for a player who is away.
+returns the reveal once every plan is in. `botMoveFor(state, pid, level)` drives any car: the host gets a Drive button for a
+player who is away, and after `HEAT_AWAY_AUTO_MS` (60 s) the host's phone drives for them by itself, once per driver per
+turn, then the rest of that turn at bot speed. The host clock retries a step it skipped while a write was still on its way.
+A plan written late (after the reveal) is cleared at the end of the round, and a plan that no longer fits the hand is dropped
+at the reveal instead of freezing the race.
 
 - **Plan.** For every gear it may shift to and every different set of cards (at most 98), it works out where the car
   ends for each way its Stress cards could flip, with the chances taken from the cards left in its own deck (it knows
@@ -104,14 +109,13 @@ them against the boards and then set `confirmed`. France and Italy are not enter
 
 ## Design (chosen 2026-11-17)
 
-The look is design V, "Autumn Touge": `src/screens/heatDesigns/DesignV.tsx` and `DesignVFull.tsx` (lab at `/#/heat-designs?d=W`, every screen
+The look is design V, "Autumn Touge": `src/screens/heat/` (the design lab pages `heatDesigns/DesignV.tsx` and `DesignVFull.tsx` now re-export it; lab at `/#/heat-designs?d=W`, every screen
 on both tracks, `&track=usa|gb`). Board, spec and motion page: `docs/design/heat-autumn-touge/` (`index.html`, `SPEC.md`,
-`motion.html`). The real screens are still the placeholders; building them from this is next.
+`motion.html`). The real screens are built from it (decision 386). No Sound row in the menu (no sound system); "Leave the race" keeps the
+seat and the host can drive it.
 
 ## Open
 
-- The real screens (lobby, track, hand, the turn), an emblem, a card back and an All games banner; then unhide it.
-- Deploy the database rules.
-- Nothing has been played in a browser or on a phone: the placeholder screens compile and the engine is tested, but
-  no room has been opened.
-- An away player stalls the race until the host drives for them; a timer could do that.
+- Deploy the database rules (`firebase deploy --only database`).
+- Play a real two-phone race; check the live screens at 375x667 and with the notch, and Great Britain's live run.
+- Confirm the corner positions and the 2 laps against the boards (the limits are confirmed).
