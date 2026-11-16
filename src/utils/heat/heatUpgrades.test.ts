@@ -1,0 +1,177 @@
+// Upgrade cards in play (Garage): one test per symbol of docs/data/heat-upgrades.md. Constructed states, seeded.
+import { describe, expect, it } from 'vitest'
+import type { HeatBotLevel as BotLevel } from '../../types/heat'
+import { botStep } from './heatBot'
+import { upgradeCopies } from './heatCards'
+import { applyHeatMove, boost, startRace } from './heatLogic'
+import { legalMoves } from './heatView'
+import { BOT_LEVELS, TRACK_IDS, botGrid, cardCounts, lobbyOf, pass, playRace, randomMove, reveal, seeded, setUp } from './raceSim'
+
+const G = { garage: 'quick' as const }
+/** p1 (the leader) plays `cards` in `gear`; everyone else plays their first cards. */
+const run = (p1: Parameters<typeof setUp>[1]['p1'], gear: 1 | 2 | 3 | 4, cards: Parameters<typeof reveal>[1][string][1], n = 2) =>
+  reveal(setUp(n, { p1: { gear: 1, ...p1 } }, G), { p1: [gear, cards] })
+
+describe('heat Garage: the quick start', () => {
+  it('deals 3 upgrades from the pool to each car in place of the 0, the 5 and the extra Heat', () => {
+    for (const pool of ['regular', 'advanced', 'all'] as const) {
+      const st = startRace({ ...lobbyOf(6), settings: { track: 'usa', modules: { ...lobbyOf(6).settings.modules, garage: 'quick', pool } } }, seeded(4))!
+      const seen: Record<string, number> = {}
+      for (const id of st.seatOrder) {
+        const p = st.players[id]
+        expect(p.upgrades).toHaveLength(3)
+        for (const u of p.upgrades) {
+          seen[u] = (seen[u] ?? 0) + 1
+          const no = Number(u.slice(1))
+          if (pool === 'regular') expect(no).toBeLessThanOrEqual(17)
+          if (pool === 'advanced') expect(no).toBeGreaterThanOrEqual(18)
+          expect(no).toBeLessThanOrEqual(48)
+        }
+        const all = [...p.deck, ...p.hand]
+        expect(all).toHaveLength(18)
+        expect(all.some((c) => c === 'u0' || c === 'u5')).toBe(false)
+        expect(all.filter((c) => c === 's1' || c === 's2' || c === 's3' || c === 's4')).toHaveLength(12)
+        // each upgrade is in the deck (a plain-Heat upgrade as 'H': 7 Heat in all, the engine holding 6 only when it was dealt none)
+        expect(all.filter((c) => c === 'H').length + p.engine).toBe(6 + p.upgrades.filter((u) => u === 'g17' || u === 'g48').length)
+        expect(all.filter((c) => c.startsWith('g')).sort()).toEqual(p.upgrades.filter((u) => u !== 'g17' && u !== 'g48').sort())
+      }
+      expect(Object.values(seen).every((n) => n <= 2)).toBe(true)
+      expect(upgradeCopies(pool).length).toBeGreaterThanOrEqual(18)
+    }
+  })
+  it('leaves the base game alone with the Garage off', () => {
+    const st = startRace(lobbyOf(3), seeded(4))!
+    for (const id of st.seatOrder) {
+      expect(st.players[id].upgrades).toEqual([])
+      expect([...st.players[id].deck, ...st.players[id].hand].filter((c) => c === 'u0' || c === 'u5')).toHaveLength(2)
+    }
+  })
+})
+
+describe('heat Garage: revealing upgrades (step 3)', () => {
+  it('Heat #: pays that much from the engine at the reveal, to the discard pile', () => {
+    const st = run({ hand: ['g42', 's1', 's1', 's1', 's1', 's1', 's1'], engine: 6 }, 1, ['g42'])
+    expect(st.players.p1.engine).toBe(4)
+    expect(st.players.p1.discard.filter((c) => c === 'H')).toHaveLength(2)
+    expect(st.turn!.speed).toBe(7)
+    expect(st.players.p1.dist).toBe(27)
+    expect(st.log.some((e) => e.k === 'pay' && e.v === 2)).toBe(true)
+  })
+  it('an upgrade whose Heat can not be paid is discarded and replaced by a "+" flip', () => {
+    const st = run({ hand: ['g42', 's1', 's1', 's1', 's1', 's1', 's1'], engine: 1, deck: ['s3', 's1', 's2'] }, 1, ['g42'])
+    expect(st.players.p1.engine).toBe(1)
+    expect(st.players.p1.discard).toContain('g42')
+    expect(st.players.p1.played).toEqual(['s3'])
+    expect(st.turn!.speed).toBe(3)
+    expect(st.turn!.coolLeft).toBe(3) // the card's Cooldown 3 went with it
+    expect(st.turn!.plus).toBe(1)
+  })
+  it('"+": each flips a speed card from the deck; Stress, an upgrade symbol and a boost all count', () => {
+    let st = run({ hand: ['g1', 's1', 's1', 's1', 's1', 's1', 's1'], deck: ['s2', 's3'] }, 1, ['g1'])
+    expect(st.turn!.speed).toBe(4 + 2)
+    expect(st.players.p1.played).toEqual(['g1', 's2'])
+    st = run({ hand: ['g2', 's1', 's1', 's1', 's1', 's1', 's1'], deck: ['s1', 's2', 's3', 's4'] }, 1, ['g2'])
+    expect(st.turn!.speed).toBe(1 + 2 + 3)
+    expect(st.turn!.plus).toBe(3)
+    st = run({ hand: ['g41', 'X', 's1', 's1', 's1', 's1', 's1'], deck: ['s4', 's3', 's2', 's1'] }, 2, ['g41', 'X'])
+    expect(st.turn!.speed).toBe(4 + 3 + 2)
+    expect(st.turn!.plus).toBe(3)
+    const b = boost(st, 'p1', seeded(3))!
+    expect(b.turn!.plus).toBe(4)
+  })
+  it('a flip passes an upgrade in the deck (discarded) on the way to a speed card', () => {
+    const st = run({ hand: ['g1', 's1', 's1', 's1', 's1', 's1', 's1'], deck: ['g8', 'X', 's2'] }, 1, ['g1'])
+    expect(st.turn!.speed).toBe(6)
+    expect(st.players.p1.discard).toEqual(['g8', 'X'])
+  })
+  it('Scrap #: the top of the deck goes to the discard pile; an empty deck is refilled from the discard first', () => {
+    let st = run({ hand: ['g19', 's1', 's1', 's1', 's1', 's1', 's1'], deck: ['s4', 's3', 's2'], discard: [] }, 1, ['g19'])
+    expect(st.players.p1.deck).toEqual(['s2'])
+    expect(st.players.p1.discard).toEqual(['s4', 's3'])
+    st = run({ hand: ['g19', 's1', 's1', 's1', 's1', 's1', 's1'], deck: ['s4'], discard: ['s2', 's2', 's3'] }, 1, ['g19'])
+    // the 's4' is scrapped, then the discard pile (now 4 cards) is turned over and one more goes off the top
+    expect(st.players.p1.discard).toHaveLength(1)
+    expect(st.players.p1.deck).toHaveLength(3)
+    const total = (s: typeof st) => cardCounts(s.players.p1).get('s2')
+    expect(total(st)).toBe(2)
+    // nothing anywhere to scrap: it stops
+    st = run({ hand: ['g43', 's1', 's1', 's1', 's1', 's1', 's1'], deck: [], discard: [], engine: 6 }, 1, ['g43'])
+    expect(st.players.p1.discard.filter((c) => c !== 'H')).toEqual([])
+  })
+  it('Adjust Speed Limit: moves every corner limit this turn (the USA corner at 34 has limit 3)', () => {
+    // +1: speed 4 over limit 4 is free
+    let st = run({ dist: 30, hand: ['g37', 's3', 's1', 's1', 's1', 's1', 's1'] }, 2, ['g37', 's3'])
+    expect(st.turn!.limitAdj).toBe(1)
+    st = pass(st)
+    expect(st.players.p1.engine).toBe(6)
+    expect(st.log.some((e) => e.k === 'corner' && e.pid === 'p1' && e.v === 0)).toBe(false)
+    // without the upgrade the same Speed pays 1
+    const plain = pass(reveal(setUp(2, { p1: { dist: 30, gear: 2, hand: ['s1', 's3', 's1', 's1', 's1', 's1', 's1'] } }, G), { p1: [2, ['s1', 's3']] }))
+    expect(plain.players.p1.engine).toBe(5)
+    // -1: speed 4 over limit 2 pays 2
+    st = pass(run({ dist: 30, hand: ['g36', 's2', 's1', 's1', 's1', 's1', 's1'] }, 2, ['g36', 's2']))
+    expect(st.players.p1.engine).toBe(4)
+    // two cards add up
+    st = run({ dist: 30, hand: ['g44', 'g46', 's1', 's1', 's1', 's1', 's1'], engine: 6 }, 2, ['g44', 'g46'])
+    expect(st.turn!.limitAdj).toBe(5)
+    expect(st.players.p1.engine).toBe(6 - 1 - 2)
+  })
+  it('a choice of Speed ("1 or 3") waits for the driver before the car moves; the Heat is already paid', () => {
+    let st = run({ hand: ['g7', 's1', 's1', 's1', 's1', 's1', 's1'], engine: 6 }, 1, ['g7'])
+    expect(st.turn!.step).toBe('pick')
+    expect(st.turn!.pick).toEqual([0])
+    expect(st.players.p1.dist).toBe(20)
+    expect(st.players.p1.engine).toBe(5)
+    expect(applyHeatMove(st, { t: 'pick', pid: 'p1', values: [5] })).toBeNull()
+    expect(applyHeatMove(st, { t: 'pick', pid: 'p1', values: [1, 2] })).toBeNull()
+    expect(applyHeatMove(st, { t: 'pick', pid: 'p2', values: [1] })).toBeNull()
+    expect(legalMoves(st, 'p1').map((m) => (m as { values: number[] }).values)).toEqual([[1], [2], [3], [4]])
+    const picked = applyHeatMove(st, { t: 'pick', pid: 'p1', values: [4] })!
+    expect(picked.turn!.step).toBe('react')
+    expect(picked.turn!.speed).toBe(4)
+    expect(picked.players.p1.dist).toBe(24)
+    // two choices, set in the order they were played; the flips come first
+    st = run({ hand: ['g8', 'g10', 's1', 's1', 's1', 's1', 's1'] }, 2, ['g8', 'g10'])
+    expect(st.turn!.pick).toEqual([0, 1])
+    st = applyHeatMove(st, { t: 'pick', pid: 'p1', values: [3, 5] })!
+    expect(st.turn!.speed).toBe(8)
+    expect(st.players.p1.dist).toBe(28)
+  })
+  it('a choice card with a "+": the "+" flips first, then the choice is made', () => {
+    // no upgrade has both, so a Stress card stands in
+    const st = run({ hand: ['g9', 'X', 's1', 's1', 's1', 's1', 's1'], deck: ['s4', 's1'] }, 2, ['g9', 'X'])
+    expect(st.turn!.step).toBe('pick')
+    expect(st.turn!.speed).toBe(4)
+    expect(st.players.p1.played).toEqual(['g9', 'X', 's4'])
+    expect(applyHeatMove(st, { t: 'pick', pid: 'p1', values: [2] })!.turn!.speed).toBe(6)
+  })
+  it('a plain-Heat upgrade (17, 48) is only a Heat card in the hand: it can not be played', () => {
+    const st = startRace({ ...lobbyOf(2), settings: { track: 'usa', modules: { ...lobbyOf(2).settings.modules, garage: 'quick' } } }, seeded(2))!
+    for (const id of st.seatOrder) expect([...st.players[id].deck, ...st.players[id].hand].some((c) => c === 'g17' || c === 'g48')).toBe(false)
+  })
+})
+
+describe('heat Garage: whole races', () => {
+  it('random legal play gets every car home with upgrades, every invariant holding (pools, tracks, 2 to 6 cars)', () => {
+    for (const pool of ['regular', 'advanced', 'all'] as const) {
+      for (const track of TRACK_IDS) {
+        for (let cars = 2; cars <= 6; cars += pool === 'all' ? 1 : 2) {
+          const rand = seeded(cars * 131 + pool.length)
+          const r = playRace(botGrid(Array<BotLevel>(cars).fill('easy'), track, rand, { garage: 'quick', pool }), rand, (s) => randomMove(s, rand), { check: true, roundTrip: 7, legalEvery: 11 })
+          expect(r.state.phase).toBe('ended')
+        }
+      }
+    }
+  }, 240000)
+  for (const level of BOT_LEVELS) {
+    it(`${level} bots finish a Garage race with legal moves (pool all, both tracks, 2 to 6 cars)`, () => {
+      for (const track of TRACK_IDS) {
+        for (let cars = 2; cars <= 6; cars++) {
+          const rand = seeded(cars * 977 + level.length)
+          const r = playRace(botGrid(Array<BotLevel>(cars).fill(level), track, rand, { garage: 'quick', pool: 'all' }), rand, (s) => botStep(s, rand), { check: true, roundTrip: 9, legalEvery: 13 })
+          expect(r.state.phase).toBe('ended')
+        }
+      }
+    }, 300000)
+  }
+})

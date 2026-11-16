@@ -5,8 +5,8 @@
 import type { HeatBotLevel, HeatModules, HeatCard, HeatGear, HeatLogEntry, HeatLogKind, HeatPlan, HeatPlayer, HeatState, HeatTrackId, HeatTurn } from '../../types/heat'
 import { HEAT_TRACKS } from '../../data/heat/tracks'
 import { trackOf } from './heatRace'
-import { isHeatCard } from './heatCards'
-import { drawToSeven, flipForSpeed, isPlayable, speedOf, startingDeck, shuffle } from './heatDeck'
+import { cardDef, isHeatCard, plusOf, speedChoices, speedOf, upgradeCopies } from './heatCards'
+import { buildDeck, drawToSeven, flipForSpeed, isPlayable, startingDeck, shuffle } from './heatDeck'
 import type { Rng } from './heatDeck'
 import { canSlipstream, checkCorners, landing, raceOrder, spinLanding } from './heatMove'
 import type { CarPos } from './heatMove'
@@ -78,9 +78,10 @@ export function normalizeHeat(raw: unknown): HeatState {
   const phase = g.phase === 'plan' || g.phase === 'resolve' || g.phase === 'ended' ? g.phase : 'lobby'
   const t = g.turn
   const turn: HeatTurn | null = phase === 'resolve' && t && typeof t === 'object' && players[t.pid] ? {
-    pid: t.pid, from: num(t.from), speed: num(t.speed), step: t.step === 'slipstream' || t.step === 'discard' ? t.step : 'react',
+    pid: t.pid, from: num(t.from), speed: num(t.speed), step: t.step === 'pick' || t.step === 'slipstream' || t.step === 'discard' ? t.step : 'react',
     adrenaline: !!t.adrenaline, adrUsed: !!t.adrUsed, coolLeft: num(t.coolLeft), boosted: !!t.boosted, slipped: !!t.slipped,
-    paid: num(t.paid), spun: num(t.spun, -1),
+    paid: num(t.paid), spun: num(t.spun, -1), pick: arr<number>(t.pick).map((n) => num(n)), plus: num(t.plus), accel: num(t.accel), accelLeft: num(t.accelLeft),
+    limitAdj: num(t.limitAdj), slipAdds: arr<number>(t.slipAdds).map((n) => num(n)), destress: num(t.destress), salvage: num(t.salvage),
   } : null
   return {
     gameType: 'heat', roomCode: g.roomCode ?? '', phase, hostId: g.hostId ?? '', createdAt: num(g.createdAt),
@@ -194,11 +195,15 @@ export function startRace(st: HeatState, rand: Rng = Math.random): HeatState | n
   const t = trackOf(st)
   const next = clone(st)
   const grid = shuffle(seats, rand)
+  // Garage quick start: 3 random upgrades each from the pool (the box's copies, shuffled and dealt), in place of the 0, the 5 and the extra Heat
+  const garage = next.settings.modules.garage !== 'off'
+  const copies = garage ? shuffle(upgradeCopies(next.settings.modules.pool), rand) : []
   grid.forEach((id, i) => {
     const was = next.players[id]
+    const ups = garage ? copies.splice(0, 3) : []
     next.players[id] = {
       ...buildHeatPlayer(id, was.name, was.isHost, was.seatIndex), connected: was.connected, ...(was.bot ? { bot: was.bot } : {}),
-      ...startingDeck(t.stress, rand), engine: t.heat, dist: 0 - Math.floor(i / 2), lane: i % 2,
+      ...(garage ? buildDeck({ upgrades: ups, stress: t.stress }, rand) : startingDeck(t.stress, rand)), upgrades: ups, engine: t.heat, dist: 0 - Math.floor(i / 2), lane: i % 2,
     }
   })
   return { ...next, seatOrder: seats, phase: 'plan', round: 1, starters: seats.length, order: grid, turnIdx: 0, adrenaline: adrenalineFor(grid, seats.length), podium: [], log: [] }
@@ -275,6 +280,63 @@ function endRound(st: HeatState) {
   st.round += 1
 }
 
+/** One card off the top of the deck into the discard pile for Scrap (the discard pile is turned over when the deck is empty). */
+function scrapOne(p: HeatPlayer, rand: Rng): boolean {
+  if (p.deck.length === 0) {
+    if (p.discard.length === 0) return false
+    p.deck = shuffle(p.discard, rand)
+    p.discard = []
+  }
+  p.discard.push(p.deck.shift() as HeatCard)
+  return true
+}
+
+/** What the played upgrades add to the turn once their mandatory symbols are done (Direct Play uses this too). */
+interface Fx { speed: number; plus: number; pick: number[] }
+
+/** Reveal the cards in `cards` (already in the play area, in played order) as step 3 asks: Heat is paid first (an upgrade
+ *  that can't be paid is discarded and replaced by a "+" flip), then every "+" flips, then Scrap and the limit change are
+ *  taken; cards with a choice of Speed are left for the driver (`pick`, positions in the play area). */
+function revealCards(st: HeatState, p: HeatPlayer, turn: HeatTurn, from: number, rand: Rng): Fx {
+  const kept: HeatCard[] = []
+  let swaps = 0
+  for (const c of p.played.slice(from)) {
+    const heat = cardDef(c)?.heat ?? 0
+    if (heat && p.engine < heat) { p.discard.push(c); swaps++; note(st, p.id, 'pay', 0); continue }
+    if (heat) { payHeat(p, heat); note(st, p.id, 'pay', heat) }
+    kept.push(c)
+  }
+  p.played = [...p.played.slice(0, from), ...kept]
+  const fx: Fx = { speed: 0, plus: 0, pick: [] }
+  kept.forEach((c, i) => {
+    for (let n = plusOf(c); n > 0; n--) { fx.speed += flip(p, rand); fx.plus++ }
+    if (speedChoices(c).length > 1) fx.pick.push(from + i)
+    else fx.speed += speedOf(c)
+  })
+  for (; swaps > 0; swaps--) { fx.speed += flip(p, rand); fx.plus++ }
+  for (const c of kept) {
+    const d = cardDef(c)
+    if (!d) continue
+    let scrapped = 0
+    for (let i = 0; i < d.scrap; i++) if (scrapOne(p, rand)) scrapped++
+    if (d.scrap) note(st, p.id, 'scrap', scrapped)
+    turn.limitAdj += d.limit
+    turn.coolLeft += d.cool
+    if (d.slip) turn.slipAdds.push(d.slip)
+    turn.destress += d.destress
+    turn.salvage += d.salvage
+    if (d.accel) turn.accelLeft += 1
+  }
+  return fx
+}
+
+/** The move of step 3, once the Speed is known. */
+function finishReveal(st: HeatState, p: HeatPlayer, turn: HeatTurn) {
+  turn.step = 'react'
+  moveTo(st, p, turn.from + turn.speed)
+  note(st, p.id, 'move', turn.speed)
+}
+
 /** Step 3 for the car at `turnIdx` (and any car after it that can't move): reveal, flip for Stress, move. */
 function openTurn(st: HeatState, rand: Rng) {
   delete st.turn
@@ -287,14 +349,18 @@ function openTurn(st: HeatState, rand: Rng) {
       replenish(p, rand)
       continue
     }
-    const down = [...p.played]
-    let speed = 0
-    for (const c of down) speed += c === 'X' ? flip(p, rand) : speedOf(c)
-    const from = p.dist
-    moveTo(st, p, from + speed)
     const adrenaline = st.adrenaline.includes(p.id)
-    st.turn = { pid: p.id, from, speed, step: 'react', adrenaline, adrUsed: false, coolLeft: HEAT_COOLDOWN[p.gear] + (adrenaline ? 1 : 0), boosted: false, slipped: false, paid: 0, spun: -1 }
-    note(st, p.id, 'move', speed)
+    const turn: HeatTurn = {
+      pid: p.id, from: p.dist, speed: 0, step: 'react', adrenaline, adrUsed: false, coolLeft: HEAT_COOLDOWN[p.gear] + (adrenaline ? 1 : 0), boosted: false, slipped: false, paid: 0, spun: -1,
+      pick: [], plus: 0, accel: 0, accelLeft: 0, limitAdj: 0, slipAdds: [], destress: 0, salvage: 0,
+    }
+    st.turn = turn
+    const fx = revealCards(st, p, turn, 0, rand)
+    turn.speed = fx.speed
+    turn.plus = fx.plus
+    turn.pick = fx.pick
+    if (fx.pick.length) turn.step = 'pick'
+    else finishReveal(st, p, turn)
     return
   }
   endRound(st)
@@ -303,7 +369,7 @@ function openTurn(st: HeatState, rand: Rng) {
 /** Step 7: pay for the corners crossed, or spin out; then the turn waits for the discard. */
 function settleCorners(st: HeatState, p: HeatPlayer, turn: HeatTurn) {
   const t = trackOf(st)
-  const r = checkCorners(t, turn.from, p.dist, turn.speed, p.engine)
+  const r = checkCorners(t, turn.from, p.dist, turn.speed, p.engine, turn.limitAdj)
   for (const h of r.hits) note(st, p.id, 'corner', h.paid, h.index)
   payHeat(p, r.paid)
   turn.paid = r.paid
@@ -357,6 +423,17 @@ export function beginResolve(st: HeatState, rand: Rng = Math.random): HeatState 
   return next
 }
 
+/** Step 3: set the Speed of each card that has a choice (`values` in the order of `turn.pick`), then the car moves. */
+export function pickValues(st: HeatState, pid: string, values: number[]): HeatState | null {
+  const m = myTurn(st, pid, 'pick')
+  if (!m || values.length !== m.turn.pick.length || values.some((v, i) => !speedChoices(m.p.played[m.turn.pick[i]]).includes(v))) return null
+  m.turn.speed += values.reduce((a, v) => a + v, 0)
+  note(m.next, pid, 'pick', m.turn.speed)
+  m.turn.pick = []
+  finishReveal(m.next, m.p, m.turn)
+  return m.next
+}
+
 /** React: adrenaline's extra space, which adds 1 to Speed. */
 export function takeAdrenaline(st: HeatState, pid: string): HeatState | null {
   const m = myTurn(st, pid, 'react')
@@ -386,6 +463,7 @@ export function boost(st: HeatState, pid: string, rand: Rng = Math.random): Heat
   payHeat(m.p, 1)
   m.turn.boosted = true
   const v = flip(m.p, rand)
+  m.turn.plus += 1
   m.turn.speed += v
   moveTo(m.next, m.p, m.p.dist + v)
   note(m.next, pid, 'boost', v)
@@ -449,6 +527,7 @@ export function playAgain(st: HeatState): HeatState | null {
 export type HeatMove =
   | { t: 'plan'; pid: string; gear: HeatGear; cards: HeatCard[] }
   | { t: 'begin' }
+  | { t: 'pick'; pid: string; values: number[] }
   | { t: 'adr'; pid: string }
   | { t: 'cool'; pid: string; n: number }
   | { t: 'boost'; pid: string }
@@ -460,6 +539,7 @@ export function applyHeatMove(st: HeatState, m: HeatMove, rand: Rng = Math.rando
   switch (m.t) {
     case 'plan': return submitPlan(st, m.pid, m.gear, m.cards)
     case 'begin': return beginResolve(st, rand)
+    case 'pick': return pickValues(st, m.pid, m.values)
     case 'adr': return takeAdrenaline(st, m.pid)
     case 'cool': return cooldown(st, m.pid, m.n)
     case 'boost': return boost(st, m.pid, rand)

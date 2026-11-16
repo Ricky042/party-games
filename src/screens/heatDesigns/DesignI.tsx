@@ -383,7 +383,7 @@ const logLine = (state: HeatState, e: HeatLogEntry): string => {
     case 'slip': return `draft +${e.v}`
     case 'corner': return `${short(c, 9)}: -${e.v} heat`
     case 'spin': return `spun at ${short(c, 9)}`
-    case 'finish': return `finished ${ord(e.v)}`
+    default: case 'finish': return `finished ${ord(e.v)}`
   }
 }
 

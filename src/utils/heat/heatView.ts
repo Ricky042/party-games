@@ -2,7 +2,8 @@
 // down, what Speed they would give, what the road ahead costs, and who is where. Pure. docs/games/heat.md
 import type { HeatCard, HeatGear, HeatPlayer, HeatState } from '../../types/heat'
 import type { HeatTrack } from '../../types/heatData'
-import { hasSpeedIcon, isPlayable, speedOf } from './heatDeck'
+import { hasSpeedIcon, isPlayable } from './heatDeck'
+import { cardDef, plusOf, speedChoices, speedOf } from './heatCards'
 import { carsOf, isCluttered, shiftCost, trackOf } from './heatLogic'
 import type { HeatMove } from './heatLogic'
 import { checkCorners, cornerLines, raceOrder } from './heatMove'
@@ -82,14 +83,41 @@ export function flipOutcomes(deck: HeatCard[], discard: HeatCard[], k: number): 
   return [...sums.entries()].map(([sum, prob]) => ({ sum, prob })).sort((x, y) => x.sum - y.sum)
 }
 
-/** The Speed a set of cards would give: the part that is certain, and the least and most once Stress cards flip. */
-export function speedPreview(p: Pick<HeatPlayer, 'deck' | 'discard'>, cards: HeatCard[]): { fixed: number; stress: number; min: number; max: number; stuck: boolean } {
+export interface HeatSpeedPreview {
+  /** Speed that is certain (cards with one value) */
+  fixed: number
+  /** "+" symbols to flip: Stress cards and upgrades' own */
+  stress: number
+  min: number
+  max: number
+  stuck: boolean
+  /** Heat the upgrades cost at the reveal, and the speed-limit change they bring */
+  heat: number
+  limitAdj: number
+  /** upgrades with a choice of Speed, set at the reveal */
+  choices: number
+  /** with `engine`: how many upgrades could not be paid for (each is discarded and replaced by a "+") */
+  unaffordable: number
+}
+
+/** The Speed a set of cards would give: the part that is certain, and the least and most once "+" symbols flip and choices are
+ *  made. Pass the engine to count upgrades whose Heat can't be paid (discarded and replaced by a "+" flip). */
+export function speedPreview(p: Pick<HeatPlayer, 'deck' | 'discard'> & { engine?: number }, cards: HeatCard[]): HeatSpeedPreview {
   const stuck = cards.length === 0 || cards.includes('H')
-  if (stuck) return { fixed: 0, stress: 0, min: 0, max: 0, stuck }
-  const fixed = cards.reduce((s, c) => s + speedOf(c), 0)
-  const stress = cards.filter((c) => c === 'X').length
-  const outs = stress ? flipOutcomes(p.deck, p.discard, stress) : [{ sum: 0, prob: 1 }]
-  return { fixed, stress, min: fixed + outs[0].sum, max: fixed + outs[outs.length - 1].sum, stuck }
+  if (stuck) return { fixed: 0, stress: 0, min: 0, max: 0, stuck, heat: 0, limitAdj: 0, choices: 0, unaffordable: 0 }
+  let engine = p.engine ?? Infinity, unaffordable = 0, heat = 0, plus = 0, fixed = 0, lo = 0, hi = 0, choices = 0, limitAdj = 0
+  for (const c of cards) {
+    const need = cardDef(c)?.heat ?? 0
+    if (need && engine < need) { unaffordable++; plus++; continue }
+    engine -= need
+    heat += need
+    plus += plusOf(c)
+    limitAdj += cardDef(c)?.limit ?? 0
+    const ch = speedChoices(c)
+    if (ch.length > 1) { choices++; lo += Math.min(...ch); hi += Math.max(...ch) } else fixed += speedOf(c)
+  }
+  const outs = plus ? flipOutcomes(p.deck, p.discard, plus) : [{ sum: 0, prob: 1 }]
+  return { fixed, stress: plus, min: fixed + lo + outs[0].sum, max: fixed + hi + outs[outs.length - 1].sum, stuck, heat, limitAdj, choices, unaffordable }
 }
 
 export interface HeatPaceNotes {
@@ -152,6 +180,11 @@ export function legalMoves(st: HeatState, pid: string): HeatMove[] {
     for (let n = 1; n <= Math.min(turn.coolLeft, heat); n++) out.push({ t: 'cool', pid, n })
     if (!turn.boosted && p.engine >= 1) out.push({ t: 'boost', pid })
     out.push({ t: 'endReact', pid })
+  } else if (turn.step === 'pick') {
+    // every way to set the choice cards
+    let combos: number[][] = [[]]
+    for (const i of turn.pick) combos = combos.flatMap((cs) => speedChoices(p.played[i]).map((v) => [...cs, v]))
+    for (const values of combos) out.push({ t: 'pick', pid, values })
   } else if (turn.step === 'slipstream') {
     out.push({ t: 'slip', pid, yes: true }, { t: 'slip', pid, yes: false })
   } else {

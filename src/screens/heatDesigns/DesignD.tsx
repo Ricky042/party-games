@@ -259,7 +259,7 @@ function logLine(st: HeatState, e: HeatLogEntry): string {
     case 'slip': return `${n} drafts ${e.v} spaces`
     case 'corner': return `${n} pays ${e.v} Heat at ${c}`
     case 'spin': return `${n} spins out at ${c}`
-    case 'finish': return `${n} finishes ${e.v}`
+    default: case 'finish': return `${n} finishes ${e.v}`
   }
 }
 

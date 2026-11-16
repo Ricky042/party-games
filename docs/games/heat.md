@@ -184,3 +184,11 @@ The plan and its rulings are in [`heat-modules-plan.md`](heat-modules-plan.md); 
   the Modes sheet (host switches, guests read). It lists a module only when `readyModules()` says it is finished, and the strip is
   hidden until one is; the race Menu gets a "Modes in this race" row when any is on. Check every module's screens in the play
   lab with `&ready=all`.
+- **Garage, reveal effects** (`heatLogic.ts` `revealCards`): `startRace` with `garage` quick (draft is not built; it deals the same) gives
+  every car 3 upgrades from the pool (the box's 2 copies each, shuffled, dealt) in place of the 0, 5 and extra Heat
+  (`buildDeck`; 17 and 48 are plain `H` in the deck). At the reveal, in played order: Heat # is paid from the engine (an upgrade
+  that can't be paid goes to the discard pile and is replaced by a "+" flip); every "+" flips (Stress, a card's own, the
+  replacement); Scrap # moves cards off the deck top to the discard pile (the discard is turned over if the deck is empty);
+  the cards' Cooldown, slipstream boost, Reduce Stress, Salvage and Accelerate are added to the turn (`HeatTurn`); the limit change
+  goes to the corner check (`checkCorners(..., adj)`). Cards with a choice of Speed ("1 or 3") stop the turn at step
+  `pick` (the car has not moved) until `pickValues` sets them. Modes off: the turn is exactly the base game's.

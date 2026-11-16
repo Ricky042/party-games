@@ -161,7 +161,7 @@ describe('heat: reveal and move (step 3)', () => {
   })
   it('a Stress card flips past Heat, Stress, the 0 and the 5 to the first speedometer card, which joins the play area', () => {
     const st = setUp(2, { p1: { dist: 20, hand: ['X', 's1', 's1', 's1', 's1', 's2', 's2'], deck: ['H', 'u5', 'X', 'u0', 's3', 's4', 's4'] }, p2: { dist: 1 } })
-    expect(speedPreview(st.players.p1, ['X'])).toEqual({ fixed: 0, stress: 1, min: 3, max: 4, stuck: false })
+    expect(speedPreview(st.players.p1, ['X'])).toMatchObject({ fixed: 0, stress: 1, min: 3, max: 4, stuck: false })
     const after = reveal(st, { p1: [1, ['X']] })
     expect(after.turn).toMatchObject({ pid: 'p1', speed: 3 })
     expect(after.players.p1.dist).toBe(23)

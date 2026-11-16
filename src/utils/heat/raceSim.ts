@@ -3,7 +3,7 @@
 // card may leave; Stress only grows), no engine is negative, no two cars share a spot. Not used by the app.
 import { expect } from 'vitest'
 import type { HeatBotLevel, HeatCard, HeatModules, HeatState, HeatTrackId } from '../../types/heat'
-import { cardDef } from './heatCards'
+import { cardDef, speedChoices as cardChoices } from './heatCards'
 import { addBot, applyHeatMove, DEFAULT_MODULES, mustAct, normalizeHeat, removeBot, setModules, setTrack, startRace } from './heatLogic'
 import type { HeatMove } from './heatLogic'
 import { spaceOf } from './heatTrack'
@@ -128,4 +128,49 @@ export function randomMove(st: HeatState, rand: () => number): HeatMove {
     return rand() < 0.3 ? pick(drops) : { t: 'discard', pid, cards: [] as HeatCard[] }
   }
   return pick(all)
+}
+
+// ── Constructed states for rule tests ────────────────────────────────────────────────────────────────────────────
+
+import type { HeatGear } from '../../types/heat'
+import { beginResolve, buildHeatPlayer, buildInitialHeatState, endReact, slipstream, discardAndDraw, submitPlan } from './heatLogic'
+
+/** A lobby of `n` human seats p1..pn. */
+export function lobbyOf(n: number, modules: Partial<HeatModules> = {}): HeatState {
+  let st = buildInitialHeatState('ROOMAA', 'p1', 'Ann')
+  for (let i = 2; i <= n; i++) { st.players[`p${i}`] = buildHeatPlayer(`p${i}`, `P${i}`, false, i - 1); st.seatOrder.push(`p${i}`) }
+  st = setModules(st, modules)!
+  return st
+}
+export interface CarSpec { dist?: number; lane?: number; gear?: HeatGear; engine?: number; hand?: HeatCard[]; deck?: HeatCard[]; discard?: HeatCard[]; upgrades?: HeatCard[] }
+/** A race with every car put where the test wants it. Cars not named sit apart with a harmless hand (p1 leads, 3 spaces apart). */
+export function setUp(n: number, cars: Record<string, CarSpec>, modules: Partial<HeatModules> = {}, seed = 1): HeatState {
+  const st = startRace(lobbyOf(n, modules), seeded(seed))!
+  st.seatOrder.forEach((id, i) => {
+    Object.assign(st.players[id], { dist: 20 - i * 3, lane: 0, hand: ['s1', 's1', 's1', 's2', 's2', 's2', 's3'], deck: ['s1', 's2', 's3', 's4', 's1', 's2', 's3', 's4'], discard: [] }, cars[id] ?? {})
+  })
+  return st
+}
+/** Everyone puts cards down (those not named play their first cards in their gear), then the reveal. */
+export function reveal(st: HeatState, plans: Record<string, [number, HeatCard[]]>, rand = seeded(7)): HeatState {
+  let cur = st
+  for (const id of st.seatOrder) {
+    if (st.players[id].rank) continue
+    const [gear, cards] = plans[id] ?? [st.players[id].gear, st.players[id].hand.filter((c) => c !== 'H').slice(0, st.players[id].gear)]
+    const next = submitPlan(cur, id, gear, cards)
+    if (!next) throw new Error(`plan refused for ${id}`)
+    cur = next
+  }
+  const out = beginResolve(cur, rand)
+  if (!out) throw new Error('reveal refused')
+  return out
+}
+/** Finish the turn of the car that is moving, taking nothing optional (a choice card gets its first value). */
+export function pass(st: HeatState, rand = seeded(9)): HeatState {
+  let cur = st
+  const pid = cur.turn!.pid
+  if (cur.turn!.step === 'pick') cur = applyHeatMove(cur, { t: 'pick', pid, values: cur.turn!.pick.map((i) => cardChoices(cur.players[pid].played[i])[0]) })!
+  if (cur.turn!.step === 'react') cur = endReact(cur, pid)!
+  if (cur.turn?.pid === pid && cur.turn.step === 'slipstream') cur = slipstream(cur, pid, false)!
+  return discardAndDraw(cur, pid, [], rand)!
 }

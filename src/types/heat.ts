@@ -64,7 +64,7 @@ export interface HeatTurn {
   from: number
   /** Speed so far: cards, flips and adrenaline (slipstream adds none) */
   speed: number
-  step: 'react' | 'slipstream' | 'discard'
+  step: 'pick' | 'react' | 'slipstream' | 'discard'
   /** this car is last (or one of the last two with 5+ starters): +1 cooldown, and it may add 1 speed */
   adrenaline: boolean
   /** the adrenaline +1 speed has been taken */
@@ -77,9 +77,23 @@ export interface HeatTurn {
   paid: number
   /** the corner (index in the track's list) that spun the car out, or -1 */
   spun: number
+  /** step 'pick': the play-area positions of cards with a choice of Speed ("1 or 3") still to be set; the car has not moved yet */
+  pick: number[]
+  /** "+" symbols resolved this turn (Stress cards, card symbols, a boost): Accelerate counts them */
+  plus: number
+  /** Accelerate cards armed (each later "+" adds 1 more per armed card) and still to be used */
+  accel: number
+  accelLeft: number
+  /** the played upgrades' speed-limit change at every corner crossed this turn */
+  limitAdj: number
+  /** slipstream boost of each played card: each all or none */
+  slipAdds: number[]
+  /** Stress cards the played upgrades may still discard from the hand, and cards they may still salvage */
+  destress: number
+  salvage: number
 }
 
-export type HeatLogKind = 'shift' | 'move' | 'stuck' | 'adr' | 'cool' | 'boost' | 'slip' | 'corner' | 'spin' | 'finish'
+export type HeatLogKind = 'pick' | 'pay' | 'scrap' | 'direct' | 'accel' | 'destress' | 'salvage' | 'refresh' | 'shift' | 'move' | 'stuck' | 'adr' | 'cool' | 'boost' | 'slip' | 'corner' | 'spin' | 'finish'
 /** One line of what happened. `v` is the amount (speed, spaces, Heat, place), `c` the corner's index, `to` where the car ended. */
 export interface HeatLogEntry { n: number; r: number; pid: string; k: HeatLogKind; v: number; c: number; to: number }
 

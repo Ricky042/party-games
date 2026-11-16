@@ -19,7 +19,7 @@ function say(st: HeatState, e: HeatLogEntry): string {
     case 'slip': return `${n} slipstreams`
     case 'corner': return e.v ? `${n} pays ${e.v} Heat at ${cn}` : `${n} clears ${cn}`
     case 'spin': return `${n} spins out at ${cn}`
-    case 'finish': return `${n} finishes ${e.v}`
+    default: case 'finish': return `${n} finishes ${e.v}`
   }
 }
 

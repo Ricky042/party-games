@@ -79,13 +79,13 @@ export interface CornerResult {
   hits: { index: number; paid: number }[]
 }
 
-/** Check Corner (step 7): for each line crossed, Heat equal to the Speed over its limit; a car that can't pay pays what it
+/** Check Corner (step 7): for each line crossed, Heat equal to the Speed over its limit (`adj`: the played upgrades' change to every limit); a car that can't pay pays what it
  *  has and spins out at that corner (later corners are not checked: it never reached them). */
-export function checkCorners(t: HeatTrack, from: number, to: number, speed: number, engine: number): CornerResult {
+export function checkCorners(t: HeatTrack, from: number, to: number, speed: number, engine: number, adj = 0): CornerResult {
   let left = engine, paid = 0
   const hits: { index: number; paid: number }[] = []
   for (const line of cornerLines(t, from, to)) {
-    const over = speed - line.limit
+    const over = speed - (line.limit + adj)
     if (over <= 0) continue
     if (over > left) return { paid: paid + left, engine: 0, spun: line, hits }
     left -= over

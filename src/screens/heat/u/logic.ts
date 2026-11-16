@@ -64,7 +64,7 @@ export function usePlan(state: HeatState, me: string) {
   return { p, gear, setGear, sel, locked, setLocked, toggleLock, cluttered, chosenIdx, chosen, ok, prev, shiftHeat, mid, notes, tap, others, lockedCount, heatLeft, speedTxt, status }
 }
 
-export type Step = 'react' | 'slipstream' | 'discard'
+export type Step = 'pick' | 'react' | 'slipstream' | 'discard'
 
 export function useResolve(state: HeatState, me: string) {
   const turn = state.turn
@@ -98,5 +98,13 @@ export const logLine = (state: HeatState, e: HeatLogEntry): string => {
     case 'corner': return `${c}: paid ${e.v} Heat`
     case 'spin': return `spun out at ${c}`
     case 'finish': return `finished ${ord(e.v)}`
+    case 'pick': return `set the Speed to ${e.v}`
+    case 'pay': return e.v ? `paid ${e.v} Heat for an upgrade` : 'could not pay for an upgrade'
+    case 'scrap': return `scrapped ${e.v} from the deck`
+    case 'direct': return 'played an upgrade from the hand'
+    case 'accel': return `accelerated +${e.v}`
+    case 'destress': return `dropped ${e.v} Stress`
+    case 'salvage': return `salvaged ${e.v}`
+    case 'refresh': return `refreshed ${e.v}`
   }
 }

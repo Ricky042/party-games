@@ -60,3 +60,4 @@ tools/dc-art/sheet.jpg
 tools/bn-workbook/out/
 sim-out/
 database-debug.log
+.tmpx/

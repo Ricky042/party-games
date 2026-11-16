@@ -13,6 +13,7 @@
 import type { HeatBotLevel, HeatCard, HeatGear, HeatPlayer, HeatState } from '../../types/heat'
 import type { HeatTrack } from '../../types/heatData'
 import { isPlayable, shuffle, speedOf } from './heatDeck'
+import { speedChoices } from './heatCards'
 import type { Rng } from './heatDeck'
 import { HEAT_COOLDOWN, allPlanned, carsOf, racing, trackOf, without } from './heatLogic'
 import type { HeatMove } from './heatLogic'
@@ -58,7 +59,7 @@ type Weights = typeof HEAT_BOT_WEIGHTS
 
 /** A car as the bot reasons about it (its own, now or a turn on). */
 interface Car { id: string; gear: HeatGear; engine: number; hand: HeatCard[]; deck: HeatCard[]; discard: HeatCard[]; dist: number; lane: number; adr: boolean }
-interface Ctx { t: HeatTrack; cars: CarPos[]; W: Weights; end: number }
+interface Ctx { t: HeatTrack; cars: CarPos[]; W: Weights; end: number; /** the turn's speed-limit change from upgrades */ adj: number }
 
 /** What a Heat card is worth to a car at `dist` with `engine` left after paying. */
 function heatWorth(c: Ctx, dist: number, engine: number): number {
@@ -91,7 +92,7 @@ interface Stand { dist: number; lane: number; gear: number; engine: number; valu
 
 /** A car that has moved `from` -> `dist` at `speed`: pay the corners (or spin) and value where that leaves it. */
 function stand(c: Ctx, id: string, from: number, dist: number, lane: number, speed: number, gear: number, engine: number): Stand {
-  const r = checkCorners(c.t, from, dist, speed, engine)
+  const r = checkCorners(c.t, from, dist, speed, engine, c.adj)
   let value = 0, at = dist, spot = lane, g = gear
   if (r.spun) {
     const s = spinLanding(c.t, c.cars, id, r.spun.pos)
@@ -170,7 +171,7 @@ function rollout(c: Ctx, car: Car, plan: Scored, rand: Rng): number {
 
 const context = (st: HeatState, W: Weights): Ctx => {
   const t = trackOf(st)
-  return { t, cars: carsOf(st), W, end: finishDist(t) }
+  return { t, cars: carsOf(st), W, end: finishDist(t), adj: st.turn?.limitAdj ?? 0 }
 }
 
 /** Steps 1 and 2: the gear and the cards. */
@@ -198,6 +199,22 @@ function chooseReact(st: HeatState, p: HeatPlayer, level: HeatBotLevel, rand: Rn
     return { ...s, total: s.value + W.future * s.future }
   }
   const now = here(p.dist, p.lane, turn.speed, p.engine)
+
+  if (turn.step === 'pick') {
+    // set each choice card to the value that leaves the car best placed (every combination, the engine's own landing and corner sums)
+    let best: { values: number[]; total: number } | null = null
+    const go = (i: number, values: number[], sum: number) => {
+      if (i === turn.pick.length) {
+        const a = landing(c.t, c.cars, p.id, p.dist, p.dist + turn.speed + sum)
+        const total = here(a.dist, a.lane, turn.speed + sum, p.engine).total + (level === 'easy' ? (rand() * 2 - 1) * W.noise : 0)
+        if (!best || total > best.total) best = { values: [...values], total }
+        return
+      }
+      for (const v of speedChoices(p.played[turn.pick[i]])) go(i + 1, [...values, v], sum + v)
+    }
+    go(0, [], 0)
+    return { t: 'pick', pid: p.id, values: (best as { values: number[] } | null)?.values ?? turn.pick.map((i) => speedChoices(p.played[i])[0]) }
+  }
 
   if (turn.step === 'react') {
     const cool = Math.min(turn.coolLeft, p.hand.filter((x) => x === 'H').length)

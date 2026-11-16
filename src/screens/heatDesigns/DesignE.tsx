@@ -391,7 +391,7 @@ function logLine(st: HeatState, e: HeatState['log'][number]): string {
     case 'slip': return `${n} slips ${e.v} spaces`
     case 'corner': return `${n} pays ${e.v} Heat at ${cn}`
     case 'spin': return `${n} spins out at ${cn}`
-    case 'finish': return `${n} finishes ${roman(e.v)}`
+    default: case 'finish': return `${n} finishes ${roman(e.v)}`
   }
 }
 

@@ -277,7 +277,7 @@ function RoundLog({ state }: { state: HeatState }) {
       {rows.length === 0 && <div style={{ opacity: 0.8 }}>Nobody has moved yet.</div>}
       {rows.map((e) => {
         const pl = state.players[e.pid]
-        const what = { shift: `shifted to gear ${e.v}`, move: `drove ${e.v}`, stuck: 'stalled', adr: 'took adrenaline', cool: `cooled ${e.v}`, boost: `boosted +${e.v}`, slip: `slipstream +${e.v}`, corner: `paid ${e.v} Heat at a corner`, spin: 'spun out', finish: `finished ${e.v}` }[e.k]
+        const what = ({ shift: `shifted to gear ${e.v}`, move: `drove ${e.v}`, stuck: 'stalled', adr: 'took adrenaline', cool: `cooled ${e.v}`, boost: `boosted +${e.v}`, slip: `slipstream +${e.v}`, corner: `paid ${e.v} Heat at a corner`, spin: 'spun out', finish: `finished ${e.v}` } as Record<string, string>)[e.k] ?? ''
         return <div key={e.n} style={ell}><b>{short(pl?.name ?? '', 8)}</b> {what}</div>
       })}
     </div>

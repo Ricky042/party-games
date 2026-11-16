@@ -270,7 +270,7 @@ function logLine(state: HeatState, e: HeatLogEntry): string {
     case 'slip': return `${n} slipstreams ${e.v}`
     case 'corner': return `${n} pays ${e.v} at ${t.corners[e.c]?.name ?? 'corner'}`
     case 'spin': return `${n} SPINS at ${t.corners[e.c]?.name ?? 'corner'}`
-    case 'finish': return `${n} finishes ${ord(e.v)}`
+    default: case 'finish': return `${n} finishes ${ord(e.v)}`
   }
 }
 
