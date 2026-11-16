@@ -180,3 +180,7 @@ The plan and its rulings are in [`heat-modules-plan.md`](heat-modules-plan.md); 
   applies), the room survives `throughFirebase` + `normalizeHeat` unchanged, no card is made or lost (one-time cards may leave,
   Stress only grows), no engine below 0, no two cars in a spot. `botGrid(levels, track, rand, modules)` builds the room.
   The whole-race bot tests run on it.
+- **Modes UI** (`src/screens/heat/u/Modes.tsx`): a strip under the lobby grid header (chips for what is on, "Base game" when none) opens
+  the Modes sheet (host switches, guests read). It lists a module only when `readyModules()` says it is finished, and the strip is
+  hidden until one is; the race Menu gets a "Modes in this race" row when any is on. Check every module's screens in the play
+  lab with `&ready=all`.

@@ -11,6 +11,7 @@ import { Btn, CarIcon, Flame, Lantern, Leaf, Panel, Root, Wordmark, colorOf, saf
 import { Circuit } from './Circuit'
 import { Pagoda } from './World'
 import { shareRoom, useLive } from '../live'
+import { ModesSheet, ModesStrip, anyModeReady } from './Modes'
 import type { ReactNode } from 'react'
 
 type Mv = (fn: (s: HS) => HS | null) => void
@@ -95,6 +96,7 @@ const lobbyZone = (h: number) => Math.round(Math.max(h < 720 ? 106 : 150, Math.m
 
 function LobbyBody({ st, mv, me, w, h, ui }: { st: HeatState; mv: Mv; me: string; w: number; h: number; ui: LobbyUi }) {
   const [copied, setCopied] = useState(false)
+  const [modesOpen, setModesOpen] = useState(false)
   const t = useT()
   const small = h < 720
   const pad = w < 400 ? 12 : 16
@@ -117,7 +119,7 @@ function LobbyBody({ st, mv, me, w, h, ui }: { st: HeatState; mv: Mv; me: string
   const codeFs = Math.max(15, Math.min(small ? 26 : 32, Math.floor((plaqueMax - (small ? 28 : 32)) / (Math.max(4, st.roomCode.length) * 0.86))))
   const mapH = Math.max(34, Math.min(artH - 8, 74))
   return (
-    <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', padding: `calc(${safeTop} + ${small ? 8 : 14}px) ${pad}px calc(${safeBottom} + 6px)`, gap: small ? 8 : 11 }}>
+    <div style={{ flex: 1, minHeight: 0, position: 'relative', display: 'flex', flexDirection: 'column', padding: `calc(${safeTop} + ${small ? 8 : 14}px) ${pad}px calc(${safeBottom} + 6px)`, gap: small ? 8 : 11 }}>
       <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 10, flex: 'none', height: zone - (small ? 8 : 14) - 8 - 14, position: 'relative' }}>
         <div ref={wordRef} className="ao-fade" key={st.settings.track} style={{ marginTop: lobbyDrop(h), flex: 'none' }}><Wordmark small={small} /></div>
         <Panel className="ao-rise" onClick={() => { void shareRoom(st.roomCode).then((c) => { if (c) { setCopied(true); window.setTimeout(() => setCopied(false), 2000) } }) }} style={{ cursor: 'pointer', ['--i' as string]: 1, textAlign: 'center', padding: small ? '6px 14px 6px' : '8px 16px 8px', borderRadius: 10, marginTop: (small ? 10 : 16) + lobbyDrop(h), minWidth: 0, maxWidth: plaqueMax, boxSizing: 'border-box' } as React.CSSProperties} radius={10} line={2.5}>
@@ -134,6 +136,7 @@ function LobbyBody({ st, mv, me, w, h, ui }: { st: HeatState; mv: Mv; me: string
           <span style={{ ...eyebrowOf(t, 14), color: BRASS_LIT }}>The grid</span>
           <span style={{ fontFamily: FL, fontWeight: 700, fontSize: 13, letterSpacing: 1, color: t.soft }}>{ids.length} of 6 cars</span>
         </div>
+        {anyModeReady() && <ModesStrip m={st.settings.modules} small={small} onOpen={() => setModesOpen(true)} />}
         <div style={{ position: 'relative', display: 'grid', gridTemplateColumns: 'minmax(0,1fr) minmax(0,1fr)', columnGap: 8, rowGap: small ? 5 : 8 }}>
           {slots.map((id, i) => <Bay key={i} i={i} p={id ? st.players[id] : null} me={me} small={small} tileH={tileH} cycle={cycle} mv={mv} canEdit={ui.canEdit} />)}
         </div>
@@ -166,6 +169,7 @@ function LobbyBody({ st, mv, me, w, h, ui }: { st: HeatState; mv: Mv; me: string
       <div style={{ flex: 'none', display: 'flex', justifyContent: 'center', alignItems: 'center', gap: 10, minHeight: 28 }}>
         <button onClick={ui.onLeave} style={{ border: 0, cursor: 'pointer', background: 'rgba(0,0,0,.35)', color: '#FFE8D0', borderRadius: 99, padding: '5px 16px', fontFamily: FL, fontWeight: 800, fontSize: 13.5, letterSpacing: 1, textTransform: 'uppercase', boxShadow: 'inset 0 0 0 1px rgba(232,190,100,.5)' }}>{ui.leaveLabel}</button>
       </div>
+      {modesOpen && <ModesSheet st={st} mv={mv} canEdit={ui.canEdit} w={w} h={h} onClose={() => setModesOpen(false)} />}
     </div>
   )
 }
