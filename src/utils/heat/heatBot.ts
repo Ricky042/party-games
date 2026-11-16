@@ -13,14 +13,14 @@
 import type { HeatBotLevel, HeatCard, HeatGear, HeatPlayer, HeatState } from '../../types/heat'
 import type { HeatTrack } from '../../types/heatData'
 import { isPlayable, shuffle, speedOf } from './heatDeck'
-import { speedChoices } from './heatCards'
+import { cardDef, speedChoices } from './heatCards'
 import type { Rng } from './heatDeck'
-import { HEAT_COOLDOWN, allPlanned, carsOf, racing, trackOf, without } from './heatLogic'
+import { HEAT_COOLDOWN, allPlanned, carsOf, racing, slipSums, trackOf, without } from './heatLogic'
 import type { HeatMove } from './heatLogic'
 import { checkCorners, cornerLines, landing, spinLanding } from './heatMove'
 import type { CarPos } from './heatMove'
 import { finishDist, nextCorner } from './heatTrack'
-import { flipOutcomes, planOptions } from './heatView'
+import { flipOutcomes, planEffects, planOptions } from './heatView'
 
 /** Every number the bot weighs, in spaces of track. */
 export const HEAT_BOT_WEIGHTS = {
@@ -108,38 +108,52 @@ function stand(c: Ctx, id: string, from: number, dist: number, lane: number, spe
 
 interface Scored { gear: HeatGear; cards: HeatCard[]; now: number; future: number; outs: { prob: number; s: Stand }[]; cooled: number }
 
-/** Every plan the car could make, with its expected value this turn and outlook for the next. */
+/** Every plan the car could make, with its expected value this turn and outlook for the next. Upgrades count: the Heat they
+ *  cost (an unpayable one is a "+" flip instead), "+" symbols, the best value for each choice card once the flips are known,
+ *  a changed speed limit, extra cooldown, Reduce Stress, and small credits for Salvage, Refresh and slipstream boost. */
 function scorePlans(c: Ctx, car: Car): Scored[] {
   const out: Scored[] = []
   const heatInHand = car.hand.filter((x) => x === 'H').length
+  const stressInHand = car.hand.filter((x) => x === 'X').length
   const flips = new Map<number, { sum: number; prob: number }[]>()
   for (const o of planOptions(car)) {
-    const engine = car.engine - o.heat
-    const shift = o.heat * heatWorth(c, car.dist, engine)
+    const shiftEngine = car.engine - o.heat
+    const shift = o.heat * heatWorth(c, car.dist, shiftEngine)
     if (o.stuck) {
-      const s: Stand = { dist: car.dist, lane: car.lane, gear: 1, engine, value: 0, future: outlook(c, car.dist, 1, engine) }
+      const s: Stand = { dist: car.dist, lane: car.lane, gear: 1, engine: shiftEngine, value: 0, future: outlook(c, car.dist, 1, shiftEngine) }
       out.push({ gear: o.gear, cards: o.cards, now: -c.W.stuck - shift, future: s.future, outs: [{ prob: 1, s }], cooled: 0 })
       continue
     }
-    const fixed = o.cards.reduce((sum, x) => sum + speedOf(x), 0)
-    const k = o.cards.filter((x) => x === 'X').length
+    const e = planEffects(o.cards, shiftEngine)
+    const engine = shiftEngine - e.heat
+    const cc: Ctx = { ...c, adj: e.adj }
+    const k = e.plus
     if (!flips.has(k)) flips.set(k, k ? flipOutcomes(car.deck, car.discard, k) : [{ sum: 0, prob: 1 }])
-    const cooled = Math.min(HEAT_COOLDOWN[o.gear] + (car.adr ? 1 : 0), heatInHand)
-    let now = cooled * c.W.cool - shift, future = 0
+    const cooled = Math.min(HEAT_COOLDOWN[o.gear] + (car.adr ? 1 : 0) + e.cool, heatInHand)
+    const played = o.cards.filter((x) => x === 'X').length
+    let now = cooled * c.W.cool - shift - e.heat * heatWorth(c, car.dist, engine) + Math.min(e.destress, Math.max(0, stressInHand - played)) * c.W.stress + e.refresh * 0.6 + e.salvage * 0.4 + e.slip * 0.25
+    let future = 0
     const outs: { prob: number; s: Stand }[] = []
     for (const f of flips.get(k)!) {
-      const speed = fixed + f.sum
-      const a = landing(c.t, c.cars, car.id, car.dist, car.dist + speed)
-      let s = stand(c, car.id, car.dist, a.dist, a.lane, speed, o.gear, engine)
-      if (car.adr) {
-        const b = landing(c.t, c.cars, car.id, a.dist, a.dist + 1)
-        const plus = stand(c, car.id, car.dist, b.dist, b.lane, speed + 1, o.gear, engine)
-        if (plus.value + c.W.future * plus.future > s.value + c.W.future * s.future) s = plus
+      // choice cards are set after the flips, so each outcome takes the best of the totals the choices allow
+      let s: Stand | null = null, bestTotal = -Infinity
+      for (const pick of e.sums) {
+        const speed = e.fixed + pick + f.sum + e.accel * k
+        const a = landing(cc.t, cc.cars, car.id, car.dist, car.dist + speed)
+        let cand = stand(cc, car.id, car.dist, a.dist, a.lane, speed, o.gear, engine)
+        if (car.adr) {
+          const b = landing(cc.t, cc.cars, car.id, a.dist, a.dist + 1)
+          const plus = stand(cc, car.id, car.dist, b.dist, b.lane, speed + 1, o.gear, engine)
+          if (plus.value + c.W.future * plus.future > cand.value + c.W.future * cand.future) cand = plus
+        }
+        const total = cand.value + c.W.future * cand.future
+        if (total > bestTotal) { bestTotal = total; s = cand }
       }
-      s.engine += cooled
-      now += f.prob * s.value
-      future += f.prob * s.future
-      outs.push({ prob: f.prob, s })
+      const best = s as Stand
+      best.engine += cooled
+      now += f.prob * best.value
+      future += f.prob * best.future
+      outs.push({ prob: f.prob, s: best })
     }
     out.push({ gear: o.gear, cards: o.cards, now, future, outs, cooled })
   }
@@ -194,8 +208,8 @@ function chooseReact(st: HeatState, p: HeatPlayer, level: HeatBotLevel, rand: Rn
   const turn = st.turn
   if (!turn || turn.pid !== p.id) return null
   const c = context(st, W)
-  const here = (dist: number, lane: number, speed: number, engine: number) => {
-    const s = stand(c, p.id, turn.from, dist, lane, speed, p.gear, engine)
+  const here = (dist: number, lane: number, speed: number, engine: number, cc: Ctx = c) => {
+    const s = stand(cc, p.id, turn.from, dist, lane, speed, p.gear, engine)
     return { ...s, total: s.value + W.future * s.future }
   }
   const now = here(p.dist, p.lane, turn.speed, p.engine)
@@ -217,13 +231,34 @@ function chooseReact(st: HeatState, p: HeatPlayer, level: HeatBotLevel, rand: Rn
   }
 
   if (turn.step === 'react') {
-    const cool = Math.min(turn.coolLeft, p.hand.filter((x) => x === 'H').length)
+    const heatInHand = p.hand.filter((x) => x === 'H').length
+    const cool = Math.min(turn.coolLeft, heatInHand)
     if (cool > 0) return { t: 'cool', pid: p.id, n: cool }
+    const stress = p.hand.filter((x) => x === 'X').length
+    if (turn.destress > 0 && stress > 0) return { t: 'destress', pid: p.id, n: Math.min(turn.destress, stress) }
+    if (level !== 'easy') {
+      // Direct Play: worth it when the extra ground, less its Heat and the card leaving the hand, beats standing still
+      for (const card of new Set(p.hand)) {
+        const d = cardDef(card)
+        if (!d?.direct || d.heat > p.engine) continue
+        const sp = speedOf(card)
+        const a = landing(c.t, c.cars, p.id, p.dist, p.dist + sp)
+        const after = here(a.dist, a.lane, turn.speed + sp, p.engine - d.heat, { ...c, adj: c.adj + d.limit })
+        const gain = after.total - now.total - d.heat * heatWorth(c, a.dist, p.engine - d.heat) + Math.min(d.cool, Math.max(0, heatInHand - turn.coolLeft)) * W.cool - 0.6
+        if (gain > 0) return { t: 'direct', pid: p.id, card }
+      }
+      // Accelerate: arms for later "+" and adds the ones so far, unless that costs more at the corner
+      if (turn.accelLeft > 0) {
+        const a = landing(c.t, c.cars, p.id, p.dist, p.dist + turn.plus)
+        if (here(a.dist, a.lane, turn.speed + turn.plus, p.engine).total >= now.total - 0.01) return { t: 'accel', pid: p.id }
+      }
+    }
     if (!turn.boosted && p.engine >= 1 && level !== 'easy' && p.dist < c.end) {
       let gain = -heatWorth(c, p.dist, p.engine - 1) - now.total
       for (const f of flipOutcomes(p.deck, p.discard, 1)) {
-        const a = landing(c.t, c.cars, p.id, p.dist, p.dist + f.sum)
-        gain += f.prob * here(a.dist, a.lane, turn.speed + f.sum, p.engine - 1).total
+        const v = f.sum + turn.accel
+        const a = landing(c.t, c.cars, p.id, p.dist, p.dist + v)
+        gain += f.prob * here(a.dist, a.lane, turn.speed + v, p.engine - 1).total
       }
       if (gain > W.boostMargin[level]) return { t: 'boost', pid: p.id }
     }
@@ -233,33 +268,51 @@ function chooseReact(st: HeatState, p: HeatPlayer, level: HeatBotLevel, rand: Rn
       const spins = plus.gear === 1 && now.gear !== 1 && plus.dist < p.dist
       if (level === 'easy' ? !spins && rand() < 0.5 : plus.total > now.total) return { t: 'adr', pid: p.id }
     }
+    if (level !== 'easy' && turn.salvage > 0) {
+      // the best cards in the discard pile: fast basics and upgrades with a use, never Heat or Stress
+      const worth = (x: HeatCard) => (x === 'H' || x === 'X' ? 0 : cardDef(x) ? 3 + (cardDef(x)?.cool ? 0.5 : 0) : speedOf(x) >= 3 ? speedOf(x) : 0)
+      const picks = [...p.discard].filter((x) => worth(x) >= 3).sort((x, y) => worth(y) - worth(x)).slice(0, turn.salvage).sort()
+      if (picks.length) return { t: 'salvage', pid: p.id, cards: picks }
+    }
     return { t: 'endReact', pid: p.id }
   }
 
   if (turn.step === 'slipstream') {
-    const a = landing(c.t, c.cars, p.id, p.dist, p.dist + 2)
-    const slip = here(a.dist, a.lane, turn.speed, p.engine)
-    const spins = slip.dist < p.dist
-    return { t: 'slip', pid: p.id, yes: level === 'easy' ? !spins : slip.total > now.total }
+    let best: { add: number; total: number } | null = null
+    for (const add of level === 'easy' ? [0] : slipSums(turn.slipAdds)) {
+      if (p.dist + 2 + add >= c.end) continue
+      const a = landing(c.t, c.cars, p.id, p.dist, p.dist + 2 + add)
+      const slip = here(a.dist, a.lane, turn.speed, p.engine)
+      const spins = slip.dist < p.dist
+      const total = level === 'easy' ? (spins ? -Infinity : 1) : slip.total
+      if (best === null || total > best.total) best = { add, total }
+    }
+    const yes = !!best && (level === 'easy' ? best.total > 0 : best.total > now.total)
+    return yes && best ? { t: 'slip', pid: p.id, yes: true, ...(best.add ? { add: best.add } : {}) } : { t: 'slip', pid: p.id, yes: false }
   }
 
-  return { t: 'discard', pid: p.id, cards: level === 'easy' ? [] : chooseDiscards(c, p, level) }
+  // step 8: throw away what does not suit the road ahead; Refresh the played cards worth drawing again
+  const refresh = level === 'easy' ? [] : p.played.filter((x) => { const d = cardDef(x); return !!d?.refresh && !d.once && (Math.max(...d.speed) >= 3 || d.cool > 0) })
+  return { t: 'discard', pid: p.id, cards: level === 'easy' ? [] : chooseDiscards(c, p, level), ...(refresh.length ? { refresh } : {}) }
 }
 
-/** Step 8: throw away cards that don't suit the road ahead (slow ones on a straight, fast ones before a tight corner). */
+/** Step 8: throw away basic cards that don't suit the road ahead (slow ones on a straight, fast ones before a tight corner).
+ *  Cards are compared by the Speed they add, not by name; upgrades are never thrown away. */
 function chooseDiscards(c: Ctx, p: HeatPlayer, level: HeatBotLevel): HeatCard[] {
   if (p.dist >= c.end) return []
   const nc = nextCorner(c.t, p.dist)
   const open = p.dist + nc.away >= c.end
   const cap = open ? 99 : Math.max(nc.away - 1, nc.corner.limit + 1)
+  const basics = p.hand.filter((x) => x !== 'H' && x !== 'X' && !cardDef(x))
+  const top = (x: HeatCard) => Math.max(...speedChoices(x))
   const playable = p.hand.filter(isPlayable)
   if (cap >= 4 * Math.min(4, p.gear + 1)) {
-    const slow: HeatCard[] = level === 'hard' && cap >= 14 && playable.filter((x) => speedOf(x) >= 3).length >= 3 ? ['u0', 's1', 's2'] : ['u0', 's1']
-    return p.hand.filter((x) => slow.includes(x))
+    const max = level === 'hard' && cap >= 14 && playable.filter((x) => top(x) >= 3).length >= 3 ? 2 : 1
+    return basics.filter((x) => speedOf(x) <= max)
   }
   if (cap <= 2 * Math.max(1, p.gear - 1) + 1) {
-    const low = playable.filter((x) => x !== 'X' && speedOf(x) <= 2).length
-    if (low >= Math.max(1, p.gear - 1)) return p.hand.filter((x) => x === 'u5' || x === 's4')
+    const low = playable.filter((x) => x !== 'X' && top(x) <= 2).length
+    if (low >= Math.max(1, p.gear - 1)) return basics.filter((x) => speedOf(x) >= 4)
   }
   return []
 }

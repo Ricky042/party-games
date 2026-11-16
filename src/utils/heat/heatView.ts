@@ -83,6 +83,50 @@ export function flipOutcomes(deck: HeatCard[], discard: HeatCard[], k: number): 
   return [...sums.entries()].map(([sum, prob]) => ({ sum, prob })).sort((x, y) => x.sum - y.sum)
 }
 
+export interface PlanEffects {
+  /** Speed that is certain (cards with one value) */
+  fixed: number
+  /** every total the cards with a choice of Speed can add (just [0] when there are none), and how many such cards */
+  sums: number[]
+  choices: number
+  /** "+" symbols to flip: Stress cards, upgrades' own, and a replacement for each upgrade whose Heat can't be paid */
+  plus: number
+  /** Heat paid at the reveal (affordable upgrades only, in played order) and upgrades that could not be paid for */
+  heat: number
+  unaffordable: number
+  /** the speed-limit change, extra Cooldown, Accelerate cards, Reduce Stress, Salvage and slipstream boost totals, Refresh cards */
+  adj: number
+  cool: number
+  accel: number
+  destress: number
+  salvage: number
+  slip: number
+  refresh: number
+}
+
+/** What a set of cards does at the reveal, from an engine holding `engine` Heat (shared by the screens and the bot). */
+export function planEffects(cards: HeatCard[], engine = Infinity): PlanEffects {
+  const e: PlanEffects = { fixed: 0, sums: [0], choices: 0, plus: 0, heat: 0, unaffordable: 0, adj: 0, cool: 0, accel: 0, destress: 0, salvage: 0, slip: 0, refresh: 0 }
+  let left = engine
+  let sums = new Set([0])
+  for (const c of cards) {
+    const d = cardDef(c)
+    if (d && d.heat && left < d.heat) { e.unaffordable++; e.plus++; continue }
+    if (d) {
+      left -= d.heat
+      e.heat += d.heat
+      e.adj += d.limit; e.cool += d.cool; e.destress += d.destress; e.salvage += d.salvage; e.slip += d.slip
+      if (d.accel) e.accel++
+      if (d.refresh) e.refresh++
+    }
+    e.plus += plusOf(c)
+    const ch = speedChoices(c)
+    if (ch.length > 1) { e.choices++; sums = new Set([...sums].flatMap((s) => ch.map((v) => s + v))) } else e.fixed += speedOf(c)
+  }
+  e.sums = [...sums].sort((a, b) => a - b)
+  return e
+}
+
 export interface HeatSpeedPreview {
   /** Speed that is certain (cards with one value) */
   fixed: number
@@ -105,19 +149,9 @@ export interface HeatSpeedPreview {
 export function speedPreview(p: Pick<HeatPlayer, 'deck' | 'discard'> & { engine?: number }, cards: HeatCard[]): HeatSpeedPreview {
   const stuck = cards.length === 0 || cards.includes('H')
   if (stuck) return { fixed: 0, stress: 0, min: 0, max: 0, stuck, heat: 0, limitAdj: 0, choices: 0, unaffordable: 0 }
-  let engine = p.engine ?? Infinity, unaffordable = 0, heat = 0, plus = 0, fixed = 0, lo = 0, hi = 0, choices = 0, limitAdj = 0
-  for (const c of cards) {
-    const need = cardDef(c)?.heat ?? 0
-    if (need && engine < need) { unaffordable++; plus++; continue }
-    engine -= need
-    heat += need
-    plus += plusOf(c)
-    limitAdj += cardDef(c)?.limit ?? 0
-    const ch = speedChoices(c)
-    if (ch.length > 1) { choices++; lo += Math.min(...ch); hi += Math.max(...ch) } else fixed += speedOf(c)
-  }
-  const outs = plus ? flipOutcomes(p.deck, p.discard, plus) : [{ sum: 0, prob: 1 }]
-  return { fixed, stress: plus, min: fixed + lo + outs[0].sum, max: fixed + hi + outs[outs.length - 1].sum, stuck, heat, limitAdj, choices, unaffordable }
+  const e = planEffects(cards, p.engine ?? Infinity)
+  const outs = e.plus ? flipOutcomes(p.deck, p.discard, e.plus) : [{ sum: 0, prob: 1 }]
+  return { fixed: e.fixed, stress: e.plus, min: e.fixed + e.sums[0] + outs[0].sum, max: e.fixed + e.sums[e.sums.length - 1] + outs[outs.length - 1].sum, stuck, heat: e.heat, limitAdj: e.adj, choices: e.choices, unaffordable: e.unaffordable }
 }
 
 export interface HeatPaceNotes {
@@ -182,7 +216,17 @@ export function legalMoves(st: HeatState, pid: string): HeatMove[] {
     if (turn.accelLeft > 0) out.push({ t: 'accel', pid })
     for (let n = 1; n <= Math.min(turn.destress, p.hand.filter((c) => c === 'X').length); n++) out.push({ t: 'destress', pid, n })
     for (const c of new Set(p.hand)) if (cardDef(c)?.direct && (cardDef(c)?.heat ?? 0) <= p.engine) out.push({ t: 'direct', pid, card: c })
-    if (turn.salvage > 0) for (const c of new Set(p.discard)) out.push({ t: 'salvage', pid, cards: [c] })
+    if (turn.salvage > 0) {
+      // every selection of up to that many discarded cards, listed in sorted order (a card as often as the pile holds it)
+      const pile = [...p.discard].sort()
+      const seen = new Set<string>()
+      const go = (from: number, chosen: HeatCard[]) => {
+        if (chosen.length) { const k = chosen.join(','); if (!seen.has(k)) { seen.add(k); out.push({ t: 'salvage', pid, cards: [...chosen] }) } }
+        if (chosen.length === turn.salvage) return
+        for (let i = from; i < pile.length; i++) if (i === from || pile[i] !== pile[i - 1]) go(i + 1, [...chosen, pile[i]])
+      }
+      go(0, [])
+    }
     out.push({ t: 'endReact', pid })
   } else if (turn.step === 'pick') {
     // every way to set the choice cards

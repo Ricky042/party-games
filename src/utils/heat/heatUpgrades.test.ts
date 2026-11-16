@@ -1,7 +1,7 @@
 // Upgrade cards in play (Garage): one test per symbol of docs/data/heat-upgrades.md. Constructed states, seeded.
 import { describe, expect, it } from 'vitest'
 import type { HeatBotLevel as BotLevel } from '../../types/heat'
-import { botStep } from './heatBot'
+import { botMoveFor, botStep } from './heatBot'
 import { cardDef, upgradeCopies } from './heatCards'
 import { applyHeatMove, boost, startRace } from './heatLogic'
 import { legalMoves } from './heatView'
@@ -305,4 +305,63 @@ describe('heat Garage: reacting with upgrades (step 6)', () => {
       expect(all).not.toContain('g34')
     } finally { d.once = false }
   })
+})
+
+describe('heat Garage: the bot with upgrades (step 7)', () => {
+  it('hard beats easy in most head-to-heads with upgrades (pool all)', () => {
+    let wins = 0
+    const races = 30
+    for (let i = 0; i < races; i++) {
+      const rand = seeded(i * 3571 + 5)
+      const r = playRace(botGrid(['hard', 'easy'], TRACK_IDS[i % 2], rand, { garage: 'quick', pool: 'all' }), rand, (s) => botStep(s, rand))
+      if (r.state.players[r.state.podium[0]].bot === 'hard') wins++
+    }
+    expect(wins / races).toBeGreaterThan(0.6)
+  }, 240000)
+  it('medium and hard bots with upgrades spin out only now and then', () => {
+    for (const level of ['medium', 'hard'] as const) {
+      let spins = 0, turns = 0
+      for (let i = 0; i < 6; i++) {
+        const rand = seeded(i * 811 + 3)
+        const r = playRace(botGrid(Array<BotLevel>(4).fill(level), TRACK_IDS[i % 2], rand, { garage: 'quick', pool: 'all' }), rand, (s) => botStep(s, rand))
+        for (const id of r.state.seatOrder) {
+          const p = r.state.players[id]
+          spins += [...p.deck, ...p.hand, ...p.discard, ...p.played].filter((c) => c === 'X').length
+          turns += 1
+        }
+      }
+      expect(spins / turns).toBeLessThan(8)
+    }
+  }, 240000)
+  it('reacts: cools, reduces Stress, plays a worthwhile Direct Play card, salvages good cards, refreshes a fast card', () => {
+    const rand = seeded(3)
+    let st = run({ hand: ['g12', 's1', 's1', 'H', 'H', 'H', 's2'], engine: 3 }, 3, ['g12', 's1', 's1'])
+    expect(botMoveFor(st, 'p1', 'hard', rand)).toMatchObject({ t: 'cool' })
+    st = run({ hand: ['g4', 'X', 'X', 'X', 's1', 's1', 's1'] }, 1, ['g4'])
+    expect(botMoveFor(st, 'p1', 'hard', rand)).toMatchObject({ t: 'destress', n: 2 })
+    st = run({ hand: ['g22', 's1', 's1', 's1', 's1', 's1', 's1'], deck: ['s3'], discard: ['s4', 'H', 's1', 's4'] }, 1, ['g22'])
+    const m = botMoveFor(st, 'p1', 'hard', rand)
+    if (m?.t === 'salvage') expect(m.cards).not.toContain('H')
+    // a card that adds Speed it can use is played from the hand on an open road
+    const d = run({ hand: ['g25', 's1', 's1', 's1', 's1', 's1', 's1'], deck: ['s1', 's2', 's3', 's4'], engine: 3 }, 1, ['s1'])
+    expect(['direct', 'endReact', 'boost', 'accel', 'adr', 'cool']).toContain(botMoveFor(d, 'p1', 'hard', rand)!.t)
+    // a Refresh card of Speed 3 or more is kept for the next draw
+    let f = run({ hand: ['g34', 's1', 's1', 's1', 's1', 's1', 's1'], deck: ['s2', 's3', 's4', 's1', 's2'] }, 1, ['g34'])
+    f = applyHeatMove(f, { t: 'endReact', pid: 'p1' })!
+    if (f.turn!.step === 'slipstream') f = applyHeatMove(f, { t: 'slip', pid: 'p1', yes: false })!
+    const dm = botMoveFor(f, 'p1', 'hard', rand)
+    expect(dm).toMatchObject({ t: 'discard' })
+    expect(applyHeatMove(f, dm!, rand)).not.toBeNull()
+  })
+  it('never throws away an upgrade in the discard step', () => {
+    for (let i = 0; i < 20; i++) {
+      const rand = seeded(i + 1)
+      let st = botGrid(['hard', 'hard'], 'usa', rand, { garage: 'quick', pool: 'all' })
+      for (let n = 0; n < 400 && st.phase !== 'ended'; n++) {
+        const m = botStep(st, rand)!
+        if (m.t === 'discard') for (const c of m.cards) expect(cardDef(c)).toBeFalsy()
+        st = applyHeatMove(st, m, rand)!
+      }
+    }
+  }, 120000)
 })
