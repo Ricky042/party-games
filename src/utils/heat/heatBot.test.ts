@@ -1,82 +1,18 @@
 import { describe, expect, it } from 'vitest'
 import type { HeatBotLevel, HeatState, HeatTrackId } from '../../types/heat'
-import { HEAT_TRACKS } from '../../data/heat/tracks'
 import { RESULT_ADAPTERS } from '../records/adapters'
 import { publicView } from '../spectate/publicView'
 import { botMoveFor, botStep } from './heatBot'
-import { addBot, applyHeatMove, buildInitialHeatState, mustAct, normalizeHeat, removeBot, setTrack, startRace } from './heatLogic'
+import { addBot, applyHeatMove, buildInitialHeatState, normalizeHeat, startRace } from './heatLogic'
 import type { HeatMove } from './heatLogic'
-import { spaceOf } from './heatTrack'
-import { planOptions } from './heatView'
+import { BOT_LEVELS, TRACK_IDS, botGrid, playRace, randomMove, seeded } from './raceSim'
 
-const seeded = (seed = 1) => () => ((seed = (seed * 16807) % 2147483647) / 2147483647)
-const TRACKS: HeatTrackId[] = ['usa', 'gb']
-const LEVELS: HeatBotLevel[] = ['easy', 'medium', 'hard']
-
-/** A grid of bots only (the host's seat is dropped, or made a bot when six race, so botStep drives every car). */
-function grid(levels: HeatBotLevel[], track: HeatTrackId, rand: () => number): HeatState {
-  let st = buildInitialHeatState('ROOMAA', 'h', 'Host')
-  for (const l of levels.slice(0, 5)) st = addBot(st, l)!
-  st.players.h.bot = levels[5] ?? 'easy'
-  if (levels.length < 6) st = removeBot(st, 'h')!
-  return startRace(setTrack(st, track)!, rand)!
-}
-
-function checkState(st: HeatState) {
-  const t = HEAT_TRACKS[st.settings.track]
-  const spots = new Set<string>()
-  for (const p of Object.values(st.players)) {
-    // nothing is lost or made: 14 speed cards and 7 Heat a car (Stress only grows, one or two a spin out)
-    const cards = [...p.deck, ...p.hand, ...p.discard, ...p.played]
-    expect(cards.filter((c) => c === 'H').length + p.engine).toBe(7)
-    expect(cards.filter((c) => c !== 'H' && c !== 'X')).toHaveLength(14)
-    expect(cards.filter((c) => c === 'X').length).toBeGreaterThanOrEqual(3)
-    expect(p.engine).toBeGreaterThanOrEqual(0)
-    expect(p.gear >= 1 && p.gear <= 4).toBe(true)
-    if (p.rank) continue
-    // never two cars in a spot (so never three in a space), lapped cars included
-    const key = `${spaceOf(t, p.dist)}-${p.lane}`
-    expect(spots.has(key), `two cars in ${key}`).toBe(false)
-    spots.add(key)
-  }
-}
-
-/** Play a race to the end with `next` choosing each move; every move must be legal. */
-function play(start: HeatState, rand: () => number, next: (st: HeatState) => HeatMove | null, check = false): HeatState {
-  let st = start
-  let steps = 0
-  while (st.phase !== 'ended') {
-    const m = next(st)
-    if (!m) throw new Error(`no move at step ${steps}`)
-    const after = applyHeatMove(st, m, rand)
-    if (!after) throw new Error(`illegal move ${JSON.stringify(m)}`)
-    st = after
-    if (check) checkState(st)
-    if (++steps > 60000) throw new Error('the race never ended')
-  }
-  expect(st.podium).toHaveLength(st.seatOrder.length)
-  expect(st.seatOrder.map((id) => st.players[id].rank).sort()).toEqual(st.seatOrder.map((_, i) => i + 1))
-  return st
-}
-
-/** Any legal move, at random (it cools down when it can, so a race of spin outs still gets home). */
-function randomMove(st: HeatState, rand: () => number): HeatMove {
-  const pick = <T,>(xs: T[]) => xs[Math.floor(rand() * xs.length)]
-  if (st.phase === 'plan') {
-    const pid = mustAct(st)[0]
-    if (!pid) return { t: 'begin' }
-    const o = pick(planOptions(st.players[pid]))
-    return { t: 'plan', pid, gear: o.gear, cards: o.cards }
-  }
-  const turn = st.turn!, p = st.players[turn.pid]
-  if (turn.step === 'slipstream') return { t: 'slip', pid: p.id, yes: rand() < 0.5 }
-  if (turn.step === 'discard') return { t: 'discard', pid: p.id, cards: p.hand.filter((c) => c !== 'H' && c !== 'X' && rand() < 0.2) }
-  const heat = p.hand.filter((c) => c === 'H').length
-  if (turn.coolLeft > 0 && heat > 0) return { t: 'cool', pid: p.id, n: 1 + Math.floor(rand() * Math.min(turn.coolLeft, heat)) }
-  if (turn.adrenaline && !turn.adrUsed && rand() < 0.5) return { t: 'adr', pid: p.id }
-  if (!turn.boosted && p.engine > 0 && rand() < 0.15) return { t: 'boost', pid: p.id }
-  return { t: 'endReact', pid: p.id }
-}
+const TRACKS = TRACK_IDS
+const LEVELS = BOT_LEVELS
+const grid = (levels: HeatBotLevel[], track: HeatTrackId, rand: () => number) => botGrid(levels, track, rand)
+/** Play a race to the end with `next` choosing each move; every move must be legal (and with `check`, every invariant holds). */
+const play = (start: HeatState, rand: () => number, next: (st: HeatState) => HeatMove | null, check = false) =>
+  playRace(start, rand, next, { check, roundTrip: check ? 5 : 0, legalEvery: check ? 9 : 0 }).state
 
 describe('heat: whole races', () => {
   for (const track of TRACKS) {

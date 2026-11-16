@@ -4,6 +4,7 @@ import type { HeatCard, HeatGear, HeatPlayer, HeatState } from '../../types/heat
 import type { HeatTrack } from '../../types/heatData'
 import { hasSpeedIcon, isPlayable, speedOf } from './heatDeck'
 import { carsOf, isCluttered, shiftCost, trackOf } from './heatLogic'
+import type { HeatMove } from './heatLogic'
 import { checkCorners, cornerLines, raceOrder } from './heatMove'
 import { finishDist, lapOf, nextCorner, spaceOf } from './heatTrack'
 
@@ -134,4 +135,28 @@ export function standings(st: HeatState): HeatStanding[] {
   const home = st.podium.filter((id) => st.players[id]).map((id, i) => row(id, i + 1, true))
   const out = raceOrder(carsOf(st)).map((c, i) => row(c.id, home.length + i + 1, false))
   return [...home, ...out]
+}
+
+/** Every move `pid` could make now (the cards to put down, or the next steps of its own turn), for the bots' tests and the
+ *  screens' buttons. Discards list the empty set and each single card; the reveal (`begin`) belongs to the host, not a car. */
+export function legalMoves(st: HeatState, pid: string): HeatMove[] {
+  const p = st.players[pid]
+  if (!p || p.rank !== 0) return []
+  if (st.phase === 'plan') return p.plan ? [] : planOptions(p).map((o): HeatMove => ({ t: 'plan', pid, gear: o.gear, cards: o.cards }))
+  const turn = st.turn
+  if (st.phase !== 'resolve' || !turn || turn.pid !== pid) return []
+  const out: HeatMove[] = []
+  if (turn.step === 'react') {
+    if (turn.adrenaline && !turn.adrUsed) out.push({ t: 'adr', pid })
+    const heat = p.hand.filter((c) => c === 'H').length
+    for (let n = 1; n <= Math.min(turn.coolLeft, heat); n++) out.push({ t: 'cool', pid, n })
+    if (!turn.boosted && p.engine >= 1) out.push({ t: 'boost', pid })
+    out.push({ t: 'endReact', pid })
+  } else if (turn.step === 'slipstream') {
+    out.push({ t: 'slip', pid, yes: true }, { t: 'slip', pid, yes: false })
+  } else {
+    out.push({ t: 'discard', pid, cards: [] })
+    for (const c of new Set(p.hand.filter((x) => x !== 'H' && x !== 'X'))) out.push({ t: 'discard', pid, cards: [c] })
+  }
+  return out
 }

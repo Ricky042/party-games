@@ -175,3 +175,8 @@ The plan and its rulings are in [`heat-modules-plan.md`](heat-modules-plan.md); 
   move, `playAgain` keeps it. `HeatPlayer.upgrades` lists the cards a car owns. `src/utils/heat/heatRace.ts` holds `trackOf`
   (the effective track; the printed track until weather and road arrive) and `HEAT_MODULES_READY`, which the Modes sheet
   reads so only finished modules are listed.
+- **Race simulator** (`src/utils/heat/raceSim.ts`, tests only): `playRace(start, rand, chooser, { check, roundTrip, legalEvery })`
+  plays a room to the end asserting at each step: the move applies and is in `legalMoves(st, pid)` (every legal move also
+  applies), the room survives `throughFirebase` + `normalizeHeat` unchanged, no card is made or lost (one-time cards may leave,
+  Stress only grows), no engine below 0, no two cars in a spot. `botGrid(levels, track, rand, modules)` builds the room.
+  The whole-race bot tests run on it.
