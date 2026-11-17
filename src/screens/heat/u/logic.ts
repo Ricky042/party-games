@@ -1,6 +1,6 @@
 // Designs U and V: the screen state both layouts share (what is picked, the speed preview, the resolve step), built on the
 // real helpers in src/utils/heat/.
-import { useMemo, useState } from 'react'
+import { useCallback, useMemo, useRef, useState } from 'react'
 import type { HeatCard, HeatGear, HeatLogEntry, HeatState } from '../../../types/heat'
 import { isCluttered, planAllowed, shiftCost, submitPlan, trackOf } from '../../../utils/heat/heatLogic'
 import { recallPlan, rememberPlan, useLive } from '../live'
@@ -70,7 +70,11 @@ export function usePlan(state: HeatState, me: string) {
   const upNotes = [shiftWarn, prev.heat ? `upgrades −${prev.heat} Heat` : '', prev.limitAdj ? `limits ${prev.limitAdj > 0 ? '+' : ''}${prev.limitAdj}` : '', prev.unaffordable ? `${prev.unaffordable} too dear: flips` : ''].filter(Boolean).join(' · ')
   const status0 = cluttered ? 'Too few playable cards: you will stall and drop to 1st.' : ok ? `${chosen.length} set` : `Pick ${gear} card${gear === 1 ? '' : 's'} (${chosen.length}/${gear})`
   const status = upNotes && !cluttered ? `${status0} · ${upNotes}` : status0
-  return { lastTap, clearTap: () => setLastTap(null), upNotes, p, gear, setGear, sel, locked, setLocked, toggleLock, cluttered, chosenIdx, chosen, ok, prev, shiftHeat, mid, notes, tap, others, lockedCount, heatLeft, speedTxt, status }
+  // a stable handler, so the hand does not redraw when the gear changes
+  const tapRef = useRef(tap)
+  tapRef.current = tap
+  const stableTap = useCallback((i: number) => tapRef.current(i), [])
+  return { lastTap, clearTap: () => setLastTap(null), upNotes, p, gear, setGear, sel, locked, setLocked, toggleLock, cluttered, chosenIdx, chosen, ok, prev, shiftHeat, mid, notes, tap: stableTap, others, lockedCount, heatLeft, speedTxt, status }
 }
 
 export type Step = 'pick' | 'react' | 'slipstream' | 'discard'
@@ -98,6 +102,7 @@ export const logLine = (state: HeatState, e: HeatLogEntry): string => {
   const c = e.c >= 0 ? t.corners[e.c]?.name ?? 'corner' : ''
   switch (e.k) {
     case 'shift': return `shifted to gear ${e.v}`
+    case 'flip': return e.c > 0 ? `flipped past ${e.c} card${e.c === 1 ? '' : 's'} to a ${e.v}` : `flipped a ${e.v}`
     case 'move': return `drove ${e.v}`
     case 'stuck': return 'stalled'
     case 'adr': return 'took adrenaline'

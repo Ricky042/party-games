@@ -1,5 +1,5 @@
 // Designs U and V: the shared kit. Dials, cards, buttons, plaques and panels, all drawn in the track's palette (useT()).
-import { useId, useRef, type CSSProperties, type ReactNode } from 'react'
+import { memo, useId, useRef, type CSSProperties, type ReactNode } from 'react'
 import type { HeatCard } from '../../../types/heat'
 import { cardDef } from '../../../utils/heat/heatCards'
 import { CarIcon, CarShape, Chevrons, Flame, Lantern, Leaf, Pulse, Snow, Stud, colorOf, seeded, useSize } from './base'
@@ -55,7 +55,7 @@ export function Panel({ children, style, className, onClick, studs, sheen, radiu
 /* ------------------------------------------------------------------ dial */
 
 /** A washi gauge in a brass bezel with a needle that springs. The face takes the track's tint; a red zone marks the danger. */
-export function Dial({ value, max, size, label, display, sub, redTo, range, glow }: { value: number; max: number; size: number; label: string; display: string; sub?: string; redTo?: number; range?: [number, number]; glow?: boolean }) {
+function DialBase({ value, max, size, label, display, sub, redTo, range, glow }: { value: number; max: number; size: number; label: string; display: string; sub?: string; redTo?: number; range?: [number, number]; glow?: boolean }) {
   const t = useT()
   const id = useId().replace(/:/g, '')
   const usa = t.id === 'usa'
@@ -69,12 +69,12 @@ export function Dial({ value, max, size, label, display, sub, redTo, range, glow
   const dots = Array.from({ length: 24 }, (_, i) => pol(-180 + i * 15, 45.5))
   return (
     <div style={{ width: size, flex: 'none', position: 'relative', textAlign: 'center' }}>
-      <svg width={size} height={size} viewBox="0 0 100 100" style={{ display: 'block', overflow: 'visible' }}>
+      {glow && <div className="au-tick" aria-hidden style={{ position: 'absolute', left: -size * 0.03, top: -size * 0.03, width: size * 1.06, height: size * 1.06, borderRadius: '50%', background: `rgba(${t.glowRGB},.3)`, pointerEvents: 'none' }} />}
+      <svg width={size} height={size} viewBox="0 0 100 100" style={{ display: 'block', overflow: 'visible', position: 'relative' }}>
         <defs>
           <radialGradient id={`bz${id}`} cx=".3" cy=".22" r=".95"><stop offset="0" stopColor="#FFF4C8" /><stop offset=".4" stopColor={BRASS} /><stop offset="1" stopColor="#5E4210" /></radialGradient>
           <radialGradient id={`fc${id}`} cx=".5" cy=".38" r=".75"><stop offset="0" stopColor={t.washiTop} /><stop offset="1" stopColor={t.washiDeep} /></radialGradient>
         </defs>
-        {glow && <circle className="au-tick" cx="50" cy="50" r="53" fill={`rgba(${t.glowRGB},.3)`} />}
         <circle cx="50" cy="52" r="48" fill="rgba(5,8,24,.5)" />
         <circle cx="50" cy="50" r="48" fill={`url(#bz${id})`} />
         {dots.map(([x, y], i) => <circle key={i} cx={x} cy={y} r=".9" fill="#5E4210" opacity=".7" />)}
@@ -96,6 +96,9 @@ export function Dial({ value, max, size, label, display, sub, redTo, range, glow
     </div>
   )
 }
+
+/** The dial only repaints when its numbers change (the gear key moving does not redraw it). */
+export const Dial = memo(DialBase, (a, b) => a.value === b.value && a.max === b.max && a.size === b.size && a.label === b.label && a.display === b.display && a.sub === b.sub && a.redTo === b.redTo && a.glow === b.glow && a.range?.[0] === b.range?.[0] && a.range?.[1] === b.range?.[1])
 
 /* ------------------------------------------------------------------ cards */
 

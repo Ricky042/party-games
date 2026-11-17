@@ -98,8 +98,12 @@ export interface HeatTurn {
   salvage: number
 }
 
-export type HeatLogKind = 'pick' | 'draft' | 'pay' | 'scrap' | 'direct' | 'accel' | 'destress' | 'salvage' | 'refresh' | 'shift' | 'move' | 'stuck' | 'adr' | 'cool' | 'boost' | 'slip' | 'corner' | 'spin' | 'finish'
+export type HeatLogKind = 'pick' | 'draft' | 'pay' | 'scrap' | 'direct' | 'accel' | 'destress' | 'salvage' | 'refresh' | 'shift' | 'move' | 'stuck' | 'adr' | 'cool' | 'boost' | 'slip' | 'corner' | 'spin' | 'finish' | 'flip'
 /** One line of what happened. `v` is the amount (speed, spaces, Heat, place), `c` the corner's index, `to` where the car ended. */
+/** What the phones play back, in order (src/screens/heat/u/fx.tsx): a flip for Speed (`cards`: the cards turned over, the speed card found last; v = [found 1/0, speed, 1 for a boost flip]), a move (v = [from, to, fromLane, toLane, slipstream 1/0]), a corner paid
+ *  (v = [corner, speed, limit, paid, engine left]) and a spin out (v = [corner, speed, limit, Heat needed, Heat had, landing space, landing lane, Stress taken, corner line, space it started from]). `n` counts up through the race. */
+export interface HeatFx { n: number; pid: string; k: 'flip' | 'move' | 'corner' | 'spin'; cards: HeatCard[]; v: number[] }
+
 export interface HeatLogEntry { n: number; r: number; pid: string; k: HeatLogKind; v: number; c: number; to: number }
 
 export interface HeatState {
@@ -127,4 +131,6 @@ export interface HeatState {
   podium: string[]
   /** the last 30 things that happened, oldest first */
   log: HeatLogEntry[]
+  /** the last moves, flips and corner checks, for the animations (never needed to play the game) */
+  fx: HeatFx[]
 }

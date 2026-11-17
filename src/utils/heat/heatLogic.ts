@@ -2,7 +2,7 @@
 // Pure: state in, next state (or null when the move isn't allowed) out; `rand` is injected so tests are seeded.
 // A round: everyone puts down a gear and cards (phase 'plan', each phone writes only its own plan), the host reveals
 // (beginResolve), then the cars move one at a time, leader first (phase 'resolve'): react, slipstream, corners, discard.
-import type { HeatBotLevel, HeatModules, HeatCard, HeatGear, HeatLogEntry, HeatLogKind, HeatPlan, HeatPlayer, HeatState, HeatTrackId, HeatTurn } from '../../types/heat'
+import type { HeatBotLevel, HeatModules, HeatCard, HeatFx, HeatGear, HeatLogEntry, HeatLogKind, HeatPlan, HeatPlayer, HeatState, HeatTrackId, HeatTurn } from '../../types/heat'
 import { HEAT_TRACKS } from '../../data/heat/tracks'
 import { drawRace, sectorFx, trackOf } from './heatRace'
 import { HEAT_WEATHER } from '../../data/heat/weather'
@@ -37,7 +37,7 @@ export function buildInitialHeatState(roomCode: string, hostId: string, hostName
     players: { [hostId]: buildHeatPlayer(hostId, hostName, true, 0) },
     seatOrder: [hostId],
     settings: { track: 'usa', modules: { ...DEFAULT_MODULES } },
-    round: 0, starters: 0, order: [], turnIdx: 0, adrenaline: [], podium: [], log: [],
+    round: 0, starters: 0, order: [], turnIdx: 0, adrenaline: [], podium: [], log: [], fx: [],
   }
 }
 
@@ -95,6 +95,7 @@ export function normalizeHeat(raw: unknown): HeatState {
     ...(turn ? { turn } : {}),
     adrenaline: ids(g.adrenaline), podium: ids(g.podium),
     log: arr<HeatLogEntry>(g.log).filter((e) => e && typeof e === 'object').map((e) => ({ n: num(e.n), r: num(e.r), pid: String(e.pid ?? ''), k: e.k, v: num(e.v), c: num(e.c, -1), to: num(e.to) })),
+    fx: arr<HeatFx>(g.fx).filter((e) => e && typeof e === 'object' && players[e.pid]).map((e) => ({ n: num(e.n), pid: e.pid, k: e.k === 'flip' || e.k === 'corner' || e.k === 'spin' ? e.k : 'move', cards: cards(e.cards), v: arr<number>(e.v).map((x) => num(x)) })),
   }
 }
 
@@ -217,7 +218,7 @@ export function startRace(st: HeatState, rand: Rng = Math.random): HeatState | n
       ...(garage || draft ? buildDeck({ upgrades: ups, stress }, rand) : startingDeck(stress, rand)), upgrades: ups, engine: t.heat, dist: 0 - Math.floor(i / 2), lane: i % 2,
     }
   })
-  const race: HeatState = { ...next, seatOrder: seats, phase: 'plan', round: 1, starters: seats.length, order: grid, turnIdx: 0, adrenaline: adrenalineFor(grid, seats.length), podium: [], log: [] }
+  const race: HeatState = { ...next, seatOrder: seats, phase: 'plan', round: 1, starters: seats.length, order: grid, turnIdx: 0, adrenaline: adrenalineFor(grid, seats.length), podium: [], log: [], fx: [] }
   if (draft) {
     const pool = shuffle(upgradeCopies(next.settings.modules.pool), rand)
     return { ...race, phase: 'draft', draft: { round: 1, market: pool.splice(0, seats.length + 3), order: [...grid].reverse(), idx: 0, pool } }
@@ -303,22 +304,32 @@ function note(st: HeatState, pid: string, k: HeatLogKind, v = 0, c = -1) {
   if (st.log.length > HEAT_LOG_MAX) st.log = st.log.slice(-HEAT_LOG_MAX)
 }
 
+export const HEAT_FX_MAX = 14
+function emit(st: HeatState, pid: string, k: HeatFx['k'], v: number[], cards: HeatCard[] = []) {
+  const n = (st.fx[st.fx.length - 1]?.n ?? 0) + 1
+  st.fx = [...st.fx, { n, pid, k, cards, v }].slice(-HEAT_FX_MAX)
+}
+
 const payHeat = (p: HeatPlayer, n: number) => { p.engine -= n; for (let i = 0; i < n; i++) p.discard.push('H') }
 
 /** A "+" symbol: flip until a speedometer card. It lands in the play area (not the discard pile, so a reshuffle later
  *  this turn leaves it out); what was turned over on the way is discarded. */
-function flip(p: HeatPlayer, rand: Rng): number {
+function flip(st: HeatState, p: HeatPlayer, rand: Rng, boost = false): number {
   const r = flipForSpeed({ deck: p.deck, hand: p.hand, discard: p.discard }, rand)
   p.deck = r.state.deck
   p.discard = r.state.discard
+  const sp = r.card ? speedOf(r.card) : 0
+  emit(st, p.id, 'flip', [r.card ? 1 : 0, sp, boost ? 1 : 0], r.card ? [...r.skipped, r.card] : r.skipped)
+  if (r.card) note(st, p.id, 'flip', sp, r.skipped.length)
   if (!r.card) return 0
   p.discard = p.discard.slice(0, -1)
   p.played.push(r.card)
   return speedOf(r.card)
 }
 
-function moveTo(st: HeatState, p: HeatPlayer, target: number) {
+function moveTo(st: HeatState, p: HeatPlayer, target: number, slip = false) {
   const spot = landing(trackOf(st), carsOf(st), p.id, p.dist, target)
+  if (spot.dist !== p.dist || spot.lane !== p.lane) emit(st, p.id, 'move', [p.dist, spot.dist, p.lane, spot.lane, slip ? 1 : 0])
   p.dist = spot.dist
   p.lane = spot.lane
 }
@@ -379,11 +390,11 @@ function revealCards(st: HeatState, p: HeatPlayer, turn: HeatTurn, from: number,
   p.played = [...p.played.slice(0, from), ...kept]
   const fx: Fx = { speed: 0, plus: 0, pick: [] }
   kept.forEach((c, i) => {
-    for (let n = plusOf(c); n > 0; n--) { fx.speed += flip(p, rand); fx.plus++ }
+    for (let n = plusOf(c); n > 0; n--) { fx.speed += flip(st, p, rand); fx.plus++ }
     if (speedChoices(c).length > 1) fx.pick.push(from + i)
     else fx.speed += speedOf(c)
   })
-  for (; swaps > 0; swaps--) { fx.speed += flip(p, rand); fx.plus++ }
+  for (; swaps > 0; swaps--) { fx.speed += flip(st, p, rand); fx.plus++ }
   for (const c of kept) {
     const d = cardDef(c)
     if (!d) continue
@@ -448,7 +459,7 @@ function openTurn(st: HeatState, rand: Rng) {
     st.turn = turn
     const extra = tourneyShift(st, p, rand)
     const fx = revealCards(st, p, turn, 0, rand)
-    for (let i = 0; i < extra; i++) { fx.speed += flip(p, rand); fx.plus++ }
+    for (let i = 0; i < extra; i++) { fx.speed += flip(st, p, rand); fx.plus++ }
     turn.speed = fx.speed
     turn.plus = fx.plus
     turn.pick = fx.pick
@@ -463,11 +474,15 @@ function openTurn(st: HeatState, rand: Rng) {
 function settleCorners(st: HeatState, p: HeatPlayer, turn: HeatTurn) {
   const t = trackOf(st)
   const r = checkCorners(t, turn.from, p.dist, turn.speed, p.engine, turn.limitAdj)
-  for (const h of r.hits) note(st, p.id, 'corner', h.paid, h.index)
+  let engLeft = p.engine
+  for (const h of r.hits) { engLeft -= h.paid; note(st, p.id, 'corner', h.paid, h.index); emit(st, p.id, 'corner', [h.index, turn.speed, t.corners[h.index].limit + turn.limitAdj, h.paid, engLeft]) }
   payHeat(p, r.paid)
   turn.paid = r.paid
   if (r.spun) {
     const spot = spinLanding(t, carsOf(st), p.id, r.spun.pos)
+    const limit = r.spun.limit + turn.limitAdj
+    const hadHeat = r.paid - r.hits.reduce((a, h) => a + h.paid, 0)
+    emit(st, p.id, 'spin', [r.spun.index, turn.speed, limit, turn.speed - limit + (r.spun.overheat ? 1 : 0), hadHeat, spot.dist, spot.lane, p.gear <= 2 ? 1 : 2, r.spun.pos, p.dist])
     p.dist = spot.dist
     p.lane = spot.lane
     const stress = p.gear <= 2 ? 1 : 2
@@ -559,7 +574,7 @@ export function boost(st: HeatState, pid: string, rand: Rng = Math.random): Heat
   if (m.turn.boosted || (!free && m.p.engine < 1)) return null
   if (!free) payHeat(m.p, 1)
   m.turn.boosted = true
-  const v = flip(m.p, rand) + m.turn.accel // each armed Accelerate adds 1 to a later "+"
+  const v = flip(m.next, m.p, rand, true) + m.turn.accel // each armed Accelerate adds 1 to a later "+"
   m.turn.plus += 1
   m.turn.speed += v
   moveTo(m.next, m.p, m.p.dist + v)
@@ -649,7 +664,7 @@ export function slipstream(st: HeatState, pid: string, yes: boolean, add = 0): H
     if (!slipSums(m.turn.slipAdds).includes(add) || m.p.dist + len + add >= finishDist(trackOf(m.next))) return null
     m.turn.slipped = true
     const was = m.p.dist
-    moveTo(m.next, m.p, was + len + add)
+    moveTo(m.next, m.p, was + len + add, true)
     note(m.next, pid, 'slip', m.p.dist - was)
   }
   settleCorners(m.next, m.p, m.turn)
@@ -686,7 +701,7 @@ export function playAgain(st: HeatState): HeatState | null {
   }
   return {
     gameType: 'heat', roomCode: st.roomCode, phase: 'lobby', hostId: st.hostId, createdAt: st.createdAt, players, seatOrder: [...st.seatOrder],
-    settings: { ...st.settings, modules: { ...st.settings.modules } }, round: 0, starters: 0, order: [], turnIdx: 0, adrenaline: [], podium: [], log: [],
+    settings: { ...st.settings, modules: { ...st.settings.modules } }, round: 0, starters: 0, order: [], turnIdx: 0, adrenaline: [], podium: [], log: [], fx: [],
   }
 }
 

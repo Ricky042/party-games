@@ -91,7 +91,7 @@ export function GearGate({ p, gear, setGear, w, locked, compact, tourney }: { to
       </div>}
       <div style={{ position: 'relative', height: kn + 10, borderRadius: 99, background: t.tray, boxShadow: 'inset 0 3px 7px rgba(0,0,0,.8), 0 1px 0 rgba(232,190,100,.5), 0 0 0 1px rgba(232,190,100,.25)', padding: 5 }}>
         {[0, 1, 2, 3].map((i) => i > 0 && <i key={i} style={{ position: 'absolute', top: 12, bottom: 12, left: 6 + i * kw, width: 1, background: 'rgba(232,190,100,.18)' }} />)}
-        <span className="ao-knob" style={{ position: 'absolute', top: 5, left: 6 + (gear - 1) * kw + (kw - kn) / 2, width: kn, height: kn, borderRadius: kn, background: 'radial-gradient(circle at 35% 28%, #FFFBE0, #FFC866 55%, #D8902A)', boxShadow: `0 0 0 2px #FBE6A2, 0 0 16px 4px rgba(${t.glowRGB},.85), 0 3px 3px rgba(0,0,0,.5)`, transition: 'left .45s cubic-bezier(.3,1.55,.5,1), box-shadow .3s' }} />
+        <span className="ao-knob" style={{ position: 'absolute', top: 5, left: 0, transform: `translate3d(${6 + (gear - 1) * kw + (kw - kn) / 2}px, 0, 0)`, willChange: 'transform', width: kn, height: kn, borderRadius: kn, background: 'radial-gradient(circle at 35% 28%, #FFFBE0, #FFC866 55%, #D8902A)', boxShadow: `0 0 0 2px #FBE6A2, 0 0 16px 4px rgba(${t.glowRGB},.85), 0 3px 3px rgba(0,0,0,.5)`, transition: 'transform .35s cubic-bezier(.3,1.4,.5,1)' }} />
         {([1, 2, 3, 4] as HeatGear[]).map((g) => {
           const ok = legal.find((l) => l.gear === g), on = g === gear
           return (

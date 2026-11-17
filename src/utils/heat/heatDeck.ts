@@ -45,19 +45,21 @@ export const drawToSeven = (d: HeatDeckState, rand: Rng) => draw(d, Math.max(0, 
  * (the 0, the 5, Heat and Stress cards are discarded and the flip goes on). Returns the speed card found, or null if the
  * deck and discard pile ran dry. The found card goes to the discard pile too (it is played this turn).
  */
-export function flipForSpeed(d: HeatDeckState, rand: Rng): { state: HeatDeckState; card: HeatCard | null } {
+export function flipForSpeed(d: HeatDeckState, rand: Rng): { state: HeatDeckState; card: HeatCard | null; skipped: HeatCard[] } {
   let cur = d
   let reshuffled = false
+  const skipped: HeatCard[] = []
   for (;;) {
     if (cur.deck.length === 0) {
       // the discard pile is turned over once per flip; a second empty deck means no speed card is left to find
-      if (reshuffled || cur.discard.length === 0) return { state: cur, card: null }
+      if (reshuffled || cur.discard.length === 0) return { state: cur, card: null, skipped }
       cur = refill(cur, rand)
       reshuffled = true
     }
     const card = cur.deck[0]
     cur = { ...cur, deck: cur.deck.slice(1), discard: [...cur.discard, card] }
-    if (hasSpeedIcon(card)) return { state: cur, card }
+    if (hasSpeedIcon(card)) return { state: cur, card, skipped }
+    skipped.push(card)
   }
 }
 

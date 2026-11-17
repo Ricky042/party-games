@@ -10,10 +10,12 @@ import { botStep } from '../utils/heat/heatBot'
 import { applyHeatMove, mustAct } from '../utils/heat/heatLogic'
 import { standings } from '../utils/heat/heatView'
 import { HeatShell } from './heat/HeatShell'
-import { LapOverlay, Lights, Podium, SpinOverlay, WaitingBody, WatchingBody } from './heat/Extras'
+import { LapOverlay, Lights, Podium, WaitingBody, WatchingBody } from './heat/Extras'
 import { Draft } from './heat/Draft'
 import { PlanBody, ResolveBody } from './heat/PlanResolve'
 import { Stage } from './heat/u/sheet'
+import { FxViewCtx } from './heat/u/drive'
+import { FxOverlay, useFxDirector } from './heat/FxLayer'
 import { THEMES, ThemeCtx } from './heat/u/theme'
 
 type GameHook = ReturnType<typeof useGame>
@@ -35,10 +37,13 @@ function Game({ game, st }: { game: GameHook; st: HeatState }) {
   const runsRoom = game.heatAmHost || game.isSoloMode
   const { heatMove } = game
 
+  // ── what just happened, played back on every phone (cars driving, flips, corners, spin outs) ──
+  const fx = useFxDirector(st, me)
+
   // ── the host's clock: a bot's move, or the reveal, one step at a time (heatMove reads the newest state) ──
   const stepKey = `${st.phase}-${st.round}-${st.turnIdx}-${JSON.stringify(st.turn ?? null)}-${mustAct(st).join()}`
   const next = runsRoom ? botStep(st) : null
-  const due = !!next
+  const due = !!next && !fx.busy
   const delay = st.phase === 'plan' ? (next?.t === 'begin' ? 1100 : 350) : st.turn?.step === 'react' ? 650 : 450
   // a step skipped because the last write was still on its way is tried again once it lands (the tick), never dropped
   const busy = useRef(false)
@@ -82,15 +87,6 @@ function Game({ game, st }: { game: GameHook; st: HeatState }) {
     lapSeen.current = lap
   })
 
-  const logSeen = useRef(st.log[st.log.length - 1]?.n ?? 0)
-  const [spin, flashSpin] = useFlash<{ pid: string; corner: number }>(3000)
-  useEffect(() => {
-    const fresh = st.log.filter((e) => e.n > logSeen.current)
-    logSeen.current = Math.max(logSeen.current, st.log[st.log.length - 1]?.n ?? 0)
-    const s = fresh.find((e) => e.k === 'spin')
-    if (s) flashSpin({ pid: s.pid, corner: s.c })
-  })
-
   if (!mine) return null
   const turn = st.turn
   let screen: React.ReactNode
@@ -107,9 +103,9 @@ function Game({ game, st }: { game: GameHook; st: HeatState }) {
 
   return (
     <>
-      {screen}
+      <FxViewCtx.Provider value={fx.view}>{screen}</FxViewCtx.Provider>
       {lapBanner !== null && st.phase !== 'ended' && <LapOverlay state={st} me={me} lapNo={lapBanner} />}
-      {spin && st.phase !== 'ended' && <SpinOverlay state={st} me={me} spin={spin} />}
+      {st.phase !== 'ended' && <FxOverlay state={st} me={me} active={fx.active} advance={fx.advance} />}
     </>
   )
 }

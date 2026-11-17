@@ -1,12 +1,13 @@
 // Design V's pieces: the stage (the track's world with safe areas measured), a full-bleed circuit that eases with the sheet,
 // the standings row, the pace pill, and the lacquer bottom sheet (one fixed height per screen: nothing drags or snaps).
-import { useRef, type CSSProperties, type ReactNode } from 'react'
+import { memo, useContext, useRef, type CSSProperties, type ReactNode } from 'react'
 import type { HeatState } from '../../../types/heat'
 import { standings } from '../../../utils/heat/heatView'
 import { Flame } from './base'
 import { BRASS_LIT, CREAM, FD, FL, FN, chipOf, eyebrowOf, lacquerOf, short, useT, washiOf, THEMES } from './theme'
 import { Brassline, CarIcon, Plaque, Root, colorOf, safeBottom, safeTop, upgradeLines, useSize } from './kit'
 import { cardDef } from '../../../utils/heat/heatCards'
+import { FxViewCtx } from './drive'
 import { Circuit } from './Circuit'
 import { logLine } from './logic'
 import { Hand, ell } from './parts'
@@ -39,17 +40,21 @@ function Probed({ s, children }: { s: { w: number; h: number }; children: (s: { 
 }
 
 /** The circuit: as large as the box it is given (width w, height h from `top`), centred; its edges melt into the world. It never resizes. */
-export function MapLayer({ state, me, activeId, nextCorner, w, top, h }: { state: HeatState; me: string; activeId?: string; nextCorner?: number; w: number; top: number; h: number }) {
+function MapLayerBase({ state, me, activeId, nextCorner, w, top, h }: { state: HeatState; me: string; activeId?: string; nextCorner?: number; w: number; top: number; h: number }) {
+  const fx = useContext(FxViewCtx)
   const sc = Math.min(w / MAP_W, Math.max(60, h) / MAP_H)
   const W0 = Math.floor(MAP_W * sc), H0 = Math.floor(MAP_H * sc)
   const mask = 'linear-gradient(to right, transparent, #000 14%, #000 86%, transparent), linear-gradient(to bottom, transparent, #000 6%, #000 94%, transparent)'
   return (
     <div style={{ position: 'absolute', left: Math.round((w - W0) / 2), top: Math.round(top + h / 2 - H0 / 2), width: W0, height: H0,
       WebkitMaskImage: mask, WebkitMaskComposite: 'source-in', maskImage: mask, maskComposite: 'intersect', lineHeight: 0 }}>
-      <Circuit state={state} w={W0} h={H0} meId={me} activeId={activeId} nextCorner={nextCorner} />
+      <Circuit state={state} w={W0} h={H0} meId={me} activeId={activeId} nextCorner={nextCorner} job={fx.job} hold={fx.hold} spinAt={fx.spinAt} />
     </div>
   )
 }
+
+/** The map only redraws when the race, the car in front or its size change (picking a gear or a card does not touch it). */
+export const MapLayer = memo(MapLayerBase)
 
 /** Everyone across the top: place, car, and how many spaces ahead (+) or behind (-) of you. */
 export function StandingsRow({ state, me, activeId, pad, st }: { state: HeatState; me: string; activeId?: string; pad: number; st: number }) {
@@ -144,7 +149,7 @@ export const SHEET_TOP = 12
 export const LIP = 24
 
 /** The hand as cards lifting out of a box: they rise above the sheet's top edge and the box's front lip hides their feet. */
-export function PopTray({ hand, cw, pop, vis, inner, pad, selected, setPick, dimHeat }: {
+function PopTrayBase({ hand, cw, pop, vis, inner, pad, selected, setPick, dimHeat }: {
   hand: Parameters<typeof Hand>[0]['hand']; cw: number; pop: number; vis: number; inner: number; pad: number; selected: number[]; setPick: (i: number) => void; dimHeat: boolean
 }) {
   const t = useT()
@@ -163,6 +168,9 @@ export function PopTray({ hand, cw, pop, vis, inner, pad, selected, setPick, dim
     </div>
   )
 }
+
+/** The hand redraws only when the cards, the selection or the sizes change. */
+export const PopTray = memo(PopTrayBase, (a, b) => a.hand === b.hand && a.cw === b.cw && a.pop === b.pop && a.vis === b.vis && a.inner === b.inner && a.pad === b.pad && a.dimHeat === b.dimHeat && a.selected.join() === b.selected.join())
 
 export const RULES = [
   ['Gear', 'Your gear is how many cards you play: 1st gear 1 card up to 4th gear 4. Shift one gear free; two cost 1 Heat.'],

@@ -59,18 +59,18 @@ export function Scenelet({ id, w, h }: { id: TrackId; w: number; h: number }) {
   )
 }
 
-function Bay({ i, p, me, small, tileH, cycle, mv, canEdit }: { i: number; p: HeatState['players'][string] | null; me: string; small: boolean; tileH: number; cycle: (id: string) => void; mv: Mv; canEdit: boolean }) {
+function Bay({ i, p, me, small, tileH, cycle, mv, canEdit, entered }: { entered: boolean; i: number; p: HeatState['players'][string] | null; me: string; small: boolean; tileH: number; cycle: (id: string) => void; mv: Mv; canEdit: boolean }) {
   const t = useT()
   const stag = i % 2 === 1 ? (small ? 8 : 14) : 0
   if (!p) return (
-    <button disabled={!canEdit} onClick={() => mv((s) => addBot(s, 'medium'))} className="ao-rise" style={{ ['--i' as string]: i + 3, marginTop: stag, height: tileH, borderRadius: 11, border: '2px dashed rgba(232,190,100,.6)', background: 'rgba(232,190,100,.07)', color: '#F4D8A2', fontFamily: FD, fontWeight: 700, fontSize: 13, letterSpacing: 1, textTransform: 'uppercase', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6, cursor: canEdit ? 'pointer' : 'default', opacity: canEdit ? 1 : 0.6 }}>
+    <button disabled={!canEdit} onClick={() => mv((s) => addBot(s, 'medium'))} className={entered ? 'ao-pop' : 'ao-rise'} style={{ ['--i' as string]: i + 3, marginTop: stag, height: tileH, borderRadius: 11, border: '2px dashed rgba(232,190,100,.6)', background: 'rgba(232,190,100,.07)', color: '#F4D8A2', fontFamily: FD, fontWeight: 700, fontSize: 13, letterSpacing: 1, textTransform: 'uppercase', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6, cursor: canEdit ? 'pointer' : 'default', opacity: canEdit ? 1 : 0.6 }}>
       <span style={{ fontSize: 22, lineHeight: 1 }}>{canEdit ? '+' : ''}</span> {canEdit ? 'Add a bot' : 'Open seat'}
     </button>
   )
   const you = p.id === me
   const lv = p.bot === 'hard' ? 3 : p.bot === 'medium' ? 2 : 1
   return (
-    <div className="ao-rise" style={{ ['--i' as string]: i + 3, marginTop: stag, height: tileH, position: 'relative' }}>
+    <div className={entered ? 'ao-pop' : 'ao-rise'} style={{ ['--i' as string]: i + 3, marginTop: stag, height: tileH, position: 'relative' }}>
       <div style={{ ...washiOf(t), height: '100%', borderRadius: 11, padding: '0 8px 0 6px', display: 'flex', alignItems: 'center', gap: 7, position: 'relative', boxShadow: you ? `0 0 0 2.5px ${BRASS_LIT}, 0 0 16px rgba(${t.glowRGB},.65), 0 3px 0 #8A5E10` : '0 3px 0 rgba(40,50,60,.5), 0 6px 10px rgba(6,10,30,.35)' }}>
         <span style={{ position: 'absolute', top: 2, right: 8, fontFamily: FL, fontWeight: 800, fontSize: 11, color: t.inkSoft }}>P{i + 1}</span>
         <span style={{ width: 5, alignSelf: 'stretch', margin: '6px 0', borderRadius: 3, background: colorOf(p.seatIndex) }} />
@@ -138,7 +138,7 @@ function LobbyBody({ st, mv, me, w, h, ui }: { st: HeatState; mv: Mv; me: string
         </div>
         {anyModeReady() && <ModesStrip m={st.settings.modules} small={small} onOpen={() => setModesOpen(true)} />}
         <div style={{ position: 'relative', display: 'grid', gridTemplateColumns: 'minmax(0,1fr) minmax(0,1fr)', columnGap: 8, rowGap: small ? 5 : 8 }}>
-          {slots.map((id, i) => <Bay key={i} i={i} p={id ? st.players[id] : null} me={me} small={small} tileH={tileH} cycle={cycle} mv={mv} canEdit={ui.canEdit} />)}
+          {slots.map((id, i) => <Bay key={i} i={i} p={id ? st.players[id] : null} me={me} small={small} tileH={tileH} cycle={cycle} mv={mv} canEdit={ui.canEdit} entered={entered} />)}
         </div>
       </Panel>
 

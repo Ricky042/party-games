@@ -2,7 +2,7 @@
 // lines, red maple groves, a snow-capped peak and a mountain pond, a slate road with guard rail and an amber line, lanterns
 // and a red arch at the line. Great Britain: a misty morning valley with rice paddies, golden ginkgo, a lake and a temple
 // pagoda, a pale gravel road with a rope fence and a white line, paper lanterns and a wooden gate at the line.
-import { useMemo, type ReactNode } from 'react'
+import { useLayoutEffect, useMemo, useRef, type ReactNode } from 'react'
 import { HEAT_TRACKS } from '../../../data/heat/tracks'
 import { HEAT_WEATHER } from '../../../data/heat/weather'
 import { trackOf } from '../../../utils/heat/heatRace'
@@ -11,6 +11,7 @@ import type { HeatTrack } from '../../../types/heatData'
 import { spaceOf } from '../../../utils/heat/heatTrack'
 import { CarShape, colorOf, seeded } from './base'
 import { FL, FN, type TrackId } from './theme'
+import { driveFrames, type DriveJob } from './drive'
 
 interface Geo { pts: { x: number; y: number }[]; len: number; d: string; cx: number; cy: number; at: (f: number) => { x: number; y: number; a: number } }
 const rot = (p: [number, number], land: boolean): [number, number] => (land ? [p[1], 100 - p[0]] : p)
@@ -195,9 +196,30 @@ const SHORT: Record<string, string> = { 'SLIP +1': 'S+1', 'SLIP +2': 'S+2', 'NO 
 export interface CircuitProps {
   state: HeatState; w: number; h: number; land?: boolean; meId?: string; activeId?: string; nextCorner?: number
   showCars?: boolean; trackId?: TrackId; minimal?: boolean; bare?: boolean
+  /** a car driving (or spinning) along the road, played as Web Animations on the car and the camera */
+  job?: DriveJob | null
+  /** cars drawn somewhere other than the state says while an animation is still to play */
+  hold?: Record<string, { dist: number; lane: number }>
+  /** the corner line (space) a spin out happens at */
+  spinAt?: number
 }
 
-export function Circuit({ state, w, h, land = false, meId, activeId, nextCorner, showCars = true, trackId, minimal, bare }: CircuitProps) {
+/** What a driving car leaves behind: a tyre-smoke trail, whoosh lines in a slipstream, a cloud of smoke in a spin out. In the car's own frame (the car drives up the page). */
+function Trail({ job, usa }: { job: DriveJob; usa: boolean }) {
+  const smoke = usa ? '#EAD9F0' : '#FFFFFF'
+  const ms = `${job.ms}ms`
+  if (job.kind === 'spin') {
+    return <g>{[0, 1, 2, 3, 4, 5].map((i) => <circle key={i} className="ao-puff" cx={(i % 3 - 1) * 2.2} cy={2 + (i % 2) * 3} r={3.2} fill={smoke} style={{ ['--dl' as string]: `${-i * 0.18}s`, ['--px' as string]: `${(i % 3 - 1) * 3}px` } as React.CSSProperties} />)}</g>
+  }
+  return (
+    <g>
+      <path className="ao-trail" d="M-1.5 5 L-0.5 22 L0.5 22 L1.5 5Z" fill={smoke} style={{ ['--ms' as string]: ms } as React.CSSProperties} />
+      {job.slip && [-4.6, 0, 4.6].map((x, i) => <line key={x} className="ao-whoosh" x1={x} y1={-8} x2={x} y2={-17} stroke="#FFF6E2" strokeWidth=".7" strokeLinecap="round" style={{ ['--dl' as string]: `${-i * 0.18}s` } as React.CSSProperties} />)}
+    </g>
+  )
+}
+
+export function Circuit({ state, w, h, land = false, meId, activeId, nextCorner, showCars = true, trackId, minimal, bare, job, hold, spinAt }: CircuitProps) {
   const t = trackId ? HEAT_TRACKS[trackId] : trackOf(state)
   const printed = HEAT_TRACKS[t.id]
   const usa = t.id === 'usa'
@@ -275,6 +297,25 @@ export function Circuit({ state, w, h, land = false, meId, activeId, nextCorner,
     </g>
   )
 
+  const carRefs = useRef<Record<string, SVGGElement | null>>({})
+  const camRef = useRef<HTMLDivElement | null>(null)
+  // the drive: one Web Animation for the car and one for the camera, both transform only (nothing re-renders per frame)
+  useLayoutEffect(() => {
+    const el = job ? carRefs.current[job.pid] : null
+    if (!job || !el || typeof el.animate !== 'function') return
+    const reduced = typeof window !== 'undefined' && !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+    const scale = W / v.w
+    const anims: Animation[] = []
+    if (reduced) {
+      anims.push(el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 260, easing: 'ease-out' }))
+    } else {
+      const f = driveFrames(g.at, N, { ...job, corner: spinAt }, { x: v.x, y: v.y }, scale, { w: W, h: H }, job.kind === 'spin' ? 1.6 : 1.4)
+      anims.push(el.animate(f.car, { duration: job.ms, easing: 'linear' }))
+      if (job.cam && camRef.current) anims.push(camRef.current.animate(f.cam, { duration: job.ms, easing: 'linear' }))
+    }
+    return () => { for (const a of anims) a.cancel() }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- one animation per job
+  }, [job?.key])
   const cars = showCars ? state.seatOrder.map((id) => state.players[id]).filter(Boolean).sort((a, b) => a.dist - b.dist) : []
   const road = usa ? { fill: '#3A4A5E', under: '#2D3B4C', rail: '#DCE4EA', railO: 0.75, line: '#FFC866', edge: 'rgba(255,244,214,.5)' } : { fill: '#BDB4A0', under: '#8E8674', rail: '#7A5A3A', railO: 0.95, line: '#FFFFFF', edge: 'rgba(90,70,50,.55)' }
 
@@ -306,19 +347,23 @@ export function Circuit({ state, w, h, land = false, meId, activeId, nextCorner,
   ), [t, g, terr, W, H, vb, uid])
   return (
     <div style={{ position: 'relative', width: W, height: H, flex: 'none', borderRadius: Math.max(8, W * 0.04), overflow: 'hidden' }} role="img" aria-label={`${t.name} map`}>
+      <div ref={camRef} style={{ position: 'absolute', inset: 0, transformOrigin: '0 0' }}>
       {base}
       <svg width={W} height={H} viewBox={vb} style={{ display: 'block', position: 'absolute', left: 0, top: 0 }}>
       <g clipPath={`url(#cl${uid})`}>
         <g className="au-tick">{lamps}</g>
         {corners}
         {cars.map((p) => {
-          const q = g.at((spaceOf(t, p.dist) - 0.5 + (p.lane === 0 ? 0.18 : -0.12)) / N)
+          const at = hold?.[p.id] ?? p
+          const q = g.at((spaceOf(t, at.dist) - 0.5 + (at.lane === 0 ? 0.18 : -0.12)) / N)
           const deg = (q.a * 180) / Math.PI + 90
-          const lx = p.lane === 0 ? -2.3 : 2.3
+          const driving = job?.pid === p.id
+          const lx = driving ? 0 : at.lane === 0 ? -2.3 : 2.3
           const on = activeId === p.id
           return (
-            <g key={p.id} transform={`translate(${q.x} ${q.y}) rotate(${deg})`}>
+            <g key={p.id} ref={(el) => { carRefs.current[p.id] = el }} transform={`translate(${q.x} ${q.y}) rotate(${deg})`}>
               <g transform={`translate(${lx} 0)`}>
+                {driving && job && <Trail job={job} usa={usa} />}
                 {(on || meId === p.id) && [0, 1, 2].map((i) => <circle key={i} className="ao-puff" cx={(i - 1) * 1.1} cy={5.6} r="1.9" fill={usa ? '#EAD9F0' : '#FFFFFF'} style={{ ['--dl' as string]: `${-i * 0.4}s`, ['--px' as string]: `${(i - 1) * 2}px` }} />)}
                 <path d="M-1.8 -5 L-3.8 -13 L3.8 -13 L1.8 -5Z" fill="rgba(255,236,170,.2)" />
                 {on && <circle className="ao-ring" r="8" fill="rgba(255,220,150,.26)" stroke="#FFF6E2" strokeWidth="1.2" />}
@@ -328,13 +373,15 @@ export function Circuit({ state, w, h, land = false, meId, activeId, nextCorner,
           )
         })}
         {/* the YOU tag is drawn after every car, so a neighbour never covers it */}
-        {cars.filter((p) => meId === p.id).map((p) => {
-          const q = g.at((spaceOf(t, p.dist) - 0.5 + (p.lane === 0 ? 0.18 : -0.12)) / N)
+        {cars.filter((p) => meId === p.id && job?.pid !== p.id).map((p) => {
+          const at = hold?.[p.id] ?? p
+          const q = g.at((spaceOf(t, at.dist) - 0.5 + (at.lane === 0 ? 0.18 : -0.12)) / N)
           const deg = (q.a * 180) / Math.PI + 90
           return <g key={`you${p.id}`} transform={`translate(${q.x} ${q.y}) rotate(${deg})`}>              <g transform={`rotate(${-deg}) translate(0 -11)`}><rect x="-3.8" y="-2.1" width="7.6" height="4.2" rx="2.1" fill={usa ? '#3B0F14' : '#12304A'} stroke="#FBE6A2" strokeWidth=".4" /><text y="1.1" textAnchor="middle" fontFamily={FL} fontWeight={800} fontSize="3.2" fill="#FBE6A2" letterSpacing=".3">YOU</text></g></g>
         })}
       </g>
       </svg>
+      </div>
     </div>
   )
 }

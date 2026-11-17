@@ -37,7 +37,22 @@ export interface CommitChanges {
 
 export const COMMIT_CHANGES: CommitChanges[] = [
   {
-    decision: 395, date: '2026-11-17',
+    decision: 396, date: '2026-11-17',
+    subject: 'Heat: cars drive along the road, flip and spin out reveals, motion lab, faster bot add',
+    changes: [{
+      title: 'Heat animations',
+      was: 'Cars jumped to their new space, a Stress flip and a spin out were not explained, and gear shifts lagged.',
+      what: 'Every phone replays the turn: the car drives the road with a following camera, the flip reveals the cards it skipped and the speed card, corners and spin outs are spelled out. A motion lab replays each one.',
+      tries: [],
+      links: [
+        { label: 'Motion lab', href: '#/heat-motion', look: 'Pick Spin out, then slow it to 0.5x.' },
+        { label: 'Drive through a corner', href: '#/heat-play?bots=3&start=1&nolights=1&replay=thru', look: 'The car follows the bends; the map follows the car.' },
+        { label: 'Stress flip', href: '#/heat-play?bots=3&start=1&nolights=1&replay=flip4&fps=1', look: 'Skipped cards flip past, then +4 speed.' },
+      ],
+    }],
+  },
+  {
+    decision: 395, hash: '0252c54', date: '2026-11-17',
     subject: 'Heat: smoother animations, one fixed bottom sheet, stable Now moving and revealed-cards boxes',
     changes: [{
       title: 'Fixed sheet and smoother race',
