@@ -50,7 +50,7 @@ export const COMMIT_CHANGES: CommitChanges[] = [
     }],
   },
   {
-    decision: 390, date: '2026-11-17',
+    decision: 390, hash: '869f4d6', date: '2026-11-17',
     subject: 'Heat: Garage quick start, the upgrade cards in play (effects, bots, screens)',
     changes: [{
       title: 'Upgrade cards',
