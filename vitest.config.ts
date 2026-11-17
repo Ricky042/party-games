@@ -20,6 +20,8 @@ export default defineConfig({
     // spelling of the path, and every suite fails with "Cannot read properties of undefined (reading 'config')".
     // vmThreads isn't affected, and these tests are pure functions, so it costs nothing.
     pool: 'vmThreads',
+    // The whole-race and whole-game simulations take 5-7 s on a loaded machine (more on CI): the 5 s default timed them out.
+    testTimeout: 60000,
     // Hermetic: a test that imports src/firebase.ts gets a placeholder project, so it needs no .env (CI has none) and never
     // reaches the real database. Nothing connects until a test actually reads or writes.
     env: {
