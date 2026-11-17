@@ -37,7 +37,20 @@ export interface CommitChanges {
 
 export const COMMIT_CHANGES: CommitChanges[] = [
   {
-    decision: 396, date: '2026-11-17',
+    decision: 397, date: '2026-11-17',
+    subject: 'Heat: the real six Weather tokens, and the Event cards as data',
+    changes: [{
+      title: 'Weather tokens',
+      was: 'The six Weather tokens were guesses (Heavy Rain, Clear Sky, Tailwind, Heatwave, Fog, Storm).',
+      what: 'Freezing Cold, Heavy Rain, Rain, Fog, Cloudy and Sunny, as on the wiki. The Weather mode no longer says provisional; only the road token counts are still a guess.',
+      tries: [],
+      links: [
+        { label: 'Fog on every corner', href: '#/heat-play?bots=3&start=1&weather=1&road=1&wtok=3', look: 'Every corner carries NO SLIP.' },
+      ],
+    }],
+  },
+  {
+    decision: 396, hash: 'f08cf12', date: '2026-11-17',
     subject: 'Heat: cars drive along the road, flip and spin out reveals, motion lab, faster bot add',
     changes: [{
       title: 'Heat animations',
@@ -75,7 +88,7 @@ export const COMMIT_CHANGES: CommitChanges[] = [
       tries: [],
       links: [
         { label: 'Tournament warning', href: '#/heat-play?bots=3&start=1&tournament=1&eng=0&gear=1', look: 'Tap gear 3: the note says no Heat: loses a random card; the gear key shows a !.' },
-        { label: 'No slip tags', href: '#/heat-play?bots=3&start=1&weather=1&road=1&wtok=0', look: 'Every corner carries NO SLIP (NS on small maps).' },
+        { label: 'No slip tags', href: '#/heat-play?bots=3&start=1&weather=1&road=1&wtok=3', look: 'Every corner carries NO SLIP (NS on small maps).' },
       ],
     }],
   },

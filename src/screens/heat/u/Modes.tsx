@@ -28,7 +28,7 @@ export function modeChips(m: HeatModules): string[] {
   return out
 }
 
-/** What this race's weather and road tokens do, one line each (the Menu's mode list). The tables are provisional. */
+/** What this race's weather and road tokens do, one line each (the Menu's mode list). */
 export function raceNotes(st: HeatState): string[] {
   const r = st.race
   if (!r) return []
@@ -126,8 +126,8 @@ export function ModesSheet({ st, mv, canEdit, w, h, onClose }: { st: HeatState; 
                 {m.legends && <Seg value={m.pro} options={[{ v: 0 as const, label: 'Standard' }, { v: 1 as const, label: 'Pro +1' }, { v: 2 as const, label: 'Pro +2' }]} onPick={(v) => set({ pro: v })} disabled={off} />}
               </Row>
             )}
-            {ready.weather && <Row title="Weather" sub="One weather token for the whole race (provisional tokens)"><Seg value={m.weather} options={onOff} onPick={(v) => set({ weather: v })} disabled={off} /></Row>}
-            {ready.road && <Row title="Road conditions" sub="A token on every corner (provisional tokens)"><Seg value={m.road} options={onOff} onPick={(v) => set({ road: v })} disabled={off} /></Row>}
+            {ready.weather && <Row title="Weather" sub="One weather token for the whole race"><Seg value={m.weather} options={onOff} onPick={(v) => set({ weather: v })} disabled={off} /></Row>}
+            {ready.road && <Row title="Road conditions" sub="A token on every corner (token counts are a guess)"><Seg value={m.road} options={onOff} onPick={(v) => set({ road: v })} disabled={off} /></Row>}
             {ready.tournament && <Row title="Tournament" sub="Gears are set as the cards are revealed"><Seg value={m.tournament} options={onOff} onPick={(v) => set({ tournament: v })} disabled={off} /></Row>}
             {ready.champ && (
               <Row title="Championship" sub="A season of races with upgrades, sponsors and points">

@@ -20,15 +20,16 @@ const withRace = (race: HeatRace, cars: Parameters<typeof setUp>[1], mods = MODS
   return st
 }
 
-describe('heat Weather and Road: the data (provisional, unconfirmed)', () => {
-  it('lists what is unconfirmed: the 6 weather tokens and the 12 road tokens', () => {
-    expect(HEAT_WEATHER_CONFIRMED).toBe(false)
+describe('heat Weather and Road: the data (weather confirmed, road counts unconfirmed)', () => {
+  it('the 6 weather tokens come from the wiki; the 12 road tokens are 2 of each kind, counts unconfirmed', () => {
+    expect(HEAT_WEATHER_CONFIRMED).toBe(true)
     expect(HEAT_ROAD_CONFIRMED).toBe(false)
     expect(HEAT_WEATHER).toHaveLength(6)
     expect(roadBag()).toHaveLength(12)
     for (const k of [0, 1, 2, 3, 4, 5]) expect(roadBag().filter((x) => x === k)).toHaveLength(2)
     expect(HEAT_ROAD.map((t) => t.kind)).toEqual([0, 1, 2, 3, 4, 5])
     // every one of the four setup effects and four sector effects is used
+    expect(HEAT_WEATHER.map((w) => w.name)).toEqual(['Freezing Cold', 'Heavy Rain', 'Rain', 'Fog', 'Cloudy', 'Sunny'])
     expect(new Set(HEAT_WEATHER.map((w) => w.setup.kind))).toEqual(new Set(['stress', 'engine', 'heatToDeck', 'heatToDiscard']))
     expect(new Set(HEAT_WEATHER.map((w) => w.sector))).toEqual(new Set(['slip2', 'noSlip', 'cool1', 'noCool']))
   })
@@ -42,7 +43,7 @@ describe('heat Weather and Road: the effective track', () => {
     expect(t.corners.map((c) => c.limit)).toEqual([8, 2, 3, 2])
     expect(t.corners.map((c) => !!c.overheat)).toEqual([false, false, true, false])
     expect(HEAT_TRACKS.usa.corners[0].limit).toBe(7) // the printed track is untouched
-    st.race = { weather: 2, road: [3, 4, 5, 3], wsec: -1 }
+    st.race = { weather: 1, road: [3, 4, 5, 3], wsec: -1 }
     expect(trackOf(st)).toBe(HEAT_TRACKS.usa)
   })
   it('Overheat: going over the limit costs 1 more, a car at the limit pays nothing', () => {
@@ -76,20 +77,20 @@ describe('heat Weather and Road: sectors', () => {
     expect(fx([3, -1, -1, -1]).slipAdd).toBe(1)
     expect(fx([4, -1, -1, -1]).freeBoost).toBe(true)
     expect(fx([-1, 3, -1, -1]).slipAdd).toBe(0) // another sector
-    expect(fx([5, -1, -1, -1], 2).slipAdd).toBe(2) // Weather road token, Tailwind (slip +2)
-    expect(fx([5, -1, -1, -1], 0).noSlip).toBe(true)
-    expect(fx([5, -1, -1, -1], 1).coolBonus).toBe(1)
-    expect(fx([5, -1, -1, -1], 3).noCool).toBe(true)
+    expect(fx([5, -1, -1, -1], 1).slipAdd).toBe(2) // Weather road token, Heavy Rain (slip +2)
+    expect(fx([5, -1, -1, -1], 3).noSlip).toBe(true)
+    expect(fx([5, -1, -1, -1], 0).coolBonus).toBe(1)
+    expect(fx([5, -1, -1, -1], 4).noCool).toBe(true)
     expect(fx([5, -1, -1, -1], -1).noSlip).toBe(false)
-    expect(fx([-1, -1, -1, -1], 0, 0).noSlip).toBe(true) // weather without road: its one sector
-    expect(fx([-1, -1, -1, -1], 0, 1).noSlip).toBe(false)
+    expect(fx([-1, -1, -1, -1], 3, 0).noSlip).toBe(true) // weather without road: its one sector
+    expect(fx([-1, -1, -1, -1], 3, 1).noSlip).toBe(false)
   })
   // p2 sits at 23 and stays; p1 (20, gear 2) plays 1 + 2 to arrive at 23, beside p2, in sector 0
   const slipRoom = (race: HeatRace) => {
     const st0 = withRace(race, { p2: { dist: 23, hand: ['u0', 's1', 's1', 's1', 's1', 's1', 's1'] }, p1: { dist: 20, gear: 2, hand: ['s1', 's2', 's1', 's1', 's1', 's1', 's1'] } })
     return pass(reveal(st0, { p2: [1, ['u0']], p1: [2, ['s1', 's2']] }))
   }
-  it('Slipstream token: the slipstream is 1 longer in the sector; Weather +2: 2 longer', () => {
+  it('Slipstream token: the slipstream is 1 longer in the sector; Weather +2 (Heavy Rain): 2 longer', () => {
     let st = slipRoom({ weather: -1, road: [-1, -1, -1, -1], wsec: -1 })
     expect(st.turn!.pid).toBe('p1')
     expect(st.players.p1.dist).toBe(23)
@@ -98,11 +99,11 @@ describe('heat Weather and Road: sectors', () => {
     expect(applyHeatMove(st, { t: 'slip', pid: 'p1', yes: true })!.players.p1.dist).toBe(25)
     st = applyHeatMove(slipRoom({ weather: -1, road: [3, -1, -1, -1], wsec: -1 }), { t: 'endReact', pid: 'p1' })!
     expect(applyHeatMove(st, { t: 'slip', pid: 'p1', yes: true })!.players.p1.dist).toBe(26)
-    st = applyHeatMove(slipRoom({ weather: 2, road: [5, -1, -1, -1], wsec: -1 }), { t: 'endReact', pid: 'p1' })!
+    st = applyHeatMove(slipRoom({ weather: 1, road: [5, -1, -1, -1], wsec: -1 }), { t: 'endReact', pid: 'p1' })!
     expect(applyHeatMove(st, { t: 'slip', pid: 'p1', yes: true })!.players.p1.dist).toBe(27)
   })
   it('no slipstream in a sector with a No-slipstream weather: the step is skipped', () => {
-    const st = applyHeatMove(slipRoom({ weather: 0, road: [5, -1, -1, -1], wsec: -1 }), { t: 'endReact', pid: 'p1' })!
+    const st = applyHeatMove(slipRoom({ weather: 3, road: [5, -1, -1, -1], wsec: -1 }), { t: 'endReact', pid: 'p1' })!
     expect(st.turn?.step === 'slipstream').toBe(false)
   })
   it('Heat Control: a boost costs no Heat (still once a turn), even with an empty engine', () => {
@@ -117,11 +118,11 @@ describe('heat Weather and Road: sectors', () => {
     const plain = room([-1, -1, -1, -1], 0)
     expect(applyHeatMove(plain, { t: 'boost', pid: 'p1' })).toBeNull()
   })
-  it('cooldown: Cooldown weather +1, no-cooldown weather none', () => {
+  it('cooldown: Freezing Cold +1, Cloudy none', () => {
     const cool = (weather: number) => reveal(withRace({ weather, road: [5, -1, -1, -1], wsec: -1 }, { p1: { dist: 20, gear: 1, hand: ['s1', 'H', 'H', 'H', 's1', 's1', 's1'], engine: 3 } }), { p1: [1, ['s1']] }).turn!.coolLeft
     expect(cool(-1)).toBe(3) // 1st gear
-    expect(cool(1)).toBe(4)
-    expect(cool(3)).toBe(0)
+    expect(cool(0)).toBe(4)
+    expect(cool(4)).toBe(0)
   })
 })
 
@@ -134,16 +135,15 @@ describe('heat Weather and Road: car setup', () => {
     throw new Error('no seed')
   }
   const stressIn = (st: ReturnType<typeof startRace>, id: string) => cardCounts(st!.players[id]).get('X') ?? 0
-  it('Stress +1 / -1 in every deck; Heat +1 / -1 in every engine; 3 Heat to the deck; 3 Heat to the discard pile', () => {
-    const w0 = seedFor(0, { weather: true })
-    expect(stressIn(w0, 'p1')).toBe(4)
-    expect(stressIn(seedFor(1, { weather: true }), 'p1')).toBe(2)
-    expect(seedFor(2, { weather: true }).players.p1.engine).toBe(7)
-    expect(seedFor(3, { weather: true }).players.p1.engine).toBe(5)
-    const deck = seedFor(4, { weather: true }).players.p1
+  it('Stress +1 / -1 in every deck; Heat +1 in the engine; 3 Heat to the deck; 3 Heat to the discard pile', () => {
+    expect(stressIn(seedFor(1, { weather: true }), 'p1')).toBe(4) // Heavy Rain
+    expect(stressIn(seedFor(0, { weather: true }), 'p1')).toBe(2) // Freezing Cold
+    expect(stressIn(seedFor(4, { weather: true }), 'p1')).toBe(2) // Cloudy
+    expect(seedFor(3, { weather: true }).players.p1.engine).toBe(7) // Fog
+    const deck = seedFor(2, { weather: true }).players.p1 // Rain
     expect(deck.engine).toBe(3)
     expect([...deck.deck, ...deck.hand].filter((c) => c === 'H')).toHaveLength(4) // the base deck's own Heat card and the 3
-    const disc = seedFor(5, { weather: true }).players.p1
+    const disc = seedFor(5, { weather: true }).players.p1 // Sunny
     expect(disc.engine).toBe(3)
     expect(disc.discard.filter((c) => c === 'H')).toHaveLength(3)
   })
