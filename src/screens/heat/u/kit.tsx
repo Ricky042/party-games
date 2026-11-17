@@ -24,7 +24,7 @@ export function Root({ track, hzPx, hzFrac, dim, children, className, crossfade 
           ? (['usa', 'gb'] as const).map((id) => <div key={id} aria-hidden style={{ position: 'absolute', inset: 0, opacity: id === track ? 1 : 0, transition: 'opacity .28s ease-out', pointerEvents: 'none' }}><World t={THEMES[id]} horizon={hzFrac ?? (s.h > 0 ? hzPx / s.h : 0.25)} dim={dim} /></div>)
           : <World t={t} horizon={hzFrac ?? (s.h > 0 ? hzPx / s.h : 0.25)} dim={dim} />}
         {/* the falling leaves go behind the screen's content, so they never land on text */}
-        {s.w > 0 && <div style={{ position: 'absolute', inset: 0, pointerEvents: 'none', overflow: 'hidden' }}><Leaves t={t} w={s.w} h={s.h} count={5} seed={77} front /></div>}
+        {s.w > 0 && <div style={{ position: 'absolute', inset: 0, pointerEvents: 'none', overflow: 'hidden' }}><Leaves t={t} w={s.w} h={s.h} count={3} seed={77} front /></div>}
         <div style={{ position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column' }}>{s.w > 0 && children(s)}</div>
       </div>
     </ThemeCtx.Provider>

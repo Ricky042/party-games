@@ -207,7 +207,7 @@ export function World({ t, horizon = 0.3, dim = 0.3 }: WorldProps) {
           <div style={{ position: 'absolute', left: 0, right: 0, bottom: 0, top: hz + treeH * 0.4, background: `linear-gradient(180deg, rgba(8,16,28,0), rgba(8,16,28,${dim * 0.5 * k}) 55%, rgba(8,16,28,${(dim + 0.1) * k}))` }} />
           {[0, 1].map((i) => <i key={i} className="ao-mist" style={{ top: hz + treeH * (0.3 + i * 0.9), height: usa ? 34 : 46, background: `radial-gradient(ellipse at 50% 50%, rgba(${usa ? '255,200,220' : '226,238,248'},.5), rgba(${m},0) 70%)`, ['--d' as string]: `${30 + i * 9}s`, ['--dl' as string]: `${-i * 8}s` }} />)}
           <Motes t={t} w={w} h={h} />
-          <Leaves t={t} w={w} h={h} count={usa ? 20 : 16} seed={11} />
+          <Leaves t={t} w={w} h={h} count={usa ? 10 : 8} seed={11} />
           <div style={{ position: 'absolute', inset: 0, background: usa ? 'radial-gradient(120% 90% at 50% 40%, rgba(0,0,0,0) 55%, rgba(5,8,24,.55) 100%)' : 'radial-gradient(120% 90% at 50% 40%, rgba(0,0,0,0) 58%, rgba(6,20,34,.5) 100%)' }} />
         </>
       )}
@@ -266,6 +266,7 @@ function Road({ t, w, y0, h, uid }: { t: Theme; w: number; y0: number; h: number
   }
   const rail = usa ? '#DCE4EA' : '#D8C09A'
   return (
+    <>
     <svg style={{ position: 'absolute', left: 0, top: 0 }} width={w} height={h} viewBox={`0 0 ${w} ${h}`}>
       <defs><linearGradient id={`rd${uid}`} gradientUnits="userSpaceOnUse" x1="0" y1={y0} x2="0" y2={h}>{usa ? <><stop offset="0" stopColor="#6C5C86" /><stop offset=".35" stopColor="#34405C" /><stop offset="1" stopColor="#1B2638" /></> : <><stop offset="0" stopColor="#DAD6C8" /><stop offset=".35" stopColor="#A4A8A0" /><stop offset="1" stopColor="#5E6C72" /></>}</linearGradient></defs>
       <polygon points={`${L.join(' ')} ${R.slice().reverse().join(' ')}`} fill={`url(#rd${uid})`} />
@@ -274,7 +275,11 @@ function Road({ t, w, y0, h, uid }: { t: Theme; w: number; y0: number; h: number
       {posts}
       <polyline points={GL.join(' ')} fill="none" stroke={rail} strokeOpacity={usa ? 0.6 : 0.85} strokeWidth={usa ? 2.2 : 1.5} strokeDasharray={usa ? undefined : '6 2'} />
       <polyline points={GR.join(' ')} fill="none" stroke={rail} strokeOpacity={usa ? 0.6 : 0.85} strokeWidth={usa ? 2.2 : 1.5} strokeDasharray={usa ? undefined : '6 2'} />
+    </svg>
+    {/* the moving centre line is its own svg, so the guard rail and the posts are not repainted every frame */}
+    <svg style={{ position: 'absolute', left: 0, top: 0 }} width={w} height={h} viewBox={`0 0 ${w} ${h}`}>
       <polyline className="ao-roadline" points={Cn.join(' ')} fill="none" stroke={usa ? '#FFC866' : '#FFFFFF'} strokeOpacity={usa ? 0.7 : 0.8} strokeWidth="2" strokeDasharray="14 16" />
     </svg>
+    </>
   )
 }

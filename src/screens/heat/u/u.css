@@ -13,7 +13,8 @@
 .au .au-shimmer { transform-box: fill-box; transform-origin: center; animation: au-shimmer var(--d, 3.4s) ease-in-out infinite; animation-delay: var(--dl, 0s); }
 @keyframes au-word { 0% { background-position: 0% 50%; } 100% { background-position: 200% 50%; } }
 .au .au-word { background-size: 200% 100%; -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; color: transparent; animation: au-word 7s linear infinite; }
-@keyframes au-pick { 0%,100% { box-shadow: 0 0 0 2.5px #FBE6A2, 0 0 20px 5px rgba(255,170,80,.7), 0 16px 20px rgba(2,4,16,.7); } 50% { box-shadow: 0 0 0 2.5px #FFF6C8, 0 0 30px 9px rgba(255,190,100,.95), 0 16px 20px rgba(2,4,16,.7); } }
+/* a pulse that only changes brightness: compositor work, where the old box-shadow pulse repainted the card every frame */
+@keyframes au-pick { 0%,100% { filter: brightness(1); } 50% { filter: brightness(1.16); } }
 .au .au-pick { animation: au-pick 1.8s ease-in-out infinite; }
 @keyframes au-tick { 0%,100% { opacity: .5; } 50% { opacity: 1; } }
 .au .au-tick { animation: au-tick 1.6s ease-in-out infinite; }

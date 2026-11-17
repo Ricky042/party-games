@@ -101,7 +101,7 @@ function lake(x: number, y: number, lr: number, id: TrackId, uid: string, r: () 
       <g clipPath={`url(#lc${uid})`}>
         <ellipse cx={x + rx * 0.25} cy={y - ry * 0.45} rx={rx * 0.9} ry={ry * 0.32} fill={usa ? '#FFB48A' : '#FFF1D0'} opacity=".22" filter={`url(#bl1${uid})`} />
         {dabs.map((d, i) => <ellipse key={i} cx={x + d.dx} cy={y + ry * 0.55} rx={1.6} ry={d.h * 0.45} fill={d.c} opacity=".4" filter={`url(#bl1${uid})`} />)}
-        <path className="au-shimmer" d={`M${x - rx * 0.6} ${y + ry * 0.1}h${rx * 0.9}M${x - rx * 0.2} ${y + ry * 0.4}h${rx * 0.7}M${x + rx * 0.1} ${y - ry * 0.15}h${rx * 0.5}`} stroke="rgba(255,255,255,.5)" strokeWidth=".35" strokeLinecap="round" />
+        <path d={`M${x - rx * 0.6} ${y + ry * 0.1}h${rx * 0.9}M${x - rx * 0.2} ${y + ry * 0.4}h${rx * 0.7}M${x + rx * 0.1} ${y - ry * 0.15}h${rx * 0.5}`} stroke="rgba(255,255,255,.5)" strokeWidth=".35" strokeLinecap="round" />
         <path d={body} fill="none" stroke="rgba(4,20,34,.55)" strokeWidth="2.2" filter={`url(#bl1${uid})`} />
       </g>
       <path d={body} fill="none" stroke={usa ? 'rgba(255,214,190,.4)' : 'rgba(255,255,255,.6)'} strokeWidth=".4" />
@@ -254,7 +254,7 @@ export function Circuit({ state, w, h, land = false, meId, activeId, nextCorner,
   for (let i = 0; i < nl; i++) {
     const q = g.at((i + 0.5) / nl), n = nrm(q.a), s = i % 2 ? 1 : -1
     const x = q.x + n.x * 8.3 * s, y = q.y + n.y * 8.3 * s
-    lamps.push(<g key={i}><circle className="au-tick" style={{ ['--dl' as string]: `${-i * 0.35}s`, animationDelay: `${-i * 0.35}s` }} cx={x} cy={y} r="3.6" fill={usa ? 'rgba(255,176,90,.22)' : 'rgba(255,236,170,.2)'} /><circle cx={x} cy={y} r="1.1" fill={usa ? '#FFD27A' : '#FFF0B8'} /><circle cx={x} cy={y} r=".5" fill="#FFF8DC" /></g>)
+    lamps.push(<g key={i}><circle cx={x} cy={y} r="3.6" fill={usa ? 'rgba(255,176,90,.22)' : 'rgba(255,236,170,.2)'} /><circle cx={x} cy={y} r="1.1" fill={usa ? '#FFD27A' : '#FFF0B8'} /><circle cx={x} cy={y} r=".5" fill="#FFF8DC" /></g>)
   }
 
   const fin = g.at(0), fn = nrm(fin.a), fdeg = (fin.a * 180) / Math.PI
@@ -278,8 +278,11 @@ export function Circuit({ state, w, h, land = false, meId, activeId, nextCorner,
   const cars = showCars ? state.seatOrder.map((id) => state.players[id]).filter(Boolean).sort((a, b) => a.dist - b.dist) : []
   const road = usa ? { fill: '#3A4A5E', under: '#2D3B4C', rail: '#DCE4EA', railO: 0.75, line: '#FFC866', edge: 'rgba(255,244,214,.5)' } : { fill: '#BDB4A0', under: '#8E8674', rail: '#7A5A3A', railO: 0.95, line: '#FFFFFF', edge: 'rgba(90,70,50,.55)' }
 
-  return (
-    <svg width={W} height={H} viewBox={`${v.x} ${v.y} ${v.w} ${v.h}`} style={{ display: 'block', borderRadius: Math.max(8, W * 0.04), flex: 'none', overflow: 'hidden' }} role="img" aria-label={`${t.name} map`}>
+  const vb = `${v.x} ${v.y} ${v.w} ${v.h}`
+  // The painted map (terrain with blurred pools, road, arch) never changes during a race, so it is its own svg that React keeps as is;
+  // everything that animates or moves (lamps, corner markers, cars) is a second svg on top, so a frame never repaints the blurs.
+  const base = useMemo(() => (
+    <svg width={W} height={H} viewBox={vb} style={{ display: 'block', position: 'absolute', left: 0, top: 0 }} aria-hidden>
       <defs>
         <radialGradient id={`gr${uid}`} cx=".4" cy=".3" r="1.05">{usa ? <><stop offset="0" stopColor="#2C6A74" /><stop offset=".6" stopColor="#173F55" /><stop offset="1" stopColor="#0C2236" /></> : <><stop offset="0" stopColor="#9CC8BC" /><stop offset=".55" stopColor="#5E9488" /><stop offset="1" stopColor="#2F6460" /></>}</radialGradient>
         <clipPath id={`cl${uid}`}><rect x={v.x} y={v.y} width={v.w} height={v.h} /></clipPath>
@@ -287,7 +290,7 @@ export function Circuit({ state, w, h, land = false, meId, activeId, nextCorner,
       <g clipPath={`url(#cl${uid})`}>
         <rect x={v.x} y={v.y} width={v.w} height={v.h} fill={`url(#gr${uid})`} />
         {terr}
-        {!usa && <rect x={v.x} y={v.y + v.h * 0.55} width={v.w} height={v.h * 0.45} fill="rgba(235,245,250,.16)" className="au-tick" />}
+        {!usa && <rect x={v.x} y={v.y + v.h * 0.55} width={v.w} height={v.h * 0.45} fill="rgba(235,245,250,.2)" />}
         <path d={g.d} fill="none" stroke="rgba(4,10,24,.5)" strokeWidth="14.4" transform="translate(.8 1.5)" strokeLinejoin="round" />
         <path d={g.d} fill="none" stroke={road.rail} strokeOpacity={road.railO} strokeWidth="14.2" strokeLinejoin="round" strokeDasharray={usa ? '1.4 1.2' : '0.7 2'} strokeLinecap="round" />
         <path d={g.d} fill="none" stroke={road.under} strokeWidth="12.8" strokeLinejoin="round" />
@@ -295,9 +298,18 @@ export function Circuit({ state, w, h, land = false, meId, activeId, nextCorner,
         <path d={g.d} fill="none" stroke={road.edge} strokeWidth=".5" strokeLinejoin="round" transform="translate(-4.4 0)" />
         <path d={g.d} fill="none" stroke={road.edge} strokeWidth=".5" strokeLinejoin="round" transform="translate(4.4 0)" />
         <path d={g.d} fill="none" stroke={road.line} strokeWidth=".55" strokeDasharray="2.2 2.2" opacity=".9" />
-        {lamps}
         {checks}
         {arch}
+      </g>
+    </svg>
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- the base depends only on the track, size and uid; checks, arch and road derive from them
+  ), [t, g, terr, W, H, vb, uid])
+  return (
+    <div style={{ position: 'relative', width: W, height: H, flex: 'none', borderRadius: Math.max(8, W * 0.04), overflow: 'hidden' }} role="img" aria-label={`${t.name} map`}>
+      {base}
+      <svg width={W} height={H} viewBox={vb} style={{ display: 'block', position: 'absolute', left: 0, top: 0 }}>
+      <g clipPath={`url(#cl${uid})`}>
+        <g className="au-tick">{lamps}</g>
         {corners}
         {cars.map((p) => {
           const q = g.at((spaceOf(t, p.dist) - 0.5 + (p.lane === 0 ? 0.18 : -0.12)) / N)
@@ -307,7 +319,7 @@ export function Circuit({ state, w, h, land = false, meId, activeId, nextCorner,
           return (
             <g key={p.id} transform={`translate(${q.x} ${q.y}) rotate(${deg})`}>
               <g transform={`translate(${lx} 0)`}>
-                {[0, 1, 2].map((i) => <circle key={i} className="ao-puff" cx={(i - 1) * 1.1} cy={5.6} r="1.9" fill={usa ? '#EAD9F0' : '#FFFFFF'} style={{ ['--dl' as string]: `${-i * 0.4}s`, ['--px' as string]: `${(i - 1) * 2}px` }} />)}
+                {(on || meId === p.id) && [0, 1, 2].map((i) => <circle key={i} className="ao-puff" cx={(i - 1) * 1.1} cy={5.6} r="1.9" fill={usa ? '#EAD9F0' : '#FFFFFF'} style={{ ['--dl' as string]: `${-i * 0.4}s`, ['--px' as string]: `${(i - 1) * 2}px` }} />)}
                 <path d="M-1.8 -5 L-3.8 -13 L3.8 -13 L1.8 -5Z" fill="rgba(255,236,170,.2)" />
                 {on && <circle className="ao-ring" r="8" fill="rgba(255,220,150,.26)" stroke="#FFF6E2" strokeWidth="1.2" />}
                 <g transform={`scale(${minimal ? 0.7 : 0.8})`}><CarShape color={colorOf(p.seatIndex)} number={p.seatIndex + 1} /></g>
@@ -322,6 +334,7 @@ export function Circuit({ state, w, h, land = false, meId, activeId, nextCorner,
           return <g key={`you${p.id}`} transform={`translate(${q.x} ${q.y}) rotate(${deg})`}>              <g transform={`rotate(${-deg}) translate(0 -11)`}><rect x="-3.8" y="-2.1" width="7.6" height="4.2" rx="2.1" fill={usa ? '#3B0F14' : '#12304A'} stroke="#FBE6A2" strokeWidth=".4" /><text y="1.1" textAnchor="middle" fontFamily={FL} fontWeight={800} fontSize="3.2" fill="#FBE6A2" letterSpacing=".3">YOU</text></g></g>
         })}
       </g>
-    </svg>
+      </svg>
+    </div>
   )
 }

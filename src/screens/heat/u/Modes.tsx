@@ -108,7 +108,7 @@ export function ModesSheet({ st, mv, canEdit, w, h, onClose }: { st: HeatState; 
     <div style={{ position: 'absolute', inset: 0, zIndex: 40 }}>
       <div className="au-scrim" onClick={onClose} style={{ position: 'absolute', inset: 0, background: 'linear-gradient(180deg, rgba(4,8,24,.55), rgba(4,8,24,.82))' }} />
       <div className="au-menuup" style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: sheetH, maxHeight: maxH }}>
-        <SheetShell h={sheetH} max={maxH} dragging={false} handlers={{} as never} pad={pad}>
+        <SheetShell h={sheetH} max={maxH} pad={pad}>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', paddingBottom: 6 }}>
             <div style={{ ...eyebrowOf(t, 15), color: BRASS_LIT }}>Modes</div>
             <span style={{ ...chipOf(t), padding: '3px 12px', fontFamily: FL, fontWeight: 800, fontSize: 13, letterSpacing: 1.5, color: BRASS_LIT }}>{canEdit ? 'Advanced rules' : 'The host chooses'}</span>

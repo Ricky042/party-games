@@ -13,7 +13,7 @@ import { BRASS_LIT, CREAM, FD, FL, FN, THEMES, ThemeCtx, chipOf, eyebrowOf, hash
 import { Btn, CarIcon, Flame, HeatCardFace, Leaf, Root, colorOf, safeBottom, safeTop } from './u/kit'
 import { AwayNote, ell } from './u/parts'
 import { RaceChip, modeChips, raceNotes } from './u/Modes'
-import { Floating, HANDLE, MapLayer, Note, Pages, RULES, SheetShell, Stage, StandingsRow, TOP_ROW, useSheet } from './u/sheet'
+import { Floating, LogList, MapLayer, Note, RULES, SheetShell, Stage, StandingsList, StandingsRow, TOP_ROW } from './u/sheet'
 import './u/w.css'
 import V from './PlanResolve'
 import { endedSample, spinSample, startSample, waitingSample, watchingSample } from '../heatDesigns/samples'
@@ -47,7 +47,7 @@ function Gantry({ lit, anim, small }: { lit: number; anim: boolean; small?: bool
   )
 }
 
-function LightsBody({ state, me, w, h, st, sb, play }: HeatDesignProps & { w: number; h: number; st: number; sb: number; play?: boolean }) {
+export function LightsBody({ state, me, w, h, st, sb, play }: HeatDesignProps & { w: number; h: number; st: number; sb: number; play?: boolean }) {
   const t = useT()
   const tr = trackOf(state)
   const anim = play ?? hashParam('anim') === '1'
@@ -67,7 +67,7 @@ function LightsBody({ state, me, w, h, st, sb, play }: HeatDesignProps & { w: nu
   )
   return (
     <>
-      <MapLayer state={state} me={me} w={w} top={gTop + lampsH} h0={Math.max(100, h - sheetH - gTop - lampsH - 8)} h={Math.max(100, h - sheetH - gTop - lampsH - 8)} dragging={false} nextCorner={0} />
+      <MapLayer state={state} me={me} w={w} top={gTop + lampsH} h={Math.max(100, h - sheetH - gTop - lampsH - 8)} nextCorner={0} />
       <StandingsRow state={state} me={me} pad={pad} st={st} />
       <Chips st={st} pad={pad}><Chip>Race start</Chip><Chip>{tr.laps} laps</Chip><RaceChip state={state} compact={w < 400} /></Chips>
       <div style={{ position: 'absolute', left: 0, right: 0, top: gTop, display: 'flex', justifyContent: 'center' }}><Gantry lit={lit} anim={anim} small={small} /></div>
@@ -75,7 +75,7 @@ function LightsBody({ state, me, w, h, st, sb, play }: HeatDesignProps & { w: nu
         {anim ? <div className="au-go" style={{ fontFamily: FD, fontWeight: 800, fontSize: 54, letterSpacing: 4, color: '#FFF1C8', textShadow: '0 4px 0 #8A2A1A, 0 0 24px rgba(255,150,90,.9)' }}>GO!</div>
           : <div style={{ fontFamily: FD, fontWeight: 800, fontSize: 15, letterSpacing: 3, textTransform: 'uppercase', color: '#FFF1C8', textShadow: '0 2px 6px rgba(0,0,0,.8)' }}>{lit >= 5 ? 'Lights out and away we go' : 'Wait for it'}</div>}
       </div>
-      <SheetShell h={sheetH} dragging={false} handlers={{} as never} pad={pad}>
+      <SheetShell h={sheetH} pad={pad}>
         <div style={{ display: 'flex', gap: 8, paddingTop: 4 }}>{stat('Grid', `P${slot}`)}{stat('Laps', `${tr.laps}`)}{stat('Corners', `${tr.corners.length}`)}{stat('Heat', '6')}</div>
         <div style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', textAlign: 'center', fontFamily: FL, fontWeight: 700, fontSize: 15, letterSpacing: 0.6, color: ink(t), paddingBottom: sb }}>Round 1 opens when the lights go out. Your hand is dealt.</div>
       </SheetShell>
@@ -106,16 +106,20 @@ function MenuBody({ state, me, w, h, st, sb, ui }: HeatDesignProps & { w: number
   const sheetH = Math.min(h - st - 70, 560)
   return (
     <>
-      <MapLayer state={state} me={me} w={w} top={mapTop} h0={Math.max(140, h * 0.5)} h={Math.max(140, h * 0.5)} dragging={false} nextCorner={paceNotes(state, me)?.corner.index} />
+      <MapLayer state={state} me={me} w={w} top={mapTop} h={Math.max(140, h * 0.5)} nextCorner={paceNotes(state, me)?.corner.index} />
       <StandingsRow state={state} me={me} pad={pad} st={st} />
       <div className="au-scrim" onClick={ui?.onClose} style={{ position: 'absolute', inset: 0, background: 'linear-gradient(180deg, rgba(4,8,24,.55), rgba(4,8,24,.82))' }} />
       <div className="au-menuup" style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: sheetH }}>
-        <SheetShell h={sheetH} dragging={false} handlers={{} as never} pad={pad}>
+        <SheetShell h={sheetH} pad={pad}>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', paddingBottom: 6 }}>
             <div style={{ ...eyebrowOf(t, 15), color: BRASS_LIT }}>Menu</div>
             <span style={{ ...chipOf(t), padding: '3px 12px', fontFamily: FD, fontWeight: 800, fontSize: 14, letterSpacing: 4, color: BRASS_LIT }}>{state.roomCode}</span>
           </div>
           <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 7, paddingBottom: 28 }}>
+            {row('Standings', 'Places, Heat, gear and gaps', 'standings')}
+            {open === 'standings' && <div style={{ flex: 'none', background: 'rgba(0,0,0,.28)', borderRadius: 12, padding: '6px 10px', boxShadow: 'inset 0 2px 6px rgba(0,0,0,.4)' }}><StandingsList state={state} me={me} /></div>}
+            {row('Log', 'What the cars have done', 'log')}
+            {open === 'log' && <div style={{ flex: 'none', background: 'rgba(0,0,0,.28)', borderRadius: 12, padding: '6px 10px', boxShadow: 'inset 0 2px 6px rgba(0,0,0,.4)' }}><LogList state={state} /></div>}
             {row('How to play', 'The rules, in five short cards', 'rules')}
             {open === 'rules' && <div style={{ flex: 'none', background: 'rgba(0,0,0,.28)', borderRadius: 12, padding: '6px 10px', boxShadow: 'inset 0 2px 6px rgba(0,0,0,.4)' }}>{RULES.map(([k, x]) => <div key={k} style={{ fontSize: 12.5, lineHeight: 1.4, fontWeight: 600, padding: '4px 0' }}><b style={{ color: BRASS_LIT }}>{k}.</b> {x}</div>)}</div>}
             {modeChips(state.settings.modules).length > 0 && row('Modes in this race', modeChips(state.settings.modules).join(' · '), 'modes')}
@@ -188,17 +192,15 @@ export function WatchingBody({ state, me, w, h, st, sb }: HeatDesignProps & { w:
   const pad = padOf(w)
   const mine = state.players[me]
   const left = standings(state).filter((r) => !r.finished).length
-  const peek = sb + 128 + (mustAct(state).some((id) => !state.players[id].bot && state.players[id].connected === false) ? 62 : 0), half = Math.max(peek + 150, Math.round(h * 0.56))
-  const forced = hashParam('sheet')
-  const sheet = useSheet([peek, half], { start: 0, force: forced !== null ? Math.min(1, +forced) : null })
+  const sheetH = sb + 128 + (mustAct(state).some((id) => !state.players[id].bot && state.players[id].connected === false) ? 62 : 0)
   const mapTop = st + 8 + TOP_ROW + 6 + (h < 720 ? 12 : 28)
-  const hh = Math.max(60, h - sheet.h - mapTop - (sheet.idx ? 6 : 70))
+  const hh = Math.max(60, h - sheetH - mapTop - 70)
   return (
     <>
-      <MapLayer state={state} me={me} w={w} top={mapTop} h0={Math.max(80, h - peek - mapTop - 70)} h={hh} dragging={sheet.dragging} activeId={state.turn?.pid} />
+      <MapLayer state={state} me={me} w={w} top={mapTop} h={hh} activeId={state.turn?.pid} />
       <StandingsRow state={state} me={me} pad={pad} st={st} activeId={state.turn?.pid} />
       <Chips st={st} pad={pad}><Chip><span style={{ fontFamily: FN, color: t.accentLit }}>R{state.round}</span>Watching</Chip><Chip>{left} still racing</Chip></Chips>
-      <Floating sheetH={sheet.h} dragging={sheet.dragging} pad={pad} hidden={!!sheet.idx}>
+      <Floating sheetH={sheetH} pad={pad}>
         <Note>
           <span style={{ width: 40, height: 40, borderRadius: '50%', flex: 'none', display: 'flex', alignItems: 'center', justifyContent: 'center', background: `linear-gradient(${BRASS_LIT}, #D4A94E)`, boxShadow: '0 0 0 2px #7A5A18, 0 3px 6px rgba(0,0,0,.4)', fontFamily: FN, fontWeight: 800, fontSize: 20, color: '#3A1A02' }}>{mine.rank}</span>
           <div style={{ minWidth: 0, flex: 1 }}>
@@ -208,12 +210,11 @@ export function WatchingBody({ state, me, w, h, st, sb }: HeatDesignProps & { w:
           </div>
         </Note>
       </Floating>
-      <SheetShell h={sheet.h} dragging={sheet.dragging} handlers={sheet.handlers} pad={pad}>
-        <div style={{ flex: 'none', height: peek - HANDLE - sb, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 10, textAlign: 'center', fontFamily: FL, fontWeight: 700, fontSize: 16, letterSpacing: 0.5, color: ink(t) }}>
+      <SheetShell h={sheetH} pad={pad}>
+        <div style={{ flex: 'none', height: 128 - 12, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 10, textAlign: 'center', fontFamily: FL, fontWeight: 700, fontSize: 16, letterSpacing: 0.5, color: ink(t) }}>
           <i className="au-await" style={{ width: 9, height: 9, borderRadius: '50%', background: t.accentLit }} />Nothing to plan. Watch the others finish.
         </div>
         <AwayNote state={state} />
-        {sheet.idx === 1 && <Pages state={state} me={me} first="standings" sb={sb} />}
       </SheetShell>
     </>
   )
@@ -237,10 +238,10 @@ export function WaitingBody({ state, me, w, h, st, sb }: HeatDesignProps & { w: 
   const cw = Math.min(54, Math.floor((w - pad * 2) / 5 - 6))
   return (
     <>
-      <MapLayer state={state} me={me} w={w} top={mapTop} h0={Math.max(100, h - sheetH - mapTop - (h < 720 ? 46 : 76))} h={Math.max(100, h - sheetH - mapTop - (h < 720 ? 46 : 76))} dragging={false} nextCorner={paceNotes(state, me)?.corner.index} />
+      <MapLayer state={state} me={me} w={w} top={mapTop} h={Math.max(100, h - sheetH - mapTop - (h < 720 ? 46 : 76))} nextCorner={paceNotes(state, me)?.corner.index} />
       <StandingsRow state={state} me={me} pad={pad} st={st} />
       <Chips st={st} pad={pad}><Chip><span style={{ fontFamily: FN, color: t.accentLit }}>R{state.round}</span>Plan</Chip><Chip>{done}/{others.length + 1} locked</Chip><RaceChip state={state} compact={w < 400} /></Chips>
-      <Floating sheetH={sheetH} dragging={false} pad={pad}>
+      <Floating sheetH={sheetH} pad={pad}>
         <Note>
           <i className="au-await" style={{ width: 12, height: 12, borderRadius: '50%', background: t.tag, flex: 'none' }} />
           <div style={{ minWidth: 0, flex: 1 }}>
@@ -249,7 +250,7 @@ export function WaitingBody({ state, me, w, h, st, sb }: HeatDesignProps & { w: 
           </div>
         </Note>
       </Floating>
-      <SheetShell h={sheetH} dragging={false} handlers={{} as never} pad={pad}>
+      <SheetShell h={sheetH} pad={pad}>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', paddingTop: 2 }}>
           <span style={{ ...eyebrowOf(t, 12), color: BRASS_LIT }}>Locked in · gear {plan?.gear ?? mine.gear}</span>
           <span style={{ display: 'flex', alignItems: 'center', gap: 3, fontFamily: FN, fontWeight: 800, fontSize: 16 }}><Flame size={13} />{mine.engine}</span>

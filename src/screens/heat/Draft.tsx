@@ -42,13 +42,13 @@ export function DraftBody({ state, me, w, h, st, sb }: HeatDesignProps & { w: nu
   const mark = (c: HeatCard) => c
   return (
     <>
-      <MapLayer state={state} me={me} w={w} top={mapTop} h0={mapH} h={mapH} dragging={false} nextCorner={paceNotes(state, me)?.corner.index} />
+      <MapLayer state={state} me={me} w={w} top={mapTop} h={mapH} nextCorner={paceNotes(state, me)?.corner.index} />
       <StandingsRow state={state} me={me} pad={pad} st={st} />
       <div style={{ position: 'absolute', left: pad, top: st + 8 + TOP_ROW + 6, display: 'flex', gap: 6 }}>
         <span style={{ ...chipOf(t), gap: 5, padding: '4px 10px', fontFamily: FL, fontWeight: 800, fontSize: 13, letterSpacing: 0.6, whiteSpace: 'nowrap' }}><span style={{ fontFamily: FN, color: t.accentLit }}>Draft</span>round {d.round}/{DRAFT_ROUNDS}</span>
         <RaceChip state={state} compact={w < 400} />
       </div>
-      <Floating sheetH={sheetH} dragging={false} pad={pad}>
+      <Floating sheetH={sheetH} pad={pad}>
         <Note>
           <CarIcon color={colorOf(picker?.seatIndex ?? 0)} size={28} />
           <div style={{ minWidth: 0, flex: 1 }}>
@@ -58,7 +58,7 @@ export function DraftBody({ state, me, w, h, st, sb }: HeatDesignProps & { w: nu
           <div style={{ fontFamily: FL, fontWeight: 700, fontSize: 12, color: t.inkSoft, textAlign: 'right' }}>{left} to pick</div>
         </Note>
       </Floating>
-      <SheetShell h={sheetH} dragging={false} handlers={{} as never} pad={pad}>
+      <SheetShell h={sheetH} pad={pad}>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', paddingTop: 2, gap: 8 }}>
           <span style={{ ...eyebrowOf(t, 12), color: BRASS_LIT }}>Market · {d.market.length} left</span>
           <span style={{ display: 'flex', gap: 3, alignItems: 'center' }}>

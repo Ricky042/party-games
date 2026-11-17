@@ -37,7 +37,21 @@ export interface CommitChanges {
 
 export const COMMIT_CHANGES: CommitChanges[] = [
   {
-    decision: 394, date: '2026-11-17',
+    decision: 395, date: '2026-11-17',
+    subject: 'Heat: smoother animations, one fixed bottom sheet, stable Now moving and revealed-cards boxes',
+    changes: [{
+      title: 'Fixed sheet and smoother race',
+      was: 'On a phone the first deal and the turn changes lagged, the bottom sheet dragged between peek, half and full, and the Now moving box and the revealed cards box grew and shrank.',
+      what: 'The sheet is one fixed small version (hand, Heat and Speed dials, buttons), Standings and Log are in the Menu, the boxes keep a fixed height with content fading in place, and the map and world are not rebuilt each step.',
+      tries: [],
+      links: [
+        { label: 'Plan', href: '#/heat-play?bots=3&start=1', look: 'No grabber: the sheet stays put and the map is taller.' },
+        { label: 'Other car moving', href: '#/heat-play?bots=3&start=1&scene=slip&who=other', look: 'The Now moving note and the cards box keep their size.' },
+      ],
+    }],
+  },
+  {
+    decision: 394, hash: 'be5eac0', date: '2026-11-17',
     subject: 'Heat: polish at 375 wide, start lights after a draft, 44px hit areas, Tournament fallback warning',
     changes: [{
       title: 'Heat polish',

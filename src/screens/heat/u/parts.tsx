@@ -320,9 +320,9 @@ export function ResolveControls({ state, rs, w, h, pad, D }: { state: HeatState;
       {sp('discard') && (
         <div style={{ position: 'relative' }}>
           <div style={{ fontFamily: FD, fontWeight: 800, fontSize: 15, textTransform: 'uppercase', letterSpacing: 0.8, color: BRASS_LIT, marginBottom: 6 }}>Discard any cards, then draw to 7</div>
-          <Tray><Hand hand={p.hand} w={w - pad * 2 - 30 - 8} maxH={h < 700 ? 78 : 106} selected={discard} setPick={(i) => { if (p.hand[i] === 'H' || p.hand[i] === 'X') return; setDiscard((d) => (d.includes(i) ? d.filter((x) => x !== i) : [...d, i])) }} dimHeat dimStress /></Tray>
+          <Tray><Hand hand={p.hand} w={w - pad * 2 - 30 - 8} maxH={h < 700 ? 62 : 84} selected={discard} setPick={(i) => { if (p.hand[i] === 'H' || p.hand[i] === 'X') return; setDiscard((d) => (d.includes(i) ? d.filter((x) => x !== i) : [...d, i])) }} dimHeat dimStress /></Tray>
           {p.played.some((c) => cardDef(c)?.refresh && !cardDef(c)?.once) && (
-            <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginTop: 14 }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginTop: 6 }}>
               <span style={{ ...eyebrowOf(t, 9), color: BRASS_LIT, flex: 'none' }}>Refresh</span>
               <div style={{ display: 'flex', gap: 4 }}>{p.played.map((c, i) => (cardDef(c)?.refresh && !cardDef(c)?.once ? <HeatCardFace key={i} kind={c} w={32} still selected={refr.includes(i)} onClick={() => setRefr((o) => (o.includes(i) ? o.filter((x) => x !== i) : [...o, i]))} /> : null))}</div>
               <span style={{ fontSize: 11, fontWeight: 700, color: t.soft, lineHeight: 1.2 }}>Tap to draw it again next turn.</span>

@@ -1,6 +1,6 @@
 # Heat: Autumn Touge (design V, finished)
 
-The chosen look for Heat: Pedal to the Metal. A full-bleed circuit map, a draggable lacquer sheet at the bottom, and two
+The chosen look for Heat: Pedal to the Metal. A full-bleed circuit map, one fixed-height lacquer sheet at the bottom (nothing drags or snaps), and two
 painted worlds: the USA track is **Maple Pass at dusk**, the Great Britain track is **Ginkgo Valley at dawn**. The design
 board is `index.html`, every animation is on `motion.html`. Code: `src/screens/heatDesigns/DesignV.tsx` (Lobby, Plan,
 Resolve) and `DesignVFull.tsx` (design id **W** in `/#/heat-designs`: the rest of the screens), with the shared kit in
@@ -8,7 +8,7 @@ Resolve) and `DesignVFull.tsx` (design id **W** in `/#/heat-designs`: the rest o
 `w.css`). Every screen runs on real engine states from `samples.ts`.
 
 Lab URLs: `/#/heat-designs?d=W&s=<screen>&track=usa|gb&z=0|1|2`. Screens: `lobby plan resolve lights menu lap spin
-waiting watching podium`. Extra params: `sheet=0|1|2` (plan sheet snap), `step=slipstream|discard`, `who=other`,
+waiting watching podium`. Extra params: `step=slipstream|discard`, `who=other`,
 `lamps=0..5`, `anim=1` (start-light sequence), `open=rules|sound|share|leave`, `notch=1` (simulates an iPhone: `--pg-safe-top` 59 px, `--pg-safe-bottom` 34 px on the frame; all board shots use it).
 
 ## Principles
@@ -66,8 +66,8 @@ else 14 (16 on the lobby and join).
 - **Note** (washi card above the sheet): pace note in Plan, "now moving" in Resolve, "You finished" when watching,
   "Waiting for" when locked in. **PacePill**: next corner, spaces away, the cost at your speed (Clear road, Free, -N Heat,
   Spin out!).
-- **SheetShell**: lacquer sheet with a brass grabber. Plan snaps to three heights (peek, half, full); Resolve to two.
-  **PopTray**: the hand rises out of a box whose front lip is the grabber, so the cards overlap the sheet's top edge.
+- **SheetShell**: lacquer sheet, one fixed height per screen (Plan: hand, dials, status, Lock in; Resolve: one height for every step, so it never jumps). Standings and Log live in the Menu.
+  **PopTray**: the hand rises out of a box whose front lip is a plain lip, so the cards overlap the sheet's top edge.
 - **GearGate**: four gears in a recessed slot with a brass knob; a red dot on a gear that costs Heat to shift to.
 - **Dial**: washi gauge in a brass bezel, a spring-loaded needle; Speed (0 to 20, a range when Stress cards are in play)
   and Heat (0 to 6, red zone at 1).
@@ -89,10 +89,8 @@ Each screen below exists on both tracks; the board shows them side by side.
 3. **Start lights.** Map below a five-lamp gantry; "Lights out and away we go". Bottom sheet (not draggable) with four stat
    chips (Grid slot, Laps, Corners, Heat) and "Round 1 opens when the lights go out". With `anim=1` the lamps light one by one
    0.7 s apart, go out together at 4.9 s and GO! shows for 2.2 s.
-4. **Plan.** See below (peek, half, full).
-   - *Peek*: hand, then a compact row (gear gate, Heat chip, Speed chip), then Lock in.
-   - *Half* (default): the hand, then Speed dial, gear gate, Heat dial, a status line ("3 cards set"), Lock in.
-   - *Full*: the same, then tabs Standings / Log / Rules. The pace note hides.
+4. **Plan.** One fixed sheet:
+   - The hand, then Speed dial, gear gate, Heat dial, a status line ("3 cards set"), Lock in. The pace note rides above the sheet.
    - Lock in reads `Lock in · speed 10`; `Pick N cards (1/3)` until the set is complete; `Stalled · lock in` when the hand
      cannot fill the gear; `Locked in · tap to change` (slate) after.
 5. **Locked in, waiting.** Note: "Waiting for" the names still to plan. Sheet: your gear, your cards in the tray, a chip
@@ -100,13 +98,13 @@ Each screen below exists on both tracks; the board shows them side by side.
 6. **Lap banner.** When your car crosses the line, a full-width lacquer band: "Lap complete" (or "Final lap"), `Lap 1 of 2`
    in large numerals, a leaf at each end. 2.8 s.
 7. **Cars move: react / slipstream / discard / other car.** Map with the mover's ring; Note card "Now moving · gear N",
-   name, spaces from to, big speed. Sheet sized to the step: react (dials, Cooldown / Boost / Adrenaline, a corner cost
+   name, spaces from to, big speed. Sheet one fixed height for every step (the revealed-cards tray and the Now moving note are fixed size too): react (dials, Cooldown / Boost / Adrenaline, a corner cost
    line, `Done`), slipstream (`Yes, draft +2` jade / `No, stay` slate), discard (pick cards, `Discard and draw`), someone
    else's turn (their played cards flip face up in a tray, the corner line).
 8. **Spin out.** On top of Cars move: a darkening vignette, a washi stamp `SPUN OUT` in vermilion with a dashed inner
    border, rotated -9 degrees, a chip with the car and the corner, and "Back before the line · Stress in the hand · 1st gear".
 9. **You finished: watching.** The plan phase for a finished driver: a gold medal Note ("You finished 2nd", Heat left),
-   a two-snap sheet (peek line "Nothing to plan. Watch the others finish."; half: tabs Standings / Log / Rules). Chip
+   a fixed sheet ("Nothing to plan. Watch the others finish."; Standings and Log are in the Menu). Chip
    `Watching`, and `N still racing`.
 10. **Menu and rules.** A dim scrim over the map, a sheet rising from the bottom: header with the room code, accordion rows
     How to play (five rule cards), Sound, Share the room, Leave the race (red; hands the car to a bot), then
@@ -126,16 +124,15 @@ seals vs wave bands). Layout, sizes and motion are identical.
 Everything is built from the measured size of the stage (`useSize`), not from fixed numbers.
 
 - **430 × 932**: cards up to 70 wide, dials 77 (18 % of width), the map is largest; extra air above the sheet.
-- **390 × 844**: the reference. Peek sheet is the hand's visible 72 % plus gear row plus Lock in (about 200 px with the
-  safe area); half adds 96 px of dials; full is 74 % of the screen height.
+- **390 × 844**: the reference. The plan sheet is the hand's visible part, the dials row, the status line and Lock in (the Resolve sheet is a fixed 240 px of content).
 - **375 × 667**: padding 10, cards about 58 wide, dials 58 (minimum), lobby uses its small mode (tile height 46, wordmark
   52). The start-light screen shrinks the map, not the gantry; the podium's plinths drop to 54 to 92 tall.
 
-Safe areas use `var(--pg-safe-top, env(safe-area-inset-top, 0px))` and the bottom twin; the stage measures them, the top bar, lobby, podium, menu and every overlay start below the top one, and the sheet pads its bottom with the other. 375 × 667 opens the plan sheet at peek so the map stays visible with a notch.
+Safe areas use `var(--pg-safe-top, env(safe-area-inset-top, 0px))` and the bottom twin; the stage measures them, the top bar, lobby, podium, menu and every overlay start below the top one, and the sheet pads its bottom with the other.
 
 ## Motion (details on `motion.html`)
 
-All motion is CSS (`o/autumn.css`, `u/u.css`, `u/w.css`) except the sheet, which follows the pointer and eases to a snap.
+All motion is CSS (`o/autumn.css`, `u/u.css`, `u/w.css`) (the sheet no longer moves).
 Under `prefers-reduced-motion: reduce` every `.au` animation is switched off; the lamps show lit, the banner, plinths,
 cars and menu are shown in their end state.
 
