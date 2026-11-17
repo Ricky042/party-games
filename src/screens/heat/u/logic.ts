@@ -31,6 +31,7 @@ export function usePlan(state: HeatState, me: string) {
   const [gear, setGearS] = useState<HeatGear>((was?.gear as HeatGear | undefined) ?? p.gear)
   const [sel, setSel] = useState<number[]>(() => (was ? idxOf(p.hand, was.cards as HeatCard[]) : bestSet(p.hand, p.gear)))
   const [locked, setLocked] = useState(false)
+  const [lastTap, setLastTap] = useState<number | null>(null)
   const cluttered = isCluttered(p.hand, gear)
   const chosenIdx = useMemo(() => {
     if (!cluttered) return sel.slice(0, gear)
@@ -47,6 +48,7 @@ export function usePlan(state: HeatState, me: string) {
   const notes = paceNotes(state, me, mid, shiftHeat)
   const setGear = (g: HeatGear) => { if (locked) return; setGearS(g); setSel(bestSet(p.hand, g)) }
   const tap = (i: number) => {
+    setLastTap(i)
     if (locked || cluttered || p.hand[i] === 'H') return
     setSel((s) => (s.includes(i) ? s.filter((x) => x !== i) : s.length >= gear ? [...s.slice(1), i] : [...s, i]))
   }
@@ -63,7 +65,7 @@ export function usePlan(state: HeatState, me: string) {
   const upNotes = [prev.heat ? `upgrades −${prev.heat} Heat` : '', prev.limitAdj ? `limits ${prev.limitAdj > 0 ? '+' : ''}${prev.limitAdj}` : '', prev.unaffordable ? `${prev.unaffordable} too dear: flips` : ''].filter(Boolean).join(' · ')
   const status0 = cluttered ? 'Too few playable cards: you will stall and drop to 1st.' : ok ? `${chosen.length} set` : `Pick ${gear} card${gear === 1 ? '' : 's'} (${chosen.length}/${gear})`
   const status = upNotes && !cluttered ? `${status0} · ${upNotes}` : status0
-  return { p, gear, setGear, sel, locked, setLocked, toggleLock, cluttered, chosenIdx, chosen, ok, prev, shiftHeat, mid, notes, tap, others, lockedCount, heatLeft, speedTxt, status }
+  return { lastTap, clearTap: () => setLastTap(null), upNotes, p, gear, setGear, sel, locked, setLocked, toggleLock, cluttered, chosenIdx, chosen, ok, prev, shiftHeat, mid, notes, tap, others, lockedCount, heatLeft, speedTxt, status }
 }
 
 export type Step = 'pick' | 'react' | 'slipstream' | 'discard'

@@ -12,7 +12,7 @@ import { Btn, CarIcon, Dial, Flame, HeatCardFace, colorOf, useSize } from './u/k
 import { Lobby } from './u/Lobby'
 import { usePlan, useResolve } from './u/logic'
 import { AwayNote, GearGate, ResolveControls, ell } from './u/parts'
-import { Floating, HANDLE, LIP, MapLayer, Note, PacePill, PopTray, Pages, SheetShell, Stage, StandingsRow, TOP_ROW, useSheet } from './u/sheet'
+import { CardNote, Floating, HANDLE, LIP, MapLayer, Note, PacePill, PopTray, Pages, SheetShell, Stage, StandingsRow, TOP_ROW, useSheet } from './u/sheet'
 
 type Mode = 'peek' | 'half' | 'full'
 
@@ -32,7 +32,8 @@ export function PlanBody({ state, me, w, h, st, sb }: HeatDesignProps & { w: num
   const ch = Math.round(cw * 1.42)
   const POP = Math.round(ch * 0.4), LIFT = Math.round(cw * 0.45)
   const visPeek = Math.round(ch * 0.72), visHalf = Math.round(ch * 0.96)
-  const GEAR_PEEK = 44, ROW_HALF = D + 14, LOCK = 48, STATUS = 24, GAP = 8, AIR = 14, BOT = sb + 8
+  const NOTE = pl.upNotes ? 16 : 0
+  const GEAR_PEEK = 44 + NOTE, ROW_HALF = D + 14, LOCK = 48, STATUS = 24, GAP = 8, AIR = 14, BOT = sb + 8
   const slotPeek = visPeek + LIP - POP, slotHalf = visHalf + LIP - POP
   const peek = slotPeek + GAP + GEAR_PEEK + AIR + LOCK + BOT
   const half = slotHalf + GAP + ROW_HALF + STATUS + AIR + LOCK + BOT
@@ -60,13 +61,16 @@ export function PlanBody({ state, me, w, h, st, sb }: HeatDesignProps & { w: num
         <Chip><span style={{ fontFamily: FN, color: t.accentLit }}>R{state.round}</span>Plan</Chip>
         <Chip>{lockedCount}/{others.length + 1} locked</Chip>
       </div>
-      <Floating sheetH={sheet.h} dragging={sheet.dragging} pad={pad} hidden={mode === 'full'} lift={POP + LIFT}>{notes && <PacePill n={notes} speed={mid} />}</Floating>
+      <Floating sheetH={sheet.h} dragging={sheet.dragging} pad={pad} hidden={mode === 'full'} lift={POP + LIFT}><div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>{pl.lastTap !== null && p.hand[pl.lastTap]?.startsWith('g') && <CardNote card={p.hand[pl.lastTap]} onClose={pl.clearTap} />}{notes && <PacePill n={notes} speed={mid} />}</div></Floating>
       <SheetShell h={sheet.h} dragging={sheet.dragging} handlers={sheet.handlers} pad={pad} pop>
         <PopTray hand={p.hand} cw={cw} pop={POP} vis={mode === 'peek' ? visPeek : visHalf} inner={inner} pad={pad} selected={chosenIdx} setPick={tap} dimHeat={!cluttered} handlers={sheet.handlers} />
         <div style={{ height: GAP, flex: 'none' }} />
         {mode === 'peek' ? (
-          <div style={{ height: GEAR_PEEK, flex: 'none', display: 'flex', alignItems: 'center', gap: 7 }}>
-            <GearGate p={p} gear={gear} setGear={setGear} w={inner - 128} locked={locked} compact />{heatChip}{speedChip}
+          <div style={{ height: GEAR_PEEK, flex: 'none', display: 'flex', flexDirection: 'column', justifyContent: 'center', gap: 0 }}>
+          <div style={{ height: 44, flex: 'none', display: 'flex', alignItems: 'center', gap: 7 }}>
+            <GearGate p={p} gear={gear} setGear={setGear} w={inner - 104 - speedTxt.length * 9} locked={locked} compact />{heatChip}{speedChip}
+          </div>
+          {NOTE > 0 && <div style={{ height: NOTE, fontFamily: FL, fontWeight: 700, fontSize: 12, letterSpacing: 0.3, textAlign: 'center', whiteSpace: 'nowrap', overflow: 'hidden', color: t.id === 'usa' ? '#F6CFA0' : '#E6EEF4' }}>{pl.upNotes}</div>}
           </div>
         ) : (
           <div style={{ height: ROW_HALF, flex: 'none', display: 'flex', alignItems: 'center', gap: 8 }}>

@@ -130,6 +130,27 @@ export function upgradeMarks(d: NonNullable<ReturnType<typeof cardDef>>): { k: s
   return m
 }
 
+/** One line per symbol of an upgrade card, in plain words (the card detail note). */
+export function upgradeLines(d: NonNullable<ReturnType<typeof cardDef>>): string[] {
+  const n: string[] = []
+  const sp = d.speed.filter((v) => v > 0)
+  if (sp.length > 1) n.push(`Speed: choose ${sp.join(' or ')} after the flips.`)
+  else if (sp.length === 1) n.push(`Speed ${sp[0]}.`)
+  if (d.plus) n.push(`+${d.plus}: flip ${d.plus} card${d.plus > 1 ? 's' : ''} from the deck and add their Speed.`)
+  if (d.heat) n.push(`Heat ${d.heat}: pay ${d.heat} Heat from the engine when played (too dear: it is discarded and you flip instead).`)
+  if (d.scrap) n.push(`Scrap ${d.scrap}: ${d.scrap} card${d.scrap > 1 ? 's' : ''} from the deck top go to the discard pile.`)
+  if (d.limit) n.push(`Corner speed limits ${d.limit > 0 ? '+' : ''}${d.limit} this turn.`)
+  if (d.cool) n.push(`Cooldown ${d.cool}: cool ${d.cool} more Heat from your hand.`)
+  if (d.destress) n.push(`Calm ${d.destress}: discard up to ${d.destress} Stress from your hand.`)
+  if (d.salvage) n.push(`Salvage ${d.salvage}: shuffle up to ${d.salvage} discarded cards back into the deck.`)
+  if (d.slip) n.push(`Slipstream +${d.slip}: all or none, added to a slipstream.`)
+  if (d.accel) n.push('Accelerate: +1 Speed for each "+" so far, and for each later flip.')
+  if (d.refresh) n.push('Refresh: at the end of the turn it may go back on the deck top.')
+  if (d.direct) n.push('Direct play: play it from your hand in the react step.')
+  if (d.once) n.push('One time only: it leaves the game after it is played.')
+  return n
+}
+
 /** One upgrade card (g1..g66): a blue lacquer plate with the Speed it gives, and each symbol as a small tag. */
 function UpgradeFace({ kind, w, selected, order, dim, delay = 0, rot = 0, onClick, still, lift = 0 }: { kind: HeatCard; w: number; selected?: boolean; order?: number; dim?: boolean; delay?: number; rot?: number; onClick?: () => void; still?: boolean; lift?: number }) {
   const t = useT()
@@ -152,7 +173,7 @@ function UpgradeFace({ kind, w, selected, order, dim, delay = 0, rot = 0, onClic
             {marks.slice(0, w >= 60 ? 4 : 3).map((x) => <span key={x.k} style={{ fontFamily: FL, fontWeight: 800, fontSize: Math.max(7.5, w * 0.125), lineHeight: 1, padding: '2px 3px', borderRadius: 4, background: x.k === 'heat' ? '#8A2A1A' : '#1D3556', color: '#FFF6E2', whiteSpace: 'nowrap' }}>{x.t}</span>)}
           </div>
         )}
-        {big && d && (marks.length === 0 || w >= 60) && <div style={{ position: 'absolute', left: 0, right: 0, bottom: '6%', textAlign: 'center', fontFamily: FD, fontWeight: 700, fontSize: Math.max(7, w * 0.112), letterSpacing: 0.6, color: '#1D3556', opacity: 0.85, textTransform: 'uppercase' }}>{d.type}</div>}
+        {big && d && (marks.length === 0 ? w >= 48 : w >= 60) && <div style={{ position: 'absolute', left: 0, right: 0, bottom: '6%', textAlign: 'center', fontFamily: FD, fontWeight: 700, fontSize: Math.max(7, w * 0.112), letterSpacing: 0.6, color: '#1D3556', opacity: 0.85, textTransform: 'uppercase' }}>{d.type}</div>}
         {!big && marks.length > 0 && <i style={{ position: 'absolute', left: '50%', bottom: '10%', width: 6, height: 6, marginLeft: -3, borderRadius: 6, background: '#1D3556' }} />}
         <i style={{ position: 'absolute', inset: Math.max(2.5, w * 0.05), borderRadius: Math.max(2, r - 2), border: '1px solid rgba(29,53,86,.6)', pointerEvents: 'none' }} />
         <div style={{ position: 'absolute', inset: 0, background: 'radial-gradient(60% 40% at 25% 8%, rgba(255,255,255,.4), transparent 70%)', pointerEvents: 'none' }} />

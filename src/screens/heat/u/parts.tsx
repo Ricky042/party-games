@@ -118,7 +118,7 @@ export function Hand({ hand, w, maxH, selected, setPick, dimHeat, dimStress, sti
       {hand.map((c, i) => {
         const pos = selected.indexOf(i)
         return (
-          <div key={i} style={{ marginLeft: i === 0 ? 0 : -cw * overlap, zIndex: pos >= 0 ? 6 : i }}>
+          <div key={i} style={{ position: 'relative', marginLeft: i === 0 ? 0 : -cw * overlap, zIndex: pos >= 0 ? 30 + i : i }}>
             <HeatCardFace kind={c} w={cw} delay={i} still={still} rot={(i - mid) * 2.3} lift={Math.abs(i - mid) ** 2 * 0.9} selected={pos >= 0} order={pos + 1} dim={(dimHeat && c === 'H') || (dimStress && c === 'X')} onClick={() => setPick(i)} />
           </div>
         )

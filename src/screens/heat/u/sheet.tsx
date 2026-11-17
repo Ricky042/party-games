@@ -6,7 +6,8 @@ import { standings } from '../../../utils/heat/heatView'
 import { Flame } from './base'
 import { EASE, HANDLE, useSheet } from './useSheet'
 import { BRASS_LIT, CREAM, FD, FL, FN, chipOf, eyebrowOf, lacquerOf, short, useT, washiOf, THEMES } from './theme'
-import { Brassline, CarIcon, Plaque, Root, colorOf, safeBottom, safeTop, useSize } from './kit'
+import { Brassline, CarIcon, Plaque, Root, colorOf, safeBottom, safeTop, upgradeLines, useSize } from './kit'
+import { cardDef } from '../../../utils/heat/heatCards'
 import { Circuit } from './Circuit'
 import { logLine } from './logic'
 import { Hand, ell } from './parts'
@@ -93,6 +94,21 @@ export function Floating({ sheetH, dragging, pad, hidden, lift = 0, children }: 
 export function Note({ children, style }: { children: ReactNode; style?: CSSProperties }) {
   const t = useT()
   return <div style={{ ...washiOf(t), borderRadius: 18, padding: '6px 12px 6px 8px', display: 'flex', alignItems: 'center', gap: 9, boxShadow: '0 8px 18px rgba(3,16,30,.5), 0 2px 0 rgba(40,60,70,.4), inset 0 1.5px 0 #fff', ...style }}>{children}</div>
+}
+
+/** The detail note for an upgrade card: its family and one line per symbol. Tap to close. */
+export function CardNote({ card, onClose }: { card: string; onClose: () => void }) {
+  const t = useT()
+  const d = cardDef(card)
+  if (!d) return null
+  return (
+    <Note style={{ alignItems: 'flex-start', cursor: 'pointer', padding: '6px 12px' }}>
+      <div onClick={onClose} role="button" aria-label="Close card note" style={{ minWidth: 0, flex: 1 }}>
+        <div style={{ fontFamily: FD, fontWeight: 800, fontSize: 13, textTransform: 'uppercase', letterSpacing: 0.8, color: t.tag }}>{d.type} <span style={{ opacity: 0.6 }}>#{d.no}</span></div>
+        {upgradeLines(d).map((l, i) => <div key={i} style={{ fontSize: 11.5, fontWeight: 700, lineHeight: 1.3, color: t.inkSoft }}>{l}</div>)}
+      </div>
+    </Note>
+  )
 }
 
 export function PacePill({ n, speed }: { n: NonNullable<ReturnType<typeof import('../../../utils/heat/heatView').paceNotes>>; speed: number }) {

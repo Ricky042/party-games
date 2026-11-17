@@ -84,7 +84,7 @@ function Bay({ i, p, me, small, tileH, cycle, mv, canEdit }: { i: number; p: Hea
             </button>
           ) : <div style={{ fontFamily: FL, fontWeight: 800, fontSize: 12.5, letterSpacing: 1, textTransform: 'uppercase', color: t.inkSoft }}>{p.isHost ? 'Host' : 'Driver'}{you ? ' · you' : ''}{p.connected === false ? ' · away' : ''}</div>}
         </div>
-        {p.bot && canEdit && <button aria-label="Remove bot" onClick={() => mv((s) => removeBot(s, p.id))} style={{ border: 0, width: 20, height: 20, borderRadius: 20, background: 'rgba(60,70,80,.16)', color: t.inkSoft, fontWeight: 800, fontSize: 12, lineHeight: '20px', padding: 0, cursor: 'pointer' }}>×</button>}
+        {p.bot && canEdit && <button aria-label="Remove bot" onClick={() => mv((s) => removeBot(s, p.id))} style={{ border: 0, width: 44, height: 44, margin: -12, borderRadius: 44, background: 'transparent', padding: 0, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', flex: 'none' }}><span style={{ width: 20, height: 20, borderRadius: 20, background: 'rgba(60,70,80,.16)', color: t.inkSoft, fontWeight: 800, fontSize: 12, lineHeight: '20px' }}>×</span></button>}
       </div>
     </div>
   )
