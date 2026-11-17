@@ -72,6 +72,7 @@ export function normalizeHeat(raw: unknown): HeatState {
       deck: cards(p.deck), hand: cards(p.hand), discard: cards(p.discard), engine: Math.max(0, num(p.engine)), gear: gearOf(p.gear),
       dist: num(p.dist), lane: p.lane === 1 ? 1 : 0, upgrades: cards(p.upgrades), played: cards(p.played),
       ...(p.plan && typeof p.plan === 'object' ? { plan: { gear: gearOf(p.plan.gear), cards: cards(p.plan.cards) } } : {}),
+      ...(p.shiftFrom === 1 || p.shiftFrom === 2 || p.shiftFrom === 3 || p.shiftFrom === 4 ? { shiftFrom: p.shiftFrom } : {}),
       rank: num(p.rank),
     }
   }
@@ -122,12 +123,13 @@ export function without(from: HeatCard[], sub: HeatCard[]): HeatCard[] | null {
   return left
 }
 
-/** Heat for a shift: 0 for one step, 1 for two, null when it can't be made. */
-export function shiftCost(p: Pick<HeatPlayer, 'gear' | 'engine'>, gear: number): number | null {
+/** Heat for a shift: 0 for one step, 1 for two, null when it can't be made. In Tournament a two-step shift is always allowed
+ *  (`tourney`): it still reads 1, and a car with no Heat to pay takes the fallback at its own reveal (`tourneyShift`). */
+export function shiftCost(p: Pick<HeatPlayer, 'gear' | 'engine'>, gear: number, tourney = false): number | null {
   if (gear !== 1 && gear !== 2 && gear !== 3 && gear !== 4) return null
   const step = Math.abs(gear - p.gear)
   if (step <= 1) return 0
-  return step === 2 && p.engine >= 1 ? 1 : null
+  return step === 2 && (tourney || p.engine >= 1) ? 1 : null
 }
 
 /** Too few playable cards for this gear: every playable card goes down with Heat cards to cover the gap (the car won't move). */
@@ -135,8 +137,8 @@ export const isCluttered = (hand: HeatCard[], gear: number) => hand.filter(isPla
 
 /** Whether these cards can be put down in this gear: exactly `gear` cards, none of them Heat; or, with too few playable
  *  cards, all of them plus Heat cards to fill. */
-export function planAllowed(p: Pick<HeatPlayer, 'gear' | 'engine' | 'hand'>, gear: number, played: HeatCard[]): boolean {
-  if (shiftCost(p, gear) === null || !without(p.hand, played)) return false
+export function planAllowed(p: Pick<HeatPlayer, 'gear' | 'engine' | 'hand'>, gear: number, played: HeatCard[], tourney = false): boolean {
+  if (shiftCost(p, gear, tourney) === null || !without(p.hand, played)) return false
   const playable = p.hand.filter(isPlayable).length
   const heat = played.filter((c) => c === 'H').length
   if (playable >= gear) return played.length === gear && heat === 0
@@ -280,7 +282,7 @@ export function draftPick(st: HeatState, pid: string, card: HeatCard, rand: Rng 
 
 export function submitPlan(st: HeatState, pid: string, gear: number, played: HeatCard[]): HeatState | null {
   const p = st.players[pid]
-  if (st.phase !== 'plan' || !p || p.rank !== 0 || !planAllowed(p, gear, played)) return null
+  if (st.phase !== 'plan' || !p || p.rank !== 0 || !planAllowed(p, gear, played, st.settings.modules.tournament)) return null
   const next = clone(st)
   next.players[pid].plan = { gear: gear as HeatGear, cards: [...played] }
   return next
@@ -408,6 +410,23 @@ function finishReveal(st: HeatState, p: HeatPlayer, turn: HeatTurn) {
   turn.coolLeft = fx.noCool ? 0 : turn.coolLeft + fx.coolBonus
 }
 
+/** Tournament: pay for the car's two-step shift as its cards are revealed. With no Heat to pay, shifting up loses a random played
+ *  card to the discard pile, and shifting down adds a "+" flip. Returns the extra "+" flips. */
+function tourneyShift(st: HeatState, p: HeatPlayer, rand: Rng): number {
+  const from = p.shiftFrom
+  delete p.shiftFrom
+  if (!from || Math.abs(p.gear - from) !== 2) return 0
+  if (p.engine >= 1) { payHeat(p, 1); note(st, p.id, 'shift', p.gear); return 0 }
+  if (p.gear > from) {
+    const [gone] = p.played.splice(Math.floor(rand() * p.played.length), 1)
+    p.discard.push(gone)
+    note(st, p.id, 'pay', 0)
+    return 0
+  }
+  note(st, p.id, 'shift', p.gear)
+  return 1
+}
+
 /** Step 3 for the car at `turnIdx` (and any car after it that can't move): reveal, flip for Stress, move. */
 function openTurn(st: HeatState, rand: Rng) {
   delete st.turn
@@ -415,6 +434,7 @@ function openTurn(st: HeatState, rand: Rng) {
     const p = st.players[st.order[st.turnIdx]]
     if (p.played.length === 0 || p.played.includes('H')) {
       // a cluttered hand: no move, down to 1st gear, straight to step 9
+      delete p.shiftFrom
       p.gear = 1
       note(st, p.id, 'stuck')
       replenish(p, rand)
@@ -426,7 +446,9 @@ function openTurn(st: HeatState, rand: Rng) {
       pick: [], plus: 0, accel: 0, accelLeft: 0, limitAdj: 0, slipAdds: [], destress: 0, salvage: 0,
     }
     st.turn = turn
+    const extra = tourneyShift(st, p, rand)
     const fx = revealCards(st, p, turn, 0, rand)
+    for (let i = 0; i < extra; i++) { fx.speed += flip(p, rand); fx.plus++ }
     turn.speed = fx.speed
     turn.plus = fx.plus
     turn.pick = fx.pick
@@ -468,19 +490,21 @@ function myTurn(st: HeatState, pid: string, step: HeatTurn['step']): { next: Hea
 export function beginResolve(st: HeatState, rand: Rng = Math.random): HeatState | null {
   if (!allPlanned(st)) return null
   const next = clone(st)
+  const tourney = next.settings.modules.tournament
   // a plan that no longer fits the hand (a stale write) counts as not planned: drop it, and the driver plans again
   let dropped = false
   for (const p of racing(next)) {
     const plan = p.plan as HeatPlan
-    if (shiftCost(p, plan.gear) === null || !without(p.hand, plan.cards)) { delete p.plan; dropped = true }
+    if (shiftCost(p, plan.gear, tourney) === null || !without(p.hand, plan.cards)) { delete p.plan; dropped = true }
   }
   if (dropped) return next
   for (const p of racing(next)) {
     const plan = p.plan as HeatPlan
-    const cost = shiftCost(p, plan.gear)
+    const cost = shiftCost(p, plan.gear, tourney)
     const hand = without(p.hand, plan.cards)
     if (cost === null || !hand) return null
-    if (cost) { payHeat(p, cost); note(next, p.id, 'shift', plan.gear) }
+    if (tourney) { if (cost) p.shiftFrom = p.gear } // paid in the car's own reveal step
+    else if (cost) { payHeat(p, cost); note(next, p.id, 'shift', plan.gear) }
     p.gear = plan.gear
     p.hand = hand
     p.played = [...plan.cards]
@@ -706,7 +730,7 @@ export function applyHeatMove(st: HeatState, m: HeatMove, rand: Rng = Math.rando
 // ── Writing ──────────────────────────────────────────────────────────────────────────────────────────────────────
 
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
-const PLAYER_FIELDS: Array<keyof HeatPlayer> = ['name', 'isHost', 'seatIndex', 'bot', 'deck', 'hand', 'discard', 'engine', 'gear', 'dist', 'lane', 'upgrades', 'played', 'plan', 'rank']
+const PLAYER_FIELDS: Array<keyof HeatPlayer> = ['name', 'isHost', 'seatIndex', 'bot', 'deck', 'hand', 'discard', 'engine', 'gear', 'dist', 'lane', 'upgrades', 'played', 'plan', 'shiftFrom', 'rank']
 
 /** What to send to Firebase for a move: only changed fields, `connected` left to presence, gone keys as null. */
 export function heatPatch(prev: HeatState, next: HeatState): Record<string, unknown> {

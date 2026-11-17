@@ -95,7 +95,7 @@ export function playRace(start: HeatState, rand: () => number, next: (st: HeatSt
       const pid = (m as { pid: string }).pid
       const legal = legalMoves(st, pid)
       expect(legal.length, `legal moves for ${pid}`).toBeGreaterThan(0)
-      if (m.t === 'plan') expect(planOptions(st.players[pid]).some((x) => x.gear === m.gear && JSON.stringify(x.cards) === JSON.stringify(m.cards)), 'plan is an option').toBe(true)
+      if (m.t === 'plan') expect(planOptions(st.players[pid], st.settings.modules.tournament).some((x) => x.gear === m.gear && JSON.stringify(x.cards) === JSON.stringify(m.cards)), 'plan is an option').toBe(true)
       else if (m.t !== 'discard') expect(legal.map((x) => JSON.stringify(x)), `${JSON.stringify(m)} is legal`).toContain(JSON.stringify(m))
       for (const x of legal.slice(0, 40)) expect(applyHeatMove(st, x, seeded(steps + 1)), `legal ${JSON.stringify(x)} applies`).not.toBeNull()
     }

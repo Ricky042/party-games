@@ -37,7 +37,18 @@ export interface CommitChanges {
 
 export const COMMIT_CHANGES: CommitChanges[] = [
   {
-    decision: 392, date: '2026-11-17',
+    decision: 393, date: '2026-11-17',
+    subject: 'Heat: Tournament mode (the two-step shift is paid in its own reveal step)',
+    changes: [{
+      title: 'Tournament',
+      was: 'A two-step gear shift cost 1 Heat the moment the plans were revealed, and was refused with no Heat.',
+      what: 'With Modes > Tournament the shift is paid when the cards of that car are revealed. With no Heat to pay it is still allowed: shifting up discards a random played card, shifting down adds a "+" flip.',
+      tries: [],
+      links: [{ label: 'Tournament race', href: '#/heat-play?bots=3&start=1&tournament=1', look: 'Choose gear 3 from gear 1: the plan shows the 1 Heat cost; the Heat leaves the engine when the turn of your car starts, not at lock-in.' }],
+    }],
+  },
+  {
+    decision: 392, hash: '75909d6', date: '2026-11-17',
     subject: 'Heat: Weather and Road conditions (provisional token tables)',
     changes: [{
       title: 'Weather and road tokens',

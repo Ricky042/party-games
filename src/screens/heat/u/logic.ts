@@ -42,9 +42,9 @@ export function usePlan(state: HeatState, me: string) {
     return [...play, ...hs]
   }, [cluttered, sel, gear, p.hand])
   const chosen = chosenIdx.map((i) => p.hand[i])
-  const ok = planAllowed(p, gear, chosen)
+  const ok = planAllowed(p, gear, chosen, state.settings.modules.tournament)
   const prev = speedPreview(p, chosen)
-  const shiftHeat = shiftCost(p, gear) ?? 0
+  const shiftHeat = shiftCost(p, gear, state.settings.modules.tournament) ?? 0
   const mid = prev.stuck ? 0 : Math.round((prev.min + prev.max) / 2)
   const notes = paceNotes(state, me, mid, shiftHeat)
   const setGear = (g: HeatGear) => { if (locked) return; setGearS(g); setSel(bestSet(p.hand, g)) }

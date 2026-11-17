@@ -18,11 +18,11 @@ const kindsIn = (hand: HeatCard[]): HeatCard[] => {
 }
 
 /** The gears a driver can be in this round, with the Heat the shift costs (two steps cost one). */
-export function legalGears(p: Pick<HeatPlayer, 'gear' | 'engine'>): { gear: HeatGear; heat: number }[] {
-  const out: { gear: HeatGear; heat: number }[] = []
+export function legalGears(p: Pick<HeatPlayer, 'gear' | 'engine'>, tourney = false): { gear: HeatGear; heat: number; fallback?: boolean }[] {
+  const out: { gear: HeatGear; heat: number; fallback?: boolean }[] = []
   for (const gear of [1, 2, 3, 4] as HeatGear[]) {
-    const heat = shiftCost(p, gear)
-    if (heat !== null) out.push({ gear, heat })
+    const heat = shiftCost(p, gear, tourney)
+    if (heat !== null) out.push(tourney && heat > 0 && p.engine < 1 ? { gear, heat, fallback: true } : { gear, heat })
   }
   return out
 }
@@ -50,14 +50,14 @@ export function cardSets(hand: HeatCard[], gear: number): HeatCard[][] {
   return out
 }
 
-export interface HeatPlanOption { gear: HeatGear; heat: number; cards: HeatCard[]; stuck: boolean }
+export interface HeatPlanOption { gear: HeatGear; heat: number; cards: HeatCard[]; stuck: boolean; fallback?: boolean }
 
 /** Every plan a driver could submit this round. */
-export function planOptions(p: Pick<HeatPlayer, 'gear' | 'engine' | 'hand'>): HeatPlanOption[] {
+export function planOptions(p: Pick<HeatPlayer, 'gear' | 'engine' | 'hand'>, tourney = false): HeatPlanOption[] {
   const out: HeatPlanOption[] = []
-  for (const g of legalGears(p)) {
+  for (const g of legalGears(p, tourney)) {
     const stuck = isCluttered(p.hand, g.gear)
-    for (const cards of cardSets(p.hand, g.gear)) out.push({ gear: g.gear, heat: g.heat, cards, stuck })
+    for (const cards of cardSets(p.hand, g.gear)) out.push({ gear: g.gear, heat: g.heat, cards, stuck, ...(g.fallback ? { fallback: true } : {}) })
   }
   return out
 }
@@ -206,7 +206,7 @@ export function legalMoves(st: HeatState, pid: string): HeatMove[] {
   const p = st.players[pid]
   if (!p || p.rank !== 0) return []
   if (st.phase === 'draft') return st.draft && st.draft.order[st.draft.idx] === pid ? [...new Set(st.draft.market)].map((card): HeatMove => ({ t: 'draftPick', pid, card })) : []
-  if (st.phase === 'plan') return p.plan ? [] : planOptions(p).map((o): HeatMove => ({ t: 'plan', pid, gear: o.gear, cards: o.cards }))
+  if (st.phase === 'plan') return p.plan ? [] : planOptions(p, st.settings.modules.tournament).map((o): HeatMove => ({ t: 'plan', pid, gear: o.gear, cards: o.cards }))
   const turn = st.turn
   if (st.phase !== 'resolve' || !turn || turn.pid !== pid) return []
   const out: HeatMove[] = []

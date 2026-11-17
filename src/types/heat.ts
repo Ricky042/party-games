@@ -56,6 +56,8 @@ export interface HeatPlayer {
   /** the play area this round: the cards played, then any speed cards flipped for Stress or Boost */
   played: HeatCard[]
   plan?: HeatPlan
+  /** Tournament: the gear this car shifted from, until its own reveal step pays for the shift (absent otherwise) */
+  shiftFrom?: HeatGear
   /** finishing place, 0 while still racing */
   rank: number
 }

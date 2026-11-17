@@ -8,7 +8,7 @@ import type { HeatTrack } from '../../types/heatData'
 import { HEAT_TRACKS } from '../../data/heat/tracks'
 
 /** Which modules are fully built and playable. The lobby's Modes sheet lists only these, so main never shows a dead toggle. */
-export const HEAT_MODULES_READY = { garageQuick: true, garageDraft: true, legends: false, weather: true, road: true, tournament: false, champ: false }
+export const HEAT_MODULES_READY = { garageQuick: true, garageDraft: true, legends: false, weather: true, road: true, tournament: true, champ: false }
 
 /** The ready flags the screens read. The play lab (`/#/heat-play?...&ready=all`) can show every module, to check its screens. */
 export function readyModules(): typeof HEAT_MODULES_READY {

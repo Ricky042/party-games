@@ -70,14 +70,14 @@ export function PlanBody({ state, me, w, h, st, sb }: HeatDesignProps & { w: num
         {mode === 'peek' ? (
           <div style={{ height: GEAR_PEEK, flex: 'none', display: 'flex', flexDirection: 'column', justifyContent: 'center', gap: 0 }}>
           <div style={{ height: 44, flex: 'none', display: 'flex', alignItems: 'center', gap: 7 }}>
-            <GearGate p={p} gear={gear} setGear={setGear} w={inner - 104 - speedTxt.length * 9} locked={locked} compact />{heatChip}{speedChip}
+            <GearGate p={p} gear={gear} setGear={setGear} w={inner - 104 - speedTxt.length * 9} locked={locked} compact tourney={state.settings.modules.tournament} />{heatChip}{speedChip}
           </div>
           {NOTE > 0 && <div style={{ height: NOTE, fontFamily: FL, fontWeight: 700, fontSize: 12, letterSpacing: 0.3, textAlign: 'center', whiteSpace: 'nowrap', overflow: 'hidden', color: t.id === 'usa' ? '#F6CFA0' : '#E6EEF4' }}>{pl.upNotes}</div>}
           </div>
         ) : (
           <div style={{ height: ROW_HALF, flex: 'none', display: 'flex', alignItems: 'center', gap: 8 }}>
             <Dial value={mid} max={20} size={D} label="SPEED" display={speedTxt} sub={pl.prev.min !== pl.prev.max ? 's' : undefined} range={pl.prev.min !== pl.prev.max ? [pl.prev.min, pl.prev.max] : undefined} />
-            <GearGate p={p} gear={gear} setGear={setGear} w={inner - D * 2 - 16} locked={locked} />
+            <GearGate p={p} gear={gear} setGear={setGear} w={inner - D * 2 - 16} locked={locked} tourney={state.settings.modules.tournament} />
             <Dial value={heatLeft} max={6} size={D} label="HEAT" display={`${heatLeft}`} redTo={1} glow />
           </div>
         )}

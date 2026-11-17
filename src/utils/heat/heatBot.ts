@@ -112,12 +112,13 @@ interface Scored { gear: HeatGear; cards: HeatCard[]; now: number; future: numbe
 /** Every plan the car could make, with its expected value this turn and outlook for the next. Upgrades count: the Heat they
  *  cost (an unpayable one is a "+" flip instead), "+" symbols, the best value for each choice card once the flips are known,
  *  a changed speed limit, extra cooldown, Reduce Stress, and small credits for Salvage, Refresh and slipstream boost. */
-function scorePlans(c: Ctx, car: Car): Scored[] {
+function scorePlans(c: Ctx, car: Car, tourney = false): Scored[] {
   const out: Scored[] = []
   const heatInHand = car.hand.filter((x) => x === 'H').length
   const stressInHand = car.hand.filter((x) => x === 'X').length
   const flips = new Map<number, { sum: number; prob: number }[]>()
-  for (const o of planOptions(car)) {
+  for (const o of planOptions(car, tourney)) {
+    if (o.fallback) continue // a two-step shift with no Heat to pay costs a card or adds a flip: the bot shifts one step
     const shiftEngine = car.engine - o.heat
     const shift = o.heat * heatWorth(c, car.dist, shiftEngine)
     if (o.stuck) {
@@ -193,7 +194,7 @@ const context = (st: HeatState, W: Weights): Ctx => {
 function choosePlan(st: HeatState, p: HeatPlayer, level: HeatBotLevel, rand: Rng, W: Weights): HeatMove {
   const c = context(st, W)
   const car: Car = { id: p.id, gear: p.gear, engine: p.engine, hand: p.hand, deck: p.deck, discard: p.discard, dist: p.dist, lane: p.lane, adr: st.adrenaline.includes(p.id) }
-  const plans = scorePlans(c, car)
+  const plans = scorePlans(c, car, st.settings.modules.tournament)
   let scored = plans.map((plan) => ({ plan, score: plan.now + W.future * plan.future + (level === 'easy' ? (rand() * 2 - 1) * W.noise : 0) }))
   if (level === 'hard') {
     scored.sort((a, b) => b.score - a.score)

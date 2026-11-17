@@ -75,9 +75,9 @@ export function PaceCard({ state, me, speed, shiftHeat }: { state: HeatState; me
 
 /* ------------------------------------------------------------------ gear gate */
 
-export function GearGate({ p, gear, setGear, w, locked, compact }: { p: HeatPlayer; gear: HeatGear; setGear: (g: HeatGear) => void; w: number; locked: boolean; compact?: boolean }) {
+export function GearGate({ p, gear, setGear, w, locked, compact, tourney }: { tourney?: boolean; p: HeatPlayer; gear: HeatGear; setGear: (g: HeatGear) => void; w: number; locked: boolean; compact?: boolean }) {
   const t = useT()
-  const legal = legalGears(p)
+  const legal = legalGears(p, tourney)
   const cost = legal.find((l) => l.gear === gear)?.heat ?? 0
   const innerW = w - 12
   const kw = innerW / 4
