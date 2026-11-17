@@ -37,6 +37,19 @@ export interface CommitChanges {
 
 export const COMMIT_CHANGES: CommitChanges[] = [
   {
+    decision: 392, date: '2026-11-17',
+    subject: 'Heat: Weather and Road conditions (provisional token tables)',
+    changes: [{
+      title: 'Weather and road tokens',
+      was: 'Every race had the same corner limits, slipstream and cooling everywhere.',
+      what: 'With Modes > Weather and/or Road conditions, one weather token (setup effect plus a sector effect) and a token per corner change limits, slipstream, cooling, boost cost and Overheat. The map shows the effective limit (green up, red down), a +1 badge for Overheat and a tag under each affected corner; the weather name shows in the chip row and the Menu lists every token. The token mix is provisional until the real tables are pasted in.',
+      tries: [],
+      links: [
+        { label: 'Weather and road race', href: '#/heat-play?bots=3&start=1&weather=1&road=1', look: 'A weather chip beside Turn n/n, tags under corners (SLIP +1, NO COOL, FREE BOOST), and Menu > Modes in this race listing each token.' },
+      ],
+    }],
+  },
+  {
     decision: 390, date: '2026-11-17',
     subject: 'Heat: Garage quick start, the upgrade cards in play (effects, bots, screens)',
     changes: [{

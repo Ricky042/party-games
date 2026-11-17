@@ -1,7 +1,7 @@
 // Designs U and V: the screen pieces both layouts use (top bar, standings, pace notes, gear gate, hand, the resolve steps).
 import { useState, type ReactNode } from 'react'
 import type { HeatCard, HeatGear, HeatPlayer, HeatState } from '../../../types/heat'
-import { cornersCrossed } from '../../../utils/heat/heatTrack'
+import { cornerHeat, cornersCrossed } from '../../../utils/heat/heatTrack'
 import { accelerate, boost as boostMove, cooldown, directPlay, discardAndDraw, endReact, mustAct, pickValues, reduceStress, salvage, slipstream, takeAdrenaline, trackOf } from '../../../utils/heat/heatLogic'
 import { cardDef, speedChoices } from '../../../utils/heat/heatCards'
 import { useLive } from '../live'
@@ -166,7 +166,7 @@ export function NowMoving({ state, pid, pw, speedBonus }: { state: HeatState; pi
         {crossed.length === 0 ? (
           <span>No corner crossed.{next && <> Next: <b style={{ color: t.ink }}>{short(next.corner.name, 12)}</b> ({next.corner.limit}) in {next.corner.away}.</>}</span>
         ) : crossed.map((c) => {
-          const heat = Math.max(0, speed - c.corner.limit)
+          const heat = cornerHeat(c.corner, speed, turn?.limitAdj ?? 0)
           return <div key={c.index} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 4 }}><span style={{ display: 'flex', alignItems: 'center', gap: 4 }}><Plaque n={c.corner.limit} size={18} />{short(c.corner.name, 9)}</span><b style={{ color: heat ? t.hot : '#3E7A58', display: 'flex', alignItems: 'center', gap: 2 }}>{heat ? <><Flame size={10} still />−{heat}</> : 'free'}</b></div>
         })}
         {turn && turn.spun >= 0 && <div className="ao-stamp" style={{ ...eyebrowOf(t, 13), display: 'inline-block', marginTop: 3, color: t.hot, border: `2px solid ${t.hot}`, borderRadius: 5, padding: '0 6px' }}>Spun out</div>}

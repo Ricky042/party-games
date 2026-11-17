@@ -5,12 +5,13 @@
 import { useRef } from 'react'
 import type { HeatDesign, HeatDesignProps } from '../heatDesigns/types'
 import { paceNotes } from '../../utils/heat/heatView'
-import { cornersCrossed } from '../../utils/heat/heatTrack'
+import { cornerHeat, cornersCrossed } from '../../utils/heat/heatTrack'
 import { trackOf } from '../../utils/heat/heatLogic'
 import { BRASS_LIT, FL, FN, chipOf, eyebrowOf, hashParam, short, useT } from './u/theme'
 import { Btn, CarIcon, Dial, Flame, HeatCardFace, colorOf, useSize } from './u/kit'
 import { Lobby } from './u/Lobby'
 import { usePlan, useResolve } from './u/logic'
+import { RaceChip } from './u/Modes'
 import { AwayNote, GearGate, ResolveControls, ell } from './u/parts'
 import { CardNote, Floating, HANDLE, LIP, MapLayer, Note, PacePill, PopTray, Pages, SheetShell, Stage, StandingsRow, TOP_ROW, useSheet } from './u/sheet'
 
@@ -60,6 +61,7 @@ export function PlanBody({ state, me, w, h, st, sb }: HeatDesignProps & { w: num
       <div style={{ position: 'absolute', left: pad, top: st + 8 + TOP_ROW + 6, display: 'flex', gap: 6 }}>
         <Chip><span style={{ fontFamily: FN, color: t.accentLit }}>R{state.round}</span>Plan</Chip>
         <Chip>{lockedCount}/{others.length + 1} locked</Chip>
+        <RaceChip state={state} compact={w < 400} />
       </div>
       <Floating sheetH={sheet.h} dragging={sheet.dragging} pad={pad} hidden={mode === 'full'} lift={POP + LIFT}><div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>{pl.lastTap !== null && p.hand[pl.lastTap]?.startsWith('g') && <CardNote card={p.hand[pl.lastTap]} onClose={pl.clearTap} />}{notes && <PacePill n={notes} speed={mid} />}</div></Floating>
       <SheetShell h={sheet.h} dragging={sheet.dragging} handlers={sheet.handlers} pad={pad} pop>
@@ -123,7 +125,7 @@ export function ResolveBody({ state, me, w, h, st, sb }: HeatDesignProps & { w: 
   const crossedLine = (
     <div style={{ fontSize: 11.5, fontWeight: 700, lineHeight: 1.35, color: '#FFF6E2', minHeight: 16, padding: '0 4px 4px' }}>
       {crossed.length === 0 ? <span style={{ opacity: 0.85 }}>No corner crossed this move.</span> : crossed.map((c) => {
-        const heat = Math.max(0, speed - c.corner.limit)
+        const heat = cornerHeat(c.corner, speed, turn?.limitAdj ?? 0)
         return <span key={c.index} style={{ marginRight: 10, whiteSpace: 'nowrap' }}>{short(c.corner.name, 12)} ({c.corner.limit}) <b style={{ color: heat ? '#FF8A6A' : '#8FE0BE' }}>{heat ? `-${heat} Heat` : 'free'}</b></span>
       })}
       {turn && turn.spun >= 0 && <b className="ao-stamp" style={{ color: '#FF8A6A', display: 'inline-block' }}>Spun out!</b>}
@@ -138,6 +140,7 @@ export function ResolveBody({ state, me, w, h, st, sb }: HeatDesignProps & { w: 
       <div style={{ position: 'absolute', left: pad, top: st + 8 + TOP_ROW + 6, display: 'flex', gap: 6 }}>
         <Chip><span style={{ fontFamily: FN, color: t.accentLit }}>R{state.round}</span>Cars move</Chip>
         <Chip>Turn {Math.min(state.order.length, state.turnIdx + 1)}/{state.order.length}</Chip>
+        <RaceChip state={state} compact={w < 400} />
       </div>
       <Floating sheetH={sheet.h} dragging={sheet.dragging} pad={pad} hidden={full}>
         <Note>

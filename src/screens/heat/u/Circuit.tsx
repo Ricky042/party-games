@@ -4,6 +4,8 @@
 // pagoda, a pale gravel road with a rope fence and a white line, paper lanterns and a wooden gate at the line.
 import { useMemo, type ReactNode } from 'react'
 import { HEAT_TRACKS } from '../../../data/heat/tracks'
+import { HEAT_WEATHER } from '../../../data/heat/weather'
+import { trackOf } from '../../../utils/heat/heatRace'
 import type { HeatState } from '../../../types/heat'
 import type { HeatTrack } from '../../../types/heatData'
 import { spaceOf } from '../../../utils/heat/heatTrack'
@@ -194,7 +196,8 @@ export interface CircuitProps {
 }
 
 export function Circuit({ state, w, h, land = false, meId, activeId, nextCorner, showCars = true, trackId, minimal, bare }: CircuitProps) {
-  const t = HEAT_TRACKS[trackId ?? state.settings.track]
+  const t = trackId ? HEAT_TRACKS[trackId] : trackOf(state)
+  const printed = HEAT_TRACKS[t.id]
   const usa = t.id === 'usa'
   const g = useMemo(() => buildGeo(t, land), [t, land])
   const uid = `${t.id}${land ? "l" : "p"}${minimal ? "m" : ""}${showCars ? "c" : ""}${bare ? "b" : ""}`
@@ -205,6 +208,15 @@ export function Circuit({ state, w, h, land = false, meId, activeId, nextCorner,
   const N = t.spaces
   const ring = usa ? '#D12A18' : '#2D6A8E', ringHot = usa ? '#FF4A2C' : '#E2412B'
 
+  // Road Conditions and Weather: a small tag under the corner whose sector has an effect
+  const race = state.race
+  const tag = (i: number): string | null => {
+    const kind = race?.road[i] ?? -1
+    const wet = (kind === 5 && state.settings.modules.weather) || race?.wsec === i
+    const w = wet && race && race.weather >= 0 ? HEAT_WEATHER[race.weather].sector : null
+    if (w) return w === 'slip2' ? 'SLIP +2' : w === 'noSlip' ? 'NO SLIP' : w === 'cool1' ? 'COOL +1' : 'NO COOL'
+    return kind === 3 ? 'SLIP +1' : kind === 4 ? 'FREE BOOST' : null
+  }
   const corners = t.corners.map((c, i) => {
     const { p, n, out, sx, sy } = markerOf(t, g, v, c.at)
     const hot = nextCorner === i
@@ -218,8 +230,10 @@ export function Circuit({ state, w, h, land = false, meId, activeId, nextCorner,
             {hot && <circle className="ao-ring" r="7.5" fill="none" stroke="#FFE9A8" strokeWidth=".8" />}
             <circle cx=".7" cy=".9" r="6.2" fill="rgba(4,10,24,.5)" />
             <circle r="6" fill="#FFF6E2" stroke="#1D1626" strokeWidth=".8" /><circle r="4.6" fill="none" stroke={hot ? ringHot : ring} strokeWidth="1.5" />
-            <text y="2.1" textAnchor="middle" fontFamily={FN} fontWeight={800} fontSize="5.8" fill="#1D1626">{c.limit}</text>
+            <text y="2.1" textAnchor="middle" fontFamily={FN} fontWeight={800} fontSize="5.8" fill={c.limit > printed.corners[i].limit ? '#1E7A52' : c.limit < printed.corners[i].limit ? '#B02A1A' : '#1D1626'}>{c.limit}</text>
+            {c.overheat && <g transform="translate(4.6 -4.6)"><circle r="2.6" fill="#D12A18" stroke="#FFF6E2" strokeWidth=".5" /><text y="1.4" textAnchor="middle" fontFamily={FN} fontWeight={800} fontSize="3.6" fill="#FFF6E2">+1</text></g>}
           </g>
+          {tag(i) && <g transform="translate(0 9.2)"><rect x={-(tag(i)!.length * 1.5 + 2.2)} y="-2.8" width={tag(i)!.length * 3 + 4.4} height="5.6" rx="2.8" fill="#1D3556" stroke="#FFC866" strokeWidth=".4" /><text y="1.3" textAnchor="middle" fontFamily={FN} fontWeight={800} fontSize="3.5" fill="#FFF6E2">{tag(i)}</text></g>}
         </g>
       </g>
     )

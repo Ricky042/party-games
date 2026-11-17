@@ -2,6 +2,9 @@
 // lap), so lapped cars still occupy spaces. A corner `at` is crossed when from < k*N + at <= to.
 import type { HeatCorner, HeatTrack } from '../../types/heatData'
 
+/** Heat a corner costs at this Speed (Overheat adds 1 once the limit is exceeded). */
+export const cornerHeat = (c: Pick<HeatCorner, 'limit' | 'overheat'>, speed: number, adj = 0) => (speed > c.limit + adj ? speed - c.limit - adj + (c.overheat ? 1 : 0) : 0)
+
 export const mod = (a: number, n: number) => ((a % n) + n) % n
 /** Space 1..N on the lap (space N is the last before the finish line; the grid is the spaces before it). */
 export const spaceOf = (t: HeatTrack, dist: number) => mod(dist - 1, t.spaces) + 1

@@ -11,6 +11,7 @@ import { BRASS_LIT, FD, FL, FN, chipOf, eyebrowOf, short, useT } from './u/theme
 import { Btn, CarIcon, HeatCardFace, colorOf, upgradeLines } from './u/kit'
 import { Floating, MapLayer, Note, SheetShell, Stage, StandingsRow, TOP_ROW } from './u/sheet'
 import { ell } from './u/parts'
+import { RaceChip } from './u/Modes'
 
 export function DraftBody({ state, me, w, h, st, sb }: HeatDesignProps & { w: number; h: number; st: number; sb: number }) {
   const t = useT()
@@ -45,6 +46,7 @@ export function DraftBody({ state, me, w, h, st, sb }: HeatDesignProps & { w: nu
       <StandingsRow state={state} me={me} pad={pad} st={st} />
       <div style={{ position: 'absolute', left: pad, top: st + 8 + TOP_ROW + 6, display: 'flex', gap: 6 }}>
         <span style={{ ...chipOf(t), gap: 5, padding: '4px 10px', fontFamily: FL, fontWeight: 800, fontSize: 13, letterSpacing: 0.6, whiteSpace: 'nowrap' }}><span style={{ fontFamily: FN, color: t.accentLit }}>Draft</span>round {d.round}/{DRAFT_ROUNDS}</span>
+        <RaceChip state={state} compact={w < 400} />
       </div>
       <Floating sheetH={sheetH} dragging={false} pad={pad}>
         <Note>

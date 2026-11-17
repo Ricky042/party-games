@@ -1,5 +1,5 @@
 // Heat: track data (docs/games/heat.md). The rules part (spaces, corners) and the drawing part (path) are separate.
-export interface HeatCorner { at: number; limit: number; name: string }
+export interface HeatCorner { at: number; limit: number; name: string; /** Road Conditions: going over the limit costs 1 more */ overheat?: boolean }
 export interface HeatTrack {
   id: 'usa' | 'gb'
   name: string

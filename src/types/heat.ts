@@ -13,6 +13,8 @@ export type HeatGear = 1 | 2 | 3 | 4
 
 /** The Advanced rules modules a room can switch on in the lobby (docs/games/heat.md, heat-modules-plan.md). All off is the base game. */
 export type HeatChamp = 'off' | 'custom' | '1961' | '1962' | '1963'
+/** Weather and Road Conditions for this race: the weather token (-1 none), the road token on each corner (kind, -1 none; empty when Road is off), and with Weather on and Road off the sector that holds the weather (-1 otherwise) */
+export interface HeatRace { weather: number; road: number[]; wsec: number }
 export interface HeatDraft { round: number; market: HeatCard[]; order: string[]; idx: number; pool: HeatCard[] }
 export interface HeatModules {
   /** Garage: 'quick' deals 3 random upgrades each, 'draft' drafts them after the grid; the upgrades replace the 0, the 5 and the extra Heat */
@@ -115,6 +117,7 @@ export interface HeatState {
   turnIdx: number
   /** Garage draft: this round's market, who picks (in order) and who is next, and the upgrades not yet turned up */
   draft?: HeatDraft
+  race?: HeatRace
   turn?: HeatTurn
   /** the cars with adrenaline this round */
   adrenaline: string[]

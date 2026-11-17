@@ -21,6 +21,7 @@ import { checkCorners, cornerLines, landing, spinLanding } from './heatMove'
 import type { CarPos } from './heatMove'
 import { finishDist, nextCorner } from './heatTrack'
 import { flipOutcomes, planEffects, planOptions } from './heatView'
+import { sectorFx } from './heatRace'
 
 /** Every number the bot weighs, in spaces of track. */
 export const HEAT_BOT_WEIGHTS = {
@@ -253,12 +254,13 @@ function chooseReact(st: HeatState, p: HeatPlayer, level: HeatBotLevel, rand: Rn
         if (here(a.dist, a.lane, turn.speed + turn.plus, p.engine).total >= now.total - 0.01) return { t: 'accel', pid: p.id }
       }
     }
-    if (!turn.boosted && p.engine >= 1 && level !== 'easy' && p.dist < c.end) {
-      let gain = -heatWorth(c, p.dist, p.engine - 1) - now.total
+    const free = sectorFx(st, p.dist).freeBoost
+    if (!turn.boosted && (p.engine >= 1 || free) && level !== 'easy' && p.dist < c.end) {
+      let gain = (free ? 0 : -heatWorth(c, p.dist, p.engine - 1)) - now.total
       for (const f of flipOutcomes(p.deck, p.discard, 1)) {
         const v = f.sum + turn.accel
         const a = landing(c.t, c.cars, p.id, p.dist, p.dist + v)
-        gain += f.prob * here(a.dist, a.lane, turn.speed + v, p.engine - 1).total
+        gain += f.prob * here(a.dist, a.lane, turn.speed + v, p.engine - (free ? 0 : 1)).total
       }
       if (gain > W.boostMargin[level]) return { t: 'boost', pid: p.id }
     }
@@ -279,9 +281,10 @@ function chooseReact(st: HeatState, p: HeatPlayer, level: HeatBotLevel, rand: Rn
 
   if (turn.step === 'slipstream') {
     let best: { add: number; total: number } | null = null
+    const len = 2 + sectorFx(st, p.dist).slipAdd
     for (const add of level === 'easy' ? [0] : slipSums(turn.slipAdds)) {
-      if (p.dist + 2 + add >= c.end) continue
-      const a = landing(c.t, c.cars, p.id, p.dist, p.dist + 2 + add)
+      if (p.dist + len + add >= c.end) continue
+      const a = landing(c.t, c.cars, p.id, p.dist, p.dist + len + add)
       const slip = here(a.dist, a.lane, turn.speed, p.engine)
       const spins = slip.dist < p.dist
       const total = level === 'easy' ? (spins ? -Infinity : 1) : slip.total

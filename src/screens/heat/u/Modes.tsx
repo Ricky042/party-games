@@ -7,6 +7,9 @@ import { setModules } from '../../../utils/heat/heatLogic'
 import { BRASS_LIT, CREAM, FD, FL, chipOf, eyebrowOf, useT } from './theme'
 import { Btn, safeBottom } from './kit'
 import { SheetShell } from './sheet'
+import { HEAT_ROAD } from '../../../data/heat/road'
+import { HEAT_WEATHER } from '../../../data/heat/weather'
+import { HEAT_TRACKS } from '../../../data/heat/tracks'
 
 type Mv = (fn: (s: HeatState) => HeatState | null) => void
 
@@ -23,6 +26,26 @@ export function modeChips(m: HeatModules): string[] {
   if (m.tournament) out.push('Tournament')
   if (m.champ !== 'off') out.push(m.champ === 'custom' ? 'Championship' : `Championship ${m.champ}`)
   return out
+}
+
+/** What this race's weather and road tokens do, one line each (the Menu's mode list). The tables are provisional. */
+export function raceNotes(st: HeatState): string[] {
+  const r = st.race
+  if (!r) return []
+  const out: string[] = []
+  if (r.weather >= 0) out.push(`Weather: ${HEAT_WEATHER[r.weather].name}. ${HEAT_WEATHER[r.weather].text}`)
+  const corners = HEAT_TRACKS[st.settings.track].corners
+  r.road.forEach((k, i) => { const tk = HEAT_ROAD[k]; if (tk) out.push(`${corners[i].name}: ${tk.name}. ${tk.text}`) })
+  if (r.wsec >= 0) out.push(`The weather's sector effect applies after ${corners[r.wsec].name}.`)
+  return out
+}
+
+/** A small chip naming this race's weather, for the top-left rows of the race screens (nothing without weather). */
+export function RaceChip({ state, compact }: { state: HeatState; compact?: boolean }) {
+  const t = useT()
+  const w = state.race && state.race.weather >= 0 ? HEAT_WEATHER[state.race.weather] : null
+  if (!w) return null
+  return <span style={{ ...chipOf(t), gap: 4, padding: '4px 9px', fontFamily: FL, fontWeight: 800, fontSize: 13, letterSpacing: 0.6, whiteSpace: 'nowrap', color: BRASS_LIT }}>{compact ? w.name.split(' ')[0] : w.name}</span>
 }
 
 /** The strip under the grid header: what is on (or "Base game"), and a tap to open the sheet. */
@@ -100,8 +123,8 @@ export function ModesSheet({ st, mv, canEdit, w, h, onClose }: { st: HeatState; 
                 {m.legends && <Seg value={m.pro} options={[{ v: 0 as const, label: 'Standard' }, { v: 1 as const, label: 'Pro +1' }, { v: 2 as const, label: 'Pro +2' }]} onPick={(v) => set({ pro: v })} disabled={off} />}
               </Row>
             )}
-            {ready.weather && <Row title="Weather" sub="One weather token for the whole race"><Seg value={m.weather} options={onOff} onPick={(v) => set({ weather: v })} disabled={off} /></Row>}
-            {ready.road && <Row title="Road conditions" sub="A token on every corner"><Seg value={m.road} options={onOff} onPick={(v) => set({ road: v })} disabled={off} /></Row>}
+            {ready.weather && <Row title="Weather" sub="One weather token for the whole race (provisional tokens)"><Seg value={m.weather} options={onOff} onPick={(v) => set({ weather: v })} disabled={off} /></Row>}
+            {ready.road && <Row title="Road conditions" sub="A token on every corner (provisional tokens)"><Seg value={m.road} options={onOff} onPick={(v) => set({ road: v })} disabled={off} /></Row>}
             {ready.tournament && <Row title="Tournament" sub="Gears are set as the cards are revealed"><Seg value={m.tournament} options={onOff} onPick={(v) => set({ tournament: v })} disabled={off} /></Row>}
             {ready.champ && (
               <Row title="Championship" sub="A season of races with upgrades, sponsors and points">

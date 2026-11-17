@@ -12,7 +12,7 @@ import { useState } from 'react'
 import { BRASS_LIT, CREAM, FD, FL, FN, THEMES, ThemeCtx, chipOf, eyebrowOf, hashParam, lacquerOf, ord, short, useT, washiOf } from './u/theme'
 import { Btn, CarIcon, Flame, HeatCardFace, Leaf, Root, colorOf, safeBottom, safeTop } from './u/kit'
 import { AwayNote, ell } from './u/parts'
-import { modeChips } from './u/Modes'
+import { RaceChip, modeChips, raceNotes } from './u/Modes'
 import { Floating, HANDLE, MapLayer, Note, Pages, RULES, SheetShell, Stage, StandingsRow, TOP_ROW, useSheet } from './u/sheet'
 import './u/w.css'
 import V from './PlanResolve'
@@ -115,7 +115,7 @@ function MenuBody({ state, me, w, h, st, sb, ui }: HeatDesignProps & { w: number
             {row('How to play', 'The rules, in five short cards', 'rules')}
             {open === 'rules' && <div style={{ background: 'rgba(0,0,0,.28)', borderRadius: 12, padding: '6px 10px', boxShadow: 'inset 0 2px 6px rgba(0,0,0,.4)' }}>{RULES.map(([k, x]) => <div key={k} style={{ fontSize: 12.5, lineHeight: 1.4, fontWeight: 600, padding: '4px 0' }}><b style={{ color: BRASS_LIT }}>{k}.</b> {x}</div>)}</div>}
             {modeChips(state.settings.modules).length > 0 && row('Modes in this race', modeChips(state.settings.modules).join(' · '), 'modes')}
-            {open === 'modes' && <div style={{ background: 'rgba(0,0,0,.28)', borderRadius: 12, padding: '6px 10px', boxShadow: 'inset 0 2px 6px rgba(0,0,0,.4)', fontSize: 12.5, lineHeight: 1.4, fontWeight: 600 }}>{modeChips(state.settings.modules).map((c) => <div key={c} style={{ padding: '3px 0' }}><b style={{ color: BRASS_LIT }}>{c}</b></div>)}</div>}
+            {open === 'modes' && <div style={{ background: 'rgba(0,0,0,.28)', borderRadius: 12, padding: '6px 10px', boxShadow: 'inset 0 2px 6px rgba(0,0,0,.4)', fontSize: 12.5, lineHeight: 1.4, fontWeight: 600 }}>{modeChips(state.settings.modules).filter((c) => c !== 'Weather' && c !== 'Road').map((c) => <div key={c} style={{ padding: '3px 0' }}><b style={{ color: BRASS_LIT }}>{c}</b></div>)}{raceNotes(state).map((l, i) => <div key={i} style={{ padding: '2px 0', fontWeight: 600 }}>{l}</div>)}{state.race && <div style={{ padding: '3px 0', opacity: 0.7, fontSize: 11.5 }}>The weather and road token tables are provisional.</div>}</div>}
             {row('Share the room', copied ? 'Link copied' : 'Send the code to a friend', 'share', false, () => { void shareRoom(state.roomCode).then((c) => { if (c) { setCopied(true); window.setTimeout(() => setCopied(false), 2000) } }) })}
             {row(live?.leaveLabel ?? 'Leave the race', live?.amHost ? 'Closes the room for everyone' : 'Your seat stays; the host can drive your car', 'leave', true, () => live?.onLeave())}
           </div>
@@ -235,7 +235,7 @@ export function WaitingBody({ state, me, w, h, st, sb }: HeatDesignProps & { w: 
     <>
       <MapLayer state={state} me={me} w={w} top={mapTop} h0={Math.max(100, h - sheetH - mapTop - (h < 720 ? 46 : 76))} h={Math.max(100, h - sheetH - mapTop - (h < 720 ? 46 : 76))} dragging={false} nextCorner={paceNotes(state, me)?.corner.index} />
       <StandingsRow state={state} me={me} pad={pad} st={st} />
-      <Chips st={st} pad={pad}><Chip><span style={{ fontFamily: FN, color: t.accentLit }}>R{state.round}</span>Plan</Chip><Chip>{done}/{others.length + 1} locked</Chip></Chips>
+      <Chips st={st} pad={pad}><Chip><span style={{ fontFamily: FN, color: t.accentLit }}>R{state.round}</span>Plan</Chip><Chip>{done}/{others.length + 1} locked</Chip><RaceChip state={state} compact={w < 400} /></Chips>
       <Floating sheetH={sheetH} dragging={false} pad={pad}>
         <Note>
           <i className="au-await" style={{ width: 12, height: 12, borderRadius: '50%', background: t.tag, flex: 'none' }} />

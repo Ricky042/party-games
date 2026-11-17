@@ -4,7 +4,8 @@
 // (beginResolve), then the cars move one at a time, leader first (phase 'resolve'): react, slipstream, corners, discard.
 import type { HeatBotLevel, HeatModules, HeatCard, HeatGear, HeatLogEntry, HeatLogKind, HeatPlan, HeatPlayer, HeatState, HeatTrackId, HeatTurn } from '../../types/heat'
 import { HEAT_TRACKS } from '../../data/heat/tracks'
-import { trackOf } from './heatRace'
+import { drawRace, sectorFx, trackOf } from './heatRace'
+import { HEAT_WEATHER } from '../../data/heat/weather'
 import { cardDef, isHeatCard, plusOf, speedChoices, speedOf, upgradeCopies } from './heatCards'
 import { buildDeck, drawToSeven, flipForSpeed, isPlayable, startingDeck, shuffle } from './heatDeck'
 import type { Rng } from './heatDeck'
@@ -88,6 +89,7 @@ export function normalizeHeat(raw: unknown): HeatState {
     players, seatOrder: ids(g.seatOrder),
     settings: { track: g.settings?.track === 'gb' ? 'gb' : 'usa', modules: modulesOf(g.settings?.modules) },
     round: num(g.round), starters: num(g.starters), order: ids(g.order), turnIdx: num(g.turnIdx),
+    ...(g.race && typeof g.race === 'object' && phase !== 'lobby' ? { race: { weather: num(g.race.weather, -1), road: arr<number>(g.race.road).map((n) => num(n, -1)), wsec: num(g.race.wsec, -1) } } : {}),
     ...(phase === 'draft' && g.draft && typeof g.draft === 'object' ? { draft: { round: Math.max(1, num(g.draft.round, 1)), market: cards(g.draft.market), order: ids(g.draft.order), idx: num(g.draft.idx), pool: cards(g.draft.pool) } } : {}),
     ...(turn ? { turn } : {}),
     adrenaline: ids(g.adrenaline), podium: ids(g.podium),
@@ -194,8 +196,12 @@ export function adrenalineFor(order: string[], starters: number): string[] {
 export function startRace(st: HeatState, rand: Rng = Math.random): HeatState | null {
   const seats = st.seatOrder.filter((id) => st.players[id])
   if (st.phase !== 'lobby' || seats.length < HEAT_MIN_CARS || seats.length > HEAT_MAX_PLAYERS) return null
-  const t = trackOf(st)
   const next = clone(st)
+  delete next.race
+  const drawn = drawRace(next, rand)
+  if (drawn) next.race = drawn
+  const t = trackOf(next)
+  const stress = stressFor(next)
   const grid = shuffle(seats, rand)
   // Garage quick start: 3 random upgrades each from the pool (the box's copies, shuffled and dealt), in place of the 0, the 5 and the extra Heat
   const draft = next.settings.modules.garage === 'draft'
@@ -206,7 +212,7 @@ export function startRace(st: HeatState, rand: Rng = Math.random): HeatState | n
     const ups = garage ? copies.splice(0, 3) : []
     next.players[id] = {
       ...buildHeatPlayer(id, was.name, was.isHost, was.seatIndex), connected: was.connected, ...(was.bot ? { bot: was.bot } : {}),
-      ...(garage || draft ? buildDeck({ upgrades: ups, stress: t.stress }, rand) : startingDeck(t.stress, rand)), upgrades: ups, engine: t.heat, dist: 0 - Math.floor(i / 2), lane: i % 2,
+      ...(garage || draft ? buildDeck({ upgrades: ups, stress }, rand) : startingDeck(stress, rand)), upgrades: ups, engine: t.heat, dist: 0 - Math.floor(i / 2), lane: i % 2,
     }
   })
   const race: HeatState = { ...next, seatOrder: seats, phase: 'plan', round: 1, starters: seats.length, order: grid, turnIdx: 0, adrenaline: adrenalineFor(grid, seats.length), podium: [], log: [] }
@@ -214,7 +220,30 @@ export function startRace(st: HeatState, rand: Rng = Math.random): HeatState | n
     const pool = shuffle(upgradeCopies(next.settings.modules.pool), rand)
     return { ...race, phase: 'draft', draft: { round: 1, market: pool.splice(0, seats.length + 3), order: [...grid].reverse(), idx: 0, pool } }
   }
-  return race
+  return draft ? race : applyWeatherSetup(race, rand)
+}
+
+/** Stress cards in each starting deck: the track's, and the Weather token's change. */
+function stressFor(st: HeatState): number {
+  const w = st.race && st.race.weather >= 0 ? HEAT_WEATHER[st.race.weather] : null
+  return Math.max(0, trackOf(st).stress + (w?.setup.kind === 'stress' ? w.setup.n : 0))
+}
+
+/** Weather, car setup: the engine and the Heat in it change (the Stress change is made when the deck is built). */
+function applyWeatherSetup(st: HeatState, rand: Rng): HeatState {
+  const w = st.race && st.race.weather >= 0 ? HEAT_WEATHER[st.race.weather] : null
+  if (!w || w.setup.kind === 'stress') return st
+  for (const id of st.seatOrder) {
+    const p = st.players[id]
+    if (w.setup.kind === 'engine') p.engine = Math.max(0, p.engine + w.setup.n)
+    else {
+      const n = Math.min(3, p.engine)
+      p.engine -= n
+      if (w.setup.kind === 'heatToDeck') p.deck = shuffle([...p.deck, ...Array<HeatCard>(n).fill('H')], rand)
+      else p.discard = [...p.discard, ...Array<HeatCard>(n).fill('H')]
+    }
+  }
+  return st
 }
 
 // ── Garage draft: after the grid, before the first hand ──────────────────────────────────────────────────────────
@@ -240,11 +269,11 @@ export function draftPick(st: HeatState, pid: string, card: HeatCard, rand: Rng 
     nd.order = nd.round === 2 ? [...next.order] : [...next.order].reverse()
     return next
   }
-  const t = trackOf(next)
-  for (const id of next.seatOrder) next.players[id] = { ...next.players[id], ...buildDeck({ upgrades: next.players[id].upgrades, stress: t.stress }, rand) }
+  const stress = stressFor(next)
+  for (const id of next.seatOrder) next.players[id] = { ...next.players[id], ...buildDeck({ upgrades: next.players[id].upgrades, stress }, rand) }
   delete next.draft
   next.phase = 'plan'
-  return next
+  return applyWeatherSetup(next, rand)
 }
 
 // ── Steps 1 and 2: gear and cards, face down ─────────────────────────────────────────────────────────────────────
@@ -374,6 +403,9 @@ function finishReveal(st: HeatState, p: HeatPlayer, turn: HeatTurn) {
   turn.step = 'react'
   moveTo(st, p, turn.from + turn.speed)
   note(st, p.id, 'move', turn.speed)
+  // Weather and road: the sector the car ends in changes its cooldown
+  const fx = sectorFx(st, p.dist)
+  turn.coolLeft = fx.noCool ? 0 : turn.coolLeft + fx.coolBonus
 }
 
 /** Step 3 for the car at `turnIdx` (and any car after it that can't move): reveal, flip for Stress, move. */
@@ -498,8 +530,10 @@ export function cooldown(st: HeatState, pid: string, n: number): HeatState | nul
 /** React: pay a Heat to flip for 1-4 more Speed, once a turn. */
 export function boost(st: HeatState, pid: string, rand: Rng = Math.random): HeatState | null {
   const m = myTurn(st, pid, 'react')
-  if (!m || m.turn.boosted || m.p.engine < 1) return null
-  payHeat(m.p, 1)
+  if (!m) return null
+  const free = sectorFx(m.next, m.p.dist).freeBoost
+  if (m.turn.boosted || (!free && m.p.engine < 1)) return null
+  if (!free) payHeat(m.p, 1)
   m.turn.boosted = true
   const v = flip(m.p, rand) + m.turn.accel // each armed Accelerate adds 1 to a later "+"
   m.turn.plus += 1
@@ -576,7 +610,7 @@ export function slipSums(adds: number[]): number[] {
 export function endReact(st: HeatState, pid: string): HeatState | null {
   const m = myTurn(st, pid, 'react')
   if (!m) return null
-  if (canSlipstream(trackOf(m.next), carsOf(m.next), pid)) m.turn.step = 'slipstream'
+  if (canSlipstream(trackOf(m.next), carsOf(m.next), pid) && !sectorFx(m.next, m.p.dist).noSlip) m.turn.step = 'slipstream'
   else settleCorners(m.next, m.p, m.turn)
   return m.next
 }
@@ -587,10 +621,11 @@ export function slipstream(st: HeatState, pid: string, yes: boolean, add = 0): H
   const m = myTurn(st, pid, 'slipstream')
   if (!m) return null
   if (yes) {
-    if (!slipSums(m.turn.slipAdds).includes(add) || m.p.dist + 2 + add >= finishDist(trackOf(m.next))) return null
+    const len = 2 + sectorFx(m.next, m.p.dist).slipAdd
+    if (!slipSums(m.turn.slipAdds).includes(add) || m.p.dist + len + add >= finishDist(trackOf(m.next))) return null
     m.turn.slipped = true
     const was = m.p.dist
-    moveTo(m.next, m.p, was + 2 + add)
+    moveTo(m.next, m.p, was + len + add)
     note(m.next, pid, 'slip', m.p.dist - was)
   }
   settleCorners(m.next, m.p, m.turn)

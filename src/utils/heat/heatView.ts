@@ -5,9 +5,10 @@ import type { HeatTrack } from '../../types/heatData'
 import { hasSpeedIcon, isPlayable } from './heatDeck'
 import { cardDef, plusOf, speedChoices, speedOf } from './heatCards'
 import { carsOf, isCluttered, shiftCost, slipSums, trackOf } from './heatLogic'
+import { sectorFx } from './heatRace'
 import type { HeatMove } from './heatLogic'
 import { checkCorners, cornerLines, raceOrder } from './heatMove'
-import { finishDist, lapOf, nextCorner, spaceOf } from './heatTrack'
+import { cornerHeat, finishDist, lapOf, nextCorner, spaceOf } from './heatTrack'
 
 const BASIC: HeatCard[] = ['s1', 's2', 's3', 's4', 'u0', 'u5']
 /** The kinds in a hand that can be played, in a steady order: basic cards, then upgrades by number, then Stress. */
@@ -177,7 +178,7 @@ export function paceNotes(st: HeatState, pid: string, speed = 0, shiftHeat = 0):
   const t = trackOf(st)
   const nc = nextCorner(t, p.dist)
   const r = checkCorners(t, p.dist, p.dist + speed, speed, Math.max(0, p.engine - shiftHeat))
-  const crossed = cornerLines(t, p.dist, p.dist + speed).map((c) => ({ index: c.index, name: t.corners[c.index].name, limit: c.limit, heat: Math.max(0, speed - c.limit) }))
+  const crossed = cornerLines(t, p.dist, p.dist + speed).map((c) => ({ index: c.index, name: t.corners[c.index].name, limit: c.limit, heat: cornerHeat(t.corners[c.index], speed) }))
   return {
     corner: { index: nc.index, name: nc.corner.name, limit: nc.corner.limit, away: nc.away },
     space: spaceOf(t, p.dist), lap: Math.min(t.laps, Math.max(1, lapOf(t, p.dist))), laps: t.laps, toFinish: Math.max(0, finishDist(t) - p.dist),
@@ -213,7 +214,7 @@ export function legalMoves(st: HeatState, pid: string): HeatMove[] {
     if (turn.adrenaline && !turn.adrUsed) out.push({ t: 'adr', pid })
     const heat = p.hand.filter((c) => c === 'H').length
     for (let n = 1; n <= Math.min(turn.coolLeft, heat); n++) out.push({ t: 'cool', pid, n })
-    if (!turn.boosted && p.engine >= 1) out.push({ t: 'boost', pid })
+    if (!turn.boosted && (p.engine >= 1 || sectorFx(st, p.dist).freeBoost)) out.push({ t: 'boost', pid })
     if (turn.accelLeft > 0) out.push({ t: 'accel', pid })
     for (let n = 1; n <= Math.min(turn.destress, p.hand.filter((c) => c === 'X').length); n++) out.push({ t: 'destress', pid, n })
     for (const c of new Set(p.hand)) if (cardDef(c)?.direct && (cardDef(c)?.heat ?? 0) <= p.engine) out.push({ t: 'direct', pid, card: c })
@@ -235,7 +236,7 @@ export function legalMoves(st: HeatState, pid: string): HeatMove[] {
     for (const i of turn.pick) combos = combos.flatMap((cs) => speedChoices(p.played[i]).map((v) => [...cs, v]))
     for (const values of combos) out.push({ t: 'pick', pid, values })
   } else if (turn.step === 'slipstream') {
-    for (const add of slipSums(turn.slipAdds)) if (p.dist + 2 + add < finishDist(trackOf(st))) out.push(add ? { t: 'slip', pid, yes: true, add } : { t: 'slip', pid, yes: true })
+    for (const add of slipSums(turn.slipAdds)) if (p.dist + 2 + sectorFx(st, p.dist).slipAdd + add < finishDist(trackOf(st))) out.push(add ? { t: 'slip', pid, yes: true, add } : { t: 'slip', pid, yes: true })
     out.push({ t: 'slip', pid, yes: false })
   } else {
     out.push({ t: 'discard', pid, cards: [] })

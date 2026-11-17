@@ -52,7 +52,7 @@ export function canSlipstream(t: HeatTrack, cars: CarPos[], id: string): boolean
   return cars.some((c) => c.id !== id && (spaceOf(t, c.dist) === here || spaceOf(t, c.dist) === ahead))
 }
 
-export interface CornerLine { index: number; pos: number; limit: number }
+export interface CornerLine { index: number; pos: number; limit: number; overheat: boolean }
 
 /** The corner lines crossed going from `from` to `to`, first crossed first. Corners past the finish line don't count. */
 export function cornerLines(t: HeatTrack, from: number, to: number): CornerLine[] {
@@ -62,7 +62,7 @@ export function cornerLines(t: HeatTrack, from: number, to: number): CornerLine[
   for (let lap = Math.max(0, Math.floor(from / t.spaces)); lap <= Math.floor(to / t.spaces); lap++) {
     for (let index = 0; index < t.corners.length; index++) {
       const pos = lap * t.spaces + t.corners[index].at
-      if (pos > from && pos <= to && pos < end) out.push({ index, pos, limit: t.corners[index].limit })
+      if (pos > from && pos <= to && pos < end) out.push({ index, pos, limit: t.corners[index].limit, overheat: !!t.corners[index].overheat })
     }
   }
   return out
@@ -85,8 +85,9 @@ export function checkCorners(t: HeatTrack, from: number, to: number, speed: numb
   let left = engine, paid = 0
   const hits: { index: number; paid: number }[] = []
   for (const line of cornerLines(t, from, to)) {
-    const over = speed - (line.limit + adj)
-    if (over <= 0) continue
+    const gap = speed - (line.limit + adj)
+    if (gap <= 0) continue
+    const over = gap + (line.overheat ? 1 : 0)
     if (over > left) return { paid: paid + left, engine: 0, spun: line, hits }
     left -= over
     paid += over
