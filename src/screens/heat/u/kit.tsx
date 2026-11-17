@@ -160,7 +160,7 @@ function UpgradeFace({ kind, w, selected, order, dim, delay = 0, rot = 0, onClic
   const r = w * 0.12
   const sp = d && d.speed.some((v) => v > 0) ? d.speed.filter((v) => v > 0).join('/') : d?.plus ? '+' : ''
   const marks = d ? upgradeMarks(d) : []
-  const fs = sp.length > 2 ? w * 0.34 : w * 0.62
+  const fs = Math.min(w * 0.62, (w * 0.8) / (Math.max(1, sp.length) * 0.6))
   return (
     <button type="button" disabled={!onClick} onClick={onClick} className={still ? undefined : 'ao-card'} aria-label={`upgrade ${d?.type ?? kind}`}
       style={{ ['--i' as string]: delay, ['--rot' as string]: `${rot}deg`, ['--ty' as string]: `${selected ? -Math.max(14, w * 0.42) : lift}px`, position: 'relative', width: w, height: h, flex: 'none', padding: 0, border: 0, background: 'none', cursor: onClick ? 'pointer' : 'default', transformOrigin: '50% 100%',
@@ -173,7 +173,7 @@ function UpgradeFace({ kind, w, selected, order, dim, delay = 0, rot = 0, onClic
             {marks.slice(0, w >= 60 ? 4 : 3).map((x) => <span key={x.k} style={{ fontFamily: FL, fontWeight: 800, fontSize: Math.max(7.5, w * 0.125), lineHeight: 1, padding: '2px 3px', borderRadius: 4, background: x.k === 'heat' ? '#8A2A1A' : '#1D3556', color: '#FFF6E2', whiteSpace: 'nowrap' }}>{x.t}</span>)}
           </div>
         )}
-        {big && d && (marks.length === 0 ? w >= 48 : w >= 60) && <div style={{ position: 'absolute', left: 0, right: 0, bottom: '6%', textAlign: 'center', fontFamily: FD, fontWeight: 700, fontSize: Math.max(7, w * 0.112), letterSpacing: 0.6, color: '#1D3556', opacity: 0.85, textTransform: 'uppercase' }}>{d.type}</div>}
+        {big && d && (marks.length === 0 ? w >= 48 : w >= 60) && <div style={{ position: 'absolute', left: '5%', right: '5%', bottom: '6%', textAlign: 'center', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', fontFamily: FD, fontWeight: 700, fontSize: Math.max(6.5, w * 0.1), letterSpacing: 0.2, color: '#1D3556', opacity: 0.85, textTransform: 'uppercase' }}>{d.type}</div>}
         {!big && marks.length > 0 && <i style={{ position: 'absolute', left: '50%', bottom: '10%', width: 6, height: 6, marginLeft: -3, borderRadius: 6, background: '#1D3556' }} />}
         <i style={{ position: 'absolute', inset: Math.max(2.5, w * 0.05), borderRadius: Math.max(2, r - 2), border: '1px solid rgba(29,53,86,.6)', pointerEvents: 'none' }} />
         <div style={{ position: 'absolute', inset: 0, background: 'radial-gradient(60% 40% at 25% 8%, rgba(255,255,255,.4), transparent 70%)', pointerEvents: 'none' }} />

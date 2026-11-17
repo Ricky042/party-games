@@ -75,7 +75,7 @@ export function normalizeHeat(raw: unknown): HeatState {
     }
   }
   const ids = (v: unknown) => arr<string>(v).filter((id) => players[id])
-  const phase = g.phase === 'plan' || g.phase === 'resolve' || g.phase === 'ended' ? g.phase : 'lobby'
+  const phase = g.phase === 'draft' || g.phase === 'plan' || g.phase === 'resolve' || g.phase === 'ended' ? g.phase : 'lobby'
   const t = g.turn
   const turn: HeatTurn | null = phase === 'resolve' && t && typeof t === 'object' && players[t.pid] ? {
     pid: t.pid, from: num(t.from), speed: num(t.speed), step: t.step === 'pick' || t.step === 'slipstream' || t.step === 'discard' ? t.step : 'react',
@@ -88,6 +88,7 @@ export function normalizeHeat(raw: unknown): HeatState {
     players, seatOrder: ids(g.seatOrder),
     settings: { track: g.settings?.track === 'gb' ? 'gb' : 'usa', modules: modulesOf(g.settings?.modules) },
     round: num(g.round), starters: num(g.starters), order: ids(g.order), turnIdx: num(g.turnIdx),
+    ...(phase === 'draft' && g.draft && typeof g.draft === 'object' ? { draft: { round: Math.max(1, num(g.draft.round, 1)), market: cards(g.draft.market), order: ids(g.draft.order), idx: num(g.draft.idx), pool: cards(g.draft.pool) } } : {}),
     ...(turn ? { turn } : {}),
     adrenaline: ids(g.adrenaline), podium: ids(g.podium),
     log: arr<HeatLogEntry>(g.log).filter((e) => e && typeof e === 'object').map((e) => ({ n: num(e.n), r: num(e.r), pid: String(e.pid ?? ''), k: e.k, v: num(e.v), c: num(e.c, -1), to: num(e.to) })),
@@ -103,6 +104,7 @@ export const carsOf = (st: HeatState): CarPos[] => racing(st).map((p) => ({ id: 
 export const allPlanned = (st: HeatState) => st.phase === 'plan' && racing(st).every((p) => !!p.plan)
 /** Who has to do something now: the drivers still to put cards down, or the car whose turn it is. */
 export function mustAct(st: HeatState): string[] {
+  if (st.phase === 'draft') return st.draft && st.draft.order[st.draft.idx] ? [st.draft.order[st.draft.idx]] : []
   if (st.phase === 'plan') return racing(st).filter((p) => !p.plan).map((p) => p.id)
   return st.phase === 'resolve' && st.turn ? [st.turn.pid] : []
 }
@@ -196,17 +198,53 @@ export function startRace(st: HeatState, rand: Rng = Math.random): HeatState | n
   const next = clone(st)
   const grid = shuffle(seats, rand)
   // Garage quick start: 3 random upgrades each from the pool (the box's copies, shuffled and dealt), in place of the 0, the 5 and the extra Heat
-  const garage = next.settings.modules.garage !== 'off'
+  const draft = next.settings.modules.garage === 'draft'
+  const garage = next.settings.modules.garage === 'quick'
   const copies = garage ? shuffle(upgradeCopies(next.settings.modules.pool), rand) : []
   grid.forEach((id, i) => {
     const was = next.players[id]
     const ups = garage ? copies.splice(0, 3) : []
     next.players[id] = {
       ...buildHeatPlayer(id, was.name, was.isHost, was.seatIndex), connected: was.connected, ...(was.bot ? { bot: was.bot } : {}),
-      ...(garage ? buildDeck({ upgrades: ups, stress: t.stress }, rand) : startingDeck(t.stress, rand)), upgrades: ups, engine: t.heat, dist: 0 - Math.floor(i / 2), lane: i % 2,
+      ...(garage || draft ? buildDeck({ upgrades: ups, stress: t.stress }, rand) : startingDeck(t.stress, rand)), upgrades: ups, engine: t.heat, dist: 0 - Math.floor(i / 2), lane: i % 2,
     }
   })
-  return { ...next, seatOrder: seats, phase: 'plan', round: 1, starters: seats.length, order: grid, turnIdx: 0, adrenaline: adrenalineFor(grid, seats.length), podium: [], log: [] }
+  const race: HeatState = { ...next, seatOrder: seats, phase: 'plan', round: 1, starters: seats.length, order: grid, turnIdx: 0, adrenaline: adrenalineFor(grid, seats.length), podium: [], log: [] }
+  if (draft) {
+    const pool = shuffle(upgradeCopies(next.settings.modules.pool), rand)
+    return { ...race, phase: 'draft', draft: { round: 1, market: pool.splice(0, seats.length + 3), order: [...grid].reverse(), idx: 0, pool } }
+  }
+  return race
+}
+
+// ── Garage draft: after the grid, before the first hand ──────────────────────────────────────────────────────────
+// Three rounds; each round turns up (cars + 3) upgrades and every car takes one. Round 1 picks back to front, round 2 front
+// to back, round 3 back to front. Cards left over are discarded. After round 3 each car's deck is built with its upgrades.
+
+export const DRAFT_ROUNDS = 3
+
+export function draftPick(st: HeatState, pid: string, card: HeatCard, rand: Rng = Math.random): HeatState | null {
+  const d = st.draft
+  if (st.phase !== 'draft' || !d || d.order[d.idx] !== pid || !d.market.includes(card)) return null
+  const next = clone(st)
+  const nd = next.draft!
+  nd.market.splice(nd.market.indexOf(card), 1)
+  next.players[pid].upgrades.push(card)
+  note(next, pid, 'draft', cardDef(card)?.no ?? 0)
+  nd.idx++
+  if (nd.idx < nd.order.length) return next
+  if (nd.round < DRAFT_ROUNDS) {
+    nd.round++
+    nd.idx = 0
+    nd.market = nd.pool.splice(0, next.order.length + 3)
+    nd.order = nd.round === 2 ? [...next.order] : [...next.order].reverse()
+    return next
+  }
+  const t = trackOf(next)
+  for (const id of next.seatOrder) next.players[id] = { ...next.players[id], ...buildDeck({ upgrades: next.players[id].upgrades, stress: t.stress }, rand) }
+  delete next.draft
+  next.phase = 'plan'
+  return next
 }
 
 // ── Steps 1 and 2: gear and cards, face down ─────────────────────────────────────────────────────────────────────
@@ -609,6 +647,7 @@ export type HeatMove =
   | { t: 'accel'; pid: string }
   | { t: 'destress'; pid: string; n: number }
   | { t: 'salvage'; pid: string; cards: HeatCard[] }
+  | { t: 'draftPick'; pid: string; card: HeatCard }
 
 export function applyHeatMove(st: HeatState, m: HeatMove, rand: Rng = Math.random): HeatState | null {
   switch (m.t) {
@@ -625,6 +664,7 @@ export function applyHeatMove(st: HeatState, m: HeatMove, rand: Rng = Math.rando
     case 'accel': return accelerate(st, m.pid)
     case 'destress': return reduceStress(st, m.pid, m.n)
     case 'salvage': return salvage(st, m.pid, m.cards, rand)
+    case 'draftPick': return draftPick(st, m.pid, m.card, rand)
   }
 }
 

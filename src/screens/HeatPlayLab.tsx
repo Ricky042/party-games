@@ -1,6 +1,6 @@
 // Heat play lab at /#/heat-play: the REAL lobby and race screens on a room held in this page (no Firebase), so a whole race
 // can be played in a browser. ?bots=N (default 3) ?humans=N (extra driver seats you switch between, default 0) ?track=usa|gb
-// ?level=easy|medium|hard ?start=1 (skip the lobby) ?garage=quick&pool=regular|advanced|all ?scene=pick|direct|accel|salvage|refresh|calm|limits|slip ?me=<seat id>. Dev only; not linked from the app.
+// ?level=easy|medium|hard ?start=1 (skip the lobby) ?garage=quick|draft&pool=regular|advanced|all ?scene=pick|direct|accel|salvage|refresh|calm|limits|slip ?me=<seat id>. Dev only; not linked from the app.
 import { useCallback, useMemo, useRef, useState } from 'react'
 import type { useGame } from '../hooks/useGame'
 import type { HeatBotLevel, HeatCard, HeatState } from '../types/heat'
@@ -50,7 +50,7 @@ function initial(q: URLSearchParams): HeatState {
   }
   const level = (q.get('level') as HeatBotLevel) || 'medium'
   for (let i = 0; i < +(q.get('bots') ?? 3); i++) s = addBot(s, level) ?? s
-  if (q.get('garage') === 'quick') s = setModules(s, { garage: 'quick', pool: (q.get('pool') as 'regular' | 'advanced' | 'all') || 'all' }) ?? s
+  if (q.get('garage') === 'quick' || q.get('garage') === 'draft') s = setModules(s, { garage: q.get('garage') as 'quick' | 'draft', pool: (q.get('pool') as 'regular' | 'advanced' | 'all') || 'all' }) ?? s
   if (q.get('start') === '1' || q.get('scene')) s = startRace(s) ?? s
   if (q.get('scene')) s = scene(s, q.get('scene')!)
   return s

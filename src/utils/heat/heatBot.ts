@@ -317,11 +317,38 @@ function chooseDiscards(c: Ctx, p: HeatPlayer, level: HeatBotLevel): HeatCard[] 
   return []
 }
 
+/** How much an upgrade is worth in a deck: its Speed, flips, cooling, calm and the like, less Heat and Scrap; a little extra for cards the car
+ *  has no other copy of. Static (no look ahead), the same for every track. */
+export function upgradeValue(card: HeatCard): number {
+  const d = cardDef(card)
+  if (!d) return 0
+  const sp = d.speed.length > 1 ? (Math.max(...d.speed) * 0.7 + Math.min(...d.speed) * 0.3) : Math.max(...d.speed)
+  let v = sp + d.plus * 2.6 + d.cool * 0.8 + d.destress * 0.45 + d.salvage * 0.35 + d.slip * 0.4 + (d.refresh ? 0.8 : 0) + (d.accel ? 0.6 : 0) + (d.direct ? 0.5 : 0)
+  v -= d.heat * 1.3 + d.scrap * 0.25 + (d.once ? 0.8 : 0)
+  if (d.asHeat) v = -1
+  return v
+}
+
+/** A draft pick: easy takes a random card, medium the best one, hard the best one that doesn't repeat a card family it already holds. */
+function chooseDraft(st: HeatState, p: HeatPlayer, level: HeatBotLevel, rand: Rng): HeatMove | null {
+  const market = st.draft?.market ?? []
+  if (!market.length) return null
+  if (level === 'easy') return { t: 'draftPick', pid: p.id, card: market[Math.floor(rand() * market.length)] }
+  const own = new Set(p.upgrades.map((c) => cardDef(c)?.type))
+  let best = market[0], bestV = -Infinity
+  for (const c of market) {
+    const v = upgradeValue(c) - (level === 'hard' && own.has(cardDef(c)?.type) ? 0.7 : 0) + rand() * 0.01
+    if (v > bestV) { best = c; bestV = v }
+  }
+  return { t: 'draftPick', pid: p.id, card: best }
+}
+
 /** The move `pid` should make now at this level (a plan while cards go down, or the next step of its own turn), or null
  *  when it has nothing to do. Also used by the host to drive for a player who is away. */
 export function botMoveFor(st: HeatState, pid: string, level: HeatBotLevel, rand: Rng = Math.random, W: Weights = HEAT_BOT_WEIGHTS): HeatMove | null {
   const p = st.players[pid]
   if (!p || p.rank !== 0) return null
+  if (st.phase === 'draft') return st.draft?.order[st.draft.idx] === pid ? chooseDraft(st, p, level, rand) : null
   if (st.phase === 'plan') return p.plan ? null : choosePlan(st, p, level, rand, W)
   if (st.phase === 'resolve') return chooseReact(st, p, level, rand, W)
   return null
@@ -329,6 +356,10 @@ export function botMoveFor(st: HeatState, pid: string, level: HeatBotLevel, rand
 
 /** The next move for the bot that has to act, or the reveal once every plan is in; null when it's a person's move. */
 export function botStep(st: HeatState, rand: Rng = Math.random): HeatMove | null {
+  if (st.phase === 'draft') {
+    const p = st.draft && st.players[st.draft.order[st.draft.idx]]
+    return p?.bot ? botMoveFor(st, p.id, p.bot, rand) : null
+  }
   if (st.phase === 'plan') {
     const bot = racing(st).find((p) => p.bot && !p.plan)
     if (bot) return botMoveFor(st, bot.id, bot.bot!, rand)

@@ -11,6 +11,7 @@ import { applyHeatMove, mustAct } from '../utils/heat/heatLogic'
 import { standings } from '../utils/heat/heatView'
 import { HeatShell } from './heat/HeatShell'
 import { LapOverlay, Lights, Podium, SpinOverlay, WaitingBody, WatchingBody } from './heat/Extras'
+import { Draft } from './heat/Draft'
 import { Plan, Resolve } from './heat/PlanResolve'
 import { Stage } from './heat/u/sheet'
 import { THEMES, ThemeCtx } from './heat/u/theme'
@@ -91,6 +92,7 @@ function Game({ game, st }: { game: GameHook; st: HeatState }) {
   if (st.phase === 'ended') screen = <Podium state={st} me={me} />
   else if (lights) screen = <Lights state={st} me={me} play />
   else if (mine.rank > 0) screen = <Watching state={st} me={me} />
+  else if (st.phase === 'draft') screen = <Draft key={`draft-${st.draft?.round}`} state={st} me={me} />
   else if (st.phase === 'plan') screen = mine.plan ? <Waiting state={st} me={me} /> : <Plan key={`plan-${st.round}`} state={st} me={me} />
   else if (turn) screen = <Resolve key={`res-${st.round}-${st.turnIdx}-${turn.pid}-${turn.step}`} state={st} me={me} />
   else screen = <Waiting state={st} me={me} />

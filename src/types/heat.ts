@@ -13,6 +13,7 @@ export type HeatGear = 1 | 2 | 3 | 4
 
 /** The Advanced rules modules a room can switch on in the lobby (docs/games/heat.md, heat-modules-plan.md). All off is the base game. */
 export type HeatChamp = 'off' | 'custom' | '1961' | '1962' | '1963'
+export interface HeatDraft { round: number; market: HeatCard[]; order: string[]; idx: number; pool: HeatCard[] }
 export interface HeatModules {
   /** Garage: 'quick' deals 3 random upgrades each, 'draft' drafts them after the grid; the upgrades replace the 0, the 5 and the extra Heat */
   garage: 'off' | 'quick' | 'draft'
@@ -93,14 +94,14 @@ export interface HeatTurn {
   salvage: number
 }
 
-export type HeatLogKind = 'pick' | 'pay' | 'scrap' | 'direct' | 'accel' | 'destress' | 'salvage' | 'refresh' | 'shift' | 'move' | 'stuck' | 'adr' | 'cool' | 'boost' | 'slip' | 'corner' | 'spin' | 'finish'
+export type HeatLogKind = 'pick' | 'draft' | 'pay' | 'scrap' | 'direct' | 'accel' | 'destress' | 'salvage' | 'refresh' | 'shift' | 'move' | 'stuck' | 'adr' | 'cool' | 'boost' | 'slip' | 'corner' | 'spin' | 'finish'
 /** One line of what happened. `v` is the amount (speed, spaces, Heat, place), `c` the corner's index, `to` where the car ended. */
 export interface HeatLogEntry { n: number; r: number; pid: string; k: HeatLogKind; v: number; c: number; to: number }
 
 export interface HeatState {
   gameType: 'heat'
   roomCode: string
-  phase: 'lobby' | 'plan' | 'resolve' | 'ended'
+  phase: 'lobby' | 'draft' | 'plan' | 'resolve' | 'ended'
   hostId: string
   createdAt: number
   players: Record<string, HeatPlayer>
@@ -112,6 +113,8 @@ export interface HeatState {
   /** this round's order of play: the cars still racing, leader first */
   order: string[]
   turnIdx: number
+  /** Garage draft: this round's market, who picks (in order) and who is next, and the upgrades not yet turned up */
+  draft?: HeatDraft
   turn?: HeatTurn
   /** the cars with adrenaline this round */
   adrenaline: string[]

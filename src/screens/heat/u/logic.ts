@@ -6,6 +6,7 @@ import { isCluttered, planAllowed, shiftCost, submitPlan, trackOf } from '../../
 import { recallPlan, rememberPlan, useLive } from '../live'
 import { cardSets, paceNotes, speedPreview } from '../../../utils/heat/heatView'
 import { isPlayable, speedOf } from '../../../utils/heat/heatDeck'
+import { cardDef } from '../../../utils/heat/heatCards'
 import { hashParam, ord } from './theme'
 
 export function bestSet(hand: HeatCard[], gear: number): number[] {
@@ -103,6 +104,7 @@ export const logLine = (state: HeatState, e: HeatLogEntry): string => {
     case 'spin': return `spun out at ${c}`
     case 'finish': return `finished ${ord(e.v)}`
     case 'pick': return `set the Speed to ${e.v}`
+    case 'draft': return `drafted ${cardDef(`g${e.v}` as HeatCard)?.type ?? 'an upgrade'}`
     case 'pay': return e.v ? `paid ${e.v} Heat for an upgrade` : 'could not pay for an upgrade'
     case 'scrap': return `scrapped ${e.v} from the deck`
     case 'direct': return 'played an upgrade from the hand'

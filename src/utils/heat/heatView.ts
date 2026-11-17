@@ -204,6 +204,7 @@ export function standings(st: HeatState): HeatStanding[] {
 export function legalMoves(st: HeatState, pid: string): HeatMove[] {
   const p = st.players[pid]
   if (!p || p.rank !== 0) return []
+  if (st.phase === 'draft') return st.draft && st.draft.order[st.draft.idx] === pid ? [...new Set(st.draft.market)].map((card): HeatMove => ({ t: 'draftPick', pid, card })) : []
   if (st.phase === 'plan') return p.plan ? [] : planOptions(p).map((o): HeatMove => ({ t: 'plan', pid, gear: o.gear, cards: o.cards }))
   const turn = st.turn
   if (st.phase !== 'resolve' || !turn || turn.pid !== pid) return []

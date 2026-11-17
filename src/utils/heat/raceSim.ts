@@ -49,6 +49,7 @@ export const cardCounts = (p: HeatState['players'][string]): Map<string, number>
 
 /** The things that hold in every state of every race. `base` is the room at the start of the race. */
 export function checkState(st: HeatState, base: HeatState) {
+  if (st.phase === 'draft') return
   const t = trackOf(st)
   const spots = new Set<string>()
   for (const p of Object.values(st.players)) {
@@ -83,6 +84,7 @@ export interface SimResult { state: HeatState; steps: number; moves: Record<stri
 /** Play a race to the end with `next` choosing each move. */
 export function playRace(start: HeatState, rand: () => number, next: (st: HeatState) => HeatMove | null, o: SimOptions = {}): SimResult {
   let st = start
+  let base = start
   let steps = 0
   const moves: Record<string, number> = {}
   while (st.phase !== 'ended') {
@@ -99,8 +101,9 @@ export function playRace(start: HeatState, rand: () => number, next: (st: HeatSt
     }
     const after = applyHeatMove(st, m, rand)
     if (!after) throw new Error(`illegal move ${JSON.stringify(m)} at step ${steps}`)
+    if (st.phase === 'draft' && after.phase !== 'draft') base = after // the decks are built from the draft
     st = after
-    if (o.check) checkState(st, start)
+    if (o.check) checkState(st, base)
     if (o.roundTrip && steps % o.roundTrip === 0) expect(normalizeHeat(throughFirebase(st)), `Firebase round trip at step ${steps}`).toEqual(st)
     if (++steps > (o.maxSteps ?? 80000)) throw new Error('the race never ended')
   }
@@ -112,6 +115,7 @@ export function playRace(start: HeatState, rand: () => number, next: (st: HeatSt
 /** A random legal move for whoever must act (biased to finish a turn so the race gets home). */
 export function randomMove(st: HeatState, rand: () => number): HeatMove {
   const pick = <T,>(xs: T[]) => xs[Math.floor(rand() * xs.length)]
+  if (st.phase === 'draft') return pick(legalMoves(st, mustAct(st)[0]))
   if (st.phase === 'plan') {
     const pid = mustAct(st)[0]
     return pid ? pick(legalMoves(st, pid)) : { t: 'begin' }
