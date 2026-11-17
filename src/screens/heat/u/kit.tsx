@@ -161,7 +161,10 @@ function UpgradeFace({ kind, w, selected, order, dim, delay = 0, rot = 0, onClic
   const h = Math.round(w * 1.42)
   const big = w >= 40
   const r = w * 0.12
-  const sp = d && d.speed.some((v) => v > 0) ? d.speed.filter((v) => v > 0).join('/') : d?.plus ? '+' : ''
+  const sv = d ? d.speed.filter((v) => v > 0) : []
+  // a run of three or more values reads as a range ("1-4"), so the numeral stays big on a small card
+  const run = sv.length >= 3 && sv.every((v, i) => i === 0 || v === sv[i - 1] + 1)
+  const sp = sv.length ? (run ? `${sv[0]}-${sv[sv.length - 1]}` : sv.join('/')) : d?.plus ? '+' : ''
   const marks = d ? upgradeMarks(d) : []
   const fs = Math.min(w * 0.62, (w * 0.8) / (Math.max(1, sp.length) * 0.6))
   return (
@@ -188,6 +191,7 @@ function UpgradeFace({ kind, w, selected, order, dim, delay = 0, rot = 0, onClic
 
 /** One card. USA: washi with a sunburst behind the numeral and a maple corner. GB: washi with seigaiha waves along the foot and a ginkgo corner. */
 export function HeatCardFace({ kind, w, selected, order, dim, delay = 0, rot = 0, onClick, still, lift = 0, pick }: { kind: HeatCard; w: number; selected?: boolean; order?: number; dim?: boolean; delay?: number; rot?: number; onClick?: () => void; still?: boolean; lift?: number; pick?: boolean }) {
+  if (cardDef(kind)?.asHeat) return <BaseFace kind="H" w={w} selected={selected} order={order} dim={dim} delay={delay} rot={rot} onClick={onClick} still={still} lift={lift} pick={pick} />
   if (kind.startsWith('g')) return <UpgradeFace kind={kind} w={w} selected={selected} order={order} dim={dim} delay={delay} rot={rot} onClick={onClick} still={still} lift={lift} />
   return <BaseFace kind={kind} w={w} selected={selected} order={order} dim={dim} delay={delay} rot={rot} onClick={onClick} still={still} lift={lift} pick={pick} />
 }

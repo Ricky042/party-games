@@ -31,26 +31,30 @@ export function PlanBody({ state, me, w, h, st, sb }: HeatDesignProps & { w: num
   const ch = Math.round(cw * 1.42)
   const POP = Math.round(ch * 0.4), LIFT = Math.round(cw * 0.45)
   const vis = Math.round(ch * 0.96)
-  const ROW = D + 10, STATUS = 22, GAP = 6, AIR = 8, LOCK = 48, BOT = sb + 8
+  const compact = h < 720
+  const ROW = D + 10, STATUS = 22, GAP = compact ? 4 : 6, AIR = compact ? 4 : 8, LOCK = 48, BOT = sb + 8
   // one fixed sheet: the hand, the Speed and Heat dials around the gear, the status line and Lock in
   const sheetH = vis + LIP - POP + GAP + ROW + STATUS + AIR + LOCK + BOT
 
-  const mapTop = st + 8 + TOP_ROW + 6 + (h < 720 ? 12 : 28)
-  const reserve = (h < 720 ? 46 : 70) + POP + LIFT
+  const mapTop = st + 8 + TOP_ROW + 6 + (compact ? 12 : 28)
+  // the map ends a little above the Next corner card, which covers its foot (`cover`: the camera keeps a driving car clear of it)
+  const RES = compact ? 40 : 70
+  const PILL = compact ? 60 : 72
+  const reserve = RES + POP + LIFT
   const mapH = Math.max(80, h - sheetH - mapTop - reserve)
   const inner = w - pad * 2
   const lockLabel = locked ? 'Locked in · tap to change' : cluttered ? 'Stalled · lock in' : ok ? `Lock in · speed ${speedTxt}` : `Pick ${gear} card${gear === 1 ? '' : 's'} (${chosenIdx.length}/${gear})`
 
   return (
     <>
-      <MapLayer state={state} me={me} w={w} top={mapTop} h={mapH} nextCorner={notes?.corner.index} />
+      <MapLayer state={state} me={me} w={w} top={mapTop} h={mapH} nextCorner={notes?.corner.index} cover={Math.max(0, PILL - RES)} />
       <StandingsRow state={state} me={me} pad={pad} st={st} />
       <div style={{ position: 'absolute', left: pad, top: st + 8 + TOP_ROW + 6, display: 'flex', gap: 6 }}>
         <Chip><span style={{ fontFamily: FN, color: t.accentLit }}>R{state.round}</span>Plan</Chip>
         <Chip>{lockedCount}/{others.length + 1} locked</Chip>
         <RaceChip state={state} compact={w < 400} />
       </div>
-      <Floating sheetH={sheetH} pad={pad} lift={POP + LIFT}><div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>{pl.lastTap !== null && p.hand[pl.lastTap]?.startsWith('g') && <CardNote card={p.hand[pl.lastTap]} onClose={pl.clearTap} />}{notes && <PacePill n={notes} speed={mid} />}</div></Floating>
+      <Floating sheetH={sheetH} pad={pad} lift={POP + LIFT}><div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>{pl.lastTap !== null && p.hand[pl.lastTap]?.startsWith('g') && <CardNote card={p.hand[pl.lastTap]} onClose={pl.clearTap} />}{notes && <PacePill n={notes} speed={mid} compact={compact} />}</div></Floating>
       <SheetShell h={sheetH} pad={pad} pop>
         <PopTray hand={p.hand} cw={cw} pop={POP} vis={vis} inner={inner} pad={pad} selected={chosenIdx} setPick={tap} dimHeat={!cluttered} />
         <div style={{ height: GAP, flex: 'none' }} />
@@ -82,10 +86,10 @@ export function ResolveBody({ state, me, w, h, st, sb }: HeatDesignProps & { w: 
   // One fixed height for every step and every driver, sized for the fullest content (the react buttons with upgrade buttons under
   // them, the discard hand, four revealed cards plus the stats row), so nothing grows or shrinks between turns; content that
   // is taller than that (an open Salvage list) scrolls inside.
-  const CH = h < 720 ? 226 : 240
+  const CH = h < 720 ? 214 : 230
   const sheetH = SHEET_TOP + CH + sb + 8
-  const mapTop = st + 8 + TOP_ROW + 6 + (h < 720 ? 12 : 28)
-  const mapH = Math.max(80, h - sheetH - mapTop - (h < 720 ? 76 : 88))
+  const mapTop = st + 8 + TOP_ROW + 6 + (h < 720 ? 2 : 28)
+  const mapH = Math.max(80, h - sheetH - mapTop - (h < 720 ? 66 : 88))
   const crossed = turn ? cornersCrossed(track, turn.from, mover.dist) : []
   const speed = (turn?.speed ?? 0) + (mine && step === 'react' ? rs.bonus : 0)
 
@@ -99,7 +103,7 @@ export function ResolveBody({ state, me, w, h, st, sb }: HeatDesignProps & { w: 
     </div>
   )
   // the revealed cards sit in a box already as big as four cards need, so it never grows when a car plays more
-  const cwP = Math.max(24, Math.min(40, Math.floor((w - pad * 2 - 20) / 4 - 4)))
+  const cwP = Math.max(24, Math.min(46, Math.floor((w - pad * 2 - 20) / 4 - 4)))
   const trayH = Math.round(cwP * 1.42) + 12
 
   return (

@@ -144,9 +144,10 @@ export function FxOverlay({ state, me, active, advance }: { state: HeatState; me
     </div>
   )
   const cap = (txt: string, big = false) => <div style={{ fontFamily: FD, fontWeight: 800, fontSize: big ? 26 : 17, letterSpacing: 1, textTransform: 'uppercase', color: '#FFF1D8', textShadow: '0 2px 6px rgba(0,0,0,.85)', textAlign: 'center', lineHeight: 1.1 }}>{txt}</div>
-  const shell = (blocking: boolean, dim: boolean, children: React.ReactNode, top = '24%') => (
+  // `dim` 'light' only tints the top where the words sit, so the road and the car stay readable (the spin out's last beat)
+  const shell = (blocking: boolean, dim: boolean | 'light', children: React.ReactNode, top = '24%') => (
     <ThemeFrame blocking={blocking} onTap={advance}>
-      {dim && <div className="fx-dim" style={{ position: 'absolute', inset: 0, background: 'radial-gradient(80% 55% at 50% 38%, rgba(10,6,16,.86), rgba(10,6,16,.6))' }} />}
+      {dim && <div className="fx-dim" style={{ position: 'absolute', inset: 0, background: dim === 'light' ? 'radial-gradient(95% 48% at 50% 22%, rgba(10,6,16,.84) 55%, rgba(10,6,16,0))' : 'radial-gradient(80% 55% at 50% 38%, rgba(10,6,16,.86), rgba(10,6,16,.6))' }} />}
       <div style={{ position: 'absolute', left: 12, right: 12, top: compact ? '9%' : top, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 10 }}>{children}</div>
     </ThemeFrame>
   )
@@ -225,17 +226,21 @@ export function FxOverlay({ state, me, active, advance }: { state: HeatState; me
         </ThemeFrame>
       )
     }
-    return shell(mine, mine, (
-      <>
-        {nameChip}
-        {cap('Back before the corner', !compact)}
-        <div style={{ fontFamily: FN, fontWeight: 800, fontSize: 30, color: '#FFE680', textShadow: '0 2px 8px rgba(0,0,0,.9)' }}>Gear 1</div>
-        <div style={{ display: 'flex', gap: 6, justifyContent: 'center' }}>{Array.from({ length: stress }, (_, i) => <div key={i} className="fx-turn" style={{ ['--d' as string]: `${200 + i * 200}ms` } as React.CSSProperties}><HeatCardFace kind="X" w={mine && !compact ? 54 : 38} still /></div>)}</div>
-        {!compact && cap(`${stress} Stress card${stress === 1 ? '' : 's'} into the hand`)}
-        <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>{heatPips(had, true)}<span style={{ fontFamily: FL, fontWeight: 700, fontSize: 12.5, color: '#E9D9C0' }}>Heat paid: all {had} gone</span></div>
-        {mine && <div style={{ fontFamily: FL, fontWeight: 700, fontSize: 11, color: '#BFB29A' }}>Tap to continue</div>}
-      </>
-    ), '24%')
+    // the last beat is a small panel at the top, with no dim: the road and the car stay readable while it shows what the spin cost
+    return (
+      <ThemeFrame blocking={mine} onTap={advance}>
+        <div className="fx-banner-in" style={{ ...chipOf(t), position: 'absolute', left: 12, right: 12, top: compact ? '11%' : '13%', borderRadius: 18, padding: '10px 12px', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6, boxShadow: '0 10px 24px rgba(3,10,24,.6), inset 0 1.5px 0 rgba(255,255,255,.2)' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>{nameChip}<span style={{ fontFamily: FD, fontWeight: 800, fontSize: 15, letterSpacing: 1, textTransform: 'uppercase', color: '#FFF1D8' }}>Back before the corner</span></div>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+            <span style={{ fontFamily: FN, fontWeight: 800, fontSize: 26, color: '#FFE680' }}>Gear 1</span>
+            <div style={{ display: 'flex', gap: 5 }}>{Array.from({ length: stress }, (_, i) => <div key={i} className="fx-turn" style={{ ['--d' as string]: `${200 + i * 200}ms` } as React.CSSProperties}><HeatCardFace kind="X" w={compact ? 30 : 36} still /></div>)}</div>
+            <span style={{ fontFamily: FL, fontWeight: 800, fontSize: 13, color: '#FFF1D8', lineHeight: 1.2 }}>{stress} Stress card{stress === 1 ? '' : 's'}<br />into the hand</span>
+          </div>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>{heatPips(had, true)}<span style={{ fontFamily: FL, fontWeight: 700, fontSize: 12.5, color: '#E9D9C0' }}>Heat paid: all {had} gone</span></div>
+          {mine && <div style={{ fontFamily: FL, fontWeight: 700, fontSize: 11, color: '#BFB29A' }}>Tap to continue</div>}
+        </div>
+      </ThemeFrame>
+    )
   }
   return null
 }

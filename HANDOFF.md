@@ -18,6 +18,7 @@ the DC Deck-Building Game (#192). Spyfall, Two Rooms, Wingspan Pocket (Pokémon-
 
 ## Most recent work
 
+- **2026-11-17:** Heat small-phone fixes and a calmer gear shift (#398): slim Next corner card, taller map, tags over cars, spin-out last beat as a panel, SVG animations without fill-box, ambient loops pause on a tap.
 - **2026-11-17:** Heat Weather is the real 6-token table, Events saved as data (#397). Still awaited from the user: Legends cards, Sponsorship cards, Track cards (Press letters), road token counts.
 - **2026-11-17:** Heat animations (#396): cars drive along the road with a following camera, flip reveal (skipped cards and the speed card), corner banner and a three-beat spin out on every phone from `state.fx`; motion lab at `/#/heat-motion`; faster bot add. Check on a real phone.
 - **2026-11-17:** Heat phone notes (#395): fixed non-draggable bottom sheet (Standings and Log in the Menu), fixed-height Now moving and revealed-cards boxes, one shared Stage, cheaper animations (4x throttle frame 37 ms to 24 ms). Try a real race on the phone.

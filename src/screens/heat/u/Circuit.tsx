@@ -202,6 +202,8 @@ export interface CircuitProps {
   hold?: Record<string, { dist: number; lane: number }>
   /** the corner line (space) a spin out happens at */
   spinAt?: number
+  /** pixels at the foot of the map a note card covers: the follow camera keeps the car above them */
+  cover?: number
 }
 
 /** What a driving car leaves behind: a tyre-smoke trail, whoosh lines in a slipstream, a cloud of smoke in a spin out. In the car's own frame (the car drives up the page). */
@@ -209,7 +211,7 @@ function Trail({ job, usa }: { job: DriveJob; usa: boolean }) {
   const smoke = usa ? '#EAD9F0' : '#FFFFFF'
   const ms = `${job.ms}ms`
   if (job.kind === 'spin') {
-    return <g>{[0, 1, 2, 3, 4, 5].map((i) => <circle key={i} className="ao-puff" cx={(i % 3 - 1) * 2.2} cy={2 + (i % 2) * 3} r={3.2} fill={smoke} style={{ ['--dl' as string]: `${-i * 0.18}s`, ['--px' as string]: `${(i % 3 - 1) * 3}px` } as React.CSSProperties} />)}</g>
+    return <g>{[0, 1, 2, 3, 4, 5].map((i) => <circle key={i} className="ao-puff" cx={(i % 3 - 1) * 2.2} cy={2 + (i % 2) * 3} r={3.2} fill={smoke} style={{ ['--dl' as string]: `${-i * 0.18}s`, ['--px' as string]: `${(i % 3 - 1) * 3}px`, ['--ox' as string]: `${(i % 3 - 1) * 2.2}px`, ['--oy' as string]: `${2 + (i % 2) * 3}px` } as React.CSSProperties} />)}</g>
   }
   return (
     <g>
@@ -219,7 +221,7 @@ function Trail({ job, usa }: { job: DriveJob; usa: boolean }) {
   )
 }
 
-export function Circuit({ state, w, h, land = false, meId, activeId, nextCorner, showCars = true, trackId, minimal, bare, job, hold, spinAt }: CircuitProps) {
+export function Circuit({ state, w, h, land = false, meId, activeId, nextCorner, showCars = true, trackId, minimal, bare, job, hold, spinAt, cover = 0 }: CircuitProps) {
   const t = trackId ? HEAT_TRACKS[trackId] : trackOf(state)
   const printed = HEAT_TRACKS[t.id]
   const usa = t.id === 'usa'
@@ -241,31 +243,33 @@ export function Circuit({ state, w, h, land = false, meId, activeId, nextCorner,
     if (w) return w === 'slip2' ? 'SLIP +2' : w === 'noSlip' ? 'NO SLIP' : w === 'cool1' ? 'COOL +1' : 'NO COOL'
     return kind === 3 ? 'SLIP +1' : kind === 4 ? 'FREE BOOST' : null
   }
+  // the tags are drawn after the cars, so a car never hides one
+  const tags: ReactNode[] = []
   const corners = t.corners.map((c, i) => {
     const { p, n, out, sx, sy } = markerOf(t, g, v, c.at)
     const hot = nextCorner === i
     const s = minimal ? 0.78 : 1
-    return (
-      <g key={i}>
-        <line x1={p.x - n.x * 5.4} y1={p.y - n.y * 5.4} x2={p.x + n.x * 5.4} y2={p.y + n.y * 5.4} stroke={hot ? '#FFF1C0' : '#FFC866'} strokeWidth={hot ? 1.5 : 1.1} strokeDasharray="1.6 1.1" />
-        <line x1={p.x + n.x * out * 5.6} y1={p.y + n.y * out * 5.6} x2={sx} y2={sy} stroke="rgba(255,236,190,.7)" strokeWidth=".6" />
-        <g transform={`translate(${sx} ${sy}) scale(${s})`}>
-          <g className={hot ? 'ao-flash' : undefined}>
-            {hot && <circle className="ao-ring" r="7.5" fill="none" stroke="#FFE9A8" strokeWidth=".8" />}
-            <circle cx=".7" cy=".9" r="6.2" fill="rgba(4,10,24,.5)" />
-            <circle r="6" fill="#FFF6E2" stroke="#1D1626" strokeWidth=".8" /><circle r="4.6" fill="none" stroke={hot ? ringHot : ring} strokeWidth="1.5" />
-            <text y="2.1" textAnchor="middle" fontFamily={FN} fontWeight={800} fontSize="5.8" fill={c.limit > printed.corners[i].limit ? '#1E7A52' : c.limit < printed.corners[i].limit ? '#B02A1A' : '#1D1626'}>{c.limit}</text>
-            {c.overheat && <g transform="translate(4.6 -4.6)"><circle r="2.6" fill="#D12A18" stroke="#FFF6E2" strokeWidth=".5" /><text y="1.4" textAnchor="middle" fontFamily={FN} fontWeight={800} fontSize="3.6" fill="#FFF6E2">+1</text></g>}
-          </g>
-          {tag(i) && (() => {
+    if (tag(i)) {
             // small maps: a short code in a type size that stays about 10px on screen
             const px = 3.5 * sc * s
             const small = px < 8.5
             const text = small ? SHORT[tag(i)!] : tag(i)!
             const fs = small ? 10 / (sc * s) : 3.5
             const bw = text.length * fs * 0.86 + fs * 1.2
-            return <g transform="translate(0 9.2)"><rect x={-bw / 2} y={-fs * 0.8} width={bw} height={fs * 1.6} rx={fs * 0.8} fill="#1D3556" stroke="#FFC866" strokeWidth=".4" /><text y={fs * 0.37} textAnchor="middle" fontFamily={FN} fontWeight={800} fontSize={fs} fill="#FFF6E2">{text}</text></g>
-          })()}
+            tags.push(<g key={i} transform={`translate(${sx} ${sy}) scale(${s})`}><g transform="translate(0 9.2)"><rect x={-bw / 2} y={-fs * 0.8} width={bw} height={fs * 1.6} rx={fs * 0.8} fill="#1D3556" stroke="#FFC866" strokeWidth=".4" /><text y={fs * 0.37} textAnchor="middle" fontFamily={FN} fontWeight={800} fontSize={fs} fill="#FFF6E2">{text}</text></g></g>)
+    }
+    return (
+      <g key={i}>
+        <line x1={p.x - n.x * 5.4} y1={p.y - n.y * 5.4} x2={p.x + n.x * 5.4} y2={p.y + n.y * 5.4} stroke={hot ? '#FFF1C0' : '#FFC866'} strokeWidth={hot ? 1.5 : 1.1} strokeDasharray="1.6 1.1" />
+        <line x1={p.x + n.x * out * 5.6} y1={p.y + n.y * out * 5.6} x2={sx} y2={sy} stroke="rgba(255,236,190,.7)" strokeWidth=".6" />
+        <g transform={`translate(${sx} ${sy}) scale(${s})`}>
+          <g className={hot ? 'ao-flash-s' : undefined}>
+            {hot && <circle className="ao-ring" r="7.5" fill="none" stroke="#FFE9A8" strokeWidth=".8" />}
+            <circle cx=".7" cy=".9" r="6.2" fill="rgba(4,10,24,.5)" />
+            <circle r="6" fill="#FFF6E2" stroke="#1D1626" strokeWidth=".8" /><circle r="4.6" fill="none" stroke={hot ? ringHot : ring} strokeWidth="1.5" />
+            <text y="2.1" textAnchor="middle" fontFamily={FN} fontWeight={800} fontSize="5.8" fill={c.limit > printed.corners[i].limit ? '#1E7A52' : c.limit < printed.corners[i].limit ? '#B02A1A' : '#1D1626'}>{c.limit}</text>
+            {c.overheat && <g transform="translate(4.6 -4.6)"><circle r="2.6" fill="#D12A18" stroke="#FFF6E2" strokeWidth=".5" /><text y="1.4" textAnchor="middle" fontFamily={FN} fontWeight={800} fontSize="3.6" fill="#FFF6E2">+1</text></g>}
+          </g>
         </g>
       </g>
     )
@@ -309,7 +313,7 @@ export function Circuit({ state, w, h, land = false, meId, activeId, nextCorner,
     if (reduced) {
       anims.push(el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 260, easing: 'ease-out' }))
     } else {
-      const f = driveFrames(g.at, N, { ...job, corner: spinAt }, { x: v.x, y: v.y }, scale, { w: W, h: H }, job.kind === 'spin' ? 1.6 : 1.4)
+      const f = driveFrames(g.at, N, { ...job, corner: spinAt }, { x: v.x, y: v.y }, scale, { w: W, h: H }, job.kind === 'spin' ? 1.6 : 1.4, cover)
       anims.push(el.animate(f.car, { duration: job.ms, easing: 'linear' }))
       if (job.cam && camRef.current) anims.push(camRef.current.animate(f.cam, { duration: job.ms, easing: 'linear' }))
     }
@@ -364,7 +368,7 @@ export function Circuit({ state, w, h, land = false, meId, activeId, nextCorner,
             <g key={p.id} ref={(el) => { carRefs.current[p.id] = el }} transform={`translate(${q.x} ${q.y}) rotate(${deg})`}>
               <g transform={`translate(${lx} 0)`}>
                 {driving && job && <Trail job={job} usa={usa} />}
-                {(on || meId === p.id) && [0, 1, 2].map((i) => <circle key={i} className="ao-puff" cx={(i - 1) * 1.1} cy={5.6} r="1.9" fill={usa ? '#EAD9F0' : '#FFFFFF'} style={{ ['--dl' as string]: `${-i * 0.4}s`, ['--px' as string]: `${(i - 1) * 2}px` }} />)}
+                {(on || meId === p.id) && [0, 1, 2].map((i) => <circle key={i} className="ao-puff" cx={(i - 1) * 1.1} cy={5.6} r="1.9" fill={usa ? '#EAD9F0' : '#FFFFFF'} style={{ ['--dl' as string]: `${-i * 0.4}s`, ['--px' as string]: `${(i - 1) * 2}px`, ['--ox' as string]: `${(i - 1) * 1.1}px`, ['--oy' as string]: '5.6px' }} />)}
                 <path d="M-1.8 -5 L-3.8 -13 L3.8 -13 L1.8 -5Z" fill="rgba(255,236,170,.2)" />
                 {on && <circle className="ao-ring" r="8" fill="rgba(255,220,150,.26)" stroke="#FFF6E2" strokeWidth="1.2" />}
                 <g transform={`scale(${minimal ? 0.7 : 0.8})`}><CarShape color={colorOf(p.seatIndex)} number={p.seatIndex + 1} /></g>
@@ -372,6 +376,7 @@ export function Circuit({ state, w, h, land = false, meId, activeId, nextCorner,
             </g>
           )
         })}
+        {tags}
         {/* the YOU tag is drawn after every car, so a neighbour never covers it */}
         {cars.filter((p) => meId === p.id && job?.pid !== p.id).map((p) => {
           const at = hold?.[p.id] ?? p

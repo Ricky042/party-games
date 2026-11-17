@@ -6,11 +6,11 @@
 @keyframes au-bob { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-7px); } }
 .au .au-bob { animation: au-bob 3.4s ease-in-out infinite; animation-delay: var(--dl, 0s); }
 @keyframes au-flap { 0%,100% { transform: scaleY(1); } 50% { transform: scaleY(.45); } }
-.au .au-flap { transform-box: fill-box; transform-origin: 50% 50%; animation: au-flap .9s ease-in-out infinite; animation-delay: var(--dl, 0s); }
+.au .au-flap { transform-origin: var(--ox, 0px) var(--oy, 0px); animation: au-flap .9s ease-in-out infinite; animation-delay: var(--dl, 0s); }
 @keyframes au-mote { 0% { transform: translate3d(0,0,0) scale(.6); opacity: 0; } 15% { opacity: .95; } 100% { transform: translate3d(var(--mx,30px),calc(-1 * var(--mh,140px)),0) scale(1.1); opacity: 0; } }
 .au .au-mote { position: absolute; border-radius: 50%; animation: au-mote var(--d, 8s) ease-out infinite; animation-delay: var(--dl, 0s); }
 @keyframes au-shimmer { 0%,100% { opacity: .25; transform: translateX(-3px) scaleX(.9); } 50% { opacity: .85; transform: translateX(3px) scaleX(1.05); } }
-.au .au-shimmer { transform-box: fill-box; transform-origin: center; animation: au-shimmer var(--d, 3.4s) ease-in-out infinite; animation-delay: var(--dl, 0s); }
+.au .au-shimmer { transform-origin: var(--ox, 0px) var(--oy, 0px); animation: au-shimmer var(--d, 3.4s) ease-in-out infinite; animation-delay: var(--dl, 0s); }
 @keyframes au-word { 0% { background-position: 0% 50%; } 100% { background-position: 200% 50%; } }
 .au .au-word { background-size: 200% 100%; -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; color: transparent; animation: au-word 7s linear infinite; }
 /* a pulse that only changes brightness: compositor work, where the old box-shadow pulse repainted the card every frame */

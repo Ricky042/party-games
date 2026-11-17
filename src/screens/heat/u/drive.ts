@@ -62,7 +62,7 @@ interface Leg { s0: number; s1: number; l0: number; l1: number; shape: 'trap' | 
  * Keyframes for a drive. `view` is the map's viewBox origin, `scale` the pixels per map unit, `box` the map size in pixels.
  * Camera: eases in to `zoom`, keeps the car in the middle (clamped so the map always fills its frame) and eases back out.
  */
-export function driveFrames(at: PathAt, n: number, job: Pick<DriveJob, 'kind' | 'from' | 'fromLane' | 'to' | 'toLane' | 'cam'> & { corner?: number }, view: { x: number; y: number }, scale: number, box: { w: number; h: number }, zoom = 1.4): Frames {
+export function driveFrames(at: PathAt, n: number, job: Pick<DriveJob, 'kind' | 'from' | 'fromLane' | 'to' | 'toLane' | 'cam'> & { corner?: number }, view: { x: number; y: number }, scale: number, box: { w: number; h: number }, zoom = 1.4, cover = 0): Frames {
   const env: Env = { at, n, ox: view.x, oy: view.y, sx: scale, sy: scale, w: box.w, h: box.h }
   const legs: Leg[] = []
   const sFrom = sOf(job.from, n)
@@ -94,7 +94,8 @@ export function driveFrames(at: PathAt, n: number, job: Pick<DriveJob, 'kind' | 
     const z = 1 + (zoom - 1) * ramp
     const px = (x - env.ox) * env.sx, py = (y - env.oy) * env.sy
     const tx = Math.min(0, Math.max(env.w - z * env.w, env.w / 2 - z * px))
-    const ty = Math.min(0, Math.max(env.h - z * env.h, env.h / 2 - z * py))
+    // `cover`: pixels at the foot of the map that a note card hides; the car is kept above them and the map may slide up by that much
+    const ty = Math.min(0, Math.max(env.h - z * env.h - cover * ramp, (env.h - cover * ramp) / 2 - z * py))
     cam.push({ offset, transform: `translate(${tx.toFixed(1)}px, ${ty.toFixed(1)}px) scale(${z.toFixed(3)})` })
   }
   const rampAt = (o: number) => (job.cam ? Math.min(1, o / 0.14, (1 - o) / 0.18) : 0)

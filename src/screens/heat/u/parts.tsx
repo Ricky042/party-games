@@ -218,7 +218,7 @@ function DraftArt() {
   return (
     <div style={{ position: 'relative', width: 64, height: 64, flex: 'none', borderRadius: 14, background: t.tray, boxShadow: 'inset 0 3px 7px rgba(0,0,0,.7), 0 0 0 1px rgba(232,190,100,.45)', overflow: 'hidden', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
       {[0, 1, 2].map((k) => <span key={k} className="au-draft" style={{ position: 'absolute', top: 10 + k * 17, left: 8 + k * 8, width: 22 - k * 3, height: 2.5, borderRadius: 3, background: `rgba(255,225,170,${0.85 - k * 0.2})`, ['--dl' as string]: `${-k * 0.3}s` }} />)}
-      <svg width="28" height="46" viewBox="-3.4 -6.4 6.8 12.8" style={{ position: 'relative', overflow: 'visible' }}><g className="ao-flash"><path d="M-3 -6.2 L0 -9 L3 -6.2" fill="none" stroke="#FFE9A8" strokeWidth=".7" /></g><g transform="translate(0 1)"><circle className="ao-puff" cx="0" cy="6" r="1.8" fill="#EAD9F0" /><circle className="ao-puff" cx="0.8" cy="6" r="1.8" fill="#EAD9F0" style={{ ['--dl' as string]: '-.5s' }} /></g><g transform="translate(0 1)"><CarShape color="#F7F3EA" /></g></svg>
+      <svg width="28" height="46" viewBox="-3.4 -6.4 6.8 12.8" style={{ position: 'relative', overflow: 'visible' }}><g className="ao-flash"><path d="M-3 -6.2 L0 -9 L3 -6.2" fill="none" stroke="#FFE9A8" strokeWidth=".7" /></g><g transform="translate(0 1)"><circle className="ao-puff" cx="0" cy="6" r="1.8" fill="#EAD9F0" style={{ ['--oy' as string]: '6px' }} /><circle className="ao-puff" cx="0.8" cy="6" r="1.8" fill="#EAD9F0" style={{ ['--dl' as string]: '-.5s', ['--ox' as string]: '0.8px', ['--oy' as string]: '6px' }} /></g><g transform="translate(0 1)"><CarShape color="#F7F3EA" /></g></svg>
     </div>
   )
 }

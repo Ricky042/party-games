@@ -37,7 +37,22 @@ export interface CommitChanges {
 
 export const COMMIT_CHANGES: CommitChanges[] = [
   {
-    decision: 397, date: '2026-11-17',
+    decision: 398, date: '2026-11-17',
+    subject: 'Heat: small-phone fixes from the look check, lighter spin-out last beat, calmer gear shift',
+    changes: [{
+      title: 'Small phones and the spin out',
+      was: 'At 375 wide the map was tiny, the Menu hid its last row, the zoomed car slid under the Next corner card, a bot car covered a corner tag, the Heat upgrade card was blank, and the spin out ended behind a heavy dim.',
+      what: 'The Next corner card is a slim pill on short phones and the map gets more height; the car stays above the card while the camera follows it; tags draw over cars; the Heat upgrade shows a flame; the spin out ends with a small panel instead of a dim; the world holds still for a moment around a gear or card tap.',
+      tries: [],
+      links: [
+        { label: 'Plan at 375, notch', href: '#/heat-play?bots=3&start=1&nolights=1&notch=1', look: 'A taller map and a slim Next corner card.' },
+        { label: 'Spin out', href: '#/heat-play?bots=3&start=1&nolights=1&replay=spin', look: 'The last beat is a panel at the top; the road stays visible.' },
+        { label: 'Motion lab', href: '#/heat-motion', look: 'Gear shift with Frame times on.' },
+      ],
+    }],
+  },
+  {
+    decision: 397, hash: 'cf104c3', date: '2026-11-17',
     subject: 'Heat: the real six Weather tokens, and the Event cards as data',
     changes: [{
       title: 'Weather tokens',

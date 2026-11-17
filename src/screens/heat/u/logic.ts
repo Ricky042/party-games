@@ -9,6 +9,15 @@ import { isPlayable, speedOf } from '../../../utils/heat/heatDeck'
 import { cardDef } from '../../../utils/heat/heatCards'
 import { hashParam, ord } from './theme'
 
+let calmTimer = 0
+/** The world's ambient loops (clouds, leaves, glows, road dashes) hold still for a moment around a tap, so the gear shift and the card lift get the whole frame. */
+export function calm(ms = 900) {
+  if (typeof document === 'undefined') return
+  document.documentElement.classList.add('heat-calm')
+  window.clearTimeout(calmTimer)
+  calmTimer = window.setTimeout(() => document.documentElement.classList.remove('heat-calm'), ms)
+}
+
 export function bestSet(hand: HeatCard[], gear: number): number[] {
   const sets = cardSets(hand, gear)
   const val = (s: HeatCard[]) => s.reduce((a, c) => a + (c === 'X' ? 2.5 : speedOf(c)), 0)
@@ -51,8 +60,9 @@ export function usePlan(state: HeatState, me: string) {
   const shiftWarn = fallback ? (gear > p.gear ? 'no Heat: loses a random card' : 'no Heat: adds a + flip') : ''
   const mid = prev.stuck ? 0 : Math.round((prev.min + prev.max) / 2)
   const notes = paceNotes(state, me, mid, shiftHeat)
-  const setGear = (g: HeatGear) => { if (locked) return; setGearS(g); setSel(bestSet(p.hand, g)) }
+  const setGear = (g: HeatGear) => { if (locked) return; calm(); setGearS(g); setSel(bestSet(p.hand, g)) }
   const tap = (i: number) => {
+    calm()
     setLastTap(i)
     if (locked || cluttered || p.hand[i] === 'H') return
     setSel((s) => (s.includes(i) ? s.filter((x) => x !== i) : s.length >= gear ? [...s.slice(1), i] : [...s, i]))

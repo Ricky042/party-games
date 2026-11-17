@@ -95,7 +95,7 @@ function MenuBody({ state, me, w, h, st, sb, ui }: HeatDesignProps & { w: number
   const [open, setOpen] = useState<string>(hashParam('open') ?? '')
   const [copied, setCopied] = useState(false)
   const row = (label: string, sub: string, key: string, danger?: boolean, go?: () => void) => (
-    <button key={key} onClick={() => (go ? go() : setOpen(open === key ? '' : key))} style={{ flex: 'none', minHeight: 56, border: 0, textAlign: 'left', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 10, padding: '9px 12px', borderRadius: 14, background: open === key ? 'rgba(251,230,162,.14)' : 'rgba(255,255,255,.06)', boxShadow: `inset 0 0 0 1px ${open === key ? 'rgba(251,230,162,.6)' : 'rgba(232,190,100,.25)'}`, color: CREAM }}>
+    <button key={key} onClick={() => (go ? go() : setOpen(open === key ? '' : key))} style={{ flex: 'none', minHeight: h < 720 ? 48 : 56, border: 0, textAlign: 'left', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 10, padding: '9px 12px', borderRadius: 14, background: open === key ? 'rgba(251,230,162,.14)' : 'rgba(255,255,255,.06)', boxShadow: `inset 0 0 0 1px ${open === key ? 'rgba(251,230,162,.6)' : 'rgba(232,190,100,.25)'}`, color: CREAM }}>
       <div style={{ flex: 1, minWidth: 0 }}>
         <div style={{ fontFamily: FD, fontWeight: 800, fontSize: 14, letterSpacing: 1, textTransform: 'uppercase', color: danger ? '#FF9A7A' : CREAM }}>{label}</div>
         <div style={{ fontFamily: FL, fontWeight: 600, fontSize: 13, color: t.soft }}>{sub}</div>
@@ -103,11 +103,11 @@ function MenuBody({ state, me, w, h, st, sb, ui }: HeatDesignProps & { w: number
       {!go && <span style={{ fontFamily: FN, fontSize: 20, color: BRASS_LIT }}>{open === key ? '–' : '+'}</span>}
     </button>
   )
-  const sheetH = Math.min(h - st - 70, 560)
+  const sheetH = Math.min(h - st - (h < 720 ? 40 : 70), 560)
   return (
     <>
       <MapLayer state={state} me={me} w={w} top={mapTop} h={Math.max(140, h * 0.5)} nextCorner={paceNotes(state, me)?.corner.index} />
-      <StandingsRow state={state} me={me} pad={pad} st={st} />
+      <StandingsRow state={state} me={me} pad={pad} st={st} menu={false} />
       <div className="au-scrim" onClick={ui?.onClose} style={{ position: 'absolute', inset: 0, background: 'linear-gradient(180deg, rgba(4,8,24,.55), rgba(4,8,24,.82))' }} />
       <div className="au-menuup" style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: sheetH }}>
         <SheetShell h={sheetH} pad={pad}>

@@ -18,3 +18,5 @@
 @media (prefers-reduced-motion: reduce) {
   .fx-skip, .fx-turn, .fx-pop, .fx-banner, .fx-flick, .fx-drain, .fx-dim { animation-duration: .01s; animation-delay: 0s; }
 }
+@keyframes fx-bin { from { opacity: 0; transform: translate3d(0,-10px,0); } to { opacity: 1; transform: none; } }
+.fx-banner-in { animation: fx-bin .3s ease-out both; }

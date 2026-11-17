@@ -40,7 +40,7 @@ function Probed({ s, children }: { s: { w: number; h: number }; children: (s: { 
 }
 
 /** The circuit: as large as the box it is given (width w, height h from `top`), centred; its edges melt into the world. It never resizes. */
-function MapLayerBase({ state, me, activeId, nextCorner, w, top, h }: { state: HeatState; me: string; activeId?: string; nextCorner?: number; w: number; top: number; h: number }) {
+function MapLayerBase({ state, me, activeId, nextCorner, w, top, h, cover }: { state: HeatState; me: string; activeId?: string; nextCorner?: number; w: number; top: number; h: number; cover?: number }) {
   const fx = useContext(FxViewCtx)
   const sc = Math.min(w / MAP_W, Math.max(60, h) / MAP_H)
   const W0 = Math.floor(MAP_W * sc), H0 = Math.floor(MAP_H * sc)
@@ -48,7 +48,7 @@ function MapLayerBase({ state, me, activeId, nextCorner, w, top, h }: { state: H
   return (
     <div style={{ position: 'absolute', left: Math.round((w - W0) / 2), top: Math.round(top + h / 2 - H0 / 2), width: W0, height: H0,
       WebkitMaskImage: mask, WebkitMaskComposite: 'source-in', maskImage: mask, maskComposite: 'intersect', lineHeight: 0 }}>
-      <Circuit state={state} w={W0} h={H0} meId={me} activeId={activeId} nextCorner={nextCorner} job={fx.job} hold={fx.hold} spinAt={fx.spinAt} />
+      <Circuit state={state} w={W0} h={H0} meId={me} activeId={activeId} nextCorner={nextCorner} job={fx.job} hold={fx.hold} spinAt={fx.spinAt} cover={Math.max(0, (cover ?? 0) - (h - H0) / 2)} />
     </div>
   )
 }
@@ -57,15 +57,15 @@ function MapLayerBase({ state, me, activeId, nextCorner, w, top, h }: { state: H
 export const MapLayer = memo(MapLayerBase)
 
 /** Everyone across the top: place, car, and how many spaces ahead (+) or behind (-) of you. */
-export function StandingsRow({ state, me, activeId, pad, st }: { state: HeatState; me: string; activeId?: string; pad: number; st: number }) {
+function StandingsRowBase({ state, me, activeId, pad, st, menu = true }: { state: HeatState; me: string; activeId?: string; pad: number; st: number; menu?: boolean }) {
   const t = useT()
   const rows = standings(state)
   const mine = state.players[me]
   const live = useLive()
   return (
     <>
-    {live && <button aria-label="Menu and rules" onClick={live.openMenu} style={{ position: 'absolute', right: pad - 7, top: st + 8 + TOP_ROW - 1, width: 44, height: 44, padding: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', border: 0, background: 'transparent', zIndex: 20 }}><span style={{ ...chipOf(t), width: 30, height: 30, justifyContent: 'center' }}><span style={{ display: 'flex', flexDirection: 'column', gap: 3 }}>{[0, 1, 2].map((k) => <i key={k} style={{ width: 13, height: 2, borderRadius: 2, background: BRASS_LIT }} />)}</span></span></button>}
-    <span style={{ ...eyebrowOf(t, 9), position: 'absolute', right: pad + (live ? 40 : 6), top: st + 8 + TOP_ROW + 9, color: '#FFF1D8', textShadow: '0 1px 3px rgba(0,0,0,.9)', pointerEvents: 'none', whiteSpace: 'nowrap' }}>Standings</span>
+    {live && menu && <button aria-label="Menu and rules" onClick={live.openMenu} style={{ position: 'absolute', right: pad - 7, top: st + 8 + TOP_ROW - 1, width: 44, height: 44, padding: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', border: 0, background: 'transparent', zIndex: 20 }}><span style={{ ...chipOf(t), width: 30, height: 30, justifyContent: 'center' }}><span style={{ display: 'flex', flexDirection: 'column', gap: 3 }}>{[0, 1, 2].map((k) => <i key={k} style={{ width: 13, height: 2, borderRadius: 2, background: BRASS_LIT }} />)}</span></span></button>}
+    {!(!menu || (pad < 14 && (state.race?.weather ?? -1) >= 0)) && <span style={{ ...eyebrowOf(t, 9), position: 'absolute', right: pad + (live ? 40 : 6), top: st + 8 + TOP_ROW + 9, color: '#FFF1D8', textShadow: '0 1px 3px rgba(0,0,0,.9)', pointerEvents: 'none', whiteSpace: 'nowrap' }}>Standings</span>}
     <div style={{ ...chipOf(t), position: 'absolute', left: pad, right: pad, top: st + 8, height: TOP_ROW, padding: '0 8px', gap: 2, justifyContent: 'space-between' }}>
       {rows.map((r) => {
         const p = state.players[r.id]
@@ -83,6 +83,9 @@ export function StandingsRow({ state, me, activeId, pad, st }: { state: HeatStat
     </>
   )
 }
+
+/** The row only redraws when the race, the mover or the sizes change (a gear or card pick does not touch it). */
+export const StandingsRow = memo(StandingsRowBase)
 
 /** A chip anchored just above the sheet. */
 export function Floating({ sheetH, pad, lift = 0, children }: { sheetH: number; pad: number; lift?: number; children: ReactNode }) {
@@ -110,17 +113,17 @@ export function CardNote({ card, onClose }: { card: string; onClose: () => void 
   )
 }
 
-export function PacePill({ n, speed }: { n: NonNullable<ReturnType<typeof import('../../../utils/heat/heatView').paceNotes>>; speed: number }) {
+export function PacePill({ n, speed, compact }: { n: NonNullable<ReturnType<typeof import('../../../utils/heat/heatView').paceNotes>>; speed: number; compact?: boolean }) {
   const t = useT()
   const total = n.crossed.reduce((a, c) => a + c.heat, 0)
   const cost = n.spin ? { t: 'Spin out!', c: t.hot } : n.crossed.length === 0 ? { t: 'Clear road', c: '#3E7A58' } : total > 0 ? { t: `-${total} Heat`, c: t.hot } : { t: 'Free', c: '#3E7A58' }
   return (
-    <Note>
-      <Plaque n={n.corner.limit} size={38} hot />
+    <Note style={compact ? { padding: '4px 12px 4px 8px', gap: 8 } : undefined}>
+      <Plaque n={n.corner.limit} size={compact ? 30 : 38} hot />
       <div style={{ minWidth: 0, flex: 1 }}>
-        <div style={{ ...eyebrowOf(t, 8.5), color: t.tag }}>Next corner · lap {n.lap}/{n.laps}</div>
+        <div style={{ ...eyebrowOf(t, 8.5), color: t.tag, ...(compact ? { whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' } : null) }}>Next corner · lap {n.lap}/{n.laps}{compact ? ` · ${n.corner.away} ahead` : ''}</div>
         <div style={{ ...ell, fontFamily: FD, fontWeight: 800, fontSize: 14, lineHeight: 1.1, textTransform: 'uppercase' }}>{n.corner.name}</div>
-        <div style={{ fontSize: 11, fontWeight: 700, color: t.inkSoft }}>{n.corner.away} spaces ahead{n.crossed.length > 1 ? ` · ${n.crossed.length} corners at this speed` : ''}</div>
+        {!compact && <div style={{ fontSize: 11, fontWeight: 700, color: t.inkSoft }}>{n.corner.away} spaces ahead{n.crossed.length > 1 ? ` · ${n.crossed.length} corners at this speed` : ''}</div>}
       </div>
       <div style={{ textAlign: 'right', flex: 'none' }}>
         <div style={{ fontFamily: FN, fontWeight: 800, fontSize: 19, lineHeight: 1, color: cost.c }}>{cost.t}</div>

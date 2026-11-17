@@ -101,7 +101,7 @@ function terraces(): ReactNode {
     for (let i = 1; i <= 6; i++) d += `Q${(i - 0.5) * 100} ${y0 - 7 - (k % 2) * 3} ${i * 100} ${y0 + (i % 2 ? 2 : -2) * (k % 3 ? 1 : -1)}`
     d += 'L600 100Z'
     bands.push(<path key={k} d={d} fill={cols[k]} />)
-    bands.push(<path key={`h${k}`} d={`M0 ${y0 + 1.5}Q100 ${y0 - 5} 200 ${y0 + 1.5}T400 ${y0 + 1.5}T600 ${y0 + 1.5}`} stroke="#FFE9C8" strokeOpacity=".5" strokeWidth="1.3" fill="none" className="au-shimmer" style={{ ['--dl' as string]: `${-k * 0.7}s`, ['--d' as string]: `${3 + k * 0.4}s` }} />)
+    bands.push(<path key={`h${k}`} d={`M0 ${y0 + 1.5}Q100 ${y0 - 5} 200 ${y0 + 1.5}T400 ${y0 + 1.5}T600 ${y0 + 1.5}`} stroke="#FFE9C8" strokeOpacity=".5" strokeWidth="1.3" fill="none" className="au-shimmer" style={{ ['--ox' as string]: '300px', ['--oy' as string]: `${y0}px`, ['--dl' as string]: `${-k * 0.7}s`, ['--d' as string]: `${3 + k * 0.4}s` }} />)
   }
   return <g>{bands}</g>
 }
@@ -159,7 +159,7 @@ export function World({ t, horizon = 0.3, dim = 0.3 }: WorldProps) {
                 <div className="au-bob" style={{ ['--dl' as string]: `${-k}s` }}>
                   <svg width={70 - k * 16} height="26" viewBox="-40 -14 80 26">
                     {[[0, 0, 1], [-16, 7, 0.8], [15, 8, 0.75], [-30, 14, 0.6], [30, 15, 0.55]].map(([x, y, s], i) => (
-                      <path key={i} className="au-flap" style={{ ['--dl' as string]: `${-i * 0.2}s` }} d={`M${x - 8 * s} ${y + 1} Q${x - 3 * s} ${y - 6 * s} ${x} ${y} Q${x + 3 * s} ${y - 6 * s} ${x + 8 * s} ${y + 1}`} fill="none" stroke="#FFFFFF" strokeOpacity=".92" strokeWidth={1.7 * s} strokeLinecap="round" />
+                      <path key={i} className="au-flap" style={{ ['--ox' as string]: `${x}px`, ['--oy' as string]: `${y - 2}px`, ['--dl' as string]: `${-i * 0.2}s` }} d={`M${x - 8 * s} ${y + 1} Q${x - 3 * s} ${y - 6 * s} ${x} ${y} Q${x + 3 * s} ${y - 6 * s} ${x + 8 * s} ${y + 1}`} fill="none" stroke="#FFFFFF" strokeOpacity=".92" strokeWidth={1.7 * s} strokeLinecap="round" />
                     ))}
                   </svg>
                 </div>

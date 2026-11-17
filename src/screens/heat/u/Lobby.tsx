@@ -44,7 +44,7 @@ export function Scenelet({ id, w, h }: { id: TrackId; w: number; h: number }) {
         <g><Pagoda x={110} y={96} s={0.56} /><g fill="#46586C"><rect x="66" y="84" width="14" height="9" /><rect x="142" y="86" width="14" height="8" /></g><path d="M62 84 L73 78 L84 84Z M138 86 L149 80 L160 86Z" fill="#2A3850" /></g>
       )}
       {usa ? <path d="M0 100 Q60 88 120 100 T200 98 V120 H0Z" fill="#17303F" /> : (
-        <g>{['#4C7A5A', '#86A860', '#3F6E58', '#9DB06A'].map((c, i) => <path key={i} d={`M0 ${96 + i * 8} Q50 ${90 + i * 8} 100 ${96 + i * 8} T200 ${96 + i * 8} V120 H0Z`} fill={c} />)}<path className="au-shimmer" d="M10 98 Q60 92 110 98" stroke="#FFE9C8" strokeOpacity=".7" strokeWidth="1.2" fill="none" /></g>
+        <g>{['#4C7A5A', '#86A860', '#3F6E58', '#9DB06A'].map((c, i) => <path key={i} d={`M0 ${96 + i * 8} Q50 ${90 + i * 8} 100 ${96 + i * 8} T200 ${96 + i * 8} V120 H0Z`} fill={c} />)}<path className="au-shimmer" style={{ ['--ox' as string]: '60px', ['--oy' as string]: '96px' }} d="M10 98 Q60 92 110 98" stroke="#FFE9C8" strokeOpacity=".7" strokeWidth="1.2" fill="none" /></g>
       )}
       {(usa
         ? [[24, 92, 17, '#C8321F', '#E8782A'], [172, 90, 20, '#E04A2C', '#F2B83A'], [58, 100, 12, '#E8782A', '#C8321F']]
