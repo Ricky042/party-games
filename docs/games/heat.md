@@ -161,7 +161,7 @@ seat and the host can drive it.
 - Play a real two-phone race; check the live screens at 375x667 and with the notch, and Great Britain's live run.
 - Confirm the corner positions and the 2 laps against the boards (the limits are confirmed).
 
-## Advanced modules (build in progress: `heat-modules-plan.md`)
+## Advanced modules (Garage quick start built; the rest follows the plan)
 
 The plan and its rulings are in [`heat-modules-plan.md`](heat-modules-plan.md); the card list in
 [`../data/heat-upgrades.md`](../data/heat-upgrades.md). Built so far:
@@ -200,3 +200,5 @@ The plan and its rulings are in [`heat-modules-plan.md`](heat-modules-plan.md); 
   gets `add`: any total of the played cards' boosts, each all or none, never reaching the finish line), Refresh (`discard`
   gets `refresh`: those played cards go on top of the deck instead of the discard pile, so they are drawn again) and one-time
   cards (`once` in the table: none of the 48 owned cards is one; they leave the game at step 9). `legalMoves` lists them all.
+- **Bot with upgrades** (`heatBot.ts`): plans are scored with `planEffects` (Heat paid, "+" flips, best value for each choice card, limit change, extra Cooldown, small credits for Calm, Refresh, Salvage, slip boost); the react step picks values for `pick`, cools, calms, plays a Direct Play card or Accelerates when it gains, boosts, salvages good cards (never Heat or Stress), takes the best slipstream total, and Refreshes fast cards. Upgrades are never thrown away. Easy ignores the optional extras.
+- **Upgrade screens** (Garage quick is listed in the Modes sheet): `UpgradeFace` in `u/kit.tsx` (blue plate: Speed, symbol tags, family; tags hide the family name on narrow cards), Plan status notes (`usePlan`: Heat cost, limit change, unaffordable), `ResolveControls` in `u/parts.tsx` (pick panel, Direct play/Accelerate/Calm/Salvage buttons, slipstream totals, Refresh row). Lab: `/#/heat-play?bots=3&start=1&garage=quick&pool=all`. Not built: a card detail view, Draft.

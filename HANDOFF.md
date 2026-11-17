@@ -18,6 +18,7 @@ the DC Deck-Building Game (#192). Spyfall, Two Rooms, Wingspan Pocket (Pokémon-
 
 ## Most recent work
 
+- **2026-11-17:** Heat Garage (quick start) is built and listed in the Modes sheet (#390): upgrade cards, effects, bot and screens; Draft, Legends, weather, road, tournament, champ still to do (`docs/games/heat-modules-plan.md`). Seen at 3 sizes; choice-of-speed, Direct play, Salvage and Refresh panels were not reached in the visual check, try them on a phone.
 - **2026-11-17:** Heat is built and unhidden (#386, review fixes #387, no away auto-drive and lobby fixes #388): real lobby and race on the Autumn Touge design, bots on the host's phone, play lab `/#/heat-play`, tile and emblem on All games. Corner limits confirmed (USA 7,3,3,2; GB 10,6,5,4,3); positions and 2 laps unconfirmed. Next: `firebase deploy --only database`, a real two-phone race.
 - **2026-11-17:** Heat's look is chosen and drawn in full (#385): design V "Autumn Touge", every screen, both tracks, with board, spec and motion page in `docs/design/heat-autumn-touge/`. Next: build the real Heat screens from it.
 - **2026-11-16:** The Helper (#382): first-game tips and What's new on Tend, DC and War of Light (`docs/helper.md`); Tend's create screen lost the room-code field and its lobby got the Listed chip. Next: the other games, a look on a real phone, a DC log tip.

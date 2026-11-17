@@ -70,12 +70,12 @@ export function PlanBody({ state, me, w, h, st, sb }: HeatDesignProps & { w: num
           </div>
         ) : (
           <div style={{ height: ROW_HALF, flex: 'none', display: 'flex', alignItems: 'center', gap: 8 }}>
-            <Dial value={mid} max={20} size={D} label="SPEED" display={speedTxt} sub={pl.prev.stress > 0 ? 's' : undefined} range={pl.prev.stress > 0 ? [pl.prev.min, pl.prev.max] : undefined} />
+            <Dial value={mid} max={20} size={D} label="SPEED" display={speedTxt} sub={pl.prev.min !== pl.prev.max ? 's' : undefined} range={pl.prev.min !== pl.prev.max ? [pl.prev.min, pl.prev.max] : undefined} />
             <GearGate p={p} gear={gear} setGear={setGear} w={inner - D * 2 - 16} locked={locked} />
             <Dial value={heatLeft} max={6} size={D} label="HEAT" display={`${heatLeft}`} redTo={1} glow />
           </div>
         )}
-        {mode !== 'peek' && <div style={{ height: STATUS, flex: 'none', fontFamily: FL, fontSize: 14, fontWeight: 700, letterSpacing: 0.5, textAlign: 'center', color: t.id === 'usa' ? '#F6CFA0' : '#E6EEF4', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>{status}</div>}
+        {mode !== 'peek' && <div style={{ height: STATUS, flex: 'none', fontFamily: FL, fontSize: 14, fontWeight: 700, letterSpacing: 0.5, textAlign: 'center', color: t.id === 'usa' ? '#F6CFA0' : '#E6EEF4', display: 'flex', alignItems: 'center', justifyContent: 'center', whiteSpace: 'nowrap', overflow: 'hidden' }}>{status}</div>}
         <div style={{ height: AIR, flex: 'none' }} />
         <Btn big tone={locked ? 'slate' : 'sun'} disabled={!ok && !cluttered} onClick={() => pl.toggleLock()} style={{ width: '100%', height: LOCK, minHeight: LOCK, flex: 'none', fontSize: 17 }}>
           {locked ? lockLabel : <><Flame size={19} /> {lockLabel}</>}

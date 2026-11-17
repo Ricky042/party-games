@@ -1,6 +1,7 @@
 // Designs U and V: the shared kit. Dials, cards, buttons, plaques and panels, all drawn in the track's palette (useT()).
 import { useId, useRef, type CSSProperties, type ReactNode } from 'react'
 import type { HeatCard } from '../../../types/heat'
+import { cardDef } from '../../../utils/heat/heatCards'
 import { CarIcon, CarShape, Chevrons, Flame, Lantern, Leaf, Pulse, Snow, Stud, colorOf, seeded, useSize } from './base'
 import { BRASS, BRASS_DEEP, BRASS_LIT, CREAM, FD, FL, FN, FU, THEMES, ThemeCtx, lacquerOf, useT, type Theme } from './theme'
 import { Leaves, Motes, World } from './World'
@@ -111,8 +112,62 @@ const FACE_GB: Record<string, { top: string; bot: string; num: string; seal: str
   s4: { top: '#FFD6B8', bot: '#C84A2E', num: '#FFF8E4', seal: '#7A1E14' },
 }
 
+/** Short marks for what an upgrade card does (the card's own symbols), in the order they matter. */
+export function upgradeMarks(d: NonNullable<ReturnType<typeof cardDef>>): { k: string; t: string }[] {
+  const m: { k: string; t: string }[] = []
+  if (d.plus) m.push({ k: 'plus', t: `+${d.plus}` })
+  if (d.heat) m.push({ k: 'heat', t: `Heat ${d.heat}` })
+  if (d.scrap) m.push({ k: 'scrap', t: `Scrap ${d.scrap}` })
+  if (d.limit) m.push({ k: 'limit', t: `Limit ${d.limit > 0 ? '+' : ''}${d.limit}` })
+  if (d.cool) m.push({ k: 'cool', t: `Cool ${d.cool}` })
+  if (d.destress) m.push({ k: 'destress', t: `Calm ${d.destress}` })
+  if (d.salvage) m.push({ k: 'salvage', t: `Salvage ${d.salvage}` })
+  if (d.slip) m.push({ k: 'slip', t: `Slip +${d.slip}` })
+  if (d.accel) m.push({ k: 'accel', t: 'Accel' })
+  if (d.refresh) m.push({ k: 'refresh', t: 'Refresh' })
+  if (d.direct) m.push({ k: 'direct', t: 'Direct' })
+  if (d.once) m.push({ k: 'once', t: 'Once' })
+  return m
+}
+
+/** One upgrade card (g1..g66): a blue lacquer plate with the Speed it gives, and each symbol as a small tag. */
+function UpgradeFace({ kind, w, selected, order, dim, delay = 0, rot = 0, onClick, still, lift = 0 }: { kind: HeatCard; w: number; selected?: boolean; order?: number; dim?: boolean; delay?: number; rot?: number; onClick?: () => void; still?: boolean; lift?: number }) {
+  const t = useT()
+  const d = cardDef(kind)
+  const h = Math.round(w * 1.42)
+  const big = w >= 40
+  const r = w * 0.12
+  const sp = d && d.speed.some((v) => v > 0) ? d.speed.filter((v) => v > 0).join('/') : d?.plus ? '+' : ''
+  const marks = d ? upgradeMarks(d) : []
+  const fs = sp.length > 2 ? w * 0.34 : w * 0.62
+  return (
+    <button type="button" disabled={!onClick} onClick={onClick} className={still ? undefined : 'ao-card'} aria-label={`upgrade ${d?.type ?? kind}`}
+      style={{ ['--i' as string]: delay, ['--rot' as string]: `${rot}deg`, ['--ty' as string]: `${selected ? -Math.max(14, w * 0.42) : lift}px`, position: 'relative', width: w, height: h, flex: 'none', padding: 0, border: 0, background: 'none', cursor: onClick ? 'pointer' : 'default', transformOrigin: '50% 100%',
+        transform: still ? `translateY(${selected ? -w * 0.42 : lift}px) rotate(${rot}deg)` : undefined, zIndex: selected ? 5 : 1, filter: dim ? 'saturate(.35) brightness(.65)' : undefined }}>
+      <div className={selected && !still ? 'au-pick' : undefined} style={{ position: 'absolute', inset: 0, borderRadius: r, overflow: 'hidden', background: 'linear-gradient(180deg, #DCE8F4, #8FB2D6 58%, #5F86B2)',
+        boxShadow: selected ? `0 0 0 2.5px ${BRASS_LIT}, 0 0 26px 8px rgba(${t.glowRGB},.85), 0 16px 20px rgba(2,4,16,.7)` : `0 0 0 1.5px ${BRASS_DEEP}, 0 4px 6px rgba(6,10,30,.5)` }}>
+        <div style={{ position: 'absolute', left: 0, right: 0, top: '5%', textAlign: 'center', fontFamily: FN, fontWeight: 800, fontSize: fs, lineHeight: 1, color: '#1D3556', textShadow: '0 2px 0 rgba(255,255,255,.5)' }}>{sp}</div>
+        {big && marks.length > 0 && (
+          <div style={{ position: 'absolute', left: '7%', right: '7%', top: sp ? '48%' : '34%', display: 'flex', flexWrap: 'wrap', gap: 2, justifyContent: 'center' }}>
+            {marks.slice(0, w >= 60 ? 4 : 3).map((x) => <span key={x.k} style={{ fontFamily: FL, fontWeight: 800, fontSize: Math.max(7.5, w * 0.125), lineHeight: 1, padding: '2px 3px', borderRadius: 4, background: x.k === 'heat' ? '#8A2A1A' : '#1D3556', color: '#FFF6E2', whiteSpace: 'nowrap' }}>{x.t}</span>)}
+          </div>
+        )}
+        {big && d && (marks.length === 0 || w >= 60) && <div style={{ position: 'absolute', left: 0, right: 0, bottom: '6%', textAlign: 'center', fontFamily: FD, fontWeight: 700, fontSize: Math.max(7, w * 0.112), letterSpacing: 0.6, color: '#1D3556', opacity: 0.85, textTransform: 'uppercase' }}>{d.type}</div>}
+        {!big && marks.length > 0 && <i style={{ position: 'absolute', left: '50%', bottom: '10%', width: 6, height: 6, marginLeft: -3, borderRadius: 6, background: '#1D3556' }} />}
+        <i style={{ position: 'absolute', inset: Math.max(2.5, w * 0.05), borderRadius: Math.max(2, r - 2), border: '1px solid rgba(29,53,86,.6)', pointerEvents: 'none' }} />
+        <div style={{ position: 'absolute', inset: 0, background: 'radial-gradient(60% 40% at 25% 8%, rgba(255,255,255,.4), transparent 70%)', pointerEvents: 'none' }} />
+      </div>
+      {selected && order !== undefined && order > 0 && <span style={{ position: 'absolute', top: -7, right: -4, width: 18, height: 18, borderRadius: 18, background: t.hot, color: CREAM, fontFamily: FL, fontWeight: 800, fontSize: 12, lineHeight: '18px', textAlign: 'center', boxShadow: `0 0 0 1.5px ${BRASS_LIT}, 0 0 8px rgba(255,150,80,.9)`, zIndex: 2 }}>{order}</span>}
+    </button>
+  )
+}
+
 /** One card. USA: washi with a sunburst behind the numeral and a maple corner. GB: washi with seigaiha waves along the foot and a ginkgo corner. */
 export function HeatCardFace({ kind, w, selected, order, dim, delay = 0, rot = 0, onClick, still, lift = 0, pick }: { kind: HeatCard; w: number; selected?: boolean; order?: number; dim?: boolean; delay?: number; rot?: number; onClick?: () => void; still?: boolean; lift?: number; pick?: boolean }) {
+  if (kind.startsWith('g')) return <UpgradeFace kind={kind} w={w} selected={selected} order={order} dim={dim} delay={delay} rot={rot} onClick={onClick} still={still} lift={lift} />
+  return <BaseFace kind={kind} w={w} selected={selected} order={order} dim={dim} delay={delay} rot={rot} onClick={onClick} still={still} lift={lift} pick={pick} />
+}
+function BaseFace({ kind, w, selected, order, dim, delay = 0, rot = 0, onClick, still, lift = 0, pick }: { kind: HeatCard; w: number; selected?: boolean; order?: number; dim?: boolean; delay?: number; rot?: number; onClick?: () => void; still?: boolean; lift?: number; pick?: boolean }) {
   const t = useT()
   const usa = t.id === 'usa'
   const h = Math.round(w * 1.42)

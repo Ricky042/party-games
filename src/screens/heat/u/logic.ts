@@ -59,8 +59,10 @@ export function usePlan(state: HeatState, me: string) {
   const others = state.seatOrder.filter((id) => id !== me).map((id) => state.players[id])
   const lockedCount = others.filter((o) => o.plan).length + (locked ? 1 : 0)
   const heatLeft = Math.max(0, p.engine - shiftHeat)
-  const speedTxt = prev.stuck ? '0' : prev.stress ? `${prev.min}-${prev.max}` : `${prev.fixed}`
-  const status = cluttered ? 'Too few playable cards: you will stall and drop to 1st.' : ok ? `${chosen.length} card${chosen.length === 1 ? '' : 's'} set` : `Pick ${gear} card${gear === 1 ? '' : 's'} (${chosen.length}/${gear})`
+  const speedTxt = prev.stuck ? '0' : prev.min !== prev.max ? `${prev.min}-${prev.max}` : `${prev.min}`
+  const upNotes = [prev.heat ? `upgrades −${prev.heat} Heat` : '', prev.limitAdj ? `limits ${prev.limitAdj > 0 ? '+' : ''}${prev.limitAdj}` : '', prev.unaffordable ? `${prev.unaffordable} too dear: flips` : ''].filter(Boolean).join(' · ')
+  const status0 = cluttered ? 'Too few playable cards: you will stall and drop to 1st.' : ok ? `${chosen.length} set` : `Pick ${gear} card${gear === 1 ? '' : 's'} (${chosen.length}/${gear})`
+  const status = upNotes && !cluttered ? `${status0} · ${upNotes}` : status0
   return { p, gear, setGear, sel, locked, setLocked, toggleLock, cluttered, chosenIdx, chosen, ok, prev, shiftHeat, mid, notes, tap, others, lockedCount, heatLeft, speedTxt, status }
 }
 

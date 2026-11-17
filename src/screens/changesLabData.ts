@@ -37,6 +37,19 @@ export interface CommitChanges {
 
 export const COMMIT_CHANGES: CommitChanges[] = [
   {
+    decision: 390, date: '2026-11-17',
+    subject: 'Heat: Garage quick start, the upgrade cards in play (effects, bots, screens)',
+    changes: [{
+      title: 'Upgrade cards',
+      was: 'Every car had the same cards: 1 to 4, a 0, a 5, Heat and Stress.',
+      what: 'With Modes > Garage > Quick start each car gets 3 upgrade cards in place of the 0, the 5 and the extra Heat: Heat costs, "+" flips, choice of Speed, corner limit changes, Cooldown, Calm, Salvage, Direct play, Accelerate, slipstream boost and Refresh. Bots play them.',
+      tries: [],
+      links: [
+        { label: 'Garage race', href: '#/heat-play?bots=3&start=1&garage=quick&pool=all', look: 'Blue upgrade plates in the hand; the status line shows Heat cost and limit changes; react buttons appear for the cards that give them.' },
+      ],
+    }],
+  },
+  {
     decision: 386, hash: 'f9870d4', date: '2026-11-17',
     subject: 'Heat: the real lobby and race screens, bots on the host phone, the tile and emblem, confirmed corner limits',
     changes: [{

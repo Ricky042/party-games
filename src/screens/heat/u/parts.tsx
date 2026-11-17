@@ -1,10 +1,11 @@
 // Designs U and V: the screen pieces both layouts use (top bar, standings, pace notes, gear gate, hand, the resolve steps).
-import type { ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import type { HeatCard, HeatGear, HeatPlayer, HeatState } from '../../../types/heat'
 import { cornersCrossed } from '../../../utils/heat/heatTrack'
-import { boost as boostMove, cooldown, discardAndDraw, endReact, mustAct, slipstream, takeAdrenaline, trackOf } from '../../../utils/heat/heatLogic'
+import { accelerate, boost as boostMove, cooldown, directPlay, discardAndDraw, endReact, mustAct, pickValues, reduceStress, salvage, slipstream, takeAdrenaline, trackOf } from '../../../utils/heat/heatLogic'
+import { cardDef, speedChoices } from '../../../utils/heat/heatCards'
 import { useLive } from '../live'
-import { legalGears, paceNotes, standings } from '../../../utils/heat/heatView'
+import { legalGears, legalMoves, paceNotes, standings } from '../../../utils/heat/heatView'
 import { BRASS_LIT, CREAM, FD, FL, FN, FU, chipOf, eyebrowOf, short, useT, washiOf } from './theme'
 import { CarIcon, CarShape, Chevrons, Dial, Flame, HeatCardFace, Panel, Plaque, Pulse, Snow, Btn, colorOf, safeTop } from './kit'
 import { logLine, type Step, useResolve } from './logic'
@@ -228,10 +229,43 @@ export function ResolveControls({ state, rs, w, h, pad, D }: { state: HeatState;
   void state
   const live = useLive()
   const sp = (s: Step) => mine && step === s
+  // Garage: the Speed chosen for each choice card, the cards picked from the discard pile to Salvage, the cards to Refresh
+  const [vals, setVals] = useState<Record<number, number>>({})
+  const [salv, setSalv] = useState<number[]>([])
+  const [salvOpen, setSalvOpen] = useState(false)
+  const [refr, setRefr] = useState<number[]>([])
+  const stressCards = p.hand.filter((x) => x === 'X').length
+  const directs = turn && sp('react') ? [...new Set(p.hand)].filter((c) => cardDef(c)?.direct && (cardDef(c)?.heat ?? 0) <= p.engine) : []
+  const slipAdds = turn && sp('slipstream') && live ? [...new Set(legalMoves(state, p.id).filter((m) => m.t === 'slip' && m.yes).map((m) => (m as { add?: number }).add ?? 0))].filter((a) => a > 0).sort((a, b) => a - b) : []
+  const mv = (fn: Parameters<NonNullable<typeof live>['move']>[0]) => { if (live) void live.move(fn) }
+  const mark = (x: string) => <span style={{ fontFamily: FN, fontWeight: 800, fontSize: 15 }}>{x}</span>
   return (
     <>
+      {sp('pick') && turn && (
+        <div style={{ position: 'relative' }}>
+          <div style={{ fontFamily: FD, fontWeight: 800, fontSize: 15, textTransform: 'uppercase', letterSpacing: 0.8, color: BRASS_LIT, marginBottom: 6 }}>Choose the Speed of your upgrades</div>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+            {turn.pick.map((pi, k) => {
+              const card = p.played[pi]
+              const ch = speedChoices(card)
+              const cur = vals[k] ?? ch[0]
+              return (
+                <div key={k} style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                  <HeatCardFace kind={card} w={40} still />
+                  <div style={{ display: 'flex', gap: 5, flexWrap: 'wrap', flex: 1 }}>
+                    {ch.map((v) => <button key={v} onClick={() => setVals((o) => ({ ...o, [k]: v }))} aria-label={`Speed ${v}`} style={{ width: 44, height: 44, borderRadius: 12, border: 0, fontFamily: FN, fontWeight: 800, fontSize: 20, cursor: 'pointer', color: cur === v ? '#3A1606' : BRASS_LIT, background: cur === v ? 'linear-gradient(#FFF3C0, #FFC866)' : 'rgba(255,255,255,.08)', boxShadow: cur === v ? '0 0 10px rgba(255,190,90,.7)' : 'inset 0 0 0 1px rgba(232,190,100,.35)' }}>{v}</button>)}
+                  </div>
+                </div>
+              )
+            })}
+          </div>
+          <div style={{ height: 8 }} />
+          <Btn big tone="jade" onClick={() => mv((s) => pickValues(s, p.id, turn.pick.map((pi, k) => vals[k] ?? speedChoices(p.played[pi])[0])))} style={{ width: '100%' }}>Set Speed {turn.speed + turn.pick.reduce((a, pi, k) => a + (vals[k] ?? speedChoices(p.played[pi])[0]), 0)}</Btn>
+        </div>
+      )}
       {sp('react') && turn && (
-        <div style={{ position: 'relative', display: 'flex', alignItems: 'center', gap: 8 }}>
+        <div style={{ position: 'relative', display: 'flex', flexDirection: 'column', gap: 8 }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
           <Dial value={turn.speed + bonus} max={20} size={D} label="SPEED" display={`${turn.speed + bonus}`} />
           <div style={{ flex: 1, display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6 }}>
             <ReactBtn on={boosted || (!!live && turn.boosted)} disabled={turn.boosted || p.engine < 1} onClick={() => (live ? void live.move((s) => boostMove(s, p.id)) : setBoosted((b) => !b))} icon={<Chevrons size={20} />} title="Boost" sub={turn.boosted ? 'used' : boosted ? 'on · −1 Heat' : 'costs 1 Heat'} />
@@ -240,6 +274,25 @@ export function ResolveControls({ state, rs, w, h, pad, D }: { state: HeatState;
             <Btn tone="jade" onClick={() => { if (live) void live.move((s) => endReact(s, p.id)) }} style={{ minHeight: 44, fontSize: 18 }}>Go <Chevrons size={19} color="#06291F" /></Btn>
           </div>
           <Dial value={heatNow} max={6} size={D} label="HEAT" display={`${heatNow}`} redTo={1} glow />
+        </div>
+        {(directs.length > 0 || turn.accelLeft > 0 || (turn.destress > 0 && stressCards > 0) || (turn.salvage > 0 && p.discard.length > 0)) && (
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6 }}>
+            {directs.map((c) => <ReactBtn key={c} onClick={() => mv((s) => directPlay(s, p.id, c))} icon={mark(speedChoices(c).join('/'))} title="Direct play" sub={`${cardDef(c)?.type ?? 'upgrade'}${cardDef(c)?.heat ? ` · -${cardDef(c)?.heat} Heat` : ''}`} />)}
+            {turn.accelLeft > 0 && <ReactBtn onClick={() => mv((s) => accelerate(s, p.id))} icon={<Chevrons size={20} />} title="Accelerate" sub={`+${turn.plus} now, +1 per flip`} />}
+            {turn.destress > 0 && stressCards > 0 && <ReactBtn onClick={() => mv((s) => reduceStress(s, p.id, Math.min(turn.destress, stressCards)))} icon={mark('?')} title="Calm" sub={`drop ${Math.min(turn.destress, stressCards)} Stress`} />}
+            {turn.salvage > 0 && p.discard.length > 0 && <ReactBtn on={salvOpen} onClick={() => { setSalvOpen((o) => !o); setSalv([]) }} icon={mark('↺')} title="Salvage" sub={`up to ${turn.salvage} from discard`} />}
+          </div>
+        )}
+        {salvOpen && turn.salvage > 0 && (
+          <div>
+            <div style={{ fontSize: 11.5, fontWeight: 700, color: t.soft, marginBottom: 3 }}>Tap up to {turn.salvage} discarded cards to shuffle back into the deck.</div>
+            <Tray top={4}><div style={{ display: 'flex', flexWrap: 'wrap', gap: 4, justifyContent: 'center', maxHeight: 130, overflowY: 'auto', padding: '14px 0 4px' }}>
+              {p.discard.map((c, i) => <HeatCardFace key={i} kind={c} w={34} still selected={salv.includes(i)} onClick={() => setSalv((o) => (o.includes(i) ? o.filter((x) => x !== i) : o.length >= turn.salvage ? o : [...o, i]))} />)}
+            </div></Tray>
+            <div style={{ height: 6 }} />
+            <Btn tone="jade" disabled={!salv.length} onClick={() => { mv((s) => salvage(s, p.id, salv.map((i) => p.discard[i]))); setSalvOpen(false); setSalv([]) }} style={{ width: '100%' }}>Salvage {salv.length}</Btn>
+          </div>
+        )}
         </div>
       )}
       {sp('slipstream') && (
@@ -251,6 +304,12 @@ export function ResolveControls({ state, rs, w, h, pad, D }: { state: HeatState;
               <div style={{ fontSize: 12.5, fontWeight: 700, marginTop: 3, color: t.soft, lineHeight: 1.3 }}>You are tucked in the wake of another car: 2 more spaces for free, with no extra speed.</div>
             </div>
           </div>
+          {slipAdds.length > 0 && (
+            <div style={{ display: 'flex', gap: 6, alignItems: 'center', marginBottom: 8 }}>
+              <span style={{ ...eyebrowOf(t, 9), color: BRASS_LIT }}>With boost cards</span>
+              {slipAdds.map((a) => <button key={a} onClick={() => mv((s) => slipstream(s, p.id, true, a))} aria-label={`Draft ${2 + a}`} style={{ minWidth: 48, height: 44, borderRadius: 12, border: 0, cursor: 'pointer', fontFamily: FN, fontWeight: 800, fontSize: 18, color: '#06291F', background: 'linear-gradient(#A8EBCF, #3DBB92)', boxShadow: '0 3px 0 #0C4A3A' }}>+{2 + a}</button>)}
+            </div>
+          )}
           <div style={{ display: 'flex', gap: 8 }}>
             <Btn tone="jade" big onClick={() => { if (live) void live.move((s) => slipstream(s, p.id, true)); else setPick(true) }} style={{ flex: 1, fontSize: 14.5, padding: '0 8px', letterSpacing: 0.6, whiteSpace: 'nowrap', outline: pick === true ? '2px solid #FBE6A2' : 'none' }}>Yes, draft +2</Btn>
             <Btn tone="slate" big onClick={() => { if (live) void live.move((s) => slipstream(s, p.id, false)); else setPick(false) }} style={{ flex: 1, fontSize: 14.5, padding: '0 8px', letterSpacing: 0.6, whiteSpace: 'nowrap', outline: pick === false ? '2px solid #FBE6A2' : 'none' }}>No, stay</Btn>
@@ -261,8 +320,15 @@ export function ResolveControls({ state, rs, w, h, pad, D }: { state: HeatState;
         <div style={{ position: 'relative' }}>
           <div style={{ fontFamily: FD, fontWeight: 800, fontSize: 15, textTransform: 'uppercase', letterSpacing: 0.8, color: BRASS_LIT, marginBottom: 6 }}>Discard any cards, then draw to 7</div>
           <Tray><Hand hand={p.hand} w={w - pad * 2 - 30 - 8} maxH={h < 700 ? 78 : 106} selected={discard} setPick={(i) => { if (p.hand[i] === 'H' || p.hand[i] === 'X') return; setDiscard((d) => (d.includes(i) ? d.filter((x) => x !== i) : [...d, i])) }} dimHeat dimStress /></Tray>
+          {p.played.some((c) => cardDef(c)?.refresh && !cardDef(c)?.once) && (
+            <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginTop: 14 }}>
+              <span style={{ ...eyebrowOf(t, 9), color: BRASS_LIT, flex: 'none' }}>Refresh</span>
+              <div style={{ display: 'flex', gap: 4 }}>{p.played.map((c, i) => (cardDef(c)?.refresh && !cardDef(c)?.once ? <HeatCardFace key={i} kind={c} w={32} still selected={refr.includes(i)} onClick={() => setRefr((o) => (o.includes(i) ? o.filter((x) => x !== i) : [...o, i]))} /> : null))}</div>
+              <span style={{ fontSize: 11, fontWeight: 700, color: t.soft, lineHeight: 1.2 }}>Tap to draw it again next turn.</span>
+            </div>
+          )}
           <div style={{ height: 8 }} />
-          <Btn big onClick={() => { if (live) void live.move((s) => discardAndDraw(s, p.id, discard.map((i) => p.hand[i]))) }} style={{ width: '100%' }}>{discard.length ? `Discard ${discard.length} and draw` : 'Keep them all and draw'}</Btn>
+          <Btn big onClick={() => { if (live) void live.move((s) => discardAndDraw(s, p.id, discard.map((i) => p.hand[i]), Math.random, refr.map((i) => p.played[i]))) }} style={{ width: '100%' }}>{discard.length ? `Discard ${discard.length} and draw` : 'Keep them all and draw'}</Btn>
         </div>
       )}
       {!mine && (
