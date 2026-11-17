@@ -37,7 +37,21 @@ export interface CommitChanges {
 
 export const COMMIT_CHANGES: CommitChanges[] = [
   {
-    decision: 393, date: '2026-11-17',
+    decision: 394, date: '2026-11-17',
+    subject: 'Heat: polish at 375 wide, start lights after a draft, 44px hit areas, Tournament fallback warning',
+    changes: [{
+      title: 'Heat polish',
+      was: 'At 375x667 the start lights covered the chips, corner tags were tiny, the menu button was 30px and the Tournament shift had no warning.',
+      what: 'The lights sit below the chips (and show after a draft), tags become short codes on small maps, the menu button and tabs have 44px hit areas, and Tournament warns when a shift with no Heat loses a card or adds a flip.',
+      tries: [],
+      links: [
+        { label: 'Tournament warning', href: '#/heat-play?bots=3&start=1&tournament=1&eng=0&gear=1', look: 'Tap gear 3: the note says no Heat: loses a random card; the gear key shows a !.' },
+        { label: 'No slip tags', href: '#/heat-play?bots=3&start=1&weather=1&road=1&wtok=0', look: 'Every corner carries NO SLIP (NS on small maps).' },
+      ],
+    }],
+  },
+  {
+    decision: 393, hash: '93e9ef5', date: '2026-11-17',
     subject: 'Heat: Tournament mode (the two-step shift is paid in its own reveal step)',
     changes: [{
       title: 'Tournament',

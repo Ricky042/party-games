@@ -79,6 +79,7 @@ export function GearGate({ p, gear, setGear, w, locked, compact, tourney }: { to
   const t = useT()
   const legal = legalGears(p, tourney)
   const cost = legal.find((l) => l.gear === gear)?.heat ?? 0
+  const fallbackAt = !!legal.find((l) => l.gear === gear)?.fallback
   const innerW = w - 12
   const kw = innerW / 4
   const kn = Math.min(compact ? 30 : 40, kw - 3)
@@ -86,7 +87,7 @@ export function GearGate({ p, gear, setGear, w, locked, compact, tourney }: { to
     <div style={{ width: w, flex: 'none', display: 'flex', flexDirection: 'column', gap: 4 }}>
       {!compact && <div style={{ ...eyebrowOf(t), color: BRASS_LIT, textAlign: 'center', display: 'flex', justifyContent: 'center', gap: 6, alignItems: 'center' }}>
         <span>Gear</span>
-        {cost > 0 && <span style={{ display: 'inline-flex', alignItems: 'center', gap: 2, color: '#FF9A6A' }}>shift <Flame size={10} still />−{cost}</span>}
+        {cost > 0 && (fallbackAt ? <span style={{ color: '#FF9A6A' }}>shift: {gear > p.gear ? 'lose a card' : '+ flip'}</span> : <span style={{ display: 'inline-flex', alignItems: 'center', gap: 2, color: '#FF9A6A' }}>shift <Flame size={10} still />−{cost}</span>)}
       </div>}
       <div style={{ position: 'relative', height: kn + 10, borderRadius: 99, background: t.tray, boxShadow: 'inset 0 3px 7px rgba(0,0,0,.8), 0 1px 0 rgba(232,190,100,.5), 0 0 0 1px rgba(232,190,100,.25)', padding: 5 }}>
         {[0, 1, 2, 3].map((i) => i > 0 && <i key={i} style={{ position: 'absolute', top: 12, bottom: 12, left: 6 + i * kw, width: 1, background: 'rgba(232,190,100,.18)' }} />)}
@@ -97,7 +98,7 @@ export function GearGate({ p, gear, setGear, w, locked, compact, tourney }: { to
             <button key={g} disabled={!ok || locked} onClick={() => setGear(g)} aria-label={`Gear ${g}`}
               style={{ position: 'absolute', top: 5, left: 6 + (g - 1) * kw + (kw - kn) / 2, width: kn, height: kn, borderRadius: kn, border: 0, padding: 0, background: 'transparent', cursor: ok ? 'pointer' : 'default', fontFamily: FN, fontWeight: 800, fontSize: kn * 0.58, color: on ? '#3A1606' : ok ? BRASS_LIT : '#6D5A5A', textShadow: on ? '0 1px 0 rgba(255,255,255,.6)' : '0 -1px 0 rgba(0,0,0,.6)' }}>
               {g}
-              {ok && ok.heat > 0 && !on && <span style={{ position: 'absolute', right: -1, top: -3, width: 12, height: 12, borderRadius: 12, background: t.hot, boxShadow: '0 0 6px rgba(255,100,50,.9)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: FL, fontSize: 9, lineHeight: 1, color: '#fff' }}>1</span>}
+              {ok && ok.heat > 0 && !on && <span style={{ position: 'absolute', right: -1, top: -3, width: 12, height: 12, borderRadius: 12, background: ok.fallback ? '#B8541E' : t.hot, boxShadow: '0 0 6px rgba(255,100,50,.9)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: FL, fontSize: 9, lineHeight: 1, color: '#fff' }}>{ok.fallback ? '!' : 1}</span>}
             </button>
           )
         })}

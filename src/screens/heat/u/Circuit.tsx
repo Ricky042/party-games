@@ -190,6 +190,8 @@ function terrain(g: Geo, land: boolean, id: TrackId, uid: string): ReactNode[] {
   return out
 }
 
+const SHORT: Record<string, string> = { 'SLIP +1': 'S+1', 'SLIP +2': 'S+2', 'NO SLIP': 'NS', 'COOL +1': 'C+1', 'NO COOL': 'NC', 'FREE BOOST': 'FB' }
+
 export interface CircuitProps {
   state: HeatState; w: number; h: number; land?: boolean; meId?: string; activeId?: string; nextCorner?: number
   showCars?: boolean; trackId?: TrackId; minimal?: boolean; bare?: boolean
@@ -233,7 +235,15 @@ export function Circuit({ state, w, h, land = false, meId, activeId, nextCorner,
             <text y="2.1" textAnchor="middle" fontFamily={FN} fontWeight={800} fontSize="5.8" fill={c.limit > printed.corners[i].limit ? '#1E7A52' : c.limit < printed.corners[i].limit ? '#B02A1A' : '#1D1626'}>{c.limit}</text>
             {c.overheat && <g transform="translate(4.6 -4.6)"><circle r="2.6" fill="#D12A18" stroke="#FFF6E2" strokeWidth=".5" /><text y="1.4" textAnchor="middle" fontFamily={FN} fontWeight={800} fontSize="3.6" fill="#FFF6E2">+1</text></g>}
           </g>
-          {tag(i) && <g transform="translate(0 9.2)"><rect x={-(tag(i)!.length * 1.5 + 2.2)} y="-2.8" width={tag(i)!.length * 3 + 4.4} height="5.6" rx="2.8" fill="#1D3556" stroke="#FFC866" strokeWidth=".4" /><text y="1.3" textAnchor="middle" fontFamily={FN} fontWeight={800} fontSize="3.5" fill="#FFF6E2">{tag(i)}</text></g>}
+          {tag(i) && (() => {
+            // small maps: a short code in a type size that stays about 10px on screen
+            const px = 3.5 * sc * s
+            const small = px < 8.5
+            const text = small ? SHORT[tag(i)!] : tag(i)!
+            const fs = small ? 10 / (sc * s) : 3.5
+            const bw = text.length * fs * 0.86 + fs * 1.2
+            return <g transform="translate(0 9.2)"><rect x={-bw / 2} y={-fs * 0.8} width={bw} height={fs * 1.6} rx={fs * 0.8} fill="#1D3556" stroke="#FFC866" strokeWidth=".4" /><text y={fs * 0.37} textAnchor="middle" fontFamily={FN} fontWeight={800} fontSize={fs} fill="#FFF6E2">{text}</text></g>
+          })()}
         </g>
       </g>
     )

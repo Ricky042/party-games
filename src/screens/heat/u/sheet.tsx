@@ -63,8 +63,8 @@ export function StandingsRow({ state, me, activeId, pad, st }: { state: HeatStat
   const live = useLive()
   return (
     <>
-    {live && <button aria-label="Menu and rules" onClick={live.openMenu} style={{ ...chipOf(t), position: 'absolute', right: pad, top: st + 8 + TOP_ROW + 5, width: 30, height: 30, padding: 0, justifyContent: 'center', cursor: 'pointer', border: 0, zIndex: 20 }}><span style={{ display: 'flex', flexDirection: 'column', gap: 3 }}>{[0, 1, 2].map((k) => <i key={k} style={{ width: 13, height: 2, borderRadius: 2, background: BRASS_LIT }} />)}</span></button>}
-    <span style={{ ...eyebrowOf(t, 9), position: 'absolute', right: pad + (live ? 38 : 6), top: st + 8 + TOP_ROW + 9, color: '#FFF1D8', textShadow: '0 1px 3px rgba(0,0,0,.9)', pointerEvents: 'none', whiteSpace: 'nowrap' }}>Standings</span>
+    {live && <button aria-label="Menu and rules" onClick={live.openMenu} style={{ position: 'absolute', right: pad - 7, top: st + 8 + TOP_ROW - 1, width: 44, height: 44, padding: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', border: 0, background: 'transparent', zIndex: 20 }}><span style={{ ...chipOf(t), width: 30, height: 30, justifyContent: 'center' }}><span style={{ display: 'flex', flexDirection: 'column', gap: 3 }}>{[0, 1, 2].map((k) => <i key={k} style={{ width: 13, height: 2, borderRadius: 2, background: BRASS_LIT }} />)}</span></span></button>}
+    <span style={{ ...eyebrowOf(t, 9), position: 'absolute', right: pad + (live ? 40 : 6), top: st + 8 + TOP_ROW + 9, color: '#FFF1D8', textShadow: '0 1px 3px rgba(0,0,0,.9)', pointerEvents: 'none', whiteSpace: 'nowrap' }}>Standings</span>
     <div style={{ ...chipOf(t), position: 'absolute', left: pad, right: pad, top: st + 8, height: TOP_ROW, padding: '0 8px', gap: 2, justifyContent: 'space-between' }}>
       {rows.map((r) => {
         const p = state.players[r.id]
@@ -132,11 +132,11 @@ export function PacePill({ n, speed }: { n: NonNullable<ReturnType<typeof import
 }
 
 /** The lacquered sheet: a brass grabber, then a column of content. */
-export function SheetShell({ h, dragging, handlers, pad, children, pop }: { h: number; dragging: boolean; handlers: ReturnType<typeof useSheet>['handlers']; pad: number; children: ReactNode; pop?: boolean }) {
+export function SheetShell({ h, dragging, handlers, pad, children, pop, max }: { max?: string; h: number; dragging: boolean; handlers: ReturnType<typeof useSheet>['handlers']; pad: number; children: ReactNode; pop?: boolean }) {
   const t = useT()
   const r = '26px 26px 0 0'
   return (
-    <div className="au-sheet" style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: h, transition: dragging ? 'none' : `height .36s ${EASE}` }}>
+    <div className="au-sheet" style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: h, ...(max ? { maxHeight: max } : {}), transition: dragging ? 'none' : `height .36s ${EASE}` }}>
       <div style={{ ...lacquerOf(t), borderRadius: r, position: 'absolute', inset: 0, overflow: 'hidden', boxShadow: '0 -10px 28px rgba(3,16,30,.55), inset 0 2px 0 rgba(255,255,255,.3), 0 -2px 0 rgba(232,190,100,.75)' }}>
         <Brassline inset={4} radius={22} />
       </div>
@@ -204,9 +204,9 @@ export function Pages({ state, me, first, sb }: { state: HeatState; me: string; 
   const mine = state.players[me]
   return (
     <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', gap: 6, paddingBottom: sb + 6 }}>
-      <div style={{ display: 'flex', gap: 5, flex: 'none' }}>
+      <div style={{ display: 'flex', gap: 0, flex: 'none' }}>
         {(['standings', 'log', 'rules'] as const).map((k) => (
-          <button key={k} onClick={() => setTab(k)} style={{ ...eyebrowOf(t, 10), flex: 1, cursor: 'pointer', border: 0, padding: '6px 0', borderRadius: 99, color: tab === k ? t.lacq : t.eyebrow, background: tab === k ? `linear-gradient(${BRASS_LIT}, #D4A94E)` : 'rgba(255,255,255,.07)', boxShadow: tab === k ? '0 0 10px rgba(255,190,90,.6)' : 'inset 0 0 0 1px rgba(232,190,100,.3)' }}>{k === 'standings' ? 'Standings' : k === 'log' ? 'Log' : 'Rules'}</button>
+          <button key={k} onClick={() => setTab(k)} style={{ flex: 1, height: 44, cursor: 'pointer', border: 0, padding: '8px 0', background: 'transparent', display: 'flex' }}><span style={{ ...eyebrowOf(t, 10), flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', borderRadius: 99, color: tab === k ? t.lacq : t.eyebrow, background: tab === k ? `linear-gradient(${BRASS_LIT}, #D4A94E)` : 'rgba(255,255,255,.07)', boxShadow: tab === k ? '0 0 10px rgba(255,190,90,.6)' : 'inset 0 0 0 1px rgba(232,190,100,.3)' }}>{k === 'standings' ? 'Standings' : k === 'log' ? 'Log' : 'Rules'}</span></button>
         ))}
       </div>
       <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', background: 'rgba(0,0,0,.28)', borderRadius: 14, padding: '6px 9px', boxShadow: 'inset 0 2px 6px rgba(0,0,0,.4)' }}>

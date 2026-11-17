@@ -32,16 +32,17 @@ function Chip({ children }: { children: React.ReactNode }) {
 
 /* ------------------------------------------------------------------ race start lights */
 
-function Gantry({ lit, anim }: { lit: number; anim: boolean }) {
+function Gantry({ lit, anim, small }: { lit: number; anim: boolean; small?: boolean }) {
   const t = useT()
+  const lamp = small ? 34 : 42
   return (
     <div style={{ position: 'relative', display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
-      <div style={{ ...lacquerOf(t), borderRadius: 22, padding: '12px 18px 10px', display: 'flex', gap: 12, boxShadow: `0 6px 0 ${t.lacqDeep}, 0 18px 30px rgba(3,10,30,.6), inset 0 1.5px 0 rgba(255,255,255,.3), inset 0 0 0 2px rgba(232,190,100,.7)` }}>
+      <div style={{ ...lacquerOf(t), borderRadius: 22, padding: small ? '9px 14px 8px' : '12px 18px 10px', display: 'flex', gap: small ? 9 : 12, boxShadow: `0 6px 0 ${t.lacqDeep}, 0 18px 30px rgba(3,10,30,.6), inset 0 1.5px 0 rgba(255,255,255,.3), inset 0 0 0 2px rgba(232,190,100,.7)` }}>
         {[0, 1, 2, 3, 4].map((k) => (
-          <span key={k} className={anim ? 'au-lampseq' : undefined} style={{ ['--k' as string]: k, width: 42, height: 42, borderRadius: '50%', boxShadow: k < lit ? '0 0 14px 4px rgba(255,80,50,.85), inset 0 1px 2px rgba(255,255,255,.6)' : 'inset 0 2px 5px rgba(0,0,0,.7)', background: anim || k < lit ? 'radial-gradient(circle at 35% 30%, #FFB4A0, #F0402A 45%, #A81608 100%)' : 'radial-gradient(circle at 35% 30%, #5A3A3A, #2A1414 70%)', border: '2px solid #1C0709' } as React.CSSProperties} />
+          <span key={k} className={anim ? 'au-lampseq' : undefined} style={{ ['--k' as string]: k, width: lamp, height: lamp, borderRadius: '50%', boxShadow: k < lit ? '0 0 14px 4px rgba(255,80,50,.85), inset 0 1px 2px rgba(255,255,255,.6)' : 'inset 0 2px 5px rgba(0,0,0,.7)', background: anim || k < lit ? 'radial-gradient(circle at 35% 30%, #FFB4A0, #F0402A 45%, #A81608 100%)' : 'radial-gradient(circle at 35% 30%, #5A3A3A, #2A1414 70%)', border: '2px solid #1C0709' } as React.CSSProperties} />
         ))}
       </div>
-      <div style={{ display: 'flex', justifyContent: 'space-between', width: 190 }}>{[0, 1].map((k) => <i key={k} style={{ width: 7, height: 22, background: `linear-gradient(90deg, ${t.lacqDeep}, ${t.lacqLit}, ${t.lacqDeep})` }} />)}</div>
+      <div style={{ display: 'flex', justifyContent: 'space-between', width: 190 }}>{[0, 1].map((k) => <i key={k} style={{ width: 7, height: small ? 14 : 22, background: `linear-gradient(90deg, ${t.lacqDeep}, ${t.lacqLit}, ${t.lacqDeep})` }} />)}</div>
     </div>
   )
 }
@@ -55,6 +56,9 @@ function LightsBody({ state, me, w, h, st, sb, play }: HeatDesignProps & { w: nu
   const sheetH = sb + 150
   const mapTop = st + 8 + TOP_ROW + 6 + (h < 720 ? 12 : 28)
   const slot = Math.max(0, state.seatOrder.indexOf(me)) + 1
+  const small = h < 720
+  const gTop = mapTop + (small ? 28 : 4) // below the chip row, which the lamps used to cover at 375 wide
+  const lampsH = small ? 90 : 122
   const stat = (k: string, v: string) => (
     <div style={{ ...chipOf(t), flex: 1, flexDirection: 'column', gap: 0, padding: '7px 6px', borderRadius: 14 }}>
       <span style={{ ...eyebrowOf(t, 8.5), color: t.eyebrow }}>{k}</span>
@@ -63,11 +67,11 @@ function LightsBody({ state, me, w, h, st, sb, play }: HeatDesignProps & { w: nu
   )
   return (
     <>
-      <MapLayer state={state} me={me} w={w} top={mapTop + 122} h0={Math.max(120, h - sheetH - mapTop - 130)} h={Math.max(120, h - sheetH - mapTop - 130)} dragging={false} nextCorner={0} />
+      <MapLayer state={state} me={me} w={w} top={gTop + lampsH} h0={Math.max(100, h - sheetH - gTop - lampsH - 8)} h={Math.max(100, h - sheetH - gTop - lampsH - 8)} dragging={false} nextCorner={0} />
       <StandingsRow state={state} me={me} pad={pad} st={st} />
-      <Chips st={st} pad={pad}><Chip>Race start</Chip><Chip>{tr.laps} laps</Chip></Chips>
-      <div style={{ position: 'absolute', left: 0, right: 0, top: mapTop + 4, display: 'flex', justifyContent: 'center' }}><Gantry lit={lit} anim={anim} /></div>
-      <div style={{ position: 'absolute', left: 0, right: 0, top: mapTop + 94, textAlign: 'center', pointerEvents: 'none' }}>
+      <Chips st={st} pad={pad}><Chip>Race start</Chip><Chip>{tr.laps} laps</Chip><RaceChip state={state} compact={w < 400} /></Chips>
+      <div style={{ position: 'absolute', left: 0, right: 0, top: gTop, display: 'flex', justifyContent: 'center' }}><Gantry lit={lit} anim={anim} small={small} /></div>
+      <div style={{ position: 'absolute', left: 0, right: 0, top: gTop + (small ? 76 : 90), textAlign: 'center', pointerEvents: 'none' }}>
         {anim ? <div className="au-go" style={{ fontFamily: FD, fontWeight: 800, fontSize: 54, letterSpacing: 4, color: '#FFF1C8', textShadow: '0 4px 0 #8A2A1A, 0 0 24px rgba(255,150,90,.9)' }}>GO!</div>
           : <div style={{ fontFamily: FD, fontWeight: 800, fontSize: 15, letterSpacing: 3, textTransform: 'uppercase', color: '#FFF1C8', textShadow: '0 2px 6px rgba(0,0,0,.8)' }}>{lit >= 5 ? 'Lights out and away we go' : 'Wait for it'}</div>}
       </div>
@@ -91,7 +95,7 @@ function MenuBody({ state, me, w, h, st, sb, ui }: HeatDesignProps & { w: number
   const [open, setOpen] = useState<string>(hashParam('open') ?? '')
   const [copied, setCopied] = useState(false)
   const row = (label: string, sub: string, key: string, danger?: boolean, go?: () => void) => (
-    <button key={key} onClick={() => (go ? go() : setOpen(open === key ? '' : key))} style={{ border: 0, textAlign: 'left', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 10, padding: '9px 12px', borderRadius: 14, background: open === key ? 'rgba(251,230,162,.14)' : 'rgba(255,255,255,.06)', boxShadow: `inset 0 0 0 1px ${open === key ? 'rgba(251,230,162,.6)' : 'rgba(232,190,100,.25)'}`, color: CREAM }}>
+    <button key={key} onClick={() => (go ? go() : setOpen(open === key ? '' : key))} style={{ flex: 'none', minHeight: 56, border: 0, textAlign: 'left', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 10, padding: '9px 12px', borderRadius: 14, background: open === key ? 'rgba(251,230,162,.14)' : 'rgba(255,255,255,.06)', boxShadow: `inset 0 0 0 1px ${open === key ? 'rgba(251,230,162,.6)' : 'rgba(232,190,100,.25)'}`, color: CREAM }}>
       <div style={{ flex: 1, minWidth: 0 }}>
         <div style={{ fontFamily: FD, fontWeight: 800, fontSize: 14, letterSpacing: 1, textTransform: 'uppercase', color: danger ? '#FF9A7A' : CREAM }}>{label}</div>
         <div style={{ fontFamily: FL, fontWeight: 600, fontSize: 13, color: t.soft }}>{sub}</div>
@@ -111,11 +115,11 @@ function MenuBody({ state, me, w, h, st, sb, ui }: HeatDesignProps & { w: number
             <div style={{ ...eyebrowOf(t, 15), color: BRASS_LIT }}>Menu</div>
             <span style={{ ...chipOf(t), padding: '3px 12px', fontFamily: FD, fontWeight: 800, fontSize: 14, letterSpacing: 4, color: BRASS_LIT }}>{state.roomCode}</span>
           </div>
-          <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 7, paddingBottom: 14 }}>
+          <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 7, paddingBottom: 28 }}>
             {row('How to play', 'The rules, in five short cards', 'rules')}
-            {open === 'rules' && <div style={{ background: 'rgba(0,0,0,.28)', borderRadius: 12, padding: '6px 10px', boxShadow: 'inset 0 2px 6px rgba(0,0,0,.4)' }}>{RULES.map(([k, x]) => <div key={k} style={{ fontSize: 12.5, lineHeight: 1.4, fontWeight: 600, padding: '4px 0' }}><b style={{ color: BRASS_LIT }}>{k}.</b> {x}</div>)}</div>}
+            {open === 'rules' && <div style={{ flex: 'none', background: 'rgba(0,0,0,.28)', borderRadius: 12, padding: '6px 10px', boxShadow: 'inset 0 2px 6px rgba(0,0,0,.4)' }}>{RULES.map(([k, x]) => <div key={k} style={{ fontSize: 12.5, lineHeight: 1.4, fontWeight: 600, padding: '4px 0' }}><b style={{ color: BRASS_LIT }}>{k}.</b> {x}</div>)}</div>}
             {modeChips(state.settings.modules).length > 0 && row('Modes in this race', modeChips(state.settings.modules).join(' · '), 'modes')}
-            {open === 'modes' && <div style={{ background: 'rgba(0,0,0,.28)', borderRadius: 12, padding: '6px 10px', boxShadow: 'inset 0 2px 6px rgba(0,0,0,.4)', fontSize: 12.5, lineHeight: 1.4, fontWeight: 600 }}>{modeChips(state.settings.modules).filter((c) => c !== 'Weather' && c !== 'Road').map((c) => <div key={c} style={{ padding: '3px 0' }}><b style={{ color: BRASS_LIT }}>{c}</b></div>)}{raceNotes(state).map((l, i) => <div key={i} style={{ padding: '2px 0', fontWeight: 600 }}>{l}</div>)}{state.race && <div style={{ padding: '3px 0', opacity: 0.7, fontSize: 11.5 }}>The weather and road token tables are provisional.</div>}</div>}
+            {open === 'modes' && <div style={{ flex: 'none', background: 'rgba(0,0,0,.28)', borderRadius: 12, padding: '6px 10px', boxShadow: 'inset 0 2px 6px rgba(0,0,0,.4)', fontSize: 12.5, lineHeight: 1.4, fontWeight: 600 }}>{modeChips(state.settings.modules).filter((c) => c !== 'Weather' && c !== 'Road').map((c) => <div key={c} style={{ padding: '3px 0' }}><b style={{ color: BRASS_LIT }}>{c}</b></div>)}{raceNotes(state).map((l, i) => <div key={i} style={{ padding: '2px 0', fontWeight: 600 }}>{l}</div>)}{state.race && <div style={{ padding: '3px 0', opacity: 0.7, fontSize: 11.5 }}>The weather and road token tables are provisional.</div>}</div>}
             {row('Share the room', copied ? 'Link copied' : 'Send the code to a friend', 'share', false, () => { void shareRoom(state.roomCode).then((c) => { if (c) { setCopied(true); window.setTimeout(() => setCopied(false), 2000) } }) })}
             {row(live?.leaveLabel ?? 'Leave the race', live?.amHost ? 'Closes the room for everyone' : 'Your seat stays; the host can drive your car', 'leave', true, () => live?.onLeave())}
           </div>

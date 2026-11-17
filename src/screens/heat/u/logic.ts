@@ -44,7 +44,11 @@ export function usePlan(state: HeatState, me: string) {
   const chosen = chosenIdx.map((i) => p.hand[i])
   const ok = planAllowed(p, gear, chosen, state.settings.modules.tournament)
   const prev = speedPreview(p, chosen)
-  const shiftHeat = shiftCost(p, gear, state.settings.modules.tournament) ?? 0
+  const tourney = state.settings.modules.tournament
+  // Tournament with an empty engine: the shift is free but costs a card (up) or adds a "+" flip (down)
+  const fallback = tourney && Math.abs(gear - p.gear) === 2 && p.engine < 1
+  const shiftHeat = fallback ? 0 : shiftCost(p, gear, tourney) ?? 0
+  const shiftWarn = fallback ? (gear > p.gear ? 'no Heat: loses a random card' : 'no Heat: adds a + flip') : ''
   const mid = prev.stuck ? 0 : Math.round((prev.min + prev.max) / 2)
   const notes = paceNotes(state, me, mid, shiftHeat)
   const setGear = (g: HeatGear) => { if (locked) return; setGearS(g); setSel(bestSet(p.hand, g)) }
@@ -63,7 +67,7 @@ export function usePlan(state: HeatState, me: string) {
   const lockedCount = others.filter((o) => o.plan).length + (locked ? 1 : 0)
   const heatLeft = Math.max(0, p.engine - shiftHeat)
   const speedTxt = prev.stuck ? '0' : prev.min !== prev.max ? `${prev.min}-${prev.max}` : `${prev.min}`
-  const upNotes = [prev.heat ? `upgrades −${prev.heat} Heat` : '', prev.limitAdj ? `limits ${prev.limitAdj > 0 ? '+' : ''}${prev.limitAdj}` : '', prev.unaffordable ? `${prev.unaffordable} too dear: flips` : ''].filter(Boolean).join(' · ')
+  const upNotes = [shiftWarn, prev.heat ? `upgrades −${prev.heat} Heat` : '', prev.limitAdj ? `limits ${prev.limitAdj > 0 ? '+' : ''}${prev.limitAdj}` : '', prev.unaffordable ? `${prev.unaffordable} too dear: flips` : ''].filter(Boolean).join(' · ')
   const status0 = cluttered ? 'Too few playable cards: you will stall and drop to 1st.' : ok ? `${chosen.length} set` : `Pick ${gear} card${gear === 1 ? '' : 's'} (${chosen.length}/${gear})`
   const status = upNotes && !cluttered ? `${status0} · ${upNotes}` : status0
   return { lastTap, clearTap: () => setLastTap(null), upNotes, p, gear, setGear, sel, locked, setLocked, toggleLock, cluttered, chosenIdx, chosen, ok, prev, shiftHeat, mid, notes, tap, others, lockedCount, heatLeft, speedTxt, status }

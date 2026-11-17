@@ -5,7 +5,7 @@ import type { HeatModules, HeatState } from '../../../types/heat'
 import { readyModules } from '../../../utils/heat/heatRace'
 import { setModules } from '../../../utils/heat/heatLogic'
 import { BRASS_LIT, CREAM, FD, FL, chipOf, eyebrowOf, useT } from './theme'
-import { Btn, safeBottom } from './kit'
+import { Btn, safeBottom, safeTop } from './kit'
 import { SheetShell } from './sheet'
 import { HEAT_ROAD } from '../../../data/heat/road'
 import { HEAT_WEATHER } from '../../../data/heat/weather'
@@ -100,12 +100,15 @@ export function ModesSheet({ st, mv, canEdit, w, h, onClose }: { st: HeatState; 
   const onOff = [{ v: false, label: 'Off' }, { v: true, label: 'On' }]
   const garageOpts = [{ v: 'off' as const, label: 'Off' }, ...(ready.garageQuick ? [{ v: 'quick' as const, label: 'Quick start' }] : []), ...(ready.garageDraft ? [{ v: 'draft' as const, label: 'Draft' }] : [])]
   const pad = w < 400 ? 12 : 16
-  const sheetH = Math.min(h - 40, 560)
+  // sized to its rows (they scroll if the phone is short) and never up over the room code at the top of the lobby
+  const rows = [m.garage !== 'off' || ready.garageQuick || ready.garageDraft, ready.legends, ready.weather, ready.road, ready.tournament, ready.champ].filter(Boolean).length
+  const sheetH = Math.min(h - 40, 560, 150 + rows * 86 + (m.garage !== 'off' ? 44 : 0))
+  const maxH = `calc(100% - ${safeTop} - 112px)`
   return (
     <div style={{ position: 'absolute', inset: 0, zIndex: 40 }}>
       <div className="au-scrim" onClick={onClose} style={{ position: 'absolute', inset: 0, background: 'linear-gradient(180deg, rgba(4,8,24,.55), rgba(4,8,24,.82))' }} />
-      <div className="au-menuup" style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: sheetH }}>
-        <SheetShell h={sheetH} dragging={false} handlers={{} as never} pad={pad}>
+      <div className="au-menuup" style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: sheetH, maxHeight: maxH }}>
+        <SheetShell h={sheetH} max={maxH} dragging={false} handlers={{} as never} pad={pad}>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', paddingBottom: 6 }}>
             <div style={{ ...eyebrowOf(t, 15), color: BRASS_LIT }}>Modes</div>
             <span style={{ ...chipOf(t), padding: '3px 12px', fontFamily: FL, fontWeight: 800, fontSize: 13, letterSpacing: 1.5, color: BRASS_LIT }}>{canEdit ? 'Advanced rules' : 'The host chooses'}</span>

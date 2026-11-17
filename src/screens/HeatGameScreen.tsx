@@ -69,6 +69,13 @@ function Game({ game, st }: { game: GameHook; st: HeatState }) {
     return () => window.clearTimeout(timer)
   }, [lights, lightsKey])
 
+  // after a draft the lights show when the draft ends and the first round opens
+  const phaseSeen = useRef(st.phase)
+  useEffect(() => {
+    if (phaseSeen.current === 'draft' && st.phase === 'plan' && st.round === 1) setLights(true)
+    phaseSeen.current = st.phase
+  }, [st.phase, st.round])
+
   const lap = standings(st).find((r) => r.id === me)?.lap ?? 1
   const lapSeen = useRef(lap)
   const [lapBanner, flashLap] = useFlash<number>(2900)

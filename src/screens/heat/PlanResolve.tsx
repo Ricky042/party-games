@@ -116,7 +116,7 @@ export function ResolveBody({ state, me, w, h, st, sb }: HeatDesignProps & { w: 
   const full = sheet.idx === 1
 
   const mapTop = st + 8 + TOP_ROW + 6 + (h < 720 ? 12 : 28)
-  const reserve = h < 720 ? 46 : 70
+  const reserve = h < 720 ? 66 : 80
   const h0 = Math.max(80, h - lo - mapTop - reserve)
   const hNow = Math.max(60, h - sheet.h - mapTop - (full ? 6 : reserve))
   const crossed = turn ? cornersCrossed(track, turn.from, mover.dist) : []
@@ -167,7 +167,7 @@ export function ResolveBody({ state, me, w, h, st, sb }: HeatDesignProps & { w: 
           )}
           {(!mine || step === 'react') && crossedLine}
         </div>
-        <Pages state={state} me={me} first="log" sb={sb} />
+        {full && <Pages state={state} me={me} first="log" sb={sb} />}
       </SheetShell>
     </>
   )
