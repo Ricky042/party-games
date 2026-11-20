@@ -168,7 +168,7 @@ export function Panel({ title, onClose, children, footer, maxHeight = '86%', cla
           <h2 style={{ ...skin.display, fontSize: 28, lineHeight: '32px', margin: 0, flex: 1, color: skin.plateInk }}>{title}</h2>
           {onClose && <IconButton2 d={ICON.close} label="Close" onClick={onClose} />}
         </div>
-        <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', paddingTop: 8 }}>{children}</div>
+        <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', paddingTop: 8, paddingBottom: 14, WebkitMaskImage: 'linear-gradient(to bottom, #000 calc(100% - 14px), transparent)', maskImage: 'linear-gradient(to bottom, #000 calc(100% - 14px), transparent)' }}>{children}</div>
         {footer && <div style={{ paddingTop: 12 }}>{footer}</div>}
       </div>
     </div>

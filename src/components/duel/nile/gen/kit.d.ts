@@ -14,4 +14,11 @@ export function isvg(n: string, s: number, c?: string, k?: string): string
 export function bgNile(kind: string, w: number, h: number, tab?: string): string
 export function ptr(who: 'me' | 'opp', fit?: string): string
 export const TOK: Record<string, [string, string, unknown[]]>
+export const S: any
+export function nxy(W: number, H: number, t: number): [number, number]
+export function bgSciCalm(W: number, H: number, tab?: string): string
+export function bgWar(W: number, H: number): string
+export function bgAlex(W: number, H: number): string
+export function warT(W: number, H: number, mode?: string): string
+export function setWar(tokens: { at: number }[], hidePawn: boolean): void
 export const CT: { r: number; col: Record<string, string> } & Record<string, unknown>

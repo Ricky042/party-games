@@ -141,12 +141,13 @@ export function DuelGameScreen({ game }: { game: GameHook }) {
     : `${theirName} is choosing…`
 
   // ── the cities the camera moves to ───────────────────────────────────────────────────────────────
-  const cityOf = (pid: string, side: 'you' | 'them') => {
+  // both cities open as a sheet under the header (the Back button on top), so the layout side is always 'you'
+  const cityOf = (pid: string, _side: 'you' | 'them') => {
     const p = gs.players[pid]
     const sum = citySummary(gs, pid, myPlayerId)
     const score = scoreFor(gs, pid)
     return (
-      <CityView city={sum} side={side} cards={cards(p.city)} progress={p.progress.map(id => PROGRESS[id]).filter(Boolean)}
+      <CityView city={sum} side="you" cards={cards(p.city)} progress={p.progress.map(id => PROGRESS[id]).filter(Boolean)}
         wonders={p.wonders.filter(w => WONDERS[w.wonderId]).map(w => {
           const open = !w.builtWith && wonderOpen(gs, pid, w.wonderId)
           return { wonder: WONDERS[w.wonderId], state: w.builtWith ? 'built' : open ? 'open' : 'out',
@@ -201,8 +202,8 @@ export function DuelGameScreen({ game }: { game: GameHook }) {
         onBuild={() => chosenWonder && save(buildWonder(gs, myPlayerId, lifted, chosenWonder, Math.random))} />
     )
     else full = (
-      <Lifted render={(P, top, bottom, cardWidth) => <LiftView
-        top={top} bottom={bottom} cardWidth={cardWidth}
+      <Lifted render={(P, top, bottom, cardWidth, compact) => <LiftView
+        top={top} bottom={bottom} cardWidth={cardWidth} compact={compact}
         cardClass={closing ? 'pg-7w-putback' : 'pg-7w-lift'}
         cardStyle={liftFrom(P, slots.filter(x => x.accessible && !x.taken).map(x => x.index), lifted, top, cardWidth)}
         rowClass={() => 'pg-7w-row'} buttonsClass="pg-7w-buttons" closing={closing}
@@ -280,12 +281,7 @@ export function DuelGameScreen({ game }: { game: GameHook }) {
         {readToken && tokens.length > 0 && <TokensPanel tokens={tokens} tapped={readToken} onClose={() => setReadToken(null)} />}
         {reading}
         {seq && seq.actor !== myPlayerId && (
-          <div key={'b' + seq.n} className="pg-7w-banner" role="status"
-            style={{ position: 'absolute', left: 16, right: 16, top: 56, zIndex: 25, display: 'flex', justifyContent: 'center', pointerEvents: 'none' }}>
-            <span style={{ padding: '6px 14px', borderRadius: 999, background: 'rgba(33,26,25,.92)', color: '#F6EEDD', fontWeight: 700, fontSize: 16 }}>
-              {theirName} {seq.what === 'construct' ? 'builds' : seq.what === 'discard' ? 'discards' : 'builds a Wonder with'} {CARDS[seq.cardId]?.name ?? 'a card'}
-            </span>
-          </div>
+          <Banner key={'b' + seq.n}>{theirName} {seq.what === 'construct' ? 'builds' : seq.what === 'discard' ? 'discards' : 'builds a Wonder with'} {CARDS[seq.cardId]?.name ?? 'a card'}</Banner>
         )}
         {/* the skip layers are the table's: over a city they'd swallow its scroll */}
         {seq && camera === 'table' && <button type="button" aria-label="Skip" onClick={() => setSkipping(true)}
@@ -307,15 +303,29 @@ export function DuelGameScreen({ game }: { game: GameHook }) {
   )
 }
 
-/**
- * The lifted card over the whole table: its content clear of the notch and the home indicator, and the card as large
- * as the phone's height allows (128 to 236 px wide), leaving room for the price and the buttons.
- */
-function Lifted({ render }: { render: (P: ReturnType<typeof useTableGeo>, top: number, bottom: number, cardWidth: number) => ReactNode }) {
+/** "Priya builds …": under their plate, over the top of the tree, so it never covers a plate's name or coins. */
+function Banner({ children }: { children: ReactNode }) {
   const P = useTableGeo()
-  const top = P.inset.top + 56, bottom = P.inset.bottom + 12
+  return (
+    <div className="pg-7w-banner" role="status"
+      style={{ position: 'absolute', left: 16, right: 16, top: P.theirStatus.y + P.theirStatus.h + 6 - P.inset.top, zIndex: 25, display: 'flex', justifyContent: 'center', pointerEvents: 'none' }}>
+      <span style={{ padding: '6px 14px', borderRadius: 999, background: 'rgba(33,26,25,.92)', color: '#F6EEDD', fontWeight: 700, fontSize: 16, textAlign: 'center' }}>{children}</span>
+    </div>
+  )
+}
+
+/**
+ * The lifted card over the whole table: its content starts under their plate (never over her name and coins), clear of
+ * the home indicator, and the card as large as the room allows (96 to 236 px wide), leaving space for the price and
+ * the buttons. A short phone gets tighter price lines and buttons (`compact`).
+ */
+function Lifted({ render }: { render: (P: ReturnType<typeof useTableGeo>, top: number, bottom: number, cardWidth: number, compact: boolean) => ReactNode }) {
+  const P = useTableGeo()
+  const top = P.theirStatus.y + P.theirStatus.h + 6, bottom = P.inset.bottom + 12
+  const compact = P.H - top - bottom < 560
   // under the card: the price (about 4 lines) and the buttons (Build, Discard and a Wonder, Put it back), with gaps
-  const room = P.H - top - bottom - 170 - 172 - 24
-  const cardWidth = Math.max(128, Math.min(236, Math.floor((room - LIFT_CAPTION) / NILE_RATIO), P.W - 64))
-  return <div style={{ position: 'absolute', inset: 0, zIndex: 35 }}>{render(P, top, bottom, cardWidth)}</div>
+  const under = compact ? 128 + 152 + 16 : 170 + 172 + 24
+  const room = P.H - top - bottom - under
+  const cardWidth = Math.max(compact ? 96 : 128, Math.min(236, Math.floor((room - LIFT_CAPTION) / NILE_RATIO), P.W - 64))
+  return <div style={{ position: 'absolute', inset: 0, zIndex: 35 }}>{render(P, top, bottom, cardWidth, compact)}</div>
 }

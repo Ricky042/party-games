@@ -6,7 +6,7 @@ import '../../../design/duel-nile.css'
 import type { Age, Resource } from '../../../types/duel'
 import type { CitySummary } from '../view'
 import { useBox } from '../Scene'
-import { bgNile, isvg, seed } from './gen/kit.js'
+import { bgAlex, bgNile, bgSciCalm, bgWar, isvg, seed } from './gen/kit.js'
 
 const RES: Resource[] = ['wood', 'clay', 'stone', 'glass', 'papyrus']
 const RCOL: Record<Resource, string> = { wood: '#e0a867', clay: '#ee8a68', stone: '#d8d2c8', glass: '#8fe6e6', papyrus: '#cfe08e' }
@@ -25,6 +25,19 @@ export function NileBackdrop({ age, className }: { age: Age; className?: string 
   return <div ref={ref} className={`w7n ${className ?? ''}`} style={{ pointerEvents: 'none' }}><div style={{ position: 'absolute', inset: 0 }} dangerouslySetInnerHTML={{ __html: svg }} /></div>
 }
 
+/** A tab's own backdrop, as the mockup paints it: the war page's flat navy dusk, the science hillside, the night city. */
+export function TabBackdrop({ tab, className }: { tab: 'war' | 'science' | 'cities'; className?: string }) {
+  const [ref, { w, h }] = useBox<HTMLDivElement>()
+  const id = 't' + useId().replace(/[^A-Za-z0-9]/g, '')
+  const svg = useMemo(() => {
+    if (!w || !h) return ''
+    seed(id)
+    const inner = tab === 'war' ? bgWar(w, h) : tab === 'science' ? bgSciCalm(w, h, 'science') : bgAlex(w, h)
+    return `<svg viewBox="0 0 ${w} ${h}" width="${w}" height="${h}" preserveAspectRatio="xMidYMid slice">${inner}</svg>`
+  }, [tab, w, h, id])
+  return <div ref={ref} className={`w7n pg-7w-bgin ${className ?? ''}`} style={{ pointerEvents: 'none' }}><div style={{ position: 'absolute', inset: 0 }} dangerouslySetInnerHTML={{ __html: svg }} /></div>
+}
+
 const AGE_NAME = ['', 'Age I', 'Age II', 'Age III']
 /** The header: the Age as a pill on the left, the room code and Menu on the right (or a city's title). */
 export function NileBar({ age, title, code, onMenu, right, label, height = 44 }: { age: Age; title?: string; code: string; onMenu?: () => void; right?: ReactNode; label?: string; height?: number }) {
@@ -32,8 +45,8 @@ export function NileBar({ age, title, code, onMenu, right, label, height = 44 }:
     <div className="w7n" style={THEME}>
       <div style={{ height, display: 'flex', alignItems: 'center', gap: 8, padding: '0 6px 0 14px', position: 'relative', zIndex: 5 }}>
         <span className="agebar" style={{ position: 'static', display: 'block', left: 'auto', right: 'auto', top: 'auto' }}><b>{title ?? `${AGE_NAME[age]} ▸`}</b></span>
-        {label && !title && <span role="status" style={{ font: '600 11px var(--fb)', letterSpacing: '.14em', textTransform: 'uppercase', color: 'var(--ink2)', whiteSpace: 'nowrap' }}>{label}</span>}
         <span style={{ flex: 1 }} />
+        {label && !title && <span role="status" style={{ font: '600 11px var(--fb)', letterSpacing: '.14em', textTransform: 'uppercase', color: 'var(--ink2)', whiteSpace: 'nowrap' }}>{label}</span>}
         {right}
         <span aria-label={'Room code ' + code.split('').join(' ')} style={{ font: '700 11px var(--fb)', letterSpacing: '.12em', color: 'var(--ink2)', padding: '3px 8px', borderRadius: 8, border: '1px solid var(--line)' }}>{code}</span>
         <button type="button" aria-label="Menu: rules, leave the room" onClick={onMenu} className="pg-focus" style={{ width: 44, height: Math.max(44, height), display: 'grid', placeItems: 'center', background: 'none', border: 0, color: 'var(--ink)', cursor: 'pointer' }}>

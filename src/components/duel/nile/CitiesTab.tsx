@@ -1,34 +1,58 @@
-// The Cities tab: both cities in the Nile style. Their city above, yours below, each a row of towers by card colour
-// (taller with more cards, the count on its foot), four Wonders (built glows, open shows what it needs, out is dimmed)
-// and the progress tokens it owns. Tapping a city opens it (`onCity`: the city view); tapping a Wonder reads it.
+// The Cities tab in the mockup's look (`DIR_A.cities` over the night skyline `bgAlex`, the tab's own backdrop): their
+// city above, yours below, the lit skyline between. Each city is a row of towers by card colour (one height unit for
+// both, so they compare; windows lit by card, the count in a badge on the foot), four Wonders each with its own icon,
+// short name and what it still costs (built ones glow gold), and the progress tokens it holds beside its name.
+// Tapping a city opens it (`onCity`: the city view); tapping a Wonder reads it (`onWonder`).
 import type { CSSProperties } from 'react'
-import type { CardColour } from '../../../types/duel'
+import type { CardColour, Resource } from '../../../types/duel'
 import type { CitySummary } from '../view'
 import { PROGRESS, WONDERS } from '../../../data/duelCards'
+import { WONDER_ART, WONDER_FALLBACK } from '../art'
 import { isvg, CT } from './gen/kit.js'
 
 const ORDER: CardColour[] = ['brown', 'grey', 'yellow', 'blue', 'green', 'red', 'purple']
-const WIC = ['pyramid', 'temple', 'tower', 'obelisk']
-const svg = (html: string) => ({ dangerouslySetInnerHTML: { __html: html } })
+const ME = '#ffd58a', OPP = '#d9b6f0'
+const RCOL: Record<Resource, string> = { wood: '#e0a867', clay: '#ee8a68', stone: '#d8d2c8', glass: '#8fe6e6', papyrus: '#cfe08e' }
 const colour = (c: CardColour): string => (CT.col as Record<string, string>)[c] ?? '#777'
+const html = (s: string) => ({ dangerouslySetInnerHTML: { __html: s } })
 
-function Wonders({ city, side, onWonder }: { city: CitySummary; side: 'you' | 'them'; onWonder?: (id: string) => void }) {
-  const accent = side === 'you' ? '#ffb74d' : '#8fc4ff'
+/** What a Wonder still needs, as small icons with a count where it is more than one. */
+function CostRow({ cost }: { cost: Resource[] }) {
+  const n: Partial<Record<Resource, number>> = {}
+  cost.forEach(r => { n[r] = (n[r] ?? 0) + 1 })
   return (
-    <div style={{ display: 'flex', justifyContent: 'space-around', alignItems: 'flex-start', gap: 4 }}>
-      {city.wonders.map((w, i) => {
+    <span style={{ display: 'flex', gap: 4, alignItems: 'center', justifyContent: 'center', height: 14 }}>
+      {(Object.keys(n) as Resource[]).map(r => (
+        <span key={r} style={{ display: 'inline-flex', alignItems: 'center', gap: 1, font: '800 10px system-ui', color: '#ffe8b8' }}>
+          <span style={{ display: 'contents' }} {...html(isvg(r, 12, RCOL[r], '#0007'))} />{(n[r] ?? 0) > 1 ? n[r] : ''}
+        </span>
+      ))}
+    </span>
+  )
+}
+
+function Wonders({ city, onWonder }: { city: CitySummary; onWonder?: (id: string) => void }) {
+  return (
+    <div style={{ display: 'flex', alignItems: 'flex-start', height: 78, flex: 'none' }}>
+      {city.wonders.map(w => {
         const wonder = WONDERS[w.id]
         const state = w.built ? 'built' : w.out ? 'out' : 'open'
+        const d = WONDER_ART[w.id] ?? WONDER_FALLBACK
         return (
-          <button key={w.id} type="button" className="pg-focus" onClick={e => { e.stopPropagation(); onWonder?.(w.id) }} aria-label={`${wonder?.name ?? w.id}: ${state === 'built' ? 'built' : state === 'out' ? 'will not be built' : 'not yet built'}. Read it`}
-            style={{ flex: 1, minWidth: 44, minHeight: 44, padding: 0, border: 0, background: 'none', color: 'var(--ink)', cursor: 'pointer', touchAction: 'manipulation', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 2, opacity: state === 'out' ? 0.45 : 1 }}>
-            <span style={{ width: 38, height: 38, borderRadius: '50%', display: 'grid', placeItems: 'center', background: state === 'built' ? `${accent}dd` : 'rgba(20,10,30,.45)',
-              boxShadow: state === 'built' ? `0 0 14px ${accent}99, inset 0 0 0 1.5px ${accent}` : `inset 0 0 0 1.5px ${accent}88`, border: state === 'open' ? `1px dashed ${accent}` : undefined }}>
-              <span style={{ display: 'contents' }} {...svg(isvg(WIC[i % 4], 24, state === 'built' ? '#2b1230' : '#e8dcc8'))} />
+          <button key={w.id} type="button" className="pg-focus" onClick={e => { e.stopPropagation(); onWonder?.(w.id) }}
+            aria-label={`${wonder?.name ?? w.id}: ${state === 'built' ? 'built' : state === 'out' ? 'will not be built' : 'not yet built'}. Read it`}
+            style={{ flex: 1, minWidth: 0, minHeight: 44, padding: 0, border: 0, background: 'none', color: '#fbeed8', cursor: 'pointer', touchAction: 'manipulation', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 2, opacity: state === 'out' ? 0.45 : 1 }}>
+            <span style={{ width: 40, height: 40, borderRadius: '50%', display: 'grid', placeItems: 'center', flex: 'none',
+              background: state === 'built' ? '#ffcf70' : '#1d1236', border: state === 'built' ? '2px solid #fff0c0' : '1.5px dashed #ffbe5c80',
+              boxShadow: state === 'built' ? '0 0 16px 4px #ffbe5ca0' : undefined }}>
+              <svg width={26} height={26} viewBox="0 0 24 24" fill="none" stroke={state === 'built' ? '#4a2358' : '#a898c8'} strokeWidth={1.7} strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d={d} /></svg>
             </span>
-            <span style={{ font: '700 8.5px var(--fb)', letterSpacing: '.06em', textTransform: 'uppercase', color: state === 'built' ? accent : 'var(--ink2)', maxWidth: 70, textAlign: 'center', lineHeight: 1.15, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-              {state === 'built' ? 'Built' : wonder?.name.replace(/^The /, '') ?? ''}
+            <span style={{ font: '700 9px/1.1 system-ui', letterSpacing: '.02em', color: state === 'built' ? '#ffe3ae' : '#d6c8ea', textAlign: 'center', maxWidth: '92%', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden', textShadow: '0 1px 3px #000c' }}>
+              {wonder?.name.replace(/^The /, '') ?? ''}
             </span>
+            {state === 'built' ? <span style={{ font: '700 8.5px system-ui', letterSpacing: '.12em', color: '#ffe3ae', height: 14 }}>BUILT</span>
+              : state === 'out' ? <span style={{ font: '700 8.5px system-ui', letterSpacing: '.1em', color: '#d6c8ea', height: 14 }}>OUT</span>
+              : <CostRow cost={wonder?.cost ?? []} />}
           </button>
         )
       })}
@@ -36,66 +60,54 @@ function Wonders({ city, side, onWonder }: { city: CitySummary; side: 'you' | 't
   )
 }
 
-function Towers({ city, side, h }: { city: CitySummary; side: 'you' | 'them'; h: number }) {
-  const present = ORDER.filter(c => (city.colours[c] ?? 0) > 0)
-  const most = Math.max(4, ...present.map(c => city.colours[c] ?? 0))
-  const unit = (h - 34) / most
-  return (
-    <div style={{ height: h, marginBottom: 12, display: 'flex', alignItems: 'flex-end', justifyContent: 'center', gap: 5, borderBottom: '2px solid #ffffff30' }}>
-      {present.map(c => {
-        const n = city.colours[c] ?? 0
-        const col = colour(c)
-        return (
-          <div key={c} aria-label={`${n} ${c}`} style={{ position: 'relative', width: 'min(46px, 12.5%)', height: 22 + n * unit, background: `linear-gradient(90deg, ${col}, ${col}cc)`, borderRadius: '3px 3px 0 0', boxShadow: 'inset 0 0 0 1px #0006, 0 -2px 8px #0005', flex: 'none' }}>
-            <span style={{ position: 'absolute', left: 0, right: 0, top: 6, display: 'flex', flexDirection: 'column', gap: 5, alignItems: 'center' }}>
-              {Array.from({ length: Math.min(3, Math.floor(n / 2) + 1) }, (_, i) => <i key={i} style={{ width: 6, height: 8, background: '#ffe9b0', opacity: 0.8, borderRadius: 1 }} />)}
-            </span>
-            <span style={{ position: 'absolute', left: '50%', bottom: -11, transform: 'translateX(-50%)', width: 22, height: 22, borderRadius: '50%', display: 'grid', placeItems: 'center', background: '#1a1228', color: '#fff', boxShadow: `0 0 0 1.5px ${col}`, font: '800 12px var(--fd)' }}>{n}</span>
-          </div>
-        )
-      })}
-      {!present.length && <span style={{ alignSelf: 'center', font: '500 12px var(--fb)', color: 'var(--ink2)' }}>{side === 'you' ? 'Nothing built yet.' : 'Nothing built yet.'}</span>}
-    </div>
-  )
+function Towers({ city, W, h, most }: { city: CitySummary; W: number; h: number; most: number }) {
+  const tw = (W - 28) / ORDER.length - 6
+  const base = h - 14, u = Math.max(6, Math.min(34, (base - 20) / most))
+  let s = `<rect x="8" y="${base}" width="${W - 16}" height="9" rx="3" fill="#150a1e"/><rect x="8" y="${base}" width="${W - 16}" height="2" fill="#ffcf8a" opacity=".6"/>`
+  ORDER.forEach((c, i) => {
+    const n = city.colours[c] ?? 0, x = 14 + i * (tw + 6), th = Math.max(8, n * u + 8), col = colour(c)
+    s += `<g><rect x="${x}" y="${base - th}" width="${tw}" height="${th}" fill="${col}"/><rect x="${x + tw * 0.62}" y="${base - th}" width="${tw * 0.38}" height="${th}" fill="#12061c" opacity=".3"/>`
+    for (let k = 0; k < 3; k++) s += `<rect x="${x + k * (tw - 6) / 2}" y="${base - th - 5}" width="6" height="6" fill="${col}"/>`
+    for (let r = 0; r < n; r++) s += `<rect x="${x + tw * 0.3}" y="${base - th + 8 + r * u}" width="${tw * 0.2}" height="${Math.min(10, u * 0.5)}" rx="2" fill="#fff2b8" opacity=".85"/>`
+    s += `<circle cx="${x + tw / 2}" cy="${base - 4}" r="11" fill="#12061c" stroke="${col}" stroke-width="2"/><text x="${x + tw / 2}" y="${base}" text-anchor="middle" font-size="12.5" font-weight="800" fill="${n ? '#fff0d0' : '#8c7590'}">${n}</text></g>`
+  })
+  return <svg width={W} height={h} viewBox={`0 0 ${W} ${h}`} style={{ display: 'block', flex: 'none' }} aria-hidden dangerouslySetInnerHTML={{ __html: s }} />
 }
 
-function Half({ city, side, h, onCity, onWonder }: { city: CitySummary; side: 'you' | 'them'; h: number; onCity?: () => void; onWonder?: (id: string) => void }) {
-  const accent = side === 'you' ? '#ffb74d' : '#8fc4ff'
-  const tokens = city.progress.map(id => PROGRESS[id]).filter(Boolean)
-  const wondersH = 58
-  const tokH = tokens.length ? 30 : 0
-  const towersH = Math.max(70, h - wondersH - tokH - 38)
+function Half({ city, side, W, h, most, onCity, onWonder }: { city: CitySummary; side: 'you' | 'them'; W: number; h: number; most: number; onCity?: () => void; onWonder?: (id: string) => void }) {
+  const accent = side === 'you' ? ME : OPP
   const name = side === 'you' ? 'You' : city.name
+  const tokens = city.progress.map(id => PROGRESS[id]).filter(Boolean)
+  const labelH = 22
+  const towersH = h - 78 - labelH - 2
   const label = (
-    <div style={{ display: 'flex', alignItems: 'center', justifyContent: side === 'you' ? 'flex-start' : 'flex-end', gap: 6, font: '700 11px var(--fb)', letterSpacing: '.14em', textTransform: 'uppercase', color: accent, height: 22 }}>
-      {name} <span style={{ color: 'var(--ink2)', fontWeight: 500 }}>· open city ›</span>
-    </div>
-  )
-  const toks = tokens.length > 0 && (
-    <div style={{ display: 'flex', gap: 8, justifyContent: 'center', alignItems: 'center', height: tokH }}>
+    <div style={{ height: labelH, flex: 'none', display: 'flex', alignItems: 'center', justifyContent: side === 'you' ? 'flex-start' : 'flex-end', gap: 6, padding: '0 8px', font: '700 11px system-ui', letterSpacing: '.16em', textTransform: 'uppercase', color: accent, textShadow: '0 1px 4px #000c' }}>
+      {name}
+      <span style={{ fontWeight: 500, letterSpacing: '.08em', opacity: 0.8 }}>open city ›</span>
       {tokens.map(t => (
-        <span key={t.id} title={t.name} style={{ width: 26, height: 26, borderRadius: '50%', boxShadow: `inset 0 0 0 1.5px ${accent}`, background: '#1a122855', display: 'grid', placeItems: 'center' }}>
-          <span style={{ display: 'contents' }} {...svg(isvg(t.id, 16, '#ffe3ae', '#1a1040'))} />
+        <span key={t.id} title={`${t.name} (progress token)`} role="img" aria-label={`Progress token: ${t.name}`} style={{ width: 20, height: 20, borderRadius: '50%', boxShadow: `inset 0 0 0 1.5px ${accent}`, background: '#1a1228cc', display: 'grid', placeItems: 'center' }}>
+          <span style={{ display: 'contents' }} {...html(isvg(t.id, 12, '#ffe3ae', '#1a1040'))} />
         </span>
       ))}
     </div>
   )
-  const panel: CSSProperties = { height: h, padding: '2px 10px 4px', borderRadius: 18, background: 'rgba(14,8,26,.42)', border: '1px solid var(--line)', backdropFilter: 'blur(4px)', cursor: onCity ? 'pointer' : undefined, display: 'flex', flexDirection: 'column', touchAction: 'manipulation' }
+  const panel: CSSProperties = { height: h, display: 'flex', flexDirection: 'column', cursor: onCity ? 'pointer' : undefined, touchAction: 'manipulation', borderRadius: 14 }
+  const wonders = <Wonders city={city} onWonder={onWonder} />
+  const towers = <Towers city={city} W={W} h={towersH} most={most} />
   return (
     <div role={onCity ? 'button' : undefined} tabIndex={onCity ? 0 : undefined} aria-label={`${name}: open the city`} onClick={onCity} onKeyDown={e => { if (onCity && (e.key === 'Enter' || e.key === ' ')) onCity() }} className="pg-focus" style={panel}>
-      {side === 'them' ? <>{label}<Wonders city={city} side={side} onWonder={onWonder} />{toks}<div style={{ flex: 1 }} /><Towers city={city} side={side} h={towersH} /></>
-        : <>{label}<Towers city={city} side={side} h={towersH} /><div style={{ flex: 1 }} />{toks}<Wonders city={city} side={side} onWonder={onWonder} /></>}
+      {side === 'them' ? <>{wonders}{towers}{label}</> : <>{label}{towers}{wonders}</>}
     </div>
   )
 }
 
 export function CitiesTab({ W, H, you, them, onCity, onWonder }: { W: number; H: number; you: CitySummary; them: CitySummary; onCity?: (who: 'you' | 'them') => void; onWonder?: (id: string) => void }) {
-  const h = Math.floor((H - 6 - 6) / 2)
-  void W
+  const gap = 4, h = Math.floor((H - gap) / 2)
+  const most = Math.max(4, ...ORDER.map(c => Math.max(you.colours[c] ?? 0, them.colours[c] ?? 0)))
   return (
-    <div style={{ position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column', gap: 6, padding: '2px 8px 0' }}>
-      <Half city={them} side="them" h={h} onCity={onCity ? () => onCity('them') : undefined} onWonder={onWonder} />
-      <Half city={you} side="you" h={h} onCity={onCity ? () => onCity('you') : undefined} onWonder={onWonder} />
+    <div style={{ position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column', gap, padding: 0 }}>
+      <Half city={them} side="them" W={W} h={h} most={most} onCity={onCity ? () => onCity('them') : undefined} onWonder={onWonder} />
+      <Half city={you} side="you" W={W} h={h} most={most} onCity={onCity ? () => onCity('you') : undefined} onWonder={onWonder} />
     </div>
   )
 }

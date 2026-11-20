@@ -38,13 +38,13 @@ export function planNileTable(W: number, H: number, inset: Inset = NO_INSET, age
   const tabs = { x: 0, y: H - inset.bottom - tabsH, w: W, h: tabsH }
   const yourStatus = { x: pg, y: tabs.y - 4 - ph, w: W - 2 * pg, h: ph }
   const horizon = theirStatus.y + theirStatus.h + 4
-  const content = { x: g, y: horizon, w: iw, h: yourStatus.y - 4 - horizon }
+  const content = { x: g, y: horizon, w: iw, h: yourStatus.y - (short ? 8 : 10) - horizon }
   const promptH = short ? 22 : 26
   const sixCards = 2 * Math.ceil((short ? 82 : 90) * FRONT_RATIO) + 18
-  const mapH = Math.max(short ? 78 : 84, Math.min(short ? 100 : Math.round(H * 0.2), content.h - promptH - 6 - sixCards))
+  const mapH = Math.max(short ? 78 : 84, Math.min(short ? 100 : Math.round(H * 0.2), content.h - promptH - 12 - sixCards - 6))
   const map = { x: g, y: content.y, w: iw, h: mapH }
   const prompt = { x: g, y: map.y + mapH + 2, w: iw, h: promptH }
-  const rowY = prompt.y + prompt.h + 4
+  const rowY = prompt.y + prompt.h + (short ? 8 : 10)
   const row = { x: g, y: rowY, w: iw, h: content.y + content.h - rowY }
   const front = { x: g, y: content.y, w: iw, h: 0 }
   return { W, H, short, inset, bar, theirStatus, theirSkyline: { ...theirStatus }, horizon, front, map, prompt, row, yourSkyline: { ...yourStatus }, yourStatus, tabs, content, mini: miniDims(age, map.w, map.h) }

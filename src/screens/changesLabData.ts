@@ -37,7 +37,31 @@ export interface CommitChanges {
 
 export const COMMIT_CHANGES: CommitChanges[] = [
   {
-    decision: 403, date: '2026-11-21',
+    decision: 404, date: '2026-11-21',
+    subject: '7 Wonders Duel: the Nile table fixes, and War, Science and Cities closer to the mockup',
+    changes: [
+      {
+        title: 'A lifted card clears the plates',
+        was: 'The card covered her name and coins, the title wrapped on a small phone, and Put it back sat on the tab icons.',
+        what: 'The card starts under their plate, the caption is one line, the tab bar hides while a card is lifted, and a short phone gets tighter price lines and buttons.',
+        tries: [{ label: 'Age II, mid-Age', lab: 'duel', entry: 'ageII', look: 'Tap a card in the front row: read the name and price, find Put it back. Try 375 wide.' }],
+      },
+      {
+        title: 'Their city opens like yours',
+        was: 'Theirs slid down with the stats at the top, Back at the bottom and her plate at the foot.',
+        what: 'A header says "Priya’s city", her plate sits under it and the sheet has Back on top.',
+        tries: [{ label: 'Age II, mid-Age', lab: 'duel', entry: 'ageII', look: 'Open Cities and tap her city.' }],
+      },
+      {
+        title: 'War, Science and Cities in the mockup’s look',
+        was: 'Three tabs over the Age sunset with generic shapes.',
+        what: 'War: the dark lit road, camps, castles, taken tokens and the conquest pill. Science: a temple pediment over seven pillars with lettered discs and tokens with owners. Cities: the night skyline, tall towers with counts, and four Wonders each with its own icon, name and cost.',
+        tries: [{ label: 'Age III, late', lab: 'duel', entry: 'ageIII', look: 'Open War, Science and Cities. Then the pawn run: the War peek ends before the cards turn.' }, { label: 'The pawn steps', lab: 'duel', entry: 'mPawn', look: 'Press Run.' }],
+      },
+    ],
+  },
+  {
+    decision: 403, hash: '7834f38', date: '2026-11-21',
     subject: '7 Wonders Duel: the main table is the Nile mockup, with TABLE, WAR, SCIENCE and CITIES tabs',
     changes: [
       {

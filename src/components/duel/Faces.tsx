@@ -95,7 +95,7 @@ export function MapCard({ card, age, guild, width, height, band, state, mark, cl
 }
 
 /** Under a lifted card: its name and what it does in words. */
-export const LIFT_CAPTION = 50
+export const LIFT_CAPTION = 46
 /** A lifted card's height: the Nile face, then the caption. */
 export const liftedHeight = (width: number) => Math.round(width * NILE_RATIO) + LIFT_CAPTION
 
@@ -109,9 +109,13 @@ export function LiftedCard({ card, width = 196, className, style }: { card: Card
       <div style={{ filter: 'drop-shadow(0 18px 26px rgba(0,0,0,.55))' }}>
         <CardFace card={card} width={width} logical={180} />
       </div>
-      <div style={{ position: 'absolute', left: 0, right: 0, top: Math.round(width * NILE_RATIO) + 8, textAlign: 'center' }}>
-        <div style={{ ...skin.display, fontSize: 20, lineHeight: 1.1, color: skin.ink }}>{card.name}<span style={{ ...LABEL_FONT, fontSize: TYPE.small, color: skin.inkSoft, marginLeft: 8 }}>{a.short} · Age {AGE_NUMERAL[card.age]}</span></div>
-        <div style={{ ...LABEL_FONT, fontSize: TYPE.small, lineHeight: '15px', color: skin.inkSoft, marginTop: 2, overflow: 'hidden', maxHeight: 30 }}>{card.effects.map(effectWords).join('. ')}.</div>
+      {/* wider than the card (a small card still has room for its name), one line each: nothing wraps into the price below */}
+      <div style={{ position: 'absolute', left: '50%', width: Math.max(width, 280), transform: 'translateX(-50%)', top: Math.round(width * NILE_RATIO) + 6, textAlign: 'center' }}>
+        <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'center', gap: 8, whiteSpace: 'nowrap', color: skin.ink }}>
+          <span style={{ ...skin.display, fontSize: 20, lineHeight: '24px', overflow: 'hidden', textOverflow: 'ellipsis', minWidth: 0 }}>{card.name}</span>
+          <span style={{ ...LABEL_FONT, fontSize: TYPE.small, color: skin.inkSoft, flex: 'none' }}>{a.short} · Age {AGE_NUMERAL[card.age]}</span>
+        </div>
+        <div style={{ ...LABEL_FONT, fontSize: TYPE.small, lineHeight: '16px', color: skin.inkSoft, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{card.effects.map(effectWords).join('. ')}.</div>
       </div>
     </div>
   )

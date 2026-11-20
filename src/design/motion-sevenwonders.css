@@ -122,6 +122,8 @@
 .pg-7w-deal { animation: pg-7w-deal 300ms var(--pg-7w-ease-out) both; animation-delay: calc(var(--pg-7w-age) + var(--7w-delay, 0ms)) }
 
 /* the camera: the world glides between the table and either city (a transition on the world's outer element) */
+@keyframes pg-7w-bgin { 0% { opacity: 0 } 100% { opacity: 1 } }
+.pg-7w-bgin { animation: pg-7w-bgin 260ms linear both }
 .pg-7w-camera { transition: transform var(--pg-7w-camera) var(--pg-7w-ease-move) }
 
 /* panels rise */
@@ -152,6 +154,7 @@
   .pg-7w-age-in, .pg-7w-scrim { animation: pg-fade-in 120ms linear both !important }
   /* the camera cuts instead of gliding */
   .pg-7w-camera { transition: none }
+  .pg-7w-bgin { animation: none }
 }
 
 /* the price lines arrive one after another, 90 ms apart (PriceList has no per-row style, so the stagger is here) */
