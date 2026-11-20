@@ -11,6 +11,7 @@ import { Btn, useSkin } from './Scene'
 import { TYPE } from './skin'
 import { LABEL_FONT } from './glyphs'
 import { useTableGeo } from './Play'
+import { MiniTile } from './nile/TableTab'
 import { miniPlan, treeWidth } from './Pieces'
 import { EASE, an, boxIn, ringOf, tuckPath } from '../lotr/motion'
 import type { Box, Cover } from '../lotr/motion'
@@ -89,7 +90,7 @@ export function TreeRead({ age, slots, i, card, line, onClosed }: { age: Age; sl
   }, [closing]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const close = () => { if (from) setClosing(true); else onClosed() }
-  const plan = miniPlan(age, treeWidth(P.map.w), P.map.h)
+  const plan = P.mini ?? miniPlan(age, treeWidth(P.map.w), P.map.h)
   return (
     <div ref={root} style={{ position: 'absolute', inset: 0, zIndex: 35, visibility: from ? undefined : 'hidden' }}>
       <div onClick={closing ? undefined : close} className={closing ? 'pg-7w-fade-away' : 'pg-7w-scrim'} style={{ position: 'absolute', inset: 0, background: 'linear-gradient(180deg, rgba(10,6,8,.72) 55%, rgba(10,6,8,.94) 80%)' }} />
@@ -105,6 +106,7 @@ export function TreeRead({ age, slots, i, card, line, onClosed }: { age: Age; sl
           <div ref={smallEl} style={{ position: 'absolute', left: 0, top: 0, width: from.w, height: from.h, opacity: 0 }}>
             {slots[i].accessible
               ? <FrontCard card={card} cost={slots[i].cost} width={from.w} dim cover={slots[i].cover} />
+              : P.mini ? <MiniTile card={card} state="up" w={plan.w} h={plan.h} band={plan.band} />
               : <MapCard card={card} age={age} width={plan.w} height={plan.h} band={plan.band} state="up" style={{ left: 0, top: 0 }} />}
           </div>
         </div>

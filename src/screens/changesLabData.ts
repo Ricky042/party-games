@@ -37,7 +37,37 @@ export interface CommitChanges {
 
 export const COMMIT_CHANGES: CommitChanges[] = [
   {
-    decision: 401, date: '2026-11-21',
+    decision: 403, date: '2026-11-21',
+    subject: '7 Wonders Duel: the main table is the Nile mockup, with TABLE, WAR, SCIENCE and CITIES tabs',
+    changes: [
+      {
+        title: 'A tab bar under your plate',
+        was: 'The table was one screen: a war line under their plate, token columns beside the tree, and a camera slide to see a city.',
+        what: 'The header says AGE II with whose move it is (and keeps the room code and Menu). Their plate is on top, yours at the bottom, and a bar of four tabs sits under it. Anything that plays, a lifted card or a move, shows the Table tab first.',
+        tries: [{ label: 'Age II, mid-Age', lab: 'duel', entry: 'ageII', look: 'Tap each tab at the foot: Table, War, Science, Cities. Try it at 375 wide too: hand cards stay at least 82 px and the tabs are easy to hit.' }],
+      },
+      {
+        title: 'Table: the whole tree as small cards',
+        was: 'The tree tiles were plain colour blocks and the progress tokens stood beside them.',
+        what: 'Every card of the Age is a small card in its colour with what it does; a gold rim marks the ones you can take. The large front row and the prompt line are as before. Tapping a small card still reads it or lifts it.',
+        tries: [{ label: 'Age III, late', lab: 'duel', entry: 'ageIII', look: 'Tap a small face-up card in the tree: it pops out to read and goes back. In Age III on a short phone the tiles are small (known).' }],
+      },
+      {
+        title: 'War: the road between the capitals',
+        was: 'A thin track under their plate.',
+        what: 'A winding road with the two capitals, a step for each space, the 2 and 5 coin tokens on it, your pawn, and the words: who leads and how many shields from a capital. When a move pushes the pawn, the road shows for a moment over the table, then it goes back.',
+        tries: [{ label: 'The pawn steps', lab: 'duel', entry: 'mPawn', look: 'Press Run: the table plays the card, the road fades in as the pawn steps, then the table comes back as cards turn over.' }],
+      },
+      {
+        title: 'Science and Cities',
+        was: 'Science was a row of badges on the plate, and a city was only the camera slide.',
+        what: 'Science: seven pillars (the six symbols and Law) lit for you, for them or for both with a count each, the progress tokens on the board and the ones each of you owns; tap any token to read it. Cities: both cities as towers by card colour, the four Wonders (built glows) and the tokens; tap a city to open it, a Wonder to read it.',
+        tries: [{ label: 'A pair of science symbols', lab: 'duel', entry: 'progress', look: 'Open Science and Cities from the tab bar, tap a token and a Wonder, then a city to open its full view.' }],
+      },
+    ],
+  },
+  {
+    decision: 401, hash: '2b7d852', date: '2026-11-21',
     subject: '7 Wonders Duel: the Nile Sunset v2 look, with new card faces, screens and cinematics',
     changes: [
       {

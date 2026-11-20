@@ -9,7 +9,7 @@ import type { DuelWatch as DuelWatchTable } from '../../utils/spectate/boards/du
 import { GUILD, duelStateOf } from '../../utils/spectate/boards/duel'
 import { CARDS, PROGRESS, WONDERS } from '../../data/duelCards'
 import { citySummary, scoreFor, shortName, slotViews } from '../../utils/duelLogic'
-import { FrontRowTable } from '../../components/duel/Play'
+import { NileTable } from '../../components/duel/nile/NileTable'
 import { CityView } from '../../components/duel/CityView'
 import { TreeRead } from '../../components/duel/TreeRead'
 import { WonderReadPanel } from '../../components/duel/Lift'
@@ -84,7 +84,7 @@ export function DuelWatch({ w, code, watchers, onLeave, onTable }: { w: DuelWatc
   )
 
   return (
-    <FrontRowTable
+    <NileTable
       age={w.age} code={code}
       you={citySummary(st, shown, shown)} them={citySummary(st, other, shown)}
       yourCards={cardsOf(me.city)} theirCards={cardsOf(them.city)}
@@ -114,7 +114,7 @@ export function DuelWatch({ w, code, watchers, onLeave, onTable }: { w: DuelWatc
           </div>
         </Panel>
       )}
-    </FrontRowTable>
+    </NileTable>
   )
 }
 

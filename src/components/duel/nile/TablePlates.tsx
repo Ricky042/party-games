@@ -27,15 +27,16 @@ export function NileBackdrop({ age, className }: { age: Age; className?: string 
 
 const AGE_NAME = ['', 'Age I', 'Age II', 'Age III']
 /** The header: the Age as a pill on the left, the room code and Menu on the right (or a city's title). */
-export function NileBar({ age, title, code, onMenu, right }: { age: Age; title?: string; code: string; onMenu?: () => void; right?: ReactNode }) {
+export function NileBar({ age, title, code, onMenu, right, label, height = 44 }: { age: Age; title?: string; code: string; onMenu?: () => void; right?: ReactNode; label?: string; height?: number }) {
   return (
     <div className="w7n" style={THEME}>
-      <div style={{ height: 44, display: 'flex', alignItems: 'center', gap: 8, padding: '0 6px 0 14px', position: 'relative', zIndex: 5 }}>
+      <div style={{ height, display: 'flex', alignItems: 'center', gap: 8, padding: '0 6px 0 14px', position: 'relative', zIndex: 5 }}>
         <span className="agebar" style={{ position: 'static', display: 'block', left: 'auto', right: 'auto', top: 'auto' }}><b>{title ?? `${AGE_NAME[age]} ▸`}</b></span>
+        {label && !title && <span role="status" style={{ font: '600 11px var(--fb)', letterSpacing: '.14em', textTransform: 'uppercase', color: 'var(--ink2)', whiteSpace: 'nowrap' }}>{label}</span>}
         <span style={{ flex: 1 }} />
         {right}
         <span aria-label={'Room code ' + code.split('').join(' ')} style={{ font: '700 11px var(--fb)', letterSpacing: '.12em', color: 'var(--ink2)', padding: '3px 8px', borderRadius: 8, border: '1px solid var(--line)' }}>{code}</span>
-        <button type="button" aria-label="Menu: rules, leave the room" onClick={onMenu} className="pg-focus" style={{ width: 44, height: 44, display: 'grid', placeItems: 'center', background: 'none', border: 0, color: 'var(--ink)', cursor: 'pointer' }}>
+        <button type="button" aria-label="Menu: rules, leave the room" onClick={onMenu} className="pg-focus" style={{ width: 44, height: Math.max(44, height), display: 'grid', placeItems: 'center', background: 'none', border: 0, color: 'var(--ink)', cursor: 'pointer' }}>
           <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M4 7h16M4 12h16M4 17h16" /></svg>
         </button>
       </div>

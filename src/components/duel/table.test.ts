@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
-import { planTable } from './Play'
-import { frontRowRects, miniPlan, treeWidth } from './Pieces'
+import { frontRowRects } from './Pieces'
+import { NILE_TABS, miniDims, moveLabel, mustShowTable, planNileTable, roadT, tabToShow, warWords } from './nile/plan'
 import type { Age } from '../../types/duel'
 
 const SIZES = [
@@ -9,20 +9,75 @@ const SIZES = [
   { W: 375, H: 667, inset: { top: 20, bottom: 0 } },
 ]
 
-describe('the table with the tree large enough to read', () => {
+describe('the Nile table plan', () => {
   for (const { W, H, inset } of SIZES) {
-    const P = planTable(W, H, inset)
-    it(`${W} x ${H}: six open cards stay at 82 px or more (the card is taller now: 1.57)`, () => {
+    const P = planNileTable(W, H, inset)
+    it(`${W} x ${H}: six open cards stay at 82 px or more`, () => {
       expect(frontRowRects(6, P.row.w, P.row.h).w).toBeGreaterThanOrEqual(82)
+    })
+    it(`${W} x ${H}: the regions stack in order with no overlap, the tab bar clear of the home indicator`, () => {
+      expect(P.bar.y).toBeGreaterThanOrEqual(inset.top)
+      expect(P.theirStatus.y).toBeGreaterThanOrEqual(P.bar.y + P.bar.h)
+      expect(P.map.y).toBeGreaterThanOrEqual(P.theirStatus.y + P.theirStatus.h)
+      expect(P.prompt.y).toBeGreaterThanOrEqual(P.map.y + P.map.h)
+      expect(P.row.y).toBeGreaterThanOrEqual(P.prompt.y + P.prompt.h)
+      expect(P.row.y + P.row.h).toBeLessThanOrEqual(P.yourStatus.y)
+      expect(P.yourStatus.y + P.yourStatus.h).toBeLessThanOrEqual(P.tabs!.y)
+      expect(P.tabs!.y + P.tabs!.h + inset.bottom).toBe(H)
+      expect(P.tabs!.h).toBeGreaterThanOrEqual(52)
+    })
+    it(`${W} x ${H}: the plates are 76 to 80 px`, () => {
+      expect(P.theirStatus.h).toBeGreaterThanOrEqual(76)
+      expect(P.theirStatus.h).toBeLessThanOrEqual(80)
+      expect(P.yourStatus.h).toBe(P.theirStatus.h)
     })
     for (const age of [1, 2, 3] as Age[]) {
       it(`${W} x ${H}, Age ${age}: the tree fits its place, each strip shows an icon`, () => {
-        const m = miniPlan(age, treeWidth(P.map.w), P.map.h)
+        const m = planNileTable(W, H, inset, age).mini!
         expect(m.height).toBeLessThanOrEqual(P.map.h)
-        expect(m.width).toBeLessThanOrEqual(treeWidth(P.map.w))
-        expect(m.band).toBeGreaterThanOrEqual(12)
-        expect(m.w).toBeGreaterThanOrEqual(30)
+        expect(m.width).toBeLessThanOrEqual(P.map.w)
+        expect(m.band).toBeGreaterThanOrEqual(8)
+        expect(m.w).toBeGreaterThanOrEqual(16)
       })
     }
   }
+  it('miniDims keeps a tile 1.2 times its width tall', () => {
+    const m = miniDims(2, 343, 120)
+    expect(m.h).toBe(Math.round(m.w * 1.2))
+  })
+})
+
+describe('which tab shows', () => {
+  it('has the four tabs in the mockup\'s order', () => expect(NILE_TABS).toEqual(['table', 'war', 'science', 'cities']))
+  it('anything that plays forces the table', () => {
+    expect(mustShowTable({})).toBe(false)
+    expect(mustShowTable({ lifted: 0 })).toBe(true)
+    expect(mustShowTable({ treeOut: 3 })).toBe(true)
+    expect(mustShowTable({ playing: true })).toBe(true)
+  })
+  it('shows the chosen tab unless forced', () => {
+    expect(tabToShow('war', false)).toBe('war')
+    expect(tabToShow('war', true)).toBe('table')
+  })
+  it('says whose move it is', () => {
+    expect(moveLabel(true)).toBe('Your move')
+    expect(moveLabel(false)).toBe('Their move')
+    expect(moveLabel(false, 'Your choice')).toBe('Your choice')
+  })
+})
+
+describe('the war words and the road', () => {
+  it('counts shields from a capital', () => {
+    expect(warWords(0, 'Ana').lead).toBe('Even')
+    expect(warWords(4, 'Ana')).toMatchObject({ lead: 'You +4', sub: '5 shields from Ana’s capital', danger: false })
+    expect(warWords(-7, 'Ana')).toMatchObject({ lead: 'Ana +7', sub: '2 shields from your capital', danger: true })
+    expect(warWords(-8, 'Ana').sub).toBe('1 shield from your capital')
+    expect(warWords(9, 'Ana').lead).toBe('Conquered')
+  })
+  it('puts their capital at 0 and yours at 1', () => {
+    expect(roadT(9)).toBe(0)
+    expect(roadT(-9)).toBe(1)
+    expect(roadT(0)).toBe(0.5)
+    expect(roadT(12)).toBe(0)
+  })
 })

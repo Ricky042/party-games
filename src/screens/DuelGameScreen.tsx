@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import type { useGame } from '../hooks/useGame'
 import type { Age, Card, DuelState, Wonder } from '../types/duel'
-import { FrontRowTable } from '../components/duel/Play'
+import { NileTable } from '../components/duel/nile/NileTable'
 import { LiftView, WonderReadPanel } from '../components/duel/Lift'
 import { TokensPanel } from '../components/duel/Views'
 import { NileCardPick as CardPickPanel, NileProgress as ProgressPanel, NileStarter, NileWonderPick } from '../components/duel/nile/screens'
@@ -247,7 +247,7 @@ export function DuelGameScreen({ game }: { game: GameHook }) {
   return (
     <>
       <div className={skipping ? 'pg-7w-skip' : undefined}>
-      <FrontRowTable
+      <NileTable
         age={gs.age} code={gs.roomCode}
         you={citySummary(gs, myPlayerId, myPlayerId)} them={citySummary(gs, themId, myPlayerId)}
         yourCards={cards(me.city)} theirCards={cards(them.city)}
@@ -259,7 +259,8 @@ export function DuelGameScreen({ game }: { game: GameHook }) {
         buildingClass={id => (seq && id === seq.built ? 'pg-7w-build' : undefined)}
         frontClass={i => (seq?.risen.includes(i) ? 'pg-7w-rise' : undefined)}
         youStatusClass={seq?.coins.you ? 'pg-7w-bump' : undefined} themStatusClass={seq?.coins.them ? 'pg-7w-bump' : undefined}
-        yourTurn={yourTurn} prompt={prompt}
+        yourTurn={yourTurn} prompt={prompt} moveLabel={gs.pending && gs.pending.for === myPlayerId ? 'Your choice' : undefined}
+        playing={!!seq || !!ageChange || moments.length > 0} onWonder={setReadWonder}
         lifted={lifted ?? undefined} reveal={reveal} liftClosing={closing}
         onSlot={i => { if (closing) return; setLifted(i); setWonderStep(false); setChosenWonder(null) }}
         camera={camera} onCity={who => setCamera(c => (c === who ? 'table' : who))}
@@ -299,7 +300,7 @@ export function DuelGameScreen({ game }: { game: GameHook }) {
               style={{ position: 'absolute', inset: 0, zIndex: 31, background: 'transparent', border: 0, padding: 0 }} />}
           </>
         )}
-      </FrontRowTable>
+      </NileTable>
       </div>
       <DuelMenu game={game} open={menu} setOpen={setMenu} />
     </>

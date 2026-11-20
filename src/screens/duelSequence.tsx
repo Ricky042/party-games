@@ -71,7 +71,7 @@ const slotOf = (i: number, st: DuelState) => st.structure[i]
 /**
  * The card that left the front row, drawn where it was and sent where it went: into the mover's skyline (built),
  * thrown off the edge (discarded), or folded under the mover's status plate (under a Wonder). Drawn over the whole
- * table (FrontRowTable's `full`) with the table's own geometry (useTableGeo), so it starts exactly where the card was.
+ * table (NileTable's `full`) with the table's own geometry (useTableGeo), so it starts exactly where the card was.
  */
 export function Ghost({ seq, me }: { seq: Sequence; me: string }) {
   const P = useTableGeo()

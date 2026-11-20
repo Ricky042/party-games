@@ -1,0 +1,78 @@
+// The Nile table's geometry and its pure choices (no React): where each region sits for a W × H screen, how big the
+// tree's tiles are, and which tab shows. `TablePlan` keeps the old field names, so the motion (duelSequence, TreeRead,
+// the lifted card) reads the same rects whichever table is drawn.
+import type { Age } from '../../../types/duel'
+import type { Inset, TablePlan } from '../Play'
+import { AGE_SPAN } from '../shapes'
+import { FRONT_RATIO } from '../Faces'
+
+export type NileTab = 'table' | 'war' | 'science' | 'cities'
+export const NILE_TABS: NileTab[] = ['table', 'war', 'science', 'cities']
+
+const NO_INSET: Inset = { top: 0, bottom: 0 }
+/** The tab bar's own height (the home indicator's inset is added under it). */
+export const TABS_H = 56
+export const TABS_H_SHORT = 52
+
+/** The tiles of an Age's tree in a W × H place: as wide as fits (54 at most), a tile 1.2 times its width tall, rows a
+ *  `band` apart so each tile shows a strip with its effect. The mockup's `tableL`. */
+export function miniDims(age: Age, W: number, H: number, gap = 2) {
+  const { cols, rows } = AGE_SPAN[age]
+  const mhMax = H / ((rows - 1) / 3.8 + 1)
+  const w = Math.max(16, Math.floor(Math.min(54, (W - (cols - 1) * gap) / cols, mhMax / 1.2)))
+  const h = Math.round(w * 1.2)
+  const band = Math.max(8, Math.min(20, Math.floor((H - h) / (rows - 1))))
+  return { w, h, band, width: cols * (w + gap) - gap, height: (rows - 1) * band + h }
+}
+
+/** The table's regions: the header, their plate, the tabs' place, your plate, the tab bar. The Table tab's content
+ *  (tree, prompt, the front row of large cards) fills the place between the plates. */
+export function planNileTable(W: number, H: number, inset: Inset = NO_INSET, age: Age = 1): TablePlan {
+  const t = inset.top
+  const short = H - inset.top - inset.bottom < 680
+  const g = 16, pg = 8, iw = W - 2 * g
+  const ph = short ? 76 : 80
+  const tabsH = short ? TABS_H_SHORT : TABS_H
+  const bar = { x: 0, y: t, w: W, h: short ? 40 : 44 }
+  const theirStatus = { x: pg, y: bar.y + bar.h + (short ? 0 : 2), w: W - 2 * pg, h: ph }
+  const tabs = { x: 0, y: H - inset.bottom - tabsH, w: W, h: tabsH }
+  const yourStatus = { x: pg, y: tabs.y - 4 - ph, w: W - 2 * pg, h: ph }
+  const horizon = theirStatus.y + theirStatus.h + 4
+  const content = { x: g, y: horizon, w: iw, h: yourStatus.y - 4 - horizon }
+  const promptH = short ? 22 : 26
+  const sixCards = 2 * Math.ceil((short ? 82 : 90) * FRONT_RATIO) + 18
+  const mapH = Math.max(short ? 78 : 84, Math.min(short ? 100 : Math.round(H * 0.2), content.h - promptH - 6 - sixCards))
+  const map = { x: g, y: content.y, w: iw, h: mapH }
+  const prompt = { x: g, y: map.y + mapH + 2, w: iw, h: promptH }
+  const rowY = prompt.y + prompt.h + 4
+  const row = { x: g, y: rowY, w: iw, h: content.y + content.h - rowY }
+  const front = { x: g, y: content.y, w: iw, h: 0 }
+  return { W, H, short, inset, bar, theirStatus, theirSkyline: { ...theirStatus }, horizon, front, map, prompt, row, yourSkyline: { ...yourStatus }, yourStatus, tabs, content, mini: miniDims(age, map.w, map.h) }
+}
+
+/** What forces the Table tab: a lifted card, a card read from the tree, a sequence or moment playing, an Age changing. */
+export function mustShowTable(f: { lifted?: number; treeOut?: number; playing?: boolean; overlay?: boolean }): boolean {
+  return f.lifted !== undefined || f.treeOut !== undefined || !!f.playing || !!f.overlay
+}
+
+/** The tab to draw: the table when something forces it, else the one the player chose. */
+export function tabToShow(chosen: NileTab, force: boolean): NileTab {
+  return force ? 'table' : chosen
+}
+
+/** The header's right words: whose move it is. */
+export function moveLabel(yourTurn: boolean, custom?: string): string {
+  return custom ?? (yourTurn ? 'Your move' : 'Their move')
+}
+
+/** The war tab's words: who leads and how far from a capital (the pawn is positive towards their capital). */
+export function warWords(pawn: number, theirName: string): { lead: string; sub: string; danger: boolean } {
+  const n = Math.abs(pawn)
+  if (n >= 9) return { lead: pawn > 0 ? 'Conquered' : 'Lost', sub: pawn > 0 ? `${theirName}’s capital has fallen` : 'Your capital has fallen', danger: pawn < 0 }
+  if (pawn === 0) return { lead: 'Even', sub: '9 shields from either capital', danger: false }
+  if (pawn > 0) return { lead: `You +${pawn}`, sub: `${9 - pawn} shield${9 - pawn === 1 ? '' : 's'} from ${theirName}’s capital`, danger: false }
+  return { lead: `${theirName} +${n}`, sub: `${9 - n} shield${9 - n === 1 ? '' : 's'} from your capital`, danger: 9 - n <= 3 }
+}
+
+/** The pawn's place along the road, 0 at their capital and 1 at yours, for a step -9…9 (positive towards theirs). */
+export const roadT = (d: number) => (9 - Math.max(-9, Math.min(9, d))) / 18

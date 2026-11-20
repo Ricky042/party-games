@@ -87,6 +87,11 @@
 /* 3 · the pawn steps (the screen updates it one space per step), a token is lifted off the field */
 @keyframes pg-7w-pawn { 0% { transform: translateX(var(--from, 0)) } 50% { transform: translateX(calc(var(--from, 0) / 2)) translateY(-5px) } 100% { transform: none } }
 .pg-7w-pawn { animation: pg-7w-pawn var(--pg-7w-step) var(--pg-7w-ease-move) both; animation-delay: var(--7w-delay, 760ms) }
+/* the same step on the Nile War tab's road: from where the pawn was (--fx, --fy) to where it stands; a tab fades in when chosen */
+@keyframes pg-7w-pawn2 { 0% { transform: translate(var(--fx, 0), var(--fy, 0)) } 50% { transform: translate(calc(var(--fx, 0) / 2), calc(var(--fy, 0) / 2 - 6px)) } 100% { transform: none } }
+.pg-7w-pawn2 { animation: pg-7w-pawn2 300ms var(--pg-7w-ease-move) both; animation-delay: var(--7w-delay, 760ms) }
+@keyframes pg-7w-tabin { from { opacity: 0 } to { opacity: 1 } }
+.pg-7w-tabin { animation: pg-7w-tabin 180ms linear both }
 @keyframes pg-7w-token { 0% { transform: none; opacity: 1 } 35% { transform: translateY(-10px) scale(1.25) } 100% { transform: translate(var(--7w-to-x, 0), var(--7w-to-y, -90px)) scale(.6); opacity: 0 } }
 .pg-7w-token { animation: pg-7w-token var(--pg-7w-token) var(--pg-7w-ease-throw) both; animation-delay: var(--7w-delay, 900ms) }
 
@@ -137,7 +142,7 @@
    still in the same order (the screen keeps the sequence's timing, so the player sees what changed, in turn). */
 @keyframes pg-7w-flash { 0%, 100% { opacity: 1 } 50% { opacity: .45 } }
 @media (prefers-reduced-motion: reduce) {
-  .pg-7w-lift, .pg-7w-putback, .pg-7w-fade-away, .pg-7w-fly, .pg-7w-discard, .pg-7w-tuck, .pg-7w-coin, .pg-7w-pawn, .pg-7w-token,
+  .pg-7w-lift, .pg-7w-putback, .pg-7w-fade-away, .pg-7w-fly, .pg-7w-discard, .pg-7w-tuck, .pg-7w-coin, .pg-7w-pawn, .pg-7w-pawn2, .pg-7w-token,
   .pg-7w-flip, .pg-7w-rise, .pg-7w-reflow, .pg-7w-deal, .pg-7w-build, .pg-7w-banner, .pg-7w-panel, .pg-7w-win, .pg-7w-count, .pg-7w-row, .pg-7w-buttons {
     animation: pg-7w-flash 300ms linear both !important;
   }
@@ -157,5 +162,5 @@
 [role="list"] > .pg-7w-row:nth-child(6) { --7w-delay: 450ms }
 [role="list"] > .pg-7w-row:nth-child(n+7) { --7w-delay: 540ms }
 
-/* what's laid over the table (FrontRowTable's children) lets taps through to the table, except where it draws */
+/* what's laid over the table (NileTable's children) lets taps through to the table, except where it draws */
 .pg-7w-over > * { pointer-events: auto }
