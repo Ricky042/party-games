@@ -35,11 +35,10 @@ The user just talks; they won't type slash commands or remember tools. Pick the 
 **Models.** Sessions run on `opusplan` (project setting): Opus in plan mode, Sonnet otherwise. Pick the model, agent
 or tool yourself; never ask which. Planning goes to an agent, not plan mode (it waits for a click; only if asked).
 
-- **Fable** (`model: fable`, twice Opus per token, few tokens): plans the biggest work (a new game or set, a
-  set-wide balance pass, architecture, a refactor) through a `Plan` agent, and takes a bug Opus couldn't crack.
-- **Opus** (`model: opus`): plans mid-size work (a rules change across a few files, a design handoff's build) through
-  a `Plan` agent; the first try at a hard bug or tricky rules interaction (a `general-purpose` agent: the files, the
-  symptom, what was tried); the `reviewer` agent runs on it.
+- **Fable is not available** (no access since 2026-11-21): never use `model: fable`.
+- **Opus** (`model: opus`): plans all work big and mid-size (a new game or set, a balance pass, architecture, a
+  refactor, a rules change, a design handoff's build) through a `Plan` agent; the first try at a hard bug or tricky
+  rules interaction (a `general-purpose` agent: the files, the symptom, what was tried); the `reviewer` agent runs on it.
 - **Sonnet**: building, and the other agents. **Haiku**: `Explore`.
 - Give a planning agent the request, the docs and files it touches and the user's rulings; build its plan here
   without waiting.

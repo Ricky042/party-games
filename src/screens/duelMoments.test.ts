@@ -49,7 +49,7 @@ describe('moments', () => {
     const after = copy(before)
     after.age = 2
     after.turn = 'ana'
-    expect(momentsBetween(before, after, 'eric')).toEqual([{ key: 'age-2', title: 'Age II · Day', line: 'Ana starts.' }])
+    expect(momentsBetween(before, after, 'eric')).toEqual([{ key: 'age-2', title: 'Age II · Day', line: 'Ana starts.', cinema: 'age2' }])
     expect(momentsBetween(before, copy(before), 'eric')).toEqual([])
   })
 })

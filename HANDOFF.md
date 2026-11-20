@@ -5,7 +5,7 @@ open rulings, what to play-test) is in `docs/games/`; the history is in `docs/de
 Keep this file to one page: replace a line when it changes, remove it when it's done, and keep only the last five
 "Most recent work" lines.
 
-Last updated 2026-11-17.
+Last updated 2026-11-21.
 
 ## The games
 
@@ -18,19 +18,11 @@ the DC Deck-Building Game (#192). Spyfall, Two Rooms, Wingspan Pocket (Pokémon-
 
 ## Most recent work
 
+- **2026-11-21:** 7 Wonders Duel Nile Sunset v2 port (#399-401, uncommitted): corner-badge card faces and 73 arts, Nile lobby/draft/pick/end screens, 14 moment and 12 Wonder cinematics; generators in `tools/duel-nile`. Check on a phone; defaults to confirm in `docs/games/duel.md` Open.
 - **2026-11-17:** Heat small-phone fixes and a calmer gear shift (#398): slim Next corner card, taller map, tags over cars, spin-out last beat as a panel, SVG animations without fill-box, ambient loops pause on a tap.
 - **2026-11-17:** Heat Weather is the real 6-token table, Events saved as data (#397). Still awaited from the user: Legends cards, Sponsorship cards, Track cards (Press letters), road token counts.
 - **2026-11-17:** Heat animations (#396): cars drive along the road with a following camera, flip reveal (skipped cards and the speed card), corner banner and a three-beat spin out on every phone from `state.fx`; motion lab at `/#/heat-motion`; faster bot add. Check on a real phone.
 - **2026-11-17:** Heat phone notes (#395): fixed non-draggable bottom sheet (Standings and Log in the Menu), fixed-height Now moving and revealed-cards boxes, one shared Stage, cheaper animations (4x throttle frame 37 ms to 24 ms). Try a real race on the phone.
-- **2026-11-17:** Heat Garage Draft (#391) and Weather and Road (#392) are built and listed in Modes; the weather/road token tables are PROVISIONAL (paste the real ones into `src/data/heat/weather.ts`, `road.ts`). Tournament (#393) is in too. Not yet done: Legends, Championship. Known: at 375 notch the Heatwave chip touches the Standings label on Resolve; a Heat card in the draft market shows a bare face.
-- **2026-11-17:** Heat Garage (quick start) is built and listed in the Modes sheet (#390): upgrade cards, effects, bot and screens; Draft, Legends, weather, road, tournament, champ still to do (`docs/games/heat-modules-plan.md`). Seen at 3 sizes; choice-of-speed, Direct play, Salvage and Refresh panels were not reached in the visual check, try them on a phone.
-- **2026-11-17:** Heat is built and unhidden (#386, review fixes #387, no away auto-drive and lobby fixes #388): real lobby and race on the Autumn Touge design, bots on the host's phone, play lab `/#/heat-play`, tile and emblem on All games. Corner limits confirmed (USA 7,3,3,2; GB 10,6,5,4,3); positions and 2 laps unconfirmed. Next: `firebase deploy --only database`, a real two-phone race.
-- **2026-11-17:** Heat's look is chosen and drawn in full (#385): design V "Autumn Touge", every screen, both tracks, with board, spec and motion page in `docs/design/heat-autumn-touge/`. Next: build the real Heat screens from it.
-- **2026-11-16:** The Helper (#382): first-game tips and What's new on Tend, DC and War of Light (`docs/helper.md`); Tend's create screen lost the room-code field and its lobby got the Listed chip. Next: the other games, a look on a real phone, a DC log tip.
-- **2026-11-16:** Tend plays on the Valley Road (#377, flipped live #380): a painted valley with six stops on a road (Woods, Farm, Pond, Mines, Shop, Depot), boards per stop, own icons, golden-hour motion, round phases and season scoring, the lobby (own create-or-join and waiting room) and Bricolage Grotesque for Tend. Lab `/#/tend-lab` (`?create`, `?valley`, `?scene`, `?icons`, `?ledger`). Open: a real two-phone season, the objectives and season scoring against the printed cards, the unconfirmed readings in `docs/games/tend.md`.
-- **2026-11-15:** DC Expert bot (fitted generation 1 shipped; the overnight run and a better fit are still to come), a fourth level for War of Light (#362), and the War of Light lab (`npm run sim:lab`, `docs/sim.md`): league, self-play fit, balance scorecard, commander ablation, forced-buy and pair trials, patch tests. Results in `sim-out/overnight/` (`status.json`, `summary.md`); proposals are patch files in `sim-out/patches/`. Nothing in the card data changed.
-- **2026-11-14:** DC overlays (#352): `ScreenFx` rise/fade, one at a time, cards shown wait for OK, the recap dismisses itself after 7 s again (#353), screen turns in every set. #353: War of Light VP badges, NOT A SCRATCH! checks your zones, Black Lantern flip is an overlay. #355: NOT A SCRATCH! once per attack with a reason, news headline per effect, every overlay full screen, Crypt picker/deal/Surveil motion fixes. #354: attack screen flashes fixed, tabs scroll, 375 fits, Tithe shown (TITHE N by the Crypt count). #356: Volthoom has news (COMMANDER COSTS MORE!), Possession's false NOT A SCRATCH! fixed, name clipping fixed. #357/#358: a small pill (not a banner) for your own turn's small effects (dredge, back in hand, cycle, bottom, unseal, shuffle in, tax, gift), news for reveal-only Attacks and for no-log moves (UNDER YOUR DECK!, SEALED CARD LOST!, SHUFFLED IN!), a blocked Joker no longer passes. #359: each hit is logged with a signature of your cards, so two Attacks in one update are each judged alone (`unmovedBy`); Polymorph lab `jld-polymorph`. #360: each Attack has an id (`atk`) and each hit a `moved` flag, so news follows what an Attack leaves behind and names the right attacker; a borrowed card played says YOUR CARD PLAYED!; take-backs say where from; remaining gaps in dc.md.
-- **2026-11-15:** Wingspan Pocket handheld phase 2 (#361): pixel items, dialogue box, battle menu, seat HP bars, title lobby, motion. Open: item marks crowd names on 375 Bag cards.
 
 ## Roadmap: make it a real app (#320; free plan, friends and the odd stranger)
 

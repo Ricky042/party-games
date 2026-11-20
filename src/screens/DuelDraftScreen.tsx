@@ -1,8 +1,8 @@
 import { useLayoutEffect, useRef, useState } from 'react'
 import type { useGame } from '../hooks/useGame'
 import type { Wonder } from '../types/duel'
-import { DraftView } from '../components/duel/Views'
-import { WonderPlaque, WonderReadPanel } from '../components/duel/Lift'
+import { NileDraft, WonderCardN } from '../components/duel/nile/Draft'
+import { WonderReadPanel } from '../components/duel/Lift'
 import { an } from '../components/lotr/motion'
 import { WONDERS } from '../data/duelCards'
 import { duelPatch, opponentOf, pickWonder, shortName } from '../utils/duelLogic'
@@ -139,7 +139,7 @@ export function DuelDraftScreen({ game, onDone }: { game: GameHook; onDone?: () 
 
   return (
     <>
-      <DraftView
+      <NileDraft
         round={round} pick={pick} offer={offer.map(id => WONDERS[id]).filter(Boolean)} picked={choosing}
         yours={wondersOf(has(myPlayerId))} theirs={wondersOf(has(themId))} theirName={theirName}
         yourPick={yourPick} picks={d?.picksLeft ?? 1} code={gs.roomCode}
@@ -151,13 +151,13 @@ export function DuelDraftScreen({ game, onDone }: { game: GameHook; onDone?: () 
         <div ref={root} aria-hidden style={{ position: 'absolute', left: 0, top: 0, width: 0, height: 0 }} />
         {flight && WONDERS[flight.id] && (
           <div ref={flyer} aria-hidden style={{ position: 'absolute', left: flight.from.x, top: flight.from.y, width: flight.from.w, height: flight.from.h, zIndex: 30, pointerEvents: 'none' }}>
-            <WonderPlaque wonder={WONDERS[flight.id]} width="100%" />
+            <WonderCardN wonder={WONDERS[flight.id]} className="fillcell" />
           </div>
         )}
         {reading && WONDERS[reading] && <WonderReadPanel wonder={WONDERS[reading]} theirName={theirName}
           owner={me?.wonders.some(w => w.wonderId === reading) ? 'Yours' : them?.wonders.some(w => w.wonderId === reading) ? `${theirName}’s` : undefined}
           onClose={() => setReading(null)} />}
-      </DraftView>
+      </NileDraft>
       <DuelMenu game={game} open={menu} setOpen={setMenu} />
     </>
   )

@@ -9,12 +9,13 @@ import { useLayoutEffect, useRef, useState } from 'react'
 import type { CSSProperties } from 'react'
 import type { Age, Card } from '../../types/duel'
 import type { CostView } from './view'
-import { COLOURS, BACKS, CHAINS } from './art'
-import { Glyph, Effects, MonoEffects, CostBadge, PrintedCost, ChainTab, effectWords, costLabel, LABEL_FONT } from './glyphs'
+import { COLOURS, BACKS } from './art'
+import { MonoEffects, effectWords, costLabel, LABEL_FONT } from './glyphs'
 import { useSkin } from './Scene'
 import { TYPE } from './skin'
+import { CardFace, NILE_RATIO } from './nile/CardFace'
 
-export const FRONT_RATIO = 1.36
+export const FRONT_RATIO = NILE_RATIO
 export const AGE_NUMERAL: Record<Age, string> = { 1: 'I', 2: 'II', 3: 'III' }
 
 export function FrontCard({ card, cost, width, onClick, selected, className, style, dim, cover }: {
@@ -27,24 +28,11 @@ export function FrontCard({ card, cost, width, onClick, selected, className, sty
   const skin = useSkin()
   const a = COLOURS[card.colour]
   const h = Math.round(width * FRONT_RATIO)
-  const band = Math.round(h * 0.19)
-  // "coins per … and points" (Age III's yellow cards) is too wide for one line: two lines, a little smaller
-  const twoLines = card.effects.length > 1 && card.effects.some(e => e.kind === 'coinsPer')
-  const glyph = Math.round(width * (twoLines ? 0.29 : 0.34))
   const label = `${card.name}, ${a.name}. ${card.effects.map(effectWords).join('. ')}.${cost ? ' ' + costLabel(cost) + '.' : ''}`
   const inner = (
-    <span style={{ position: 'absolute', inset: 0, borderRadius: skin.card.radius, overflow: 'hidden', background: skin.card.face, display: 'flex', flexDirection: 'column' }}>
-      <span style={{ height: band, flex: 'none', background: a.band, boxShadow: `inset 0 -3px 0 ${a.edge}`, display: 'flex', alignItems: 'center', gap: 5, padding: '0 8px' }}>
-        <Glyph d={a.mark} size={Math.round(band * 0.66)} color={a.on} sw={2.2} />
-        {width >= 84 && <span style={{ ...LABEL_FONT, fontSize: TYPE.small, lineHeight: 1, fontWeight: 700, color: a.on, whiteSpace: 'nowrap', overflow: 'hidden' }}>{a.short}</span>}
-      </span>
-      <span style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '0 4px' }}>
-        <Effects effects={card.effects} size={glyph} compact gap={4} wrap style={{ maxWidth: '100%', rowGap: 4 }} />
-      </span>
-      {cost && <span style={{ flex: 'none', display: 'flex', justifyContent: 'center', paddingBottom: Math.round(h * 0.06) }}>
-        <CostBadge cost={cost} size={Math.max(30, Math.round(width * 0.29))} />
-      </span>}
-      {dim && <span aria-hidden style={{ position: 'absolute', inset: 0, background: 'rgba(15,10,10,.22)' }} />}
+    <span style={{ position: 'absolute', inset: 0, borderRadius: skin.card.radius }}>
+      <CardFace card={card} cost={cost} width={width} cover={cover} />
+      {dim && <span aria-hidden style={{ position: 'absolute', inset: 0, borderRadius: skin.card.radius, background: 'rgba(15,10,10,.22)' }} />}
     </span>
   )
   const box: CSSProperties = {
@@ -54,7 +42,7 @@ export function FrontCard({ card, cost, width, onClick, selected, className, sty
       : skin.id === 'plans' ? `0 0 0 1px ${skin.card.ink}, 4px 4px 0 rgba(234,242,255,.18)`
       : `0 0 0 1.5px ${skin.card.edge}, 0 10px 20px rgba(0,0,0,.42)`, ...style,
   }
-  const tab = cover ? <span aria-hidden style={{ position: 'absolute', left: '50%', top: -11, transform: 'translateX(-50%)', ...LABEL_FONT, fontSize: TYPE.small, lineHeight: '20px', fontWeight: 700, padding: '0 8px', borderRadius: 999, background: skin.plate, color: skin.plateInk, boxShadow: `0 0 0 1px ${skin.plateEdge}`, whiteSpace: 'nowrap' }}>reveals {cover}</span> : null
+  const tab = null
   return onClick
     ? <button type="button" className={`pg-focus ${className ?? ''}`} aria-label={label} onClick={onClick} style={{ ...box, cursor: 'pointer', touchAction: 'manipulation' }}>{inner}{tab}</button>
     : <span role="img" aria-label={label} className={className} style={{ ...box, display: 'block' }}>{inner}{tab}</span>
@@ -106,33 +94,25 @@ export function MapCard({ card, age, guild, width, height, band, state, mark, cl
   )
 }
 
-/** The card lifted: name, type, Age, printed cost, chains, effect in glyphs and words. */
-export function LiftedCard({ card, width = 210, className, style }: { card: Card; width?: number; className?: string; style?: CSSProperties }) {
+/** Under a lifted card: its name and what it does in words. */
+export const LIFT_CAPTION = 50
+/** A lifted card's height: the Nile face, then the caption. */
+export const liftedHeight = (width: number) => Math.round(width * NILE_RATIO) + LIFT_CAPTION
+
+/** The card lifted: the Nile face drawn big (art, strip, printed price, chain marks), its name and what it does in words below. */
+export function LiftedCard({ card, width = 196, className, style }: { card: Card; width?: number; className?: string; style?: CSSProperties }) {
   const skin = useSkin()
   const a = COLOURS[card.colour]
-  const k = width / 210
-  const h = Math.round(width * 1.3)
   return (
     <div className={className} role="img" aria-label={`${card.name}, ${a.name}, Age ${card.age}. ${card.effects.map(effectWords).join('. ')}.`}
-      style={{ position: 'relative', width, height: h, borderRadius: skin.card.radius + 2, background: skin.card.face, overflow: 'hidden', flex: 'none',
-        boxShadow: `0 0 0 1.5px ${skin.card.edge}, 0 24px 48px rgba(0,0,0,.55)`, display: 'flex', flexDirection: 'column', ...style }}>
-      <div style={{ height: 44 * k, background: a.band, boxShadow: `inset 0 -3px 0 ${a.edge}`, display: 'flex', alignItems: 'center', gap: 8, padding: `0 ${12 * k}px` }}>
-        <Glyph d={a.mark} size={26 * k} color={a.on} sw={2} />
-        <span style={{ ...LABEL_FONT, fontSize: Math.max(14, 15 * k), fontWeight: 700, color: a.on, flex: 1 }}>{a.name}</span>
-        <span style={{ ...skin.display, fontSize: 20 * k, color: a.on }}>{AGE_NUMERAL[card.age]}</span>
+      style={{ position: 'relative', width, height: liftedHeight(width), flex: 'none', ...style }}>
+      <div style={{ filter: 'drop-shadow(0 18px 26px rgba(0,0,0,.55))' }}>
+        <CardFace card={card} width={width} logical={180} />
       </div>
-      <div style={{ ...skin.display, fontSize: Math.max(22, 27 * k), lineHeight: 1.1, color: skin.card.ink, padding: `${10 * k}px ${12 * k}px 0` }}>{card.name}</div>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 6, padding: `${6 * k}px ${12 * k}px 0`, minHeight: 24 }}>
-        <PrintedCost cost={card.cost} size={20 * k} gap={3} />
-        {card.chainFrom && <span style={{ marginLeft: 'auto', display: 'flex', alignItems: 'center', gap: 4, ...LABEL_FONT, fontSize: TYPE.small, color: skin.card.inkSoft }}>free with <ChainTab chain={card.chainFrom} size={16} /></span>}
+      <div style={{ position: 'absolute', left: 0, right: 0, top: Math.round(width * NILE_RATIO) + 8, textAlign: 'center' }}>
+        <div style={{ ...skin.display, fontSize: 20, lineHeight: 1.1, color: skin.ink }}>{card.name}<span style={{ ...LABEL_FONT, fontSize: TYPE.small, color: skin.inkSoft, marginLeft: 8 }}>{a.short} · Age {AGE_NUMERAL[card.age]}</span></div>
+        <div style={{ ...LABEL_FONT, fontSize: TYPE.small, lineHeight: '15px', color: skin.inkSoft, marginTop: 2, overflow: 'hidden', maxHeight: 30 }}>{card.effects.map(effectWords).join('. ')}.</div>
       </div>
-      <div style={{ flex: 1, margin: `${10 * k}px ${12 * k}px`, borderRadius: 10, background: `${a.band}1A`, boxShadow: `inset 0 0 0 1px ${a.band}44`, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 6, padding: 8 }}>
-        <Effects effects={card.effects} size={40 * k} gap={6} wrap />
-        <span style={{ ...LABEL_FONT, fontSize: 15, lineHeight: '19px', textAlign: 'center', color: skin.card.ink }}>{card.effects.map(effectWords).join('. ')}.</span>
-      </div>
-      {card.chainTo && <div style={{ position: 'absolute', right: 10 * k, top: 52 * k, display: 'flex', alignItems: 'center', gap: 4, ...LABEL_FONT, fontSize: TYPE.small, color: skin.card.inkSoft }}>
-        gives <ChainTab chain={card.chainTo} gives size={16} /><span style={{ position: 'absolute', width: 0, height: 0 }} title={CHAINS[card.chainTo]?.name} />
-      </div>}
     </div>
   )
 }

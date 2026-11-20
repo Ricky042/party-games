@@ -1,13 +1,16 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import type { useGame } from '../hooks/useGame'
 import type { Age, Card, DuelState, Wonder } from '../types/duel'
 import { FrontRowTable } from '../components/duel/Play'
-import { LiftView, WonderPlaque, WonderReadPanel } from '../components/duel/Lift'
-import { CardPickPanel, ProgressPanel, StarterPanel, TokensPanel } from '../components/duel/Views'
-import { Btn, Moment, Panel } from '../components/duel/Scene'
+import { LiftView, WonderReadPanel } from '../components/duel/Lift'
+import { TokensPanel } from '../components/duel/Views'
+import { NileCardPick as CardPickPanel, NileProgress as ProgressPanel, NileStarter, NileWonderPick } from '../components/duel/nile/screens'
+import { Moment } from '../components/duel/Scene'
 import { useTableGeo } from '../components/duel/Play'
 import { CityView } from '../components/duel/CityView'
+import { LIFT_CAPTION } from '../components/duel/Faces'
+import { NILE_RATIO } from '../components/duel/nile/CardFace'
 import { CARDS, PROGRESS, WONDERS } from '../data/duelCards'
 import {
   buildFromDiscard, buildWonder, cardPrice, chooseProgress, chooseStarter, citySummary, constructCard, costViewOf,
@@ -15,6 +18,7 @@ import {
 } from '../utils/duelLogic'
 import { DuelMenu } from './DuelMenu'
 import { TreeRead } from '../components/duel/TreeRead'
+import { Cinema, markWatched } from '../components/duel/nile/Cinema'
 import { momentsBetween } from './duelMoments'
 import type { MomentSpec } from './duelMoments'
 import { Ghost, liftFrom, sequenceBetween, SEQUENCE_MS } from './duelSequence'
@@ -53,6 +57,7 @@ export function DuelGameScreen({ game }: { game: GameHook }) {
   const [wonderStep, setWonderStep] = useState(false)
   const [chosenWonder, setChosenWonder] = useState<string | null>(null)
   const [picked, setPicked] = useState<string | undefined>()
+  const [starter, setStarter] = useState<'you' | 'them' | undefined>()
   const [menu, setMenu] = useState(false)
   // the camera: the table, or a city (yours below the table, theirs beyond the horizon)
   const [camera, setCamera] = useState<'table' | 'you' | 'them'>('table')
@@ -91,7 +96,7 @@ export function DuelGameScreen({ game }: { game: GameHook }) {
     return () => window.clearTimeout(t)
   }, [closing])
   useEffect(() => {
-    if (!moments.length || seq) return
+    if (!moments.length || seq || moments[0].cinema) return
     const t = window.setTimeout(() => setMoments(q => q.slice(1)), MOMENT_MS)
     return () => window.clearTimeout(t)
   }, [moments, seq])
@@ -100,6 +105,9 @@ export function DuelGameScreen({ game }: { game: GameHook }) {
     const t = window.setTimeout(() => setAgeChange(null), AGE_CHANGE_MS)
     return () => window.clearTimeout(t)
   }, [ageChange])
+  const room = gs?.roomCode
+  useEffect(() => { if (room) markWatched(room) }, [room])
+  const endCinema = useCallback(() => setMoments(q => q.slice(1)), [])
   if (!gs || !gs.players[myPlayerId]) return null
 
   const themId = opponentOf(gs, myPlayerId)
@@ -181,24 +189,16 @@ export function DuelGameScreen({ game }: { game: GameHook }) {
     const price = cardPrice(gs, myPlayerId, liftedCard)
     const chainCard = price.chain ? cards(me.city).find(c => c.chainTo === price.chain)?.name : undefined
     if (wonderStep) overlay = (
-      <Panel title="Build a Wonder" onClose={() => { setWonderStep(false); setChosenWonder(null) }}
-        footer={<Btn kind="primary" disabled={!chosenWonder || busy}
-          label={chosenWonder ? `Build ${WONDERS[chosenWonder].name.replace(/^The /, '')}` : 'Choose a Wonder'}
-          onClick={() => chosenWonder && save(buildWonder(gs, myPlayerId, lifted, chosenWonder, Math.random))} />}>
-        <p style={{ margin: '0 0 10px' }}>{liftedCard.name} goes under it, face down.</p>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-          {me.wonders.map(w => {
-            const wonder = WONDERS[w.wonderId]
-            if (!wonder) return null
-            const open = wonderOpen(gs, myPlayerId, w.wonderId)
-            const cost = open ? costViewOf(gs, myPlayerId, wonderPrice(gs, myPlayerId, w.wonderId)) : null
-            const can = open && cost?.kind !== 'short'
-            return <WonderPlaque key={w.wonderId} wonder={wonder} width="100%" cost={cost}
-              state={w.builtWith ? 'built' : w.out || !open ? 'out' : 'open'} selected={chosenWonder === w.wonderId}
-              onClick={can ? () => setChosenWonder(w.wonderId) : undefined} onRead={() => setReadWonder(w.wonderId)} />
-          })}
-        </div>
-      </Panel>
+      <NileWonderPick cardName={liftedCard.name} picked={chosenWonder} busy={busy}
+        items={me.wonders.flatMap(w => {
+          const wonder = WONDERS[w.wonderId]
+          if (!wonder) return []
+          const open = wonderOpen(gs, myPlayerId, w.wonderId)
+          const cost = open ? costViewOf(gs, myPlayerId, wonderPrice(gs, myPlayerId, w.wonderId)) : null
+          return [{ wonder, cost, can: open && cost?.kind !== 'short', state: w.builtWith ? 'built' as const : w.out || !open ? 'out' as const : 'open' as const }]
+        })}
+        onPick={setChosenWonder} onRead={setReadWonder} onClose={() => { setWonderStep(false); setChosenWonder(null) }}
+        onBuild={() => chosenWonder && save(buildWonder(gs, myPlayerId, lifted, chosenWonder, Math.random))} />
     )
     else full = (
       <Lifted render={(P, top, bottom, cardWidth) => <LiftView
@@ -237,7 +237,7 @@ export function DuelGameScreen({ game }: { game: GameHook }) {
         onAct={() => picked && save(buildFromDiscard(gs, myPlayerId, picked))} />
     } else if (pend.kind === 'chooseStarter') {
       const behind = gs.pawn !== 0
-      overlay = <StarterPanel age={(gs.age + 1) as 2 | 3} theirName={theirName}
+      overlay = <NileStarter age={(gs.age + 1) as 2 | 3} theirName={theirName} picked={starter} onPick={setStarter}
         reason={behind ? 'You’re behind at the front, so you choose who starts the next Age.' : 'The front is level and you took the last card, so you choose.'}
         onYou={() => save(chooseStarter(gs, myPlayerId, myPlayerId, Math.random))}
         onThem={() => save(chooseStarter(gs, myPlayerId, themId, Math.random))} />
@@ -289,7 +289,10 @@ export function DuelGameScreen({ game }: { game: GameHook }) {
         {/* the skip layers are the table's: over a city they'd swallow its scroll */}
         {seq && camera === 'table' && <button type="button" aria-label="Skip" onClick={() => setSkipping(true)}
           style={{ position: 'absolute', inset: 0, zIndex: 32, background: 'transparent', border: 0, padding: 0 }} />}
-        {moments.length > 0 && !seq && (
+        {moments.length > 0 && !seq && moments[0].cinema && (
+          <Cinema key={moments[0].n} cinema={moments[0].cinema} text={{ you: shortName(me.name), them: shortName(them.name) }} onDone={endCinema} />
+        )}
+        {moments.length > 0 && !seq && !moments[0].cinema && (
           <>
             <Moment key={moments[0].n} className="pg-7w-announce" style={{ top: '36%' }} title={moments[0].title} line={moments[0].line} tone={moments[0].tone} />
             {camera === 'table' && <button type="button" aria-label="Skip" onClick={() => setMoments([])}
@@ -305,13 +308,13 @@ export function DuelGameScreen({ game }: { game: GameHook }) {
 
 /**
  * The lifted card over the whole table: its content clear of the notch and the home indicator, and the card as large
- * as the phone's height allows (196 to 280 px wide), leaving room for the price and the buttons.
+ * as the phone's height allows (128 to 236 px wide), leaving room for the price and the buttons.
  */
 function Lifted({ render }: { render: (P: ReturnType<typeof useTableGeo>, top: number, bottom: number, cardWidth: number) => ReactNode }) {
   const P = useTableGeo()
   const top = P.inset.top + 56, bottom = P.inset.bottom + 12
   // under the card: the price (about 4 lines) and the buttons (Build, Discard and a Wonder, Put it back), with gaps
   const room = P.H - top - bottom - 170 - 172 - 24
-  const cardWidth = Math.max(180, Math.min(280, Math.round(room / 1.3), P.W - 64))
+  const cardWidth = Math.max(128, Math.min(236, Math.floor((room - LIFT_CAPTION) / NILE_RATIO), P.W - 64))
   return <div style={{ position: 'absolute', inset: 0, zIndex: 35 }}>{render(P, top, bottom, cardWidth)}</div>
 }

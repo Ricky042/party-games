@@ -37,7 +37,31 @@ export interface CommitChanges {
 
 export const COMMIT_CHANGES: CommitChanges[] = [
   {
-    decision: 398, date: '2026-11-17',
+    decision: 401, date: '2026-11-21',
+    subject: '7 Wonders Duel: the Nile Sunset v2 look, with new card faces, screens and cinematics',
+    changes: [
+      {
+        title: 'Card faces with a corner badge',
+        was: 'Cards were drawn in the older face, with the effect set as plain text and no picture.',
+        what: 'Every card has a corner badge, a small picture (73 of them) and its effect as symbols, and a lifted card shows with a caption under it.',
+        tries: [{ label: 'Lift a card', lab: 'duel', entry: 'mBuild', look: 'Tap a card you can take: it lifts large with its caption. Look at the front row at 375 wide too: cards stay at least 82 px.' }],
+      },
+      {
+        title: 'Nile screens for the lobby, draft and end',
+        was: 'The lobby, the Wonder draft, the starter pick, the progress pick and the end screen were the old Horizon views.',
+        what: 'All of them are redrawn in the Nile Sunset look.',
+        tries: [{ label: 'The Wonder draft', lab: 'duel', entry: 'mBuild', look: 'Use the panel\u2019s list: the lobby, the draft, a progress pick, each way to win.' }],
+      },
+      {
+        title: 'Cinematics for the big moments',
+        was: 'A Wonder built, a science pair, a conquest token, the seventh Wonder and a new Age were a banner.',
+        what: '14 moment and 12 Wonder cinematics play instead, on both phones. The ending plays only on a phone that watched the game, never on a reload and not for a tie.',
+        tries: [{ label: 'Build a Wonder', lab: 'duel', entry: 'mBuild', look: 'The panel lists the cinematics: run one and watch it from both seats. Age I has none yet.' }],
+      },
+    ],
+  },
+  {
+    decision: 398, hash: 'e4c65b9', date: '2026-11-17',
     subject: 'Heat: small-phone fixes from the look check, lighter spin-out last beat, calmer gear shift',
     changes: [{
       title: 'Small phones and the spin out',

@@ -7,7 +7,7 @@ import globals from 'globals'
 // code, obviously-wrong comparisons), not style nitpicks. tsconfig.json's strict/noUnused*
 // options already cover a lot of what a stricter ESLint config would otherwise duplicate.
 export default tseslint.config(
-  { ignores: ['dist', 'dev-dist', 'node_modules', 'design_handoff_party_games', 'design_handoff_rework', '.claude', '.ds-sync', 'ds-bundle', 'design-system/dist', 'claude_design', 'Claude outputs', 'tools', 'sim-out'] },
+  { ignores: ['dist', 'dev-dist', 'node_modules', 'design_handoff_party_games', 'design_handoff_rework', '.claude', '.ds-sync', 'ds-bundle', 'design-system/dist', 'claude_design', 'Claude outputs', 'tools', 'sim-out', 'src/components/duel/nile/gen'] },
 
   js.configs.recommended,
   ...tseslint.configs.recommended,

@@ -42,7 +42,7 @@ settings in a `SettingsStrip` that opens a sheet. No lobby has a Share button: t
 
 ## Games with their own look
 
-- **7 Wonders Duel** is not Direction A: its own type (Forum, Figtree), colours, components and motion (`components/duel/skin.ts`, `motion-sevenwonders.css`). Only its Home box and Create room use the app's lamp. See `docs/games/duel.md`.
+- **7 Wonders Duel** is not Direction A: the Nile Sunset v2, with its own type (Forum, Figtree), colours, components and motion (`components/duel/skin.ts`, `components/duel/nile/`, `motion-sevenwonders.css`, generated `duel-nile.css`). Only its Home box and Create room use the app's lamp. See `docs/games/duel.md`.
 - **Harmonies** uses Direction A's lamp with its own art (`components/harmonies/art.ts`).
 
 ## Design handoffs

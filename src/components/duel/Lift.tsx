@@ -48,7 +48,7 @@ export function PriceList({ lines, rowClass, style }: { lines: PriceLine[]; rowC
 }
 
 /** The lifted view over the dimmed scene: the card, its price, Build / Discard / Wonder, and "Put it back". */
-export function LiftView({ card, cost, theirName, chainCard, discardCoins, anyWonder, onBuild, onDiscard, onWonder, onBack, cardClass, cardStyle, rowClass, buttonsClass, top = 64, bottom = 12, cardWidth = 196, hint, closing }: {
+export function LiftView({ card, cost, theirName, chainCard, discardCoins, anyWonder, onBuild, onDiscard, onWonder, onBack, cardClass, cardStyle, rowClass, buttonsClass, top = 64, bottom = 12, cardWidth = 168, hint, closing }: {
   card: Card; cost: CostView; theirName: string; chainCard?: string
   discardCoins: number; anyWonder: boolean
   onBuild?: () => void; onDiscard?: () => void; onWonder?: () => void; onBack?: () => void

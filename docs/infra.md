@@ -75,8 +75,8 @@ game needs its lab to take `initial`, `seat` and `guide`. A test checks every tr
 Kept in git under `.claude/` (the rest of `.claude/` is ignored):
 
 - **`settings.json`**: sessions start in auto mode (`defaultMode`, #313). The model is `opusplan` (Opus in plan mode,
-  Sonnet otherwise). Planning goes to `Plan` agents rather than plan mode, which waits for a click: Fable for the
-  biggest work, Opus for mid-size; Opus also runs `reviewer` and first tries at hard bugs (#314, `CLAUDE.md`). Sessions compact at 300K tokens (`CLAUDE_CODE_AUTO_COMPACT_WINDOW`), since every
+  Sonnet otherwise). Planning goes to `Plan` agents rather than plan mode, which waits for a click: Opus
+  for all of it (Fable is no longer available); Opus also runs `reviewer` and first tries at hard bugs (#314, `CLAUDE.md`). Sessions compact at 300K tokens (`CLAUDE_CODE_AUTO_COMPACT_WINDOW`), since every
   call re-sends the whole conversation. Commit and push to `main` are allowed (#313: Claude ships once the checks
   pass); force-pushes and hard resets are denied; only `firebase deploy` asks; reading `.env` is denied. In
   `~/.claude/settings.json`, `A:/claude-work` and the design handoff folder are extra working folders (written with

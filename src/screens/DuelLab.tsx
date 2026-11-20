@@ -12,6 +12,28 @@ import { DuelEndScreen } from './DuelEndScreen'
 import { DUEL_LAB_ENTRIES, DUEL_LAB_ME, DUEL_LAB_THEM, duelStep, seeded } from './duelLabScenarios'
 import { MotionLabPanel, useLabTable } from './MotionLabPanel'
 import { applyPaths } from './labPaths'
+import { Cinema } from '../components/duel/nile/Cinema'
+import type { CinemaKey } from '../components/duel/nile/Cinema'
+import { WONDER_KEY } from '../components/duel/nile/ids'
+
+const CINEMAS: [CinemaKey, string][] = [
+  ['age2', 'Age II begins'], ['age3', 'Age III begins'], ['warW', 'Military victory'], ['warL', 'Military defeat'], ['sciW', 'Science victory'], ['sciL', 'Science defeat'],
+  ['civW', 'Civilian victory'], ['civL', 'Civilian defeat'], ['pair', 'Science pair'], ['token', 'Progress token chosen'], ['again', 'Another turn'], ['coins2', 'Conquest token: 2 coins'],
+  ['coins5', 'Conquest token: 5 coins'], ['eighth', 'Eighth Wonder lost'], ...Object.keys(WONDER_KEY).map((id): [CinemaKey, string] => [`wonder:${id}`, id]),
+]
+/** The cinematics list in the lab's panel: pick one and watch it over the screen. */
+function CinemaList() {
+  const [k, setK] = useState<CinemaKey | null>(null)
+  return (
+    <div style={{ padding: '6px 0' }}>
+      <select value={k ?? ''} onChange={e => setK((e.target.value || null) as CinemaKey | null)} style={{ width: '100%' }}>
+        <option value="">Cinematics…</option>
+        {CINEMAS.map(([key, name]) => <option key={key} value={key}>{name}</option>)}
+      </select>
+      {k && <Cinema fixed key={k} cinema={k} text={{ you: 'Sam', them: 'Priya', winner: 74, loser: 68 }} onDone={() => setK(null)} />}
+    </div>
+  )
+}
 
 type GameHook = ReturnType<typeof useGame>
 
@@ -42,7 +64,7 @@ export function DuelMotionLab({ initial, seat, guide, notes }: { initial?: strin
       {st.phase === 'lobby' ? <DuelLobbyScreen game={game} />
         : st.phase === 'draft' || st.phase === 'playing' ? <DuelDraftThenTable key={key} game={game} />
         : <DuelEndScreen key={key} game={game} />}
-      <MotionLabPanel title="7 Wonders Duel motion lab" lab={lab} entries={DUEL_LAB_ENTRIES} seats={SEATS} me={me} onSeat={setMe} auto={auto} onAuto={setAuto} guide={guide} notes={notes} />
+      <MotionLabPanel title="7 Wonders Duel motion lab" lab={lab} entries={DUEL_LAB_ENTRIES} seats={SEATS} me={me} onSeat={setMe} auto={auto} onAuto={setAuto} guide={guide} notes={<>{notes}<CinemaList /></>} />
     </GameThemeProvider>
   )
 }

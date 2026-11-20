@@ -1,8 +1,11 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import type { CSSProperties, ReactNode } from 'react'
 import type { useGame } from '../hooks/useGame'
 import type { Card } from '../types/duel'
-import { EndView, MilitaryWin, ScienceWin, countMark } from '../components/duel/Views'
+import { MilitaryWin, ScienceWin, countMark } from '../components/duel/Views'
+import { NileEnd } from '../components/duel/nile/screens'
+import { Cinema, wasWatched } from '../components/duel/nile/Cinema'
+import type { CinemaKey } from '../components/duel/nile/Cinema'
 import type { CountRow } from '../components/duel/Views'
 import { CityView } from '../components/duel/CityView'
 import { ProgressMini, WonderMini } from '../components/duel/glyphs'
@@ -30,11 +33,15 @@ export function DuelEndScreen({ game }: { game: GameHook }) {
   const [menu, setMenu] = useState(false)
   const [leaving, setLeaving] = useState(false)
   const rowsCount = 8
+  // the ending's cinematic plays once, only for a game this phone watched (never on a reload), and not for a shared win
+  const [cinDone, setCinDone] = useState(false)
+  const endCinema = useCallback(() => setCinDone(true), [])
+  const cin = !cinDone && gs?.winner?.id && wasWatched(gs.roomCode) ? gs.winner : null
   useEffect(() => {
-    if (shown >= rowsCount) return
+    if (shown >= rowsCount || cin) return
     const t = window.setTimeout(() => setShown(n => n + 1), ROW_MS)
     return () => window.clearTimeout(t)
-  }, [shown])
+  }, [shown, cin])
   if (!gs?.winner || !gs.players[myPlayerId]) return null
 
   const themId = opponentOf(gs, myPlayerId)
@@ -93,16 +100,17 @@ export function DuelEndScreen({ game }: { game: GameHook }) {
 
   return (
     <>
-      <EndView
-        age={gs.age} title={title} line={line} rows={rows} shown={rows ? shown : undefined}
-        themName={shortName(them.name)} youCards={cards(me.city)} themCards={cards(them.city)}
-        isHost={duelAmHost} hostName={shortName(host.name)} code={gs.roomCode}
+      <NileEnd
+        won={w.id === null ? undefined : w.id === myPlayerId} title={title} line={line} rows={rows} shown={rows ? shown : undefined}
+        themName={shortName(them.name)}
+        isHost={duelAmHost} hostName={shortName(host.name)}
         rowClass={() => 'pg-7w-count'} heroClass="pg-7w-win"
         onSkip={() => setShown(rowsCount)} onPlayAgain={again} onCities={() => setCity('you')}
-        onLeave={() => setLeaving(true)} onMenu={() => setMenu(true)}
+        onLeave={() => setLeaving(true)}
       >
         {hero}
-      </EndView>
+      </NileEnd>
+      {cin && <Cinema cinema={endCinemaKey(cin.by, cin.id === myPlayerId)} text={{ you: shortName(me.name), them: shortName(them.name), ...(cin.by === 'civilian' || cin.by === 'politics' ? { winner: Math.max(scoreFor(gs, myPlayerId).total, scoreFor(gs, themId).total), loser: Math.min(scoreFor(gs, myPlayerId).total, scoreFor(gs, themId).total) } : {}) }} onDone={endCinema} />}
       {city && <CitiesOverlay>{cityOf(city === 'you' ? myPlayerId : themId, city)}<Switch city={city} theirName={shortName(them.name)} onSwitch={setCity} /></CitiesOverlay>}
       <DuelMenu game={game} open={menu} setOpen={setMenu} />
       {leaving && (
@@ -112,6 +120,9 @@ export function DuelEndScreen({ game }: { game: GameHook }) {
     </>
   )
 }
+
+const endCinemaKey = (by: 'military' | 'science' | 'politics' | 'civilian', won: boolean): CinemaKey =>
+  by === 'military' ? (won ? 'warW' : 'warL') : by === 'science' ? (won ? 'sciW' : 'sciL') : won ? 'civW' : 'civL'
 
 /** Both final cities, over the end screen: one at a time, with a switch between them. */
 function CitiesOverlay({ children }: { children: ReactNode }) {

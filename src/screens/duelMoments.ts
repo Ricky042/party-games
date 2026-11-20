@@ -5,6 +5,7 @@
 import type { DuelState } from '../types/duel'
 import { SCIENCE } from '../components/duel/art'
 import { WONDERS } from '../data/duelCards'
+import type { CinemaKey } from '../components/duel/nile/Cinema'
 import { CAPITAL, opponentOf, shortName, symbolsOf } from '../utils/duelLogic'
 
 /** A Wonder taken in the draft, and the offer it was taken from (the screen keeps showing that until it has landed). */
@@ -29,6 +30,8 @@ export interface MomentSpec {
   title: string
   line?: string
   tone?: 'plain' | 'alert' | 'gold'
+  /** A cinematic to play instead of the banner (the Nile scenes in components/duel/nile/Cinema). */
+  cinema?: CinemaKey
 }
 
 const AGE_NAMES = { 1: 'Age I · Dawn', 2: 'Age II · Day', 3: 'Age III · Dusk' } as const
@@ -47,14 +50,14 @@ export function momentsBetween(prev: DuelState, next: DuelState, me: string): Mo
     for (const w of b.wonders) {
       const was = a.wonders.find(x => x.wonderId === w.wonderId)
       if (w.builtWith && !was?.builtWith) {
-        out.push({ key: `w-${w.wonderId}`, title: WONDERS[w.wonderId]?.name.replace(/^The /, '') ?? 'A Wonder', line: `${name(id)} built ${id === me ? 'it' : 'a Wonder'}.`, tone: id === me ? 'gold' : 'plain' })
+        out.push({ key: `w-${w.wonderId}`, title: WONDERS[w.wonderId]?.name.replace(/^The /, '') ?? 'A Wonder', line: `${name(id)} built ${id === me ? 'it' : 'a Wonder'}.`, tone: id === me ? 'gold' : 'plain', cinema: `wonder:${w.wonderId}` })
       }
     }
     // a science pair
     const before = symbolsOf(a), after = symbolsOf(b)
     for (const s of new Set(after)) {
       if (after.filter(x => x === s).length === 2 && before.filter(x => x === s).length === 1) {
-        out.push({ key: `p-${id}-${s}`, title: 'A pair', line: `${name(id)} ${id === me ? 'have' : 'has'} two ${SCIENCE[s].name.toLowerCase()}s: a progress token.`, tone: id === me ? 'gold' : 'plain' })
+        out.push({ key: `p-${id}-${s}`, title: 'A pair', line: `${name(id)} ${id === me ? 'have' : 'has'} two ${SCIENCE[s].name.toLowerCase()}s: a progress token.`, tone: id === me ? 'gold' : 'plain', ...(id === me ? { cinema: 'pair' as const } : {}) })
       }
     }
     // one symbol from a scientific win
@@ -67,7 +70,7 @@ export function momentsBetween(prev: DuelState, next: DuelState, me: string): Mo
   const lost = prev.militaryTokens.filter(t => !next.militaryTokens.some(u => u.at === t.at))
   for (const t of lost) {
     const loser = t.at < 0 ? next.seatOrder[0] : next.seatOrder[1]
-    out.push({ key: `t-${t.at}`, title: `−${t.coins} coins`, line: loser === me ? 'The front crossed a token: you lose the coins.' : `${name(loser)} loses ${t.coins} coins at the front.`, tone: loser === me ? 'alert' : 'gold' })
+    out.push({ key: `t-${t.at}`, title: `−${t.coins} coins`, line: loser === me ? 'The front crossed a token: you lose the coins.' : `${name(loser)} loses ${t.coins} coins at the front.`, tone: loser === me ? 'alert' : 'gold', ...(t.coins === 2 || t.coins === 5 ? { cinema: t.coins === 2 ? 'coins2' as const : 'coins5' as const } : {}) })
   }
 
   // one step from a military win
@@ -78,10 +81,10 @@ export function momentsBetween(prev: DuelState, next: DuelState, me: string): Mo
 
   // the seventh Wonder: the rest are out
   const outCount = (st: DuelState) => Object.values(st.players).reduce((n, p) => n + p.wonders.filter(w => w.out).length, 0)
-  if (outCount(next) > outCount(prev)) out.push({ key: 'seventh', title: 'The seventh Wonder', line: 'Only seven are built: the last one is out of the game.' })
+  if (outCount(next) > outCount(prev)) out.push({ key: 'seventh', title: 'The seventh Wonder', line: 'Only seven are built: the last one is out of the game.', cinema: 'eighth' })
 
   // a new Age
-  if (next.age !== prev.age) out.push({ key: `age-${next.age}`, title: AGE_NAMES[next.age], line: `${name(next.turn)} ${next.turn === me ? 'start' : 'starts'}.` })
+  if (next.age !== prev.age) out.push({ key: `age-${next.age}`, title: AGE_NAMES[next.age], line: `${name(next.turn)} ${next.turn === me ? 'start' : 'starts'}.`, ...(next.age === 2 ? { cinema: 'age2' as const } : { cinema: 'age3' as const }) })
 
   return out
 }

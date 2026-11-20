@@ -6,7 +6,7 @@ import { useLayoutEffect, useRef, useState } from 'react'
 import type { Age, Card } from '../../types/duel'
 import type { SlotView } from './view'
 import { AGE_SHAPES } from './shapes'
-import { FrontCard, LiftedCard, MapCard } from './Faces'
+import { FrontCard, LiftedCard, MapCard, liftedHeight } from './Faces'
 import { Btn, useSkin } from './Scene'
 import { TYPE } from './skin'
 import { LABEL_FONT } from './glyphs'
@@ -15,7 +15,6 @@ import { miniPlan, treeWidth } from './Pieces'
 import { EASE, an, boxIn, ringOf, tuckPath } from '../lotr/motion'
 import type { Box, Cover } from '../lotr/motion'
 
-const LIFTED_RATIO = 1.3
 
 /** The tree's minis over one of its slots, rings and corners included, in that slot's px. */
 function coversOf(root: HTMLElement, age: Age, slots: SlotView[], i: number): Cover[] {
@@ -45,8 +44,8 @@ export function TreeRead({ age, slots, i, card, line, onClosed }: { age: Age; sl
   const smallEl = useRef<HTMLDivElement>(null)
   const [from, setFrom] = useState<Box | null>(null)
   const [closing, setClosing] = useState(false)
-  const width = Math.min(280, P.W - 64)
-  const height = Math.round(width * LIFTED_RATIO)
+  const width = Math.min(236, P.W - 64)
+  const height = liftedHeight(width)
   const to = { x: Math.round((P.W - width) / 2), y: Math.max(P.inset.top + 56, Math.round((P.H - height - 96) / 2)), w: width, h: height }
   const table = () => root.current?.parentElement ?? null
   const measure = () => boxIn(table(), table()?.querySelector(slots[i].accessible ? `[data-front="${i}"]` : `[data-tile="${i}"]`))

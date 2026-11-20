@@ -10,13 +10,12 @@ import type { CSSProperties } from 'react'
 import type { DuelState } from '../types/duel'
 import { CARDS } from '../data/duelCards'
 import { isAccessible } from '../utils/duelLogic'
-import { FrontCard } from '../components/duel/Faces'
+import { FrontCard, liftedHeight } from '../components/duel/Faces'
 import { frontRowRects } from '../components/duel/Pieces'
 import { useTableGeo } from '../components/duel/Play'
 import type { TablePlan } from '../components/duel/Play'
 
 /** The lifted card's height to width (LiftedCard). */
-const LIFTED_RATIO = 1.3
 
 /** The whole sequence, start to settled (the rise ends at 1320 + 420 ms). */
 export const SEQUENCE_MS = 1800
@@ -102,12 +101,12 @@ export function Ghost({ seq, me }: { seq: Sequence; me: string }) {
 }
 
 /** Where a lifted card starts: its front-row rect, as offsets and a scale from the lifted card's place (LiftView). */
-export function liftFrom(P: TablePlan, openSlots: number[], slot: number, liftTop = 64, liftW = 196): CSSProperties {
+export function liftFrom(P: TablePlan, openSlots: number[], slot: number, liftTop = 64, liftW = 168): CSSProperties {
   const W = P.W
   const R = frontRowRects(openSlots.length, P.row.w, P.row.h)
   const r = R.rects[openSlots.indexOf(slot)]
   if (!r) return {}
   const cx = P.row.x + r.x + r.w / 2, cy = P.row.y + r.y + r.h / 2
-  const liftCx = W / 2, liftCy = liftTop + (liftW * LIFTED_RATIO) / 2
+  const liftCx = W / 2, liftCy = liftTop + liftedHeight(liftW) / 2
   return { ['--7w-from-x' as string]: `${Math.round(cx - liftCx)}px`, ['--7w-from-y' as string]: `${Math.round(cy - liftCy)}px`, ['--7w-from-s' as string]: (r.w / liftW).toFixed(3) } as CSSProperties
 }

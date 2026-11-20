@@ -31,7 +31,7 @@ export interface TablePlan {
 /** The table's regions for a W × H screen. The table fills the whole screen, so the sky and the ground (and the
  *  cities, the dimming behind a lifted card) reach its edges on every phone; `inset` keeps the content itself clear
  *  of the notch and the home indicator. Under 680 px between them the skylines go (the status plates keep the facts)
- *  so the front row keeps cards of 90 px or more. The tree takes what six open cards don't need, so its icons grow with the phone. */
+ *  so the front row keeps cards of 90 px or more (82 px on a short phone, the least it keeps). The tree takes what six open cards don't need, so its icons grow with the phone. */
 export function planTable(W: number, H: number, inset: Inset = NO_INSET): TablePlan {
   const t = inset.top
   const short = H - inset.top - inset.bottom < 680
@@ -44,7 +44,7 @@ export function planTable(W: number, H: number, inset: Inset = NO_INSET): TableP
   const yourStatus = { x: g, y: H - inset.bottom - 20 - 52, w: iw, h: 52 }
   const yourSkyline = { x: g, y: yourStatus.y - (short ? 0 : 50), w: iw, h: short ? 0 : 48 }
   const mapY = front.y + front.h + 8
-  const sixCards = 2 * Math.ceil((short ? 92 : 96) * FRONT_RATIO) + 18
+  const sixCards = 2 * Math.ceil((short ? 82 : 90) * FRONT_RATIO) + 18
   const mapH = Math.max(84, Math.min(short ? 100 : Math.round(H * 0.135), yourSkyline.y - 8 - sixCards - 6 - 26 - 2 - mapY))
   const map = { x: g, y: mapY, w: iw, h: mapH }
   const prompt = { x: g, y: map.y + mapH + 2, w: iw, h: 26 }

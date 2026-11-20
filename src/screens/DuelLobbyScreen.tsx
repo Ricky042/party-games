@@ -1,7 +1,9 @@
 import { useState } from 'react'
 import type { useGame } from '../hooks/useGame'
 import { ConfirmRoomExit } from '../components/shared'
-import { LobbyView, RulesPanel } from '../components/duel/Views'
+import { RulesPanel } from '../components/duel/Views'
+import { NileLobby } from '../components/duel/nile/screens'
+import { ListedChip } from '../components/openRooms/Listing'
 import { duelPatch, shortName, startDuel } from '../utils/duelLogic'
 
 type GameHook = ReturnType<typeof useGame>
@@ -31,9 +33,10 @@ export function DuelLobbyScreen({ game }: { game: GameHook }) {
 
   return (
     <>
-      <LobbyView
+      <NileLobby
         code={gs.roomCode} host={shortName(host?.name ?? '')} guest={guest && shortName(guest.name)} isHost={duelAmHost}
         away={other?.connected === false} error={error}
+        extra={<div style={{ display: 'flex', justifyContent: 'center', margin: '10px 0 0' }}><ListedChip skin={{ font: 'system-ui, sans-serif', surface: 'rgba(36,16,46,.74)', under: '#2a1636', ink: '#fbeed8' }} /></div>}
         onStart={start} onRules={() => setRules(true)} onLeave={() => setConfirming(duelAmHost ? 'close' : 'leave')}
       />
       {rules && <RulesPanel onClose={() => setRules(false)} />}

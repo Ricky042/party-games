@@ -12,8 +12,8 @@ const SIZES = [
 describe('the table with the tree large enough to read', () => {
   for (const { W, H, inset } of SIZES) {
     const P = planTable(W, H, inset)
-    it(`${W} x ${H}: six open cards stay at 90 px or more`, () => {
-      expect(frontRowRects(6, P.row.w, P.row.h).w).toBeGreaterThanOrEqual(90)
+    it(`${W} x ${H}: six open cards stay at 82 px or more (the card is taller now: 1.57)`, () => {
+      expect(frontRowRects(6, P.row.w, P.row.h).w).toBeGreaterThanOrEqual(82)
     })
     for (const age of [1, 2, 3] as Age[]) {
       it(`${W} x ${H}, Age ${age}: the tree fits its place, each strip shows an icon`, () => {
