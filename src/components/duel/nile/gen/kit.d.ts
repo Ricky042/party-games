@@ -11,6 +11,7 @@ export function stage(kind: string, w: number, h: number): string
 export function wArt(id: string): string
 export function wRow(items: unknown[], w: number, h: number, ik: string, s: number): string
 export function isvg(n: string, s: number, c?: string, k?: string): string
+export function bgNile(kind: string, w: number, h: number, tab?: string): string
 export function ptr(who: 'me' | 'opp', fit?: string): string
 export const TOK: Record<string, [string, string, unknown[]]>
 export const CT: { r: number; col: Record<string, string> } & Record<string, unknown>

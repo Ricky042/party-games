@@ -395,6 +395,10 @@ export interface ExpertHooks {
   onBuy?: (options: BuyOption[], values: number[], ctx: BuyCtx, pid: string, st: DcState, rng: Rng) => number | undefined
   /** never call the commander / only from this many Super-Villains left or fewer (the simulator's ablation) */
   call?: 'never' | 'always'
+  /** what a buy option is worth, in place of the table's value (the simulator's thin-deck bot); undefined: the table's value */
+  value?: (o: BuyOption, ctx: BuyCtx, st: DcState, pid: string) => number | undefined
+  /** an answer in place of the expert's (tried first; undefined: the expert's answer) */
+  answer?: (view: View, pr: DcPrompt, rng: Rng) => DcAnswer | undefined
 }
 
 /** The app's node cap for one move's search. The simulator's research bots may use more. */
@@ -418,7 +422,7 @@ function expertAnswer(view: View, pr: DcPrompt, rng: Rng, bw: BotWeights | undef
 export function expertFor(name: string, set: BotSet, model: ExpertModel | undefined, bw: BotWeights | undefined, hooks: ExpertHooks = {}): Bot {
   const hard = plannerFor(name, undefined, bw)
   if (set !== 'wol') return hard
-  const answer: Bot['answer'] = (view, pr, rng) => expertAnswer(view, pr, rng, bw)
+  const answer: Bot['answer'] = (view, pr, rng) => hooks.answer?.(view, pr, rng) ?? expertAnswer(view, pr, rng, bw)
   const cap = model?.nodes ?? EXPERT_NODES
   return {
     name,
@@ -431,7 +435,7 @@ export function expertFor(name: string, set: BotSet, model: ExpertModel | undefi
       const weigh = () => {
         const ctx = buyCtxOf(st, pid, view)
         const options = buyOptions(st, pid, legal).filter(o => !(hooks.call === 'never' && o.id.startsWith('call:')))
-        return { ctx, options, values: options.map(o => optionValue(o, ctx, view, model, bw)) }
+        return { ctx, options, values: options.map(o => hooks.value?.(o, ctx, st, pid) ?? optionValue(o, ctx, view, model, bw)) }
       }
       let w: ReturnType<typeof weigh> | null = null
       // the commander, as soon as it can be paid for, when it is the best thing this Power could buy now: called before

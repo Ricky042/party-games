@@ -28,6 +28,10 @@ export interface View {
   owned: readonly string[]
   /** the cards in my deck (unordered: the order is hidden), my discard pile and my cards in play */
   myDeckSize: number
+  /** the cards in my Crypt (public) */
+  crypt: readonly string[]
+  /** the cards I have played this turn (public; empty on a foe's turn) */
+  played: readonly string[]
   discard: readonly string[]
   locations: readonly string[]
   power: number

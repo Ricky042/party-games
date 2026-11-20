@@ -55,7 +55,7 @@ app's lamp (`games.ts`, hue 222).
 
 ## Open
 
-- **Nile port defaults to confirm (#399–401):** the pretorium and armory art mapping; symbols astrolabe to compass, plumb to trowel, law to scales; a tie shows no ending cinematic; the main table's tabs are left out; Age I's start has no cinematic; Age III plates wrap at 375 (older than the port). The Nile screens and cinematics are not yet seen on a real phone.
+- **Nile port defaults to confirm (#399–401):** the pretorium and armory art mapping; symbols astrolabe to compass, plumb to trowel, law to scales; a tie shows no ending cinematic; the table has the Nile frame (backdrop, header, plates; #402) but not yet the TABLE/WAR/SCIENCE/CITIES tabs, so its war track, token columns and tree tiles are still the old look; Age I's start has no cinematic; Age III plates wrap at 375 (older than the port). The Nile screens and cinematics are not yet seen on a real phone.
 - **Seen in the design previews (2026-10-26, at 375 × 812):** the end screen's two-line title ("You take their
   capital", "Six symbols: you win") is covered by the panel under it; the "reveals 1" tab covers the card's colour
   label; a long Wonder cost (Statue of Zeus) runs under its price badge.

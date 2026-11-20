@@ -10,6 +10,8 @@ export function viewOf(st: DcState, pid: string, set: BotSet): View {
     hand: p.hand,
     owned: [...p.deck, ...p.hand, ...p.discard, ...p.locations, ...(st.turn?.pid === pid ? st.turn.played : [])],
     myDeckSize: p.deck.length,
+    crypt: p.crypt ?? [],
+    played: st.turn?.pid === pid ? st.turn.played : [],
     discard: p.discard,
     locations: p.locations,
     power: st.turn?.pid === pid ? st.turn.power : 0,

@@ -12,10 +12,11 @@ import type { CSSProperties, ReactNode } from 'react'
 import type { Age, Card, ProgressToken, Wonder } from '../../types/duel'
 import type { CitySummary, SlotView } from './view'
 import type { Rect } from './Pieces'
-import { StructureMap, TOKEN_SIZE, frontRowRects, treeWidth, Skyline, SideStatus, FrontLine } from './Pieces'
+import { StructureMap, TOKEN_SIZE, frontRowRects, treeWidth, FrontLine } from './Pieces'
 import { FrontCard, FRONT_RATIO } from './Faces'
 import { ProgressBadge } from './CityView'
-import { Backdrop, Bar, useBox, useSkin, SceneRoot } from './Scene'
+import { useBox, useSkin, SceneRoot } from './Scene'
+import { NileBackdrop, NileBar, NilePlate } from './nile/TablePlates'
 import { TYPE } from './skin'
 import { LABEL_FONT } from './glyphs'
 
@@ -35,17 +36,20 @@ export interface TablePlan {
 export function planTable(W: number, H: number, inset: Inset = NO_INSET): TablePlan {
   const t = inset.top
   const short = H - inset.top - inset.bottom < 680
-  const g = 16, iw = W - 2 * g
-  const bar = { x: 0, y: t, w: W, h: 48 }
-  const theirStatus = { x: g, y: t + 54, w: iw, h: 52 }
-  const theirSkyline = { x: g, y: t + (short ? 106 : 110), w: iw, h: short ? 0 : 40 }
-  const horizon = theirSkyline.y + theirSkyline.h + (short ? 6 : 2)
-  const front = { x: g, y: horizon + 6, w: iw, h: 28 }
-  const yourStatus = { x: g, y: H - inset.bottom - 20 - 52, w: iw, h: 52 }
-  const yourSkyline = { x: g, y: yourStatus.y - (short ? 0 : 50), w: iw, h: short ? 0 : 48 }
+  const g = 16, pg = 8, iw = W - 2 * g
+  const ph = short ? 76 : 80
+  const bar = { x: 0, y: t, w: W, h: short ? 40 : 44 }
+  // the plates carry the facts (who, coins, points, science, what the city makes); there are no skylines on the table,
+  // so the skyline rects are the plates themselves (a card on its way to a city lands there)
+  const theirStatus = { x: pg, y: t + (short ? 40 : 46), w: W - 2 * pg, h: ph }
+  const theirSkyline = { ...theirStatus }
+  const horizon = theirStatus.y + theirStatus.h + 4
+  const front = { x: g, y: horizon + 2, w: iw, h: short ? 20 : 24 }
+  const yourStatus = { x: pg, y: H - inset.bottom - (short ? 6 : 10) - ph, w: W - 2 * pg, h: ph }
+  const yourSkyline = { ...yourStatus }
   const mapY = front.y + front.h + 8
   const sixCards = 2 * Math.ceil((short ? 82 : 90) * FRONT_RATIO) + 18
-  const mapH = Math.max(84, Math.min(short ? 100 : Math.round(H * 0.135), yourSkyline.y - 8 - sixCards - 6 - 26 - 2 - mapY))
+  const mapH = Math.max(84, Math.min(short ? 100 : Math.round(H * 0.15), yourSkyline.y - 8 - sixCards - 6 - 26 - 2 - mapY))
   const map = { x: g, y: mapY, w: iw, h: mapH }
   const prompt = { x: g, y: map.y + mapH + 2, w: iw, h: 26 }
   const row = { x: g, y: prompt.y + prompt.h + 6, w: iw, h: yourSkyline.y - 8 - (prompt.y + prompt.h + 6) }
@@ -150,11 +154,10 @@ export function FrontRowTable(p: TableProps) {
         {/* the world: their city above the table, yours below; the camera moves it (transform only) */}
         <div className="pg-7w-camera" style={{ position: 'absolute', left: 0, right: 0, top: 0, height: H, transform: shift ? `translateY(${shift}px)` : undefined }}>
         <div className={p.worldClass} style={{ position: 'absolute', inset: 0 }}>
-          {p.prevAge && p.prevAge !== p.age && <Backdrop age={p.prevAge} horizon={P.horizon} plain={!P.short} />}
-          <Backdrop age={p.age} horizon={P.horizon} className={p.backdropClass} plain={!P.short} />
+          {p.prevAge && p.prevAge !== p.age && <NileBackdrop age={p.prevAge} />}
+          <NileBackdrop age={p.age} className={p.backdropClass} />
           {/* their city, far */}
-          <div style={at(P.theirStatus)}><SideStatus city={p.them} side="them" onOpen={p.onCity ? () => p.onCity!('them') : undefined} turn={!p.yourTurn} className={p.themStatusClass} /></div>
-          {!P.short && <div style={at(P.theirSkyline)}><Skyline cards={p.theirCards} wonders={p.theirWonders} width={P.theirSkyline.w} height={P.theirSkyline.h} age={p.age} buildingClass={p.buildingClass} label={`${p.them.name}’s city: ${p.theirCards.length} buildings`} /></div>}
+          <div style={at(P.theirStatus)}><NilePlate city={p.them} side="them" onOpen={p.onCity ? () => p.onCity!('them') : undefined} turn={!p.yourTurn} className={p.themStatusClass} /></div>
           {/* the front line */}
           <div style={at(P.front)}><FrontLine pawn={p.pawn} tokens={p.tokens} width={P.front.w} theirName={p.them.name} pawnClass={p.pawnClass} pawnFrom={p.pawnFrom} tokenClass={p.tokenClass} compact /></div>
           {/* the tree, the progress tokens in a column each side */}
@@ -189,8 +192,7 @@ export function FrontRowTable(p: TableProps) {
             {!shown.length && !open.length && <div style={{ ...LABEL_FONT, fontSize: TYPE.body, color: skin.inkSoft, textAlign: 'center', paddingTop: 40 }}>The Age is over.</div>}
           </div>
           {/* your city, near */}
-          {!P.short && <div style={at(P.yourSkyline)}><Skyline cards={p.yourCards} wonders={p.yourWonders} width={P.yourSkyline.w} height={P.yourSkyline.h} near age={p.age} buildingClass={p.buildingClass} label={`Your city: ${p.yourCards.length} buildings`} /></div>}
-          <div style={at(P.yourStatus)}><SideStatus city={p.you} side="you" onOpen={p.onCity ? () => p.onCity!('you') : undefined} turn={p.yourTurn} className={p.youStatusClass} /></div>
+          <div style={at(P.yourStatus)}><NilePlate city={p.you} side="you" onOpen={p.onCity ? () => p.onCity!('you') : undefined} turn={p.yourTurn} className={p.youStatusClass} /></div>
           {/* the city views, beyond the table's edges */}
           {p.yourCity && showYou && <div style={{ position: 'absolute', left: 0, right: 0, top: H, height: H - peek, paddingBottom: inset.bottom, boxSizing: 'border-box', display: 'flex', flexDirection: 'column', background: skin.plate, borderRadius: '22px 22px 0 0' }}>{p.yourCity}</div>}
           {p.theirCity && showThem && <div style={{ position: 'absolute', left: 0, right: 0, top: -(H - P.horizon - 8), height: H - P.horizon - 8, paddingTop: inset.top, boxSizing: 'border-box', display: 'flex', flexDirection: 'column', background: skin.plate, borderRadius: '0 0 22px 22px' }}>{p.theirCity}</div>}
@@ -198,7 +200,7 @@ export function FrontRowTable(p: TableProps) {
         </div>
         </div>
         <div style={{ position: 'absolute', left: 0, right: 0, top: inset.top, zIndex: cam === 'them' ? -1 : undefined }}>
-          <Bar age={p.age} code={p.code} onMenu={p.onMenu} title={cam === 'you' ? 'Your city' : cam === 'them' ? `${p.them.name}’s city` : undefined} />
+          <NileBar age={p.age} code={p.code} onMenu={p.onMenu} title={cam === 'you' ? 'Your city' : cam === 'them' ? `${p.them.name}’s city` : undefined} />
         </div>
         {/* what's laid over the table sits clear of the notch and the home indicator; panels reach past them */}
         <div className="pg-7w-over" style={{ position: 'absolute', left: 0, right: 0, top: inset.top, bottom: inset.bottom, pointerEvents: 'none' }}>{p.children}</div>
