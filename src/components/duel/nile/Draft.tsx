@@ -70,9 +70,9 @@ export function NileDraft({ round, offer, taken = [], picked = [], yours, theirs
       ) : (
         <>
           <div className="pips">{order.map((o, i) => <span key={i} className={`${o} ${i < idx ? 'done' : ''} ${i === idx ? 'now' : ''}`}>{o === 'me' ? 'Y' : 'T'}</span>)}<small>{left.length} left in this round</small></div>
-          <div className="wgrid" ref={listRef}>
+          <div className={`wgrid${left.length === 1 ? ' one' : ''}`} ref={listRef}>
             {offer.map(w => taken.includes(w.id)
-              ? <div key={w.id} className="wc gone" />
+              ? (left.length === 1 ? null : <div key={w.id} className="wc gone" />)
               : <div key={w.id} data-offer={w.id} style={{ visibility: flying === w.id ? 'hidden' : undefined, display: 'flex', minHeight: 0 }}>
                   <button type="button" aria-pressed={picked.includes(w.id)} aria-label={`${w.name}`} disabled={!yourPick || !!heading} onClick={() => onPick?.(w.id)} style={{ ...bare, display: 'flex', flex: 1, minWidth: 0 }}>
                     <WonderCardN wonder={w} cls={picked.includes(w.id) ? 'sel' : ''} className="fillcell" />

@@ -16,21 +16,22 @@ import { Cinema } from '../components/duel/nile/Cinema'
 import type { CinemaKey } from '../components/duel/nile/Cinema'
 import { WONDER_KEY } from '../components/duel/nile/ids'
 
-const CINEMAS: [CinemaKey, string][] = [
-  ['age2', 'Age II begins'], ['age3', 'Age III begins'], ['warW', 'Military victory'], ['warL', 'Military defeat'], ['sciW', 'Science victory'], ['sciL', 'Science defeat'],
-  ['civW', 'Civilian victory'], ['civL', 'Civilian defeat'], ['pair', 'Science pair'], ['token', 'Progress token chosen'], ['again', 'Another turn'], ['coins2', 'Conquest token: 2 coins'],
+/** `civW:draw` is the civilian scene told as a tied game ("A draw"). */
+const CINEMAS: [CinemaKey | 'civW:draw', string][] = [
+  ['age1', 'Age I begins (after the draft)'], ['age2', 'Age II begins'], ['age3', 'Age III begins'], ['warW', 'Military victory'], ['warL', 'Military defeat'], ['sciW', 'Science victory'], ['sciL', 'Science defeat'],
+  ['civW', 'Civilian victory'], ['civW:draw', 'A draw (tied game)'], ['civL', 'Civilian defeat'], ['pair', 'Science pair'], ['token', 'Progress token chosen'], ['again', 'Another turn'], ['coins2', 'Conquest token: 2 coins'],
   ['coins5', 'Conquest token: 5 coins'], ['eighth', 'Eighth Wonder lost'], ...Object.keys(WONDER_KEY).map((id): [CinemaKey, string] => [`wonder:${id}`, id]),
 ]
 /** The cinematics list in the lab's panel: pick one and watch it over the screen. */
 function CinemaList() {
-  const [k, setK] = useState<CinemaKey | null>(null)
+  const [k, setK] = useState<CinemaKey | 'civW:draw' | null>(null)
   return (
     <div style={{ padding: '6px 0' }}>
-      <select value={k ?? ''} onChange={e => setK((e.target.value || null) as CinemaKey | null)} style={{ width: '100%' }}>
+      <select value={k ?? ''} onChange={e => setK((e.target.value || null) as CinemaKey | 'civW:draw' | null)} style={{ width: '100%' }}>
         <option value="">Cinematics…</option>
         {CINEMAS.map(([key, name]) => <option key={key} value={key}>{name}</option>)}
       </select>
-      {k && <Cinema fixed key={k} cinema={k} text={{ you: 'Sam', them: 'Priya', winner: 74, loser: 68 }} onDone={() => setK(null)} />}
+      {k && <Cinema fixed key={k} cinema={k === 'civW:draw' ? 'civW' : k} text={{ you: 'Sam', them: 'Priya', winner: 74, loser: 68, ...(k === 'civW:draw' ? { draw: 71 } : {}) }} onDone={() => setK(null)} />}
     </div>
   )
 }

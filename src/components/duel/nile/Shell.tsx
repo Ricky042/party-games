@@ -12,8 +12,8 @@ export function NileShell({ kind, cls, children, overlay }: { kind: string; cls:
   const bg = useMemo(() => {
     if (!w || !h) return ''
     seed(id)
-    return `<svg viewBox="0 0 ${w} ${h}" width="${w}" height="${h}" preserveAspectRatio="xMidYMid slice">${stage(kind, w, h)}</svg>`
-  }, [kind, w, h, id])
+    return `<svg viewBox="0 0 ${w} ${h}" width="${w}" height="${h}" preserveAspectRatio="xMidYMid slice">${stage(kind, w, h, cls === 'score' ? { sx: 0.9, sy: 0.085 } : undefined)}</svg>`
+  }, [kind, cls, w, h, id])
   return (
     <div ref={ref} className="w7n" style={{ zIndex: 40 }}>
       <div className={`phone cphone scr ${cls}`}>

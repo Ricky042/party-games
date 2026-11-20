@@ -32,13 +32,13 @@ export function priceLines(_card: Card | Wonder, cost: CostView, theirName: stri
   return lines
 }
 
-export function PriceList({ lines, rowClass, style, compact }: { lines: PriceLine[]; rowClass?: (i: number) => string | undefined; style?: CSSProperties; compact?: boolean }) {
+export function PriceList({ lines, rowClass, style, compact, tight }: { lines: PriceLine[]; rowClass?: (i: number) => string | undefined; style?: CSSProperties; compact?: boolean; tight?: boolean }) {
   const skin = useSkin()
   return (
     <div role="list" aria-label="What it costs you" style={{ display: 'flex', flexDirection: 'column', gap: 2, ...style }}>
       {lines.map((l, i) => (
-        <div key={l.key} role="listitem" className={rowClass?.(i)} style={{ display: 'flex', alignItems: 'center', gap: 10, minHeight: compact ? 28 : 34, borderTop: l.strong && i > 0 ? `1px solid ${skin.plateEdge}` : undefined, paddingTop: l.strong && i > 0 ? 4 : 0 }}>
-          <span style={{ width: 30, display: 'flex', justifyContent: 'center', flex: 'none' }}>{l.icon}</span>
+        <div key={l.key} role="listitem" className={rowClass?.(i)} style={{ display: 'flex', alignItems: 'center', gap: 10, minHeight: tight ? 24 : compact ? 28 : 34, borderTop: l.strong && i > 0 ? `1px solid ${skin.plateEdge}` : undefined, paddingTop: l.strong && i > 0 ? 4 : 0 }}>
+          <span style={{ minWidth: 30, display: 'flex', justifyContent: 'center', flex: 'none' }}>{l.icon}</span>
           <span style={{ ...LABEL_FONT, fontSize: TYPE.body, lineHeight: '21px', flex: 1, fontWeight: l.strong ? 700 : 450 }}>{l.text}</span>
           {l.right}
         </div>
@@ -48,7 +48,7 @@ export function PriceList({ lines, rowClass, style, compact }: { lines: PriceLin
 }
 
 /** The lifted view over the dimmed scene: the card, its price, Build / Discard / Wonder, and "Put it back". */
-export function LiftView({ card, cost, theirName, chainCard, discardCoins, anyWonder, onBuild, onDiscard, onWonder, onBack, cardClass, cardStyle, rowClass, buttonsClass, top = 64, bottom = 12, cardWidth = 168, hint, closing, compact }: {
+export function LiftView({ card, cost, theirName, chainCard, discardCoins, anyWonder, onBuild, onDiscard, onWonder, onBack, cardClass, cardStyle, rowClass, buttonsClass, top = 64, bottom = 12, cardWidth = 168, hint, closing, compact, tight }: {
   card: Card; cost: CostView; theirName: string; chainCard?: string
   discardCoins: number; anyWonder: boolean
   onBuild?: () => void; onDiscard?: () => void; onWonder?: () => void; onBack?: () => void
@@ -60,6 +60,8 @@ export function LiftView({ card, cost, theirName, chainCard, discardCoins, anyWo
   closing?: boolean
   /** a short phone: tighter price lines and buttons */
   compact?: boolean
+  /** a tall price box on a short phone: tighter still */
+  tight?: boolean
 }) {
   const skin = useSkin()
   const can = cost.kind !== 'short'
@@ -67,24 +69,24 @@ export function LiftView({ card, cost, theirName, chainCard, discardCoins, anyWo
   return (
     <div style={{ position: 'absolute', inset: 0, zIndex: 35 }}>
       <div onClick={closing ? undefined : onBack} className={closing ? 'pg-7w-fade-away' : 'pg-7w-scrim'} style={{ position: 'absolute', inset: 0, background: 'linear-gradient(180deg, rgba(10,6,8,.86) 40%, rgba(10,6,8,.96) 75%)' }} />
-      <div style={{ position: 'absolute', left: 16, right: 16, top, bottom, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: compact ? 8 : 12 }}>
+      <div style={{ position: 'absolute', left: 16, right: 16, top, bottom, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: tight ? 6 : compact ? 8 : 12 }}>
         <div style={{ position: 'relative' }}>
           {/* the outer div is placed; the card inside moves (never both on one element) */}
-          <LiftedCard card={card} width={cardWidth} className={cardClass} style={cardStyle} />
+          <LiftedCard card={card} cost={cost} width={cardWidth} className={cardClass} style={cardStyle} />
         </div>
-        <div className={closing ? 'pg-7w-fade-away' : undefined} style={{ alignSelf: 'stretch', padding: compact ? '4px 12px' : '8px 12px', borderRadius: 16, background: skin.plate, boxShadow: `inset 0 0 0 1px ${skin.plateEdge}`, color: skin.plateInk }}>
-          <PriceList lines={lines} rowClass={rowClass} compact={compact} />
+        <div className={closing ? 'pg-7w-fade-away' : undefined} style={{ alignSelf: 'stretch', flex: '0 1 auto', minHeight: 0, overflowY: 'auto', padding: compact ? '4px 12px' : '8px 12px', borderRadius: 16, background: skin.plate, boxShadow: `inset 0 0 0 1px ${skin.plateEdge}`, color: skin.plateInk }}>
+          <PriceList lines={lines} rowClass={rowClass} compact={compact} tight={tight} />
           {hint && <div style={{ ...LABEL_FONT, fontSize: TYPE.small, color: skin.plateInkSoft, marginTop: 4 }}>{hint}</div>}
         </div>
-        <div className={closing ? 'pg-7w-fade-away' : buttonsClass} style={{ alignSelf: 'stretch', display: 'flex', flexDirection: 'column', gap: compact ? 6 : 8, marginTop: 'auto', pointerEvents: closing ? 'none' : undefined }}>
+        <div className={closing ? 'pg-7w-fade-away' : buttonsClass} style={{ alignSelf: 'stretch', display: 'flex', flexDirection: 'column', gap: tight ? 6 : compact ? 6 : 8, marginTop: 'auto', flex: 'none', pointerEvents: closing ? 'none' : undefined }}>
           {can
-            ? <Btn kind="primary" style={compact ? { minHeight: 46 } : undefined} label={cost.kind === 'free' || cost.kind === 'chain' ? 'Build it · free' : cost.coins ? `Build it · ${cost.coins} coin${cost.coins === 1 ? '' : 's'}` : 'Build it'} onClick={onBuild} />
-            : <Btn kind="primary" style={compact ? { minHeight: 46 } : undefined} label={`Discard it · +${discardCoins} coins`} sub={`You can't build it: ${cost.coins} coins, you have ${cost.have}`} onClick={onDiscard} />}
+            ? <Btn kind="primary" style={tight ? { minHeight: 42 } : compact ? { minHeight: 46 } : undefined} label={cost.kind === 'free' || cost.kind === 'chain' ? 'Build it · free' : cost.coins ? `Build it · ${cost.coins} coin${cost.coins === 1 ? '' : 's'}` : 'Build it'} onClick={onBuild} />
+            : <Btn kind="primary" style={tight ? { minHeight: 42 } : compact ? { minHeight: 46 } : undefined} label={`Discard it · +${discardCoins} coins`} sub={`You can't build it: ${cost.coins} coins, you have ${cost.have}`} onClick={onDiscard} />}
           <div style={{ display: 'flex', gap: 8 }}>
-            {can && <Btn style={compact ? { minHeight: 46 } : undefined} label={<span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>Discard <Coin n={`+${discardCoins}`} size={24} /></span>} ariaLabel={`Discard it for ${discardCoins} coins`} onClick={onDiscard} />}
-            <Btn style={compact ? { minHeight: 46 } : undefined} label="A Wonder…" disabled={!anyWonder} sub={anyWonder ? undefined : 'none you can build'} onClick={onWonder} />
+            {can && <Btn style={tight ? { minHeight: 42 } : compact ? { minHeight: 46 } : undefined} label={<span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>Discard <Coin n={`+${discardCoins}`} size={24} /></span>} ariaLabel={`Discard it for ${discardCoins} coins`} onClick={onDiscard} />}
+            <Btn style={tight ? { minHeight: 42 } : compact ? { minHeight: 46 } : undefined} label="A Wonder…" disabled={!anyWonder} sub={anyWonder ? undefined : 'none you can build'} onClick={onWonder} />
           </div>
-          <Btn kind="quiet" label="Put it back" onClick={onBack} />
+          <Btn kind="quiet" style={tight ? { minHeight: 40 } : undefined} label="Put it back" onClick={onBack} />
         </div>
       </div>
     </div>

@@ -64,7 +64,26 @@ body = body.replace('>+${pos}</text><text y="11" text-anchor="middle" font-size=
 body = body.replace('>CASSIUS</text><text x="12"', '>${S.opp.name.toUpperCase()}</text><text x="12"').replace('>AMARA</text><text x="${W-12}"', '>YOU</text><text x="${W-12}"')
 body += '\nexport let WTOKS=[],WHIDE=false;export function setWar(t,h){WTOKS=t;WHIDE=h}\n'
 // the laurel (vp) glyph is drawn smaller so it stays inside the card's strip
-body = body.replace("it[0]==='vp'?s*1.4:", "it[0]==='vp'?s*1.05:").replace("o+=icon('vp',m,cy+s*.03,s*1.45,ik,col)", "o+=icon('vp',m,cy+s*.03,s*1.1,ik,col)")
+body = body.replace("it[0]==='vp'?s*1.4:", "it[0]==='vp'?s*1.3:").replace("o+=icon('vp',m,cy+s*.03,s*1.45,ik,col)", "o+=icon('vp',m,cy+s*.03,s*1.1,ik,col)")
+// the strip's single row keeps 13 units off each edge (a guild's laurel touched the card's right edge at 375)
+// the "N TAKEN" label stands beside its token, on the side with more room, not under it on the road line
+body = body.replace('const amt=Math.abs(p)===3?2:5,', 'const lside=x<W/2?-1:1,amt=Math.abs(p)===3?2:5,').replace('<text y="28" text-anchor="middle" font-size="9" fill="#cbb8ff" letter-spacing="1">${amt} TAKEN', '<text x="${lside*24}" y="3" text-anchor="${lside<0?"end":"start"}" font-size="9" fill="#cbb8ff" letter-spacing="1">${amt} TAKEN')
+// the war page keeps its pill, its "N TAKEN" labels, the castles and the camps out of each other's way: a shared list of
+// keep-out boxes (castles, token coins and their labels); camps, columns and spears skip a spot inside one, and the
+// "+N / M TO CONQUEST" pill takes the first spot around the pawn that covers no token, label or castle
+body = body.replace('function warX(W,H,P){', 'function WKZ0(W,H,P){const z=[];for(const t of [0,1]){const [x,y]=P(t),cx=Math.max(54,Math.min(W-54,x+(x<W/2?64:-64))),yy=t?y+14:y+38;z.push([cx-54,yy-76,cx+54,yy+8])}for(const p of [-6,-3,3,6]){const [tx,ty]=P((9-p)/18),ls=tx<W/2?-1:1;z.push([tx-22,ty-22,tx+22,ty+22]);z.push(ls<0?[tx-94,ty-12,tx-20,ty+12]:[tx+20,ty-12,tx+94,ty+12])}return z}\nfunction WPILL(W,H,P){const T=p=>(9-p)/18,[bx,by]=P(T(S.war)),cx0=bx>W/2?bx-72:bx+72,cl2=q=>Math.max(62,Math.min(W-62,q)),kz=WKZ0(W,H,P).concat([[bx-22,by-46,bx+22,by+12]],Array.from({length:17},(_,i)=>{const [dx,dy]=P(T(i-8));return[dx-8,dy-8,dx+8,dy+8]})),cands=[];for(const dy of [0,-44,44,-84,84])for(const dx of [cx0-bx,bx-cx0,0])cands.push([bx+dx,by+dy]);const [px,py]=cands.find(([qx,qy])=>{qx=cl2(qx);return qy>26&&qy<H-26&&!kz.some(k=>qx+54>k[0]&&qx-54<k[2]&&qy+17>k[1]&&qy-17<k[3])})||[cx0,by];return[cl2(px),py]}\nfunction WKZ(W,H,P){const [px,py]=WPILL(W,H,P);return WKZ0(W,H,P).concat([[px-58,py-20,px+58,py+20]])}\nfunction warX(W,H,P){const KZ=WKZ(W,H,P),bad=(x,y,w,h)=>KZ.some(k=>x+w>k[0]&&x-w<k[2]&&y+8>k[1]&&y-h<k[3]);')
+body = body.replace(/\[bc\]=cl\(t\);(\s*)o\+=/, '[bc]=cl(t);if(bad(cx,y,40,40))return;$1o+=')
+body = body.replace(/h=14\+r\(\)\*14;(\s*)o\+=/, 'h=14+r()*14;if(bad(cx,y,16,h+6))return;$1o+=')
+body = body.replace('cx=x+sd*(48+r()*10);o+=', 'cx=x+sd*(48+r()*10);if(bad(cx,y,10,20))continue;o+=')
+body = body.replace('const left=bx>W/2;const cx=left?bx-72:bx+72;', 'const [px,py]=WPILL(W,H,P);')
+body = body.replace('translate(${f(Math.max(62,Math.min(W-62,cx)))} ${f(by)})', 'translate(${f(px)} ${f(py)})')
+// the site scaffold's crane and ramp posts are open paths with no fill="none", so they filled in as a black wedge behind the tiles
+body = body.replace('stroke="#2a140a" stroke-width="4"/>', 'fill="none" stroke="#2a140a" stroke-width="4"/>').replace('stroke="#3a1e10" stroke-width="3"/>', 'fill="none" stroke="#3a1e10" stroke-width="3"/>').replace('stroke="#4a2a14" stroke-width="2"/>', 'fill="none" stroke="#4a2a14" stroke-width="2"/>')
+// the done screen's tower is shorter so its cap never pokes out above the first tile on a short phone
+body = body.replace('tow(27,24)', 'tow(27,15)')
+// a row that ends in the laurel (the guilds, the yellow cards) draws it wider than its box: reserve that overhang and shift the row left by half of it, so the laurel keeps a margin from the card's edge
+body = body.replace("const k=Math.min(1,maxW/tot);s*=k;tot*=k;let x=cx-tot/2,o='';", "const lastVp=Array.isArray(items[items.length-1])&&items[items.length-1][0]==='vp';const k=Math.min(1,(maxW-(lastVp?s*.55:0))/tot);s*=k;tot*=k;let x=cx-tot/2-(lastVp?s*.27:0),o='';")
+body = body.replace('fxRow(rows[0],ecx,my,ps*1.3,ik,col,w-16-', 'fxRow(rows[0],ecx,my,ps*1.3,ik,col,w-26-')
 body = body.replace('function fxRows(c){','function fxRows(c){if(c.rows)return c.rows;')
 body = body.replace('function cardArt(c,x,y,w,h){', `function cardArt(c,x,y,w,h){if(c.art){const p=uid();return c.art.split('§').join(p+'_').replace('<svg x="0" y="0" width="100" height="157"','<svg x="'+f(x)+'" y="'+f(y)+'" width="'+f(w)+'" height="'+f(h)+'"')}return '<rect x="'+f(x)+'" y="'+f(y)+'" width="'+f(w)+'" height="'+f(h)+'" fill="#3A3350"/>';`)
 body = body.replace("const uid=()=>'u'+(++_u);", "let _p='w7';const uid=()=>_p+(++_u);export function seed(p){_p=p;_u=0}")
@@ -82,7 +101,7 @@ export function icon(n: string, x: number, y: number, s: number, c?: string, k?:
 export function fxRow(items: unknown[], cx: number, cy: number, s: number, ik: string, col: string, maxW: number): string
 export function fxDraw(rows: unknown[][], cx: number, top: number, rowH: number, s: number, ik: string, col: string, maxW: number): string
 export const IC: Record<string, unknown>
-export function stage(kind: string, w: number, h: number): string
+export function stage(kind: string, w: number, h: number, o?: { sx?: number; sy?: number }): string
 export function wArt(id: string): string
 export function wRow(items: unknown[], w: number, h: number, ik: string, s: number): string
 export function isvg(n: string, s: number, c?: string, k?: string): string

@@ -60,6 +60,38 @@ out += `/* the app's own shell: the phone IS the screen */
 .w7n .score .stab{flex:none;min-height:auto}
 .w7n .score .srow{flex:none;margin:0;padding:6px 10px}
 .w7n .score .lfoot{flex:none;padding-top:10px}
+/* #405: the screens' fixes on the mockup's own rules */
+/* the starter picker's sides are buttons here (the mockup's are divs): fill the side and centre what is in it */
+.w7n button.pc{align-items:stretch;text-align:center}
+.w7n button.pc .nmb{align-self:stretch;width:100%;box-sizing:border-box}
+/* Build a Wonder: a tile's picture keeps its shape (the tiles stretched to 300 px and the art was cropped), the tiles are opaque
+   so the backdrop's scenery never shows through a built one, and the cost strips run the tile's full width */
+.w7n .wpick .wg3,.w7n .wg3.mine{grid-template-rows:none;grid-auto-rows:auto;align-content:center}
+.w7n .wc3{background:linear-gradient(180deg,rgba(255,255,255,.14),rgba(10,5,30,.7)),#241838;justify-content:flex-start}
+.w7n .wc3.sel{background:linear-gradient(180deg,rgba(255,213,138,.28),rgba(10,5,30,.7)),#241838}
+.w7n .wc3.no{opacity:1;filter:saturate(.45) brightness(.72)}
+.w7n .wc3 .wa3{flex:none;aspect-ratio:100/70;min-height:44px}
+.w7n .wc3 .wcost,.w7n .wc3 .weff{align-self:stretch;width:auto;max-width:none;box-sizing:border-box}
+.w7n .wc3 .wcost svg,.w7n .wc3 .weff svg{max-width:none;width:100%}
+.w7n .wg3.mine .wa{flex:none;aspect-ratio:100/68}
+/* the draft's done screen: the four tiles sit at the foot so the painted skyline shows above them (no gap under the title, no tower top poking out beside a tile) */
+.w7n .draft .wg3.mine{align-content:end}
+/* the count on a short phone (375 x 667): a shorter hero, smaller totals and slimmer rows so Play again, Both cities and Leave stay on the screen with no scrolling */
+@media (max-height:720px){
+.w7n .score .sh{height:88px;min-height:0}
+.w7n .score .sbig{gap:18px}
+.w7n .score .sp b{font-size:44px}
+.w7n .score .sp{gap:0}
+.w7n .score .stab{gap:2px}
+.w7n .score .srow{padding:5px 10px;margin:0}
+.w7n .score .srow .sn i{width:22px;height:22px}
+.w7n .score .srow b{font-size:18px}
+.w7n .score .lfoot{padding-top:6px}
+}
+/* the draft's last Wonder: one card, centred and not stretched, instead of the top-left cell of an empty 2 x 2 */
+.w7n .wgrid.one{grid-template-columns:minmax(0,min(62%,230px));grid-template-rows:minmax(0,min(100%,340px));justify-content:center;align-content:center}
+/* the draft's done screen: Priya's four names stay on one line */
+.w7n .dt span{font-size:clamp(7.5px,2.3vw,9.5px);white-space:nowrap;padding-left:1px;padding-right:1px;letter-spacing:-.01em}
 .w7n button{font-family:inherit;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
 `
 writeFileSync('src/design/duel-nile.css', out)

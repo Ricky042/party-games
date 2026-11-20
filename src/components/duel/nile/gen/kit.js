@@ -96,12 +96,12 @@ const DIR_A={war(W,H){const P=t=>nxy(W,H,t),T=p=>(9-p)/18,pos=S.war;let s='';
  for(let p=8;p>=-8;p--){const [x,y]=P(T(p));const tok=Math.abs(p)===3||Math.abs(p)===6;
   if(!tok){s+=`<circle cx="${f(x)}" cy="${f(y)}" r="${p===0?7:4.5}" fill="${p<=pos?'#ffd58a':'#6c5a96'}" stroke="#12061c" stroke-width="1.5"/>`;
    if(p===0)s+=`<text x="${f(x+16)}" y="${f(y+4)}" font-size="10" fill="#ffd58a" opacity=".8">0</text>`;continue}
-  const amt=Math.abs(p)===3?2:5,spent=!WTOKS.some(t=>t.at+Math.sign(t.at)===p),side=Math.sign(p);
-  s+=`<g transform="translate(${f(x)} ${f(y)})">`+(spent?'':glow(0,0,36,'#ffbe5c',.5))+`<circle r="15" fill="${spent?'#3a3150':'#5a3418'}" stroke="${spent?'#8a7aa8':'#ffbe5c'}" stroke-width="2"/><path d="M-13 -3Q0 6 13 -3M-12 3Q0 12 12 3" stroke="${spent?'#8a7aa8':'#e0a05a'}" stroke-width="1.2" fill="none"/>${spent?'':icon('coin',-6,-1,13,'#ffd25a','#7a4a12')+`<text x="6" y="4" text-anchor="middle" font-size="12" font-weight="800" fill="#ffe8b8">${amt}</text>`}${spent?icon('check',0,0,15,'#cbb8ff')+`<text y="28" text-anchor="middle" font-size="9" fill="#cbb8ff" letter-spacing="1">${amt} TAKEN</text>`:''}</g>`}
+  const lside=x<W/2?-1:1,amt=Math.abs(p)===3?2:5,spent=!WTOKS.some(t=>t.at+Math.sign(t.at)===p),side=Math.sign(p);
+  s+=`<g transform="translate(${f(x)} ${f(y)})">`+(spent?'':glow(0,0,36,'#ffbe5c',.5))+`<circle r="15" fill="${spent?'#3a3150':'#5a3418'}" stroke="${spent?'#8a7aa8':'#ffbe5c'}" stroke-width="2"/><path d="M-13 -3Q0 6 13 -3M-12 3Q0 12 12 3" stroke="${spent?'#8a7aa8':'#e0a05a'}" stroke-width="1.2" fill="none"/>${spent?'':icon('coin',-6,-1,13,'#ffd25a','#7a4a12')+`<text x="6" y="4" text-anchor="middle" font-size="12" font-weight="800" fill="#ffe8b8">${amt}</text>`}${spent?icon('check',0,0,15,'#cbb8ff')+`<text x="${lside*24}" y="3" text-anchor="${lside<0?"end":"start"}" font-size="9" fill="#cbb8ff" letter-spacing="1">${amt} TAKEN</text>`:''}</g>`}
  const [bx,by]=P(T(pos));
  if(!WHIDE)s+=`<g transform="translate(${f(bx)} ${f(by)})">${glow(0,-4,48,'#ffbe5c',.8)}<path d="M-22 0Q0 16 22 0L18-2Q0 8-18-2Z" fill="#ffd58a" stroke="#4a2358" stroke-width="1.5"/><path d="M-22 0L-26-6M22 0L26-6" stroke="#ffd58a" stroke-width="3" stroke-linecap="round"/><circle cy="-9" r="9" fill="#ff7a3c"/><circle cy="-9" r="5" fill="#ffe08a"/><path d="M0-18V-30L10-26L0-22" fill="#ffbe5c"/></g>`;
- const left=bx>W/2;const cx=left?bx-72:bx+72;
- s+=`<g transform="translate(${f(Math.max(62,Math.min(W-62,cx)))} ${f(by)})"><rect x="-54" y="-17" width="108" height="34" rx="17" fill="#2a1636" fill-opacity=".92" stroke="#ffbe5c"/><text y="-1" text-anchor="middle" font-size="15" font-weight="800" fill="#ffd58a">${pos>0?"+"+pos:pos<0?"−"+(-pos):"EVEN"}</text><text y="11" text-anchor="middle" font-size="8.5" letter-spacing="1" fill="#d9b79a">${pos>=0?(9-pos)+" TO CONQUEST":(9+pos)+" TO DEFEAT"}</text></g>`;
+ const [px,py]=WPILL(W,H,P);
+ s+=`<g transform="translate(${f(px)} ${f(py)})"><rect x="-54" y="-17" width="108" height="34" rx="17" fill="#2a1636" fill-opacity=".92" stroke="#ffbe5c"/><text y="-1" text-anchor="middle" font-size="15" font-weight="800" fill="#ffd58a">${pos>0?"+"+pos:pos<0?"−"+(-pos):"EVEN"}</text><text y="11" text-anchor="middle" font-size="8.5" letter-spacing="1" fill="#d9b79a">${pos>=0?(9-pos)+" TO CONQUEST":(9+pos)+" TO DEFEAT"}</text></g>`;
  return `<svg viewBox="0 0 ${W} ${H}">${s}</svg>`}};
 const NAT={wood:{a:'#b97a3e',b:'#6e3f1c',c:'#e0a868'},clay:{a:'#d9774a',b:'#9c4a26',c:'#f2a278'},stone:{a:'#a39786',b:'#6f6454',c:'#d9d0bf'},glass:{a:'#6fd0e0',b:'#2a8aa4',c:'#b4f0f6'},papyrus:{a:'#eedfa4',b:'#b08f48',c:'#6f9f44'},vp:{a:'#ece5d2',b:'#b3aa92',c:'#ffffff'},shield:{a:'#c4483a',b:'#e2c274',c:'#f4dca4'},coin:{a:'#f5c242',b:'#b4801a',c:'#ffe58e'}};
 function objSvg(e,P,line){const k=P.k,sw=2.4,F=v=>line?'none':v,A=`stroke="${k}" stroke-width="${sw}" stroke-linejoin="round" stroke-linecap="round"`;let s='';
@@ -261,18 +261,21 @@ function bgAlex(W,H){const hy=H*.44;let s=bands(W,0,hy,['#0a0828','#150f3a','#27
  // palms
  [[.04,150],[.97,130]].forEach(a=>{const px=W*a[0],py=hy+a[1];s+=`<path d="M${px} ${H}Q${px+10} ${py+40} ${px+4} ${py}" stroke="#0a0618" stroke-width="5" fill="none"/>`+[-70,-30,10,50,90,130].map(d=>`<path d="M${px+4} ${py}q${Math.cos(d*Math.PI/180)*22} ${Math.sin(d*Math.PI/180)*-14-8} ${Math.cos(d*Math.PI/180)*34} ${Math.sin(d*Math.PI/180)*-6+12}" stroke="#0a0618" stroke-width="3.2" fill="none" stroke-linecap="round"/>`).join('')});
  return s+`<rect width="${W}" height="${H}" fill="#0c0620" opacity=".22"/>`}
-function warX(W,H,P){let o='';const r=rng(41),cl=t=>t<.5?['#8fc4ff','#2a4a7a']:['#ffb74d','#7a4a1a'];
+function WKZ0(W,H,P){const z=[];for(const t of [0,1]){const [x,y]=P(t),cx=Math.max(54,Math.min(W-54,x+(x<W/2?64:-64))),yy=t?y+14:y+38;z.push([cx-54,yy-76,cx+54,yy+8])}for(const p of [-6,-3,3,6]){const [tx,ty]=P((9-p)/18),ls=tx<W/2?-1:1;z.push([tx-22,ty-22,tx+22,ty+22]);z.push(ls<0?[tx-94,ty-12,tx-20,ty+12]:[tx+20,ty-12,tx+94,ty+12])}return z}
+function WPILL(W,H,P){const T=p=>(9-p)/18,[bx,by]=P(T(S.war)),cx0=bx>W/2?bx-72:bx+72,cl2=q=>Math.max(62,Math.min(W-62,q)),kz=WKZ0(W,H,P).concat([[bx-22,by-46,bx+22,by+12]],Array.from({length:17},(_,i)=>{const [dx,dy]=P(T(i-8));return[dx-8,dy-8,dx+8,dy+8]})),cands=[];for(const dy of [0,-44,44,-84,84])for(const dx of [cx0-bx,bx-cx0,0])cands.push([bx+dx,by+dy]);const [px,py]=cands.find(([qx,qy])=>{qx=cl2(qx);return qy>26&&qy<H-26&&!kz.some(k=>qx+54>k[0]&&qx-54<k[2]&&qy+17>k[1]&&qy-17<k[3])})||[cx0,by];return[cl2(px),py]}
+function WKZ(W,H,P){const [px,py]=WPILL(W,H,P);return WKZ0(W,H,P).concat([[px-58,py-20,px+58,py+20]])}
+function warX(W,H,P){const KZ=WKZ(W,H,P),bad=(x,y,w,h)=>KZ.some(k=>x+w>k[0]&&x-w<k[2]&&y+8>k[1]&&y-h<k[3]);let o='';const r=rng(41),cl=t=>t<.5?['#8fc4ff','#2a4a7a']:['#ffb74d','#7a4a1a'];
  const tent=(x,y,s,c)=>`<path d="M${f(x-13*s)} ${f(y)}L${f(x)} ${f(y-20*s)}L${f(x+13*s)} ${f(y)}Z" fill="#2a1a34"/><path d="M${f(x)} ${f(y-20*s)}L${f(x+13*s)} ${f(y)}H${f(x)}Z" fill="#1c1026"/><path d="M${f(x-4*s)} ${f(y)}L${f(x)} ${f(y-9*s)}L${f(x+4*s)} ${f(y)}Z" fill="#0c0614"/><path d="M${f(x)} ${f(y-20*s)}V${f(y-30*s)}" stroke="#120a1a" stroke-width="1.4"/><path d="M${f(x)} ${f(y-30*s)}l${f(11*s)} 3l${f(-11*s)} 3Z" fill="${c}"/>`;
  const fire=(x,y)=>glow(x,y-4,26,'#ff9a3c',.75)+`<path d="M${f(x-4)} ${f(y)}Q${f(x-5)} ${f(y-9)} ${f(x)} ${f(y-14)}Q${f(x+5)} ${f(y-9)} ${f(x+4)} ${f(y)}Z" fill="#ffb347"/><path d="M${f(x-2)} ${f(y)}Q${f(x-2)} ${f(y-6)} ${f(x)} ${f(y-9)}Q${f(x+2)} ${f(y-6)} ${f(x+2)} ${f(y)}Z" fill="#fff0b0"/><path d="M${f(x-6)} ${f(y+1)}h12" stroke="#120a1a" stroke-width="2"/>`;
- [[.14,-1],[.3,1],[.45,-1],[.6,1],[.76,-1],[.9,1]].forEach(([t,sd],i)=>{const [x,y]=P(t),cx=Math.max(34,Math.min(W-34,x+sd*(86+(i%2)*10))),[bc]=cl(t);
+ [[.14,-1],[.3,1],[.45,-1],[.6,1],[.76,-1],[.9,1]].forEach(([t,sd],i)=>{const [x,y]=P(t),cx=Math.max(34,Math.min(W-34,x+sd*(86+(i%2)*10))),[bc]=cl(t);if(bad(cx,y,40,40))return;
   o+=`<ellipse cx="${f(cx)}" cy="${f(y+4)}" rx="34" ry="7" fill="#120a1a" opacity=".4"/>`+tent(cx-sd*12,y,1.05,bc)+tent(cx+sd*14,y+6,.8,bc)+fire(cx+sd*2,y+12);
   for(let k=0;k<4;k++)o+=`<circle cx="${f(cx+sd*2+(r()-.5)*16)}" cy="${f(y-8-r()*26)}" r="${f(.8+r()*1.1)}" fill="#ffd58a" opacity="${f(.4+r()*.5)}"/>`});
  // broken columns and standing stones along the banks
- [[.07,1],[.22,-1],[.38,1],[.53,-1],[.68,1],[.83,-1],[.95,-1]].forEach(([t,sd],i)=>{const [x,y]=P(t),cx=Math.max(16,Math.min(W-16,x+sd*(64+(i%3)*8))),h=14+r()*14;
+ [[.07,1],[.22,-1],[.38,1],[.53,-1],[.68,1],[.83,-1],[.95,-1]].forEach(([t,sd],i)=>{const [x,y]=P(t),cx=Math.max(16,Math.min(W-16,x+sd*(64+(i%3)*8))),h=14+r()*14;if(bad(cx,y,16,h+6))return;
   o+=`<rect x="${f(cx-4)}" y="${f(y-h)}" width="8" height="${f(h)}" fill="#3a2442"/><rect x="${f(cx-6)}" y="${f(y-h-3)}" width="12" height="4" fill="#4a3054"/><path d="M${f(cx-4)} ${f(y-h)}l3 -4l3 3l2 -2l0 3Z" fill="#12061c"/><rect x="${f(cx-7)}" y="${f(y)}" width="14" height="3" fill="#2a1a32"/>`;
   o+=`<path d="M${f(cx+sd*12)} ${f(y+2)}h10l3 -5l3 5h6" stroke="#120a1a" stroke-width="1.4" fill="none"/>`});
  // scattered shields and spears from older fights
- for(let i=0;i<10;i++){const [x,y]=P(.04+i*.1),sd=i%2?1:-1,cx=x+sd*(48+r()*10);o+=`<path d="M${f(cx)} ${f(y+8)}l${sd*2} -16" stroke="#120a1a" stroke-width="1.5"/><path d="M${f(cx+sd*2)} ${f(y-8)}l-2 -5l-2 5Z" fill="#120a1a"/><ellipse cx="${f(cx+sd*7)}" cy="${f(y+9)}" rx="5" ry="3" fill="#3a2442" stroke="#120a1a" stroke-width=".8"/>`}
+ for(let i=0;i<10;i++){const [x,y]=P(.04+i*.1),sd=i%2?1:-1,cx=x+sd*(48+r()*10);if(bad(cx,y,10,20))continue;o+=`<path d="M${f(cx)} ${f(y+8)}l${sd*2} -16" stroke="#120a1a" stroke-width="1.5"/><path d="M${f(cx+sd*2)} ${f(y-8)}l-2 -5l-2 5Z" fill="#120a1a"/><ellipse cx="${f(cx+sd*7)}" cy="${f(y+9)}" rx="5" ry="3" fill="#3a2442" stroke="#120a1a" stroke-width=".8"/>`}
  // dust-light veil down the middle
  return o}
 const g=(x,y,s,i)=>`<g transform="translate(${x} ${y}) scale(${s})">${i}</g>`;
@@ -510,8 +513,8 @@ function fxRows(c){if(c.rows)return c.rows;if(c.n&&EFX[c.n])return EFX[c.n];cons
  if(ic==='vp')return[[vpn(lab)]];
  if(ic==='coin'&&lab)return[[cn(lab)]];
  return[[ic]]}
-function fxW(it,s){return typeof it==='string'?(it==='+'||it==='='||it==='/'?s*.46:it==='>'?s*.62:s*.95):it[0]==='coin'?s:it[0]==='vp'?s*1.05:it[0]==='chip'?s*.66:s*.95}
-function fxRow(items,cx,cy,s,ik,col,maxW){const g=s*.14;let tot=items.reduce((a,it)=>a+fxW(it,s),0)+g*(items.length-1);const k=Math.min(1,maxW/tot);s*=k;tot*=k;let x=cx-tot/2,o='';
+function fxW(it,s){return typeof it==='string'?(it==='+'||it==='='||it==='/'?s*.46:it==='>'?s*.62:s*.95):it[0]==='coin'?s:it[0]==='vp'?s*1.3:it[0]==='chip'?s*.66:s*.95}
+function fxRow(items,cx,cy,s,ik,col,maxW){const g=s*.14;let tot=items.reduce((a,it)=>a+fxW(it,s),0)+g*(items.length-1);const lastVp=Array.isArray(items[items.length-1])&&items[items.length-1][0]==='vp';const k=Math.min(1,(maxW-(lastVp?s*.55:0))/tot);s*=k;tot*=k;let x=cx-tot/2-(lastVp?s*.27:0),o='';
  for(const it of items){const w=fxW(it,s),m=x+w/2;
   if(it==='+')o+=`<path d="M${f(m-s*.17)} ${f(cy)}h${f(s*.34)}M${f(m)} ${f(cy-s*.17)}v${f(s*.34)}" stroke="${ik}" stroke-width="${f(Math.max(1.6,s*.1))}" stroke-linecap="round"/>`;
   else if(it==='>')o+=`<path d="M${f(m-s*.24)} ${f(cy)}H${f(m+s*.2)}M${f(m+s*.02)} ${f(cy-s*.2)}L${f(m+s*.24)} ${f(cy)}L${f(m+s*.02)} ${f(cy+s*.2)}" stroke="${ik}" stroke-width="${f(Math.max(1.8,s*.11))}" fill="none" stroke-linecap="round" stroke-linejoin="round"/>`;
@@ -572,7 +575,7 @@ function artFree(CT,c,x,y,w,h){const col=CT.col[c.t],id=uid(),cx=x+w/2,dark=c.t=
  b+=`<rect x="${x}" y="${y+4}" width="${w}" height="${h}" rx="4" fill="#08090F"/><rect x="${x}" y="${y}" width="${w}" height="${h}" rx="4" fill="#E9E3D6" stroke="${ink}" stroke-width="1"/><clipPath id="${id}"><rect x="${x}" y="${y}" width="${w}" height="${h}" rx="4"/></clipPath><defs><pattern id="${id}h" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="2" height="6" fill="#000" opacity=".1"/></pattern></defs><g clip-path="url(#${id})">`+cardArt(c,x,y,w,h)+`<rect x="${x}" y="${f(py)}" width="${w}" height="${plH}" fill="${col}"/><rect x="${x}" y="${f(py)}" width="${w}" height="${plH}" fill="url(#${id}h)"/><rect x="${x}" y="${f(py-.75)}" width="${w}" height="1.5" fill="${ink}"/></g>`;
  const my=LAY==='now'?py+ph/2+1:LAY==='band'?py+(plH-20)/2+1:LAY==='tag'?py+plH/2+4:py+plH/2+1,ecx=side?x+cw+(w-cw)/2:cx;
  b+=dark?'<g style="filter:drop-shadow(0 1px 0 rgba(0,0,0,.5))">':'';
- if(c.res){b+=hybStrip(c.res,ecx,my,ps,x,py,w,plH,col,ik)}else if(two)b+=fxDraw(rows,ecx,py+(LAY==='tag'?9:5),rowH,ps*1.08,ik,col,w-14-(side?cw:0));else b+=fxRow(rows[0],ecx,my,ps*1.3,ik,col,w-16-(side?cw:0));
+ if(c.res){b+=hybStrip(c.res,ecx,my,ps,x,py,w,plH,col,ik)}else if(two)b+=fxDraw(rows,ecx,py+(LAY==='tag'?9:5),rowH,ps*1.08,ik,col,w-14-(side?cw:0));else b+=fxRow(rows[0],ecx,my,ps*1.3,ik,col,w-26-(side?cw:0));
  b+=dark?'</g>':'';
  const pp=c.chainFrom?0:c.p,bh=26,bw=pp?Math.max(54,ps*2.2):(c.chainFrom?72:56),by=y+h-1;
  if(LAY!=='now')p+=layCost(c,LAY,x,y,w,h,py,plH,cw);else{p+=`<rect x="${f(cx-bw/2)}" y="${f(by-bh/2)}" width="${f(bw)}" height="${bh}" rx="13" fill="#1E1C1A" stroke="#1A1A1E" stroke-width="2"/>`;
@@ -646,8 +649,8 @@ STGF.site=(W,H)=>{const id=uid();let s=`<defs>${stGrad(id,['#1a1040','#6a2a6a','
  const yb=H*.62,bw=W*.92,st=9,sh=H*.034;
  for(let i=0;i<st;i++){const w=bw-i*bw*.095,x=(W-w)/2,y=yb-(i+1)*sh;s+=`<rect x="${f(x)}" y="${f(y)}" width="${f(w)}" height="${f(sh+.5)}" fill="${i%2?'#b87a48':'#a46a3c'}"/><rect x="${f(x)}" y="${f(y)}" width="${f(w)}" height="2" fill="#e8b078" opacity=".6"/>`}
  s+=`<path d="M${f(W*.04)} ${f(yb)}L${f(W*.5)} ${f(yb-st*sh+sh)}L${f(W*.62)} ${f(yb-st*sh+sh)}L${f(W*.22)} ${f(yb)}Z" fill="#8a5a34" opacity=".9"/>`;
- for(let i=0;i<14;i++){const t=i/14;s+=`<path d="M${f(W*.3+t*W*.2)} ${f(yb-t*st*sh)}v-${f(H*.05)}" stroke="#4a2a14" stroke-width="2"/>`}
- s+=`<path d="M${f(W*.2)} ${f(yb-st*sh*.5)}H${f(W*.8)}M${f(W*.3)} ${f(yb)}V${f(yb-st*sh)}M${f(W*.7)} ${f(yb)}V${f(yb-st*sh)}" stroke="#3a1e10" stroke-width="3"/><path d="M${f(W*.84)} ${f(yb)}V${f(H*.2)}H${f(W*.5)}M${f(W*.5)} ${f(H*.2)}V${f(H*.3)}" stroke="#2a140a" stroke-width="4"/><rect x="${f(W*.47)}" y="${f(H*.3)}" width="${f(W*.06)}" height="${f(W*.05)}" fill="#c89058"/>`;
+ for(let i=0;i<14;i++){const t=i/14;s+=`<path d="M${f(W*.3+t*W*.2)} ${f(yb-t*st*sh)}v-${f(H*.05)}" fill="none" stroke="#4a2a14" stroke-width="2"/>`}
+ s+=`<path d="M${f(W*.2)} ${f(yb-st*sh*.5)}H${f(W*.8)}M${f(W*.3)} ${f(yb)}V${f(yb-st*sh)}M${f(W*.7)} ${f(yb)}V${f(yb-st*sh)}" fill="none" stroke="#3a1e10" stroke-width="3"/><path d="M${f(W*.84)} ${f(yb)}V${f(H*.2)}H${f(W*.5)}M${f(W*.5)} ${f(H*.2)}V${f(H*.3)}" fill="none" stroke="#2a140a" stroke-width="4"/><rect x="${f(W*.47)}" y="${f(H*.3)}" width="${f(W*.06)}" height="${f(W*.05)}" fill="#c89058"/>`;
  for(let i=0;i<7;i++){const t=i/7;s+=lman(W*(.1+t*.38),yb-t*st*sh+H*.02,.55,'#2a1228','')}
  s+=glow(W*.5,yb,W*.7,'#ffc070',.25)+ridge(W,H,H*.7,H*.015,9,'#2a1230')+`<rect x="${f(W*.1)}" y="${f(H*.7)}" width="${f(W*.09)}" height="${f(W*.06)}" fill="#6a4228"/><rect x="${f(W*.22)}" y="${f(H*.72)}" width="${f(W*.07)}" height="${f(W*.05)}" fill="#7a5030"/>`;
  return s+stScrim(W,H,uid(),.5)};
@@ -665,7 +668,7 @@ STGF.skyline=(W,H)=>{const id=uid(),yb=H*.33;let s=`<defs>${stGrad(id,['#2a1448'
  const zig=(x,w,h)=>[0,1,2,3].map(i=>`<rect x="${f((x+i*w*.1)*u)}" y="${f(yb-(i+1)*h*u/4)}" width="${f(w*(1-i*.2)*u)}" height="${f(h*u/4+1)}" fill="${S}"/>`).join('')+`<circle cx="${f((x+w/2)*u)}" cy="${f(yb-h*u*.9)}" r="${f(1.2*u)}" fill="${L}"/>`;
  const col=(x,h)=>`<path d="M${f(x*u)} ${f(yb)}L${f((x+2)*u)} ${f(yb-h*.55*u)}L${f((x+4)*u)} ${f(yb)}Z M${f((x+7)*u)} ${f(yb)}L${f((x+9)*u)} ${f(yb-h*.55*u)}L${f((x+11)*u)} ${f(yb)}Z" fill="${S}"/><rect x="${f((x+1)*u)}" y="${f(yb-h*.6*u)}" width="${f(9*u)}" height="${f(4*u)}" fill="${S}"/><circle cx="${f((x+9.5)*u)}" cy="${f(yb-h*.95*u)}" r="${f(1.3*u)}" fill="${L}"/><path d="M${f((x+8)*u)} ${f(yb-h*.6*u)}L${f((x+9.5)*u)} ${f(yb-h*.88*u)}L${f((x+11)*u)} ${f(yb-h*.6*u)}Z" fill="${S}"/>`;
  const sph=(x)=>`<path d="M${f(x*u)} ${f(yb)}V${f(yb-5*u)}Q${f((x+6)*u)} ${f(yb-8*u)} ${f((x+9)*u)} ${f(yb-8*u)}Q${f((x+11)*u)} ${f(yb-14*u)} ${f((x+14)*u)} ${f(yb-9*u)}L${f((x+20)*u)} ${f(yb-8*u)}V${f(yb)}Z" fill="${S}"/>`;
- s+=pyr(-2,26,18)+tow(27,24)+tem(36,16,13)+zig(56,14,12)+col(72,22)+sph(86)+pyr(70,18,11);
+ s+=pyr(-2,26,18)+tow(27,15)+tem(36,16,13)+zig(56,14,12)+col(72,22)+sph(86)+pyr(70,18,11);
  s+=`<rect y="${f(yb)}" width="${W}" height="${f(H-yb)}" fill="#120824"/>`;for(let i=0;i<7;i++)s+=`<rect x="${f(W*(.2+(i%3)*.2))}" y="${f(yb+6+i*H*.012)}" width="${f(W*(.5-i*.05))}" height="2" fill="#ffd88a" opacity="${f(.28-i*.03)}" transform="translate(${f(-W*.1)} 0)"/>`;
  return s+stScrim(W,H,uid(),.3)};
 function layCost(c,LAY,x,y,w,h,py,plH,cw){const pp=c.chainFrom?0:c.p,cx=x+w/2,W='#F3EEE4',D='#1E1C1A',F="font-family:'Work Sans',system-ui";

@@ -37,7 +37,37 @@ export interface CommitChanges {
 
 export const COMMIT_CHANGES: CommitChanges[] = [
   {
-    decision: 404, date: '2026-11-21',
+    decision: 405, date: '2026-11-21',
+    subject: '7 Wonders Duel: the open Nile items finished (lifted caption, war tokens, Build a Wonder, Age I and tie cinematics, Age III tree)',
+    changes: [
+      {
+        title: 'The lifted card’s words wrap, and its price fits',
+        was: 'The effect caption was cut with an ellipsis and the yellow swap price pill sat on the box’s border.',
+        what: 'The caption wraps (up to 64 px) and the pill has room.',
+        tries: [{ label: 'Age II, mid-Age', lab: 'duel', entry: 'ageII', look: 'Tap a card with a long effect, at 375 and 430.' }],
+      },
+      {
+        title: 'The war road shows real tokens',
+        was: 'Every token showed as taken, and the "N TAKEN" labels sat on the road.',
+        what: 'The tokens the pawn has not passed are lit, taken ones show their label beside them. The lab has a new war situation.',
+        tries: [{ label: 'War: one token passed', lab: 'duel', entry: 'war', look: 'Open the War tab.' }],
+      },
+      {
+        title: 'Build a Wonder, the starter picker and the Age III tree',
+        was: 'Wonder tiles stretched, built ones were see-through, the Tap to choose pills were off-line, and the Age III tree was about 26 px a tile.',
+        what: 'Tiles keep their art’s shape and are opaque, the pills line up, the cost strip reaches the edge, and Age III gives its tree the room (about 35 to 42 px a tile).',
+        tries: [{ label: 'Starter picker', lab: 'duel', entry: 'starter', look: 'Check the Tap to choose pills.' }, { label: 'Age III, late', lab: 'duel', entry: 'ageIII', look: 'Read the tree at 375 x 667.' }],
+      },
+      {
+        title: 'Age I and a tied game get their cinematics',
+        was: 'Age I began with none, a tie ended with none, and the Circus Maximus flag was cut at 430.',
+        what: 'The draft’s Begin Age I plays the Age I dawn once (only for a phone that watched the draft); a tie plays "A draw"; the eleven Wonder scenes are the mockup’s final ones.',
+        tries: [{ label: 'The cinematics', lab: 'duel', entry: 'ageIII', look: 'In the panel Cinematics list pick Age I begins, A draw, and Circus Maximus.' }],
+      },
+    ],
+  },
+  {
+    decision: 404, hash: '009b7ba', date: '2026-11-21',
     subject: '7 Wonders Duel: the Nile table fixes, and War, Science and Cities closer to the mockup',
     changes: [
       {

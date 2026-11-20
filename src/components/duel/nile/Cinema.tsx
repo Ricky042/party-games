@@ -6,7 +6,7 @@ import '../../../design/duel-nile.css'
 import { useBox } from '../Scene'
 import { WONDER_KEY } from './ids'
 
-export type CinemaKey = 'age2' | 'age3' | 'warW' | 'warL' | 'sciW' | 'sciL' | 'civW' | 'civL' | 'pair' | 'token' | 'again' | 'coins2' | 'coins5' | 'eighth' | `wonder:${string}`
+export type CinemaKey = 'age1' | 'age2' | 'age3' | 'warW' | 'warL' | 'sciW' | 'sciL' | 'civW' | 'civL' | 'pair' | 'token' | 'again' | 'coins2' | 'coins5' | 'eighth' | `wonder:${string}`
 
 export const CINEMA_MS = 7000
 // rooms whose play this phone watched: the ending's cinematic plays only for them, never on a reload
@@ -20,13 +20,16 @@ let loading: Promise<Mod> | null = null
 export function loadCinema(): Promise<Mod> { return (loading ??= import('./gen/cinema.js').then(m => (mod = m))) }
 
 /** What the scene says, with the mockup's stand-in names and scores swapped for the game's. */
-export interface CinemaText { you: string; them: string; winner?: number; loser?: number }
+export interface CinemaText { you: string; them: string; winner?: number; loser?: number
+  /** a tied game: both finished on this many points. The civilian scene says so instead of naming a winner. */
+  draw?: number }
 
 export function sceneHtml(key: CinemaKey, m: Mod, w: number, h: number, t: CinemaText, prefix: string): string {
   m.seed(prefix)
   const fn = key.startsWith('wonder:') ? m.WONDER_CIN[WONDER_KEY[key.slice(7)] ?? 'pyramids'] : m.MOMENT_CIN[key]
   let html = fn ? fn(w, h) : ''
   html = html.replace(/<rect[^>]*height="-[\d.]+"[^>]*\/>/g, '') // the pair's aurora bars dip below zero in places
+  if (t.draw != null) html = html.replace('Civilian victory', 'A draw').replace('Amara wins 74 to 68 on victory points', `${t.you} and ${t.them} both finish on ${t.draw}`)
   html = html.split('Amara').join(t.you).split('Cassius').join(t.them)
   if (t.winner != null && t.loser != null) html = html.split('74 to 68').join(`${t.winner} to ${t.loser}`)
   return html
@@ -44,8 +47,8 @@ export function Cinema({ cinema, text, onDone, fixed }: { cinema: CinemaKey; tex
     const t = window.setTimeout(() => done.current(), CINEMA_MS)
     return () => window.clearTimeout(t)
   }, [cinema])
-  const { you, them, winner, loser } = text
-  const html = useMemo(() => (m && w && h ? sceneHtml(cinema, m, w, h, { you, them, winner, loser }, id) : ''), [m, w, h, cinema, id, you, them, winner, loser])
+  const { you, them, winner, loser, draw } = text
+  const html = useMemo(() => (m && w && h ? sceneHtml(cinema, m, w, h, { you, them, winner, loser, draw }, id) : ''), [m, w, h, cinema, id, you, them, winner, loser, draw])
   return (
     <div ref={ref} className="w7n" style={{ zIndex: 60, ...(fixed ? { position: 'fixed' } : {}) }}>
       <div className="cinema">

@@ -21,9 +21,11 @@ const FLIGHT_MS = 620
  *  Age I"); one that opens the room later goes straight to the table. */
 export function DuelDraftThenTable({ game }: { game: GameHook }) {
   const [onDraft, setOnDraft] = useState(game.duelGameState?.phase === 'draft')
+  // Begin Age I from the draft's end screen: the table opens with Age I's cinematic (a phone that opens the room later gets none)
+  const [began, setBegan] = useState(false)
   return game.duelGameState?.phase === 'draft' || onDraft
-    ? <DuelDraftScreen game={game} onDone={() => setOnDraft(false)} />
-    : <DuelGameScreen game={game} />
+    ? <DuelDraftScreen game={game} onDone={() => { setOnDraft(false); setBegan(true) }} />
+    : <DuelGameScreen game={game} opening={began} />
 }
 
 /**

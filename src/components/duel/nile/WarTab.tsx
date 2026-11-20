@@ -19,7 +19,8 @@ export function warSvg(W: number, H: number, pawn: number, tokens: { at: number 
   seed(prefix)
   S.war = Math.max(-9, Math.min(9, pawn))
   S.opp.name = theirName
-  setWar(tokens, true)
+  // the game's tokens sit where the pawn collects them (±3, ±6); the mockup keys a token by the step before it
+  setWar(tokens.map(t => ({ ...t, at: t.at - Math.sign(t.at) })), true)
   return warT(W, H, 'pass').replace('<svg viewBox', `<svg width="${W}" height="${H}" style="display:block;overflow:visible" viewBox`)
 }
 
@@ -35,7 +36,7 @@ export const WarTab = memo(function WarTab({ W, H, pawn, tokens, theirName, pawn
   const p = where(pawn)
   const from = pawnFrom !== undefined && pawnFrom !== pawn ? where(pawnFrom) : null
   const words = warWords(pawn, theirName)
-  const q = lost ? where(lost.at + Math.sign(lost.at)) : null
+  const q = lost ? where(lost.at) : null
   return (
     <div style={{ position: 'absolute', inset: 0 }} role="img" aria-label={`Military: ${words.lead}. ${words.sub}.`} onClick={onTap}>
       <div style={{ position: 'absolute', inset: 0 }} dangerouslySetInnerHTML={{ __html: html }} />

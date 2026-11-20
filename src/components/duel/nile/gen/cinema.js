@@ -303,8 +303,8 @@ IC.crown=(c,k)=>`<path d="M-9 7V-4L-4.5 1L0-7L4.5 1L9-4V7Z" fill="${c}"/><path d
 IC.coin=(c,k)=>`<circle r="10.4" fill="#D9A536"/><circle r="9.6" fill="none" stroke="#2A1D08" stroke-opacity=".55" stroke-width="1.1"/><path d="M-8.4 4.6A9.6 9.6 0 0 0 8.4 4.6" fill="none" stroke="#2A1D08" stroke-opacity=".25" stroke-width="2"/>`;
 SYM[5]='trowel';
 SYMN[5]='Trowel';
-const cn=n=>['coin',n];
 const vpn=n=>['vp',n];
+const cn=n=>['coin',n];
 function fxW(it,s){return typeof it==='string'?(it==='+'||it==='='||it==='/'?s*.46:it==='>'?s*.62:s*.95):it[0]==='coin'?s:it[0]==='vp'?s*1.4:it[0]==='chip'?s*.66:s*.95}
 function fxRow(items,cx,cy,s,ik,col,maxW){const g=s*.14;let tot=items.reduce((a,it)=>a+fxW(it,s),0)+g*(items.length-1);const k=Math.min(1,maxW/tot);s*=k;tot*=k;let x=cx-tot/2,o='';
  for(const it of items){const w=fxW(it,s),m=x+w/2;
@@ -430,7 +430,189 @@ const twk=(W,H,n,seed,col)=>{const r=rng(seed);let s='';for(let i=0;i<n;i++)s+=`
 const flame=(x,y,s,c1='#ffb040',c2='#fff0b0')=>`<g class="flick" style="transform-origin:${f(x)}px ${f(y)}px">${glow(x,y-s,s*3,c1,.7)}<path d="M${f(x-s*.55)} ${f(y)}Q${f(x-s*.7)} ${f(y-s*1.3)} ${f(x)} ${f(y-s*2.4)}Q${f(x+s*.7)} ${f(y-s*1.3)} ${f(x+s*.55)} ${f(y)}Z" fill="${c1}"/><path d="M${f(x-s*.25)} ${f(y)}Q${f(x-s*.3)} ${f(y-s*.8)} ${f(x)} ${f(y-s*1.3)}Q${f(x+s*.3)} ${f(y-s*.8)} ${f(x+s*.25)} ${f(y)}Z" fill="${c2}"/></g>`;
 const flute=(x,y,w,h,c,sh2)=>`${sh(x,y,w,h,c)}${sh(x+w*.62,y,w*.38,h,sh2)}`+[.25,.5].map(q=>`<path d="M${f(x+w*q)} ${f(y+2)}V${f(y+h-2)}" stroke="${sh2}" stroke-width=".8" opacity=".6"/>`).join('');
 const man=(x,y,s,c)=>`<g fill="${c}"><circle cx="${f(x)}" cy="${f(y-s*5)}" r="${f(s*.9)}"/><path d="M${f(x-s*.9)} ${f(y-s*4)}h${f(s*1.8)}l${f(s*.4)} ${f(s*3.4)}h${f(-s*2.6)}Z"/></g>`;
+const fcard=(kx,ky,u,col,ic,d)=>`<g transform="translate(${f(kx)} ${f(ky)})"><g class="cardfall" style="--d:${d}s"><rect x="${f(-u*.09)}" y="${f(-u*.13)}" width="${f(u*.18)}" height="${f(u*.26)}" rx="6" fill="${col}" stroke="#fff" stroke-width="2.5"/>${icon(ic,0,0,u*.12,'#fff','#000')}</g></g>`+Array.from({length:8},(_,i)=>`<rect class="chunk" x="${f(kx-4)}" y="${f(ky-4)}" width="8" height="8" fill="${col}" style="--d:${f(+d+.2+i*.02)}s;--cx:${f((i-3.5)*u*.1)}px;--cy:${f(u*.2+(i%3)*10)}px"/>`).join('');
 const SV=(W,H,id,st,body,kick,title,sub,badge,bd)=>{const o=SHELL(W,H,id,st,body+GR('scrim',[[0,'#0a0618'],[1,'#0a0618']]).replace('<stop offset="0" stop-color="#0a0618"/>','<stop offset="0" stop-color="#0a0618" stop-opacity="0"/>').replace('<stop offset="1" stop-color="#0a0618"/>','<stop offset="1" stop-color="#0a0618" stop-opacity=".82"/>')+`<rect y="${f(H*.62)}" width="${W}" height="${f(H*.38)}" fill="url(#scrim)"/>`);return o.replace(/<\/svg>$/,'')+(badge?cinBadge(W,W/2,H*.675,badge,bd||2.6):'')+'</svg>'+cinText(kick,title,sub)};
+const CIN3={
+// ---- Ephesus at dawn: pale pink mist, white marble, doves, pilgrims with torches
+artemis:(W,H)=>{const cx=W/2,gy=H*.56,u=Math.min(W,H*.46);let s='';
+ s+=glow(cx,gy-u*.1,W*.75,'#ffd9b0',.9)+`<circle cx="${f(cx)}" cy="${f(gy-u*.28)}" r="${f(u*.2)}" fill="#fff1d6" opacity=".9"/>`;
+ s+=cloud(W*.2,H*.12,1.3,'#fff',.55,W*.3,40)+cloud(W*.75,H*.2,1,'#ffe8e8',.5,-W*.3,52);
+ s+=ridge(W,H,gy-u*.2,10,3,'#9a8fc0',8)+ridge(W,H,gy-u*.05,8,5,'#7a80b0',9)+ridge(W,H,gy+u*.04,6,6,'#56628f',8);
+ for(let i=0;i<5;i++)s+=`<g class="cyp"><path d="M${f(W*(.04+i*.05))} ${f(gy+u*.08)}q-5 ${f(-u*.2)} 0 ${f(-u*.4)}q5 ${f(u*.2)} 0 ${f(u*.4)}Z" fill="#2c3a5a"/></g>`+`<path d="M${f(W*(.96-i*.05))} ${f(gy+u*.08)}q-5 ${f(-u*.18)} 0 ${f(-u*.36)}q5 ${f(u*.18)} 0 ${f(u*.36)}Z" fill="#2c3a5a"/>`;
+ const w=u*.92,n=8,ch=u*.34,cw=u*.065;
+ s+=`<g class="slab" style="--d:.2s;--o:${u*.4}px">${sh(cx-w/2-14,gy-6,w+28,6,'#e4d2c2')}${sh(cx-w/2-8,gy-12,w+16,6,'#f0e0d0')}${sh(cx-w/2-2,gy-18,w+4,6,'#f8ece0')}</g>`;
+ for(let i=0;i<n;i++){const x=cx-w/2+i*(w-cw)/(n-1);s+=`<g class="grow" style="--d:${f(.5+i*.14)}s">${flute(x,gy-18-ch,cw,ch,'#fbf0e4','#d8c0ae')}${sh(x-2,gy-18-ch-4,cw+4,4,'#e8d4c0')}${sh(x-2,gy-22,cw+4,4,'#e8d4c0')}</g>`}
+ s+=`<g class="slab" style="--d:1.7s;--o:${-H*.4}px">${sh(cx-w/2-6,gy-22-ch-10,w+12,10,'#e8d4c0')}${[0,1,2,3,4,5,6,7,8,9,10,11].map(i=>sh(cx-w/2-2+i*(w+4)/12,gy-22-ch-8,(w+4)/12-3,6,i%2?'#d0b49a':'#c4a68a')).join('')}<path d="M${f(cx-w/2-12)} ${f(gy-22-ch-10)}L${f(cx)} ${f(gy-22-ch-u*.24)}L${f(cx+w/2+12)} ${f(gy-22-ch-10)}Z" fill="#f8ece0"/><path d="M${f(cx-w*.3)} ${f(gy-22-ch-12)}L${f(cx)} ${f(gy-22-ch-u*.19)}L${f(cx+w*.3)} ${f(gy-22-ch-12)}Z" fill="#ead6c4"/><circle cx="${f(cx)}" cy="${f(gy-22-ch-u*.07)}" r="${f(u*.035)}" fill="#e0a840"/></g>`;
+ s+=`<g class="fi" style="--d:2.4s">${glow(cx,gy-ch*.5,u*.4,'#ffd58a',.8)}<path d="M${f(cx-u*.05)} ${f(gy-18)}V${f(gy-ch*.5)}A${f(u*.05)} ${f(u*.05)} 0 0 1 ${f(cx+u*.05)} ${f(gy-ch*.5)}V${f(gy-18)}Z" fill="#ffcf70"/></g>`;
+ s+=`<rect y="${f(gy)}" width="${W}" height="${f(H-gy)}" fill="#7a86b4"/><g opacity=".3" transform="translate(0 ${f(2*gy)}) scale(1 -1)">${[0,1,2,3,4,5,6,7].map(i=>sh(cx-w/2+i*(w-cw)/(n-1),gy-18-ch,cw,ch,'#fff')).join('')}</g>`;
+ s+=ridge(W,H,gy+u*.14,4,9,'#3a4670',8);
+ [-1,1].forEach((d,i)=>{const x=cx+d*(w/2+u*.22);s+=`<path d="M${f(x)} ${f(gy+u*.1)}V${f(gy-u*.12)}" stroke="#2a1a30" stroke-width="2.4"/>${flame(x,gy-u*.12,u*.03)}`});
+ for(let i=0;i<6;i++)s+=`<g class="pan" style="--dx:${(i%2?-1:1)*W*.12}px;--p:${f(22+i*3)}s">${man(W*(.12+i*.15),gy+u*.2+(i%3)*5,u*.014+(i%3)*.4,'#2a1f3a')}</g>`;
+ s+=[0,1,2,3,4].map(i=>bird(W*(.1+i*.07),H*(.14+(i%3)*.05),1.1,'#fff',i*1.3,W*.9)).join('');
+ s+=sparks(W,H,cx,gy-u*.1,14,3,'#fff1c4',1.2)+cinCoinRain(W,H,cx,gy-ch-u*.2,12,2.2,12,.1);
+ return SV(W,H,'g-art',[[0,'#2b3a6a'],[.4,'#9a86c0'],[.7,'#f4b8b8'],[1,'#ffe6c8']],s,'Wonder complete','Temple of Artemis','Twelve coins from the pilgrims · take another turn',[[cn(12),'+','again']])},
+
+// ---- Babylon at noon: turquoise sky, green terraces, water pouring down
+gardens:(W,H)=>{const cx=W/2,gy=H*.6,u=Math.min(W,H*.46);let s='';
+ s+=`<circle cx="${f(W*.82)}" cy="${f(H*.1)}" r="${f(u*.13)}" fill="#fff6c8"/>`+glow(W*.82,H*.1,u*.7,'#fff6c8',.7)+cinRays(W*.82,H*.1,W,12,'#fff6c8',.09);
+ s+=cloud(W*.25,H*.14,1.4,'#fff',.8,W*.25,46)+cloud(W*.55,H*.07,.9,'#fff',.7,-W*.2,38);
+ s+=ridge(W,H,gy-u*.08,8,4,'#4aa58a',8)+ridge(W,H,gy+u*.02,6,2,'#2f8a6c',8);
+ s+=`<rect y="${f(gy+u*.1)}" width="${W}" height="${f(H)}" fill="#3a9a7a"/>`;
+ const tiers=[[.92,.1],[.74,.1],[.56,.1],[.38,.1]];
+ tiers.forEach((t,i)=>{const w=u*t[0],h=u*t[1],y=gy-(i)*h*1.55;s+=`<g class="slab" style="--d:${f(.3+i*.3)}s;--o:${u*.5}px">${sh(cx-w/2,y-h,w,h,['#d6925a','#dea268','#e6b278','#eec288'][i])}${sh(cx-w/2,y-h,w,h*.2,'#f4d29a')}${sh(cx-w/2,y-h*.35,w,h*.12,'#2a8ac0')}`+Array.from({length:Math.floor(w/16)},(_,k)=>`<path d="M${f(cx-w/2+6+k*16)} ${f(y)}v${f(-h*.38)}q4 -7 8 0v${f(h*.38)}Z" fill="#8a4a2a" opacity=".7"/>`).join('')+`</g>`;
+  for(let k=0;k<Math.floor(w/9);k++){const bx=cx-w/2+5+k*9;s+=`<g class="burst" style="--d:${f(1.1+i*.25+k*.03)}s;transform-origin:${f(bx)}px ${f(y-h)}px"><circle cx="${f(bx)}" cy="${f(y-h-3)}" r="${f(u*.032+(k%3)*1.5)}" fill="${['#2f8a3c','#4aa84c','#68c060'][k%3]}"/>${k%4===0?`<circle cx="${f(bx+2)}" cy="${f(y-h-u*.045)}" r="2.6" fill="${['#ff8aa8','#ffd23a','#fff'][k%3]}"/>`:''}</g>`}
+  [.18,.5,.82].forEach((q,k)=>{const vx=cx-w/2+w*q;s+=`<path class="lines" pathLength="1400" d="M${f(vx)} ${f(y)}q${k%2?-6:6} ${f(h*.8)} 0 ${f(h*1.5)}" stroke="#7ad8f0" stroke-width="3.4" fill="none" stroke-linecap="round" style="--d:${f(1.6+i*.2)}s"/>`})});
+ s+=`<g class="fi" style="--d:2.2s"><ellipse cx="${f(cx)}" cy="${f(gy+u*.12)}" rx="${f(u*.5)}" ry="${f(u*.05)}" fill="#7ad8f0"/><path class="shim" d="M${f(cx-u*.3)} ${f(gy+u*.12)}h${f(u*.14)}M${f(cx+u*.1)} ${f(gy+u*.14)}h${f(u*.16)}" stroke="#fff" stroke-width="1.6" opacity=".7"/></g>`;
+ s+=palm(W*.07,gy+u*.2,u*.7,'#1d5a3c')+palm(W*.94,gy+u*.2,u*.8,'#1d5a3c');
+ s+=Array.from({length:12},(_,i)=>{const r=rng(i+11);return `<circle class="rise" cx="${f(r()*W)}" cy="${f(gy+r()*u*.2)}" r="3" fill="${['#ff9ab8','#fff','#ffd23a'][i%3]}" style="--d:${f(r()*4)}s;--p:${f(4+r()*3)}s;--y:${-f(120+r()*160)}px"/>`}).join('');
+ s+=[0,1,2,3].map(i=>bird(W*(.15+i*.1),H*(.18+(i%2)*.06),1.2,'#1d3a50',i*1.7,W)).join('');
+ return SV(W,H,'g-gar',[[0,'#1f8ab8'],[.5,'#6cc8d0'],[1,'#f2f0c4']],s+cinCoinRain(W,H,cx,gy-u*.4,6,2.6,3,.15),'Wonder complete','Hanging Gardens','Six coins, three points · take another turn',[[cn(6),'+',vpn(3),'+','again']])},
+
+// ---- Alexandria by night: moon, owls, scrolls spiralling up out of the library
+library:(W,H)=>{const cx=W/2,gy=H*.58,u=Math.min(W,H*.46);let s=twk(W,H*.5,60,4,'#ffe9c4');
+ s+=`<circle cx="${f(W*.22)}" cy="${f(H*.14)}" r="${f(u*.14)}" fill="#f2ecd8"/><circle cx="${f(W*.22+u*.04)}" cy="${f(H*.14-u*.02)}" r="${f(u*.14)}" fill="#1a1a4a"/>`+glow(W*.22,H*.14,u*.6,'#7a6ae0',.5);
+ s+=ridge(W,H,gy-u*.02,5,2,'#241a5a',9)+`<rect y="${f(gy+u*.04)}" width="${W}" height="${H}" fill="#1a1450"/>`;
+ s+=`<g opacity=".6"><path d="M${f(W*.84)} ${f(gy+u*.04)}V${f(gy-u*.3)}" stroke="#4a3a8a" stroke-width="5"/><circle cx="${f(W*.84)}" cy="${f(gy-u*.32)}" r="3" fill="#ffd58a"/></g>`;
+ const w=u*.92,h=u*.34;
+ s+=`<g class="slab" style="--d:.3s;--o:${u*.5}px">${sh(cx-w/2-8,gy-8,w+16,8,'#8a78b8')}${sh(cx-w/2-4,gy-14,w+8,6,'#a290cc')}${sh(cx-w/2,gy-14-h,w,h,'#c8b8e8')}<path d="M${f(cx-w/2-8)} ${f(gy-14-h)}L${f(cx)} ${f(gy-14-h-u*.17)}L${f(cx+w/2+8)} ${f(gy-14-h)}Z" fill="#dacdf2"/></g>`;
+ for(let i=0;i<6;i++){const x=cx-w/2+6+i*(w-18)/5;s+=`<g class="grow" style="--d:${f(.8+i*.1)}s">${flute(x,gy-14-h+3,u*.05,h-6,'#f0e6fa','#b8a4d8')}</g>`}
+ s+=[0,1,2,3,4].map(i=>`<g class="fi" style="--d:${f(1.2+i*.15)}s"><rect x="${f(cx-w/2+i*(w/5)+8)}" y="${f(gy-14-h*.6)}" width="${f(w/5-14)}" height="${f(h*.45)}" fill="#ffd58a" opacity=".85"/></g>`).join('');
+ s+=`<g class="gateglow" style="--d:1.4s">${glow(cx,gy-h*.5,u*.5,'#ffd58a',.7)}<path d="M${f(cx-u*.05)} ${f(gy-14)}V${f(gy-h*.4)}A${f(u*.05)} ${f(u*.05)} 0 0 1 ${f(cx+u*.05)} ${f(gy-h*.4)}V${f(gy-14)}Z" fill="#fff0b8"/></g>`;
+ s+=`<g class="fi" style="--d:1.6s"><path d="M${f(cx-8)} ${f(gy-14-h-u*.14)}l8 -9l8 9Z" fill="#3a2a6a"/><circle cx="${f(cx-3)}" cy="${f(gy-14-h-u*.17)}" r="1.6" fill="#ffd23a"/><circle cx="${f(cx+3)}" cy="${f(gy-14-h-u*.17)}" r="1.6" fill="#ffd23a"/></g>`;
+ for(let i=0;i<9;i++){const r=rng(i+5),sx=cx+(r()-.5)*w*.8;s+=`<g class="rise" style="--d:${f(1.8+i*.35)}s;--p:5s;--y:${-f(u*.7+r()*80)}px"><g transform="translate(${f(sx)} ${f(gy-h*.8)}) rotate(${f(r()*60-30)})"><rect x="-5" y="-9" width="10" height="18" rx="3" fill="#f2e2bc"/><path d="M-3 -4h6M-3 0h6M-3 4h4" stroke="#a88a58" stroke-width="1"/></g></g>`}
+ const toks=['law','masonry','philosophy'];toks.forEach((t,i)=>{const tx=cx+(i-1)*u*.32,ty=gy-h-u*.34+Math.abs(i-1)*u*.06;s+=`<g class="fly" style="--fx:${f(cx-tx)}px;--fy:${f(gy-h*.5-ty)}px;--d:${f(2.1+i*.2)}s;transform-origin:${f(tx)}px ${f(ty)}px"><g transform="translate(${f(tx)} ${f(ty)})">${glow(0,0,u*.2,'#ffcf70',i===1?.9:.4)}<circle r="${f(u*.1)}" fill="#1a1040" stroke="${i===1?'#fff4cc':'#ffcf8a'}" stroke-width="${i===1?4:2}"/>${icon(t,0,0,u*.13,'#ffe3ae','#1a1040')}</g></g>`});
+ return SV(W,H,'g-lib',[[0,'#07062a'],[.5,'#1c1656'],[1,'#3a2a7a']],s,'Wonder complete','Great Library','Three progress tokens are drawn · choose one',[['token','+',vpn(4)]])},
+
+// ---- Rhodes, stormy sunrise: a bronze giant over the harbour, ships sailing between its legs
+colossus:(W,H)=>{const cx=W/2,gy=H*.5,u=Math.min(W,H*.46);let s='';
+ s+=glow(W*.78,gy-u*.1,W*.7,'#ffb060',.9)+`<circle cx="${f(W*.78)}" cy="${f(gy-u*.1)}" r="${f(u*.15)}" fill="#ffe0a0"/>`;
+ s+=cloud(W*.2,H*.12,2,'#3a2a4a',.7,W*.3,50)+cloud(W*.6,H*.2,1.6,'#5a3a4a',.6,-W*.3,60)+cloud(W*.4,H*.3,1.3,'#d0704a',.5,W*.2,44);
+ s+=ridge(W,H,gy,6,4,'#2a2038',8);
+ s+=`<rect y="${f(gy+2)}" width="${W}" height="${f(H)}" fill="#1f5a78"/>`+[0,1,2,3,4].map(i=>`<g class="pan" style="--dx:${i%2?-30:30}px;--p:${6+i}s"><path d="M${-20} ${f(gy+u*.05+i*u*.1)}H${W+60}" stroke="${i%2?'#6ac0d8':'#a8e4f0'}" stroke-width="${1.4+i*.3}" stroke-dasharray="${14+i*6} ${22+i*5}" opacity=".5"/></g>`).join('');
+ s+=glow(W*.78,gy+u*.1,u*.7,'#ffd58a',.5);
+ const h=u*.78;
+ // piers
+ s+=`<g class="slab" style="--d:.2s;--o:${u*.5}px">${sh(cx-u*.36,gy-u*.04,u*.2,u*.12,'#6a5a6a')}${sh(cx+u*.16,gy-u*.04,u*.2,u*.12,'#6a5a6a')}${sh(cx-u*.4,gy+u*.06,u*.28,u*.05,'#4a3a4a')}${sh(cx+u*.12,gy+u*.06,u*.28,u*.05,'#4a3a4a')}</g>`;
+ s+=`<g class="slab" style="--d:.5s;--o:${u*.9}px"><path d="M${f(cx-u*.32)} ${f(gy-u*.04)}L${f(cx-u*.24)} ${f(gy-h*.55)}L${f(cx-u*.06)} ${f(gy-h*.55)}L${f(cx-u*.2)} ${f(gy-u*.04)}Z" fill="#b8763a"/><path d="M${f(cx+u*.2)} ${f(gy-u*.04)}L${f(cx+u*.06)} ${f(gy-h*.55)}L${f(cx+u*.24)} ${f(gy-h*.55)}L${f(cx+u*.32)} ${f(gy-u*.04)}Z" fill="#9a602c"/>`+
+  `<path d="M${f(cx-u*.24)} ${f(gy-h*.55)}H${f(cx+u*.24)}L${f(cx+u*.2)} ${f(gy-h*.8)}H${f(cx-u*.2)}Z" fill="#cd8744"/><path d="M${f(cx-u*.2)} ${f(gy-h*.8)}L${f(cx-u*.26)} ${f(gy-h*.55)}" stroke="#7a4a20" stroke-width="3"/><path d="M${f(cx-u*.22)} ${f(gy-h*.78)}Q${f(cx-u*.4)} ${f(gy-h*.5)} ${f(cx-u*.3)} ${f(gy-h*.3)}L${f(cx-u*.24)} ${f(gy-h*.55)}Z" fill="#7a3a2a" opacity=".8"/>`+
+  `<path d="M${f(cx+u*.2)} ${f(gy-h*.78)}L${f(cx+u*.3)} ${f(gy-h*.98)}L${f(cx+u*.36)} ${f(gy-h*.94)}L${f(cx+u*.26)} ${f(gy-h*.72)}Z" fill="#cd8744"/>`+
+  `<rect x="${f(cx-u*.04)}" y="${f(gy-h*.86)}" width="${f(u*.08)}" height="${f(u*.06)}" fill="#b8763a"/><circle cx="${f(cx)}" cy="${f(gy-h*.93)}" r="${f(u*.075)}" fill="#e09a58"/>`+
+  Array.from({length:7},(_,i)=>{const a=(-60+i*20)*Math.PI/180;return `<path d="M${f(cx+Math.sin(a)*u*.075)} ${f(gy-h*.93-Math.cos(a)*u*.075)}L${f(cx+Math.sin(a)*u*.15)} ${f(gy-h*.93-Math.cos(a)*u*.15)}" stroke="#ffd58a" stroke-width="3.4" stroke-linecap="round"/>`}).join('')+`</g>`;
+ s+=`<g class="burst" style="--d:1.5s;transform-origin:${f(cx+u*.33)}px ${f(gy-h*1.0)}px">${flame(cx+u*.33,gy-h*.98,u*.03,'#ff9a30','#fff0a0')}</g>`;
+ s+=`<g class="drift" style="--dx:${f(-W*.7)}px;--d:.6s"><path d="M${f(W*.8)} ${f(gy+u*.12)}h${f(u*.3)}l-${f(u*.05)} ${f(u*.06)}h-${f(u*.2)}Z" fill="#2a1a30"/><path d="M${f(W*.8+u*.15)} ${f(gy+u*.12)}V${f(gy-u*.12)}L${f(W*.8+u*.28)} ${f(gy+u*.1)}Z" fill="#fff0d0"/></g>`;
+ s+=`<g class="drift" style="--dx:${f(W*.6)}px;--d:1.2s"><path d="M${f(-u*.3)} ${f(gy+u*.2)}h${f(u*.26)}l-${f(u*.04)} ${f(u*.05)}h-${f(u*.17)}Z" fill="#241a2a"/><path d="M${f(-u*.15)} ${f(gy+u*.2)}V${f(gy+u*.02)}L${f(-u*.04)} ${f(gy+u*.18)}Z" fill="#f2dcc0"/></g>`;
+ s+=[0,1,2,3].map(i=>bird(W*(.1+i*.1),H*(.12+(i%2)*.04),1.2,'#2a1a30',i*1.4,W)).join('');
+ return SV(W,H,'g-col',[[0,'#1a2050'],[.45,'#a04a50'],[1,'#ffb86a']],s+sparks(W,H,cx+u*.33,gy-h*1.0,14,8,'#ffb85a',.3),'Wonder complete','Colossus','Two shields stand at the harbour · three points',[['shield','shield','+',vpn(3)]])},
+
+// ---- Pharos in a night storm: waves, rain, a beam cutting through the clouds
+lighthouse:(W,H)=>{const cx=W/2,gy=H*.58,u=Math.min(W,H*.46);let s=twk(W,H*.4,40,9,'#cfe4ff');
+ s+=`<circle cx="${f(W*.84)}" cy="${f(H*.1)}" r="${f(u*.1)}" fill="#e8f0ff"/>`+glow(W*.84,H*.1,u*.5,'#8aa8ff',.5);
+ s+=cloud(W*.3,H*.12,2.2,'#1a2858',.9,W*.2,48)+cloud(W*.7,H*.22,2,'#243468',.85,-W*.25,56)+cloud(W*.15,H*.3,1.6,'#2a3a70',.8,W*.3,44);
+ const h=u*.7,ly=gy-h-u*.04;
+ s+=`<g class="sweep" style="transform-origin:${f(cx)}px ${f(ly)}px"><path d="M${f(cx)} ${f(ly)}L${f(cx+W)} ${f(ly-u*.3)}L${f(cx+W)} ${f(ly+u*.3)}Z" fill="#fff0b0" opacity=".34"/><path d="M${f(cx)} ${f(ly)}L${f(cx-W)} ${f(ly-u*.3)}L${f(cx-W)} ${f(ly+u*.3)}Z" fill="#fff0b0" opacity=".34"/></g>`;
+ s+=`<rect y="${f(gy)}" width="${W}" height="${H}" fill="#0f2250"/>`+[0,1,2,3,4,5].map(i=>`<g class="pan" style="--dx:${i%2?-40:40}px;--p:${4+i*.7}s"><path d="M-40 ${f(gy+u*.04+i*u*.08)}q14 -9 28 0t28 0t28 0t28 0t28 0t28 0t28 0t28 0t28 0t28 0t28 0t28 0t28 0t28 0" stroke="${i%2?'#4a6ab8':'#8aa8e8'}" stroke-width="${1.6+i*.3}" fill="none" opacity=".6"/></g>`).join('');
+ s+=`<path d="M${f(cx-u*.4)} ${f(gy+u*.12)}Q${f(cx-u*.2)} ${f(gy-u*.1)} ${f(cx)} ${f(gy-u*.06)}Q${f(cx+u*.3)} ${f(gy-u*.1)} ${f(cx+u*.46)} ${f(gy+u*.12)}Z" fill="#1a1230"/>`;
+ [[.22,.06,.3],[.18,.06,.5],[.14,.06,.7]].forEach(([w,hh,q],k)=>{});
+ for(let k=0;k<5;k++){const y1=gy-h*k/5,y0=gy-h*(k+1)/5,bw=u*.22,w1=bw*(1-k*.1),w0=bw*(1-(k+1)*.1);s+=`<g class="slab" style="--d:${f(.3+k*.2)}s;--o:${u*.5}px"><path d="M${f(cx-w1/2)} ${f(y1)}L${f(cx-w0/2)} ${f(y0)}H${f(cx+w0/2)}L${f(cx+w1/2)} ${f(y1)}Z" fill="${k%2?'#c8d0e8':'#e8ecf8'}"/><path d="M${f(cx+w1*.15)} ${f(y1)}L${f(cx+w0*.15)} ${f(y0)}H${f(cx+w0/2)}L${f(cx+w1/2)} ${f(y1)}Z" fill="#9aa4c8" opacity=".6"/></g>`}
+ s+=`<g class="cap" style="--d:1.4s">${sh(cx-u*.07,ly-u*.02,u*.14,u*.07,'#3a3a6a')}${glow(cx,ly+u*.015,u*.4,'#ffe08a',.95)}${sh(cx-u*.05,ly,u*.1,u*.04,'#fff4c0')}<path d="M${f(cx-u*.09)} ${f(ly-u*.02)}L${f(cx)} ${f(ly-u*.11)}L${f(cx+u*.09)} ${f(ly-u*.02)}Z" fill="#6a4a3a"/></g>`;
+ s+=`<g class="bob" style="--p:2.4s;--b:-7px"><g class="drift" style="--dx:${f(-W*.55)}px;--d:1.4s"><path d="M${f(W*.78)} ${f(gy+u*.18)}h${f(u*.2)}l-${f(u*.03)} ${f(u*.04)}h-${f(u*.13)}Z" fill="#0a0a20"/><path d="M${f(W*.86)} ${f(gy+u*.18)}V${f(gy+u*.06)}L${f(W*.92)} ${f(gy+u*.16)}Z" fill="#e8d4b4"/></g></g>`;
+ s+=Array.from({length:26},(_,i)=>{const r=rng(i+2);return `<path class="rain" d="M${f(r()*W*1.2)} ${f(-20)}l-5 14" stroke="#aac4ff" stroke-width="1.2" opacity=".5" style="--d:${f(r()*1.2)}s;--p:${f(.7+r()*.4)}s;--y:${f(H*.7)}px"/>`}).join('');
+ s+=`<rect class="zap" width="${W}" height="${H*.5}" fill="#cfe0ff" opacity="0"/>`;
+ return SV(W,H,'g-lh',[[0,'#05071e'],[.5,'#101a48'],[1,'#1c2a68']],s,'Wonder complete','Great Lighthouse','Wood, clay or stone each turn · four points',[['wood','/','clay','/','stone','+',vpn(4)]])},
+
+// ---- Halicarnassus at twilight: white marble tomb, cypress, still blue water, blue petals
+mausoleum:(W,H)=>{const cx=W/2,gy=H*.58,u=Math.min(W,H*.46);let s=twk(W,H*.4,40,2,'#e8e0ff');
+ s+=glow(cx,gy-u*.3,W*.8,'#f4a8c0',.5)+`<circle cx="${f(W*.2)}" cy="${f(H*.16)}" r="${f(u*.07)}" fill="#fff4e0"/>`;
+ s+=cloud(W*.3,H*.2,1.5,'#d8a8d0',.5,W*.3,50)+cloud(W*.7,H*.12,1.1,'#b8a0d8',.5,-W*.2,44);
+ s+=ridge(W,H,gy-u*.1,8,2,'#4a4a88',8)+ridge(W,H,gy,5,6,'#32336a',9);
+ [[.08,.5],[.14,.4],[.9,.55],[.84,.42]].forEach(([q,k])=>{s+=`<path class="sway" style="transform-origin:${f(W*q)}px ${f(gy+u*.1)}px" d="M${f(W*q)} ${f(gy+u*.1)}q${f(-u*.06)} ${f(-u*k*.5)} 0 ${f(-u*k)}q${f(u*.06)} ${f(u*k*.5)} 0 ${f(u*k)}Z" fill="#16183c"/>`});
+ const w0=u*.88;
+ s+=`<g class="slab" style="--d:.3s;--o:${u*.5}px">${sh(cx-w0/2-8,gy-8,w0+16,8,'#b8b0d8')}${sh(cx-w0/2,gy-22,w0,14,'#d0c8ec')}${sh(cx-w0/2+6,gy-30,w0-12,8,'#e0d8f4')}</g>`;
+ for(let i=0;i<9;i++){const x=cx-w0*.4+i*w0*.8/8-3;s+=`<g class="grow" style="--d:${f(.9+i*.09)}s">${flute(x,gy-30-u*.2,6,u*.2,'#f6f0ff','#b8aadc')}</g>`}
+ s+=`<g class="slab" style="--d:1.7s;--o:${-H*.4}px">${sh(cx-w0*.44,gy-30-u*.2-6,w0*.88,6,'#e0d8f4')}${[0,1,2,3].map(i=>sh(cx-w0*.4+i*w0*.065,gy-30-u*.2-6-(i+1)*u*.045,w0*.8-i*w0*.13,u*.045,['#f2eaff','#e6dcf6','#dbd0ee','#d0c4e6'][i])).join('')}</g>`;
+ s+=`<g class="burst" style="--d:2.3s;transform-origin:${f(cx)}px ${f(gy-u*.58)}px">${glow(cx,gy-u*.6,u*.22,'#ffe08a',.8)}<path d="M${f(cx-u*.1)} ${f(gy-u*.5)}h${f(u*.2)}l-${f(u*.02)} -${f(u*.06)}h-${f(u*.16)}Z" fill="#ffd070"/>${[-3,-1,1,3].map(k=>`<path d="M${f(cx+k*u*.022)} ${f(gy-u*.56)}q${f(-u*.02)} ${f(-u*.06)} ${f(-u*.005)} ${f(-u*.08)}" stroke="#ffd070" stroke-width="3" fill="none"/>`).join('')}</g>`;
+ s+=`<rect y="${f(gy+u*.02)}" width="${W}" height="${H}" fill="#3a3a8a"/><g opacity=".25" transform="translate(0 ${f(2*gy+u*.04)}) scale(1 -1)">${sh(cx-w0/2,gy-22,w0,22,'#fff')}${sh(cx-w0*.4,gy-30-u*.2,w0*.8,u*.2,'#fff')}</g>`;
+ s+=`<g class="fly" style="--fx:${f(-W*.4)}px;--fy:${f(H*.2)}px;--d:1.8s;transform-origin:${f(cx)}px ${f(gy-u*.2)}px"><g transform="translate(${f(cx)} ${f(gy-u*.3)})">${glow(0,0,u*.3,'#8fc4ff',.6)}<rect x="${f(-u*.09)}" y="${f(-u*.13)}" width="${f(u*.18)}" height="${f(u*.26)}" rx="5" fill="#36659A" stroke="#fff" stroke-width="2.5"/>${icon('vp',0,0,u*.12,'#fff','#000')}</g></g>`;
+ s+=Array.from({length:16},(_,i)=>{const r=rng(i+21);return `<ellipse class="rise" cx="${f(r()*W)}" cy="${f(gy+r()*u*.3)}" rx="3" ry="1.6" fill="#9ccaff" style="--d:${f(r()*4)}s;--p:${f(4+r()*3)}s;--y:${-f(100+r()*200)}px"/>`}).join('');
+ return SV(W,H,'g-mau',[[0,'#141a4a'],[.45,'#5a5aa0'],[.8,'#dca8c8'],[1,'#f8d4c8']],s+sparks(W,H,cx,gy-u*.2,18,2,'#bcd8ff'),'Wonder complete','Mausoleum','A card returns from the discards · build it free',[[['chip','blue','up'],'+',vpn(2)]])},
+
+// ---- Rome, bright afternoon: stands full of cheering crowds, chariots racing in a haze of dust
+circus:(W,H)=>{const cx=W/2,gy=H*.6,u=Math.min(W,H*.46);let s='';
+ s+=glow(W*.2,H*.1,W*.6,'#fff0c0',.8)+cloud(W*.3,H*.12,1.4,'#fff',.85,W*.3,44)+cloud(W*.7,H*.2,1,'#fff',.8,-W*.2,38);
+ s+=ridge(W,H,gy-u*.34,8,2,'#b89a78',8);
+ const rx=u*.46,ry=u*.12,cy=gy-u*.04;
+ for(let t=0;t<3;t++){const yy=gy-u*.32+t*u*.11,hh=u*.1;s+=`<g class="slab" style="--d:${f(.2+t*.15)}s;--o:${u*.4}px">${sh(cx-rx*1.1+t*5,yy,rx*2.2-t*10,hh,['#d8b88a','#c8a478','#b89068'][t])}`+Array.from({length:12},(_,i)=>`<path d="M${f(cx-rx*1.05+t*5+i*(rx*2.1-t*10)/12+3)} ${f(yy+hh)}v${f(-hh*.6)}q${f((rx*2.1-t*10)/24-3)} ${f(-hh*.55)} ${f((rx*2.1-t*10)/12-6)} 0v${f(hh*.6)}Z" fill="#6a4a3a" opacity=".75"/>`).join('')+`</g>`}
+ s+=Array.from({length:44},(_,i)=>{const r=rng(i+60),t=Math.floor(r()*3);return `<g class="fi" style="--d:${f(.9+r()*.8)}s"><circle class="bob" style="--p:${f(.5+r()*.6)}s;--d:${f(r())}s;--b:-3px" cx="${f(cx-rx*1.05+r()*rx*2.1)}" cy="${f(gy-u*.32+t*u*.11+u*.015)}" r="2.2" fill="${['#e8402c','#2a6ac8','#ffd23a','#fff','#2aa860'][i%5]}"/></g>`}).join('');
+ s+=`<g class="burst" style="--d:.3s;transform-origin:${f(cx)}px ${f(cy)}px"><ellipse cx="${f(cx)}" cy="${f(cy)}" rx="${f(rx)}" ry="${f(ry)}" fill="#a07a4a"/><ellipse cx="${f(cx)}" cy="${f(cy)}" rx="${f(rx*.82)}" ry="${f(ry*.74)}" fill="#e6c68e"/><path d="M${f(cx-rx*.5)} ${f(cy)}H${f(cx+rx*.5)}" stroke="#8a5a3a" stroke-width="5" stroke-linecap="round"/><path d="M${f(cx)} ${f(cy-3)}l3 -${f(u*.12)}l3 ${f(u*.12)}Z" fill="#c8a040"/><circle cx="${f(cx-rx*.36)}" cy="${f(cy)}" r="3" fill="#ffd23a"/><circle cx="${f(cx+rx*.36)}" cy="${f(cy)}" r="3" fill="#ffd23a"/></g>`;
+ const pth=`M${f(cx-rx*.66)} ${f(cy)}A${f(rx*.66)} ${f(ry*.55)} 0 0 1 ${f(cx+rx*.66)} ${f(cy)}A${f(rx*.66)} ${f(ry*.55)} 0 0 1 ${f(cx-rx*.66)} ${f(cy)}`;
+ [['#c8402c',0],['#3a78d8',.17],['#e8c030',.34],['#fff',.5]].forEach(([c,o],i)=>s+=`<g class="lap" style="offset-path:path('${pth}');animation-delay:${f(1+i*.25)}s;--o2:${o}"><path d="M-12 0l16 -3l-3 8Z" fill="${c}" transform="translate(0 -6)"/><circle cx="-14" cy="-9" r="3" fill="#2a1a30"/><circle cx="-10" cy="-1" r="2.6" fill="#555"/></g>`);
+ s+=[0,1,2,3,4].map(i=>`<circle class="rise" cx="${f(cx-rx*.6+i*rx*.3)}" cy="${f(cy)}" r="6" fill="#d8b890" opacity=".4" style="--d:${f(1.4+i*.3)}s;--p:2.4s;--y:-26px"/>`).join('');
+ [Math.max(10,cx-rx*1.1),Math.min(W-u*.12-10,cx+rx*1.1)].forEach((x,i)=>s+=`<path d="M${f(x)} ${f(gy-u*.1)}V${f(gy-u*.44)}" stroke="#3a2030" stroke-width="3"/><g class="banner" style="--d:${f(1.2+i*.2)}s;transform-origin:${f(x)}px ${f(gy-u*.44)}px"><path d="M${f(x)} ${f(gy-u*.44)}h${f(u*.12)}l-${f(u*.03)} ${f(u*.04)}l${f(u*.03)} ${f(u*.04)}h-${f(u*.12)}Z" fill="#c8402c"/></g>`);
+ s+=`<rect y="${f(gy+u*.1)}" width="${W}" height="${H}" fill="#c8a470"/>`;
+ s+=fcard(cx,gy-u*.55,u,'#A7A398','glass',2.4);
+ return SV(W,H,'g-cir',[[0,'#3a98e0'],[.5,'#9cd0f0'],[1,'#fcecc4']],s,'Wonder complete','Circus Maximus','A grey card falls · one shield · three points',[[['chip','grey','x'],'+','shield','+',vpn(3)]])},
+
+// ---- Piraeus harbour at noon: white houses, rowers, gulls, glittering water
+piraeus:(W,H)=>{const cx=W/2,gy=H*.5,u=Math.min(W,H*.46);let s='';
+ s+=`<circle cx="${f(W*.2)}" cy="${f(H*.09)}" r="${f(u*.1)}" fill="#fffbe0"/>`+glow(W*.2,H*.09,u*.7,'#fffbe0',.7)+cloud(W*.5,H*.1,1.6,'#fff',.8,W*.3,48)+cloud(W*.8,H*.18,1.1,'#fff',.7,-W*.2,40);
+ s+=ridge(W,H,gy-u*.2,8,3,'#b8c4b0',8)+ridge(W,H,gy-u*.05,10,7,'#8a9c80',9);
+ const hx=[.52,.64,.76,.88,.58,.7,.82,.94,.6,.72,.84];hx.forEach((q,i)=>{const hy=gy-u*.14+(i%3)*u*.05-(i>7?0:0),w=u*.1;s+=`<g class="grow2" style="--d:${f(.3+i*.1)}s;transform-origin:${f(W*q)}px ${f(hy+u*.1)}px"><rect x="${f(W*q-w/2)}" y="${f(hy)}" width="${f(w)}" height="${f(u*.1)}" fill="#fffaf0"/><rect x="${f(W*q-w/2)}" y="${f(hy)}" width="${f(w*.35)}" height="${f(u*.1)}" fill="#e8dcc8"/><path d="M${f(W*q-w/2-2)} ${f(hy)}L${f(W*q)} ${f(hy-u*.05)}L${f(W*q+w/2+2)} ${f(hy)}Z" fill="#c8603a"/><rect x="${f(W*q-2)}" y="${f(hy+u*.05)}" width="4" height="${f(u*.05)}" fill="#2a6ac0"/></g>`});
+ s+=`<g class="fi" style="--d:1s"><path d="M${f(W*.14)} ${f(gy)}V${f(gy-u*.26)}" stroke="#7a5a4a" stroke-width="4"/>${sh(W*.14-u*.07,gy-u*.3,u*.14,u*.05,'#c8a478')}${flame(W*.14,gy-u*.3,u*.025)}</g>`;
+ s+=`<rect y="${f(gy)}" width="${W}" height="${H}" fill="#1a78b8"/>`+[0,1,2,3,4,5].map(i=>`<g class="pan" style="--dx:${i%2?-30:30}px;--p:${3+i*.6}s"><path d="M-30 ${f(gy+u*.05+i*u*.09)}h${W+90}" stroke="${i%2?'#6ac4e8':'#c8f0fa'}" stroke-width="${1.2+i*.3}" stroke-dasharray="${8+i*3} ${24+i*6}" opacity=".7"/></g>`).join('');
+ s+=`<g class="slab" style="--d:.3s;--o:${u*.4}px">${sh(0,gy-2,W*.5,u*.08,'#c8b494')}${sh(W*.04,gy-u*.08,u*.07,u*.08,'#b05a3a')}${sh(W*.14,gy-u*.07,u*.06,u*.07,'#9a4a2a')}${sh(W*.22,gy-u*.09,u*.08,u*.09,'#c07040')}</g>`;
+ [[-1,W*.3,1.0],[1,W*.52,1.6]].forEach(([d,x,t],i)=>{s+=`<g class="drift" style="--dx:${f(d*W*.6)}px;--d:${t}s"><g class="bob" style="--p:2s;--b:-3px"><g transform="translate(${f(x+u*.2)} ${f(gy+u*.2)}) scale(.62) translate(${f(-x-u*.2)} ${f(-gy-u*.2)})"><path d="M${f(x)} ${f(gy+u*.2)}h${f(u*.4)}l-${f(u*.06)} ${f(u*.07)}h-${f(u*.28)}Z" fill="#6a3a2a"/><path d="M${f(x+u*.2)} ${f(gy+u*.2)}V${f(gy-u*.08)}L${f(x+u*.36)} ${f(gy+u*.18)}Z" fill="#fffaf0"/><path d="M${f(x+u*.18)} ${f(gy+u*.2)}V${f(gy)}L${f(x+u*.05)} ${f(gy+u*.18)}Z" fill="#e8dcc8"/>${[0,1,2,3].map(k=>`<path d="M${f(x+u*.06+k*u*.08)} ${f(gy+u*.22)}l${f(-u*.04)} ${f(u*.06)}" stroke="#4a2a1a" stroke-width="2"/>`).join('')}</g></g></g>`});
+ [['glass','#8fe6e6',.3],['papyrus','#cfe08e',.62]].forEach(([r,c,q],i)=>s+=`<g class="burst" style="--d:${f(2+i*.25)}s;transform-origin:${f(W*q)}px ${f(gy-u*.35)}px">${glow(W*q,gy-u*.35,u*.16,c,.6)}<circle cx="${f(W*q)}" cy="${f(gy-u*.35)}" r="${f(u*.11)}" fill="#0a3050" stroke="${c}" stroke-width="2.4"/>${icon(r,W*q,gy-u*.35,u*.14,c,'#000')}</g>`);
+ s+=[0,1,2,3,4].map(i=>bird(W*(.1+i*.08),H*(.2+(i%3)*.04),1.4,'#fff',i*1.1,W)).join('');
+ s+=sparks(W,H,cx,gy,14,5,'#fffbe0',1.4);
+ return SV(W,H,'g-pir',[[0,'#2a88d8'],[.5,'#86c8f0'],[1,'#fcecc8']],s,'Wonder complete','Piraeus','Glass or papyrus each turn · take another turn',[['glass','/','papyrus','+','again','+',vpn(2)]])},
+
+// ---- Giza by moonlight: drifting sand, a glowing eye, a lion with a king's face
+sphinx:(W,H)=>{const cx=W/2,gy=H*.6,u=Math.min(W,H*.46);let s=twk(W,H*.45,70,6,'#fff0d0');
+ s+=`<circle cx="${f(W*.2)}" cy="${f(H*.13)}" r="${f(u*.1)}" fill="#fff4dc"/><circle cx="${f(W*.2+u*.035)}" cy="${f(H*.13-u*.015)}" r="${f(u*.09)}" fill="#1c1450"/>`+glow(W*.2,H*.13,u*.6,'#ffd8a0',.45);
+ s+=glow(W*.7,gy,W*.7,'#e0705a',.55);
+ s+=pyramid(W*.8,gy,u*.9,u*.5,'#b06048','#6a3048')+pyramid(W*.58,gy,u*.5,u*.28,'#a05844','#5a2a42');
+ s+=ridge(W,H,gy+u*.02,4,3,'#7a3a4a',9)+ridge(W,H,gy+u*.1,6,5,'#4a2a44',9);
+ s+=`<g class="slab" style="--d:.4s;--o:${u*.6}px"><path d="M${f(cx-u*.5)} ${f(gy+u*.14)}Q${f(cx-u*.5)} ${f(gy-u*.06)} ${f(cx-u*.2)} ${f(gy-u*.1)}H${f(cx+u*.3)}Q${f(cx+u*.44)} ${f(gy-u*.1)} ${f(cx+u*.46)} ${f(gy+u*.14)}Z" fill="#d08a54"/><path d="M${f(cx-u*.2)} ${f(gy-u*.1)}H${f(cx+u*.3)}Q${f(cx+u*.44)} ${f(gy-u*.1)} ${f(cx+u*.46)} ${f(gy+u*.14)}H${f(cx+u*.1)}Z" fill="#a8683c" opacity=".7"/>`+
+  `<path d="M${f(cx-u*.58)} ${f(gy+u*.08)}h${f(u*.3)}v${f(u*.06)}h${f(-u*.3)}Z" fill="#c07a44"/><path d="M${f(cx-u*.5)} ${f(gy+u*.08)}v${f(u*.06)}" stroke="#8a5030" stroke-width="2"/>`+
+  `<path d="M${f(cx-u*.34)} ${f(gy-u*.1)}L${f(cx-u*.3)} ${f(gy-u*.36)}Q${f(cx-u*.2)} ${f(gy-u*.5)} ${f(cx-u*.06)} ${f(gy-u*.34)}L${f(cx-u*.02)} ${f(gy-u*.1)}Z" fill="#e09a60"/>`+
+  Array.from({length:5},(_,i)=>`<path d="M${f(cx-u*.33+i*u*.065)} ${f(gy-u*.4+i*u*.01)}L${f(cx-u*.3+i*u*.07)} ${f(gy-u*.1)}" stroke="#3a6aa8" stroke-width="5"/>`).join('')+
+  `<path d="M${f(cx-u*.36)} ${f(gy-u*.34)}Q${f(cx-u*.2)} ${f(gy-u*.55)} ${f(cx-u*.04)} ${f(gy-u*.34)}L${f(cx-u*.04)} ${f(gy-u*.1)}H${f(cx-u*.1)}V${f(gy-u*.32)}Q${f(cx-u*.2)} ${f(gy-u*.44)} ${f(cx-u*.3)} ${f(gy-u*.32)}V${f(gy-u*.1)}H${f(cx-u*.36)}Z" fill="#d9a838"/><path d="M${f(cx-u*.31)} ${f(gy-u*.29)}h${f(u*.22)}" stroke="#7a4a20" stroke-width="2"/><path d="M${f(cx-u*.28)} ${f(gy-u*.2)}Q${f(cx-u*.2)} ${f(gy-u*.17)} ${f(cx-u*.12)} ${f(gy-u*.2)}" stroke="#7a4a20" stroke-width="2" fill="none"/>`+
+  `<ellipse cx="${f(cx-u*.2)}" cy="${f(gy-u*.25)}" rx="${f(u*.075)}" ry="${f(u*.1)}" fill="#e8a868"/><path d="M${f(cx-u*.14)} ${f(gy-u*.3)}Q${f(cx-u*.12)} ${f(gy-u*.2)} ${f(cx-u*.14)} ${f(gy-u*.15)}Q${f(cx-u*.1)} ${f(gy-u*.2)} ${f(cx-u*.14)} ${f(gy-u*.3)}Z" fill="#b8703c"/><path d="M${f(cx-u*.26)} ${f(gy-u*.3)}h${f(u*.07)}M${f(cx-u*.19)} ${f(gy-u*.3)}h${f(u*.05)}" stroke="#4a2a14" stroke-width="2.2" stroke-linecap="round"/><path d="M${f(cx-u*.22)} ${f(gy-u*.17)}Q${f(cx-u*.2)} ${f(gy-u*.1)} ${f(cx-u*.18)} ${f(gy-u*.17)}Z" fill="#3a6aa8"/></g>`;
+ s+=`<g class="burst" style="--d:1.5s;transform-origin:${f(cx-u*.19)}px ${f(gy-u*.26)}px">${glow(cx-u*.19,gy-u*.26,u*.22,'#ffe08a',.95)}<circle cx="${f(cx-u*.19)}" cy="${f(gy-u*.26)}" r="4" fill="#fff4cc"/></g>`;
+ s+=[0,1,2,3,4,5].map(i=>`<g class="pan" style="--dx:${f(W*.4)}px;--p:${f(5+i*.9)}s;animation-delay:-${i}s"><path d="M${f(-W*.4)} ${f(gy+u*.02+i*u*.04)}h${f(u*.3+i*14)}" stroke="#e0a070" stroke-width="2" opacity=".4" stroke-linecap="round"/></g>`).join('');
+ s+=`<g class="a spin" style="transform-origin:${f(cx+u*.24)}px ${f(gy-u*.62)}px"><g transform="translate(${f(cx+u*.24)} ${f(gy-u*.62)})" class="cap" style="--d:2s">${glow(0,0,u*.22,'#ffcf70',.7)}${icon('again',0,0,u*.2,'#fff4cc','#000')}</g></g>`;
+ return SV(W,H,'g-sph',[[0,'#080a30'],[.4,'#2a1a60'],[.75,'#a0405a'],[1,'#f08a58']],s+sparks(W,H,cx,gy,24,6,'#ffd58a',1.2),'Wonder complete','Sphinx','Six points · take another turn',[['again','+',vpn(6)]])},
+
+// ---- Olympus in a thunderstorm: the king of the gods enthroned in the clouds, lightning, rain
+zeus:(W,H)=>{const cx=W/2,gy=H*.6,u=Math.min(W,H*.46);let s=twk(W,H*.2,16,3,'#cbbfff');
+ s+=cloud(W*.2,H*.1,2.6,'#2a2a5a',.9,W*.3,40)+cloud(W*.7,H*.15,2.4,'#34346a',.9,-W*.3,48)+cloud(W*.5,H*.28,2,'#46467c',.8,W*.2,36);
+ s+=`<path d="M0 ${f(gy+u*.1)}Q${f(W*.2)} ${f(gy-u*.1)} ${f(W*.4)} ${f(gy-u*.02)}T${W} ${f(gy+u*.04)}V${H}H0Z" fill="#3a3a6a"/>`+cloud(W*.3,gy+u*.1,3,'#6a6aa0',.8,W*.2,42)+cloud(W*.8,gy+u*.14,2.6,'#5a5a90',.8,-W*.2,50);
+ s+=[cx-u*.46,cx-u*.3,cx+u*.3,cx+u*.46].map((x,i)=>`<g class="grow" style="--d:${f(.3+i*.1)}s">${flute(x-u*.03,gy-u*.44,u*.06,u*.44,'#e0d8f0','#a89cc8')}${sh(x-u*.05,gy-u*.47,u*.1,u*.03,'#c8bce0')}</g>`).join('')+`<g class="slab" style="--d:.5s;--o:${-H*.3}px">${sh(cx-u*.52,gy-u*.52,u*1.04,u*.06,'#d8cce8')}<path d="M${f(cx-u*.56)} ${f(gy-u*.52)}L${f(cx)} ${f(gy-u*.7)}L${f(cx+u*.56)} ${f(gy-u*.52)}Z" fill="#ece4f6"/></g>`;
+ s+=`<g class="slab" style="--d:.9s;--o:${u*.5}px">${sh(cx-u*.24,gy-u*.16,u*.48,u*.16,'#8a7aa0')}${sh(cx-u*.18,gy-u*.34,u*.36,u*.18,'#d8a838')}${sh(cx-u*.12,gy-u*.56,u*.24,u*.24,'#f0e4c8')}<circle cx="${f(cx)}" cy="${f(gy-u*.62)}" r="${f(u*.075)}" fill="#f6ecd4"/><path d="M${f(cx-u*.08)} ${f(gy-u*.58)}Q${f(cx)} ${f(gy-u*.46)} ${f(cx+u*.08)} ${f(gy-u*.58)}Z" fill="#ece0c0"/>${sh(cx-u*.2,gy-u*.36,u*.08,u*.06,'#f0e4c8')}<path d="M${f(cx+u*.12)} ${f(gy-u*.52)}L${f(cx+u*.26)} ${f(gy-u*.84)}" stroke="#f0e4c8" stroke-width="7" stroke-linecap="round"/></g>`;
+ s+=`<g class="zapflash"><path class="lines" pathLength="1400" d="M${f(cx+u*.26)} ${f(H*.04)}L${f(cx+u*.2)} ${f(H*.14)}L${f(cx+u*.3)} ${f(H*.16)}L${f(cx+u*.22)} ${f(gy-u*.84)}" stroke="#fff4cc" stroke-width="6" fill="none" stroke-linejoin="round" style="--d:1.6s"/><path class="lines" pathLength="1400" d="M${f(cx+u*.26)} ${f(gy-u*.86)}L${f(cx+u*.34)} ${f(gy-u*.6)}L${f(cx+u*.26)} ${f(gy-u*.58)}L${f(cx+u*.36)} ${f(gy-u*.1)}" stroke="#ffe08a" stroke-width="6" fill="none" stroke-linejoin="round" style="--d:2s"/>${glow(cx+u*.26,gy-u*.86,u*.3,'#d8d0ff',.9)}</g>`;
+ s+=`<rect class="flash" width="${W}" height="${H}" fill="#e8e0ff" style="--d:2.05s"/>`;
+ s+=Array.from({length:30},(_,i)=>{const r=rng(i+4);return `<path class="rain" d="M${f(r()*W*1.2)} -20l-6 16" stroke="#b8b8f0" stroke-width="1.2" opacity=".55" style="--d:${f(r()*1.2)}s;--p:${f(.6+r()*.4)}s;--y:${f(H*.7)}px"/>`}).join('');
+ s+=fcard(cx+u*.3,gy-u*.1,u,'#8B5E3C','wood',2.3);
+ return SV(W,H,'g-zeu',[[0,'#0a0820'],[.5,'#22224e'],[1,'#4a4a80']],s,'Wonder complete','Statue of Zeus','A brown card is struck down · one shield · three points',[[['chip','brown','x'],'+','shield','+',vpn(3)]])},
+
+// ---- the Appian Way at misty dawn: a Roman road, cypresses, a legion marching out
+appian:(W,H)=>{const cx=W/2,gy=H*.5,u=Math.min(W,H*.46);let s='';
+ s+=glow(cx,gy,W*.9,'#ffe0a0',.95)+`<circle cx="${f(cx)}" cy="${f(gy-u*.04)}" r="${f(u*.14)}" fill="#fff4d0"/>`+cinRays(cx,gy,W,16,'#fff0c0',.1);
+ s+=cloud(W*.25,H*.14,1.8,'#fff0e0',.6,W*.3,50)+cloud(W*.78,H*.1,1.4,'#ffe8d0',.6,-W*.2,44);
+ s+=ridge(W,H,gy-u*.04,6,2,'#a8a0c0',9)+ridge(W,H,gy+u*.03,5,5,'#7a7c98',9);
+ s+=Array.from({length:9},(_,i)=>`<path d="M${f(W*.3+i*W*.045)} ${f(gy+u*.03)}v${f(-u*.1)}q${f(W*.02)} ${f(-u*.06)} ${f(W*.04)} 0v${f(u*.1)}Z" fill="#8a8aa8" opacity=".6"/>`).join('')+sh(W*.28,gy-u*.08,W*.42,u*.025,'#8a8aa8','opacity=".6"');
+ s+=`<rect y="${f(gy+u*.04)}" width="${W}" height="${H}" fill="#4a6a58"/>`;
+ s+=`<path d="M${f(cx-3)} ${f(gy+u*.04)}L${f(cx-W*.52)} ${f(gy+u*.76)}H${f(cx+W*.52)}L${f(cx+3)} ${f(gy+u*.04)}Z" fill="#8a7a86"/><path d="M${f(cx)} ${f(gy+u*.04)}V${f(gy+u*.76)}" stroke="#d8c8a8" stroke-width="3" stroke-dasharray="6 10" opacity=".5"/>`;
+ for(let k=1;k<12;k++){const q=k/12,y=gy+u*.04+(u*.72)*q*q,wq=W*.5*q*q;s+=`<path d="M${f(cx-wq)} ${f(y)}H${f(cx+wq)}" stroke="#6a5a66" stroke-width="${f(.6+q*1.6)}" opacity=".5"/>`}
+ [-1,1].forEach(sd=>[.1,.18,.28,.42,.62].forEach((q,i)=>{const y=gy+u*.04+u*.72*q*q,x=cx+sd*(W*.5*q*q+u*.1+q*u*.14),h=u*(.12+q*.5);s+=`<g class="grow" style="--d:${f(.4+i*.15)}s"><path d="M${f(x)} ${f(y)}q${f(-h*.1)} ${f(-h*.5)} 0 ${f(-h)}q${f(h*.1)} ${f(h*.5)} 0 ${f(h)}Z" fill="${i%2?'#1d3a30':'#16302a'}"/></g>`}));
+ [[.34,-1],[.56,1]].forEach(([q,sd],i)=>{const y=gy+u*.04+u*.72*q*q,x=cx+sd*(W*.5*q*q+u*.07);s+=`<g class="burst" style="--d:${f(1+i*.2)}s;transform-origin:${f(x)}px ${f(y)}px"><rect x="${f(x-4)}" y="${f(y-u*.1)}" width="8" height="${f(u*.1)}" fill="#e8dcc4"/><path d="M${f(x-4)} ${f(y-u*.1)}h8" stroke="#8a7a60"/></g>`});
+ s+=`<g class="slab" style="--d:.3s;--o:${u*.4}px"><path d="M${f(cx-u*.12)} ${f(gy+u*.04)}V${f(gy-u*.1)}A${f(u*.12)} ${f(u*.12)} 0 0 1 ${f(cx+u*.12)} ${f(gy-u*.1)}V${f(gy+u*.04)}Z" fill="#d8c0a0"/>${sh(cx-u*.16,gy-u*.14,u*.32,u*.04,'#b89c7c')}</g>`;
+ for(let r=0;r<5;r++)for(let c=0;c<6;c++){const q=.14+r*.17,y=gy+u*.04+u*.72*q*q,x=cx+(c-2.5)*(W*.07*q+3);s+=`<g class="fi" style="--d:${f(1.4+r*.18+c*.03)}s"><g class="bob" style="--p:${f(.9+c*.07)}s;--d:${f(c*.1)}s;--b:-2px">${man(x,y,.6+q*2.4,'#2a1a30')}<rect x="${f(x-1.5*(.6+q*2.4))}" y="${f(y-4*(.6+q*2.4))}" width="${f(2.4*(.6+q*2.4))}" height="${f(3.4*(.6+q*2.4))}" fill="#b83a26"/><path d="M${f(x+1.6*(.6+q*2.4))} ${f(y)}V${f(y-8*(.6+q*2.4))}" stroke="#2a1a30" stroke-width="1"/></g></g>`}
+ s+=[0,1,2].map(i=>`<g class="coin-g">${''}</g>`).join('');
+ for(let i=0;i<3;i++)s+=`<g transform="translate(${f(cx+u*.3)} ${f(gy-u*.3)})"><g class="coin" style="--d:${f(2.2+i*.2)}s;--cx:${f(-u*.6)}px;--cy:${f(u*.2)}px">${icon('coin',0,0,24,'#ffc94d','#8a5a10')}</g></g>`;
+ s+=Array.from({length:12},(_,i)=>{const r=rng(i+3);return `<circle class="rise" cx="${f(r()*W)}" cy="${f(gy+u*.2+r()*u*.4)}" r="2" fill="#fff0c0" style="--d:${f(r()*4)}s;--p:${f(4+r()*3)}s;--y:${-f(40+r()*100)}px"/>`}).join('');
+ return SV(W,H,'g-app',[[0,'#5a6aa8'],[.45,'#e8b8a0'],[1,'#fff0c8']],s,'Wonder complete','Appian Way','Three coins taken · take another turn',[[cn(3),'+',vpn(3),'+','again'],['rival',cn('−3')]])}
+};
 const m4n=(W,H,n,y,col='#fff3d6',ring='#ffe3a0',bg='#2a1450')=>{const cx=W/2,r=Math.min(W*.12,46);return `<g class="burst" style="--d:.9s;transform-origin:${f(cx)}px ${f(y)}px">${glow(cx,y,r*2.8,ring,.6)}<circle cx="${f(cx)}" cy="${f(y)}" r="${f(r)}" fill="${bg}" fill-opacity=".6" stroke="${ring}" stroke-width="2.4"/><circle cx="${f(cx)}" cy="${f(y)}" r="${f(r*.84)}" fill="none" stroke="${ring}" stroke-width="1" stroke-dasharray="2 5" opacity=".7"/><text x="${f(cx)}" y="${f(y+r*.3)}" text-anchor="middle" font-size="${f(r*.86)}" font-weight="800" fill="${col}" style="font-family:Georgia,serif">${['','I','II','III'][n]}</text></g>`};
 const m4sol=(x,y,s,c,o={})=>`<g fill="${c}"><circle cx="${f(x)}" cy="${f(y-s*5)}" r="${f(s*.95)}"/><path d="M${f(x-s)} ${f(y-s*5.4)}q${f(s)} ${f(-s*1.7)} ${f(s*2)} 0Z"/><path d="M${f(x-s*.9)} ${f(y-s*4)}h${f(s*1.8)}l${f(s*.4)} ${f(s*3.4)}h${f(-s*2.6)}Z"/><ellipse cx="${f(x-s*1.2)}" cy="${f(y-s*2.4)}" rx="${f(s*.8)}" ry="${f(s*1.3)}"/>${o.spear?`<path d="M${f(x+s*1.5)} ${f(y-s*.4)}V${f(y-s*10)}" stroke="${c}" stroke-width="${f(s*.35)}"/><path d="M${f(x+s*1.5)} ${f(y-s*11.6)}l${f(s*.6)} ${f(s*1.7)}h${f(-s*1.2)}Z"/>`:''}${o.sword?`<path d="M${f(x+s*.7)} ${f(y-s*3.6)}L${f(x+s*2.2)} ${f(y-s*8)}" stroke="${c}" stroke-width="${f(s*.5)}" stroke-linecap="round"/>`:''}</g>`;
 const m4puff=(x,y,r,c,st)=>`<g class="m4smoke m4b" style="${st}"><circle cx="${f(x)}" cy="${f(y)}" r="${f(r)}" fill="${c}" fill-opacity=".4"/><circle cx="${f(x+r*.7)}" cy="${f(y-r*.2)}" r="${f(r*.8)}" fill="${c}" fill-opacity=".4"/><circle cx="${f(x-r*.7)}" cy="${f(y+r*.1)}" r="${f(r*.75)}" fill="${c}" fill-opacity=".4"/><circle cx="${f(x+r*.1)}" cy="${f(y-r*.6)}" r="${f(r*.7)}" fill="${c}" fill-opacity=".4"/></g>`;
@@ -814,5 +996,6 @@ eighth:(W,H)=>{const cx=W/2,gy=H*.58,u=Math.min(W,H*.46)*.85,ex=W*.5,ey=H*.18;le
 /*M4END*/
 };
 const DIR={cardTheme:{...{"r":6,"body":"#2c1738","edge":"#ffcf8a","edgeW":1.3,"backFill":"#3a1c4a","plate":"round","plateFill":"#fff0d0","plateEdge":"#ffcf8a","ink":"#3a1c4a","font":"Georgia,serif","col":{"brown":"#a0643a","grey":"#adb2ba","blue":"#4d88da","green":"#4cab66","yellow":"#efbb3c","red":"#d44e44"},"pill":{"bg":"#ffe9b8","fg":"#3a1c4a","edge":"#2c1738","coin":"#d9962a","rbg":"#ffbe5c","rfg":"#2b1230"}},col:{brown:'#8B5E3C',grey:'#A7A398',blue:'#36659A',green:'#4A7739',red:'#A33A26',yellow:'#E2B648',purple:'#5E3F80'}}};
+;['artemis','gardens','library','colossus','lighthouse','mausoleum','circus','piraeus','sphinx','zeus','appian'].forEach(k=>{CINW[k]=CIN3[k]}) // the mockup's later set (cin3.js) replaces these eleven
 export const WONDER_CIN = CINW
 export const MOMENT_CIN = CIN4

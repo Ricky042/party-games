@@ -5,7 +5,7 @@ import type { Card } from '../types/duel'
 import { MilitaryWin, ScienceWin, countMark } from '../components/duel/Views'
 import { NileEnd } from '../components/duel/nile/screens'
 import { Cinema, wasWatched } from '../components/duel/nile/Cinema'
-import type { CinemaKey } from '../components/duel/nile/Cinema'
+import { endingCinema } from './duelMoments'
 import type { CountRow } from '../components/duel/Views'
 import { CityView } from '../components/duel/CityView'
 import { ProgressMini, WonderMini } from '../components/duel/glyphs'
@@ -36,7 +36,7 @@ export function DuelEndScreen({ game }: { game: GameHook }) {
   // the ending's cinematic plays once, only for a game this phone watched (never on a reload), and not for a shared win
   const [cinDone, setCinDone] = useState(false)
   const endCinema = useCallback(() => setCinDone(true), [])
-  const cin = !cinDone && gs?.winner?.id && wasWatched(gs.roomCode) ? gs.winner : null
+  const cin = !cinDone && gs?.winner && wasWatched(gs.roomCode) ? gs.winner : null
   useEffect(() => {
     if (shown >= rowsCount || cin) return
     const t = window.setTimeout(() => setShown(n => n + 1), ROW_MS)
@@ -49,6 +49,7 @@ export function DuelEndScreen({ game }: { game: GameHook }) {
   const cards = (ids: string[]) => ids.map(id => CARDS[id]).filter(Boolean) as Card[]
   const host = gs.players[gs.hostId] ?? me
   const w = gs.winner
+  const ending = endingCinema(w, myPlayerId, scoreFor(gs, myPlayerId).total, scoreFor(gs, themId).total)
   const winnerName = w.id === myPlayerId ? 'You' : w.id && gs.players[w.id] ? shortName(gs.players[w.id].name) : w.id ? 'They' : ''
 
   let title = '', line = ''
@@ -110,7 +111,7 @@ export function DuelEndScreen({ game }: { game: GameHook }) {
       >
         {hero}
       </NileEnd>
-      {cin && <Cinema cinema={endCinemaKey(cin.by, cin.id === myPlayerId)} text={{ you: shortName(me.name), them: shortName(them.name), ...(cin.by === 'civilian' || cin.by === 'politics' ? { winner: Math.max(scoreFor(gs, myPlayerId).total, scoreFor(gs, themId).total), loser: Math.min(scoreFor(gs, myPlayerId).total, scoreFor(gs, themId).total) } : {}) }} onDone={endCinema} />}
+      {cin && <Cinema cinema={ending.cinema} text={{ you: shortName(me.name), them: shortName(them.name), winner: ending.winner, loser: ending.loser, draw: ending.draw }} onDone={endCinema} />}
       {city && <CitiesOverlay>{cityOf(city === 'you' ? myPlayerId : themId, city)}<Switch city={city} theirName={shortName(them.name)} onSwitch={setCity} /></CitiesOverlay>}
       <DuelMenu game={game} open={menu} setOpen={setMenu} />
       {leaving && (
@@ -120,9 +121,6 @@ export function DuelEndScreen({ game }: { game: GameHook }) {
     </>
   )
 }
-
-const endCinemaKey = (by: 'military' | 'science' | 'politics' | 'civilian', won: boolean): CinemaKey =>
-  by === 'military' ? (won ? 'warW' : 'warL') : by === 'science' ? (won ? 'sciW' : 'sciL') : won ? 'civW' : 'civL'
 
 /** Both final cities, over the end screen: one at a time, with a switch between them. */
 function CitiesOverlay({ children }: { children: ReactNode }) {

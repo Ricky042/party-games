@@ -7,7 +7,7 @@ export function icon(n: string, x: number, y: number, s: number, c?: string, k?:
 export function fxRow(items: unknown[], cx: number, cy: number, s: number, ik: string, col: string, maxW: number): string
 export function fxDraw(rows: unknown[][], cx: number, top: number, rowH: number, s: number, ik: string, col: string, maxW: number): string
 export const IC: Record<string, unknown>
-export function stage(kind: string, w: number, h: number): string
+export function stage(kind: string, w: number, h: number, o?: { sx?: number; sy?: number }): string
 export function wArt(id: string): string
 export function wRow(items: unknown[], w: number, h: number, ik: string, s: number): string
 export function isvg(n: string, s: number, c?: string, k?: string): string

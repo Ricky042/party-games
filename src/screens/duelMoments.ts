@@ -34,6 +34,9 @@ export interface MomentSpec {
   cinema?: CinemaKey
 }
 
+/** Age I's start, once the draft is done: played only on a phone that watched the draft (it comes from "Begin Age I"), never on a reload. */
+export const openingMoment = (): MomentSpec => ({ key: 'age-1', title: 'Age I · Dawn', line: 'The draft is done.', cinema: 'age1' })
+
 const AGE_NAMES = { 1: 'Age I · Dawn', 2: 'Age II · Day', 3: 'Age III · Dusk' } as const
 
 /** The moments between two states of the same game, from `me`'s side, in the order they happened. */
@@ -87,4 +90,15 @@ export function momentsBetween(prev: DuelState, next: DuelState, me: string): Mo
   if (next.age !== prev.age) out.push({ key: `age-${next.age}`, title: AGE_NAMES[next.age], line: `${name(next.turn)} ${next.turn === me ? 'start' : 'starts'}.`, ...(next.age === 2 ? { cinema: 'age2' as const } : { cinema: 'age3' as const }) })
 
   return out
+}
+
+type Winner = NonNullable<DuelState['winner']>
+/** The ending's cinematic and what it says. A win plays the scene for how it was won (and, on points, "winner to loser");
+ *  a shared win (no winner id: the points and the blue points are equal) plays the civilian scene as "A draw". */
+export function endingCinema(w: Winner, me: string, mine: number, theirs: number): { cinema: CinemaKey; winner?: number; loser?: number; draw?: number } {
+  const won = w.id === me
+  const byPoints = w.by === 'civilian' || w.by === 'politics'
+  if (w.id === null) return { cinema: 'civW', draw: mine }
+  const cinema: CinemaKey = w.by === 'military' ? (won ? 'warW' : 'warL') : w.by === 'science' ? (won ? 'sciW' : 'sciL') : won ? 'civW' : 'civL'
+  return byPoints ? { cinema, winner: Math.max(mine, theirs), loser: Math.min(mine, theirs) } : { cinema }
 }

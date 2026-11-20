@@ -40,14 +40,18 @@ export function planNileTable(W: number, H: number, inset: Inset = NO_INSET, age
   const horizon = theirStatus.y + theirStatus.h + 4
   const content = { x: g, y: horizon, w: iw, h: yourStatus.y - (short ? 8 : 10) - horizon }
   const promptH = short ? 22 : 26
-  const sixCards = 2 * Math.ceil((short ? 82 : 90) * FRONT_RATIO) + 18
-  const mapH = Math.max(short ? 78 : 84, Math.min(short ? 100 : Math.round(H * 0.2), content.h - promptH - 12 - sixCards - 6))
+  // Ages I and II can have six cards open (two rows of three). Age III never has more than four (two of two), so its
+  // front row can be smaller and the tall tree (seven rows) gets the room: tiles of 40 px, not 26, on a 375 x 667 phone.
+  const front = age === 3 ? (short ? 70 : 84) : (short ? 82 : 90)
+  const sixCards = 2 * Math.ceil(front * FRONT_RATIO) + 18
+  const mapCap = age === 3 ? (short ? 150 : Math.round(H * 0.27)) : short ? 100 : Math.round(H * 0.2)
+  const mapH = Math.max(short ? 78 : 84, Math.min(mapCap, content.h - promptH - 12 - sixCards - 6))
   const map = { x: g, y: content.y, w: iw, h: mapH }
   const prompt = { x: g, y: map.y + mapH + 2, w: iw, h: promptH }
   const rowY = prompt.y + prompt.h + (short ? 8 : 10)
   const row = { x: g, y: rowY, w: iw, h: content.y + content.h - rowY }
-  const front = { x: g, y: content.y, w: iw, h: 0 }
-  return { W, H, short, inset, bar, theirStatus, theirSkyline: { ...theirStatus }, horizon, front, map, prompt, row, yourSkyline: { ...yourStatus }, yourStatus, tabs, content, mini: miniDims(age, map.w, map.h) }
+  const frontLine = { x: g, y: content.y, w: iw, h: 0 }
+  return { W, H, short, inset, bar, theirStatus, theirSkyline: { ...theirStatus }, horizon, front: frontLine, map, prompt, row, yourSkyline: { ...yourStatus }, yourStatus, tabs, content, mini: miniDims(age, map.w, map.h) }
 }
 
 /** What forces the Table tab: a lifted card, a card read from the tree, a sequence or moment playing, an Age changing. */

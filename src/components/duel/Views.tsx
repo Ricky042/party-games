@@ -121,7 +121,7 @@ export function TokensPanel({ tokens, tapped, onClose }: { tokens: ProgressToken
   return (
     <Panel title="Progress tokens" onClose={onClose}>
       <p style={T(TYPE.body, { margin: '0 0 10px', color: skin.plateInkSoft })}>Still in play. Two of the same science symbol takes one.</p>
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 8, padding: 3 }}>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 8, padding: '3px 3px 24px' }}>
         {tokens.map(t => (
           <div key={t.id} ref={t.id === tapped ? el => el?.scrollIntoView({ block: 'nearest' }) : undefined} style={tokenBox(skin, t.id === tapped)}><TokenRow token={t} /></div>
         ))}

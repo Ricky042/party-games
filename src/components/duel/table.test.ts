@@ -33,14 +33,22 @@ describe('the Nile table plan', () => {
     })
     for (const age of [1, 2, 3] as Age[]) {
       it(`${W} x ${H}, Age ${age}: the tree fits its place, each strip shows an icon`, () => {
-        const m = planNileTable(W, H, inset, age).mini!
-        expect(m.height).toBeLessThanOrEqual(P.map.h)
-        expect(m.width).toBeLessThanOrEqual(P.map.w)
+        const PA = planNileTable(W, H, inset, age)
+        const m = PA.mini!
+        expect(m.height).toBeLessThanOrEqual(PA.map.h)
+        expect(m.width).toBeLessThanOrEqual(PA.map.w)
         expect(m.band).toBeGreaterThanOrEqual(8)
         expect(m.w).toBeGreaterThanOrEqual(16)
       })
     }
   }
+  it('Age III never has more than four cards open, so its tree gets the room: tiles of 34 px or more at 375 x 667, four cards still 66 px or more', () => {
+    for (const { W, H, inset } of SIZES) {
+      const P3 = planNileTable(W, H, inset, 3)
+      expect(P3.mini!.w, `${W}`).toBeGreaterThanOrEqual(W < 380 ? 34 : 40)
+      expect(frontRowRects(4, P3.row.w, P3.row.h).w, `${W}`).toBeGreaterThanOrEqual(66)
+    }
+  })
   it('miniDims keeps a tile 1.2 times its width tall', () => {
     const m = miniDims(2, 343, 120)
     expect(m.h).toBe(Math.round(m.w * 1.2))

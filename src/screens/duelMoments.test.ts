@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { momentsBetween, picksBetween } from './duelMoments'
+import { endingCinema, momentsBetween, openingMoment, picksBetween } from './duelMoments'
 import { buildDuelPlayer, buildInitialDuelState, pickWonder, startDuel } from '../utils/duelLogic'
 import type { DuelState } from '../types/duel'
 
@@ -79,5 +79,22 @@ describe('picksBetween', () => {
     expect(end.phase).toBe('playing')
     expect(picksBetween(st, end).map(p => p.id)).toEqual(st.draft!.offer)
     expect(picksBetween(end, end)).toEqual([])
+  })
+})
+
+describe('Age I and the endings', () => {
+  it("Age I's start is its own moment, played with the 'age1' scene", () => {
+    expect(openingMoment()).toMatchObject({ key: 'age-1', cinema: 'age1' })
+  })
+  it('a state that is still Age I makes no Age moment (the opening comes only from Begin Age I, never a reload)', () => {
+    const a = playing(), b = JSON.parse(JSON.stringify(a)) as DuelState
+    expect(momentsBetween(a, b, 'eric').some(m => m.cinema === 'age1')).toBe(false)
+  })
+  it('endings: a win by points names both scores, a tie is the civilian scene told as a draw', () => {
+    expect(endingCinema({ id: 'eric', by: 'civilian' }, 'eric', 80, 61)).toEqual({ cinema: 'civW', winner: 80, loser: 61 })
+    expect(endingCinema({ id: 'ana', by: 'civilian' }, 'eric', 61, 80)).toEqual({ cinema: 'civL', winner: 80, loser: 61 })
+    expect(endingCinema({ id: 'eric', by: 'military' }, 'eric', 5, 9)).toEqual({ cinema: 'warW' })
+    expect(endingCinema({ id: 'ana', by: 'science' }, 'eric', 5, 9)).toEqual({ cinema: 'sciL' })
+    expect(endingCinema({ id: null, by: 'civilian' }, 'eric', 71, 71)).toEqual({ cinema: 'civW', draw: 71 })
   })
 })

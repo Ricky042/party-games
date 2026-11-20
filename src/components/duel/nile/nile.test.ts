@@ -17,11 +17,28 @@ describe('Nile look', () => {
   })
   it('plays every cinematic at phone sizes, with the real names', async () => {
     const m = await import('./gen/cinema.js')
-    const keys: CinemaKey[] = ['age2', 'age3', 'warW', 'warL', 'sciW', 'sciL', 'civW', 'civL', 'pair', 'token', 'again', 'coins2', 'coins5', 'eighth', ...Object.keys(WONDER_KEY).map((id): CinemaKey => `wonder:${id}`)]
+    const keys: CinemaKey[] = ['age1', 'age2', 'age3', 'warW', 'warL', 'sciW', 'sciL', 'civW', 'civL', 'pair', 'token', 'again', 'coins2', 'coins5', 'eighth', ...Object.keys(WONDER_KEY).map((id): CinemaKey => `wonder:${id}`)]
     for (const k of keys) for (const [w, h] of [[375, 667], [430, 932]]) {
       const html = sceneHtml(k, m, w, h, { you: 'Sam', them: 'Priya', winner: 80, loser: 61 }, 't')
       expect(html, k).toContain('<svg')
       expect(html, k).not.toMatch(/NaN|undefined|Amara|Cassius|74 to 68/)
     }
+  })
+  it('tells a tied game as "A draw" with both names and the shared score, and a win as before', async () => {
+    const m = await import('./gen/cinema.js')
+    const tie = sceneHtml('civW', m, 390, 844, { you: 'Sam', them: 'Priya', draw: 71 }, 't')
+    expect(tie).toContain('A draw')
+    expect(tie).toContain('Sam and Priya both finish on 71')
+    expect(tie).not.toMatch(/Civilian victory|wins|Amara|Cassius/)
+    const win = sceneHtml('civW', m, 390, 844, { you: 'Sam', them: 'Priya', winner: 80, loser: 61 }, 't')
+    expect(win).toContain('Sam wins 80 to 61')
+    expect(win).not.toContain('A draw')
+  })
+  it('the scenes keep their poles and flags on a phone: the circus at 430 wide', async () => {
+    const m = await import('./gen/cinema.js')
+    const html = sceneHtml('wonder:circusMaximus', m, 430, 932, { you: 'Sam', them: 'Priya' }, 't')
+    const flags = [...html.matchAll(/<g class="banner"[^>]*><path d="M([\d.]+) [\d.]+h([\d.]+)/g)]
+    expect(flags.length).toBe(2)
+    for (const [, x, wd] of flags) expect(+x + +wd).toBeLessThanOrEqual(430)
   })
 })

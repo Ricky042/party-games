@@ -13,6 +13,7 @@ import { COLOURS, BACKS } from './art'
 import { MonoEffects, effectWords, costLabel, LABEL_FONT } from './glyphs'
 import { useSkin } from './Scene'
 import { TYPE } from './skin'
+import { viewW } from '../../design/simulate'
 import { CardFace, NILE_RATIO } from './nile/CardFace'
 
 export const FRONT_RATIO = NILE_RATIO
@@ -95,27 +96,27 @@ export function MapCard({ card, age, guild, width, height, band, state, mark, cl
 }
 
 /** Under a lifted card: its name and what it does in words. */
-export const LIFT_CAPTION = 46
+export const LIFT_CAPTION = 64
 /** A lifted card's height: the Nile face, then the caption. */
 export const liftedHeight = (width: number) => Math.round(width * NILE_RATIO) + LIFT_CAPTION
 
 /** The card lifted: the Nile face drawn big (art, strip, printed price, chain marks), its name and what it does in words below. */
-export function LiftedCard({ card, width = 196, className, style }: { card: Card; width?: number; className?: string; style?: CSSProperties }) {
+export function LiftedCard({ card, cost, width = 196, className, style }: { card: Card; cost?: CostView; width?: number; className?: string; style?: CSSProperties }) {
   const skin = useSkin()
   const a = COLOURS[card.colour]
   return (
     <div className={className} role="img" aria-label={`${card.name}, ${a.name}, Age ${card.age}. ${card.effects.map(effectWords).join('. ')}.`}
       style={{ position: 'relative', width, height: liftedHeight(width), flex: 'none', ...style }}>
       <div style={{ filter: 'drop-shadow(0 18px 26px rgba(0,0,0,.55))' }}>
-        <CardFace card={card} width={width} logical={180} />
+        <CardFace card={card} cost={cost} width={width} logical={180} />
       </div>
       {/* wider than the card (a small card still has room for its name), one line each: nothing wraps into the price below */}
-      <div style={{ position: 'absolute', left: '50%', width: Math.max(width, 280), transform: 'translateX(-50%)', top: Math.round(width * NILE_RATIO) + 6, textAlign: 'center' }}>
+      <div style={{ position: 'absolute', left: '50%', width: Math.min(Math.max(width, 300), viewW() - 32), transform: 'translateX(-50%)', top: Math.round(width * NILE_RATIO) + 6, textAlign: 'center' }}>
         <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'center', gap: 8, whiteSpace: 'nowrap', color: skin.ink }}>
           <span style={{ ...skin.display, fontSize: 20, lineHeight: '24px', overflow: 'hidden', textOverflow: 'ellipsis', minWidth: 0 }}>{card.name}</span>
           <span style={{ ...LABEL_FONT, fontSize: TYPE.small, color: skin.inkSoft, flex: 'none' }}>{a.short} · Age {AGE_NUMERAL[card.age]}</span>
         </div>
-        <div style={{ ...LABEL_FONT, fontSize: TYPE.small, lineHeight: '16px', color: skin.inkSoft, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{card.effects.map(effectWords).join('. ')}.</div>
+        <div style={{ ...LABEL_FONT, fontSize: TYPE.small, lineHeight: '16px', color: skin.inkSoft, marginTop: 2, textWrap: 'balance' as CSSProperties['textWrap'] }}>{card.effects.map(effectWords).join('. ')}.</div>
       </div>
     </div>
   )

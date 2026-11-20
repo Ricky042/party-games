@@ -11,6 +11,8 @@ import { useTableGeo } from '../components/duel/Play'
 import { CityView } from '../components/duel/CityView'
 import { LIFT_CAPTION } from '../components/duel/Faces'
 import { NILE_RATIO } from '../components/duel/nile/CardFace'
+import { planLift } from '../components/duel/liftLayout'
+import type { CostView } from '../components/duel/view'
 import { CARDS, PROGRESS, WONDERS } from '../data/duelCards'
 import {
   buildFromDiscard, buildWonder, cardPrice, chooseProgress, chooseStarter, citySummary, constructCard, costViewOf,
@@ -19,7 +21,7 @@ import {
 import { DuelMenu } from './DuelMenu'
 import { TreeRead } from '../components/duel/TreeRead'
 import { Cinema, markWatched } from '../components/duel/nile/Cinema'
-import { momentsBetween } from './duelMoments'
+import { momentsBetween, openingMoment } from './duelMoments'
 import type { MomentSpec } from './duelMoments'
 import { Ghost, liftFrom, sequenceBetween, SEQUENCE_MS } from './duelSequence'
 import type { Sequence } from './duelSequence'
@@ -51,7 +53,7 @@ type GameHook = ReturnType<typeof useGame>
  * building rises, the coin plates bump, the pawn steps and a token goes, uncovered cards turn over and rise into the
  * row. The other player's move opens with a banner naming it. A tap skips the sequence; the moments follow it.
  */
-export function DuelGameScreen({ game }: { game: GameHook }) {
+export function DuelGameScreen({ game, opening }: { game: GameHook; opening?: boolean }) {
   const { duelGameState: gs, myPlayerId, updateRoomPaths } = game
   const [lifted, setLifted] = useState<number | null>(null)
   const [wonderStep, setWonderStep] = useState(false)
@@ -62,7 +64,7 @@ export function DuelGameScreen({ game }: { game: GameHook }) {
   // the camera: the table, or a city (yours below the table, theirs beyond the horizon)
   const [camera, setCamera] = useState<'table' | 'you' | 'them'>('table')
   const [busy, setBusy] = useState(false)
-  const [moments, setMoments] = useState<(MomentSpec & { n: number })[]>([])
+  const [moments, setMoments] = useState<(MomentSpec & { n: number })[]>(() => (opening ? [{ ...openingMoment(), n: 0 }] : []))
   const [ageChange, setAgeChange] = useState<{ from: Age; n: number } | null>(null)
   const [seq, setSeq] = useState<(Sequence & { n: number }) | null>(null)
   const [skipping, setSkipping] = useState(false)
@@ -202,8 +204,8 @@ export function DuelGameScreen({ game }: { game: GameHook }) {
         onBuild={() => chosenWonder && save(buildWonder(gs, myPlayerId, lifted, chosenWonder, Math.random))} />
     )
     else full = (
-      <Lifted render={(P, top, bottom, cardWidth, compact) => <LiftView
-        top={top} bottom={bottom} cardWidth={cardWidth} compact={compact}
+      <Lifted cost={costViewOf(gs, myPlayerId, price)} hint={!!revealsIfTaken(gs, lifted)} render={(P, top, bottom, cardWidth, compact, tight) => <LiftView
+        top={top} bottom={bottom} cardWidth={cardWidth} compact={compact} tight={tight}
         cardClass={closing ? 'pg-7w-putback' : 'pg-7w-lift'}
         cardStyle={liftFrom(P, slots.filter(x => x.accessible && !x.taken).map(x => x.index), lifted, top, cardWidth)}
         rowClass={() => 'pg-7w-row'} buttonsClass="pg-7w-buttons" closing={closing}
@@ -319,13 +321,10 @@ function Banner({ children }: { children: ReactNode }) {
  * the home indicator, and the card as large as the room allows (96 to 236 px wide), leaving space for the price and
  * the buttons. A short phone gets tighter price lines and buttons (`compact`).
  */
-function Lifted({ render }: { render: (P: ReturnType<typeof useTableGeo>, top: number, bottom: number, cardWidth: number, compact: boolean) => ReactNode }) {
+function Lifted({ render, cost, hint }: { render: (P: ReturnType<typeof useTableGeo>, top: number, bottom: number, cardWidth: number, compact: boolean, tight: boolean) => ReactNode; cost: CostView; hint: boolean }) {
   const P = useTableGeo()
   const top = P.theirStatus.y + P.theirStatus.h + 6, bottom = P.inset.bottom + 12
-  const compact = P.H - top - bottom < 560
-  // under the card: the price (about 4 lines) and the buttons (Build, Discard and a Wonder, Put it back), with gaps
-  const under = compact ? 128 + 152 + 16 : 170 + 172 + 24
-  const room = P.H - top - bottom - under
-  const cardWidth = Math.max(compact ? 96 : 128, Math.min(236, Math.floor((room - LIFT_CAPTION) / NILE_RATIO), P.W - 64))
-  return <div style={{ position: 'absolute', inset: 0, zIndex: 35 }}>{render(P, top, bottom, cardWidth, compact)}</div>
+  // the price box and the buttons are sized from this very cost (a guild's four-line box), so every control stays on screen
+  const plan = planLift(P.H - top - bottom, P.W - 64, cost, hint, LIFT_CAPTION, NILE_RATIO)
+  return <div style={{ position: 'absolute', inset: 0, zIndex: 35 }}>{render(P, top, bottom, plan.cardWidth, plan.compact, plan.tight)}</div>
 }
