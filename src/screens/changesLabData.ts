@@ -37,7 +37,100 @@ export interface CommitChanges {
 
 export const COMMIT_CHANGES: CommitChanges[] = [
   {
-    decision: 408, date: '2026-11-21',
+    decision: 409, date: '2026-11-21',
+    subject: '7 Wonders Duel: round 4 of the notes (the pair scene is the progress-token pick, a win off the board plays its last move first, rich Conquest, Overrun and Science victory screens, and the cards tab, tree and wonder-art work of the other packages)',
+    changes: [
+      {
+        title: '1. The zoomed card flies home smoother',
+        was: 'The fly-home still jerked.',
+        what: 'See the card view’s own entry (round 4, package R1).',
+        tries: [{ label: '1. blueHand', lab: 'duel', entry: 'blueHand', look: 'Tap a card, then tap away: it flies home in one smooth move.' }],
+      },
+      {
+        title: '2. Revealed cards grow as the tree shrinks',
+        was: 'The front row stayed the same size however little of the tree was left.',
+        what: 'The front row takes the room the taken tree rows leave, switching at the settle of a take.',
+        tries: [
+          { label: '2. ageI', lab: 'duel', entry: 'ageI', look: 'Take cards until a tree row is gone: the front row grows.' },
+          { label: '2. ageII', lab: 'duel', entry: 'ageII', look: 'Same in Age II.' },
+          { label: '2. ageIII', lab: 'duel', entry: 'ageIII', look: 'Same in Age III.' },
+        ],
+      },
+      {
+        title: '3. The plate pulses where the card lands',
+        was: 'A card landed on a plate with no sign.',
+        what: 'See the take show’s own entry (package R2).',
+        tries: [{ label: '3. mTakeBrown', lab: 'duel', entry: 'mTakeBrown', look: 'Watch the plate pulse as the card lands.' }],
+      },
+      {
+        title: '4. The take show’s cost pill, delay and bar',
+        was: 'See the take show’s own entry (package R2).',
+        what: 'See the take show’s own entry (package R2).',
+        tries: [{ label: '4. mTakeYellow', lab: 'duel', entry: 'mTakeYellow', look: 'Watch the cost pill, the delay before the flight and the bar.' }],
+      },
+      {
+        title: '5. The pair scene is the progress-token pick',
+        was: 'A science pair played a cinematic and then, as a second screen, the progress-token pick.',
+        what: 'The pair scene plays and then settles into the choice on the same screen: the game’s own three or five tokens (name, art, effect) sit in the scene; tap one to read it, then Take it. The other player watches the same scene (“Priya is choosing…”), then the chosen token is ringed and flies to their plate as the scene fades. The Great Library keeps the orbit screen.',
+        tries: [
+          { label: '5. progress (your pick)', lab: 'duel', entry: 'progress', look: 'After about two seconds the tokens come alive: tap one (it rings, its effect shows), then Take.' },
+          { label: '5. theirProgress (you watch)', lab: 'duel', entry: 'theirProgress', look: '“Priya is choosing…”, then the token she took is ringed and flies to her plate (she answers after about 6.5 s).' },
+        ],
+      },
+      {
+        title: '6. The CARDS tab',
+        was: 'See the Cards tab’s own entry (package R4).',
+        what: 'See the Cards tab’s own entry (package R4).',
+        tries: [{ label: '6. ageII', lab: 'duel', entry: 'ageII', look: 'Open the CARDS tab on any table.' }],
+      },
+      {
+        title: '7. Winning off the war plays the whole move first',
+        was: 'The game jumped to the end screen the moment a military card won.',
+        what: 'The card’s show, then the War tab with the pawn walking to the capital (it rests there a beat), then the ending’s cinematic fades in over the War tab and out into the end screen. A science win dwells on its show (the Science tab, the last pillar lit) before its ending. Same from both seats; a phone that opens a finished room goes straight to the end screen.',
+        tries: [
+          { label: '7. mMilitary (you watch Priya take your capital)', lab: 'duel', entry: 'mMilitary', look: 'Card, war track to the capital, Overrun cinematic, end screen.' },
+          { label: '7. conquestMine (your own)', lab: 'duel', entry: 'conquestMine', look: 'Find the red card that wins (tap the red ones), Take it: card, war track, Conquest cinematic, end screen.' },
+          { label: '7. scienceMine (your own)', lab: 'duel', entry: 'scienceMine', look: 'Take the green card that makes six symbols: the Science tab, then the ending. (mScience is Priya’s.)' },
+        ],
+      },
+      {
+        title: '8. Overrun, Conquest and Science victory screens',
+        was: 'The military and science endings were a thin strip with a track in the middle.',
+        what: 'They are the end screen: laurel hero with the headline (Conquest, Overrun, Science victory), the two totals that decided it, the front with the pawn at the capital that fell and the tokens left (or the six symbols lit, the last one marked, Law shown if held), both cities’ skylines, rows for what decided it, then Play again, Both cities and Leave.',
+        tries: [
+          { label: '8. endMilitary', lab: 'duel', entry: 'endMilitary', look: 'Wait for the cinematic to fade: the Conquest screen. Check the track and rows at 375 x 667 too.' },
+          { label: '8. endMilitary (Priya’s seat)', lab: 'duel', entry: 'endMilitary', seat: 'them', look: 'The same game from the loser’s phone: Overrun.' },
+          { label: '8. endScience', lab: 'duel', entry: 'endScience', look: 'Six symbols lit with the last marked.' },
+        ],
+      },
+      {
+        title: '9. A science take goes to the Science tab',
+        was: 'See the take show’s own entry (package R2).',
+        what: 'See the take show’s own entry (package R2).',
+        tries: [{ label: '9. mTakeGreen', lab: 'duel', entry: 'mTakeGreen', look: 'The green card flies to the Science tab and the pillar lights.' }],
+      },
+      {
+        title: '10. Cards behind a take stay still',
+        was: 'The cards behind a take could jump apart.',
+        what: 'The front row’s old and new places are looked up in drawn order, so held cards wait at their own places until the settle.',
+        tries: [
+          { label: '10. mToken', lab: 'duel', entry: 'mToken', look: 'The front cards do not move until the settle.' },
+          { label: '10. mPawn', lab: 'duel', entry: 'mPawn', look: 'Same on a pawn move.' },
+        ],
+      },
+      {
+        title: '11. Wonder card backgrounds',
+        was: 'See the design page the assistant shared.',
+        what: 'See the design page the assistant shared.',
+        tries: [
+          { label: '11. mWonder', lab: 'duel', entry: 'mWonder', look: 'The Wonder card shows its background as it folds under the status plate.' },
+        ],
+        links: [{ label: '11. Design page (direction C, poster cards, chosen and built next)', href: 'https://claude.ai/artifact/HPDHnNUbXBr3J3Y3rMFig2', look: 'The directions for the Wonder card backgrounds; you chose C.' }],
+      },
+    ],
+  },
+  {
+    decision: 408, hash: '0b977a4', date: '2026-11-21',
     subject: '7 Wonders Duel: round 3 of the notes (one card flying home, a steady dim on a take, left-to-right reveals, cinematics that fade out, the watcher’s pair cinematic, the Age cinematics fading in and out)',
     changes: [
       {

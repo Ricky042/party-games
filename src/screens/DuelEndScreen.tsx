@@ -1,18 +1,20 @@
 import { useCallback, useEffect, useState } from 'react'
 import type { CSSProperties, ReactNode } from 'react'
 import type { useGame } from '../hooks/useGame'
-import type { Card } from '../types/duel'
-import { MilitaryWin, ScienceWin, countMark } from '../components/duel/Views'
+import type { Card, DuelState } from '../types/duel'
+import { countMark } from '../components/duel/Views'
 import { NileEnd } from '../components/duel/nile/screens'
+import { NileWin } from '../components/duel/nile/WinPanels'
+import type { WinSide } from '../components/duel/nile/WinPanels'
 import { Cinema, wasWatched } from '../components/duel/nile/Cinema'
-import { endingCinema } from './duelMoments'
+import { endingCinema, lastSymbol } from './duelMoments'
 import type { CountRow } from '../components/duel/Views'
 import { CityView } from '../components/duel/CityView'
 import { ProgressMini, WonderMini } from '../components/duel/glyphs'
 import { useSkin } from '../components/duel/Scene'
 import { ConfirmRoomExit } from '../components/shared'
 import { CARDS, PROGRESS, WONDERS } from '../data/duelCards'
-import { citySummary, duelPatch, opponentOf, playAgain, scoreFor, shortName, symbolsOf, wonderOpen } from '../utils/duelLogic'
+import { citySummary, duelPatch, opponentOf, playAgain, scoreFor, shortName, wonderOpen } from '../utils/duelLogic'
 import { DuelMenu } from './DuelMenu'
 
 type GameHook = ReturnType<typeof useGame>
@@ -26,7 +28,7 @@ const ROW_MS = 340
  * military or scientific win comes in big, with the front or the six symbols, and no count. Then the host's Play
  * again (a new draft, same seats), Both cities, and Leave.
  */
-export function DuelEndScreen({ game }: { game: GameHook }) {
+export function DuelEndScreen({ game, noCinema }: { game: GameHook; /** the ending's cinematic has been played over the table already (it is fading out over this screen): start the rows at once */ noCinema?: boolean }) {
   const { duelGameState: gs, myPlayerId, duelAmHost, updateRoomPaths, leaveGame } = game
   const [shown, setShown] = useState(0)
   const [city, setCity] = useState<'you' | 'them' | null>(null)
@@ -39,7 +41,7 @@ export function DuelEndScreen({ game }: { game: GameHook }) {
   // the scene fades out over the end screen, which starts its rows as the fade begins
   const [cinLeaving, setCinLeaving] = useState(false)
   const leaveCinema = useCallback(() => setCinLeaving(true), [])
-  const cin = !cinDone && gs?.winner && wasWatched(gs.roomCode) ? gs.winner : null
+  const cin = !noCinema && !cinDone && gs?.winner && wasWatched(gs.roomCode) ? gs.winner : null
   useEffect(() => {
     if (shown >= rowsCount || (cin && !cinLeaving)) return
     const t = window.setTimeout(() => setShown(n => n + 1), ROW_MS)
@@ -52,20 +54,23 @@ export function DuelEndScreen({ game }: { game: GameHook }) {
   const cards = (ids: string[]) => ids.map(id => CARDS[id]).filter(Boolean) as Card[]
   const host = gs.players[gs.hostId] ?? me
   const w = gs.winner
-  const ending = endingCinema(w, myPlayerId, scoreFor(gs, myPlayerId).total, scoreFor(gs, themId).total)
   const winnerName = w.id === myPlayerId ? 'You' : w.id && gs.players[w.id] ? shortName(gs.players[w.id].name) : w.id ? 'They' : ''
 
   let title = '', line = ''
   let hero: ReactNode = null
+  let heroIcon = 'vp'
   let rows: CountRow[] | undefined
   if (w.by === 'military') {
-    title = w.id === myPlayerId ? 'You take their capital' : `${winnerName} takes your capital`
-    line = 'A military victory.'
-    hero = <MilitaryWin pawn={(myPlayerId === gs.seatOrder[0] ? 1 : -1) * gs.pawn} theirName={shortName(them.name)} />
+    const dir = myPlayerId === gs.seatOrder[0] ? 1 : -1
+    title = w.id === myPlayerId ? 'Conquest' : 'Overrun'
+    line = w.id === myPlayerId ? `You take ${shortName(them.name)}’s capital` : `${winnerName} takes your capital`
+    heroIcon = 'shield'
+    hero = <NileWin kind="military" won={w.id === myPlayerId} you={sideOf(gs, myPlayerId, 'You')} them={sideOf(gs, themId)} pawn={dir * gs.pawn} tokens={gs.militaryTokens.map(x => ({ at: dir * x.at, coins: x.coins }))} />
   } else if (w.by === 'science') {
-    title = w.id === myPlayerId ? 'Six symbols: you win' : `${winnerName} has six symbols`
-    line = 'A scientific victory.'
-    hero = <ScienceWin science={symbolsOf(gs.players[w.id ?? myPlayerId])} />
+    title = 'Science victory'
+    line = w.id === myPlayerId ? 'Six symbols: you win' : `${winnerName} has six symbols`
+    heroIcon = 'compass'
+    hero = <NileWin kind="science" won={w.id === myPlayerId} you={sideOf(gs, myPlayerId, 'You')} them={sideOf(gs, themId)} pawn={0} tokens={[]} last={lastSymbol(gs)} />
   } else {
     const a = scoreFor(gs, myPlayerId), b = scoreFor(gs, themId)
     title = w.id === null ? 'A shared win' : w.id === myPlayerId ? 'You win' : `${winnerName} wins`
@@ -108,13 +113,13 @@ export function DuelEndScreen({ game }: { game: GameHook }) {
         won={w.id === null ? undefined : w.id === myPlayerId} title={title} line={line} rows={rows} shown={rows ? shown : undefined}
         themName={shortName(them.name)}
         isHost={duelAmHost} hostName={shortName(host.name)}
-        rowClass={() => 'pg-7w-count'} heroClass="pg-7w-win"
+        rowClass={() => 'pg-7w-count'} heroClass="pg-7w-win" heroIcon={heroIcon}
         onSkip={() => setShown(rowsCount)} onPlayAgain={again} onCities={() => setCity('you')}
         onLeave={() => setLeaving(true)}
       >
         {hero}
       </NileEnd>
-      {cin && <Cinema cinema={ending.cinema} text={{ you: shortName(me.name), them: shortName(them.name), winner: ending.winner, loser: ending.loser, draw: ending.draw }} onDone={endCinema} onLeave={leaveCinema} />}
+      {cin && <EndingCinema game={game} onDone={endCinema} onLeave={leaveCinema} />}
       {city && <CitiesOverlay>{cityOf(city === 'you' ? myPlayerId : themId, city)}<Switch city={city} theirName={shortName(them.name)} onSwitch={setCity} /></CitiesOverlay>}
       <DuelMenu game={game} open={menu} setOpen={setMenu} />
       {leaving && (
@@ -141,4 +146,19 @@ function Switch({ city, theirName, onSwitch }: { city: 'you' | 'them'; theirName
       <button type="button" style={tab('them')} aria-pressed={city === 'them'} onClick={() => onSwitch('them')}>{theirName}’s city</button>
     </div>
   )
+}
+
+/** One side of the ending for the win panels: the numbers from the city summary. */
+function sideOf(gs: DuelState, pid: string, name?: string): WinSide {
+  const c = citySummary(gs, pid, pid)
+  return { name: name ?? shortName(gs.players[pid].name), shields: c.shields, coins: c.coins, points: scoreFor(gs, pid).total, wonders: c.wonders.filter(x => x.built).length, progress: c.progress.length, science: c.science, colours: c.colours }
+}
+
+/** The ending's cinematic for this game, from this phone's seat. */
+export function EndingCinema({ game, onDone, onLeave }: { game: GameHook; onDone: () => void; onLeave?: () => void }) {
+  const { duelGameState: gs, myPlayerId } = game
+  if (!gs?.winner || !gs.players[myPlayerId]) return null
+  const themId = opponentOf(gs, myPlayerId)
+  const ending = endingCinema(gs.winner, myPlayerId, scoreFor(gs, myPlayerId).total, scoreFor(gs, themId).total)
+  return <Cinema cinema={ending.cinema} text={{ you: shortName(gs.players[myPlayerId].name), them: shortName(gs.players[themId].name), winner: ending.winner, loser: ending.loser, draw: ending.draw }} onDone={onDone} onLeave={onLeave} />
 }

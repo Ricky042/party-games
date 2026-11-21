@@ -9,7 +9,7 @@ import {
   HarmoniesLobbyScreen, HarmoniesGameScreen, HarmoniesEndScreen,
   WingspanLobbyScreen, WingspanGameScreen, WingspanEndScreen,
   TendLobbyScreen, TendGameScreen, HeatLobbyScreen, HeatGameScreen,
-  DuelLobbyScreen, DuelDraftThenTable, DuelEndScreen,
+  DuelLobbyScreen, DuelDraftThenTable,
   LotrLobbyScreen, LotrGameScreen,
   DcLobbyScreen, DcGameScreen, DcEndScreen,
   WhatOnEarthLobbyScreen, WhatOnEarthPlayScreen,
@@ -279,8 +279,7 @@ function AppRoutes({ game, executing, watchCode, onWatch }: { game: GameHook; ex
   if (duelGameState) {
     // keyed by myPlayerId so solo test mode's switcher gives each seat a fresh screen (no-op in real play)
     const duelScreen = duelGameState.phase === 'lobby' ? <DuelLobbyScreen game={game} />
-      : duelGameState.phase === 'draft' || duelGameState.phase === 'playing' ? <DuelDraftThenTable key={game.myPlayerId} game={game} />
-      : <DuelEndScreen key={game.myPlayerId} game={game} />
+      : <DuelDraftThenTable key={game.myPlayerId} game={game} />
     return (
       <>
         <SoloSwitcher game={game} />

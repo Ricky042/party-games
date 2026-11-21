@@ -850,12 +850,12 @@ pair:(W,H)=>{const cx=W/2,gy=H*.62,u=Math.min(W,H*.46)*.85,cy=H*.16;let s='';
  s+=`<defs><linearGradient id="m4lk" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2a7a8a"/><stop offset="1" stop-color="#06141e"/></linearGradient></defs><rect y="${f(gy)}" width="${W}" height="${f(H-gy)}" fill="url(#m4lk)"/>`;
  s+=`<g transform="translate(0 ${f(2*gy)}) scale(1 -1)" opacity=".28"><rect y="${f(gy-H*.3)}" width="${W}" height="${f(H*.3)}" fill="url(#m4au0)"/></g>`;
  for(let i=0;i<12;i++){const r=rng(i+30);s+=`<rect class="tw" x="${f(r()*W)}" y="${f(gy+5+r()*H*.12)}" width="${f(14+r()*30)}" height="1.6" fill="#bff8e8" opacity=".5" style="--d:${f(r()*3)}s"/>`}
- const med=`${glow(0,0,48,'#8affd0',.8)}<circle r="30" fill="#0a2a3a" stroke="#9affd8" stroke-width="2.6"/>${icon('quill',0,0,32,'#d8fff0','#0a2a3a')}`;
+ const med=`${glow(0,0,48,'#8affd0',.8)}<circle r="30" fill="#0a2a3a" stroke="#9affd8" stroke-width="2.6"/>${icon(S.pairSym||'quill',0,0,32,'#d8fff0','#0a2a3a')}`;
  s+=`<g transform="translate(${f(cx-34)} ${f(cy)})"><g class="slideL" style="--d:.2s">${med}</g></g><g transform="translate(${f(cx+34)} ${f(cy)})"><g class="slideR" style="--d:.2s">${med}</g></g>`;
  s+=`<ellipse class="ring" cx="${f(cx)}" cy="${f(cy)}" rx="70" ry="70" fill="none" stroke="#bfffe8" stroke-width="3" style="--d:1.2s"/><rect class="flash" width="${W}" height="${H}" fill="#e8fff4" style="--d:1.2s"/>`;
  s+=`<g class="burst" style="--d:1.3s;transform-origin:${f(cx)}px ${f(cy+62)}px">${np(cx-70,cy+46,140,30,15,{fill:'#0a2a3a',fo:.9,stroke:'#9affd8',so:.8})}${T(cx,cy+66,'MATCHING PAIR',11,{w:800,ls:1.6,c:'#bfffe8'})}</g>`;
- let av=[];try{av=S.tokens.filter(t=>!t.o)}catch(e){}if(!av.length)av=[{id:'law',n:'Law'},{id:'masonry',n:'Masonry'},{id:'philosophy',n:'Philosophy'},{id:'economy',n:'Economy'},{id:'strategy',n:'Strategy'}];
- const n=av.length,ty=H*.43,pos=av.map((t,i)=>[cx+(i-(n-1)/2)*Math.min(92,W*.27),ty+Math.abs(i-(n-1)/2)*16-(i%2)*8]);
+ let av=[];try{av=S.tokens.filter(t=>!t.o)}catch(e){}if(!av.length&&!S.pairNone)av=[{id:'law',n:'Law'},{id:'masonry',n:'Masonry'},{id:'philosophy',n:'Philosophy'},{id:'economy',n:'Economy'},{id:'strategy',n:'Strategy'}];
+ const n=av.length,ty=H*.43,pos=av.map((t,i)=>[cx+(i-(n-1)/2)*Math.min(92,(W-100)/Math.max(1,n-1)),ty+Math.abs(i-(n-1)/2)*16-(i%2)*8]);
  let ln='M'+f(cx)+' '+f(cy+90);pos.forEach(p=>ln+=`L${f(p[0])} ${f(p[1])}L${f(cx)} ${f(cy+90)}`);
  s+=`<path class="lines" pathLength="1400" d="${ln}" stroke="#9affd8" stroke-width="1.2" stroke-dasharray="1400" fill="none" opacity=".5" style="--d:1.6s"/>`;
  pos.forEach((p,i)=>{const t=av[i];s+=`<g transform="translate(${f(p[0])} ${f(p[1])})"><g class="burst" style="--d:${f(1.7+i*.18)}s"><g class="bob" style="--p:${f(2.6+i*.3)}s;--b:-6px">${glow(0,0,52,'#7affc8',.55)}<circle r="30" fill="#0a2a3a" stroke="#9affd8" stroke-width="2.4"/>${icon(t.id,0,0,34,'#d8fff0','#0a2a3a')}${T(0,50,t.n,12,{w:700,c:'#e0fff4'})}</g></g></g>`});
@@ -999,3 +999,4 @@ const DIR={cardTheme:{...{"r":6,"body":"#2c1738","edge":"#ffcf8a","edgeW":1.3,"b
 ;['artemis','gardens','library','colossus','lighthouse','mausoleum','circus','piraeus','sphinx','zeus','appian'].forEach(k=>{CINW[k]=CIN3[k]}) // the mockup's later set (cin3.js) replaces these eleven
 export const WONDER_CIN = CINW
 export const MOMENT_CIN = CIN4
+export { S }

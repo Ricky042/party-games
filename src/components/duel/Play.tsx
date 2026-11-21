@@ -10,6 +10,7 @@ import type { CitySummary, SlotView } from './view'
 import type { Rect } from './Pieces'
 import { planNileTable } from './nile/plan'
 import type { WonderCoins } from './nile/CitiesTab'
+import type { TradeList } from './nile/tradeList'
 
 /** How much of the screen's top and bottom the notch and the home indicator take (px), inside the scene. */
 export interface Inset { top: number; bottom: number }
@@ -84,17 +85,21 @@ export interface TableProps {
   backdropClass?: string; prevAge?: Age
   worldClass?: string
   /** the Nile table: a sequence, a moment or an Age change is playing (shows the Table tab), the header's words, a Wonder tapped in a city, the tab to start on */
-  playing?: boolean; moveLabel?: string; onWonder?: (id: string) => void; initialTab?: 'table' | 'war' | 'science' | 'cities'
+  playing?: boolean; moveLabel?: string; onWonder?: (id: string) => void; initialTab?: 'table' | 'war' | 'science' | 'cities' | 'cards'
   /** the War tab shows over the table (the sequence's pawn walk is playing), and the delays of the pawn's and the token's own motion inside it (ms after it shows) */
   warPeek?: boolean; pawnDelay?: number; tokenDelay?: number
   /** how long the War tab stays up (ms after it shows): it fades away over its last 220 ms. Omit to keep it up until `warPeek` goes false (a lost token's cinematic comes next). */
   warPeekMs?: number
   /** an Age's cards are held back (an Age's cinematic is coming or playing): the tree and the front row are not drawn */
   hidden?: boolean
+  /** how many rows of the tree are still standing (the revealed cards grow as it shrinks); the screen passes it, omitted = the Age's full tree */
+  treeRows?: number
   /** tiles of the tree held face down (they are about to turn over) */
   holdDown?: number[]
   /** what each Wonder costs its owner now, for the Cities tab (own city only; a missing id has no price line) */
   wonderCoins?: WonderCoins
+  /** the Cards tab: what trading costs each city (`tradeList(state, playerId)`), and a card tapped there (the read view); tokens use `onToken`, Wonders `onWonder` */
+  youTrade?: TradeList | null; themTrade?: TradeList | null; onReadCard?: (cardId: string) => void
   /** draw at a fixed size (the harness); otherwise the screen measures itself */
   size?: { w: number; h: number }
   /** drawn over the whole screen, edge to edge (a lifted card and its dimming, a card on its way out) */

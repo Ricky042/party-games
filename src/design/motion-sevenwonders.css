@@ -180,7 +180,7 @@
   .pg-7w-tkmr { animation: none !important }
   .pg-7w-tkmf { animation-name: pg-7w-tk-gone !important }
   .pg-7w-announce { animation: pg-fade-in 120ms linear both !important }
-  .pg-7w-chain, .pg-7w-settle, .pg-7w-bump { animation: pg-7w-flash 300ms linear both !important }
+  .pg-7w-chain, .pg-7w-settle, .pg-7w-bump:not(.pbar) { animation: pg-7w-flash 300ms linear both !important }
   .pg-7w-age-in, .pg-7w-scrim { animation: pg-fade-in 120ms linear both !important }
   /* the camera cuts instead of gliding */
   .pg-7w-camera { transition: none }
@@ -194,6 +194,19 @@
 [role="list"] > .pg-7w-row:nth-child(5) { --7w-delay: 360ms }
 [role="list"] > .pg-7w-row:nth-child(6) { --7w-delay: 450ms }
 [role="list"] > .pg-7w-row:nth-child(n+7) { --7w-delay: 540ms }
+
+/* a take lands on a plate: a ring that fades, no scale (a growing plate read as the bar swelling). The delay is the card's landing,
+   which TakeShow sets on the scene as --7w-land (the flight's keyframe time), so the ring starts as the card arrives */
+@keyframes pg-7w-plate { 0% { opacity: 0; transform: scale(1.04) } 25% { opacity: 1; transform: scale(1) } 100% { opacity: 0; transform: scale(1) } }
+.w7n .pbar.pg-7w-bump { animation: none }
+.w7n .pbar.pg-7w-bump::after { content: ""; position: absolute; inset: -4px; border-radius: calc(var(--bar-r, 16px) + 3px); border: 2px solid #ffe3a0; box-shadow: 0 0 18px #ffd58a, inset 0 0 12px #ffd58a66; pointer-events: none; opacity: 0 }
+.pg-7w-seq .w7n .pbar.pg-7w-bump::after { animation: pg-7w-plate 560ms ease-out var(--7w-land, calc(var(--7w-at, 0ms) + 150ms)) both }
+/* the Science page during a science take: the pillar fills from the foot, then glows out; a pair's pillar pulses twice; the lit chip pops */
+@keyframes pg-7w-pillar-fill { 0% { transform: scaleY(0); opacity: 1; box-shadow: 0 0 0 0 transparent } 60% { opacity: 1 } 100% { transform: scaleY(1); opacity: 1; box-shadow: 0 0 22px 4px var(--pc, #ffbe5c) } }
+@keyframes pg-7w-pillar-out { from { opacity: 1 } to { opacity: 0 } }
+@keyframes pg-7w-pillar-pulse { 0%, 100% { opacity: 0 } 30% { opacity: 1 } 60% { opacity: .25 } 80% { opacity: .9 } }
+@keyframes pg-7w-chip-pop { 0% { transform: scale(1) } 40% { transform: scale(1.5) } 100% { transform: scale(1) } }
+@keyframes pg-7w-tab-lit { 0% { opacity: 0 } 15% { opacity: 1 } 80% { opacity: 1 } 100% { opacity: 0 } }
 
 /* what's laid over the table (NileTable's children) lets taps through to the table, except where it draws */
 .pg-7w-over > * { pointer-events: auto }

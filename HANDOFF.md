@@ -18,6 +18,7 @@ the DC Deck-Building Game (#192). Spyfall, Two Rooms, Wingspan Pocket (Pokémon-
 
 ## Most recent work
 
+- **2026-11-21:** 7 Wonders Duel round 4 of the notes (#409): the science pair scene is the progress-token pick (watcher sees the same scene), a win off the war or six symbols plays the last move before its ending, and Conquest / Overrun / Science victory are rich end screens (`nile/WinPanels.tsx`); the Cards tab, tree rows and Wonder art are the other packages. Try each in `/#/duel-lab` (changes lab entry 409). Not yet seen on a real phone.
 - **2026-11-21:** 7 Wonders Duel round 3 of the notes (#408): the dim stays steady on a take, cinematics fade out (the Age ones in and out into the deal), you watch the opponent's science pair cinematic, fly-home shows one card, reveals left to right. Try each in `/#/changes` (entry 408); not yet seen on a real phone.
 - **2026-11-21:** 7 Wonders Duel round 2 of the notes (#407): new cards flip after the take and slot into the row, the war card lands on the road before the pawn walks (and flows into the loss cinematic), no flicker before a show, curved take flights, the Age dealt from a deck, trade prices in both city sheets. Try each in `/#/changes` (entry 407); not yet seen on a real phone.
 - **2026-11-21:** 7 Wonders Duel: the user's 21 motion-lab notes (#406): take show for opponent plays, full-screen card view, Wonder/war/token sequences, Age hold, full-bleed cinematics, lobby and Menu filling big phones. Try each in `/#/changes` (entry 406) and check the lobby and Menu on your phone at 430 x 932.

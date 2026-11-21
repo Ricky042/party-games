@@ -25,14 +25,14 @@ export function NileBackdrop({ age, className }: { age: Age; className?: string 
   return <div ref={ref} className={`w7n ${className ?? ''}`} style={{ pointerEvents: 'none' }}><div style={{ position: 'absolute', inset: 0 }} dangerouslySetInnerHTML={{ __html: svg }} /></div>
 }
 
-/** A tab's own backdrop, as the mockup paints it: the war page's flat navy dusk, the science hillside, the night city. */
-export function TabBackdrop({ tab, className }: { tab: 'war' | 'science' | 'cities'; className?: string }) {
+/** A tab's own backdrop, as the mockup paints it: the war page's flat navy dusk, the science hillside, the night city, and for Cards the dusk Nile (a quiet page under the cards). */
+export function TabBackdrop({ tab, className }: { tab: 'war' | 'science' | 'cities' | 'cards'; className?: string }) {
   const [ref, { w, h }] = useBox<HTMLDivElement>()
   const id = 't' + useId().replace(/[^A-Za-z0-9]/g, '')
   const svg = useMemo(() => {
     if (!w || !h) return ''
     seed(id)
-    const inner = tab === 'war' ? bgWar(w, h) : tab === 'science' ? bgSciCalm(w, h, 'science') : bgAlex(w, h)
+    const inner = tab === 'war' ? bgWar(w, h) : tab === 'science' ? bgSciCalm(w, h, 'science') : tab === 'cards' ? bgNile('dusk', w, h, 'table') : bgAlex(w, h)
     return `<svg viewBox="0 0 ${w} ${h}" width="${w}" height="${h}" preserveAspectRatio="xMidYMid slice">${inner}</svg>`
   }, [tab, w, h, id])
   return <div ref={ref} className={`w7n pg-7w-bgin ${className ?? ''}`} style={{ pointerEvents: 'none' }}><div style={{ position: 'absolute', inset: 0 }} dangerouslySetInnerHTML={{ __html: svg }} /></div>

@@ -8,7 +8,6 @@ import { GameThemeProvider } from '../design/theme'
 import { getGame } from '../design/games'
 import { DuelLobbyScreen } from './DuelLobbyScreen'
 import { DuelDraftThenTable } from './DuelDraftScreen'
-import { DuelEndScreen } from './DuelEndScreen'
 import { DUEL_LAB_ENTRIES, DUEL_LAB_ME, DUEL_LAB_THEM, duelStep, seeded } from './duelLabScenarios'
 import { MotionLabPanel, useLabTable } from './MotionLabPanel'
 import { applyPaths } from './labPaths'
@@ -51,7 +50,7 @@ export function DuelMotionLab({ initial, seat, guide, notes }: { initial?: strin
     const pending = st.pending
     const mover = st.phase === 'draft' ? st.draft?.picker : st.turn
     if (pending ? pending.for === me : !auto || mover === me) return
-    const t = window.setTimeout(() => setSt(duelStep(stRef.current, rng.current)), pending ? (pending.kind === 'progress' ? 2600 : 1100) : 2500)
+    const t = window.setTimeout(() => setSt(duelStep(stRef.current, rng.current)), pending ? (pending.kind === 'progress' ? 6500 : 1100) : 2500)
     return () => clearTimeout(t)
   }, [st, me, auto]) // eslint-disable-line react-hooks/exhaustive-deps
   const game = useMemo(() => ({
@@ -63,8 +62,7 @@ export function DuelMotionLab({ initial, seat, guide, notes }: { initial?: strin
   return (
     <GameThemeProvider flavor={getGame('duel') ?? null}>
       {st.phase === 'lobby' ? <DuelLobbyScreen game={game} />
-        : st.phase === 'draft' || st.phase === 'playing' ? <DuelDraftThenTable key={key} game={game} />
-        : <DuelEndScreen key={key} game={game} />}
+        : <DuelDraftThenTable key={key} game={game} />}
       <MotionLabPanel title="7 Wonders Duel motion lab" lab={lab} entries={DUEL_LAB_ENTRIES} seats={SEATS} me={me} onSeat={setMe} auto={auto} onAuto={setAuto} guide={guide} notes={<>{notes}<CinemaList /></>} />
     </GameThemeProvider>
   )

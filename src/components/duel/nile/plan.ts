@@ -27,7 +27,15 @@ export function miniDims(age: Age, W: number, H: number, gap = 2) {
 
 /** The table's regions: the header, their plate, the tabs' place, your plate, the tab bar. The Table tab's content
  *  (tree, prompt, the front row of large cards) fills the place between the plates. */
-export function planNileTable(W: number, H: number, inset: Inset = NO_INSET, age: Age = 1): TablePlan {
+/** How many of an Age's rows the tree still needs: the lowest row holding a card still on the table, plus one (at least 1).
+ *  `untaken` is the slot indexes still there. Tiles keep their size and place; only the box under the last row goes. */
+export function treeRowsLeft(age: Age, untaken: number[]): number {
+  let r = 0
+  for (const i of untaken) r = Math.max(r, (AGE_SHAPES[age][i]?.row ?? 0) + 1)
+  return Math.max(1, r)
+}
+
+export function planNileTable(W: number, H: number, inset: Inset = NO_INSET, age: Age = 1, treeRows?: number): TablePlan {
   const t = inset.top
   const short = H - inset.top - inset.bottom < 680
   const g = 16, pg = 8, iw = W - 2 * g
@@ -47,9 +55,13 @@ export function planNileTable(W: number, H: number, inset: Inset = NO_INSET, age
   const sixCards = 2 * Math.ceil(front * FRONT_RATIO) + 16 + Math.ceil(front * 0.2)
   const mapCap = age === 3 ? (short ? 150 : Math.round(H * 0.25)) : short ? 90 : Math.round(H * 0.17)
   const capH = Math.max(short ? 78 : 84, Math.min(mapCap, content.h - 8 - sixCards))
-  // The tree hugs the top of its place and the place is exactly its height: every leftover pixel goes to the front row.
-  const mini = miniDims(age, iw, capH)
-  const mapH = mini.height
+  const full = miniDims(age, iw, capH)
+  // As the Age goes the tree's lowest rows are taken: the place shrinks to the rows left (the tiles stay as they are) and
+  // the whole freed height goes to the front row, which grows to fill it. `treeRows` is the caller's, so it can hold the
+  // old plan while a take plays and change it as the settle starts.
+  const rowsLeft = Math.max(1, Math.min(AGE_SPAN[age].rows, treeRows ?? AGE_SPAN[age].rows))
+  const mapH = (rowsLeft - 1) * full.band + full.h
+  const mini = { ...full, height: mapH }
   const map = { x: g, y: content.y, w: iw, h: mapH }
   const prompt = { x: g, y: map.y + mapH, w: iw, h: promptH }
   const rowY = prompt.y + prompt.h + (short ? 6 : 8)
@@ -98,4 +110,11 @@ export function treeShift(age: Age, w: number, h: number, gap: number, band: num
 export function frontOrder<T extends { index: number }>(age: Age, open: T[]): T[] {
   const at = (i: number) => AGE_SHAPES[age][i]
   return [...open].sort((a, b) => at(a.index).x - at(b.index).x || at(a.index).row - at(b.index).row)
+}
+
+/** The same slot indexes in the order the front row draws them (see `frontOrder`). Anything that works out where a front
+ *  card stands from a list of open slots (`rowRect`, `reflowAt`, `reflowStyle`: the held and sliding cards of a take)
+ *  must pass its list through this first, since `frontRowRects(n).rects[k]` is the k-th card in this order, not slot order. */
+export function frontSlotOrder(age: Age, open: number[]): number[] {
+  return frontOrder(age, open.map(index => ({ index }))).map(o => o.index)
 }

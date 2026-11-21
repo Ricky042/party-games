@@ -29,6 +29,8 @@ describe("7 Wonders Duel's set situations", () => {
     expect(duelSituation('ageIII').age).toBe(3)
     expect(duelSituation('progress').pending).toMatchObject({ kind: 'progress', for: DUEL_LAB_ME })
     expect(duelSituation('starter').pending).toMatchObject({ kind: 'chooseStarter', for: DUEL_LAB_ME })
+    expect(duelSituation('conquestMine').turn).toBe(DUEL_LAB_ME)
+    expect(duelSituation('scienceMine').turn).toBe(DUEL_LAB_ME)
     expect(duelSituation('endCivilian').winner?.by).toBe('civilian')
     expect(duelSituation('endMilitary').winner?.by).toBe('military')
     expect(duelSituation('endScience').winner?.by).toBe('science')

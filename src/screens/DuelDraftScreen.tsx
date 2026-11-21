@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState } from 'react'
+import { useCallback, useLayoutEffect, useRef, useState } from 'react'
 import type { useGame } from '../hooks/useGame'
 import type { Wonder } from '../types/duel'
 import { NileDraft, WonderCardN } from '../components/duel/nile/Draft'
@@ -8,6 +8,7 @@ import { WONDERS } from '../data/duelCards'
 import { duelPatch, opponentOf, pickWonder, shortName } from '../utils/duelLogic'
 import { DuelGameScreen } from './DuelGameScreen'
 import { DuelMenu } from './DuelMenu'
+import { DuelEndScreen, EndingCinema } from './DuelEndScreen'
 import { picksBetween } from './duelMoments'
 import type { DraftPick } from './duelMoments'
 
@@ -23,6 +24,24 @@ export function DuelDraftThenTable({ game }: { game: GameHook }) {
   const [onDraft, setOnDraft] = useState(game.duelGameState?.phase === 'draft')
   // Begin Age I from the draft's end screen: the table opens with Age I's cinematic (a phone that opens the room later gets none)
   const [began, setBegan] = useState(false)
+  // The ending (#409): a phone that watched the game stays on the table when its last move ends it, so the move plays out (the card's show, the
+  // war track walking to the capital, the last pillar) before the ending's cinematic (stage 'cin'), which fades out over the end screen ('end');
+  // a phone that opens a finished room goes straight to the end screen.
+  const phase = game.duelGameState?.phase
+  const [watching, setWatching] = useState(phase !== 'ended')
+  const [stage, setStage] = useState<'play' | 'cin' | 'end' | 'done'>('play')
+  if (phase !== 'ended' && phase !== 'lobby') { if (!watching) setWatching(true); if (stage !== 'play') setStage('play') }
+  const toCinema = useCallback(() => setStage('cin'), [])
+  const toEnd = useCallback(() => setStage(s => (s === 'cin' ? 'end' : s)), [])
+  if (phase === 'ended') {
+    const onTable = watching && (stage === 'play' || stage === 'cin')
+    return (
+      <>
+        {onTable ? <DuelGameScreen game={game} onFinale={toCinema} /> : <DuelEndScreen game={game} noCinema={watching} />}
+        {watching && (stage === 'cin' || stage === 'end') && <EndingCinema game={game} onLeave={toEnd} onDone={() => setStage('done')} />}
+      </>
+    )
+  }
   return game.duelGameState?.phase === 'draft' || onDraft
     ? <DuelDraftScreen game={game} onDone={() => { setOnDraft(false); setBegan(true) }} />
     : <DuelGameScreen game={game} opening={began} />

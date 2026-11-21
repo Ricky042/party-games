@@ -9,7 +9,6 @@ import { GameThemeProvider } from '../design/theme'
 import { getGame } from '../design/games'
 import { DuelLobbyScreen } from './DuelLobbyScreen'
 import { DuelDraftThenTable } from './DuelDraftScreen'
-import { DuelEndScreen } from './DuelEndScreen'
 import { DUEL_LAB_ME, DUEL_LAB_THEM, duelSituation } from './duelLabScenarios'
 import { applyPaths } from './labPaths'
 
@@ -27,7 +26,6 @@ export function DuelScreen({ situation, seat = 'you' }: { situation: DuelSituati
     leaveGame: async () => {}, closeRoom: async () => {},
   }) as unknown as GameHook, [st, me])
   const screen = st.phase === 'lobby' ? <DuelLobbyScreen game={game} />
-    : st.phase === 'draft' || st.phase === 'playing' ? <DuelDraftThenTable key={me} game={game} />
-    : <DuelEndScreen key={me} game={game} />
+    : <DuelDraftThenTable key={me} game={game} />
   return <GameThemeProvider flavor={getGame('duel') ?? null}>{screen}</GameThemeProvider>
 }

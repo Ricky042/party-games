@@ -7,7 +7,7 @@ import type { Age, Card } from '../../types/duel'
 import type { SlotView } from './view'
 import { AGE_SHAPES } from './shapes'
 import { FrontCard, MapCard } from './Faces'
-import { NileLift } from './nile/CardView'
+import { NileLift, flyKf, arcFor, easeInOutCubic, easeOutCubic, TUCK_MS } from './nile/CardView'
 import { useTableGeo } from './Play'
 import { MiniTile } from './nile/TableTab'
 import { miniPlan, treeWidth } from './Pieces'
@@ -59,7 +59,7 @@ export function TreeRead({ age, slots, i, card, line, onClosed }: { age: Age; sl
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
   // it travels from its place in the tree and grows (420 settle), as a Middle-earth card does
   useLayoutEffect(() => {
-    if (from && laid) an(cardEl.current, [{ transform: small(from), ...origin }, { transform: 'none', ...origin }], 420, 0, 'settle')
+    if (from && laid) an(cardEl.current, flyKf(from, to, to, { ease: easeOutCubic, arc: arcFor(from, to), over: 0.025 }), 500, 0, 'linear')
   }, [from, laid]) // eslint-disable-line react-hooks/exhaustive-deps
 
   useLayoutEffect(() => {
@@ -72,7 +72,7 @@ export function TreeRead({ age, slots, i, card, line, onClosed }: { age: Age; sl
       // up to rest clear above the minis over it (420), a fall to their top edge (70), then in (200); the window it
       // travels in closes to that edge while it's clear of them and stays still, so it can't show over them
       const lift = Math.max(0, from.h - Math.min(...covers.map(c => c.y)))
-      const CLEAR = 20, TOTAL = 690
+      const CLEAR = 20, TOTAL = 780
       const at = 420 / TOTAL, touch = 490 / TOTAL
       const above = (up: number) => `translate(${from.x - to.x}px,${from.y - up - to.y}px) scale(${from.w / to.w},${from.h / to.h})`
       flights.push(an(el, [{ transform: 'none', easing: EASE.slide, ...origin }, { transform: above(lift + CLEAR), easing: EASE.in, offset: at, ...origin },
@@ -84,10 +84,12 @@ export function TreeRead({ age, slots, i, card, line, onClosed }: { age: Age; sl
       const shut = (at + touch) / 2, cut = tuckPath(covers, from.w, from.h, lift + CLEAR)
       flights.push(an(smallWindow.current, [{ clipPath: 'none' }, { clipPath: 'none', offset: shut }, { clipPath: cut, offset: shut }, { clipPath: cut }], TOTAL, 60, 'linear'))
     } else {
-      flights.push(an(el, [{ transform: 'none', ...origin }, { transform: small(from), ...origin }], 540, 60, 'settle'))
-      flights.push(an(el, [{ opacity: 1 }, { opacity: 1, offset: 0.3 }, { opacity: 0, offset: 0.6 }, { opacity: 0 }], 540, 60, 'linear'))
-      flights.push(an(se, [{ transform: big, ...origin }, { transform: 'none', ...origin }], 540, 60, 'settle'))
-      flights.push(an(se, [{ opacity: 0 }, { opacity: 0, offset: 0.2 }, { opacity: 1, offset: 0.55 }, { opacity: 1 }], 540, 60, 'linear'))
+      // one sampled path drives the big card and the small one under it, so they stay together through the crossfade
+      const opts = { ease: easeInOutCubic, arc: arcFor(to, from), over: -0.03 }
+      flights.push(an(el, flyKf(to, from, to, opts), TUCK_MS, 60, 'linear'))
+      flights.push(an(el, [{ opacity: 1 }, { opacity: 1, offset: 0.3 }, { opacity: 0, offset: 0.6 }, { opacity: 0 }], TUCK_MS, 60, 'linear'))
+      flights.push(an(se, flyKf(to, from, from, opts), TUCK_MS, 60, 'linear'))
+      flights.push(an(se, [{ opacity: 0 }, { opacity: 0, offset: 0.2 }, { opacity: 1, offset: 0.55 }, { opacity: 1 }], TUCK_MS, 60, 'linear'))
     }
     Promise.all(flights.map(a => a?.finished.catch(() => null))).then(onClosed)
   }, [closing]) // eslint-disable-line react-hooks/exhaustive-deps

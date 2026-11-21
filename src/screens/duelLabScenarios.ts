@@ -101,12 +101,16 @@ export const DUEL_SITUATIONS: DuelSituation[] = [
     build: () => firstSeed(st => myMove(st) && frontOf(st).length === 1, 'oneCard') },
   { id: 'sciBoth', title: 'Science on both sides', note: 'Both cities hold different science symbols: open the Science tab and check both rows of symbols and the pillars at full height.',
     build: () => firstSeed(st => myMove(st) && sciSymbols(st, DUEL_LAB_ME) >= 2 && sciSymbols(st, DUEL_LAB_THEM) >= 2, 'sciBoth') },
-  { id: 'theirProgress', title: 'Priya chooses a progress token', note: 'Priya has matched a pair and is choosing. Watch mode: the ring, then the token flies to her plate (she answers after about 2.6 s).',
+  { id: 'theirProgress', title: 'Priya chooses a progress token', note: 'Priya has matched a pair and is choosing. Watch mode: the ring, then the token flies to her plate (she answers after about 6.5 s).',
     build: () => firstSeed(st => st.pending?.kind === 'progress' && st.pending.for === DUEL_LAB_THEM, 'theirProgress') },
   { id: 'blueHand', title: 'Blue cards to lift', note: 'Sam to move with blue cards in the front row and in his city, and at least three cards open: tap a blue card, then Put it back, and watch it fly home at its own size (no pop).',
     build: () => firstSeed(st => myMove(st) && frontOf(st).length >= 3 && frontOf(st).some(i => CARDS[st.structure[i].cardId].colour === 'blue') && st.players[DUEL_LAB_ME].city.some(id => CARDS[id]?.colour === 'blue'), 'blueHand') },
   { id: 'tradeBoth', title: 'Trade in both cities', note: 'Both cities make brown or grey goods: tap the opponent plate, then yours, and read the TRADING block (what the other player pays per resource).',
     build: () => firstSeed(st => myMove(st) && [DUEL_LAB_ME, DUEL_LAB_THEM].every(id => st.players[id].city.filter(c => ['brown', 'grey'].includes(CARDS[c]?.colour)).length >= 2), 'tradeBoth') },
+  { id: 'conquestMine', title: 'Sam can take the capital', note: 'Sam to move with a red card that carries the pawn into Priya’s capital: take it and watch the card, the War tab ticking up to the capital, then the cinematic and the Conquest end screen (note 7, 8).',
+    build: () => firstSeed(st => myMove(st) && winsBy(st, DUEL_LAB_ME, 'military'), 'conquestMine') },
+  { id: 'scienceMine', title: 'Sam can finish six symbols', note: 'Sam to move with a green card that is his sixth symbol: take it and watch the card go to the Science tab, the last pillar light, then the cinematic and the Science victory end screen (note 7, 8).',
+    build: () => firstSeed(st => myMove(st) && winsBy(st, DUEL_LAB_ME, 'science'), 'scienceMine') },
   { id: 'endCivilian', title: 'The count', note: 'Age III over: points counted, a winner on points.',
     build: () => must(playUntil(CIVILIAN_SEED, st => st.phase === 'ended' && st.winner?.by === 'civilian'), 'endCivilian') },
   { id: 'endMilitary', title: 'Military victory', note: 'The pawn reached a capital.',
@@ -138,6 +142,11 @@ const builds = (test: (next: DuelState, st: DuelState, i: number) => boolean): M
     if (next && test(next, st, i)) return next
   }
   return null
+}
+
+/** Whether one of `pid`'s front cards, built, ends the game that way */
+function winsBy(st: DuelState, pid: string, by: 'military' | 'science'): boolean {
+  return frontOf(st).some(i => { const n = constructCard(st, pid, i); return !!n && n.phase === 'ended' && n.winner?.by === by })
 }
 
 function firstSeed(stop: (st: DuelState) => boolean, id: string): DuelState {
@@ -173,8 +182,8 @@ export const DUEL_MOTION: LabEntry<DuelState>[] = [
   move('mPair', 'A pair of science symbols', 'The moment, then Priya takes a progress token.', builds(n => n.pending?.kind === 'progress')),
   move('mReveal', 'A take turns a card over', 'The map\'s card flips, then it rises into the front row.', builds((n, st) => n.age === st.age && faceUp(n) >= faceUp(st))),
   move('mAge', 'The Age\'s last card', 'The new Age\'s light fades in over the old, and its cards are dealt.', builds((n, st) => n.age !== st.age || n.pending?.kind === 'chooseStarter')),
-  move('mMilitary', 'Priya takes the capital', 'The last step, then the end screen.', builds(n => n.phase === 'ended' && n.winner?.by === 'military')),
-  move('mScience', 'Six symbols', 'The last symbol, then the end screen.', builds(n => n.phase === 'ended' && n.winner?.by === 'science')),
+  move('mMilitary', 'Priya takes the capital', 'The card, the War tab ticking up to your capital, the cinematic, then the Overrun end screen.', builds(n => n.phase === 'ended' && n.winner?.by === 'military')),
+  move('mScience', 'Six symbols', 'The card goes to the Science tab and the last pillar lights, the cinematic, then the end screen.', builds(n => n.phase === 'ended' && n.winner?.by === 'science')),
 ]
 
 /** The lab's list: the moves above, then every set situation, to play by hand. */

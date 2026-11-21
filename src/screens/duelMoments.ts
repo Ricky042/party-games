@@ -2,9 +2,9 @@
 // comparing the state before a change with the state after, so both players see the same moments whoever moved,
 // and nothing is announced on a reload (there's no "before").
 
-import type { DuelState } from '../types/duel'
+import type { DuelState, Science } from '../types/duel'
 import { SCIENCE } from '../components/duel/art'
-import { WONDERS } from '../data/duelCards'
+import { CARDS, WONDERS } from '../data/duelCards'
 import type { CinemaKey } from '../components/duel/nile/Cinema'
 import { CAPITAL, opponentOf, shortName, symbolsOf } from '../utils/duelLogic'
 
@@ -34,6 +34,8 @@ export interface MomentSpec {
   cinema?: CinemaKey
   /** whose scene it is when it is the opponent's (a pair they made): the cinematic is cast the other way round, so its hero is them */
   by?: 'them'
+  /** the pair scene when the pair gave no token to pick: the symbol it was a pair of (a pair that does offer tokens is the progress pick screen, not a moment) */
+  symbol?: Science
   /** the coin-loss scenes: whether the viewer lost the coins, and the loser's coins afterwards */
   coinLoss?: { you: boolean; to: number }
 }
@@ -55,7 +57,8 @@ const AGE_NAMES = { 1: 'Age I · Dawn', 2: 'Age II · Day', 3: 'Age III · Dusk'
 
 /** The moments between two states of the same game, from `me`'s side, in the order they happened. */
 export function momentsBetween(prev: DuelState, next: DuelState, me: string): MomentSpec[] {
-  if (prev.phase === 'lobby' || prev.phase === 'draft' || next.phase !== 'playing' || !next.players[me]) return []
+  // a game that has just ended still has its last move's moments (the coins lost on the way to a conquest), before the ending
+  if (prev.phase === 'lobby' || prev.phase === 'draft' || prev.phase === 'ended' || (next.phase !== 'playing' && next.phase !== 'ended') || !next.players[me]) return []
   const out: MomentSpec[] = []
   const name = (id: string) => (id === me ? 'You' : next.players[id] ? shortName(next.players[id].name) : 'They')
   const them = opponentOf(next, me)
@@ -74,7 +77,9 @@ export function momentsBetween(prev: DuelState, next: DuelState, me: string): Mo
     const before = symbolsOf(a), after = symbolsOf(b)
     for (const s of new Set(after)) {
       if (after.filter(x => x === s).length === 2 && before.filter(x => x === s).length === 1) {
-        out.push({ key: `p-${id}-${s}`, title: 'A pair', line: `${name(id)} ${id === me ? 'have' : 'has'} two ${SCIENCE[s].name.toLowerCase()}s: a progress token.`, tone: id === me ? 'gold' : 'plain', cinema: 'pair', ...(id === me ? {} : { by: 'them' as const }) })
+        // a pair that offers tokens goes to the pick screen (the scene itself, DuelGameScreen's PairPick), not a timed cinematic
+        if (next.pending?.kind === 'progress' && next.pending.for === id) continue
+        out.push({ key: `p-${id}-${s}`, symbol: s, title: 'A pair', line: `${name(id)} ${id === me ? 'have' : 'has'} two ${SCIENCE[s].name.toLowerCase()}s: a progress token.`, tone: id === me ? 'gold' : 'plain', cinema: 'pair', ...(id === me ? {} : { by: 'them' as const }) })
       }
     }
     // one symbol from a scientific win
@@ -115,4 +120,18 @@ export function endingCinema(w: Winner, me: string, mine: number, theirs: number
   if (w.id === null) return { cinema: 'civW', draw: mine }
   const cinema: CinemaKey = w.by === 'military' ? (won ? 'warW' : 'warL') : w.by === 'science' ? (won ? 'sciW' : 'sciL') : won ? 'civW' : 'civL'
   return byPoints ? { cinema, winner: Math.max(mine, theirs), loser: Math.min(mine, theirs) } : { cinema }
+}
+
+/** Which symbol the pair being chosen on is a pair of: the one a city has just made two of (from the state before), or, on a reload, any it has twice. */
+export function pairSymbol(prev: DuelState | null, next: DuelState, pid: string): Science {
+  const after = symbolsOf(next.players[pid]), before = prev?.players[pid] ? symbolsOf(prev.players[pid]) : []
+  const twice = [...new Set(after)].filter(s => after.filter(x => x === s).length >= 2)
+  return twice.find(s => before.filter(x => x === s).length === 1) ?? twice[0] ?? 'wheel'
+}
+
+/** The science symbol the last card taken made (the one that completed six, in a scientific win). */
+export function lastSymbol(st: DuelState): Science | undefined {
+  const card = st.last?.cardId ? CARDS[st.last.cardId] : undefined
+  const e = card?.effects.find(x => x.kind === 'science')
+  return e && e.kind === 'science' ? e.symbol : undefined
 }

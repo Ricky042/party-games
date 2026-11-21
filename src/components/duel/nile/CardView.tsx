@@ -110,6 +110,35 @@ export interface NileLiftProps {
 }
 
 const CTRL_TOP = 10
+/** The card's flight out of its place and back (ms). The parent's own put-back timer only needs to outlast LIFT_CLOSE_MS (it waits for `onClosed`). */
+export const LIFT_OPEN_MS = 480
+export const LIFT_CLOSE_MS = 580
+export const TUCK_MS = 600
+
+const clamp01 = (v: number) => Math.max(0, Math.min(1, v))
+export const easeOutCubic = (t: number) => 1 - Math.pow(1 - t, 3)
+export const easeInOutCubic = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2)
+
+/** A flight between two boxes as many keyframes (one every 1/n of the way), not two: the eased progress `ease`, a gentle
+ *  arc up (`arc` px at the middle), and a slight overshoot of the size near the end (`over`: +0.03 grows past, -0.03 dips under;
+ *  both are zero at both ends, so it starts and lands exactly). The transforms are relative to `base`, the box the animated
+ *  element really sits in, and `extra` adds other properties (opacity, a shadow) from the same samples. */
+export type Rect4 = { x: number; y: number; w: number; h: number }
+export function flyKf(a: Rect4, b: Rect4, base: Rect4, o: { n?: number; ease?: (t: number) => number; arc?: number; over?: number; extra?: (p: number, t: number) => Keyframe } = {}): Keyframe[] {
+  const n = o.n ?? 18, ease = o.ease ?? easeInOutCubic, arc = o.arc ?? 0, over = o.over ?? 0
+  const out: Keyframe[] = []
+  for (let i = 0; i <= n; i++) {
+    const t = i / n, p = ease(t)
+    const m = 1 + over * Math.sin(Math.PI * clamp01((p - 0.5) / 0.5))
+    const w = a.w * Math.pow(b.w / a.w, p) * m, h = a.h * Math.pow(b.h / a.h, p) * m
+    const cx = a.x + a.w / 2 + (b.x + b.w / 2 - a.x - a.w / 2) * p
+    const cy = a.y + a.h / 2 + (b.y + b.h / 2 - a.y - a.h / 2) * p - arc * Math.sin(Math.PI * p)
+    out.push({ offset: t, transform: `translate(${(cx - w / 2 - base.x).toFixed(2)}px,${(cy - h / 2 - base.y).toFixed(2)}px) scale(${(w / base.w).toFixed(4)},${(h / base.h).toFixed(4)})`, transformOrigin: '0 0', ...(o.extra?.(p, t) ?? {}) })
+  }
+  return out
+}
+/** A gentle arc for a flight of this length. */
+export const arcFor = (a: Rect4, b: Rect4) => Math.min(26, Math.hypot(b.x - a.x, b.y - a.y) * 0.1)
 const settle = (root: HTMLElement | null, a: Animation | null) => { if (a && root?.closest('.pg-7w-skip')) a.finish(); return a }
 
 export function NileLift({ card, cost, chainCard, discardCoins = 0, anyWonder = false, onBuild, onDiscard, onWonder, onBack, closing, hint, readOnly, note, slot, fromSelector, manual, cardRef, onBox, onClosed, bottom, cover }: NileLiftProps) {
@@ -134,7 +163,6 @@ export function NileLift({ card, cost, chainCard, discardCoins = 0, anyWonder = 
   // The real front card is drawn at 120 logical units and this view's at 180, so the cost badge and the icon strip
   // differ in proportion from the front card's. While the card flies, a copy of the front card's own drawing, at the
   // slot's exact size, is crossfaded over the big one, so the swap at the slot changes nothing.
-  const bigOf = (b: Box) => `translate(${x - b.x}px,${y - b.y}px) scale(${cardW / b.w},${cardH / (b.w * NILE_RATIO)})`
 
   // the panel's height, and where the card flies from
   useLayoutEffect(() => {
@@ -160,10 +188,12 @@ export function NileLift({ card, cost, chainCard, discardCoins = 0, anyWonder = 
     setShown(true)
     const el = cardEl.current
     if (manual || !el) return
-    const o = { transformOrigin: '0 0' }
     if (from) {
-      settle(root.current, an(el, [{ transform: `translate(${from.x - x}px,${from.y - y}px) scale(${from.w / cardW},${from.h / cardH})`, ...o }, { transform: 'none', ...o }], 380, 0, 'settle'))
-      settle(root.current, an(home.current, [{ transform: 'none', opacity: 1, ...o }, { transform: 'none', opacity: 1, offset: 0.12, ...o }, { transform: bigOf(from), opacity: 0, offset: 0.55, ...o }, { transform: bigOf(from), opacity: 0, ...o }], 380, 0, 'settle'))
+      // the same sampled path drives the card and its slot-size copy, so the crossfade never separates them
+      const a: Rect4 = { x: from.x, y: from.y, w: from.w, h: from.h }, b: Rect4 = { x, y, w: cardW, h: cardH }
+      const opts = { ease: easeOutCubic, arc: arcFor(a, b), over: 0.025 }
+      settle(root.current, an(el, flyKf(a, b, b, opts), LIFT_OPEN_MS, 0, 'linear'))
+      settle(root.current, an(home.current, flyKf(a, b, a, { ...opts, extra: (_p, t) => ({ opacity: t < 0.1 ? 1 : t < 0.5 ? 1 - (t - 0.1) / 0.4 : 0 }) }), LIFT_OPEN_MS, 0, 'linear'))
     }
     else settle(root.current, an(el, [{ opacity: 0, transform: 'scale(.92)' }, { opacity: 1, transform: 'none' }], 260, 0, 'settle'))
   }, [ready]) // eslint-disable-line react-hooks/exhaustive-deps
@@ -171,20 +201,25 @@ export function NileLift({ card, cost, chainCard, discardCoins = 0, anyWonder = 
   // put back: the view fades, the card goes home. The home copy stays clear until the flying card is nearly there, so no second, larger edge shows behind it
   useLayoutEffect(() => {
     if (!closing) return
-    const fades = [dim.current, panel.current, ctrls.current].map(e => settle(root.current, an(e, [{ opacity: 1 }, { opacity: 0 }], 220, 0, 'linear')))
+    // the dim goes slowly, the panel and buttons early, all while the card is already on its way
+    const fades = [[dim.current, 460], [panel.current, 260], [ctrls.current, 260]].map(([e, ms]) => settle(root.current, an(e as Element, [{ opacity: 1 }, { opacity: 0 }], ms as number, 0, 'sine')))
     if (manual) return
     const el = cardEl.current, o = { transformOrigin: '0 0' }
     // the shadow eases to the slot card's own (0 8px 12px at .42) so the swap changes nothing
     const k = from ? cardW / from.w : 1
-    const fly = from
-      ? an(el, [{ transform: 'none', filter: 'drop-shadow(0 18px 24px rgba(0,0,0,.6))', ...o }, { transform: `translate(${from.x - x}px,${from.y - y}px) scale(${from.w / cardW},${from.h / cardH})`, filter: `drop-shadow(0 ${8 * k}px ${12 * k}px rgba(0,0,0,.42))`, ...o }], 360, 0, 'settle')
-      : an(el, [{ opacity: 1 }, { opacity: 0 }], 220, 0, 'linear')
+    const D = LIFT_CLOSE_MS
+    let fly: Animation | null
+    if (from) {
+      const a: Rect4 = { x, y, w: cardW, h: cardH }, b: Rect4 = { x: from.x, y: from.y, w: from.w, h: from.h }
+      const sh = (p: number) => ({ filter: `drop-shadow(0 ${(18 + (8 * k - 18) * p).toFixed(1)}px ${(24 + (12 * k - 24) * p).toFixed(1)}px rgba(0,0,0,${(0.6 + (0.42 - 0.6) * p).toFixed(3)}))` })
+      fly = an(el, flyKf(a, b, a, { ease: easeInOutCubic, arc: arcFor(a, b), over: -0.03, extra: (p) => sh(p) }), D, 0, 'linear')
+    } else fly = an(el, [{ opacity: 1 }, { opacity: 0 }], 220, 0, 'linear')
     settle(root.current, fly)
     if (from) {
       // one frame swap at landing: the flying card stays whole until it is at the slot, the home copy stays unseen
       // (and parked at the slot) until that same frame, so the card is never on screen twice
-      settle(root.current, an(el, [{ opacity: 1 }, { opacity: 1, offset: 0.995 }, { opacity: 0, offset: 0.995 }, { opacity: 0 }], 360, 0, 'linear'))
-      settle(root.current, an(home.current, [{ transform: 'none', opacity: 0, ...o }, { transform: 'none', opacity: 0, offset: 0.995, ...o }, { transform: 'none', opacity: 1, offset: 0.995, ...o }, { transform: 'none', opacity: 1, ...o }], 360, 0, 'linear'))
+      settle(root.current, an(el, [{ opacity: 1 }, { opacity: 1, offset: 0.997 }, { opacity: 0, offset: 0.997 }, { opacity: 0 }], D, 0, 'linear'))
+      settle(root.current, an(home.current, [{ transform: 'none', opacity: 0, ...o }, { transform: 'none', opacity: 0, offset: 0.997, ...o }, { transform: 'none', opacity: 1, offset: 0.997, ...o }, { transform: 'none', opacity: 1, ...o }], D, 0, 'linear'))
     }
     Promise.all([...fades, fly].map(a => a?.finished.catch(() => null))).then(() => onClosed?.())
   }, [closing]) // eslint-disable-line react-hooks/exhaustive-deps

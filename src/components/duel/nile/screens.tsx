@@ -158,7 +158,8 @@ export function NileWonderPick({ cardName, items, picked, onPick, onRead, onBuil
 
 export interface NileCountRow { key: string; label: string; you: number; them: number; mark: React.ReactNode }
 /** The ending: the victor in the Nile hero, both totals, then the count row by row (or the military / science win in its place). */
-export function NileEnd({ title, line, rows, shown, youName = 'You', themName, children, isHost, hostName, won, rowClass, heroClass, onSkip, onPlayAgain, onCities, onLeave }: {
+export function NileEnd({ title, line, rows, shown, youName = 'You', themName, children, isHost, hostName, won, rowClass, heroClass, heroIcon = 'vp', onSkip, onPlayAgain, onCities, onLeave }: {
+  /** the hero's glyph (a kit icon name; the victory point by default) */ heroIcon?: string
   title: string; line: React.ReactNode; rows?: NileCountRow[]; shown?: number; youName?: string; themName: string; children?: React.ReactNode
   isHost: boolean; hostName: string; won?: boolean; rowClass?: (i: number) => string | undefined; heroClass?: string
   onSkip?: () => void; onPlayAgain?: () => void; onCities?: () => void; onLeave?: () => void
@@ -168,7 +169,7 @@ export function NileEnd({ title, line, rows, shown, youName = 'You', themName, c
   const counting = !!rows && n < rows.length
   return (
     <NileShell kind={won === false ? 'storm' : 'gold'} cls="score">
-      <div className={`sh ${heroClass ?? ''}`}><div className="sport"><Svg html={isvg('vp', 150, '#f1c65a', '#000')} /></div><div className="swt"><i>{line}</i><b>{title}</b></div></div>
+      <div className={`sh ${heroClass ?? ''}`}><div className="sport"><Svg html={isvg(heroIcon, 150, '#f1c65a', '#000')} /></div><div className="swt"><i>{line}</i><b>{title}</b></div></div>
       {rows ? (
         <>
           <div className="sbig"><div className={`sp me ${won ? 'w' : ''}`}><b>{tot('you')}</b><small>{youName}</small></div><div className="sv">–</div><div className={`sp opp ${won === false ? 'w' : ''}`}><b>{tot('them')}</b><small>{themName}</small></div></div>

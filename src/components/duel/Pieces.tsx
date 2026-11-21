@@ -66,13 +66,12 @@ export function StructureMap({ age, slots, width, height, lifted, reveal = [], s
 // ── the front row ─────────────────────────────────────────────────────────────────────────────────
 export interface Rect { x: number; y: number; w: number; h: number }
 /** Where the accessible cards go: one row up to 3, two rows for 4–6 (3 + 3, or 2 + 2), centred in W × H. */
-export const frontMax = (n: number) => (n <= 2 ? 170 : n === 3 ? 150 : 124)
+export const frontMax = (n: number) => (n <= 2 ? 260 : n <= 4 ? 190 : 140)
 /** The Reveals tab stands this share of a card's width above it; the row keeps that headroom free. */
 export const REVEAL_HEAD = 0.2
-export function frontRowRects(n: number, W: number, H: number, max = frontMax(n), gap = 10): { w: number; h: number; rects: Rect[] } {
-  if (!n) return { w: 0, h: 0, rects: [] }
-  const rows = n <= 3 ? 1 : 2
-  const perRow = rows === 1 ? n : Math.ceil(n / 2)
+/** One arrangement of n cards in rows of perRow, as wide as fits (width, height and `max`), centred in W x H. */
+function arrange(n: number, W: number, H: number, max: number, gap: number, perRow: number) {
+  const rows = Math.ceil(n / perRow)
   // height-bound: the rows, the gaps between them and the first row's Reveals tab share H
   const w = Math.floor(Math.min(max, (W - (perRow - 1) * gap) / perRow, (H - (rows - 1) * (gap + 6)) / (rows * FRONT_RATIO + REVEAL_HEAD)))
   const h = Math.round(w * FRONT_RATIO)
@@ -81,13 +80,22 @@ export function frontRowRects(n: number, W: number, H: number, max = frontMax(n)
   const totalH = rows * h + (rows - 1) * (gap + 6)
   const y0 = head + Math.max(0, Math.round((H - head - totalH) / 2))
   for (let i = 0; i < n; i++) {
-    const r = rows === 1 ? 0 : i < perRow ? 0 : 1
-    const inRow = rows === 1 ? n : r === 0 ? perRow : n - perRow
-    const k = r === 0 ? i : i - perRow
+    const r = Math.floor(i / perRow)
+    const inRow = r < rows - 1 ? perRow : n - perRow * (rows - 1)
+    const k = i - r * perRow
     const rowW = inRow * w + (inRow - 1) * gap
     rects.push({ x: Math.round((W - rowW) / 2 + k * (w + gap)), y: y0 + r * (h + gap + 6), w, h })
   }
   return { w, h, rects }
+}
+/** Up to three cards stand in one row; four to six in two rows of up to three. When the tree has shrunk and there is
+ *  height to spare, three cards stand two and one if that makes them bigger (a one-row three is width-bound). */
+export function frontRowRects(n: number, W: number, H: number, max = frontMax(n), gap = 10): { w: number; h: number; rects: Rect[] } {
+  if (!n) return { w: 0, h: 0, rects: [] }
+  const one = arrange(n, W, H, max, gap, n <= 3 ? n : Math.ceil(n / 2))
+  if (n !== 3) return one
+  const two = arrange(n, W, H, max, gap, 2)
+  return two.w > one.w ? two : one
 }
 
 // ── skylines ──────────────────────────────────────────────────────────────────────────────────────

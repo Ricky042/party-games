@@ -4,10 +4,12 @@
 // It starts from where the card was: the lifted card's box for your own move (`from`), the front-row slot for theirs.
 // Drawn in NileTable's `full` layer, so it shares the table's geometry; targets are measured from the plates and the
 // tab buttons on the page. All CSS animations (so a tap's .pg-7w-skip finishes them); timings come from `timingOf`.
-import { useLayoutEffect, useRef, useState } from 'react'
+import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { roadAt } from './WarTab'
 import type { CSSProperties, ReactNode } from 'react'
-import type { Card, Wonder } from '../../../types/duel'
+import type { Card, Science, Wonder } from '../../../types/duel'
+import type { CostView } from '../view'
+import { pillarAt } from './ScienceTab'
 import { useTableGeo } from '../Play'
 import { SCIENCE } from '../art'
 import { CardFace, NILE_RATIO } from './CardFace'
@@ -47,13 +49,33 @@ const A = (name: string, delay: number, dur: number, ease = 'cubic-bezier(.3,.7,
 /** fades in, holds, fades out over `dur` (it starts at `delay`) */
 const win = (delay: number, dur: number, wy = 10): CSSProperties => ({ ...A('pg-7w-tk-window', delay, dur, 'ease-out'), ['--wy' as string]: `${wy}px` } as CSSProperties)
 
-export function TakeShow({ seq, mine, t, who, from, card, wonder, theirName }: {
-  seq: Sequence; mine: boolean; t: Timing; who: string; from: Box | null; card: Card; wonder?: Wonder; theirName: string
+/** How long the risen card is held before it flies (ms): short, so a take reads as one motion. */
+export const HOLD_MINE = 250, HOLD_THEIRS = 400
+/** The rise of their card from the front row. */
+export const RISE_THEIRS = 480
+/** The Science page fades in over this long, and the card's flight (and its landing, at the keyframe the flyx/flyy animations reach the target) */
+export const SCI_IN_MS = 200, FLY_MS = 600, FLY_LAND = 0.8
+/** A science take asks the table (NileTable provides this) to show the Science page: the page fades in at `at`, goes away at `at + ms`,
+ *  and the pillar lights at `land` (all ms after the show starts). Null when the show ends. */
+export interface SciShow { symbol: Science; mine: boolean; at: number; ms: number; land: number }
+export const SciShowCtx = createContext<((s: SciShow | null) => void) | null>(null)
+
+export function TakeShow({ seq, mine, t, who, from, card, wonder, theirName, cost }: {
+  seq: Sequence; mine: boolean; t: Timing; who: string; from: Box | null; card: Card; wonder?: Wonder; theirName: string; cost?: CostView
 }) {
+  const setSci = useContext(SciShowCtx)
   const P = useTableGeo()
   const root = useRef<HTMLDivElement>(null)
+  // the hold before the flight is short; war and Wonder keep the sequence's own times (the war tab and the tile are timed from them)
+  const beat0 = beatOf(card, seq.what)
+  const sciEff = beat0 === 'sci' ? card.effects.find(e => e.kind === 'science') : undefined
+  const sciSym = sciEff && sciEff.kind === 'science' ? sciEff.symbol : undefined
+  const sciAt = (mine ? 0 : RISE_THEIRS) + (mine ? HOLD_MINE : HOLD_THEIRS)
+  const flyAt = sciSym ? sciAt + SCI_IN_MS + 60 : beat0 === 'war' || beat0 === 'wonder' ? t.flyAt : Math.min(t.flyAt, sciAt)
+  // when the card reaches its target: the keyframe time of the flight (the ring and the plate's pulse start here, with no delay)
+  const landAt = flyAt + (beat0 === 'wonder' ? 370 : beat0 === 'war' && t.peek ? Math.round((LAND_MS + 150) * 0.66) : Math.round(FLY_MS * FLY_LAND))
   const [geo, setGeo] = useState<{ chips: Pt[]; res: Pt[]; plate: Pt; war: Pt | null; sci: Pt | null; origin: { x: number; y: number }; loser: Pt | null } | null>(null)
-  const beat = beatOf(card, seq.what)
+  const beat = beat0
 
   // the targets, measured on the page once this is drawn
   useLayoutEffect(() => {
@@ -79,6 +101,20 @@ export function TakeShow({ seq, mine, t, who, from, card, wonder, theirName }: {
     })
   }, [seq, mine, P])
 
+  // the plate's pulse is timed from the landing: the scene carries the time for the CSS
+  useLayoutEffect(() => {
+    const scene = root.current?.parentElement
+    if (!scene) return
+    scene.style.setProperty('--7w-land', landAt + 'ms')
+    return () => { scene.style.removeProperty('--7w-land') }
+  }, [landAt])
+  // a science take: ask the table to show the Science page (a layer over the table, like the War tab's peek)
+  useEffect(() => {
+    if (!sciSym || !setSci) return
+    setSci({ symbol: sciSym, mine, at: sciAt, ms: landAt + 1150 - sciAt, land: landAt - sciAt })
+    return () => setSci(null)
+  }, [sciSym, mine, sciAt, landAt, setSci])
+
   if (!geo) return <div ref={root} aria-hidden style={{ position: 'absolute', inset: 0, pointerEvents: 'none' }} />
 
   const W = P.W, H = P.H
@@ -98,6 +134,7 @@ export function TakeShow({ seq, mine, t, who, from, card, wonder, theirName }: {
   const sx = start ? start.x + start.w / 2 - cx : 0, sy = start ? start.y + start.h / 2 - cy : 0, ss = start ? start.w / cw : 0.4
   const riseMs = mine ? 0 : 480
 
+  const pillar = sciSym ? pillarAt(W, P.content!.h, sciSym) : null
   // the target of the flight
   const chip = (i: number) => geo.chips[i] ?? geo.plate
   const g = gainOf(card)
@@ -106,7 +143,7 @@ export function TakeShow({ seq, mine, t, who, from, card, wonder, theirName }: {
   const onRoad = beat === 'war' && !!t.peek
   const road = onRoad ? roadAt(W, P.content!.h, seq.pawnFrom) : null
   const target: Pt = beat === 'war' ? (road ? { x: road.x, y: P.content!.y + road.y - 16, w: 30, h: 30 } : geo.war ?? geo.plate)
-    : beat === 'sci' ? geo.sci ?? chip(2)
+    : beat === 'sci' ? (pillar ? { ...pillar, y: P.content!.y + pillar.y } : geo.sci ?? chip(2))
     : beat === 'brown' || beat === 'grey' ? geo.res[resIdx] ?? geo.plate
     : beat === 'coin' || beat === 'discard' ? (beat === 'discard' ? { x: W - 46, y: P.inset.top + 28, w: 40, h: 40 } : chip(0))
     : beat === 'vp' ? chip(1)
@@ -114,7 +151,6 @@ export function TakeShow({ seq, mine, t, who, from, card, wonder, theirName }: {
   const tx = target.x - cx, ty = target.y - cy
   const words = showWords(beat, card, who, wonder, mine)
   const edge = mine ? '#ffbe5c' : '#8fc4ff'
-  const flyAt = t.flyAt
   const lit = (extra: CSSProperties = {}): CSSProperties => ({ position: 'absolute', pointerEvents: 'none', ...extra })
 
   const ring = (p: Pt, at: number, dur = 1100, key?: string): ReactNode => (
@@ -140,7 +176,7 @@ export function TakeShow({ seq, mine, t, who, from, card, wonder, theirName }: {
 
   const subTop = mine ? cy + ch / 2 + 56 : cy + ch / 2 + 12
   const pillStyle: CSSProperties = mine ? { left: 0, right: 0, top: cy + ch / 2 + 12 } : { left: 0, right: 0, top: pillTop }
-  const dur = beat === 'wonder' ? flyAt + 300 : onRoad ? flyAt + 150 : flyAt + 550
+  const dur = beat === 'wonder' ? flyAt + 300 : onRoad ? flyAt + 150 : sciSym ? sciAt + 120 : flyAt + 550
 
   return (
     <div ref={root} aria-hidden className="pg-7w-tk" style={{ position: 'absolute', inset: 0, pointerEvents: 'none', zIndex: 22, overflow: 'hidden' }}>
@@ -159,7 +195,7 @@ export function TakeShow({ seq, mine, t, who, from, card, wonder, theirName }: {
           {beat === 'wonder' ? (
             <div className="pg-7w-tkmf" style={{ position: 'absolute', inset: 0, filter: 'drop-shadow(0 14px 20px rgba(0,0,0,.55))', ['--tx' as string]: '0px', ['--ty' as string]: `${tileCy - cy}px`,
               ['--ts' as string]: '.45', ...A('pg-7w-tk-tuck', flyAt, 460, 'cubic-bezier(.55,0,.75,.4)') } as CSSProperties}>
-              <CardFace card={card} width={cw} logical={180} />
+              <CardFace card={card} cost={cost} width={cw} />
             </div>
           ) : (
             // across (outer), then up or down (inner), each with its own easing: the card travels a curve and settles on its target
@@ -167,14 +203,14 @@ export function TakeShow({ seq, mine, t, who, from, card, wonder, theirName }: {
               ...A(onRoad ? 'pg-7w-tk-landx' : 'pg-7w-tk-flyx', flyAt, onRoad ? LAND_MS + 150 : 600, 'linear') } as CSSProperties}>
               <div className="pg-7w-tkmf" style={{ position: 'absolute', inset: 0, ['--ty' as string]: `${ty}px`, ['--ts' as string]: onRoad ? '.2' : '.16',
                 ...A(onRoad ? 'pg-7w-tk-landy' : 'pg-7w-tk-flyy', flyAt, onRoad ? LAND_MS + 150 : 600, 'linear') } as CSSProperties}>
-                <CardFace card={card} width={cw} logical={180} />
+                <CardFace card={card} cost={cost} width={cw} />
               </div>
             </div>
           )}
         </div>
       </div>
       {beat !== 'wonder' && (
-        <div className="pg-7w-tkm" style={lit({ left: 12, right: 12, top: subTop, textAlign: 'center', color: INK, font: '800 16px system-ui', textShadow: '0 2px 8px #000', zIndex: 4, ...win(mine ? 150 : 380, flyAt - 150) })}>{words.sub}</div>
+        <div className="pg-7w-tkm" style={lit({ left: 12, right: 12, top: subTop, textAlign: 'center', color: INK, font: '800 16px system-ui', textShadow: '0 2px 8px #000', zIndex: 4, ...win(mine ? 60 : 380, Math.max(360, flyAt + 150 - (mine ? 60 : 380))) })}>{words.sub}</div>
       )}
       {beat === 'wonder' && (
         <div className="pg-7w-tkm" style={lit({ left: 12, right: 12, top: tileCy + tileH / 2 + 10, textAlign: 'center', color: INK, font: '800 15px system-ui', textShadow: '0 2px 8px #000', zIndex: 4, ...win(mine ? 400 : 850, t.showMs - 1100) })}>{words.kind} · {words.sub}</div>
@@ -184,16 +220,19 @@ export function TakeShow({ seq, mine, t, who, from, card, wonder, theirName }: {
       {beat === 'war' && !onRoad && geo.war && ring(geo.war, flyAt + 400, 1100)}
       {onRoad && t.peek && geo.war && ring(geo.war, t.peek[0], 900, 'wt')}
       {onRoad && road && ring({ x: target.x, y: target.y, w: 44, h: 44 }, flyAt + Math.round(LAND_MS * 0.66), 700, 'wl')}
-      {beat === 'sci' && geo.sci && ring(geo.sci, flyAt + 430)}
-      {beat === 'sci' && pop(chip(2), '+1', flyAt + 480, '#9fe0ff')}
-      {(beat === 'brown' || beat === 'grey') && ring(target, flyAt + 430)}
-      {(beat === 'brown' || beat === 'grey') && pop(target, `+${g.resources.filter(r => r === g.resources[0]).length || 1}`, flyAt + 480)}
-      {beat === 'coin' && ring(chip(0), flyAt + 430)}
-      {beat === 'coin' && g.coins > 0 && pop(chip(0), `+${g.coins}`, flyAt + 480, '#ffd58a')}
-      {beat === 'vp' && ring(chip(1), flyAt + 430)}
-      {beat === 'vp' && g.points > 0 && pop(chip(1), `+${g.points}`, flyAt + 480, '#f0e2a0')}
-      {beat === 'any' && ring({ ...geo.plate, w: Math.min(geo.plate.w, 200), h: 30 }, flyAt + 430)}
-      {beat === 'discard' && pop(target, 'Discard pile', flyAt + 430, '#ffe3a0')}
+      {/* a science take: the Science tab lights as its page comes up, and the pillar says what it gained as the card lands (the pillar's own fill is NileTable's layer) */}
+      {beat === 'sci' && geo.sci && <span aria-hidden className="pg-7w-tkm" style={lit({ left: geo.sci.x - geo.sci.w / 2, top: geo.sci.y - geo.sci.h / 2, width: geo.sci.w, height: geo.sci.h, borderRadius: 14, background: 'rgba(255,190,92,.2)', ...A('pg-7w-tab-lit', sciAt, landAt + 1150 - sciAt, 'linear') })} />}
+      {beat === 'sci' && geo.sci && ring(geo.sci, sciAt, 900, 'st')}
+      {beat === 'sci' && pillar && pop({ x: target.x, y: target.y + 10, w: pillar.w, h: pillar.h }, '+1', landAt, mine ? '#ffd58a' : '#9fe0ff')}
+      {beat === 'sci' && !pillar && ring(geo.sci ?? chip(2), landAt)}
+      {(beat === 'brown' || beat === 'grey') && ring(target, landAt)}
+      {(beat === 'brown' || beat === 'grey') && pop(target, `+${g.resources.filter(r => r === g.resources[0]).length || 1}`, landAt)}
+      {beat === 'coin' && ring(chip(0), landAt)}
+      {beat === 'coin' && g.coins > 0 && pop(chip(0), `+${g.coins}`, landAt, '#ffd58a')}
+      {beat === 'vp' && ring(chip(1), landAt)}
+      {beat === 'vp' && g.points > 0 && pop(chip(1), `+${g.points}`, landAt, '#f0e2a0')}
+      {beat === 'any' && ring({ ...geo.plate, w: Math.min(geo.plate.w, 200), h: 30 }, landAt)}
+      {beat === 'discard' && pop(target, 'Discard pile', landAt, '#ffe3a0')}
       {/* the war: the token on the road lifts off and its coins go off the loser's chip */}
       {beat === 'war' && t.peek && seq.tokenLoss && geo.loser && (<>
         {ring(geo.loser, t.peek[0] + t.tokenAt + 350, 900, 'lr')}

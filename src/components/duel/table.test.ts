@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import { frontRowRects } from './Pieces'
 import { AGE_SHAPES, structureLayout } from './shapes'
-import { NILE_TABS, frontOrder, treeShift, miniDims, moveLabel, mustShowTable, planNileTable, roadT, tabToShow, warWords } from './nile/plan'
+import { NILE_TABS, frontOrder, treeRowsLeft, frontSlotOrder, treeShift, miniDims, moveLabel, mustShowTable, planNileTable, roadT, tabToShow, warWords } from './nile/plan'
 import type { Age } from '../../types/duel'
 
 const SIZES = [
@@ -64,6 +64,49 @@ describe('the Nile table plan', () => {
     }
     const P = planNileTable(430, 932, SIZES[0].inset, 1)
     expect(frontRowRects(2, P.row.w, P.row.h).w).toBeGreaterThanOrEqual(160)
+  })
+  it('the front cards grow as the tree shrinks, at every size, Age and count', () => {
+    for (const { W, H, inset } of SIZES) for (const age of [1, 2, 3] as Age[]) {
+      const rows = AGE_SHAPES[age].reduce((m, s) => Math.max(m, s.row + 1), 0)
+      const cap = age === 3 ? 4 : 6
+      for (let n = 1; n <= cap; n++) {
+        let prev = 0, prevH = Infinity
+        for (let r = rows; r >= 1; r--) {
+          const P = planNileTable(W, H, inset, age, r)
+          const w = frontRowRects(n, P.row.w, P.row.h).w
+          expect(w, `${W} age ${age} n=${n} rows=${r}`).toBeGreaterThanOrEqual(prev)
+          expect(P.map.h).toBeLessThanOrEqual(prevH)
+          expect(P.map.h).toBe(P.mini!.height)
+          expect(P.row.y + P.row.h).toBeLessThanOrEqual(P.yourStatus.y)
+          expect(P.row.y).toBeGreaterThanOrEqual(P.map.y + P.map.h)
+          prev = w; prevH = P.map.h
+        }
+      }
+      // the tiles keep their size while the tree shrinks, and fewer rows leave a real gain for a few cards
+      const full = planNileTable(W, H, inset, age), one = planNileTable(W, H, inset, age, 1)
+      expect(one.mini!.w).toBe(full.mini!.w)
+      expect(one.row.h).toBeGreaterThan(full.row.h)
+      expect(frontRowRects(2, one.row.w, one.row.h).w, `${W} age ${age}`).toBeGreaterThan(frontRowRects(2, full.row.w, full.row.h).w - 1)
+      // never wider than the screen allows, aspect kept
+      const R = frontRowRects(1, one.row.w, one.row.h)
+      expect(R.w).toBeLessThanOrEqual(one.row.w)
+      expect(R.h).toBe(Math.round(R.w * 1.57))
+    }
+  })
+  it('frontSlotOrder lists open slots as the row draws them (the order a held or sliding card needs)', () => {
+    // Age II slots 10-13 (the lab's war loss): slot 10 is the right end of the second row, so it draws last
+    expect(frontSlotOrder(2, [10, 11, 12, 13])).toEqual([11, 12, 13, 10])
+  })
+  it('the rows left follow the lowest card still on the table', () => {
+    expect(treeRowsLeft(1, [0, 1])).toBe(1)
+    expect(treeRowsLeft(1, [0, 1, 2, 5])).toBe(3)
+    expect(treeRowsLeft(1, [14])).toBe(5)
+    expect(treeRowsLeft(1, [])).toBe(1)
+  })
+  it('the room freed by the tree goes to the cards: 430 x 932 Age I, two cards at one row', () => {
+    const P = planNileTable(430, 932, SIZES[0].inset, 1, 1)
+    expect(frontRowRects(2, P.row.w, P.row.h).w).toBeGreaterThanOrEqual(190)
+    expect(frontRowRects(1, P.row.w, P.row.h).w).toBeGreaterThanOrEqual(220)
   })
   it('miniDims keeps a tile 1.2 times its width tall', () => {
     const m = miniDims(2, 343, 120)

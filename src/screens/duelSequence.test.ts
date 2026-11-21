@@ -80,10 +80,10 @@ describe('the show for a taken card', () => {
     const crossed = constructCard(edge, 'eric', slot)!
     if (crossed.militaryTokens.length < 2) expect(sequenceBetween(edge, crossed, 'eric')!.tokenLoss).toEqual({ who: 'them', coins: 2 })
   })
-  it('times the show: 3.2 s theirs, 2.2 s yours, a war card that moves the pawn longer, and no settle after a Wonder', () => {
+  it('times the show: 2 s theirs, 1.4 s yours, a war card that moves the pawn longer, and no settle after a Wonder', () => {
     const base = { flipped: [], risen: [], coins: { you: false, them: false }, cardId: 'lumberYard' }
-    expect(timingOf({ ...base, what: 'construct', pawnFrom: 0, pawnTo: 0 }, false).showMs).toBe(3200)
-    expect(timingOf({ ...base, what: 'construct', pawnFrom: 0, pawnTo: 0 }, true).showMs).toBe(2200)
+    expect(timingOf({ ...base, what: 'construct', pawnFrom: 0, pawnTo: 0 }, false).showMs).toBe(2030)
+    expect(timingOf({ ...base, what: 'construct', pawnFrom: 0, pawnTo: 0 }, true).showMs).toBe(1400)
     const w = timingOf({ ...base, what: 'wonder', pawnFrom: 0, pawnTo: 1 }, false)
     expect(w.settleMs).toBe(0)
     expect(w.peek).toBeNull()
@@ -120,5 +120,18 @@ describe('the show for a taken card', () => {
     expect(showWords('war', CARDS.guardTower, 'Priya')).toMatchObject({ pill: 'Priya played', kind: 'Military card' })
     expect(showWords('war', CARDS.guardTower, 'Priya').sub).toMatch(/shield/)
     expect(showWords('discard', CARDS.lumberYard, 'You', undefined, true).pill).toBe('You discard')
+  })
+})
+
+describe('a move that ends the game (#409)', () => {
+  it('a conquest names how it ended and keeps the War tab up for the ending; a science win dwells on its show', () => {
+    const base = timingOf({ what: 'construct', flipped: [], risen: [], coins: { you: false, them: false }, pawnFrom: 7, pawnTo: 9, cardId: 'guardTower' }, false)
+    const win = timingOf({ what: 'construct', flipped: [], risen: [], coins: { you: false, them: false }, pawnFrom: 7, pawnTo: 9, cardId: 'guardTower', winBy: 'military' }, false)
+    expect(win.linger).toBe(true)
+    expect(win.settleMs).toBe(0)
+    expect(win.showMs).toBeGreaterThan(base.showMs - 200)
+    const sci = timingOf({ what: 'construct', flipped: [], risen: [], coins: { you: false, them: false }, pawnFrom: 0, pawnTo: 0, cardId: 'apothecary', winBy: 'science' }, true)
+    const plain = timingOf({ what: 'construct', flipped: [], risen: [], coins: { you: false, them: false }, pawnFrom: 0, pawnTo: 0, cardId: 'apothecary' }, true)
+    expect(sci.showMs).toBe(plain.showMs + 900)
   })
 })

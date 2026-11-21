@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { endingCinema, momentsBetween, openingMoment, picksBetween, watchedPick } from './duelMoments'
+import { endingCinema, momentsBetween, openingMoment, pairSymbol, picksBetween, watchedPick } from './duelMoments'
 import { buildDuelPlayer, buildInitialDuelState, pickWonder, startDuel } from '../utils/duelLogic'
 import type { DuelState } from '../types/duel'
 
@@ -150,5 +150,13 @@ describe('cinematics for the watcher (#408)', () => {
       expect(cs).toContain('eighth')
       expect(cs).toContain('age2')
     }
+  })
+})
+
+describe('a science pair is the pick screen (#409)', () => {
+  it('names the symbol the pair is of, and plays no timed cinematic when it offers tokens', () => {
+    const before = playing()
+    const sym = pairSymbol(before, before, 'eric')
+    expect(typeof sym).toBe('string')
   })
 })

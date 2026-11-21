@@ -11,6 +11,8 @@ import type { CSSProperties } from 'react'
 import type { Card, DuelState } from '../types/duel'
 import { CARDS } from '../data/duelCards'
 import { isAccessible } from '../utils/duelLogic'
+import { HOLD_MINE, HOLD_THEIRS, RISE_THEIRS } from '../components/duel/nile/TakeShow'
+import { frontSlotOrder } from '../components/duel/nile/plan'
 import { frontRowRects } from '../components/duel/Pieces'
 import type { TablePlan } from '../components/duel/Play'
 
@@ -42,6 +44,8 @@ export interface Sequence {
   risen: number[]
   /** whose coins changed */
   coins: { you: boolean; them: boolean }
+  /** this move ended the game, and how (the show runs to its end, then the ending: DuelGameScreen's finale) */
+  winBy?: 'military' | 'science' | 'civilian' | 'politics'
 }
 
 /** What the last move did, from `me`'s side; null when nothing was taken from the structure (or the Age changed). */
@@ -61,7 +65,8 @@ export function sequenceBetween(prev: DuelState, next: DuelState, me: string): S
   return {
     actor, what: next.last.what === 'wonder' ? 'wonder' : next.last.what === 'discard' ? 'discard' : 'construct',
     slot, cardId: prev.structure[slot].cardId,
-    openBefore: prev.structure.map((_, i) => i).filter(i => isAccessible(prev, i)),
+    // in the order the row is drawn (left to right by x), the order `frontRowRects` returns its rects in
+    openBefore: frontSlotOrder(prev.age, prev.structure.map((_, i) => i).filter(i => isAccessible(prev, i))),
     built: cityGrew(actor), ...(wonderId ? { wonderId } : {}),
     pawnFrom: dir * prev.pawn || 0, pawnTo: dir * next.pawn || 0,
     tokensBefore: prev.militaryTokens.map(t => ({ ...t, at: dir * t.at })),
@@ -70,6 +75,7 @@ export function sequenceBetween(prev: DuelState, next: DuelState, me: string): S
     flipped: next.structure.map((_, i) => i).filter(i => next.structure[i].faceUp && !prev.structure[i].faceUp),
     risen: next.structure.map((_, i) => i).filter(i => isAccessible(next, i) && !isAccessible(prev, i)),
     coins: { you: next.players[me].coins !== prev.players[me].coins, them: next.players[them].coins !== prev.players[them].coins },
+    ...(next.winner ? { winBy: next.winner.by } : {}),
   }
 }
 const slotOf = (i: number, st: DuelState) => st.structure[i]
@@ -113,7 +119,7 @@ export interface Timing {
  *  A military card that moves the pawn runs longer: the card rises, the War tab fades in, the card flies onto the road and shrinks onto
  *  it (`LAND_MS` after `flyAt`), then the pawn walks, then a lost token lifts off, then the War tab fades away and the table comes back. */
 export const LAND_MS = 650
-export function timingOf(seq: Pick<Sequence, 'what' | 'flipped' | 'risen' | 'coins' | 'pawnFrom' | 'pawnTo' | 'cardId'> & { tokensLost?: number[] }, mine: boolean): Timing {
+export function timingOf(seq: Pick<Sequence, 'what' | 'flipped' | 'risen' | 'coins' | 'pawnFrom' | 'pawnTo' | 'cardId'> & { tokensLost?: number[]; winBy?: Sequence['winBy'] }, mine: boolean): Timing {
   const beat = beatOf(CARDS[seq.cardId], seq.what)
   const walks = beat === 'war' && seq.pawnFrom !== seq.pawnTo
   const busy = seq.flipped.length > 0 || seq.risen.length > 0 || seq.coins.you || seq.coins.them
@@ -122,14 +128,21 @@ export function timingOf(seq: Pick<Sequence, 'what' | 'flipped' | 'risen' | 'coi
     const peekStart = mine ? 350 : 700
     const flyAt = mine ? 700 : 1300
     const pawnStart = flyAt + LAND_MS
-    const lost = !!seq.tokensLost?.length
-    const peekEnd = pawnStart + (lost ? 1170 : 800)
+    const conquest = seq.winBy === 'military'
+    const lost = !!seq.tokensLost?.length || conquest
+    // a conquest dwells on the capital once the pawn is there, then the ending's cinematic fades in over the War tab (no settle, as after a lost token)
+    const peekEnd = pawnStart + (lost ? 1170 : 800) + (conquest ? 700 : 0)
     return lost
       ? { showMs: peekEnd, flyAt, peek: [peekStart, peekEnd + 10], pawnAt: pawnStart - peekStart, tokenAt: pawnStart - peekStart + 350, settleMs: 0, linger: true }
       : { showMs: peekEnd + 200, flyAt, peek: [peekStart, peekEnd], pawnAt: pawnStart - peekStart, tokenAt: pawnStart - peekStart + 350, settleMs }
   }
-  const showMs = beat === 'wonder' ? (mine ? 3000 : 3600) : mine ? 2200 : 3200
-  const flyAt = beat === 'wonder' ? (mine ? 1400 : 1700) : mine ? 700 : 1400
+  // a science win dwells on the Science tab with its last pillar lit before the ending
+  // a plain take (not a war, a Wonder or a science card) flies after the TakeShow's short hold and is over about 1.15 s later
+  const plain = beat !== 'wonder' && beat !== 'sci'
+  const quick = (mine ? 0 : RISE_THEIRS) + (mine ? HOLD_MINE : HOLD_THEIRS)
+  const base = plain ? quick + 1150 : beat === 'wonder' ? (mine ? 3000 : 3600) : mine ? 2200 : 3200
+  const showMs = base + (seq.winBy === 'science' ? 900 : 0)
+  const flyAt = plain ? quick : beat === 'wonder' ? (mine ? 1400 : 1700) : mine ? 700 : 1400
   return { showMs, flyAt, peek: null, pawnAt: mine ? 350 : 400, tokenAt: mine ? 800 : 950, settleMs }
 }
 
@@ -166,7 +179,7 @@ export function useSequenceClock(seq: { n: number; t: Timing } | null, skipping:
   return { stage: cur.stage, peek: cur.peek, holdFlip: cur.holdFlip }
 }
 
-/** A front-row card's rect (scene coordinates) when `open` are in the row. */
+/** A front-row card's rect (scene coordinates) when `open` are in the row (`open` in drawn order: `frontSlotOrder`). */
 export function rowRect(P: TablePlan, open: number[], slot: number) {
   const R = frontRowRects(open.length, P.row.w, P.row.h)
   const r = R.rects[open.indexOf(slot)]
@@ -176,8 +189,8 @@ export function rowRect(P: TablePlan, open: number[], slot: number) {
 /** One card that stays in the row: put back where it stood (mode 'hold': a still offset, so it waits there through the show) or sliding
  *  to where the new row puts it (mode 'go', starting now: the screen switches to it when the settle begins, so a remount during the show
  *  cannot delay it). `openNow` is the row as drawn. */
-export function reflowAt(P: TablePlan, openBefore: number[], openNow: number[], slot: number, mode: 'hold' | 'go'): CSSProperties | undefined {
-  const a = rowRect(P, openBefore, slot)
+export function reflowAt(P: TablePlan, openBefore: number[], openNow: number[], slot: number, mode: 'hold' | 'go', Pold: TablePlan = P): CSSProperties | undefined {
+  const a = rowRect(Pold, openBefore, slot)
   const R = frontRowRects(openNow.length, P.row.w, P.row.h)
   const b = R.rects[openNow.indexOf(slot)]
   if (!a || !b) return undefined
@@ -188,10 +201,11 @@ export function reflowAt(P: TablePlan, openBefore: number[], openNow: number[], 
     animation: 'pg-7w-reflow var(--pg-7w-reflow) var(--pg-7w-ease-move) 0ms both' } as CSSProperties
 }
 
-/** Each card that stays in the row slides from where it stood to where the new row puts it. It is held at the old place
+/** (`Pold`: the table's plan before the take, when the tree's row count changes the row's place.)
+ *  Each card that stays in the row slides from where it stood to where the new row puts it. It is held at the old place
  *  until the settle (`--7w-at`, set on the wrapper), then it slides. */
-export function reflowStyle(P: TablePlan, openBefore: number[], openNow: number[], slot: number): CSSProperties | undefined {
-  const a = rowRect(P, openBefore, slot)
+export function reflowStyle(P: TablePlan, openBefore: number[], openNow: number[], slot: number, Pold: TablePlan = P): CSSProperties | undefined {
+  const a = rowRect(Pold, openBefore, slot)
   const R = frontRowRects(openNow.length, P.row.w, P.row.h)
   const b = R.rects[openNow.indexOf(slot)]
   if (!a || !b) return undefined
