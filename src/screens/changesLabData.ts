@@ -37,7 +37,63 @@ export interface CommitChanges {
 
 export const COMMIT_CHANGES: CommitChanges[] = [
   {
-    decision: 407, date: '2026-11-21',
+    decision: 408, date: '2026-11-21',
+    subject: '7 Wonders Duel: round 3 of the notes (one card flying home, a steady dim on a take, left-to-right reveals, cinematics that fade out, the watcher’s pair cinematic, the Age cinematics fading in and out)',
+    changes: [
+      {
+        title: '1. Fly-home leaves one card, not two',
+        was: 'Tapping away from a full-screen card showed two cards at the slot for a moment.',
+        what: 'Only one copy of the card is ever visible at the slot while it flies home and lands.',
+        tries: [{ label: '1. blueHand', lab: 'duel', entry: 'blueHand', look: 'Tap a card, then tap away: at every moment only one card is visible at the slot, from the leaving of the big view to the landing.' }],
+      },
+      {
+        title: '2. The dim stays steady when you take a card',
+        was: 'Taking a card made the dark background flicker (it went, came back) before the show played.',
+        what: 'The lifted card’s dim hands over to the show’s scrim in the same frame, at full strength and blurred, and fades out only at the end of the show. The opponent’s take fades its scrim in once.',
+        tries: [
+          { label: '2. mTakeBlue (watch Priya)', lab: 'duel', entry: 'mTakeBlue', look: 'Run it: the dim fades in once and stays until the show is over.' },
+          { label: '2. blueHand (your take)', lab: 'duel', entry: 'blueHand', look: 'Tap a card you can afford and tap Take: the dim never lightens between the big view and the show.' },
+        ],
+      },
+      {
+        title: '3. Revealed cards in front come in left to right only',
+        was: 'New front cards could come in from the right or out of order.',
+        what: 'The front row fills in order from left to right.',
+        tries: [{ label: '3. ageII', lab: 'duel', entry: 'ageII', look: 'Take a card that reveals others: the new front cards slot in from left to right.' }],
+      },
+      {
+        title: '4. Cinematics fade out into the table',
+        was: 'When a cinematic ended it just blinked back to the table.',
+        what: 'The scene fades (a little scale and blur) over the table, which is already there; Skip does the same in a shorter fade. The end of the game fades into the count.',
+        tries: [
+          { label: '4. mWonder', lab: 'duel', entry: 'mWonder', look: 'The Wonder’s cinematic fades out over the table (Skip: a quicker fade).' },
+          { label: '4. mPair', lab: 'duel', entry: 'mPair', look: 'The pair’s scene fades out into the table, then Priya’s token pick.' },
+          { label: '4. mMilitary', lab: 'duel', entry: 'mMilitary', look: 'The ending fades into the count, whose rows start as it fades.' },
+        ],
+      },
+      {
+        title: '5. You watch the other player’s science pair too',
+        was: 'When the opponent made a science pair, you saw only a banner; your own played a cinematic.',
+        what: 'After the take show the pair cinematic plays for you as well, cast with them as the hero. The coins lost at the front, the seventh Wonder, a Wonder and the endings already played for both seats.',
+        tries: [
+          { label: '5. mPair (you watch Priya)', lab: 'duel', entry: 'mPair', look: 'After the take show, the pair cinematic plays with Priya’s name.' },
+          { label: '5. mToken (you watch Priya)', lab: 'duel', entry: 'mToken', look: 'After the war show, the coins-lost cinematic plays naming Sam as the loser.' },
+          { label: '5. mPair (seat Priya)', lab: 'duel', entry: 'mPair', seat: 'them', look: 'From Priya’s phone the same move is hers: her own pair cinematic.' },
+        ],
+      },
+      {
+        title: '6. A new Age has a transition',
+        was: 'The Age cinematic blinked in and out.',
+        what: 'It fades in over the table; as it fades out the new Age’s light is already coming in beneath it and the cards are dealt. Age I’s opening after the draft does the same.',
+        tries: [
+          { label: '6. mAge', lab: 'duel', entry: 'mAge', look: 'The last card of the Age: the cinematic fades in, then out into the new light and the deal.' },
+          { label: '6. draftLast', lab: 'duel', entry: 'draftLast', look: 'Finish the draft and begin Age I: its cinematic fades in and out into the deal.' },
+        ],
+      },
+    ],
+  },
+  {
+    decision: 407, hash: '01de96a', date: '2026-11-21',
     subject: '7 Wonders Duel: round 2 of the notes (centred wreaths, no plus signs, a gold + VP glyph, flip and slot reveals, the deal, the war card on the track, the city list with trade prices, the fly-home fix)',
     changes: [
       {

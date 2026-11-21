@@ -174,13 +174,17 @@ export function NileLift({ card, cost, chainCard, discardCoins = 0, anyWonder = 
     const fades = [dim.current, panel.current, ctrls.current].map(e => settle(root.current, an(e, [{ opacity: 1 }, { opacity: 0 }], 220, 0, 'linear')))
     if (manual) return
     const el = cardEl.current, o = { transformOrigin: '0 0' }
+    // the shadow eases to the slot card's own (0 8px 12px at .42) so the swap changes nothing
+    const k = from ? cardW / from.w : 1
     const fly = from
-      ? an(el, [{ transform: 'none', ...o }, { transform: `translate(${from.x - x}px,${from.y - y}px) scale(${from.w / cardW},${from.h / cardH})`, ...o }], 360, 0, 'settle')
+      ? an(el, [{ transform: 'none', filter: 'drop-shadow(0 18px 24px rgba(0,0,0,.6))', ...o }, { transform: `translate(${from.x - x}px,${from.y - y}px) scale(${from.w / cardW},${from.h / cardH})`, filter: `drop-shadow(0 ${8 * k}px ${12 * k}px rgba(0,0,0,.42))`, ...o }], 360, 0, 'settle')
       : an(el, [{ opacity: 1 }, { opacity: 0 }], 220, 0, 'linear')
     settle(root.current, fly)
     if (from) {
-      settle(root.current, an(el, [{ opacity: 1 }, { opacity: 1, offset: 0.8 }, { opacity: 0 }], 360, 0, 'linear'))
-      settle(root.current, an(home.current, [{ transform: bigOf(from), opacity: 0, ...o }, { transform: bigOf(from), offset: 0.1, ...o }, { opacity: 0, offset: 0.72, ...o }, { transform: 'none', offset: 0.75, ...o }, { opacity: 1, offset: 0.78, ...o }, { transform: 'none', opacity: 1, ...o }], 360, 0, 'settle'))
+      // one frame swap at landing: the flying card stays whole until it is at the slot, the home copy stays unseen
+      // (and parked at the slot) until that same frame, so the card is never on screen twice
+      settle(root.current, an(el, [{ opacity: 1 }, { opacity: 1, offset: 0.995 }, { opacity: 0, offset: 0.995 }, { opacity: 0 }], 360, 0, 'linear'))
+      settle(root.current, an(home.current, [{ transform: 'none', opacity: 0, ...o }, { transform: 'none', opacity: 0, offset: 0.995, ...o }, { transform: 'none', opacity: 1, offset: 0.995, ...o }, { transform: 'none', opacity: 1, ...o }], 360, 0, 'linear'))
     }
     Promise.all([...fades, fly].map(a => a?.finished.catch(() => null))).then(() => onClosed?.())
   }, [closing]) // eslint-disable-line react-hooks/exhaustive-deps
@@ -206,7 +210,7 @@ export function NileLift({ card, cost, chainCard, discardCoins = 0, anyWonder = 
         </div>
         <div ref={cardEl} data-lifted-card role="img" aria-label={`${card.name}, ${art.name}, Age ${card.age}. ${words}`}
           style={{ position: 'absolute', left: x, top: y, width: cardW, height: cardH, pointerEvents: 'none', visibility: shown ? 'visible' : 'hidden', filter: 'drop-shadow(0 18px 24px rgba(0,0,0,.6))' }}>
-          <CardFace card={card} cost={cost} width={cardW} logical={180} />
+          <CardFace card={card} cost={cost} width={cardW} cover={cover} />
         </div>
         {from && !manual && !readOnly && (
           <div ref={home} aria-hidden data-lift-home style={{ position: 'absolute', left: from.x, top: from.y, width: from.w, height: Math.round(from.w * NILE_RATIO), pointerEvents: 'none', opacity: 0, transformOrigin: '0 0', visibility: shown ? 'visible' : 'hidden' }}>

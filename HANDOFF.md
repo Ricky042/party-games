@@ -18,12 +18,12 @@ the DC Deck-Building Game (#192). Spyfall, Two Rooms, Wingspan Pocket (Pokémon-
 
 ## Most recent work
 
+- **2026-11-21:** 7 Wonders Duel round 3 of the notes (#408): the dim stays steady on a take, cinematics fade out (the Age ones in and out into the deal), you watch the opponent's science pair cinematic, fly-home shows one card, reveals left to right. Try each in `/#/changes` (entry 408); not yet seen on a real phone.
 - **2026-11-21:** 7 Wonders Duel round 2 of the notes (#407): new cards flip after the take and slot into the row, the war card lands on the road before the pawn walks (and flows into the loss cinematic), no flicker before a show, curved take flights, the Age dealt from a deck, trade prices in both city sheets. Try each in `/#/changes` (entry 407); not yet seen on a real phone.
 - **2026-11-21:** 7 Wonders Duel: the user's 21 motion-lab notes (#406): take show for opponent plays, full-screen card view, Wonder/war/token sequences, Age hold, full-bleed cinematics, lobby and Menu filling big phones. Try each in `/#/changes` (entry 406) and check the lobby and Menu on your phone at 430 x 932.
 - **2026-11-21:** 7 Wonders Duel main table rebuilt as the Nile mockup with TABLE / WAR / SCIENCE / CITIES tabs (#403, `src/components/duel/nile/NileTable.tsx`); check on a phone. #404 fixed the visual-check defects and brought War, Science and Cities to the mockup (own backdrops, `warT` road, pediment pillars, night cities); check them on a phone. #405 finished the open items (Age I and tie cinematics, Build a Wonder, war tokens, Age III tree); check on a phone.
 - **2026-11-21:** 7 Wonders Duel Nile Sunset v2 port (#399-402): corner-badge card faces and 73 arts, Nile lobby/draft/pick/end screens, 14 moment and 12 Wonder cinematics; generators in `tools/duel-nile`. Check on a phone; defaults to confirm in `docs/games/duel.md` Open.
 - **2026-11-17:** Heat small-phone fixes and a calmer gear shift (#398): slim Next corner card, taller map, tags over cars, spin-out last beat as a panel, SVG animations without fill-box, ambient loops pause on a tap.
-- **2026-11-17:** Heat Weather is the real 6-token table, Events saved as data (#397). Still awaited from the user: Legends cards, Sponsorship cards, Track cards (Press letters), road token counts.
 
 ## Roadmap: make it a real app (#320; free plan, friends and the odd stranger)
 

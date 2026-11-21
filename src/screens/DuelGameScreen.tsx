@@ -39,7 +39,7 @@ const WATCH_FLY_MS = 650
 type GameHook = ReturnType<typeof useGame>
 type Seq = Sequence & { n: number; t: Timing; from: Box | null }
 /** A moment's cinematic comes in by a gold flash after a Wonder's build, and by a fade after the coins lost at the front. */
-const enterOf = (m: MomentSpec): 'flash' | 'fade' | undefined => (m.key.startsWith('w-') ? 'flash' : m.key.startsWith('t-') ? 'fade' : undefined)
+const enterOf = (m: MomentSpec): 'flash' | 'fade' | undefined => (m.key.startsWith('w-') ? 'flash' : m.key.startsWith('t-') || m.key.startsWith('age-') ? 'fade' : undefined)
 
 /**
  * 7 Wonders Duel's table: the Nile table (`nile/NileTable.tsx`) with the lifted card (`NileLift`), the panels for a
@@ -64,7 +64,7 @@ export function DuelGameScreen({ game, opening }: { game: GameHook; opening?: bo
   // which city's sheet is open (the table when none)
   const [camera, setCamera] = useState<'table' | 'you' | 'them'>('table')
   const [busy, setBusy] = useState(false)
-  const [moments, setMoments] = useState<(MomentSpec & { n: number })[]>(() => (opening ? [{ ...openingMoment(), n: 0 }] : []))
+  const [moments, setMoments] = useState<(MomentSpec & { n: number; leaving?: boolean })[]>(() => (opening ? [{ ...openingMoment(), n: 0 }] : []))
   // an Age's cards come in after its cinematic: `started` is when that has played (the backdrop fades, the cards are dealt)
   const [ageChange, setAgeChange] = useState<{ from: Age; n: number; started: boolean } | null>(() => (opening ? { from: 1, n: 0, started: false } : null))
   const [seq, setSeq] = useState<Seq | null>(null)
@@ -125,7 +125,8 @@ export function DuelGameScreen({ game, opening }: { game: GameHook; opening?: bo
     return () => window.clearTimeout(t)
   }, [moments, seq])
   // the Age's light and cards wait for its cinematic: once no Age moment is queued and no sequence is playing, it starts
-  const ageQueued = moments.some(m => m.key.startsWith('age-'))
+  // (an Age's cinematic that has started its exit fade no longer holds it: the light and the deal begin under the fade)
+  const ageQueued = moments.some(m => m.key.startsWith('age-') && !m.leaving)
   useEffect(() => {
     if (ageChange && !ageChange.started && !ageQueued && !seq) setAgeChange({ ...ageChange, started: true })
   }, [ageChange, ageQueued, seq])
@@ -164,6 +165,7 @@ export function DuelGameScreen({ game, opening }: { game: GameHook; opening?: bo
   const room = gs?.roomCode
   useEffect(() => { if (room) markWatched(room) }, [room])
   const endCinema = useCallback(() => setMoments(q => q.slice(1)), [])
+  const leaveCinema = useCallback(() => setMoments(q => (q.length ? [{ ...q[0], leaving: true }, ...q.slice(1)] : q)), [])
   if (!gs || !gs.players[myPlayerId]) return null
 
   const themId = opponentOf(gs, myPlayerId)
@@ -422,7 +424,7 @@ export function DuelGameScreen({ game, opening }: { game: GameHook; opening?: bo
         {showFx && <button type="button" aria-label="Skip" onClick={() => setSkipping(true)}
           style={{ position: 'absolute', inset: 0, zIndex: 32, background: 'transparent', border: 0, padding: 0 }} />}
         {moments.length > 0 && !seq && cin && (
-          <Cinema key={moments[0].n} cinema={cin} text={{ you: shortName(me.name), them: shortName(them.name), ...(moments[0].coinLoss ? { coinLoss: moments[0].coinLoss } : {}) }} onDone={endCinema} enter={enterOf(moments[0])} />
+          <Cinema key={moments[0].n} cinema={cin} text={{ you: shortName((moments[0].by === 'them' ? them : me).name), them: shortName((moments[0].by === 'them' ? me : them).name), ...(moments[0].coinLoss ? { coinLoss: moments[0].coinLoss } : {}) }} onDone={endCinema} onLeave={leaveCinema} enter={enterOf(moments[0])} />
         )}
         {moments.length > 0 && !seq && !cin && (
           <>

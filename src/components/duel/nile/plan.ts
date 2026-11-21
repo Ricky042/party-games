@@ -94,8 +94,8 @@ export function treeShift(age: Age, w: number, h: number, gap: number, band: num
   return hi < lo ? 0 : Math.round(L.width / 2 - (lo + hi) / 2)
 }
 
-/** The open (front row) cards in tree order: top row to bottom row, left to right within a row. Display only. */
+/** The open (front row) cards purely left to right by x position in the tree, ties top row first. Display only. */
 export function frontOrder<T extends { index: number }>(age: Age, open: T[]): T[] {
   const at = (i: number) => AGE_SHAPES[age][i]
-  return [...open].sort((a, b) => at(a.index).row - at(b.index).row || at(a.index).x - at(b.index).x)
+  return [...open].sort((a, b) => at(a.index).x - at(b.index).x || at(a.index).row - at(b.index).row)
 }

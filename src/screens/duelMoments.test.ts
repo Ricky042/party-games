@@ -116,3 +116,39 @@ describe('watching the opponent choose a progress token', () => {
     expect(watchedPick(before, copy(before), 'eric')).toBeNull()
   })
 })
+
+describe('cinematics for the watcher (#408)', () => {
+  it("a science pair plays for both seats, cast from the viewer's side", () => {
+    const before = playing()
+    before.players.eric.city = ['apothecary']
+    const after = copy(before)
+    after.players.eric.city = ['apothecary', 'school']
+    const mine = momentsBetween(before, after, 'eric').find(m => m.title === 'A pair')
+    const theirs = momentsBetween(before, after, 'ana').find(m => m.title === 'A pair')
+    expect(mine).toMatchObject({ cinema: 'pair' })
+    expect(mine?.by).toBeUndefined()
+    expect(theirs).toMatchObject({ cinema: 'pair', by: 'them' })
+  })
+  it('the coins lost at the front play for both seats, naming the loser from each', () => {
+    const before = playing()
+    const after = copy(before)
+    after.militaryTokens = after.militaryTokens.filter(t => t.at !== 3)
+    after.pawn = 3
+    const loser = after.seatOrder[1]
+    const asLoser = momentsBetween(before, after, loser).find(m => m.cinema === 'coins2')
+    const asOther = momentsBetween(before, after, after.seatOrder[0]).find(m => m.cinema === 'coins2')
+    expect(asLoser?.coinLoss?.you).toBe(true)
+    expect(asOther?.coinLoss?.you).toBe(false)
+  })
+  it('the seventh Wonder and a new Age play for both seats', () => {
+    const before = playing()
+    const after = copy(before)
+    after.players.ana.wonders[0].out = true
+    after.age = 2
+    for (const me of ['eric', 'ana']) {
+      const cs = momentsBetween(before, after, me).map(m => m.cinema)
+      expect(cs).toContain('eighth')
+      expect(cs).toContain('age2')
+    }
+  })
+})

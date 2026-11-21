@@ -32,6 +32,8 @@ export interface MomentSpec {
   tone?: 'plain' | 'alert' | 'gold'
   /** A cinematic to play instead of the banner (the Nile scenes in components/duel/nile/Cinema). */
   cinema?: CinemaKey
+  /** whose scene it is when it is the opponent's (a pair they made): the cinematic is cast the other way round, so its hero is them */
+  by?: 'them'
   /** the coin-loss scenes: whether the viewer lost the coins, and the loser's coins afterwards */
   coinLoss?: { you: boolean; to: number }
 }
@@ -72,7 +74,7 @@ export function momentsBetween(prev: DuelState, next: DuelState, me: string): Mo
     const before = symbolsOf(a), after = symbolsOf(b)
     for (const s of new Set(after)) {
       if (after.filter(x => x === s).length === 2 && before.filter(x => x === s).length === 1) {
-        out.push({ key: `p-${id}-${s}`, title: 'A pair', line: `${name(id)} ${id === me ? 'have' : 'has'} two ${SCIENCE[s].name.toLowerCase()}s: a progress token.`, tone: id === me ? 'gold' : 'plain', ...(id === me ? { cinema: 'pair' as const } : {}) })
+        out.push({ key: `p-${id}-${s}`, title: 'A pair', line: `${name(id)} ${id === me ? 'have' : 'has'} two ${SCIENCE[s].name.toLowerCase()}s: a progress token.`, tone: id === me ? 'gold' : 'plain', cinema: 'pair', ...(id === me ? {} : { by: 'them' as const }) })
       }
     }
     // one symbol from a scientific win

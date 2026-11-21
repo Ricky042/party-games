@@ -144,7 +144,8 @@ export function TakeShow({ seq, mine, t, who, from, card, wonder, theirName }: {
 
   return (
     <div ref={root} aria-hidden className="pg-7w-tk" style={{ position: 'absolute', inset: 0, pointerEvents: 'none', zIndex: 22, overflow: 'hidden' }}>
-      <div className="pg-7w-tkm" style={lit({ inset: 0, background: 'radial-gradient(circle at 50% 40%,rgba(20,8,34,.55),rgba(10,4,20,.84))', ...win(0, beat === 'war' && onRoad ? flyAt + 200 : dur + 300, 0), ...(mine ? { animationDelay: '0ms' } : {}) })} />
+      {/* one scrim from start to end. Yours starts at full strength and blurred, as the lifted card's dim was (that unmounts as this mounts), so the dim never drops and comes back; theirs fades in */}
+      <div className="pg-7w-tkscrim" style={lit({ inset: 0, background: 'radial-gradient(circle at 50% 40%,rgba(20,8,34,.55),rgba(10,4,20,.84))', ...(mine && from ? { backdropFilter: 'blur(14px) brightness(.8)', WebkitBackdropFilter: 'blur(14px) brightness(.8)', ...A('pg-7w-tk-scrim', 0, beat === 'war' && onRoad ? flyAt + 200 : dur + 300, 'linear') } : win(0, beat === 'war' && onRoad ? flyAt + 200 : dur + 300, 0)) })} />
       <div style={lit({ ...pillStyle, display: 'flex', justifyContent: 'center', zIndex: 4 })}>
         <div className="pg-7w-tkm" style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '5px 14px 5px 6px', borderRadius: 99, background: '#12141c', border: `1px solid ${edge}88`, color: INK, font: '13px system-ui', maxWidth: W - 24, ...win(mine ? 80 : 120, dur + 100) }}>
           <span style={{ width: 24, height: 24, flex: 'none', borderRadius: '50%', background: edge, color: '#0d1420', fontWeight: 800, display: 'grid', placeItems: 'center' }}>{(who[0] ?? '?').toUpperCase()}</span>

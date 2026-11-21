@@ -127,10 +127,21 @@ describe('the tree and the front row', () => {
       expect(treeShift(age, m.w, m.h, 2, m.band, AGE_SHAPES[age].map(() => false))).toBe(0)
     })
   }
-  it('the front row runs left to right, top row to bottom row, by tree position', () => {
-    const open = [{ index: 19 }, { index: 3 }, { index: 11 }, { index: 2 }, { index: 18 }]
-    expect(frontOrder(1 as Age, open).map(o => o.index)).toEqual([2, 3, 11, 18, 19])
-    const three = [{ index: 11 }, { index: 7 }, { index: 3 }, { index: 5 }]
-    expect(frontOrder(3 as Age, three).map(o => o.index)).toEqual([3, 5, 7, 11])
+  for (const age of [1, 2, 3] as Age[]) {
+    it(`Age ${age}: the front row is purely left to right by x, ties top row first`, () => {
+      const all = AGE_SHAPES[age].map((_, index) => ({ index }))
+      const sorted = frontOrder(age, [...all].reverse())
+      const at = (i: number) => AGE_SHAPES[age][i]
+      for (let k = 1; k < sorted.length; k++) {
+        const a = at(sorted[k - 1].index), b = at(sorted[k].index)
+        expect(a.x < b.x || (a.x === b.x && a.row <= b.row)).toBe(true)
+      }
+    })
+  }
+  it('the front row is left to right, not row by row', () => {
+    const sh = AGE_SHAPES[1 as Age]
+    const open = sh.map((_, index) => ({ index })).filter(o => o.index < 6)
+    const got = frontOrder(1 as Age, [...open].reverse()).map(o => sh[o.index].x)
+    expect(got).toEqual([...got].sort((a, b) => a - b))
   })
 })

@@ -96,7 +96,7 @@ export function TreeRead({ age, slots, i, card, line, onClosed }: { age: Age; sl
   const plan = P.mini ?? miniPlan(age, treeWidth(P.map.w), P.map.h)
   return (
     <div ref={root} style={{ position: 'absolute', inset: 0, zIndex: 35, visibility: from ? undefined : 'hidden' }}>
-      <NileLift card={card} readOnly manual cardRef={cardEl} onBox={onBox} note={line} closing={closing} onBack={close} />
+      <NileLift card={card} readOnly manual cardRef={cardEl} cover={slots[i].accessible ? slots[i].cover : undefined} onBox={onBox} note={line} closing={closing} onBack={close} />
       {closing && from && (
         <div ref={smallWindow} style={{ position: 'absolute', left: from.x, top: from.y, width: from.w, height: from.h, pointerEvents: 'none' }}>
           <div ref={smallEl} style={{ position: 'absolute', left: 0, top: 0, width: from.w, height: from.h, opacity: 0 }}>

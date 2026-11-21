@@ -56,14 +56,17 @@ out += `/* the app's own shell: the phone IS the screen */
 /* #406: cinema entrances (HTML wrapper, not SVG), the room code plaque, the watched token ring */
 @keyframes w7n-cinfade{from{opacity:0;transform:scale(1.04)}to{opacity:1;transform:none}}
 @keyframes w7n-cinflash{0%{opacity:1}100%{opacity:0}}
+@keyframes w7n-cinout{from{opacity:1;transform:none;filter:blur(0)}to{opacity:0;transform:scale(1.035);filter:blur(3px)}}
 @keyframes w7n-tkchosen{0%,100%{box-shadow:0 0 0 0 rgba(255,213,138,0)}30%,70%{box-shadow:0 0 0 4px #ffd58a,0 0 26px 6px rgba(255,213,138,.7)}}
-.w7n.cin-fade{animation:w7n-cinfade .36s ease-out both}
+.w7n.cin-fade{animation:w7n-cinfade .5s ease-out both}
+.w7n.cin-out{animation:w7n-cinout .45s ease-in both;pointer-events:none}
+.w7n.cin-out.fast{animation-duration:.24s}
 .w7n .cinflash{position:absolute;inset:0;z-index:7;pointer-events:none;background:radial-gradient(circle at 50% 45%,#fff3c4,#f1c65a 60%,#c98a1c);animation:w7n-cinflash .7s ease-out both}
 .w7n .otk.chosen .tkr{border-radius:50%;animation:w7n-tkchosen .9s ease-in-out both}
 .w7n .rcode{display:flex;flex-direction:column;align-items:center;gap:2px;align-self:center;margin:6px auto 2px;padding:8px 26px 10px;border-radius:16px;cursor:pointer;background:linear-gradient(180deg,rgba(255,255,255,.12),rgba(10,5,30,.55)),#2a1a38;box-shadow:inset 0 0 0 1.5px rgba(241,198,90,.75),0 6px 18px rgba(0,0,0,.4);color:#fbeed8}
 .w7n .rcode small{font-size:11px;letter-spacing:.28em;opacity:.8;font-weight:700}
 .w7n .rcode b{font-family:Forum,Georgia,serif;font-weight:400;font-size:40px;line-height:44px;letter-spacing:.22em;padding-left:.22em;color:#ffe3ae;text-shadow:0 2px 0 rgba(0,0,0,.4)}
-@media (prefers-reduced-motion:reduce){.w7n.cin-fade,.w7n .cinflash,.w7n .otk.chosen .tkr{animation-duration:.01s!important}}
+@media (prefers-reduced-motion:reduce){.w7n.cin-fade,.w7n.cin-out,.w7n .cinflash,.w7n .otk.chosen .tkr{animation-duration:.01s!important}}
 @media (prefers-reduced-motion:reduce){.w7n .cphone *{animation-duration:.01s!important;animation-delay:0s!important;animation-iteration-count:1!important}}
 .w7n .sport,.w7n .sport svg{overflow:visible}
 .w7n .ctg{padding:8px 6px;overflow-y:auto;align-content:safe center}

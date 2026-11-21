@@ -36,12 +36,15 @@ export function DuelEndScreen({ game }: { game: GameHook }) {
   // the ending's cinematic plays once, only for a game this phone watched (never on a reload), and not for a shared win
   const [cinDone, setCinDone] = useState(false)
   const endCinema = useCallback(() => setCinDone(true), [])
+  // the scene fades out over the end screen, which starts its rows as the fade begins
+  const [cinLeaving, setCinLeaving] = useState(false)
+  const leaveCinema = useCallback(() => setCinLeaving(true), [])
   const cin = !cinDone && gs?.winner && wasWatched(gs.roomCode) ? gs.winner : null
   useEffect(() => {
-    if (shown >= rowsCount || cin) return
+    if (shown >= rowsCount || (cin && !cinLeaving)) return
     const t = window.setTimeout(() => setShown(n => n + 1), ROW_MS)
     return () => window.clearTimeout(t)
-  }, [shown, cin])
+  }, [shown, cin, cinLeaving])
   if (!gs?.winner || !gs.players[myPlayerId]) return null
 
   const themId = opponentOf(gs, myPlayerId)
@@ -111,7 +114,7 @@ export function DuelEndScreen({ game }: { game: GameHook }) {
       >
         {hero}
       </NileEnd>
-      {cin && <Cinema cinema={ending.cinema} text={{ you: shortName(me.name), them: shortName(them.name), winner: ending.winner, loser: ending.loser, draw: ending.draw }} onDone={endCinema} />}
+      {cin && <Cinema cinema={ending.cinema} text={{ you: shortName(me.name), them: shortName(them.name), winner: ending.winner, loser: ending.loser, draw: ending.draw }} onDone={endCinema} onLeave={leaveCinema} />}
       {city && <CitiesOverlay>{cityOf(city === 'you' ? myPlayerId : themId, city)}<Switch city={city} theirName={shortName(them.name)} onSwitch={setCity} /></CitiesOverlay>}
       <DuelMenu game={game} open={menu} setOpen={setMenu} />
       {leaving && (
