@@ -9,6 +9,7 @@ import { haptic } from '../audio/haptics'
 import { HAPTIC_PATTERNS } from '../audio/haptics'
 import type { HapticId } from '../audio/types'
 import { SoundSettingsRows } from '../components/SoundSettingsRows'
+import { AmbienceRows } from '../components/AmbienceRows'
 import { C, T, chalkA } from '../design/tokens'
 
 const btn = {
@@ -31,12 +32,21 @@ export default function SoundLab() {
     return () => { live = false }
   }, [])
 
+  const amb = packs.filter(p => p.ambience).map(p => ({ id: p.id, names: Object.keys(p.ambience!) }))
   return (
     <div style={{ minHeight: 'var(--pg-app-h, 100vh)', background: C.ink, color: C.chalk, padding: 'calc(var(--pg-safe-top, env(safe-area-inset-top, 0px)) + 16px) 16px calc(var(--pg-safe-bottom, env(safe-area-inset-bottom, 0px)) + 24px)', overflowY: 'auto' }}>
+      <button type="button" style={{ ...btn, marginBottom: 12 }} onClick={() => { window.location.hash = '#/' }}>‹ Back</button>
       <h1 style={{ ...T.label, color: C.smoke, margin: '0 0 12px' }}>SOUND LAB</h1>
       <p style={{ ...T.small, color: C.smoke, margin: '0 0 16px' }}>Tap a cue to hear it (and feel it, where the phone can). Sound starts after your first tap.</p>
 
       <SoundSettingsRows />
+
+      {amb.length > 0 && (
+        <section style={{ marginTop: 24 }}>
+          <h2 style={{ ...T.label, color: C.smoke, margin: '0 0 8px' }}>AMBIENCE</h2>
+          <AmbienceRows packs={amb} />
+        </section>
+      )}
 
       {packs.map(pack => (
         <section key={pack.id} style={{ marginTop: 24 }}>

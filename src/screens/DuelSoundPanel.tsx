@@ -7,8 +7,10 @@ import type { CueEvent } from '../audio/engine'
 import { cue, startAudio } from '../audio/useSound'
 import { DUEL_BEAT_CUES, DUEL_MOMENT_CUES, DUEL_SHOW_CUES, DUEL_UI_CUES, DUEL_WONDER_IDS } from '../audio/derive/duelCues'
 import { SoundSettingsRows } from '../components/SoundSettingsRows'
+import { AmbienceRows } from '../components/AmbienceRows'
 import { C, T, chalkA } from '../design/tokens'
 
+const AMB = [{ id: 'duel', names: ['nile'] }]
 const LOG_MAX = 25
 
 const GROUPS: [string, readonly string[]][] = [
@@ -55,6 +57,8 @@ export function DuelSoundPanel({ round }: { round: number }) {
       <div style={{ overflowY: 'auto', overscrollBehavior: 'contain', padding: '0 12px 12px' }}>
         {!running && <p style={{ ...T.small, color: C.chalk, margin: '0 0 8px', padding: '6px 8px', border: `1px dashed ${chalkA(0.4)}`, borderRadius: 8 }}>Tap once to enable sound. Nothing plays until the first tap.</p>}
         <SoundSettingsRows />
+        <h3 style={{ ...T.label, color: C.smoke, margin: '12px 0 6px' }}>AMBIENCE</h3>
+        <AmbienceRows packs={AMB} />
         <h3 style={{ ...T.label, color: C.smoke, margin: '12px 0 6px' }}>LIVE LOG · last {LOG_MAX}</h3>
         <div role="log" style={{ fontFamily: 'ui-monospace, Menlo, monospace', fontSize: 12, lineHeight: '17px' }}>
           {log.length === 0 && <div style={{ color: C.smoke }}>Pick a scenario or tap the table: each cue lands here.</div>}

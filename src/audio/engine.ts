@@ -193,6 +193,11 @@ export function stopAmbience(packId: string, name: string) {
   try { stop() } catch { /* already stopped */ }
 }
 
+/** Whether a bed is playing right now. */
+export function ambienceOn(packId: string, name: string) {
+  return beds.has(`${packId}:${name}`)
+}
+
 /** Whether the audio context is running (an ambience bed needs it: the first tap starts it). */
 export function audioRunning() {
   return !!ctx && ctx.state === 'running'

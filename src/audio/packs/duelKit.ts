@@ -45,7 +45,7 @@ export const rain = (s: Synth, at = 0, dur = 4, g = 0.07) => bed(s, { filter: 'h
 export const wind = (s: Synth, at = 0, dur = 4, g = 0.06) => bed(s, { filter: 'bandpass', freq: 500, q: 1.2, gain: g, at, dur, wet: 0.4, lfo: { rate: 0.4, depth: 0.5 } })
 export const surf = (s: Synth, at = 0, dur = 4, g = 0.08) => bed(s, { filter: 'lowpass', freq: 700, q: 0.5, gain: g, at, dur, wet: 0.3, lfo: { rate: 0.22, depth: 0.7 } })
 export const crowd = (s: Synth, at = 0, dur = 3, g = 0.07) => bed(s, { filter: 'bandpass', freq: 900, q: 0.5, gain: g, at, dur, attack: dur * 0.4, release: dur * 0.4, wet: 0.35, lfo: { rate: 5, depth: 0.25 } })
-export const sand = (s: Synth, at = 0, dur = 3, g = 0.04) => bed(s, { filter: 'bandpass', freq: 2400, q: 0.5, gain: g * 0.6, at, dur, wet: 0.15, lfo: { rate: 0.8, depth: 0.5 } })
+export const sand = (s: Synth, at = 0, dur = 3, g = 0.04) => void bed(s, { /* a soft low breath, not a scrape */ filter: 'lowpass', freq: 500, q: 0.5, gain: g * 0.8, at, dur, wet: 0.3, lfo: { rate: 0.8, depth: 0.5 } })
 
 export function thunder(s: Synth, at = 0, g = 0.3, dur = 3) {
   s.noise({ at, dur: 0.18, gain: g * 0.8, filter: 'highpass', freq: 1500 })
@@ -83,7 +83,6 @@ export function chisel(s: Synth, at = 0, n = 6, step = 0.22, g = 0.14) {
   for (let i = 0; i < n; i++) {
     const t = at + i * step + rnd(0, 0.03)
     s.drum({ at: t, freq: rnd(300, 420), gain: g, skin: 'tek', pan: rnd(-0.5, 0.5) })
-    s.noise({ at: t, dur: 0.025, gain: g * 0.5, filter: 'highpass', freq: 4500 })
   }
 }
 

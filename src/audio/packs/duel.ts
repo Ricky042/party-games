@@ -13,13 +13,13 @@ const clink = (s: Synth, at = 0, f = 2600, g = 0.08) => {
   s.tone({ freq: f * 1.52 * s.vary(0.05), type: 'sine', dur: 0.1, gain: g * 0.55, at: at + 0.01, attack: 0.001, wet: 0.35 })
 }
 const whoosh = (s: Synth, from: number, to: number, dur: number, g = 0.06, at = 0) =>
-  s.noise({ at, dur, gain: g, filter: 'bandpass', freq: from, to, q: 0.5, attack: dur * 0.3, wet: 0.3 })
+  s.tone({ freq: from * 0.3, to: to * 0.3, type: 'sine', dur, gain: g * 0.7, at, attack: dur * 0.4, wet: 0.5 })
 const coinRain = (s: Synth, at: number, n: number, span: number, g = 0.07) => { for (let i = 0; i < n; i++) clink(s, at + (i / n) * span + rnd(0, 0.05), rnd(1800, 3200), g) }
 /** A paper-and-papyrus rustle. */
-const rustle = (s: Synth, at = 0, g = 0.05) => { s.noise({ at, dur: 0.12, gain: g, filter: 'highpass', freq: 4200, wet: 0.2 }); s.noise({ at: at + 0.05, dur: 0.1, gain: g * 0.7, filter: 'bandpass', freq: 2600, q: 1.5, wet: 0.2 }) }
+const rustle = (s: Synth, at = 0, g = 0.05) => { s.tone({ freq: 880, to: 700, type: 'sine', dur: 0.12, gain: g * 0.8, at, attack: 0.01, wet: 0.3 }) }
 /** A stone block set down. */
 const block = (s: Synth, at = 0, g = 0.3) => { s.drum({ at, freq: 70, gain: g, dur: 0.5 }); s.noise({ at, dur: 0.08, gain: g * 0.3, filter: 'lowpass', freq: 900 }) }
-const crackle = (s: Synth, at: number, dur: number, g = 0.05) => { for (let i = 0; i < dur * 14; i++) s.noise({ at: at + Math.random() * dur, dur: 0.02, gain: g * Math.random(), filter: 'highpass', freq: rnd(2500, 6000), pan: rnd(-0.8, 0.8) }) }
+const crackle = (s: Synth, at: number, dur: number, g = 0.05) => { for (let i = 0; i < dur * 2; i++) s.tone({ freq: rnd(900, 1600), to: 500, type: 'sine', dur: 0.12, gain: g * Math.random(), at: at + Math.random() * dur, attack: 0.002, pan: rnd(-0.8, 0.8), wet: 0.5 }) }
 
 export const duelPack: SoundPack = {
   id: 'duel',
@@ -163,13 +163,10 @@ export const duelPack: SoundPack = {
     'wonder:mausoleum': 'success', 'wonder:circus': 'impact', 'wonder:piraeus': 'success', 'wonder:sphinx': 'success', 'wonder:zeus': 'impact', 'wonder:appian': 'impact',
   },
   ambience: {
-    // The Nile at night: river lapping, reeds, crickets, a low drone, and now and then a far-off ney or lyre
+    // The Nile at night: river lapping, a low drone, and now and then a far-off ney or lyre
     nile: s => {
       const stops: (() => void)[] = []
       stops.push(s.loopNoise({ filter: 'lowpass', freq: 420, q: 0.5, gain: 0.05, lfo: { rate: 0.15, depth: 0.6 }, wet: 0.5 }).stop)
-      stops.push(s.loopNoise({ filter: 'bandpass', freq: 2200, q: 3, gain: 0.012, lfo: { rate: 0.07, depth: 0.9 } }).stop)
-      stops.push(s.loopTone({ freq: 4300, gain: 0.011, am: { rate: 22, depth: 0.8 } }).stop)
-      stops.push(s.loopTone({ freq: 5100, gain: 0.009, am: { rate: 17, depth: 0.8 }, pan: 0.5 }).stop)
       stops.push(s.loopTone({ freq: 73.4, gain: 0.03 }).stop)
       const far = window.setInterval(() => {
         if (document.hidden) return

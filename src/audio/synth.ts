@@ -201,9 +201,9 @@ export class Synth {
       this.noise({ at: o.at, dur: 0.07, gain: gain * 0.4, filter: 'lowpass', freq: 500, pan: o.pan, wet: o.wet })
     } else if (skin === 'tek') {
       this.tone({ freq: f * 3, to: f * 2, type: 'triangle', dur: 0.1, gain: gain * 0.6, at: o.at, attack: 0.001, pan: o.pan, wet: o.wet })
-      this.noise({ at: o.at, dur: 0.06, gain: gain * 0.5, filter: 'bandpass', freq: f * 12, q: 1.4, pan: o.pan, wet: o.wet })
+      this.tone({ freq: f * 5, to: f * 3.5, type: 'sine', dur: 0.05, gain: gain * 0.4, at: o.at, attack: 0.001, pan: o.pan, wet: o.wet })
     } else {
-      this.noise({ at: o.at, dur: 0.12, gain: gain * 0.7, filter: 'bandpass', freq: 1800, q: 0.7, pan: o.pan, wet: o.wet })
+      this.tone({ freq: f * 4, to: f * 1.5, type: 'triangle', dur: 0.1, gain: gain * 0.6, at: o.at, attack: 0.001, pan: o.pan, wet: o.wet })
       this.tone({ freq: f * 2, to: f, type: 'sine', dur: 0.12, gain: gain * 0.3, at: o.at, pan: o.pan, wet: o.wet })
     }
   }
@@ -214,7 +214,7 @@ export class Synth {
     const peak = o.gain ?? 0.16
     this.tone({ freq, type: 'sine', dur, gain: peak, at: o.at, attack: Math.min(0.12, dur * 0.3), vibrato: [freq * 0.007, 5.2], pan: o.pan, wet: o.wet })
     this.tone({ freq: freq * 2, type: 'sine', dur: dur * 0.9, gain: peak * 0.18, at: o.at, attack: 0.1, pan: o.pan, wet: o.wet })
-    this.noise({ at: o.at, dur, gain: peak * (o.breath ?? 0.5), attack: Math.min(0.1, dur * 0.3), filter: 'bandpass', freq: this.hz(freq) * 2.2, q: 2.5, pan: o.pan, wet: o.wet })
+    this.noise({ at: o.at, dur, gain: peak * (o.breath ?? 0.12), attack: Math.min(0.1, dur * 0.3), filter: 'bandpass', freq: this.hz(freq) * 2.2, q: 2.5, pan: o.pan, wet: o.wet })
   }
 
   /** A brass or ram horn: a saw that opens up as it swells, with a small scoop up to pitch. */
@@ -268,7 +268,6 @@ export class Synth {
       const f = (o.freq ?? 4200) * (0.9 + Math.random() * 0.4)
       this.tone({ freq: f, type: 'sine', dur: 0.09, gain: (o.gain ?? 0.07) * (1 - i / (count * 1.4)), at, attack: 0.001, pan: o.pan, wet: o.wet })
       this.tone({ freq: f * 1.51, type: 'sine', dur: 0.06, gain: (o.gain ?? 0.07) * 0.5 * (1 - i / (count * 1.4)), at, attack: 0.001, pan: o.pan, wet: o.wet })
-      this.noise({ at, dur: 0.03, gain: (o.gain ?? 0.07) * 0.4, filter: 'highpass', freq: 6000, pan: o.pan, wet: o.wet })
     }
   }
 
