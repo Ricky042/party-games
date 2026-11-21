@@ -32,6 +32,8 @@ export interface MomentSpec {
   tone?: 'plain' | 'alert' | 'gold'
   /** A cinematic to play instead of the banner (the Nile scenes in components/duel/nile/Cinema). */
   cinema?: CinemaKey
+  /** the coin-loss scenes: whether the viewer lost the coins, and the loser's coins afterwards */
+  coinLoss?: { you: boolean; to: number }
 }
 
 /** Age I's start, once the draft is done: played only on a phone that watched the draft (it comes from "Begin Age I"), never on a reload. */
@@ -83,7 +85,7 @@ export function momentsBetween(prev: DuelState, next: DuelState, me: string): Mo
   const lost = prev.militaryTokens.filter(t => !next.militaryTokens.some(u => u.at === t.at))
   for (const t of lost) {
     const loser = t.at < 0 ? next.seatOrder[0] : next.seatOrder[1]
-    out.push({ key: `t-${t.at}`, title: `−${t.coins} coins`, line: loser === me ? 'The front crossed a token: you lose the coins.' : `${name(loser)} loses ${t.coins} coins at the front.`, tone: loser === me ? 'alert' : 'gold', ...(t.coins === 2 || t.coins === 5 ? { cinema: t.coins === 2 ? 'coins2' as const : 'coins5' as const } : {}) })
+    out.push({ key: `t-${t.at}`, title: `−${t.coins} coins`, line: loser === me ? 'The front crossed a token: you lose the coins.' : `${name(loser)} loses ${t.coins} coins at the front.`, tone: loser === me ? 'alert' : 'gold', ...(t.coins === 2 || t.coins === 5 ? { cinema: t.coins === 2 ? 'coins2' as const : 'coins5' as const, coinLoss: { you: loser === me, to: next.players[loser]?.coins ?? 0 } } : {}) })
   }
 
   // one step from a military win

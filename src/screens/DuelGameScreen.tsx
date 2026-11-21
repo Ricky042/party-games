@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { CSSProperties, MutableRefObject, ReactNode } from 'react'
 import type { useGame } from '../hooks/useGame'
 import type { Age, Card, DuelState, ProgressToken, Wonder } from '../types/duel'
@@ -17,18 +17,21 @@ import {
 } from '../utils/duelLogic'
 import { DuelMenu } from './DuelMenu'
 import { TreeRead } from '../components/duel/TreeRead'
+import { tradeList } from '../components/duel/nile/tradeList'
+import { structureLayout } from '../components/duel/shapes'
+import { treeShift } from '../components/duel/nile/plan'
 import { Cinema, markWatched } from '../components/duel/nile/Cinema'
 import { TakeShow, TokenFly } from '../components/duel/nile/TakeShow'
 import type { Box } from '../components/duel/nile/TakeShow'
 import { momentsBetween, openingMoment, watchedPick } from './duelMoments'
 import type { MomentSpec, WatchedPick } from './duelMoments'
-import { reflowStyle, sequenceBetween, timingOf, useSequenceClock } from './duelSequence'
+import { reflowAt, rowRect, sequenceBetween, timingOf, useSequenceClock } from './duelSequence'
 import type { Sequence, Timing } from './duelSequence'
 
 /** A moment's whole life on screen (pg-7w-announce, 1.2 s), then the next. */
 const MOMENT_MS = 1250
-/** The new Age's light fading in over the old (pg-7w-age, 0.9 s), then the deal. */
-const AGE_CHANGE_MS = 1300
+/** The deal: each tree tile leaves the deck DEAL_TILE ms after the last, then the front row's cards DEAL_FRONT ms apart; each flight takes DEAL_FLY. The new Age's light fades in over the old for DEAL_BASE first. */
+const DEAL_BASE = 500, DEAL_TILE = 32, DEAL_FRONT = 70, DEAL_FLY = 420
 /** The token the opponent chose stays ringed this long, then flies to their plate (TokenFly, 600 ms). */
 const WATCH_RING_MS = 900
 const WATCH_FLY_MS = 650
@@ -65,6 +68,10 @@ export function DuelGameScreen({ game, opening }: { game: GameHook; opening?: bo
   // an Age's cards come in after its cinematic: `started` is when that has played (the backdrop fades, the cards are dealt)
   const [ageChange, setAgeChange] = useState<{ from: Age; n: number; started: boolean } | null>(() => (opening ? { from: 1, n: 0, started: false } : null))
   const [seq, setSeq] = useState<Seq | null>(null)
+  // the War tab is held up after a lost token's show, until the cinematic's fade covers it (no cut back to the table in between)
+  const [warHold, setWarHold] = useState(false)
+  const seqRef = useRef<Seq | null>(null)
+  seqRef.current = seq
   const [skipping, setSkipping] = useState(false)
   const [closing, setClosing] = useState(false)
   // a card read from the tree (its Age, as a new Age reuses the slot numbers)
@@ -83,7 +90,8 @@ export function DuelGameScreen({ game, opening }: { game: GameHook; opening?: bo
   const liftBox = useRef<Box | null>(null)
   /** the table's geometry, kept for the front row's re-flow */
   const geo = useRef<TablePlan | null>(null)
-  useEffect(() => {
+  // a layout effect: the sequence is in place before the first paint of the new state (no frame of the new table before the show holds it)
+  useLayoutEffect(() => {
     const prev = prevRef.current
     prevRef.current = gs
     setSeen(gs)
@@ -94,6 +102,7 @@ export function DuelGameScreen({ game, opening }: { game: GameHook; opening?: bo
       const from = mine ? liftBox.current : null
       liftBox.current = null
       setSkipping(false)
+      setWarHold(false)
       setSeq({ ...run, n: ++counter.current, t: timingOf(run, mine), from })
     }
     const found = momentsBetween(prev, gs, myPlayerId)
@@ -102,7 +111,7 @@ export function DuelGameScreen({ game, opening }: { game: GameHook; opening?: bo
     const took = watchedPick(prev, gs, myPlayerId)
     if (took) setWatched({ ...took, n: ++counter.current, stage: 'ring' })
   }, [gs, myPlayerId])
-  const endSeq = useCallback(() => { setSeq(null); setSkipping(false) }, [])
+  const endSeq = useCallback(() => { if (seqRef.current?.t.linger) setWarHold(true); setSeq(null); setSkipping(false) }, [])
   const clock = useSequenceClock(seq, skipping, endSeq)
   useEffect(() => {
     if (!closing) return
@@ -120,10 +129,19 @@ export function DuelGameScreen({ game, opening }: { game: GameHook; opening?: bo
   useEffect(() => {
     if (ageChange && !ageChange.started && !ageQueued && !seq) setAgeChange({ ...ageChange, started: true })
   }, [ageChange, ageQueued, seq])
+  const ageChangeRef = useRef(ageChange)
+  ageChangeRef.current = ageChange
   const ageStarted = ageChange?.started
+  // the held War tab goes once a cinematic's fade (0.36 s) has covered it
+  useEffect(() => {
+    if (!warHold || seq) return
+    const t = window.setTimeout(() => setWarHold(false), moments[0]?.cinema ? 500 : moments.length ? 400 : 0)
+    return () => window.clearTimeout(t)
+  }, [warHold, seq, moments])
   useEffect(() => {
     if (!ageStarted) return
-    const t = window.setTimeout(() => setAgeChange(null), AGE_CHANGE_MS)
+    const cur = prevRef.current
+    const t = window.setTimeout(() => setAgeChange(null), (ageChangeRef.current?.from !== cur?.age ? DEAL_BASE : 0) + DEAL_TILE * (cur?.structure.length ?? 20) + DEAL_FRONT * 6 + DEAL_FLY + 120)
     return () => window.clearTimeout(t)
   }, [ageStarted, ageChange?.n])
   // the opponent's token: ringed for a moment, then it flies to their plate
@@ -200,6 +218,7 @@ export function DuelGameScreen({ game, opening }: { game: GameHook; opening?: bo
     const p = gs.players[pid]
     const sum = citySummary(gs, pid, myPlayerId)
     const score = scoreFor(gs, pid)
+    const trade = tradeList(gs, pid)
     return (
       <NileCitySheet city={sum} side={side} cards={cards(p.city)} progress={p.progress.map(id => PROGRESS[id]).filter(Boolean)}
         wonders={p.wonders.filter(w => WONDERS[w.wonderId]).map(w => {
@@ -208,6 +227,7 @@ export function DuelGameScreen({ game, opening }: { game: GameHook; opening?: bo
             cost: open && pid === myPlayerId ? costViewOf(gs, pid, wonderPrice(gs, pid, w.wonderId)) : null }
         })}
         points={[['Points', score.total], ['Blue', score.blue], ['Shields', sum.shields], ['Coins', p.coins]]}
+        prices={trade?.prices} fixed={trade?.fixed}
         onBack={() => setCamera('table')} onReadWonder={setReadWonder} />
     )
   }
@@ -265,6 +285,7 @@ export function DuelGameScreen({ game, opening }: { game: GameHook; opening?: bo
         onDiscard={() => save(discardCard(gs, myPlayerId, lifted))}
         onWonder={() => setWonderStep(true)}
         onBack={() => setClosing(true)} closing={closing} slot={lifted}
+        cover={slots[lifted]?.cover}
         onClosed={() => { setLifted(null); setClosing(false) }}
         hint={reveals ? `Taking it turns over ${reveals} card${reveals === 1 ? '' : 's'}.` : undefined}
       />
@@ -313,12 +334,43 @@ export function DuelGameScreen({ game, opening }: { game: GameHook; opening?: bo
   const ageHeld = (!!ageChange && !ageChange.started) || ageQueued
   const ageDeal = !!ageChange?.started
   const openNow = slots.filter(s => s.accessible && !s.taken).map(s => s.index)
-  const frontClass = (i: number) => (ageDeal ? 'pg-7w-deal' : seq?.risen.includes(i) ? 'pg-7w-rise' : undefined)
+  // the settle: from the clock's stage, so every class is added when it starts (a remount during the show, as the War tab comes and goes, cannot delay it)
+  const settled = !!seq && clock.stage === 'settle'
+  const heldRisen = seq && clock.holdFlip ? seq.flipped.filter(i => openNow.includes(i)) : []
+  const drawnRow = openNow.filter(i => !heldRisen.includes(i))
+  const lateRisen = seq ? seq.risen.filter(i => seq.flipped.includes(i)) : []
+  const P0 = geo.current
+  const deck = P0 ? { x: P0.W / 2, y: P0.content!.y + P0.content!.h / 2 } : null
+  const mini = P0?.mini
+  const treeL = mini ? structureLayout(gs.age, mini.w, mini.h, 2, mini.band) : null
+  const shift = mini ? treeShift(gs.age, mini.w, mini.h, 2, mini.band, gs.structure.map(t => t.taken)) : 0
+  const tileCentre = (i: number) => (P0 && mini && treeL ? { x: P0.map.x + (P0.map.w - treeL.width) / 2 + shift + treeL.slots[i].left + mini.w / 2, y: P0.map.y + treeL.slots[i].top + mini.h / 2 } : null)
+  const dealBase = ageChange && ageChange.from === gs.age ? 0 : DEAL_BASE
+  const dealTiles = gs.structure.map((_, i) => i).filter(i => !gs.structure[i].taken)
+  const frontClass = (i: number) => (ageDeal ? 'pg-7w-deal' : seq && settled && seq.risen.includes(i) ? (seq.flipped.includes(i) ? 'pg-7w-rise pg-7w-rise-late' : 'pg-7w-rise') : undefined)
   const frontStyle = (i: number): CSSProperties | undefined => {
-    if (ageDeal) return { ['--7w-delay' as string]: `${(ageChange!.from === gs.age ? -800 : 0) + Math.max(0, openNow.indexOf(i)) * 70}ms` } as CSSProperties
-    if (seq && geo.current && !seq.risen.includes(i)) return reflowStyle(geo.current, seq.openBefore, openNow, i)
-    return undefined
+    if (ageDeal) {
+      const r = P0 ? rowRect(P0, openNow, i) : null
+      return { ['--7w-delay' as string]: `${dealBase + DEAL_TILE * dealTiles.length + 120 + Math.max(0, openNow.indexOf(i)) * DEAL_FRONT}ms`,
+        ...(r && deck ? { ['--7w-from-x' as string]: `${Math.round(deck.x - (r.x + r.w / 2))}px`, ['--7w-from-y' as string]: `${Math.round(deck.y - (r.y + r.h / 2))}px` } : {}) } as CSSProperties
+    }
+    if (!seq || !P0) return undefined
+    if (seq.risen.includes(i)) {
+      if (!settled) return { opacity: 0 }
+      if (!seq.flipped.includes(i)) return undefined
+      // it was a face-down tile: it slots into the row from where its tile stood
+      const r = rowRect(P0, openNow, i), c = tileCentre(i)
+      return { ['--7w-k' as string]: Math.min(3, lateRisen.indexOf(i)),
+        ...(r && c && mini ? { ['--7w-from-x' as string]: `${Math.round(c.x - (r.x + r.w / 2))}px`, ['--7w-from-y' as string]: `${Math.round(c.y - (r.y + r.h / 2))}px`, ['--7w-from-s' as string]: (mini.w / r.w).toFixed(3) } : {}) } as CSSProperties
+    }
+    // the cards that stay wait where they stood until the settle; they then slide to the row as drawn
+    return reflowAt(P0, seq.openBefore, drawnRow, i, settled && !heldRisen.length ? 'go' : 'hold')
   }
+  // per-tile rules (the table's tiles take a class only): the deal's flight from the deck and the flips' stagger
+  const tileCss = ageDeal && deck
+    ? dealTiles.map((i, k) => { const c = tileCentre(i); return c ? `[data-tile="${i}"] .pg-7w-deal{--7w-delay:${dealBase + k * DEAL_TILE}ms;--7w-from-x:${Math.round(deck.x - c.x)}px;--7w-from-y:${Math.round(deck.y - c.y)}px}` : '' }).join('')
+    : settled && seq ? seq.flipped.map((i, k) => `[data-tile="${i}"] .pg-7w-flip{--7w-k:${Math.min(3, k)}}`).join('') : ''
+  const dealMs = DEAL_TILE * dealTiles.length + DEAL_FRONT * openNow.length + DEAL_FLY + 120
   const cin = moments[0]?.cinema
   const showFx = !!seq && camera === 'table'
 
@@ -334,7 +386,8 @@ export function DuelGameScreen({ game, opening }: { game: GameHook; opening?: bo
         tokens={seq ? seq.tokensBefore : gs.militaryTokens.map(t => ({ ...t, at: dir * t.at }))}
         tokenClass={seq && seq.tokensLost.length ? { at: seq.tokensLost[0], className: 'pg-7w-token' } : undefined}
         pawnClass={seq && seq.pawnFrom !== dir * gs.pawn ? 'pg-7w-pawn' : undefined} pawnFrom={seq?.pawnFrom}
-        warPeek={!!seq && clock.peek} pawnDelay={seq?.t.pawnAt} tokenDelay={seq?.t.tokenAt}
+        warPeek={(!!seq && (clock.peek || (!!seq.t.linger && skipping))) || warHold} pawnDelay={seq?.t.pawnAt} tokenDelay={seq?.t.tokenAt}
+        warPeekMs={seq && seq.t.peek && !seq.t.linger ? seq.t.peek[1] - seq.t.peek[0] : undefined}
         hidden={ageHeld} holdDown={seq && clock.holdFlip ? seq.flipped : undefined} wonderCoins={wonderCoins}
         frontClass={frontClass} frontStyle={frontStyle}
         youStatusClass={seq?.coins.you ? 'pg-7w-bump' : undefined} themStatusClass={seq?.coins.them ? 'pg-7w-bump' : undefined}
@@ -345,12 +398,14 @@ export function DuelGameScreen({ game, opening }: { game: GameHook; opening?: bo
         onCity={who => setCamera(c => (c === who ? 'table' : who))}
         prevAge={ageChange && ageChange.from !== gs.age ? ageChange.from : undefined}
         backdropClass={ageChange && ageChange.from !== gs.age ? (ageChange.started ? 'pg-7w-age-in' : 'pg-7w-ageheld') : undefined}
-        mapClass={ageDeal ? () => 'pg-7w-deal' : seq ? (i => (seq.flipped.includes(i) ? 'pg-7w-flip' : undefined)) : undefined}
+        mapClass={ageDeal ? () => 'pg-7w-deal' : seq && settled ? (i => (seq.flipped.includes(i) ? 'pg-7w-flip' : undefined)) : undefined}
         onMenu={() => setMenu(true)}
         onTree={onTree} treeOut={treeCard && treeRead ? treeRead.i : undefined}
         progress={tokens} onToken={setReadToken}
         full={<>
           <GeoSync to={geo} />
+          {tileCss && <style>{tileCss}</style>}
+          {ageDeal && deck && <Deck x={deck.x} y={deck.y} ms={dealMs + 200} />}
           {full}
           {treeCard && treeRead && <TreeRead key={treeRead.i} age={gs.age} slots={slots} i={treeRead.i} card={treeCard}
             line={treeCovering ? `Still under ${treeCovering} card${treeCovering === 1 ? '' : 's'}.` : 'Nothing is over it.'} onClosed={() => setTreeRead(null)} />}
@@ -367,7 +422,7 @@ export function DuelGameScreen({ game, opening }: { game: GameHook; opening?: bo
         {showFx && <button type="button" aria-label="Skip" onClick={() => setSkipping(true)}
           style={{ position: 'absolute', inset: 0, zIndex: 32, background: 'transparent', border: 0, padding: 0 }} />}
         {moments.length > 0 && !seq && cin && (
-          <Cinema key={moments[0].n} cinema={cin} text={{ you: shortName(me.name), them: shortName(them.name) }} onDone={endCinema} enter={enterOf(moments[0])} />
+          <Cinema key={moments[0].n} cinema={cin} text={{ you: shortName(me.name), them: shortName(them.name), ...(moments[0].coinLoss ? { coinLoss: moments[0].coinLoss } : {}) }} onDone={endCinema} enter={enterOf(moments[0])} />
         )}
         {moments.length > 0 && !seq && !cin && (
           <>
@@ -387,4 +442,15 @@ export function DuelGameScreen({ game, opening }: { game: GameHook; opening?: bo
 function GeoSync({ to }: { to: MutableRefObject<TablePlan | null> }) {
   to.current = useTableGeo()
   return null
+}
+
+/** The deck the Age's cards are dealt from: three card backs stacked at the deck point, gone once the deal is over. */
+function Deck({ x, y, ms }: { x: number; y: number; ms: number }) {
+  return (
+    <div aria-hidden style={{ position: 'absolute', left: x - 24, top: y - 34, width: 48, height: 68, pointerEvents: 'none', zIndex: 5, animation: `pg-7w-deck ${ms}ms ease-out both` }}>
+      {[2, 1, 0].map(k => (
+        <span key={k} style={{ position: 'absolute', inset: 0, transform: `translate(${k * 2}px, ${-k * 2}px) rotate(${(k - 1) * 3}deg)`, borderRadius: 7, background: 'linear-gradient(160deg,#4a2a6a,#241036)', border: '1.5px solid #ffd58a', boxShadow: '0 4px 10px #0008' }} />
+      ))}
+    </div>
+  )
 }

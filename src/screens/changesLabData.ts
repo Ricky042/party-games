@@ -37,7 +37,107 @@ export interface CommitChanges {
 
 export const COMMIT_CHANGES: CommitChanges[] = [
   {
-    decision: 406, date: '2026-11-21',
+    decision: 407, date: '2026-11-21',
+    subject: '7 Wonders Duel: round 2 of the notes (centred wreaths, no plus signs, a gold + VP glyph, flip and slot reveals, the deal, the war card on the track, the city list with trade prices, the fly-home fix)',
+    changes: [
+      {
+        title: '1. Wreaths centred in the blue cards',
+        was: 'The laurel on a blue card sat low in its strip.',
+        what: 'The wreath is centred vertically in the strip, in the hand, the tree and the full-screen card.',
+        tries: [{ label: '1. blueHand', lab: 'duel', entry: 'blueHand', look: 'Look at the blue cards in the hand and the tree: the wreath sits in the middle of the strip, level top and bottom.' }],
+      },
+      {
+        title: '2. No plus signs on cards',
+        was: 'Rows read "shovel + laurel".',
+        what: 'Symbols sit side by side with no + between them.',
+        tries: [{ label: '2. ageIII', lab: 'duel', entry: 'ageIII', look: 'Look over the Age III cards and a lifted guild: no + glyph anywhere, just the symbols side by side.' }],
+      },
+      {
+        title: '3. Fly-home no longer pops',
+        was: 'Tapping away from a full-screen card, the card flew home and then the cost and bottom icons popped.',
+        what: 'The card flies home onto a copy drawn exactly like the front card, so nothing changes size at the end.',
+        tries: [{ label: '3. blueHand', lab: 'duel', entry: 'blueHand', look: 'Tap a card, then tap away, in Age I, II and III (and a guild): watch the landing. The cost badge and the bottom icons must not jump.' }],
+      },
+      {
+        title: '4. Reveals pill centred',
+        was: 'The text in the "Reveals 1" pill sat more to one side.',
+        what: 'The pill has equal padding on both sides.',
+        tries: [{ label: '4. ageII', lab: 'duel', entry: 'ageII', look: 'Look at the Reveals pill on a revealed card: icon and text sit centred, equal space each side.' }],
+      },
+      {
+        title: '5. A list of the other city\'s cards and tokens, with trade prices',
+        was: 'You could not see what the other player makes or what they would charge for a resource.',
+        what: 'Tap either player\'s plate or bar for the city sheet: cards by colour, tokens, and a TRADING block (what the other player pays for each resource, trading-post prices).',
+        tries: [{ label: '5. tradeBoth', lab: 'duel', entry: 'tradeBoth', look: 'Tap Priya\'s plate, then yours: each sheet lists its cards and tokens and a TRADING block, e.g. "Wood 2 / Stone 3". It scrolls inside at 375 x 667.' }],
+      },
+      {
+        title: '6. The tree is centred sideways',
+        was: 'After cards were taken the rest of the tree sat off-centre.',
+        what: 'The remaining cards are re-centred, easing across during the settle.',
+        tries: [{ label: '6. oneCard', lab: 'duel', entry: 'oneCard', look: 'In oneCard, ageII and ageIII the tree is centred under the other player\'s bar; take an edge card and watch the tree ease back to centre.' }],
+      },
+      {
+        title: '7. New cards flip over and slot into place after the take',
+        was: 'Revealed cards just appeared.',
+        what: 'After the take show the tiles turn over and each card slots into the front row from its tile while the others slide aside.',
+        tries: [{ label: '7. mRevealTwo', lab: 'duel', entry: 'mRevealTwo', look: 'Play the move: after the take, both tiles flip over and the cards slot into the row.' }],
+      },
+      {
+        title: '8. The war card flies onto the track, then the pawn moves',
+        was: 'The card flew to the War tab button and the pawn moved on its own.',
+        what: 'The card rises, the War view fades in, the card lands on the road, then the pawn walks.',
+        tries: [{ label: '8. mPawn', lab: 'duel', entry: 'mPawn', look: 'Watch the card land on the road at the pawn and shrink onto it, then the pawn walk.' }],
+      },
+      {
+        title: '9. Loss flows straight into the cinematic',
+        was: 'The pin moved, then it flicked back to the table, then flicked to the cinematic.',
+        what: 'The War view stays up and the cinematic fades in over it, with no table frame between.',
+        tries: [{ label: '9. mToken', lab: 'duel', entry: 'mToken', look: 'Watch the token lift and the coins drop: the War view stays until the cinematic fades in. No cut back to the table.' }],
+      },
+      {
+        title: '10. Better take animations',
+        was: 'Many takes felt abrupt.',
+        what: 'Cards travel on a curve, overshoot slightly and land with a ring on the target.',
+        tries: [
+          { label: '10. mTakeBrown', lab: 'duel', entry: 'mTakeBrown', look: 'Priya takes a raw material: the card curves to the resource row and lands with a ring.' },
+          { label: '10. mTakeBlue', lab: 'duel', entry: 'mTakeBlue', look: 'A blue card curves to the points chip.' },
+          { label: '10. mTakeYellow', lab: 'duel', entry: 'mTakeYellow', look: 'A yellow card curves to the coin chip.' },
+        ],
+      },
+      {
+        title: '11. No flicker when a card is taken',
+        was: 'The new state showed for a frame before the animation started.',
+        what: 'The show holds the table in the same render the new state arrives in.',
+        tries: [{ label: '11. mTakeGreen', lab: 'duel', entry: 'mTakeGreen', look: 'Watch the start of the take (and your own take from a lifted card): no flash of the new table before the card rises.' }],
+      },
+      {
+        title: '12. Reveals flip and slot',
+        was: 'New cards did not visibly flip or slide into the gap.',
+        what: 'Flip and slot, as in 7, for every take that reveals cards.',
+        tries: [{ label: '12. mRevealTwo', lab: 'duel', entry: 'mRevealTwo', look: 'Both revealed tiles turn over 80 ms apart, then slot into the row.' }],
+      },
+      {
+        title: '13. Gold + VP symbol',
+        was: 'Guild cards needed a coin and a laurel side by side, which took too much room.',
+        what: 'A laurel with a coin in its middle means "1 coin and 1 VP". The full-screen card explains it.',
+        tries: [{ label: '13. ageIII', lab: 'duel', entry: 'ageIII', look: 'Look at the Merchants, Shipowners, Magistrates, Scientists and Tacticians guilds in Age III: one laurel with a coin; lift one and read the legend line.' }],
+      },
+      {
+        title: '14. Cards in tree order',
+        was: 'The revealed cards could sit in any order.',
+        what: 'They are ordered left to right, top row to bottom row, as in the tree.',
+        tries: [{ label: '14. ageII', lab: 'duel', entry: 'ageII', look: 'Compare the revealed cards with the tree: left to right, top to bottom.' }],
+      },
+      {
+        title: '15. A new Age is dealt',
+        was: 'The new Age\'s cards just appeared.',
+        what: 'Tree tiles fly in from a deck 32 ms apart, then the front row.',
+        tries: [{ label: '15. mAge', lab: 'duel', entry: 'mAge', look: 'Take the Age\'s last card: after the Age cinematic, the cards are dealt from a deck, nothing visible before.' }],
+      },
+    ],
+  },
+  {
+    decision: 406, hash: '5694496', date: '2026-11-21',
     subject: '7 Wonders Duel: the 21 motion-lab notes (take show, full-screen card view, sequences, popups, lobby and menu on big phones, full-bleed cinematics)',
     changes: [
       {

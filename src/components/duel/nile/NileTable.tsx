@@ -67,10 +67,6 @@ export function NileTable(p: TableProps) {
               {p.prevAge && p.prevAge !== p.age && <NileBackdrop age={p.prevAge} />}
               <NileBackdrop age={p.age} className={p.backdropClass} />
               {bgTab && <TabBackdrop key={"bg-" + bgTab} tab={bgTab} />}
-              <div style={{ position: 'absolute', left: P.theirStatus.x, top: P.theirStatus.y, width: P.theirStatus.w, height: P.theirStatus.h }}>
-                <NilePlate city={p.them} side="them" onOpen={p.onCity ? () => p.onCity!('them') : undefined} turn={!p.yourTurn} className={p.themStatusClass} />
-              </div>
-
               {/* the tab's content, between the plates */}
               {tab === 'table' && <div className="w7n" style={whole}><TableTab P={P} age={p.age} slots={p.slots} yourTurn={p.yourTurn} prompt={p.prompt} lifted={p.lifted} reveal={p.reveal} liftClosing={p.liftClosing} treeOut={p.treeOut} hidden={p.hidden || peek} holdDown={p.holdDown}
                 onTree={p.onTree} onSlot={p.onSlot} mapClass={p.mapClass} frontClass={p.frontClass} frontStyle={p.frontStyle} /></div>}
@@ -82,9 +78,13 @@ export function NileTable(p: TableProps) {
                 <CitiesTab W={W} H={content.h} you={p.you} them={p.them} onCity={p.onCity} onWonder={p.onWonder} wonderCoins={p.wonderCoins} />
               </div>}
               {peek && tab === 'table' && (
-                <div aria-hidden className="pg-7w-tabin w7n" style={{ ...layer, pointerEvents: 'none', zIndex: 12 }}>{war}</div>
+                <div aria-hidden key="peek" className="pg-7w-tabin w7n" style={{ ...layer, pointerEvents: 'none', zIndex: 12, ...(p.warPeekMs ? { animation: `pg-7w-tabin 180ms linear both, pg-7w-tabout 220ms linear ${Math.max(180, p.warPeekMs - 220)}ms forwards` } : {}) }}>{war}</div>
               )}
 
+              {/* the plates sit over the tab's layer, so a tap on either reaches its city */}
+              <div style={{ position: 'absolute', left: P.theirStatus.x, top: P.theirStatus.y, width: P.theirStatus.w, height: P.theirStatus.h }}>
+                <NilePlate city={p.them} side="them" onOpen={p.onCity ? () => p.onCity!('them') : undefined} turn={!p.yourTurn} className={p.themStatusClass} />
+              </div>
               <div style={{ position: 'absolute', left: P.yourStatus.x, top: P.yourStatus.y, width: P.yourStatus.w, height: P.yourStatus.h }}>
                 <NilePlate city={p.you} side="you" onOpen={p.onCity ? () => p.onCity!('you') : undefined} turn={p.yourTurn} className={p.youStatusClass} />
               </div>

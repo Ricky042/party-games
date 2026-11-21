@@ -51,7 +51,12 @@ export function TreeRead({ age, slots, i, card, line, onClosed }: { age: Age; sl
   const origin = { transformOrigin: '0 0' }
   const small = (b: Box) => `translate(${b.x - to.x}px,${b.y - to.y}px) scale(${b.w / to.w},${b.h / to.h})`
 
-  useLayoutEffect(() => { setFrom(measure()) }, []) // eslint-disable-line react-hooks/exhaustive-deps
+  // the real front card is greyed when it is not your turn; the tuck-back copy must match it or it pops at the slot
+  const frontDim = useRef(false)
+  useLayoutEffect(() => {
+    frontDim.current = !!table()?.querySelector<SVGElement>(`[data-front="${i}"] svg`)?.style.filter
+    setFrom(measure())
+  }, []) // eslint-disable-line react-hooks/exhaustive-deps
   // it travels from its place in the tree and grows (420 settle), as a Middle-earth card does
   useLayoutEffect(() => {
     if (from && laid) an(cardEl.current, [{ transform: small(from), ...origin }, { transform: 'none', ...origin }], 420, 0, 'settle')
@@ -96,7 +101,7 @@ export function TreeRead({ age, slots, i, card, line, onClosed }: { age: Age; sl
         <div ref={smallWindow} style={{ position: 'absolute', left: from.x, top: from.y, width: from.w, height: from.h, pointerEvents: 'none' }}>
           <div ref={smallEl} style={{ position: 'absolute', left: 0, top: 0, width: from.w, height: from.h, opacity: 0 }}>
             {slots[i].accessible
-              ? <FrontCard card={card} cost={slots[i].cost} width={from.w} dim cover={slots[i].cover} />
+              ? <FrontCard card={card} cost={slots[i].cost} width={from.w} dim={frontDim.current} cover={slots[i].cover} />
               : P.mini ? <MiniTile card={card} state="up" w={plan.w} h={plan.h} band={plan.band} />
               : <MapCard card={card} age={age} width={plan.w} height={plan.h} band={plan.band} state="up" style={{ left: 0, top: 0 }} />}
           </div>

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { beatOf, gainOf, sequenceBetween, timingOf } from './duelSequence'
+import { LAND_MS, beatOf, gainOf, reflowAt, sequenceBetween, timingOf } from './duelSequence'
 import { showWords } from '../components/duel/nile/TakeShow'
 import { CARDS } from '../data/duelCards'
 import { buildDuelPlayer, buildInitialDuelState, constructCard, discardCard, isAccessible, pickWonder, startDuel } from '../utils/duelLogic'
@@ -80,20 +80,41 @@ describe('the show for a taken card', () => {
     const crossed = constructCard(edge, 'eric', slot)!
     if (crossed.militaryTokens.length < 2) expect(sequenceBetween(edge, crossed, 'eric')!.tokenLoss).toEqual({ who: 'them', coins: 2 })
   })
-  it('times the show: about 3.2 s theirs, 2.2 s yours, the pawn walk inside a war card, and no settle after a Wonder', () => {
-    const base = { flipped: [], risen: [], coins: { you: false, them: false }, cardId: 'guardTower' }
-    const theirs = timingOf({ ...base, what: 'construct', pawnFrom: 0, pawnTo: 1 }, false)
-    const yours = timingOf({ ...base, what: 'construct', pawnFrom: 0, pawnTo: 1 }, true)
-    expect(theirs.showMs).toBe(3200)
-    expect(yours.showMs).toBe(2200)
-    expect(theirs.peek).toEqual([1500, 3200])
-    expect(yours.peek![1]).toBeLessThanOrEqual(yours.showMs)
-    expect(theirs.peek![0]).toBeGreaterThan(theirs.flyAt)
-    expect(timingOf({ ...base, what: 'construct', pawnFrom: 1, pawnTo: 1 }, false).peek).toBeNull()
+  it('times the show: 3.2 s theirs, 2.2 s yours, a war card that moves the pawn longer, and no settle after a Wonder', () => {
+    const base = { flipped: [], risen: [], coins: { you: false, them: false }, cardId: 'lumberYard' }
+    expect(timingOf({ ...base, what: 'construct', pawnFrom: 0, pawnTo: 0 }, false).showMs).toBe(3200)
+    expect(timingOf({ ...base, what: 'construct', pawnFrom: 0, pawnTo: 0 }, true).showMs).toBe(2200)
     const w = timingOf({ ...base, what: 'wonder', pawnFrom: 0, pawnTo: 1 }, false)
     expect(w.settleMs).toBe(0)
     expect(w.peek).toBeNull()
-    expect(timingOf({ ...base, risen: [3], what: 'construct', pawnFrom: 0, pawnTo: 0, cardId: 'lumberYard' }, true).settleMs).toBeGreaterThan(300)
+    expect(timingOf({ ...base, risen: [3], what: 'construct', pawnFrom: 0, pawnTo: 0 }, true).settleMs).toBeGreaterThan(300)
+  })
+  it('a war card: rises, the War tab fades in, the card lands on the road, then the pawn walks, then the token goes', () => {
+    const base = { flipped: [], risen: [], coins: { you: false, them: false }, cardId: 'guardTower' }
+    for (const mine of [true, false]) {
+      const t = timingOf({ ...base, what: 'construct', pawnFrom: 0, pawnTo: 1 }, mine)
+      expect(t.peek![0]).toBeLessThan(t.flyAt)
+      // the pawn starts after the card has landed
+      expect(t.peek![0] + t.pawnAt).toBeGreaterThanOrEqual(t.flyAt + LAND_MS)
+      expect(t.peek![1]).toBeLessThanOrEqual(t.showMs)
+      expect(t.linger).toBeUndefined()
+      const lost = timingOf({ ...base, what: 'construct', pawnFrom: 2, pawnTo: 4, tokensLost: [3] }, mine)
+      // a lost token's cinematic follows: the War tab stays up, no settle, the token goes after the pawn
+      expect(lost.linger).toBe(true)
+      expect(lost.settleMs).toBe(0)
+      expect(lost.tokenAt).toBeGreaterThan(lost.pawnAt)
+    }
+    expect(timingOf({ ...base, what: 'construct', pawnFrom: 1, pawnTo: 1 }, false).peek).toBeNull()
+  })
+  it('puts a card that stays in the row back where it stood, then slides it to the new row', () => {
+    const P = { row: { x: 10, y: 300, w: 350, h: 150 } } as never
+    const hold = reflowAt(P, [0, 1, 2, 3], [1, 2, 3], 2, 'hold')
+    const go = reflowAt(P, [0, 1, 2, 3], [1, 2, 3], 2, 'go')
+    expect(hold?.transform).toMatch(/translate/)
+    expect(hold && 'animation' in hold).toBe(false)
+    expect(go?.animation).toMatch(/pg-7w-reflow/)
+    // a card the row doesn't hold before has no old place to wait at
+    expect(reflowAt(P, [0, 1], [1, 2], 2, 'hold')).toBeUndefined()
   })
   it('says what the card was', () => {
     expect(showWords('war', CARDS.guardTower, 'Priya')).toMatchObject({ pill: 'Priya played', kind: 'Military card' })

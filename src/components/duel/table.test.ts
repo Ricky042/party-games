@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import { frontRowRects } from './Pieces'
-import { NILE_TABS, miniDims, moveLabel, mustShowTable, planNileTable, roadT, tabToShow, warWords } from './nile/plan'
+import { AGE_SHAPES, structureLayout } from './shapes'
+import { NILE_TABS, frontOrder, treeShift, miniDims, moveLabel, mustShowTable, planNileTable, roadT, tabToShow, warWords } from './nile/plan'
 import type { Age } from '../../types/duel'
 
 const SIZES = [
@@ -102,5 +103,34 @@ describe('the war words and the road', () => {
     expect(roadT(-9)).toBe(1)
     expect(roadT(0)).toBe(0.5)
     expect(roadT(12)).toBe(0)
+  })
+})
+
+describe('the tree and the front row', () => {
+  for (const age of [1, 2, 3] as Age[]) {
+    it(`Age ${age}: the cards left on the table are centred sideways, whatever has been taken`, () => {
+      for (const [W, H] of [[358, 400], [326, 300], [343, 360]]) {
+        const m = miniDims(age, W, H)
+        for (const seed of [0, 1, 2, 3, 4, 5, 6, 7]) {
+          const taken = AGE_SHAPES[age].map((_, i) => (i * 7 + seed * 3) % 5 < seed % 4)
+          if (taken.every(Boolean)) continue
+          const L = structureLayout(age, m.w, m.h, 2, m.band)
+          const sh = treeShift(age, m.w, m.h, 2, m.band, taken)
+          const ls = L.slots.filter((_, i) => !taken[i]).map(a => a.left + sh)
+          const lo = Math.min(...ls), hi = Math.max(...ls) + m.w
+          expect(Math.abs((lo + hi) / 2 - L.width / 2), `${W} seed ${seed}`).toBeLessThanOrEqual(0.5)
+        }
+      }
+    })
+    it(`Age ${age}: a full tree needs no shift`, () => {
+      const m = miniDims(age, 358, 400)
+      expect(treeShift(age, m.w, m.h, 2, m.band, AGE_SHAPES[age].map(() => false))).toBe(0)
+    })
+  }
+  it('the front row runs left to right, top row to bottom row, by tree position', () => {
+    const open = [{ index: 19 }, { index: 3 }, { index: 11 }, { index: 2 }, { index: 18 }]
+    expect(frontOrder(1 as Age, open).map(o => o.index)).toEqual([2, 3, 11, 18, 19])
+    const three = [{ index: 11 }, { index: 7 }, { index: 3 }, { index: 5 }]
+    expect(frontOrder(3 as Age, three).map(o => o.index)).toEqual([3, 5, 7, 11])
   })
 })

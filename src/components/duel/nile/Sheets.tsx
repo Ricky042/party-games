@@ -22,6 +22,7 @@ const SYMS: { s: Science; mark: string; name: string }[] = [
   { s: 'sundial', mark: 'sundial', name: 'Sundial' }, { s: 'astrolabe', mark: 'compass', name: 'Compass' }, { s: 'plumb', mark: 'trowel', name: 'Trowel' },
   { s: 'law', mark: 'scales', name: 'Law' },
 ]
+const RES5: Resource[] = ['wood', 'stone', 'clay', 'glass', 'papyrus']
 const html = (s: string) => ({ dangerouslySetInnerHTML: { __html: s } })
 const resCounts = (cost: Resource[]) => { const n: Partial<Record<Resource, number>> = {}; cost.forEach(r => { n[r] = (n[r] ?? 0) + 1 }); return n }
 
@@ -56,7 +57,7 @@ function Shell({ title, sub, onClose, closeLabel, children }: { title: string; s
   )
 }
 
-export function NileCitySheet({ city, cards, wonders, progress, points, onBack, onReadWonder, backLabel = 'Back to the table' }: {
+export function NileCitySheet({ city, cards, wonders, progress, points, onBack, onReadWonder, backLabel = 'Back to the table', prices, fixed, buyer }: {
   city: CitySummary; side?: 'you' | 'them'
   cards: Card[]
   wonders: { wonder: Wonder; state: 'open' | 'built' | 'out'; cost?: CostView | null }[]
@@ -65,6 +66,12 @@ export function NileCitySheet({ city, cards, wonders, progress, points, onBack, 
   onBack?: () => void
   onReadWonder?: (id: string) => void
   backLabel?: string
+  /** what the OTHER player pays the bank per resource because of this city's production (`tradeList(...).prices`); omit to leave the Trading block out */
+  prices?: Record<Resource, number>
+  /** resources this city's owner buys at a fixed 1 (`tradeList(...).fixed`) */
+  fixed?: Resource[]
+  /** who pays those prices (default 'They' on your city, 'You' on theirs) */
+  buyer?: string
 }) {
   const by: Partial<Record<CardColour, number>> = {}
   cards.forEach(c => { by[c.colour] = (by[c.colour] ?? 0) + 1 })
@@ -81,6 +88,33 @@ export function NileCitySheet({ city, cards, wonders, progress, points, onBack, 
       <div className="sg" style={{ gridTemplateColumns: 'repeat(7, 1fr)' }}>
         {ORDER.map(c => <div key={c} style={{ opacity: by[c] ? 1 : 0.5 }}><i style={{ background: colour(c) }} /><b>{by[c] ?? 0}</b><span style={{ fontSize: 9, color: 'var(--ink2)' }}>{COLNAME[c]}</span></div>)}
       </div>
+      {cards.length > 0 && (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 3, marginTop: 8 }}>
+          {ORDER.filter(c => by[c]).map(c => (
+            <div key={c} style={{ display: 'flex', gap: 6, alignItems: 'baseline', fontSize: 12, lineHeight: 1.3 }}>
+              <i style={{ flex: 'none', width: 9, height: 9, borderRadius: 3, background: colour(c), transform: 'translateY(1px)' }} />
+              <span style={{ color: 'var(--ink2)' }}>{cards.filter(k => k.colour === c).map(k => k.name).join(', ')}</span>
+            </div>
+          ))}
+        </div>
+      )}
+      {prices && (
+        <>
+          <h4>Trading · {buyer ?? (city.you ? 'They pay' : 'You pay')} the bank</h4>
+          <div className="sg" style={{ gridTemplateColumns: 'repeat(5, 1fr)' }} role="list" aria-label="What one of each resource costs the other player">
+            {RES5.map(r => (
+              <div key={r} role="listitem" aria-label={`${RESOURCES[r].name} ${prices[r]} coins`}>
+                <span style={{ display: 'flex', justifyContent: 'center', height: 20, marginBottom: 2 }} {...html(isvg(r, 20, RCOL[r], '#0007'))} />
+                <b style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 3 }}>{prices[r]}<span style={{ display: 'contents' }} {...html(isvg('coin', 13, '#e6b93a', '#0007'))} /></b>
+                <span style={{ fontSize: 9, color: 'var(--ink2)' }}>{RESOURCES[r].name}</span>
+              </div>
+            ))}
+          </div>
+          <div style={{ marginTop: 6, fontSize: 12, lineHeight: 1.35, color: 'var(--ink2)' }}>
+            Base 2, plus 1 for each one this city makes; a trading post makes it 1.{fixed && fixed.length > 0 && <> This city buys <b style={{ color: 'var(--accent)' }}>{fixed.map(r => RESOURCES[r].name.toLowerCase() + ' 1').join(', ')}</b> (trading post).</>}
+          </div>
+        </>
+      )}
       <h4>Wonders</h4>
       <div className="sw">
         {wonders.map(({ wonder, state, cost }) => {

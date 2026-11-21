@@ -12,6 +12,7 @@ import { LABEL_FONT } from '../glyphs'
 import { TYPE } from '../skin'
 import { seed, miniCard, CT } from './gen/kit.js'
 import { effectRows } from './effectRows'
+import { frontOrder, treeShift } from './plan'
 import type { TablePlan } from '../Play'
 
 const GAP = 2
@@ -52,9 +53,10 @@ export function NileTree({ age, slots, plan, lifted, reveal = [], slotClass, onP
 }) {
   const L = structureLayout(age, plan.w, plan.h, GAP, plan.band)
   const shape = AGE_SHAPES[age]
+  const shift = treeShift(age, plan.w, plan.h, GAP, plan.band, slots.map(s => s.taken))
   return (
-    <div role="group" aria-label={`The structure: ${slots.filter(s => !s.taken).length} cards left, ${slots.filter(s => s.accessible).length} you can take`}
-      style={{ position: 'relative', width: L.width, height: L.height, flex: 'none' }}>
+    <div role="group" className="pg-7w-treeshift" aria-label={`The structure: ${slots.filter(s => !s.taken).length} cards left, ${slots.filter(s => s.accessible).length} you can take`}
+      style={{ position: 'relative', width: L.width, height: L.height, flex: 'none', left: shift }}>
       {slots.map((s, i) => {
         if (s.taken) return null
         const at = L.slots[i]
@@ -88,7 +90,7 @@ export function TableTab({ P, age, slots, yourTurn, lifted, reveal, liftClosing,
 }) {
   const at = (r: Rect, extra: CSSProperties = {}): CSSProperties => ({ position: 'absolute', left: r.x, top: r.y, width: r.w, height: r.h, ...extra })
   if (hidden) return null
-  const open = slots.filter(s => s.accessible && !s.taken && !holdDown?.includes(slots.indexOf(s)))
+  const open = frontOrder(age, slots.filter(s => s.accessible && !s.taken && !holdDown?.includes(slots.indexOf(s))))
   const R = frontRowRects(open.length, P.row.w, P.row.h)
   return (
     <>

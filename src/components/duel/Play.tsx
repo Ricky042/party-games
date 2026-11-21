@@ -87,6 +87,8 @@ export interface TableProps {
   playing?: boolean; moveLabel?: string; onWonder?: (id: string) => void; initialTab?: 'table' | 'war' | 'science' | 'cities'
   /** the War tab shows over the table (the sequence's pawn walk is playing), and the delays of the pawn's and the token's own motion inside it (ms after it shows) */
   warPeek?: boolean; pawnDelay?: number; tokenDelay?: number
+  /** how long the War tab stays up (ms after it shows): it fades away over its last 220 ms. Omit to keep it up until `warPeek` goes false (a lost token's cinematic comes next). */
+  warPeekMs?: number
   /** an Age's cards are held back (an Age's cinematic is coming or playing): the tree and the front row are not drawn */
   hidden?: boolean
   /** tiles of the tree held face down (they are about to turn over) */

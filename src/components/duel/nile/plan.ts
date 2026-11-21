@@ -3,7 +3,7 @@
 // the lifted card) reads the same rects whichever table is drawn.
 import type { Age } from '../../../types/duel'
 import type { Inset, TablePlan } from '../Play'
-import { AGE_SPAN } from '../shapes'
+import { AGE_SHAPES, AGE_SPAN, structureLayout } from '../shapes'
 import { FRONT_RATIO } from '../Faces'
 
 export type NileTab = 'table' | 'war' | 'science' | 'cities'
@@ -84,3 +84,18 @@ export function warWords(pawn: number, theirName: string): { lead: string; sub: 
 
 /** The pawn's place along the road, 0 at their capital and 1 at yours, for a step -9…9 (positive towards theirs). */
 export const roadT = (d: number) => (9 - Math.max(-9, Math.min(9, d))) / 18
+
+/** How far to move the tree sideways (px) so the cards still on the table sit centred in their place: the box is
+ *  centred by its flex parent, but once the edge cards are taken what is left is lopsided. `taken` is by slot index. */
+export function treeShift(age: Age, w: number, h: number, gap: number, band: number, taken: boolean[]): number {
+  const L = structureLayout(age, w, h, gap, band)
+  let lo = Infinity, hi = -Infinity
+  L.slots.forEach((at, i) => { if (!taken[i]) { lo = Math.min(lo, at.left); hi = Math.max(hi, at.left + w) } })
+  return hi < lo ? 0 : Math.round(L.width / 2 - (lo + hi) / 2)
+}
+
+/** The open (front row) cards in tree order: top row to bottom row, left to right within a row. Display only. */
+export function frontOrder<T extends { index: number }>(age: Age, open: T[]): T[] {
+  const at = (i: number) => AGE_SHAPES[age][i]
+  return [...open].sort((a, b) => at(a.index).row - at(b.index).row || at(a.index).x - at(b.index).x)
+}

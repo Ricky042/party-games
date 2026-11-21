@@ -100,6 +100,8 @@ export interface NileLiftProps {
   cardRef?: RefObject<HTMLDivElement>
   /** the card's resting box in this view's px, once laid out */
   onBox?: (b: { x: number; y: number; w: number; h: number }) => void
+  /** how many face-down cards taking it uncovers (the front card's "Reveals" tab; keeps the home card identical) */
+  cover?: number
   /** after the put-back motion has finished (not called in manual mode) */
   onClosed?: () => void
   /** accepted for LiftView's callers, unused here */
@@ -110,7 +112,7 @@ export interface NileLiftProps {
 const CTRL_TOP = 10
 const settle = (root: HTMLElement | null, a: Animation | null) => { if (a && root?.closest('.pg-7w-skip')) a.finish(); return a }
 
-export function NileLift({ card, cost, chainCard, discardCoins = 0, anyWonder = false, onBuild, onDiscard, onWonder, onBack, closing, hint, readOnly, note, slot, fromSelector, manual, cardRef, onBox, onClosed, bottom }: NileLiftProps) {
+export function NileLift({ card, cost, chainCard, discardCoins = 0, anyWonder = false, onBuild, onDiscard, onWonder, onBack, closing, hint, readOnly, note, slot, fromSelector, manual, cardRef, onBox, onClosed, bottom, cover }: NileLiftProps) {
   const P = useTableGeo()
   const root = useRef<HTMLDivElement>(null)
   const ownCard = useRef<HTMLDivElement>(null)
@@ -119,6 +121,7 @@ export function NileLift({ card, cost, chainCard, discardCoins = 0, anyWonder = 
   const [panelH, setPanelH] = useState(0)
   const [from, setFrom] = useState<Box | null | undefined>(undefined)
   const [shown, setShown] = useState(false)
+  const home = useRef<HTMLDivElement>(null)
   const art = COLOURS[card.colour]
   const can = !cost || cost.kind !== 'short'
   const bottomPad = bottom ?? P.inset.bottom + 12
@@ -128,6 +131,10 @@ export function NileLift({ card, cost, chainCard, discardCoins = 0, anyWonder = 
   const cardW = plan.cardW, cardH = Math.round(cardW * NILE_RATIO)
   const x = Math.round((P.W - cardW) / 2)
   const y = Math.round(top0 + Math.max(0, (room - Math.min(panelH, plan.panelMax) - 12 - cardH) / 2))
+  // The real front card is drawn at 120 logical units and this view's at 180, so the cost badge and the icon strip
+  // differ in proportion from the front card's. While the card flies, a copy of the front card's own drawing, at the
+  // slot's exact size, is crossfaded over the big one, so the swap at the slot changes nothing.
+  const bigOf = (b: Box) => `translate(${x - b.x}px,${y - b.y}px) scale(${cardW / b.w},${cardH / (b.w * NILE_RATIO)})`
 
   // the panel's height, and where the card flies from
   useLayoutEffect(() => {
@@ -154,11 +161,14 @@ export function NileLift({ card, cost, chainCard, discardCoins = 0, anyWonder = 
     const el = cardEl.current
     if (manual || !el) return
     const o = { transformOrigin: '0 0' }
-    if (from) settle(root.current, an(el, [{ transform: `translate(${from.x - x}px,${from.y - y}px) scale(${from.w / cardW},${from.h / cardH})`, ...o }, { transform: 'none', ...o }], 380, 0, 'settle'))
+    if (from) {
+      settle(root.current, an(el, [{ transform: `translate(${from.x - x}px,${from.y - y}px) scale(${from.w / cardW},${from.h / cardH})`, ...o }, { transform: 'none', ...o }], 380, 0, 'settle'))
+      settle(root.current, an(home.current, [{ transform: 'none', opacity: 1, ...o }, { transform: 'none', opacity: 1, offset: 0.12, ...o }, { transform: bigOf(from), opacity: 0, offset: 0.55, ...o }, { transform: bigOf(from), opacity: 0, ...o }], 380, 0, 'settle'))
+    }
     else settle(root.current, an(el, [{ opacity: 0, transform: 'scale(.92)' }, { opacity: 1, transform: 'none' }], 260, 0, 'settle'))
   }, [ready]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  // put back: the view fades, the card goes home
+  // put back: the view fades, the card goes home. The home copy stays clear until the flying card is nearly there, so no second, larger edge shows behind it
   useLayoutEffect(() => {
     if (!closing) return
     const fades = [dim.current, panel.current, ctrls.current].map(e => settle(root.current, an(e, [{ opacity: 1 }, { opacity: 0 }], 220, 0, 'linear')))
@@ -168,12 +178,19 @@ export function NileLift({ card, cost, chainCard, discardCoins = 0, anyWonder = 
       ? an(el, [{ transform: 'none', ...o }, { transform: `translate(${from.x - x}px,${from.y - y}px) scale(${from.w / cardW},${from.h / cardH})`, ...o }], 360, 0, 'settle')
       : an(el, [{ opacity: 1 }, { opacity: 0 }], 220, 0, 'linear')
     settle(root.current, fly)
+    if (from) {
+      settle(root.current, an(el, [{ opacity: 1 }, { opacity: 1, offset: 0.8 }, { opacity: 0 }], 360, 0, 'linear'))
+      settle(root.current, an(home.current, [{ transform: bigOf(from), opacity: 0, ...o }, { transform: bigOf(from), offset: 0.1, ...o }, { opacity: 0, offset: 0.72, ...o }, { transform: 'none', offset: 0.75, ...o }, { opacity: 1, offset: 0.78, ...o }, { transform: 'none', opacity: 1, ...o }], 360, 0, 'settle'))
+    }
     Promise.all([...fades, fly].map(a => a?.finished.catch(() => null))).then(() => onClosed?.())
   }, [closing]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const close = closing ? undefined : onBack
   const words = card.effects.map(effectWords).join('. ') + '.'
   const chains = chainWords(card, cost, chainCard)
+  // the guilds' laurel with a coin in it: one coin and one point
+  const cvp = card.effects.find(e => e.kind === 'guild' && e.coins && e.coins === e.points)
+  const legend = cvp && cvp.kind === 'guild' ? `The laurel with a coin: ${cvp.coins} coin and ${cvp.coins} VP for each card` : null
   const short = !can
   const takeSub = !cost ? '' : cost.kind === 'free' || cost.kind === 'chain' ? 'Free' : short ? `need ${cost.coins}, have ${cost.have}` : `${cost.coins} coin${cost.coins === 1 ? '' : 's'}`
   const off: CSSProperties = { opacity: 0.4, cursor: 'default' }
@@ -191,6 +208,13 @@ export function NileLift({ card, cost, chainCard, discardCoins = 0, anyWonder = 
           style={{ position: 'absolute', left: x, top: y, width: cardW, height: cardH, pointerEvents: 'none', visibility: shown ? 'visible' : 'hidden', filter: 'drop-shadow(0 18px 24px rgba(0,0,0,.6))' }}>
           <CardFace card={card} cost={cost} width={cardW} logical={180} />
         </div>
+        {from && !manual && !readOnly && (
+          <div ref={home} aria-hidden data-lift-home style={{ position: 'absolute', left: from.x, top: from.y, width: from.w, height: Math.round(from.w * NILE_RATIO), pointerEvents: 'none', opacity: 0, transformOrigin: '0 0', visibility: shown ? 'visible' : 'hidden' }}>
+            <span style={{ position: 'absolute', inset: 0, filter: 'drop-shadow(0 8px 12px rgba(0,0,0,.42))' }}>
+              <CardFace card={card} cost={cost} width={from.w} cover={cover} />
+            </span>
+          </div>
+        )}
         <div ref={panel} className="fxp" style={{ bottom: bottomPad, maxHeight: plan.panelMax, display: 'flex', flexDirection: 'column', padding: '14px 16px 16px', boxSizing: 'border-box' }}>
           <div style={{ flex: '1 1 auto', minHeight: 0, overflowY: 'auto', overscrollBehavior: 'contain' }}>
             <div className="row">
@@ -201,6 +225,7 @@ export function NileLift({ card, cost, chainCard, discardCoins = 0, anyWonder = 
                 <p>{words}</p>
               </div>
             </div>
+            {legend && <div style={{ marginTop: 5, fontSize: 12.5, lineHeight: 1.3, color: 'var(--ink2)' }}>{legend}</div>}
             {chains.map(c => (
               <div key={c.chain + c.gives} style={{ display: 'flex', alignItems: 'center', gap: 6, marginTop: 5, fontSize: 12.5, lineHeight: 1.3, color: 'var(--ink2)' }}>
                 <ChainTab chain={c.chain} size={16} style={{ background: '#F2E8D3', flex: 'none' }} /><span>{c.text}</span>

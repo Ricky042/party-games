@@ -103,49 +103,67 @@ export interface Timing {
   showMs: number; settleMs: number
   /** the War tab shows over the table from a to b of the show (null: no pawn move), and the pawn's and the token's own delays inside it */
   peek: [number, number] | null; pawnAt: number; tokenAt: number
+  /** a lost token's cinematic follows: the War tab stays up after the show (the screen holds it) until the cinematic's fade covers it, and there is no settle */
+  linger?: boolean
   /** the card leaves its big place for its target at this ms of the show */
   flyAt: number
 }
 
-/** The show runs about 3.2 s for their move and 2.2 s for yours (a Wonder a little longer); a Wonder has no settle, as its cinematic follows. */
-export function timingOf(seq: Pick<Sequence, 'what' | 'flipped' | 'risen' | 'coins' | 'pawnFrom' | 'pawnTo' | 'cardId'>, mine: boolean): Timing {
+/** The show runs about 3.2 s for their move and 2.2 s for yours (a Wonder a little longer); a Wonder has no settle, as its cinematic follows.
+ *  A military card that moves the pawn runs longer: the card rises, the War tab fades in, the card flies onto the road and shrinks onto
+ *  it (`LAND_MS` after `flyAt`), then the pawn walks, then a lost token lifts off, then the War tab fades away and the table comes back. */
+export const LAND_MS = 650
+export function timingOf(seq: Pick<Sequence, 'what' | 'flipped' | 'risen' | 'coins' | 'pawnFrom' | 'pawnTo' | 'cardId'> & { tokensLost?: number[] }, mine: boolean): Timing {
   const beat = beatOf(CARDS[seq.cardId], seq.what)
   const walks = beat === 'war' && seq.pawnFrom !== seq.pawnTo
+  const busy = seq.flipped.length > 0 || seq.risen.length > 0 || seq.coins.you || seq.coins.them
+  const settleMs = beat === 'wonder' ? 0 : busy ? 1300 : 300
+  if (walks) {
+    const peekStart = mine ? 350 : 700
+    const flyAt = mine ? 700 : 1300
+    const pawnStart = flyAt + LAND_MS
+    const lost = !!seq.tokensLost?.length
+    const peekEnd = pawnStart + (lost ? 1170 : 800)
+    return lost
+      ? { showMs: peekEnd, flyAt, peek: [peekStart, peekEnd + 10], pawnAt: pawnStart - peekStart, tokenAt: pawnStart - peekStart + 350, settleMs: 0, linger: true }
+      : { showMs: peekEnd + 200, flyAt, peek: [peekStart, peekEnd], pawnAt: pawnStart - peekStart, tokenAt: pawnStart - peekStart + 350, settleMs }
+  }
   const showMs = beat === 'wonder' ? (mine ? 3000 : 3600) : mine ? 2200 : 3200
   const flyAt = beat === 'wonder' ? (mine ? 1400 : 1700) : mine ? 700 : 1400
-  const peek: [number, number] | null = walks ? (mine ? [900, 2200] : [1500, 3200]) : null
-  const busy = seq.flipped.length > 0 || seq.risen.length > 0 || seq.coins.you || seq.coins.them
-  return { showMs, flyAt, peek, pawnAt: mine ? 350 : 400, tokenAt: mine ? 800 : 950, settleMs: beat === 'wonder' ? 0 : busy ? 1000 : 300 }
+  return { showMs, flyAt, peek: null, pawnAt: mine ? 350 : 400, tokenAt: mine ? 800 : 950, settleMs }
 }
 
 /** The stages of one sequence, in order, with every timer guarded and cleared: `stage`, whether the War tab shows (`peek`),
- *  whether flipped tiles are still held face down (`holdFlip`), and `onEnd` when it is over (60 ms after a skip). */
+ *  whether flipped tiles are still held face down (`holdFlip`: released 180 ms into the settle, as their flip turns edge-on), and `onEnd` when it is over (60 ms after a skip). */
 export function useSequenceClock(seq: { n: number; t: Timing } | null, skipping: boolean, onEnd: () => void) {
-  const [stage, setStage] = useState<'show' | 'settle'>('show')
-  const [peek, setPeek] = useState(false)
-  const [holdFlip, setHoldFlip] = useState(true)
+  // the stages belong to one sequence (`n`): the render that first receives a new sequence reads the starting values, never the last one's end
+  // (a post-render reset let one frame of the new state show settled: the flicker before a show)
+  const START = { n: 0, stage: 'show' as 'show' | 'settle', peek: false, holdFlip: true }
+  const [st, setSt] = useState(START)
   const end = useRef(onEnd)
   end.current = onEnd
   const n = seq?.n
   const t = seq?.t
   useEffect(() => {
-    setStage('show'); setPeek(false); setHoldFlip(true)
-    if (!t) return
+    if (!t || !n) return
     const ids: number[] = []
     const at = (ms: number, f: () => void) => { ids.push(window.setTimeout(f, ms)) }
-    if (t.peek) { at(t.peek[0], () => setPeek(true)); at(t.peek[1], () => setPeek(false)) }
-    at(t.showMs, () => setStage('settle'))
-    at(t.showMs + 150, () => setHoldFlip(false))
+    const set = (patch: Partial<typeof START>) => setSt(c => (c.n === n ? { ...c, ...patch } : { ...START, n, ...patch }))
+    set({})
+    if (t.peek) { at(t.peek[0], () => set({ peek: true })); at(t.peek[1], () => set({ peek: false })) }
+    at(t.showMs, () => set({ stage: 'settle' }))
+    at(t.showMs + 180, () => set({ holdFlip: false }))
     at(t.showMs + t.settleMs, () => end.current())
     return () => ids.forEach(id => window.clearTimeout(id))
   }, [n]) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (!skipping || !n) return
-    setPeek(false); setHoldFlip(false); setStage('settle')
+    setSt(() => ({ n, stage: 'settle', peek: false, holdFlip: false }))
     const id = window.setTimeout(() => end.current(), 60)
     return () => window.clearTimeout(id)
   }, [skipping, n])
-  return { stage, peek, holdFlip }
+  const cur = st.n === n ? st : START
+  return { stage: cur.stage, peek: cur.peek, holdFlip: cur.holdFlip }
 }
 
 /** A front-row card's rect (scene coordinates) when `open` are in the row. */
@@ -153,6 +171,21 @@ export function rowRect(P: TablePlan, open: number[], slot: number) {
   const R = frontRowRects(open.length, P.row.w, P.row.h)
   const r = R.rects[open.indexOf(slot)]
   return r ? { x: P.row.x + r.x, y: P.row.y + r.y, w: r.w, h: r.h } : null
+}
+
+/** One card that stays in the row: put back where it stood (mode 'hold': a still offset, so it waits there through the show) or sliding
+ *  to where the new row puts it (mode 'go', starting now: the screen switches to it when the settle begins, so a remount during the show
+ *  cannot delay it). `openNow` is the row as drawn. */
+export function reflowAt(P: TablePlan, openBefore: number[], openNow: number[], slot: number, mode: 'hold' | 'go'): CSSProperties | undefined {
+  const a = rowRect(P, openBefore, slot)
+  const R = frontRowRects(openNow.length, P.row.w, P.row.h)
+  const b = R.rects[openNow.indexOf(slot)]
+  if (!a || !b) return undefined
+  const dx = Math.round(a.x + a.w / 2 - (P.row.x + b.x + b.w / 2)), dy = Math.round(a.y + a.h / 2 - (P.row.y + b.y + b.h / 2)), s = a.w / b.w
+  if (!dx && !dy && Math.abs(s - 1) < 0.005) return undefined
+  if (mode === 'hold') return { transform: `translate(${dx}px, ${dy}px) scale(${s.toFixed(3)})` }
+  return { ['--7w-from-x' as string]: `${dx}px`, ['--7w-from-y' as string]: `${dy}px`, ['--7w-from-s' as string]: s.toFixed(3),
+    animation: 'pg-7w-reflow var(--pg-7w-reflow) var(--pg-7w-ease-move) 0ms both' } as CSSProperties
 }
 
 /** Each card that stays in the row slides from where it stood to where the new row puts it. It is held at the old place

@@ -42,6 +42,13 @@ describe("7 Wonders Duel's set situations", () => {
   it('the take-show moves exist, one per colour', () => {
     for (const id of ['mTakeBrown', 'mTakeGrey', 'mTakeYellow', 'mTakeBlue', 'mTakeGreen', 'mTakeOther']) expect(DUEL_MOTION.some(e => e.id === id), id).toBe(true)
   })
+  it('the round-2 situations: blue cards to lift, trade in both cities, a take that turns two cards over', () => {
+    const blue = duelSituation('blueHand')
+    expect(blue.turn).toBe(DUEL_LAB_ME)
+    expect(blue.players[DUEL_LAB_ME].city.length).toBeGreaterThan(0)
+    expect(duelSituation('tradeBoth').turn).toBe(DUEL_LAB_ME)
+    expect(DUEL_MOTION.some(e => e.id === 'mRevealTwo')).toBe(true)
+  })
   it('the war road has real tokens: a table the pawn has not passed has all four, a passed one lost only those', () => {
     for (const s of DUEL_SITUATIONS) {
       const st = s.build()

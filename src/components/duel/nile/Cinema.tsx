@@ -22,7 +22,9 @@ export function loadCinema(): Promise<Mod> { return (loading ??= import('./gen/c
 /** What the scene says, with the mockup's stand-in names and scores swapped for the game's. */
 export interface CinemaText { you: string; them: string; winner?: number; loser?: number
   /** a tied game: both finished on this many points. The civilian scene says so instead of naming a winner. */
-  draw?: number }
+  draw?: number
+  /** the coins lost at the front (coins2, coins5): whether you lost them, and the loser's coins after. The mockup's scene always has Cassius (them) lose, with the front at +. */
+  coinLoss?: { you: boolean; to: number } }
 
 export function sceneHtml(key: CinemaKey, m: Mod, w: number, h: number, t: CinemaText, prefix: string): string {
   m.seed(prefix)
@@ -30,6 +32,13 @@ export function sceneHtml(key: CinemaKey, m: Mod, w: number, h: number, t: Cinem
   let html = fn ? fn(w, h) : ''
   html = html.replace(/<rect[^>]*height="-[\d.]+"[^>]*\/>/g, '') // the pair's aurora bars dip below zero in places
   if (t.draw != null) html = html.replace('Civilian victory', 'A draw').replace('Amara wins 74 to 68 on victory points', `${t.you} and ${t.them} both finish on ${t.draw}`)
+  const cl = t.coinLoss
+  if (cl && (key === 'coins2' || key === 'coins5')) {
+    const n = key === 'coins2' ? 2 : 5, front = key === 'coins2' ? 3 : 6
+    html = html.replace(`Cassius loses ${n} coins`, `${cl.you ? 'Amara' : 'Cassius'} loses ${n} coins`)
+      .replace(`front at +${front}`, `front at ${cl.you ? '−' : '+'}${front}`)
+      .replace(`7 → ${7 - n} coins`, `${cl.to + n} → ${cl.to} coins`)
+  }
   html = html.split('Amara').join(t.you).split('Cassius').join(t.them)
   if (t.winner != null && t.loser != null) html = html.split('74 to 68').join(`${t.winner} to ${t.loser}`)
   return html
@@ -47,8 +56,9 @@ export function Cinema({ cinema, text, onDone, enter }: { cinema: CinemaKey; tex
     const t = window.setTimeout(() => done.current(), CINEMA_MS)
     return () => window.clearTimeout(t)
   }, [cinema])
-  const { you, them, winner, loser, draw } = text
-  const html = useMemo(() => (m && w && h ? sceneHtml(cinema, m, w, h, { you, them, winner, loser, draw }, id) : ''), [m, w, h, cinema, id, you, them, winner, loser, draw])
+  const { you, them, winner, loser, draw, coinLoss } = text
+  const cly = coinLoss?.you, clt = coinLoss?.to
+  const html = useMemo(() => (m && w && h ? sceneHtml(cinema, m, w, h, { you, them, winner, loser, draw, ...(cly != null && clt != null ? { coinLoss: { you: cly, to: clt } } : {}) }, id) : ''), [m, w, h, cinema, id, you, them, winner, loser, draw, cly, clt])
   return (
     <div ref={ref} className={`w7n${enter ? ' cin-' + enter : ''}`} style={{ zIndex: 60, position: 'fixed', left: 0, right: 0, top: 'var(--pg-solo-top, 0px)', height: 'calc(var(--pg-app-h, 100dvh) - var(--pg-solo-top, 0px))' }}>
       <div className="cinema">
