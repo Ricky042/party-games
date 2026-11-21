@@ -10,6 +10,7 @@ import { DuelGameScreen } from './DuelGameScreen'
 import { DuelMenu } from './DuelMenu'
 import { DuelEndScreen, EndingCinema } from './DuelEndScreen'
 import { picksBetween } from './duelMoments'
+import { cue as playCue } from '../audio/useSound'
 import type { DraftPick } from './duelMoments'
 
 type GameHook = ReturnType<typeof useGame>
@@ -81,7 +82,7 @@ export function DuelDraftScreen({ game, onDone }: { game: GameHook; onDone?: () 
   const themId = gs ? opponentOf(gs, myPlayerId) : ''
   const flyingIds = queue.map(q => q.id)
   const has = (pid: string) => (gs?.players[pid]?.wonders ?? []).filter(w => !flyingIds.includes(w.wonderId))
-  const land = (id: string) => { setQueue(q => q.slice(1)); setFlight(null); setLanded(id) }
+  const land = (id: string) => { setQueue(q => q.slice(1)); setFlight(null); setLanded(id); playCue('duel', 'draftPick') }
 
   // the next Wonder in the queue: from its place in the offer to the first empty slot on its owner's side
   const headId = head?.id
@@ -142,6 +143,7 @@ export function DuelDraftScreen({ game, onDone }: { game: GameHook; onDone?: () 
   const choosing = head ? (head.by === myPlayerId ? flyingIds.filter(id => offer.includes(id)) : []) : picked.filter(id => offer.includes(id))
 
   function toggle(id: string) {
+    playCue('duel', 'select')
     setPicked(prev => prev.includes(id) ? prev.filter(x => x !== id)
       : d?.picksLeft === 2 ? [...prev.filter(x => offer.includes(x)), id].slice(-2) : [id])
   }

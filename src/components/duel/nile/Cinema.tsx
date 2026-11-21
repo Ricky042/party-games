@@ -8,6 +8,8 @@ import { WONDER_KEY } from './ids'
 import type { ProgressToken, Science } from '../../../types/duel'
 import { SCIENCE } from '../art'
 import { TOK } from './gen/kit.js'
+import { cue as playCue } from '../../../audio/useSound'
+import { cinemaCue } from '../../../audio/derive/duelShow'
 
 export type CinemaKey = 'age1' | 'age2' | 'age3' | 'warW' | 'warL' | 'sciW' | 'sciL' | 'civW' | 'civL' | 'pair' | 'token' | 'again' | 'coins2' | 'coins5' | 'eighth' | `wonder:${string}`
 
@@ -94,6 +96,8 @@ export function Cinema({ cinema, text, onDone, onLeave, enter = 'fade', pick }: 
   const [m, setM] = useState<Mod | null>(mod)
   const id = 'c' + useId().replace(/[^A-Za-z0-9]/g, '')
   useEffect(() => { if (!m) { let live = true; loadCinema().then(x => live && setM(x)); return () => { live = false } } }, [m])
+  // the scene's own sting, once as it starts (the pair scene as a token pick has it too)
+  useEffect(() => { playCue('duel', cinemaCue(cinema)) }, [cinema])
   const done = useRef(onDone)
   done.current = onDone
   const leaveCb = useRef(onLeave)

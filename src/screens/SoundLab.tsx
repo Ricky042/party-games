@@ -1,8 +1,9 @@
 // The sound lab at /#/sound-lab: every pack and every cue as a button, with its haptic, to judge each game's sound by ear.
 
-import { useEffect } from 'react'
-import { ALL_PACKS } from '../audio/packs'
-import { hasPack, registerPack } from '../audio/engine'
+import { useEffect, useState } from 'react'
+import { loadAllPacks } from '../audio/packs'
+import { sharedPack } from '../audio/packs/shared'
+import type { SoundPack } from '../audio/types'
 import { cue, startAudio } from '../audio/useSound'
 import { haptic } from '../audio/haptics'
 import { HAPTIC_PATTERNS } from '../audio/haptics'
@@ -22,9 +23,12 @@ const btn = {
 } as const
 
 export default function SoundLab() {
+  const [packs, setPacks] = useState<SoundPack[]>([sharedPack])
   useEffect(() => {
     startAudio()
-    for (const p of ALL_PACKS) if (!hasPack(p.id)) registerPack(p)
+    let live = true
+    void loadAllPacks().then(ps => { if (live) setPacks([sharedPack, ...ps]) })
+    return () => { live = false }
   }, [])
 
   return (
@@ -34,7 +38,7 @@ export default function SoundLab() {
 
       <SoundSettingsRows />
 
-      {ALL_PACKS.map(pack => (
+      {packs.map(pack => (
         <section key={pack.id} style={{ marginTop: 24 }}>
           <h2 style={{ ...T.label, color: C.smoke, margin: '0 0 8px' }}>{pack.id.toUpperCase()}</h2>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>

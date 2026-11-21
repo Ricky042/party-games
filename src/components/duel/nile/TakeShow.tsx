@@ -16,6 +16,8 @@ import { CardFace, NILE_RATIO } from './CardFace'
 import { isvg } from './gen/kit.js'
 import { WonderCardN } from './Draft'
 import { LAND_MS, beatOf, gainOf, rowRect } from '../../../screens/duelSequence'
+import { cue as playCue } from '../../../audio/useSound'
+import { showCues } from '../../../audio/derive/duelShow'
 import type { Beat, Sequence, Timing } from '../../../screens/duelSequence'
 
 /** A rect in the table's own px (the scene), or the page's (`from`, the lifted card's DOM box). */
@@ -114,6 +116,16 @@ export function TakeShow({ seq, mine, t, who, from, card, wonder, theirName, cos
     setSci({ symbol: sciSym, mine, at: sciAt, ms: landAt + 1150 - sciAt, land: landAt - sciAt })
     return () => setSci(null)
   }, [sciSym, mine, sciAt, landAt, setSci])
+
+  // the show's sounds, at the same times as what is seen (a tap that skips the show unmounts this, which stops the rest)
+  useEffect(() => {
+    const cues = showCues({
+      beat: beat0, mine, flyAt, landAt, sciAt, showMs: t.showMs, peek: t.peek, pawnAt: t.pawnAt, tokenAt: t.tokenAt,
+      steps: Math.abs(seq.pawnTo - seq.pawnFrom), tokenLost: !!seq.tokenLoss, resource: gainOf(card).resources[0],
+    })
+    const ids = cues.map(c => window.setTimeout(() => playCue('duel', c.cue), c.at))
+    return () => ids.forEach(id => window.clearTimeout(id))
+  }, [seq]) // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!geo) return <div ref={root} aria-hidden style={{ position: 'absolute', inset: 0, pointerEvents: 'none' }} />
 

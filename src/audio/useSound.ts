@@ -5,6 +5,7 @@ import { useMemo } from 'react'
 import { armAudio, hasPack, playCue, registerPack } from './engine'
 import { haptic } from './haptics'
 import { sharedPack } from './packs/shared'
+import { loadPack } from './packs'
 import type { CueOpts, HapticId } from './types'
 
 let started = false
@@ -18,11 +19,13 @@ export function startAudio() {
 
 export function cue(packId: string, name: string, opts?: CueOpts) {
   startAudio()
+  void loadPack(packId)
   return playCue(packId, name, opts)
 }
 
 export function useSound(packId = 'shared') {
   startAudio()
+  void loadPack(packId)
   return useMemo(
     () => ({
       cue: (name: string, opts?: CueOpts) => playCue(packId, name, opts),

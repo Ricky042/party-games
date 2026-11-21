@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { CSSProperties, MutableRefObject, ReactNode } from 'react'
 import type { useGame } from '../hooks/useGame'
+import { cue as playCue } from '../audio/useSound'
 import type { CostView } from '../components/duel/view'
 import type { Age, Card, DuelState, ProgressToken, Science, Wonder } from '../types/duel'
 import { NileTable } from '../components/duel/nile/NileTable'
@@ -180,6 +181,14 @@ export function DuelGameScreen({ game, opening, onFinale }: { game: GameHook; op
     const t = window.setTimeout(onFinale, warHold ? 350 : 500)
     return () => window.clearTimeout(t)
   }, [ended, onFinale, seq, moments.length, seen, gs, ageChange, warHold])
+  // sound: your turn once the last move has played out (never on a reload: the ref starts at what is true now), and the lift of a card
+  const turnReady = gs?.turn === myPlayerId && !gs?.pending && gs?.phase === 'playing' && idle && !ageChange
+  const turnReadyRef = useRef(turnReady)
+  useEffect(() => {
+    if (turnReady && !turnReadyRef.current) playCue('duel', 'yourTurn')
+    turnReadyRef.current = turnReady
+  }, [turnReady])
+  useEffect(() => { if (lifted !== null) playCue('duel', 'lift') }, [lifted])
   const room = gs?.roomCode
   useEffect(() => { if (room) markWatched(room) }, [room])
   const endCinema = useCallback(() => setMoments(q => q.slice(1)), [])

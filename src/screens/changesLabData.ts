@@ -37,7 +37,22 @@ export interface CommitChanges {
 
 export const COMMIT_CHANGES: CommitChanges[] = [
   {
-    decision: 411, date: '2026-11-22',
+    decision: 412, date: '2026-11-22',
+    subject: '7 Wonders Duel: its own sound pack, Nile at dusk (lyre and harp, sistrum, coins, war drums), timed to every take and cinematic, with vibration',
+    changes: [{
+      title: 'Duel has sound',
+      was: 'Duel was silent: cards, takes, the war pawn, science and the endings made no sound.',
+      what: 'About 45 cues in an Egyptian dusk palette: plucks, sistrum shakes, coin clinks, war and frame drums. Each take plays its sounds at the moments the show itself flies, lands and steps; each cinematic opens with a sting; your turn chimes once the table is still (not on a reload); the draft sounds a tap and each Wonder landing. Skipping a take stops its sounds.',
+      tries: [
+        { label: 'A take and a war move', lab: 'duel', entry: 'mTakeBrown', look: 'Run it with sound on: lift, fly, land and coin sounds follow the picture. Then run mMilitary for the war drums, pawn steps and the loss or win sting.' },
+      ],
+      links: [
+        { label: 'The sound lab', href: '#/sound-lab', look: 'Tap each Duel cue to hear it (tap once first to start the sound); the lab lists every loaded pack.' },
+      ],
+    }],
+  },
+  {
+    decision: 411, hash: '8dd288c', date: '2026-11-22',
     subject: 'A shared sound and haptics engine (Web Audio, no files), a sound lab, and sound and vibration settings in the You sheet and the DC menu',
     changes: [{
       title: 'Sound and vibration, in one place',

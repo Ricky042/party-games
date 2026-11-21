@@ -95,7 +95,7 @@ export function SoundSettingsRows({ skin = homeSkin, game = 'shared' }: { skin?:
       </Row>
       <div style={{ paddingTop: 10 }}>
         <button
-          onClick={() => { cue(game, 'yourTurn'); haptic('turn') }}
+          onClick={() => { cue(game, 'yourTurn') }}
           style={{ ...skin.body, color: skin.text, background: 'transparent', border: `1px solid ${skin.line}`, borderRadius: 10, minHeight: 44, padding: '0 16px', cursor: 'pointer' }}
         >
           Test sound

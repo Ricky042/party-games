@@ -52,6 +52,10 @@ app's lamp (`games.ts`, hue 222).
 - **End:** blue, green, yellow, guilds, Wonders, tokens, military, and a point per 3 coins. A tie goes to the most blue points, else it's shared.
 - **Corrections confirmed from the user's copy:** the Shipowners Guild counts brown and grey together; the Sphinx costs two glass, a clay and a stone; the Rostrum chains to the Senate; the Appian Way costs a papyrus, two clay and two stone; Age II's 5-point blue card is the Courthouse.
 
+## Sound
+
+Its own pack, 'Nile at dusk' (`src/audio/packs/duel.ts`, #412, details in `docs/audio.md`). A take's cues are timed from the show's own times (`src/audio/derive/duelShow.ts`) and scheduled in `nile/TakeShow.tsx`; each cinematic opens with a sting (`nile/Cinema.tsx`); `yourTurn` plays once the table is idle, never on a reload. Not yet heard on a phone.
+
 ## Layout rules learned the hard way (#117–119)
 
 - `NileTable` fills the whole screen and measures the notch and home indicator itself (`useInset`); `planNileTable(W, H, inset, age)` keeps content clear of them. Don't inset the scene instead: dimming, cities and panels must reach the screen's edges.
