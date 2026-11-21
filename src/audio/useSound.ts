@@ -1,8 +1,8 @@
 // How a screen plays a sound: const { cue, haptic } = useSound('dc'); cue('yourTurn'). The game's own pack is tried
 // first, then the shared one. Plain functions are also exported for code that isn't a component.
 
-import { useMemo } from 'react'
-import { armAudio, hasPack, playCue, registerPack } from './engine'
+import { useEffect, useMemo } from 'react'
+import { armAudio, hasPack, playCue, registerPack, startAmbience, stopAmbience } from './engine'
 import { haptic } from './haptics'
 import { sharedPack } from './packs/shared'
 import { loadPack } from './packs'
@@ -21,6 +21,25 @@ export function cue(packId: string, name: string, opts?: CueOpts) {
   startAudio()
   void loadPack(packId)
   return playCue(packId, name, opts)
+}
+
+/** A looping bed for as long as a screen is up (the Nile's water and night air under Duel). It starts once sound is unlocked
+ *  (the first tap), stops when the screen goes away, and plays on the Ambience volume. */
+export function useAmbience(packId: string, name: string, on = true) {
+  useEffect(() => {
+    if (!on) return
+    startAudio()
+    let live = true
+    const tryStart = () => { if (live) startAmbience(packId, name) }
+    void loadPack(packId).then(tryStart)
+    const retry = () => { window.setTimeout(tryStart, 60) }
+    window.addEventListener('pointerdown', retry, { passive: true })
+    return () => {
+      live = false
+      window.removeEventListener('pointerdown', retry)
+      stopAmbience(packId, name)
+    }
+  }, [packId, name, on])
 }
 
 export function useSound(packId = 'shared') {

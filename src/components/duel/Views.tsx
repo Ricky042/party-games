@@ -185,12 +185,12 @@ export function MenuPanel({ code, onRules, onLeave, onClose }: { code: string; o
   const skin = useSkin()
   const watch = useWatch()
   return (
-    <Panel title="Menu" onClose={onClose}>
+    <Panel title="Menu" onClose={onClose} closeSfx="menuClose">
       <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
         <Btn label={<span style={{ display: 'flex', alignItems: 'center', gap: 8 }}><Glyph d={ICON.rules} size={20} sw={2} />How to play</span>} onClick={onRules} />
         {watch?.show && <Btn label={<span style={{ display: 'flex', alignItems: 'center', gap: 8 }}><Glyph d={ICON.rules} size={20} sw={2} />{watchLabel(watch)}</span>} onClick={() => { onClose?.(); watch.open() }} />}
         <p style={T(TYPE.small, { margin: '6px 2px', color: skin.plateInkSoft })}>Room {code}. Leaving keeps your seat: open the app again and you’re back at the table.</p>
-        <Btn label={<span style={{ display: 'flex', alignItems: 'center', gap: 8, color: skin.danger }}><Glyph d={ICON.leave} size={20} sw={2} />Leave the room</span>} onClick={onLeave} />
+        <Btn label={<span style={{ display: 'flex', alignItems: 'center', gap: 8, color: skin.danger }}><Glyph d={ICON.leave} size={20} sw={2} />Leave the room</span>} onClick={onLeave} sfx="leave" />
       </div>
     </Panel>
   )

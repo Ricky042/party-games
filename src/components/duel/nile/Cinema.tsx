@@ -10,6 +10,7 @@ import { SCIENCE } from '../art'
 import { TOK } from './gen/kit.js'
 import { cue as playCue } from '../../../audio/useSound'
 import { cinemaCue } from '../../../audio/derive/duelShow'
+import { fadeScene } from '../../../audio/engine'
 
 export type CinemaKey = 'age1' | 'age2' | 'age3' | 'warW' | 'warL' | 'sciW' | 'sciL' | 'civW' | 'civL' | 'pair' | 'token' | 'again' | 'coins2' | 'coins5' | 'eighth' | `wonder:${string}`
 
@@ -112,6 +113,7 @@ export function Cinema({ cinema, text, onDone, onLeave, enter = 'fade', pick }: 
     if (leaving.current) return
     leaving.current = true
     setExit(fast ? 'fast' : 'slow')
+    fadeScene(fast ? 0.25 : 0.45)
     leaveCb.current?.()
     // onDone follows the exit animation's real end (onAnimationEnd below); this is only the net, well after it should have ended
     const still = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches || !!ref.current?.closest('.pg-7w-skip')
@@ -152,7 +154,7 @@ export function Cinema({ cinema, text, onDone, onLeave, enter = 'fade', pick }: 
         </div>
         {pick && picking && w > 0 && <PairLayer pick={pick} w={w} h={h} ready={ready} />}
         {enter === 'flash' && <div className="cinflash" aria-hidden="true" />}
-        <button type="button" className="skip go alt" onClick={() => leave(true)}>Skip ›</button>
+        <button type="button" data-sfx="skip" className="skip go alt" onClick={() => leave(true)}>Skip ›</button>
       </div>
     </div>
   )
@@ -170,7 +172,7 @@ function PairLayer({ pick, w, h, ready }: { pick: PairPick; w: number; h: number
           const [px, py] = pairSpot(w, h, tokens.length, i)
           const on = (chosen ?? picked) === x.id
           return (
-            <button type="button" key={x.id} disabled={!live} aria-pressed={on} aria-label={`${x.name}: ${tokenText(x)}`} onClick={() => onPick?.(x.id)}
+            <button type="button" key={x.id} data-sfx={on ? 'unselect' : 'pairChoose'} disabled={!live} aria-pressed={on} aria-label={`${x.name}: ${tokenText(x)}`} onClick={() => onPick?.(x.id)}
               className={`pairtk${on ? ' sel' : ''}${chosen === x.id ? ' chosen' : ''}${(chosen ?? picked) && !on ? ' dim' : ''}`}
               style={{ left: px, top: py + 2, animationDelay: `${i * 0.08}s` }}><span className="rg" /></button>
           )
@@ -183,7 +185,7 @@ function PairLayer({ pick, w, h, ready }: { pick: PairPick; w: number; h: number
           <p>{sel ? tokenText(sel) : watching ? 'A matching pair earns a progress token.' : 'Tap one of the tokens to read it.'}</p>
           {watching
             ? <button type="button" className="go off" disabled>{chosen ? `${sel?.name ?? 'Token'} taken` : `${watching} is choosing…`}</button>
-            : <button type="button" className={`go${sel && !pick.closing ? '' : ' off'}`} disabled={!sel || !!pick.closing} onClick={onTake}>{sel ? `Take ${sel.name}` : 'Tap a token'}</button>}
+            : <button type="button" data-sfx="confirm" className={`go${sel && !pick.closing ? '' : ' off'}`} disabled={!sel || !!pick.closing} onClick={onTake}>{sel ? `Take ${sel.name}` : 'Tap a token'}</button>}
         </div>
       )}
     </>

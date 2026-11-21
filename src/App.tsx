@@ -16,6 +16,7 @@ import {
   SpyfallLobbyScreen, SpyfallLocationsScreen, SpyfallPlayScreen,
   TwoRoomsLobbyScreen, TwoRoomsPlayScreen,
 } from './lazyScreens'
+import { DuelAudio }               from './components/duel/DuelAudio'
 import { HomeScreen }               from './screens/HomeScreen'
 import { LobbyScreen }              from './screens/LobbyScreen'
 import { RoleRevealScreen }         from './screens/RoleRevealScreen'
@@ -283,6 +284,7 @@ function AppRoutes({ game, executing, watchCode, onWatch }: { game: GameHook; ex
     return (
       <>
         <SoloSwitcher game={game} />
+        <DuelAudio />
         <div style={soloOffset}>{duelScreen}</div>
       </>
     )

@@ -38,7 +38,7 @@ function Tray({ name, list, side, landed, onRead }: { name: string; list: Wonder
         const w = list[i]
         const common = { 'data-wslot': `${side}-${i}` } as const
         return w
-          ? <button type="button" key={i} {...common} className={`ts full wt ${landed === w.id ? 'pg-7w-bump' : ''}`} aria-label={`Read ${w.name}`} onClick={() => onRead?.(w.id)} style={{ ...bare, ...toneVars(w.id), color: 'var(--k)', background: 'linear-gradient(180deg,var(--b1),var(--b2))', display: 'grid', placeItems: 'center' }}><span style={{ display: 'block', width: 22, height: 22 }}><Svg html={emblemSvg(w.id, 3)} /></span></button>
+          ? <button type="button" key={i} {...common} className={`ts full wt ${landed === w.id ? 'pg-7w-bump' : ''}`} data-sfx="read" aria-label={`Read ${w.name}`} onClick={() => onRead?.(w.id)} style={{ ...bare, ...toneVars(w.id), color: 'var(--k)', background: 'linear-gradient(180deg,var(--b1),var(--b2))', display: 'grid', placeItems: 'center' }}><span style={{ display: 'block', width: 22, height: 22 }}><Svg html={emblemSvg(w.id, 3)} /></span></button>
           : <div key={i} {...common} className="ts" />
       })}
       <small>{list.length}/4</small>
@@ -60,14 +60,14 @@ export function NileDraft({ round, offer, taken = [], picked = [], yours, theirs
   return (
     <NileShell kind={onGo ? 'skyline' : 'hall'} cls="draft" overlay={children}>
       <div className="dhead">
-        <button type="button" className="back" aria-label="Menu" onClick={onMenu}>‹</button>
+        <button type="button" data-sfx="menuOpen" className="back" aria-label="Menu" onClick={onMenu}>‹</button>
         <div><i>{onGo ? 'Draft complete' : `Wonder draft · round ${round} of 2`}</i><b>{onGo ? 'Your four wonders' : heading ?? (yourPick ? (picks === 2 ? 'Choose two' : 'Your pick') : `${theirName} is choosing…`)}</b></div>
       </div>
       {onGo ? (
         <>
-          <div className="wg3 mine">{yours.map(w => <button type="button" key={w.id} onClick={() => onRead?.(w.id)} style={bare}><WonderCardN wonder={w} /></button>)}</div>
-          <div className="dr2"><b>{theirName}</b>{theirs.map(w => <button type="button" key={w.id} className="dt wp" onClick={() => onRead?.(w.id)} style={{ ...bare, ...toneVars(w.id) }}><Svg html={wArt(WONDER_KEY[w.id] ?? 'pyramids', true)} /><span>{w.name.replace(/^The /, '')}</span></button>)}</div>
-          <div className="lfoot"><button type="button" className="go" onClick={onGo}>Begin Age I</button></div>
+          <div className="wg3 mine">{yours.map(w => <button type="button" data-sfx="read" key={w.id} onClick={() => onRead?.(w.id)} style={bare}><WonderCardN wonder={w} /></button>)}</div>
+          <div className="dr2"><b>{theirName}</b>{theirs.map(w => <button type="button" data-sfx="read" key={w.id} className="dt wp" onClick={() => onRead?.(w.id)} style={{ ...bare, ...toneVars(w.id) }}><Svg html={wArt(WONDER_KEY[w.id] ?? 'pyramids', true)} /><span>{w.name.replace(/^The /, '')}</span></button>)}</div>
+          <div className="lfoot"><button type="button" data-sfx="startGame" className="go" onClick={onGo}>Begin Age I</button></div>
         </>
       ) : (
         <>
@@ -76,7 +76,7 @@ export function NileDraft({ round, offer, taken = [], picked = [], yours, theirs
             {offer.map(w => taken.includes(w.id)
               ? (left.length === 1 ? null : <div key={w.id} className="wc gone" />)
               : <div key={w.id} data-offer={w.id} style={{ visibility: flying === w.id ? 'hidden' : undefined, display: 'flex', minHeight: 0 }}>
-                  <button type="button" aria-pressed={picked.includes(w.id)} aria-label={`${w.name}`} disabled={!yourPick || !!heading} onClick={() => onPick?.(w.id)} style={{ ...bare, display: 'flex', flex: 1, minWidth: 0 }}>
+                  <button type="button" data-sfx="none" aria-pressed={picked.includes(w.id)} aria-label={`${w.name}`} disabled={!yourPick || !!heading} onClick={() => onPick?.(w.id)} style={{ ...bare, display: 'flex', flex: 1, minWidth: 0 }}>
                     <WonderCardN wonder={w} cls={picked.includes(w.id) ? 'sel' : ''} className="fillcell" />
                   </button>
                 </div>)}
@@ -84,7 +84,7 @@ export function NileDraft({ round, offer, taken = [], picked = [], yours, theirs
           <div className="trays"><Tray name="You" list={yours} side="you" landed={landed} onRead={onRead} /><Tray name={theirName} list={theirs} side="them" landed={landed} onRead={onRead} /></div>
           <div className="lfoot">
             {yourPick
-              ? <button type="button" className={`go ${ready ? '' : 'off'}`} disabled={!ready} onClick={onTake}>{picked.length ? `Take ${picked.map(id => offer.find(w => w.id === id)?.name.replace(/^The /, '')).join(' and ')}` : picks === 2 ? 'Choose two' : 'Tap a wonder to choose'}</button>
+              ? <button type="button" data-sfx="confirm" className={`go ${ready ? '' : 'off'}`} disabled={!ready} onClick={onTake}>{picked.length ? `Take ${picked.map(id => offer.find(w => w.id === id)?.name.replace(/^The /, '')).join(' and ')}` : picks === 2 ? 'Choose two' : 'Tap a wonder to choose'}</button>
               : <button type="button" className="go off" disabled>{theirAway ? `${theirName} is away · waiting for them` : `Waiting for ${theirName}`}</button>}
           </div>
         </>

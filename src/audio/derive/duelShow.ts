@@ -3,6 +3,7 @@
 // the sequence's timing), so the sound lands with what is seen.
 
 import type { Beat } from '../../screens/duelSequence'
+import { WONDER_KEY } from '../../components/duel/nile/ids'
 
 export interface TimedCue { at: number; cue: string }
 
@@ -60,7 +61,8 @@ export function showCues(t: ShowTimes): TimedCue[] {
 
 /** The sting for a cinematic (CinemaKey in components/duel/nile/Cinema). */
 export function cinemaCue(key: string): string {
-  if (key.startsWith('wonder:')) return 'wonderSting'
+  // each Wonder has its own score, keyed by the mockup's short name (pyramids, artemis, ...)
+  if (key.startsWith('wonder:')) { const id = key.slice(7); return `wonder:${WONDER_KEY[id] ?? id}` }
   switch (key) {
     case 'age1': return 'ageDawn'
     case 'age2': return 'ageDay'
@@ -76,6 +78,6 @@ export function cinemaCue(key: string): string {
     case 'again': return 'again'
     case 'coins2': case 'coins5': return 'coinLoss'
     case 'eighth': return 'eighth'
-    default: return 'wonderSting'
+    default: return 'announce'
   }
 }

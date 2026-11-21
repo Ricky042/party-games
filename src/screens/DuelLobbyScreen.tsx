@@ -1,4 +1,6 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { cue as playCue } from '../audio/useSound'
+import { lobbySeen } from '../components/duel/useDuelSfx'
 import type { useGame } from '../hooks/useGame'
 import { ConfirmRoomExit } from '../components/shared'
 import { RulesPanel } from '../components/duel/Views'
@@ -17,6 +19,22 @@ export function DuelLobbyScreen({ game }: { game: GameHook }) {
   const [rules, setRules] = useState(false)
   const [confirming, setConfirming] = useState<'leave' | 'close' | null>(null)
   const [error, setError] = useState<string | undefined>()
+  // sound: a player joining or stepping away (compared with the render before, so what is already here on opening is silent), and an error as it appears
+  const roomCode = gs?.roomCode
+  useEffect(() => { if (roomCode) lobbySeen.add(roomCode) }, [roomCode])
+  const roster = gs ? gs.seatOrder.filter(id => gs.players[id]).map(id => `${id}:${gs.players[id].connected === false ? 0 : 1}`) : []
+  const rosterRef = useRef(roster.join())
+  useEffect(() => {
+    const was = new Map(rosterRef.current.split(',').filter(Boolean).map(s => s.split(':') as [string, string]))
+    const now = new Map(roster.map(s => s.split(':') as [string, string]))
+    rosterRef.current = roster.join()
+    let joined = false, left = false
+    now.forEach((on, id) => { if (!was.has(id) || (was.get(id) === '0' && on === '1')) joined = true })
+    was.forEach((on, id) => { if (!now.has(id) || (on === '1' && now.get(id) === '0')) left = true })
+    if (joined) playCue('duel', 'join')
+    else if (left) playCue('duel', 'leave')
+  }, [roster.join()]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (error) playCue('duel', 'error') }, [error])
   if (!gs) return null
   const seats = gs.seatOrder.filter(id => gs.players[id])
   const host = gs.players[gs.hostId] ?? gs.players[seats[0]]

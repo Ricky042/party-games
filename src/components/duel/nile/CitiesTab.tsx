@@ -58,7 +58,7 @@ function Wonders({ city, onWonder, coins }: { city: CitySummary; onWonder?: (id:
         const state = w.built ? 'built' : w.out ? 'out' : 'open'
         const tone = wonderTone(w.id)
         return (
-          <button key={w.id} type="button" className="pg-focus" onClick={e => { e.stopPropagation(); onWonder?.(w.id) }}
+          <button key={w.id} type="button" data-sfx="read" className="pg-focus" onClick={e => { e.stopPropagation(); onWonder?.(w.id) }}
             aria-label={`${wonder?.name ?? w.id}: ${state === 'built' ? 'built' : state === 'out' ? 'will not be built' : 'not yet built'}. Read it`}
             style={{ ...toneVars(w.id), flex: 1, minWidth: 0, minHeight: 44, padding: 0, border: 0, background: 'none', color: '#fbeed8', cursor: 'pointer', touchAction: 'manipulation', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 2, opacity: state === 'out' ? 0.45 : 1 }}>
             <span style={{ width: 40, height: 40, borderRadius: '50%', display: 'grid', placeItems: 'center', flex: 'none',
@@ -114,7 +114,7 @@ function Half({ city, side, W, h, most, onCity, onWonder, coins }: { city: CityS
   const wonders = <Wonders city={city} onWonder={onWonder} coins={coins} />
   const towers = <Towers city={city} W={W} h={towersH} most={most} />
   return (
-    <div role={onCity ? 'button' : undefined} tabIndex={onCity ? 0 : undefined} aria-label={`${name}: open the city`} onClick={onCity} onKeyDown={e => { if (onCity && (e.key === 'Enter' || e.key === ' ')) onCity() }} className="pg-focus" style={panel}>
+    <div role={onCity ? 'button' : undefined} data-sfx="cityOpen" tabIndex={onCity ? 0 : undefined} aria-label={`${name}: open the city`} onClick={onCity} onKeyDown={e => { if (onCity && (e.key === 'Enter' || e.key === ' ')) onCity() }} className="pg-focus" style={panel}>
       {side === 'them' ? <>{wonders}{towers}{label}</> : <>{label}{towers}{wonders}</>}
     </div>
   )

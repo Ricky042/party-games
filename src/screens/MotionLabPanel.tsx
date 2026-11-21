@@ -85,7 +85,7 @@ export function MotionLabPanel<S>({ title, lab, entries, seats, me, onSeat, auto
   )
   if (!lab.open) {
     return (
-      <button onClick={() => lab.setOpen(true)} aria-label="Open the motion lab"
+      <button data-sfx-ignore="" onClick={() => lab.setOpen(true)} aria-label="Open the motion lab"
         style={{ position: 'fixed', left: 0, top: '42%', zIndex: 95, writingMode: 'vertical-rl', padding: '12px 6px', borderRadius: '0 8px 8px 0',
           border: '2px solid #2b2119', borderLeft: 0, background: '#f4cd4b', color: '#2b2119', fontWeight: 800, fontSize: 12, letterSpacing: '.1em', cursor: 'pointer' }}>
         LAB
@@ -93,7 +93,7 @@ export function MotionLabPanel<S>({ title, lab, entries, seats, me, onSeat, auto
     )
   }
   return (
-    <div style={{ position: 'fixed', left: 8, right: 8, bottom: 'calc(var(--pg-safe-bottom, env(safe-area-inset-bottom, 0px)) + 8px)', zIndex: 95,
+    <div data-sfx-ignore="" style={{ position: 'fixed', left: 8, right: 8, bottom:'calc(var(--pg-safe-bottom, env(safe-area-inset-bottom, 0px)) + 8px)', zIndex: 95,
       background: 'rgba(246,238,219,.97)', border: '2px solid #2b2119', borderRadius: 12, boxShadow: '0 6px 24px rgba(0,0,0,.35)', padding: 10,
       display: 'flex', flexDirection: 'column', gap: 8, fontFamily: 'system-ui, sans-serif', color: '#2b2119', maxHeight: '60%', overflowY: 'auto' }}>
       {guide}

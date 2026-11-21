@@ -11,6 +11,7 @@ const LABS: { label: string; note: string; hash: string }[] = [
   { label: 'Tend', note: 'The lobby at every size and fill, on pretend data.', hash: '#/tend-lab' },
   { label: 'The app: You sheet, recap, connection, simulator', note: 'The things that are not a game screen, on pretend data.', hash: '#/app-lab' },
   { label: 'Harmonies: our cards', note: 'Our own animal cards at every size. No moves to play.', hash: '#/harmonies-cards' },
+  { label: 'Sound lab', note: 'Every game’s sounds as buttons, with the volumes, to judge by ear.', hash: '#/sound-lab' },
 ]
 
 export default function MotionLabs() {

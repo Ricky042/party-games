@@ -19,7 +19,8 @@ import { CardFace, NILE_RATIO } from './nile/CardFace'
 export const FRONT_RATIO = NILE_RATIO
 export const AGE_NUMERAL: Record<Age, string> = { 1: 'I', 2: 'II', 3: 'III' }
 
-export function FrontCard({ card, cost, width, onClick, selected, className, style, dim, cover }: {
+export function FrontCard({ card, cost, width, onClick, selected, className, style, dim, cover, sfx }: {
+  /** the cue its tap plays (data-sfx) */ sfx?: string
   card: Card; cost?: CostView; width: number; onClick?: () => void; selected?: boolean; className?: string; style?: CSSProperties
   /** the card is waiting (it's not your turn): no badge glow, a little dimmer */
   dim?: boolean
@@ -43,7 +44,7 @@ export function FrontCard({ card, cost, width, onClick, selected, className, sty
   }
   const tab = null
   return onClick
-    ? <button type="button" className={`pg-focus ${className ?? ''}`} aria-label={label} onClick={onClick} style={{ ...box, cursor: 'pointer', touchAction: 'manipulation' }}>{inner}{tab}</button>
+    ? <button type="button" data-sfx={sfx} className={`pg-focus ${className ?? ''}`} aria-label={label} onClick={onClick} style={{ ...box, cursor: 'pointer', touchAction: 'manipulation' }}>{inner}{tab}</button>
     : <span role="img" aria-label={label} className={className} style={{ ...box, display: 'block' }}>{inner}{tab}</span>
 }
 

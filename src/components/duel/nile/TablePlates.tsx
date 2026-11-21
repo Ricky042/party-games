@@ -49,7 +49,7 @@ export function NileBar({ age, title, code, onMenu, right, label, height = 44 }:
         {label && !title && <span role="status" style={{ font: '600 11px var(--fb)', letterSpacing: '.14em', textTransform: 'uppercase', color: 'var(--ink2)', whiteSpace: 'nowrap' }}>{label}</span>}
         {right}
         <span aria-label={'Room code ' + code.split('').join(' ')} style={{ font: '700 11px var(--fb)', letterSpacing: '.12em', color: 'var(--ink2)', padding: '3px 8px', borderRadius: 8, border: '1px solid var(--line)' }}>{code}</span>
-        <button type="button" aria-label="Menu: rules, leave the room" onClick={onMenu} className="pg-focus" style={{ width: 44, height: Math.max(44, height), display: 'grid', placeItems: 'center', background: 'none', border: 0, color: 'var(--ink)', cursor: 'pointer' }}>
+        <button type="button" aria-label="Menu: rules, leave the room" onClick={onMenu} data-sfx="menuOpen" className="pg-focus" style={{ width: 44, height: Math.max(44, height), display: 'grid', placeItems: 'center', background: 'none', border: 0, color: 'var(--ink)', cursor: 'pointer' }}>
           <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M4 7h16M4 12h16M4 17h16" /></svg>
         </button>
       </div>
@@ -91,7 +91,7 @@ export function NilePlate({ city, side, turn, onOpen, className, style }: { city
   return (
     <div className="w7n" style={{ ...THEME, width: '100%' }}>
       {onOpen
-        ? <button type="button" className={`${cls} pg-focus ${className ?? ''}`} onClick={onOpen} aria-label={`${side === 'you' ? 'Your' : city.name + '’s'} city: ${city.coins} coins, ${city.points} points, ${distinct} of 6 science. Go there`} style={{ ...box, textAlign: 'left', color: 'inherit', font: 'inherit', touchAction: 'manipulation' }}>{body}</button>
+        ? <button type="button" className={`${cls} pg-focus ${className ?? ''}`} data-sfx="cityOpen" onClick={onOpen} aria-label={`${side === 'you' ? 'Your' : city.name + '’s'} city: ${city.coins} coins, ${city.points} points, ${distinct} of 6 science. Go there`} style={{ ...box, textAlign: 'left', color: 'inherit', font: 'inherit', touchAction: 'manipulation' }}>{body}</button>
         : <div className={`${cls} ${className ?? ''}`} style={box}>{body}</div>}
     </div>
   )

@@ -26,7 +26,7 @@ export function NileShell({ kind, cls, children, overlay }: { kind: string; cls:
 }
 
 export const Head = ({ kick, title, onBack }: { kick: string; title: string; onBack?: () => void }) => (
-  <div className="dhead">{onBack && <button type="button" className="back" aria-label="Back" onClick={onBack}>‹</button>}<div><i>{kick}</i><b>{title}</b></div></div>
+  <div className="dhead">{onBack && <button type="button" data-sfx="sheetClose" className="back" aria-label="Back" onClick={onBack}>‹</button>}<div><i>{kick}</i><b>{title}</b></div></div>
 )
 export const Foot = ({ children, note }: { children: ReactNode; note?: ReactNode }) => (
   <div className="lfoot">{children}{note ? <p>{note}</p> : null}</div>

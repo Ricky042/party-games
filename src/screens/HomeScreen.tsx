@@ -501,6 +501,11 @@ export function HomeScreen({ game, onWatch }: { game: GameHook; onWatch: (code: 
               </div>
               <SecondaryButton label="Open the changes lab" onClick={() => { window.location.hash = '#/changes' }} />
               <div>
+                <h2 style={{ ...T.lead, color: C.chalk, margin: 0 }}>Sound lab</h2>
+                <p style={{ ...T.small, color: C.smoke, margin: '6px 0 0' }}>Every game's sounds as buttons, with the volumes. Judge them by ear.</p>
+              </div>
+              <SecondaryButton label="Open the sound lab" onClick={() => { window.location.hash = '#/sound-lab' }} />
+              <div>
                 <h2 style={{ ...T.lead, color: C.chalk, margin: 0 }}>Simulate {IPHONE_14.name} size</h2>
                 <p style={{ ...T.small, color: C.smoke, margin: '6px 0 0' }}>
                   {simulated()

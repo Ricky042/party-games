@@ -11,6 +11,8 @@ import { DuelDraftThenTable } from './DuelDraftScreen'
 import { DUEL_LAB_ENTRIES, DUEL_LAB_ME, DUEL_LAB_THEM, duelStep, seeded } from './duelLabScenarios'
 import { MotionLabPanel, useLabTable } from './MotionLabPanel'
 import { applyPaths } from './labPaths'
+import { DuelAudio } from '../components/duel/DuelAudio'
+import { DuelSoundPanel } from './DuelSoundPanel'
 import { Cinema } from '../components/duel/nile/Cinema'
 import type { CinemaKey } from '../components/duel/nile/Cinema'
 import { WONDER_KEY } from '../components/duel/nile/ids'
@@ -26,7 +28,7 @@ function CinemaList() {
   const [k, setK] = useState<CinemaKey | 'civW:draw' | null>(null)
   return (
     <div style={{ padding: '6px 0' }}>
-      <select value={k ?? ''} onChange={e => setK((e.target.value || null) as CinemaKey | 'civW:draw' | null)} style={{ width: '100%' }}>
+      <select data-sfx-ignore="" value={k ?? ''} onChange={e => setK((e.target.value || null) as CinemaKey | 'civW:draw' | null)} style={{ width: '100%' }}>
         <option value="">Cinematics…</option>
         {CINEMAS.map(([key, name]) => <option key={key} value={key}>{name}</option>)}
       </select>
@@ -61,8 +63,10 @@ export function DuelMotionLab({ initial, seat, guide, notes }: { initial?: strin
   const key = `${round}-${me}`
   return (
     <GameThemeProvider flavor={getGame('duel') ?? null}>
+      <DuelAudio />
       {st.phase === 'lobby' ? <DuelLobbyScreen game={game} />
         : <DuelDraftThenTable key={key} game={game} />}
+      <DuelSoundPanel round={round} />
       <MotionLabPanel title="7 Wonders Duel motion lab" lab={lab} entries={DUEL_LAB_ENTRIES} seats={SEATS} me={me} onSeat={setMe} auto={auto} onAuto={setAuto} guide={guide} notes={<>{notes}<CinemaList /></>} />
     </GameThemeProvider>
   )

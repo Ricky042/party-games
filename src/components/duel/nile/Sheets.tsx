@@ -41,14 +41,14 @@ function Cost({ cost, size = 12 }: { cost: Resource[]; size?: number }) {
 }
 
 /** The dim, the sheet, its grab bar, a close button, and a scrolling body that always clears the home indicator. */
-function Shell({ title, sub, onClose, closeLabel, children }: { title: string; sub?: string; onClose?: () => void; closeLabel: string; children: ReactNode }) {
+function Shell({ title, sub, onClose, closeLabel, closeSfx = 'sheetClose', children }: { title: string; sub?: string; onClose?: () => void; closeLabel: string; closeSfx?: string; children: ReactNode }) {
   return (
     <div className="w7n" style={{ zIndex: 45 }}>
       <div className="ov show" style={{ zIndex: 45 }}>
-        <div className="dim" onClick={onClose} />
+        <div className="dim" data-sfx={closeSfx} onClick={onClose} />
         <div className="sheet" role="dialog" aria-label={title} style={{ minHeight: 0, maxHeight: '88%', overflowY: 'auto', overscrollBehavior: 'contain', color: 'var(--ink)', paddingBottom: 'calc(24px + var(--pg-safe-bottom, env(safe-area-inset-bottom, 0px)))', boxSizing: 'border-box' }}>
           <div className="grab" />
-          <button type="button" className="x pg-focus" aria-label={closeLabel} onClick={onClose} style={{ top: 8, right: 12, width: 36, height: 36, touchAction: 'manipulation' }}>×</button>
+          <button type="button" data-sfx={closeSfx} className="x pg-focus" aria-label={closeLabel} onClick={onClose} style={{ top: 8, right: 12, width: 36, height: 36, touchAction: 'manipulation' }}>×</button>
           <h2>{title}</h2>
           {sub && <div className="sub">{sub}</div>}
           {children}
@@ -78,7 +78,7 @@ export function NileCitySheet({ city, cards, wonders, progress, points, onBack, 
   cards.forEach(c => { by[c.colour] = (by[c.colour] ?? 0) + 1 })
   const have = new Set<Science>(city.science)
   return (
-    <Shell title={city.you ? 'Your city' : `${city.name}’s city`} onClose={onBack} closeLabel={backLabel}
+    <Shell title={city.you ? 'Your city' : `${city.name}’s city`} onClose={onBack} closeLabel={backLabel} closeSfx="cityClose"
       sub={`${city.coins} coins · ${city.points} victory points · ${have.size}/6 symbols`}>
       {points.length > 0 && (
         <div className="sg" style={{ gridTemplateColumns: `repeat(${points.length}, 1fr)`, marginBottom: 2 }}>
@@ -121,7 +121,7 @@ export function NileCitySheet({ city, cards, wonders, progress, points, onBack, 
         {wonders.map(({ wonder, state, cost }) => {
           const built = state === 'built'
           return (
-            <div key={wonder.id} className={built ? 'built' : ''} role="button" tabIndex={0} aria-label={`${wonder.name}: ${built ? 'built' : state === 'out' ? 'out of the game' : 'not built yet'}. Read it`}
+            <div key={wonder.id} className={built ? 'built' : ''} data-sfx="read" role="button" tabIndex={0} aria-label={`${wonder.name}: ${built ? 'built' : state === 'out' ? 'out of the game' : 'not built yet'}. Read it`}
               onClick={() => onReadWonder?.(wonder.id)} onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') onReadWonder?.(wonder.id) }}
               style={{ ...toneVars(wonder.id), cursor: onReadWonder ? 'pointer' : undefined, opacity: state === 'out' ? 0.45 : 1, touchAction: 'manipulation', minHeight: 76, background: 'linear-gradient(180deg, var(--b1), var(--b2))', borderColor: built ? 'var(--accent)' : 'color-mix(in srgb, var(--k) 50%, transparent)', boxShadow: built ? '0 0 12px color-mix(in srgb, var(--k) 45%, transparent)' : undefined }}>
               <span style={{ display: 'block', width: 26, height: 26, color: built ? 'var(--accent)' : 'var(--k)' }} aria-hidden {...html(emblemSvg(wonder.id, 2.6))} />

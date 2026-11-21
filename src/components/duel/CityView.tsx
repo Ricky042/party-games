@@ -47,7 +47,7 @@ export function CityView({ city, side, cards, wonders, progress, points, onBack,
   return (
     // fills its place (flex: 1): the place itself carries the plate behind the notch or the home indicator
     <div style={{ position: 'relative', flex: 1, minHeight: 0, background: skin.plate, borderRadius: side === 'you' ? '22px 22px 0 0' : '0 0 22px 22px', boxShadow: `0 0 0 1px ${skin.plateEdge}`, color: skin.plateInk, display: 'flex', flexDirection: 'column' }}>
-      <button type="button" className="pg-focus" onClick={onBack} aria-label={backLabel} style={{ height: 44, flex: 'none', border: 'none', background: 'transparent', color: skin.plateInkSoft, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6, ...LABEL_FONT, fontSize: TYPE.small, fontWeight: 600, cursor: 'pointer', order: side === 'you' ? 0 : 2 }}>
+      <button type="button" data-sfx="cityClose" className="pg-focus" onClick={onBack} aria-label={backLabel} style={{ height: 44, flex: 'none', border: 'none', background: 'transparent', color: skin.plateInkSoft, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6, ...LABEL_FONT, fontSize: TYPE.small, fontWeight: 600, cursor: 'pointer', order: side === 'you' ? 0 : 2 }}>
         <Glyph d={side === 'you' ? 'M6 15l6-6 6 6' : 'M6 9l6 6 6-6'} size={18} /> {backLabel}
       </button>
       <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', overscrollBehavior: 'contain', touchAction: 'pan-y', padding: '0 16px 16px', order: 1 }}>

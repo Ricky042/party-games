@@ -1,6 +1,7 @@
 // The Nile Sunset v2 screens, as the mockup draws them (its markup and classes, scoped under .w7n), driven by the
 // real game's choices. Each one keeps the props of the panel it replaces in Views.tsx.
 import { useState } from 'react'
+import { cue as playCue } from '../../../audio/useSound'
 import type { Age, Card, ProgressToken, Wonder } from '../../../types/duel'
 import type { CostView } from '../view'
 import { wonderRow } from './effectRows'
@@ -31,7 +32,7 @@ export function NileProgress({ title, line, tokens, picked, onPick, onTake, watc
         <div className="ring r1" /><div className="ring r2" />
         <div className={`octr ${sel ? 'on' : ''}`}>{sel ? <Svg html={isvg(sel.id, 110, '#ffe3ae', '#1a1040')} /> : <i>?</i>}</div>
         {tokens.map((t, i) => (
-          <button type="button" key={t.id} className={`otk ${picked === t.id ? 'sel' : ''} ${chosen === t.id ? 'chosen' : ''}`} aria-pressed={picked === t.id} onClick={() => onPick?.(t.id)}
+          <button type="button" key={t.id} data-sfx={picked === t.id ? 'unselect' : 'select'} className={`otk ${picked === t.id ? 'sel' : ''} ${chosen === t.id ? 'chosen' : ''}`} aria-pressed={picked === t.id} onClick={() => onPick?.(t.id)}
             style={{ ...bare, left: `${pos[i][0].toFixed(1)}%`, top: `${pos[i][1].toFixed(1)}%`, ['--d' as string]: `${(i * 0.5).toFixed(1)}s` }}>
             <div className="tkr"><Svg html={isvg(t.id, 34, '#ffe3ae', '#1a1040')} /></div><small>{TOK[t.id]?.[0] ?? t.name}</small>
           </button>
@@ -40,7 +41,7 @@ export function NileProgress({ title, line, tokens, picked, onPick, onTake, watc
       <div className="odesc"><b>{sel ? sel.name : 'Tap a token'}</b><span>{sel ? tokenText(sel) : line}</span></div>
       <Foot>{watching
         ? <button type="button" className="go off" disabled>{watching} is choosing…</button>
-        : <button type="button" className={`go ${sel ? '' : 'off'}`} disabled={!sel} onClick={onTake}>{sel ? `Take ${sel.name}` : 'Tap a token'}</button>}</Foot>
+        : <button type="button" data-sfx="confirm" className={`go ${sel ? '' : 'off'}`} disabled={!sel} onClick={onTake}>{sel ? `Take ${sel.name}` : 'Tap a token'}</button>}</Foot>
     </NileShell>
   )
 }
@@ -60,13 +61,13 @@ export function NileCardPick({ title, line, cards, picked, onPick, action, onAct
       <p className="lead">{line}</p>
       <div className={`ctg n${Math.min(n, 6)}`}>
         {cards.map(c => (
-          <button type="button" key={c.id} className={`ctl ${picked === c.id ? 'sel ' + (rebuild ? 'up' : 'x') : ''}`} aria-pressed={picked === c.id} onClick={() => onPick?.(c.id)} style={bare}>
+          <button type="button" key={c.id} data-sfx={picked === c.id ? 'unselect' : 'select'} className={`ctl ${picked === c.id ? 'sel ' + (rebuild ? 'up' : 'x') : ''}`} aria-pressed={picked === c.id} onClick={() => onPick?.(c.id)} style={bare}>
             <CardFace card={c} width={w} />
             <b>{c.name}</b>
           </button>
         ))}
       </div>
-      <Foot><button type="button" className={`go ${rebuild ? '' : 'red'} ${sel ? '' : 'off'}`} disabled={!sel} onClick={onAct}>{sel ? action(sel) : 'Tap a card'}</button></Foot>
+      <Foot><button type="button" data-sfx="confirm" className={`go ${rebuild ? '' : 'red'} ${sel ? '' : 'off'}`} disabled={!sel} onClick={onAct}>{sel ? action(sel) : 'Tap a card'}</button></Foot>
     </NileShell>
   )
 }
@@ -76,7 +77,7 @@ export function NileStarter({ age, reason, theirName, onYou, onThem, you = 'You'
   age: Age; reason: string; theirName: string; onYou?: () => void; onThem?: () => void; you?: string; picked?: 'you' | 'them'; onPick?: (w: 'you' | 'them') => void
 }) {
   const side = (w: 'you' | 'them', name: string, t: string) => (
-    <button type="button" key={w} className={`pc ${w === 'you' ? 'me' : 'opp'} ${picked === w ? 'rdy' : ''}`} aria-pressed={picked === w} onClick={() => onPick?.(w)} style={bare}>
+    <button type="button" key={w} data-sfx={picked === w ? 'unselect' : 'select'} className={`pc ${w === 'you' ? 'me' : 'opp'} ${picked === w ? 'rdy' : ''}`} aria-pressed={picked === w} onClick={() => onPick?.(w)} style={bare}>
       <div className="aura" /><i className="mono">{name[0]}</i>
       <div className="nmb"><span>{t}</span><b>{name}</b><i className="torch">{picked === w ? 'First turn' : 'Tap to choose'}</i></div>
     </button>
@@ -86,7 +87,7 @@ export function NileStarter({ age, reason, theirName, onYou, onThem, you = 'You'
       <Head kick={`Age ${['', 'I', 'II', 'III'][age]} is about to begin`} title="Who plays first?" />
       <p className="lead">{reason}</p>
       <div className="vs3 pick">{side('you', you, 'I will begin')}{side('them', theirName, `${theirName} begins`)}<div className="vsm"><span>VS</span></div></div>
-      <Foot><button type="button" className={`go ${picked ? '' : 'off'}`} disabled={!picked} onClick={picked === 'you' ? onYou : onThem}>{picked ? 'Confirm' : 'Choose who begins'}</button></Foot>
+      <Foot><button type="button" data-sfx="confirm" className={`go ${picked ? '' : 'off'}`} disabled={!picked} onClick={picked === 'you' ? onYou : onThem}>{picked ? 'Confirm' : 'Choose who begins'}</button></Foot>
     </NileShell>
   )
 }
@@ -104,18 +105,18 @@ export function NileLobby({ code, host, guest, isHost, away, error, onStart, onR
   return (
     <NileShell kind="dusk" cls="lobby">
       <div className="lhead">
-        <button type="button" className="back" aria-label={isHost ? 'Close the room' : 'Leave the room'} onClick={onLeave}>‹</button>
+        <button type="button" data-sfx="leave" className="back" aria-label={isHost ? 'Close the room' : 'Leave the room'} onClick={onLeave}>‹</button>
         <div><i>7 Wonders Duel</i><b>Lobby</b></div>
-        <button type="button" className="code" aria-label="How to play" onClick={onRules} style={{ ...bare, textAlign: 'center' }}><small>ROOM</small><b>{code}</b><span>?</span></button>
+        <button type="button" data-sfx="sheetOpen" className="code" aria-label="How to play" onClick={onRules} style={{ ...bare, textAlign: 'center' }}><small>ROOM</small><b>{code}</b><span>?</span></button>
       </div>
-      <button type="button" className="rcode" aria-label={`Room code ${code.split('').join(' ')}. Tap to copy`} onClick={() => { void navigator.clipboard?.writeText(code).catch(() => {}); setCopied(true); window.setTimeout(() => setCopied(false), 1500) }} style={bare}>
+      <button type="button" data-sfx="copy" className="rcode" aria-label={`Room code ${code.split('').join(' ')}. Tap to copy`} onClick={() => { void navigator.clipboard?.writeText(code).catch(() => {}); setCopied(true); playCue('duel', 'copied'); window.setTimeout(() => setCopied(false), 1500) }} style={bare}>
         <small>{copied ? 'COPIED' : 'ROOM CODE'}</small><b>{code}</b>
       </button>
       <div className="vs3">{col('me', me, true, isHost)}{col('opp', other, false, !isHost)}<div className="vsm"><span>VS</span></div></div>
       {extra}
       <Foot note={error ?? (other && away ? `${other} stepped away` : other ? (isHost ? 'Both players are here' : `Waiting for ${host} to start`) : 'Waiting for a second player')}>
         {isHost
-          ? <button type="button" className={`go ${other ? '' : 'off'}`} disabled={!other} onClick={onStart}>{other ? 'Start the draft' : 'Waiting for a player'}</button>
+          ? <button type="button" data-sfx="startGame" className={`go ${other ? '' : 'off'}`} disabled={!other} onClick={onStart}>{other ? 'Start the draft' : 'Waiting for a player'}</button>
           : <button type="button" className="go off" disabled>Waiting for {host}</button>}
       </Foot>
     </NileShell>
@@ -139,7 +140,7 @@ export function NileWonderPick({ cardName, items, picked, onPick, onRead, onBuil
           const s = picked === wonder.id
           return (
             <div key={wonder.id} className={`wc3 wp ${s ? 'sel' : ''} ${state === 'built' ? 'built' : can ? '' : 'no'}`} style={toneVars(wonder.id)} data-w={wonder.id}>
-              <button type="button" aria-pressed={s} disabled={!can} onClick={() => onPick(wonder.id)} style={{ ...bare, display: 'flex', flexDirection: 'column', alignItems: 'stretch', gap: 0, width: '100%', height: '100%', minHeight: 0 }}>
+              <button type="button" data-sfx={s ? 'unselect' : 'wonderPick'} aria-pressed={s} disabled={!can} onClick={() => onPick(wonder.id)} style={{ ...bare, display: 'flex', flexDirection: 'column', alignItems: 'stretch', gap: 0, width: '100%', height: '100%', minHeight: 0 }}>
                 <div className="wa3"><Svg html={wArt(WONDER_KEY[wonder.id] ?? 'pyramids', true)} /><em className={tone}>{label}</em></div>
                 <b>{wonder.name.replace(/^The /, '')}</b>
                 <div className="whair" />
@@ -149,12 +150,12 @@ export function NileWonderPick({ cardName, items, picked, onPick, onRead, onBuil
               </button>
               {state === 'built' && <span className="seal">Built</span>}
               <div className="wm" aria-hidden><Svg html={emblemSvg(wonder.id)} /></div>
-              <button type="button" aria-label={`Read ${wonder.name}`} onClick={() => onRead(wonder.id)} className="wi" style={{ display: 'grid', placeItems: 'center', padding: 0 }}>i</button>
+              <button type="button" data-sfx="read" aria-label={`Read ${wonder.name}`} onClick={() => onRead(wonder.id)} className="wi" style={{ display: 'grid', placeItems: 'center', padding: 0 }}>i</button>
             </div>
           )
         })}
       </div>
-      <Foot note="Seven Wonders may be built in all"><button type="button" className={`go ${sel && !busy ? '' : 'off'}`} disabled={!sel || busy} onClick={onBuild}>{sel ? `Build ${sel.wonder.name.replace(/^The /, '')}` : 'Choose a wonder'}</button></Foot>
+      <Foot note="Seven Wonders may be built in all"><button type="button" data-sfx="confirm" className={`go ${sel && !busy ? '' : 'off'}`} disabled={!sel || busy} onClick={onBuild}>{sel ? `Build ${sel.wonder.name.replace(/^The /, '')}` : 'Choose a wonder'}</button></Foot>
     </NileShell>
   )
 }
@@ -188,10 +189,10 @@ export function NileEnd({ title, line, rows, shown, youName = 'You', themName, c
       ) : <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', display: 'flex', alignItems: 'center', justifyContent: 'center', flexDirection: 'column' }}>{children}</div>}
       <Foot note={counting ? undefined : isHost ? 'Same players, same settings, a fresh draft' : undefined}>
         {counting
-          ? <button type="button" className="go alt" onClick={onSkip}>Tap to skip the count</button>
+          ? <button type="button" data-sfx="skip" className="go alt" onClick={onSkip}>Tap to skip the count</button>
           : <>
-              {isHost ? <button type="button" className="go" onClick={onPlayAgain}>Play again</button> : <button type="button" className="go off" disabled>Waiting for {hostName} to play again</button>}
-              <div className="two" style={{ marginTop: 8 }}><button type="button" className="go alt" onClick={onCities}>Both cities</button><button type="button" className="go alt" onClick={onLeave}>Leave</button></div>
+              {isHost ? <button type="button" data-sfx="startGame" className="go" onClick={onPlayAgain}>Play again</button> : <button type="button" className="go off" disabled>Waiting for {hostName} to play again</button>}
+              <div className="two" style={{ marginTop: 8 }}><button type="button" data-sfx="cityOpen" className="go alt" onClick={onCities}>Both cities</button><button type="button" data-sfx="leave" className="go alt" onClick={onLeave}>Leave</button></div>
             </>}
       </Foot>
     </NileShell>

@@ -104,8 +104,8 @@ export function NileCardsTab({ W, H, you, them, youCards, themCards, youTrade, t
     <div role="region" aria-label="Everything built" style={{ position: 'absolute', inset: 0, width: W, height: H, display: 'flex', flexDirection: 'column', color: INK, boxSizing: 'border-box' }}>
       <style>{'.w7n .nc-wc{width:100%;height:100%;flex:1 1 0;box-sizing:border-box}.w7n .nc-wc .wa{flex:1 1 0;min-height:0}.w7n .nc-wc .wa>svg{position:absolute;inset:0;width:100%;height:100%}'}</style>
       <div role="tablist" aria-label="Whose cards" style={{ flex: 'none', display: 'flex', gap: 8, padding: `4px ${PAD}px 6px`, background: 'linear-gradient(180deg, rgba(20,8,30,.7), rgba(20,8,30,0))' }}>
-        <button type="button" role="tab" aria-selected={side === 'you'} className="pg-focus" style={seg('you', ME)} onClick={() => setSide('you')}>You</button>
-        <button type="button" role="tab" aria-selected={side === 'them'} className="pg-focus" style={seg('them', OPP)} onClick={() => setSide('them')}>{them.name}</button>
+        <button type="button" role="tab" data-sfx="tab" aria-selected={side === 'you'} className="pg-focus" style={seg('you', ME)} onClick={() => setSide('you')}>You</button>
+        <button type="button" role="tab" data-sfx="tab" aria-selected={side === 'them'} className="pg-focus" style={seg('them', OPP)} onClick={() => setSide('them')}>{them.name}</button>
       </div>
       <div data-cards-scroll style={{ flex: 1, minHeight: 0, overflowY: 'auto', overflowX: 'hidden', overscrollBehavior: 'contain', padding: `0 ${PAD}px 24px`, WebkitOverflowScrolling: 'touch' }}>
         <div style={{ display: 'flex', gap: 6 }}>
@@ -140,7 +140,7 @@ export function NileCardsTab({ W, H, you, them, youCards, themCards, youTrade, t
             </div>
             <div style={{ display: 'grid', gridTemplateColumns: `repeat(${COLS}, ${cw}px)`, gap: GAP }}>
               {g.cards.map(c => (
-                <button key={c.id} type="button" className="pg-focus" aria-label={`Read ${c.name}`} onClick={() => onRead?.(c.id)}
+                <button key={c.id} type="button" data-sfx="read" className="pg-focus" aria-label={`Read ${c.name}`} onClick={() => onRead?.(c.id)}
                   style={{ padding: 0, border: 0, background: 'none', cursor: onRead ? 'pointer' : 'default', touchAction: 'manipulation', borderRadius: 6, minWidth: 0 }}>
                   <CardFace card={c} width={cw} />
                 </button>
@@ -155,7 +155,7 @@ export function NileCardsTab({ W, H, you, them, youCards, themCards, youTrade, t
             const state = w.built ? 'built' : w.out ? 'out' : 'open'
             const k = coins?.[w.id]
             return (
-              <button key={w.id} type="button" className="pg-focus" aria-label={`${WONDERS[w.id].name}: ${state === 'built' ? 'built' : state === 'out' ? 'out of the game' : 'not built yet'}. Read it`} onClick={() => onReadWonder?.(w.id)}
+              <button key={w.id} type="button" data-sfx="read" className="pg-focus" aria-label={`${WONDERS[w.id].name}: ${state === 'built' ? 'built' : state === 'out' ? 'out of the game' : 'not built yet'}. Read it`} onClick={() => onReadWonder?.(w.id)}
                 style={{ position: 'relative', padding: 0, border: 0, background: 'none', color: 'inherit', display: 'flex', height: 150, cursor: onReadWonder ? 'pointer' : 'default', touchAction: 'manipulation', borderRadius: 14, boxShadow: state === 'built' ? `0 0 0 2px ${accent}, 0 0 16px #ffbe5c80` : undefined, opacity: state === 'out' ? 0.45 : 1, filter: state === 'open' ? 'saturate(.8) brightness(.92)' : undefined }}>
                 <WonderCardN wonder={WONDERS[w.id]} className="nc-wc" />
                 <span style={{ position: 'absolute', left: 6, top: 6, padding: '2px 7px', borderRadius: 8, font: '800 9px system-ui', letterSpacing: '.12em', color: state === 'built' ? '#2b1230' : INK, background: state === 'built' ? accent : 'rgba(20,8,30,.8)' }}>
@@ -173,7 +173,7 @@ export function NileCardsTab({ W, H, you, them, youCards, themCards, youTrade, t
           {tokens.map(t => {
             const text = t.effects.find(e => e.kind === 'text')
             return (
-              <button key={t.id} type="button" className="pg-focus" aria-label={`Read ${t.name}`} onClick={() => onReadToken?.(t.id)}
+              <button key={t.id} type="button" data-sfx="read" className="pg-focus" aria-label={`Read ${t.name}`} onClick={() => onReadToken?.(t.id)}
                 style={{ display: 'flex', alignItems: 'center', gap: 11, padding: 9, borderRadius: 14, background: PANEL, border: `1px solid ${accent}55`, color: INK, textAlign: 'left', cursor: onReadToken ? 'pointer' : 'default', touchAction: 'manipulation', minHeight: 56 }}>
                 <span style={{ width: 42, height: 42, flex: 'none', borderRadius: '50%', display: 'grid', placeItems: 'center', background: '#2b2012', boxShadow: `inset 0 0 0 2px ${accent}` }} {...html(isvg(t.id, 25, '#ffd58a', '#1a1040'))} />
                 <span style={{ display: 'flex', flexDirection: 'column', gap: 1, minWidth: 0 }}>

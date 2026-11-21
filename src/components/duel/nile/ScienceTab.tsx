@@ -41,7 +41,7 @@ function Token({ t, owner, letter, w, onToken }: { t: ProgressToken; owner?: 'me
   const r = Math.min(21, (w - 10) / 2)
   const own = owner ? (owner === 'me' ? ME : OPP) : null
   return (
-    <button type="button" className="pg-focus" onClick={onToken ? () => onToken(t.id) : undefined} aria-label={`Progress token: ${t.name}${owner ? (owner === 'me' ? ', yours' : ', theirs') : ''}. Read it`}
+    <button type="button" data-sfx="read" className="pg-focus" onClick={onToken ? () => onToken(t.id) : undefined} aria-label={`Progress token: ${t.name}${owner ? (owner === 'me' ? ', yours' : ', theirs') : ''}. Read it`}
       style={{ width: w, minHeight: 56, padding: '2px 0', border: 0, background: 'none', color: INK, cursor: 'pointer', touchAction: 'manipulation', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 3 }}>
       <span style={{ position: 'relative', width: r * 2, height: r * 2, borderRadius: '50%', display: 'grid', placeItems: 'center', background: own ? '#1a1228' : '#2b2012', boxShadow: `inset 0 0 0 ${own ? 2 : 1.6}px ${own ?? ME}`, opacity: own ? 0.62 : 1 }}>
         <span style={{ display: 'contents' }} {...html(isvg(t.id, Math.round(r * 1.2), own ? MUTE : '#ffd58a', '#1a1040'))} />

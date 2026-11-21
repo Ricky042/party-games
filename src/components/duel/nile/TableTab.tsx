@@ -63,7 +63,7 @@ export function NileTree({ age, slots, plan, lifted, reveal = [], slotClass, onP
         const state = holdDown.includes(i) ? 'down' : s.accessible ? 'open' : s.faceUp ? 'up' : 'down'
         const open = !!onPick && s.faceUp && !!s.card
         return (
-          <span key={i} data-tile={i} role={open ? 'button' : undefined} aria-label={open ? `${s.card!.name}. Read it` : undefined}
+          <span key={i} data-tile={i} data-sfx={open ? 'none' : undefined} role={open ? 'button' : undefined} aria-label={open ? `${s.card!.name}. Read it` : undefined}
             onClick={open ? () => onPick!(i) : undefined}
             style={{ position: 'absolute', left: at.left, top: at.top, width: plan.w, height: plan.h, zIndex: shape[i].row + 1, cursor: open ? 'pointer' : undefined, touchAction: 'manipulation', visibility: out === i ? 'hidden' : undefined }}>
             <MiniTile card={s.card} state={lifted === i ? 'up' : state} w={plan.w} h={plan.h} band={plan.band}
@@ -105,7 +105,7 @@ export function TableTab({ P, age, slots, yourTurn, lifted, reveal, liftClosing,
           const hidden = s.index === lifted || s.index === treeOut
           return (
             <div key={s.index} data-front={s.index} style={{ position: 'absolute', left: r.x, top: r.y, width: r.w, height: r.h, visibility: hidden ? 'hidden' : undefined, ...frontStyle?.(s.index) }}>
-              <FrontCard card={s.card} cost={s.cost} width={r.w} onClick={onSlot && yourTurn ? () => onSlot(s.index) : undefined} dim={!yourTurn} className={frontClass?.(s.index)} cover={s.cover} />
+              <FrontCard sfx="none" card={s.card} cost={s.cost} width={r.w} onClick={onSlot && yourTurn ? () => onSlot(s.index) : undefined} dim={!yourTurn} className={frontClass?.(s.index)} cover={s.cover} />
             </div>
           )
         })}

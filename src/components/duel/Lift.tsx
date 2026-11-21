@@ -136,7 +136,7 @@ export function WonderPlaque({ wonder, state = 'open', cost, selected, onClick, 
   // choosing and reading are two buttons side by side (a button can't hold another)
   if (onClick && onRead) return (
     <div className={className} style={box}>
-      <button type="button" className="pg-focus" aria-label={label} aria-pressed={selected} onClick={onClick}
+      <button type="button" data-sfx={selected ? 'unselect' : 'select'} className="pg-focus" aria-label={label} aria-pressed={selected} onClick={onClick}
         style={{ flex: 1, minWidth: 0, minHeight: 40, display: 'flex', alignItems: 'center', gap: 12, padding: 0, border: 'none', background: 'transparent', color: 'inherit', font: 'inherit', textAlign: 'left', cursor: 'pointer', touchAction: 'manipulation' }}>{body}</button>
       <button type="button" className="pg-focus" aria-label={readLabel} onClick={onRead}
         style={{ width: 44, height: 44, flex: 'none', margin: '0 -4px 0 -8px', padding: 0, border: 'none', background: 'transparent', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', touchAction: 'manipulation' }}>{info}</button>
@@ -170,7 +170,7 @@ export function WonderReadPanel({ wonder, state = 'open', cost, theirName = 'The
   const status = state === 'built' ? 'Built' : state === 'out' ? 'Out of the game: the seventh Wonder was built' : 'Not built yet'
   const h3: CSSProperties = { ...skin.display, fontSize: 20, lineHeight: '24px', margin: '14px 0 6px', color: skin.plateInk }
   return (
-    <Panel title={wonder.name.replace(/^The /, '')} onClose={onClose} maxHeight="92%" footer={<Btn label="Back" onClick={onClose} />}>
+    <Panel title={wonder.name.replace(/^The /, '')} onClose={onClose} maxHeight="92%" footer={<Btn label="Back" onClick={onClose} sfx="sheetClose" />}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
         <span style={{ width: 84, height: 84, flex: 'none', borderRadius: 16, background: WONDER.plate, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
           <Glyph d={WONDER_ART[wonder.id] ?? WONDER_FALLBACK} size={64} color={WONDER.gold} sw={1.6} />

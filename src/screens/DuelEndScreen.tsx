@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { cue as playCue } from '../audio/useSound'
 import type { CSSProperties, ReactNode } from 'react'
 import type { useGame } from '../hooks/useGame'
 import type { Card, DuelState } from '../types/duel'
@@ -47,6 +48,22 @@ export function DuelEndScreen({ game, noCinema }: { game: GameHook; /** the endi
     const t = window.setTimeout(() => setShown(n => n + 1), ROW_MS)
     return () => window.clearTimeout(t)
   }, [shown, cin, cinLeaving])
+  // sound: the ending's panel arrives with its rows (only for a game this phone watched, never a reload), and each row of the count lands as it counts in
+  const rowsStart = !(cin && !cinLeaving)
+  const panelHeard = useRef(false)
+  const counts = !!gs?.winner && gs.winner.by !== 'military' && gs.winner.by !== 'science'
+  const room = gs?.roomCode
+  useEffect(() => {
+    if (!rowsStart || panelHeard.current || !gs?.winner) return
+    panelHeard.current = true
+    if (room && wasWatched(room)) playCue('duel', 'winPanel')
+  }, [rowsStart, room, gs?.winner])
+  const prevShown = useRef(shown)
+  useEffect(() => {
+    const was = prevShown.current
+    prevShown.current = shown
+    if (counts && shown === was + 1 && shown <= rowsCount) playCue('duel', 'countRow')
+  }, [shown, counts])
   if (!gs?.winner || !gs.players[myPlayerId]) return null
 
   const themId = opponentOf(gs, myPlayerId)
@@ -142,8 +159,8 @@ function Switch({ city, theirName, onSwitch }: { city: 'you' | 'them'; theirName
     background: city === c ? skin.plateInk : 'transparent', color: city === c ? skin.plate : skin.plateInk, boxShadow: `inset 0 0 0 1px ${skin.plateEdge}`, cursor: 'pointer' })
   return (
     <div style={{ display: 'flex', gap: 8, padding: '8px 16px calc(8px + var(--pg-safe-bottom, env(safe-area-inset-bottom, 0px)))', flex: 'none' }}>
-      <button type="button" style={tab('you')} aria-pressed={city === 'you'} onClick={() => onSwitch('you')}>Your city</button>
-      <button type="button" style={tab('them')} aria-pressed={city === 'them'} onClick={() => onSwitch('them')}>{theirName}’s city</button>
+      <button type="button" data-sfx="tab" style={tab('you')} aria-pressed={city === 'you'} onClick={() => onSwitch('you')}>Your city</button>
+      <button type="button" data-sfx="tab" style={tab('them')} aria-pressed={city === 'them'} onClick={() => onSwitch('them')}>{theirName}’s city</button>
     </div>
   )
 }

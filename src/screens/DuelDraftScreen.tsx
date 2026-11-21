@@ -1,4 +1,4 @@
-import { useCallback, useLayoutEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { useGame } from '../hooks/useGame'
 import type { Wonder } from '../types/duel'
 import { NileDraft, WonderCardN } from '../components/duel/nile/Draft'
@@ -11,6 +11,7 @@ import { DuelMenu } from './DuelMenu'
 import { DuelEndScreen, EndingCinema } from './DuelEndScreen'
 import { picksBetween } from './duelMoments'
 import { cue as playCue } from '../audio/useSound'
+import { lobbySeen } from '../components/duel/useDuelSfx'
 import type { DraftPick } from './duelMoments'
 
 type GameHook = ReturnType<typeof useGame>
@@ -29,6 +30,12 @@ export function DuelDraftThenTable({ game }: { game: GameHook }) {
   // war track walking to the capital, the last pillar) before the ending's cinematic (stage 'cin'), which fades out over the end screen ('end');
   // a phone that opens a finished room goes straight to the end screen.
   const phase = game.duelGameState?.phase
+  // sound: the game began while this phone was in the lobby (the host's own Start button has its sound already)
+  const roomCode = game.duelGameState?.roomCode
+  useEffect(() => {
+    if (!roomCode || !lobbySeen.delete(roomCode)) return
+    if (!game.duelAmHost) playCue('duel', 'startGame')
+  }, []) // eslint-disable-line react-hooks/exhaustive-deps
   const [watching, setWatching] = useState(phase !== 'ended')
   const [stage, setStage] = useState<'play' | 'cin' | 'end' | 'done'>('play')
   if (phase !== 'ended' && phase !== 'lobby') { if (!watching) setWatching(true); if (stage !== 'play') setStage('play') }
@@ -143,7 +150,7 @@ export function DuelDraftScreen({ game, onDone }: { game: GameHook; onDone?: () 
   const choosing = head ? (head.by === myPlayerId ? flyingIds.filter(id => offer.includes(id)) : []) : picked.filter(id => offer.includes(id))
 
   function toggle(id: string) {
-    playCue('duel', 'select')
+    playCue('duel', picked.includes(id) ? 'unselect' : 'select')
     setPicked(prev => prev.includes(id) ? prev.filter(x => x !== id)
       : d?.picksLeft === 2 ? [...prev.filter(x => offer.includes(x)), id].slice(-2) : [id])
   }

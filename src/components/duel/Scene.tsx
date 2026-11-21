@@ -99,10 +99,10 @@ export function SideMark2({ side, size = 14, style }: { side: 'you' | 'them'; si
   return <span aria-hidden style={{ width: size, height: size, flex: 'none', display: 'inline-block', background: s.colour, borderRadius: s.shape === 'circle' ? '50%' : 2, boxShadow: `0 0 0 1.5px ${s.deep}`, ...style }} />
 }
 
-export function IconButton2({ d, label, onClick, style, dark }: { d: string; label: string; onClick?: () => void; style?: CSSProperties; dark?: boolean }) {
+export function IconButton2({ d, label, onClick, style, dark, sfx }: { d: string; label: string; onClick?: () => void; style?: CSSProperties; dark?: boolean; /** the cue its tap plays (data-sfx) */ sfx?: string }) {
   const skin = useSkin()
   return (
-    <button type="button" className="pg-focus" aria-label={label} title={label} onClick={onClick}
+    <button type="button" className="pg-focus" aria-label={label} title={label} onClick={onClick} data-sfx={sfx}
       style={{ width: 44, height: 44, flex: 'none', border: 'none', borderRadius: 12, background: 'transparent', color: dark ? skin.card.ink : skin.ink, display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', touchAction: 'manipulation', ...style }}>
       <Glyph d={d} size={22} sw={2} />
     </button>
@@ -120,13 +120,13 @@ export const ICON = {
 }
 
 /** Your one primary action (the skin's "you" colour), a secondary, or a quiet text button. Never under 52 tall. */
-export function Btn({ kind = 'secondary', label, sub, onClick, disabled, style, ariaLabel }: {
-  kind?: 'primary' | 'secondary' | 'quiet'; label: ReactNode; sub?: ReactNode; onClick?: () => void; disabled?: boolean; style?: CSSProperties; ariaLabel?: string
+export function Btn({ kind = 'secondary', label, sub, onClick, disabled, style, ariaLabel, sfx }: {
+  kind?: 'primary' | 'secondary' | 'quiet'; label: ReactNode; sub?: ReactNode; onClick?: () => void; disabled?: boolean; style?: CSSProperties; ariaLabel?: string; /** the cue its tap plays (data-sfx) */ sfx?: string
 }) {
   const skin = useSkin()
   const c = kind === 'primary' ? skin.primary : skin.secondary
   return (
-    <button type="button" className="pg-focus pg-press" onClick={onClick} disabled={disabled} aria-label={ariaLabel}
+    <button type="button" className="pg-focus pg-press" onClick={onClick} disabled={disabled} aria-label={ariaLabel} data-sfx={sfx}
       style={{ minHeight: kind === 'quiet' ? 44 : 52, width: '100%', boxSizing: 'border-box', padding: '6px 16px', borderRadius: 14, border: 'none', cursor: disabled ? 'default' : 'pointer', touchAction: 'manipulation',
         background: kind === 'quiet' ? 'transparent' : c.bg, color: kind === 'quiet' ? skin.inkSoft : c.ink, opacity: disabled ? 0.5 : 1,
         boxShadow: kind === 'primary' ? `inset 0 -3px 0 ${c.edge}` : kind === 'secondary' ? `inset 0 0 0 1.5px ${c.edge}` : undefined,
@@ -148,25 +148,25 @@ export function Bar({ age, onMenu, code, title, right }: { age: Age; onMenu?: ()
       <span style={{ flex: 1 }} />
       {right}
       <span aria-label={'Room code ' + code.split('').join(' ')} style={{ fontSize: TYPE.small, fontWeight: 700, letterSpacing: '0.12em', color: skin.ink, padding: '3px 8px', borderRadius: 8, boxShadow: `inset 0 0 0 1.5px ${skin.inkSoft}66` }}>{code}</span>
-      <IconButton2 d={ICON.menu} label="Menu: rules, leave the room" onClick={onMenu} />
+      <IconButton2 d={ICON.menu} label="Menu: rules, leave the room" onClick={onMenu} sfx="menuOpen" />
     </div>
   )
 }
 
 /** A panel that rises from the bottom (the game's own sheet): a stone plate, a handle, a title, a close. */
 /** The game's own bottom sheet. `footer` stays pinned under the scrolling body (the sheet's one action is never scrolled away). */
-export function Panel({ title, onClose, children, footer, maxHeight = '86%', className }: { title: string; onClose?: () => void; children: ReactNode; footer?: ReactNode; maxHeight?: string; className?: string }) {
+export function Panel({ title, onClose, children, footer, maxHeight = '86%', className, closeSfx = 'sheetClose' }: { title: string; onClose?: () => void; /** the cue the close x and the dim play */ closeSfx?: string; children: ReactNode; footer?: ReactNode; maxHeight?: string; className?: string }) {
   const skin = useSkin()
   return (
     // the scene stops at the safe areas; a panel runs past them to the screen's own edges (it pads itself)
     <div style={{ position: 'fixed', left: 0, right: 0, top: 'var(--pg-solo-top, 0px)', height: 'calc(var(--pg-app-h, 100dvh) - var(--pg-solo-top, 0px))', zIndex: 40 }}>
-      <div onClick={onClose} style={{ position: 'absolute', inset: 0, background: 'rgba(8,5,6,.6)' }} />
+      <div onClick={onClose} data-sfx={closeSfx} style={{ position: 'absolute', inset: 0, background: 'rgba(8,5,6,.6)' }} />
       <div role="dialog" aria-modal="true" aria-label={title} className={className ?? 'pg-7w-panel'} style={{ position: 'absolute', left: 0, right: 0, bottom: 0, maxHeight, display: 'flex', flexDirection: 'column',
         background: skin.plate, borderRadius: '22px 22px 0 0', boxShadow: `0 -1px 0 ${skin.plateEdge}`, padding: '10px 16px calc(16px + var(--pg-safe-bottom, env(safe-area-inset-bottom, 0px)))', boxSizing: 'border-box', color: skin.plateInk }}>
         <div style={{ width: 40, height: 4, borderRadius: 2, background: skin.plateEdge, margin: '0 auto 8px' }} />
         <div style={{ display: 'flex', alignItems: 'center' }}>
           <h2 style={{ ...skin.display, fontSize: 28, lineHeight: '32px', margin: 0, flex: 1, color: skin.plateInk }}>{title}</h2>
-          {onClose && <IconButton2 d={ICON.close} label="Close" onClick={onClose} />}
+          {onClose && <IconButton2 d={ICON.close} label="Close" onClick={onClose} sfx={closeSfx} />}
         </div>
         <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', paddingTop: 8, paddingBottom: 14, WebkitMaskImage: 'linear-gradient(to bottom, #000 calc(100% - 14px), transparent)', maskImage: 'linear-gradient(to bottom, #000 calc(100% - 14px), transparent)' }}>{children}</div>
         {footer && <div style={{ paddingTop: 12 }}>{footer}</div>}

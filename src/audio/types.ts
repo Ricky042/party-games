@@ -14,11 +14,22 @@ export interface CueOpts {
 
 export type CueFn = (s: Synth, o: CueOpts) => void
 
+/** A looping bed (water, night air). It starts when the game's table is up and returns what stops it. */
+export type AmbienceFn = (s: Synth) => () => void
+
 export interface SoundPack {
   id: string
   cues: Record<string, CueFn>
   /** The haptic that goes with a cue, if any. */
   haptic?: Record<string, HapticId>
+  /** Looping beds, played on the ambience volume. */
+  ambience?: Record<string, AmbienceFn>
+  /** Per-cue loudness trim (multiplies the cue's gain; default 1): evens out a pack so a small tick is not lost under a score. */
+  trim?: Record<string, number>
+  /** Cues that are a whole scene (a cinematic's score): they play on a bus the screen fades out when the scene closes, so no tail bleeds on. */
+  scenes?: string[]
+  /** How much of this game's sound goes into the shared room reverb, 0..1 (default 0.25): a temple wants more than a pub. */
+  space?: number
 }
 
 export interface AudioSettings {

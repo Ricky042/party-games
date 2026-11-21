@@ -37,7 +37,22 @@ export interface CommitChanges {
 
 export const COMMIT_CHANGES: CommitChanges[] = [
   {
-    decision: 412, date: '2026-11-22',
+    decision: 413, date: '2026-11-22',
+    subject: '7 Wonders Duel sound v2: a sound for every tap and action, a score for every cinematic and Wonder, a Nile ambience bed, and a sound panel in the Duel lab',
+    changes: [{
+      title: 'Every action in Duel has a sound',
+      was: 'The first pack was thin: plain beeps, and only takes and cinematics sounded. Taps, tabs, sheets and the lobby were silent.',
+      what: 'About 92 cues from real instruments (strings, drums, bells, gong, flute, horn, rattle) with room reverb and echo: every tap, tab, sheet, lift and take step, 14 cinematic scores and one score per Wonder. A quiet Nile bed plays under the table, and a cinematic’s score fades out when it closes. Not heard by Claude: awaiting your listening feedback.',
+      tries: [
+        { label: 'A take with sound', lab: 'duel', entry: 'mTakeBrown', look: 'Run it with sound on and tap around the table: each tap, tab and sheet should have its own sound.' },
+      ],
+      links: [
+        { label: 'The Duel lab’s SOUND pill', href: '#/duel-lab', look: 'Open the SOUND pill: a live log of cues as they play, the sound settings, and a button to audition every cue. Also reachable from Home’s dev tools (Sound lab).' },
+      ],
+    }],
+  },
+  {
+    decision: 412, hash: '06a12eb', date: '2026-11-22',
     subject: '7 Wonders Duel: its own sound pack, Nile at dusk (lyre and harp, sistrum, coins, war drums), timed to every take and cinematic, with vibration',
     changes: [{
       title: 'Duel has sound',

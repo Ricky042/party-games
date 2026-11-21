@@ -54,7 +54,7 @@ app's lamp (`games.ts`, hue 222).
 
 ## Sound
 
-Its own pack, 'Nile at dusk' (`src/audio/packs/duel.ts`, #412, details in `docs/audio.md`). A take's cues are timed from the show's own times (`src/audio/derive/duelShow.ts`) and scheduled in `nile/TakeShow.tsx`; each cinematic opens with a sting (`nile/Cinema.tsx`); `yourTurn` plays once the table is idle, never on a reload. Not yet heard on a phone.
+Its own pack, 'Nile at dusk' (`src/audio/packs/duel.ts` and `duelKit.ts`, #412, #413; details in `docs/audio.md`): about 92 cues, so every tap, tab, sheet, lift, beat and take step sounds, with 14 moment scores, 12 Wonder scores and a `nile` ambience bed. Cue names are fixed in `src/audio/derive/duelCues.ts` (a test checks the pack). A take's cues are timed from the show's own times (`derive/duelShow.ts`, scheduled in `nile/TakeShow.tsx`); each cinematic opens with its score, which fades when it closes (`nile/Cinema.tsx`); `yourTurn` plays once the table is idle, never on a reload. Taps are heard through one click listener reading `data-sfx` (`useDuelSfx.ts`, mounted by `DuelAudio.tsx`). Audition every cue in the SOUND pill of `/#/duel-lab`. Awaiting the user's listening feedback: nobody has heard it.
 
 ## Layout rules learned the hard way (#117–119)
 

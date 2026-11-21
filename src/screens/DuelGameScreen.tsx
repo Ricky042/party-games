@@ -29,6 +29,8 @@ import type { Box } from '../components/duel/nile/TakeShow'
 import { momentsBetween, openingMoment, pairSymbol, watchedPick } from './duelMoments'
 import type { MomentSpec, WatchedPick } from './duelMoments'
 import { reflowAt, rowRect, sequenceBetween, timingOf, useSequenceClock } from './duelSequence'
+import { dealCues, settleCues } from './duelBeats'
+import type { TimedCue } from '../audio/derive/duelShow'
 import type { Sequence, Timing } from './duelSequence'
 
 /** A moment's whole life on screen (pg-7w-announce, 1.2 s), then the next. */
@@ -189,6 +191,34 @@ export function DuelGameScreen({ game, opening, onFinale }: { game: GameHook; op
     turnReadyRef.current = turnReady
   }, [turnReady])
   useEffect(() => { if (lifted !== null) playCue('duel', 'lift') }, [lifted])
+  // sound: the beats of the animations, played from the effects that start them (never on a reload: each one waits for a sequence, a deal, a moment or a pick to begin)
+  const settleN = seq && clock.stage === 'settle' ? seq.n : 0
+  useEffect(() => {
+    const s = seqRef.current
+    const cur = prevRef.current
+    if (!settleN || !s || !cur) return
+    const openNow = frontSlotOrder(cur.age, slotViews(cur, myPlayerId).filter(v => v.accessible && !v.taken).map(v => v.index))
+    const ids = playCues(settleCues({ slot: s.slot, openBefore: s.openBefore, openNow, flipped: s.flipped, risen: s.risen, coins: s.coins }))
+    return () => ids.forEach(id => window.clearTimeout(id))
+  }, [settleN]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (!ageStarted) return
+    const cur = prevRef.current
+    const base = ageChangeRef.current?.from !== cur?.age ? DEAL_BASE : 0
+    const ids = playCues(dealCues({ tiles: (cur?.structure ?? []).filter(t => !t.taken).length, base, tileMs: DEAL_TILE }))
+    return () => ids.forEach(id => window.clearTimeout(id))
+  }, [ageStarted, ageChange?.n])
+  const ringHeard = useRef('')
+  useEffect(() => {
+    if (!watchN || !idle) return
+    const k = `${watchN}-${watchStage}`
+    if (ringHeard.current === k) return
+    ringHeard.current = k
+    playCue('duel', watchStage === 'fly' ? 'tokenFly' : 'tokenRing')
+  }, [watchN, watchStage, idle])
+  // a moment's banner (one with no cinematic) as it comes up
+  const bannerN = moments.length > 0 && !seq && !moments[0].cinema ? moments[0].n : 0
+  useEffect(() => { if (bannerN) playCue('duel', 'announce') }, [bannerN])
   const room = gs?.roomCode
   useEffect(() => { if (room) markWatched(room) }, [room])
   const endCinema = useCallback(() => setMoments(q => q.slice(1)), [])
@@ -280,7 +310,7 @@ export function DuelGameScreen({ game, opening, onFinale }: { game: GameHook; op
     if (closing || lifted !== null) return
     // a card you can take is the front row's: it lifts from there, as if you'd tapped it there
     if (yourTurn && slots[i]?.accessible) { setLifted(i); setWonderStep(false); setChosenWonder(null) }
-    else setTreeRead({ age: gs.age, i })
+    else { playCue('duel', 'read'); setTreeRead({ age: gs.age, i }) }
   }
   const treeSlot = treeRead && treeRead.age === gs.age ? gs.structure[treeRead.i] : null
   const treeCard = treeRead && treeSlot && treeSlot.faceUp && !treeSlot.taken ? CARDS[treeSlot.cardId] : null
@@ -474,7 +504,7 @@ export function DuelGameScreen({ game, opening, onFinale }: { game: GameHook; op
       >
         {overlay}
         {/* the skip layers are the table's: over a city they'd swallow its scroll */}
-        {showFx && <button type="button" aria-label="Skip" onClick={() => setSkipping(true)}
+        {showFx && <button type="button" data-sfx="skip" aria-label="Skip" onClick={() => setSkipping(true)}
           style={{ position: 'absolute', inset: 0, zIndex: 32, background: 'transparent', border: 0, padding: 0 }} />}
         {pairShown && !seq && <Cinema key={`pair${pairN}`} cinema="pair" pick={pairShown} text={{ you: shortName(me.name), them: theirName }} onDone={() => { pairRef.current = null; setPairN(n => n + 1) }} />}
         {moments.length > 0 && !seq && cin && (
@@ -483,7 +513,7 @@ export function DuelGameScreen({ game, opening, onFinale }: { game: GameHook; op
         {moments.length > 0 && !seq && !cin && (
           <>
             <Moment key={moments[0].n} className="pg-7w-announce" style={{ top: '36%' }} title={moments[0].title} line={moments[0].line} tone={moments[0].tone} />
-            {camera === 'table' && <button type="button" aria-label="Skip" onClick={() => setMoments([])}
+            {camera === 'table' && <button type="button" data-sfx="skip" aria-label="Skip" onClick={() => setMoments([])}
               style={{ position: 'absolute', inset: 0, zIndex: 31, background: 'transparent', border: 0, padding: 0 }} />}
           </>
         )}
@@ -509,4 +539,14 @@ function Deck({ x, y, ms }: { x: number; y: number; ms: number }) {
       ))}
     </div>
   )
+}
+
+/** Plays each timed cue at its time (those at 0 at once). Returns the timers, for the effect to clear. */
+function playCues(list: TimedCue[]): number[] {
+  const ids: number[] = []
+  for (const c of list) {
+    if (c.at <= 0) playCue('duel', c.cue)
+    else ids.push(window.setTimeout(() => playCue('duel', c.cue), c.at))
+  }
+  return ids
 }

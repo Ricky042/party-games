@@ -10,6 +10,7 @@ import { getGame } from '../design/games'
 import { DuelLobbyScreen } from './DuelLobbyScreen'
 import { DuelDraftThenTable } from './DuelDraftScreen'
 import { DUEL_LAB_ME, DUEL_LAB_THEM, duelSituation } from './duelLabScenarios'
+import { DuelAudio } from '../components/duel/DuelAudio'
 import { applyPaths } from './labPaths'
 
 type GameHook = ReturnType<typeof useGame>
@@ -27,5 +28,5 @@ export function DuelScreen({ situation, seat = 'you' }: { situation: DuelSituati
   }) as unknown as GameHook, [st, me])
   const screen = st.phase === 'lobby' ? <DuelLobbyScreen game={game} />
     : <DuelDraftThenTable key={me} game={game} />
-  return <GameThemeProvider flavor={getGame('duel') ?? null}>{screen}</GameThemeProvider>
+  return <GameThemeProvider flavor={getGame('duel') ?? null}><DuelAudio />{screen}</GameThemeProvider>
 }

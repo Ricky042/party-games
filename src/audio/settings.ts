@@ -48,6 +48,12 @@ export function setAudioSettings(patch: Partial<AudioSettings>) {
   listeners.forEach(l => l())
 }
 
+/** Run `l` whenever the settings change (the engine applies the volumes). */
+export function subscribeAudioSettings(l: () => void) {
+  listeners.add(l)
+  return () => { listeners.delete(l) }
+}
+
 function subscribe(l: () => void) {
   listeners.add(l)
   return () => { listeners.delete(l) }

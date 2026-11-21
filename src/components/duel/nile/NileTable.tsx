@@ -37,7 +37,7 @@ function TabBar({ tab, onTab, style }: { tab: Tab; onTab: (t: Tab) => void; styl
     <div className="w7n" style={{ position: 'absolute', overflow: 'visible', inset: 'auto', ...style, left: 0, width: '100%' }}>
       <nav className="tabs" role="tablist" aria-label="Table, war, science, cities, cards" style={{ height: '100%', padding: '4px 6px', gap: 2, alignItems: 'stretch' }}>
         {TABS.map(k => (
-          <button key={k} type="button" role="tab" aria-selected={tab === k} data-tab={k} className={`${k === tab ? 'on' : ''} pg-focus`} onClick={() => onTab(k)} style={{ minHeight: 44, touchAction: 'manipulation', letterSpacing: '.05em', padding: 0, minWidth: 0 }}>
+          <button key={k} type="button" role="tab" aria-selected={tab === k} data-tab={k} data-sfx="tab" className={`${k === tab ? 'on' : ''} pg-focus`} onClick={() => onTab(k)} style={{ minHeight: 44, touchAction: 'manipulation', letterSpacing: '.05em', padding: 0, minWidth: 0 }}>
             <svg viewBox="0 0 24 24" aria-hidden dangerouslySetInnerHTML={{ __html: ICON[k] }} />{NAME[k]}
           </button>
         ))}
