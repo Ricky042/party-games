@@ -99,7 +99,7 @@ export function NileWin({ kind, won, you, them, pawn, tokens, last }: {
     ? [['Shields', you.shields, them.shields], ['Coins', you.coins, them.coins], ['Wonders built', you.wonders, them.wonders], ['Points so far', you.points, them.points]]
     : [['Symbols', sym(you), sym(them)], ['Progress tokens', you.progress, them.progress], ['Wonders built', you.wonders, them.wonders], ['Points so far', you.points, them.points]]
   return (
-    <div style={{ width: '100%', flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', gap: 8, padding: '4px 0 2px' }}>
+    <div style={{ width: '100%', flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', justifyContent: 'space-evenly', gap: 8, padding: '4px 0 2px' }}>
       <div className="sbig">
         <div className={`sp me ${won ? 'w' : ''}`}><b>{big[0]}</b><small>{you.name}</small></div>
         <div className="sv" style={{ fontSize: 11, letterSpacing: '.12em', textTransform: 'uppercase', maxWidth: 70, textAlign: 'center' }}>{big[2]}</div>

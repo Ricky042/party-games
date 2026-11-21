@@ -72,19 +72,23 @@ export const REVEAL_HEAD = 0.2
 /** One arrangement of n cards in rows of perRow, as wide as fits (width, height and `max`), centred in W x H. */
 function arrange(n: number, W: number, H: number, max: number, gap: number, perRow: number) {
   const rows = Math.ceil(n / perRow)
-  // height-bound: the rows, the gaps between them and the first row's Reveals tab share H
-  const w = Math.floor(Math.min(max, (W - (perRow - 1) * gap) / perRow, (H - (rows - 1) * (gap + 6)) / (rows * FRONT_RATIO + REVEAL_HEAD)))
+  // height-bound: the rows, the gaps between them and the first row's Reveals tab share H; a lower row's Reveals tab stands in the gap above
+  // it (REVEAL_HEAD of a card's width, #410: it overlapped the row above by about 13 px at 430), so that gap grows with the card
+  const w = Math.floor(Math.min(max, (W - (perRow - 1) * gap) / perRow,
+    (H - (rows - 1) * (gap + 6)) / (rows * FRONT_RATIO + REVEAL_HEAD),
+    (H - (rows - 1) * 4) / (rows * (FRONT_RATIO + REVEAL_HEAD))))
   const h = Math.round(w * FRONT_RATIO)
+  const rows_gap = rows > 1 ? Math.max(gap + 6, Math.ceil(w * REVEAL_HEAD) + 4) : 0
   const rects: Rect[] = []
   const head = Math.ceil(w * REVEAL_HEAD)
-  const totalH = rows * h + (rows - 1) * (gap + 6)
+  const totalH = rows * h + (rows - 1) * rows_gap
   const y0 = head + Math.max(0, Math.round((H - head - totalH) / 2))
   for (let i = 0; i < n; i++) {
     const r = Math.floor(i / perRow)
     const inRow = r < rows - 1 ? perRow : n - perRow * (rows - 1)
     const k = i - r * perRow
     const rowW = inRow * w + (inRow - 1) * gap
-    rects.push({ x: Math.round((W - rowW) / 2 + k * (w + gap)), y: y0 + r * (h + gap + 6), w, h })
+    rects.push({ x: Math.round((W - rowW) / 2 + k * (w + gap)), y: y0 + r * (h + rows_gap), w, h })
   }
   return { w, h, rects }
 }

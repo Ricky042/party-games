@@ -6,10 +6,11 @@ import type { CSSProperties, ReactNode } from 'react'
 import '../../../design/duel-nile.css'
 import type { Card, CardColour, ProgressToken, Resource, Science, Wonder } from '../../../types/duel'
 import type { CitySummary, CostView } from '../view'
-import { RESOURCES, WONDER_ART, WONDER_FALLBACK } from '../art'
+import { RESOURCES } from '../art'
 import { EffectGlyph, effectWords } from '../glyphs'
 import { PriceList, priceLines } from '../Lift'
-import { isvg, CT as KIT } from './gen/kit.js'
+import { isvg, wArt, CT as KIT } from './gen/kit.js'
+import { WONDER_KEY, emblemSvg, toneVars, wonderTone } from './ids'
 import type { WonderCoin } from './CitiesTab'
 
 const CT = KIT as unknown as { col: Record<string, string> }
@@ -122,8 +123,8 @@ export function NileCitySheet({ city, cards, wonders, progress, points, onBack, 
           return (
             <div key={wonder.id} className={built ? 'built' : ''} role="button" tabIndex={0} aria-label={`${wonder.name}: ${built ? 'built' : state === 'out' ? 'out of the game' : 'not built yet'}. Read it`}
               onClick={() => onReadWonder?.(wonder.id)} onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') onReadWonder?.(wonder.id) }}
-              style={{ cursor: onReadWonder ? 'pointer' : undefined, opacity: state === 'out' ? 0.45 : 1, touchAction: 'manipulation', minHeight: 76 }}>
-              <svg viewBox="0 0 24 24" fill="none" stroke={built ? 'var(--accent)' : '#a898c8'} strokeWidth={1.7} strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d={WONDER_ART[wonder.id] ?? WONDER_FALLBACK} /></svg>
+              style={{ ...toneVars(wonder.id), cursor: onReadWonder ? 'pointer' : undefined, opacity: state === 'out' ? 0.45 : 1, touchAction: 'manipulation', minHeight: 76, background: 'linear-gradient(180deg, var(--b1), var(--b2))', borderColor: built ? 'var(--accent)' : 'color-mix(in srgb, var(--k) 50%, transparent)', boxShadow: built ? '0 0 12px color-mix(in srgb, var(--k) 45%, transparent)' : undefined }}>
+              <span style={{ display: 'block', width: 26, height: 26, color: built ? 'var(--accent)' : 'var(--k)' }} aria-hidden {...html(emblemSvg(wonder.id, 2.6))} />
               <span style={{ fontSize: 9.5, lineHeight: 1.1, color: 'var(--ink)', maxWidth: '100%', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>{wonder.name.replace(/^The /, '')}</span>
               {built ? 'Built' : state === 'out' ? 'Out' : (
                 <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, flexWrap: 'wrap', justifyContent: 'center' }}>
@@ -192,9 +193,15 @@ export function NileWonderSheet({ wonder, state = 'open', cost, theirName = 'The
   const costWords = words.length > 1 ? `${words.slice(0, -1).join(', ')} and ${words[words.length - 1]}` : words[0] ?? 'nothing'
   const status = state === 'built' ? 'Built' : state === 'out' ? 'Out of the game: the seventh Wonder was built' : 'Not built yet'
   const red = coins && !coins.afford
+  const tone = wonderTone(wonder.id)
   const box: CSSProperties = { padding: '6px 10px', borderRadius: 14, background: 'var(--chip)', border: '1px solid var(--line)', color: 'var(--ink)' }
   return (
     <Shell title={wonder.name.replace(/^The /, '')} sub={`${owner ? owner + ' · ' : ''}${status}`} onClose={onClose} closeLabel="Close">
+      <div aria-hidden style={{ ...toneVars(wonder.id), position: 'relative', height: 'min(128px, 16dvh)', flex: 'none', margin: '2px 0 -6px', borderRadius: 16, overflow: 'hidden', background: 'linear-gradient(180deg, var(--b1), var(--b2))', border: `1px solid color-mix(in srgb, ${tone.k} 50%, transparent)`, boxShadow: state === 'built' ? '0 0 0 1.5px #ffd58a, 0 0 14px rgba(255,213,138,.35)' : undefined }}>
+        <span style={{ position: 'absolute', inset: 0, display: 'block', WebkitMaskImage: 'linear-gradient(180deg,#000 55%,transparent)', maskImage: 'linear-gradient(180deg,#000 55%,transparent)' }} {...html(wArt(WONDER_KEY[wonder.id] ?? 'pyramids', true))} />
+        <span style={{ position: 'absolute', right: -6, bottom: -10, width: 84, height: 84, color: tone.k, opacity: 0.2 }} {...html(emblemSvg(wonder.id))} />
+        <span style={{ position: 'absolute', left: 12, bottom: 7, font: '700 10px system-ui', letterSpacing: '.16em', textTransform: 'uppercase', color: `color-mix(in srgb, ${tone.k} 55%, #fff)`, textShadow: '0 1px 6px #000' }}>{tone.tag}</span>
+      </div>
       <h4>It costs</h4>
       <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
         <span style={{ ...box, display: 'inline-flex' }}><Cost cost={wonder.cost} size={22} /></span>

@@ -56,6 +56,8 @@ body = body.replace('[cx-rx*1.1,cx+rx*1.1].forEach', '[Math.max(10,cx-rx*1.1),Ma
 // the science pair is also the progress-token pick screen (#409): its tokens are the game's (S.tokens, set by Cinema.tsx), spaced to fit the phone,
 // its symbol medals are the pair's own symbol (S.pairSym), and it draws none when the game has no token to offer (S.pairNone)
 body = body.replace('Math.min(92,W*.27)', 'Math.min(92,(W-100)/Math.max(1,n-1))')
+// five or more tokens (a one-row line of 5 left the labels touching at 375 wide) sit in two rows, the larger on top; pairSpot in Cinema.tsx is the same formula
+body = body.replace('pos=av.map((t,i)=>[cx+', 'pos=av.map((t,i)=>n>4?(()=>{const a=Math.ceil(n/2),top=i<a,k=top?i:i-a,m=top?a:n-a,sp=Math.min(100,(W-90)/Math.max(1,a-1));return [cx+(k-(m-1)/2)*sp,ty-22+(top?0:104)]})():[cx+')
 body = body.replace("icon('quill',0,0,32,'#d8fff0','#0a2a3a')", "icon(S.pairSym||'quill',0,0,32,'#d8fff0','#0a2a3a')")
 body = body.replace('if(!av.length)av=[', 'if(!av.length&&!S.pairNone)av=[')
 const CTJSON = JSON.parse(loadMockup(['base', 'a'], 'var __ct = JSON.stringify(DIR_A.cardTheme)', 'const CSET=[];').__ct)

@@ -751,3 +751,35 @@
 @keyframes w7n-pairin{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
 @media (max-height:720px){.w7n .pairpanel{bottom:calc(var(--pg-safe-bottom,env(safe-area-inset-bottom,0px)) + 10px);gap:3px}.w7n .pairpanel b{font-size:26px}.w7n .pairpanel p{font-size:13px;min-height:2.4em}.w7n .pairpanel .go{height:46px;margin-top:3px}}
 @media (prefers-reduced-motion:reduce){.w7n .pairtk,.w7n .pairpanel{animation-duration:.01s!important;animation-delay:0s!important}}
+/* #410: the Wonder poster tiles. Each Wonder has its own sky, accent and tile body (--k --b1 --b2, set inline from WONDER_TONE): the art
+   runs full-bleed and fades into the body by a bottom mask, the name stands big over the fade above a hairline, and a faint line emblem
+   sits in the corner. Used by the draft's cards (.wc), the Build a Wonder pick (.wc3), the Cards tab and the draft-done tiles. The art keeps
+   its shape (#405) and a tile is opaque. */
+.w7n .wp{--k:#ffd58a;--b1:#3a2a52;--b2:#140a22;background:linear-gradient(180deg,var(--b1),var(--b2));border:1px solid color-mix(in srgb,var(--k) 50%,transparent);overflow:hidden;gap:0}
+.w7n .wc3.wp{padding:0;border-radius:20px;background:linear-gradient(180deg,var(--b1),var(--b2))}
+.w7n .wc3.wp.sel,.w7n .wc.wp.sel{background:linear-gradient(180deg,var(--b1),var(--b2));border-color:var(--k);box-shadow:0 0 0 1.5px var(--k),0 0 26px color-mix(in srgb,var(--k) 60%,transparent)}
+.w7n .wc3.wp.no{filter:saturate(.45) brightness(.72)}
+.w7n .wp .wa,.w7n .wc3.wp .wa3{border-radius:0;-webkit-mask-image:linear-gradient(180deg,#000 66%,transparent);mask-image:linear-gradient(180deg,#000 66%,transparent)}
+.w7n .wc3.wp .wa3{flex:none;aspect-ratio:100/74}
+.w7n .wg3.mine .wp .wa{aspect-ratio:100/74}
+.w7n .wc3.wp .wa3 em{right:auto;bottom:auto;left:8px;top:9px;z-index:3}
+.w7n .wp .wn,.w7n .wc3.wp>button>b{position:relative;z-index:2;margin-top:-23px;padding:0 6px;font:700 clamp(13px,4vw,16px)/1.15 var(--fd);letter-spacing:.02em;color:color-mix(in srgb,var(--k) 22%,#fff);text-shadow:0 1px 8px #000a,0 0 2px #000a;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.w7n .wp .whair{position:relative;z-index:2;flex:none;height:2px;margin:2px 18px 3px;background:linear-gradient(90deg,transparent,var(--k),transparent);opacity:.8}
+.w7n .wp .wcost,.w7n .wp .weff{position:relative;z-index:2;padding:1px 8px}
+.w7n .wp .weff{background:color-mix(in srgb,var(--k) 18%,rgba(0,0,0,.2));margin:2px 6px 7px;padding:1px 4px;border-radius:6px}
+.w7n .wc3.wp .wcost svg,.w7n .wc3.wp .weff svg{width:100%}
+.w7n .wp .wm{position:absolute;right:-10px;bottom:-12px;width:88px;height:88px;color:var(--k);opacity:.17;pointer-events:none;z-index:1}
+.w7n .wp .wm svg{width:100%;height:100%;display:block}
+.w7n .wc3.wp .tick{top:7px;left:auto;right:36px;z-index:5}
+.w7n .wc3.wp .wi{position:absolute;right:5px;top:5px;width:26px;height:26px;border-radius:13px;border:1px solid rgba(255,255,255,.4);background:rgba(20,10,30,.6);color:#fbeed8;font:700 13px/1 Georgia,serif;z-index:4}
+/* a built Wonder: the gold frame and a seal, the art in full colour */
+.w7n .wc3.wp.built .wa3 em{display:none}
+.w7n .wc3.wp.built{border:2px solid #ffd58a;box-shadow:0 0 18px rgba(255,200,100,.35)}
+.w7n .wc3.wp.built::after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;box-shadow:inset 0 0 0 1.5px #ffd58a,inset 0 0 22px rgba(255,213,138,.28);z-index:6}
+.w7n .wc3.wp .seal{position:absolute;left:-1px;top:12px;z-index:5;background:linear-gradient(180deg,#ffe29a,#e8a93e);color:#3a2008;font:800 9.5px var(--fb);letter-spacing:.14em;text-transform:uppercase;padding:3px 9px 3px 7px;border-radius:0 8px 8px 0;box-shadow:0 2px 6px #0008}
+.w7n .dt.wp{border:1px solid color-mix(in srgb,var(--k) 60%,transparent);background:var(--b2)}
+.w7n .trow .ts.full.wt{color:var(--k);background:linear-gradient(180deg,var(--b1),var(--b2))}
+/* the end screen's headline stays clear of the sun in the corner at 375 wide */
+.w7n .score .swt{padding-right:min(40px,9vw)}
+.w7n .score .swt b{font-size:clamp(22px,5.9vw,30px)}
+.w7n .trow .ts.full.wt svg{width:100%;height:100%;display:block}

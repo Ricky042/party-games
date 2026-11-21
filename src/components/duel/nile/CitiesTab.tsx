@@ -7,7 +7,7 @@ import type { CSSProperties } from 'react'
 import type { CardColour, Resource } from '../../../types/duel'
 import type { CitySummary } from '../view'
 import { PROGRESS, WONDERS } from '../../../data/duelCards'
-import { WONDER_ART, WONDER_FALLBACK } from '../art'
+import { emblemSvg, toneVars, wonderTone } from './ids'
 import { isvg, CT } from './gen/kit.js'
 
 const ORDER: CardColour[] = ['brown', 'grey', 'yellow', 'blue', 'green', 'red', 'purple']
@@ -56,17 +56,17 @@ function Wonders({ city, onWonder, coins }: { city: CitySummary; onWonder?: (id:
       {city.wonders.map(w => {
         const wonder = WONDERS[w.id]
         const state = w.built ? 'built' : w.out ? 'out' : 'open'
-        const d = WONDER_ART[w.id] ?? WONDER_FALLBACK
+        const tone = wonderTone(w.id)
         return (
           <button key={w.id} type="button" className="pg-focus" onClick={e => { e.stopPropagation(); onWonder?.(w.id) }}
             aria-label={`${wonder?.name ?? w.id}: ${state === 'built' ? 'built' : state === 'out' ? 'will not be built' : 'not yet built'}. Read it`}
-            style={{ flex: 1, minWidth: 0, minHeight: 44, padding: 0, border: 0, background: 'none', color: '#fbeed8', cursor: 'pointer', touchAction: 'manipulation', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 2, opacity: state === 'out' ? 0.45 : 1 }}>
+            style={{ ...toneVars(w.id), flex: 1, minWidth: 0, minHeight: 44, padding: 0, border: 0, background: 'none', color: '#fbeed8', cursor: 'pointer', touchAction: 'manipulation', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 2, opacity: state === 'out' ? 0.45 : 1 }}>
             <span style={{ width: 40, height: 40, borderRadius: '50%', display: 'grid', placeItems: 'center', flex: 'none',
-              background: state === 'built' ? '#ffcf70' : '#1d1236', border: state === 'built' ? '2px solid #fff0c0' : '1.5px dashed #ffbe5c80',
-              boxShadow: state === 'built' ? '0 0 16px 4px #ffbe5ca0' : undefined }}>
-              <svg width={26} height={26} viewBox="0 0 24 24" fill="none" stroke={state === 'built' ? '#4a2358' : '#a898c8'} strokeWidth={1.7} strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d={d} /></svg>
+              background: state === 'built' ? `radial-gradient(circle at 50% 35%, color-mix(in srgb, ${tone.k} 55%, #fff4d0), ${tone.k})` : 'linear-gradient(180deg, var(--b1), var(--b2))', border: state === 'built' ? '2px solid #fff0c0' : `1.5px dashed color-mix(in srgb, ${tone.k} 60%, transparent)`,
+              boxShadow: state === 'built' ? `0 0 16px 4px color-mix(in srgb, ${tone.k} 65%, transparent)` : undefined }}>
+              <span style={{ display: 'block', width: 26, height: 26, color: state === 'built' ? '#2a1636' : tone.k }} aria-hidden {...html(emblemSvg(w.id, 2.6))} />
             </span>
-            <span style={{ font: '700 9px/1.1 system-ui', letterSpacing: '.02em', color: state === 'built' ? '#ffe3ae' : '#d6c8ea', textAlign: 'center', maxWidth: '92%', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden', textShadow: '0 1px 3px #000c' }}>
+            <span style={{ font: '700 9px/1.1 system-ui', letterSpacing: '.02em', color: state === 'built' ? '#ffe3ae' : `color-mix(in srgb, ${tone.k} 40%, #e8dcf4)`, textAlign: 'center', maxWidth: '92%', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden', textShadow: '0 1px 3px #000c' }}>
               {wonder?.name.replace(/^The /, '') ?? ''}
             </span>
             {state === 'built' ? <span style={{ font: '700 8.5px system-ui', letterSpacing: '.12em', color: '#ffe3ae', height: 14 }}>BUILT</span>

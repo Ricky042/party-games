@@ -37,7 +37,46 @@ export interface CommitChanges {
 
 export const COMMIT_CHANGES: CommitChanges[] = [
   {
-    decision: 409, date: '2026-11-21',
+    decision: 410, date: '2026-11-21',
+    subject: '7 Wonders Duel: poster tiles for every Wonder (its own sky, accent, tile body and line emblem), a two-row science pick for five tokens, headroom for the lower Reveals badge, and a tidier Science victory and Overrun screen',
+    changes: [
+      {
+        title: '1. Every Wonder its own poster',
+        was: 'All twelve Wonder tiles sat on the same purple gradient, most skies were the same sunset, so they did not feel unique.',
+        what: 'Direction C of the design page: each Wonder has its own sky mood (desert dusk, amber lamplight, bronze harbour, moonlit grove, green terraces, marble dusk, red arena, night sea with a beam, blue harbour, starry sand, gold cloud sky, rose road), art running full-bleed and fading into a tile body of its own tone, the name big over the fade above a gold hairline, and a faint line emblem in the corner. Built Wonders keep a gold frame and a BUILT seal.',
+        tries: [
+          { label: '1. Wonder pick', lab: 'duel', entry: 'ageII', look: 'Tap the first card, Build wonder: four posters, one built with the gold frame; tap another to select it.' },
+          { label: '1. Draft', lab: 'duel', entry: 'draft', look: 'The offered Wonders are posters; the trays show each Wonder’s emblem in its colour.' },
+          { label: '1. Draft done', lab: 'duel', entry: 'draftLast', look: 'Take the last Wonder: your four posters and Priya’s four small tiles.' },
+          { label: '1. Cities tab', lab: 'duel', entry: 'ageIII', look: 'Cities tab: each Wonder disc has its own tone and emblem, lit when built.' },
+          { label: '1. Cards tab', lab: 'duel', entry: 'ageIII', look: 'Cards tab: the Wonders as posters; tap one for its sheet with the sky banner.' },
+        ],
+      },
+      {
+        title: '2. Five progress tokens do not overlap',
+        was: 'At 375 wide five tokens sat in one row and touched (Urbanism under Theology).',
+        what: 'Five tokens stand in two rows (three over two), spaced for every phone width.',
+        tries: [{ label: '2. progress', lab: 'duel', entry: 'progress', look: 'Five tokens, labels clear of each other at 375, 390 and 430.' }],
+      },
+      {
+        title: '3. The lower Reveals badge has room',
+        was: 'At 430 the lower Reveals badge overlapped the cards above by about 13 px.',
+        what: 'The gap between front rows grows with the card so the badge fits.',
+        tries: [{ label: '3. ageII', lab: 'duel', entry: 'ageII', look: 'Age II at 430: the lower Reveals 1 badge clears the row above.' }],
+      },
+      {
+        title: '4. Science victory and Overrun tidied',
+        was: 'The Science victory headline touched the sun at 375; the Overrun screen had a gap of about 270 px at 430.',
+        what: 'The headline is a little smaller with room beside the sun, and the panels spread over the free height.',
+        tries: [
+          { label: '4. endScience', lab: 'duel', entry: 'endScience', look: 'Headline clear of the sun at 375.' },
+          { label: '4. endMilitary', lab: 'duel', entry: 'endMilitary', look: 'At 430 the content spreads, no big hole above the buttons.' },
+        ],
+      },
+    ],
+  },
+  {
+    decision: 409, hash: '869c5ce', date: '2026-11-21',
     subject: '7 Wonders Duel: round 4 of the notes (the pair scene is the progress-token pick, a win off the board plays its last move first, rich Conquest, Overrun and Science victory screens, and the cards tab, tree and wonder-art work of the other packages)',
     changes: [
       {

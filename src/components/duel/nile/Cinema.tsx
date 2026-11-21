@@ -80,6 +80,10 @@ const MARK: Partial<Record<Science, string>> = { astrolabe: 'compass', plumb: 't
 const tokenText = (t: ProgressToken) => { const e = t.effects.find(x => x.kind === 'text'); return e && e.kind === 'text' ? e.text : t.short }
 /** where the scene puts token i of n (its own formula, patched in tools/duel-nile/cinema.mjs) */
 export const pairSpot = (w: number, h: number, n: number, i: number): [number, number] => {
+  if (n > 4) {
+    const a = Math.ceil(n / 2), top = i < a, k = top ? i : i - a, m = top ? a : n - a
+    return [w / 2 + (k - (m - 1) / 2) * Math.min(100, (w - 90) / Math.max(1, a - 1)), h * 0.43 - 22 + (top ? 0 : 104)]
+  }
   const k = i - (n - 1) / 2
   return [w / 2 + k * Math.min(92, (w - 100) / Math.max(1, n - 1)), h * 0.43 + Math.abs(k) * 16 - (i % 2) * 8]
 }

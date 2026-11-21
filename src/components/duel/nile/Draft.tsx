@@ -4,22 +4,24 @@
 import type { ReactNode, Ref } from 'react'
 import type { Wonder } from '../../../types/duel'
 import { NileShell, Svg } from './Shell'
-import { isvg, wArt, wRow } from './gen/kit.js'
+import { wArt, wRow } from './gen/kit.js'
 import { wonderRow } from './effectRows'
-import { WONDER_KEY } from './ids'
+import { WONDER_KEY, emblemSvg, toneVars } from './ids'
 
 const INK = '#fbeed8'
 
 /** One wonder as the mockup draws it: its picture, name, printed cost and what it gives. */
 export function WonderCardN({ wonder, cls = '', own, className }: { wonder: Wonder; cls?: string; own?: 'me' | 'opp'; className?: string }) {
-  const art = wArt(WONDER_KEY[wonder.id] ?? 'pyramids')
+  const art = wArt(WONDER_KEY[wonder.id] ?? 'pyramids', true)
   const eff = wonderRow(wonder)
   return (
-    <div className={`wc ${cls} ${className ?? ''}`} data-w={wonder.id}>
+    <div className={`wc wp ${cls} ${className ?? ''}`} data-w={wonder.id} style={toneVars(wonder.id)}>
       <div className="wa"><Svg html={art} />{own && <i className={`wown ${own}`}>{own === 'me' ? 'Y' : 'T'}</i>}</div>
       <div className="wn">{wonder.name.replace(/^The /, '')}</div>
+      <div className="whair" />
       <div className="wcost"><Svg html={wRow([...wonder.cost], 150, 22, INK, 15)} /></div>
       <div className="weff"><Svg html={wRow(eff, 150, 22, INK, 17)} /></div>
+      <div className="wm" aria-hidden><Svg html={emblemSvg(wonder.id)} /></div>
     </div>
   )
 }
@@ -36,7 +38,7 @@ function Tray({ name, list, side, landed, onRead }: { name: string; list: Wonder
         const w = list[i]
         const common = { 'data-wslot': `${side}-${i}` } as const
         return w
-          ? <button type="button" key={i} {...common} className={`ts full ${landed === w.id ? 'pg-7w-bump' : ''}`} aria-label={`Read ${w.name}`} onClick={() => onRead?.(w.id)} style={{ ...bare, display: 'grid', placeItems: 'center' }}><Svg html={isvg('pyramid', 22, '#ffd58a', '#2a1636')} /></button>
+          ? <button type="button" key={i} {...common} className={`ts full wt ${landed === w.id ? 'pg-7w-bump' : ''}`} aria-label={`Read ${w.name}`} onClick={() => onRead?.(w.id)} style={{ ...bare, ...toneVars(w.id), color: 'var(--k)', background: 'linear-gradient(180deg,var(--b1),var(--b2))', display: 'grid', placeItems: 'center' }}><span style={{ display: 'block', width: 22, height: 22 }}><Svg html={emblemSvg(w.id, 3)} /></span></button>
           : <div key={i} {...common} className="ts" />
       })}
       <small>{list.length}/4</small>
@@ -64,7 +66,7 @@ export function NileDraft({ round, offer, taken = [], picked = [], yours, theirs
       {onGo ? (
         <>
           <div className="wg3 mine">{yours.map(w => <button type="button" key={w.id} onClick={() => onRead?.(w.id)} style={bare}><WonderCardN wonder={w} /></button>)}</div>
-          <div className="dr2"><b>{theirName}</b>{theirs.map(w => <button type="button" key={w.id} className="dt" onClick={() => onRead?.(w.id)} style={bare}><Svg html={wArt(WONDER_KEY[w.id] ?? 'pyramids')} /><span>{w.name.replace(/^The /, '')}</span></button>)}</div>
+          <div className="dr2"><b>{theirName}</b>{theirs.map(w => <button type="button" key={w.id} className="dt wp" onClick={() => onRead?.(w.id)} style={{ ...bare, ...toneVars(w.id) }}><Svg html={wArt(WONDER_KEY[w.id] ?? 'pyramids', true)} /><span>{w.name.replace(/^The /, '')}</span></button>)}</div>
           <div className="lfoot"><button type="button" className="go" onClick={onGo}>Begin Age I</button></div>
         </>
       ) : (

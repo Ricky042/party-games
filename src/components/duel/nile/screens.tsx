@@ -4,7 +4,7 @@ import { useState } from 'react'
 import type { Age, Card, ProgressToken, Wonder } from '../../../types/duel'
 import type { CostView } from '../view'
 import { wonderRow } from './effectRows'
-import { WONDER_KEY } from './ids'
+import { WONDER_KEY, emblemSvg, toneVars } from './ids'
 import { CardFace } from './CardFace'
 import { NileShell, Head, Foot, Svg } from './Shell'
 import { isvg, wArt, wRow, TOK } from './gen/kit.js'
@@ -138,15 +138,18 @@ export function NileWonderPick({ cardName, items, picked, onPick, onRead, onBuil
           const tone = state !== 'open' ? 'r' : cost?.kind === 'short' ? 'r' : cost && cost.coins === 0 ? 'g' : 'y'
           const s = picked === wonder.id
           return (
-            <div key={wonder.id} className={`wc3 ${s ? 'sel' : ''} ${can ? '' : 'no'}`}>
-              <button type="button" aria-pressed={s} disabled={!can} onClick={() => onPick(wonder.id)} style={{ ...bare, display: 'flex', flexDirection: 'column', gap: 3, width: '100%', height: '100%', minHeight: 0 }}>
-                <div className="wa3"><Svg html={wArt(WONDER_KEY[wonder.id] ?? 'pyramids')} /><em className={tone}>{label}</em></div>
+            <div key={wonder.id} className={`wc3 wp ${s ? 'sel' : ''} ${state === 'built' ? 'built' : can ? '' : 'no'}`} style={toneVars(wonder.id)} data-w={wonder.id}>
+              <button type="button" aria-pressed={s} disabled={!can} onClick={() => onPick(wonder.id)} style={{ ...bare, display: 'flex', flexDirection: 'column', alignItems: 'stretch', gap: 0, width: '100%', height: '100%', minHeight: 0 }}>
+                <div className="wa3"><Svg html={wArt(WONDER_KEY[wonder.id] ?? 'pyramids', true)} /><em className={tone}>{label}</em></div>
                 <b>{wonder.name.replace(/^The /, '')}</b>
+                <div className="whair" />
                 <div className="wcost"><Svg html={wRow([...wonder.cost], 150, 20, '#fbeed8', 14)} /></div>
                 <div className="weff"><Svg html={wRow(wonderRow(wonder), 150, 20, '#fbeed8', 15)} /></div>
                 {s && <i className="tick">✓</i>}
               </button>
-              <button type="button" aria-label={`Read ${wonder.name}`} onClick={() => onRead(wonder.id)} style={{ position: 'absolute', right: 4, top: 4, width: 26, height: 26, borderRadius: 13, border: '1px solid rgba(255,255,255,.4)', background: 'rgba(20,10,30,.6)', color: '#fbeed8', font: '700 13px/1 Georgia,serif' }}>i</button>
+              {state === 'built' && <span className="seal">Built</span>}
+              <div className="wm" aria-hidden><Svg html={emblemSvg(wonder.id)} /></div>
+              <button type="button" aria-label={`Read ${wonder.name}`} onClick={() => onRead(wonder.id)} className="wi" style={{ display: 'grid', placeItems: 'center', padding: 0 }}>i</button>
             </div>
           )
         })}

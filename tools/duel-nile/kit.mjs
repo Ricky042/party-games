@@ -5,6 +5,7 @@
 import { writeFileSync } from 'node:fs'
 import { parse } from 'acorn'
 import { read, loadMockup } from './lib.mjs'
+import { WONDER_POSTER_JS } from './wonderposter.mjs'
 
 const FILES = ['core', 'a', 'warv', 'bgs', 'arts', 'arts2', 'arts3', 'arts4', 'arts5', 'arts6', 'arts7', 'arts8', 'arts9', 'fx', 'l', 'scr', 'scr2', 'scr3', 'scr4']
 const ROOTS = ['bgNile', 'artFree', 'miniCard', 'layCost', 'chm', 'icon', 'hybStrip', 'fxRow', 'fxDraw', 'fxRows', 'IC', 'uid', 'stage', 'STGF', 'wArt', 'wRow', 'isvg', 'TOK', 'ptr', 'ptrFace', 'bgSciCalm', 'bgWar', 'bgAlex', 'warT', 'nxy', 'S', 'DIR_A']
@@ -99,6 +100,9 @@ body = body.replace('fxRow(rows[0],ecx,my,ps*1.3,ik,col,w-16-', 'fxRow(rows[0],e
 body = body.replace('function fxRows(c){','function fxRows(c){if(c.rows)return c.rows;')
 body = body.replace('function cardArt(c,x,y,w,h){', `function cardArt(c,x,y,w,h){if(c.art){const p=uid();return c.art.split('§').join(p+'_').replace('<svg x="0" y="0" width="100" height="157"','<svg x="'+f(x)+'" y="'+f(y)+'" width="'+f(w)+'" height="'+f(h)+'"')}return '<rect x="'+f(x)+'" y="'+f(y)+'" width="'+f(w)+'" height="'+f(h)+'" fill="#3A3350"/>';`)
 body = body.replace("const uid=()=>'u'+(++_u);", "let _p='w7';const uid=()=>_p+(++_u);export function seed(p){_p=p;_u=0}")
+// Wonder posters (#410): wsky takes a per-Wonder palette while wArt(id, true) draws one; wonderposter.mjs holds the tables
+body = body.replace("const wsky=(c,sx=74,sy=28,sun='#ffe9a8')=>c.map(", "let WSKYO=null;const wsky=(c0,sx=74,sy=28,sun='#ffe9a8',c=WSKYO||c0)=>c.map(")
+body = body.replace(/function wArt\(id\)\{[^\n]*\}\n/, () => WONDER_POSTER_JS)
 const prelude = "const CSET=[];\nvar CARDLAY='badge';\n"
 const CTJSON = JSON.parse(loadMockup(['base', 'a'], 'var __ct = JSON.stringify(DIR_A.cardTheme)', 'const CSET=[];').__ct)
 const post = "\nconst DIR={cardTheme:{..." + JSON.stringify(CTJSON) + ",col:{brown:'#8B5E3C',grey:'#A7A398',blue:'#36659A',green:'#4A7739',red:'#A33A26',yellow:'#E2B648',purple:'#5E3F80'}}};\nexport const CT = DIR.cardTheme\nexport { S, nxy, bgSciCalm, bgWar, bgAlex, warT, artFree, miniCard, chm, icon, fxRow, fxDraw, IC, stage, wArt, wRow, isvg, TOK, ptr, bgNile }\n"
@@ -114,7 +118,7 @@ export function fxRow(items: unknown[], cx: number, cy: number, s: number, ik: s
 export function fxDraw(rows: unknown[][], cx: number, top: number, rowH: number, s: number, ik: string, col: string, maxW: number): string
 export const IC: Record<string, unknown>
 export function stage(kind: string, w: number, h: number, o?: { sx?: number; sy?: number }): string
-export function wArt(id: string): string
+export function wArt(id: string, poster?: boolean): string
 export function wRow(items: unknown[], w: number, h: number, ik: string, s: number): string
 export function isvg(n: string, s: number, c?: string, k?: string): string
 export function bgNile(kind: string, w: number, h: number, tab?: string): string

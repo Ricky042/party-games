@@ -156,7 +156,7 @@ export function NileCardsTab({ W, H, you, them, youCards, themCards, youTrade, t
             const k = coins?.[w.id]
             return (
               <button key={w.id} type="button" className="pg-focus" aria-label={`${WONDERS[w.id].name}: ${state === 'built' ? 'built' : state === 'out' ? 'out of the game' : 'not built yet'}. Read it`} onClick={() => onReadWonder?.(w.id)}
-                style={{ position: 'relative', padding: 0, border: 0, background: 'none', color: 'inherit', display: 'flex', height: 150, cursor: onReadWonder ? 'pointer' : 'default', touchAction: 'manipulation', borderRadius: 14, boxShadow: state === 'built' ? `0 0 0 2px ${accent}, 0 0 16px #ffbe5c80` : undefined, opacity: state === 'out' ? 0.45 : 1, filter: state === 'open' ? 'saturate(.55) brightness(.85)' : undefined }}>
+                style={{ position: 'relative', padding: 0, border: 0, background: 'none', color: 'inherit', display: 'flex', height: 150, cursor: onReadWonder ? 'pointer' : 'default', touchAction: 'manipulation', borderRadius: 14, boxShadow: state === 'built' ? `0 0 0 2px ${accent}, 0 0 16px #ffbe5c80` : undefined, opacity: state === 'out' ? 0.45 : 1, filter: state === 'open' ? 'saturate(.8) brightness(.92)' : undefined }}>
                 <WonderCardN wonder={WONDERS[w.id]} className="nc-wc" />
                 <span style={{ position: 'absolute', left: 6, top: 6, padding: '2px 7px', borderRadius: 8, font: '800 9px system-ui', letterSpacing: '.12em', color: state === 'built' ? '#2b1230' : INK, background: state === 'built' ? accent : 'rgba(20,8,30,.8)' }}>
                   {state === 'built' ? 'BUILT' : state === 'out' ? 'OUT' : k ? (k.coins <= 0 ? 'FREE' : `${k.coins} COINS`) : 'NOT BUILT'}

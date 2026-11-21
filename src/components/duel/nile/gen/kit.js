@@ -593,7 +593,7 @@ IC.again=(c,k)=>`<path d="M7-3A8.5 8.5 0 1 0 6 6" stroke="${c}" stroke-width="2.
 IC.token=(c,k)=>`<circle r="10" fill="${c}"/><circle r="6.4" fill="none" stroke="${k}" stroke-width="1.4"/><path d="M0-3.4L1.1-1.1L3.4 0L1.1 1.1L0 3.4L-1.1 1.1L-3.4 0L-1.1-1.1Z" fill="${k}"/>`;
 IC.rival=(c,k)=>`<circle cy="-5" r="4.6" fill="${c}"/><path d="M-9 10Q-9 1 0 1Q9 1 9 10Z" fill="${c}"/>`;
 IC.bolt=(c,k)=>`<path d="M3-11L-6 2H-1L-3 11L7-3H1Z" fill="${c}"/>`;
-const wsky=(c,sx=74,sy=28,sun='#ffe9a8')=>c.map((k,i)=>`<rect y="${i*(48/c.length)}" width="100" height="${48/c.length+.6}" fill="${k}"/>`).join('')+`<circle cx="${sx}" cy="${sy}" r="9" fill="${sun}" opacity=".35"/><circle cx="${sx}" cy="${sy}" r="5.5" fill="${sun}"/>`;
+let WSKYO=null;const wsky=(c0,sx=74,sy=28,sun='#ffe9a8',c=WSKYO||c0)=>c.map((k,i)=>`<rect y="${i*(48/c.length)}" width="100" height="${48/c.length+.6}" fill="${k}"/>`).join('')+`<circle cx="${sx}" cy="${sy}" r="9" fill="${sun}" opacity=".35"/><circle cx="${sx}" cy="${sy}" r="5.5" fill="${sun}"/>`;
 const STM=['#2a2240','#3a3358','#4e4670','#6e5a86','#8f7090','#b08a98'];
 const NSK=['#14102e','#241a4a','#3a2a66','#5a3a7a','#8a4a7a','#c8667a'];
 const DSK=['#4a2a62','#7a3a6a','#b0505f','#e0694f','#f5a04a','#fcd27a'];
@@ -613,7 +613,37 @@ const WART={
  sphinx:()=>wsky(DSK,80,24)+wp('M52 50L72 30L92 50Z','#a8532e')+wp('M10 50Q10 38 30 38H52Q60 38 60 50Z','#d98a4a')+wp('M12 50L12 40L4 40L4 50Z','#c97a3c')+`<ellipse cx="14" cy="34" rx="8" ry="9" fill="#e39a58"/><path d="M5 28Q14 18 23 28L24 42L4 42Z" fill="#3a6aa8"/><circle cx="13" cy="33" r="1.4" fill="#2a1a30"/>`+wp('M0 50H100V64H0Z','#c07a40')+wr(0,56,100,8,GRD),
  zeus:()=>wsky(STM,80,16,'#ffe9a8')+[8,22,78,92].map(x=>wr(x-2,16,4,34,'#cbbfd4')).join('')+wr(4,12,92,4,'#cbbfd4')+wr(30,38,40,12,'#9a8aa8')+wr(36,18,28,22,'#e8dcf0')+`<circle cx="50" cy="12" r="6" fill="#efe4f6"/>`+wp('M64 22L74 8L70 8L76 -2L68 6L72 6Z','#ffe08a')+wr(26,50,48,3,'#6a5a7a')+wr(0,54,100,10,GRD),
  appian:()=>wsky(DSK,50,34)+wp('M0 64L44 36H56L100 64Z','#6a4a5a')+wp('M46 64L49 36H51L54 64Z','#e8c898')+[[26,52],[70,52],[36,44],[62,44]].map(a=>wr(a[0]-1.5,a[1]-6,3,6,'#f2dcc0')).join('')+wp('M42 36V24A8 8 0 0 1 58 24V36Z','#c9a478')+wr(36,36,28,2,'#a07a58')+[0,1,2].map(i=>`<circle cx="${22+i*5}" cy="${56-i*2}" r="2" fill="#a33a26"/>`).join('')};
-function wArt(id){return `<svg viewBox="0 0 100 64" preserveAspectRatio="xMidYMid slice" style="width:100%;height:100%;display:block">${WART[id]()}</svg>`}
+
+const wrnd=(seed)=>{let a=seed;return()=>{a=(a*1664525+1013904223)>>>0;return a/4294967296}};
+const wstars=(n,seed,ymax)=>{const r=wrnd(seed);let o='';for(let i=0;i<n;i++){o+='<circle cx="'+(r()*100).toFixed(1)+'" cy="'+(r()*ymax).toFixed(1)+'" r="'+(.3+r()*.6).toFixed(2)+'" fill="#fff6dc" opacity="'+(.5+r()*.5).toFixed(2)+'"/>'}return o};
+const wcloud=(x,y,w,fill,op)=>'<g opacity="'+op+'" fill="'+fill+'"><ellipse cx="'+x+'" cy="'+y+'" rx="'+w+'" ry="'+(w*.28)+'"/><ellipse cx="'+(x+w*.4)+'" cy="'+(y-w*.18)+'" rx="'+(w*.55)+'" ry="'+(w*.26)+'"/><ellipse cx="'+(x-w*.45)+'" cy="'+(y-w*.08)+'" rx="'+(w*.5)+'" ry="'+(w*.22)+'"/></g>';
+const WSKY={
+ pyramids:['#3a2150','#7a3a62','#c4575a','#ee8650','#f9b55e','#fde19a'],
+ library:['#150e1a','#2a1822','#4a2820','#7a4220','#b8702a','#f0a840'],
+ colossus:['#3a1a2a','#6a2a30','#a8452e','#d9702e','#f0a040','#ffd070'],
+ artemis:['#0a1426','#12304a','#1f5a5c','#35806c','#6ab092','#c4e6cc'],
+ gardens:['#1a4a5a','#2a7a68','#58a85a','#9ac85a','#d8e070','#fff2a8'],
+ mausoleum:['#2a2848','#4a4670','#7a7098','#a898b8','#d8c0c8','#f6e4dc'],
+ circus:['#3a0e16','#6a1620','#a02a2a','#d04a30','#f08040','#ffc060'],
+ lighthouse:['#050a1c','#0b1836','#12306a','#1c4a8a','#2c6aa0','#5a9ac0'],
+ piraeus:['#0c1646','#183a7a','#2a62a8','#4a8ac8','#8ab8e0','#f0d8b0'],
+ sphinx:['#100c34','#241c56','#523a78','#a0527a','#e08a60','#f8c880'],
+ zeus:['#5a3a10','#9a6a1c','#d09a30','#f0c050','#fbe090','#fff6cc'],
+ appian:['#2a2a50','#5a3a6a','#a0507a','#d8707a','#f0a07a','#ffd6a0']};
+const WEXTRA={
+ pyramids:()=>'<path d="M62 12q3-3 6 0q3-3 6 0" stroke="#3a2030" fill="none" stroke-width=".7" opacity=".7"/><path d="M0 46Q30 40 55 47T100 44V50H0Z" fill="#c4575a" opacity=".35"/>',
+ library:()=>wstars(26,7,22)+'<path d="M0 56Q50 48 100 56V64H0Z" fill="#ffb64d" opacity=".12"/>',
+ colossus:()=>wcloud(18,14,12,'#ffd9a8',.35)+wcloud(78,20,10,'#ffd9a8',.3)+'<path d="M0 60H100" stroke="#ffb64d" stroke-width=".6" opacity=".5"/>',
+ artemis:()=>wstars(18,3,18)+'<g fill="#0f2a22" opacity=".85"><path d="M0 64V34L5 24L10 36L14 20L20 38L24 64Z"/><path d="M76 64L80 36L86 18L92 34L96 22L100 40V64Z"/></g>'+[[30,50],[64,46],[48,52],[72,54]].map(a=>'<circle cx="'+a[0]+'" cy="'+a[1]+'" r=".7" fill="#e6ff9a" opacity=".9"/><circle cx="'+a[0]+'" cy="'+a[1]+'" r="2" fill="#e6ff9a" opacity=".15"/>').join(''),
+ gardens:()=>wcloud(70,12,10,'#fff6c0',.35)+[[12,22],[84,30],[90,14]].map(a=>'<circle cx="'+a[0]+'" cy="'+a[1]+'" r=".8" fill="#fff6a8" opacity=".9"/>').join('')+'<path d="M0 64Q20 56 40 60T100 58V64Z" fill="#2a7a48" opacity=".55"/>',
+ mausoleum:()=>wcloud(20,16,11,'#fff0e8',.35)+wcloud(80,12,9,'#fff0e8',.28)+'<path d="M0 60H100" stroke="#fff0e8" stroke-width=".5" opacity=".4"/>',
+ circus:()=>'<path d="M0 6L10 12L20 6L30 12L40 6L50 12L60 6L70 12L80 6L90 12L100 6" stroke="#ffc060" stroke-width=".7" fill="none" opacity=".8"/>'+[0,1,2,3,4,5,6,7,8,9].map(i=>'<path d="M'+(i*10+4)+' 8l3 4l-6 0Z" fill="'+(i%2?'#ffd890':'#a02a2a')+'"/>').join('')+'<path d="M0 54Q50 44 100 54V64H0Z" fill="#7a2a20" opacity=".3"/>',
+ lighthouse:()=>wstars(22,5,24)+'<path d="M52 16L2 6L2 22Z" fill="#ffe08a" opacity=".16"/><path d="M0 58H100M0 61H100" stroke="#7ab8ff" stroke-width=".4" opacity=".4"/>',
+ piraeus:()=>wstars(14,2,20)+'<path d="M0 62H100" stroke="#8ac8ff" stroke-width=".4" opacity=".4"/>',
+ sphinx:()=>wstars(34,11,26)+'<path d="M0 54Q30 48 55 54T100 50V64H0Z" fill="#e08a4a" opacity=".25"/>',
+ zeus:()=>wcloud(20,12,14,'#fff4cc',.55)+wcloud(64,6,13,'#ffe9a8',.45)+wcloud(88,26,10,'#fff4cc',.5)+wcloud(12,30,9,'#ffe9a8',.4)+'<path d="M60 2L56 14H62L58 26" stroke="#fff" stroke-width=".9" fill="none" opacity=".85"/>',
+ appian:()=>wcloud(24,16,11,'#ffd6c0',.35)+[0,1,2,3,4,5,6].map(i=>'<path d="M'+(4+i*5)+' '+(30-(i%3)*3)+'v-6" stroke="#2a1a30" stroke-width=".8"/>').join('')};
+function wArt(id,poster){let inner;if(poster&&WSKY[id]){WSKYO=WSKY[id];try{inner=WART[id]()}finally{WSKYO=null}inner+=WEXTRA[id]?WEXTRA[id]():''}else inner=WART[id]();return '<svg viewBox="0 0 100 64" preserveAspectRatio="xMidYMid slice" style="width:100%;height:100%;display:block">'+inner+'</svg>'}
 function wRow(items,w,h,ik,s){return `<svg viewBox="0 0 ${w} ${h}" style="width:100%;height:${h}px;display:block">${fxRow(items,w/2,h/2,s,ik,'#2a1636',w-6)}</svg>`}
 const TOK={agriculture:['Agriculture','Gain 6 coins and 4 victory points.',[cn(6),'+',vpn(4)]],architecture:['Architecture','Wonders cost 2 fewer resources.',['wonder']],economy:['Economy','You gain the coins your rival spends when trading.',['economy']],law:['Law','Counts as a scientific symbol.',['law']],masonry:['Masonry','Blue cards cost 2 fewer resources.',[['chip','blue']]],mathematics:['Mathematics','3 victory points for each progress token you own.',[vpn(3)]],philosophy:['Philosophy','7 victory points.',[vpn(7)]],strategy:['Strategy','Your red cards give 1 more shield.',['shield']],theology:['Theology','Every wonder you build gives another turn.',['again']],urbanism:['Urbanism','Gain 6 coins, then 4 coins each time you build a chain.',[cn(6)]]};
 IC.agriculture=(c)=>`<path d="M0 10V-8" stroke="${c}" stroke-width="2" stroke-linecap="round"/>`+[-6,-1,4].map(y=>`<ellipse cx="-3.6" cy="${y}" rx="2.4" ry="1.3" transform="rotate(-35 -3.6 ${y})" fill="${c}"/><ellipse cx="3.6" cy="${y}" rx="2.4" ry="1.3" transform="rotate(35 3.6 ${y})" fill="${c}"/>`).join('')+`<ellipse cy="-10" rx="1.4" ry="2.4" fill="${c}"/>`;

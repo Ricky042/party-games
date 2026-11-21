@@ -8,7 +8,7 @@ export function fxRow(items: unknown[], cx: number, cy: number, s: number, ik: s
 export function fxDraw(rows: unknown[][], cx: number, top: number, rowH: number, s: number, ik: string, col: string, maxW: number): string
 export const IC: Record<string, unknown>
 export function stage(kind: string, w: number, h: number, o?: { sx?: number; sy?: number }): string
-export function wArt(id: string): string
+export function wArt(id: string, poster?: boolean): string
 export function wRow(items: unknown[], w: number, h: number, ik: string, s: number): string
 export function isvg(n: string, s: number, c?: string, k?: string): string
 export function bgNile(kind: string, w: number, h: number, tab?: string): string
