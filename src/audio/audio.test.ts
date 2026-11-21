@@ -12,7 +12,8 @@ describe('settings', () => {
     expect(parseSettings(JSON.stringify({ muted: 'yes', sfx: 'loud', haptics: 3 }))).toEqual(DEFAULT_AUDIO_SETTINGS)
   })
   it('keeps valid values and clamps volumes', () => {
-    expect(parseSettings(JSON.stringify({ muted: true, sfx: 5, ambience: -1, haptics: false }))).toEqual({ muted: true, sfx: 1, ambience: 0, haptics: false })
+    expect(parseSettings(JSON.stringify({ muted: true, sfx: 5, ambience: -1, haptics: false }))).toEqual({ muted: true, sfx: 1, ambience: 0, haptics: false, ui: 1, play: 1, score: 1 })
+    expect(parseSettings(JSON.stringify({ score: 0.3, ui: 9 }))).toMatchObject({ score: 0.3, ui: 1, play: 1 })
   })
   it('stores a change and reads it back', () => {
     const store: Record<string, string> = {}

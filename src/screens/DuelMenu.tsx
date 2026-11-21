@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import type { useGame } from '../hooks/useGame'
 import { ConfirmRoomExit } from '../components/shared'
-import { MenuPanel, RulesPanel } from '../components/duel/Views'
+import { MenuPanel, RulesPanel, SoundPanel } from '../components/duel/Views'
 
 type GameHook = ReturnType<typeof useGame>
 
@@ -12,12 +12,14 @@ type GameHook = ReturnType<typeof useGame>
  */
 export function DuelMenu({ game, open, setOpen }: { game: GameHook; open: boolean; setOpen: (v: boolean) => void }) {
   const [rules, setRules] = useState(false)
+  const [sound, setSound] = useState(false)
   const [leaving, setLeaving] = useState(false)
   const code = game.duelGameState?.roomCode ?? ''
   return (
     <>
       {open && <MenuPanel code={code} onClose={() => setOpen(false)}
-        onRules={() => { setOpen(false); setRules(true) }} onLeave={() => { setOpen(false); setLeaving(true) }} />}
+        onRules={() => { setOpen(false); setRules(true) }} onSound={() => { setOpen(false); setSound(true) }} onLeave={() => { setOpen(false); setLeaving(true) }} />}
+      {sound && <SoundPanel onClose={() => setSound(false)} />}
       {rules && <RulesPanel onClose={() => setRules(false)} />}
       {leaving && (
         <ConfirmRoomExit kind="leave" onCancel={() => setLeaving(false)}

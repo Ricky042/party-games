@@ -3,6 +3,7 @@
 
 import type { Synth } from './synth'
 
+export type SoundCategory = 'ui' | 'play' | 'score'
 export type HapticId = 'tap' | 'select' | 'confirm' | 'turn' | 'alert' | 'impact' | 'success' | 'fail' | 'heartbeat'
 
 export interface CueOpts {
@@ -28,6 +29,8 @@ export interface SoundPack {
   trim?: Record<string, number>
   /** Cues that are a whole scene (a cinematic's score): they play on a bus the screen fades out when the scene closes, so no tail bleeds on. */
   scenes?: string[]
+  /** Which mixer slider a cue sits under (default 'play'): 'ui' taps and sheets, 'play' the game's own sounds, 'score' the music of the scenes. */
+  categories?: Record<string, SoundCategory>
   /** How much of this game's sound goes into the shared room reverb, 0..1 (default 0.25): a temple wants more than a pub. */
   space?: number
 }
@@ -39,6 +42,10 @@ export interface AudioSettings {
   /** Ambience volume, 0..1. */
   ambience: number
   haptics: boolean
+  /** Per-category volumes, 0..1, on top of the sound volume: interface taps, the game's sounds, the music of the scenes. */
+  ui: number
+  play: number
+  score: number
 }
 
-export const DEFAULT_AUDIO_SETTINGS: AudioSettings = { muted: false, sfx: 0.8, ambience: 0.4, haptics: true }
+export const DEFAULT_AUDIO_SETTINGS: AudioSettings = { muted: false, sfx: 0.8, ambience: 0.4, haptics: true, ui: 1, play: 1, score: 1 }

@@ -77,7 +77,9 @@ function Slider({ value, onChange, label, skin, disabled }: { value: number; onC
   )
 }
 
-export function SoundSettingsRows({ skin = homeSkin, game = 'shared' }: { skin?: SoundSkin; game?: string }) {
+export type MixRow = { id: 'ui' | 'play' | 'score'; title: string; note?: string }
+
+export function SoundSettingsRows({ skin = homeSkin, game = 'shared', mix }: { skin?: SoundSkin; game?: string; mix?: MixRow[] }) {
   const s = useAudioSettings()
   return (
     <div>
@@ -87,9 +89,14 @@ export function SoundSettingsRows({ skin = homeSkin, game = 'shared' }: { skin?:
       <Row title="Volume" skin={skin}>
         <Slider value={s.sfx} disabled={s.muted} onChange={v => setAudioSettings({ sfx: v })} label="Sound volume" skin={skin} />
       </Row>
-      <Row title="Ambience" note="Background loops in board games" skin={skin}>
+      <Row title="Ambience" note={mix ? 'The river and night air' : 'Background loops in board games'} skin={skin}>
         <Slider value={s.ambience} disabled={s.muted} onChange={v => setAudioSettings({ ambience: v })} label="Ambience volume" skin={skin} />
       </Row>
+      {mix?.map(m => (
+        <Row key={m.id} title={m.title} note={m.note} skin={skin}>
+          <Slider value={s[m.id]} disabled={s.muted} onChange={v => setAudioSettings({ [m.id]: v })} label={m.title + ' volume'} skin={skin} />
+        </Row>
+      ))}
       <Row title="Vibration" note="iPhones only tick on taps" skin={skin}>
         <Switch on={s.haptics} onChange={on => { setAudioSettings({ haptics: on }); if (on) setTimeout(() => haptic('confirm'), 30) }} label="Vibration" skin={skin} />
       </Row>

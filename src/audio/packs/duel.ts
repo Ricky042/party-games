@@ -3,7 +3,7 @@
 // echo. D Phrygian dominant throughout. Each Wonder and each moment is its own short score, written to its scene.
 // Nothing depends on hidden information.
 
-import type { SoundPack } from '../types'
+import type { SoundCategory, SoundPack } from '../types'
 import type { Synth } from '../synth'
 import { DUEL_BEAT_CUES, DUEL_MOMENT_CUES, DUEL_SHOW_CUES, DUEL_UI_CUES, DUEL_WONDER_IDS } from '../derive/duelCues'
 import { bed, chisel, choir, crowd, deg, drips, drums, gulls, harp, hooves, lyre, march, oud, owl, phrase, rain, rnd, sand, sparkles, surf, thunder, wind } from './duelKit'
@@ -190,6 +190,11 @@ trim.startGame = 0.7
 trim.ageStart = 0.7
 trim.warTab = 0.8
 duelPack.trim = trim
+const categories: Record<string, SoundCategory> = {}
+for (const n of DUEL_UI_CUES) categories[n] = 'ui'
+for (const n of [...DUEL_BEAT_CUES, ...DUEL_SHOW_CUES]) categories[n] = 'play'
+for (const n of [...DUEL_MOMENT_CUES, ...DUEL_WONDER_IDS.map(id => 'wonder:' + id)]) categories[n] = 'score'
+duelPack.categories = categories
 duelPack.scenes = [...DUEL_MOMENT_CUES, ...DUEL_WONDER_IDS.map(id => 'wonder:' + id)]
 
 export default duelPack

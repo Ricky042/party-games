@@ -17,6 +17,9 @@ export function parseSettings(raw: string | null): AudioSettings {
       muted: typeof o.muted === 'boolean' ? o.muted : d.muted,
       sfx: clamp01(o.sfx, d.sfx),
       ambience: clamp01(o.ambience, d.ambience),
+      ui: clamp01(o.ui, d.ui),
+      play: clamp01(o.play, d.play),
+      score: clamp01(o.score, d.score),
       haptics: typeof o.haptics === 'boolean' ? o.haptics : d.haptics,
     }
   } catch {

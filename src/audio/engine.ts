@@ -154,7 +154,9 @@ export function playCue(packId: string, cue: string, opts: CueOpts = {}): boolea
   if (voices.length >= MAX_VOICES) { tell(false); return false }
   voices.push(now + 500)
 
-  const trim = owner.trim?.[cue] ?? 1
+  const mix = getAudioSettings()[owner.categories?.[cue] ?? 'play']
+  if (mix <= 0) { tell(false); return false }
+  const trim = (owner.trim?.[cue] ?? 1) * mix
   const scene = !!owner.scenes?.includes(cue) && !!sceneBus && !!sceneSend
   if (scene) { sceneBus!.gain.cancelScheduledValues(ctx.currentTime); sceneBus!.gain.setValueAtTime(1, ctx.currentTime); sceneSend!.gain.cancelScheduledValues(ctx.currentTime); sceneSend!.gain.setValueAtTime(1, ctx.currentTime) }
   try {

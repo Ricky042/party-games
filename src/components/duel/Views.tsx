@@ -2,6 +2,8 @@
 // (HANDOFF_SEVENWONDERS.md §7). All in the Horizon skin; all presentational.
 
 import type { CSSProperties, ReactNode } from 'react'
+import { SoundSettingsRows } from '../SoundSettingsRows'
+import type { MixRow, SoundSkin } from '../SoundSettingsRows'
 import type { Age, Card, ProgressToken, Science, Wonder } from '../../types/duel'
 import { SCIENCE_ORDER } from './art'
 import { ScienceGlyph, ColourMark, Coin, Shield, Glyph, Effects, LABEL_FONT } from './glyphs'
@@ -181,17 +183,37 @@ export function StarterPanel({ age, reason, theirName, onYou, onThem }: { age: A
   )
 }
 
-export function MenuPanel({ code, onRules, onLeave, onClose }: { code: string; onRules?: () => void; onLeave?: () => void; onClose?: () => void }) {
+export function MenuPanel({ code, onRules, onSound, onLeave, onClose }: { code: string; onRules?: () => void; onSound?: () => void; onLeave?: () => void; onClose?: () => void }) {
   const skin = useSkin()
   const watch = useWatch()
   return (
     <Panel title="Menu" onClose={onClose} closeSfx="menuClose">
       <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
         <Btn label={<span style={{ display: 'flex', alignItems: 'center', gap: 8 }}><Glyph d={ICON.rules} size={20} sw={2} />How to play</span>} onClick={onRules} />
+        <Btn label={<span style={{ display: 'flex', alignItems: 'center', gap: 8 }}><Glyph d={ICON.rules} size={20} sw={2} />Sound</span>} onClick={onSound} sfx="sheetOpen" />
         {watch?.show && <Btn label={<span style={{ display: 'flex', alignItems: 'center', gap: 8 }}><Glyph d={ICON.rules} size={20} sw={2} />{watchLabel(watch)}</span>} onClick={() => { onClose?.(); watch.open() }} />}
         <p style={T(TYPE.small, { margin: '6px 2px', color: skin.plateInkSoft })}>Room {code}. Leaving keeps your seat: open the app again and you’re back at the table.</p>
         <Btn label={<span style={{ display: 'flex', alignItems: 'center', gap: 8, color: skin.danger }}><Glyph d={ICON.leave} size={20} sw={2} />Leave the room</span>} onClick={onLeave} sfx="leave" />
       </div>
+    </Panel>
+  )
+}
+
+/** Sound settings, in the Nile's own look: the sound volume, ambience, and each part of the mix (interface, the game's sounds, the music of the scenes). */
+export const DUEL_MIX: MixRow[] = [
+  { id: 'ui', title: 'Interface', note: 'Taps, tabs, sheets and cards lifting' },
+  { id: 'play', title: 'Game sounds', note: 'Cards taken, coins, the war track, science' },
+  { id: 'score', title: 'Music', note: 'The Wonders and the big moments' },
+]
+export function SoundPanel({ onClose }: { onClose?: () => void }) {
+  const skin = useSkin()
+  const soundSkin: SoundSkin = {
+    text: skin.plateInk, muted: skin.plateInkSoft, line: skin.plateEdge, on: skin.you.colour, track: skin.plateEdge,
+    label: T(TYPE.small), body: T(TYPE.body), small: T(TYPE.small),
+  }
+  return (
+    <Panel title="Sound" onClose={onClose} closeSfx="sheetClose">
+      <SoundSettingsRows skin={soundSkin} game="duel" mix={DUEL_MIX} />
     </Panel>
   )
 }
