@@ -37,7 +37,139 @@ export interface CommitChanges {
 
 export const COMMIT_CHANGES: CommitChanges[] = [
   {
-    decision: 405, date: '2026-11-21',
+    decision: 406, date: '2026-11-21',
+    subject: '7 Wonders Duel: the 21 motion-lab notes (take show, full-screen card view, sequences, popups, lobby and menu on big phones, full-bleed cinematics)',
+    changes: [
+      {
+        title: '1. Priya is choosing prompt gone; tree smaller; blue wreaths centred',
+        was: 'Table showed a Priya-is-choosing line, a big tree and off-centre wreaths.',
+        what: 'Prompt removed, tree smaller, blue wreaths centred.',
+        tries: [{ label: '1. ageII', lab: 'duel', entry: 'ageII', look: 'Open the Table tab: no "Priya is choosing" line; the tree is smaller; the blue cards\' wreaths sit centred.' }],
+      },
+      {
+        title: '2. Revealed cards are real faces, greyed on the face',
+        was: 'Revealed cards were overlaid on an old frame, and greyed ones dimmed only the frame.',
+        what: 'They are the real faces; unaffordable ones dim on the face, chain icon included; the Reveals tab is bigger with the real count.',
+        tries: [{ label: '2. ageII', lab: 'duel', entry: 'ageII', look: 'Take a card that uncovers others: the Reveals tab shows the real count; greyed cards dim on the face itself, chain icon too.' }],
+      },
+      {
+        title: '3. Menu and settings fill big phones',
+        was: 'The Menu panel stopped short on big phones.',
+        what: 'Panel is fixed to --pg-app-h.',
+        tries: [{ label: '3. ageII', lab: 'duel', entry: 'ageII', look: 'On your phone at 430 x 932: tap Menu; the panel fills the screen to the bottom.' }],
+      },
+      {
+        title: '4. Lobby fills big phones with a ROOM CODE plaque',
+        was: 'The lobby left space on big phones and the code was small.',
+        what: 'Lobby fills the screen; a large tap-to-copy ROOM CODE plaque.',
+        tries: [{ label: '4. lobby', lab: 'duel', entry: 'lobby', look: 'On your phone at 430 x 932: the lobby fills the screen; tap the big ROOM CODE plaque and it copies.' }],
+      },
+      {
+        title: '5. Tree slid up under the opponent\'s bar',
+        was: 'A gap sat between their bar and the tree.',
+        what: 'The tree sits right under the opponent\'s bar.',
+        tries: [{ label: '5. ageI', lab: 'duel', entry: 'ageI', look: 'Table tab: no gap between Priya\'s plate and the tree.' }],
+      },
+      {
+        title: '6. Science pillars full height',
+        was: 'The pillars were cut short.',
+        what: 'They run full height.',
+        tries: [{ label: '6. sciBoth', lab: 'duel', entry: 'sciBoth', look: 'Science tab: all seven pillars reach full height.' }],
+      },
+      {
+        title: '7. Progress tokens centred in their box',
+        was: 'Tokens sat high in their box.',
+        what: 'Centred vertically.',
+        tries: [{ label: '7. sciBoth', lab: 'duel', entry: 'sciBoth', look: 'Science tab: each progress token is centred in its box.' }],
+      },
+      {
+        title: '8. Cities tab shows each unbuilt Wonder\'s price',
+        was: 'Unbuilt Wonders showed no price for each city.',
+        what: 'Each shows the coin price for both cities, red when short, Free when free.',
+        tries: [{ label: '8. ageII', lab: 'duel', entry: 'ageII', look: 'Cities tab: each unbuilt Wonder lists both cities\' coin price; red when short, "Free" where it is.' }],
+      },
+      {
+        title: '9. Opponent plays use the take show',
+        was: 'The opponent\'s card just appeared on her city.',
+        what: 'The card rises, "Priya played" pill, then flies to a target by colour.',
+        tries: [{ label: '9. mTakeBrown', lab: 'duel', entry: 'mTakeBrown', look: 'Press Run: the card rises, the pill shows, it flies to her plate. Repeat with mTakeGrey, mTakeYellow, mTakeBlue, mTakeGreen and mTakeOther (a guild) and check each colour\'s target.' }],
+      },
+      {
+        title: '10. Tapping a card opens the full-screen card view',
+        was: 'A tapped front-row card lifted in place.',
+        what: 'NileLift is full screen with Take, Build wonder and Discard.',
+        tries: [{ label: '10. ageII', lab: 'duel', entry: 'ageII', look: 'Tap a front-row card: full-screen view with Take, Build wonder, Discard and its real price.' }],
+      },
+      {
+        title: '11. Wonder build sequence',
+        was: 'A built Wonder just faded in.',
+        what: 'The card goes to a Wonder tile, tucks, gold shows, then flashes into the cinematic.',
+        tries: [{ label: '11. mWonder', lab: 'duel', entry: 'mWonder', look: 'Press Run: the card flies to a Wonder tile and tucks, gold pops, a flash opens the cinematic.' }],
+      },
+      {
+        title: '12. War card shows its card, ring, pawn trail',
+        was: 'The pawn jumped without showing why.',
+        what: 'The war card shows, the War tab rings, the pawn walks a trail.',
+        tries: [{ label: '12. mPawn', lab: 'duel', entry: 'mPawn', look: 'Press Run: the red card shows, the War tab rings, the pawn walks along the road.' }],
+      },
+      {
+        title: '13. War loss: token lifts off, -2 pops, cinematic fades in',
+        was: 'A lost token just vanished.',
+        what: 'The token lifts off, "-2" pops on the coin chip, the cinematic fades in.',
+        tries: [{ label: '13. mToken', lab: 'duel', entry: 'mToken', look: 'Press Run: the token lifts off the road, "-2" pops on Sam\'s coin chip, then the cinematic fades in.' }],
+      },
+      {
+        title: '14. Watch the opponent pick a progress token',
+        was: 'Her pick appeared with no lead-up.',
+        what: 'Watch mode with a ring; the token flies to her plate. The lab holds her choice for 2.6 s.',
+        tries: [{ label: '14. theirProgress', lab: 'duel', entry: 'theirProgress', look: 'Watch for about 2.6 s: the ring shows, then her token flies to her plate. mPair does the same after the pair moment.' }],
+      },
+      {
+        title: '15. Plate, progress token and Wonder popups restyled',
+        was: 'The popups were the old look.',
+        what: 'Sheets.tsx draws them in the Nile look.',
+        tries: [{ label: '15. ageIII', lab: 'duel', entry: 'ageIII', look: 'Tap a plate, a progress token (Science tab) and a Wonder (Cities tab): each popup is in the Nile look.' }],
+      },
+      {
+        title: '16. A taken card flies from its lineup slot',
+        was: 'Taken cards appeared at their destination.',
+        what: 'A taken card flies from its slot; your own from the lifted card\'s spot.',
+        tries: [{ label: '16. ageII', lab: 'duel', entry: 'ageII', look: 'Take a card yourself (it flies from where the lifted card stood), then Run mBuild (Priya\'s flies from its front-row slot).' }],
+      },
+      {
+        title: '17. Next Age stays hidden until the Age cinematic ends',
+        was: 'The new Age\'s tree and cards showed under the cinematic.',
+        what: 'They stay hidden until the between-Ages cinematic ends, then are dealt.',
+        tries: [{ label: '17. mAge', lab: 'duel', entry: 'mAge', look: 'Press Run: under the Age cinematic you see no new tree or cards; after it ends they are dealt.' }],
+      },
+      {
+        title: '18. Revealed cards bigger at any count',
+        was: 'Revealed cards were small.',
+        what: 'Bigger at any count from 1 to 6.',
+        tries: [{ label: '18. oneCard', lab: 'duel', entry: 'oneCard', look: 'With one card left in the front row, and again in ageII, read the revealed cards: big at each count.' }],
+      },
+      {
+        title: '19. Tree card opens the same view, no buttons',
+        was: 'Tree cards popped out to read.',
+        what: 'Same full-screen view with no buttons and "Still under N cards."',
+        tries: [{ label: '19. ageII', lab: 'duel', entry: 'ageII', look: 'Tap a card in the tree: the full-screen view, no buttons, saying "Still under N cards."' }],
+      },
+      {
+        title: '20. Purple symbols centred in the tree',
+        was: 'Purple cards\' symbols sat off centre.',
+        what: 'Centred.',
+        tries: [{ label: '20. ageIII', lab: 'duel', entry: 'ageIII', look: 'Table tab: the purple guild tiles\' symbols are centred.' }],
+      },
+      {
+        title: '21. Cinematics run full-bleed',
+        was: 'Cinematics stopped short of the bottom.',
+        what: 'They run to the bottom and up behind the island.',
+        tries: [{ label: '21. endMilitary', lab: 'duel', entry: 'endMilitary', look: 'Open the Cinematics list in the panel (Military victory, a Wonder): the art fills the screen to the bottom and behind the island.' }],
+      },
+    ],
+  },
+  {
+    decision: 405, hash: 'a307683', date: '2026-11-21',
     subject: '7 Wonders Duel: the open Nile items finished (lifted caption, war tokens, Build a Wonder, Age I and tie cinematics, Age III tree)',
     changes: [
       {

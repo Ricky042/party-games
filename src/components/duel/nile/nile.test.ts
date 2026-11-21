@@ -15,6 +15,15 @@ describe('Nile look', () => {
     for (const c of Object.values(CARDS)) expect(effectRows(c).length, c.id).toBeGreaterThan(0)
     for (const id of Object.keys(WONDERS)) expect(WONDER_KEY[id], id).toBeTruthy()
   })
+  it('the Reveals tab prints the real count, bigger; a laurel row shifts only with more than one item', async () => {
+    const k = await import('./gen/kit.js')
+    const { p } = k.artFree(k.CT, { t: 'blue', fx: ['coin', ''], rows: [['wonder']], p: 2, reveals: 3 }, 0, 0, 120, 188)
+    expect(p).toContain('Reveals 3')
+    expect(p).toContain('font-size="13"')
+    const one = k.fxRow([['vp', 3]], 60, 20, 30, '#fff', '#000', 100)
+    const two = k.fxRow([['coin', 2], ['vp', 3]], 60, 20, 30, '#fff', '#000', 100)
+    expect(two).not.toBe(one)
+  })
   it('plays every cinematic at phone sizes, with the real names', async () => {
     const m = await import('./gen/cinema.js')
     const keys: CinemaKey[] = ['age1', 'age2', 'age3', 'warW', 'warL', 'sciW', 'sciL', 'civW', 'civL', 'pair', 'token', 'again', 'coins2', 'coins5', 'eighth', ...Object.keys(WONDER_KEY).map((id): CinemaKey => `wonder:${id}`)]

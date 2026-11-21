@@ -64,7 +64,7 @@ export function ScienceTab({ W, H, you, them, board, onToken }: {
   const top = 2, pedH = Math.min(86, Math.round(H * 0.17)), sx = 12, sw = W - 24, cw = sw / SYMBOLS.length
   const tokH = Math.max(96, Math.min(120, Math.round(H * 0.2)))
   const colTop = top + pedH + 18
-  const colH = Math.max(100, Math.min(H - colTop - tokH - 44, 320))
+  const colH = Math.max(100, H - colTop - tokH - 44)
   const chipsY = colTop + colH + 17
   const panelY = Math.min(chipsY + 17, H - tokH - 2)
   const tw = (W - 24 - 16) / Math.max(5, all.length)
@@ -82,7 +82,7 @@ export function ScienceTab({ W, H, you, them, board, onToken }: {
         {SYMBOLS.map(({ s, mark, name }, k) => {
           const m = mine[s] ?? 0, o = theirs[s] ?? 0, has = m || o
           const c = m && o ? BOTH : m ? ME : o ? OPP : '#6a5870'
-          const x = sx + k * cw + cw * 0.12, w = cw * 0.76, h = has ? colH : colH * 0.55, y = colTop + colH - h
+          const x = sx + k * cw + cw * 0.12, w = cw * 0.76, h = colH, y = colTop
           const r = Math.min(w * 0.46, 22), cy = y + 8 + r + 2
           return (
             <g key={s}>
@@ -106,9 +106,9 @@ export function ScienceTab({ W, H, you, them, board, onToken }: {
           <Disc who="me" letter={lMe} n={mine[s] ?? 0} label={`${name}: you ${mine[s] ?? 0}`} />
         </div>
       ))}
-      <div style={{ position: 'absolute', left: 12, right: 12, top: panelY, height: tokH, borderRadius: 16, background: 'rgba(42,22,54,.82)', border: '1px solid rgba(255,255,255,.14)', boxSizing: 'border-box', padding: '8px 8px 4px' }}>
+      <div style={{ position: 'absolute', left: 12, right: 12, top: panelY, height: tokH, borderRadius: 16, background: 'rgba(42,22,54,.82)', border: '1px solid rgba(255,255,255,.14)', boxSizing: 'border-box', padding: '8px 8px 4px', display: 'flex', flexDirection: 'column' }}>
         <div style={{ font: '700 10px system-ui', letterSpacing: '.14em', textTransform: 'uppercase', color: INK2, padding: '0 6px' }}>Progress tokens</div>
-        <div style={{ display: 'flex', justifyContent: 'space-around', alignItems: 'flex-start', marginTop: 2 }}>
+        <div style={{ display: 'flex', justifyContent: 'space-around', alignItems: 'center', flex: 1, minHeight: 0 }}>
           {all.length ? all.map(({ t, owner }) => <Token key={t.id} t={t} owner={owner} letter={owner === 'me' ? lMe : owner === 'opp' ? lThem : undefined} w={Math.max(44, tw)} onToken={onToken} />)
             : <span style={{ font: '500 12px system-ui', color: INK2, alignSelf: 'center', padding: 14 }}>None left on the board.</span>}
         </div>

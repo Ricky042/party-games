@@ -33,6 +33,15 @@ describe("7 Wonders Duel's set situations", () => {
     expect(duelSituation('endMilitary').winner?.by).toBe('military')
     expect(duelSituation('endScience').winner?.by).toBe('science')
   })
+  it('the note-round situations are what they say', () => {
+    const one = duelSituation('oneCard')
+    expect(one.structure.filter(s => s.faceUp && !s.taken && s.coveredBy.every(c => one.structure[c].taken)).length).toBe(1)
+    expect(duelSituation('sciBoth').turn).toBe(DUEL_LAB_ME)
+    expect(duelSituation('theirProgress').pending).toMatchObject({ kind: 'progress', for: 'priya' })
+  })
+  it('the take-show moves exist, one per colour', () => {
+    for (const id of ['mTakeBrown', 'mTakeGrey', 'mTakeYellow', 'mTakeBlue', 'mTakeGreen', 'mTakeOther']) expect(DUEL_MOTION.some(e => e.id === id), id).toBe(true)
+  })
   it('the war road has real tokens: a table the pawn has not passed has all four, a passed one lost only those', () => {
     for (const s of DUEL_SITUATIONS) {
       const st = s.build()

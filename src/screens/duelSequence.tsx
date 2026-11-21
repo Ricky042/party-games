@@ -1,24 +1,21 @@
 // 7 Wonders Duel: a turn's consequences, one at a time (HANDOFF_SEVENWONDERS.md §5.3, §5.4, §9 step 10).
-// `sequenceBetween` reads what a move changed (from the state before and after, on each phone, so the opponent's
-// turn replays the same way); `Ghost` draws the card that left the front row on its way out. Everything else is a
-// class on a part of the table (the building rising, the coins' plate, the pawn, a token, the cards turning over and
-// rising into the front row). Each class carries its own place on the timeline in motion-sevenwonders.css, so the
-// whole sequence starts together and plays in order: the card at 0, the building at 380 ms, coins at 520, the pawn
-// at 760, a token at 900, the flips at 1020, the rise at 1320. A tap skips it (pg-7w-skip).
+// `sequenceBetween` reads what a move changed (from the state before and after, on each phone, so the opponent's turn
+// replays the same way). A sequence has two stages (`timingOf`): the SHOW (nile/TakeShow.tsx: the card rises, says what
+// it was and flies to what it changed; cards that rise are still hidden, flipped tiles held face down, the front row
+// held at its old places, the pawn walks on the War tab), then the SETTLE (the classes that turn the tiles over, bring
+// the new cards into the row, bump the coins; their delays come from `--7w-at` on the wrapper, the end of the show).
+// `useSequenceClock` runs the stages. A tap skips it (pg-7w-skip finishes every CSS animation).
 
+import { useEffect, useRef, useState } from 'react'
 import type { CSSProperties } from 'react'
-import type { DuelState } from '../types/duel'
+import type { Card, DuelState } from '../types/duel'
 import { CARDS } from '../data/duelCards'
 import { isAccessible } from '../utils/duelLogic'
-import { FrontCard, liftedHeight } from '../components/duel/Faces'
 import { frontRowRects } from '../components/duel/Pieces'
-import { useTableGeo } from '../components/duel/Play'
 import type { TablePlan } from '../components/duel/Play'
 
-/** The lifted card's height to width (LiftedCard). */
-
-/** The whole sequence, start to settled (the rise ends at 1320 + 420 ms). */
-export const SEQUENCE_MS = 1800
+/** Where a taken card's show flies. */
+export type Beat = 'war' | 'sci' | 'brown' | 'grey' | 'coin' | 'vp' | 'any' | 'discard' | 'wonder'
 
 export interface Sequence {
   /** who moved */
@@ -31,10 +28,15 @@ export interface Sequence {
   openBefore: number[]
   /** the card now standing in a city (built, or built from the discard pile) */
   built?: string
-  /** the pawn before, from the viewer's side; and the tokens before, with the ones taken */
+  /** the Wonder built with the card */
+  wonderId?: string
+  /** the pawn before and after, from the viewer's side; and the tokens before, with the ones taken */
   pawnFrom: number
+  pawnTo: number
   tokensBefore: { at: number; coins: 2 | 5 }[]
   tokensLost: number[]
+  /** who lost coins at the front, and how many */
+  tokenLoss?: { who: 'you' | 'them'; coins: number }
   /** slots that turned face up, and slots newly in the front row */
   flipped: number[]
   risen: number[]
@@ -53,14 +55,18 @@ export function sequenceBetween(prev: DuelState, next: DuelState, me: string): S
   const actor = next.last.by
   const them = next.seatOrder.find(id => id !== me)!
   const cityGrew = (id: string) => next.players[id].city.find(c => !prev.players[id].city.includes(c))
+  const wonderId = next.players[actor].wonders.find(w => w.builtWith && !prev.players[actor].wonders.find(x => x.wonderId === w.wonderId)?.builtWith)?.wonderId
+  const lost = prev.militaryTokens.filter(t => !next.militaryTokens.some(u => u.at === t.at))
+  const loser = lost[0] ? (lost[0].at < 0 ? next.seatOrder[0] : next.seatOrder[1]) : null
   return {
     actor, what: next.last.what === 'wonder' ? 'wonder' : next.last.what === 'discard' ? 'discard' : 'construct',
     slot, cardId: prev.structure[slot].cardId,
     openBefore: prev.structure.map((_, i) => i).filter(i => isAccessible(prev, i)),
-    built: cityGrew(actor),
-    pawnFrom: dir * prev.pawn || 0,
+    built: cityGrew(actor), ...(wonderId ? { wonderId } : {}),
+    pawnFrom: dir * prev.pawn || 0, pawnTo: dir * next.pawn || 0,
     tokensBefore: prev.militaryTokens.map(t => ({ ...t, at: dir * t.at })),
-    tokensLost: prev.militaryTokens.filter(t => !next.militaryTokens.some(u => u.at === t.at)).map(t => dir * t.at),
+    tokensLost: lost.map(t => dir * t.at),
+    ...(lost[0] && loser ? { tokenLoss: { who: loser === me ? 'you' as const : 'them' as const, coins: lost[0].coins } } : {}),
     flipped: next.structure.map((_, i) => i).filter(i => next.structure[i].faceUp && !prev.structure[i].faceUp),
     risen: next.structure.map((_, i) => i).filter(i => isAccessible(next, i) && !isAccessible(prev, i)),
     coins: { you: next.players[me].coins !== prev.players[me].coins, them: next.players[them].coins !== prev.players[them].coins },
@@ -68,45 +74,96 @@ export function sequenceBetween(prev: DuelState, next: DuelState, me: string): S
 }
 const slotOf = (i: number, st: DuelState) => st.structure[i]
 
-/**
- * The card that left the front row, drawn where it was and sent where it went: into the mover's skyline (built),
- * thrown off the edge (discarded), or folded under the mover's status plate (under a Wonder). Drawn over the whole
- * table (NileTable's `full`) with the table's own geometry (useTableGeo), so it starts exactly where the card was.
- */
-export function Ghost({ seq, me }: { seq: Sequence; me: string }) {
-  const P = useTableGeo()
-  const W = P.W
-  const card = CARDS[seq.cardId]
-  const R = frontRowRects(seq.openBefore.length, P.row.w, P.row.h)
-  const k = seq.openBefore.indexOf(seq.slot)
-  const r = R.rects[k]
-  if (!card || !r) return null
-  const x = P.row.x + r.x, y = P.row.y + r.y
-  const cx = x + r.w / 2, cy = y + r.h / 2
-  const mine = seq.actor === me
-  const dest = seq.what === 'wonder'
-    ? (mine ? P.yourStatus : P.theirStatus)
-    : mine ? (P.short ? P.yourStatus : P.yourSkyline) : (P.short ? P.theirStatus : P.theirSkyline)
-  const to = seq.what === 'discard'
-    ? { x: W - cx + r.w, y: 40 }
-    : { x: dest.x + dest.w / 2 - cx, y: dest.y + dest.h / 2 - cy }
-  const cls = seq.what === 'discard' ? 'pg-7w-discard' : seq.what === 'wonder' ? 'pg-7w-tuck' : 'pg-7w-fly'
-  return (
-    <div aria-hidden style={{ position: 'absolute', inset: 0, pointerEvents: 'none', zIndex: 20 }}>
-      <div style={{ position: 'absolute', left: x, top: y, width: r.w, height: r.h }}>
-        <FrontCard card={card} width={r.w} className={cls} style={{ ['--7w-to-x' as string]: `${to.x}px`, ['--7w-to-y' as string]: `${to.y}px` } as CSSProperties} />
-      </div>
-    </div>
-  )
+/** Where a taken card's show flies: by the card's colour (red the War tab, green Science, brown and grey the resource
+ *  row, yellow the coin chip, blue the points chip, the rest the city), or the discard pile, or under a Wonder. */
+export function beatOf(card: Card | undefined, what: Sequence['what']): Beat {
+  if (what === 'discard') return 'discard'
+  if (what === 'wonder') return 'wonder'
+  if (!card) return 'any'
+  switch (card.colour) {
+    case 'red': return 'war'
+    case 'green': return 'sci'
+    case 'brown': return 'brown'
+    case 'grey': return 'grey'
+    case 'yellow': return card.effects.some(e => e.kind === 'coins' || e.kind === 'coinsPer') ? 'coin' : 'any'
+    case 'blue': return 'vp'
+    default: return 'any'
+  }
 }
 
-/** Where a lifted card starts: its front-row rect, as offsets and a scale from the lifted card's place (LiftView). */
-export function liftFrom(P: TablePlan, openSlots: number[], slot: number, liftTop = 64, liftW = 168): CSSProperties {
-  const W = P.W
-  const R = frontRowRects(openSlots.length, P.row.w, P.row.h)
-  const r = R.rects[openSlots.indexOf(slot)]
-  if (!r) return {}
-  const cx = P.row.x + r.x + r.w / 2, cy = P.row.y + r.y + r.h / 2
-  const liftCx = W / 2, liftCy = liftTop + liftedHeight(liftW) / 2
-  return { ['--7w-from-x' as string]: `${Math.round(cx - liftCx)}px`, ['--7w-from-y' as string]: `${Math.round(cy - liftCy)}px`, ['--7w-from-s' as string]: (r.w / liftW).toFixed(3) } as CSSProperties
+/** The numbers a card's show reads out: shields, coins, points, and the resources it makes. */
+export function gainOf(card: Card | undefined) {
+  const sum = (k: 'shields' | 'coins' | 'points') => (card?.effects ?? []).reduce((n, e) => (e.kind === k ? n + e.n : n), 0)
+  const resources = (card?.effects ?? []).flatMap(e => (e.kind === 'produce' ? e.resources : e.kind === 'choice' ? [e.resources[0]] : []))
+  return { shields: sum('shields'), coins: sum('coins'), points: sum('points'), resources }
+}
+
+export interface Timing {
+  /** the show, then the settle (the tiles turn, the new cards rise, the coins bump) */
+  showMs: number; settleMs: number
+  /** the War tab shows over the table from a to b of the show (null: no pawn move), and the pawn's and the token's own delays inside it */
+  peek: [number, number] | null; pawnAt: number; tokenAt: number
+  /** the card leaves its big place for its target at this ms of the show */
+  flyAt: number
+}
+
+/** The show runs about 3.2 s for their move and 2.2 s for yours (a Wonder a little longer); a Wonder has no settle, as its cinematic follows. */
+export function timingOf(seq: Pick<Sequence, 'what' | 'flipped' | 'risen' | 'coins' | 'pawnFrom' | 'pawnTo' | 'cardId'>, mine: boolean): Timing {
+  const beat = beatOf(CARDS[seq.cardId], seq.what)
+  const walks = beat === 'war' && seq.pawnFrom !== seq.pawnTo
+  const showMs = beat === 'wonder' ? (mine ? 3000 : 3600) : mine ? 2200 : 3200
+  const flyAt = beat === 'wonder' ? (mine ? 1400 : 1700) : mine ? 700 : 1400
+  const peek: [number, number] | null = walks ? (mine ? [900, 2200] : [1500, 3200]) : null
+  const busy = seq.flipped.length > 0 || seq.risen.length > 0 || seq.coins.you || seq.coins.them
+  return { showMs, flyAt, peek, pawnAt: mine ? 350 : 400, tokenAt: mine ? 800 : 950, settleMs: beat === 'wonder' ? 0 : busy ? 1000 : 300 }
+}
+
+/** The stages of one sequence, in order, with every timer guarded and cleared: `stage`, whether the War tab shows (`peek`),
+ *  whether flipped tiles are still held face down (`holdFlip`), and `onEnd` when it is over (60 ms after a skip). */
+export function useSequenceClock(seq: { n: number; t: Timing } | null, skipping: boolean, onEnd: () => void) {
+  const [stage, setStage] = useState<'show' | 'settle'>('show')
+  const [peek, setPeek] = useState(false)
+  const [holdFlip, setHoldFlip] = useState(true)
+  const end = useRef(onEnd)
+  end.current = onEnd
+  const n = seq?.n
+  const t = seq?.t
+  useEffect(() => {
+    setStage('show'); setPeek(false); setHoldFlip(true)
+    if (!t) return
+    const ids: number[] = []
+    const at = (ms: number, f: () => void) => { ids.push(window.setTimeout(f, ms)) }
+    if (t.peek) { at(t.peek[0], () => setPeek(true)); at(t.peek[1], () => setPeek(false)) }
+    at(t.showMs, () => setStage('settle'))
+    at(t.showMs + 150, () => setHoldFlip(false))
+    at(t.showMs + t.settleMs, () => end.current())
+    return () => ids.forEach(id => window.clearTimeout(id))
+  }, [n]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (!skipping || !n) return
+    setPeek(false); setHoldFlip(false); setStage('settle')
+    const id = window.setTimeout(() => end.current(), 60)
+    return () => window.clearTimeout(id)
+  }, [skipping, n])
+  return { stage, peek, holdFlip }
+}
+
+/** A front-row card's rect (scene coordinates) when `open` are in the row. */
+export function rowRect(P: TablePlan, open: number[], slot: number) {
+  const R = frontRowRects(open.length, P.row.w, P.row.h)
+  const r = R.rects[open.indexOf(slot)]
+  return r ? { x: P.row.x + r.x, y: P.row.y + r.y, w: r.w, h: r.h } : null
+}
+
+/** Each card that stays in the row slides from where it stood to where the new row puts it. It is held at the old place
+ *  until the settle (`--7w-at`, set on the wrapper), then it slides. */
+export function reflowStyle(P: TablePlan, openBefore: number[], openNow: number[], slot: number): CSSProperties | undefined {
+  const a = rowRect(P, openBefore, slot)
+  const R = frontRowRects(openNow.length, P.row.w, P.row.h)
+  const b = R.rects[openNow.indexOf(slot)]
+  if (!a || !b) return undefined
+  const dx = Math.round(a.x + a.w / 2 - (P.row.x + b.x + b.w / 2)), dy = Math.round(a.y + a.h / 2 - (P.row.y + b.y + b.h / 2)), s = a.w / b.w
+  if (!dx && !dy && Math.abs(s - 1) < 0.005) return undefined
+  return { ['--7w-from-x' as string]: `${dx}px`, ['--7w-from-y' as string]: `${dy}px`, ['--7w-from-s' as string]: s.toFixed(3),
+    animation: 'pg-7w-reflow var(--pg-7w-reflow) var(--pg-7w-ease-move) var(--7w-at, 0ms) both' } as CSSProperties
 }

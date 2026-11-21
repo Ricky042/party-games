@@ -53,3 +53,19 @@ export function planLift(room: number, maxW: number, cost: CostView, hint: boole
   }
   return last as LiftPlan
 }
+
+/** The full-screen card view (`nile/CardView.tsx`): the card takes the height the info panel leaves it. */
+export interface CardViewPlan { cardW: number; panelMax: number; fits: boolean }
+
+/**
+ * `room` is the height from the top of the card area to the bottom of the screen (less its margin), `panelH` the
+ * measured height of the info panel under the card. The card is as wide as the room above the panel allows, between
+ * `minW` and `maxW`; `panelMax` is the tallest the panel may be (its text scrolls past that) so the card never drops
+ * under `minW`. `fits` is false when even the smallest card doesn't fit above this panel.
+ */
+export function planCardView(room: number, panelH: number, maxW: number, ratio: number, minW = 96, gap = 12): CardViewPlan {
+  const panelMax = Math.max(0, Math.floor(room - gap - minW * ratio))
+  const panel = Math.min(panelH, panelMax)
+  const w = Math.floor((room - panel - gap) / ratio)
+  return { cardW: Math.max(minW, Math.min(maxW, w)), panelMax, fits: w >= minW && panelH <= panelMax }
+}

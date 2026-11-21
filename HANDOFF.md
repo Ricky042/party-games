@@ -18,12 +18,11 @@ the DC Deck-Building Game (#192). Spyfall, Two Rooms, Wingspan Pocket (Pokémon-
 
 ## Most recent work
 
+- **2026-11-21:** 7 Wonders Duel: the user's 21 motion-lab notes (#406): take show for opponent plays, full-screen card view, Wonder/war/token sequences, Age hold, full-bleed cinematics, lobby and Menu filling big phones. Try each in `/#/changes` (entry 406) and check the lobby and Menu on your phone at 430 x 932.
 - **2026-11-21:** 7 Wonders Duel main table rebuilt as the Nile mockup with TABLE / WAR / SCIENCE / CITIES tabs (#403, `src/components/duel/nile/NileTable.tsx`); check on a phone. #404 fixed the visual-check defects and brought War, Science and Cities to the mockup (own backdrops, `warT` road, pediment pillars, night cities); check them on a phone. #405 finished the open items (Age I and tie cinematics, Build a Wonder, war tokens, Age III tree); check on a phone.
 - **2026-11-21:** 7 Wonders Duel Nile Sunset v2 port (#399-402): corner-badge card faces and 73 arts, Nile lobby/draft/pick/end screens, 14 moment and 12 Wonder cinematics; generators in `tools/duel-nile`. Check on a phone; defaults to confirm in `docs/games/duel.md` Open.
 - **2026-11-17:** Heat small-phone fixes and a calmer gear shift (#398): slim Next corner card, taller map, tags over cars, spin-out last beat as a panel, SVG animations without fill-box, ambient loops pause on a tap.
 - **2026-11-17:** Heat Weather is the real 6-token table, Events saved as data (#397). Still awaited from the user: Legends cards, Sponsorship cards, Track cards (Press letters), road token counts.
-- **2026-11-17:** Heat animations (#396): cars drive along the road with a following camera, flip reveal (skipped cards and the speed card), corner banner and a three-beat spin out on every phone from `state.fx`; motion lab at `/#/heat-motion`; faster bot add. Check on a real phone.
-- **2026-11-17:** Heat phone notes (#395): fixed non-draggable bottom sheet (Standings and Log in the Menu), fixed-height Now moving and revealed-cards boxes, one shared Stage, cheaper animations (4x throttle frame 37 ms to 24 ms). Try a real race on the phone.
 
 ## Roadmap: make it a real app (#320; free plan, friends and the odd stranger)
 

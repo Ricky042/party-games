@@ -37,6 +37,16 @@ export interface MomentSpec {
 /** Age I's start, once the draft is done: played only on a phone that watched the draft (it comes from "Begin Age I"), never on a reload. */
 export const openingMoment = (): MomentSpec => ({ key: 'age-1', title: 'Age I · Dawn', line: 'The draft is done.', cinema: 'age1' })
 
+/** The opponent finished a progress pick: which token they took, and the options they chose from (read from the two states, so a reload shows nothing). */
+export interface WatchedPick { id: string; by: string; kind: 'progress' | 'progressFromBox'; options: string[] }
+export function watchedPick(prev: DuelState, next: DuelState, me: string): WatchedPick | null {
+  const pend = prev.pending
+  if (!pend || pend.for === me || (pend.kind !== 'progress' && pend.kind !== 'progressFromBox')) return null
+  const had = prev.players[pend.for]?.progress ?? []
+  const id = next.players[pend.for]?.progress.find(t => !had.includes(t))
+  return id ? { id, by: pend.for, kind: pend.kind, options: pend.options } : null
+}
+
 const AGE_NAMES = { 1: 'Age I · Dawn', 2: 'Age II · Day', 3: 'Age III · Dusk' } as const
 
 /** The moments between two states of the same game, from `me`'s side, in the order they happened. */

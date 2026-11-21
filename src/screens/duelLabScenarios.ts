@@ -8,6 +8,8 @@ import {
   buildDuelPlayer, buildInitialDuelState, buildFromDiscard, buildWonder, chooseProgress, chooseStarter, constructCard,
   destroyCard, discardCard, isAccessible, normalizeDuel, pickWonder, startDuel, wonderOpen,
 } from '../utils/duelLogic'
+import { CARDS } from '../data/duelCards'
+import type { CardColour } from '../types/duel'
 import type { LabEntry } from './MotionLabPanel'
 
 export const DUEL_LAB_ME = 'sam'
@@ -95,6 +97,12 @@ export const DUEL_SITUATIONS: DuelSituation[] = [
     build: () => must(playUntil(2, st => st.pending?.kind === 'chooseStarter' && st.pending.for === DUEL_LAB_ME), 'starter') },
   { id: 'war', title: 'The pawn past a token', note: 'Age II: the pawn has passed a 2-coin token (it shows as taken); the other tokens are still lit.',
     build: () => must(playUntil(9, st => myMove(st) && st.age === 2 && Math.abs(st.pawn) >= 3 && st.militaryTokens.length < 4), 'war') },
+  { id: 'oneCard', title: 'One card left in the front row', note: 'Sam to move with a single open card: the revealed cards and the lone card must still read big (note 18).',
+    build: () => firstSeed(st => myMove(st) && frontOf(st).length === 1, 'oneCard') },
+  { id: 'sciBoth', title: 'Science on both sides', note: 'Both cities hold different science symbols: open the Science tab and check both rows of symbols and the pillars at full height.',
+    build: () => firstSeed(st => myMove(st) && sciSymbols(st, DUEL_LAB_ME) >= 2 && sciSymbols(st, DUEL_LAB_THEM) >= 2, 'sciBoth') },
+  { id: 'theirProgress', title: 'Priya chooses a progress token', note: 'Priya has matched a pair and is choosing. Watch mode: the ring, then the token flies to her plate (she answers after about 2.6 s).',
+    build: () => firstSeed(st => st.pending?.kind === 'progress' && st.pending.for === DUEL_LAB_THEM, 'theirProgress') },
   { id: 'endCivilian', title: 'The count', note: 'Age III over: points counted, a winner on points.',
     build: () => must(playUntil(CIVILIAN_SEED, st => st.phase === 'ended' && st.winner?.by === 'civilian'), 'endCivilian') },
   { id: 'endMilitary', title: 'Military victory', note: 'The pawn reached a capital.',
@@ -140,6 +148,7 @@ function move(id: string, title: string, note: string, mv: Move, group = 'Priya\
   return { id, title, note, group, build: () => firstSeed(st => priyasMove(st) && !!mv(st), id), steps: [{ wait: 600, run: mv }] }
 }
 
+const sciSymbols = (st: DuelState, pid: string) => new Set(st.players[pid].city.flatMap(id => (CARDS[id]?.effects ?? []).flatMap(e => (e.kind === 'science' ? [e.symbol] : [])))).size
 const faceUp = (st: DuelState) => st.structure.filter(s => s.faceUp && !s.taken).length
 
 export const DUEL_MOTION: LabEntry<DuelState>[] = [
@@ -152,6 +161,9 @@ export const DUEL_MOTION: LabEntry<DuelState>[] = [
   }),
   move('mPawn', 'The pawn steps', 'A red card: the pawn walks along the front line.', builds((n, st) => n.pawn !== st.pawn && n.militaryTokens.length === st.militaryTokens.length && n.phase === 'playing')),
   move('mToken', 'A military token goes', 'The pawn reaches a token: it goes, and Sam loses the coins.', builds((n, st) => n.militaryTokens.length < st.militaryTokens.length && n.phase === 'playing')),
+  ...(['brown', 'grey', 'yellow', 'blue', 'green', 'purple'] as CardColour[]).map(c => move('mTake' + (c === 'purple' ? 'Other' : c[0].toUpperCase() + c.slice(1)), c === 'purple' ? 'Priya takes a guild (other colours)' : `Priya takes a ${c} card`,
+    `The card rises, "Priya played" shows, then it flies to a target by colour (${c === 'purple' ? 'a guild: other colours' : c}).`,
+    builds((n, st, i) => CARDS[st.structure[i].cardId].colour === c && n.phase === 'playing' && !n.pending && n.age === st.age))),
   move('mPair', 'A pair of science symbols', 'The moment, then Priya takes a progress token.', builds(n => n.pending?.kind === 'progress')),
   move('mReveal', 'A take turns a card over', 'The map\'s card flips, then it rises into the front row.', builds((n, st) => n.age === st.age && faceUp(n) >= faceUp(st))),
   move('mAge', 'The Age\'s last card', 'The new Age\'s light fades in over the old, and its cards are dealt.', builds((n, st) => n.age !== st.age || n.pending?.kind === 'chooseStarter')),

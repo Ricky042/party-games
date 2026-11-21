@@ -1,5 +1,6 @@
 // The Nile Sunset v2 screens, as the mockup draws them (its markup and classes, scoped under .w7n), driven by the
 // real game's choices. Each one keeps the props of the panel it replaces in Views.tsx.
+import { useState } from 'react'
 import type { Age, Card, ProgressToken, Wonder } from '../../../types/duel'
 import type { CostView } from '../view'
 import { wonderRow } from './effectRows'
@@ -15,7 +16,9 @@ const tokenText = (t: ProgressToken) => {
 const bare = { background: 'none', border: 0, color: 'inherit', padding: 0, font: 'inherit', textAlign: 'inherit' } as const
 
 /** The orbit: progress tokens around a hub; the chosen one fills the middle. (A science pair, or the Great Library.) */
-export function NileProgress({ title, line, tokens, picked, onPick, onTake }: {
+export function NileProgress({ title, line, tokens, picked, onPick, onTake, watching, chosen }: {
+  /** watching: the opponent's name while they choose (no Take button); chosen: the token id they took (ringed ~900ms) */
+  watching?: string; chosen?: string
   title: string; line: string; tokens: ProgressToken[]; picked?: string; onPick?: (id: string) => void; onTake?: () => void
 }) {
   const sel = tokens.find(t => t.id === picked)
@@ -28,14 +31,16 @@ export function NileProgress({ title, line, tokens, picked, onPick, onTake }: {
         <div className="ring r1" /><div className="ring r2" />
         <div className={`octr ${sel ? 'on' : ''}`}>{sel ? <Svg html={isvg(sel.id, 110, '#ffe3ae', '#1a1040')} /> : <i>?</i>}</div>
         {tokens.map((t, i) => (
-          <button type="button" key={t.id} className={`otk ${picked === t.id ? 'sel' : ''}`} aria-pressed={picked === t.id} onClick={() => onPick?.(t.id)}
+          <button type="button" key={t.id} className={`otk ${picked === t.id ? 'sel' : ''} ${chosen === t.id ? 'chosen' : ''}`} aria-pressed={picked === t.id} onClick={() => onPick?.(t.id)}
             style={{ ...bare, left: `${pos[i][0].toFixed(1)}%`, top: `${pos[i][1].toFixed(1)}%`, ['--d' as string]: `${(i * 0.5).toFixed(1)}s` }}>
             <div className="tkr"><Svg html={isvg(t.id, 34, '#ffe3ae', '#1a1040')} /></div><small>{TOK[t.id]?.[0] ?? t.name}</small>
           </button>
         ))}
       </div>
       <div className="odesc"><b>{sel ? sel.name : 'Tap a token'}</b><span>{sel ? tokenText(sel) : line}</span></div>
-      <Foot><button type="button" className={`go ${sel ? '' : 'off'}`} disabled={!sel} onClick={onTake}>{sel ? `Take ${sel.name}` : 'Tap a token'}</button></Foot>
+      <Foot>{watching
+        ? <button type="button" className="go off" disabled>{watching} is choosing…</button>
+        : <button type="button" className={`go ${sel ? '' : 'off'}`} disabled={!sel} onClick={onTake}>{sel ? `Take ${sel.name}` : 'Tap a token'}</button>}</Foot>
     </NileShell>
   )
 }
@@ -90,6 +95,7 @@ export function NileStarter({ age, reason, theirName, onYou, onThem, you = 'You'
 export function NileLobby({ code, host, guest, isHost, away, error, onStart, onRules, onLeave, extra }: {
   code: string; host: string; guest?: string; isHost: boolean; away?: boolean; error?: string; onStart?: () => void; onRules?: () => void; onLeave?: () => void; extra?: React.ReactNode
 }) {
+  const [copied, setCopied] = useState(false)
   const me = isHost ? host : guest ?? ''
   const other = isHost ? guest : host
   const col = (who: 'me' | 'opp', name: string | undefined, mine: boolean, hostSide: boolean) => name
@@ -102,6 +108,9 @@ export function NileLobby({ code, host, guest, isHost, away, error, onStart, onR
         <div><i>7 Wonders Duel</i><b>Lobby</b></div>
         <button type="button" className="code" aria-label="How to play" onClick={onRules} style={{ ...bare, textAlign: 'center' }}><small>ROOM</small><b>{code}</b><span>?</span></button>
       </div>
+      <button type="button" className="rcode" aria-label={`Room code ${code.split('').join(' ')}. Tap to copy`} onClick={() => { void navigator.clipboard?.writeText(code).catch(() => {}); setCopied(true); window.setTimeout(() => setCopied(false), 1500) }} style={bare}>
+        <small>{copied ? 'COPIED' : 'ROOM CODE'}</small><b>{code}</b>
+      </button>
       <div className="vs3">{col('me', me, true, isHost)}{col('opp', other, false, !isHost)}<div className="vsm"><span>VS</span></div></div>
       {extra}
       <Foot note={error ?? (other && away ? `${other} stepped away` : other ? (isHost ? 'Both players are here' : `Waiting for ${host} to start`) : 'Waiting for a second player')}>

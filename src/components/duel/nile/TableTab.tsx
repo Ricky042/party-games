@@ -41,12 +41,14 @@ export const MiniTile = memo(function MiniTile({ card, state, w, h, band, mark, 
 })
 
 /** The whole structure as tiles. Face-up cards you can't take pop out to read when tapped; ones you can take lift. */
-export function NileTree({ age, slots, plan, lifted, reveal = [], slotClass, onPick, out }: {
+export function NileTree({ age, slots, plan, lifted, reveal = [], slotClass, onPick, out, holdDown = [] }: {
   age: Age; slots: SlotView[]; plan: NonNullable<TablePlan['mini']>
   lifted?: number; reveal?: number[]
   slotClass?: (i: number) => string | undefined
   onPick?: (i: number) => void
   out?: number
+  /** tiles drawn face down until released (the deal's flip) */
+  holdDown?: number[]
 }) {
   const L = structureLayout(age, plan.w, plan.h, GAP, plan.band)
   const shape = AGE_SHAPES[age]
@@ -56,7 +58,7 @@ export function NileTree({ age, slots, plan, lifted, reveal = [], slotClass, onP
       {slots.map((s, i) => {
         if (s.taken) return null
         const at = L.slots[i]
-        const state = s.accessible ? 'open' : s.faceUp ? 'up' : 'down'
+        const state = holdDown.includes(i) ? 'down' : s.accessible ? 'open' : s.faceUp ? 'up' : 'down'
         const open = !!onPick && s.faceUp && !!s.card
         return (
           <span key={i} data-tile={i} role={open ? 'button' : undefined} aria-label={open ? `${s.card!.name}. Read it` : undefined}
@@ -72,22 +74,28 @@ export function NileTree({ age, slots, plan, lifted, reveal = [], slotClass, onP
 }
 
 /** The table's face: the tree, the prompt, the front row. All positioned from the plan's rects. */
-export function TableTab({ P, age, slots, yourTurn, prompt, lifted, reveal, liftClosing, treeOut, onTree, onSlot, mapClass, frontClass, frontStyle }: {
-  P: TablePlan; age: Age; slots: SlotView[]; yourTurn: boolean; prompt?: ReactNode
+export function TableTab({ P, age, slots, yourTurn, lifted, reveal, liftClosing, treeOut, onTree, onSlot, hidden, holdDown, mapClass, frontClass, frontStyle }: {
+  P: TablePlan; age: Age; slots: SlotView[]; yourTurn: boolean
+  /** kept for old callers; the prompt row is gone (the header says whose move it is) */
+  prompt?: ReactNode
+  /** draw nothing of the tree or the front row while true */
+  hidden?: boolean
+  /** tiles drawn face down until released (their front cards wait too) */
+  holdDown?: number[]
   lifted?: number; reveal?: number[]; liftClosing?: boolean; treeOut?: number
   onTree?: (i: number) => void; onSlot?: (i: number) => void
   mapClass?: (i: number) => string | undefined; frontClass?: (i: number) => string | undefined; frontStyle?: (i: number) => CSSProperties | undefined
 }) {
   const at = (r: Rect, extra: CSSProperties = {}): CSSProperties => ({ position: 'absolute', left: r.x, top: r.y, width: r.w, height: r.h, ...extra })
-  const open = slots.filter(s => s.accessible && !s.taken)
+  if (hidden) return null
+  const open = slots.filter(s => s.accessible && !s.taken && !holdDown?.includes(slots.indexOf(s)))
   const R = frontRowRects(open.length, P.row.w, P.row.h)
   return (
     <>
-      <div style={at(P.map, { display: 'flex', justifyContent: 'center', alignItems: 'center' })}>
+      <div style={at(P.map, { display: 'flex', justifyContent: 'center', alignItems: 'flex-start' })}>
         <NileTree age={age} slots={slots} plan={P.mini!} lifted={liftClosing ? undefined : lifted} reveal={liftClosing ? undefined : reveal}
-          slotClass={mapClass} onPick={onTree} out={treeOut !== undefined && slots[treeOut]?.accessible ? undefined : treeOut} />
+          holdDown={holdDown} slotClass={mapClass} onPick={onTree} out={treeOut !== undefined && slots[treeOut]?.accessible ? undefined : treeOut} />
       </div>
-      <div style={at(P.prompt, { display: 'flex', alignItems: 'center', justifyContent: 'center', ...LABEL_FONT, fontSize: TYPE.lead, fontWeight: 650, color: 'var(--ink)', textAlign: 'center', textShadow: '0 1px 6px #000a' })} role="status">{prompt}</div>
       <div style={at(P.row)} role="group" aria-label="The cards you can take">
         {open.map((s, k) => {
           const r = R.rects[k]
@@ -99,7 +107,7 @@ export function TableTab({ P, age, slots, yourTurn, prompt, lifted, reveal, lift
             </div>
           )
         })}
-        {!open.length && <div style={{ ...LABEL_FONT, fontSize: TYPE.body, color: 'var(--ink2)', textAlign: 'center', paddingTop: 40 }}>The Age is over.</div>}
+        {!open.length && !holdDown?.length && <div style={{ ...LABEL_FONT, fontSize: TYPE.body, color: 'var(--ink2)', textAlign: 'center', paddingTop: 40 }}>The Age is over.</div>}
       </div>
     </>
   )

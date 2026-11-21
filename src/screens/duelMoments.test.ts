@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { endingCinema, momentsBetween, openingMoment, picksBetween } from './duelMoments'
+import { endingCinema, momentsBetween, openingMoment, picksBetween, watchedPick } from './duelMoments'
 import { buildDuelPlayer, buildInitialDuelState, pickWonder, startDuel } from '../utils/duelLogic'
 import type { DuelState } from '../types/duel'
 
@@ -96,5 +96,23 @@ describe('Age I and the endings', () => {
     expect(endingCinema({ id: 'eric', by: 'military' }, 'eric', 5, 9)).toEqual({ cinema: 'warW' })
     expect(endingCinema({ id: 'ana', by: 'science' }, 'eric', 5, 9)).toEqual({ cinema: 'sciL' })
     expect(endingCinema({ id: null, by: 'civilian' }, 'eric', 71, 71)).toEqual({ cinema: 'civW', draw: 71 })
+  })
+})
+
+describe('watching the opponent choose a progress token', () => {
+  it('knows the token they took from the two states, and only for them', () => {
+    const before = playing()
+    before.pending = { kind: 'progress', for: 'ana', options: ['law', 'masonry', 'strategy'] }
+    const after = copy(before)
+    delete after.pending
+    after.players.ana.progress = [...after.players.ana.progress, 'masonry']
+    expect(watchedPick(before, after, 'eric')).toEqual({ id: 'masonry', by: 'ana', kind: 'progress', options: ['law', 'masonry', 'strategy'] })
+    expect(watchedPick(before, after, 'ana')).toBeNull()
+    expect(watchedPick(after, after, 'eric')).toBeNull()
+  })
+  it('sees nothing while they still choose', () => {
+    const before = playing()
+    before.pending = { kind: 'progressFromBox', for: 'ana', options: ['law'] }
+    expect(watchedPick(before, copy(before), 'eric')).toBeNull()
   })
 })

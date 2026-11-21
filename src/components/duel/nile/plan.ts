@@ -39,19 +39,23 @@ export function planNileTable(W: number, H: number, inset: Inset = NO_INSET, age
   const yourStatus = { x: pg, y: tabs.y - 4 - ph, w: W - 2 * pg, h: ph }
   const horizon = theirStatus.y + theirStatus.h + 4
   const content = { x: g, y: horizon, w: iw, h: yourStatus.y - (short ? 8 : 10) - horizon }
-  const promptH = short ? 22 : 26
+  // The prompt row is gone (the header says whose move it is): its rect stays, empty, for the motion and tests that read it.
+  const promptH = 0
   // Ages I and II can have six cards open (two rows of three). Age III never has more than four (two of two), so its
   // front row can be smaller and the tall tree (seven rows) gets the room: tiles of 40 px, not 26, on a 375 x 667 phone.
   const front = age === 3 ? (short ? 70 : 84) : (short ? 82 : 90)
-  const sixCards = 2 * Math.ceil(front * FRONT_RATIO) + 18
-  const mapCap = age === 3 ? (short ? 150 : Math.round(H * 0.27)) : short ? 100 : Math.round(H * 0.2)
-  const mapH = Math.max(short ? 78 : 84, Math.min(mapCap, content.h - promptH - 12 - sixCards - 6))
+  const sixCards = 2 * Math.ceil(front * FRONT_RATIO) + 16 + Math.ceil(front * 0.2)
+  const mapCap = age === 3 ? (short ? 150 : Math.round(H * 0.25)) : short ? 90 : Math.round(H * 0.17)
+  const capH = Math.max(short ? 78 : 84, Math.min(mapCap, content.h - 8 - sixCards))
+  // The tree hugs the top of its place and the place is exactly its height: every leftover pixel goes to the front row.
+  const mini = miniDims(age, iw, capH)
+  const mapH = mini.height
   const map = { x: g, y: content.y, w: iw, h: mapH }
-  const prompt = { x: g, y: map.y + mapH + 2, w: iw, h: promptH }
-  const rowY = prompt.y + prompt.h + (short ? 8 : 10)
+  const prompt = { x: g, y: map.y + mapH, w: iw, h: promptH }
+  const rowY = prompt.y + prompt.h + (short ? 6 : 8)
   const row = { x: g, y: rowY, w: iw, h: content.y + content.h - rowY }
   const frontLine = { x: g, y: content.y, w: iw, h: 0 }
-  return { W, H, short, inset, bar, theirStatus, theirSkyline: { ...theirStatus }, horizon, front: frontLine, map, prompt, row, yourSkyline: { ...yourStatus }, yourStatus, tabs, content, mini: miniDims(age, map.w, map.h) }
+  return { W, H, short, inset, bar, theirStatus, theirSkyline: { ...theirStatus }, horizon, front: frontLine, map, prompt, row, yourSkyline: { ...yourStatus }, yourStatus, tabs, content, mini }
 }
 
 /** What forces the Table tab: a lifted card, a card read from the tree, a sequence or moment playing, an Age changing. */

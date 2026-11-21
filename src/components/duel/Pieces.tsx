@@ -66,15 +66,20 @@ export function StructureMap({ age, slots, width, height, lifted, reveal = [], s
 // ── the front row ─────────────────────────────────────────────────────────────────────────────────
 export interface Rect { x: number; y: number; w: number; h: number }
 /** Where the accessible cards go: one row up to 3, two rows for 4–6 (3 + 3, or 2 + 2), centred in W × H. */
-export function frontRowRects(n: number, W: number, H: number, max = 124, gap = 12): { w: number; h: number; rects: Rect[] } {
+export const frontMax = (n: number) => (n <= 2 ? 170 : n === 3 ? 150 : 124)
+/** The Reveals tab stands this share of a card's width above it; the row keeps that headroom free. */
+export const REVEAL_HEAD = 0.2
+export function frontRowRects(n: number, W: number, H: number, max = frontMax(n), gap = 10): { w: number; h: number; rects: Rect[] } {
   if (!n) return { w: 0, h: 0, rects: [] }
   const rows = n <= 3 ? 1 : 2
   const perRow = rows === 1 ? n : Math.ceil(n / 2)
-  const w = Math.floor(Math.min(max, (W - (perRow - 1) * gap) / perRow, (H - (rows - 1) * (gap + 6)) / rows / FRONT_RATIO))
+  // height-bound: the rows, the gaps between them and the first row's Reveals tab share H
+  const w = Math.floor(Math.min(max, (W - (perRow - 1) * gap) / perRow, (H - (rows - 1) * (gap + 6)) / (rows * FRONT_RATIO + REVEAL_HEAD)))
   const h = Math.round(w * FRONT_RATIO)
   const rects: Rect[] = []
+  const head = Math.ceil(w * REVEAL_HEAD)
   const totalH = rows * h + (rows - 1) * (gap + 6)
-  const y0 = Math.round((H - totalH) / 2)
+  const y0 = head + Math.max(0, Math.round((H - head - totalH) / 2))
   for (let i = 0; i < n; i++) {
     const r = rows === 1 ? 0 : i < perRow ? 0 : 1
     const inRow = rows === 1 ? n : r === 0 ? perRow : n - perRow

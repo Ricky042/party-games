@@ -16,6 +16,25 @@ const RCOL: Record<Resource, string> = { wood: '#e0a867', clay: '#ee8a68', stone
 const colour = (c: CardColour): string => (CT.col as Record<string, string>)[c] ?? '#777'
 const html = (s: string) => ({ dangerouslySetInnerHTML: { __html: s } })
 
+/** What an unbuilt Wonder costs its owner in coins now (resources they must buy, plus its printed coins): `coins` 0 reads "Free",
+ *  and `afford` false (the owner can't pay) paints the chip red. A Wonder with no entry gets no chip. */
+export interface WonderCoin { coins: number; afford: boolean }
+/** Per Wonder id, for each city. */
+export interface WonderCoins { you?: Record<string, WonderCoin>; them?: Record<string, WonderCoin> }
+
+const WH = 96 // height of a city's Wonder row
+
+/** The coin chip under an unbuilt Wonder: "4", or "Free", red when the owner is short. */
+function CoinChip({ c }: { c: WonderCoin }) {
+  const free = c.coins <= 0, red = !c.afford
+  return (
+    <span aria-label={free ? 'Costs no coins' : `${c.coins} coins${red ? ', too many for them now' : ''}`}
+      style={{ display: 'inline-flex', alignItems: 'center', gap: 3, height: 15, padding: '0 6px', borderRadius: 8, font: '800 9.5px system-ui', letterSpacing: '.02em', color: red ? '#ffb0a0' : '#2b1230', background: red ? 'rgba(160,40,30,.75)' : '#ffd58a', boxShadow: red ? 'inset 0 0 0 1px #ff8a7a' : undefined }}>
+      {!free && <span style={{ display: 'contents' }} {...html(isvg('coin', 10, red ? '#ffb0a0' : '#7a4a00', '#0004'))} />}{free ? 'Free' : c.coins}
+    </span>
+  )
+}
+
 /** What a Wonder still needs, as small icons with a count where it is more than one. */
 function CostRow({ cost }: { cost: Resource[] }) {
   const n: Partial<Record<Resource, number>> = {}
@@ -31,9 +50,9 @@ function CostRow({ cost }: { cost: Resource[] }) {
   )
 }
 
-function Wonders({ city, onWonder }: { city: CitySummary; onWonder?: (id: string) => void }) {
+function Wonders({ city, onWonder, coins }: { city: CitySummary; onWonder?: (id: string) => void; coins?: Record<string, WonderCoin> }) {
   return (
-    <div style={{ display: 'flex', alignItems: 'flex-start', height: 78, flex: 'none' }}>
+    <div style={{ display: 'flex', alignItems: 'flex-start', height: WH, flex: 'none' }}>
       {city.wonders.map(w => {
         const wonder = WONDERS[w.id]
         const state = w.built ? 'built' : w.out ? 'out' : 'open'
@@ -52,7 +71,7 @@ function Wonders({ city, onWonder }: { city: CitySummary; onWonder?: (id: string
             </span>
             {state === 'built' ? <span style={{ font: '700 8.5px system-ui', letterSpacing: '.12em', color: '#ffe3ae', height: 14 }}>BUILT</span>
               : state === 'out' ? <span style={{ font: '700 8.5px system-ui', letterSpacing: '.1em', color: '#d6c8ea', height: 14 }}>OUT</span>
-              : <CostRow cost={wonder?.cost ?? []} />}
+              : <><CostRow cost={wonder?.cost ?? []} />{coins?.[w.id] && <CoinChip c={coins[w.id]} />}</>}
           </button>
         )
       })}
@@ -74,12 +93,12 @@ function Towers({ city, W, h, most }: { city: CitySummary; W: number; h: number;
   return <svg width={W} height={h} viewBox={`0 0 ${W} ${h}`} style={{ display: 'block', flex: 'none' }} aria-hidden dangerouslySetInnerHTML={{ __html: s }} />
 }
 
-function Half({ city, side, W, h, most, onCity, onWonder }: { city: CitySummary; side: 'you' | 'them'; W: number; h: number; most: number; onCity?: () => void; onWonder?: (id: string) => void }) {
+function Half({ city, side, W, h, most, onCity, onWonder, coins }: { city: CitySummary; side: 'you' | 'them'; W: number; h: number; most: number; onCity?: () => void; onWonder?: (id: string) => void; coins?: Record<string, WonderCoin> }) {
   const accent = side === 'you' ? ME : OPP
   const name = side === 'you' ? 'You' : city.name
   const tokens = city.progress.map(id => PROGRESS[id]).filter(Boolean)
   const labelH = 22
-  const towersH = h - 78 - labelH - 2
+  const towersH = h - WH - labelH - 2
   const label = (
     <div style={{ height: labelH, flex: 'none', display: 'flex', alignItems: 'center', justifyContent: side === 'you' ? 'flex-start' : 'flex-end', gap: 6, padding: '0 8px', font: '700 11px system-ui', letterSpacing: '.16em', textTransform: 'uppercase', color: accent, textShadow: '0 1px 4px #000c' }}>
       {name}
@@ -92,7 +111,7 @@ function Half({ city, side, W, h, most, onCity, onWonder }: { city: CitySummary;
     </div>
   )
   const panel: CSSProperties = { height: h, display: 'flex', flexDirection: 'column', cursor: onCity ? 'pointer' : undefined, touchAction: 'manipulation', borderRadius: 14 }
-  const wonders = <Wonders city={city} onWonder={onWonder} />
+  const wonders = <Wonders city={city} onWonder={onWonder} coins={coins} />
   const towers = <Towers city={city} W={W} h={towersH} most={most} />
   return (
     <div role={onCity ? 'button' : undefined} tabIndex={onCity ? 0 : undefined} aria-label={`${name}: open the city`} onClick={onCity} onKeyDown={e => { if (onCity && (e.key === 'Enter' || e.key === ' ')) onCity() }} className="pg-focus" style={panel}>
@@ -101,13 +120,13 @@ function Half({ city, side, W, h, most, onCity, onWonder }: { city: CitySummary;
   )
 }
 
-export function CitiesTab({ W, H, you, them, onCity, onWonder }: { W: number; H: number; you: CitySummary; them: CitySummary; onCity?: (who: 'you' | 'them') => void; onWonder?: (id: string) => void }) {
+export function CitiesTab({ W, H, you, them, onCity, onWonder, wonderCoins }: { W: number; H: number; you: CitySummary; them: CitySummary; onCity?: (who: 'you' | 'them') => void; onWonder?: (id: string) => void; wonderCoins?: WonderCoins }) {
   const gap = 4, h = Math.floor((H - gap) / 2)
   const most = Math.max(4, ...ORDER.map(c => Math.max(you.colours[c] ?? 0, them.colours[c] ?? 0)))
   return (
     <div style={{ position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column', gap, padding: 0 }}>
-      <Half city={them} side="them" W={W} h={h} most={most} onCity={onCity ? () => onCity('them') : undefined} onWonder={onWonder} />
-      <Half city={you} side="you" W={W} h={h} most={most} onCity={onCity ? () => onCity('you') : undefined} onWonder={onWonder} />
+      <Half city={them} side="them" W={W} h={h} most={most} onCity={onCity ? () => onCity('them') : undefined} onWonder={onWonder} coins={wonderCoins?.them} />
+      <Half city={you} side="you" W={W} h={h} most={most} onCity={onCity ? () => onCity('you') : undefined} onWonder={onWonder} coins={wonderCoins?.you} />
     </div>
   )
 }

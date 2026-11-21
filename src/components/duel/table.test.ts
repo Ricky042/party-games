@@ -49,6 +49,21 @@ describe('the Nile table plan', () => {
       expect(frontRowRects(4, P3.row.w, P3.row.h).w, `${W}`).toBeGreaterThanOrEqual(66)
     }
   })
+  it('the revealed cards grow with fewer of them, and the tree place is exactly the tree', () => {
+    for (const { W, H, inset } of SIZES) for (const age of [1, 2, 3] as Age[]) {
+      const P = planNileTable(W, H, inset, age)
+      expect(P.map.h, `${W} age ${age}`).toBe(P.mini!.height)
+      expect(P.prompt.h).toBe(0)
+      const w = (n: number) => frontRowRects(n, P.row.w, P.row.h).w
+      expect(w(1)).toBeGreaterThanOrEqual(w(3))
+      expect(w(2)).toBeGreaterThanOrEqual(w(3))
+      expect(w(1), `${W} age ${age}`).toBeGreaterThan(124)
+      expect(w(3)).toBeGreaterThanOrEqual(Math.min(124, Math.floor((P.row.w - 20) / 3)))
+      expect(w(3)).toBeGreaterThanOrEqual(w(4))
+    }
+    const P = planNileTable(430, 932, SIZES[0].inset, 1)
+    expect(frontRowRects(2, P.row.w, P.row.h).w).toBeGreaterThanOrEqual(160)
+  })
   it('miniDims keeps a tile 1.2 times its width tall', () => {
     const m = miniDims(2, 343, 120)
     expect(m.h).toBe(Math.round(m.w * 1.2))

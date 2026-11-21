@@ -15,7 +15,7 @@ export function NileShell({ kind, cls, children, overlay }: { kind: string; cls:
     return `<svg viewBox="0 0 ${w} ${h}" width="${w}" height="${h}" preserveAspectRatio="xMidYMid slice">${stage(kind, w, h, cls === 'score' ? { sx: 0.9, sy: 0.085 } : undefined)}</svg>`
   }, [kind, cls, w, h, id])
   return (
-    <div ref={ref} className="w7n" style={{ zIndex: 40 }}>
+    <div ref={ref} className="w7n" style={{ zIndex: 40, position: 'fixed', left: 0, right: 0, top: 'var(--pg-solo-top, 0px)', height: 'calc(var(--pg-app-h, 100dvh) - var(--pg-solo-top, 0px))' }}>
       <div className={`phone cphone scr ${cls}`}>
         <div className="bg" dangerouslySetInnerHTML={{ __html: bg }} />
         <div className="sbody">{children}</div>

@@ -8,7 +8,6 @@
 
    The consequence sequence after you confirm (~1.6 s; a tap anywhere adds .pg-7w-skip and it jumps to the end):
      0      the card flies to where it goes .......................... 420 ms   pg-7w-fly / -discard / -tuck
-     380    its building rises in your skyline ....................... 300 ms   pg-7w-build
      520    coins move, 60 ms apart (≤ 5 drawn) ...................... 360 ms   pg-7w-coin
      760    the pawn steps (per space), a token leaves .............. 260 ms/space, 420 ms   pg-7w-pawn, pg-7w-token
      1020+  the uncovered cards turn over on the map, then rise into the front row   300 + 420 ms   pg-7w-flip, pg-7w-rise
@@ -17,9 +16,7 @@
 :root {
   --pg-7w-lift: 380ms;
   --pg-7w-row: 200ms;       /* one price line (lines 90 ms apart, starting as the lift lands) */
-  --pg-7w-fly: 420ms;
-  --pg-7w-build: 300ms;
-  --pg-7w-coin: 360ms;
+      --pg-7w-coin: 360ms;
   --pg-7w-step: 260ms;      /* the pawn, per space */
   --pg-7w-token: 420ms;
   --pg-7w-flip: 300ms;
@@ -62,16 +59,26 @@
 @keyframes pg-7w-chain { 0%, 100% { opacity: 1 } 25%, 75% { opacity: .35 } 50% { opacity: 1 } }
 .pg-7w-chain { animation: pg-7w-chain 900ms ease-in-out both; animation-delay: var(--pg-7w-lift) }
 
-/* 1 · the card goes: to your city (shrinking into its skyline), to the discard pile (thrown off the edge), under a Wonder */
-@keyframes pg-7w-fly { 0% { transform: none } 100% { transform: translate(var(--7w-to-x, 0), var(--7w-to-y, 320px)) scale(.16); opacity: 0 } }
-.pg-7w-fly { animation: pg-7w-fly var(--pg-7w-fly) var(--pg-7w-ease-throw) both }
-@keyframes pg-7w-discard { 0% { transform: none } 100% { transform: translate(var(--7w-to-x, 240px), var(--7w-to-y, 60px)) rotate(28deg) scale(.4); opacity: 0 } }
-.pg-7w-discard { animation: pg-7w-discard var(--pg-7w-fly) var(--pg-7w-ease-throw) both }
-@keyframes pg-7w-tuck { 0% { transform: none } 85% { transform: translate(var(--7w-to-x, 0), var(--7w-to-y, 320px)) scale(.22); opacity: 1 } 100% { transform: translate(var(--7w-to-x, 0), var(--7w-to-y, 320px)) scale(.22, 0); opacity: 0 } }
-.pg-7w-tuck { animation: pg-7w-tuck var(--pg-7w-fly) var(--pg-7w-ease-throw) both }
-/* … and its building rises in the skyline (an SVG <g>: transform-box fill-box, origin at its foot) */
-@keyframes pg-7w-build { from { transform: scaleY(0) } 70% { transform: scaleY(1.08) } to { transform: none } }
-.pg-7w-build { animation: pg-7w-build var(--pg-7w-build) var(--pg-7w-ease-out) both; animation-delay: 380ms; transform-box: fill-box; transform-origin: 50% 100% }
+/* 1 · the card goes (the show, nile/TakeShow.tsx, draws it; these keyframes are its): it rises big from its place, flies to its target,
+   or tucks under a Wonder. Each element sets --sx/--sy/--ss (where it starts, from its resting place) or --tx/--ty/--ts (where it goes). */
+@keyframes pg-7w-tk-rise { 0% { transform: translate(var(--sx, 0), var(--sy, 0)) scale(var(--ss, .4)) rotate(var(--sr, 0deg)); opacity: 0 } 25% { opacity: 1 } 72% { transform: scale(1.05) } 100% { transform: none; opacity: 1 } }
+@keyframes pg-7w-tk-fly { 0% { transform: none; opacity: 1 } 80% { opacity: 1 } 100% { transform: translate(var(--tx, 0), var(--ty, 0)) scale(var(--ts, .16)); opacity: 0 } }
+@keyframes pg-7w-tk-tuck { 0% { transform: none; opacity: 1 } 80% { opacity: 1 } 100% { transform: translate(var(--tx, 0), var(--ty, 0)) scale(var(--ts, .45)); opacity: 0 } }
+@keyframes pg-7w-tk-gone { from { opacity: 1 } to { opacity: 0 } }
+/* fades in and out over its own duration (the scrim, the pill, the lines) */
+@keyframes pg-7w-tk-window { 0% { opacity: 0; transform: translateY(var(--wy, 10px)) } 14% { opacity: 1; transform: none } 86% { opacity: 1; transform: none } 100% { opacity: 0 } }
+@keyframes pg-7w-tk-ring { 0% { opacity: 0; transform: scale(1.6) } 14% { opacity: 1; transform: scale(1) } 75% { opacity: 1 } 100% { opacity: 0 } }
+@keyframes pg-7w-tk-pop { 0% { opacity: 0; transform: translateY(6px) scale(.4) } 22% { opacity: 1; transform: scale(1.25) } 50% { opacity: 1; transform: translateY(-14px) scale(1) } 100% { opacity: 0; transform: translateY(-28px) } }
+@keyframes pg-7w-tk-tile { from { opacity: 0; transform: scale(.7) } to { opacity: 1; transform: none } }
+@keyframes pg-7w-tk-lit { from { box-shadow: 0 0 0 0 #ffd36a00 } to { box-shadow: 0 0 0 3px #ffd36a, 0 0 40px 10px #ffb43c99 } }
+@keyframes pg-7w-tk-flash { from { opacity: 0 } to { opacity: 1 } }
+/* the war road's trail behind the walking pawn */
+@keyframes pg-7w-trail { 0% { opacity: 0 } 25% { opacity: .9 } 80% { opacity: .9 } 100% { opacity: 0 } }
+/* after a move (the settle): the tiles that turn, the cards that rise and the coins that bump wait for the show to end (--7w-at, set on the table's wrapper) */
+.pg-7w-seq .pg-7w-flip { animation-delay: var(--7w-at, 0ms) }
+.pg-7w-seq .pg-7w-rise { animation-delay: calc(var(--7w-at, 0ms) + 300ms) }
+.pg-7w-seq .pg-7w-bump { animation-delay: calc(var(--7w-at, 0ms) + 150ms) }
+/* the cards of a new Age are dealt once the Age's cinematic is over (the wrapper is .pg-7w-seq with --7w-at 0) */
 
 /* 2 · coins: each arcs from where it was (--7w-from) to where it lands; the count it lands on bumps */
 @keyframes pg-7w-coin {
@@ -111,10 +118,6 @@
 @keyframes pg-7w-settle { 0%, 100% { transform: none } 40% { transform: scale(1.04) } }
 .pg-7w-settle { animation: pg-7w-settle 360ms var(--pg-7w-ease-out) both; animation-delay: var(--7w-delay, 1100ms) }
 
-/* the opponent's turn: a banner names it, then the same lift and sequence play on their side */
-@keyframes pg-7w-banner { 0% { transform: translateY(-16px); opacity: 0 } 100% { transform: none; opacity: 1 } }
-.pg-7w-banner { animation: pg-7w-banner 260ms var(--pg-7w-ease-out) both }
-
 /* a new Age: the new light fades over the old (two backdrops), the Age's name rises, the cards are dealt */
 @keyframes pg-7w-age-in { from { opacity: 0 } to { opacity: 1 } }
 .pg-7w-age-in { animation: pg-7w-age-in var(--pg-7w-age) ease-in-out both }
@@ -144,11 +147,14 @@
    still in the same order (the screen keeps the sequence's timing, so the player sees what changed, in turn). */
 @keyframes pg-7w-flash { 0%, 100% { opacity: 1 } 50% { opacity: .45 } }
 @media (prefers-reduced-motion: reduce) {
-  .pg-7w-lift, .pg-7w-putback, .pg-7w-fade-away, .pg-7w-fly, .pg-7w-discard, .pg-7w-tuck, .pg-7w-coin, .pg-7w-pawn, .pg-7w-pawn2, .pg-7w-token,
-  .pg-7w-flip, .pg-7w-rise, .pg-7w-reflow, .pg-7w-deal, .pg-7w-build, .pg-7w-banner, .pg-7w-panel, .pg-7w-win, .pg-7w-count, .pg-7w-row, .pg-7w-buttons {
+  .pg-7w-lift, .pg-7w-putback, .pg-7w-fade-away, .pg-7w-coin, .pg-7w-pawn, .pg-7w-pawn2, .pg-7w-token,
+  .pg-7w-flip, .pg-7w-rise, .pg-7w-reflow, .pg-7w-deal, .pg-7w-panel, .pg-7w-win, .pg-7w-count, .pg-7w-row, .pg-7w-buttons {
     animation: pg-7w-flash 300ms linear both !important;
   }
-  .pg-7w-fly, .pg-7w-discard, .pg-7w-tuck, .pg-7w-token { animation: pg-fade-out 120ms linear both !important }
+  .pg-7w-token { animation: pg-fade-out 120ms linear both !important }
+  .pg-7w-tkm { animation-name: pg-7w-tk-window !important; --wy: 0px }
+  .pg-7w-tkmr { animation: none !important }
+  .pg-7w-tkmf { animation-name: pg-7w-tk-gone !important }
   .pg-7w-announce { animation: pg-fade-in 120ms linear both !important }
   .pg-7w-chain, .pg-7w-settle, .pg-7w-bump { animation: pg-7w-flash 300ms linear both !important }
   .pg-7w-age-in, .pg-7w-scrim { animation: pg-fade-in 120ms linear both !important }
@@ -167,3 +173,4 @@
 
 /* what's laid over the table (NileTable's children) lets taps through to the table, except where it draws */
 .pg-7w-over > * { pointer-events: auto }
+.pg-7w-ageheld { opacity: 0 }

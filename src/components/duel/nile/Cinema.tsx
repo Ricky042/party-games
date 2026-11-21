@@ -36,7 +36,7 @@ export function sceneHtml(key: CinemaKey, m: Mod, w: number, h: number, t: Cinem
 }
 
 /** Plays over the whole screen, then calls `onDone` (after CINEMA_MS, or on a tap). */
-export function Cinema({ cinema, text, onDone, fixed }: { cinema: CinemaKey; text: CinemaText; onDone: () => void; fixed?: boolean }) {
+export function Cinema({ cinema, text, onDone, enter }: { cinema: CinemaKey; text: CinemaText; onDone: () => void; /** accepted and ignored: the cinema is always fixed to the screen */ fixed?: boolean; enter?: 'fade' | 'flash' }) {
   const [ref, { w, h }] = useBox<HTMLDivElement>()
   const [m, setM] = useState<Mod | null>(mod)
   const id = 'c' + useId().replace(/[^A-Za-z0-9]/g, '')
@@ -50,12 +50,13 @@ export function Cinema({ cinema, text, onDone, fixed }: { cinema: CinemaKey; tex
   const { you, them, winner, loser, draw } = text
   const html = useMemo(() => (m && w && h ? sceneHtml(cinema, m, w, h, { you, them, winner, loser, draw }, id) : ''), [m, w, h, cinema, id, you, them, winner, loser, draw])
   return (
-    <div ref={ref} className="w7n" style={{ zIndex: 60, ...(fixed ? { position: 'fixed' } : {}) }}>
+    <div ref={ref} className={`w7n${enter ? ' cin-' + enter : ''}`} style={{ zIndex: 60, position: 'fixed', left: 0, right: 0, top: 'var(--pg-solo-top, 0px)', height: 'calc(var(--pg-app-h, 100dvh) - var(--pg-solo-top, 0px))' }}>
       <div className="cinema">
         <div className="phone cphone play" key={cinema}>
           <div className="bg" />
           <div style={{ display: 'contents' }} dangerouslySetInnerHTML={{ __html: html }} />
         </div>
+        {enter === 'flash' && <div className="cinflash" aria-hidden="true" />}
         <button type="button" className="skip go alt" onClick={onDone}>Skip ›</button>
       </div>
     </div>

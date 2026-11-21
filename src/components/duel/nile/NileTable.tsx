@@ -6,7 +6,7 @@
 // the War tab for a moment, then returns. A city still opens as the camera glide (`camera`, `yourCity`, `theirCity`).
 import { useEffect, useState } from 'react'
 import type { CSSProperties } from 'react'
-import { SceneRoot, useBox, useSkin } from '../Scene'
+import { SceneRoot, useBox } from '../Scene'
 import { TableGeo, useInset } from '../Play'
 import type { TableProps } from '../Play'
 import { NileBackdrop, NileBar, NilePlate, TabBackdrop } from './TablePlates'
@@ -25,9 +25,6 @@ const ICON: Record<NileTab, string> = {
 }
 const NAME: Record<NileTab, string> = { table: 'Table', war: 'War', science: 'Science', cities: 'Cities' }
 
-/** The pawn's walk plays on the War tab from 520 ms of the sequence (the pawn and token start at 620 and 640 there), gone again by 1000, so the cards turning over from 1020 show. */
-const WAR_IN = 520, WAR_OUT = 1000
-
 function TabBar({ tab, onTab, style }: { tab: NileTab; onTab: (t: NileTab) => void; style?: CSSProperties }) {
   return (
     <div className="w7n" style={{ position: 'absolute', overflow: 'visible', inset: 'auto', ...style, left: 0, width: '100%' }}>
@@ -43,7 +40,6 @@ function TabBar({ tab, onTab, style }: { tab: NileTab; onTab: (t: NileTab) => vo
 }
 
 export function NileTable(p: TableProps) {
-  const skin = useSkin()
   const [ref, box] = useBox<HTMLDivElement>()
   const W = p.size?.w ?? (box.w || 375), H = p.size?.h ?? (box.h || 731)
   const inset = useInset(ref.current, H)
@@ -53,39 +49,20 @@ export function NileTable(p: TableProps) {
   const force = mustShowTable({ lifted: p.lifted, treeOut: p.treeOut, playing: p.playing })
   const tab = tabToShow(chosen, force)
   useEffect(() => { if (force) setChosen('table') }, [force])
-  // the pawn moved in a sequence: the War tab shows over the table while it walks
-  const walking = !!p.pawnClass
-  const [peek, setPeek] = useState(false)
-  useEffect(() => {
-    if (!walking) { setPeek(false); return }
-    const a = window.setTimeout(() => setPeek(true), WAR_IN), b = window.setTimeout(() => setPeek(false), WAR_OUT)
-    return () => { window.clearTimeout(a); window.clearTimeout(b) }
-  }, [walking])
-
+  // the pawn moves in a sequence: the screen says when the War tab shows over the table (`warPeek`), and the pawn walks inside it
+  const peek = !!p.warPeek
   const bgTab = peek ? 'war' : tab === 'table' ? null : tab
-  const cam = p.camera ?? 'table'
-  const shift = cam === 'you' ? -(P.yourStatus.y - (inset.top + P.bar.h + 4)) : 0
-  const [leaving, setLeaving] = useState<'you' | 'them' | null>(null)
-  useEffect(() => {
-    if (cam !== 'table') { setLeaving(cam); return }
-    const t = window.setTimeout(() => setLeaving(null), 560)
-    return () => window.clearTimeout(t)
-  }, [cam])
-  const showYou = cam === 'you' || leaving === 'you', showThem = cam === 'them' || leaving === 'them'
 
   const layer: CSSProperties = { position: 'absolute', left: 0, width: W, top: content.y, height: content.h, overflow: 'visible' }
   const whole: CSSProperties = { position: 'absolute', inset: 0, overflow: 'visible' }
   const war = (
-    <WarTab W={W} H={content.h} pawn={p.pawn} tokens={p.tokens} theirName={p.them.name} pawnClass={p.pawnClass} pawnFrom={p.pawnFrom} tokenClass={p.tokenClass} />
+    <WarTab W={W} H={content.h} pawn={p.pawn} tokens={p.tokens} theirName={p.them.name} pawnClass={p.pawnClass} pawnFrom={p.pawnFrom} tokenClass={p.tokenClass} pawnDelay={p.pawnDelay} tokenDelay={p.tokenDelay} />
   )
-  const themOpen = cam === 'them'
-  const theirPanelTop = P.theirStatus.y + P.theirStatus.h + 4
-  const yourPanelTop = P.yourStatus.y + P.yourStatus.h + 4
   return (
     <SceneRoot>
       <TableGeo.Provider value={P}>
         <div ref={ref} style={{ position: 'absolute', inset: 0 }}>
-          <div className="pg-7w-camera" style={{ position: 'absolute', left: 0, right: 0, top: 0, height: H, transform: shift ? `translateY(${shift}px)` : undefined }}>
+          <div className="pg-7w-camera" style={{ position: 'absolute', left: 0, right: 0, top: 0, height: H }}>
             <div className={p.worldClass} style={{ position: 'absolute', inset: 0 }}>
               {p.prevAge && p.prevAge !== p.age && <NileBackdrop age={p.prevAge} />}
               <NileBackdrop age={p.age} className={p.backdropClass} />
@@ -95,17 +72,17 @@ export function NileTable(p: TableProps) {
               </div>
 
               {/* the tab's content, between the plates */}
-              {tab === 'table' && <div className="w7n" style={whole}><TableTab P={P} age={p.age} slots={p.slots} yourTurn={p.yourTurn} prompt={p.prompt} lifted={p.lifted} reveal={p.reveal} liftClosing={p.liftClosing} treeOut={p.treeOut}
+              {tab === 'table' && <div className="w7n" style={whole}><TableTab P={P} age={p.age} slots={p.slots} yourTurn={p.yourTurn} prompt={p.prompt} lifted={p.lifted} reveal={p.reveal} liftClosing={p.liftClosing} treeOut={p.treeOut} hidden={p.hidden || peek} holdDown={p.holdDown}
                 onTree={p.onTree} onSlot={p.onSlot} mapClass={p.mapClass} frontClass={p.frontClass} frontStyle={p.frontStyle} /></div>}
               {tab === 'war' && <div key="war" className="pg-7w-tabin w7n" style={layer}>{war}</div>}
               {tab === 'science' && <div key="sci" className="pg-7w-tabin w7n" style={layer}>
                 <ScienceTab W={W} H={content.h} you={p.you} them={p.them} board={p.progress ?? []} onToken={p.onToken} />
               </div>}
               {tab === 'cities' && <div key="cit" className="pg-7w-tabin w7n" style={layer}>
-                <CitiesTab W={W} H={content.h} you={p.you} them={p.them} onCity={p.onCity} onWonder={p.onWonder} />
+                <CitiesTab W={W} H={content.h} you={p.you} them={p.them} onCity={p.onCity} onWonder={p.onWonder} wonderCoins={p.wonderCoins} />
               </div>}
-              {walking && tab === 'table' && (
-                <div aria-hidden className="w7n" style={{ ...layer, opacity: peek ? 1 : 0, transition: 'opacity 120ms linear', pointerEvents: 'none', zIndex: 12 }}>{war}</div>
+              {peek && tab === 'table' && (
+                <div aria-hidden className="pg-7w-tabin w7n" style={{ ...layer, pointerEvents: 'none', zIndex: 12 }}>{war}</div>
               )}
 
               <div style={{ position: 'absolute', left: P.yourStatus.x, top: P.yourStatus.y, width: P.yourStatus.w, height: P.yourStatus.h }}>
@@ -115,16 +92,11 @@ export function NileTable(p: TableProps) {
               <div aria-hidden style={{ position: 'absolute', left: 0, right: 0, top: tabsR.y, bottom: 0, background: 'linear-gradient(180deg, rgba(20,8,30,0), rgba(20,8,30,.86) 35%)', pointerEvents: 'none' }} />
               <TabBar tab={tab} onTab={setChosen} style={{ top: tabsR.y, height: tabsR.h, visibility: p.lifted !== undefined ? 'hidden' : undefined }} />
 
-              {p.yourCity && showYou && <div style={{ position: 'absolute', left: 0, right: 0, top: yourPanelTop, height: H - inset.top - P.bar.h - P.yourStatus.h - 8, paddingBottom: inset.bottom, boxSizing: 'border-box', display: 'flex', flexDirection: 'column', background: skin.plate, borderRadius: '22px 22px 0 0' }}>{p.yourCity}</div>}
-              {p.theirCity && showThem && <div style={{ position: 'absolute', left: 0, right: 0, top: theirPanelTop, height: H - theirPanelTop, paddingBottom: inset.bottom, boxSizing: 'border-box', display: 'flex', flexDirection: 'column', background: skin.plate, borderRadius: '22px 22px 0 0', transform: themOpen ? 'none' : `translateY(${H - theirPanelTop}px)`, transition: 'transform 520ms cubic-bezier(.2,.8,.2,1)' }}>{p.theirCity}</div>}
               {p.overlay && <div style={{ position: 'absolute', left: 0, right: 0, top: 0, height: H, pointerEvents: 'none', zIndex: 30 }}>{p.overlay}</div>}
             </div>
           </div>
-          {/* your city slides the tab's content up under the header: a solid strip keeps it out of sight */}
-          <div aria-hidden style={{ position: 'absolute', left: 0, right: 0, top: 0, height: inset.top + P.bar.h + 4, background: '#1c0f26', opacity: cam === 'you' ? 1 : 0, transition: 'opacity 200ms linear', pointerEvents: 'none' }} />
           <div style={{ position: 'absolute', left: 0, right: 0, top: inset.top, zIndex: 6 }}>
-            <NileBar age={p.age} code={p.code} onMenu={p.onMenu} height={P.bar.h} label={moveLabel(p.yourTurn, p.moveLabel)}
-              title={cam === 'you' ? 'Your city' : cam === 'them' ? `${p.them.name}’s city` : undefined} />
+            <NileBar age={p.age} code={p.code} onMenu={p.onMenu} height={P.bar.h} label={moveLabel(p.yourTurn, p.moveLabel)} />
           </div>
           <div className="pg-7w-over" style={{ position: 'absolute', left: 0, right: 0, top: inset.top, bottom: inset.bottom, pointerEvents: 'none' }}>{p.children}</div>
           {p.full}

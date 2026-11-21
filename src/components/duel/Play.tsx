@@ -9,6 +9,7 @@ import type { Age, Card, ProgressToken, Wonder } from '../../types/duel'
 import type { CitySummary, SlotView } from './view'
 import type { Rect } from './Pieces'
 import { planNileTable } from './nile/plan'
+import type { WonderCoins } from './nile/CitiesTab'
 
 /** How much of the screen's top and bottom the notch and the home indicator take (px), inside the scene. */
 export interface Inset { top: number; bottom: number }
@@ -84,6 +85,14 @@ export interface TableProps {
   worldClass?: string
   /** the Nile table: a sequence, a moment or an Age change is playing (shows the Table tab), the header's words, a Wonder tapped in a city, the tab to start on */
   playing?: boolean; moveLabel?: string; onWonder?: (id: string) => void; initialTab?: 'table' | 'war' | 'science' | 'cities'
+  /** the War tab shows over the table (the sequence's pawn walk is playing), and the delays of the pawn's and the token's own motion inside it (ms after it shows) */
+  warPeek?: boolean; pawnDelay?: number; tokenDelay?: number
+  /** an Age's cards are held back (an Age's cinematic is coming or playing): the tree and the front row are not drawn */
+  hidden?: boolean
+  /** tiles of the tree held face down (they are about to turn over) */
+  holdDown?: number[]
+  /** what each Wonder costs its owner now, for the Cities tab (own city only; a missing id has no price line) */
+  wonderCoins?: WonderCoins
   /** draw at a fixed size (the harness); otherwise the screen measures itself */
   size?: { w: number; h: number }
   /** drawn over the whole screen, edge to edge (a lifted card and its dimming, a card on its way out) */

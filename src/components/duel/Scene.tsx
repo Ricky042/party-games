@@ -159,7 +159,7 @@ export function Panel({ title, onClose, children, footer, maxHeight = '86%', cla
   const skin = useSkin()
   return (
     // the scene stops at the safe areas; a panel runs past them to the screen's own edges (it pads itself)
-    <div style={{ position: 'absolute', left: 0, right: 0, top: 'calc(-1 * var(--pg-safe-top, env(safe-area-inset-top, 0px)))', bottom: 'calc(-1 * var(--pg-safe-bottom, env(safe-area-inset-bottom, 0px)))', zIndex: 40 }}>
+    <div style={{ position: 'fixed', left: 0, right: 0, top: 'var(--pg-solo-top, 0px)', height: 'calc(var(--pg-app-h, 100dvh) - var(--pg-solo-top, 0px))', zIndex: 40 }}>
       <div onClick={onClose} style={{ position: 'absolute', inset: 0, background: 'rgba(8,5,6,.6)' }} />
       <div role="dialog" aria-modal="true" aria-label={title} className={className ?? 'pg-7w-panel'} style={{ position: 'absolute', left: 0, right: 0, bottom: 0, maxHeight, display: 'flex', flexDirection: 'column',
         background: skin.plate, borderRadius: '22px 22px 0 0', boxShadow: `0 -1px 0 ${skin.plateEdge}`, padding: '10px 16px calc(16px + var(--pg-safe-bottom, env(safe-area-inset-bottom, 0px)))', boxSizing: 'border-box', color: skin.plateInk }}>

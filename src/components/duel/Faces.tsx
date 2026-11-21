@@ -31,17 +31,15 @@ export function FrontCard({ card, cost, width, onClick, selected, className, sty
   const h = Math.round(width * FRONT_RATIO)
   const label = `${card.name}, ${a.name}. ${card.effects.map(effectWords).join('. ')}.${cost ? ' ' + costLabel(cost) + '.' : ''}`
   const inner = (
-    <span style={{ position: 'absolute', inset: 0, borderRadius: skin.card.radius }}>
-      <CardFace card={card} cost={cost} width={width} cover={cover} />
-      {dim && <span aria-hidden style={{ position: 'absolute', inset: 0, borderRadius: skin.card.radius, background: 'rgba(15,10,10,.22)' }} />}
+    <span style={{ position: 'absolute', inset: 0, filter: 'drop-shadow(0 8px 12px rgba(0,0,0,.42))' }}>
+      {/* a greyed card dims on its own drawing (chain circle, price badge and Reveals tab too), so it fits the card's edges exactly */}
+      <CardFace card={card} cost={cost} width={width} cover={cover} style={dim ? { filter: 'brightness(.62) saturate(.7)' } : undefined} />
     </span>
   )
+  // No box of its own: the Nile face is the whole card (an old frame behind it read as a second card underneath).
   const box: CSSProperties = {
     position: 'relative', width, height: h, flex: 'none', padding: 0, border: 'none', background: 'transparent', borderRadius: skin.card.radius,
-    boxShadow: selected ? `0 0 0 3px ${skin.ink}, 0 14px 26px rgba(0,0,0,.5)`
-      : skin.id === 'carved' ? `0 0 0 1.5px ${skin.card.edge}, inset 0 2px 0 rgba(255,255,255,.4), 0 3px 0 #6E644F, 0 8px 14px rgba(0,0,0,.5)`
-      : skin.id === 'plans' ? `0 0 0 1px ${skin.card.ink}, 4px 4px 0 rgba(234,242,255,.18)`
-      : `0 0 0 1.5px ${skin.card.edge}, 0 10px 20px rgba(0,0,0,.42)`, ...style,
+    boxShadow: selected ? `0 0 0 3px ${skin.ink}` : undefined, ...style,
   }
   const tab = null
   return onClick

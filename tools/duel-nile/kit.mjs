@@ -82,7 +82,12 @@ body = body.replace('stroke="#2a140a" stroke-width="4"/>', 'fill="none" stroke="
 // the done screen's tower is shorter so its cap never pokes out above the first tile on a short phone
 body = body.replace('tow(27,24)', 'tow(27,15)')
 // a row that ends in the laurel (the guilds, the yellow cards) draws it wider than its box: reserve that overhang and shift the row left by half of it, so the laurel keeps a margin from the card's edge
-body = body.replace("const k=Math.min(1,maxW/tot);s*=k;tot*=k;let x=cx-tot/2,o='';", "const lastVp=Array.isArray(items[items.length-1])&&items[items.length-1][0]==='vp';const k=Math.min(1,(maxW-(lastVp?s*.55:0))/tot);s*=k;tot*=k;let x=cx-tot/2-(lastVp?s*.27:0),o='';")
+body = body.replace("const k=Math.min(1,maxW/tot);s*=k;tot*=k;let x=cx-tot/2,o='';", "const lastVp=items.length>1&&!NOSHIFT&&Array.isArray(items[items.length-1])&&items[items.length-1][0]==='vp';const k=Math.min(1,(maxW-(lastVp?s*.55:0))/tot);s*=k;tot*=k;let x=cx-tot/2-(lastVp?s*.27:0),o='';")
+// the tree's mini cards never shift a row (the purple and blue symbols stay centred); the shift is for the big face's multi-item rows only
+body = body.replace('function miniCard(', 'let NOSHIFT=false;\nfunction miniCard(')
+body = body.replace('+fxRow(fr,x+w/2,y+pitch*.5,is*1.05,ik,col,w-8)+', '+(()=>{NOSHIFT=true;try{return fxRow(fr,x+w/2,y+pitch*.5,is*1.05,ik,col,w-8)}finally{NOSHIFT=false}})()+')
+// the Reveals tab: bigger, with the real count
+body = body.replace('const tw=64,th=16;', 'const tw=84,th=22;').replace('<rect x="${cx-tw/2+7}" y="${y-th+3}" width="7" height="10" rx="1.5"', '<rect x="${cx-tw/2+9}" y="${y-th+5}" width="9" height="12" rx="2"').replace('<text x="${cx+7}" y="${y-3.5}" text-anchor="middle" font-size="10" font-weight="800" fill="#F3EEE4" style="font-family:\'Work Sans\',system-ui">Reveals 1</text>', '<text x="${cx+9}" y="${y-5.5}" text-anchor="middle" font-size="13" font-weight="800" fill="#F3EEE4" style="font-family:\'Work Sans\',system-ui">Reveals ${c.reveals}</text>')
 body = body.replace('fxRow(rows[0],ecx,my,ps*1.3,ik,col,w-16-', 'fxRow(rows[0],ecx,my,ps*1.3,ik,col,w-26-')
 body = body.replace('function fxRows(c){','function fxRows(c){if(c.rows)return c.rows;')
 body = body.replace('function cardArt(c,x,y,w,h){', `function cardArt(c,x,y,w,h){if(c.art){const p=uid();return c.art.split('§').join(p+'_').replace('<svg x="0" y="0" width="100" height="157"','<svg x="'+f(x)+'" y="'+f(y)+'" width="'+f(w)+'" height="'+f(h)+'"')}return '<rect x="'+f(x)+'" y="'+f(y)+'" width="'+f(w)+'" height="'+f(h)+'" fill="#3A3350"/>';`)

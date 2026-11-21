@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { planLift, priceShape, underHeight } from './liftLayout'
+import { planCardView, planLift, priceShape, underHeight } from './liftLayout'
 import type { CostView } from './view'
 
 const NILE = 1.57, CAPTION = 64
@@ -29,5 +29,25 @@ describe('planLift', () => {
     expect(p.compact).toBe(false)
     expect(p.cardWidth).toBeLessThanOrEqual(236)
     expect(p.cardWidth).toBeGreaterThan(planLift(520, 311, guild, false, CAPTION, NILE).cardWidth)
+  })
+})
+
+describe('planCardView', () => {
+  it('gives the card what the panel leaves it', () => {
+    const p = planCardView(800, 300, 280, NILE)
+    expect(p.cardW).toBe(280)
+    const q = planCardView(599, 300, 280, NILE)
+    expect(q.cardW).toBe(Math.floor((599 - 300 - 12) / NILE))
+    expect(q.fits).toBe(true)
+  })
+  it('never lets the card fall under its minimum, and caps the panel instead', () => {
+    const p = planCardView(599, 520, 280, NILE)
+    expect(p.cardW).toBeGreaterThanOrEqual(96)
+    expect(p.panelMax).toBe(Math.floor(599 - 12 - 96 * NILE))
+    expect(p.fits).toBe(false)
+    expect(planCardView(300, 200, 280, NILE).cardW).toBe(96)
+  })
+  it('a bigger panel never makes a bigger card', () => {
+    expect(planCardView(700, 200, 400, NILE).cardW).toBeGreaterThan(planCardView(700, 300, 400, NILE).cardW)
   })
 })

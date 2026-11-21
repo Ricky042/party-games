@@ -51,7 +51,7 @@ export function DuelMotionLab({ initial, seat, guide, notes }: { initial?: strin
     const pending = st.pending
     const mover = st.phase === 'draft' ? st.draft?.picker : st.turn
     if (pending ? pending.for === me : !auto || mover === me) return
-    const t = window.setTimeout(() => setSt(duelStep(stRef.current, rng.current)), pending ? 1100 : 2500)
+    const t = window.setTimeout(() => setSt(duelStep(stRef.current, rng.current)), pending ? (pending.kind === 'progress' ? 2600 : 1100) : 2500)
     return () => clearTimeout(t)
   }, [st, me, auto]) // eslint-disable-line react-hooks/exhaustive-deps
   const game = useMemo(() => ({

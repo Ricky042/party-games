@@ -1,18 +1,15 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import type { ReactNode } from 'react'
+import type { CSSProperties, MutableRefObject, ReactNode } from 'react'
 import type { useGame } from '../hooks/useGame'
-import type { Age, Card, DuelState, Wonder } from '../types/duel'
+import type { Age, Card, DuelState, ProgressToken, Wonder } from '../types/duel'
 import { NileTable } from '../components/duel/nile/NileTable'
-import { LiftView, WonderReadPanel } from '../components/duel/Lift'
-import { TokensPanel } from '../components/duel/Views'
+import { NileLift } from '../components/duel/nile/CardView'
+import { NileCitySheet, NileTokenSheet, NileWonderSheet } from '../components/duel/nile/Sheets'
+import type { WonderCoin, WonderCoins } from '../components/duel/nile/CitiesTab'
 import { NileCardPick as CardPickPanel, NileProgress as ProgressPanel, NileStarter, NileWonderPick } from '../components/duel/nile/screens'
 import { Moment } from '../components/duel/Scene'
 import { useTableGeo } from '../components/duel/Play'
-import { CityView } from '../components/duel/CityView'
-import { LIFT_CAPTION } from '../components/duel/Faces'
-import { NILE_RATIO } from '../components/duel/nile/CardFace'
-import { planLift } from '../components/duel/liftLayout'
-import type { CostView } from '../components/duel/view'
+import type { TablePlan } from '../components/duel/Play'
 import { CARDS, PROGRESS, WONDERS } from '../data/duelCards'
 import {
   buildFromDiscard, buildWonder, cardPrice, chooseProgress, chooseStarter, citySummary, constructCard, costViewOf,
@@ -21,37 +18,37 @@ import {
 import { DuelMenu } from './DuelMenu'
 import { TreeRead } from '../components/duel/TreeRead'
 import { Cinema, markWatched } from '../components/duel/nile/Cinema'
-import { momentsBetween, openingMoment } from './duelMoments'
-import type { MomentSpec } from './duelMoments'
-import { Ghost, liftFrom, sequenceBetween, SEQUENCE_MS } from './duelSequence'
-import type { Sequence } from './duelSequence'
+import { TakeShow, TokenFly } from '../components/duel/nile/TakeShow'
+import type { Box } from '../components/duel/nile/TakeShow'
+import { momentsBetween, openingMoment, watchedPick } from './duelMoments'
+import type { MomentSpec, WatchedPick } from './duelMoments'
+import { reflowStyle, sequenceBetween, timingOf, useSequenceClock } from './duelSequence'
+import type { Sequence, Timing } from './duelSequence'
 
 /** A moment's whole life on screen (pg-7w-announce, 1.2 s), then the next. */
 const MOMENT_MS = 1250
 /** The new Age's light fading in over the old (pg-7w-age, 0.9 s), then the deal. */
 const AGE_CHANGE_MS = 1300
-/** The lift's put-back, played in reverse before the card returns to the row (pg-7w-lift, 380 ms). */
-const PUTBACK_MS = 380
+/** The token the opponent chose stays ringed this long, then flies to their plate (TokenFly, 600 ms). */
+const WATCH_RING_MS = 900
+const WATCH_FLY_MS = 650
 
 type GameHook = ReturnType<typeof useGame>
+type Seq = Sequence & { n: number; t: Timing; from: Box | null }
+/** A moment's cinematic comes in by a gold flash after a Wonder's build, and by a fade after the coins lost at the front. */
+const enterOf = (m: MomentSpec): 'flash' | 'fade' | undefined => (m.key.startsWith('w-') ? 'flash' : m.key.startsWith('t-') ? 'fade' : undefined)
 
 /**
- * 7 Wonders Duel's table (HANDOFF_SEVENWONDERS.md §3, §9 step 6), still: no motion yet (step 10). Top to bottom:
- * their status and skyline, the front line, the map of the structure, the prompt, the cards you can take (large),
- * your skyline and status. Tapping a card lifts it with its price and the three choices; "A Wonder…" lists your
- * Wonders with what each costs you now. The choices a move can call for (a progress token, a card to discard or to
- * build from the pile, who starts the next Age) open as panels for the player making them; the moments and the
- * Age change come in step 8. Tapping a status plate moves the camera to that city (`CityView`, step 7).
+ * 7 Wonders Duel's table: the Nile table (`nile/NileTable.tsx`) with the lifted card (`NileLift`), the panels for a
+ * choice, the moments and cinematics, and the show for a card taken.
  *
- * Moments (step 8): after each change, `momentsBetween` says what deserves announcing (a Wonder built, a science pair,
- * coins lost at the front, one step from a win, the seventh Wonder, a new Age). They show one at a time; a tap skips
- * them all. A choice panel waits until they've shown. A new Age fades its light in over the old and deals its cards.
- *
- * Motion (step 10): a tapped card lifts from its place in the row and its price builds line by line, then the
- * buttons; Put it back runs the lift in reverse. After any move, either player's, `sequenceBetween` replays what it
- * did one thing at a time (duelSequence.tsx): the card leaves for the city, the discard pile or a Wonder, its
- * building rises, the coin plates bump, the pawn steps and a token goes, uncovered cards turn over and rise into the
- * row. The other player's move opens with a banner naming it. A tap skips the sequence; the moments follow it.
+ * After any move, either player's, `sequenceBetween` compares the states and replays it in two stages (duelSequence.tsx):
+ * the SHOW (`TakeShow`: the card rises from its slot, or from the lifted card's place for your own move, says what it
+ * was and flies to what it changed; the War tab shows for a pawn walk), then the SETTLE (the uncovered cards turn, the new
+ * cards rise into the row, the coins bump). A tap skips it. The moments (cinematics) follow it. A new Age (or the first)
+ * holds its cards back until its cinematic has played, then fades its light in and deals them. When the opponent has a
+ * progress token to choose you watch them choose; the token they take is ringed and flies to their plate. Nothing is
+ * written for any of it: it all comes from comparing states, so a reload replays nothing.
  */
 export function DuelGameScreen({ game, opening }: { game: GameHook; opening?: boolean }) {
   const { duelGameState: gs, myPlayerId, updateRoomPaths } = game
@@ -61,40 +58,56 @@ export function DuelGameScreen({ game, opening }: { game: GameHook; opening?: bo
   const [picked, setPicked] = useState<string | undefined>()
   const [starter, setStarter] = useState<'you' | 'them' | undefined>()
   const [menu, setMenu] = useState(false)
-  // the camera: the table, or a city (yours below the table, theirs beyond the horizon)
+  // which city's sheet is open (the table when none)
   const [camera, setCamera] = useState<'table' | 'you' | 'them'>('table')
   const [busy, setBusy] = useState(false)
   const [moments, setMoments] = useState<(MomentSpec & { n: number })[]>(() => (opening ? [{ ...openingMoment(), n: 0 }] : []))
-  const [ageChange, setAgeChange] = useState<{ from: Age; n: number } | null>(null)
-  const [seq, setSeq] = useState<(Sequence & { n: number }) | null>(null)
+  // an Age's cards come in after its cinematic: `started` is when that has played (the backdrop fades, the cards are dealt)
+  const [ageChange, setAgeChange] = useState<{ from: Age; n: number; started: boolean } | null>(() => (opening ? { from: 1, n: 0, started: false } : null))
+  const [seq, setSeq] = useState<Seq | null>(null)
   const [skipping, setSkipping] = useState(false)
   const [closing, setClosing] = useState(false)
   // a card read from the tree (its Age, as a new Age reuses the slot numbers)
   const [treeRead, setTreeRead] = useState<{ age: Age; i: number } | null>(null)
-  // the progress token tapped beside the tree: the panel shows them all, this one ringed
+  // the progress token tapped on the Science tab: the sheet shows them all, this one marked
   const [readToken, setReadToken] = useState<string | null>(null)
   // a Wonder read in full (from a city, or from the Build a Wonder panel)
   const [readWonder, setReadWonder] = useState<string | null>(null)
+  // the opponent took a progress token: it is ringed, then flies to their plate
+  const [watched, setWatched] = useState<(WatchedPick & { n: number; stage: 'ring' | 'fly'; from?: { x: number; y: number; w: number; h: number }; to?: { x: number; y: number } }) | null>(null)
+  // the state the comparison last ran on: the render before it has run is not idle (a new pending choice must not flash before the show)
+  const [seen, setSeen] = useState<DuelState | null>(null)
   const prevRef = useRef<DuelState | null>(null)
   const counter = useRef(0)
+  /** the lifted card's box on the page, taken just before you save it (so the show starts from it) */
+  const liftBox = useRef<Box | null>(null)
+  /** the table's geometry, kept for the front row's re-flow */
+  const geo = useRef<TablePlan | null>(null)
   useEffect(() => {
     const prev = prevRef.current
     prevRef.current = gs
+    setSeen(gs)
     if (!prev || !gs) return
     const run = sequenceBetween(prev, gs, myPlayerId)
-    if (run) { setSkipping(false); setSeq({ ...run, n: ++counter.current }) }
+    if (run) {
+      const mine = run.actor === myPlayerId
+      const from = mine ? liftBox.current : null
+      liftBox.current = null
+      setSkipping(false)
+      setSeq({ ...run, n: ++counter.current, t: timingOf(run, mine), from })
+    }
     const found = momentsBetween(prev, gs, myPlayerId)
     if (found.length) setMoments(q => [...q, ...found.map(m => ({ ...m, n: ++counter.current }))])
-    if (prev.age !== gs.age) setAgeChange({ from: prev.age, n: ++counter.current })
+    if (prev.age !== gs.age) setAgeChange({ from: prev.age, n: ++counter.current, started: false })
+    const took = watchedPick(prev, gs, myPlayerId)
+    if (took) setWatched({ ...took, n: ++counter.current, stage: 'ring' })
   }, [gs, myPlayerId])
-  useEffect(() => {
-    if (!seq) return
-    const t = window.setTimeout(() => { setSeq(null); setSkipping(false) }, skipping ? 60 : SEQUENCE_MS)
-    return () => window.clearTimeout(t)
-  }, [seq, skipping])
+  const endSeq = useCallback(() => { setSeq(null); setSkipping(false) }, [])
+  const clock = useSequenceClock(seq, skipping, endSeq)
   useEffect(() => {
     if (!closing) return
-    const t = window.setTimeout(() => { setLifted(null); setClosing(false) }, PUTBACK_MS)
+    // NileLift calls onClosed when its put-back has played; this is only the net if it never does
+    const t = window.setTimeout(() => { setLifted(null); setClosing(false) }, 900)
     return () => window.clearTimeout(t)
   }, [closing])
   useEffect(() => {
@@ -102,11 +115,34 @@ export function DuelGameScreen({ game, opening }: { game: GameHook; opening?: bo
     const t = window.setTimeout(() => setMoments(q => q.slice(1)), MOMENT_MS)
     return () => window.clearTimeout(t)
   }, [moments, seq])
+  // the Age's light and cards wait for its cinematic: once no Age moment is queued and no sequence is playing, it starts
+  const ageQueued = moments.some(m => m.key.startsWith('age-'))
   useEffect(() => {
-    if (!ageChange) return
+    if (ageChange && !ageChange.started && !ageQueued && !seq) setAgeChange({ ...ageChange, started: true })
+  }, [ageChange, ageQueued, seq])
+  const ageStarted = ageChange?.started
+  useEffect(() => {
+    if (!ageStarted) return
     const t = window.setTimeout(() => setAgeChange(null), AGE_CHANGE_MS)
     return () => window.clearTimeout(t)
-  }, [ageChange])
+  }, [ageStarted, ageChange?.n])
+  // the opponent's token: ringed for a moment, then it flies to their plate
+  // (the ring and the flight run only once the table is idle: not while a sequence or a moment is playing)
+  const idle = !moments.length && !seq && seen === gs
+  const watchN = watched?.n, watchStage = watched?.stage
+  useEffect(() => {
+    if (!watchN || !idle) return
+    if (watchStage === 'ring') {
+      const t = window.setTimeout(() => {
+        const tk = document.querySelector('.otk.chosen .tkr')?.getBoundingClientRect()
+        const plate = document.querySelector('.pbar.opp')?.getBoundingClientRect()
+        setWatched(w => (w && w.n === watchN ? { ...w, stage: 'fly', from: tk ? { x: tk.left, y: tk.top, w: tk.width, h: tk.height } : undefined, to: plate ? { x: plate.left + plate.width / 2, y: plate.top + plate.height / 2 } : undefined } : w))
+      }, WATCH_RING_MS)
+      return () => window.clearTimeout(t)
+    }
+    const t = window.setTimeout(() => setWatched(w => (w && w.n === watchN ? null : w)), WATCH_FLY_MS)
+    return () => window.clearTimeout(t)
+  }, [watchN, watchStage, idle])
   const room = gs?.roomCode
   useEffect(() => { if (room) markWatched(room) }, [room])
   const endCinema = useCallback(() => setMoments(q => q.slice(1)), [])
@@ -125,6 +161,11 @@ export function DuelGameScreen({ game, opening }: { game: GameHook; opening?: bo
   async function save(next: DuelState | null) {
     if (!gs || !next || busy) return
     setBusy(true)
+    // where the lifted card is, for the show to start from
+    if (lifted !== null) {
+      const b = document.querySelector('[data-lifted-card]')?.getBoundingClientRect()
+      liftBox.current = b ? { x: b.left, y: b.top, w: b.width, h: b.height } : null
+    }
     try { await updateRoomPaths(duelPatch(gs, next)) } finally { setBusy(false) }
     setLifted(null); setWonderStep(false); setChosenWonder(null); setPicked(undefined)
   }
@@ -142,14 +183,25 @@ export function DuelGameScreen({ game, opening }: { game: GameHook; opening?: bo
     : them.connected === false ? `${theirName} is away · waiting for them`
     : `${theirName} is choosing…`
 
-  // ── the cities the camera moves to ───────────────────────────────────────────────────────────────
-  // both cities open as a sheet under the header (the Back button on top), so the layout side is always 'you'
-  const cityOf = (pid: string, _side: 'you' | 'them') => {
+  // what each unbuilt Wonder costs its owner in coins now, for the Cities tab (read only)
+  const coinsOf = (pid: string): Record<string, WonderCoin> => {
+    const out: Record<string, WonderCoin> = {}
+    for (const w of gs.players[pid].wonders) {
+      if (w.builtWith || w.out || !WONDERS[w.wonderId] || !wonderOpen(gs, pid, w.wonderId)) continue
+      const cv = costViewOf(gs, pid, wonderPrice(gs, pid, w.wonderId))
+      out[w.wonderId] = { coins: cv.coins, afford: cv.kind !== 'short' }
+    }
+    return out
+  }
+  const wonderCoins: WonderCoins = { you: coinsOf(myPlayerId), them: coinsOf(themId) }
+
+  // ── the cities the table's sheets show ───────────────────────────────────────────────────────────
+  const cityOf = (pid: string, side: 'you' | 'them') => {
     const p = gs.players[pid]
     const sum = citySummary(gs, pid, myPlayerId)
     const score = scoreFor(gs, pid)
     return (
-      <CityView city={sum} side="you" cards={cards(p.city)} progress={p.progress.map(id => PROGRESS[id]).filter(Boolean)}
+      <NileCitySheet city={sum} side={side} cards={cards(p.city)} progress={p.progress.map(id => PROGRESS[id]).filter(Boolean)}
         wonders={p.wonders.filter(w => WONDERS[w.wonderId]).map(w => {
           const open = !w.builtWith && wonderOpen(gs, pid, w.wonderId)
           return { wonder: WONDERS[w.wonderId], state: w.builtWith ? 'built' : open ? 'open' : 'out',
@@ -166,9 +218,10 @@ export function DuelGameScreen({ game, opening }: { game: GameHook; opening?: bo
   if (readWonder && WONDERS[readWonder] && readOwner) {
     const w = gs.players[readOwner].wonders.find(x => x.wonderId === readWonder)!
     const open = !w.builtWith && wonderOpen(gs, readOwner, readWonder)
-    reading = <WonderReadPanel wonder={WONDERS[readWonder]} theirName={theirName}
+    reading = <NileWonderSheet wonder={WONDERS[readWonder]} theirName={theirName}
       state={w.builtWith ? 'built' : open ? 'open' : 'out'} owner={readOwner === myPlayerId ? 'Yours' : `${theirName}’s`}
       cost={open && readOwner === myPlayerId ? costViewOf(gs, myPlayerId, wonderPrice(gs, myPlayerId, readWonder)) : null}
+      coins={(readOwner === myPlayerId ? wonderCoins.you : wonderCoins.them)?.[readWonder]}
       onClose={() => setReadWonder(null)} />
   }
 
@@ -191,6 +244,7 @@ export function DuelGameScreen({ game, opening }: { game: GameHook; opening?: bo
   if (liftedCard && lifted !== null && yourTurn && camera === 'table') {
     const price = cardPrice(gs, myPlayerId, liftedCard)
     const chainCard = price.chain ? cards(me.city).find(c => c.chainTo === price.chain)?.name : undefined
+    const reveals = revealsIfTaken(gs, lifted)
     if (wonderStep) overlay = (
       <NileWonderPick cardName={liftedCard.name} picked={chosenWonder} busy={busy}
         items={me.wonders.flatMap(w => {
@@ -204,26 +258,22 @@ export function DuelGameScreen({ game, opening }: { game: GameHook; opening?: bo
         onBuild={() => chosenWonder && save(buildWonder(gs, myPlayerId, lifted, chosenWonder, Math.random))} />
     )
     else full = (
-      <Lifted cost={costViewOf(gs, myPlayerId, price)} hint={!!revealsIfTaken(gs, lifted)} render={(P, top, bottom, cardWidth, compact, tight) => <LiftView
-        top={top} bottom={bottom} cardWidth={cardWidth} compact={compact} tight={tight}
-        cardClass={closing ? 'pg-7w-putback' : 'pg-7w-lift'}
-        cardStyle={liftFrom(P, slots.filter(x => x.accessible && !x.taken).map(x => x.index), lifted, top, cardWidth)}
-        rowClass={() => 'pg-7w-row'} buttonsClass="pg-7w-buttons" closing={closing}
-        card={liftedCard} cost={costViewOf(gs, myPlayerId, price)} theirName={theirName} chainCard={chainCard}
+      <NileLift key={lifted} card={liftedCard} cost={costViewOf(gs, myPlayerId, price)} theirName={theirName} chainCard={chainCard}
         discardCoins={discardValue(gs, myPlayerId)}
         anyWonder={openWonders.some(w => costViewOf(gs, myPlayerId, wonderPrice(gs, myPlayerId, w.wonderId)).kind !== 'short')}
         onBuild={() => save(constructCard(gs, myPlayerId, lifted))}
         onDiscard={() => save(discardCard(gs, myPlayerId, lifted))}
         onWonder={() => setWonderStep(true)}
-        onBack={() => setClosing(true)}
-        hint={revealsIfTaken(gs, lifted) ? `Taking it turns over ${revealsIfTaken(gs, lifted)} card${revealsIfTaken(gs, lifted) === 1 ? '' : 's'}.` : undefined}
-      />} />
+        onBack={() => setClosing(true)} closing={closing} slot={lifted}
+        onClosed={() => { setLifted(null); setClosing(false) }}
+        hint={reveals ? `Taking it turns over ${reveals} card${reveals === 1 ? '' : 's'}.` : undefined}
+      />
     )
   }
 
   // ── a choice a move called for (only the player making it sees the panel) ───────────────────────
   const pend = gs.pending
-  if (pend && pend.for === myPlayerId && !moments.length && !seq) {
+  if (pend && pend.for === myPlayerId && idle) {
     if (pend.kind === 'progress' || pend.kind === 'progressFromBox') {
       overlay = <ProgressPanel
         title={pend.kind === 'progress' ? 'A pair of symbols' : 'The Great Library'}
@@ -245,11 +295,36 @@ export function DuelGameScreen({ game, opening }: { game: GameHook; opening?: bo
         onYou={() => save(chooseStarter(gs, myPlayerId, myPlayerId, Math.random))}
         onThem={() => save(chooseStarter(gs, myPlayerId, themId, Math.random))} />
     }
+  } else if (pend && pend.for !== myPlayerId && idle && (pend.kind === 'progress' || pend.kind === 'progressFromBox')) {
+    // the opponent is choosing a progress token: you watch (no Take button)
+    overlay = <ProgressPanel
+      title={pend.kind === 'progress' ? 'A pair of symbols' : 'The Great Library'}
+      line={`${theirName} is choosing a progress token.`}
+      tokens={pend.options.map(id => PROGRESS[id]).filter(Boolean)} watching={theirName} />
+  } else if (watched && idle) {
+    // they have chosen: it is ringed, then the panel clears and the token flies to their plate
+    overlay = <div className={watched.stage === 'fly' ? 'pg-7w-fade-away' : undefined} style={{ position: 'absolute', inset: 0, pointerEvents: 'none' }}>
+      <ProgressPanel title={watched.kind === 'progress' ? 'A pair of symbols' : 'The Great Library'} line={`${theirName} took a progress token.`}
+        tokens={watched.options.map(id => PROGRESS[id]).filter(Boolean) as ProgressToken[]} watching={theirName} chosen={watched.id} />
+    </div>
   }
+
+  // the Age's cards wait for its cinematic (and the first Age's for its own)
+  const ageHeld = (!!ageChange && !ageChange.started) || ageQueued
+  const ageDeal = !!ageChange?.started
+  const openNow = slots.filter(s => s.accessible && !s.taken).map(s => s.index)
+  const frontClass = (i: number) => (ageDeal ? 'pg-7w-deal' : seq?.risen.includes(i) ? 'pg-7w-rise' : undefined)
+  const frontStyle = (i: number): CSSProperties | undefined => {
+    if (ageDeal) return { ['--7w-delay' as string]: `${(ageChange!.from === gs.age ? -800 : 0) + Math.max(0, openNow.indexOf(i)) * 70}ms` } as CSSProperties
+    if (seq && geo.current && !seq.risen.includes(i)) return reflowStyle(geo.current, seq.openBefore, openNow, i)
+    return undefined
+  }
+  const cin = moments[0]?.cinema
+  const showFx = !!seq && camera === 'table'
 
   return (
     <>
-      <div className={skipping ? 'pg-7w-skip' : undefined}>
+      <div className={`${seq ? 'pg-7w-seq' : ''} ${skipping ? 'pg-7w-skip' : ''}`} style={{ ['--7w-at' as string]: `${seq?.t.showMs ?? 0}ms` } as CSSProperties}>
       <NileTable
         age={gs.age} code={gs.roomCode}
         you={citySummary(gs, myPlayerId, myPlayerId)} them={citySummary(gs, themId, myPlayerId)}
@@ -259,39 +334,42 @@ export function DuelGameScreen({ game, opening }: { game: GameHook; opening?: bo
         tokens={seq ? seq.tokensBefore : gs.militaryTokens.map(t => ({ ...t, at: dir * t.at }))}
         tokenClass={seq && seq.tokensLost.length ? { at: seq.tokensLost[0], className: 'pg-7w-token' } : undefined}
         pawnClass={seq && seq.pawnFrom !== dir * gs.pawn ? 'pg-7w-pawn' : undefined} pawnFrom={seq?.pawnFrom}
-        buildingClass={id => (seq && id === seq.built ? 'pg-7w-build' : undefined)}
-        frontClass={i => (seq?.risen.includes(i) ? 'pg-7w-rise' : undefined)}
+        warPeek={!!seq && clock.peek} pawnDelay={seq?.t.pawnAt} tokenDelay={seq?.t.tokenAt}
+        hidden={ageHeld} holdDown={seq && clock.holdFlip ? seq.flipped : undefined} wonderCoins={wonderCoins}
+        frontClass={frontClass} frontStyle={frontStyle}
         youStatusClass={seq?.coins.you ? 'pg-7w-bump' : undefined} themStatusClass={seq?.coins.them ? 'pg-7w-bump' : undefined}
         yourTurn={yourTurn} prompt={prompt} moveLabel={gs.pending && gs.pending.for === myPlayerId ? 'Your choice' : undefined}
         playing={!!seq || !!ageChange || moments.length > 0} onWonder={setReadWonder}
         lifted={lifted ?? undefined} reveal={reveal} liftClosing={closing}
         onSlot={i => { if (closing) return; setLifted(i); setWonderStep(false); setChosenWonder(null) }}
-        camera={camera} onCity={who => setCamera(c => (c === who ? 'table' : who))}
-        prevAge={ageChange?.from} backdropClass={ageChange ? 'pg-7w-age-in' : undefined} mapClass={ageChange ? () => 'pg-7w-deal' : seq ? (i => (seq.flipped.includes(i) ? 'pg-7w-flip' : undefined)) : undefined}
-        yourCity={cityOf(myPlayerId, 'you')} theirCity={cityOf(themId, 'them')}
+        onCity={who => setCamera(c => (c === who ? 'table' : who))}
+        prevAge={ageChange && ageChange.from !== gs.age ? ageChange.from : undefined}
+        backdropClass={ageChange && ageChange.from !== gs.age ? (ageChange.started ? 'pg-7w-age-in' : 'pg-7w-ageheld') : undefined}
+        mapClass={ageDeal ? () => 'pg-7w-deal' : seq ? (i => (seq.flipped.includes(i) ? 'pg-7w-flip' : undefined)) : undefined}
         onMenu={() => setMenu(true)}
         onTree={onTree} treeOut={treeCard && treeRead ? treeRead.i : undefined}
         progress={tokens} onToken={setReadToken}
         full={<>
+          <GeoSync to={geo} />
           {full}
           {treeCard && treeRead && <TreeRead key={treeRead.i} age={gs.age} slots={slots} i={treeRead.i} card={treeCard}
             line={treeCovering ? `Still under ${treeCovering} card${treeCovering === 1 ? '' : 's'}.` : 'Nothing is over it.'} onClosed={() => setTreeRead(null)} />}
-          {seq && <Ghost key={seq.n} seq={seq} me={myPlayerId} />}
+          {seq && CARDS[seq.cardId] && <TakeShow key={seq.n} seq={seq} mine={seq.actor === myPlayerId} t={seq.t} from={seq.from} card={CARDS[seq.cardId]}
+            who={seq.actor === myPlayerId ? 'You' : shortName(gs.players[seq.actor]?.name ?? 'They')} wonder={seq.wonderId ? WONDERS[seq.wonderId] : undefined} theirName={theirName} />}
+          {camera !== 'table' && cityOf(camera === 'you' ? myPlayerId : themId, camera)}
+          {readToken && tokens.length > 0 && <NileTokenSheet tokens={tokens} tapped={readToken} onClose={() => setReadToken(null)} />}
+          {reading}
+          {watched?.stage === 'fly' && watched.from && watched.to && <TokenFly key={watched.n} id={watched.id} from={watched.from} to={watched.to} />}
         </>}
       >
         {overlay}
-        {readToken && tokens.length > 0 && <TokensPanel tokens={tokens} tapped={readToken} onClose={() => setReadToken(null)} />}
-        {reading}
-        {seq && seq.actor !== myPlayerId && (
-          <Banner key={'b' + seq.n}>{theirName} {seq.what === 'construct' ? 'builds' : seq.what === 'discard' ? 'discards' : 'builds a Wonder with'} {CARDS[seq.cardId]?.name ?? 'a card'}</Banner>
-        )}
         {/* the skip layers are the table's: over a city they'd swallow its scroll */}
-        {seq && camera === 'table' && <button type="button" aria-label="Skip" onClick={() => setSkipping(true)}
+        {showFx && <button type="button" aria-label="Skip" onClick={() => setSkipping(true)}
           style={{ position: 'absolute', inset: 0, zIndex: 32, background: 'transparent', border: 0, padding: 0 }} />}
-        {moments.length > 0 && !seq && moments[0].cinema && (
-          <Cinema key={moments[0].n} cinema={moments[0].cinema} text={{ you: shortName(me.name), them: shortName(them.name) }} onDone={endCinema} />
+        {moments.length > 0 && !seq && cin && (
+          <Cinema key={moments[0].n} cinema={cin} text={{ you: shortName(me.name), them: shortName(them.name) }} onDone={endCinema} enter={enterOf(moments[0])} />
         )}
-        {moments.length > 0 && !seq && !moments[0].cinema && (
+        {moments.length > 0 && !seq && !cin && (
           <>
             <Moment key={moments[0].n} className="pg-7w-announce" style={{ top: '36%' }} title={moments[0].title} line={moments[0].line} tone={moments[0].tone} />
             {camera === 'table' && <button type="button" aria-label="Skip" onClick={() => setMoments([])}
@@ -305,26 +383,8 @@ export function DuelGameScreen({ game, opening }: { game: GameHook; opening?: bo
   )
 }
 
-/** "Priya builds …": under their plate, over the top of the tree, so it never covers a plate's name or coins. */
-function Banner({ children }: { children: ReactNode }) {
-  const P = useTableGeo()
-  return (
-    <div className="pg-7w-banner" role="status"
-      style={{ position: 'absolute', left: 16, right: 16, top: P.theirStatus.y + P.theirStatus.h + 6 - P.inset.top, zIndex: 25, display: 'flex', justifyContent: 'center', pointerEvents: 'none' }}>
-      <span style={{ padding: '6px 14px', borderRadius: 999, background: 'rgba(33,26,25,.92)', color: '#F6EEDD', fontWeight: 700, fontSize: 16, textAlign: 'center' }}>{children}</span>
-    </div>
-  )
-}
-
-/**
- * The lifted card over the whole table: its content starts under their plate (never over her name and coins), clear of
- * the home indicator, and the card as large as the room allows (96 to 236 px wide), leaving space for the price and
- * the buttons. A short phone gets tighter price lines and buttons (`compact`).
- */
-function Lifted({ render, cost, hint }: { render: (P: ReturnType<typeof useTableGeo>, top: number, bottom: number, cardWidth: number, compact: boolean, tight: boolean) => ReactNode; cost: CostView; hint: boolean }) {
-  const P = useTableGeo()
-  const top = P.theirStatus.y + P.theirStatus.h + 6, bottom = P.inset.bottom + 12
-  // the price box and the buttons are sized from this very cost (a guild's four-line box), so every control stays on screen
-  const plan = planLift(P.H - top - bottom, P.W - 64, cost, hint, LIFT_CAPTION, NILE_RATIO)
-  return <div style={{ position: 'absolute', inset: 0, zIndex: 35 }}>{render(P, top, bottom, plan.cardWidth, plan.compact, plan.tight)}</div>
+/** Keeps the table's geometry where the screen's front-row re-flow can read it (it is drawn inside the table's provider). */
+function GeoSync({ to }: { to: MutableRefObject<TablePlan | null> }) {
+  to.current = useTableGeo()
+  return null
 }
