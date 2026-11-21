@@ -1,0 +1,105 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { parseSettings, getAudioSettings, setAudioSettings, resetAudioSettingsForTest } from './settings'
+import { HAPTIC_PATTERNS, patternFor, haptic } from './haptics'
+import { playCue, registerPack, resetEngineForTest, setEngineForTest } from './engine'
+import { DEFAULT_AUDIO_SETTINGS } from './types'
+import { sharedPack } from './packs/shared'
+
+describe('settings', () => {
+  it('falls back to defaults for nothing, junk or wrong types', () => {
+    expect(parseSettings(null)).toEqual(DEFAULT_AUDIO_SETTINGS)
+    expect(parseSettings('not json')).toEqual(DEFAULT_AUDIO_SETTINGS)
+    expect(parseSettings(JSON.stringify({ muted: 'yes', sfx: 'loud', haptics: 3 }))).toEqual(DEFAULT_AUDIO_SETTINGS)
+  })
+  it('keeps valid values and clamps volumes', () => {
+    expect(parseSettings(JSON.stringify({ muted: true, sfx: 5, ambience: -1, haptics: false }))).toEqual({ muted: true, sfx: 1, ambience: 0, haptics: false })
+  })
+  it('stores a change and reads it back', () => {
+    const store: Record<string, string> = {}
+    vi.stubGlobal('localStorage', { getItem: (k: string) => store[k] ?? null, setItem: (k: string, v: string) => { store[k] = v } })
+    resetAudioSettingsForTest()
+    setAudioSettings({ muted: true })
+    expect(getAudioSettings().muted).toBe(true)
+    expect(JSON.parse(store['pg-audio']).muted).toBe(true)
+    vi.unstubAllGlobals()
+    resetAudioSettingsForTest()
+  })
+})
+
+describe('haptics', () => {
+  it('reduces every pattern to one pulse under reduced motion', () => {
+    for (const id of Object.keys(HAPTIC_PATTERNS) as (keyof typeof HAPTIC_PATTERNS)[]) {
+      expect(typeof patternFor(id, true)).toBe('number')
+    }
+    expect(patternFor('alert', false)).toEqual([60, 40, 60])
+  })
+  it('vibrates when the phone can, and not when haptics are off', () => {
+    const vibrate = vi.fn()
+    vi.stubGlobal('navigator', { vibrate })
+    resetAudioSettingsForTest()
+    haptic('impact')
+    expect(vibrate).toHaveBeenCalledWith(80)
+    vibrate.mockClear()
+    vi.stubGlobal('localStorage', { getItem: () => JSON.stringify({ haptics: false }), setItem: () => {} })
+    resetAudioSettingsForTest()
+    haptic('impact')
+    expect(vibrate).not.toHaveBeenCalled()
+    vi.unstubAllGlobals()
+    resetAudioSettingsForTest()
+  })
+})
+
+function fakeContext() {
+  const node = () => ({ connect: (n: unknown) => n, start() {}, stop() {}, setValueAtTime() {}, linearRampToValueAtTime() {}, exponentialRampToValueAtTime() {}, gain: param(), frequency: param(), Q: { value: 0 }, detune: { value: 0 }, type: '', buffer: null as unknown })
+  function param() { return { value: 0, setValueAtTime() {}, linearRampToValueAtTime() {}, exponentialRampToValueAtTime() {} } }
+  return {
+    state: 'running',
+    currentTime: 0,
+    sampleRate: 8000,
+    createOscillator: vi.fn(node),
+    createGain: vi.fn(node),
+    createBiquadFilter: vi.fn(node),
+    createBufferSource: vi.fn(node),
+    createBuffer: (_c: number, len: number) => ({ getChannelData: () => new Float32Array(len) }),
+  }
+}
+
+describe('engine', () => {
+  beforeEach(() => {
+    vi.stubGlobal('document', { hidden: false })
+    vi.stubGlobal('localStorage', { getItem: () => null, setItem: () => {} })
+    resetAudioSettingsForTest()
+    resetEngineForTest()
+    registerPack(sharedPack)
+  })
+  afterEach(() => { vi.unstubAllGlobals() })
+
+  it('plays a known cue and runs its oscillators', () => {
+    const ctx = fakeContext()
+    setEngineForTest(ctx as unknown as AudioContext, ctx.createGain() as unknown as GainNode)
+    expect(playCue('shared', 'yourTurn')).toBe(true)
+    expect(ctx.createOscillator).toHaveBeenCalled()
+  })
+  it('drops the same cue twice inside the throttle', () => {
+    const ctx = fakeContext()
+    setEngineForTest(ctx as unknown as AudioContext, ctx.createGain() as unknown as GainNode)
+    expect(playCue('shared', 'tap')).toBe(true)
+    expect(playCue('shared', 'tap')).toBe(false)
+  })
+  it('plays nothing when muted, hidden or unknown', () => {
+    const ctx = fakeContext()
+    setEngineForTest(ctx as unknown as AudioContext, ctx.createGain() as unknown as GainNode)
+    expect(playCue('shared', 'nope')).toBe(false)
+    vi.stubGlobal('document', { hidden: true })
+    expect(playCue('shared', 'toggle')).toBe(false)
+    vi.stubGlobal('document', { hidden: false })
+    setAudioSettings({ muted: true })
+    expect(playCue('shared', 'toggle')).toBe(false)
+    expect(ctx.createOscillator).not.toHaveBeenCalled()
+  })
+  it('falls back to the shared pack for a game with no pack of its own', () => {
+    const ctx = fakeContext()
+    setEngineForTest(ctx as unknown as AudioContext, ctx.createGain() as unknown as GainNode)
+    expect(playCue('dc', 'win')).toBe(true)
+  })
+})

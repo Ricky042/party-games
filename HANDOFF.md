@@ -5,7 +5,7 @@ open rulings, what to play-test) is in `docs/games/`; the history is in `docs/de
 Keep this file to one page: replace a line when it changes, remove it when it's done, and keep only the last five
 "Most recent work" lines.
 
-Last updated 2026-11-21.
+Last updated 2026-11-22.
 
 ## The games
 
@@ -18,14 +18,11 @@ the DC Deck-Building Game (#192). Spyfall, Two Rooms, Wingspan Pocket (Pokémon-
 
 ## Most recent work
 
+- **2026-11-22:** shared audio and haptics engine (#411, `src/audio/`, `docs/audio.md`): Web Audio, settings in the You sheet and DC's menu, lab at `/#/sound-lab`; no per-game packs yet. Check by ear and on a phone with the silent switch.
 - **2026-11-21:** 7 Wonders Duel Wonder poster tiles (#410): every Wonder has its own sky, tone and emblem across the pick, draft, Cities, Cards and sheets; plus five-token pair pick in two rows, Reveals badge headroom, end-screen tidy. Check on a phone.
 - **2026-11-21:** 7 Wonders Duel round 4 of the notes (#409): the science pair scene is the progress-token pick (watcher sees the same scene), a win off the war or six symbols plays the last move before its ending, and Conquest / Overrun / Science victory are rich end screens (`nile/WinPanels.tsx`); the Cards tab, tree rows and Wonder art are the other packages. Try each in `/#/duel-lab` (changes lab entry 409). Not yet seen on a real phone.
 - **2026-11-21:** 7 Wonders Duel round 3 of the notes (#408): the dim stays steady on a take, cinematics fade out (the Age ones in and out into the deal), you watch the opponent's science pair cinematic, fly-home shows one card, reveals left to right. Try each in `/#/changes` (entry 408); not yet seen on a real phone.
 - **2026-11-21:** 7 Wonders Duel round 2 of the notes (#407): new cards flip after the take and slot into the row, the war card lands on the road before the pawn walks (and flows into the loss cinematic), no flicker before a show, curved take flights, the Age dealt from a deck, trade prices in both city sheets. Try each in `/#/changes` (entry 407); not yet seen on a real phone.
-- **2026-11-21:** 7 Wonders Duel: the user's 21 motion-lab notes (#406): take show for opponent plays, full-screen card view, Wonder/war/token sequences, Age hold, full-bleed cinematics, lobby and Menu filling big phones. Try each in `/#/changes` (entry 406) and check the lobby and Menu on your phone at 430 x 932.
-- **2026-11-21:** 7 Wonders Duel main table rebuilt as the Nile mockup with TABLE / WAR / SCIENCE / CITIES tabs (#403, `src/components/duel/nile/NileTable.tsx`); check on a phone. #404 fixed the visual-check defects and brought War, Science and Cities to the mockup (own backdrops, `warT` road, pediment pillars, night cities); check them on a phone. #405 finished the open items (Age I and tie cinematics, Build a Wonder, war tokens, Age III tree); check on a phone.
-- **2026-11-21:** 7 Wonders Duel Nile Sunset v2 port (#399-402): corner-badge card faces and 73 arts, Nile lobby/draft/pick/end screens, 14 moment and 12 Wonder cinematics; generators in `tools/duel-nile`. Check on a phone; defaults to confirm in `docs/games/duel.md` Open.
-- **2026-11-17:** Heat small-phone fixes and a calmer gear shift (#398): slim Next corner card, taller map, tags over cars, spin-out last beat as a panel, SVG animations without fill-box, ambient loops pause on a tap.
 
 ## Roadmap: make it a real app (#320; free plan, friends and the odd stranger)
 
@@ -37,8 +34,7 @@ the DC Deck-Building Game (#192). Spyfall, Two Rooms, Wingspan Pocket (Pokémon-
 - **Phase 1 (profile, stats, history):** data layer and wiring built (`docs/phase1-plan.md`), inert until the rules
   are deployed; then remove the legacy writes and Stats fallback. UI is **blocked on design**: send ONE brief,
   `docs/briefs/profile-stats.md`; the entry point is designed, not a Home slot.
-- **Phase 2 (feel):** end-of-game recap and stats for all games first, then shared haptics and sound with a mute
-  setting, emotes everywhere, install prompt, onboarding.
+- **Phase 2 (feel):** end-of-game recap and stats for all games first, then (shared sound and haptics built, #411) emotes everywhere, install prompt, onboarding.
 - **Phase 3:** link an account (Google), friends, automatic host migration, push, leaderboards. No Cloud Functions
   (paid Blaze): trusted results go through `api/`; hidden-information privacy is deferred.
 
@@ -63,6 +59,7 @@ Issues #99 Infamy (rules `docs/games/infamy.md`, brief `docs/briefs/infamy.md`);
 
 ## Next
 
+- **Audio and the rest, in order (user, 2026-11-22; `docs/audio.md`):** per-game sound packs (DC and Heat, then Harmonies/Tend/Wingspan, then Duel and Middle-earth, then the social games), ambience, generalised talk (needs `firebase deploy --only database`), per-game emotes and chat, then the What's new sheet, the tutorial engine, then bots (only where a bot can really play). Infamy stays on hold until after all of these.
 - **Fable goal (user, 2026-11-13):** 50% of this week's usage on Fable before the reset expires 2026-11-17 18:59 GMT+11: send big building to Fable agents. Next Fable-sized work, in order: **Elo leaderboards** (spectating is built, #328; its per-game boards, step 6, come later) (both in `docs/spectate-leaderboards-plan.md`, with the user's rulings at the end: Elo per game, always on, watching on by default, open rooms watchable after they start; the service account key is undecided), the #96 tutorial engine, the #113 per-set runs for base and War of Light.
 - **Simulations (#113):** steps 1 to 6 done (greedy, heuristic, `--report`, in-browser run in the app lab); step 7 (per-set runs into docs) waits for the user; conclusions only for base and War of Light.
 - **Tutorials (#96):** plan in `docs/tutorials.md`; first step is the `TutorialHost` refactor with LOTR and DC ported.
@@ -74,7 +71,7 @@ Issues #99 Infamy (rules `docs/games/infamy.md`, brief `docs/briefs/infamy.md`);
   (none others open).
 - **7 Wonders Duel** layout bugs and rules checks: `docs/games/duel.md`, "Open". **Harmonies:** re-measure the Hard bot (#99).
 - **To build:** Prey glyphs; Clocktower host night-order view,
-  traveller joins; skipping an away player's turn in every game; sound effects.
+  traveller joins; skipping an away player's turn in every game.
 - **Engine:** break up `resolveAllNightChoicesInner` (after tests per script) and `endDayInner`; split the big DC files
   (#311); majors (Firebase 13, React 19, Vite 8, Tailwind 4, TypeScript 7, ESLint 10) each on their own branch (#243, #250).
 - **Clean-up:** unused `SeatingOval` pool modes (#126); one known `exhaustive-deps` warning in `DayScreen.tsx` (#70);

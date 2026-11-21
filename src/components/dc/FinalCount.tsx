@@ -62,9 +62,9 @@ export function FinalCount({ rows, winners, me, dark, tieBreak, onDone }: { rows
   // a buzz for each kind counted, a longer one on the winner
   const buzzed = useRef(-1)
   const beat = times.filter(x => at >= x.from).length
-  useEffect(() => { if (beat > buzzed.current + 1) { buzzed.current = beat - 1; buzz([25]) } }, [beat])
+  useEffect(() => { if (beat > buzzed.current + 1) { buzzed.current = beat - 1; buzz('select') } }, [beat])
   const isWin = at >= winAt
-  useEffect(() => { if (isWin) buzz([60, 40, 60, 40, 120]) }, [isWin])
+  useEffect(() => { if (isWin) buzz('success') }, [isWin])
 
   const part = (from: number, len: number) => Math.max(0, Math.min(1, (at - from) / len))
   const totalOf = (r: CountRow) => times.reduce((n, x) => n + Math.round((r.groups.find(g => g.id === x.id)?.vp ?? 0) * part(x.from + x.beat * 0.45, x.beat * 0.35)), 0)

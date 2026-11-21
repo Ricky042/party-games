@@ -3,6 +3,8 @@
 import type React from 'react'
 import { color, font, ground, night, onGround, rays, space } from './tokens'
 import { useDcNight } from './night'
+import { haptic } from '../../audio/haptics'
+import type { HapticId } from '../../audio/types'
 
 /** Every DC screen: one vertical flex column, 12 px sides, the notch + 5 at the top, the bottom bar at the foot. */
 export function DcFrame({ children, on = 'newsprint', style, className }: {
@@ -75,11 +77,8 @@ export function Pill({ children, onPress, dark }: { children: React.ReactNode; o
 }
 
 /** Haptics: an attack buzzes 60-40-60 (one pulse under reduced motion). */
-export function buzz(pattern: number[] = [60, 40, 60]) {
-  try {
-    const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
-    navigator.vibrate?.(reduced ? [60] : pattern)
-  } catch { /* no vibration on this device */ }
+export function buzz(id: HapticId = 'alert') {
+  haptic(id)
 }
 
 /** Custom properties for the motion classes in motion-dc.css. */

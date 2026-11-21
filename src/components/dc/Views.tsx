@@ -4,6 +4,7 @@
 import type React from 'react'
 import { useContext, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useWatch } from '../../design/roomCodeContext'
+import { setAudioSettings, useAudioSettings } from '../../audio/settings'
 import { watchLabel } from '../WatchChip'
 import { IN, OUT, play } from './bnMotion'
 import { measureEl } from './motion/anchors'
@@ -769,6 +770,7 @@ export function MenuView(p: { roomCode: string; onCards: () => void; onHero: () 
   talk?: { emotes: boolean; bubbles: boolean; onEmotes: () => void; onBubbles: () => void } }) {
   const watch = useWatch()
   const helper = useContext(DcHelperContext)
+  const audio = useAudioSettings()
   const item = (label: string, note: string, onPress: () => void, danger = false) => (
     <button onClick={onPress} style={{ minHeight: 60, display: 'flex', flexDirection: 'column', alignItems: 'flex-start', justifyContent: 'center', gap: 2, padding: '8px 14px',
       background: danger ? color.ink : color.card, color: danger ? color.card : color.ink, border: '2.5px solid ' + color.ink, borderRadius: radius.tile, boxShadow: shadow.major, cursor: 'pointer', textAlign: 'left' }}>
@@ -797,6 +799,8 @@ export function MenuView(p: { roomCode: string; onCards: () => void; onHero: () 
         <div style={{ flex: '1 1 0', minHeight: 0, display: 'flex', flexDirection: 'column', gap: 10, paddingTop: 6 }}>
           {item('YOUR CARDS', 'What you played, your discard pile and your deck.', p.onCards)}
           {item('YOUR HERO', 'Read your hero\'s ability.', p.onHero)}
+          {item(audio.muted ? 'SOUND: OFF' : 'SOUND: ON', 'Chimes and effects. Tap to turn them ' + (audio.muted ? 'on.' : 'off.'), () => setAudioSettings({ muted: !audio.muted }))}
+          {item(audio.haptics ? 'VIBRATION: ON' : 'VIBRATION: OFF', 'Buzzes for your turn and attacks. Tap to turn it ' + (audio.haptics ? 'off.' : 'on.'), () => setAudioSettings({ haptics: !audio.haptics }))}
           {helper && item(helper.on ? 'TIPS: ON' : 'TIPS: OFF', 'Pointers as you play. Tap to turn them ' + (helper.on ? 'off.' : 'on.'), () => helper.setOn(!helper.on))}
           {helper && item('SHOW TIPS AGAIN', 'Start the first-game tips over.', () => { helper.replay(); p.onBack() })}
           {watch?.show && item('WATCHING', watchLabel(watch) + '. People watching see only what is played in the open.', () => { p.onBack(); watch.open() })}

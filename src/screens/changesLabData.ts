@@ -37,7 +37,21 @@ export interface CommitChanges {
 
 export const COMMIT_CHANGES: CommitChanges[] = [
   {
-    decision: 410, date: '2026-11-21',
+    decision: 411, date: '2026-11-22',
+    subject: 'A shared sound and haptics engine (Web Audio, no files), a sound lab, and sound and vibration settings in the You sheet and the DC menu',
+    changes: [{
+      title: 'Sound and vibration, in one place',
+      was: 'Each game made its own noises (a DC chime, a buzz, a few vibrates) with no way to turn them off together.',
+      what: 'One engine plays every sound and vibration, obeys the phone’s silent switch, and has mute, sound, ambience and vibration settings. The old DC chime, buzz, long-press, table-talk and Fake Artist vibrates now go through it.',
+      tries: [],
+      links: [
+        { label: 'The sound lab', href: '#/sound-lab', look: 'Tap any cue to hear it and each haptic to feel it (vibration works on Android and iOS 18). Tap once first: the sound starts on your first tap.' },
+        { label: 'The settings rows', href: '#/sound-lab', look: 'Open the You sheet (or DC’s menu, SOUND and VIBRATION) and switch mute, sound, ambience and vibration: the lab and the game follow.' },
+      ],
+    }],
+  },
+  {
+    decision: 410, hash: '8c4c98a', date: '2026-11-21',
     subject: '7 Wonders Duel: poster tiles for every Wonder (its own sky, accent, tile body and line emblem), a two-row science pick for five tokens, headroom for the lower Reveals badge, and a tidier Science victory and Overrun screen',
     changes: [
       {

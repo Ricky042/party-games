@@ -1,5 +1,6 @@
 import { useRef } from 'react'
 import type { MouseEvent, PointerEvent } from 'react'
+import { haptic } from '../../audio/haptics'
 
 const HOLD_MS = 500
 
@@ -20,7 +21,7 @@ export function useLongPress(onLong?: (id: string) => void) {
       timer.current = window.setTimeout(() => {
         timer.current = null
         fired.current = true
-        try { navigator.vibrate?.(10) } catch { /* no haptics */ }
+        haptic('select')
         onLong(id)
       }, HOLD_MS)
     },

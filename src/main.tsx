@@ -53,6 +53,8 @@ const HarmoniesCardsLab = lazy(() => import('./screens/HarmoniesCardsLab'))
 // Heat's motion lab at /#/heat-motion: every animation as a situation to replay, with slow motion and a frame-time readout.
 const HeatMotionLab = lazy(() => import('./screens/HeatMotionLab'))
 const MotionLabs = lazy(() => import('./screens/MotionLabs'))
+// The sound lab at /#/sound-lab: every game's sound pack and the haptics, as buttons.
+const SoundLab = lazy(() => import('./screens/SoundLab'))
 // /#/tutorials: every game's Learn to play; /#/tutorials/lotr: Duel for Middle-earth's; /#/tutorials/dc: the DC game's.
 const Tutorials = lazy(() => import('./screens/Tutorials'))
 const LotrTutorial = lazy(() => import('./screens/LotrTutorial'))
@@ -101,6 +103,7 @@ function Root() {
   if (hash.startsWith('#/heat-motion')) return <Suspense fallback={null}><HeatMotionLab /></Suspense>
   if (hash.startsWith('#/heat-play')) return <Suspense fallback={null}><HeatPlayLab /></Suspense>
   if (hash.startsWith('#/heat-designs')) return <Suspense fallback={null}><HeatDesignLab /></Suspense>
+  if (hash.startsWith('#/sound-lab')) return <Suspense fallback={null}><SoundLab /></Suspense>
   if (hash.startsWith('#/labs')) return <Suspense fallback={null}><MotionLabs /></Suspense>
   if (hash.startsWith('#/app-lab')) return <Suspense fallback={null}><AppLab /></Suspense>
   if (hash.startsWith('#/changes')) return <Suspense fallback={null}><ChangesLab /></Suspense>

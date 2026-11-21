@@ -12,6 +12,7 @@ import { everyoneSummary, recentGames, resultWord, shortDate, summarizeByGame } 
 import type { EveryoneSummary } from '../../utils/records/profileStats'
 import type { GameRecordV1 } from '../../utils/records/types'
 import { StatsView } from '../botc/Stats'
+import { SoundSettingsRows } from '../SoundSettingsRows'
 import { Leaderboards } from './Leaderboards'
 import { GameHistory, GameShelf, PlayerCard } from './ProfileParts'
 import { RATED_GAMES, loadMyRatings } from '../../utils/boardStore'
@@ -215,6 +216,9 @@ export function ProfileSheet({ onClose, demo }: { onClose: () => void; demo?: Pr
           <GameHistory games={history} />
         </>
       )}
+
+      <Heading>Sound and vibration</Heading>
+      <SoundSettingsRows />
 
       <Heading>More</Heading>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>

@@ -88,6 +88,7 @@ task unrelated to the session so far and the context is large, say once that `/c
 | Skull | no doc; `src/utils/skullLogic.ts`, `src/screens/SkullGameScreen.tsx` |
 | Joining, rejoining, hosts, rooms closing, solo test mode, app updates | `docs/rooms.md` |
 | Anything visual, Home, lobbies, safe areas, phone sizes | `docs/design-system.md` |
+| Sound, haptics (the shared engine, per-game packs, emotes plan) | `docs/audio.md` |
 | Firebase rules, CI, the issue → auto-fix pipeline, stats, dependencies, the Claude Code setup | `docs/infra.md` |
 | A new game | `docs/adding-a-game.md` |
 | Designing a screen | `docs/design-system.md`; `docs/design-brief.md` and `docs/design-context.md` are background only (no handoffs now) |

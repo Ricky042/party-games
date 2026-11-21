@@ -5,6 +5,7 @@ import type { DcTalk } from '../../../hooks/useDcTalk'
 import type { DcChatMsg, DcEmoteMood } from '../../../types/dc'
 import { DC_BUBBLE_MAX, DC_EMOTE_COOLDOWN_MS } from '../../../types/dc'
 import { prefersReduced } from '../motion/timing'
+import { haptic } from '../../../audio/haptics'
 
 export interface TalkPrefs { muted: string[]; emotes: boolean; bubbles: boolean }
 const PREFS_KEY = 'pg_dc_talk'
@@ -153,7 +154,7 @@ export function useTableTalk({ talk, me, turn, chatOnScreen, noTip }: {
         held.current = true
         setPressing(false)
         setPickerOpen(true)
-        try { navigator.vibrate?.(10) } catch { /* no haptics */ }
+        haptic('select')
       }, HOLD_MS)
     },
     onPointerMove: e => { if (start.current && Math.hypot(e.clientX - start.current.x, e.clientY - start.current.y) > 10) stopHold() },

@@ -45,6 +45,10 @@ settings in a `SettingsStrip` that opens a sheet. No lobby has a Share button: t
 - **7 Wonders Duel** is not Direction A: the Nile Sunset v2, with its own type (Forum, Figtree), colours, components and motion (`components/duel/skin.ts`, `components/duel/nile/`, `motion-sevenwonders.css`, generated `duel-nile.css`). Only its Home box and Create room use the app's lamp. See `docs/games/duel.md`.
 - **Harmonies** uses Direction A's lamp with its own art (`components/harmonies/art.ts`).
 
+## Sound and haptics
+
+Every sound and vibration goes through the shared engine in `src/audio/`; screens never make their own. See `docs/audio.md`.
+
 ## Design handoffs
 
 The claude.ai/design project "Party Games" is the design system for the whole app (#128, #182): the shared parts,

@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import type { useGame } from '../hooks/useGame'
+import { cue } from '../audio/useSound'
+import { haptic } from '../audio/haptics'
 import { startFADrawing, submitFAStroke } from '../utils/faGameLogic'
 import type { FAGameState, FAPlayer } from '../types/fakeArtist'
 import { RoomSettingsSheet } from '../components/shared'
@@ -120,9 +122,8 @@ export function FakeArtistDrawScreen({ game }: { game: GameHook }) {
   useEffect(() => {
     if (phase === 'drawing' && isMyTurn && !prevIsMyTurnRef.current) {
       setShowTurnAlert(true)
-      if (typeof navigator !== 'undefined' && navigator.vibrate) {
-        try { navigator.vibrate([120, 60, 120]) } catch { /* unsupported */ }
-      }
+      cue('shared', 'yourTurn')
+      haptic('alert')
     }
     prevIsMyTurnRef.current = isMyTurn
   }, [isMyTurn, phase])
