@@ -42,7 +42,7 @@ export function DuelSoundPanel({ round }: { round: number }) {
   if (!open) {
     return (
       <button type="button" data-sfx-ignore="" aria-label="Open the sound panel" onClick={() => setOpen(true)}
-        style={{ ...chip, position: 'fixed', top, right: 8, zIndex: 96, background: C.ink, fontWeight: 700, letterSpacing: '.1em' }}>
+        style={{ ...chip, position: 'fixed', top: 'calc(var(--pg-safe-top, env(safe-area-inset-top, 0px)) + 56px)', right: 8, zIndex: 96, background: C.ink, fontWeight: 700, letterSpacing: '.1em' }}>
         SOUND{running ? '' : ' (tap)'}{log.length ? ` · ${log.length}` : ''}
       </button>
     )
