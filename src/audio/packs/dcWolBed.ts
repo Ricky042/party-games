@@ -1,117 +1,141 @@
-// War of Light's ambience bed ("lantern"), on the recorded bank: space between the stars of the Lantern corps. It is
-// booked in 16-second sections, each a little ahead, over War of Light's G pedal, and between them come rare events: a
-// cell of the Oath on a flute or clarinet, harp fifths, glockenspiel stars, a glass swell, a Lantern ring far off (the
-// rings live on here, since only six corps have commanders), a chime's toll.
+// War of Light's ambience bed ("lantern"), in the comic kit: a quiet lo-fi beat heard from the next room, at the set's
+// 100 BPM. Bars of 2.4 s, booked on the audio clock (a beat cannot ride timer jitter), in sections of eight bars over
+// Gm9, C9, Fmaj9, Gm9 (two bars each): a rhodes chord and a low sine on the root, record crackle; the drums (a kick,
+// a rim on three, swung hats) play only in every other section, a shaker tick keeps the pulse in the rest. Every 12 to
+// 20 seconds, on a bar line, an event: a Lantern ring far off, a soft scratch, a city siren, a vocal chop, a glitch of
+// the chord, a riser. Everything goes through one low-pass (the wall), so it never tires the ear.
 //
-// The bed's synth is tagged 'bed', so its notes are the first to go when a cue needs voices (sampler.ts), and it runs
-// on its own bus, so stopping it fades out what is already booked. An instrument not loaded yet is left out (a bed
-// never plays stand-ins); the quiet sines under it play from the start. Sections and events are pure functions of a
-// Synth and a time, so the bed tool (tools/audio/bed.ts) renders minutes of it offline.
+// Bars and events are pure functions of a Synth and a time, so the bed tool (tools/audio/bed.ts) renders it offline.
 
 import type { AmbienceFn } from '../types'
 import { Synth } from '../synth'
-import { chordOf, line, midiHz, note } from '../sampler'
-import { WOL, N, fifths, lydian, oath, run, sigh } from './dcWolKit'
-import { DC_CORPS, ringCue } from '../derive/dcCues'
-import { DC_WOL_SAMPLED } from './dcWol'
+import { DC_CORPS } from '../derive/dcCues'
+import { N, S, hat, hiss, kick, midiHz, osc, rhodes, rim, riser, scratch, glitch, vox } from './dcWolKit'
+import { ring } from './dcWolRings'
 
-export const SECTION = 16
-const ready = (inst: string) => WOL.ready(inst)
+export const BAR = 2.4
+export const SECTION = BAR * 8
 
-/** The pads over G, one per section in turn: B/F#, A/E, C#/E, B/D (the Oath's colours of G Lydian). */
-const PADS = [[N.B3, N.Fs4], [N.A3, N.E4], [N.Cs4, N.E4], [N.B3, N.D4]]
-const PAD_VOICES = ['choirOo', 'vibesBowed', 'violas']
+/** The chords, two bars each: [root, rhodes voicing]. */
+const CHORDS: [number, number[]][] = [
+  [N.G2, [N.Bb3, N.F4, N.A4]],
+  [N.C3, [N.Bb3, N.D4, N.E4]],
+  [N.F2, [N.A3, N.C4, N.E4]],
+  [N.G2, [N.Bb3, N.D4, N.F4]],
+]
+const chordOf = (bar: number) => CHORDS[Math.floor((bar % 8) / 2)]
+/** A repeatable 0..1 from a bar number (the bed's small variations). */
+const hash = (n: number) => { const x = Math.sin(n * 12.9898) * 43758.5453; return x - Math.floor(x) }
 
-/** A sine held level: a linear swell in, held, a linear fade out over the same time (so two overlap evenly). */
-function held(s: Synth, midi: number, o: { at: number; dur: number; fade: number; gain: number; wet?: number; vibrato?: number }) {
-  const { ctx } = s, t = ctx.currentTime + o.at
-  const osc = ctx.createOscillator(), g = ctx.createGain()
-  osc.type = 'sine'
-  osc.frequency.value = s.hz(midiHz(midi))
+/** A sine held level: a linear swell in, held, a linear fade out. */
+function held(s: Synth, midi: number, at: number, dur: number, gain: number) {
+  const { ctx } = s, t = ctx.currentTime + at
+  const o = ctx.createOscillator(), g = ctx.createGain()
+  o.type = 'sine'
+  o.frequency.value = s.hz(midiHz(midi))
   g.gain.setValueAtTime(0, t)
-  g.gain.linearRampToValueAtTime(o.gain * s.gain, t + o.fade)
-  g.gain.setValueAtTime(o.gain * s.gain, t + o.dur - o.fade)
-  g.gain.linearRampToValueAtTime(0, t + o.dur)
-  if (o.vibrato) {
-    const lfo = ctx.createOscillator(), lg = ctx.createGain()
-    lfo.frequency.value = 0.2; lg.gain.value = o.vibrato
-    lfo.connect(lg).connect(osc.frequency)
-    lfo.start(t); lfo.stop(t + o.dur + 0.05)
+  g.gain.linearRampToValueAtTime(gain * s.gain, t + 0.6)
+  g.gain.setValueAtTime(gain * s.gain, t + dur - 0.6)
+  g.gain.linearRampToValueAtTime(0, t + dur)
+  o.connect(g)
+  s.route(g, { wet: 0 })
+  o.start(t); o.stop(t + dur + 0.05)
+}
+
+/** Book bar `bar` of the bed, starting `at` seconds from now. */
+export function lanternBar(s: Synth, bar: number, at: number) {
+  const [root, voicing] = chordOf(bar)
+  if (bar % 2 === 0) {
+    rhodes(s, voicing, at, { dur: BAR * 1.8, attack: 0.3, gain: 0.05, wet: 0.2 })
+    held(s, root, at, BAR * 2, 0.03)
   }
-  osc.connect(g)
-  s.route(g, { wet: o.wet })
-  osc.start(t); osc.stop(t + o.dur + 0.05)
+  for (let i = 0; i < 5; i++) hiss(s, { at: at + hash(bar * 7 + i) * BAR, dur: 0.003, filter: 'highpass', freq: 2500, gain: 0.012 })
+  const beat = Math.floor(bar / 8) % 2 === 1
+  if (beat) {
+    kick(s, at, 0.09)
+    if (bar % 2 && hash(bar) > 0.2) kick(s, at + 10 * S, 0.07)
+    rim(s, at + 8 * S, 0.03)
+    for (let e = 0; e < 8; e++) hat(s, at + e * 2 * S + (e % 2 ? 0.05 : 0), false, 0.012 * (0.7 + hash(bar * 8 + e) * 0.5), 0.2)
+  } else [4, 12].forEach(k => hiss(s, { at: at + k * S, dur: 0.04, filter: 'highpass', freq: 6000, attack: 0.015, gain: 0.008 }))
 }
 
-/** Book section `i` of the bed, starting `at` seconds from now. */
+/** Book section `i` (eight bars) from `at`: for the bed tool. */
 export function lanternSection(s: Synth, i: number, at: number) {
-  // the pedal: low sines always, the cellos once loaded; each section's fade out is the next one's fade in
-  held(s, N.G1, { at, dur: SECTION + 3, fade: 3, gain: 0.03 })
-  held(s, N.D2, { at, dur: SECTION + 3, fade: 3, gain: 0.018 })
-  if (ready('cellos')) note(s, WOL, 'cellos', N.G2, { at, dur: SECTION, attack: 3, release: 3, vel: 0.4, gain: 0.13 })
-  // the pad over G, its colour and voice changing section by section
-  const pad = PAD_VOICES[i % PAD_VOICES.length]
-  if (ready(pad)) chordOf(s, WOL, pad, [N.G3, ...PADS[i % PADS.length]], { at: at + 0.5, dur: SECTION, attack: 4, release: 4, vel: 0.35, gain: 0.11 })
-  // a synthesized shimmer high above, and the solar wind
-  ;[N.D5, N.Fs5].forEach((m, k) => held(s, m, { at: at + 2 + k, dur: SECTION - 2, fade: 4, gain: 0.005, vibrato: 1.5, wet: 0.8 }))
-  if (i % 2) s.noise({ at: at + 4, dur: 8, freq: 500, to: 1500, q: 2, attack: 4, gain: 0.006, wet: 0.8, pan: (i % 4) - 2 > 0 ? 0.5 : -0.5 })
+  for (let b = 0; b < 8; b++) lanternBar(s, i * 8 + b, at + b * BAR)
 }
 
-export const LANTERN_EVENTS = ['oath', 'harp', 'glock', 'glass', 'ring', 'chimes'] as const
+export const LANTERN_EVENTS = ['flare', 'scratch', 'siren', 'vox', 'glitch', 'riser'] as const
 export type LanternEvent = typeof LANTERN_EVENTS[number]
-const WEIGHTS: Record<LanternEvent, number> = { oath: 0.25, harp: 0.15, glock: 0.2, glass: 0.15, ring: 0.18, chimes: 0.07 }
+const WEIGHTS: Record<LanternEvent, number> = { flare: 0.3, scratch: 0.15, siren: 0.15, vox: 0.15, glitch: 0.1, riser: 0.15 }
 
-/** Pick an event by weight from a random number in 0..1. */
+/** An event for a random 0..1. */
 export const pickEvent = (r: number): LanternEvent => {
   let acc = 0
-  for (const k of LANTERN_EVENTS) { acc += WEIGHTS[k]; if (r < acc) return k }
-  return 'oath'
+  for (const e of LANTERN_EVENTS) { acc += WEIGHTS[e]; if (r < acc) return e }
+  return LANTERN_EVENTS[LANTERN_EVENTS.length - 1]
 }
 
-/** Play one event `at` seconds from now; `far` is the bed's quieter synth for the distant rings; `r` picks the variant. */
-export function lanternEvent(s: Synth, far: Synth, kind: LanternEvent, at: number, r = 0.5) {
+/** Book an event at `at` (a bar line) on bar `bar`'s chord; `far` is the quieter synth for a ring. */
+export function lanternEvent(s: Synth, far: Synth, kind: LanternEvent, at: number, r = 0.5, bar = 0) {
   const pan = r * 1.4 - 0.7
-  if (kind === 'oath') {
-    const inst = r < 0.5 ? 'flute' : 'clarinet'
-    const cell = [oath(N.G4).slice(0, 3), sigh(N.G4), fifths(N.G4)][Math.floor(r * 3) % 3]
-    if (ready(inst)) line(s, WOL, inst, cell.map((m, k) => [m, k === cell.length - 1 ? 3 : 1] as [number, number]), { at, step: 0.45, attack: 0.15, release: 1, vel: 0.4, gain: 0.15, pan })
-  } else if (kind === 'harp') {
-    if (ready('harp')) run(s, 'harp', fifths(N.G3), { at, step: 0.25, ring: 2, vel: 0.45, gain: 0.14, pan, spread: 0.4 })
-  } else if (kind === 'glock') {
-    const high = lydian(N.G5, 7)
-    if (ready('glock')) run(s, 'glock', [0, 1, 2].map(k => high[Math.floor(r * 7 + k * 3) % 7]), { at, step: 0.6, ring: 1.5, vel: 0.35, gain: 0.06, pan, spread: 1 })
-  } else if (kind === 'glass') {
-    if (ready('glass')) note(s, WOL, 'glass', [N.B5, N.D5, N.Cs5][Math.floor(r * 3) % 3], { at, dur: 4, attack: 1.5, release: 2, vel: 0.4, gain: 0.07, pan })
-  } else if (kind === 'ring') {
-    const corps = DC_CORPS[Math.floor(r * DC_CORPS.length) % DC_CORPS.length]
-    const cue = DC_WOL_SAMPLED[ringCue(corps)]
-    if (cue) cue(far, {})                                                  // a ring plays now: callers pass at 0
-  } else if (ready('chimes')) {
-    note(s, WOL, 'chimes', N.G4, { at, dur: 4, vel: 0.4, gain: 0.1, pan })
-  }
+  const [, voicing] = chordOf(bar)
+  if (kind === 'flare') {
+    if (at > 0) return   // a ring plays now: callers book flares at 0
+    ring(far, DC_CORPS[Math.floor(r * DC_CORPS.length) % DC_CORPS.length])
+  } else if (kind === 'scratch') scratch(s, at, { dur: 0.25, gain: 0.02, pan })
+  else if (kind === 'siren') {
+    const { ctx } = s, t = ctx.currentTime + at
+    const o = ctx.createOscillator(), lfo = ctx.createOscillator(), lg = ctx.createGain(), g = ctx.createGain()
+    o.frequency.value = 800; lfo.frequency.value = 0.4; lg.gain.value = 100
+    lfo.connect(lg).connect(o.frequency)
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.006 * s.gain, t + 1.5); g.gain.linearRampToValueAtTime(0, t + 4)
+    o.connect(g); s.route(g, { pan, wet: 0.4 })
+    o.start(t); lfo.start(t); o.stop(t + 4.05); lfo.stop(t + 4.05)
+  } else if (kind === 'vox') vox(s, [r < 0.5 ? N.G4 : N.D5], at, { dur: 0.4, gain: 0.05, pan, wet: 0.35 })
+  else if (kind === 'glitch') glitch(s, voicing, at, { dur: 0.3, gain: 0.02 })
+  else { riser(s, N.G3, at, 2, { gain: 0.015, ticks: false }); osc(s, { m: voicing[2] + 12, dur: 0.6, gain: 0.015, at: at + 2, wet: 0.4 }) }
 }
 
-/** The live bed: sections booked half a second ahead, an event every 9 to 15 seconds, a 1.2 s fade when it stops. */
-export const lanternBed: AmbienceFn = s0 => {
+/** The bed's own buses: a dry and a wet gain (so stopping fades out what is booked) through one low-pass (the wall). */
+export function bedSynths(s0: Synth) {
   const { ctx } = s0
-  const dry = ctx.createGain(), wet = ctx.createGain()
-  dry.connect(s0.out)
+  const wall = ctx.createBiquadFilter(), wet = ctx.createGain()
+  wall.type = 'lowpass'; wall.frequency.value = 1600; wall.Q.value = 0.5
+  const dry = ctx.createGain()
+  dry.connect(wall).connect(s0.out)
   if (s0.send) wet.connect(s0.send)
   const s = new Synth(ctx, dry, s0.gain, 0, s0.send ? wet : undefined, s0.space)
   const far = new Synth(ctx, dry, s0.gain * 0.25, 0, s0.send ? wet : undefined, s0.space)
   s.tag = far.tag = 'bed'
-  let i = 0
-  const section = () => { if (!document.hidden) lanternSection(s, i, 0.5); i++ }
-  section()
-  const sections = window.setInterval(section, SECTION * 1000)
-  let ev = 0
-  const event = () => {
-    ev = window.setTimeout(() => { if (!document.hidden) lanternEvent(s, far, pickEvent(Math.random()), 0, Math.random()); event() }, (9 + Math.random() * 6) * 1000)
+  return { s, far, dry, wet }
+}
+
+/** The live bed: bars booked a second ahead on the audio clock, an event every 12 to 20 s, a 1.2 s fade when it stops. */
+export const lanternBed: AmbienceFn = s0 => {
+  const { ctx } = s0
+  const { s, far, dry, wet } = bedSynths(s0)
+  const t0 = ctx.currentTime + 0.5
+  let bar = 0, nextEvent = 12 + Math.random() * 8
+  const book = () => {
+    const now = ctx.currentTime
+    while (t0 + bar * BAR < now + 1) {
+      const at = t0 + bar * BAR - now
+      if (at > -0.05 && !document.hidden) {
+        lanternBar(s, bar, Math.max(0, at))
+        if (bar * BAR >= nextEvent) {
+          const kind = pickEvent(Math.random()), b = bar
+          if (kind === 'flare') window.setTimeout(() => lanternEvent(s, far, kind, 0, Math.random(), b), Math.max(0, at) * 1000)
+          else lanternEvent(s, far, kind, Math.max(0, at), Math.random(), b)
+          nextEvent = bar * BAR + 12 + Math.random() * 8
+        }
+      }
+      bar++
+    }
   }
-  event()
+  book()
+  const timer = window.setInterval(book, 500)
   return () => {
-    window.clearInterval(sections)
-    window.clearTimeout(ev)
+    window.clearInterval(timer)
     const t = ctx.currentTime
     for (const g of [dry.gain, wet.gain]) { g.setValueAtTime(g.value, t); g.linearRampToValueAtTime(0, t + 1.2) }
     window.setTimeout(() => { try { dry.disconnect(); wet.disconnect() } catch { /* gone already */ } }, 1400)

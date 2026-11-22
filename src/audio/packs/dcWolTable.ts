@@ -1,133 +1,120 @@
-// War of Light's small sounds: taps, sheets, picks, and the cards landing on the table, in the set's own key (G Lydian)
-// on the recorded bank. The base set's versions are in B flat and clicky, which rubbed against every War of Light cue.
-// Rules: soft attacks, short rings, one or two voices at most (they come fast), nothing below G3 but a timpani.
+// War of Light's small sounds, in the comic kit: taps, sheets, picks, and the cards landing on the table. Rules: every
+// sound has a tonal body (a rounded 3 ms attack, a short decay; no bare noise clicks), at most three voices (they come
+// fast), and every note in G minor pentatonic (G Bb C D F), so they sit on any of the set's grooves.
 //
-// Cards landing make one gesture: each landing is the next note of a G Lydian run when it comes within 0.9 s of the
-// last, so PLAY ALL (a card every 300 ms) climbs the harp instead of stacking a separate sound per card. The card's type
-// only colours its note (a hero's harp, a villain's low pizzicato, a power's ring tone, equipment's glock, a location's
-// choir). A power amount stays in key: its note is the amount's step up the Lydian scale, not a semitone shift.
+// Cards landing make one gesture: each landing is the next note of a pentatonic run when it comes within 0.9 s of the
+// last, so PLAY ALL (a card every 300 ms, an eighth at the set's 100 BPM) climbs one line, brightening as it goes, over a
+// half-time beat the landings play themselves (a soft kick on every fourth, a soft clap two after it). The card's type
+// only colours its note. A power amount stays in key: its note is the amount's step up the scale.
 
 import type { CueFn } from '../types'
 import type { Synth } from '../synth'
-import { chordOf, midiHz, note } from '../sampler'
-import { WOL, N, lydian, run } from './dcWolKit'
+import { N, bell, clap, coin, crunch, hat, hiss, kick, osc, pent, pluck, rhodes, rim, scratch, spinUp, stab, tapeStop, thwip } from './dcWolKit'
 
-/** The landing run: G4 up through two octaves of G Lydian. */
-const RUN = lydian(N.G4, 12)
-/** Power notes: G Lydian from D5 up an octave. */
-const POWER = lydian(N.G4, 12).slice(4)
-let runAt = -1, runStep = 0
-/** The next note of the landing run (back to its start after a 0.9 s pause, or in a new audio context). */
-function runNote(s: Synth): number {
+/** The landing run: G4 up two octaves of the pentatonic. */
+const RUN = pent(N.G4, 10)
+/** Power notes: the G minor pentatonic from D5 (pent builds on its root, so start at G4 and skip three). */
+const POWER = pent(N.G4, 11).slice(3)
+let runAt = -1, runStep = 0, runLast = RUN[0]
+/** The next step of the landing run (back to its start after a 0.9 s pause, or in a new audio context). */
+function runOn(s: Synth): { m: number; k: number } {
   const now = s.ctx.currentTime
   runStep = now < runAt || now - runAt > 0.9 ? 0 : runStep + 1
   runAt = now
-  return RUN[runStep % RUN.length]
+  runLast = RUN[runStep % RUN.length]
+  return { m: runLast, k: runStep }
 }
-/** For tests: start the run again. */
+/** For tests: start the run again; the run's last note. */
 export const resetRunForTest = () => { runAt = -1; runStep = 0 }
+export const lastRunNote = () => runLast
 
-/** A soft harp pluck. */
-const harp = (s: Synth, m: number, o: { at?: number; gain?: number; vel?: number; ring?: number; pan?: number } = {}) =>
-  note(s, WOL, 'harp', m, { at: o.at, dur: o.ring ?? 0.5, vel: o.vel ?? 0.45, gain: o.gain ?? 0.14, pan: o.pan })
+/** The beat under a run of landings: a soft kick on every fourth, a soft clap two after it. */
+function groove(s: Synth, k: number) {
+  if (k % 4 === 0) kick(s, 0, 0.12)
+  else if (k % 4 === 2) clap(s, 0, 0.06)
+}
+/** The run brightens as it climbs. */
+const cut = (k: number) => 1200 + 350 * Math.min(k, 10)
+
+const blip = (s: Synth, from: number, to: number, g = 0.03) => osc(s, { hz: from, toHz: to, dur: 0.06, gain: g })
+const pop = (s: Synth, m: number) => { osc(s, { hz: 400, toHz: 1200, dur: 0.03, gain: 0.03 }); pluck(s, m, 0.02, { dur: 0.12, cut: 6000, gain: 0.03, wave: 'triangle' }) }
+const snap = (s: Synth, at = 0, g = 0.03) => hiss(s, { at, dur: 0.03, freq: 2500, q: 1.5, gain: g })
 
 export const DC_WOL_TABLE: Record<string, CueFn> = {
   // ── the interface ──
-  /** A tap: one high harp D, barely there. */
-  'tap@wol': s => harp(s, N.D6, { gain: 0.08, vel: 0.35, ring: 0.3 }),
-  /** A button pressed: a pizzicato G under a harp D. */
-  'press@wol': s => { note(s, WOL, 'pizz', N.G4, { dur: 0.3, vel: 0.45, gain: 0.12 }); harp(s, N.D5, { at: 0.01, gain: 0.07, ring: 0.35 }) },
-  /** A card picked: the harp rises B to D. */
-  'select@wol': s => { harp(s, N.B5, { gain: 0.1, ring: 0.35 }); harp(s, N.D6, { at: 0.05, gain: 0.1, ring: 0.45 }) },
-  /** A card put back: D to B. */
-  'unselect@wol': s => { harp(s, N.D6, { gain: 0.09, ring: 0.3 }); harp(s, N.B5, { at: 0.05, gain: 0.08, ring: 0.35 }) },
-  /** A card opened to read: the harp rolls G B D and a bowed vibraphone F# blooms. */
-  'cardOpen@wol': s => {
-    ;[N.G4, N.B4, N.D5].forEach((m, i) => harp(s, m, { at: i * 0.035, gain: 0.14, vel: 0.45, ring: 0.45, pan: -0.15 + i * 0.15 }))
-    note(s, WOL, 'vibesBowed', N.Fs5, { at: 0.08, dur: 0.35, attack: 0.08, release: 0.3, vel: 0.4, gain: 0.12 })
-  },
-  /** Closed again: D down to B. */
-  'cardClose@wol': s => { harp(s, N.D5, { gain: 0.13, ring: 0.3 }); harp(s, N.B4, { at: 0.05, gain: 0.11, ring: 0.35 }) },
-  /** The read button: a glass D. */
-  'read@wol': s => note(s, WOL, 'glass', N.D5, { dur: 0.35, attack: 0.04, release: 0.3, vel: 0.5, gain: 0.45 }),
-  /** A sheet slides up: the harp climbs the Oath (G A B C# D). */
-  'sheetOpen@wol': s => [N.G4, N.A4, N.B4, N.Cs5, N.D5].forEach((m, i) => harp(s, m, { at: i * 0.03, gain: 0.08, vel: 0.4, ring: 0.35 })),
-  /** And down: the sigh (D C# B) to G. */
-  'sheetClose@wol': s => [N.D5, N.Cs5, N.B4, N.G4].forEach((m, i) => harp(s, m, { at: i * 0.03, gain: 0.07, vel: 0.35, ring: 0.3 })),
-  /** Back: two pizzicato notes falling, D to G. */
-  'back@wol': s => { note(s, WOL, 'pizz', N.D4, { dur: 0.25, vel: 0.4, gain: 0.1 }); note(s, WOL, 'pizz', N.G3, { at: 0.06, dur: 0.3, vel: 0.4, gain: 0.1 }) },
-  /** A seat tapped: one pizzicato D. */
-  'seatTap@wol': s => note(s, WOL, 'pizz', N.D4, { dur: 0.25, vel: 0.4, gain: 0.1 }),
-  /** Confirm: a soft timpani G and the horn's fifth. */
-  'confirm@wol': s => {
-    note(s, WOL, 'timp', N.G2, { vel: 0.5, gain: 0.22, dur: 0.5 })
-    chordOf(s, WOL, 'horn', [N.G3, N.D4], { dur: 0.3, attack: 0.02, release: 0.3, vel: 0.6, gain: 0.2 })
-  },
-  /** End your turn: the harp sighs D C# B over a timpani G. */
-  'endTurn@wol': s => {
-    note(s, WOL, 'timp', N.G2, { vel: 0.5, gain: 0.24, dur: 0.6 })
-    ;[N.D5, N.Cs5, N.B4].forEach((m, i) => harp(s, m, { at: 0.02 + i * 0.08, gain: 0.12, vel: 0.5, ring: 0.6 }))
-  },
-  /** PLAY ALL: the harp sweeps up an octave and the violins breathe in, ready for the run of cards. */
-  'playAll@wol': s => {
-    lydian(N.G3, 8).forEach((m, i) => harp(s, m, { at: i * 0.025, gain: 0.1, vel: 0.45, ring: 0.4 }))
-    chordOf(s, WOL, 'violins', [N.G4, N.D5], { at: 0.05, dur: 0.35, attack: 0.15, release: 0.3, vel: 0.4, gain: 0.12 })
-  },
-  /** STOP: a pizzicato G and a short horn D. */
-  'playAllStop@wol': s => {
-    note(s, WOL, 'pizz', N.G3, { dur: 0.3, vel: 0.5, gain: 0.14 })
-    note(s, WOL, 'horn', N.D4, { at: 0.02, dur: 0.18, attack: 0.02, release: 0.2, vel: 0.5, gain: 0.14 })
-  },
+  /** A tap: one soft high D. */
+  'tap@wol': s => pluck(s, N.D6, 0, { gain: 0.03, dur: 0.1, cut: 4000, wave: 'triangle' }),
+  /** A button pressed: a G and a rim. */
+  'press@wol': s => { pluck(s, N.G5, 0, { gain: 0.04, dur: 0.12 }); rim(s, 0, 0.03) },
+  /** A card picked: a bloop up to F. */
+  'select@wol': s => { blip(s, 600, 900); pluck(s, N.F5, 0.03, { gain: 0.04, dur: 0.14 }) },
+  /** A card put back: a bloop down to C. */
+  'unselect@wol': s => { blip(s, 900, 600); pluck(s, N.C5, 0.03, { gain: 0.035, dur: 0.12 }) },
+  /** A card opened to read: THWIP, and a rhodes B flat and F. */
+  'cardOpen@wol': s => { thwip(s, 0, { gain: 0.035 }); rhodes(s, [N.Bb4], 0.03, { dur: 0.3, gain: 0.06 }); pluck(s, N.F5, 0.05, { gain: 0.03, dur: 0.2, wave: 'triangle' }) },
+  /** Closed again: the flick down. */
+  'cardClose@wol': s => { thwip(s, 0, { from: 3000, to: 900, gain: 0.03 }); pluck(s, N.D5, 0.02, { gain: 0.03, dur: 0.1 }) },
+  /** The read button: a bell D. */
+  'read@wol': s => bell(s, N.D6, 0, { dur: 0.4, gain: 0.06 }),
+  /** A sheet slides up: a breath of air and four notes climbing. */
+  'sheetOpen@wol': s => { hiss(s, { dur: 0.2, freq: 1200, to: 3500, q: 1.2, attack: 0.1, gain: 0.015 }); [N.G4, N.Bb4, N.C5, N.D5].forEach((m, i) => pluck(s, m, i * 0.03, { gain: 0.03, dur: 0.1 })) },
+  /** And down. */
+  'sheetClose@wol': s => { hiss(s, { dur: 0.2, freq: 3500, to: 1200, q: 1.2, attack: 0.05, gain: 0.013 }); [N.D5, N.C5, N.Bb4, N.G4].forEach((m, i) => pluck(s, m, i * 0.03, { gain: 0.028, dur: 0.1 })) },
+  /** Back: D down to G. */
+  'back@wol': s => { pluck(s, N.D5, 0, { gain: 0.035, dur: 0.1 }); pluck(s, N.G4, 0.06, { gain: 0.035, dur: 0.14 }) },
+  /** A seat tapped: a rim and a D. */
+  'seatTap@wol': s => { rim(s, 0, 0.025); pluck(s, N.D5, 0, { gain: 0.03, dur: 0.1 }) },
+  /** Confirm: a little POW, a soft kick and a square stab G D. */
+  'confirm@wol': s => { kick(s, 0, 0.15); stab(s, [N.G4, N.D5], 0, { wave: 'square', dur: 0.16, gain: 0.06 }) },
+  /** End your turn: a G minor dyad winding down (VWOOMP) over a soft kick. */
+  'endTurn@wol': s => { kick(s, 0, 0.14); tapeStop(s, [N.G4, N.Bb4], 0.02, { dur: 0.35, gain: 0.07 }) },
+  /** PLAY ALL: the record spun up and a breath in, "go" (the landings carry the rest). */
+  'playAll@wol': s => { spinUp(s, [N.G3, N.D4], 0, { dur: 0.25, gain: 0.07 }); hiss(s, { dur: 0.25, filter: 'highpass', freq: 800, to: 6000, attack: 0.24, gain: 0.02 }); kick(s, 0.25, 0.15) },
+  /** STOP: the needle lifted. */
+  'playAllStop@wol': s => { tapeStop(s, [N.D4], 0, { dur: 0.15, gain: 0.06 }); rim(s, 0.12, 0.03) },
 
   // ── cards on the table ──
-  /** A card leaves the hand: a breath of air (the landing carries the note). */
-  'cardFly@wol': s => s.noise({ dur: 0.16, freq: 1400, to: 3200, q: 1.2, attack: 0.07, gain: 0.012, wet: 0.3 }),
-  /** A card lands (no type of its own: a starter, a Weakness): the run's note, plucked. */
-  'cardLand@wol': s => note(s, WOL, 'pizz', runNote(s), { dur: 0.3, vel: 0.45, gain: 0.12 }),
-  /** A hero lands: the run's note on the harp, a glock octave above. */
-  'zap@wol': s => { const m = runNote(s); harp(s, m, { gain: 0.2, vel: 0.6, ring: 0.5 }); note(s, WOL, 'glock', m + 12, { dur: 0.3, vel: 0.3, gain: 0.06 }) },
-  /** A villain lands: the run's note on the harp over a low pizzicato. */
-  'wham@wol': s => { const m = runNote(s); harp(s, m, { gain: 0.12, vel: 0.5, ring: 0.45 }); note(s, WOL, 'pizz', m - 12, { dur: 0.3, vel: 0.55, gain: 0.12 }) },
-  /** A Super Power lands: the run's note as a ring tone (FM) with the harp. */
-  'zrakk@wol': s => {
-    const m = runNote(s)
-    harp(s, m, { gain: 0.15, vel: 0.55, ring: 0.45 })
-    s.fm(midiHz(m + 12), { ratio: 2, index: 1.6, dur: 0.35, attack: 0.01, gain: 0.035, wet: 0.4 })
-  },
-  /** Equipment lands: the run's note on the glock, a pizzicato under it. */
-  'klik@wol': s => { const m = runNote(s); note(s, WOL, 'glock', m + 12, { dur: 0.35, vel: 0.45, gain: 0.12 }); note(s, WOL, 'pizz', m, { dur: 0.25, vel: 0.45, gain: 0.13 }) },
-  /** A Location lands: a soft timpani G and the choir on the run's note. */
-  'fwump@wol': s => {
-    const m = runNote(s)
-    note(s, WOL, 'timp', N.G2, { vel: 0.45, gain: 0.2, dur: 0.6 })
-    note(s, WOL, 'choirOo', m, { dur: 0.5, attack: 0.08, release: 0.4, vel: 0.45, gain: 0.14 })
-  },
-  /** Power reaches the count: a glass note, higher up the Lydian scale the bigger the amount (in key, never a semitone shift). */
+  /** A card leaves the hand: a flick of air (the landing carries the note). */
+  'cardFly@wol': s => hiss(s, { dur: 0.12, freq: 1500, to: 4000, q: 1.2, attack: 0.06, gain: 0.01 }),
+  /** A card lands (no type of its own: a starter, a Weakness): the run's note, a soft pluck. */
+  'cardLand@wol': s => { const { m, k } = runOn(s); pluck(s, m, 0, { wave: 'triangle', cut: cut(k), gain: 0.05, dur: 0.2 }); groove(s, k) },
+  /** A hero lands: the run's note on a square, with a chirp an octave up. */
+  'zap@wol': s => { const { m, k } = runOn(s); pluck(s, m, 0, { cut: cut(k), gain: 0.055, dur: 0.22 }); osc(s, { type: 'triangle', m: m + 12, dur: 0.06, gain: 0.02 }); groove(s, k) },
+  /** A villain lands: the run's note crunched an octave down, with a snap. */
+  'wham@wol': s => { const { m, k } = runOn(s); pluck(crunch(s, 5, 2), m - 12, 0, { wave: 'sawtooth', cut: cut(k), gain: 0.06, dur: 0.2 }); snap(s); groove(s, k) },
+  /** A Super Power lands: the run's note swept up into a bell. */
+  'zrakk@wol': s => { const { m, k } = runOn(s); bell(s, m, 0.04, { dur: 0.4, gain: 0.05 }); osc(s, { type: 'sawtooth', m: m - 12, to: m, glide: 0.05, dur: 0.1, lp: cut(k), gain: 0.025 }); groove(s, k) },
+  /** Equipment lands: a metal tink over the run's note. */
+  'klik@wol': s => { const { m, k } = runOn(s); bell(s, m + 12, 0, { dur: 0.15, gain: 0.025, ratio: 5.4, index: 1.2 }); pluck(s, m, 0, { cut: cut(k), gain: 0.045, dur: 0.16 }); groove(s, k) },
+  /** A Location lands: a rhodes note on a soft kick. */
+  'fwump@wol': s => { const { m, k } = runOn(s); rhodes(s, [m], 0, { dur: 0.35, gain: 0.08 }); if (k % 4) kick(s, 0, 0.12); else groove(s, k) },
+  /** Power reaches the count: a note higher up the pentatonic the bigger the amount (in key, never a semitone shift). */
   'powerLand@wol': s => {
-    const step = Math.max(0, Math.min(7, Math.round(s.pitch)))
-    note(s, WOL, 'glass', POWER[step] - s.pitch, { dur: 0.35, attack: 0.02, release: 0.3, vel: 0.55, gain: 0.55, pan: 0.2 })
-    harp(s, POWER[step] - s.pitch, { gain: 0.2, vel: 0.55, ring: 0.4, pan: 0.2 })
+    const step = Math.max(0, Math.min(7, Math.round(s.pitch))), m = POWER[step] - s.pitch
+    pluck(s, m, 0, { gain: 0.05, dur: 0.25, cut: 3000 + step * 600, pan: 0.2 })
+    osc(s, { m: m + 12, dur: 0.35, gain: 0.035, pan: 0.2, wet: 0.2 })
   },
-  /** The power tag pops: glock B D F#. */
-  'powerTag@wol': s => run(s, 'glock', [N.B5, N.D6, N.Fs6], { step: 0.04, ring: 0.3, vel: 0.4, gain: 0.13, spread: 0.4 }),
-  /** A hero's bonus: the horn's fifth, G up to D. */
-  'bonus@wol': s => { note(s, WOL, 'horn', N.G3, { dur: 0.14, attack: 0.02, release: 0.15, vel: 0.6, gain: 0.3 }); note(s, WOL, 'horn', N.D4, { at: 0.1, dur: 0.25, attack: 0.02, release: 0.25, vel: 0.65, gain: 0.32 }) },
-  /** Small pops: one glock note. */
-  'tagPop@wol': s => note(s, WOL, 'glock', N.Fs6, { dur: 0.25, vel: 0.35, gain: 0.13 }),
-  'chipPop@wol': s => note(s, WOL, 'glock', N.D6, { dur: 0.25, vel: 0.35, gain: 0.13 }),
-  /** Cards discarded: pizzicato down the fifths, D B G. */
-  'discard@wol': s => [N.D4, N.B3, N.G3].forEach((m, i) => note(s, WOL, 'pizz', m, { at: i * 0.06, dur: 0.25, vel: 0.45 - i * 0.05, gain: 0.11 })),
-  /** The table swept: the harp falls down the scale. */
-  'sweep@wol': s => lydian(N.G5, 6).reverse().forEach((m, i) => harp(s, m, { at: i * 0.04, gain: 0.08, vel: 0.4, ring: 0.35 })),
-  /** The Line-Up refilled: a harp A and a glass D. */
-  'refill@wol': s => { harp(s, N.A5, { gain: 0.09, ring: 0.4 }); note(s, WOL, 'glass', N.D6, { at: 0.03, dur: 0.3, attack: 0.02, release: 0.25, vel: 0.35, gain: 0.06 }) },
-  /** The table moves aside: a viola D breathes. */
-  'reflow@wol': s => note(s, WOL, 'violas', N.D4, { dur: 0.3, attack: 0.1, release: 0.3, vel: 0.4, gain: 0.2 }),
-  /** A card bought: the glock rings G B D over a harp G. */
-  'kaChing@wol': s => {
-    harp(s, N.G5, { gain: 0.12, ring: 0.5 })
-    run(s, 'glock', [N.G6, N.B6, N.D7], { at: 0.03, step: 0.05, ring: 0.4, vel: 0.4, gain: 0.07, spread: 0.5 })
+  /** The power tag pops: D F G climbing. */
+  'powerTag@wol': s => [N.D6, N.F6, N.G6].forEach((m, i) => pluck(s, m, i * 0.04, { gain: 0.03, dur: 0.1, cut: 6000, pan: -0.2 + i * 0.2 })),
+  /** A hero's bonus: G up to D, and a snap. */
+  'bonus@wol': s => { stab(s, [N.G4], 0, { wave: 'square', dur: 0.1, gain: 0.06 }); stab(s, [N.D5], 0.1, { wave: 'square', dur: 0.2, gain: 0.07 }); snap(s, 0.1) },
+  /** Small pops: bubbles. */
+  'tagPop@wol': s => pop(s, N.F6),
+  'chipPop@wol': s => pop(s, N.D6),
+  /** Cards discarded: F D C falling, and a flick. */
+  'discard@wol': s => { [N.F5, N.D5, N.C5].forEach((m, i) => pluck(s, m, i * 0.05, { gain: 0.035 - i * 0.005, dur: 0.1 })); hiss(s, { dur: 0.1, freq: 3000, to: 1200, gain: 0.01 }) },
+  /** The table swept: a whoosh across and the pentatonic falling. */
+  'sweep@wol': s => { hiss(s, { dur: 0.3, freq: 3000, to: 800, q: 1.2, attack: 0.1, gain: 0.02, pan: 0.4, panTo: -0.4 }); pent(N.G5, 6).reverse().forEach((m, i) => pluck(s, m, i * 0.04, { gain: 0.025, dur: 0.1 })) },
+  /** The Line-Up refilled: THWIP and an F. */
+  'refill@wol': s => { thwip(s, 0, { gain: 0.025 }); pluck(s, N.F5, 0.04, { gain: 0.035, dur: 0.14 }) },
+  /** The table moves aside: a swish. */
+  'reflow@wol': s => { hiss(s, { dur: 0.2, filter: 'lowpass', freq: 1000, attack: 0.08, gain: 0.02 }); osc(s, { type: 'triangle', m: N.D4, dur: 0.18, attack: 0.05, gain: 0.025 }) },
+  /** A card bought: KA-CHING, and a hat. */
+  'kaChing@wol': s => { coin(s, 0, 0.045); hat(s, 0.07, true, 0.03) },
+  /** A deck shuffled: flicks speeding up and a little scratch. */
+  'shuffle@wol': s => {
+    let t = 0
+    for (let i = 0; i < 8; i++) { hiss(s, { at: t, dur: 0.025, freq: 2500 + (i % 2) * 800, q: 1.5, gain: 0.015, pan: i % 2 ? 0.25 : -0.25 }); t += 0.06 - i * 0.005 }
+    scratch(s, t, { dur: 0.12, shape: [0.6, 1.4, 0.8], gain: 0.02 })
   },
-  /** A deck shuffled: soft pizzicato G and D, back and forth. */
-  'shuffle@wol': s => Array.from({ length: 6 }, (_, i) => note(s, WOL, 'pizz', i % 2 ? N.D4 : N.G3, { at: i * 0.05, dur: 0.2, vel: 0.35, gain: 0.08, pan: i % 2 ? 0.25 : -0.25 })),
 }

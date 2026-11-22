@@ -1,7 +1,7 @@
-// The bed's ear: renders minutes of War of Light's recorded ambience bed offline, as the live bed would book it (a
-// section every 16 s, an event every 9 to 15 s, seeded so a run repeats), with the real room and limiter. The live bed
-// runs on window timers, which an offline render has none of, so this drives the bed's pure parts (lanternSection,
-// lanternEvent) on the render's own clock, stopping the render at each booking time.
+// The bed's ear: renders minutes of War of Light's ambience bed (the quiet comic-kit beat) offline, as the live bed
+// would book it (eight-bar sections, an event on a bar line every 12 to 20 s, seeded so a run repeats), with the real
+// room and limiter. The live bed books on window timers, which an offline render has none of, so this drives the bed's
+// pure parts (lanternSection, lanternEvent) on the render's own clock, stopping the render at each booking time.
 //
 //   npx tsx tools/audio/bed.ts --seconds 90 --tag after [--level 0.4]
 //
@@ -13,9 +13,7 @@ import { execFileSync } from 'node:child_process'
 import { OfflineAudioContext } from 'node-web-audio-api'
 import { Synth } from '../../src/audio/synth'
 import { buildRoom } from '../../src/audio/engine'
-import { setSampleFetcher } from '../../src/audio/sampler'
-import { WOL } from '../../src/audio/packs/dcWolKit'
-import { SECTION, lanternEvent, lanternSection, pickEvent } from '../../src/audio/packs/dcWolBed'
+import { BAR, SECTION, bedSynths, lanternEvent, lanternSection, pickEvent } from '../../src/audio/packs/dcWolBed'
 
 const SR = 44100
 const args = process.argv.slice(2)
@@ -39,8 +37,6 @@ function writeWav(file: string, chans: Float32Array[]) {
 }
 
 async function main() {
-  setSampleFetcher(async url => { const b = fs.readFileSync(path.join('public', url)); return b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength) as ArrayBuffer })
-  await WOL.load(new OfflineAudioContext(1, SR, SR) as unknown as BaseAudioContext)
   const ctx = new OfflineAudioContext(2, Math.round(SR * seconds), SR)
   const limiter = ctx.createDynamicsCompressor()
   limiter.threshold.value = -10
@@ -49,25 +45,28 @@ async function main() {
   master.gain.value = 0.8 * level
   master.connect(limiter as unknown as AudioNode)
   limiter.connect(ctx.destination)
-  const room = buildRoom(ctx as unknown as BaseAudioContext, master as unknown as AudioNode)
   const c = ctx as unknown as BaseAudioContext
-  const s = new Synth(c, master as unknown as AudioNode, 1, 0, room, 0.22)
-  const far = new Synth(c, master as unknown as AudioNode, 0.25, 0, room, 0.22)
-  s.tag = far.tag = 'bed'
-  // the bookings: sections half a second ahead, events at random gaps
-  const book: { t: number; fn: () => void; what: string }[] = []
-  for (let i = 0; i * SECTION < seconds; i++) book.push({ t: i * SECTION, fn: () => lanternSection(s, i, 0.5), what: 'section ' + i })
-  for (let t = 9 + rand() * 6; t < seconds - 4; t += 9 + rand() * 6) {
-    const kind = pickEvent(rand()), r = rand()
-    book.push({ t, fn: () => lanternEvent(s, far, kind, 0, r), what: kind })
+  const room = buildRoom(c, master as unknown as AudioNode)
+  const { s, far } = bedSynths(new Synth(c, master as unknown as AudioNode, 1, 0, room, 0.22))
+  // the bookings, grouped by time (a render can only stop once at a time)
+  const book = new Map<number, { fns: (() => void)[]; what: string[] }>()
+  const add = (t: number, fn: () => void, what: string) => {
+    const q = Math.round(t * SR / 128) * 128 / SR   // suspend lands on a render quantum
+    const b = book.get(q) ?? { fns: [], what: [] }
+    b.fns.push(fn); b.what.push(what); book.set(q, b)
   }
-  book.sort((a, b) => a.t - b.t)
-  for (const b of book) {
-    const t = Math.round(b.t * SR / 128) * 128 / SR   // suspend lands on a render quantum
-    if (t === 0) { b.fn(); continue }
-    void ctx.suspend(t).then(() => { b.fn(); void ctx.resume() })
+  for (let i = 0; i * SECTION < seconds; i++) add(i * SECTION, () => lanternSection(s, i, 0.05), 'section ' + i)
+  for (let t = 12 + rand() * 8; t < seconds - 4; t += 12 + rand() * 8) {
+    const bar = Math.ceil(t / BAR), kind = pickEvent(rand()), r = rand()
+    add(bar * BAR + 0.05, () => lanternEvent(s, far, kind, 0, r, bar), kind)
   }
-  console.log(book.map(b => `${b.t.toFixed(1)}s ${b.what}`).join('\n'))
+  const times = [...book.keys()].sort((a, b) => a - b)
+  for (const t of times) {
+    const b = book.get(t)!
+    if (t === 0) { b.fns.forEach(f => f()); continue }
+    void ctx.suspend(t).then(() => { b.fns.forEach(f => f()); void ctx.resume() })
+  }
+  console.log(times.map(t => `${t.toFixed(1)}s ${book.get(t)!.what.join(', ')}`).join('\n'))
   const rendered = await ctx.startRendering()
   fs.mkdirSync(out, { recursive: true })
   const base = path.join(out, 'bed_lantern' + (tag ? '.' + tag : ''))

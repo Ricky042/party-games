@@ -1,187 +1,212 @@
 // War of Light's commanders: one call each (`commander:<card id>`), played when a commander is called into play (the
-// CALLED! beat, on every phone). Every call shares one frame fitted to the caller's animation, and fills it with that
-// hero: its motif (from its draft theme, recast in the Oath's world) and a small gesture for what it does in play.
+// CALLED! beat, on every phone). Every call shares one frame fitted to the caller's animation, on the set's 100 BPM grid,
+// and fills it with that commander's riff and a gesture for its ability:
 //
-//   0.00–0.30  the card rises: the ring charges in the corps' chord, a noise riser, a soft timpani roll
-//   0.30       CALLED!: timpani and the corps' stab (always with a layer above 300 Hz, for phone speakers)
-//   0.30–1.20  the card is held: the hero's motif
-//   1.20–1.56  the card flies back: a sweep down, the motif's last note held
-//   1.56       the squash: a seat note (the ability's gesture), then the ring-out to about 2.3 s
+//   0.00–0.27  the charge: a riser and a reversed crash pulling into the hit
+//   0.27–0.30  the gutter (silence, so the hit reads as a new panel)
+//   0.30       CALLED!: POW (kick, 808, clap, crash, ink) and the corps's colour stab
+//   0.30–1.20  the commander's riff (six sixteenths), over closed hats
+//   1.20       the card flies back: a whoosh, and the riff's last note winds down (VWOOMP)
+//   1.56       it sits: a soft kick and the ability's gesture
 
 import type { CueFn } from '../types'
 import type { Synth } from '../synth'
-import { chordOf, line, midiHz, note } from '../sampler'
-import { WOL, N, charge, lydian, riser, run, whoosh } from './dcWolKit'
-import { lead } from '../voices'
+import { CORPS } from './dcWolRings'
+import type { Corps } from './dcWolRings'
+import {
+  N, S, T, bassStab, bell, clap, coin, crash, crunch, gate, hat, hiss, kick, lead, osc, pent, pluck, rhodes, riser,
+  scratch, snare, spinUp, splat, stab, sub808, supersaw, tapeStop, thwip, vox, whoosh,
+} from './dcWolKit'
 
-const HIT = 0.3, HELD = 0.3, BACK = 1.2, SEAT = 1.56
+const HIT = 0.3, BACK = 1.2, SEAT = 1.56
 
-/** The frame every call shares: the charge, the hit's weight, the return's sweep. The corps' stab, the motif and the seat
- *  are the commander's own. */
-function frame(s: Synth, chargeChord: number[], o: { down?: boolean; roll?: number } = {}) {
-  charge(s, chargeChord, { dur: HIT, gain: 0.08 })
-  riser(s, { dur: HIT, from: 400, to: 3500, gain: 0.035 })
-  note(s, WOL, 'timpRoll', N.G2, { dur: HIT, attack: 0.2, release: 0.1, vel: 0.3, gain: o.roll ?? 0.25 })
-  note(s, WOL, 'timp', N.G2, { at: HIT, vel: 0.75, gain: 0.3, dur: 0.6, release: 0.3 })
-  if (o.down !== false) whoosh(s, { at: BACK, dur: 0.36, from: 3000, to: 700, gain: 0.03, pan: -0.2 })
+interface Commander {
+  corps: keyof typeof CORPS
+  /** the riff, from HIT to BACK */
+  riff: (s: Synth) => void
+  /** the riff's last note, wound down as the card flies back */
+  last: number
+  /** the ability, from SEAT */
+  seat: (s: Synth) => void
+  /** no hats under the riff (it carries its own beat) */
+  noHats?: boolean
 }
 
-export const DC_WOL_COMMANDERS: Record<string, CueFn> = {
-  // ── Yellow: fear ──
-  /** Psycho-Pirate, two masks: the clarinet sings his octatonic line while the flute shadows it a tritone and an octave
-   *  up, ending on the G/C# tritone; a wavering lead underneath (mind control), a glass C#. The first two discards each
-   *  turn: two soft pizzicato plucks as he sits. */
-  'commander:wlcPsychoPirate': s => {
-    frame(s, [N.G4, N.Cs5])
-    chordOf(s, WOL, 'choirOo', [N.G4, N.Cs5], { at: HIT, dur: 0.6, attack: 0.03, release: 0.4, vel: 0.6, gain: 0.32 })
-    const mask = [N.Cs4, N.Fs4, N.Bb4, N.E4, N.A4, N.Ds4, N.G4]
-    line(s, WOL, 'clarinet', mask.map(m => [m, 1] as [number, number]), { at: HELD + 0.02, step: 0.12, release: 0.35, vel: 0.65, gain: 0.4, pan: -0.3 })
-    line(s, WOL, 'flute', mask.map(m => [m + 18, 1] as [number, number]), { at: HELD + 0.08, step: 0.12, release: 0.35, vel: 0.5, gain: 0.3, pan: 0.35 })
-    lead(s, midiHz(N.G3), { at: HELD, dur: 1.0, attack: 0.25, release: 0.4, gain: 0.025, wave: 'square', unison: 2, bright: 0.3 })
-    note(s, WOL, 'glass', N.Cs5, { at: 0.5, dur: 1.0, attack: 0.3, release: 0.5, vel: 0.5, gain: 0.16, pan: 0.2 })
-    run(s, 'pizz', [N.D4, N.G4], { at: SEAT, step: 0.12, ring: 0.4, vel: 0.55, gain: 0.3 })
-    note(s, WOL, 'glock', N.D6, { at: SEAT + 0.24, dur: 0.6, vel: 0.4, gain: 0.12, pan: 0.4 })
-  },
-  /** Sinestro, the Oath corrupted: the horn bends the ascent onto C# and falls through B flat, cellos an octave below;
-   *  each Madness goes off twice, so the last cell comes back as a quieter echo in violas and glass. */
-  'commander:wlcSinestro': s => {
-    frame(s, [N.G3, N.Cs4, N.G4])
-    chordOf(s, WOL, 'choirOo', [N.G4, N.Cs5], { at: HIT, dur: 0.5, attack: 0.02, release: 0.35, vel: 0.7, gain: 0.3 })
-    chordOf(s, WOL, 'violins', [N.G4, N.Cs5], { at: HIT, dur: 0.18, attack: 0.01, release: 0.15, vel: 0.9, gain: 0.32 })
-    const corrupt: [number, number][] = [[N.D3, 1], [N.F3, 1], [N.G3, 1], [N.Cs4, 2], [N.Bb3, 1], [N.G3, 1], [N.D3, 3]]
-    line(s, WOL, 'horn', corrupt, { at: HELD + 0.05, step: 0.1, release: 0.4, vel: 0.85, gain: 0.45 })
-    line(s, WOL, 'cellos', corrupt.map(([m, b]) => [m - 12, b] as [number, number]), { at: HELD + 0.05, step: 0.1, release: 0.4, vel: 0.6, gain: 0.3 })
-    line(s, WOL, 'violas', [[N.Bb3, 1], [N.G3, 1], [N.D4, 3]], { at: SEAT - 0.2, step: 0.1, release: 0.4, vel: 0.4, gain: 0.22, pan: 0.3 })
-    note(s, WOL, 'glass', N.D5, { at: SEAT, dur: 0.6, attack: 0.15, release: 0.4, vel: 0.4, gain: 0.12, pan: -0.3 })
-  },
+function frame(s: Synth, c: Commander) {
+  const corps: Corps = CORPS[c.corps]
+  riser(s, N.G3, 0, HIT - 0.03, { gain: 0.04 })
+  crash(s, 0, HIT - 0.03, 0.035, true)
+  kick(s, HIT, 0.5)
+  sub808(s, N.G1, HIT, 0.7, 0.28)
+  clap(s, HIT, 0.22)
+  crash(s, HIT, 0.8, 0.045)
+  splat(s, HIT, 0.04)
+  corps.stab(s, HIT)
+  if (!c.noHats) for (let k = 1; HIT + k * S < BACK; k++) hat(s, HIT + k * S, false, 0.025 + (k % 2) * 0.01)
+  c.riff(s)
+  whoosh(s, BACK, { dur: 0.36, from: 3000, to: 700, gain: 0.035, pan: 0.3, panTo: -0.3 })
+  tapeStop(s, [c.last], BACK, { dur: 0.3, gain: 0.05 })
+  kick(s, SEAT, 0.25)
+  c.seat(s)
+}
 
-  // ── Black: death ──
-  /** Hawkman, wings: the horn's long-short call (G F# G B flat A G) with paired timpani wingbeats under the long notes
-   *  and violins swelling like wind; the first card from his pile each turn: the harp rises through the fifths. */
-  'commander:wlcHawkman': s => {
-    frame(s, [N.G3, N.Bb3, N.D4])
-    chordOf(s, WOL, 'violins', [N.G4, N.Bb4, N.D5], { at: HIT, dur: 0.25, attack: 0.01, release: 0.2, vel: 0.85, gain: 0.34 })
-    line(s, WOL, 'horn', [[N.G3, 1.5], [N.Fs3, 1], [N.G3, 1.5], [N.Bb3, 1], [N.A3, 1], [N.G3, 2]], { at: HELD + 0.05, step: 0.11, release: 0.4, vel: 0.8, gain: 0.45 })
-    ;[0.36, 0.69].forEach(t => [0, 0.09].forEach(d => note(s, WOL, 'timp', N.G2, { at: t + d, vel: 0.5, gain: 0.26, dur: 0.5 })))
-    chordOf(s, WOL, 'violins', [N.G4, N.D5], { at: HELD + 0.1, dur: 0.85, attack: 0.3, release: 0.4, vel: 0.45, gain: 0.26 })
-    whoosh(s, { at: 0.55, dur: 0.4, from: 900, to: 2400, gain: 0.02, pan: 0.4 })
-    run(s, 'harp', [N.G3, N.D4, N.G4], { at: SEAT, step: 0.06, ring: 0.8, vel: 0.6, gain: 0.32 })
-  },
-  /** Black Hand, a funeral bell: the chimes toll his Phrygian motif over a heartbeat in the timpani and a swelling cello
-   *  G/A flat; the choir sinks B to B flat. Any number of Undying from his pile: the tail climbs out three times. */
-  'commander:wlcBlackHand': s => {
-    frame(s, [N.G3, N.Ab3, N.D4], { roll: 0.2 })
-    chordOf(s, WOL, 'cellos', [N.G2, N.Ab2], { at: HIT, dur: 1.2, attack: 0.25, release: 0.5, vel: 0.55, gain: 0.4 })
-    run(s, 'chimes', [N.G4, N.Ab4, N.G4, N.Ab4, N.Bb4, N.Ab4, N.G4], { at: HELD, step: 0.13, ring: 0.9, vel: 0.55, gain: 0.28, spread: 0.3 })
-    ;[0.5, 0.62, 0.95, 1.07].forEach(t => note(s, WOL, 'timp', N.G2, { at: t, vel: 0.4, gain: 0.22, dur: 0.4 }))
-    line(s, WOL, 'choirOo', [[N.B3, 4], [N.Bb3, 6]], { at: HELD + 0.1, step: 0.1, attack: 0.2, release: 0.5, vel: 0.5, gain: 0.3 })
-    ;[N.G3, N.D4, N.G4].forEach((m, i) => note(s, WOL, 'pizz', m, { at: SEAT + i * 0.11, dur: 0.4, vel: 0.5 + i * 0.1, gain: 0.3 }))
-  },
+/** Notes one per step from `at`: [note or null for a rest, length in steps]. */
+function seq(notes: [number | null, number][], at: number, step: number, play: (m: number, at: number, dur: number) => void) {
+  let t = at
+  for (const [m, len] of notes) { if (m !== null) play(m, t, len * step); t += len * step }
+}
+const ones = (ms: number[]): [number, number][] => ms.map(m => [m, 1])
 
-  // ── Red: rage ──
-  /** The Black Racer, speed: the timpani carry his line (G A flat G B flat A flat G) under racing pizzicato and two ski
-   *  whooshes, left then right; the horn breaks on B flat. The first card of his destroyed each turn draws one: a harp D. */
-  'commander:wlcBlackRacer': s => {
-    frame(s, [N.G3, N.Ab3, N.D4])
-    chordOf(s, WOL, 'violins', [N.Bb4, N.Ab4 + 12], { at: HIT, dur: 0.15, attack: 0.01, release: 0.1, vel: 0.95, gain: 0.32 })
-    ;[N.G2, N.Ab2, N.G2, N.Bb2, N.Ab2, N.G2].forEach((m, i) => note(s, WOL, 'timp', m, { at: HELD + i * 0.14, vel: 0.65 + i * 0.04, gain: 0.36, dur: 0.4 }))
-    for (let i = 0; i < 12; i++) note(s, WOL, 'pizz', i % 2 ? N.Ab3 : N.G3, { at: HELD + 0.05 + i * 0.065, dur: 0.15, vel: 0.5 + i * 0.03, gain: 0.22, pan: -0.4 + i * 0.07 })
-    whoosh(s, { at: 0.5, dur: 0.25, from: 4000, to: 900, gain: 0.04, pan: -0.6 })
-    whoosh(s, { at: 0.85, dur: 0.25, from: 4000, to: 900, gain: 0.04, pan: 0.6 })
-    line(s, WOL, 'horn', [[N.G3, 1], [N.A3, 1], [N.Bb3, 4]], { at: 0.95, step: 0.08, attack: 0.02, release: 0.35, vel: 0.95, gain: 0.42 })
-    note(s, WOL, 'harp', N.D5, { at: SEAT, dur: 0.9, vel: 0.65, gain: 0.32, pan: 0.3 })
+const COMMANDERS: Record<string, Commander> = {
+  /** Psycho-Pirate, two masks: a square line on the left, answered a tritone up on a stuttering saw on the right. Two
+   *  record flicks and two coins as he sits (+1 for each of the first two discards). */
+  wlcPsychoPirate: {
+    corps: 'yellow', last: N.Gb5,
+    riff: s => {
+      seq(ones([N.G4, N.Bb4, N.Db5, N.C5]), HIT, T * 1.5, (m, at, d) => lead(s, m, at, { dur: d + 0.05, wave: 'square', gain: 0.06, pan: -0.4 }))
+      const g = gate(s, 0.75, 0.45, T / 2)
+      seq(ones([N.Db5, N.E5, N.G5, N.Gb5]), 0.75, T * 1.5, (m, at, d) => lead(g, m, at, { dur: d + 0.05, wave: 'sawtooth', gain: 0.06, pan: 0.4 }))
+    },
+    seat: s => { scratch(s, SEAT, { dur: 0.1, shape: [0.5, 1.5], gain: 0.03 }); scratch(s, SEAT + 0.15, { dur: 0.1, shape: [0.5, 1.5], gain: 0.03 }); pluck(s, N.D5, SEAT + 0.1, { cut: 6000, gain: 0.04 }); pluck(s, N.F5, SEAT + 0.25, { cut: 6000, gain: 0.045, dur: 0.3 }) },
   },
-  /** Mera, Red Lantern, an ocean in rage: the horn's line grinds on red's A flat while the harp heaves up and down in two
-   *  waves over cello stabs; Devour (cheaper with her): a gulp, a falling sweep with the violas dropping B flat to G. */
-  'commander:wlcMera': s => {
-    frame(s, [N.G3, N.Ab3, N.D4])
-    chordOf(s, WOL, 'cellos', [N.G2, N.Ab2], { at: HIT, dur: 0.18, attack: 0.01, release: 0.12, vel: 0.95, gain: 0.4 })
-    chordOf(s, WOL, 'violins', [N.G4, N.Ab4], { at: HIT, dur: 0.2, attack: 0.01, release: 0.15, vel: 0.85, gain: 0.3 })
-    line(s, WOL, 'horn', [[N.G3, 1], [N.G3, 0.5], [N.Ab3, 0.5], [N.G3, 1], [N.D4, 1], [N.C4, 1], [N.Ab3, 3]], { at: HELD + 0.05, step: 0.11, release: 0.4, vel: 0.85, gain: 0.44 })
-    const wave = [N.G3, N.B3, N.D4, N.Fs4, N.A4, N.D5]
-    run(s, 'harp', [...wave, ...[...wave].reverse()], { at: HELD + 0.05, step: 0.035, ring: 0.22, vel: 0.5, gain: 0.24 })
-    run(s, 'harp', [...wave, ...[...wave].reverse()], { at: HELD + 0.5, step: 0.035, ring: 0.22, vel: 0.5, gain: 0.24 })
-    ;[0.62, 0.95].forEach(t => chordOf(s, WOL, 'cellos', [N.G2, N.Ab2], { at: t, dur: 0.12, attack: 0.01, release: 0.1, vel: 0.8, gain: 0.3 }))
-    s.swept({ at: SEAT - 0.1, from: 1200, to: 200, dur: 0.3, type: 'sawtooth', gain: 0.05, freq: midiHz(N.G2), q: 5 })
-    line(s, WOL, 'violas', [[N.Bb3, 1], [N.G3, 3]], { at: SEAT, step: 0.12, release: 0.35, vel: 0.6, gain: 0.3 })
+  /** Sinestro: the 808 slides from G to the tritone under a falling saw line, which echoes back stuttering. The tritone
+   *  hits twice as he sits (each Madness goes off twice), with a flam. */
+  wlcSinestro: {
+    corps: 'yellow', last: N.Db4,
+    riff: s => {
+      sub808(s, N.Db2, HIT + 0.15, 0.9, 0.22, N.G1)
+      ;[N.G4, N.F4, N.Db4].forEach((m, i) => stab(s, [m], HIT + i * 0.3, { dur: 0.22, gain: 0.08, bright: 0.6 }))
+      const g = gate(s, HIT + 0.15, 0.9, T / 2)
+      ;[N.G4, N.F4, N.Db4].forEach((m, i) => stab(g, [m], HIT + 0.15 + i * 0.3, { dur: 0.15, gain: 0.04, bright: 0.5 }))
+    },
+    seat: s => { [0, 0.15].forEach(t => stab(s, [N.G4, N.Db5], SEAT + t, { dur: 0.15, gain: 0.07 })); snare(s, SEAT + 0.15, 0.15); clap(s, SEAT + 0.17, 0.12) },
   },
-
-  // ── White: life ──
-  /** The Entity's Champion, life from strangeness: choir and violins climb the Oath's whole-tone heart (G A B C#) and
-   *  turn back, then open onto white's octave G with a glass; Resurrect 3: three harp notes rising. */
-  'commander:wlcChampion': s => {
-    frame(s, [N.G4, N.B4, N.D5])
-    chordOf(s, WOL, 'choirAh', [N.G4, N.B4, N.D5], { at: HIT, dur: 0.4, attack: 0.03, release: 0.3, vel: 0.65, gain: 0.32 })
-    const whole: [number, number][] = [[N.G4, 1], [N.A4, 1], [N.B4, 1], [N.Cs5, 1.5], [N.B4, 1], [N.A4, 1], [N.G5, 4]]
-    line(s, WOL, 'violins', whole, { at: HELD + 0.05, step: 0.11, release: 0.6, vel: 0.75, gain: 0.44 })
-    line(s, WOL, 'choirAh', whole.map(([m, b]) => [m - 12, b] as [number, number]), { at: HELD + 0.05, step: 0.11, attack: 0.08, release: 0.6, vel: 0.5, gain: 0.26 })
-    note(s, WOL, 'glass', N.G5, { at: 1.0, dur: 0.9, attack: 0.15, release: 0.5, vel: 0.5, gain: 0.16, pan: 0.35 })
-    run(s, 'harp', [N.G4, N.D5, N.G5], { at: SEAT, step: 0.09, ring: 0.9, vel: 0.6, gain: 0.3 })
+  /** Hawkman: a dotted brass line, wings beating across the panel and back, a mace CLANG. Pulled from the discard pile
+   *  as he sits (a reversed crash) and two notes up (+2). */
+  wlcHawkman: {
+    corps: 'black', last: N.G3,
+    riff: s => {
+      seq([[N.G3, 1.5], [N.F3, 0.5], [N.G3, 1.5], [N.Bb3, 0.5], [N.A3, 1], [N.G3, 1]], HIT, S, (m, at, d) => stab(s, [m, m + 12], at, { dur: d * 0.9, gain: 0.09, bright: 0.6 }))
+      whoosh(s, 0.45, { dur: 0.25, from: 1500, to: 400, gain: 0.04, pan: -0.6, panTo: 0.6 })
+      whoosh(s, 0.75, { dur: 0.25, from: 1500, to: 400, gain: 0.04, pan: 0.6, panTo: -0.6 })
+      s.metal(587, { at: 0.9, dur: 0.3, gain: 0.05, wet: 0.15 })
+    },
+    seat: s => { crash(s, SEAT - 0.25, 0.25, 0.03, true); pluck(s, N.D5, SEAT, { gain: 0.04 }); pluck(s, N.G5, SEAT + 0.1, { gain: 0.045, dur: 0.3 }) },
   },
-  /** Kyle Rayner, every colour: the G Lydian run climbs one note per instrument (pizz, harp, clarinet, flute, glock,
-   *  violins, vibes, choir), an FM ring charging under it; each Resurrect pays twice: two glints at the end. */
-  'commander:wlcKyle': s => {
-    frame(s, [N.G4, N.B4, N.D5, N.Fs5])
-    chordOf(s, WOL, 'violins', [N.G4, N.D5], { at: HIT, dur: 0.2, attack: 0.01, release: 0.15, vel: 0.8, gain: 0.28 })
-    const colours: [string, number][] = [['pizz', N.G4], ['harp', N.A4], ['clarinet', N.B4], ['flute', N.Cs5 + 12], ['glock', N.D6 + 12], ['violins', N.E5], ['vibesBowed', N.Fs5], ['choirAh', N.G5 - 12]]
-    colours.forEach(([inst, m], i) => note(s, WOL, inst, m, { at: HELD + 0.04 + i * 0.1, dur: inst === 'violins' || inst === 'choirAh' || inst === 'vibesBowed' ? 0.9 - i * 0.05 : 0.5, attack: 0.02, release: 0.45, vel: 0.6, gain: 0.3, pan: -0.5 + i * 0.14 }))
-    charge(s, [N.G4, N.B4, N.D5], { at: HELD, dur: 0.8, gain: 0.04 })
-    note(s, WOL, 'glass', N.G5, { at: SEAT, dur: 0.5, attack: 0.05, release: 0.4, vel: 0.5, gain: 0.15, pan: -0.3 })
-    note(s, WOL, 'glock', N.B6, { at: SEAT + 0.14, dur: 0.6, vel: 0.5, gain: 0.14, pan: 0.4 })
+  /** Black Hand: a heartbeat in the 808 under a crunched square crawling G A flat, and record crackle. Three spins up
+   *  as he sits (the Undying, back from the pile). */
+  wlcBlackHand: {
+    corps: 'black', last: N.G3, noHats: true,
+    riff: s => {
+      ;[0.5, 0.62, 0.95, 1.07].forEach((t, i) => sub808(s, N.G1, t, 0.25, i % 2 ? 0.18 : 0.26))
+      const c = crunch(s, 4, 3)
+      seq(ones([N.G3, N.Ab3, N.G3, N.Ab3, N.Bb3, N.Ab3]), HIT, S, (m, at, d) => pluck(c, m, at, { dur: d, cut: 2000, gain: 0.07 }))
+      for (let k = 0; k < 8; k++) hiss(s, { at: HIT + k * 0.11 + (k % 3) * 0.02, dur: 0.004, filter: 'highpass', freq: 3000, gain: 0.03 })
+    },
+    seat: s => [N.G3, N.D4, N.G4].forEach((m, i) => spinUp(s, [m], SEAT + i * 0.1, { dur: 0.15, gain: 0.05 })),
   },
-
-  // ── Blue: hope ──
-  /** The Atom, shrinking: a falling Lydian line that gets smaller in sound and in time, flute to glockenspiel, the steps
-   *  shortening, to one tiny ping; mills two: two quiet pizzicato drops. */
-  'commander:wlcAtom': s => {
-    frame(s, [N.G4, N.B4, N.D5, N.Fs5], { down: false })
-    chordOf(s, WOL, 'violins', [N.G4, N.B4, N.Fs5], { at: HIT, dur: 0.6, attack: 0.05, release: 0.4, vel: 0.5, gain: 0.3 })
-    const fall: [string, number][] = [['flute', N.Fs5 + 12], ['flute', N.E5 + 12], ['flute', N.D6], ['glock', N.Cs5 + 24], ['glock', N.B6], ['glock', N.A6], ['glock', N.G6]]
-    let t = HELD + 0.05
-    fall.forEach(([inst, m], i) => { note(s, WOL, inst, m, { at: t, dur: inst === 'flute' ? 0.16 : 0.5, release: 0.2, vel: 0.6 - i * 0.05, gain: 0.32 - i * 0.025, pan: 0.1 + i * 0.05 }); t += 0.13 - i * 0.013 })
-    note(s, WOL, 'glock', N.G6 + 12, { at: t + 0.12, dur: 0.4, vel: 0.35, gain: 0.1, pan: 0.5 })
-    run(s, 'pizz', [N.D4, N.G3], { at: SEAT, step: 0.13, ring: 0.35, vel: 0.45, gain: 0.25 })
+  /** The Black Racer: a crunched 808 line racing in sixteenths, thirty-second hats, cars passing left then right. SNAP,
+   *  and a card drawn as he sits. */
+  wlcBlackRacer: {
+    corps: 'red', last: N.Ab3, noHats: true,
+    riff: s => {
+      const c = crunch(s, 4, 4)
+      seq(ones([N.G2, N.G2, N.Ab2, N.G2, N.Bb2, N.Ab2]), HIT, S, (m, at, d) => sub808(c, m, at, d, 0.2))
+      for (let k = 0; HIT + k * T < BACK; k++) hat(s, HIT + k * T, false, 0.02 + (k % 4 === 0 ? 0.015 : 0))
+      whoosh(s, 0.5, { dur: 0.3, from: 2500, to: 600, gain: 0.04, pan: -0.8, panTo: 0.2 })
+      whoosh(s, 0.85, { dur: 0.3, from: 2500, to: 600, gain: 0.04, pan: 0.8, panTo: -0.2 })
+    },
+    seat: s => { snare(s, SEAT, 0.15); hiss(s, { at: SEAT, dur: 0.03, filter: 'highpass', freq: 4000, gain: 0.06 }); thwip(s, SEAT + 0.15, { gain: 0.04 }) },
   },
-  /** Aquaman, the tide: violins sing his line (already in G) over the horn's fifth; three harp swells (the Tide and its
-   *  two more), flute bubbles, violas and cellos swelling in twice. */
-  'commander:wlcAquaman': s => {
-    frame(s, [N.G4, N.B4, N.D5])
-    chordOf(s, WOL, 'horn', [N.G3, N.D4], { at: HIT, dur: 1.2, attack: 0.04, release: 0.5, vel: 0.7, gain: 0.4 })
-    line(s, WOL, 'violins', [[N.G4, 1], [N.D5, 1], [N.B4, 1.5], [N.E5, 1.5], [N.D5, 1], [N.G5, 3]], { at: HELD + 0.05, step: 0.11, release: 0.5, vel: 0.75, gain: 0.44 })
-    const swell = lydian(N.G3, 7)
-    ;[HELD, 0.7, 1.1].forEach((at, k) => run(s, 'harp', swell, { at, step: 0.03, ring: 0.2, vel: 0.4 + k * 0.05, gain: 0.18, pan: -0.3 + k * 0.3 }))
-    ;[0.55, 0.62, 0.9, 0.97].forEach((at, i) => note(s, WOL, 'flute', i % 2 ? N.E5 + 12 : N.D6, { at, dur: 0.06, release: 0.08, vel: 0.4, gain: 0.16, pan: 0.4 }))
-    ;[HELD + 0.1, 0.85].forEach(at => chordOf(s, WOL, 'violas', [N.G3, N.D4], { at, dur: 0.4, attack: 0.2, release: 0.3, vel: 0.45, gain: 0.22 }))
-    note(s, WOL, 'harp', N.G4, { at: SEAT, dur: 0.9, vel: 0.6, gain: 0.3 })
+  /** Mera, Red Lantern: a growling reese bass under a square line, a wave crashing. A GULP and a bass falling as she sits
+   *  (Devour). */
+  wlcMera: {
+    corps: 'red', last: N.Ab3,
+    riff: s => {
+      ;[-12, 12].forEach(d => osc(s, { type: 'sawtooth', m: N.G2, dur: 0.9, lp: 300, lpTo: 1400, q: 3, gain: 0.06, at: HIT, detune: d, release: 0.1 }))
+      seq(ones([N.G3, N.G3, N.Ab3, N.G3, N.D4, N.C4]), HIT, S, (m, at, d) => lead(s, m + 12, at, { dur: d, wave: 'square', gain: 0.05 }))
+      hiss(s, { at: 0.62, dur: 0.6, freq: 800, q: 0.8, attack: 0.1, gain: 0.04 })
+    },
+    seat: s => { osc(s, { hz: 600, toHz: 80, dur: 0.15, gain: 0.08, at: SEAT }); [0.12, 0.2].forEach(t => bell(s, N.D6, SEAT + t, { ratio: 1, index: 4, dur: 0.06, gain: 0.03 })); bassStab(s, N.Bb3, SEAT + 0.25, 0.15, 0.08); bassStab(s, N.G3, SEAT + 0.4, 0.3, 0.08) },
   },
-
-  // ── Violet: love ──
-  /** Star Sapphire, crystal: a bowed vibraphone D and a glass C# ring over the choir's warm G; the violins sigh (D C# B)
-   *  and the clarinet answers a third below. Discard two, draw two: the harp falls two notes and rises two. */
-  'commander:wlcStarSapphire': s => {
-    frame(s, [N.G4, N.B4, N.D5, N.Fs5])
-    note(s, WOL, 'vibesBowed', N.D5, { at: HIT, dur: 1.1, attack: 0.04, release: 0.5, vel: 0.6, gain: 0.34 })
-    note(s, WOL, 'glass', N.Cs5, { at: HIT + 0.05, dur: 1.0, attack: 0.2, release: 0.5, vel: 0.45, gain: 0.14, pan: 0.3 })
-    chordOf(s, WOL, 'choirOo', [N.G3, N.D4], { at: HIT, dur: 1.2, attack: 0.2, release: 0.5, vel: 0.45, gain: 0.28 })
-    line(s, WOL, 'violins', [[N.D5, 2], [N.Cs5, 1], [N.B4, 4]], { at: HELD + 0.15, step: 0.12, attack: 0.08, release: 0.5, vel: 0.7, gain: 0.42, pan: 0.15 })
-    line(s, WOL, 'clarinet', [[N.B4, 2], [N.A4, 1], [N.G4, 4]], { at: HELD + 0.15, step: 0.12, attack: 0.08, release: 0.5, vel: 0.5, gain: 0.28, pan: -0.2 })
-    run(s, 'harp', [N.D5, N.B4], { at: SEAT, step: 0.08, ring: 0.5, vel: 0.5, gain: 0.26 })
-    run(s, 'harp', [N.D5, N.G5], { at: SEAT + 0.2, step: 0.08, ring: 0.8, vel: 0.55, gain: 0.28 })
+  /** The Entity's Champion: a supersaw climbing the whole tone G A B C# and opening onto G. Three glints as it sits
+   *  (Resurrect 3). */
+  wlcChampion: {
+    corps: 'white', last: N.G5,
+    riff: s => {
+      ;[N.G4, N.A4, N.B4, N.Cs5].forEach((m, i) => supersaw(s, [m], HIT + i * S, { dur: S + 0.02, attack: 0.01, gain: 0.06 }))
+      crash(s, 0.6, 0.3, 0.03, true)
+      supersaw(s, [N.G4, N.D5, N.G5], 0.9, { dur: 0.32, attack: 0.02, gain: 0.08 })
+    },
+    seat: s => [N.G5, N.D6, N.G6].forEach((m, i) => thwip(s, SEAT + i * 0.1, { from: 1200, to: 440 * Math.pow(2, (m - 69) / 12), gain: 0.035, pan: -0.3 + i * 0.3 })),
   },
-  /** Wonder Woman, Star Sapphire, a march softened by love: the horn marches the Oath with violins an octave up over
-   *  timpani and a pizzicato bass, and resolves through the violins' sigh; glass and glock lasso glints; up to +3 Power:
-   *  three glockenspiel notes rising. */
-  'commander:wlcWonderWoman': s => {
-    frame(s, [N.G4, N.B4, N.D5])
-    chordOf(s, WOL, 'violins', [N.G4, N.B4, N.D5], { at: HIT, dur: 0.2, attack: 0.01, release: 0.15, vel: 0.85, gain: 0.32 })
-    const march: [number, number][] = [[N.G3, 1], [N.A3, 1], [N.B3, 1], [N.Cs4, 1], [N.B3, 1], [N.D4, 2]]
-    line(s, WOL, 'horn', march, { at: HELD + 0.05, step: 0.1, release: 0.35, vel: 0.85, gain: 0.42 })
-    line(s, WOL, 'violins', march.map(([m, b]) => [m + 12, b] as [number, number]), { at: HELD + 0.05, step: 0.1, release: 0.35, vel: 0.65, gain: 0.3 })
-    ;[0, 0.2, 0.4, 0.6].forEach((d, i) => note(s, WOL, 'timp', i % 2 ? N.D3 : N.G2, { at: HELD + 0.05 + d, vel: 0.5, gain: 0.24, dur: 0.25 }))
-    ;[0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6].forEach((d, i) => note(s, WOL, 'pizz', i % 2 ? N.D3 : N.G2 + 12, { at: HELD + 0.05 + d, dur: 0.12, vel: 0.5, gain: 0.2 }))
-    line(s, WOL, 'violins', [[N.D5, 1], [N.Cs5, 1], [N.B4, 4]], { at: 1.05, step: 0.12, release: 0.5, vel: 0.65, gain: 0.36 })
-    note(s, WOL, 'glass', N.D5, { at: 1.05, dur: 0.6, attack: 0.1, release: 0.4, vel: 0.4, gain: 0.12, pan: -0.35 })
-    run(s, 'glock', [N.G6, N.B6, N.D6 + 12], { at: SEAT, step: 0.1, ring: 0.6, vel: 0.5, gain: 0.14 })
+  /** Kyle Rayner, every colour: eight sixteenths up the scale, each note in another corps's sound. Two bells as he sits
+   *  (each Resurrect pays twice). */
+  wlcKyle: {
+    corps: 'white', last: N.G5,
+    riff: s => {
+      const ms = pent(N.G4, 6), at = (i: number) => HIT + i * S
+      pluck(s, ms[0], at(0), { gain: 0.05 })
+      osc(s, { type: 'sawtooth', m: ms[1], dur: S, lp: 3000, gain: 0.04, at: at(1), detune: 25 })
+      pluck(crunch(s, 4, 3), ms[2], at(2), { wave: 'sawtooth', gain: 0.05 })
+      bell(s, ms[3], at(3), { gain: 0.05 })
+      rhodes(s, [ms[4]], at(4), { dur: 0.2, gain: 0.08 })
+      vox(s, [ms[5]], at(5), { dur: 0.15, gain: 0.08 })
+      coin(s, at(5) + 0.07, 0.03)
+    },
+    seat: s => { bell(s, N.D6, SEAT, { gain: 0.05 }); bell(s, N.G6, SEAT + 0.15, { gain: 0.05, wet: 0.3 }) },
+  },
+  /** The Atom: bells getting smaller, higher and faster, down to one tiny tink. Two pips as he sits (mills two). */
+  wlcAtom: {
+    corps: 'blue', last: N.G6,
+    riff: s => {
+      const gaps = [S, S, T, T, T / 2, T / 2, T / 2, T / 2], ms = pent(N.G5, 9)
+      let t = HIT
+      gaps.forEach((g, i) => { bell(s, ms[i], t, { dur: 0.3 - i * 0.03, gain: 0.05 - i * 0.004, pan: ((i % 3) - 1) * 0.3 }); t += g })
+      spinUp(s, [N.G6], t, { dur: 0.1, gain: 0.03, wave: 'square' })
+      bell(s, N.G7, t + 0.12, { dur: 0.1, gain: 0.03, index: 1 })
+    },
+    seat: s => [0, 0.12].forEach(t => osc(s, { hz: 1200, toHz: 600, dur: 0.05, gain: 0.04, at: SEAT + t })),
+  },
+  /** Aquaman: a round 808 gliding under an FM line, three waves rolling in, bubbles. SPLASH as he sits. */
+  wlcAquaman: {
+    corps: 'blue', last: N.G5,
+    riff: s => {
+      sub808(s, N.G1, HIT + 0.05, 0.85, 0.2, N.D1)
+      seq(ones([N.G4, N.D5, N.Bb4, N.F5, N.D5, N.G5]), HIT, S, (m, at) => bell(s, m, at, { ratio: 2, index: 1.5, dur: 0.25, gain: 0.05 }))
+      ;[0.3, 0.6, 0.9].forEach(t => hiss(s, { at: t, dur: 0.3, filter: 'lowpass', freq: 500, to: 1500, attack: 0.15, gain: 0.04 }))
+      ;[0.5, 0.8].forEach(t => osc(s, { hz: 500, toHz: 1100, dur: 0.04, gain: 0.025, at: t }))
+    },
+    seat: s => { hiss(s, { at: SEAT, dur: 0.4, freq: 900, q: 0.7, gain: 0.06 }); sub808(s, N.G1, SEAT, 0.3, 0.15) },
+  },
+  /** Star Sapphire: a rhodes B flat major seventh, a high shimmer, and a sigh. Two scratches back and two flicks up as
+   *  she sits (discard two, draw two). */
+  wlcStarSapphire: {
+    corps: 'violet', last: N.Bb4,
+    riff: s => {
+      rhodes(s, [N.Bb4, N.D5, N.A5], HIT + 0.02, { dur: 0.8, gain: 0.1 })
+      bell(s, N.A6, 0.4, { dur: 0.8, gain: 0.025, ratio: 2, index: 1, wet: 0.3 })
+      seq([[N.D5, 1], [N.C5, 1], [N.Bb4, 1]], 0.75, S, (m, at, d) => osc(s, { type: 'triangle', m, at, dur: d + 0.05, attack: 0.02, gain: 0.05 }))
+    },
+    seat: s => {
+      ;[0, 0.12].forEach(t => scratch(s, SEAT + t, { dur: 0.1, shape: [1.4, 0.5], gain: 0.03 }))
+      ;[0.3, 0.42].forEach((t, i) => thwip(s, SEAT + t, { gain: 0.035, pan: i ? 0.3 : -0.3 }))
+    },
+  },
+  /** Wonder Woman, Star Sapphire: a half-time march under a brass line, and the lasso's crack. Three stabs stacking up as
+   *  she sits (+1, +1, +1). */
+  wlcWonderWoman: {
+    corps: 'violet', last: N.D5, noHats: true,
+    riff: s => {
+      kick(s, 0.6, 0.3); snare(s, 0.6, 0.15); kick(s, 0.9, 0.25); snare(s, 1.05, 0.1)
+      seq(ones([N.G4, N.A4, N.Bb4, N.C5, N.Bb4, N.D5]), HIT, S, (m, at, d) => stab(s, [m], at, { dur: d * 0.9, gain: 0.07, bright: 0.7 }))
+      hiss(s, { at: 1.05, dur: 0.02, filter: 'highpass', freq: 2000, gain: 0.08 })
+      osc(s, { type: 'sawtooth', hz: 3000, toHz: 800, dur: 0.08, gain: 0.03, at: 1.05 })
+    },
+    seat: s => [N.G4, N.Bb4, N.D5].forEach((m, i) => { stab(s, [m, m + 7], SEAT + i * 0.12, { wave: 'square', dur: 0.12, gain: 0.05 + i * 0.01 }); clap(s, SEAT + i * 0.12, 0.08) }),
   },
 }
 
+export const DC_WOL_COMMANDERS: Record<string, CueFn> = Object.fromEntries(
+  Object.entries(COMMANDERS).map(([id, c]) => [`commander:${id}`, (s: Synth) => frame(s, c)]),
+)

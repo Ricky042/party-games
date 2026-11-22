@@ -12,11 +12,11 @@ import {
   heroCue, ringCue, villainCue,
 } from '../derive/dcCues'
 import { DC_HERO_MOTIFS, DC_THEME_CUES, DC_VILLAIN_THEMES } from './dcThemes'
-import { DC_WOL_SAMPLED, WOL } from './dcWol'
+import { DC_WOL } from './dcWol'
 import { lanternBed } from './dcWolBed'
 import {
   FIFTH, MAJ, MIN, N, P, brassStab, celesta, chordOf, choirPad, coin, crash, glass, glock, harpGl, heartbeat, knell, orchHit, pizz,
-  ringCharge, rnd, siren, tek, theremin, timpRoll, tom, up, vibes, wah,
+  rnd, siren, tek, theremin, timpRoll, tom, up, vibes, wah,
 } from './dcKit'
 
 const { C, Db, D, Eb, E, F, Gb, G, Ab, A, Bb, B } = P
@@ -195,20 +195,6 @@ const jld: Record<string, CueFn> = {
   zone: s => { s.organ(chordOf(E3, [0, 7, 14]), { dur: 1.4, gain: 0.11, attack: 0.7, tremolo: 0.2 }) },
 }
 
-// War of Light: G Lydian. Each corps is a chord colour.
-const wol: Record<string, CueFn> = {
-  called: s => ringCharge(s, n(G, 4), [4, 7, 11], 0, 0.1, 1),
-  knockedOut: s => { s.fm(900, { to: 70, ratio: 2, index: 3, dur: 0.7, gain: 0.12 }); ;[0.2, 0.3, 0.38, 0.44].forEach((t, i) => tek(s, 600 - i * 80, t, 0.08)); low(s, n(G, 2), 0.2, 0.1, 0.6) },
-  lineupSweep: s => { harpGl(s, [n(D, 6), n(B, 5), n(G, 5), n(D, 5), n(B, 4)], 0, 0.07, 0.06); glass(s, n(G, 5), 0.1, 0.05, 1.4) },
-  undying: s => { [n(C, 4), n(Db, 4), n(D, 4), n(Eb, 4)].forEach((f, i) => glass(s, f, i * 0.13, 0.07, 0.9)); knell(s, n(C, 2), 0.1, 0.06, 1.6) },
-  crownPop: s => glock(s, n(D, 6), 0, 0.06, 0.4),
-  tide: s => { [n(B, 5), n(E, 6), n(Gb, 6)].forEach((f, i) => s.bell(f, { at: i * 0.07, gain: 0.07, dur: 1.2, wet: 0.5 })) },
-  delirium: s => { s.pad([n(A, 3), n(B, 3), n(Db, 4)], { dur: 0.9, gain: 0.1, attack: 0.1, bright: 0.5, wet: 0.5 }); glock(s, n(Db, 6), 0.1, 0.05, 0.6) },
-  devour: s => { low(s, n(G, 2), 0, 0.12, 0.6, 0.04); low(s, n(Db, 3), 0.02, 0.1, 0.6, 0.04); tom(s, n(G, 2), 0.04, 0.2) },
-  resurrect: s => { choirPad(s, chordOf(n(G, 4), [0, 7, 12, 16]), 0, 1.4, 0.11, 0.7); glock(s, n(G, 6), 0.4, 0.06, 1) },
-  dredge: s => knell(s, n(G, 2), 0, 0.1, 2.2),
-}
-
 const count: Record<string, CueFn> = {
   countGroup: s => { pizz(s, n(F, 5), 0, 0.09); glock(s, n(Bb, 6), 0.02, 0.06, 0.5) },
   countPaid: s => { s.bell(n(D, 6), { gain: 0.1, dur: 1.2, wet: 0.45 }); coin(s, 0.07, 0.06, 2800) },
@@ -263,11 +249,6 @@ const variants: Record<string, CueFn> = {
   'powerLand@bn': s => { s.bell(n(G, 5), { gain: 0.1, dur: 1, wet: 0.45 }); glass(s, n(Db, 6), 0.03, 0.05, 0.6) },
   'turnPass@bn': s => { pizz(s, n(Ab, 3), 0, 0.08); low(s, n(C, 2), 0.04, 0.07, 0.4, 0.05) },
   'shuffle@bn': s => { for (let i = 0; i < 8; i++) tek(s, i % 2 ? 500 : 400, i * 0.045, 0.07); glass(s, n(G, 5), 0.4, 0.06, 0.8); glass(s, n(Db, 6), 0.46, 0.05, 0.8) },
-  // War of Light: FM ring tones in G Lydian
-  'yourTurn@wol': s => { s.fm(n(G, 3), { ratio: 2, index: 2, dur: 0.3, gain: 0.1 }); s.fm(n(G, 3), { ratio: 2, index: 2, dur: 0.3, gain: 0.1, at: 0.2 }); brassStab(s, chordOf(n(G, 3), [0, 4, 7, 11]), 0.42, 0.12, 0.7); s.timp(n(G, 2), { at: 0.42, gain: 0.3, dur: 0.9 }) },
-  'powerLand@wol': s => { s.fm(n(G, 5), { ratio: 3, index: 2, dur: 0.7, gain: 0.1, wet: 0.4 }); s.bell(n(D, 6), { at: 0.03, gain: 0.06, dur: 0.9, wet: 0.45 }) },
-  'deal@wol': s => { s.fm(n(D, 5), { ratio: 3, index: 1, dur: 0.2, gain: 0.08 }); tek(s, 520, 0, 0.04) },
-  'turnPass@wol': s => { s.fm(n(D, 5), { ratio: 2, index: 1.5, dur: 0.3, gain: 0.07 }); low(s, n(G, 2), 0.04, 0.07, 0.4, 0.05) },
 }
 
 // ── ambience beds (no noise: tones only, at most four steady voices) ──────────────────────────────────
@@ -319,19 +300,19 @@ const mystery = (s: Synth): Stop => {
   stops.push(every(22, 28, () => theremin(s, n(Gb, 4), 0, 2.2, 0.03, n(Eb, 4), pan())))
   return () => stops.forEach(f => f())
 }
-/** War of Light's bed is on the recorded bank (dcWolBed.ts). */
+/** War of Light's bed is a quiet beat in the comic kit (dcWolBed.ts). */
 const lantern = lanternBed
 
 // ── levels, categories, scenes ────────────────────────────────────────────────────────────────────────
 const TICKS = ['tap', 'tick', 'press', 'select', 'unselect', 'tab', 'page', 'back', 'toggle', 'copy', 'read', 'seatTap', 'discFlip', 'tagPop', 'chipPop', 'answered', 'deal', 'topdeck', 'reflow', 'recapTag', 'cardLand', 'cardFly', 'refill', 'countGroup', 'skip', 'look', 'callBack', 'crownPop', 'emote', 'chat', 'chatSend', 'emoteSend']
 const WORDS = ['zap', 'wham', 'zrakk', 'klik', 'fwump', 'punch', 'kaChing', 'stamp', 'whoom', 'ugh', 'rrrip', 'pow', 'clang', 'oof', 'kaBoom', 'boom', 'frozen', 'thawed', 'blegh', 'seal', 'surge', 'rise', 'madness', 'haunt', 'fallen']
 
-const baseCues: Record<string, CueFn> = { ...ui, ...table, ...news, ...bn, ...jld, ...wol, ...count, ...score, ...variants }
-const cues: Record<string, CueFn> = { ...baseCues, ...DC_THEME_CUES, ...DC_WOL_SAMPLED }
+const baseCues: Record<string, CueFn> = { ...ui, ...table, ...news, ...bn, ...jld, ...count, ...score, ...variants }
+const cues: Record<string, CueFn> = { ...baseCues, ...DC_THEME_CUES, ...DC_WOL }
 const villainIds = Object.keys(DC_THEME_CUES).filter(k => k.startsWith('villain:'))
 /** War of Light's Super-Villain defeats: scores, like the arrivals */
-const defeatIds = Object.keys(DC_WOL_SAMPLED).filter(k => k.startsWith('defeat:'))
-const commanderIds = Object.keys(DC_WOL_SAMPLED).filter(k => k.startsWith('commander:'))
+const defeatIds = Object.keys(DC_WOL).filter(k => k.startsWith('defeat:'))
+const commanderIds = Object.keys(DC_WOL).filter(k => k.startsWith('commander:'))
 
 const trim: Record<string, number> = {}
 for (const k of Object.keys(cues)) {
@@ -360,7 +341,6 @@ export const dcPack: SoundPack = {
   id: 'dc',
   space: 0.22,
   cues,
-  banks: [WOL],
   haptic: {
     tap: 'tap', press: 'tap', tab: 'tap', read: 'tap', back: 'tap', seatTap: 'tap', select: 'tap', unselect: 'tap', undo: 'tap',
     cardOpen: 'select', playAll: 'select', countGroup: 'select',

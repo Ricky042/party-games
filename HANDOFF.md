@@ -18,7 +18,7 @@ the DC Deck-Building Game (#192). Spyfall, Two Rooms, Wingspan Pocket (Pokémon-
 
 ## Most recent work
 
-- **2026-11-22:** War of Light on recorded instruments (#421, #423, #424, `docs/audio.md`): the rings, opening and moves, then a call for each of the twelve commanders, arrival and defeat scores for the ten Super-Villains, attack sounds and the lantern bed. Ratings in the "War of Light Sound Ratings" artifact; awaiting a listen.
+- **2026-11-22:** War of Light sound rebuilt in a comic-book style, all synthesized (#426, `docs/audio.md`): the opening, nine rings, twelve commanders, ten villains, attacks, small sounds and a lo-fi bed. Not yet heard on a phone; ratings in the "War of Light Sound Ratings" artifact. Next: re-voice the hero draft motifs (`hero:wlh*`) the same way.
 - **2026-11-22:** app-wide What's new (#422, `docs/whats-new.md`): star button and once-only pop-up on Home, history sheet sorted by game, three seed releases; Claude writes each release at ship time. Try `/#/app-lab?wn=popup`. Check on a phone.
 - **2026-11-22:** DC Deck-Building Game sound and haptics pack (#414, `docs/audio.md`): about 200 cues, hero and Super-Villain themes, four set beds, a Sound page and a lab SOUND panel; Duel got a Sound panel with category sliders and lost its noise sounds (#415). Awaiting the user's listening feedback (agents can't hear).
 - **2026-11-22:** 7 Wonders Duel bot (#416): Add a bot in the Duel lobby, plays the draft, turns and choices from the host's phone (`duelBot.ts`, `useDuelBot.ts`). Not yet played by hand on a phone.
