@@ -106,7 +106,16 @@ const CUES: Record<string, CueFn> = {
   /** Answered: a bubble D. */
   'answered@wol': s => { blip(s, 500, 1100, 0, 0.02); tri(s, N.D6, 0.02, 0.03, 0.1) },
 
+  /** Someone else undid a move: the record rewound, quieter than your own undo, and a low G. */
+  'undoSeen@wol': s => { scratch(s, 0, { dur: 0.18, shape: [1.6, 0.4], gain: 0.02 }); p(s, N.G4, 0.18, 0.025, 0.12) },
+  /** One of your cards into your Crypt: a low 808 thump and D Bb falling. */
+  'entomb@wol': s => { kick(s, 0, 0.2, 40); sub808(s, N.G1, 0, 0.4, 0.12); p(s, N.D4, 0.02, 0.035, 0.15); p(s, N.Bb3, 0.1, 0.035, 0.25) },
+
   // ── the news and the recap ──
+  /** What happened to you, when you were hit: a crunched snare, a kick and two brass G minor stabs. */
+  'newsHit@wol': s => { kick(s, 0, 0.3); snare(crunch(s, 5, 2), 0, 0.12); brass(s, [N.G3, N.Bb3, N.D4], 0, { dur: 0.12, gain: 0.06 }); brass(s, [N.G3, N.Bb3, N.D4], S, { dur: 0.35, gain: 0.07 }) },
+  /** What happened to you, when nobody hit you: a rim, a soft brass G D and a bell. */
+  'newsItem@wol': s => { rim(s, 0, 0.03); brass(s, [N.G3, N.D4], 0, { dur: 0.2, gain: 0.05 }); bell(s, N.D6, 0.1, { dur: 0.4, gain: 0.03 }) },
   /** "Not a scratch": four brass steps up and a bell. */
   'notAScratch@wol': s => { [N.G3, N.Bb3, N.D4, N.G4].forEach((m, i) => brass(s, [m], i * E8 / 2, { dur: i === 3 ? 0.5 : 0.12, gain: 0.07 })); kick(s, 0.45, 0.25); bell(s, N.D6, 0.45, { dur: 0.6, gain: 0.04 }) },
   /** The recap: a pickup on the snare and three brass steps. */
@@ -226,7 +235,7 @@ function vol(s: Synth, k: number): Synth {
 const LEVEL: Record<string, number> = {
   menuClose: 1.4, pickerOpen: 1.4, ownPill: 1.4, sheetIn: 1.3, sheetOut: 1.3, risePay: 1.8, madness: 1.8, restored: 1.6,
   countPaid: 1.5, surveil: 1.5, draftOpen: 0.5, endTheme: 0.55, blackLantern: 0.55, haunt: 0.55, youWin: 0.75, win: 0.65,
-  heroesDealt: 0.7,
+  heroesDealt: 0.7, newsItem: 2.2,
 }
 export const DC_WOL_MORE: Record<string, CueFn> = Object.fromEntries(Object.entries(CUES).map(([k, fn]) => {
   const g = LEVEL[k.replace('@wol', '')]

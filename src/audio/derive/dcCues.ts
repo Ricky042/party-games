@@ -54,6 +54,7 @@ export const DC_VARIANTS: Record<Exclude<DcFlavour, 'base'>, string[]> = {
     'endTurn', 'playAll', 'playAllStop', 'cardFly', 'cardLand', 'zap', 'wham', 'zrakk', 'klik', 'fwump', 'powerTag', 'bonus', 'tagPop',
     'chipPop', 'discard', 'sweep', 'refill', 'reflow', 'kaChing', 'shuffle',
     // every other in-game sound, in the comic kit (packs/dcWolMore.ts)
+    'undoSeen', 'entomb', 'newsHit', 'newsItem',
     'tab', 'page', 'menuOpen', 'menuClose', 'toggle', 'error', 'ok', 'undo', 'look', 'callBack', 'pickerOpen', 'skip',
     'call', 'sheetIn', 'sheetOut', 'toast', 'countdown', 'tick', 'punch', 'topdeck', 'stamp', 'whoom', 'ugh', 'rrrip',
     'pow', 'oof', 'kaBoom', 'boom', 'discFlip', 'tuck', 'cardShown', 'location', 'answered', 'notAScratch', 'recap', 'recapTag',
