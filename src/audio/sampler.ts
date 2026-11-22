@@ -52,7 +52,7 @@ export function setSampleFetcher(f: Fetcher) {
 }
 
 /** Sounding sample voices, oldest first. */
-const sounding: { end: number; amp: GainNode; src: AudioBufferSourceNode; ctx: BaseAudioContext }[] = []
+const sounding: { start: number; end: number; peak: number; amp: GainNode; src: AudioBufferSourceNode; ctx: BaseAudioContext }[] = []
 
 export class SampleBank {
   private buffers = new Map<string, AudioBuffer>()
@@ -184,18 +184,25 @@ export function note(s: Synth, bank: SampleBank, name: string, midi: number, o: 
   src.start(t, pad)
   src.stop(end + 0.05)
 
+  // The cap counts the voices that will be sounding when this one starts, not every note a cue has booked: a long cue
+  // schedules all its notes up front, and counting those killed its own opening notes before they played.
   const now = ctx.currentTime
   for (let i = sounding.length - 1; i >= 0; i--) if (sounding[i].end < now || sounding[i].ctx !== ctx) sounding.splice(i, 1)
-  while (sounding.length >= MAX_SAMPLE_VOICES) {
-    const old = sounding.shift()!
+  const overlapping = () => sounding.filter(v => v.start <= t && v.end > t)
+  for (let over = overlapping(); over.length >= MAX_SAMPLE_VOICES; over = overlapping()) {
+    const old = over.reduce((a, b) => (b.start < a.start ? b : a))
+    sounding.splice(sounding.indexOf(old), 1)
+    // fade it as this note starts (now, for a note played now); its level then is unknown ahead of time, so the fade
+    // starts from a quiet floor rather than a jump
+    const at = Math.max(now, t)
     try {
-      old.amp.gain.cancelScheduledValues(now)
-      old.amp.gain.setValueAtTime(old.amp.gain.value || 0.0001, now)
-      old.amp.gain.exponentialRampToValueAtTime(0.0001, now + 0.04)
-      old.src.stop(now + 0.06)
+      old.amp.gain.cancelScheduledValues(at)
+      old.amp.gain.setValueAtTime(at <= now ? old.amp.gain.value || 0.0001 : old.peak * 0.3, at)
+      old.amp.gain.exponentialRampToValueAtTime(0.0001, at + 0.04)
+      old.src.stop(at + 0.06)
     } catch { /* already stopped */ }
   }
-  sounding.push({ end, amp, src, ctx })
+  sounding.push({ start: t, end, peak, amp, src, ctx })
 }
 
 /** Several notes at once (a chord), spread a little across the stereo field. */

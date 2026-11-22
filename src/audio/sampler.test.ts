@@ -95,6 +95,13 @@ describe('the sampler', () => {
     for (let i = 0; i < MAX_SAMPLE_VOICES + 3; i++) note(synth(), bank, 'violins', 55, { dur: 3 })
     expect(calls.filter(c => c === 'cancel gain')).toHaveLength(3)
   })
+  it('counts only the voices that overlap in time, so a long cue keeps its own early notes', () => {
+    const bank = new SampleBank(MANIFEST)
+    bank.setBufferForTest('v55.m4a', { duration: 2.5 } as AudioBuffer)
+    // 40 short notes booked one after another: never more than one sounds at once
+    for (let i = 0; i < 40; i++) note(synth(), bank, 'violins', 55, { at: i * 0.2, dur: 0.1, release: 0.02 })
+    expect(calls.filter(c => c === 'cancel gain')).toHaveLength(0)
+  })
   it('chords and legato lines play every note, and rests play nothing', () => {
     const bank = new SampleBank(MANIFEST)
     bank.setBufferForTest('v55.m4a', { duration: 2.5 } as AudioBuffer)

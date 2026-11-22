@@ -56,6 +56,7 @@ export const RELEASES: Release[] = [
       { game: 'duel', kind: 'feature', title: 'A Sound panel in the menu', text: 'Sliders for the interface, the game’s sounds and the music, plus vibration.' },
       { game: 'duel', kind: 'fix', title: 'Bot buttons are easier to tap' },
       { game: 'dc', kind: 'sound', title: 'A comic-book orchestra', count: 200, text: 'A theme for every hero and Super-Villain, a ring for each Lantern corps, a bed for each set.' },
+      { game: 'dc', kind: 'sound', set: 'War of Light', title: 'War of Light on a real orchestra', text: 'Recorded strings, horn, harp, choir and timpani play the opening, every Lantern ring and your turn, around one Oath theme.' },
       { game: 'dc', kind: 'feature', title: 'A Sound page in the menu', text: 'Set the volume of the interface, the game’s sounds and the music.' },
       { game: 'app', kind: 'sound', title: 'Sound and vibration in You', text: 'One place to turn sounds and vibration on or off.' },
       { game: 'app', kind: 'fix', title: 'Obeys the iPhone silent switch' },
