@@ -573,6 +573,7 @@
 .w7n .pc.me .nmb b{color:#ffe3a0}
 .w7n .pc.opp .nmb b{color:#cfeaff}
 .w7n .pc .nmb .pbtns{flex-direction:column;width:100%}
+.w7n .pc .nmb .pbtns button{flex:none;height:44px;min-height:44px;font-size:13.5px;margin-top:6px}
 .w7n .pc+.pc{border-left:1px solid rgba(255,255,255,.12)}
 .w7n .vsm{top:42%}
 .w7n .sport{display:grid;place-items:center}
