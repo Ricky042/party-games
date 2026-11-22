@@ -1,5 +1,5 @@
 // Heat's room-wide sound, mounted above the lobby and the race (App.tsx, the play lab): the tap pair, the mount gate,
-// the recorded bank, and the trackside crowd following the race (louder on the final lap). The crowd plays on the host's
+// the recorded bank, and the trackside song following the race (a racing instrumental that drives harder on the final lap). It plays on the host's
 // phone and in solo test; anyone else can turn it on in the Sound sheet. docs/audio.md ("Heat")
 import { useEffect, useMemo, useRef } from 'react'
 import type { HeatState } from '../../types/heat'

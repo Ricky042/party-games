@@ -1,11 +1,10 @@
-// The ear for Heat's trackside bed: renders the crowd across the valley offline, with the real room and limiter, through the
-// race's moods in turn: racing, the final lap (frantic, opening with a cheer and the PA, with its pulse), and the flag. The live bed
-// books its events on a 400 ms tick, which an offline render has none of, so each stretch is planned whole (planStretch, the
-// same plan the live bed follows) and its murmur level written as automation.
+// The ear for Heat's trackside song: renders it offline, with the real room, limiter and bank, through the race's moods
+// in turn: the lobby (intro), racing (groove and riff), the final lap (drive) and the flag (outro). Each moment starts on
+// the next bar line, as the live bed does.
 //
-//   npx tsx tools/audio/heatBed.ts [--race 75] [--final 50] [--end 14] [--level 0.4] [--seed 5] [--tag x]
+//   npx tsx tools/audio/heatBed.ts [--lobby 20] [--race 75] [--final 50] [--end 14] [--level 0.4] [--tag x]
 //
-// Output: A:/claude-work/ear/heatBed/bed_trackside[.tag].wav and .mp3, and loudness and clipping.
+// Output: A:/claude-work/ear/heatBed/bed_trackside[.tag].wav and .mp3, loudness per moment and clipping.
 
 import fs from 'node:fs'
 import path from 'node:path'
@@ -15,14 +14,14 @@ import { Synth } from '../../src/audio/synth'
 import { buildRoom } from '../../src/audio/engine'
 import { setSampleFetcher } from '../../src/audio/sampler'
 import { HEAT } from '../../src/audio/packs/heatKit'
-import { REST_LEVEL, TIERS, planStretch, playEvent, seeded } from '../../src/audio/packs/heatBed'
+import { nextBar, planStretch, playEvent } from '../../src/audio/packs/heatBed'
 import type { RaceTier } from '../../src/audio/derive/heatCues'
 
 const SR = 44100
 const args = process.argv.slice(2)
 const opt = (k: string, d: string) => { const i = args.indexOf(k); return i < 0 ? d : args[i + 1] }
-const parts: [RaceTier, number][] = [[1, Number(opt('--race', '75'))], [2, Number(opt('--final', '50'))], [3, Number(opt('--end', '14'))]]
-const seconds = parts.reduce((t, [, s]) => t + s, 0)
+const parts: [RaceTier, number][] = [[0, Number(opt('--lobby', '20'))], [1, Number(opt('--race', '75'))], [2, Number(opt('--final', '50'))], [3, Number(opt('--end', '14'))]]
+const seconds = parts.reduce((t, [, s]) => t + s, 0) + 8
 const level = Number(opt('--level', '0.4'))
 const tag = opt('--tag', '')
 const out = path.join(opt('--out', 'A:/claude-work/ear'), 'heatBed')
@@ -54,34 +53,17 @@ async function main() {
   const s = new Synth(c, lp as unknown as AudioNode, 1, 0, room, 0.35)
   s.tag = 'bed'
 
-  // the murmur, as the live bed builds it
-  const murmur = ctx.createGain()
-  murmur.gain.value = 0
-  murmur.connect(lp)
-  const ms = new Synth(c, murmur as unknown as AudioNode, 1, 0, room, 0.35)
-  ms.loopNoise({ filter: 'lowpass', freq: 450, gain: 0.06, pan: -0.4, lfo: { rate: 0.05, depth: 0.4 } })
-  ms.loopNoise({ filter: 'bandpass', freq: 900, q: 1, gain: 0.05, pan: 0.1, lfo: { rate: 0.07, depth: 0.5 } })
-
-  const rng = seeded(Number(opt('--seed', '5')))
-  let base = 0
-  const g = murmur.gain
+  const marks: [RaceTier, number, number][] = []
+  let base = 0.3
   for (const [tier, secs] of parts) {
-    const plan = planStretch(tier, rng, secs, true)
-    let playing = true
-    g.linearRampToValueAtTime(TIERS[tier].crowd, base + 1.2)
-    for (const e of plan) {
-      const at = base + e.at
-      if (e.k === 'rest' || e.k === 'play') {
-        playing = e.k === 'play'
-        g.setValueAtTime(g.value, at); g.linearRampToValueAtTime(TIERS[tier].crowd * (playing ? 1 : REST_LEVEL), at + 1.2)
-        continue
-      }
-      playEvent(s, e, at, rng, tier)
-    }
+    const start = nextBar(0.3, base)
+    const plan = planStretch(tier, secs, tier !== 0)
+    for (const e of plan) playEvent(s, e, start + e.at)
     const counts: Record<string, number> = {}
-    for (const e of plan) counts[e.k] = (counts[e.k] ?? 0) + 1
-    console.log(`${base.toFixed(0)}s tier ${tier}: ${JSON.stringify(counts)}`)
-    base += secs
+    for (const e of plan) counts[e.part] = (counts[e.part] ?? 0) + 1
+    console.log(`${start.toFixed(1)}s tier ${tier}: ${JSON.stringify(counts)}`)
+    marks.push([tier, start, start + secs])
+    base = start + secs
   }
   const rendered = await ctx.startRendering()
   fs.mkdirSync(out, { recursive: true })
@@ -92,6 +74,11 @@ async function main() {
   for (const ch of [L, R]) for (let i = 0; i < ch.length; i++) { const v = Math.abs(ch[i]); peak = Math.max(peak, v); sum += v * v; if (v >= 0.999) clipped++ }
   const db = (x: number) => (20 * Math.log10(Math.max(1e-9, x))).toFixed(1)
   console.log(`peak ${db(peak)} dB · rms ${db(Math.sqrt(sum / (L.length * 2)))} dB · clipped ${clipped}`)
+  for (const [tier, a, z] of marks) {
+    let q = 0, k = 0
+    for (const ch of [L, R]) for (let i = Math.floor(a * SR); i < Math.min(ch.length, z * SR); i++) { q += ch[i] * ch[i]; k++ }
+    console.log(`  tier ${tier}: rms ${db(Math.sqrt(q / Math.max(1, k)))} dB`)
+  }
   try { execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-i', file + '.wav', '-b:a', '128k', file + '.mp3']) } catch { console.log('(no ffmpeg: wav only)') }
   console.log('→', file + '.wav')
 }

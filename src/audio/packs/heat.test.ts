@@ -1,5 +1,5 @@
 // The Heat pack: it has every cue the race screens may play, each runs on the synth stand-ins and on the recordings
-// within the sampler's voice cap, the music stays in E Mixolydian, and the trackside bed gets busier toward the flag.
+// within the sampler's voice cap, the music stays in E Mixolydian, and the trackside song follows the race on the beat.
 
 import { afterEach, describe, expect, it } from 'vitest'
 import { Synth } from '../synth'
@@ -8,7 +8,7 @@ import { HEAT_CUES } from '../derive/heatCues'
 import { HEAT_BANK } from '../banks/heat'
 import heatPack, { HEAT } from './heat'
 import { E_MIXO } from './heatKit'
-import { BAR, REST_LEVEL, TIERS, planStretch, playEvent, seeded, type BedEvent } from './heatBed'
+import { BAR, TIERS, nextBar, planStretch, playEvent } from './heatBed'
 
 let started = 0
 const param = () => ({
@@ -85,67 +85,53 @@ describe('the Heat pack', () => {
   })
 })
 
-describe('the trackside bed', () => {
+describe('the trackside song', () => {
   afterEach(() => { resetSamplerForTest() })
 
-  it('gets louder and restless toward the flag, and quiet once it is over', () => {
-    expect(TIERS[0].crowd).toBeLessThan(TIERS[1].crowd)
-    expect(TIERS[1].crowd).toBeLessThan(TIERS[2].crowd)
-    expect(TIERS[2].restSec[1]).toBeLessThan(TIERS[1].restSec[0])
-    expect(TIERS[3].crowd).toBeLessThan(TIERS[1].crowd)
-    expect(TIERS[2].drone).toBeGreaterThan(TIERS[1].drone)
-    expect(REST_LEVEL).toBeLessThan(0.5)
-  })
+  const parts = (t: 0 | 1 | 2 | 3, secs = 300, entering = true) => planStretch(t, secs, entering).map(e => e.part)
 
-  const count = (t: 0 | 1 | 2 | 3, k: BedEvent['k']) => planStretch(t, seeded(7), 300).filter(e => e.k === k).length
-
-  it('races: a car past every few seconds, cheers and squeals, and more of all of them on the final lap', () => {
-    expect(count(1, 'pass')).toBeGreaterThan(300 / 8)
-    expect(count(1, 'cheer')).toBeGreaterThan(8)
-    expect(count(1, 'squeal')).toBeGreaterThan(8)
-    for (const k of ['pass', 'cheer', 'squeal'] as const) expect(count(2, k), k).toBeGreaterThan(count(1, k) * 1.5)
-    expect(planStretch(1, seeded(4), 300).some(e => e.k === 'pass' && e.cars > 1)).toBe(true)
-    expect(count(0, 'squeal') + count(3, 'squeal')).toBe(0)
-  })
-
-  it('keeps the field droning all race, and pulses only on the final lap, one bar at a time on the beat', () => {
-    expect(count(1, 'drone')).toBeGreaterThan(300 / 5)
-    expect(count(1, 'pulse')).toBe(0)
-    const bars = planStretch(2, seeded(7), 60).filter(e => e.k === 'pulse').map(e => e.at)
-    expect(bars.length).toBe(Math.ceil(60 / BAR))
-    bars.forEach((at, i) => expect(at).toBeCloseTo(i * BAR, 6))
-  })
-
-  it('takes breathers between stretches, where only the cars go on', () => {
-    const plan = planStretch(1, seeded(3), 400, false)
-    expect(plan.some(e => e.k === 'rest')).toBe(true)
-    let resting = false
-    for (const e of plan) {
-      if (e.k === 'rest') resting = true
-      else if (e.k === 'play') resting = false
-      else if (resting) expect(['pass', 'drone'], `${e.k} at ${e.at}`).toContain(e.k)
+  it('lays its bars end to end on the beat, one bar apart', () => {
+    for (const t of [0, 1, 2, 3] as const) {
+      const plan = planStretch(t, 120)
+      expect(plan.length).toBe(Math.ceil(120 / BAR))
+      plan.forEach((e, i) => expect(e.at).toBeCloseTo(i * BAR, 6))
     }
+    expect(nextBar(10, 10)).toBe(10)
+    expect(nextBar(10, 10.01)).toBeCloseTo(10 + BAR, 6)
   })
 
-  it('opens the final lap with a cheer and a call, the end with a big cheer, and never books applause', () => {
-    const last = planStretch(2, seeded(1), 5), end = planStretch(3, seeded(1), 5)
-    expect(last.some(e => e.k === 'pa' && e.at < 2)).toBe(true)
-    expect(last.find(e => e.k === 'cheer')?.at).toBe(0)
-    expect(end.some(e => e.k === 'pa' && e.at < 2)).toBe(true)
-    expect(end.find(e => e.k === 'cheer')).toEqual({ k: 'cheer', at: 0, big: true })
-    expect(HEAT_BANK.instruments).not.toHaveProperty('crowd')
+  it('follows the race: intro in the lobby, groove and riff while racing, drive on the final lap, outro at the flag', () => {
+    expect(new Set(parts(0))).toEqual(new Set(['intro', 'break']))
+    expect(new Set(parts(1))).toEqual(new Set(['groove', 'riff', 'break']))
+    expect(parts(2).filter(p => p === 'drive').length).toBeGreaterThan(parts(2).length * 0.8)
+    expect(parts(3).slice(0, 2)).toEqual(['outro', 'tacet'])
+    expect(parts(3, 300, false)).not.toContain('outro')
+    expect(TIERS[0].level).toBeLessThan(TIERS[1].level)
+    expect(TIERS[1].level).toBeLessThan(TIERS[2].level)
   })
 
-  it('plays its recordings as the bed, under the cap', () => {
+  it('takes breathers while racing, and fewer on the final lap', () => {
+    const share = (t: 1 | 2) => parts(t, 600).filter(p => p === 'break').length / parts(t, 600).length
+    expect(share(1)).toBeGreaterThan(0.1)
+    expect(share(2)).toBeLessThan(share(1) / 2)
+    expect(share(2)).toBeGreaterThan(0)
+  })
+
+  it('plays guitar, kick, snare and crash as the bed, in E Mixolydian, under the cap', () => {
     loadBank()
     const s = synth()
     s.tag = 'bed'
-    const rng = seeded(9)
     recordSampleNotes(true)
-    planStretch(2, seeded(9), 400).forEach(e => playEvent(s, e, e.at, rng, 2))
+    for (const t of [0, 1, 2, 3] as const) planStretch(t, 200).forEach(e => playEvent(s, e, t * 200 + e.at))
     const log = recordSampleNotes(false)
-    expect(log.length).toBeGreaterThan(3)
+    expect(new Set(log.map(n => n.name))).toEqual(new Set(['guitar', 'kick', 'snare', 'crash']))
     expect(log.every(n => n.bed)).toBe(true)
-    expect(peakVoices(log)).toBeLessThanOrEqual(MAX_SAMPLE_VOICES)
+    for (const n of log.filter(n => n.name === 'guitar')) expect(E_MIXO.has(((Math.round(n.midi) % 12) + 12) % 12), `${n.midi}`).toBe(true)
+    // the song leaves at least a third of the voices free for the cues over it
+    expect(peakVoices(log)).toBeLessThanOrEqual(MAX_SAMPLE_VOICES * 2 / 3)
+  })
+
+  it('never books applause', () => {
+    expect(HEAT_BANK.instruments).not.toHaveProperty('crowd')
   })
 })

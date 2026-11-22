@@ -1,6 +1,6 @@
 // Heat's in-game Sound page: a full-screen dialog in the Autumn Touge look (lacquer over the track's night, Cinzel title,
-// brass switches), opened from the race Menu. The shared sound rows wear the Heat skin; below them the crowd switch says
-// whether this phone plays the trackside crowd (the host's phone plays it for the table by default, anyone else can turn
+// brass switches), opened from the race Menu. The shared sound rows wear the Heat skin; below them the music switch says
+// whether this phone plays the trackside song, the race music (the host's phone plays it for the table by default, anyone else can turn
 // it on for their own). docs/audio.md ("Heat")
 import type { CSSProperties } from 'react'
 import { SoundSettingsRows } from '../../components/SoundSettingsRows'
@@ -39,15 +39,15 @@ export function HeatSoundSheet({ isHostOrSolo, onClose }: { isHostOrSolo: boolea
         </div>
       </div>
       <div style={{ flex: '1 1 auto', minHeight: 0, overflowY: 'auto', overscrollBehavior: 'contain', WebkitOverflowScrolling: 'touch', padding: '4px 16px 12px', maskImage: 'linear-gradient(180deg, transparent 0, #000 10px, #000 calc(100% - 22px), transparent 100%)', WebkitMaskImage: 'linear-gradient(180deg, transparent 0, #000 10px, #000 calc(100% - 22px), transparent 100%)' }}>
-        <SoundSettingsRows game="heat" skin={SKIN} mix={HEAT_MIX} ambienceNote="The crowd and the PA across the valley" />
+        <SoundSettingsRows game="heat" skin={SKIN} mix={HEAT_MIX} ambienceNote="The race music: guitar, drums and bass that follow the race" />
         <div style={{ display: 'flex', alignItems: 'center', gap: 12, minHeight: 56, padding: '8px 0' }}>
           <div style={{ flex: 1, minWidth: 0 }}>
-            <div style={{ ...SKIN.body, color: SKIN.text }}>Play the crowd on this phone</div>
+            <div style={{ ...SKIN.body, color: SKIN.text }}>Play the race music on this phone</div>
             <div style={{ ...SKIN.small, color: SKIN.muted }}>
               {isHostOrSolo ? 'Turn it off to keep the table quiet' : "The host's phone plays it for the table; turn it on to hear it here too"}
             </div>
           </div>
-          <button type="button" role="switch" aria-checked={on} aria-label="Play the crowd on this phone" data-sfx="toggle"
+          <button type="button" role="switch" aria-checked={on} aria-label="Play the race music on this phone" data-sfx="toggle"
             onClick={() => setHeatCrowdPref(on ? 'off' : 'on')}
             style={{ flex: 'none', width: 62, height: 44, border: 0, padding: 0, cursor: 'pointer', background: 'transparent', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
             <span style={{ width: 50, height: 30, borderRadius: 15, padding: 3, boxSizing: 'border-box', background: on ? SKIN.on : SKIN.track, display: 'flex', alignItems: 'center', justifyContent: on ? 'flex-end' : 'flex-start', transition: 'background .15s' }}>

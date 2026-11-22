@@ -101,7 +101,7 @@ export function playFxCues(list: FxCue[], speed: number): () => void {
   return () => timers.forEach(t => window.clearTimeout(t))
 }
 
-// ── who plays the crowd: the host's phone and solo test by default; anyone else can turn it on ──
+// ── who plays the race music (the key keeps its old name, crowd): the host's phone and solo test by default; anyone else can turn it on ──
 export const HEAT_CROWD_KEY = 'pg-heat-crowd'
 export type HeatCrowdPref = 'on' | 'off' | null
 

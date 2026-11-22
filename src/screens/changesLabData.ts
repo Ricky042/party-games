@@ -37,7 +37,20 @@ export interface CommitChanges {
 
 export const COMMIT_CHANGES: CommitChanges[] = [
   {
-    decision: 436, date: '2026-11-23',
+    decision: 437, date: '2026-11-23',
+    subject: 'Heat: the ambience is a racing instrumental on electric guitar',
+    changes: [{
+      title: 'Heat’s race music',
+      was: 'The ambience was a trackside soundscape: engines, cars flying past, squeals, cheers and the PA.',
+      what: 'A song in E at 148 bpm on the overdriven guitar and the kit: a chugging intro in the lobby, the full groove and a riff while racing, a driving lead with fills on the final lap, and one big chord at the flag. The Sound sheet calls it the race music.',
+      tries: [],
+      links: [
+        { label: 'A race', href: '#/heat-play', look: 'Race from the lobby to the flag with the ambience up: the song changes part on the bar line as the race moves on. Not heard on a phone yet.' },
+      ],
+    }],
+  },
+  {
+    decision: 436, date: '2026-11-23', hash: '0087a8d',
     subject: 'Heat: cheers that are voices, and an ambience that sounds like a race',
     changes: [{
       title: 'Heat’s crowd and trackside',
