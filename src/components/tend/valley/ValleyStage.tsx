@@ -332,7 +332,7 @@ export function ValleyStage(p: TendPlayProps & { start?: ValleyStart; onResults?
             const on = (menu !== null && tray[menu] === g.id) || (stop === 'depot' && !!place && tray[place.from] === g.id)
             return (
               <button key={g.id} data-hand-good={g.id} data-sfx="select" type="button" aria-label={`${goodName(g.id)}${g.n > 1 ? ` ×${g.n}` : ''}: options`} onClick={() => setMenu(on ? null : g.first)} style={{
-                appearance: 'none', flex: 'none', position: 'relative', width: 44, height: Math.min(50, z.hand - 8), borderRadius: 10, padding: 0, cursor: 'pointer', display: 'grid', placeItems: 'center',
+                appearance: 'none', flex: '0 1 44px', minWidth: 34, position: 'relative', width: 44, height: Math.min(50, z.hand - 8), borderRadius: 10, padding: 0, cursor: 'pointer', display: 'grid', placeItems: 'center',
                 background: fam && TINT[fam] ? TINT[fam] : '#EFE2C8', border: `1.5px solid ${on ? VR.ink : 'transparent'}`, boxShadow: '0 3px 0 rgba(35,32,47,.28)',
               }}>
                 <GoodIcon id={g.id} size={30} label="" />
