@@ -196,5 +196,13 @@ for (const n of [...DUEL_BEAT_CUES, ...DUEL_SHOW_CUES]) categories[n] = 'play'
 for (const n of [...DUEL_MOMENT_CUES, ...DUEL_WONDER_IDS.map(id => 'wonder:' + id)]) categories[n] = 'score'
 duelPack.categories = categories
 duelPack.scenes = [...DUEL_MOMENT_CUES, ...DUEL_WONDER_IDS.map(id => 'wonder:' + id)]
+duelPack.name = '7 Wonders Duel'
+duelPack.groups = [
+  { label: 'Interface: buttons, sheets, menus', cues: DUEL_UI_CUES },
+  { label: 'The table: tiles, rows, coins, tokens', cues: DUEL_BEAT_CUES },
+  { label: 'Taking a card: resources, war, science', cues: DUEL_SHOW_CUES },
+  { label: 'Moments: Ages and endings', cues: DUEL_MOMENT_CUES },
+  { label: 'The Wonders', cues: DUEL_WONDER_IDS.map(id => 'wonder:' + id) },
+]
 
 export default duelPack

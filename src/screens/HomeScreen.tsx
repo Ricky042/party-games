@@ -31,6 +31,7 @@ import type { ListedRoom } from '../utils/openRooms'
 import { OpenRoomsLink, OpenRoomsView, flavorOf, scriptOf } from '../components/openRooms/Rooms'
 import { checkWatchable } from '../hooks/spectateStore'
 import type { WatchCheck } from '../hooks/spectateStore'
+import { clearHomeView, peekHomeView } from './homeView'
 
 type GameHook = ReturnType<typeof useGame>
 type GameType = 'botc' | 'fakeArtist' | 'skull' | 'whatOnEarth' | 'spyfall' | 'twoRooms' | 'harmonies' | 'duel' | 'dc' | 'lotr' | 'wingspan' | 'tend' | 'heat'
@@ -188,7 +189,8 @@ function CreateView({ flavor, name, setName, nameErr, busy, onBack, onCreate }: 
 
 export function HomeScreen({ game, onWatch }: { game: GameHook; onWatch: (code: string) => void }) {
   const [pokerOpen, setPokerOpen] = useState(false)
-  const [view, setView]           = useState<View>('home')
+  const [view, setView]           = useState<View>(() => peekHomeView() ?? 'home')
+  useEffect(() => { clearHomeView() }, [])
   const [picked, setPicked]       = useState<GameFlavor>(GAMES[0])
   const [storedName]              = useState(getStoredName)
   const [name, setName]           = useState(storedName)

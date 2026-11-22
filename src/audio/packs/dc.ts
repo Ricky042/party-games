@@ -7,8 +7,11 @@
 
 import type { CueFn, SoundCategory, SoundPack } from '../types'
 import type { Synth } from '../synth'
-import { DC_CORPS, DC_SCORE_CUES, DC_UI_CUES } from '../derive/dcCues'
-import { DC_THEME_CUES } from './dcThemes'
+import {
+  DC_BN_CUES, DC_CORPS, DC_COUNT_CUES, DC_JLD_CUES, DC_NEWS_CUES, DC_SCORE_CUES, DC_TABLE_CUES, DC_UI_CUES, DC_VARIANTS, DC_WOL_CUES,
+  heroCue, ringCue, villainCue,
+} from '../derive/dcCues'
+import { DC_HERO_MOTIFS, DC_THEME_CUES, DC_VILLAIN_THEMES } from './dcThemes'
 import {
   FIFTH, MAJ, MIN, N, P, brassStab, celesta, chordOf, choirPad, coin, crash, glass, glock, harpGl, heartbeat, knell, orchHit, pizz,
   ringCharge, rnd, siren, tek, theremin, timpRoll, tom, up, vibes, wah,
@@ -357,6 +360,20 @@ export const dcPack: SoundPack = {
   trim,
   scenes: SCENES,
   categories,
+  name: 'DC Deck-Building Game',
+  groups: [
+    { label: 'Interface: buttons, sheets, menus', cues: DC_UI_CUES },
+    { label: 'The table: cards, attacks, turns', cues: DC_TABLE_CUES },
+    { label: 'News and recap', cues: DC_NEWS_CUES },
+    { label: 'The final count', cues: DC_COUNT_CUES },
+    { label: 'Scores: openings, draft, endings', cues: DC_SCORE_CUES },
+    { label: 'Blackest Night', cues: [...DC_BN_CUES, ...DC_VARIANTS.bn.map(k => k + '@bn')] },
+    { label: 'Justice League Dark', cues: [...DC_JLD_CUES, ...DC_VARIANTS.jld.map(k => k + '@jld')] },
+    { label: 'War of Light', cues: [...DC_WOL_CUES, ...DC_VARIANTS.wol.map(k => k + '@wol')] },
+    { label: 'Lantern rings', cues: DC_CORPS.map(ringCue) },
+    { label: 'Heroes', cues: Object.keys(DC_HERO_MOTIFS).map(heroCue) },
+    { label: 'Super-Villains', cues: Object.keys(DC_VILLAIN_THEMES).map(villainCue) },
+  ],
 }
 
 export default dcPack

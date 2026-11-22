@@ -20,7 +20,11 @@ export type AmbienceFn = (s: Synth) => () => void
 
 export interface SoundPack {
   id: string
+  /** The game's name, as the sound lab heads its section. */
+  name?: string
   cues: Record<string, CueFn>
+  /** What each cue is for, in order, as the sound lab lists them (Interface, the Wonders…). A cue in no group shows under Other. */
+  groups?: { label: string; cues: readonly string[] }[]
   /** The haptic that goes with a cue, if any. */
   haptic?: Record<string, HapticId>
   /** Looping beds, played on the ambience volume. */

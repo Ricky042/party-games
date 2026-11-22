@@ -14,7 +14,7 @@ the `AudioContext`; they call a cue by name.
 - Categories (#415): a pack may declare `categories` (cue to `ui`, `play` or `score`, default `play`); each has its own slider next to the sfx volume. A game's in-game Sound panel lists them (Duel: `SoundPanel` and `DUEL_MIX` in `components/duel/Views.tsx`; DC: `components/dc/SoundView.tsx`). `src/components/AmbienceRows.tsx` is an ambience on/off row in the sound lab and the Duel lab. `src/audio/tapSfx.ts` is the delegated tap listener shared by Duel and DC.
 - Synth additions for DC (#414): `fm`, `swept`, `timp`, `organ`, a horn attack.
 - `audio.test.ts`: tests.
-- UI: `src/components/SoundSettingsRows.tsx` (in the You sheet and DC's menu, SOUND and VIBRATION) and the lab `src/screens/SoundLab.tsx` at `/#/sound-lab`.
+- UI: `src/components/SoundSettingsRows.tsx` (in the You sheet and DC's menu, SOUND and VIBRATION) and the lab `src/screens/SoundLab.tsx` at `/#/sound-lab`. The lab lists each pack by game (its `name`), then by what each cue is for (its `groups`, built from the pack's cue-name lists; a cue in no group shows under Other), with each game's ambience in its section. Its Back returns to Home's Development tools (`src/screens/homeView.ts`). A new pack sets `name` and `groups`.
 
 ## Rules
 

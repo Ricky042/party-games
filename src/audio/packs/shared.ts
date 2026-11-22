@@ -6,6 +6,13 @@ const N = { C4: 261.63, E4: 329.63, G4: 392, A4: 440, C5: 523.25, E5: 659.25, G5
 
 export const sharedPack: SoundPack = {
   id: 'shared',
+  name: 'Every game (shared)',
+  groups: [
+    { label: 'Interface: buttons and sheets', cues: ['tap', 'toggle', 'sheetIn', 'sheetOut', 'error', 'toast'] },
+    { label: 'The room: joining and leaving', cues: ['join', 'leave', 'playAgain'] },
+    { label: 'Turns and timers', cues: ['yourTurn', 'call', 'countdown', 'tick'] },
+    { label: 'Endings', cues: ['win', 'lose', 'draw'] },
+  ],
   cues: {
     tap: s => {
       s.tone({ freq: s.hz(520) * s.vary(), type: 'sine', dur: 0.06, gain: 0.12, attack: 0.002 })
