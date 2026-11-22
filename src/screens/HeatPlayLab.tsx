@@ -7,6 +7,7 @@ import type { HeatBotLevel, HeatCard, HeatFx, HeatState } from '../types/heat'
 import { addBot, applyHeatMove, beginResolve, buildHeatPlayer, buildInitialHeatState, setModules, setTrack, startRace, submitPlan } from '../utils/heat/heatLogic'
 import { trackOf } from '../utils/heat/heatRace'
 import { HeatGameScreen } from './HeatGameScreen'
+import { HeatRoomAudio } from './heat/HeatAudio'
 import { HeatLobbyScreen } from './HeatLobbyScreen'
 
 type GameHook = ReturnType<typeof useGame>
@@ -163,6 +164,7 @@ export default function HeatPlayLab() {
         </div>
       )}
       <div style={{ ['--pg-app-h' as string]: '100vh', height: '100vh', ...(q.get('notch') === '1' ? { ['--pg-safe-top' as string]: '59px', ['--pg-safe-bottom' as string]: '34px' } : {}) }}>
+        <HeatRoomAudio st={view} isHostOrSolo />
         {st.phase === 'lobby' ? <HeatLobbyScreen game={game} /> : <HeatGameScreen key={me} game={game} />}
       </div>
     </div>

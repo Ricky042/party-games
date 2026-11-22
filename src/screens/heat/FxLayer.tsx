@@ -6,6 +6,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { HeatCard, HeatFx, HeatState } from '../../types/heat'
 import { trackOf } from '../../utils/heat/heatRace'
+import { finishDist } from '../../utils/heat/heatTrack'
+import { fxCues } from '../../audio/derive/heatCues'
+import { playFxCues } from './sound'
 import { Flame } from './u/base'
 import { FD, FL, FN, THEMES, chipOf, eyebrowOf, lacquerOf } from './u/theme'
 import { CarIcon, HeatCardFace, colorOf } from './u/kit'
@@ -105,6 +108,17 @@ export function useFxDirector(st: HeatState, me: string): { view: FxView; active
     }
     return { job, hold, spinAt: head.k === 'spin' ? head.v[8] : undefined }
   }, [q, head, stage])
+
+  // the replay's sounds on the picture's own beats (audio/derive/heatCues.ts), once per event and stage; skipping a reveal
+  // or the next event cancels the ticks still to come. The drive's length is read through a ref so a spin out arriving in
+  // the queue mid-drive does not restart them.
+  const soundRef = useRef({ finishAt: 0, driveMs: 0 })
+  soundRef.current = { finishAt: finishDist(trackOf(st)), driveMs: view.job?.ms ?? 0 }
+  useEffect(() => {
+    if (!head) return
+    const { finishAt, driveMs: ms } = soundRef.current
+    return playFxCues(fxCues(head, stage, mine, { finishAt, driveMs: ms, reduced: reducedMotion() }), fxSpeed())
+  }, [head, stage, mine])
 
   const active = head ? { fx: head, stage, mine } : null
   return { view, active, busy: q.length > 0, advance: () => { if (!head) return; if (head.k === 'spin' && stage < 2) setStage(stage + 1); else next() } }

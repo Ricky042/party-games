@@ -18,6 +18,7 @@ import {
 } from './lazyScreens'
 import { DuelAudio }               from './components/duel/DuelAudio'
 import { TendRoomAudio }          from './components/tend/TendAudio'
+import { HeatRoomAudio }          from './screens/heat/HeatAudio'
 import { DcAudio }                from './components/dc/DcAudio'
 import { dcBed, dcFlavour }        from './audio/derive/dcCues'
 import { HomeScreen }               from './screens/HomeScreen'
@@ -337,12 +338,13 @@ function AppRoutes({ game, executing, watchCode, onWatch }: { game: GameHook; ex
     )
   }
 
-  // ── Heat routing (placeholder screens until the real ones are built) ────────────
+  // ── Heat routing ─────────────────────────────────────────────────────────────
   if (heatGameState) {
     const heatScreen = heatGameState.phase === 'lobby' ? <HeatLobbyScreen game={game} /> : <HeatGameScreen key={game.myPlayerId} game={game} />
     return (
       <>
         <SoloSwitcher game={game} />
+        <HeatRoomAudio st={heatGameState} isHostOrSolo={game.isSoloMode || !!game.heatAmHost} />
         <div style={soloOffset}>{heatScreen}</div>
       </>
     )

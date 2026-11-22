@@ -5,6 +5,7 @@ import type { useGame } from '../hooks/useGame'
 import { ListedChip } from '../components/openRooms/Listing'
 import { Lobby } from './heat/u/Lobby'
 import { HeatShell } from './heat/HeatShell'
+import { useLobbySounds } from './heat/HeatAudio'
 
 type GameHook = ReturnType<typeof useGame>
 
@@ -12,8 +13,9 @@ const LISTING_SKIN = { surface: '#3B0F14', under: '#1C0709', accent: '#8FE0BE', 
 
 export function HeatLobbyScreen({ game }: { game: GameHook }) {
   const st = game.heatGameState
-  if (!st) return null
   const canEdit = game.heatAmHost || game.isSoloMode
+  useLobbySounds(st, game.myPlayerId, !!canEdit)
+  if (!st) return null
   const closes = game.heatAmHost || game.isSoloMode
   return (
     <HeatShell game={game} st={st}>

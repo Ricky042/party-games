@@ -8,7 +8,11 @@ import { paceNotes } from '../../utils/heat/heatView'
 import { standings } from '../../utils/heat/heatView'
 import { clearPlan, mustAct, playAgain, startRace, trackOf } from '../../utils/heat/heatLogic'
 import { shareRoom, useLive } from './live'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
+import { fadeScene } from '../../audio/engine'
+import { duckBed } from '../../audio/packs/heatBed'
+import { heatAuto, heatCue, sawRace } from './sound'
+import { HeatSoundSheet } from './SoundSheet'
 import { BRASS_LIT, CREAM, FD, FL, FN, THEMES, ThemeCtx, chipOf, eyebrowOf, hashParam, lacquerOf, ord, short, useT, washiOf } from './u/theme'
 import { Btn, CarIcon, Flame, HeatCardFace, Leaf, Root, colorOf, safeBottom, safeTop } from './u/kit'
 import { AwayNote, ell } from './u/parts'
@@ -94,8 +98,9 @@ function MenuBody({ state, me, w, h, st, sb, ui }: HeatDesignProps & { w: number
   const mapTop = st + 8 + TOP_ROW + 6 + (h < 720 ? 12 : 28)
   const [open, setOpen] = useState<string>(hashParam('open') ?? '')
   const [copied, setCopied] = useState(false)
+  const [sound, setSound] = useState(false)
   const row = (label: string, sub: string, key: string, danger?: boolean, go?: () => void) => (
-    <button key={key} onClick={() => (go ? go() : setOpen(open === key ? '' : key))} style={{ flex: 'none', minHeight: h < 720 ? 48 : 56, border: 0, textAlign: 'left', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 10, padding: '9px 12px', borderRadius: 14, background: open === key ? 'rgba(251,230,162,.14)' : 'rgba(255,255,255,.06)', boxShadow: `inset 0 0 0 1px ${open === key ? 'rgba(251,230,162,.6)' : 'rgba(232,190,100,.25)'}`, color: CREAM }}>
+    <button key={key} data-sfx={go ? undefined : 'chip'} onClick={() => (go ? go() : setOpen(open === key ? '' : key))} style={{ flex: 'none', minHeight: h < 720 ? 48 : 56, border: 0, textAlign: 'left', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 10, padding: '9px 12px', borderRadius: 14, background: open === key ? 'rgba(251,230,162,.14)' : 'rgba(255,255,255,.06)', boxShadow: `inset 0 0 0 1px ${open === key ? 'rgba(251,230,162,.6)' : 'rgba(232,190,100,.25)'}`, color: CREAM }}>
       <div style={{ flex: 1, minWidth: 0 }}>
         <div style={{ fontFamily: FD, fontWeight: 800, fontSize: 14, letterSpacing: 1, textTransform: 'uppercase', color: danger ? '#FF9A7A' : CREAM }}>{label}</div>
         <div style={{ fontFamily: FL, fontWeight: 600, fontSize: 13, color: t.soft }}>{sub}</div>
@@ -108,7 +113,7 @@ function MenuBody({ state, me, w, h, st, sb, ui }: HeatDesignProps & { w: number
     <>
       <MapLayer state={state} me={me} w={w} top={mapTop} h={Math.max(140, h * 0.5)} nextCorner={paceNotes(state, me)?.corner.index} />
       <StandingsRow state={state} me={me} pad={pad} st={st} menu={false} />
-      <div className="au-scrim" onClick={ui?.onClose} style={{ position: 'absolute', inset: 0, background: 'linear-gradient(180deg, rgba(4,8,24,.55), rgba(4,8,24,.82))' }} />
+      <div className="au-scrim" onClick={() => { heatCue('sheetOut'); ui?.onClose() }} style={{ position: 'absolute', inset: 0, background: 'linear-gradient(180deg, rgba(4,8,24,.55), rgba(4,8,24,.82))' }} />
       <div className="au-menuup" style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: sheetH }}>
         <SheetShell h={sheetH} pad={pad}>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', paddingBottom: 6 }}>
@@ -124,12 +129,14 @@ function MenuBody({ state, me, w, h, st, sb, ui }: HeatDesignProps & { w: number
             {open === 'rules' && <div style={{ flex: 'none', background: 'rgba(0,0,0,.28)', borderRadius: 12, padding: '6px 10px', boxShadow: 'inset 0 2px 6px rgba(0,0,0,.4)' }}>{RULES.map(([k, x]) => <div key={k} style={{ fontSize: 12.5, lineHeight: 1.4, fontWeight: 600, padding: '4px 0' }}><b style={{ color: BRASS_LIT }}>{k}.</b> {x}</div>)}</div>}
             {modeChips(state.settings.modules).length > 0 && row('Modes in this race', modeChips(state.settings.modules).join(' · '), 'modes')}
             {open === 'modes' && <div style={{ flex: 'none', background: 'rgba(0,0,0,.28)', borderRadius: 12, padding: '6px 10px', boxShadow: 'inset 0 2px 6px rgba(0,0,0,.4)', fontSize: 12.5, lineHeight: 1.4, fontWeight: 600 }}>{modeChips(state.settings.modules).filter((c) => c !== 'Weather' && c !== 'Road').map((c) => <div key={c} style={{ padding: '3px 0' }}><b style={{ color: BRASS_LIT }}>{c}</b></div>)}{raceNotes(state).map((l, i) => <div key={i} style={{ padding: '2px 0', fontWeight: 600 }}>{l}</div>)}{state.race && <div style={{ padding: '3px 0', opacity: 0.7, fontSize: 11.5 }}>The weather and road token tables are provisional.</div>}</div>}
-            {row('Share the room', copied ? 'Link copied' : 'Send the code to a friend', 'share', false, () => { void shareRoom(state.roomCode).then((c) => { if (c) { setCopied(true); window.setTimeout(() => setCopied(false), 2000) } }) })}
+            {row('Share the room', copied ? 'Link copied' : 'Send the code to a friend', 'share', false, () => { void shareRoom(state.roomCode).then((c) => { if (c) { heatCue('copy'); setCopied(true); window.setTimeout(() => setCopied(false), 2000) } }) })}
+            {row('Sound', 'Volume, the race sounds and the crowd', 'sound', false, () => { heatCue('sheetIn'); setSound(true) })}
             {row(live?.leaveLabel ?? 'Leave the race', live?.amHost ? 'Closes the room for everyone' : 'Your seat stays; the host can drive your car', 'leave', true, () => live?.onLeave())}
           </div>
-          <Btn big onClick={ui?.onClose} style={{ width: '100%', marginBottom: sb + 10, flex: 'none' }}>Back to the race</Btn>
+          <Btn big sfx="sheetOut" onClick={ui?.onClose} style={{ width: '100%', marginBottom: sb + 10, flex: 'none' }}>Back to the race</Btn>
         </SheetShell>
       </div>
+      {sound && <HeatSoundSheet isHostOrSolo={!live || live.runsRoom} onClose={() => setSound(false)} />}
     </>
   )
 }
@@ -268,7 +275,7 @@ export function WaitingBody({ state, me, w, h, st, sb }: HeatDesignProps & { w: 
         </div>
         <div style={{ flex: 1 }} />
         <AwayNote state={state} />
-        <Btn big tone="slate" onClick={() => { void live?.move((s) => clearPlan(s, me)) }} style={{ width: '100%', margin: `8px 0 ${sb + 14}px`, flex: 'none' }}>Locked in · tap to change</Btn>
+        <Btn big tone="slate" sfx="unlock" onClick={() => { void live?.move((s) => clearPlan(s, me)) }} style={{ width: '100%', margin: `8px 0 ${sb + 14}px`, flex: 'none' }}>Locked in · tap to change</Btn>
       </SheetShell>
     </>
   )
@@ -296,6 +303,16 @@ function PodiumBody({ state, me, w, h }: HeatDesignProps & { w: number; h: numbe
   const rest = order.slice(3)
   const hts: Record<number, number> = { 1: small ? 92 : 128, 2: small ? 70 : 98, 3: small ? 54 : 78 }
   const confetti = Array.from({ length: 14 }, (_, i) => i)
+  // the podium's music: only for a phone that watched the race (never a reload into the results); the crowd steps back under it
+  const place = order.indexOf(me)
+  useEffect(() => {
+    if (!live || !sawRace.has(state.roomCode)) return
+    const name = place === 0 ? 'podiumWin' : place === 1 || place === 2 ? 'podiumPlace' : 'podiumOut'
+    if (!heatAuto(name, `podium:${state.roomCode}:${state.round}`)) return
+    duckBed(0.4, 1)
+    const back = window.setTimeout(() => duckBed(1, 2), 6000)
+    return () => { window.clearTimeout(back); duckBed(1, 0.5); fadeScene(0.6) }
+  }, [live, state.roomCode, state.round, place])
   return (
     <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', padding: `calc(${safeTop} + ${small ? 8 : 16}px) ${pad}px calc(${safeBottom} + 12px)`, gap: small ? 8 : 12, position: 'relative' }}>
       <div style={{ position: 'absolute', inset: 0, pointerEvents: 'none', overflow: 'hidden' }}>
@@ -346,8 +363,8 @@ function PodiumBody({ state, me, w, h }: HeatDesignProps & { w: number; h: numbe
       <div style={{ flex: 1 }} />
       <div className="ao-rise" style={{ ['--i' as string]: 12, flex: 'none', display: 'flex', flexDirection: 'column', gap: 8 }}>
         {(live?.runsRoom || !live) ? <>
-          <Btn big onClick={() => { void live?.move((s) => { const l = playAgain(s); return l ? startRace(l) : null }) }} style={{ width: '100%' }}><Flame size={20} /> Race again</Btn>
-          <Btn tone="lacquer" onClick={() => { void live?.move((s) => playAgain(s)) }} style={{ width: '100%' }}>Back to the lobby</Btn>
+          <Btn big sfx="raceAgain" onClick={() => { void live?.move((s) => { const l = playAgain(s); return l ? startRace(l) : null }) }} style={{ width: '100%' }}><Flame size={20} /> Race again</Btn>
+          <Btn tone="lacquer" sfx="toLobby" onClick={() => { void live?.move((s) => playAgain(s)) }} style={{ width: '100%' }}>Back to the lobby</Btn>
         </> : <div style={{ textAlign: 'center', fontFamily: FL, fontWeight: 700, fontSize: 15, letterSpacing: 0.6, color: '#FFE8D0' }}>Waiting for the host to start another race</div>}
         {live && <button onClick={live.onLeave} style={{ border: 0, background: 'none', cursor: 'pointer', color: '#FFE8D0', fontFamily: FL, fontWeight: 800, fontSize: 13.5, letterSpacing: 1, textTransform: 'uppercase', textDecoration: 'underline', padding: 2 }}>{live.leaveLabel}</button>}
       </div>

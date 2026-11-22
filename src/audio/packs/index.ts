@@ -9,6 +9,7 @@ export const PACK_LOADERS: Record<string, () => Promise<{ default: SoundPack }>>
   dc: () => import('./dc'),
   tend: () => import('./tend'),
   home: () => import('./home'),
+  heat: () => import('./heat'),
 }
 
 // A game listed here never borrows the shared sounds (engine.ts), even before its pack has loaded.

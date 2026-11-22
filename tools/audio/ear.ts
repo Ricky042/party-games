@@ -28,6 +28,7 @@ const PACKS: Record<string, () => Promise<SoundPack>> = {
   tendFlow: async () => (await import('../../src/audio/packs/tendFlow')).flowPack,
   shared: async () => (await import('../../src/audio/packs/shared')).sharedPack,
   home: async () => (await import('../../src/audio/packs/home')).default,
+  heat: async () => (await import('../../src/audio/packs/heat')).default,
   voices: async () => {
     const v = await import('../../src/audio/voices')
     const G = 196, B = 246.94, D = 293.66, Cs = 277.18, A = 220
@@ -63,6 +64,7 @@ const KEYS: Record<string, number[]> = {
   'D-minor': [2, 4, 5, 7, 9, 10, 0],
   'C-major': [0, 2, 4, 5, 7, 9, 11],
   'F-major': [5, 7, 9, 10, 0, 2, 4],
+  'E-mixo': [4, 6, 8, 9, 11, 1, 2],
   'C-penta': [0, 2, 4, 7, 9],
   'C-lydian': [0, 2, 4, 6, 7, 9, 11],
 }

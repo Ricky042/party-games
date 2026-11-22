@@ -10,6 +10,7 @@ import { SheetShell } from './sheet'
 import { HEAT_ROAD } from '../../../data/heat/road'
 import { HEAT_WEATHER } from '../../../data/heat/weather'
 import { HEAT_TRACKS } from '../../../data/heat/tracks'
+import { heatCue } from '../sound'
 
 type Mv = (fn: (s: HeatState) => HeatState | null) => void
 
@@ -53,7 +54,7 @@ export function ModesStrip({ m, small, onOpen }: { m: HeatModules; small: boolea
   const t = useT()
   const chips = modeChips(m)
   return (
-    <button onClick={onOpen} aria-label="Modes" style={{ position: 'relative', width: '100%', border: 0, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 5, padding: small ? '3px 8px' : '5px 10px', marginBottom: small ? 5 : 8, borderRadius: 99, background: 'rgba(0,0,0,.28)', boxShadow: 'inset 0 0 0 1px rgba(232,190,100,.35)', color: CREAM, textAlign: 'left', overflow: 'hidden' }}>
+    <button onClick={onOpen} data-sfx="sheetIn" aria-label="Modes" style={{ position: 'relative', width: '100%', border: 0, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 5, padding: small ? '3px 8px' : '5px 10px', marginBottom: small ? 5 : 8, borderRadius: 99, background: 'rgba(0,0,0,.28)', boxShadow: 'inset 0 0 0 1px rgba(232,190,100,.35)', color: CREAM, textAlign: 'left', overflow: 'hidden' }}>
       <span style={{ ...eyebrowOf(t, small ? 10 : 11), color: BRASS_LIT, flex: 'none' }}>Modes</span>
       <span style={{ display: 'flex', gap: 4, flex: 1, minWidth: 0, overflow: 'hidden' }}>
         {(chips.length ? chips : ['Base game']).map((c) => (
@@ -71,7 +72,7 @@ function Seg<T extends string | number | boolean>({ value, options, onPick, disa
     <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}>
       {options.map((o) => {
         const on = o.v === value
-        return <button key={String(o.v)} disabled={disabled} onClick={() => onPick(o.v)} style={{ ...eyebrowOf(t, 11), border: 0, cursor: disabled ? 'default' : 'pointer', padding: '6px 12px', borderRadius: 99, color: on ? t.lacq : t.eyebrow, background: on ? `linear-gradient(${BRASS_LIT}, #D4A94E)` : 'rgba(255,255,255,.07)', boxShadow: on ? '0 0 10px rgba(255,190,90,.55)' : 'inset 0 0 0 1px rgba(232,190,100,.3)', opacity: disabled && !on ? 0.5 : 1 }}>{o.label}</button>
+        return <button key={String(o.v)} disabled={disabled} data-sfx="chip" onClick={() => onPick(o.v)} style={{ ...eyebrowOf(t, 11), border: 0, cursor: disabled ? 'default' : 'pointer', padding: '6px 12px', borderRadius: 99, color: on ? t.lacq : t.eyebrow, background: on ? `linear-gradient(${BRASS_LIT}, #D4A94E)` : 'rgba(255,255,255,.07)', boxShadow: on ? '0 0 10px rgba(255,190,90,.55)' : 'inset 0 0 0 1px rgba(232,190,100,.3)', opacity: disabled && !on ? 0.5 : 1 }}>{o.label}</button>
       })}
     </div>
   )
@@ -106,7 +107,7 @@ export function ModesSheet({ st, mv, canEdit, w, h, onClose }: { st: HeatState; 
   const maxH = `calc(100% - ${safeTop} - 112px)`
   return (
     <div style={{ position: 'absolute', inset: 0, zIndex: 40 }}>
-      <div className="au-scrim" onClick={onClose} style={{ position: 'absolute', inset: 0, background: 'linear-gradient(180deg, rgba(4,8,24,.55), rgba(4,8,24,.82))' }} />
+      <div className="au-scrim" onClick={() => { heatCue('sheetOut'); onClose() }} style={{ position: 'absolute', inset: 0, background: 'linear-gradient(180deg, rgba(4,8,24,.55), rgba(4,8,24,.82))' }} />
       <div className="au-menuup" style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: sheetH, maxHeight: maxH }}>
         <SheetShell h={sheetH} max={maxH} pad={pad}>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', paddingBottom: 6 }}>
@@ -135,7 +136,7 @@ export function ModesSheet({ st, mv, canEdit, w, h, onClose }: { st: HeatState; 
               </Row>
             )}
           </div>
-          <Btn big onClick={onClose} style={{ width: '100%', marginBottom: `calc(${safeBottom} + 10px)`, flex: 'none' }}>Done</Btn>
+          <Btn big sfx="sheetOut" onClick={onClose} style={{ width: '100%', marginBottom: `calc(${safeBottom} + 10px)`, flex: 'none' }}>Done</Btn>
         </SheetShell>
       </div>
     </div>

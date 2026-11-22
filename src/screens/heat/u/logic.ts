@@ -8,6 +8,8 @@ import { cardSets, paceNotes, speedPreview } from '../../../utils/heat/heatView'
 import { isPlayable, speedOf } from '../../../utils/heat/heatDeck'
 import { cardDef } from '../../../utils/heat/heatCards'
 import { hashParam, ord } from './theme'
+import { heatCue } from '../sound'
+import { gearPitch } from '../../../audio/derive/heatCues'
 
 let calmTimer = 0
 /** The world's ambient loops (clouds, leaves, glows, road dashes) hold still for a moment around a tap, so the gear shift and the card lift get the whole frame. */
@@ -60,16 +62,28 @@ export function usePlan(state: HeatState, me: string) {
   const shiftWarn = fallback ? (gear > p.gear ? 'no Heat: loses a random card' : 'no Heat: adds a + flip') : ''
   const mid = prev.stuck ? 0 : Math.round((prev.min + prev.max) / 2)
   const notes = paceNotes(state, me, mid, shiftHeat)
-  const setGear = (g: HeatGear) => { if (locked) return; calm(); setGearS(g); setSel(bestSet(p.hand, g)) }
+  const setGear = (g: HeatGear) => {
+    if (locked) return
+    calm()
+    if (g !== gear) {
+      heatCue(g > gear ? 'shiftUp' : 'shiftDown', { pitch: gearPitch(g) })
+      const cost = (gr: HeatGear) => (Math.abs(gr - p.gear) === 2 ? shiftCost(p, gr, tourney) ?? 0 : 0)
+      if (cost(g) > 0 && cost(gear) === 0) heatCue('shiftHeat')
+    }
+    setGearS(g); setSel(bestSet(p.hand, g))
+  }
   const tap = (i: number) => {
     calm()
     setLastTap(i)
-    if (locked || cluttered || p.hand[i] === 'H') return
+    if (locked || cluttered || p.hand[i] === 'H') { heatCue('nope'); return }
+    if (sel.includes(i)) heatCue('cardDown')
+    else heatCue('cardUp', { pitch: Math.min(gear - 1, sel.length) * 2 })
     setSel((s) => (s.includes(i) ? s.filter((x) => x !== i) : s.length >= gear ? [...s.slice(1), i] : [...s, i]))
   }
   const toggleLock = () => {
-    if (!live) { setLocked((l) => !l); return }
-    if (!ok) return
+    if (!live) { heatCue(locked ? 'unlock' : cluttered ? 'stall' : 'lockIn'); setLocked((l) => !l); return }
+    if (!ok) { heatCue('nope'); return }
+    heatCue(cluttered ? 'stall' : 'lockIn')
     rememberPlan(state.roomCode, state.round, me, gear, chosen)
     void live.move((s) => submitPlan(s, me, gear, chosen))
   }

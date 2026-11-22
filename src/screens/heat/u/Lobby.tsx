@@ -13,6 +13,7 @@ import { Pagoda } from './World'
 import { shareRoom, useLive } from '../live'
 import { ModesSheet, ModesStrip, anyModeReady } from './Modes'
 import type { ReactNode } from 'react'
+import { heatCue } from '../sound'
 
 type Mv = (fn: (s: HS) => HS | null) => void
 /** What the real lobby adds: who may change the grid, and what Leave does. In the lab every control works. */
@@ -63,7 +64,7 @@ function Bay({ i, p, me, small, tileH, cycle, mv, canEdit, entered }: { entered:
   const t = useT()
   const stag = i % 2 === 1 ? (small ? 8 : 14) : 0
   if (!p) return (
-    <button disabled={!canEdit} onClick={() => mv((s) => addBot(s, 'medium'))} className={entered ? 'ao-pop' : 'ao-rise'} style={{ ['--i' as string]: i + 3, marginTop: stag, height: tileH, borderRadius: 11, border: '2px dashed rgba(232,190,100,.6)', background: 'rgba(232,190,100,.07)', color: '#F4D8A2', fontFamily: FD, fontWeight: 700, fontSize: 13, letterSpacing: 1, textTransform: 'uppercase', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6, cursor: canEdit ? 'pointer' : 'default', opacity: canEdit ? 1 : 0.6 }}>
+    <button disabled={!canEdit} data-sfx="botIn" onClick={() => mv((s) => addBot(s, 'medium'))} className={entered ? 'ao-pop' : 'ao-rise'} style={{ ['--i' as string]: i + 3, marginTop: stag, height: tileH, borderRadius: 11, border: '2px dashed rgba(232,190,100,.6)', background: 'rgba(232,190,100,.07)', color: '#F4D8A2', fontFamily: FD, fontWeight: 700, fontSize: 13, letterSpacing: 1, textTransform: 'uppercase', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6, cursor: canEdit ? 'pointer' : 'default', opacity: canEdit ? 1 : 0.6 }}>
       <span style={{ fontSize: 22, lineHeight: 1 }}>{canEdit ? '+' : ''}</span> {canEdit ? 'Add a bot' : 'Open seat'}
     </button>
   )
@@ -78,13 +79,13 @@ function Bay({ i, p, me, small, tileH, cycle, mv, canEdit, entered }: { entered:
         <div style={{ minWidth: 0, flex: 1 }}>
           <div style={{ fontFamily: FL, fontWeight: 800, fontSize: 19, lineHeight: 1.05, textTransform: 'uppercase', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{p.name}</div>
           {p.bot ? (
-            <button disabled={!canEdit} onClick={() => cycle(p.id)} style={{ border: 0, background: 'none', padding: 0, display: 'flex', alignItems: 'center', gap: 4, cursor: canEdit ? 'pointer' : 'default', fontFamily: FL, fontWeight: 800, fontSize: 12.5, letterSpacing: 1, color: t.inkSoft, textTransform: 'uppercase' }}>
+            <button disabled={!canEdit} data-sfx="botLevel" onClick={() => cycle(p.id)} style={{ border: 0, background: 'none', padding: 0, display: 'flex', alignItems: 'center', gap: 4, cursor: canEdit ? 'pointer' : 'default', fontFamily: FL, fontWeight: 800, fontSize: 12.5, letterSpacing: 1, color: t.inkSoft, textTransform: 'uppercase' }}>
               Bot {[1, 2, 3].map((k) => <i key={k} style={{ width: 7, height: 9, borderRadius: 2, transform: 'skewX(-14deg)', background: k <= lv ? (lv === 3 ? t.hot : lv === 2 ? '#E8982A' : '#5C8A55') : 'rgba(60,70,80,.22)' }} />)}
               <span style={{ color: lv === 3 ? t.hot : t.inkSoft }}>{p.bot}</span>
             </button>
           ) : <div style={{ fontFamily: FL, fontWeight: 800, fontSize: 12.5, letterSpacing: 1, textTransform: 'uppercase', color: t.inkSoft }}>{p.isHost ? 'Host' : 'Driver'}{you ? ' · you' : ''}{p.connected === false ? ' · away' : ''}</div>}
         </div>
-        {p.bot && canEdit && <button aria-label="Remove bot" onClick={() => mv((s) => removeBot(s, p.id))} style={{ border: 0, width: 44, height: 44, margin: -12, borderRadius: 44, background: 'transparent', padding: 0, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', flex: 'none' }}><span style={{ width: 20, height: 20, borderRadius: 20, background: 'rgba(60,70,80,.16)', color: t.inkSoft, fontWeight: 800, fontSize: 12, lineHeight: '20px' }}>×</span></button>}
+        {p.bot && canEdit && <button aria-label="Remove bot" data-sfx="botOut" onClick={() => mv((s) => removeBot(s, p.id))} style={{ border: 0, width: 44, height: 44, margin: -12, borderRadius: 44, background: 'transparent', padding: 0, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', flex: 'none' }}><span style={{ width: 20, height: 20, borderRadius: 20, background: 'rgba(60,70,80,.16)', color: t.inkSoft, fontWeight: 800, fontSize: 12, lineHeight: '20px' }}>×</span></button>}
       </div>
     </div>
   )
@@ -122,7 +123,7 @@ function LobbyBody({ st, mv, me, w, h, ui }: { st: HeatState; mv: Mv; me: string
     <div style={{ flex: 1, minHeight: 0, position: 'relative', display: 'flex', flexDirection: 'column', padding: `calc(${safeTop} + ${small ? 8 : 14}px) ${pad}px calc(${safeBottom} + 6px)`, gap: small ? 8 : 11 }}>
       <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 10, flex: 'none', height: zone - (small ? 8 : 14) - 8 - 14, position: 'relative' }}>
         <div ref={wordRef} className="ao-fade" key={st.settings.track} style={{ marginTop: lobbyDrop(h), flex: 'none' }}><Wordmark small={small} /></div>
-        <Panel className="ao-rise" onClick={() => { void shareRoom(st.roomCode).then((c) => { if (c) { setCopied(true); window.setTimeout(() => setCopied(false), 2000) } }) }} style={{ cursor: 'pointer', ['--i' as string]: 1, textAlign: 'center', padding: small ? '6px 14px 6px' : '8px 16px 8px', borderRadius: 10, marginTop: (small ? 10 : 16) + lobbyDrop(h), minWidth: 0, maxWidth: plaqueMax, boxSizing: 'border-box' } as React.CSSProperties} radius={10} line={2.5}>
+        <Panel className="ao-rise" onClick={() => { void shareRoom(st.roomCode).then((c) => { if (c) { heatCue('copy'); setCopied(true); window.setTimeout(() => setCopied(false), 2000) } }) }} style={{ cursor: 'pointer', ['--i' as string]: 1, textAlign: 'center', padding: small ? '6px 14px 6px' : '8px 16px 8px', borderRadius: 10, marginTop: (small ? 10 : 16) + lobbyDrop(h), minWidth: 0, maxWidth: plaqueMax, boxSizing: 'border-box' } as React.CSSProperties} radius={10} line={2.5}>
           <Lantern size={18} cord={10} hue={t.id === 'usa' ? undefined : '#F2C04A'} style={{ left: 4, top: small ? -26 : -30 }} />
           <div style={{ position: 'relative', ...eyebrowOf(t, 10) }}>Room code</div>
           <div style={{ position: 'relative', fontFamily: FD, fontWeight: 800, fontSize: codeFs, letterSpacing: Math.round(codeFs * 0.15), paddingLeft: Math.round(codeFs * 0.15), lineHeight: 1.05, color: BRASS_LIT, whiteSpace: 'nowrap' }}>{st.roomCode}</div>
@@ -146,7 +147,7 @@ function LobbyBody({ st, mv, me, w, h, ui }: { st: HeatState; mv: Mv; me: string
         {row.h > 0 && (['usa', 'gb'] as const).map((id, k) => {
           const tr = HEAT_TRACKS[id], on = st.settings.track === id, th = THEMES[id]
           return (
-            <button key={id} disabled={!ui.canEdit} onClick={() => mv((s) => setTrack(s, id))} className={`${entered ? '' : 'ao-rise'}${on ? ' ao-lamp' : ''}`} style={{ ['--i' as string]: k + 9, ...washiOf(th), flex: 1, minWidth: 0, padding: 4, display: 'flex', flexDirection: 'column', gap: 4, alignItems: 'stretch', cursor: ui.canEdit ? 'pointer' : 'default', position: 'relative', border: 0, transform: on ? 'translateY(-3px)' : 'none', filter: on ? 'none' : 'saturate(.7) brightness(.88)', transition: 'transform .25s, filter .25s' }}>
+            <button key={id} disabled={!ui.canEdit} data-sfx="trackPick" onClick={() => mv((s) => setTrack(s, id))} className={`${entered ? '' : 'ao-rise'}${on ? ' ao-lamp' : ''}`} style={{ ['--i' as string]: k + 9, ...washiOf(th), flex: 1, minWidth: 0, padding: 4, display: 'flex', flexDirection: 'column', gap: 4, alignItems: 'stretch', cursor: ui.canEdit ? 'pointer' : 'default', position: 'relative', border: 0, transform: on ? 'translateY(-3px)' : 'none', filter: on ? 'none' : 'saturate(.7) brightness(.88)', transition: 'transform .25s, filter .25s' }}>
               <div style={{ position: 'relative', flex: 1, minHeight: 0, borderRadius: 9, overflow: 'hidden', boxShadow: `0 0 0 1.5px ${th.lacqDeep}`, display: 'flex', justifyContent: 'center' }}>
                 <div style={{ position: 'absolute', inset: 0 }}><Scenelet id={id} w={cardW - 8} h={artH} /></div>
                 <div style={{ position: 'absolute', right: 5, bottom: 4, borderRadius: 7, overflow: 'hidden', lineHeight: 0, boxShadow: '0 0 0 1.5px rgba(255,246,226,.85), 0 3px 6px rgba(0,0,0,.4)' }}><Circuit state={st} w={mapH * 0.74} h={mapH} trackId={id} showCars={false} minimal /></div>
@@ -163,7 +164,7 @@ function LobbyBody({ st, mv, me, w, h, ui }: { st: HeatState; mv: Mv; me: string
 
       <div className="ao-rise" style={{ ['--i' as string]: 11, flex: 'none' } as React.CSSProperties}>
         {ui.canEdit
-          ? <Btn big disabled={ids.length < 2} onClick={() => mv((s) => startRace(s))} style={{ width: '100%' }}><Flame size={22} /> {ids.length < 2 ? 'Needs two cars' : 'Lights out: start'}</Btn>
+          ? <Btn big disabled={ids.length < 2} sfx="startRace" onClick={() => mv((s) => startRace(s))} style={{ width: '100%' }}><Flame size={22} /> {ids.length < 2 ? 'Needs two cars' : 'Lights out: start'}</Btn>
           : <div style={{ ...washiOf(t), borderRadius: 16, minHeight: 52, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, fontFamily: FD, fontWeight: 800, fontSize: 14, letterSpacing: 1, textTransform: 'uppercase' }}><i className="au-await" style={{ width: 9, height: 9, borderRadius: '50%', background: t.tag }} />Waiting for the host to start</div>}
       </div>
       <div style={{ flex: 'none', display: 'flex', justifyContent: 'center', alignItems: 'center', gap: 10, minHeight: 28 }}>

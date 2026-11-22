@@ -37,7 +37,21 @@ export interface CommitChanges {
 
 export const COMMIT_CHANGES: CommitChanges[] = [
   {
-    decision: 433, date: '2026-11-23',
+    decision: 434, date: '2026-11-23',
+    subject: 'Heat has its own sound: race-day taps, engines and tyres, a crowd and PA bed that peaks on the final lap, and a Sound sheet in the race menu',
+    changes: [{
+      title: 'Heat’s sound',
+      was: 'Heat played the shared sounds, or nothing, and had no Sound row in its menu.',
+      what: 'Every gear shift, card, move, draft turn and replay beat has a sound: recorded drums, brass, guitar, whistle and bell, with synthesized engines, tyres and steam. A quiet trackside crowd and PA bed runs under the race, louder and busier on the final lap, with rests. The bed plays on the host’s phone and solo test; guests turn it on in the Sound sheet.',
+      tries: [],
+      links: [
+        { label: 'The Sound sheet', href: '#/heat-play', look: 'Open the race Menu and tap Sound: volume, the Interface, Race sounds and Race moments rows, the ambience row and “Play the crowd on this phone”. Check 375 × 667.' },
+        { label: 'A race with sound', href: '#/heat-play', look: 'Play a round: shifting, locking in cards, the reveal and the cars moving each sound on the beat; skipping the replay stops its sounds. Not heard on a phone yet.' },
+      ],
+    }],
+  },
+  {
+    decision: 433, hash: '99f9340', date: '2026-11-23',
     subject: 'Elo leaderboards checked end to end: Wingspan, Tend and Heat now count, and each Your games card says how close the rating is to being listed',
     changes: [{
       title: 'Ratings for Wingspan, Tend and Heat, and a status line on each card',

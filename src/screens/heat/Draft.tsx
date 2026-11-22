@@ -12,6 +12,7 @@ import { Btn, CarIcon, HeatCardFace, colorOf, upgradeLines } from './u/kit'
 import { Floating, MapLayer, Note, SheetShell, Stage, StandingsRow, TOP_ROW } from './u/sheet'
 import { ell } from './u/parts'
 import { RaceChip } from './u/Modes'
+import { heatCue } from './sound'
 
 export function DraftBody({ state, me, w, h, st, sb }: HeatDesignProps & { w: number; h: number; st: number; sb: number }) {
   const t = useT()
@@ -36,6 +37,7 @@ export function DraftBody({ state, me, w, h, st, sb }: HeatDesignProps & { w: nu
   const left = d.order.length - d.idx
   const pick = () => {
     if (!myTurn || !chosen) return
+    heatCue('draftTake')
     void live?.move((s) => draftPick(s, me, chosen))
     setSel(null)
   }
@@ -66,7 +68,7 @@ export function DraftBody({ state, me, w, h, st, sb }: HeatDesignProps & { w: nu
           </span>
         </div>
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, justifyContent: 'center', alignContent: 'flex-start', padding: `${Math.round(cw * 0.45) + 4}px 10px 8px`, margin: '4px 0', flex: '1 1 auto', minHeight: 0, overflowY: 'auto', background: t.tray, borderRadius: 12, boxShadow: 'inset 0 3px 7px rgba(0,0,0,.6)' }}>
-          {d.market.map((c, i) => <HeatCardFace key={`${c}${i}`} kind={mark(c)} w={cw} still selected={sel === i} onClick={() => setSel(sel === i ? null : i)} />)}
+          {d.market.map((c, i) => <HeatCardFace key={`${c}${i}`} kind={mark(c)} w={cw} still selected={sel === i} onClick={() => { heatCue(sel === i ? 'cardDown' : 'cardUp'); setSel(sel === i ? null : i) }} />)}
         </div>
         <div style={{ minHeight: 30, maxHeight: 76, overflowY: 'auto', flex: 'none', fontSize: 11.5, fontWeight: 700, lineHeight: 1.3, color: t.soft }}>
           {def ? <><b style={{ fontFamily: FD, textTransform: 'uppercase', color: BRASS_LIT }}>{def.type} #{def.no}</b>{lines.map((l, i) => <div key={i}>{l}</div>)}</> : 'Tap a card to read it.'}

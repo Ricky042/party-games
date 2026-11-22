@@ -111,49 +111,17 @@ them against the boards and then set `confirmed`. France and Italy are not enter
 
 The look is design V, "Autumn Touge": `src/screens/heat/` (the design lab pages `heatDesigns/DesignV.tsx` and `DesignVFull.tsx` now re-export it; lab at `/#/heat-designs?d=W`, every screen
 on both tracks, `&track=usa|gb`). Board, spec and motion page: `docs/design/heat-autumn-touge/` (`index.html`, `SPEC.md`,
-`motion.html`). The real screens are built from it (decision 386). No Sound row in the menu (no sound system); "Leave the race" keeps the
+`motion.html`). The real screens are built from it (decision 386). "Leave the race" keeps the
 seat (the race waits for it).
 
-## Open
+## Sound (#434)
 
-- Deploy the database rules (`firebase deploy --only database`).
-- Play a real two-phone race; check the live screens at 375x667 and with the notch, and Great Britain's live run.
-- Confirm the corner positions and the 2 laps against the boards (the limits are confirmed).returns the reveal once every plan is in. Only bots are ever driven: a human who is away is shown as away (a note on the
-waiting and cars-move sheets) and the race waits for them like any turn; nothing skips or drives a human's turn
-(decision 388). The host clock retries a step it skipped while a write was still on its way. A plan written late (after the
-reveal) is cleared at the end of the round, and a plan that no longer fits the hand is dropped at the reveal instead of
-freezing the race.
+Its own pack, "race day" in E Mixolydian: `src/audio/packs/heat.ts`, cue contract `derive/heatCues.ts` (71 cues in ui, play and score; `fxCues` turns each replay event into timed cues; `raceTier`), engines, tyres, steam, the Heat sizzle and the PA in `heatKit.ts`, and the `trackside` bed in `heatBed.ts`. A recorded bank (`banks/heat.ts`, `public/audio/heat/`, 10 instruments, 482 KB, from `tools/audio/prep-heat.mjs`; credits in `public/audio/CREDITS-heat.md`) gives the Power-kit drums, whistle, overdriven guitar, brass, tubular bell, crowd and whoosh, each with a synth stand-in until decoded. Haptics are on your own actions only.
 
-- **Plan.** For every gear it may shift to and every different set of cards (at most 98), it works out where the car
-  ends for each way its Stress cards could flip, with the chances taken from the cards left in its own deck (it knows
-  the cards, not their order), through the engine's own `landing` and `checkCorners`. Score: spaces gained, Heat paid,
-  a spin out, the cooldown the gear gives, crossing the line, and an outlook for the next turn (the Speed the gear can
-  carry to or through the next corner).
-- **Heat's worth** rises as the engine empties, falls when there are few corners left to spend it on, and is almost
-  nothing once no corner is left before the finish.
-- **React.** Cools all it can; takes adrenaline's space unless that costs more than it gains; boosts when the expected
-  gain beats a Heat by a margin; slipstreams unless that buys a corner it can't afford. Discards slow cards on a long
-  straight and fast ones before a tight corner.
-- **Levels.** Easy: the same sums with noise of 5 spaces either way, never boosts, discards nothing. Medium: the best
-  expected turn. Hard: takes its best five plans and plays each a turn further with four sample draws.
-- It never reads another driver's hand or plan, or the order of any deck. Weights are one object
-  (`HEAT_BOT_WEIGHTS`); a paired self-play sweep (300 races a track per variant) found none clearly better than the
-  defaults.
-- Measured: hard beats easy about 59 in 60, medium beats easy about 58 in 60, hard beats medium about 35 in 60. A
-  two-car USA race takes about 18 rounds.
-
-## Unchecked against the printed boards
-
-`confirmed: false` on both tracks. **The corner speed limits are confirmed by the user, in order from the start: USA
-7, 3, 3, 2; Great Britain 10, 6, 5, 4, 3.** The corner positions and the 2 laps are likely but not confirmed: check
-them against the boards and then set `confirmed`. France and Italy are not entered.
-
-## Design (chosen 2026-11-17)
-
-The look is design V, "Autumn Touge": `src/screens/heat/` (the design lab pages `heatDesigns/DesignV.tsx` and `DesignVFull.tsx` now re-export it; lab at `/#/heat-designs?d=W`, every screen
-on both tracks, `&track=usa|gb`). Board, spec and motion page: `docs/design/heat-autumn-touge/` (`index.html`, `SPEC.md`,
-`motion.html`). The real screens are built from it (decision 386). No Sound row in the menu (no sound system); "Leave the race" keeps the
-seat and the host can drive it.
+- **Wiring:** `HeatRoomAudio` (`screens/heat/HeatAudio.tsx`, mounted in `App.tsx` and the play lab) runs the taps, the bank fetch, the race tier and the bed; `screens/heat/sound.ts` holds the tap pattern (`heatCue` claims a click, else `data-sfx` or `tap`), `heatAuto` (silent 1200 ms after mount, once per key) and `playFxCues`. The gear knob, cards, every move button, the draft and the lobby play cues; `useFxDirector` (`FxLayer.tsx`) plays the replay timed to the animation (cancelled on skip); `HeatGameScreen` plays the start lights (only if the phone was in the lobby), laps, reveal and turn cues; the podium sound plays only for a phone that watched the race.
+- **Bed:** a crowd murmur, swells, far cars and a PA ding-dong. Four tiers (lobby and draft, racing, final lap: louder and busier, ended), quiet rests between stretches, ducked under the podium music.
+- **Who plays the crowd:** the host's phone and solo test mode; guests turn on "Play the crowd on this phone" (`pg-heat-crowd`) in the Sound sheet (`SoundSheet.tsx`, the race Menu's Sound row: volume and mix rows for Interface, Race sounds and Race moments, and the ambience row).
+- Not heard on a phone yet. Tests: `derive/heatCues.test.ts`, `packs/heat.test.ts`.
 
 ## Open
 
