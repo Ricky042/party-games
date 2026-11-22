@@ -344,6 +344,12 @@ for (const k of [...DC_SCORE_CUES, ...villainIds]) categories[k] = 'score'
 
 const SCENES: string[] = [...DC_SCORE_CUES, ...villainIds]
 
+/** Which set a hero's or villain's theme belongs to, from its id (wlh…/wlSv… War of Light, bn… Blackest Night, the base
+ *  set's own names, and the rest Justice League Dark): the sound lab sorts them by set. */
+const BASE_THEMES = ['superman', 'batman', 'wonderWoman', 'flash', 'greenLantern', 'aquaman', 'cyborg', 'rasAlGhul', 'antiMonitor', 'atrocitus', 'blackManta', 'brainiac', 'captainCold', 'darkseid', 'deathstroke', 'joker', 'lexLuthor', 'parallax', 'sinestro']
+const themeSet = (id: string) => (/^wl(h|Sv)[A-Z]/.test(id) ? 'wol' : /^bn[A-Z]/.test(id) ? 'bn' : BASE_THEMES.includes(id) ? 'base' : 'jld')
+const themesOf = (table: Record<string, unknown>, set: string) => Object.keys(table).filter(id => themeSet(id) === set)
+
 export const dcPack: SoundPack = {
   id: 'dc',
   space: 0.22,
@@ -356,23 +362,32 @@ export const dcPack: SoundPack = {
     startGame: 'success', notAScratch: 'success', youWin: 'success',
     yourTurn: 'turn', incoming: 'alert', hitYou: 'impact', drumroll: 'heartbeat',
   },
-  ambience: { gotham, crypt, mystery, lantern },
+  // War of Light's bed first: it is the set being worked on, so the sound lab leads with it
+  ambience: { lantern, gotham, crypt, mystery },
   trim,
   scenes: SCENES,
   categories,
   name: 'DC Deck-Building Game',
+  // The sound lab's order: War of Light first (the set being worked on), then what every set shares, then the other sets.
   groups: [
-    { label: 'Interface: buttons, sheets, menus', cues: DC_UI_CUES },
-    { label: 'The table: cards, attacks, turns', cues: DC_TABLE_CUES },
-    { label: 'News and recap', cues: DC_NEWS_CUES },
-    { label: 'The final count', cues: DC_COUNT_CUES },
-    { label: 'Scores: openings, draft, endings', cues: DC_SCORE_CUES },
+    { label: 'War of Light: opening and set tune', cues: ['gameStart:wol', 'set:wol'] },
+    { label: 'War of Light: its moves', cues: [...DC_WOL_CUES, ...DC_VARIANTS.wol.map(k => k + '@wol')] },
+    { label: 'War of Light: Lantern rings', cues: DC_CORPS.map(ringCue) },
+    { label: 'War of Light: heroes', cues: themesOf(DC_HERO_MOTIFS, 'wol').map(heroCue) },
+    { label: 'War of Light: Super-Villains', cues: themesOf(DC_VILLAIN_THEMES, 'wol').map(villainCue) },
+    { label: 'Every set: interface, buttons, sheets, menus', cues: DC_UI_CUES },
+    { label: 'Every set: the table, cards, attacks, turns', cues: DC_TABLE_CUES },
+    { label: 'Every set: news and recap', cues: DC_NEWS_CUES },
+    { label: 'Every set: the final count', cues: DC_COUNT_CUES },
+    { label: 'Every set: scores, openings, draft, endings', cues: DC_SCORE_CUES },
+    { label: 'Base set: heroes', cues: themesOf(DC_HERO_MOTIFS, 'base').map(heroCue) },
+    { label: 'Base set: Super-Villains', cues: themesOf(DC_VILLAIN_THEMES, 'base').map(villainCue) },
     { label: 'Blackest Night', cues: [...DC_BN_CUES, ...DC_VARIANTS.bn.map(k => k + '@bn')] },
+    { label: 'Blackest Night: heroes', cues: themesOf(DC_HERO_MOTIFS, 'bn').map(heroCue) },
+    { label: 'Blackest Night: Super-Villains', cues: themesOf(DC_VILLAIN_THEMES, 'bn').map(villainCue) },
     { label: 'Justice League Dark', cues: [...DC_JLD_CUES, ...DC_VARIANTS.jld.map(k => k + '@jld')] },
-    { label: 'War of Light', cues: [...DC_WOL_CUES, ...DC_VARIANTS.wol.map(k => k + '@wol')] },
-    { label: 'Lantern rings', cues: DC_CORPS.map(ringCue) },
-    { label: 'Heroes', cues: Object.keys(DC_HERO_MOTIFS).map(heroCue) },
-    { label: 'Super-Villains', cues: Object.keys(DC_VILLAIN_THEMES).map(villainCue) },
+    { label: 'Justice League Dark: heroes', cues: themesOf(DC_HERO_MOTIFS, 'jld').map(heroCue) },
+    { label: 'Justice League Dark: Super-Villains', cues: themesOf(DC_VILLAIN_THEMES, 'jld').map(villainCue) },
   ],
 }
 
