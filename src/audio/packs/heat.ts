@@ -40,7 +40,7 @@ export const heatPack: SoundPack = {
   trim: {
     botLevel: 0.45, trackPick: 0.5, botIn: 0.55, botOut: 0.55, leave: 0.55, toLobby: 0.7,
     shiftUp: 0.7, shiftDown: 0.7, stall: 0.75, carHome: 1.6,
-    finish: 0.95, finalLap: 0.95, podiumWin: 0.65, go1: 0.8, lap: 1.15,
+    finish: 0.65, finalLap: 0.85, podiumWin: 0.65, go1: 0.8, lap: 1.15,
   },
   scenes: ['lights', 'podiumWin', 'podiumPlace', 'podiumOut'],
   cues: {

@@ -1,5 +1,5 @@
 // The ear for Heat's trackside bed: renders the crowd across the valley offline, with the real room and limiter, through the
-// race's moods in turn: racing, the final lap (louder and busier, opening with a cheer and the PA), and the flag. The live bed
+// race's moods in turn: racing, the final lap (frantic, opening with a cheer and the PA, with its pulse), and the flag. The live bed
 // books its events on a 400 ms tick, which an offline render has none of, so each stretch is planned whole (planStretch, the
 // same plan the live bed follows) and its murmur level written as automation.
 //
@@ -76,9 +76,11 @@ async function main() {
         g.setValueAtTime(g.value, at); g.linearRampToValueAtTime(TIERS[tier].crowd * (playing ? 1 : REST_LEVEL), at + 1.2)
         continue
       }
-      playEvent(s, e, at, rng)
+      playEvent(s, e, at, rng, tier)
     }
-    console.log(`${base.toFixed(0)}s tier ${tier}: ${plan.filter(e => e.k !== 'rest' && e.k !== 'play').map(e => e.k).join(' ')}`)
+    const counts: Record<string, number> = {}
+    for (const e of plan) counts[e.k] = (counts[e.k] ?? 0) + 1
+    console.log(`${base.toFixed(0)}s tier ${tier}: ${JSON.stringify(counts)}`)
     base += secs
   }
   const rendered = await ctx.startRendering()

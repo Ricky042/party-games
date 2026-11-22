@@ -37,7 +37,20 @@ export interface CommitChanges {
 
 export const COMMIT_CHANGES: CommitChanges[] = [
   {
-    decision: 435, date: '2026-11-23',
+    decision: 436, date: '2026-11-23',
+    subject: 'Heat: cheers that are voices, and an ambience that sounds like a race',
+    changes: [{
+      title: 'Heat’s crowd and trackside',
+      was: 'Every “cheer” was filtered noise that never sounded like people, and the trackside bed was a quiet murmur with a far car now and then.',
+      what: 'Cheers are synthesized voices hollering “wooo”, “yeah” and “hey!” over a roar. The bed is a race: a drone of engines, cars flying past with a doppler drop, packs of them, tyre squeals and cheers; on the final lap a car every second or two and a low pulse.',
+      tries: [],
+      links: [
+        { label: 'A race', href: '#/heat-play', look: 'Turn the ambience up in the Sound sheet and race to the final lap; the finish and the podium cheer. Not heard on a phone yet.' },
+      ],
+    }],
+  },
+  {
+    decision: 435, date: '2026-11-23', hash: '1975cca',
     subject: 'Heat: the rain-like applause is gone from the crowd, and lights out now blows an air horn',
     changes: [{
       title: 'Heat’s crowd and start',

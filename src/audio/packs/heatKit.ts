@@ -48,9 +48,12 @@ export function hit(s: Synth, name: Hit, o: O = {}) {
   }
 }
 
-/** The grandstand: a warm, low roar from noise. No recording: the soundfont's applause crackled like rain (#435). */
-export function crowd(s: Synth, o: O & { swell?: boolean } = {}) {
-  crowdSynth(s, { ...o, dur: o.dur ?? 2.5 })
+/** The grandstand: a low roar from noise under a crowd of cheering voices (cheer). No recording: the soundfont's applause
+ *  crackled like rain (#435). */
+export function crowd(s: Synth, o: O & { swell?: boolean; voices?: number } = {}) {
+  const g = o.gain ?? 0.4, dur = o.dur ?? 2.5
+  crowdSynth(s, { ...o, dur, gain: g * 0.4 })
+  cheer(s, { at: o.at, gain: g, dur, pan: o.pan, swell: o.swell, voices: o.voices ?? Math.round(Math.min(22, 10 + g * 18)) })
 }
 
 /** The rush of air: a reverse cymbal, or rising noise until it has decoded. `dur` cuts it short (its peak is its end). */
@@ -84,21 +87,28 @@ export function brassChord(s: Synth, ms: readonly number[], o: O = {}) {
 // ── synthesized voices: engines and tyres ──
 
 /** A voice made of raw nodes: its own gain, panned (and swept, with `panTo`) into the pack's room. */
-function voiceOut(s: Synth, t: number, o: { pan?: number; panTo?: number; wet?: number; end: number }): GainNode {
+function voiceOut(s: Synth, t: number, o: { pan?: number; panTo?: number; panPath?: [number, number][]; wet?: number; end: number }): GainNode {
   const { ctx } = s
   const g = ctx.createGain()
   g.gain.value = 0
-  if (o.panTo !== undefined && typeof ctx.createStereoPanner === 'function') {
+  const clamp = (v: number) => Math.max(-1, Math.min(1, v))
+  if ((o.panTo !== undefined || o.panPath) && typeof ctx.createStereoPanner === 'function') {
     const p = ctx.createStereoPanner()
-    p.pan.setValueAtTime(Math.max(-1, Math.min(1, o.pan ?? 0)), t)
-    p.pan.linearRampToValueAtTime(Math.max(-1, Math.min(1, o.panTo)), o.end)
+    p.pan.setValueAtTime(clamp(o.pan ?? o.panPath?.[0][1] ?? 0), t)
+    if (o.panPath) for (const [f, v] of o.panPath) p.pan.linearRampToValueAtTime(clamp(v), t + f * (o.end - t))
+    else p.pan.linearRampToValueAtTime(clamp(o.panTo ?? 0), o.end)
     g.connect(p)
     s.route(p, { wet: o.wet })
   } else s.route(g, { pan: o.pan, wet: o.wet })
   return g
 }
 
-export interface EngineOpts { at?: number; dur?: number; from: number; to: number; gain?: number; pan?: number; panTo?: number; rasp?: number; wet?: number; lp?: number; attack?: number; release?: number }
+export interface EngineOpts {
+  at?: number; dur?: number; from: number; to: number; gain?: number; pan?: number; panTo?: number; rasp?: number; wet?: number; lp?: number; attack?: number; release?: number
+  /** The note through the sound, as [share of dur, Hz] (in place of from/to's one glide), its level as [share, 0..1]
+   *  (in place of the envelope) and its pan as [share, -1..1]. */
+  path?: [number, number][]; level?: [number, number][]; panPath?: [number, number][]
+}
 
 /** An engine: two detuned sawtooths and a square sub, firing (an amplitude flutter at half the note), through a low-pass
  *  that opens with the revs, with a rasp of noise on top. `from` and `to` are the note in Hz (45 idle to 160 redline);
@@ -109,14 +119,30 @@ export function engine(s: Synth, o: EngineOpts) {
   const dur = Math.max(0.08, o.dur ?? 0.6)
   const end = t + dur
   const f0 = s.hz(o.from) * s.vary(0.02), f1 = s.hz(o.to) * s.vary(0.02)
-  const out = voiceOut(s, t, { pan: o.pan, panTo: o.panTo, wet: o.wet ?? 0.1, end })
+  const out = voiceOut(s, t, { pan: o.pan, panTo: o.panTo, panPath: o.panPath, wet: o.wet ?? 0.1, end })
   const peak = (o.gain ?? 0.4) * 0.22 * s.gain
-  const stop = s.adsr(out.gain, t, peak, { a: o.attack ?? 0.03, d: 0.1, s: 0.85, r: o.release ?? 0.12 }, dur)
+  let stop: number
+  if (o.level) {
+    out.gain.setValueAtTime(0, t)
+    for (const [f, v] of o.level) out.gain.linearRampToValueAtTime(peak * v, t + f * dur)
+    out.gain.linearRampToValueAtTime(0, end + 0.03)
+    stop = end + 0.05
+  } else stop = s.adsr(out.gain, t, peak, { a: o.attack ?? 0.03, d: 0.1, s: 0.85, r: o.release ?? 0.12 }, dur)
+  // the note's path: one glide from `from` to `to`, or through `path`
+  const pv = s.vary(0.02)
+  const glide = (p: AudioParam, mult: number) => {
+    if (!o.path) { p.setValueAtTime(f0 * mult, t); p.exponentialRampToValueAtTime(Math.max(10, f1 * mult), end); return }
+    p.setValueAtTime(Math.max(10, s.hz(o.path[0][1]) * pv * mult), t)
+    for (const [f, hzv] of o.path.slice(1)) p.exponentialRampToValueAtTime(Math.max(10, s.hz(hzv) * pv * mult), t + f * dur)
+  }
 
   const lp = ctx.createBiquadFilter()
   lp.type = 'lowpass'; lp.Q.value = 2
-  lp.frequency.setValueAtTime(Math.min(8000, f0 * 5 * (o.lp ?? 1)), t)
-  lp.frequency.exponentialRampToValueAtTime(Math.min(9000, f1 * 7 * (o.lp ?? 1)), end)
+  if (o.path) glide(lp.frequency, 6 * (o.lp ?? 1))
+  else {
+    lp.frequency.setValueAtTime(Math.min(8000, f0 * 5 * (o.lp ?? 1)), t)
+    lp.frequency.exponentialRampToValueAtTime(Math.min(9000, f1 * 7 * (o.lp ?? 1)), end)
+  }
   const body = ctx.createGain()
   body.gain.value = 1
   lp.connect(body).connect(out)
@@ -124,7 +150,7 @@ export function engine(s: Synth, o: EngineOpts) {
   // the firing: the body's level wobbles at half the note
   const fire = ctx.createOscillator(), depth = ctx.createGain()
   fire.type = 'triangle'
-  fire.frequency.setValueAtTime(f0 / 2, t); fire.frequency.exponentialRampToValueAtTime(f1 / 2, end)
+  glide(fire.frequency, 0.5)
   depth.gain.value = 0.35
   fire.connect(depth).connect(body.gain)
   fire.start(t); fire.stop(stop + 0.05)
@@ -134,8 +160,7 @@ export function engine(s: Synth, o: EngineOpts) {
     const osc = ctx.createOscillator()
     osc.type = type
     osc.detune.value = cents
-    osc.frequency.setValueAtTime(f0 * mult, t)
-    osc.frequency.exponentialRampToValueAtTime(Math.max(10, f1 * mult), end)
+    glide(osc.frequency, mult)
     const lvl = ctx.createGain()
     lvl.gain.value = type === 'square' ? 0.5 : 0.45
     osc.connect(lvl).connect(lp)
@@ -151,11 +176,92 @@ export function engine(s: Synth, o: EngineOpts) {
     src.buffer = buf
     const bp = ctx.createBiquadFilter()
     bp.type = 'bandpass'; bp.Q.value = 3
-    bp.frequency.setValueAtTime(f0 * 4, t); bp.frequency.exponentialRampToValueAtTime(f1 * 4, end)
+    glide(bp.frequency, 4)
     const lvl = ctx.createGain()
     lvl.gain.value = rasp * 0.6
     src.connect(bp).connect(lvl).connect(out)
     src.start(t); src.stop(stop + 0.05)
+  }
+}
+
+/** A car flying past across the valley: the engine's note drops through the doppler as it passes (`at` + about half of
+ *  `dur`), its roar swells in and dies away faster than it came, and it sweeps across the stereo, close to centre at the
+ *  pass. `near` (0..1) is how close it comes: louder, brighter, a bigger drop. `dir` is left to right (1) or back (-1). */
+export function flyby(s: Synth, o: { at?: number; dur?: number; f?: number; gain?: number; dir?: number; near?: number; wet?: number }) {
+  const near = Math.max(0, Math.min(1, o.near ?? 0.4)), dir = o.dir ?? 1
+  const f = o.f ?? 140, v = 0.07 + near * 0.08
+  engine(s, {
+    at: o.at, dur: o.dur ?? 2.4, from: f, to: f, gain: o.gain ?? 0.3, rasp: 0.25 + near * 0.3, lp: 0.35 + near * 0.4, wet: o.wet ?? 0.45 - near * 0.2,
+    path: [[0, f * (1 + v) * 0.97], [0.46, f * (1 + v)], [0.6, f * (1 - v)], [1, f * (1 - v) * 0.95]],
+    level: [[0.25, 0.12], [0.45, 0.55], [0.53, 1], [0.62, 0.55], [0.8, 0.15], [1, 0]],
+    panPath: [[0, -0.85 * dir], [0.44, -0.3 * dir], [0.53, 0], [0.62, 0.3 * dir], [1, 0.85 * dir]],
+  })
+}
+
+/** A crowd cheering: voices, not noise. Each voice is a buzzing source (a sawtooth's glottal pulse) shaped by a vowel's
+ *  three formants, hollering: its pitch scoops up, holds with a shake and falls away at the end. They come in four vowels:
+ *  "wooo" (oo), "yeah" (ee opening to a), "hey!" (short shouts, sometimes twice) and "aaah" (low, long), each vowel a
+ *  shared formant bank, the voices staggered over the first half second (over the first 40% with `swell`). */
+const VOWELS: { id: string; share: number; formants: [number, number, number][]; to?: number[]; pitch: [number, number] }[] = [
+  { id: 'woo', share: 0.4, formants: [[330, 5, 1], [800, 6, 0.55], [2400, 9, 0.18]], pitch: [210, 400] },
+  { id: 'yeah', share: 0.25, formants: [[300, 5, 1], [2100, 9, 0.5], [2900, 10, 0.2]], to: [720, 1650, 2600], pitch: [130, 280] },
+  { id: 'hey', share: 0.15, formants: [[560, 5, 1], [1800, 8, 0.6], [2550, 10, 0.25]], pitch: [170, 330] },
+  { id: 'ahh', share: 0.2, formants: [[740, 5, 1], [1180, 7, 0.65], [2600, 10, 0.2]], pitch: [100, 190] },
+]
+export function cheer(s: Synth, o: { at?: number; gain?: number; dur?: number; pan?: number; swell?: boolean; voices?: number; wet?: number } = {}) {
+  const { ctx } = s
+  const t0 = ctx.currentTime + (o.at ?? 0)
+  const dur = Math.max(0.6, o.dur ?? 2.5)
+  const n = Math.max(1, Math.round(o.voices ?? 14))
+  const lvl = (o.gain ?? 0.4) * 0.5 * s.gain / Math.sqrt(n)
+  const spread = o.swell ? dur * 0.4 : 0.45
+  for (const v of VOWELS) {
+    const count = Math.max(1, Math.round(n * v.share))
+    const end = t0 + dur + 0.6
+    // the vowel's mouth: three formant band-passes summed into its own panned gain
+    const out = voiceOut(s, t0, { pan: (o.pan ?? 0) + (Math.random() - 0.5) * 0.9, wet: o.wet ?? 0.4, end })
+    out.gain.setValueAtTime(1, t0)
+    const mouth = ctx.createGain()
+    mouth.gain.value = 1
+    v.formants.forEach(([fq, q, g], i) => {
+      const bp = ctx.createBiquadFilter()
+      bp.type = 'bandpass'; bp.Q.value = q
+      bp.frequency.setValueAtTime(fq, t0)
+      if (v.to) { bp.frequency.setValueAtTime(fq, t0 + spread * 0.5); bp.frequency.linearRampToValueAtTime(v.to[i], t0 + spread * 0.5 + 0.3) }
+      const bg = ctx.createGain()
+      bg.gain.value = g * Math.sqrt(q)
+      mouth.connect(bp).connect(bg).connect(out)
+    })
+    for (let i = 0; i < count; i++) {
+      const short = v.id === 'hey'
+      const on = t0 + Math.random() * spread
+      const len = short ? 0.28 + Math.random() * 0.2 : Math.max(0.5, (t0 + dur - on) * (0.65 + Math.random() * 0.35))
+      const reps = short && Math.random() < 0.4 ? 2 : 1
+      for (let r = 0; r < reps; r++) {
+        const a = on + r * (len + 0.12), b = a + len
+        const f = v.pitch[0] + Math.random() * (v.pitch[1] - v.pitch[0])
+        const osc = ctx.createOscillator()
+        osc.type = 'sawtooth'
+        // the holler: a scoop up, a held note that sags, and a fall at the end
+        osc.frequency.setValueAtTime(f * 0.82, a)
+        osc.frequency.exponentialRampToValueAtTime(f * 1.12, a + Math.min(0.22, len * 0.35))
+        osc.frequency.exponentialRampToValueAtTime(f, a + len * 0.7)
+        osc.frequency.exponentialRampToValueAtTime(f * (short ? 0.85 : 0.72), b)
+        const shake = ctx.createOscillator(), sd = ctx.createGain()
+        shake.frequency.value = 4.5 + Math.random() * 2.5
+        sd.gain.value = f * (0.015 + Math.random() * 0.02)
+        shake.connect(sd).connect(osc.frequency)
+        const g = ctx.createGain()
+        const pk = lvl * (0.6 + Math.random() * 0.4)
+        g.gain.setValueAtTime(0, a)
+        g.gain.linearRampToValueAtTime(pk, a + 0.06)
+        g.gain.linearRampToValueAtTime(pk * 0.8, a + len * 0.75)
+        g.gain.linearRampToValueAtTime(0, b)
+        osc.connect(g).connect(mouth)
+        osc.start(a); osc.stop(b + 0.02)
+        shake.start(a); shake.stop(b + 0.02)
+      }
+    }
   }
 }
 

@@ -8,7 +8,7 @@ import { HEAT_CUES } from '../derive/heatCues'
 import { HEAT_BANK } from '../banks/heat'
 import heatPack, { HEAT } from './heat'
 import { E_MIXO } from './heatKit'
-import { REST_LEVEL, TIERS, planStretch, playEvent, seeded } from './heatBed'
+import { BAR, REST_LEVEL, TIERS, planStretch, playEvent, seeded, type BedEvent } from './heatBed'
 
 let started = 0
 const param = () => ({
@@ -93,28 +93,46 @@ describe('the trackside bed', () => {
     expect(TIERS[1].crowd).toBeLessThan(TIERS[2].crowd)
     expect(TIERS[2].restSec[1]).toBeLessThan(TIERS[1].restSec[0])
     expect(TIERS[3].crowd).toBeLessThan(TIERS[1].crowd)
-    expect(REST_LEVEL).toBeLessThan(0.2)
+    expect(TIERS[2].drone).toBeGreaterThan(TIERS[1].drone)
+    expect(REST_LEVEL).toBeLessThan(0.5)
   })
 
-  it('books more far cars on the final lap than mid-race', () => {
-    const count = (t: 1 | 2) => planStretch(t, seeded(7), 300).filter(e => e.k === 'pass').length
-    expect(count(2)).toBeGreaterThan(count(1) * 1.5)
+  const count = (t: 0 | 1 | 2 | 3, k: BedEvent['k']) => planStretch(t, seeded(7), 300).filter(e => e.k === k).length
+
+  it('races: a car past every few seconds, cheers and squeals, and more of all of them on the final lap', () => {
+    expect(count(1, 'pass')).toBeGreaterThan(300 / 8)
+    expect(count(1, 'cheer')).toBeGreaterThan(8)
+    expect(count(1, 'squeal')).toBeGreaterThan(8)
+    for (const k of ['pass', 'cheer', 'squeal'] as const) expect(count(2, k), k).toBeGreaterThan(count(1, k) * 1.5)
+    expect(planStretch(1, seeded(4), 300).some(e => e.k === 'pass' && e.cars > 1)).toBe(true)
+    expect(count(0, 'squeal') + count(3, 'squeal')).toBe(0)
   })
 
-  it('rests between stretches, with no PA during a rest', () => {
+  it('keeps the field droning all race, and pulses only on the final lap, one bar at a time on the beat', () => {
+    expect(count(1, 'drone')).toBeGreaterThan(300 / 5)
+    expect(count(1, 'pulse')).toBe(0)
+    const bars = planStretch(2, seeded(7), 60).filter(e => e.k === 'pulse').map(e => e.at)
+    expect(bars.length).toBe(Math.ceil(60 / BAR))
+    bars.forEach((at, i) => expect(at).toBeCloseTo(i * BAR, 6))
+  })
+
+  it('takes breathers between stretches, where only the cars go on', () => {
     const plan = planStretch(1, seeded(3), 400, false)
     expect(plan.some(e => e.k === 'rest')).toBe(true)
     let resting = false
     for (const e of plan) {
       if (e.k === 'rest') resting = true
       else if (e.k === 'play') resting = false
-      else if (resting) expect(e.k, `${e.k} at ${e.at}`).toBe('pass')
+      else if (resting) expect(['pass', 'drone'], `${e.k} at ${e.at}`).toContain(e.k)
     }
   })
 
-  it('opens the final lap and the end with a PA call, and never books applause', () => {
-    expect(planStretch(2, seeded(1), 5).some(e => e.k === 'pa' && e.at < 2)).toBe(true)
-    expect(planStretch(3, seeded(1), 5).some(e => e.k === 'pa' && e.at < 2)).toBe(true)
+  it('opens the final lap with a cheer and a call, the end with a big cheer, and never books applause', () => {
+    const last = planStretch(2, seeded(1), 5), end = planStretch(3, seeded(1), 5)
+    expect(last.some(e => e.k === 'pa' && e.at < 2)).toBe(true)
+    expect(last.find(e => e.k === 'cheer')?.at).toBe(0)
+    expect(end.some(e => e.k === 'pa' && e.at < 2)).toBe(true)
+    expect(end.find(e => e.k === 'cheer')).toEqual({ k: 'cheer', at: 0, big: true })
     expect(HEAT_BANK.instruments).not.toHaveProperty('crowd')
   })
 
@@ -124,7 +142,7 @@ describe('the trackside bed', () => {
     s.tag = 'bed'
     const rng = seeded(9)
     recordSampleNotes(true)
-    planStretch(2, seeded(9), 400).forEach(e => playEvent(s, e, e.at, rng))
+    planStretch(2, seeded(9), 400).forEach(e => playEvent(s, e, e.at, rng, 2))
     const log = recordSampleNotes(false)
     expect(log.length).toBeGreaterThan(3)
     expect(log.every(n => n.bed)).toBe(true)
