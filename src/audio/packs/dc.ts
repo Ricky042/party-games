@@ -321,7 +321,8 @@ const CORPS_CHORDS: Record<string, number[]> = {
   green: [0, 4, 7, 11], yellow: [0, 6], red: [0, 3, 7], blue: [0, 4, 7, 11, 16], violet: [0, 4, 7, 11, 14], orange: [0, 1, 2], indigo: [0, 2, 4, 6], black: [0, 1], white: [0, 12, 19],
 }
 const lantern = (s: Synth): Stop => {
-  const stops: Stop[] = [drone(s, 60, 0.035, 'sine', { rate: 0.2, depth: 0.5 }), drone(s, 120, 0.025, 'sine', { rate: 0.2, depth: 0.5 }), drone(s, 180, 0.015, 'sine', { rate: 0.2, depth: 0.5 })]
+  // G1, D2, G2: the bed sits on War of Light's G pedal (it was 60/120/180 Hz, between Bb and B, rubbing every G Lydian cue)
+  const stops: Stop[] = [drone(s, n(G, 1), 0.035, 'sine', { rate: 0.2, depth: 0.5 }), drone(s, n(D, 2), 0.025, 'sine', { rate: 0.2, depth: 0.5 }), drone(s, n(G, 2), 0.015, 'sine', { rate: 0.2, depth: 0.5 })]
   let i = 0
   stops.push(every(12, 16, () => {
     const corps = DC_CORPS[i++ % DC_CORPS.length]

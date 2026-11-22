@@ -27,7 +27,7 @@ export interface CueEvent { pack: string; cue: string; at: number; played: boole
 type AudioSessionNav = Navigator & { audioSession?: { type: string } }
 
 /** A stereo impulse that rings out like a stone hall: noise with an exponential fall and a darkening tail. */
-function impulse(c: BaseAudioContext, seconds = 2.4): AudioBuffer {
+export function impulse(c: BaseAudioContext, seconds = 2.4): AudioBuffer {
   const len = Math.floor(c.sampleRate * seconds)
   const buf = c.createBuffer(2, len, c.sampleRate)
   for (let ch = 0; ch < 2; ch++) {
@@ -43,7 +43,8 @@ function impulse(c: BaseAudioContext, seconds = 2.4): AudioBuffer {
   return buf
 }
 
-function buildRoom(c: AudioContext, into: AudioNode): GainNode {
+/** The shared room (a stone-hall reverb and a soft echo). Exported so the offline renderer (tools/audio/ear) hears the same room. */
+export function buildRoom(c: BaseAudioContext, into: AudioNode): GainNode {
   const input = c.createGain()
   try {
     const conv = c.createConvolver()

@@ -50,12 +50,24 @@ export default defineConfig({
       },
       workbox: {
         globPatterns: ['**/*.{js,css,html,ico,png,svg}'],
+        // recorded instruments (public/audio/<game>/…) are never precached: each game fetches its own when it opens,
+        // and the CacheFirst rule below keeps them (the file names carry a content hash, so they never go stale)
+        globIgnores: ['**/audio/**'],
         // the main bundle holds every game and passed the default 2 MiB (#228); under the limit, the app still works offline
         maximumFileSizeToCacheInBytes: 3 * 1024 * 1024,
         runtimeCaching: [
           {
             urlPattern: /^https:\/\/.*\.firebaseio\.com\/.*/i,
             handler: 'NetworkOnly'
+          },
+          {
+            urlPattern: ({ url }) => url.pathname.startsWith('/audio/'),
+            handler: 'CacheFirst',
+            options: {
+              cacheName: 'pg-audio-v1',
+              expiration: { maxEntries: 600, maxAgeSeconds: 365 * 24 * 3600 },
+              cacheableResponse: { statuses: [0, 200] }
+            }
           }
         ]
       }

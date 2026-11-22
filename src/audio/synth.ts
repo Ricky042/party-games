@@ -38,6 +38,9 @@ export interface NoiseOpts extends Place {
   q?: number
 }
 
+/** An attack-decay-sustain-release shape: seconds, seconds, sustain level 0..1 of the peak, seconds. */
+export interface Envelope { a: number; d: number; s: number; r: number }
+
 const clamp = (n: number, a: number, b: number) => Math.min(b, Math.max(a, n))
 /** Bronze gong: partial ratios and how long each rings (relative). */
 const GONG: [number, number][] = [[1, 1], [1.47, 0.85], [2.09, 0.7], [2.57, 0.55], [3.6, 0.4], [4.9, 0.3], [6.3, 0.2]]
@@ -86,6 +89,73 @@ export class Synth {
       tail.connect(w)
       w.connect(this.send)
     }
+  }
+
+  /** Attack, decay, sustain, release on a gain: up to `peak` over `a`, down to `s`×peak over `d`, held until `dur`, then
+   *  gone over `r`. Returns when the sound ends (stop the source then). The body that makes a note flow, not pluck. */
+  adsr(p: AudioParam, t: number, peak: number, e: Envelope, dur: number): number {
+    const top = Math.max(0.0001, peak)
+    const hold = Math.max(0.0001, top * e.s)
+    const held = Math.max(e.a + e.d, dur)
+    p.setValueAtTime(0.0001, t)
+    p.linearRampToValueAtTime(top, t + e.a)
+    p.exponentialRampToValueAtTime(hold, t + e.a + e.d)
+    p.setValueAtTime(hold, t + held)
+    p.exponentialRampToValueAtTime(0.0001, t + held + e.r)
+    return t + held + e.r
+  }
+
+  /** A filter that opens from `base` Hz to `peak` Hz over the attack, settles at `s` of the way, and closes on release. */
+  filterEnv(p: AudioParam, t: number, base: number, peak: number, e: Envelope, dur: number) {
+    const held = Math.max(e.a + e.d, dur)
+    const sus = base + (peak - base) * e.s
+    p.setValueAtTime(base, t)
+    p.linearRampToValueAtTime(peak, t + e.a)
+    p.linearRampToValueAtTime(sus, t + e.a + e.d)
+    p.setValueAtTime(sus, t + held)
+    p.linearRampToValueAtTime(base, t + held + e.r)
+  }
+
+  /** Vibrato in cents on a `detune` param that only arrives after `delay` and fades in over `rampIn`, as a player's does. */
+  delayedVibrato(detune: AudioParam, t: number, end: number, o: { cents?: number; rate?: number; delay?: number; rampIn?: number } = {}) {
+    const { ctx } = this
+    const lfo = ctx.createOscillator(), depth = ctx.createGain()
+    lfo.frequency.value = (o.rate ?? 5.4) * this.vary(0.06)
+    const start = t + (o.delay ?? 0.3)
+    depth.gain.setValueAtTime(0, t)
+    depth.gain.setValueAtTime(0, start)
+    depth.gain.linearRampToValueAtTime(o.cents ?? 12, start + (o.rampIn ?? 0.4))
+    lfo.connect(depth).connect(detune)
+    lfo.start(t)
+    lfo.stop(end + 0.05)
+  }
+
+  /** A stereo chorus: the input dry, plus two short delays (12 and 19 ms) wobbling slowly, left and right. Returns the
+   *  input to feed and the output to route; it runs until `end`. Warmth and width for pads and ensembles. */
+  chorus(end: number): { input: GainNode; output: GainNode } {
+    const { ctx } = this
+    const input = ctx.createGain(), output = ctx.createGain()
+    input.connect(output)
+    const t = ctx.currentTime
+    for (const [ms, side, rate] of [[12, -0.6, 0.31], [19, 0.6, 0.23]] as const) {
+      const d = ctx.createDelay(0.05)
+      d.delayTime.value = ms / 1000
+      const lfo = ctx.createOscillator(), lg = ctx.createGain()
+      lfo.frequency.value = rate
+      lg.gain.value = 0.0025
+      lfo.connect(lg).connect(d.delayTime)
+      lfo.start(t)
+      lfo.stop(end + 0.05)
+      const lvl = ctx.createGain()
+      lvl.gain.value = 0.7
+      input.connect(d).connect(lvl)
+      if (typeof ctx.createStereoPanner === 'function') {
+        const p = ctx.createStereoPanner()
+        p.pan.value = side
+        lvl.connect(p).connect(output)
+      } else lvl.connect(output)
+    }
+    return { input, output }
   }
 
   private env(g: GainNode, t: number, peak: number, attack: number, dur: number) {
