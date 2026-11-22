@@ -113,6 +113,9 @@ export const ICON_PATHS: Record<string, string> = {
   // ADDED (A-Icons, tier 3 Two Rooms): bomb with lit fuse; shown in evil red.
   bomber: "<circle cx=\"10\" cy=\"14\" r=\"6\"/><path d=\"M14.5 9.5L17 7M17 7l1-1M19 4l.5-.5M20 6.5h1M18 3V2\"/>",
 
+  // ADDED (What's new): a four-point star with a small spark, for Home's What's new button.
+  spark: "<path d=\"M11 3l1.9 5.6L18.5 10.5l-5.6 1.9L11 18l-1.9-5.6L3.5 10.5l5.6-1.9z\"/><path d=\"M19 3v4M17 5h4\"/>",
+
   // ── Other A additions.
   // ADDED (A-Motion #5 "Locked in. Wait for dawn."): padlock for a locked-in night choice.
   lock: "<path d=\"M6 11h12v9H6z\"/><path d=\"M8.5 11V8a3.5 3.5 0 0 1 7 0v3\"/>",

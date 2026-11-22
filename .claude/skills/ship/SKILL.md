@@ -33,6 +33,13 @@ changed, why, the user's rulings in their words, and what there is to see and wh
 `CLAUDE.md` (the game's doc, a numbered `docs/decisions.md` entry, `HANDOFF.md`, the changes lab, issue notes).
 Check its reply names the files and the decision number; re-run the checks if it touched `changesLabData.ts`.
 
+## 3b. What's new
+
+If a player would notice the change (a new game, cards, balance, a feature, a look, sound, a visible fix), add it to
+`src/data/whatsNew.ts` before committing, following "Adding an entry" in `docs/whats-new.md` (items in plain words
+for players, `id` + 1 for a new day's release, then `npx vitest run src/data/whatsNew.test.ts`). Labs, docs, tests and
+tooling don't count. Say in the report what you added.
+
 ## 4. Things to flag
 
 - `.env` must not be staged.

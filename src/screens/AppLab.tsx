@@ -25,6 +25,10 @@ import { WatchHost } from '../components/WatchChip'
 import { OpenRoomsView } from '../components/openRooms/Rooms'
 import type { ListedRoom } from '../utils/openRooms'
 import { viewW } from '../design/simulate'
+import { WhatsNewSheet } from '../components/whatsNew/WhatsNewSheet'
+import { RELEASES } from '../data/whatsNew'
+import type { Release } from '../data/whatsNew'
+import { whatsNewOnHome } from '../utils/whatsNew'
 import type { SpectateStatus } from '../hooks/spectateStore'
 import type { SpectateView } from '../utils/spectate/publicView'
 
@@ -166,6 +170,42 @@ type Show =
   | { k: 'watch'; view: keyof typeof WATCH_VIEWS | null; status: SpectateStatus }
   | { k: 'rooms'; only: boolean }
   | { k: 'chip'; watchers: number; off: boolean; isHost: boolean }
+  | { k: 'wn'; mode: 'popup' | 'history'; releases: Release[]; game: string }
+
+// What's new fixtures. ?wn=popup|behind3|history|historylong|long (and &game=dc) opens a case straight from the URL for the visual check.
+const LONG: Release = {
+  id: 99, date: '2026-12-01', title: 'A very long update to see how it fits',
+  lead: 'Every kind of item, six games and the app, to check the overview and the details at 375 wide.',
+  items: [
+    { game: 'dc', set: 'War of Light', kind: 'cards', title: '12 Black Lantern cards', count: 12, text: 'Flip them with a Black Lantern and the whole Line-Up changes hands.' },
+    { game: 'dc', kind: 'buff', title: 'Green Lantern costs 1 less' }, { game: 'dc', kind: 'nerf', title: 'Sinestro loses a draw' },
+    { game: 'dc', kind: 'gone', title: 'Two weak Equipment cards', count: 2 },
+    { game: 'botc', set: 'Bad Moon Rising', kind: 'feature', title: 'The Storyteller can undo a night action' },
+    { game: 'duel', kind: 'look', title: 'A very long title that goes on and on about the Nile' },
+    { game: 'heat', kind: 'game', title: 'Heat is here' }, { game: 'tend', kind: 'fix', title: 'The Valley road no longer jumps' },
+    { game: 'wingspan', kind: 'sound', title: 'A new birdsong for every habitat', count: 3 },
+    { game: 'app', kind: 'fix', title: 'Home loads faster' },
+  ],
+}
+function wnFromUrl(): Show | null {
+  const q = new URLSearchParams(window.location.hash.split('?')[1] ?? '')
+  const wn = q.get('wn'); if (!wn) return null
+  const game = q.get('game') ?? 'all'
+  if (wn === 'popup') return { k: 'wn', mode: 'popup', releases: RELEASES.slice(0, 1), game }
+  if (wn === 'behind3') return { k: 'wn', mode: 'popup', releases: RELEASES, game }
+  if (wn === 'long') return { k: 'wn', mode: 'popup', releases: [LONG, ...RELEASES], game }
+  return { k: 'wn', mode: 'history', releases: wn === 'historylong' ? [LONG, ...RELEASES] : RELEASES, game }
+}
+function WnTable() {
+  const rows: [string, Parameters<typeof whatsNewOnHome>[0]][] = [
+    ['First-time phone', { seen: null, read: null, available: true }],
+    ['One release behind', { seen: 2, read: 2, available: true }],
+    ['Seen, not read (dot)', { seen: 3, read: 1, available: true }],
+    ['Up to date', { seen: 3, read: 3, available: true }],
+    ['Storage blocked', { seen: null, read: null, available: false }],
+  ]
+  return <div style={{ ...small, width: '100%' }}>{rows.map(([l, s]) => { const d = whatsNewOnHome(s, 3); return <div key={l}>{l}: pop-up {d.popup ? 'yes' : 'no'}, dot {d.unread ? 'yes' : 'no'}</div> })}</div>
+}
 
 function Section({ title, children, what }: { title: string; what: string; children: ReactNode }) {
   return (
@@ -178,7 +218,7 @@ function Section({ title, children, what }: { title: string; what: string; child
 }
 
 export default function AppLab() {
-  const [show, setShow] = useState<Show | null>(null)
+  const [show, setShow] = useState<Show | null>(wnFromUrl)
   const close = () => setShow(null)
   const b = (label: string, s: Show) => <button key={label} style={btn} onClick={() => setShow(s)}>{label}</button>
 
@@ -239,7 +279,17 @@ export default function AppLab() {
         {b('Host: watching off', { k: 'chip', watchers: 0, off: true, isHost: true })}
       </Section>
 
+      <Section title="What’s new" what="The app-wide changelog: the pop-up on Home when a phone is behind, and the history from Home’s star button. Pretend storage: nothing is written.">
+        {b('Pop-up (one behind)', { k: 'wn', mode: 'popup', releases: RELEASES.slice(0, 1), game: 'all' })}
+        {b('Pop-up (three behind)', { k: 'wn', mode: 'popup', releases: RELEASES, game: 'all' })}
+        {b('History', { k: 'wn', mode: 'history', releases: RELEASES, game: 'all' })}
+        {b('History: DC only', { k: 'wn', mode: 'history', releases: RELEASES, game: 'dc' })}
+        {b('Long release (stress)', { k: 'wn', mode: 'popup', releases: [LONG, ...RELEASES], game: 'all' })}
+        <WnTable />
+      </Section>
+
       <SimPanel />
+
 
       {show?.k === 'sheet' && <Stage onClose={close}><ProfileSheet demo={show.demo} onClose={close} /></Stage>}
       {show?.k === 'recap' && (
@@ -262,6 +312,10 @@ export default function AppLab() {
         <div style={{ position: 'fixed', inset: 0, zIndex: 100 }}>
           <OpenRoomsView rooms={LAB_ROOMS.filter(r => !show.only || r.live)} width={Math.min(viewW(), 480)} onBack={close} onPick={close} onEnterCode={close} onWatch={close} />
         </div>
+      )}
+      {show?.k === 'wn' && (
+        <WhatsNewSheet mode={show.mode} releases={show.releases} initialGame={show.game} onClose={close} onRead={() => {}}
+          onSeeAll={() => setShow({ k: 'wn', mode: 'history', releases: RELEASES, game: 'all' })} />
       )}
       {show?.k === 'chip' && <ChipStage show={show} onClose={close} />}
       {show?.k === 'loading' && <Stage onClose={close}><div style={{ padding: '40vh 24px 0', textAlign: 'center', ...T.lead, color: C.smoke }} role="status">Loading…</div></Stage>}

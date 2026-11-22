@@ -37,6 +37,20 @@ export interface CommitChanges {
 
 export const COMMIT_CHANGES: CommitChanges[] = [
   {
+    decision: 422, date: '2026-11-22',
+    subject: 'An app-wide What’s new on Home: a pop-up once per release, a star button with an unread dot, and a history sorted by game',
+    changes: [{
+      title: 'What’s new',
+      was: 'There was no place to see what had changed in the app, only each game’s own Helper card.',
+      what: 'Home has a star button (with a dot when there is something unread). A new release pops up once after Home’s entrance, with a quick overview up top and the smaller things below, sorted by game. A phone’s first visit only records the newest release, with no pop-up.',
+      tries: [],
+      links: [
+        { label: 'The pop-up', href: '#/app-lab?wn=popup', look: 'The What’s new sheet opens by itself over Home: check the overview at the top and the pinned footer button.' },
+        { label: 'The history', href: '#/app-lab?wn=history', look: 'All releases, newest first, items grouped by game. Also try ?wn=historylong, ?wn=long, ?wn=behind3 and add &game=dc.' },
+      ],
+    }],
+  },
+  {
     decision: 415, hash: '78b7e0f', date: '2026-11-22',
     subject: 'Duel: a Sound panel in the in-game menu with a slider for each kind of sound, no more scraping noises, and ambience on and off in the labs',
     changes: [{

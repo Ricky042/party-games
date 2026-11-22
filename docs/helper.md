@@ -11,6 +11,8 @@ Decision #382. On Tend, the DC Deck-Building Game and War of Light. It is not Le
 - Menu rows: Tips on/off and Show tips again.
 - Off in solo test mode, in the tutorial (`onSettled`) and in labs unless `&helper`.
 
+The app-wide changelog on Home (every game, plus the app) is separate: `docs/whats-new.md`.
+
 ## State
 
 localStorage only, per phone: `pg-helper-<game>` = `{offer, seen[], version, plays, queued?}`. No Firebase, so a new phone sees the offer again.

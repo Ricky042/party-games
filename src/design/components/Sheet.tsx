@@ -9,11 +9,13 @@ import { IconButton } from './Buttons'
  * Scrim rgba(10,8,6,.55). Slides up 260 ms (.pg-sheet). Escape or scrim tap closes.
  */
 export function Sheet({
-  title, onClose, children, maxHeight = 'calc(var(--pg-app-h, 100dvh) * 0.85)',
+  title, onClose, children, footer, maxHeight = 'calc(var(--pg-app-h, 100dvh) * 0.85)',
 }: {
   title: string
   onClose: () => void
   children: ReactNode
+  /** pinned under the scrolling content; carries the bottom safe-area padding itself */
+  footer?: ReactNode
   maxHeight?: string
 }) {
   const { lamp, lightsDown } = useGameTheme()
@@ -48,9 +50,14 @@ export function Sheet({
           <h2 id={titleId} style={{ ...typeFor(lamp).heading, color: ct ? CLOCKTOWER.brass : C.chalk, flex: 1, margin: 0 }}>{title}</h2>
           <IconButton icon="close" label="Close" onClick={onClose} />
         </div>
-        <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', paddingBottom: 'calc(16px + var(--pg-safe-bottom, env(safe-area-inset-bottom, 0px)))' }}>
+        <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', paddingBottom: footer ? 12 : 'calc(16px + var(--pg-safe-bottom, env(safe-area-inset-bottom, 0px)))' }}>
           {children}
         </div>
+        {footer && (
+          <div style={{ flex: 'none', paddingTop: 10, paddingBottom: 'calc(16px + var(--pg-safe-bottom, env(safe-area-inset-bottom, 0px)))', borderTop: `1px solid ${chalkA(0.1)}` }}>
+            {footer}
+          </div>
+        )}
       </div>
     </div>
   )

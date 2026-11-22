@@ -7,7 +7,7 @@ description: Make skimmable patch notes (shareable slides plus short text) for a
 
 The output is for players, not for us: skimmable in ten seconds. Two to three slides (1080 × 1350) and a short text
 version for a chat message. Every patch is kept as a record in `docs/patch-notes/`, so the next one starts where the
-last ended and the app can show them later (the in-app "What's new" waits on a design round).
+last ended. Its content also goes into the app: turn the record into a release in `src/data/whatsNew.ts` (headlines become `feature` items, buffs and nerfs items with the change as `text`, added and removed cards `cards` and `gone` items with `count`; see `docs/whats-new.md`).
 
 ## Steps
 

@@ -9,7 +9,7 @@ import { IssuesPanel, OwnerUnlock } from '../components/IssuesPanel'
 import { useApproveKey } from '../hooks/useIssues'
 import { PokerScreen } from './PokerScreen'
 import type { BotcScript } from '../types/game'
-import { C, T, chalkA, inkA, typeFor, TABLETOP, BONE_EDGE } from '../design/tokens'
+import { C, T, chalkA, inkA, typeFor, TABLETOP, BONE_EDGE, homeLight } from '../design/tokens'
 import { GAMES, getGame } from '../design/games'
 import type { GameFlavor } from '../design/games'
 import { GameThemeProvider, useGameTheme } from '../design/theme'
@@ -25,6 +25,8 @@ import { MoreGamesTiles } from '../design/moreArt/MoreGamesTiles'
 import { TendCreate } from '../lazyScreens'
 import { StatsView } from '../components/botc/Stats'
 import { ProfileSheet } from '../components/profile/ProfileSheet'
+import { WhatsNewSheet } from '../components/whatsNew/WhatsNewSheet'
+import { useWhatsNew } from '../hooks/useWhatsNew'
 import { useOpenRooms } from '../hooks/openRoomsStore'
 import { seatsText } from '../utils/openRooms'
 import type { ListedRoom } from '../utils/openRooms'
@@ -654,6 +656,12 @@ function HomeView({ rawErr, onDismissErr, rejoin, rejoining, onRejoin, onDismiss
   const [autoFocus] = useState(() => { try { return window.matchMedia('(pointer: fine)').matches } catch { return false } })
   const [youOpen, setYouOpen] = useState(false)
   const youName = getStoredName()
+  // What's new: pops once when this phone is behind, after the entrance and with nothing else asking for attention.
+  const wn = useWhatsNew()
+  const [entranceDone, setEntranceDone] = useState(!entrance)
+  const [wnView, setWnView] = useState<'popup' | 'history' | null>(null)
+  const popupReady = wn.popupReleases.length > 0 && entranceDone && !rejoin && !rawErr && !youOpen
+  const wnShown = wnView ?? (popupReady ? 'popup' : null)
   return (
     <Screen fixedHeight style={{ paddingTop: 0, background: TABLETOP.wall, overflowY: 'auto', ...HOME_PIN }}>
       {Probe}
@@ -672,8 +680,19 @@ function HomeView({ rawErr, onDismissErr, rejoin, rejoining, onRejoin, onDismiss
               : <OpenRoomsLink rooms={openRooms} onOpen={onOpenRooms} />,
         }}
         onPick={onPick} onSeeAll={onMore} onMore={onMore} onDevtools={onDevtools}
-        entrance={entrance} onEntranceDone={markLit}
+        entrance={entrance} onEntranceDone={() => { markLit(); setEntranceDone(true) }}
       />
+      <button type="button" onClick={() => { wn.markRead(); setWnView('history') }}
+        aria-label={wn.unread ? 'What’s new, unread' : 'What’s new'}
+        style={{ position: 'fixed', top: safeTop + 8, right: 62, zIndex: 20, width: 44, height: 44, display: 'grid', placeItems: 'center', padding: 0, borderRadius: '50%', border: `1px solid ${chalkA(0.25)}`, background: TABLETOP.ticket, cursor: 'pointer', boxShadow: '0 4px 8px rgba(10,8,6,.45)' }}>
+        <Icon name="spark" size={22} color={C.chalk} />
+        {wn.unread && <span aria-hidden style={{ position: 'absolute', top: 2, right: 2, width: 11, height: 11, borderRadius: '50%', background: homeLight(1), boxShadow: `0 0 0 2px ${TABLETOP.ticket}` }} />}
+      </button>
+      {wnShown && (
+        <WhatsNewSheet mode={wnShown} releases={wnShown === 'popup' ? wn.popupReleases : wn.releases}
+          onClose={() => { wn.dismissPopup(); setWnView(null) }} onRead={wn.markRead}
+          onSeeAll={() => setWnView('history')} />
+      )}
       <button type="button" onClick={() => setYouOpen(true)} aria-label={youName ? `You, ${youName}: your games and stats` : 'You: your games and stats'}
         style={{ position: 'fixed', top: safeTop + 8, right: 10, zIndex: 20, width: 44, height: 44, display: 'grid', placeItems: 'center', padding: 0, borderRadius: '50%', border: `1px solid ${chalkA(0.25)}`, background: TABLETOP.ticket, cursor: 'pointer', boxShadow: '0 4px 8px rgba(10,8,6,.45)' }}>
         <span aria-hidden style={{ width: 34, height: 34, borderRadius: '50%', background: C.highlighter, color: C.ink, display: 'grid', placeItems: 'center', ...T.token }}>{youName.trim() ? youName.trim()[0].toUpperCase() : 'You'}</span>
