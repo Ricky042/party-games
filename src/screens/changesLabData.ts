@@ -50,7 +50,7 @@ export const COMMIT_CHANGES: CommitChanges[] = [
     }],
   },
   {
-    decision: 414, date: '2026-11-22',
+    decision: 414, hash: '42d26bd', date: '2026-11-22',
     subject: 'DC Deck-Building Game: its own sound and vibration, with a theme for every hero and Super-Villain, a bed for each set, and a Sound page and lab panel',
     changes: [{
       title: 'DC has sound',
