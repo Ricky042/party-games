@@ -52,7 +52,23 @@ export function setSampleFetcher(f: Fetcher) {
 }
 
 /** Sounding sample voices, oldest first. */
-const sounding: { start: number; end: number; peak: number; amp: GainNode; src: AudioBufferSourceNode; ctx: BaseAudioContext }[] = []
+const sounding: { start: number; end: number; peak: number; low: boolean; amp: GainNode; src: AudioBufferSourceNode; ctx: BaseAudioContext }[] = []
+
+/** Every recorded note played while logging is on (tests and the ear measure voice counts from it). */
+export interface LoggedNote { name: string; midi: number; start: number; end: number; bed: boolean }
+let noteLog: LoggedNote[] | null = null
+/** Start (true) or stop logging notes; returns the log so far. */
+export function recordSampleNotes(on: boolean): LoggedNote[] {
+  const was = noteLog ?? []
+  noteLog = on ? [] : null
+  return was
+}
+/** The most notes of a log that sound at once. */
+export function peakVoices(log: readonly LoggedNote[]): number {
+  let best = 0
+  for (const a of log) best = Math.max(best, log.filter(b => b.start <= a.start && b.end > a.start).length)
+  return best
+}
 
 export class SampleBank {
   private buffers = new Map<string, AudioBuffer>()
@@ -119,6 +135,11 @@ export function wantBank(bank: SampleBank) {
   onAudioContext(ctx => { void bank.load(ctx, bank.core()) })
 }
 
+/** Fetch the rest of a bank too, once its core is in (big scores use the other instruments). */
+export function wantWholeBank(bank: SampleBank) {
+  onAudioContext(ctx => { void bank.load(ctx, bank.core()).then(() => bank.load(ctx)) })
+}
+
 /** The synthesized stand-in for an instrument that has not loaded yet, by the manifest's `fallback` name. */
 function standIn(s: Synth, fallback: string, midi: number, o: NoteOpts) {
   const f = midiHz(midi)
@@ -165,6 +186,29 @@ export function note(s: Synth, bank: SampleBank, name: string, midi: number, o: 
   const release = Math.min(o.release ?? (inst.kind === 'oneshot' ? 0.08 : 0.35), inst.kind === 'oneshot' ? Math.max(0.02, natural - dur + 0.08) : 9)
   const vel = Math.min(1, Math.max(0.05, o.vel ?? 0.7))
 
+  // The cap counts the voices that will be sounding when this one starts, not every note a cue has booked: a long cue
+  // schedules all its notes up front, and counting those killed its own opening notes before they played. A bed's
+  // voices (a Synth tagged 'bed') are the lowest: a cue steals them first, and a bed note never steals a cue's voice.
+  const low = s.tag === 'bed'
+  const now = ctx.currentTime
+  for (let i = sounding.length - 1; i >= 0; i--) if (sounding[i].end < now || sounding[i].ctx !== ctx) sounding.splice(i, 1)
+  const overlapping = () => sounding.filter(v => v.start <= t && v.end > t)
+  for (let over = overlapping(); over.length >= MAX_SAMPLE_VOICES; over = overlapping()) {
+    const pool = over.filter(v => v.low).length ? over.filter(v => v.low) : low ? [] : over
+    if (!pool.length) return
+    const old = pool.reduce((a, b) => (b.start < a.start ? b : a))
+    sounding.splice(sounding.indexOf(old), 1)
+    // fade it as this note starts (now, for a note played now); its level then is unknown ahead of time, so the fade
+    // starts from a quiet floor rather than a jump
+    const at = Math.max(now, t)
+    try {
+      old.amp.gain.cancelScheduledValues(at)
+      old.amp.gain.setValueAtTime(at <= now ? old.amp.gain.value || 0.0001 : old.peak * 0.3, at)
+      old.amp.gain.exponentialRampToValueAtTime(0.0001, at + 0.04)
+      old.src.stop(at + 0.06)
+    } catch { /* already stopped */ }
+  }
+
   const src = ctx.createBufferSource()
   src.buffer = buffer
   src.playbackRate.value = rate
@@ -184,25 +228,8 @@ export function note(s: Synth, bank: SampleBank, name: string, midi: number, o: 
   src.start(t, pad)
   src.stop(end + 0.05)
 
-  // The cap counts the voices that will be sounding when this one starts, not every note a cue has booked: a long cue
-  // schedules all its notes up front, and counting those killed its own opening notes before they played.
-  const now = ctx.currentTime
-  for (let i = sounding.length - 1; i >= 0; i--) if (sounding[i].end < now || sounding[i].ctx !== ctx) sounding.splice(i, 1)
-  const overlapping = () => sounding.filter(v => v.start <= t && v.end > t)
-  for (let over = overlapping(); over.length >= MAX_SAMPLE_VOICES; over = overlapping()) {
-    const old = over.reduce((a, b) => (b.start < a.start ? b : a))
-    sounding.splice(sounding.indexOf(old), 1)
-    // fade it as this note starts (now, for a note played now); its level then is unknown ahead of time, so the fade
-    // starts from a quiet floor rather than a jump
-    const at = Math.max(now, t)
-    try {
-      old.amp.gain.cancelScheduledValues(at)
-      old.amp.gain.setValueAtTime(at <= now ? old.amp.gain.value || 0.0001 : old.peak * 0.3, at)
-      old.amp.gain.exponentialRampToValueAtTime(0.0001, at + 0.04)
-      old.src.stop(at + 0.06)
-    } catch { /* already stopped */ }
-  }
-  sounding.push({ start: t, end, peak, amp, src, ctx })
+  sounding.push({ start: t, end, peak, low, amp, src, ctx })
+  noteLog?.push({ name, midi, start: t, end, bed: low })
 }
 
 /** Several notes at once (a chord), spread a little across the stereo field. */
@@ -239,4 +266,5 @@ export function line(s: Synth, bank: SampleBank, name: string, notes: [number | 
 /** Test hook. */
 export function resetSamplerForTest() {
   sounding.length = 0
+  noteLog = null
 }

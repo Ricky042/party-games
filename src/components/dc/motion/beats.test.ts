@@ -1,7 +1,7 @@
 // Every row of HANDOFF_DC_MOTION.md's event table plans a beat: given where things were and are drawn (two snapshots
 // of data-dc anchors, as the views mark them) and the log entries the engine writes, planBatch returns steps that put
 // pieces on screen. No DOM: kicks and holds need a root and do nothing here; the ghosts each beat adds are counted.
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { isValidElement } from 'react'
 import type { ReactNode } from 'react'
 import type { Box, Snapshot } from './anchors'
@@ -350,6 +350,21 @@ describe('DC motion: the sounds each beat plays (names from audio/derive/dcCues.
     expect(p.cues[0]).toMatchObject({ cue: 'villain:joker', at: 0 })
     expect(at(p, 'boom')!).toBeGreaterThan(0)
     expect(names(plan([{ kind: 'defeat', by: 'p1', card: 'rasAlGhul#0' }]))).toContain('kaBoom')
+  })
+  it('War of Light Super-Villains: the arrival score has its own slam, and the defeat score replaces KA-BOOM and the stamp', () => {
+    expect(names(plan([{ kind: 'reveal', by: '', card: 'wlSvKrona#0' }]))).toEqual(['villain:wlSvKrona'])
+    const d = plan([{ kind: 'defeat', by: 'p1', card: 'wlSvKrona#0' }])
+    expect(d.cues[0]).toMatchObject({ cue: 'defeat:wlSvKrona', at: 0 })
+    expect(names(d).filter(n => n === 'kaBoom' || n === 'stamp')).toEqual([])
+  })
+  it('a commander called: its own call, not the corps ring or the comic word, on every phone', () => {
+    vi.stubGlobal('window', { innerWidth: 390, innerHeight: 844 })
+    for (const by of ['p0', 'p1']) {
+      const p = plan([{ kind: 'play', by, card: 'wlcSinestro#0' }])
+      expect(p.cues[0]).toMatchObject({ cue: 'commander:wlcSinestro', at: 0 })
+      expect(names(p).filter(n => n.startsWith('ring:') || n === 'called')).toEqual([])
+    }
+    vi.unstubAllGlobals()
   })
   it('freeze flips every disc; thaw; shuffle; tuck/untuck; undo (others only) and kick', () => {
     const discs: [string, Box][] = [['disc:p0', box(12, 52, 30, 30)], ['disc:p1', box(100, 52, 30, 30)]]

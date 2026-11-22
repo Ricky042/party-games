@@ -8,7 +8,7 @@ import type { CueEvent } from '../audio/engine'
 import { cue, startAudio } from '../audio/useSound'
 import {
   DC_BEDS, DC_BN_CUES, DC_COUNT_CUES, DC_CORPS, DC_JLD_CUES, DC_NEWS_CUES, DC_SCORE_CUES, DC_TABLE_CUES, DC_UI_CUES, DC_VARIANTS, DC_WOL_CUES,
-  heroCue, ringCue, villainCue,
+  commanderCue, defeatCue, heroCue, ringCue, villainCue,
 } from '../audio/derive/dcCues'
 import { SoundSettingsRows } from '../components/SoundSettingsRows'
 import type { SoundSkin } from '../components/SoundSettingsRows'
@@ -17,7 +17,7 @@ import { DC_MIX } from '../components/dc/SoundView'
 import { BN_HEROES, BN_REVISED_HEROES, BN_SUPER_VILLAINS } from '../data/dcBnCards'
 import { SUPER_HEROES, SUPER_VILLAINS } from '../data/dcCards'
 import { JLD_CHARACTERS, JLD_NEMESES } from '../data/dcJldCards'
-import { WL_HEROES, WL_SUPER_VILLAINS } from '../data/dcWolCards'
+import { WL_COMMANDERS, WL_HEROES, WL_SUPER_VILLAINS } from '../data/dcWolCards'
 
 const AMB = [{ id: 'dc', names: [...DC_BEDS] as string[] }]
 const LOG_MAX = 25
@@ -36,7 +36,10 @@ const GROUPS: [string, [string, string][]][] = [
   ['Blackest Night', DC_BN_CUES.map(c => [c, c])],
   ['Justice League Dark', DC_JLD_CUES.map(c => [c, c])],
   ['War of Light', DC_WOL_CUES.map(c => [c, c])],
-  ['Corps rings', DC_CORPS.map(c => [ringCue(c), c])],
+  ['Commanders called', (WL_COMMANDERS as Named[]).map(c => [commanderCue(c.id), c.name ?? c.id])],
+  ['Super-Villains defeated', (WL_SUPER_VILLAINS as Named[]).map(v => [defeatCue(v.id), v.name ?? v.id])],
+  ['Getting attacked', ['incoming@wol', 'hitYou@wol', 'clang@wol'].map(c => [c, c])],
+  ['Corps rings (far off in the bed)', DC_CORPS.map(c => [ringCue(c), c])],
   ['Final count', DC_COUNT_CUES.map(c => [c, c])],
   ['Scores', DC_SCORE_CUES.map(c => [c, c])],
   ['Variants', Object.entries(DC_VARIANTS).flatMap(([f, names]) => names.map(n => [`${n}@${f}`, `${n}@${f}`] as [string, string]))],

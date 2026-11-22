@@ -27,7 +27,7 @@ const btn = {
 
 /** A cue's button label: the prefix a group already names goes (wonder:zeus → zeus), camelCase opens into words. */
 const label = (name: string) => {
-  const bare = /^(wonder|hero|villain|ring):/.test(name) ? name.slice(name.indexOf(':') + 1) : name
+  const bare = /^(wonder|hero|villain|ring|commander|defeat):/.test(name) ? name.slice(name.indexOf(':') + 1) : name
   return bare.replace(/([a-z])([A-Z])/g, '$1 $2').toLowerCase()
 }
 

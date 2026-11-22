@@ -160,7 +160,8 @@ export function playCue(packId: string, cue: string, opts: CueOpts = {}): boolea
   const tell = (played: boolean) => { if (heard.size) heard.forEach(f => f({ pack: owner?.id ?? packId, cue, at: Date.now(), played })) }
   if (!owner) { tell(false); return false }
   // The haptic is separate from the sound: it still buzzes when sound is muted, as long as haptics are on.
-  const h = owner.haptic?.[cue]
+  // a set's version of a cue (name@set) buzzes like the cue it stands for
+  const h = owner.haptic?.[cue] ?? owner.haptic?.[cue.split('@')[0]]
   if (h && !document.hidden) haptic(h)
   if (!ctx || !master || !canPlay()) { tell(false); return false }
 

@@ -1,10 +1,10 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import dcPack from '../packs/dc'
-import { DC_ALL_CUES, DC_BEDS, DC_SCORE_CUES, heroCue, villainCue } from './dcCues'
+import { DC_ALL_CUES, DC_BEDS, DC_SCORE_CUES, commanderCue, defeatCue, heroCue, villainCue } from './dcCues'
 import { Synth } from '../synth'
 import { SUPER_HEROES, SUPER_VILLAINS } from '../../data/dcCards'
 import { BN_HEROES, BN_REVISED_HEROES, BN_SUPER_VILLAINS } from '../../data/dcBnCards'
-import { WL_HEROES, WL_SUPER_VILLAINS } from '../../data/dcWolCards'
+import { WL_COMMANDERS, WL_HEROES, WL_SUPER_VILLAINS } from '../../data/dcWolCards'
 import { JLD_CHARACTERS, JLD_NEMESES } from '../../data/dcJldCards'
 
 const heroIds = [...SUPER_HEROES, ...BN_HEROES, ...BN_REVISED_HEROES, ...WL_HEROES, ...JLD_CHARACTERS].map(h => h.id)
@@ -23,13 +23,18 @@ describe('the DC pack', () => {
   afterEach(() => { vi.restoreAllMocks(); vi.useRealTimers(); vi.unstubAllGlobals() })
 
   it('has every cue the screens can ask for, a hero motif for every hero and a theme for every villain', () => {
-    const wanted = [...DC_ALL_CUES, ...heroIds.map(heroCue), ...villainIds.map(villainCue)]
+    const wanted = [...DC_ALL_CUES, ...heroIds.map(heroCue), ...villainIds.map(villainCue), ...WL_COMMANDERS.map(c => commanderCue(c.id))]
     expect(wanted.filter(n => !dcPack.cues[n])).toEqual([])
   })
 
   it('gives every cue a category and keeps scenes to the scores and the villains', () => {
     expect(Object.keys(dcPack.cues).filter(n => !dcPack.categories?.[n])).toEqual([])
-    expect([...(dcPack.scenes ?? [])].sort()).toEqual([...DC_SCORE_CUES, ...villainIds.map(villainCue)].sort())
+    expect([...(dcPack.scenes ?? [])].sort()).toEqual([...DC_SCORE_CUES, ...villainIds.map(villainCue), ...villainIds.filter(id => /^wlSv/.test(id)).map(defeatCue)].sort())
+  })
+
+  it('has a call for every War of Light commander and none for a card that is not one', () => {
+    const ids = new Set(WL_COMMANDERS.map(c => c.id))
+    expect(Object.keys(dcPack.cues).filter(k => k.startsWith('commander:') && !ids.has(k.slice(10)))).toEqual([])
   })
 
   it('has the four beds', () => {

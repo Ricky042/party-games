@@ -60,7 +60,7 @@ const TICKS = new Set(['deal', 'refill', 'discFlip', 'tagPop', 'chipPop', 'reflo
 
 /** 3 scores, villain themes and the big words; 2 words and the rest; 1 flying and landing; 0 ticks. */
 export function cuePriority(name: string): 0 | 1 | 2 | 3 {
-  if (SCENES.has(name) || name.startsWith('villain:') || BIG.has(name)) return 3
+  if (SCENES.has(name) || /^(villain|defeat|commander):/.test(name) || BIG.has(name)) return 3
   if (TICKS.has(name)) return 0
   if (FLY.has(name)) return 1
   return 2

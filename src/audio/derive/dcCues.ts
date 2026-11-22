@@ -37,13 +37,17 @@ export type DcCorps = typeof DC_CORPS[number]
 export const ringCue = (corps: string) => `ring:${corps}`
 export const heroCue = (id: string) => `hero:${id}`
 export const villainCue = (id: string) => `villain:${id}`
+/** A War of Light commander's call (its CALLED! moment), by its card id (wlc…). */
+export const commanderCue = (id: string) => `commander:${id}`
+/** A War of Light Super-Villain's defeat score, by its id. */
+export const defeatCue = (id: string) => `defeat:${id}`
 
 export type DcFlavour = 'base' | 'bn' | 'jld' | 'wol'
 /** Cues with a version for a set: `name@bn` is tried before `name` (dcCue in components/dc/sound.ts). */
 export const DC_VARIANTS: Record<Exclude<DcFlavour, 'base'>, string[]> = {
   jld: ['tap', 'deal', 'refill', 'cardFly', 'powerLand', 'yourTurn', 'turnPass', 'shuffle', 'sheetOpen'],
   bn: ['yourTurn', 'deal', 'powerLand', 'turnPass', 'shuffle'],
-  wol: ['yourTurn', 'powerLand', 'deal', 'turnPass'],
+  wol: ['yourTurn', 'powerLand', 'deal', 'turnPass', 'incoming', 'hitYou', 'clang'],
 }
 
 /** The ambience beds, by set. */

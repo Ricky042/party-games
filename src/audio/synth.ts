@@ -47,6 +47,8 @@ const GONG: [number, number][] = [[1, 1], [1.47, 0.85], [2.09, 0.7], [2.57, 0.55
 const BELL: [number, number][] = [[1, 1], [2.76, 0.55], [5.4, 0.3], [8.93, 0.15]]
 
 export class Synth {
+  /** 'bed' marks an ambience bed's synth: its recorded notes are the first to go when voices run out (sampler.ts). */
+  tag?: string
   /** A tiny seeded random, so repeats of one cue vary a little (±3%) without sounding random. */
   private seed = 1
 

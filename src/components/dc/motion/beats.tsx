@@ -15,7 +15,7 @@ import { T, ms } from './timing'
 import { viewH, viewW } from '../../../design/simulate'
 import { wlCommander } from '../../../data/dcWolCards'
 import type { CueOpts } from '../../../audio/types'
-import { ringCue, villainCue } from '../../../audio/derive/dcCues'
+import { commanderCue, defeatCue, ringCue, villainCue } from '../../../audio/derive/dcCues'
 import { wordCue, wordOpts } from '../../../audio/derive/dcWords'
 
 export interface PlanCtx {
@@ -70,10 +70,14 @@ class Beat {
   cues: Plan['cues'] = []
   end = 0
   lock = 0
+  /** Cues this beat leaves out (a score that owns the moment hushes the comic word that would play over it). */
+  private hushed = new Set<string>()
   constructor(public c: PlanCtx, public t0: number) {}
+  hush(...names: string[]) { names.forEach(n => this.hushed.add(n)) }
   at(t: number, run: () => void) { this.steps.push({ at: ms(this.t0 + t), run }); this.end = Math.max(this.end, t) }
   /** A sound at t into the beat, with the visual it goes with. A skip drops it. */
   sfx(t: number, name: string, o?: CueOpts) {
+    if (this.hushed.has(name)) return
     const at = ms(this.t0 + t)
     this.cues.push({ at, cue: name, ...(o?.pitch !== undefined ? { pitch: o.pitch } : {}) })
     this.steps.push({ at, sfx: true, run: () => this.c.sfx?.(name, o) })
@@ -644,12 +648,18 @@ function tuck(b: Beat, e: DcMotionEntry) {
   return 1300
 }
 
+/** War of Light's Super-Villains: their arrivals and defeats are whole scores (audio/packs/dcWolVillains.ts). */
+const WOL_VILLAIN = /^wlSv[A-Z]/
+
 function defeat(b: Beat, e: DcMotionEntry) {
   const c = b.c, inst = e.card!
   if (c.night) return defeatNight(b, e)
+  // a War of Light defeat: its score carries the blow (KA-BOOM at 0.2 s) and the tray, in place of the words' sounds
+  const scored = WOL_VILLAIN.test(inst.split('#')[0])
+  if (scored) { b.hush('kaBoom', 'stamp'); b.sfx(0, defeatCue(inst.split('#')[0])) }
   if (e.by !== c.me) {
     const s = seatOf(c, e.by)
-    b.ghost(0, 1300, <Sfx text="KA-BOOM" at={centre(screenMid(c, 0, 0))} size={60} out={1000} />)
+    b.ghost(scored ? 200 : 0, 1300, <Sfx text="KA-BOOM" at={centre(screenMid(c, 0, 0))} size={60} out={1000} />)
     b.sfx(0, 'stamp')
     if (s) b.ghost(0, 600, <Beacon at={centre(s)} size={s.h + 6} />)
     b.kick(300, A.superVillain, 'dots-in', 300)
@@ -720,8 +730,10 @@ function defeatNight(b: Beat, e: DcMotionEntry) {
 function reveal(b: Beat, e: DcMotionEntry) {
   if (b.c.now.has(A.takeover)) b.lock = T.reveal                              // the reveal screen is up on this phone
   // the villain's own theme as it appears, and the cover slamming down
-  if (e.card) b.sfx(0, villainCue(e.card.split('#')[0]))
-  b.sfx(T.reveal * 0.55, 'boom')
+  const id = e.card?.split('#')[0]
+  if (id) b.sfx(0, villainCue(id))
+  // War of Light's arrivals are whole scores with their own slam at 0.74 s; the others get the boom
+  if (!id || !WOL_VILLAIN.test(id)) b.sfx(T.reveal * 0.55, 'boom')
   return T.reveal
 }
 
@@ -1235,8 +1247,12 @@ function knockedOut(b: Beat, e: DcMotionEntry) {
 function calledBeat(b: Beat, e: DcMotionEntry) {
   const c = b.c
   if (!e.card) return 0
-  b.sfx(0, ringCue(c.face(e.card).corps ?? 'green'))
-  if (e.by !== c.me) { b.kick(0, A.seat(e.by), 'pop', 160, 'snap'); return 300 }
+  // each War of Light commander (wlc…) has its own call, which owns the moment: the comic word CALLED! stays silent
+  // under it. Anything else called keeps its corps' ring and the word.
+  const id = e.card.split('#')[0]
+  if (/^wlc[A-Z]/.test(id)) { b.hush('called'); b.sfx(0, commanderCue(id)) } else b.sfx(0, ringCue(c.face(e.card).corps ?? 'green'))
+  // other phones: the crown pops on the call's hit
+  if (e.by !== c.me) { b.kick(300, A.seat(e.by), 'pop', 160, 'snap'); return 600 }
   const place = c.now.get('cmd') ?? c.prev.get('cmd')
   const w = Math.min(230, viewW() * 0.58), mid = boxAt({ x: viewW() / 2, y: viewH() * 0.42 }, w, Math.round(w * 1.4))
   b.ghost(0, 1560, <div className="dc-anim dc-fade-in" style={{ position: 'absolute', inset: 0, background: 'rgba(43,33,25,.5)', ['--d' as string]: '200ms' }} />)

@@ -4,14 +4,17 @@
 // an instrument has loaded, its synthesized stand-in plays (sampler.ts).
 
 import type { CueFn } from '../types'
-import { DC_WOL_BANK } from '../banks/dcWol'
-import { SampleBank, chordOf, line, note, wantBank } from '../sampler'
-import { n } from './dcThemes'
+import { chordOf, line, note, wantWholeBank } from '../sampler'
+import { WOL, n } from './dcWolKit'
+import { DC_WOL_COMMANDERS } from './dcWolCommanders'
+import { DC_WOL_ATTACKS } from './dcWolAttack'
+import { DC_WOL_VILLAIN_CUES } from './dcWolVillains'
 
-export const WOL = new SampleBank(DC_WOL_BANK)
+export { WOL }
 
-/** Start fetching War of Light's core instruments (called when the set is chosen). */
-export const wantWol = () => wantBank(WOL)
+/** Start fetching War of Light's instruments (called when the set is chosen): the core first, then the rest, which the
+ *  big scores (commanders, Super-Villains, the bed) use. */
+export const wantWol = () => wantWholeBank(WOL)
 
 const G2 = n('G2'), D3 = n('D3'), G3 = n('G3'), B3 = n('B3'), D4 = n('D4'), G4 = n('G4'), A4 = n('A4'), B4 = n('B4')
 const Cs5 = n('C#5'), D5 = n('D5'), Fs5 = n('F#5'), G5 = n('G5'), B5 = n('B5'), D6 = n('D6'), G6 = n('G6')
@@ -21,6 +24,10 @@ const Cs6 = n('C#6'), D7 = n('D7')
 const SWEEP = [G3, A3, B3, Cs4, D4, E4, Fs4, G4, A4, B4, Cs5, D5]
 
 export const DC_WOL_SAMPLED: Record<string, CueFn> = {
+  ...DC_WOL_COMMANDERS,
+  ...DC_WOL_ATTACKS,
+  ...DC_WOL_VILLAIN_CUES,
+
   /** The set's tune (the lobby toggle): a timpani roll swells into a hit as the harp sweeps up; the violins sing the Oath's
    *  ascent over held cellos and the horn's fifths; the choir and a glockenspiel light the top. About two seconds. */
   'set:wol': s => {

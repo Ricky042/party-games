@@ -13,6 +13,7 @@ import {
 } from '../derive/dcCues'
 import { DC_HERO_MOTIFS, DC_THEME_CUES, DC_VILLAIN_THEMES } from './dcThemes'
 import { DC_WOL_SAMPLED, WOL } from './dcWol'
+import { lanternBed } from './dcWolBed'
 import {
   FIFTH, MAJ, MIN, N, P, brassStab, celesta, chordOf, choirPad, coin, crash, glass, glock, harpGl, heartbeat, knell, orchHit, pizz,
   ringCharge, rnd, siren, tek, theremin, timpRoll, tom, up, vibes, wah,
@@ -318,20 +319,8 @@ const mystery = (s: Synth): Stop => {
   stops.push(every(22, 28, () => theremin(s, n(Gb, 4), 0, 2.2, 0.03, n(Eb, 4), pan())))
   return () => stops.forEach(f => f())
 }
-const CORPS_CHORDS: Record<string, number[]> = {
-  green: [0, 4, 7, 11], yellow: [0, 6], red: [0, 3, 7], blue: [0, 4, 7, 11, 16], violet: [0, 4, 7, 11, 14], orange: [0, 1, 2], indigo: [0, 2, 4, 6], black: [0, 1], white: [0, 12, 19],
-}
-const lantern = (s: Synth): Stop => {
-  // G1, D2, G2: the bed sits on War of Light's G pedal (it was 60/120/180 Hz, between Bb and B, rubbing every G Lydian cue)
-  const stops: Stop[] = [drone(s, n(G, 1), 0.035, 'sine', { rate: 0.2, depth: 0.5 }), drone(s, n(D, 2), 0.025, 'sine', { rate: 0.2, depth: 0.5 }), drone(s, n(G, 2), 0.015, 'sine', { rate: 0.2, depth: 0.5 })]
-  let i = 0
-  stops.push(every(12, 16, () => {
-    const corps = DC_CORPS[i++ % DC_CORPS.length]
-    ringCharge(s, n(G, 4), CORPS_CHORDS[corps], 0, 0.03, 2.2)
-  }))
-  stops.push(every(55, 80, () => { [n(G, 4), n(B, 4), n(D, 5), n(G, 5)].forEach((f, k) => s.fm(f, { ratio: 2, index: 1.5, dur: 1.4, gain: 0.025, at: k * 0.3, wet: 0.8 })) }))
-  return () => stops.forEach(f => f())
-}
+/** War of Light's bed is on the recorded bank (dcWolBed.ts). */
+const lantern = lanternBed
 
 // ── levels, categories, scenes ────────────────────────────────────────────────────────────────────────
 const TICKS = ['tap', 'tick', 'press', 'select', 'unselect', 'tab', 'page', 'back', 'toggle', 'copy', 'read', 'seatTap', 'discFlip', 'tagPop', 'chipPop', 'answered', 'deal', 'topdeck', 'reflow', 'recapTag', 'cardLand', 'cardFly', 'refill', 'countGroup', 'skip', 'look', 'callBack', 'crownPop', 'emote', 'chat', 'chatSend', 'emoteSend']
@@ -340,6 +329,9 @@ const WORDS = ['zap', 'wham', 'zrakk', 'klik', 'fwump', 'punch', 'kaChing', 'sta
 const baseCues: Record<string, CueFn> = { ...ui, ...table, ...news, ...bn, ...jld, ...wol, ...count, ...score, ...variants }
 const cues: Record<string, CueFn> = { ...baseCues, ...DC_THEME_CUES, ...DC_WOL_SAMPLED }
 const villainIds = Object.keys(DC_THEME_CUES).filter(k => k.startsWith('villain:'))
+/** War of Light's Super-Villain defeats: scores, like the arrivals */
+const defeatIds = Object.keys(DC_WOL_SAMPLED).filter(k => k.startsWith('defeat:'))
+const commanderIds = Object.keys(DC_WOL_SAMPLED).filter(k => k.startsWith('commander:'))
 
 const trim: Record<string, number> = {}
 for (const k of Object.keys(cues)) {
@@ -347,16 +339,16 @@ for (const k of Object.keys(cues)) {
   if (TICKS.includes(base)) trim[k] = 2.5
   else if (WORDS.includes(base)) trim[k] = 1.4
 }
-for (const k of [...DC_SCORE_CUES, ...villainIds]) trim[k] = 0.5
+for (const k of [...DC_SCORE_CUES, ...villainIds, ...defeatIds]) trim[k] = 0.5
 trim.drumroll = 0.7
 for (const f of ['base', 'bn', 'jld', 'wol']) trim['gameStart:' + f] = 0.6
 
 const categories: Record<string, SoundCategory> = {}
 for (const k of Object.keys(cues)) categories[k] = 'play'
 for (const k of Object.keys(cues)) if ((DC_UI_CUES as readonly string[]).includes(k.split('@')[0])) categories[k] = 'ui'
-for (const k of [...DC_SCORE_CUES, ...villainIds]) categories[k] = 'score'
+for (const k of [...DC_SCORE_CUES, ...villainIds, ...defeatIds]) categories[k] = 'score'
 
-const SCENES: string[] = [...DC_SCORE_CUES, ...villainIds]
+const SCENES: string[] = [...DC_SCORE_CUES, ...villainIds, ...defeatIds]
 
 /** Which set a hero's or villain's theme belongs to, from its id (wlh…/wlSv… War of Light, bn… Blackest Night, the base
  *  set's own names, and the rest Justice League Dark): the sound lab sorts them by set. */
@@ -386,10 +378,13 @@ export const dcPack: SoundPack = {
   // The sound lab's order: War of Light first (the set being worked on), then what every set shares, then the other sets.
   groups: [
     { label: 'War of Light: opening and set tune', cues: ['gameStart:wol', 'set:wol'] },
-    { label: 'War of Light: its moves', cues: [...DC_WOL_CUES, ...DC_VARIANTS.wol.map(k => k + '@wol')] },
-    { label: 'War of Light: Lantern rings', cues: DC_CORPS.map(ringCue) },
+    { label: 'War of Light: commanders called', cues: commanderIds },
+    { label: 'War of Light: Super-Villains arrive', cues: themesOf(DC_VILLAIN_THEMES, 'wol').map(villainCue) },
+    { label: 'War of Light: Super-Villains defeated', cues: defeatIds },
+    { label: 'War of Light: getting attacked', cues: ['incoming@wol', 'hitYou@wol', 'clang@wol'] },
+    { label: 'War of Light: its moves', cues: [...DC_WOL_CUES, ...DC_VARIANTS.wol.filter(k => !['incoming', 'hitYou', 'clang'].includes(k)).map(k => k + '@wol')] },
     { label: 'War of Light: heroes', cues: themesOf(DC_HERO_MOTIFS, 'wol').map(heroCue) },
-    { label: 'War of Light: Super-Villains', cues: themesOf(DC_VILLAIN_THEMES, 'wol').map(villainCue) },
+    { label: 'War of Light: Lantern rings (heard far off in the bed)', cues: DC_CORPS.map(ringCue) },
     { label: 'Every set: interface, buttons, sheets, menus', cues: DC_UI_CUES },
     { label: 'Every set: the table, cards, attacks, turns', cues: DC_TABLE_CUES },
     { label: 'Every set: news and recap', cues: DC_NEWS_CUES },
