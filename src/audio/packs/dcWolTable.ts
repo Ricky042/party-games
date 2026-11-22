@@ -9,7 +9,7 @@
 
 import type { CueFn } from '../types'
 import type { Synth } from '../synth'
-import { N, bell, clap, coin, crunch, hat, hiss, kick, osc, pent, pluck, rhodes, rim, scratch, spinUp, stab, tapeStop, thwip } from './dcWolKit'
+import { N, bell, brass, clap, coin, crunch, hat, hiss, kick, osc, pent, pluck, rhodes, rim, scratch, spinUp, stab, tapeStop, thwip } from './dcWolKit'
 
 /** The landing run: G4 up two octaves of the pentatonic. */
 const RUN = pent(N.G4, 10)
@@ -65,7 +65,7 @@ export const DC_WOL_TABLE: Record<string, CueFn> = {
   /** A seat tapped: a rim and a D. */
   'seatTap@wol': s => { rim(s, 0, 0.025); pluck(s, N.D5, 0, { gain: 0.03, dur: 0.1 }) },
   /** Confirm: a little POW, a soft kick and a square stab G D. */
-  'confirm@wol': s => { kick(s, 0, 0.15); stab(s, [N.G4, N.D5], 0, { wave: 'square', dur: 0.16, gain: 0.06 }) },
+  'confirm@wol': s => { kick(s, 0, 0.15); brass(s, [N.G4, N.D5], 0, { dur: 0.16, gain: 0.05 }) },
   /** End your turn: a G minor dyad winding down (VWOOMP) over a soft kick. */
   'endTurn@wol': s => { kick(s, 0, 0.14); tapeStop(s, [N.G4, N.Bb4], 0.02, { dur: 0.35, gain: 0.07 }) },
   /** PLAY ALL: the record spun up and a breath in, "go" (the landings carry the rest). */

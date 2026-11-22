@@ -14,6 +14,7 @@ import type { Synth } from '../synth'
 import { CORPS } from './dcWolRings'
 import type { Corps } from './dcWolRings'
 import {
+  brass,
   N, S, T, bassStab, bell, clap, coin, crash, crunch, gate, hat, hiss, kick, lead, osc, pent, pluck, rhodes, riser,
   scratch, snare, spinUp, splat, stab, sub808, supersaw, tapeStop, thwip, vox, whoosh,
 } from './dcWolKit'
@@ -42,6 +43,7 @@ function frame(s: Synth, c: Commander) {
   crash(s, HIT, 0.8, 0.045)
   splat(s, HIT, 0.04)
   corps.stab(s, HIT)
+  brass(s, [N.G3, N.D4, N.G4], HIT, { dur: 0.22, gain: 0.07 })
   if (!c.noHats) for (let k = 1; HIT + k * S < BACK; k++) hat(s, HIT + k * S, false, 0.025 + (k % 2) * 0.01)
   c.riff(s)
   whoosh(s, BACK, { dur: 0.36, from: 3000, to: 700, gain: 0.035, pan: 0.3, panTo: -0.3 })

@@ -20,7 +20,7 @@
 import type { CueFn } from '../types'
 import type { Synth } from '../synth'
 import {
-  GM9, HOOK, N, S, T, WIKA, bell, clap, coin, crash, crunch, gate, glitch, hat, impact, kick, lead, osc, pluck, rim,
+  GM9, HOOK, N, S, T, WIKA, bell, brass, orch, trumpet, clap, coin, crash, crunch, gate, glitch, hat, impact, kick, lead, osc, pluck, rim,
   riser, scratch, snare, spinUp, splat, stab, sub808, supersaw, tapeStop, thwip, vox, whoosh,
 } from './dcWolKit'
 import { defeatCue, villainCue } from '../derive/dcCues'
@@ -109,8 +109,9 @@ function fall(s: Synth, v: Villain) {
   for (let k = 0; k < 16; k++) hat(s, V + k * T, false, 0.018)
   sub808(s, N.G1, V, 0.5, 0.26)
   sub808(s, N.D2, V + 8 * T, 0.4, 0.2)
-  HOOK.forEach(([m, at, len]) => lead(s, m, V + at * T, { dur: len * T + 0.03, wave: 'square', gain: 0.06 }))
-  stab(s, GM9.slice(1).map(m => m + 12), V + 16 * T, { wave: 'sawtooth', dur: 0.4, gain: 0.1, wet: 0.45 })
+  HOOK.forEach(([m, at, len]) => trumpet(s, m, V + at * T, { dur: len * T + 0.03, gain: 0.06 }))
+  brass(s, GM9.slice(1).map(m => m + 12), V + 16 * T, { dur: 0.4, gain: 0.1, wet: 0.45 })
+  orch(s, N.G4, V + 16 * T, { gain: 0.08, wet: 0.4 })
   kick(s, V + 16 * T, 0.4)
   crash(s, V + 16 * T, 1, 0.04)
 }

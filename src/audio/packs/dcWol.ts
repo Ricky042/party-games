@@ -1,10 +1,10 @@
-// War of Light's sound: a comic book come alive (the user's ruling: "Spider-Verse style"), all synthesized in the comic
-// kit (dcWolKit.ts): 100 BPM, G minor (Dorian), punchy drums and an 808, synth stabs, scratches and glitches, and sound
+// War of Light's sound: a comic book come alive (the user's ruling: "Spider-Verse style"), in the comic kit (dcWolKit.ts:
+// recorded drums, scratches, brass, trumpet, orchestra hit and keys over a synthesized 808 and effects): 100 BPM, G minor (Dorian), punchy drums and an 808, synth stabs, scratches and glitches, and sound
 // effects you could print in a panel. These cues replace the base DC pack's for the set. The recorded orchestra in
 // banks/dcWol.ts is no longer War of Light's; Duel's music still plays it.
 
 import type { CueFn } from '../types'
-import { GM9, HOOK, N, S, T, bell, clap, crash, crunch, glitch, hat, hiss, impact, kick, lead, osc, pent, pluck, rhodes, riser, scratch, snare, spinUp, stab, sub808, tapeStop, thwip, vox, whoosh, WIKA } from './dcWolKit'
+import { GM9, HOOK, N, S, T, bell, brass, orch, trumpet, wantComic, clap, crash, crunch, glitch, hat, hiss, impact, kick, osc, pent, pluck, rhodes, riser, scratch, snare, spinUp, stab, sub808, tapeStop, thwip, vox, whoosh, WIKA } from './dcWolKit'
 import { CORPS, DC_WOL_RINGS } from './dcWolRings'
 import { DC_WOL_COMMANDERS } from './dcWolCommanders'
 import { DC_WOL_ATTACKS } from './dcWolAttack'
@@ -12,8 +12,8 @@ import { DC_WOL_VILLAIN_CUES } from './dcWolVillains'
 import { DC_WOL_TABLE } from './dcWolTable'
 import { DC_CORPS } from '../derive/dcCues'
 
-/** Called when the set is chosen. War of Light is synthesized, so there is nothing to fetch. */
-export const wantWol = () => {}
+/** Called when the set is chosen: fetch the comic bank (the synth stands in until it has decoded). */
+export const wantWol = () => wantComic()
 
 export const DC_WOL: Record<string, CueFn> = {
   ...DC_WOL_COMMANDERS,
@@ -27,9 +27,9 @@ export const DC_WOL: Record<string, CueFn> = {
   'set:wol': s => {
     scratch(s, 0, { dur: 0.25, gain: 0.05 })
     impact(s, N.G1, [N.G3, N.D4, N.F4, N.A4], 0.3, { wave: 'square' })
-    HOOK.slice(0, 6).forEach(([m], i) => lead(s, m, 0.3 + i * S, { dur: S + 0.02, wave: 'square', gain: 0.06 }))
+    HOOK.slice(0, 6).forEach(([m], i) => trumpet(s, m, 0.3 + i * S, { dur: S + 0.02, gain: 0.06 }))
     for (let k = 1; k < 6; k++) hat(s, 0.3 + k * S, false, 0.025)
-    stab(s, [N.D4, N.F4, N.A4], 1.2, { dur: 0.25, gain: 0.08 })
+    brass(s, [N.D4, N.F4, N.A4], 1.2, { dur: 0.25, gain: 0.08 })
     tapeStop(s, [N.D5, N.F5], 1.5, { dur: 0.4, gain: 0.06 })
   },
 
@@ -42,9 +42,10 @@ export const DC_WOL: Record<string, CueFn> = {
     ;[0, 10].forEach(k => { kick(s, t + k * S, 0.4); sub808(s, N.G1, t + k * S, 0.5, 0.24) })
     snare(s, t + 8 * S, 0.2)
     for (let k = 0; k < 16; k++) hat(s, t + k * S, false, k % 2 ? 0.016 : 0.026)
-    HOOK.forEach(([m, at, len]) => lead(s, m, t + at * S, { dur: len * S + 0.02, wave: 'square', gain: 0.065 }))
-    stab(s, GM9.slice(1), t, { dur: 0.3, gain: 0.06 })
+    HOOK.forEach(([m, at, len]) => trumpet(s, m, t + at * S, { dur: len * S + 0.02, gain: 0.065 }))
+    brass(s, GM9.slice(1), t, { dur: 0.3, gain: 0.06 })
     impact(s, N.G1, GM9.slice(1).map(m => m + 12), t + bar, { crash: 1.2, wave: 'square' })
+    orch(s, N.G4, t + bar, { gain: 0.1 })
   },
 
   // ── the moves, in War of Light's voice ──
@@ -53,7 +54,7 @@ export const DC_WOL: Record<string, CueFn> = {
   'yourTurn@wol': s => {
     snare(s, 0, 0.08); snare(s, T, 0.12)
     kick(s, S, 0.35); sub808(s, N.G1, S, 0.5, 0.2)
-    stab(s, [N.G5, N.C6, N.D6], S, { wave: 'square', dur: 0.3, gain: 0.07 })
+    brass(s, [N.G4, N.C5, N.D5], S, { dur: 0.3, gain: 0.07 })
     thwip(s, 0.3, { gain: 0.03 })
   },
   /** A card dealt: a flick of air and a soft D. */

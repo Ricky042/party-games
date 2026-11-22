@@ -1,10 +1,13 @@
 // War of Light's comic cues, played on a fake context that records every source (oscillator or noise) and when it
-// sounds: each cue stays inside its budget of sources at once, plays no recorded sample, and the commanders' calls are
+// sounds: each cue stays inside its budget of sources at once (on the synth stand-ins, before the comic bank has decoded),
+// and once the bank is in, plays its drums, brass and keys as recordings within the sampler's voice cap; the commanders' calls are
 // all different; the landing run climbs; a power amount stays in key; the bed stays light.
 
 import { afterEach, describe, expect, it } from 'vitest'
 import { Synth } from '../synth'
-import { recordSampleNotes, resetSamplerForTest } from '../sampler'
+import { MAX_SAMPLE_VOICES, SampleBank, peakVoices, recordSampleNotes, resetSamplerForTest } from '../sampler'
+import { COMIC } from './dcWolKit'
+import { DC_COMIC_BANK } from '../banks/dcComic'
 import { DC_VARIANTS } from '../derive/dcCues'
 import { DC_WOL } from './dcWol'
 import { BAR, LANTERN_EVENTS, lanternBar, lanternEvent, pickEvent } from './dcWolBed'
@@ -17,7 +20,7 @@ const param = (rec?: (v: number) => void) => ({
   value: 0, setValueAtTime(v: number) { rec?.(v) }, linearRampToValueAtTime() {}, exponentialRampToValueAtTime() {},
   cancelScheduledValues() {}, setTargetAtTime() {}, setValueCurveAtTime() {},
 })
-const node = (): Record<string, unknown> => ({ connect: (x: unknown) => x, disconnect() {}, gain: param(), frequency: param(), Q: param(), detune: param(), pan: param(), delayTime: param() })
+const node = (): Record<string, unknown> => ({ connect: (x: unknown) => x, disconnect() {}, gain: param(), frequency: param(), Q: param(), detune: param(), pan: param(), delayTime: param(), playbackRate: param() })
 const source = (kind: string) => () => {
   const src: Src = { type: kind, f: 0, start: 0, end: 0 }
   return {
@@ -60,10 +63,29 @@ describe('War of Light in the comic kit', () => {
     expect(DC_VARIANTS.wol.filter(k => !DC_WOL[k + '@wol'])).toEqual([])
   })
 
-  it('plays no recorded samples', () => {
+  it('plays the synth stand-ins until the comic bank has decoded', () => {
     recordSampleNotes(true)
     for (const k of Object.keys(DC_WOL)) DC_WOL[k](synth(), {})
     expect(recordSampleNotes(false)).toEqual([])
+  })
+
+  it('once the comic bank is in, plays recorded drums, brass, trumpet and keys, each cue within the voice cap', () => {
+    const decoded = (bank: SampleBank) => {
+      for (const inst of Object.values(DC_COMIC_BANK.instruments)) for (const z of inst.zones)
+        bank.setBufferForTest(z.file, { duration: z.seconds + 0.02 } as AudioBuffer)
+    }
+    decoded(COMIC)
+    const used = new Set<string>(), over: [string, number][] = []
+    for (const k of Object.keys(DC_WOL)) {
+      resetSamplerForTest()
+      recordSampleNotes(true)
+      DC_WOL[k](synth(), {})
+      const notes = recordSampleNotes(false)
+      notes.forEach(x => used.add(x.name))
+      if (peakVoices(notes) > MAX_SAMPLE_VOICES) over.push([k, peakVoices(notes)])
+    }
+    expect(over).toEqual([])
+    expect([...used].sort()).toEqual(Object.keys(DC_COMIC_BANK.instruments).sort())
   })
 
   it('keeps every cue inside its budget of sources at once, with at most two crunch buses', () => {

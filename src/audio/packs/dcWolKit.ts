@@ -1,5 +1,7 @@
-// War of Light's comic kit: the set sounds like a comic book come alive (the user's ruling: "Spider-Verse style"), all
-// synthesized. Punchy drums and an 808, saw and square stabs, scratches, glitches, tape stops, and sound effects you
+// War of Light's comic kit: the set sounds like a comic book come alive (the user's ruling: "Spider-Verse style"). Half
+// recorded, half synthesized (the all-synth first take was "super synthy"): the drums, record scratches, brass stabs, the
+// trumpet hook, the orchestra hit and the electric piano are recordings (the comic bank, banks/dcComic.ts, each played by
+// its synth stand-in until its file has decoded); the 808, risers, zaps, glitches and tape stops stay synthesized. Punchy drums and an 808, saw and square stabs, scratches, glitches, tape stops, and sound effects you
 // could print in a panel: POW (impact), ZAP, WHOOSH, THWIP, VWOOMP (tapeStop), KRAK (scratch + splat).
 //
 // The frame: 100 BPM (a beat is 0.6 s, a sixteenth 0.15 s, which is where the screen's own timings fall), G Dorian
@@ -9,7 +11,8 @@
 // a layer above it (the kick's knock, the 808's second harmonic, a clap, a stab).
 
 import { Synth } from '../synth'
-import { midiHz } from '../sampler'
+import { SampleBank, chordOf, midiHz, note, wantBank } from '../sampler'
+import { DC_COMIC_BANK } from '../banks/dcComic'
 import { epiano, formantChoir, lead as leadVoice } from '../voices'
 import { n } from './dcThemes'
 
@@ -39,6 +42,21 @@ export const GM9 = [N.G3, N.Bb3, N.D4, N.F4, N.A4]
 
 export interface O { at?: number; gain?: number; pan?: number; wet?: number }
 const DRY = 0.08
+
+// ── the recordings ──
+
+/** The comic bank: fetched when the set turns War of Light. */
+export const COMIC = new SampleBank(DC_COMIC_BANK)
+export const wantComic = () => wantBank(COMIC)
+/** A recording once its instrument has decoded, else the synth stand-in (and the instrument starts loading). */
+function rec(s: Synth, name: string, play: () => void, synth: () => void) {
+  if (COMIC.ready(name)) { play(); return }
+  void COMIC.load(s.ctx, [name]).catch(() => {})
+  synth()
+}
+/** One recorded drum hit at its own pitch (shifted by o.shift semitones), whatever the cue's pitch option. */
+const drum = (s: Synth, name: string, key: number, at: number, g: number, o: O & { shift?: number; dur?: number; release?: number } = {}) =>
+  note(s, COMIC, name, key + (o.shift ?? 0) - s.pitch, { at, gain: g, vel: 1, pan: o.pan, wet: o.wet ?? DRY, dur: o.dur, release: o.release })
 
 // ── plumbing ──
 
@@ -199,17 +217,26 @@ export function gate(s: Synth, at: number, dur: number, step = T / 2, duty = 0.5
 
 /** The kick: a sine dropping onto its note, a click, and a knock a phone can play. */
 export function kick(s: Synth, at = 0, g = 0.5, tune = 49) {
+  rec(s, 'kick', () => drum(s, 'kick', 36, at, g * 0.8, { shift: Math.max(-7, Math.min(7, 12 * Math.log2(tune / 49))) }), () => kickSynth(s, at, g, tune))
+}
+function kickSynth(s: Synth, at: number, g: number, tune: number) {
   osc(s, { hz: tune * 3.2, toHz: tune, glide: 0.06, dur: 0.32, attack: 0.004, gain: g, at })
   hiss(s, { at, dur: 0.012, filter: 'highpass', freq: 2500, gain: g * 0.25 })
   osc(s, { type: 'square', hz: 380, toHz: 190, glide: 0.025, dur: 0.07, lp: 1200, gain: g * 0.12, at })
 }
 export function snare(s: Synth, at = 0, g = 0.3, o: O = {}) {
+  rec(s, 'snare', () => drum(s, 'snare', 38, at, g * 0.85, o), () => snareSynth(s, at, g, o))
+}
+function snareSynth(s: Synth, at: number, g: number, o: O) {
   osc(s, { type: 'triangle', hz: 330, toHz: 190, dur: 0.08, gain: g * 0.5, at, pan: o.pan, wet: o.wet })
   hiss(s, { at, dur: 0.16, freq: 1800, q: 0.9, gain: g, pan: o.pan, wet: o.wet })
   hiss(s, { at, dur: 0.09, filter: 'highpass', freq: 6000, gain: g * 0.4, pan: o.pan, wet: o.wet })
 }
 /** A clap: one noise burst opening three times 12 ms apart, then a tail. */
 export function clap(s: Synth, at = 0, g = 0.28, o: O = {}) {
+  rec(s, 'clap', () => drum(s, 'clap', 39, at, g * 0.8, { ...o, wet: o.wet ?? 0.12 }), () => clapSynth(s, at, g, o))
+}
+function clapSynth(s: Synth, at: number, g: number, o: O) {
   const { ctx } = s, t = ctx.currentTime + at
   const src = ctx.createBufferSource()
   src.buffer = noiseBuf(ctx)
@@ -226,15 +253,21 @@ export function clap(s: Synth, at = 0, g = 0.28, o: O = {}) {
   src.start(t, offset); src.stop(t + 0.2)
 }
 export const hat = (s: Synth, at = 0, open = false, g = 0.06, pan = 0.15) =>
+  rec(s, open ? 'hatO' : 'hatC', () => drum(s, open ? 'hatO' : 'hatC', open ? 46 : 42, at, g, { pan }), () => hatSynth(s, at, open, g, pan))
+const hatSynth = (s: Synth, at: number, open: boolean, g: number, pan: number) =>
   hiss(s, { at, dur: open ? 0.22 : 0.035, filter: 'highpass', freq: 7500, gain: g, pan })
 export function rim(s: Synth, at = 0, g = 0.1, pan = 0) {
+  rec(s, 'rim', () => drum(s, 'rim', 37, at, g * 0.9, { pan }), () => rimSynth(s, at, g, pan))
+}
+function rimSynth(s: Synth, at: number, g: number, pan: number) {
   osc(s, { type: 'triangle', hz: 1650, dur: 0.03, gain: g * 0.6, at, pan, attack: 0.001 })
   hiss(s, { at, dur: 0.015, freq: 2200, q: 4, gain: g, pan })
 }
 /** A crash cymbal; `rev` swells it backwards into `at + dur` (the pull into a hit). */
 export function crash(s: Synth, at = 0, dur = 1.1, g = 0.05, rev = false) {
   if (rev) hiss(s, { at, dur, filter: 'highpass', freq: 3000, to: 8000, attack: dur * 0.96, gain: g })
-  else hiss(s, { at, dur, filter: 'highpass', freq: 4500, gain: g, wet: 0.2 })
+  else rec(s, 'crash', () => drum(s, 'crash', 49, at, g * 1.2, { dur, release: Math.min(0.6, dur * 0.5), wet: 0.2 }),
+    () => hiss(s, { at, dur, filter: 'highpass', freq: 4500, gain: g, wet: 0.2 }))
 }
 
 // ── bass ──
@@ -305,11 +338,28 @@ export function supersaw(s: Synth, ms: number[], at = 0, o: O & { dur?: number; 
 }
 /** A rhodes chord (electric piano). */
 export const rhodes = (s: Synth, ms: number[], at = 0, o: O & { dur?: number; attack?: number } = {}) =>
+  rec(s, 'keys', () => ms.slice(0, 3).forEach((m, i) => note(s, COMIC, 'keys', m, { at: at + i * 0.012, dur: o.dur ?? 0.6, attack: o.attack, release: 0.25, vel: 0.6, gain: (o.gain ?? 0.08) * 0.75 / Math.sqrt(ms.length), pan: (o.pan ?? 0) + (i - 1) * 0.15, wet: o.wet ?? 0.15 })),
+    () => rhodesSynth(s, ms, at, o))
+const rhodesSynth = (s: Synth, ms: number[], at: number, o: O & { dur?: number; attack?: number }) =>
   ms.slice(0, 3).forEach((m, i) => epiano(s, midiHz(m), { at: at + i * 0.012, dur: o.dur ?? 0.6, attack: o.attack, gain: (o.gain ?? 0.08) / Math.sqrt(ms.length), pan: o.pan, wet: o.wet ?? 0.15 }))
 /** A vocal chop. */
 export const vox = (s: Synth, ms: number[], at = 0, o: O & { dur?: number; vowel?: 'a' | 'e' | 'o' | 'u'; to?: 'a' | 'e' | 'o' | 'u'; attack?: number } = {}) =>
   formantChoir(s, ms.map(midiHz), { at, dur: o.dur ?? 0.3, attack: o.attack ?? 0.02, release: 0.1, vowel: o.vowel ?? 'u', to: o.to, gain: o.gain ?? 0.1, pan: o.pan, wet: o.wet ?? 0.15 })
 /** A lead synth note. */
+/** The trumpet (the hook's voice), short and punchy; the square lead stands in. */
+export const trumpet = (s: Synth, m: number, at = 0, o: O & { dur?: number } = {}) =>
+  rec(s, 'trumpet', () => note(s, COMIC, 'trumpet', m, { at, dur: o.dur ?? 0.2, release: 0.06, vel: 0.9, gain: (o.gain ?? 0.07) * 1.6, pan: o.pan, wet: o.wet ?? DRY }),
+    () => lead(s, m, at, { dur: o.dur, wave: 'square', gain: o.gain, pan: o.pan, wet: o.wet }))
+/** A brass section stab (the chord's top three notes), with the synth stab standing in. */
+export function brass(s: Synth, ms: number[], at = 0, o: O & { dur?: number } = {}) {
+  rec(s, 'brass', () => chordOf(s, COMIC, 'brass', ms.slice(-3), { at, dur: o.dur ?? 0.25, release: 0.12, vel: 0.95, gain: (o.gain ?? 0.12) * 1.6, pan: o.pan, wet: o.wet ?? DRY, spread: 0.4 }),
+    () => stab(s, ms, at, { dur: o.dur, gain: o.gain, pan: o.pan, wet: o.wet }))
+}
+/** The orchestra hit (BWAAM) on one note, for the biggest panels. */
+export function orch(s: Synth, m: number, at = 0, o: O & { dur?: number } = {}) {
+  rec(s, 'orchHit', () => note(s, COMIC, 'orchHit', m, { at, dur: o.dur ?? 0.6, release: 0.3, vel: 1, gain: (o.gain ?? 0.12) * 1.6, pan: o.pan, wet: o.wet ?? 0.2 }),
+    () => stab(s, [m - 12, m, m + 7], at, { dur: o.dur ?? 0.3, gain: o.gain, wet: o.wet }))
+}
 export const lead = (s: Synth, m: number, at = 0, o: O & { dur?: number; wave?: 'sawtooth' | 'square'; from?: number } = {}) =>
   leadVoice(s, midiHz(m), { at, dur: o.dur ?? 0.2, wave: o.wave ?? 'square', unison: 2, from: o.from !== undefined ? midiHz(o.from) : undefined, gain: o.gain ?? 0.07, pan: o.pan, wet: o.wet ?? DRY })
 
@@ -338,6 +388,13 @@ export function riser(s: Synth, m: number, at = 0, dur = 0.5, o: O & { semis?: n
 /** A scratch: a saw and noise following the record's hand (WIKA: back, forth, back, forth). */
 export const WIKA = [0.4, 1.6, 0.6, 1.9, 0.3]
 export function scratch(s: Synth, at = 0, o: O & { dur?: number; shape?: number[]; base?: number } = {}) {
+  // the record pulled back (the hand's last move falls) or pushed (it rises); a higher base plays the record faster
+  const sh = o.shape ?? WIKA, name = sh[sh.length - 1] < sh[0] ? 'scratchOut' : 'scratchIn'
+  const shift = Math.max(-7, Math.min(7, 12 * Math.log2((o.base ?? 220) / 220)))
+  rec(s, name, () => drum(s, name, name === 'scratchIn' ? 29 : 30, at, (o.gain ?? 0.05) * 2, { shift, pan: o.pan, dur: (o.dur ?? 0.22) + 0.12, release: 0.06 }),
+    () => scratchSynth(s, at, o))
+}
+function scratchSynth(s: Synth, at: number, o: O & { dur?: number; shape?: number[]; base?: number }) {
   const { ctx } = s, t = ctx.currentTime + at, dur = o.dur ?? 0.22, base = o.base ?? 220, sh = o.shape ?? WIKA, g = o.gain ?? 0.05
   const v = ctx.createOscillator(), vg = ctx.createGain()
   v.type = 'sawtooth'
@@ -386,9 +443,12 @@ export function impact(s: Synth, root: number, chord: number[], at = 0, o: { big
   kick(s, at, 0.5 * g)
   sub808(s, root, at, 0.7, 0.3 * g)
   clap(s, at, 0.24 * g)
-  const st = o.big ? crunch(s, 5, 2.5) : s
-  stab(st, chord, at, { dur: 0.28, gain: 0.13 * g, wave: o.wave })
-  if (o.big) stab(s, chord.slice(-2).map(m => m + 12), at, { dur: 0.3, gain: 0.06 * g, wave: 'square', wet: 0.3 })
+  // the brass section on the chord; a big hit adds the orchestra hit and a crunched synth stab for grit
+  brass(s, chord, at, { dur: 0.3, gain: 0.13 * g })
+  if (o.big) {
+    orch(s, chord[chord.length - 1], at, { gain: 0.12 * g })
+    stab(crunch(s, 5, 2.5), chord, at, { dur: 0.22, gain: 0.06 * g, wave: o.wave })
+  }
   crash(s, at, o.crash ?? 0.8, 0.05 * g)
   splat(s, at, 0.05 * g)
 }

@@ -56,7 +56,7 @@ export const RELEASES: Release[] = [
       { game: 'duel', kind: 'feature', title: 'A Sound panel in the menu', text: 'Sliders for the interface, the game’s sounds and the music, plus vibration.' },
       { game: 'duel', kind: 'fix', title: 'Bot buttons are easier to tap' },
       { game: 'dc', kind: 'sound', title: 'Hero and Super-Villain themes', count: 200, text: 'A theme for every hero and Super-Villain, a ring for each Lantern corps, a bed for each set.' },
-      { game: 'dc', kind: 'sound', set: 'War of Light', title: 'War of Light goes comic book', text: 'Punchy drums and bass, synth stabs, scratches and glitches, with a POW or ZAP for the big hits. The opening and every Lantern ring are new.' },
+      { game: 'dc', kind: 'sound', set: 'War of Light', title: 'War of Light goes comic book', text: 'Punchy drums, brass stabs, vinyl scratches and glitches, with a POW or ZAP for the big hits. The opening and every Lantern ring are new.' },
       { game: 'dc', kind: 'sound', set: 'War of Light', title: 'A riff for every commander', count: 12, text: 'Each commander has its own music when it is called into play.' },
       { game: 'dc', kind: 'sound', set: 'War of Light', title: 'Softer taps, and Play all as one run', text: 'Taps and cards are in the set’s own key, and Play all climbs one run instead of a pile of clicks.' },
       { game: 'dc', kind: 'sound', set: 'War of Light', title: 'Super-Villains get a score', count: 20, text: 'Music for each Super-Villain as it arrives and as it falls, a siren when you are attacked, and a quiet lo-fi beat behind the table.' },
