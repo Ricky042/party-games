@@ -132,3 +132,13 @@ describe('rankBoard', () => {
     expect(out.map(x => [x.uid, x.place])).toEqual([['b', 1], ['c', 2]])
   })
 })
+
+import { ratingStatus } from './rank'
+describe('ratingStatus', () => {
+  it('says early and how far from listed, then on the board, then settled', () => {
+    expect(ratingStatus(1)).toBe('Early rating, 4 to be listed')
+    expect(ratingStatus(4)).toBe('Early rating, 1 to be listed')
+    expect(ratingStatus(5)).toBe('Early rating, listed')
+    expect(ratingStatus(10)).toBe('Listed')
+  })
+})

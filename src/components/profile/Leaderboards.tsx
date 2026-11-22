@@ -8,7 +8,7 @@ import type { Lamp } from '../../design/tokens'
 import { EmptyState, ErrorState, Segmented } from '../../design/components'
 import { GameThemeProvider } from '../../design/theme'
 import { getGame } from '../../design/games'
-import { LISTED_AFTER, rankBoard } from '../../utils/board/rank'
+import { LISTED_AFTER, rankBoard, ratingStatus } from '../../utils/board/rank'
 import type { BoardEntry, RankedEntry } from '../../utils/board/rank'
 import { RATED_GAMES, loadBoard, playedWith } from '../../utils/boardStore'
 import type { GameRecordV1 } from '../../utils/records/types'
@@ -149,7 +149,7 @@ export function Leaderboards({ records, demo }: { records: Record<string, GameRe
                       <div style={{ height: '100%', borderRadius: 3, background: lamp.accent, width: grown ? `${Math.round(share(e.rating) * 100)}%` : '0%', transition: 'width 600ms cubic-bezier(.2,.8,.2,1)' }} />
                     </div>
                     <div style={{ ...T.small, color: chalkA(0.75), marginTop: 3 }}>
-                      {e.g} {e.g === 1 ? 'game' : 'games'}, {e.w} won{e.d ? `, ${e.d} drawn` : ''}{e.provisional ? ', early rating' : ''}
+                      {e.g} {e.g === 1 ? 'game' : 'games'}, {e.w} won{e.d ? `, ${e.d} drawn` : ''}{e.provisional ? ', early rating (under 10 games)' : ''}
                     </div>
                   </div>
                   <span style={{ ...bigNumber(18), color: C.chalk }}>{e.rating}</span>
@@ -158,7 +158,7 @@ export function Leaderboards({ records, demo }: { records: Record<string, GameRe
             })}
             {mine && !ranked.some(e => e.uid === myUid) && (
               <p style={{ ...T.small, color: chalkA(0.8), margin: '12px 0 0' }}>
-                You’re on {mine.rating} after {mine.g} {mine.g === 1 ? 'game' : 'games'}. You’re listed after {LISTED_AFTER}.
+                You’re on {mine.rating} after {mine.g} rated {mine.g === 1 ? 'game' : 'games'}. {ratingStatus(mine.g)}.
               </p>
             )}
           </div>

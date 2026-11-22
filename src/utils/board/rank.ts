@@ -19,6 +19,15 @@ export interface RankedEntry extends BoardEntry {
   provisional: boolean
 }
 
+/** What a player's own rating line says about where they stand: early under 10 rated games, listed from 5. */
+export function ratingStatus(g: number): string {
+  if (g < LISTED_AFTER) {
+    const to = LISTED_AFTER - g
+    return `Early rating, ${to} to be listed`
+  }
+  return g < SETTLED_AFTER ? 'Early rating, listed' : 'Listed'
+}
+
 export const isListed = (e: Pick<Tally, 'g'>): boolean => e.g >= LISTED_AFTER
 export const isProvisional = (e: Pick<Tally, 'g'>): boolean => e.g < SETTLED_AFTER
 

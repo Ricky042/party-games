@@ -12,6 +12,7 @@ import { rate } from '../../utils/stats'
 import { resultWord } from '../../utils/records/profileStats'
 import type { GameLine } from '../../utils/records/profileStats'
 import type { GameRecordV1 } from '../../utils/records/types'
+import { ratingStatus } from '../../utils/board/rank'
 import type { BoardEntry } from '../../utils/board/rank'
 import { bigNumber, displayFor, gameName, useGrown } from './gameSkin'
 
@@ -119,6 +120,7 @@ function GameCard({ line, entry, grown }: { line: GameLine; entry?: BoardEntry; 
           <span style={{ ...bigNumber(32), color: C.chalk }}>{entry ? entry.rating : line.wins}</span>
           <span style={{ ...T.small, color: chalkA(0.78) }}>{entry ? 'rating' : line.wins === 1 ? 'win' : 'wins'}</span>
         </div>
+        <div style={{ ...T.small, color: chalkA(0.78), marginTop: 2, minHeight: 34 }}>{entry ? ratingStatus(entry.g) : ''}</div>
         <div aria-hidden style={{ display: 'flex', height: 6, borderRadius: 3, overflow: 'hidden', margin: '10px 0 6px', background: chalkA(0.08) }}>
           {parts.map((p, i) => <div key={i} style={{ width: grown ? `${(p.n / total) * 100}%` : '0%', background: p.color, transition: 'width 600ms cubic-bezier(.2,.8,.2,1)' }} />)}
         </div>

@@ -1,5 +1,5 @@
 // The leaderboard's rules, in plain JS so the function needs no build step. A port of src/utils/board/{elo,tally}.ts:
-// src/utils/board/parity.test.ts checks the two agree, so change both together. Pure: api/board.js does the I/O.
+// src/utils/board/server.test.ts checks the two agree, so change both together. Pure: api/board.js does the I/O.
 
 export const START_RATING = 1000
 const K_NEW = 32
@@ -8,7 +8,7 @@ const SETTLE_AFTER = 30
 export const DAILY_CAP = 60
 
 /** The games that are rated (Two Rooms has no result in its state). */
-export const RATED_GAMES = new Set(['botc', 'fakeArtist', 'skull', 'whatOnEarth', 'spyfall', 'harmonies', 'duel', 'dc', 'dcRework', 'dcOrigins', 'lotr'])
+export const RATED_GAMES = new Set(['botc', 'fakeArtist', 'skull', 'whatOnEarth', 'spyfall', 'harmonies', 'duel', 'dc', 'dcRework', 'dcOrigins', 'lotr', 'wingspan', 'tend', 'heat'])
 export const ROOM_RE = /^[A-HJ-NP-Z2-9]{6}$/
 export const REC_ID_RE = /^[A-HJ-NP-Z2-9]{6}-[a-z0-9]{1,12}$/
 

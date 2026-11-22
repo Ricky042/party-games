@@ -37,7 +37,18 @@ export interface CommitChanges {
 
 export const COMMIT_CHANGES: CommitChanges[] = [
   {
-    decision: 432, date: '2026-11-22',
+    decision: 433, date: '2026-11-23',
+    subject: 'Elo leaderboards checked end to end: Wingspan, Tend and Heat now count, and each Your games card says how close the rating is to being listed',
+    changes: [{
+      title: 'Ratings for Wingspan, Tend and Heat, and a status line on each card',
+      was: 'Wingspan, Tend and Heat results were stamped but the server answered “game is not rated”, so they never counted. The Your games cards showed the rating with nothing about whether it was listed yet.',
+      what: 'Every game except Two Rooms now counts. Each Your games card has a line under the rating: “Early rating, N to be listed” under 5 rated games, “Early rating, listed” for 5 to 9, “Listed” from 10. Leaderboard rows say “early rating (under 10 games)”. Checked by reading code and running tests only; nothing was seen on a phone or written to the live database.',
+      tries: [],
+      links: [{ label: 'Leaderboards in the app lab', href: '#/app-lab', look: 'Open the You sheet, Your games: each card has a two-line status slot and the bars line up. Check 375 × 667. Then play a real two-phone game and tell me what the boards show.' }],
+    }],
+  },
+  {
+    decision: 432, hash: '6bedf9f', date: '2026-11-22',
     subject: 'Tend has its own sound: about 80 cues, seven flowing handpan songs and a rotating valley ambience, with a Sound sheet in the game menu',
     changes: [{
       title: 'Tend’s sound and music',

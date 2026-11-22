@@ -57,3 +57,30 @@ describe('stampResults', () => {
     expect(recStamp({ roomCode: ROOM, rec: null }, true, AT)).toEqual({ rec: { id: recId(ROOM, AT), at: AT } })
   })
 })
+
+describe('which games are rated', () => {
+  it('every game with a result in its state has a board, and the server agrees; only Two Rooms is unrated', async () => {
+    const { RESULT_ADAPTERS } = await import('./adapters')
+    const { RATED_GAMES } = await import('../boardStore')
+    // @ts-expect-error: plain JS on purpose (the function has no build step)
+    const server = await import('../../../api/_lib/board.js')
+    const keys = Object.keys(RESULT_ADAPTERS) as (keyof typeof RESULT_ADAPTERS)[]
+    const rated = keys.filter(k => !(RESULT_ADAPTERS[k] as { noResult?: boolean }).noResult)
+    expect(keys.filter(k => !rated.includes(k))).toEqual(['twoRooms'])
+    for (const k of rated) {
+      expect(RATED_GAMES as readonly string[]).toContain(k)
+      expect(server.RATED_GAMES.has(k)).toBe(true)
+    }
+    expect(server.RATED_GAMES.has('twoRooms')).toBe(false)
+  })
+
+  it('Heat stamps a placed finish, ranking the losers by their places', () => {
+    const st = {
+      phase: 'ended', settings: { track: 'usa' }, seatOrder: ['a', 'b', 'c'],
+      players: { a: { name: 'A', rank: 2 }, b: { name: 'B', rank: 1 }, c: { name: 'C', rank: 3 } },
+    }
+    const out = stampResults('heat', st as never)!
+    expect(out.res).toEqual({ a: 'l', b: 'w', c: 'l' })
+    expect(out.rk).toEqual({ a: 2, c: 3 })
+  })
+})

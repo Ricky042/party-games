@@ -7,7 +7,7 @@ import type { BoardEntry } from './board/rank'
 import type { GameRecordV1 } from './records/types'
 
 /** The games with a board: every game whose result is in its state (Two Rooms is decided at the table). */
-export const RATED_GAMES = ['botc', 'fakeArtist', 'skull', 'whatOnEarth', 'spyfall', 'harmonies', 'duel', 'dc', 'dcRework', 'dcOrigins', 'lotr'] as const
+export const RATED_GAMES = ['botc', 'fakeArtist', 'skull', 'whatOnEarth', 'spyfall', 'harmonies', 'duel', 'dc', 'dcRework', 'dcOrigins', 'lotr', 'wingspan', 'tend', 'heat'] as const
 
 /** Asks the server to count the stamped game in this room for this phone. Never throws; true when it was counted. */
 export async function reportResult(room: string): Promise<boolean> {
