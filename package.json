@@ -13,7 +13,8 @@
     "sim": "tsx src/sim/dc/cli.ts",
     "sim:lab": "esbuild src/sim/dc/lab.ts --bundle --platform=node --format=esm --outfile=sim-out/bundle/lab.mjs --log-level=warning && node sim-out/bundle/lab.mjs",
     "tune": "tsx src/sim/dc/tune.ts",
-    "test:rules": "npx --yes firebase-tools@14.27.0 emulators:exec --only database --project demo-botc-rules \"vitest run --config vitest.rules.config.ts\""
+    "test:rules": "npx --yes firebase-tools@14.27.0 emulators:exec --only database --project demo-botc-rules \"vitest run --config vitest.rules.config.ts\"",
+    "ear": "tsx tools/audio/ear.ts"
   },
   "dependencies": {
     "firebase": "^10.12.0",
@@ -33,6 +34,7 @@
     "eslint": "^9.39.5",
     "eslint-plugin-react-hooks": "^5.2.0",
     "globals": "^17.11.0",
+    "node-web-audio-api": "^2.2.0",
     "postcss": "^8.5.26",
     "tailwindcss": "^3.4.4",
     "tsx": "^4.23.15",
