@@ -12,6 +12,7 @@ import {
   heroCue, ringCue, villainCue,
 } from '../derive/dcCues'
 import { DC_HERO_MOTIFS, DC_THEME_CUES, DC_VILLAIN_THEMES } from './dcThemes'
+import { DC_WOL_SAMPLED, WOL } from './dcWol'
 import {
   FIFTH, MAJ, MIN, N, P, brassStab, celesta, chordOf, choirPad, coin, crash, glass, glock, harpGl, heartbeat, knell, orchHit, pizz,
   ringCharge, rnd, siren, tek, theremin, timpRoll, tom, up, vibes, wah,
@@ -337,7 +338,7 @@ const TICKS = ['tap', 'tick', 'press', 'select', 'unselect', 'tab', 'page', 'bac
 const WORDS = ['zap', 'wham', 'zrakk', 'klik', 'fwump', 'punch', 'kaChing', 'stamp', 'whoom', 'ugh', 'rrrip', 'pow', 'clang', 'oof', 'kaBoom', 'boom', 'frozen', 'thawed', 'blegh', 'seal', 'surge', 'rise', 'madness', 'haunt', 'fallen']
 
 const baseCues: Record<string, CueFn> = { ...ui, ...table, ...news, ...bn, ...jld, ...wol, ...count, ...score, ...variants }
-const cues: Record<string, CueFn> = { ...baseCues, ...DC_THEME_CUES }
+const cues: Record<string, CueFn> = { ...baseCues, ...DC_THEME_CUES, ...DC_WOL_SAMPLED }
 const villainIds = Object.keys(DC_THEME_CUES).filter(k => k.startsWith('villain:'))
 
 const trim: Record<string, number> = {}
@@ -367,6 +368,7 @@ export const dcPack: SoundPack = {
   id: 'dc',
   space: 0.22,
   cues,
+  banks: [WOL],
   haptic: {
     tap: 'tap', press: 'tap', tab: 'tap', read: 'tap', back: 'tap', seatTap: 'tap', select: 'tap', unselect: 'tap', undo: 'tap',
     cardOpen: 'select', playAll: 'select', countGroup: 'select',

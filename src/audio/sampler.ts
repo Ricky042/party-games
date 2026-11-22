@@ -155,7 +155,10 @@ export function note(s: Synth, bank: SampleBank, name: string, midi: number, o: 
   const { zone, buffer } = got
   const t = ctx.currentTime + (o.at ?? 0)
   const rate = Math.pow(2, (m - zone.root) / 12)
-  const natural = buffer.duration / rate
+  // AAC adds a few ms of encoder padding at the start that some decoders keep: skip it, and shift the loop by it, so the
+  // note starts on its onset and the loop lands on the seam the prep tool baked
+  const pad = Math.min(0.06, Math.max(0, buffer.duration - zone.seconds))
+  const natural = (buffer.duration - pad) / rate
   const loops = inst.kind === 'sustain' && !!zone.loop
   // a one-shot rings for its recording; a held note lasts `dur` (looping past the recording when it can)
   const dur = inst.kind === 'oneshot' ? Math.min(o.dur ?? natural, natural) : loops ? (o.dur ?? 1) : Math.min(o.dur ?? 1, natural)
@@ -167,8 +170,8 @@ export function note(s: Synth, bank: SampleBank, name: string, midi: number, o: 
   src.playbackRate.value = rate
   if (loops && zone.loop) {
     src.loop = true
-    src.loopStart = zone.loop[0]
-    src.loopEnd = zone.loop[1]
+    src.loopStart = zone.loop[0] + pad
+    src.loopEnd = zone.loop[1] + pad
   }
   const lp = ctx.createBiquadFilter()
   lp.type = 'lowpass'
@@ -178,7 +181,7 @@ export function note(s: Synth, bank: SampleBank, name: string, midi: number, o: 
   const end = s.adsr(amp.gain, t, peak, { a: o.attack ?? 0.004, d: 0.05, s: 1, r: release }, dur)
   src.connect(lp).connect(amp)
   s.route(amp, o)
-  src.start(t)
+  src.start(t, pad)
   src.stop(end + 0.05)
 
   const now = ctx.currentTime

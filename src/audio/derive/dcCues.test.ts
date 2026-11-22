@@ -11,10 +11,10 @@ const heroIds = [...SUPER_HEROES, ...BN_HEROES, ...BN_REVISED_HEROES, ...WL_HERO
 const villainIds = [...SUPER_VILLAINS, ...BN_SUPER_VILLAINS, ...WL_SUPER_VILLAINS, ...JLD_NEMESES].map(v => v.id)
 
 const param = () => ({ value: 0, setValueAtTime() {}, linearRampToValueAtTime() {}, exponentialRampToValueAtTime() {} })
-const node = (): Record<string, unknown> => ({ connect: (x: unknown) => x, start() {}, stop() {}, gain: param(), frequency: param(), Q: { value: 0 }, detune: { value: 0 }, pan: { value: 0 } })
+const node = (): Record<string, unknown> => ({ connect: (x: unknown) => x, start() {}, stop() {}, gain: param(), frequency: param(), Q: { value: 0 }, detune: param(), pan: { value: 0 }, delayTime: param(), setPeriodicWave() {} })
 const buffer = (_c: number, len: number) => ({ getChannelData: () => new Float32Array(len) })
 const makeSynth = () => {
-  const ctx = { currentTime: 0, sampleRate: 8000, createOscillator: node, createGain: node, createBiquadFilter: node, createBufferSource: node, createBuffer: buffer, createStereoPanner: node } as unknown as BaseAudioContext
+  const ctx = { currentTime: 0, sampleRate: 8000, createOscillator: node, createGain: node, createBiquadFilter: node, createBufferSource: node, createBuffer: buffer, createStereoPanner: node, createDelay: node, createPeriodicWave: () => ({}), decodeAudioData: async () => { throw new Error("no files in tests") } } as unknown as BaseAudioContext
   const out = node() as unknown as AudioNode
   return new Synth(ctx, out, 1, 0, out, 0.22)
 }

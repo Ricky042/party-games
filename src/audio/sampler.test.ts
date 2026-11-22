@@ -74,6 +74,13 @@ describe('the sampler', () => {
     expect(sources[0]).toMatchObject({ loop: true, loopStart: 1, loopEnd: 2 })
     expect(sources[1].loop).toBe(false)
   })
+  it('skips the encoder padding at the start and shifts the loop by it', () => {
+    const bank = new SampleBank(MANIFEST)
+    bank.setBufferForTest('v55.m4a', { duration: 2.53 } as AudioBuffer)
+    note(synth(), bank, 'violins', 55, { dur: 6 })
+    expect(sources[0].loopStart).toBeCloseTo(1.03)
+    expect(sources[0].loopEnd).toBeCloseTo(2.03)
+  })
   it('a failed download leaves the stand-in playing', async () => {
     setSampleFetcher(async () => { throw new Error('offline') })
     const bank = new SampleBank(MANIFEST)

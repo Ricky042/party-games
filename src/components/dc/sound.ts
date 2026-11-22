@@ -18,6 +18,8 @@ export function armSound() {
 
 export function setDcFlavour(f: DcFlavour) {
   flavour = f
+  // War of Light plays recorded instruments: fetch its core ones now (after the first tap), so its cues rarely need a stand-in
+  if (f === 'wol') void import('../../audio/packs/dcWol').then(m => m.wantWol()).catch(() => {})
 }
 
 /** DcAudio calls this on mount: dcAuto stays quiet for the first moments, so a reload never plays what was already shown. */
