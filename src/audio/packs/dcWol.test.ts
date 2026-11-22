@@ -8,6 +8,7 @@ import { DC_WOL_BANK } from '../banks/dcWol'
 import { WOL } from './dcWolKit'
 import { DC_WOL_SAMPLED } from './dcWol'
 import { LANTERN_EVENTS, SECTION, lanternEvent, lanternSection, pickEvent } from './dcWolBed'
+import { resetRunForTest } from './dcWolTable'
 
 const param = () => ({ value: 0, setValueAtTime() {}, linearRampToValueAtTime() {}, exponentialRampToValueAtTime() {}, cancelScheduledValues() {}, setTargetAtTime() {} })
 const node = (): Record<string, unknown> => ({ connect: (x: unknown) => x, start() {}, stop() {}, gain: param(), frequency: param(), Q: { value: 0 }, detune: param(), pan: { value: 0 }, delayTime: param(), playbackRate: param(), setPeriodicWave() {} })
@@ -80,5 +81,28 @@ describe('War of Light\'s lantern bed', () => {
   it('picks every kind of event', () => {
     const seen = new Set(Array.from({ length: 100 }, (_, i) => pickEvent(i / 100)))
     expect([...seen].sort()).toEqual([...LANTERN_EVENTS].sort())
+  })
+})
+
+describe('War of Light\'s small sounds', () => {
+  afterEach(() => { resetSamplerForTest(); resetRunForTest() })
+  const at = (t: number) => { (ctx as { currentTime: number }).currentTime = t }
+  const midis = (name: string, pitch = 0) => play(name, pitch).map(x => Math.round(x.midi))
+  /** the run's note: the highest note that is not the glock's octave above it */
+  const runNote = (name: string) => Math.max(...play(name).filter(x => x.name !== 'glock').map(x => Math.round(x.midi)))
+
+  it('cards landing close together climb one G Lydian run, and a pause starts it again', () => {
+    const tops: number[] = []
+    ;['zap@wol', 'klik@wol', 'cardLand@wol', 'wham@wol'].forEach((c, i) => { at(i * 0.3); tops.push(runNote(c)) })
+    at(5)
+    const again = runNote('zap@wol')
+    at(0)
+    expect(tops.slice(1).every((m, i) => m > tops[i])).toBe(true)
+    expect(again).toBe(tops[0])
+  })
+
+  it('a power amount stays in G Lydian at every size', () => {
+    const lyd = new Set([0, 2, 4, 6, 7, 9, 11])
+    for (let p = 0; p <= 8; p++) expect(midis('powerLand@wol', p).every(m => lyd.has((((m + p) - 55) % 12 + 12) % 12))).toBe(true)
   })
 })

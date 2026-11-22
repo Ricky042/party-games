@@ -47,7 +47,13 @@ export type DcFlavour = 'base' | 'bn' | 'jld' | 'wol'
 export const DC_VARIANTS: Record<Exclude<DcFlavour, 'base'>, string[]> = {
   jld: ['tap', 'deal', 'refill', 'cardFly', 'powerLand', 'yourTurn', 'turnPass', 'shuffle', 'sheetOpen'],
   bn: ['yourTurn', 'deal', 'powerLand', 'turnPass', 'shuffle'],
-  wol: ['yourTurn', 'powerLand', 'deal', 'turnPass', 'incoming', 'hitYou', 'clang'],
+  wol: [
+    'yourTurn', 'powerLand', 'deal', 'turnPass', 'incoming', 'hitYou', 'clang',
+    // the small sounds, in G Lydian on the bank (packs/dcWolTable.ts)
+    'tap', 'press', 'select', 'unselect', 'cardOpen', 'cardClose', 'read', 'sheetOpen', 'sheetClose', 'back', 'seatTap', 'confirm',
+    'endTurn', 'playAll', 'playAllStop', 'cardFly', 'cardLand', 'zap', 'wham', 'zrakk', 'klik', 'fwump', 'powerTag', 'bonus', 'tagPop',
+    'chipPop', 'discard', 'sweep', 'refill', 'reflow', 'kaChing', 'shuffle',
+  ],
 }
 
 /** The ambience beds, by set. */
