@@ -8,7 +8,7 @@
 import type { SoundPack } from '../types'
 import { HEAT_PLAY_CUES, HEAT_SCORE_CUES, HEAT_UI_CUES } from '../derive/heatCues'
 import { LAMP_STEP, LIGHTS_OUT, PLINTH_FIRST, PLINTH_STEP } from '../derive/heatCues'
-import { HEAT, M, beep, bell, brass, brassChord, click, clunk, crowd, crowdSynth, downshift, engine, flick, gtr, hit, pa, power, sizzle, slap, squeal, steam, upshift, whoosh } from './heatKit'
+import { HEAT, M, airHorn, beep, bell, brass, brassChord, click, clunk, crowd, crowdSynth, downshift, engine, flick, gtr, hit, pa, power, sizzle, slap, squeal, steam, upshift, whoosh } from './heatKit'
 import { tracksideBed } from './heatBed'
 
 export { HEAT, wantHeat } from './heatKit'
@@ -39,8 +39,8 @@ export const heatPack: SoundPack = {
   // matched by ear (npm run ear -- heat "*" --key E-mixo) to Home's and the shared taps (rms about -51) and Tend's results (-30)
   trim: {
     botLevel: 0.45, trackPick: 0.5, botIn: 0.55, botOut: 0.55, leave: 0.55, toLobby: 0.7,
-    shiftUp: 0.7, shiftDown: 0.7, stall: 0.75, carHome: 0.7,
-    finish: 0.6, finalLap: 0.6, podiumWin: 0.65, go1: 0.7, lap: 0.85,
+    shiftUp: 0.7, shiftDown: 0.7, stall: 0.75, carHome: 1.6,
+    finish: 0.95, finalLap: 0.95, podiumWin: 0.65, go1: 0.8, lap: 1.15,
   },
   scenes: ['lights', 'podiumWin', 'podiumPlace', 'podiumOut'],
   cues: {
@@ -205,21 +205,22 @@ export const heatPack: SoundPack = {
       engine(s, { at: 0.15, dur: LIGHTS_OUT - 0.2, from: 52, to: 88, gain: 0.22, pan: -0.35, rasp: 0.25, attack: 0.4 })
       engine(s, { at: 0.3, dur: LIGHTS_OUT - 0.35, from: 54, to: 92, gain: 0.2, pan: 0.35, rasp: 0.25, attack: 0.4 })
       for (let k = 0; k < 5; k++) beep(s, 880, { at: k * LAMP_STEP, gain: 0.4, dur: k === 4 ? 0.25 : 0.12 })
+      // lights out: the start horn blares, the grid launches away under it, and the grandstand roars
       const go = LIGHTS_OUT
-      hit(s, 'kick', { at: go, gain: 0.55 })
-      hit(s, 'crash', { at: go, gain: 0.35 })
-      power(s, M.E2, { at: go, gain: 0.45, dur: 1.3 })
-      engine(s, { at: go, dur: 1.5, from: 60, to: 160, gain: 0.38, pan: -0.4, rasp: 0.45 })
-      engine(s, { at: go + 0.06, dur: 1.4, from: 62, to: 150, gain: 0.32, pan: 0.4, rasp: 0.45 })
-      crowd(s, { at: go + 0.1, gain: 0.4, dur: 3.5, swell: true })
+      airHorn(s, { at: go, gain: 0.55, dur: 1.15 })
+      hit(s, 'kick', { at: go, gain: 0.5 })
+      power(s, M.E2, { at: go + 0.05, gain: 0.32, dur: 1.2 })
+      engine(s, { at: go + 0.08, dur: 1.6, from: 60, to: 160, gain: 0.36, pan: -0.45, panTo: -0.15, rasp: 0.45 })
+      engine(s, { at: go + 0.14, dur: 1.5, from: 62, to: 150, gain: 0.3, pan: 0.45, panTo: 0.15, rasp: 0.45 })
+      crowd(s, { at: go + 0.3, gain: 0.3, dur: 3, swell: true })
     },
     // the short start (reduced motion, or the lights cut short): only lights out
     go1: s => {
-      hit(s, 'kick', { gain: 0.55 })
-      hit(s, 'crash', { gain: 0.35 })
-      power(s, M.E2, { gain: 0.45, dur: 1.3 })
-      engine(s, { dur: 1.5, from: 60, to: 160, gain: 0.38, pan: -0.4, rasp: 0.45 })
-      crowd(s, { at: 0.1, gain: 0.35, dur: 3, swell: true })
+      airHorn(s, { gain: 0.55, dur: 1.15 })
+      hit(s, 'kick', { gain: 0.5 })
+      power(s, M.E2, { at: 0.05, gain: 0.32, dur: 1.2 })
+      engine(s, { at: 0.08, dur: 1.6, from: 60, to: 160, gain: 0.36, pan: -0.4, rasp: 0.45 })
+      crowd(s, { at: 0.3, gain: 0.25, dur: 2.5, swell: true })
     },
     lap: s => {
       crowd(s, { gain: 0.3, dur: 2.5, swell: true })

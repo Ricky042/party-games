@@ -37,7 +37,20 @@ export interface CommitChanges {
 
 export const COMMIT_CHANGES: CommitChanges[] = [
   {
-    decision: 434, date: '2026-11-23',
+    decision: 435, date: '2026-11-23',
+    subject: 'Heat: the rain-like applause is gone from the crowd, and lights out now blows an air horn',
+    changes: [{
+      title: 'Heat’s crowd and start',
+      was: 'The trackside bed swelled with the soundfont’s applause every few seconds, which crackled like heavy rain and was too loud; lights out was a kick, a crash and a crowd burst.',
+      what: 'The crowd is a quiet, low synthesized murmur with far cars and the PA, about 14 dB softer, and no applause anywhere. Lights out blows a stadium air horn (E and G sharp) as the grid launches away.',
+      tries: [],
+      links: [
+        { label: 'The start', href: '#/heat-play', look: 'Start a race: five lamp beeps, then the air horn and the engines at lights out. Not heard on a phone yet.' },
+      ],
+    }],
+  },
+  {
+    decision: 434, date: '2026-11-23', hash: 'f3df399',
     subject: 'Heat has its own sound: race-day taps, engines and tyres, a crowd and PA bed that peaks on the final lap, and a Sound sheet in the race menu',
     changes: [{
       title: 'Heat’s sound',

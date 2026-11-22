@@ -48,13 +48,8 @@ export function hit(s: Synth, name: Hit, o: O = {}) {
   }
 }
 
-/** The grandstand: applause, recorded (two takes), or a three-band crowd noise until it has decoded. */
+/** The grandstand: a warm, low roar from noise. No recording: the soundfont's applause crackled like rain (#435). */
 export function crowd(s: Synth, o: O & { swell?: boolean } = {}) {
-  if (HEAT.ready('crowd')) {
-    note(s, HEAT, 'crowd', 60 - s.pitch, { vel: 0.6, wet: 0.25, attack: o.swell ? 0.6 : 0.05, ...o })
-    return
-  }
-  void HEAT.load(s.ctx, ['crowd']).catch(() => {})
   crowdSynth(s, { ...o, dur: o.dur ?? 2.5 })
 }
 
@@ -164,6 +159,42 @@ export function engine(s: Synth, o: EngineOpts) {
   }
 }
 
+/** The start horn: a stadium air horn, two reeds a major third apart (E4 and G sharp 4, over E3 for body) that scoop up
+ *  into the note and blare through a horn's bandpass, with a breath of air at the bell. */
+export function airHorn(s: Synth, o: { at?: number; gain?: number; dur?: number; pan?: number } = {}) {
+  const { ctx } = s
+  const t = ctx.currentTime + (o.at ?? 0)
+  const dur = Math.max(0.2, o.dur ?? 1.1)
+  const end = t + dur
+  const out = voiceOut(s, t, { pan: o.pan, wet: 0.3, end })
+  const peak = (o.gain ?? 0.4) * 0.3 * s.gain
+  const stop = s.adsr(out.gain, t, peak, { a: 0.025, d: 0.2, s: 0.8, r: 0.2 }, dur)
+  const bp = ctx.createBiquadFilter()
+  bp.type = 'bandpass'; bp.frequency.value = 1100; bp.Q.value = 0.7
+  const lp = ctx.createBiquadFilter()
+  lp.type = 'lowpass'; lp.frequency.value = 4200; lp.Q.value = 0.7
+  const body = ctx.createGain()
+  body.gain.value = 1
+  bp.connect(lp).connect(body).connect(out)
+  const hz = (m: number) => s.hz(440 * Math.pow(2, (m - 69) / 12))
+  const reeds: [number, OscillatorType, number, number][] = [
+    [M.E4, 'sawtooth', -6, 0.42], [M.E4, 'sawtooth', 6, 0.42], [M.Gs4, 'sawtooth', -5, 0.36], [M.Gs4, 'square', 5, 0.24], [M.E3, 'sawtooth', 0, 0.3],
+  ]
+  for (const [m, type, cents, lvl] of reeds) {
+    const f = hz(m)
+    const osc = ctx.createOscillator()
+    osc.type = type
+    osc.detune.value = cents
+    osc.frequency.setValueAtTime(f * 0.93, t)
+    osc.frequency.exponentialRampToValueAtTime(f, t + 0.07)
+    const g = ctx.createGain()
+    g.gain.value = lvl
+    osc.connect(g).connect(bp)
+    osc.start(t); osc.stop(stop + 0.05)
+  }
+  s.noise({ at: o.at, pan: o.pan, dur: Math.min(0.5, dur), gain: (o.gain ?? 0.4) * 0.08, filter: 'bandpass', freq: 2600, q: 1, attack: 0.01, wet: 0.2 })
+}
+
 /** Up a gear: the revs climb toward the redline, a clutch dip, then they settle on the new gear's pull. */
 export function upshift(s: Synth, o: { at?: number; gain?: number } = {}) {
   const at = o.at ?? 0, g = o.gain ?? 0.4
@@ -253,10 +284,10 @@ export function beep(s: Synth, f: number, o: O = {}) {
 
 // ── the grandstand and the PA ──
 
-/** A crowd from noise: three bands (low murmur, voices, a little hiss) swelling together. */
+/** A crowd from noise: three bands (a low roar, voices, a little air), kept under 1.5 kHz so it never hisses, swelling together. */
 export function crowdSynth(s: Synth, o: O & { swell?: boolean } = {}) {
   const dur = o.dur ?? 2.5, g = o.gain ?? 0.4
-  const bands: [number, number, number][] = [[380, 1.1, 0.5], [950, 1.3, 0.35], [2300, 1.6, 0.12]]
+  const bands: [number, number, number][] = [[260, 0.9, 0.55], [620, 1.1, 0.4], [1300, 1.4, 0.1]]
   bands.forEach(([f, q, lvl], i) =>
     s.noise({ at: (o.at ?? 0) + i * 0.03, pan: (o.pan ?? 0) + (i - 1) * 0.4, dur, gain: g * lvl * 0.35, filter: 'bandpass', freq: f * s.vary(0.05), to: f * (o.swell ? 1.25 : 1.02), q, attack: o.swell ? dur * 0.45 : 0.15, wet: 0.3 }))
 }

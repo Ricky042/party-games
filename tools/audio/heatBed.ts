@@ -61,7 +61,6 @@ async function main() {
   const ms = new Synth(c, murmur as unknown as AudioNode, 1, 0, room, 0.35)
   ms.loopNoise({ filter: 'lowpass', freq: 450, gain: 0.06, pan: -0.4, lfo: { rate: 0.05, depth: 0.4 } })
   ms.loopNoise({ filter: 'bandpass', freq: 900, q: 1, gain: 0.05, pan: 0.1, lfo: { rate: 0.07, depth: 0.5 } })
-  ms.loopNoise({ filter: 'bandpass', freq: 2200, q: 1.5, gain: 0.012, pan: 0.5, lfo: { rate: 0.11, depth: 0.6 } })
 
   const rng = seeded(Number(opt('--seed', '5')))
   let base = 0

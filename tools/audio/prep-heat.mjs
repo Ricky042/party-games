@@ -42,7 +42,6 @@ const MELODIC = [
 ]
 /** Unpitched one-shots from the soundfont's effects: id, program, key, velocities (takes), held, kept, low-pass, fades. */
 const SFX = [
-  { id: 'crowd', program: 126, key: 60, vels: [80, 110], hold: 6, keep: 6, lp: 6000, fadeIn: 0.25, fallback: 'noise' },
   { id: 'whoosh', program: 119, key: 60, vels: [100], hold: 2.2, keep: 2.2, lp: 12000, fade: false, fallback: 'noise' },
 ]
 
@@ -135,7 +134,7 @@ for (const x of SFX) {
 
 const credit = 'Distortion guitar, brass section, tubular bells, Power-kit kick, snare, clap and crash, whistle, applause and reverse cymbal: MuseScore_General soundfont, MIT licence (FluidR3 by Frank Wen, FluidR3Mono by Michael Cowgill, MuseScore_General by S. Christian Collins), rendered with FluidSynth (LGPL, a tool and not shipped)'
 const manifest = { id: 'heat', base: '/audio/heat/', instruments, credits: [credit] }
-const ts = `// Heat's bank: race day's guitar, brass, bell, kit, whistle, crowd and whoosh. Written by tools/audio/prep-heat.mjs; do not edit by hand.
+const ts = `// Heat's bank: race day's guitar, brass, bell, kit, whistle and whoosh. Written by tools/audio/prep-heat.mjs; do not edit by hand.
 import type { BankManifest } from '../bank'
 
 export const HEAT_BANK: BankManifest = ${JSON.stringify(manifest, null, 2).replace(/"(\w+)":/g, '$1:').replace(/"/g, "'")}

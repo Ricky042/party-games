@@ -96,12 +96,12 @@ describe('the trackside bed', () => {
     expect(REST_LEVEL).toBeLessThan(0.2)
   })
 
-  it('books more cheers and far cars on the final lap than mid-race', () => {
-    const count = (t: 1 | 2) => planStretch(t, seeded(7), 300).filter(e => e.k === 'swell' || e.k === 'pass').length
+  it('books more far cars on the final lap than mid-race', () => {
+    const count = (t: 1 | 2) => planStretch(t, seeded(7), 300).filter(e => e.k === 'pass').length
     expect(count(2)).toBeGreaterThan(count(1) * 1.5)
   })
 
-  it('rests between stretches, with no cheers or PA during a rest', () => {
+  it('rests between stretches, with no PA during a rest', () => {
     const plan = planStretch(1, seeded(3), 400, false)
     expect(plan.some(e => e.k === 'rest')).toBe(true)
     let resting = false
@@ -112,11 +112,10 @@ describe('the trackside bed', () => {
     }
   })
 
-  it('opens the final lap with a cheer and a call, and the end with one big cheer', () => {
-    const last = planStretch(2, seeded(1), 5)
-    expect(last.find(e => e.k === 'swell')?.at).toBe(0)
-    expect(last.some(e => e.k === 'pa' && e.at < 2)).toBe(true)
-    expect(planStretch(3, seeded(1), 5)[0]).toEqual({ k: 'cheer', at: 0 })
+  it('opens the final lap and the end with a PA call, and never books applause', () => {
+    expect(planStretch(2, seeded(1), 5).some(e => e.k === 'pa' && e.at < 2)).toBe(true)
+    expect(planStretch(3, seeded(1), 5).some(e => e.k === 'pa' && e.at < 2)).toBe(true)
+    expect(HEAT_BANK.instruments).not.toHaveProperty('crowd')
   })
 
   it('plays its recordings as the bed, under the cap', () => {
@@ -125,9 +124,9 @@ describe('the trackside bed', () => {
     s.tag = 'bed'
     const rng = seeded(9)
     recordSampleNotes(true)
-    planStretch(2, seeded(9), 120).forEach(e => playEvent(s, e, e.at, rng))
+    planStretch(2, seeded(9), 400).forEach(e => playEvent(s, e, e.at, rng))
     const log = recordSampleNotes(false)
-    expect(log.length).toBeGreaterThan(5)
+    expect(log.length).toBeGreaterThan(3)
     expect(log.every(n => n.bed)).toBe(true)
     expect(peakVoices(log)).toBeLessThanOrEqual(MAX_SAMPLE_VOICES)
   })

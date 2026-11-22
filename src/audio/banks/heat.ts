@@ -1,4 +1,4 @@
-// Heat's bank: race day's guitar, brass, bell, kit, whistle, crowd and whoosh. Written by tools/audio/prep-heat.mjs; do not edit by hand.
+// Heat's bank: race day's guitar, brass, bell, kit, whistle and whoosh. Written by tools/audio/prep-heat.mjs; do not edit by hand.
 import type { BankManifest } from '../bank'
 
 export const HEAT_BANK: BankManifest = {
@@ -277,29 +277,6 @@ export const HEAT_BANK: BankManifest = {
       ],
       fallback: 'bell',
       core: false,
-      gain: 1
-    },
-    crowd: {
-      kind: 'oneshot',
-      zones: [
-        {
-          file: 'crowd-1-bfe4389f.m4a',
-          root: 60,
-          lo: 0,
-          hi: 127,
-          rr: 1,
-          seconds: 6
-        },
-        {
-          file: 'crowd-2-350c7272.m4a',
-          root: 60,
-          lo: 0,
-          hi: 127,
-          rr: 2,
-          seconds: 6
-        }
-      ],
-      fallback: 'noise',
       gain: 1
     },
     whoosh: {
