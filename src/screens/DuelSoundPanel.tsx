@@ -10,7 +10,7 @@ import { SoundSettingsRows } from '../components/SoundSettingsRows'
 import { AmbienceRows } from '../components/AmbienceRows'
 import { C, T, chalkA } from '../design/tokens'
 
-const AMB = [{ id: 'duel', names: ['nile', 'sand', 'reeds', 'starlight', 'river'] }]
+const AMB = [{ id: 'duel', names: ['nile', 'dusk', 'oasis', 'stars', 'voyage'] }]
 const LOG_MAX = 25
 
 const GROUPS: [string, readonly string[]][] = [

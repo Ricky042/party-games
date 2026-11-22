@@ -61,9 +61,9 @@ describe('the Duel pack', () => {
     vi.stubGlobal('window', { setTimeout, clearTimeout, setInterval, clearInterval })
     vi.stubGlobal('document', { hidden: false })
     const param = () => ({ value: 0, setValueAtTime() {}, linearRampToValueAtTime() {}, exponentialRampToValueAtTime() {} })
-    const node = (): Record<string, unknown> => ({ connect: (x: unknown) => x, start() {}, stop() {}, gain: param(), frequency: param(), Q: { value: 0 }, detune: { value: 0 }, pan: { value: 0 } })
+    const node = (): Record<string, unknown> => ({ connect: (x: unknown) => x, start() {}, stop() {}, setPeriodicWave() {}, gain: param(), frequency: param(), Q: param(), detune: param(), pan: param(), delayTime: param(), playbackRate: param(), curve: null, type: '' })
     const buffer = (_c: number, len: number) => ({ getChannelData: () => new Float32Array(len) })
-    const ctx = { currentTime: 0, sampleRate: 8000, createOscillator: node, createGain: node, createBiquadFilter: node, createBufferSource: node, createBuffer: buffer, createStereoPanner: node } as unknown as BaseAudioContext
+    const ctx = { currentTime: 0, sampleRate: 8000, createOscillator: node, createGain: node, createBiquadFilter: node, createBufferSource: node, createBuffer: buffer, createStereoPanner: node, createDelay: node, createPeriodicWave: () => ({}) } as unknown as BaseAudioContext
     const out = node() as unknown as AudioNode
     const failed: string[] = []
     for (const [name, fn] of Object.entries(duelPack.cues)) {
