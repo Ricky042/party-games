@@ -18,7 +18,6 @@ const out = node() as unknown as AudioNode
 const synth = () => new Synth(ctx, out, 1, 0, out, 0.22)
 
 const METHODS = ['tone', 'fm', 'string', 'horn', 'pad', 'organ', 'timp', 'swept', 'metal', 'bell', 'gong', 'drum'] as const
-const FORBIDDEN = ['noise', 'loopNoise', 'rattle', 'flute', 'gong'] as const
 
 /** Runs a cue with every synth method spied; returns a signature of the calls and how long the sound lasts. */
 function record(name: string) {
@@ -87,13 +86,6 @@ describe('DC themes', () => {
       expect(extent, id).toBeGreaterThan(3.4)
       expect(extent, id).toBeLessThan(6.6)
     }
-  })
-  it('never makes noise (no noise, rattle, flute or gong call: those carry a noise burst)', () => {
-    const spies = FORBIDDEN.map(m => vi.spyOn(Synth.prototype, m as 'noise'))
-    const deep = vi.spyOn(Synth.prototype, 'drum')
-    for (const fn of Object.values(DC_THEME_CUES)) fn(synth(), {})
-    spies.forEach(s => expect(s).not.toHaveBeenCalled())
-    for (const call of deep.mock.calls) expect(call[0]?.skin ?? 'deep').not.toBe('deep')
   })
   it('runs every cue on a stand-in context without throwing, at any pitch shift', () => {
     const failed: string[] = []

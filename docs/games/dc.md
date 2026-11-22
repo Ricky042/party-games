@@ -277,7 +277,7 @@ ported as written to `components/dc/emotes/emoteArt.ts`).
 
 ## Sound and vibration (#237, #414)
 
-DC has its own sound pack (`dc`, `src/audio/packs/dc.ts`; see `docs/audio.md`): about 200 cues, no noise, made with the shared synth. `components/dc/sound.ts` plays them with `dcCue`, which tries the set's variant first (`name@bn`, `@jld`, `@wol`). The old three-note chime is now the `yourTurn` cue.
+DC has its own sound pack (`dc`, `src/audio/packs/dc.ts`; see `docs/audio.md`): about 200 cues, made with the shared synth (noise allowed since 2026-11-22). `components/dc/sound.ts` plays them with `dcCue`, which tries the set's variant first (`name@bn`, `@jld`, `@wol`). The old three-note chime is now the `yourTurn` cue.
 
 - **When you're needed:** `yourTurn` when your turn begins; `incoming` once per attack id, the same sound whether or not you hold a Defense; `call` and the other questions you didn't cause. Not for a question from your own card on your turn, nor on a reload. `draftOpen` and `gameStart` play only if the lobby was seen.
 - **Themes:** 38 hero motifs on the hero picks and 45 Super-Villain themes, 9 corps rings, a set stinger. Four ambience beds by set: gotham, crypt, mystery, lantern.

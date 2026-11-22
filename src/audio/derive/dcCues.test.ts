@@ -36,15 +36,10 @@ describe('the DC pack', () => {
     expect(Object.keys(dcPack.ambience ?? {}).sort()).toEqual([...DC_BEDS].sort())
   })
 
-  it('runs every cue and bed on a stand-in context without throwing, and never uses noise', () => {
+  it('runs every cue and bed on a stand-in context without throwing', () => {
     vi.useFakeTimers()
     vi.stubGlobal('window', { setTimeout, clearTimeout, setInterval, clearInterval })
     vi.stubGlobal('document', { hidden: false })
-    const noise = vi.spyOn(Synth.prototype, 'noise')
-    const loop = vi.spyOn(Synth.prototype, 'loopNoise')
-    const rattle = vi.spyOn(Synth.prototype, 'rattle')
-    const flute = vi.spyOn(Synth.prototype, 'flute')
-    const drum = vi.spyOn(Synth.prototype, 'drum')
     const failed: string[] = []
     for (const [name, fn] of Object.entries(dcPack.cues)) {
       try { fn(makeSynth(), {}); fn(makeSynth(), { gain: 0.5, pitch: 3 }) } catch (e) { failed.push(name + ': ' + String(e)) }
@@ -57,11 +52,6 @@ describe('the DC pack', () => {
       } catch (e) { failed.push('bed ' + name + ': ' + String(e)) }
     }
     expect(failed).toEqual([])
-    expect(noise).not.toHaveBeenCalled()
-    expect(loop).not.toHaveBeenCalled()
-    expect(rattle).not.toHaveBeenCalled()
-    expect(flute).not.toHaveBeenCalled()
-    expect(drum.mock.calls.filter(([o]) => (o?.skin ?? 'deep') === 'deep')).toHaveLength(0)
     vi.runAllTimers()
   })
 })

@@ -22,6 +22,27 @@ const PACKS: Record<string, () => Promise<SoundPack>> = {
   dc: async () => (await import('../../src/audio/packs/dc')).default,
   duel: async () => (await import('../../src/audio/packs/duel')).default,
   shared: async () => (await import('../../src/audio/packs/shared')).sharedPack,
+  voices: async () => {
+    const v = await import('../../src/audio/voices')
+    const G = 196, B = 246.94, D = 293.66, Cs = 277.18, A = 220
+    const oath = [G, A, B, Cs, D]
+    return {
+      id: 'voices',
+      cues: {
+        bowed: s => { oath.forEach((f, i) => v.bowed(s, f, { at: i * 0.45, dur: 0.55, attack: 0.12 })) ; v.bowed(s, G / 2, { dur: 2.6, attack: 0.5, gain: 0.08 }) },
+        ensemble: s => { v.ensemble(s, [G, B, D, 369.99], { dur: 2.5 }) },
+        synthPad: s => { v.synthPad(s, [G / 2, D, B * 2], { dur: 3 }) },
+        clarinet: s => { oath.forEach((f, i) => v.reed(s, f, { at: i * 0.35, dur: 0.4, kind: 'clarinet' })) },
+        oboe: s => { oath.forEach((f, i) => v.reed(s, f * 2, { at: i * 0.35, dur: 0.4, kind: 'oboe' })) },
+        flute: s => { oath.forEach((f, i) => v.reed(s, f * 2, { at: i * 0.35, dur: 0.4, kind: 'flute' })) },
+        choirAhOh: s => { v.formantChoir(s, [G, D, B * 2], { dur: 2.5, vowel: 'a', to: 'o' }) },
+        marimba: s => { oath.forEach((f, i) => v.marimba(s, f * 2, { at: i * 0.2 })) },
+        steelDrum: s => { oath.forEach((f, i) => v.steelDrum(s, f * 2, { at: i * 0.22 })) },
+        epiano: s => { [G, B, D].forEach((f, i) => v.epiano(s, f, { at: i * 0.05 })) },
+        lead: s => { v.lead(s, D * 2, { from: G * 2, dur: 1 }) },
+      },
+    } as SoundPack
+  },
 }
 
 /** Pitch classes in each key the packs use (0 = C). */

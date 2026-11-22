@@ -117,7 +117,7 @@ export class Synth {
   }
 
   /** Vibrato in cents on a `detune` param that only arrives after `delay` and fades in over `rampIn`, as a player's does. */
-  delayedVibrato(detune: AudioParam, t: number, end: number, o: { cents?: number; rate?: number; delay?: number; rampIn?: number } = {}) {
+  delayedVibrato(detune: AudioParam | AudioParam[], t: number, end: number, o: { cents?: number; rate?: number; delay?: number; rampIn?: number } = {}) {
     const { ctx } = this
     const lfo = ctx.createOscillator(), depth = ctx.createGain()
     lfo.frequency.value = (o.rate ?? 5.4) * this.vary(0.06)
@@ -125,7 +125,8 @@ export class Synth {
     depth.gain.setValueAtTime(0, t)
     depth.gain.setValueAtTime(0, start)
     depth.gain.linearRampToValueAtTime(o.cents ?? 12, start + (o.rampIn ?? 0.4))
-    lfo.connect(depth).connect(detune)
+    lfo.connect(depth)
+    for (const p of Array.isArray(detune) ? detune : [detune]) depth.connect(p)
     lfo.start(t)
     lfo.stop(end + 0.05)
   }
