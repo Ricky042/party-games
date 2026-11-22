@@ -6,6 +6,7 @@
 import type { SoundCategory, SoundPack } from '../types'
 import type { Synth } from '../synth'
 import { DUEL_BEAT_CUES, DUEL_MOMENT_CUES, DUEL_SHOW_CUES, DUEL_UI_CUES, DUEL_WONDER_IDS } from '../derive/duelCues'
+import { music } from './duelMusic'
 import { bed, chisel, choir, crowd, deg, drips, drums, gulls, harp, hooves, lyre, march, oud, owl, phrase, rain, rnd, sand, sparkles, surf, thunder, wind } from './duelKit'
 
 const clink = (s: Synth, at = 0, f = 2600, g = 0.08) => {
@@ -163,18 +164,12 @@ export const duelPack: SoundPack = {
     'wonder:mausoleum': 'success', 'wonder:circus': 'impact', 'wonder:piraeus': 'success', 'wonder:sphinx': 'success', 'wonder:zeus': 'impact', 'wonder:appian': 'impact',
   },
   ambience: {
-    // The Nile at night: river lapping, a low drone, and now and then a far-off ney or lyre
-    nile: s => {
-      const stops: (() => void)[] = []
-      stops.push(s.loopNoise({ filter: 'lowpass', freq: 420, q: 0.5, gain: 0.05, lfo: { rate: 0.15, depth: 0.6 }, wet: 0.5 }).stop)
-      stops.push(s.loopTone({ freq: 73.4, gain: 0.03 }).stop)
-      const far = window.setInterval(() => {
-        if (document.hidden) return
-        if (Math.random() < 0.5) s.flute(deg(4 + ((Math.random() * 5) | 0)), { dur: 2.6, gain: 0.04, wet: 0.95, pan: rnd(-0.8, 0.8) })
-        else harp(s, [7, 9, 11].slice(0, 2 + ((Math.random() * 2) | 0)), 0, 0.5, 0.035, rnd(-0.6, 0.6))
-      }, 16000)
-      return () => { stops.forEach(f => f()); window.clearInterval(far) }
-    },
+    // The Nile's background music: pieces on the Nile's scale with long rests (duelMusic.ts). `nile` shuffles them; the rest play one piece each.
+    nile: music(),
+    sand: music('sand'),
+    reeds: music('reeds'),
+    starlight: music('starlight'),
+    river: music('river'),
   },
 }
 
