@@ -151,7 +151,7 @@ export function TasksBody({ play, sheet, work, cards, free, picks, disabled }: {
 /** The Tasks sheet's Edit switch. */
 export function EditToggle({ on, onChange }: { on: boolean; onChange: (v: boolean) => void }) {
   return (
-    <button type="button" aria-pressed={on} aria-label="Edit mode" onClick={() => onChange(!on)} style={{
+    <button type="button" data-sfx="edit" aria-pressed={on} aria-label="Edit mode" onClick={() => onChange(!on)} style={{
       appearance: 'none', flex: 'none', height: 44, padding: '0 4px', border: 0, background: 'none', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 6,
       fontFamily: TEND_FONT.ui, fontWeight: 800, fontSize: 13, color: VR.ink,
     }}>

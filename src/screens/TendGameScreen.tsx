@@ -1,7 +1,7 @@
 // Tend's play screen: the neighbor phase, the task choice, then the round on the Valley Road stage (components/tend/Play.tsx,
 // decision 377). Every mark goes through the engine and is saved as this player's own sheet; Finish round flips
 // the guide card, and the host turns the round once everyone has finished. (docs/games/tend.md)
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { HelperLayer, HelperMenuRows } from '../helper/HelperLayer'
 import { useHelper } from '../helper/useHelper'
 import { TEND_HELP } from '../helper/content/tend'
@@ -11,12 +11,15 @@ import { tendHelperCtx } from '../utils/helper/tendHelperCtx'
 import type { useGame } from '../hooks/useGame'
 import { ConfirmRoomExit } from '../components/shared'
 import { TendPlay } from '../components/tend/Play'
+import { SoundSheet } from '../components/tend/valley/sheets/SoundSheet'
 import { advanceRound, chooseTasks, everyoneDone, finishRound, resetTend, setPlay } from '../utils/tend/tendLogic'
 import {
   NEIGHBOR_CARD_BY_ID, claimGifts, drawOffer, finishNeighbor, giftCard, pendingGifts, pickOffer, swapCard, type NeighborSide,
 } from '../utils/tend/tendNeighbors'
 import { giftNeighbor, normalizeSheet } from '../utils/tend/tendSheet'
 import { FINAL_NEIGHBOR_ROUND, finalScores, seasonOf } from '../utils/tend/tendRound'
+import { seasonToShow } from '../utils/tend/tendPhases'
+import { lobbySeen, tendAuto, tendCue } from '../components/tend/sound'
 
 type GameHook = ReturnType<typeof useGame>
 
@@ -40,6 +43,7 @@ export function TendGameScreen({ game }: { game: GameHook }) {
   const st = game.tendGameState
   const me = game.tendMyPlayer
   const [confirming, setConfirming] = useState<'leave' | 'close' | null>(null)
+  const [soundOpen, setSoundOpen] = useState(false)
   const sheet = useMemo(() => normalizeSheet(me?.sheet), [me?.sheet])
   const facts = useStageFacts()
   const helperCtx = st && st.table && me ? tendHelperCtx({
@@ -48,6 +52,33 @@ export function TendGameScreen({ game }: { game: GameHook }) {
     done: me.doneRound >= st.table.round, round: st.table.round, stop: facts.stop, workLeft: me.work?.left ?? null, trayCount: me.tray?.length ?? 0, canEnergy: facts.canEnergy,
   }) : { phase: 'none', myTurn: false, flags: {} }
   const helper = useHelper(TEND_HELP, helperCtx, { roomKey: st ? `${st.roomCode}:${st.createdAt}` : '', enabled: !!st && !game.isSoloMode })
+  // The opening plays only for a phone that watched the lobby.
+  const room = st?.roomCode
+  useEffect(() => { try { if (room && lobbySeen.delete(room)) tendCue('startGame') } catch { /* ignore */ } }, [room])
+  // The shared turns, read off state changes (Tend has no log). Refs start at the first real value, so a reload is silent;
+  // a solo-test seat switch only re-bases them.
+  const snd = useRef<{ me: string; round: number; done: Set<string>; all: boolean } | null>(null)
+  useEffect(() => {
+    if (!st || !st.table || !me) return
+    try {
+      const rd = st.table.round
+      const doneIds = new Set(st.seatOrder.filter(id => (st.players[id]?.doneRound ?? 0) >= rd))
+      const all = st.seatOrder.length > 0 && doneIds.size === st.seatOrder.length
+      const was = snd.current
+      snd.current = { me: me.id, round: rd, done: doneIds, all }
+      if (!was || was.me !== me.id || st.phase === 'ended') return
+      const base = `${st.roomCode}:${st.createdAt}`
+      if (rd !== was.round) {
+        // round 1 is the opening, a season scoring plays its own sound, the extra round and the end are not new rounds
+        if (rd > 1 && rd < FINAL_NEIGHBOR_ROUND && !seasonToShow(rd, false)) tendAuto('roundStart', `${base}:round:${rd}`)
+        return
+      }
+      if (!doneIds.has(me.id)) return
+      const fresh = [...doneIds].filter(id => id !== me.id && !was.done.has(id))
+      if (all && !was.all) tendAuto('allDone', `${base}:all:${rd}`)
+      else if (fresh.length) tendAuto('otherDone', `${base}:done:${rd}:${fresh.join('+')}`)
+    } catch { /* sound is never worth a broken screen */ }
+  })
   if (!st || !st.table || !me) return null
   const amHost = game.tendAmHost
   const round = st.table.round
@@ -79,9 +110,12 @@ export function TendGameScreen({ game }: { game: GameHook }) {
         onFinish={() => { void game.tendMove((s) => (final ? finishNeighbor(s, myId) : finishRound(s, myId))) }}
         onNext={() => { void game.tendMove((s) => advanceRound(s)) }}
         table={table}
-        extra={<HelperMenuRows helper={helper} button={(label, onClick) => (
-          <button key={label} type="button" onClick={onClick} style={{ appearance: 'none', height: 44, borderRadius: 12, border: `1.5px solid ${VR.ink}`, background: VR.cream, color: VR.ink, fontFamily: VR_FONT.display, fontWeight: 800, fontSize: 15, cursor: 'pointer' }}>{label}</button>
-        )} />}
+        extra={<>
+          <HelperMenuRows helper={helper} button={(label, onClick) => (
+            <button key={label} type="button" onClick={onClick} style={{ appearance: 'none', height: 44, borderRadius: 12, border: `1.5px solid ${VR.ink}`, background: VR.cream, color: VR.ink, fontFamily: VR_FONT.display, fontWeight: 800, fontSize: 15, cursor: 'pointer' }}>{label}</button>
+          )} />
+          <button type="button" data-sfx="sheetOpen" onClick={() => setSoundOpen(true)} style={{ appearance: 'none', height: 44, borderRadius: 12, border: `1.5px solid ${VR.ink}`, background: VR.cream, color: VR.ink, fontFamily: VR_FONT.display, fontWeight: 800, fontSize: 15, cursor: 'pointer' }}>Sound</button>
+        </>}
         onExit={() => setConfirming(amHost ? 'close' : 'leave')} exitLabel={amHost ? 'Close' : 'Leave'}
         nb={nbOpen ? {
           round, final, hand: me.hand, offer: me.offer, pending: pending.map((g) => ({ side: g.side, card: g.card })), deckEmpty,
@@ -103,6 +137,7 @@ export function TendGameScreen({ game }: { game: GameHook }) {
         }}
       />
       <HelperLayer helper={helper} skin={TEND_HELPER_SKIN} />
+      {soundOpen && <SoundSheet isHostOrSolo={amHost || !!game.isSoloMode} onClose={() => setSoundOpen(false)} />}
       {confirming && (
         <ConfirmRoomExit kind={confirming} onCancel={() => setConfirming(null)}
           onConfirm={async () => { const k = confirming; setConfirming(null); await (k === 'close' ? game.closeRoom() : game.leaveGame()) }} />

@@ -16,6 +16,8 @@ import { GoodIcon } from '../icons/GoodIcon'
 import { Gain, Tag, TASK_COLOR, TASK_ICON } from '../sheets/Sheets'
 import { an, transient } from '../motion'
 import { FAMILY, VR } from '../palette'
+import { DEAL_MS, dealAt, flipAt } from '../../../../utils/tend/tendBeats'
+import { tendAuto } from '../../sound'
 import { bigBtn, PhaseFrame, SOFT, UI } from './PhaseFrame'
 
 const PAPER = '#EFE2C8'
@@ -96,6 +98,7 @@ export function MorningPost({ faceUp, round, sheet, onConfirm, onExit, exitLabel
   useLayoutEffect(() => {
     const root = area.current
     if (!root) return
+    tendAuto('deal', `deal:${round}:${faceUp.join(',')}`)
     const box = root.getBoundingClientRect()
     root.querySelectorAll<HTMLElement>('[data-deal]').forEach((el, n) => {
       const r = el.getBoundingClientRect()
@@ -104,24 +107,24 @@ export function MorningPost({ faceUp, round, sheet, onConfirm, onExit, exitLabel
         { transform: `translate(${dx}px,${dy}px) rotate(${(n - 2) * 5}deg) scale(.8)`, opacity: 0 },
         { transform: `translate(${dx}px,${dy}px) rotate(${(n - 2) * 5}deg) scale(.8)`, opacity: 1, offset: 0.12 },
         { transform: 'none', opacity: 1 },
-      ], 360, n * 40, 'settle'))
-      const flipAt = 360 + 4 * 40 + 120 + n * 40
-      an(el.querySelector('[data-back]'), [{ transform: 'scaleX(1)' }, { transform: 'scaleX(0)' }], 150, flipAt, 'in', { keep: true })
-      transient(an(el.querySelector('[data-face]'), [{ transform: 'scaleX(0)' }, { transform: 'none' }], 150, flipAt + 150, 'settle'))
+      ], DEAL_MS, dealAt(n), 'settle'))
+      an(el.querySelector('[data-back]'), [{ transform: 'scaleX(1)' }, { transform: 'scaleX(0)' }], 150, flipAt(n), 'in', { keep: true })
+      transient(an(el.querySelector('[data-face]'), [{ transform: 'scaleX(0)' }, { transform: 'none' }], 150, flipAt(n) + 150, 'settle'))
     })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
   const rows = [cards.slice(0, 3), cards.slice(3)]
   return (
     <PhaseFrame round={round} title={`Round ${round}`} sub="Choose 2 task cards" step="choose" onExit={onExit} exitLabel={exitLabel} extra={extra}
-      foot={<button type="button" disabled={sel.length !== 2} onClick={() => onConfirm(sel)} style={bigBtn('ink', sel.length !== 2)}>{sel.length === 2 ? 'Take these two' : `Pick ${2 - sel.length} more`}</button>}>
+      foot={<button type="button" data-sfx="tasksTaken" disabled={sel.length !== 2} onClick={() => onConfirm(sel)} style={bigBtn('ink', sel.length !== 2)}>{sel.length === 2 ? 'Take these two' : `Pick ${2 - sel.length} more`}</button>}>
       <div ref={area} style={{ display: 'flex', flexDirection: 'column', gap: 14, paddingTop: 12, alignItems: 'center', justifyContent: 'center', minHeight: '100%', boxSizing: 'border-box' }}>
         {rows.map((row, ri) => row.length > 0 && (
           <div key={ri} style={{ display: 'flex', gap, justifyContent: 'center' }}>
             {row.map((c, i) => {
               const on = sel.includes(c.id)
               return (
-                <button key={`${c.id}-${ri * 3 + i}`} type="button" data-deal aria-pressed={on} aria-label={`${c.name}${on ? ', chosen' : ''}`} onClick={() => toggle(c.id)} style={{
+                <button key={`${c.id}-${ri * 3 + i}`} type="button" data-deal data-sfx={on ? 'unselect' : 'select'} aria-pressed={on} aria-label={`${c.name}${on ? ', chosen' : ''}`} onClick={() => toggle(c.id)} style={{
                   appearance: 'none', position: 'relative', width: w, height: h, padding: 0, border: 0, background: 'none', cursor: 'pointer', fontFamily: UI, color: VR.ink,
                 }}>
                   <span style={{ display: 'block', transform: on ? 'translateY(-12px)' : 'none', transition: 'transform 220ms cubic-bezier(.2,.8,.2,1)' }}>

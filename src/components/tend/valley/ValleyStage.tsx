@@ -9,6 +9,7 @@
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import type { TendPlayProps } from '../Play'
 import { usePlay } from '../usePlay'
+import { tendCue } from '../sound'
 import { goodName } from '../Goods'
 import { TASK_NAME } from '../SheetParts'
 import { HomesteadBoard } from './boards/HomesteadBoard'
@@ -193,21 +194,21 @@ export function ValleyStage(p: TendPlayProps & { start?: ValleyStart; onResults?
     main = (
       <>
         <button type="button" data-tend="energy" disabled={energyOff} onClick={tapEnergy} style={{ ...barBtn(VR.gold, VR.ink, energyOff), width: fr.c ? 112 : 128, flex: 'none' }}>⚡ Energy +1</button>
-        <button type="button" disabled={disabled} onClick={() => { const e = endTask(cur); if (e) send(e, 'Task finished.') }} style={{ ...barBtn(FAMILY.farm, VR.ink, disabled), flex: 1 }}>
+        <button type="button" disabled={disabled} onClick={() => { const e = endTask(cur); if (e) { send(e, 'Task finished.'); tendCue('taskDone') } }} style={{ ...barBtn(FAMILY.farm, VR.ink, disabled), flex: 1 }}>
           Done with {TASK_NAME[work.task as TendTask] ?? work.task}
         </button>
       </>
     )
   } else if (!p.done) {
     main = (
-      <button type="button" data-tend="finish" onClick={() => { if (tray.length) setConfirmLose(true); else p.onFinish() }} style={{ ...barBtn(VR.ink, VR.cream), flex: 1 }}>
+      <button type="button" data-tend="finish" onClick={() => { if (tray.length) setConfirmLose(true); else { tendCue('finish'); p.onFinish() } }} style={{ ...barBtn(VR.ink, VR.cream), flex: 1 }}>
         Finish round
       </button>
     )
   } else if (p.onResults) {
-    main = <button type="button" onClick={p.onResults} style={{ ...barBtn(VR.gold, VR.ink), flex: 1 }}>See the results</button>
+    main = <button type="button" data-sfx="back" onClick={p.onResults} style={{ ...barBtn(VR.gold, VR.ink), flex: 1 }}>See the results</button>
   } else if (p.amHost && p.allDone) {
-    main = <button type="button" onClick={p.onNext} style={{ ...barBtn(VR.gold, VR.ink), flex: 1 }}>{nextLabel}</button>
+    main = <button type="button" data-sfx="none" onClick={p.onNext} style={{ ...barBtn(VR.gold, VR.ink), flex: 1 }}>{nextLabel}</button>
   } else {
     // dim, but it still opens the Round done sheet
     main = (
@@ -244,7 +245,7 @@ export function ValleyStage(p: TendPlayProps & { start?: ValleyStart; onResults?
           <div data-coin-chip aria-label={`${coins} coins in hand, ${energy} energy uses`} style={{ flex: 'none', height: fr.c ? 36 : 40, padding: fr.c ? '0 7px' : '0 10px', borderRadius: 11, background: VR.cream, boxShadow: '0 3px 0 rgba(35,32,47,.35)', display: 'flex', alignItems: 'center', gap: fr.c ? 3 : 5, fontFamily: VR_FONT.display, fontWeight: 800, fontSize: fr.c ? 15 : 18, fontVariantNumeric: 'tabular-nums' }}>
             <GoodIcon id="coin" size={fr.c ? 18 : 22} label="" />{coins}<i style={{ width: 1.5, height: 18, background: 'rgba(35,32,47,.25)', margin: fr.c ? '0 2px' : '0 3px' }} /><GoodIcon id="bolt" size={fr.c ? 16 : 19} label="" />{energy}
           </div>
-          <button type="button" aria-label="Menu" aria-expanded={menuOpen} onClick={() => setMenuOpen(!menuOpen)} style={{
+          <button type="button" data-sfx={menuOpen ? 'menuClose' : 'menuOpen'} aria-label="Menu" aria-expanded={menuOpen} onClick={() => setMenuOpen(!menuOpen)} style={{
             appearance: 'none', flex: 'none', width: 44, height: 44, borderRadius: 11, background: VR.cream, border: `1.5px solid ${VR.ink}`, boxShadow: `0 3px 0 ${VR.ink}`,
             display: 'grid', placeItems: 'center', cursor: 'pointer', color: VR.ink,
           }}>
@@ -254,7 +255,7 @@ export function ValleyStage(p: TendPlayProps & { start?: ValleyStart; onResults?
       </div>
       {menuOpen && (
         <>
-          <div onClick={() => setMenuOpen(false)} style={{ position: 'absolute', inset: 0, zIndex: 20 }} />
+          <div data-sfx="menuClose" onClick={() => setMenuOpen(false)} style={{ position: 'absolute', inset: 0, zIndex: 20 }} />
           <div style={{ position: 'absolute', right: 10, top: `calc(${SAFE_TOP} + ${fr.c ? 56 : 60}px)`, zIndex: 21, background: VR.cream, border: `1.5px solid ${VR.ink}`, borderRadius: 13, boxShadow: `0 3px 0 ${VR.ink}`, padding: 8, display: 'flex', flexDirection: 'column', gap: 6, minWidth: 160 }}>
             <button type="button" onClick={() => { setMenuOpen(false); p.onExit() }} style={{ ...barBtn(VR.ink, VR.cream), height: 44, fontSize: 15 }}>{p.exitLabel}</button>
             {p.extra}
@@ -264,7 +265,7 @@ export function ValleyStage(p: TendPlayProps & { start?: ValleyStart; onResults?
 
       {/* the edit band */}
       {edit && (
-        <button type="button" onClick={() => setEdit(false)} style={{
+        <button type="button" data-sfx="edit" onClick={() => setEdit(false)} style={{
           appearance: 'none', flex: 'none', height: 32, margin: '4px 8px 0', borderRadius: 9, border: `1.5px dashed ${VR.ink}`, cursor: 'pointer', fontFamily: UI, fontWeight: 800, fontSize: 12, color: VR.ink,
           background: `repeating-linear-gradient(135deg, ${VR.gold} 0 10px, ${VR.cream} 10px 20px)`,
         }}>EDIT ON · rule checks are off · Turn off</button>
@@ -298,7 +299,7 @@ export function ValleyStage(p: TendPlayProps & { start?: ValleyStart; onResults?
 
       {/* the hand row */}
       <div aria-label="Your hand" style={{ flex: 'none', height: z.hand, display: 'flex', alignItems: 'center', gap: 6, padding: '0 8px' }}>
-        <button type="button" data-task-card aria-label={work ? `${TASK_NAME[work.task as TendTask]} task, ${work.left} left. Open tasks` : 'Tasks'} onClick={() => setShowTasks(true)} style={{
+        <button type="button" data-sfx="sheetOpen" data-task-card aria-label={work ? `${TASK_NAME[work.task as TendTask]} task, ${work.left} left. Open tasks` : 'Tasks'} onClick={() => setShowTasks(true)} style={{
           appearance: 'none', flex: 'none', width: 112, height: z.hand - 6, borderRadius: 11, border: `1.5px solid ${VR.ink}`, boxShadow: `0 3px 0 ${VR.ink}`, transform: 'rotate(-2deg)',
           background: tc ? tc.bg : VR.cream, color: tc ? tc.fg : VR.ink, padding: '5px 8px', display: 'flex', flexDirection: 'column', justifyContent: 'space-between', textAlign: 'left', cursor: 'pointer', fontFamily: UI,
         }}>
@@ -318,7 +319,7 @@ export function ValleyStage(p: TendPlayProps & { start?: ValleyStart; onResults?
           </span>
         </button>
         {neighbors && (
-          <button type="button" aria-label={`Neighbor cards, ${neighbors.hand.filter(Boolean).length} held`} onClick={() => setShowNeighbors(true)} style={{ appearance: 'none', flex: 'none', position: 'relative', width: 44, height: z.hand - 4, background: 'none', border: 0, padding: 0, cursor: 'pointer' }}>
+          <button type="button" data-sfx="sheetOpen" aria-label={`Neighbor cards, ${neighbors.hand.filter(Boolean).length} held`} onClick={() => setShowNeighbors(true)} style={{ appearance: 'none', flex: 'none', position: 'relative', width: 44, height: z.hand - 4, background: 'none', border: 0, padding: 0, cursor: 'pointer' }}>
             <i style={{ position: 'absolute', left: 4, top: 5, width: 28, height: z.hand - 18, borderRadius: 6, background: VR.cream, border: `1.5px solid ${VR.ink}`, transform: 'rotate(-8deg)', boxShadow: `0 2px 0 ${VR.ink}` }} />
             <i style={{ position: 'absolute', left: 11, top: 5, width: 28, height: z.hand - 18, borderRadius: 6, background: RED, border: `1.5px solid ${VR.ink}`, transform: 'rotate(7deg)', boxShadow: `0 2px 0 ${VR.ink}` }} />
             <b style={{ position: 'absolute', right: 0, bottom: 1, minWidth: 18, height: 18, borderRadius: 9, background: VR.ink, color: VR.cream, fontSize: 12, fontWeight: 800, lineHeight: '18px', textAlign: 'center' }}>{neighbors.hand.filter(Boolean).length}</b>
@@ -330,7 +331,7 @@ export function ValleyStage(p: TendPlayProps & { start?: ValleyStart; onResults?
             const fam = (TEND_ITEM_BY_ID[g.id]?.family ?? (g.id === 'geode' ? 'mining' : null)) as Family | null
             const on = (menu !== null && tray[menu] === g.id) || (stop === 'depot' && !!place && tray[place.from] === g.id)
             return (
-              <button key={g.id} data-hand-good={g.id} type="button" aria-label={`${goodName(g.id)}${g.n > 1 ? ` ×${g.n}` : ''}: options`} onClick={() => setMenu(on ? null : g.first)} style={{
+              <button key={g.id} data-hand-good={g.id} data-sfx="select" type="button" aria-label={`${goodName(g.id)}${g.n > 1 ? ` ×${g.n}` : ''}: options`} onClick={() => setMenu(on ? null : g.first)} style={{
                 appearance: 'none', flex: 'none', position: 'relative', width: 44, height: Math.min(50, z.hand - 8), borderRadius: 10, padding: 0, cursor: 'pointer', display: 'grid', placeItems: 'center',
                 background: fam && TINT[fam] ? TINT[fam] : '#EFE2C8', border: `1.5px solid ${on ? VR.ink : 'transparent'}`, boxShadow: '0 3px 0 rgba(35,32,47,.28)',
               }}>
@@ -353,7 +354,7 @@ export function ValleyStage(p: TendPlayProps & { start?: ValleyStart; onResults?
           const here = s.id === stop
           const bt = badgeText(b)
           return (
-            <button key={s.id} type="button" data-stop={s.id} aria-current={here ? 'location' : undefined} aria-label={`${s.label}${b.count ? `, ${b.count} to do` : b.coinOnly ? ', coins can pay here' : ''}${b.task ? ', your task is here' : ''}`} onClick={() => { if (s.id === 'depot' && stop !== 'depot') setDepotPage('manifest'); travel(s.id) }} style={{
+            <button key={s.id} type="button" data-sfx={`stop:${s.id}`} data-stop={s.id} aria-current={here ? 'location' : undefined} aria-label={`${s.label}${b.count ? `, ${b.count} to do` : b.coinOnly ? ', coins can pay here' : ''}${b.task ? ', your task is here' : ''}`} onClick={() => { if (s.id === 'depot' && stop !== 'depot') setDepotPage('manifest'); travel(s.id) }} style={{
               appearance: 'none', background: 'none', border: 0, padding: `0 0 ${fr.c ? 4 : 5}px`, minHeight: 44, cursor: 'pointer', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'flex-end', gap: 2,
               fontFamily: UI, fontWeight: here ? 800 : 700, fontSize: 12, color: VR.ink, position: 'relative',
             }}>
@@ -415,7 +416,7 @@ export function ValleyStage(p: TendPlayProps & { start?: ValleyStart; onResults?
           </div>
           <div style={{ display: 'flex', gap: 10 }}>
             <button type="button" onClick={() => setConfirmLose(false)} style={{ ...barBtn(VR.cream, VR.ink), height: 52, flex: 1, background: '#FFFDF6' }}>Keep playing</button>
-            <button type="button" onClick={() => { setConfirmLose(false); p.onFinish() }} style={{ ...barBtn(VR.ink, VR.cream), height: 52, flex: 1 }}>Finish round</button>
+            <button type="button" onClick={() => { setConfirmLose(false); tendCue('finish'); p.onFinish() }} style={{ ...barBtn(VR.ink, VR.cream), height: 52, flex: 1 }}>Finish round</button>
           </div>
         </TendSheet>
       )}

@@ -17,7 +17,8 @@ import {
   TwoRoomsLobbyScreen, TwoRoomsPlayScreen,
 } from './lazyScreens'
 import { DuelAudio }               from './components/duel/DuelAudio'
-import { DcAudio }                 from './components/dc/DcAudio'
+import { TendRoomAudio }          from './components/tend/TendAudio'
+import { DcAudio }                from './components/dc/DcAudio'
 import { dcBed, dcFlavour }        from './audio/derive/dcCues'
 import { HomeScreen }               from './screens/HomeScreen'
 import { LobbyScreen }              from './screens/LobbyScreen'
@@ -330,6 +331,7 @@ function AppRoutes({ game, executing, watchCode, onWatch }: { game: GameHook; ex
     return (
       <>
         <SoloSwitcher game={game} />
+        <TendRoomAudio isHostOrSolo={game.isSoloMode || tendGameState.hostId === game.myPlayerId} phase={tendGameState.phase} round={tendGameState.table?.round} />
         <div style={soloOffset}>{tendScreen}</div>
       </>
     )

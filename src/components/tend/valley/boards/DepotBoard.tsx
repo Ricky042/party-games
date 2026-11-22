@@ -25,6 +25,7 @@ import { TASK_NAME, type PlayApi } from '../../SheetParts'
 import { TEND_FONT } from '../../theme'
 import { GoodIcon } from '../icons/GoodIcon'
 import { TASK_ICON } from '../sheets/Sheets'
+import { tendCue } from '../../sound'
 import { arc, EASE, reduced } from '../motion'
 import { FAMILY, TINT, VR, type Family } from '../palette'
 import { Box, STAMP_CSS, useStamp } from './stamp'
@@ -96,6 +97,7 @@ function Manifest({ play, sheet, disabled, w, h }: { play: PlayApi; sheet: TendS
     seenRows.current = sheet.rowsPaid
     const fresh = newlyPaidRows(before, sheet.rowsPaid)
     if (!fresh.length || !grid.current) return
+    tendCue('rowDone')
     const g = grid.current.getBoundingClientRect()
     const card = grid.current.closest('.tv-stage')?.querySelector('[data-task-card]') ?? null
     const now = Date.now()

@@ -18,6 +18,8 @@ import { TEND_HELP } from '../helper/content/tend'
 import { TEND_HELPER_SKIN } from '../components/tend/valley/HelperSkin'
 import { tendHelperCtx } from '../utils/helper/tendHelperCtx'
 import { TendCreate, TendLobby } from '../components/tend/Lobby'
+import { TendAudio } from '../components/tend/TendAudio'
+import { TendSoundPanel } from './TendSoundPanel'
 import { TendPlay } from '../components/tend/Play'
 import { SceneLab } from '../components/tend/valley/SceneLab'
 import { IconsLab } from '../components/tend/valley/icons/IconsLab'
@@ -138,7 +140,7 @@ export default function TendLab() {
     background: on ? TEND.mint : TEND.fieldRaised, color: on ? TEND.field : TEND.paperText, border: `1.5px solid ${on ? TEND.mint : TEND.fieldEdge}`,
   } as const)
   const strip = (top: number, children: React.ReactNode) => (
-    <div style={{ position: 'fixed', left: 8, right: 8, top: `calc(var(--pg-safe-top, 0px) + ${top}px)`, zIndex: 5, display: 'flex', gap: 6, flexWrap: 'wrap', justifyContent: 'center', background: 'rgba(14,36,27,.96)', borderRadius: 12, padding: 6 }}>
+    <div data-sfx-ignore style={{ position: 'fixed', left: 8, right: 8, top: `calc(var(--pg-safe-top, 0px) + ${top}px)`, zIndex: 5, display: 'flex', gap: 6, flexWrap: 'wrap', justifyContent: 'center', background: 'rgba(14,36,27,.96)', borderRadius: 12, padding: 6 }}>
       {children}
     </div>
   )
@@ -150,6 +152,8 @@ export default function TendLab() {
   if (view === 'farm') {
     return (
       <>
+        <TendAudio music round={round} ended={false} />
+        <TendSoundPanel />
         <TendPlay round={round} nb={nb} neighbors={{ hand: labHand, onGift: (side) => { const i = side === 'left' ? 0 : 1; if (!labHand[i]) return null; setLabHand(labHand.map((x, j) => (j === i ? '' : x))); setLabTray((t) => [...t, 'red-card']); return ['red-card'] } }} season={round <= 5 ? 1 : round <= 9 ? 2 : 3} sheet={sheet} tray={labTray} work={labWork} cards={labCards} free={labFree} onPlay={(c) => { if (c.sheet) setSheet(c.sheet); if (c.tray) setLabTray(c.tray); if (c.work !== undefined) setLabWork(c.work); if (c.cards) setLabCards(c.cards); if (c.free) setLabFree(c.free) }} done={done} amHost allDone={labTable ? labSeats.every((x) => x.done) : done} doneCount={labTable ? labSeats.filter((x) => x.done).length : done ? 1 : 0} seatCount={labTable ? 4 : 1}
           faceUp={table.faceUp} picks={picks} onPick={(ids) => { setPicks(ids); setLabCards('0000') }}
           onFinish={() => setDone(true)} onNext={() => { setRound(Math.min(12, round + 1)); setDone(false); setPicks([]); setLabCards('0000'); setLabWork(null); setLabFree([]); setLabTray([]); setTable(dealTable(Math.min(12, round + 1))) }} onExit={() => setOpen(!open)} exitLabel="Lab"
@@ -176,11 +180,13 @@ export default function TendLab() {
 
   return (
     <>
+      <TendAudio music round={0} ended={false} />
+      <TendSoundPanel />
       <TendLobby roomCode="K7QM2D" seats={seats} maxSeats={TEND_MAX_PLAYERS} minSeats={1} meId={host ? 'p0' : `p${Math.min(1, count - 1)}`} amHost={host && count > 0}
         advanced={advanced} error={note} onLeave={() => setNote('Leave and Close ask first in the real room.')}
         onAdvanced={setAdvanced} onStart={() => setNote('Start deals the table in the real room.')} />
       {/* the lab's own controls: a small button that opens the strip, so the code and Start stay visible */}
-      <button style={{ ...chip(open), position: 'fixed', right: 8, top: 'calc(var(--pg-safe-top, 0px) + 60px)', zIndex: 6, minWidth: 44 }} onClick={() => setOpen(!open)}>Lab</button>
+      <button data-sfx-ignore style={{ ...chip(open), position: 'fixed', right: 8, top: 'calc(var(--pg-safe-top, 0px) + 60px)', zIndex: 6, minWidth: 44 }} onClick={() => setOpen(!open)}>Lab</button>
       {open && strip(108, <>
         {[1, 2, 3, 4, 5, 6].map(n => <button key={n} style={{ ...chip(count === n), minWidth: 44 }} onClick={() => setCount(n)}>{n}</button>)}
         <button style={chip(host)} onClick={() => setHost(!host)}>{host ? 'Host' : 'Guest'}</button>

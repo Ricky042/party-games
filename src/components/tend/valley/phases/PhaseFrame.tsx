@@ -58,7 +58,7 @@ export function PhaseFrame({ round, stop = 'farm', title, sub, step, onExit, exi
           </div>
           <span style={{ flex: '1 0 0' }} />
           {onExit && (
-            <button type="button" aria-label="Menu" aria-expanded={menu} onClick={() => setMenu(!menu)} style={{
+            <button type="button" data-sfx={menu ? 'menuClose' : 'menuOpen'} aria-label="Menu" aria-expanded={menu} onClick={() => setMenu(!menu)} style={{
               appearance: 'none', flex: 'none', width: 44, height: 44, borderRadius: 11, background: VR.cream, border: `1.5px solid ${VR.ink}`, boxShadow: `0 3px 0 ${VR.ink}`,
               display: 'grid', placeItems: 'center', cursor: 'pointer', color: VR.ink,
             }}>
@@ -69,7 +69,7 @@ export function PhaseFrame({ round, stop = 'farm', title, sub, step, onExit, exi
       </div>
       {menu && onExit && (
         <>
-          <div onClick={() => setMenu(false)} style={{ position: 'absolute', inset: 0, zIndex: 20 }} />
+          <div data-sfx="menuClose" onClick={() => setMenu(false)} style={{ position: 'absolute', inset: 0, zIndex: 20 }} />
           <div style={{ position: 'absolute', right: 10, top: `calc(${SAFE_TOP} + ${Math.min(h, 60)}px)`, zIndex: 21, background: VR.cream, border: `1.5px solid ${VR.ink}`, borderRadius: 13, boxShadow: `0 3px 0 ${VR.ink}`, padding: 8, display: 'flex', flexDirection: 'column', gap: 6, minWidth: 160 }}>
             <button type="button" onClick={() => { setMenu(false); onExit() }} style={{ ...bigBtn('ink'), height: 44, fontSize: 15 }}>{exitLabel ?? 'Leave'}</button>
             {extra}

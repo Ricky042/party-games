@@ -20,6 +20,8 @@ import { goodName } from '../../Goods'
 import type { PlayApi } from '../../SheetParts'
 import { TEND_FONT } from '../../theme'
 import { GoodIcon } from '../icons/GoodIcon'
+import { CAST_MS, CAST_TICK_MS } from '../../../../utils/tend/tendBeats'
+import { tendCue } from '../../sound'
 import { an, reduced, transient } from '../motion'
 import { VR } from '../palette'
 import { flightBetween, useFlights } from './stamp'
@@ -65,12 +67,13 @@ function useCast() {
   const busy = spin !== null || beams !== null
   function cast(land: (b: Die, w: Die) => void, after: (b: Die, w: Die) => void) {
     const b = rollDie(Math.random), w = rollDie(Math.random)
+    tendCue('roll')
     if (reduced()) { land(b, w); after(b, w); return }
     let t = 0
     const tick = () => {
       setSpin({ b: (t * 5 + 1) % 6, w: (t * 7 + 2) % 6 })
       t++
-      if (t * 70 < 600) timers.current.push(window.setTimeout(tick, 70))
+      if (t * CAST_TICK_MS < CAST_MS) timers.current.push(window.setTimeout(tick, CAST_TICK_MS))
       else {
         setSpin(null)
         land(b, w)
@@ -256,6 +259,7 @@ export function PondBoard({ play, sheet, work, disabled, onOpenTasks }: {
     const fresh = newlyCaught(prev, work?.fish)
     const f = parseFish(work?.fish)
     if (!f || !fresh.length || fresh.length > 2) return
+    tendCue('catch')
     for (const i of fresh) {
       const good = FISH_BY_ID[f.loc]?.grid[Math.floor(i / GRID)][i % GRID]
       if (good) flyHome(flights, gridRef.current, i, good)

@@ -24,6 +24,12 @@ import { goodName } from './Goods'
 import { payment } from '../../utils/tend/tendCross'
 import { catchFish, resolveGeode, setFishTarget } from '../../utils/tend/tendFishing'
 import type { FarmSheetProps } from './FarmSheet'
+import { tendCue } from './sound'
+
+/** The harvest chime a little after the move's own sound (a second cue, never part of the first). */
+function harvestAfter(n: number) {
+  if (n > 0) window.setTimeout(() => tendCue(n > 1 ? 'harvestBig' : 'harvest'), 160)
+}
 
 export type Mode =
   | { k: 'none' }
@@ -59,13 +65,14 @@ export function usePlay({ sheet, tray, work, cards, free, onPlay, disabled, neig
   const [history, setHistory] = useState<Snapshot[]>([])
   const [menu, setMenu] = useState<number | null>(null)
 
-  const say = (text: string, bad = false) => setNote({ text, bad })
+  const say = (text: string, bad = false) => { setNote({ text, bad }); if (bad) tendCue('nope') }
 
   function giveCard(side: 'left' | 'right') {
     const goods = neighbors?.onGift(side)
     if (!goods) return say('That card can’t be given right now.', true)
     // the track and the card changed in the room, so earlier steps can't be undone any more
     setHistory([])
+    tendCue('gift')
     say(`Given to your ${side} neighbor: gained ${goods.map(goodName).join(', ') || 'nothing'}.`)
     setShowNeighbors(false)
   }
@@ -100,6 +107,7 @@ export function usePlay({ sheet, tray, work, cards, free, onPlay, disabled, neig
     setHistory(history.slice(0, -1))
     onPlay({ sheet: last.sheet, tray: last.tray, work: last.work, cards: last.cards, free: last.free })
     setPicked([])
+    tendCue('undo')
     say('Undone.')
   }
 
@@ -140,6 +148,7 @@ export function usePlay({ sheet, tray, work, cards, free, onPlay, disabled, neig
     if (!res) return say(area.exclusive ? 'Only one of these can be chosen.' : 'That box can’t be crossed out.', true)
     const base = pay ? tray.filter((_g, i) => i !== pay!.index) : tray
     const r = takeReward(res.reward, base)
+    if (res.reward) { tendCue('lineDone'); if (res.reward.unlock) window.setTimeout(() => tendCue('unlock'), 200) }
     commit(res.sheet, r.tray, r.text || `Crossed out ${goodName(good)}.`, { free: r.free })
   }
 
@@ -150,6 +159,7 @@ export function usePlay({ sheet, tray, work, cards, free, onPlay, disabled, neig
     const claimed = claimRowTasks(next)
     const nextTray = place.from >= 0 && tray[place.from] === place.itemId ? tray.filter((_g, i) => i !== place.from) : tray
     setPlace(null)
+    tendCue('place')
     commit(claimed.sheet, nextTray, claimed.tasks.length ? `Placed. Row complete: free ${claimed.tasks.join(' + ')} task.` : 'Placed in the manifest.', claimed.tasks.length ? { free: [...free, ...claimed.tasks] } : {})
   }
 
@@ -158,12 +168,14 @@ export function usePlay({ sheet, tray, work, cards, free, onPlay, disabled, neig
     const r = levelUp(sheet, which)
     if (!r) return
     const geode = r.good === 'geode'
+    tendCue(geode ? 'geode' : 'levelUp')
     commit(r.sheet, [...tray, r.good], geode ? 'Geode: roll the Geode card’s dice for your prize.' : `Level ${r.sheet[which]}: gained ${goodName(r.good)}.`)
   }
   function tapNeighbor(side: 'left' | 'right') {
     if (disabled) return
     const r = giftNeighbor(sheet, side, 1)
     if (!r.goods.length) return
+    tendCue('gain')
     commit(r.sheet, [...tray, ...r.goods], `Neighbor box crossed: gained ${r.goods.map(goodName).join(', ')}.`)
   }
   function tapEnergy() {
@@ -171,10 +183,12 @@ export function usePlay({ sheet, tray, work, cards, free, onPlay, disabled, neig
     if (work) {
       if (work.energy >= 1) return say('Only one energy bar use per task.', true)
       const e = energyUp(cur)
+      if (e) tendCue('energy')
       return e ? send(e, '+1 action for this task.') : say('No energy bar use left.', true)
     }
     const next = spendEnergy(sheet)
     if (!next) return say('No energy bar use left.', true)
+    tendCue('energy')
     commit(next, tray, 'Energy used. Start a task to add its action.')
   }
 
@@ -205,9 +219,10 @@ export function usePlay({ sheet, tray, work, cards, free, onPlay, disabled, neig
     if (disabled) return
     if (mode.k === 'till' || mode.k === 'ground') {
       const key = `${r},${c}`
-      if (picked.some((p) => p.join(',') === key)) return setPicked(picked.filter((p) => p.join(',') !== key))
+      if (picked.some((p) => p.join(',') === key)) { tendCue('unselect'); return setPicked(picked.filter((p) => p.join(',') !== key)) }
       if (squareAt(sheet, r, c) !== '.') return say('Only an empty square can be marked.', true)
       if (picked.length >= need) return say(`That is all ${need}. Tap Apply, or tap a marked square to take it back.`, true)
+      tendCue('select')
       return setPicked([...picked, [r, c]])
     }
     if (mode.k === 'place') {
@@ -221,6 +236,7 @@ export function usePlay({ sheet, tray, work, cards, free, onPlay, disabled, neig
       if (!next) return say('Can’t go there.', true)
       const ch = charge(kind.startsWith('crop') ? 'plant' : kind === 'trellis' ? 'trellis' : 'animal')
       if (!ch.ok) return
+      tendCue(kind === 'trellis' ? 'trellis' : kind.startsWith('crop') ? 'plant' : 'animal')
       return commit(next, tray, kind === 'trellis' ? 'Trellis drawn.' : kind.startsWith('crop') ? 'Planted.' : 'Animal placed.', ch.extra)
     }
     if (mode.k === 'water') {
@@ -228,6 +244,8 @@ export function usePlay({ sheet, tray, work, cards, free, onPlay, disabled, neig
       if (!res) return say('Tap a crop to water it.', true)
       const ch = charge('water')
       if (!ch.ok) return
+      tendCue('water')
+      harvestAfter(res.goods.length)
       return commit(res.sheet, [...tray, ...res.goods], res.goods.length ? `Watered: gained ${res.goods.map(goodName).join(', ')}.` : 'Watered.', ch.extra)
     }
     if (mode.k === 'move') {
@@ -242,6 +260,7 @@ export function usePlay({ sheet, tray, work, cards, free, onPlay, disabled, neig
       const next = moveAnimal(sheet, mode.from, spot[0], spot[1])
       if (!next) return say('Can’t move there.', true)
       setMode({ k: 'move' })
+      tendCue('move')
       return commit(next, tray, 'Animal moved.')
     }
   }
@@ -253,6 +272,7 @@ export function usePlay({ sheet, tray, work, cards, free, onPlay, disabled, neig
       const ch = charge('till')
       if (!ch.ok) return
       setMode({ k: 'none' })
+      tendCue('till')
       return commit(next, tray, 'Tilled.', ch.extra)
     }
     if (mode.k === 'ground') {
@@ -260,6 +280,7 @@ export function usePlay({ sheet, tray, work, cards, free, onPlay, disabled, neig
       if (!next) return say('That doesn’t work there.', true)
       const at = tray.indexOf(mode.good)
       setMode({ k: 'none' })
+      tendCue(mode.kind === 'till' ? 'till' : 'fence')
       return commit(next, at >= 0 ? tray.filter((_g, i) => i !== at) : tray, mode.kind === 'till' ? 'Soil marked.' : 'Fence drawn.')
     }
   }
@@ -267,6 +288,8 @@ export function usePlay({ sheet, tray, work, cards, free, onPlay, disabled, neig
   function doGrow() {
     if (disabled) return
     const res = grow(sheet)
+    tendCue('grow')
+    harvestAfter(res.goods.length)
     commit(res.sheet, [...tray, ...res.goods], res.goods.length ? `Growth: gained ${res.goods.map(goodName).join(', ')}.` : 'Growth: nothing ready yet.')
   }
 
@@ -279,6 +302,7 @@ export function usePlay({ sheet, tray, work, cards, free, onPlay, disabled, neig
 
   function doStart(next: TendPlay | null, text: string) {
     if (!next) return say('Finish the task you are doing first.', true)
+    tendCue('taskStart')
     send(next, text)
     setShowTasks(false)
     if (opts.onStart) return opts.onStart(next)
@@ -303,6 +327,7 @@ export function usePlay({ sheet, tray, work, cards, free, onPlay, disabled, neig
   function geodeOpen(b: Parameters<typeof setFishTarget>[2], w: Parameters<typeof setFishTarget>[3], r: number, c: number) {
     const res = resolveGeode(cur, b, w, r, c)
     if (!res) return say('That geode can’t be opened there.', true)
+    tendCue('findRare')
     send(res.play, `Geode: ${goodsText(res.good)}.`)
   }
   function tapDig(r: number, c: number) {
@@ -313,6 +338,7 @@ export function usePlay({ sheet, tray, work, cards, free, onPlay, disabled, neig
   }
   function doClaim(next: TendPlay | null, text: string) {
     if (!next) return say('That can’t be claimed right now.', true)
+    tendCue('claim')
     send(next, text)
   }
 
@@ -332,7 +358,7 @@ export function usePlay({ sheet, tray, work, cards, free, onPlay, disabled, neig
   const menuGood = menu !== null ? tray[menu] : null
   const groundRow = menuGood ? GROUNDSKEEPING.find((g) => g.goods.includes(menuGood)) : undefined
   function closeMenu() { setMenu(null) }
-  function dropAt(i: number, adds: string[] = []) { const t = tray.filter((_g, k) => k !== i); commit(sheet, [...t, ...adds]); closeMenu() }
+  function dropAt(i: number, adds: string[] = []) { if (adds.includes('coin')) tendCue('sell'); const t = tray.filter((_g, k) => k !== i); commit(sheet, [...t, ...adds]); closeMenu() }
 
   const farmAreas = FARM_AREAS
   const group = (ids: string[]) => farmAreas.filter((a) => ids.some((p) => a.id === p || a.id.startsWith(p)))

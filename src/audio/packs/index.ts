@@ -7,6 +7,7 @@ import type { SoundPack } from '../types'
 export const PACK_LOADERS: Record<string, () => Promise<{ default: SoundPack }>> = {
   duel: () => import('./duel'),
   dc: () => import('./dc'),
+  tend: () => import('./tend'),
   home: () => import('./home'),
 }
 

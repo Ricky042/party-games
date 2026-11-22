@@ -66,7 +66,7 @@ export function TendSheet({ title, extra, onClose, back, peekBottom, plain, chil
 
   return (
     <>
-      <div ref={veil} onClick={close} style={{ position: 'absolute', inset: 0, zIndex: 10, background: 'rgba(35,32,47,.62)', pointerEvents: away ? 'none' : undefined }} />
+      <div ref={veil} data-sfx="sheetClose" onClick={close} style={{ position: 'absolute', inset: 0, zIndex: 10, background: 'rgba(35,32,47,.62)', pointerEvents: away ? 'none' : undefined }} />
       <div ref={panel} role="dialog" aria-modal={!away} aria-hidden={away || undefined} style={{
         position: 'absolute', left: 0, right: 0, bottom: 0, zIndex: 11, maxHeight: `calc(100% - ${SAFE_TOP} - 28px)`, display: 'flex', flexDirection: 'column',
         borderRadius: '22px 22px 0 0', background: VR.cream, color: VR.ink, fontFamily: TEND_FONT.ui, paddingTop: 18, boxSizing: 'border-box',
@@ -76,8 +76,8 @@ export function TendSheet({ title, extra, onClose, back, peekBottom, plain, chil
         <div style={{ flex: 'none', display: 'flex', alignItems: 'center', gap: 6, padding: '0 10px 0 12px' }}>
           <h2 style={{ flex: 1, minWidth: 0, margin: 0, fontFamily: VR_FONT.display, fontWeight: 800, fontSize: 24, lineHeight: 1.1, letterSpacing: '-.01em', display: 'flex', alignItems: 'center', gap: 6 }}>{title}</h2>
           {extra}
-          {!plain && <button type="button" onClick={() => look(true)} style={btn(false)}>Look around</button>}
-          {!plain && <button type="button" onClick={close} style={btn(true)}>Close</button>}
+          {!plain && <button type="button" data-sfx="lookAround" onClick={() => look(true)} style={btn(false)}>Look around</button>}
+          {!plain && <button type="button" data-sfx="sheetClose" onClick={close} style={btn(true)}>Close</button>}
         </div>
         <div style={{ flex: '0 1 auto', minHeight: 0, overflowY: 'auto', WebkitOverflowScrolling: 'touch', padding: '10px 12px', paddingBottom: `calc(14px + ${SAFE_BOTTOM})` }}>
           {children}
@@ -92,7 +92,7 @@ function BackPill({ back, bottom, onClick }: { back: string; bottom: string; onC
   const ref = useRef<HTMLButtonElement>(null)
   useLayoutEffect(() => { transient(an(ref.current, [{ opacity: 0, transform: 'translateY(8px)' }, { opacity: 1, transform: 'none' }], 200, 120, 'settle')) }, [])
   return (
-    <button ref={ref} type="button" onClick={onClick} style={{
+    <button ref={ref} type="button" data-sfx="back" onClick={onClick} style={{
       position: 'absolute', right: 10, bottom, zIndex: 12, height: 44, padding: '0 14px', borderRadius: 13, border: `1.5px solid ${VR.ink}`, boxShadow: `0 3px 0 ${VR.ink}`,
       background: VR.gold, color: VR.ink, fontFamily: TEND_FONT.ui, fontWeight: 800, fontSize: 14, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 6,
     }}>

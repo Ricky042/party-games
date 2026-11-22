@@ -99,6 +99,10 @@ The live look (decision 377; design in `docs/design/tend-valley-road/`: `index.h
 - **Goods** (`Goods.tsx`) are family-colour chips with initials, since the printed icons are not in the app.
 - **Lab:** `/#/tend-lab?farm` opens the sheets, with Choose tasks, Neighbor r1 and Neighbor gifts buttons (a round-4 table dealt through `newTendGame` + `nextRound` so conditional cards show) (`tendLabSheet.ts` builds a mid-game sheet with engine moves, including placed goods; views Mid-game, Fresh, Round done).
 
+## Sound
+
+Its own pack and music (decision 432, details in `docs/audio.md`): about 80 cues on hang drum, Aria and piano, all C major pentatonic, and a quiet valley ambience that rotates five handpan songs by season. Music plays on the host's phone and in solo test mode; guests turn it on with "Play the music on this phone". The game menu's Sound button opens `SoundSheet.tsx`; `/#/tend-lab` has a SOUND pill to audition everything. Moves call `tendCue` in `usePlay.ts`; animation-timed sounds read `src/utils/tend/tendBeats.ts`. Not yet heard in the game. The Aria and Mumi sample licences are pending the user's answer.
+
 ## Next
 
 A real playtest on two phones (the whole season on the Valley Road, lobby to results). Check the objectives and season scoring against the printed cards. The unconfirmed readings above. Bots are not wanted. Fishing dice: 1-2-3-4-5-T, T wild (the rulebook text says "1 is wild": unconfirmed which face). Rods: plus then 3x3 (user).

@@ -1,6 +1,6 @@
 # Sound and haptics
 
-One engine for every game (decision 411). All sound is Web Audio synthesis: there are no sound files. Screens never touch
+One engine for every game (decision 411). Sound is Web Audio synthesis; some packs (War of Light, Duel, Home, Tend) add small recorded instrument banks in `public/audio/<pack>/`, each with a synth stand-in until decoded. Screens never touch
 the `AudioContext`; they call a cue by name.
 
 ## What is in `src/audio/`
@@ -33,6 +33,13 @@ the `AudioContext`; they call a cue by name.
 
 ## Packs done
 
+- **Tend, "the valley"** (`packs/tend.ts`, contract `derive/tendCues.ts`, songs `packs/tendFlow.ts`, bed `packs/tendBed.ts`, bank `banks/tend.ts`; #432): about 80 cues in ui/play/score on the hang drum, Aria and piano only (the bank is about 2.2 MB, no Rhodes or Mumi), registered in `PACK_LOADERS` so Tend never borrows shared sounds. Rule: every cue is C major pentatonic so none clashes with any song. Scenes: startGame, seasonScore, results, win. Haptics are set per cue.
+  - **Songs:** seven flowing handpan songs as data (`Flow`: tempo, chords with a shared top note, arpeggio patterns, melodies in `degree:steps` bars): aria-flow, mumi-flow, tide, current, blockwalk, lantern, starfield. Booked a bar at a time (`flowPlan`/`flowBar`/`flowEnd`, same notes as `playFlow`, tested). The ear tool has a `tendFlow` pack.
+  - **Valley bed:** rotation blockwalk, aria-flow, lantern, tide, starfield. `current` is too driving; `mumi-flow` is in A flat (clashes with the cues), is 736 KB and its licence is open; both stay in the lab. Pools by season (lobby and rounds 1 to 5, 6 to 9, 10 to 13, ended); the first song is always blockwalk; no repeats; 45 to 90 s of rest between songs; 5 to 8 s start delay (waits up to 20 s for the instruments). It books one bar 1.5 s ahead on the audio clock, books nothing while the page is hidden, sound is muted or ambience is 0, re-anchors late bars and fades 2.5 s on stop. `duckBed` lowers it under scores (seasonScore and results to 0.35, restored after 4.5 s / 7 s).
+  - **Who plays the music:** the host's phone and solo test mode. Guests have a "Play the music on this phone" switch (localStorage `pg-tend-music`) in the Sound sheet.
+  - **Wiring** (`components/tend/sound.ts`, `useTendSfx.ts`, `TendAudio.tsx`, `utils/tend/tendBeats.ts`): one capture-phase click listener reads `data-sfx`; a plain button plays `tap` unless a `tendCue` played in the same click. `tendAuto` plays once per key and is silent for 1200 ms after mount (rejoin); `resetTendKeys` on returning to the lobby. `usePlay.ts` calls a cue per move; animation-timed sounds use the `tendBeats` constants; the lobby, `TendGameScreen` (startGame only if the lobby was seen) and `Scoring` handle shared-state sounds (scores are public, so no hidden information). The Sound sheet (`SoundSheet.tsx`, game menu) reuses `SoundSettingsRows` with `TEND_MIX`.
+  - **Lab:** a SOUND pill in `/#/tend-lab` (`TendSoundPanel.tsx`): every cue, the valley bed, `song:*` beds, a live log. Check with `npm run ear -- tend "*" --key C-penta` (some very short ui ticks sit below -42 dB RMS; the detector reports high outOfKey for short low cues though the notes are in key: listen to dig, animal, stop:mines).
+  - **Open:** nobody has heard it in the game (agents can't hear; the user heard the seven songs as MP3s and liked them). The Aria and Mumi sample licences are "supplied by the user; licences to confirm before release": pending the user's answer (`public/audio/CREDITS-tend.md`).
 - **Home, "the lamplit games room"** (`packs/home.ts`, `homeKit.ts`, `homeBed.ts`; #431): the app's own screens (Home, All games, Create and Join room, Open rooms, the You and What's new sheets), never a game's. Recorded (the Home bank, `banks/home.ts`, `public/audio/home/`, 37 files, 531 KB, built by `node tools/audio/prep-home.mjs` from MuseScore_General): vibraphone, celesta, upright bass, high and low woodblocks, claves and a brush, each with a synth stand-in until decoded; fetched on the first tap Home sees. F major lounge harmony (Fmaj9, Dm9, Bbmaj9, C9sus).
   - **Cues** (contract `derive/homeCues.ts`, test `packs/home.test.ts`): ui `tap` (woodblock), `back`, `chip`, `sheetIn`, `sheetOut`, `error` (two knocks and a falling third, never a buzzer), `codeKey` (the six code boxes climb F G A C D F, `codeKeyPitch`), `codeDelete`; play `boxPick`, `seeAll`, `bannerPick`, `codeFound`, `codeMissing`, `rejoinOffer`, `whatsNew` (only when it pops by itself), `roomsOpen`, `roomAppear`, `roomGone`, `ticketPick`, `created`, `joined`, `watch`; score `homeAgain` (Home mounting with sound already running: back from a game or a lab; never on a load).
   - **Bed** `lamplight`: bass, vibes comping and (second time round) a sparse melody with brushes, 75 BPM, 16 bars, then 40 to 75 s of quiet; off on Tend's own create screen.
@@ -61,7 +68,7 @@ the `AudioContext`; they call a cue by name.
 
 ## The plan (user's rulings, 2026-11-22)
 
-1. Per-game packs: 1a DC (done, #414; awaiting a listen) and Heat; 1b Harmonies, Tend, Wingspan; 1c Duel (done, #412, #413; awaiting a listen) and Middle-earth; 1d Clocktower, Prey, Fake Artist, What On Earth, Skull, Spyfall, Two Rooms.
+1. Per-game packs: 1a DC (done, #414; awaiting a listen) and Heat; 1b Tend (done, #432; awaiting a listen), Harmonies, Wingspan; 1c Duel (done, #412, #413; awaiting a listen) and Middle-earth; 1d Clocktower, Prey, Fake Artist, What On Earth, Skull, Spyfall, Two Rooms.
 2. Ambience.
 3. Generalise talk (`src/talk`): a rules change, so it needs `firebase deploy --only database`.
 4. Per-game emotes and chat. Planned levels: Clocktower, Prey, Fake Artist, What On Earth and Skull emotes only (Clocktower none at night); Spyfall and Two Rooms none while playing; board games emotes and chat.

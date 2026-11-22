@@ -218,7 +218,7 @@ export function TendLobby(p: TendLobbyProps) {
               {p.advanced ? 'the harder task cards join the deck' : 'only the basic task cards are dealt'}{!p.amHost && ' · the host sets it'}
             </small>
           </span>
-          <button type="button" role="switch" aria-checked={p.advanced} aria-label="Advanced tasks" disabled={!p.amHost} onClick={() => p.onAdvanced(!p.advanced)}
+          <button type="button" role="switch" data-sfx="toggle" aria-checked={p.advanced} aria-label="Advanced tasks" disabled={!p.amHost} onClick={() => p.onAdvanced(!p.advanced)}
             style={{ appearance: 'none', flex: 'none', width: 64, height: 44, padding: 0, border: 0, background: 'none', display: 'grid', placeItems: 'center', cursor: p.amHost ? 'pointer' : 'default', opacity: p.amHost ? 1 : 0.6 }}>
             <span style={{ position: 'relative', width: 54, height: 30, borderRadius: 15, background: p.advanced ? FAMILY.farm : '#D9CFC2', border: `1.5px solid ${VR.ink}`, boxSizing: 'border-box' }}>
               <span style={{ position: 'absolute', top: 2, left: p.advanced ? 26 : 2, width: 23, height: 23, borderRadius: '50%', background: VR.cream, border: `1.5px solid ${VR.ink}`, boxSizing: 'border-box', transition: 'left .15s' }} />

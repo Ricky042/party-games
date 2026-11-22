@@ -18,13 +18,11 @@ the DC Deck-Building Game (#192). Spyfall, Two Rooms, Wingspan Pocket (Pokémon-
 
 ## Most recent work
 
+- **2026-11-22:** Tend sound (#432, `docs/audio.md`): about 80 cues, seven handpan songs (five rotate as the valley ambience on the host's phone), a Sound sheet and a lab SOUND panel. Not heard in the game yet; Aria and Mumi licences pending the user.
 - **2026-11-22:** Home sound, "the lamplit games room" (#431, `docs/audio.md`): wood taps, vibes and celesta chimes, the code boxes as a little tune, room found/made/joined/watched, a quiet lounge bed on every Home view. Not yet heard on a phone.
 - **2026-11-22:** War of Light sound rebuilt in a comic-book style on recorded drums, scratches, brass and keys over a synth 808 and effects (#426, #427, #428, #430, `docs/audio.md`), the twelve hero themes included: the opening, nine rings, twelve commanders, ten villains, attacks, small sounds, the endings and every other in-game sound and a lo-fi bed. Not yet heard on a phone; ratings in the "War of Light Sound Ratings" artifact. Next: a phone listen and the ratings.
 - **2026-11-22:** app-wide What's new (#422, `docs/whats-new.md`): star button and once-only pop-up on Home, history sheet sorted by game, three seed releases; Claude writes each release at ship time. Try `/#/app-lab?wn=popup`. Check on a phone.
 - **2026-11-22:** DC Deck-Building Game sound and haptics pack (#414, `docs/audio.md`): about 200 cues, hero and Super-Villain themes, four set beds, a Sound page and a lab SOUND panel; Duel got a Sound panel with category sliders and lost its noise sounds (#415). Awaiting the user's listening feedback (agents can't hear).
-- **2026-11-22:** 7 Wonders Duel bot (#416): Add a bot in the Duel lobby, plays the draft, turns and choices from the host's phone (`duelBot.ts`, `useDuelBot.ts`). Not yet played by hand on a phone.
-- **2026-11-22:** 7 Wonders Duel sound v2 (#413): engine v2 (instruments, reverb, ambience, scene fades), about 92 Duel cues, a SOUND panel in `/#/duel-lab`, Sound lab in Home dev tools. Awaiting the user's listening feedback (agents can't hear). First pack: #412.
-- **2026-11-22:** shared audio and haptics engine (#411, `src/audio/`, `docs/audio.md`): Web Audio, settings in the You sheet and DC's menu, lab at `/#/sound-lab`. Check by ear and on a phone with the silent switch.
 
 ## Roadmap: make it a real app (#320; free plan, friends and the odd stranger)
 
@@ -61,11 +59,11 @@ Issues #99 Infamy (rules `docs/games/infamy.md`, brief `docs/briefs/infamy.md`);
 
 ## Next
 
-- **Audio and the rest, in order (user, 2026-11-22; `docs/audio.md`):** per-game sound packs (DC done, #414, awaiting a listen; Heat, then Harmonies/Tend/Wingspan, then Middle-earth (Duel done, #412, #413, awaiting a listen), then the social games), ambience, generalised talk (needs `firebase deploy --only database`), per-game emotes and chat, then the What's new sheet, the tutorial engine, then bots (only where a bot can really play). Infamy stays on hold until after all of these.
+- **Audio and the rest, in order (user, 2026-11-22; `docs/audio.md`):** per-game sound packs (DC done, #414, awaiting a listen; Heat, then Harmonies/Wingspan (Tend done, #432, awaiting a listen), then Middle-earth (Duel done, #412, #413, awaiting a listen), then the social games), ambience, generalised talk (needs `firebase deploy --only database`), per-game emotes and chat, then the What's new sheet, the tutorial engine, then bots (only where a bot can really play). Infamy stays on hold until after all of these.
 - **Fable goal (user, 2026-11-13):** 50% of this week's usage on Fable before the reset expires 2026-11-17 18:59 GMT+11: send big building to Fable agents. Next Fable-sized work, in order: **Elo leaderboards** (spectating is built, #328; its per-game boards, step 6, come later) (both in `docs/spectate-leaderboards-plan.md`, with the user's rulings at the end: Elo per game, always on, watching on by default, open rooms watchable after they start; the service account key is undecided), the #96 tutorial engine, the #113 per-set runs for base and War of Light.
 - **Simulations (#113):** steps 1 to 6 done (greedy, heuristic, `--report`, in-browser run in the app lab); step 7 (per-set runs into docs) waits for the user; conclusions only for base and War of Light.
 - **Tutorials (#96):** plan in `docs/tutorials.md`; first step is the `TutorialHost` refactor with LOTR and DC ported.
-- **Tend:** play a whole season on two phones (lobby to results); check objectives and season scoring against the cards; the unconfirmed readings (die faces, `x:` token scopes, objectives per season) in `docs/games/tend.md`.
+- **Tend:** listen to the sound on a phone (#432) and answer the Aria/Mumi licence question; play a whole season on two phones (lobby to results); check objectives and season scoring against the cards; the unconfirmed readings (die faces, `x:` token scopes, objectives per season) in `docs/games/tend.md`.
 - **Play on phones:** War of Light (Dredge's question above all), Blackest Night, Justice League Dark at 375 × 667,
   the base set's attack-played-on-through (#228), Middle-earth; the connection fixes (#232, #234), the `useGame`
   rewrite (#126), open rooms (#260) and the app's self-update (#100) are untested on real phones.

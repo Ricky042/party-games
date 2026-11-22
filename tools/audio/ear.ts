@@ -22,6 +22,10 @@ const SR = 44100
 const PACKS: Record<string, () => Promise<SoundPack>> = {
   dc: async () => (await import('../../src/audio/packs/dc')).default,
   duel: async () => (await import('../../src/audio/packs/duel')).default,
+  duelMusic: async () => (await import('../../src/audio/packs/duelMusic')).musicPack,
+  tend: async () => (await import('../../src/audio/packs/tend')).default,
+  tendMusic: async () => (await import('../../src/audio/packs/tendMusic')).musicPack,
+  tendFlow: async () => (await import('../../src/audio/packs/tendFlow')).flowPack,
   shared: async () => (await import('../../src/audio/packs/shared')).sharedPack,
   home: async () => (await import('../../src/audio/packs/home')).default,
   voices: async () => {
@@ -51,10 +55,16 @@ const PACKS: Record<string, () => Promise<SoundPack>> = {
 const KEYS: Record<string, number[]> = {
   'G-lydian': [7, 9, 11, 1, 2, 4, 6],
   'Bb-major': [10, 0, 2, 3, 5, 7, 9],
-  'F-major': [5, 7, 9, 10, 0, 2, 4],
   'C-phrygian': [0, 1, 3, 5, 7, 8, 10],
   'E-whole': [4, 6, 8, 10, 0, 2],
   'D-phrygdom': [2, 3, 6, 7, 9, 10, 0],
+  'A-minor': [9, 11, 0, 2, 4, 5, 7],
+  'Ab-major': [8, 10, 0, 1, 3, 5, 7],
+  'D-minor': [2, 4, 5, 7, 9, 10, 0],
+  'C-major': [0, 2, 4, 5, 7, 9, 11],
+  'F-major': [5, 7, 9, 10, 0, 2, 4],
+  'C-penta': [0, 2, 4, 7, 9],
+  'C-lydian': [0, 2, 4, 6, 7, 9, 11],
 }
 
 export interface EarMetrics {
@@ -176,6 +186,7 @@ async function main() {
   const out = opt('--out') ?? 'A:/claude-work/ear'
   const keyName = opt('--key')
   const tag = opt('--tag') ?? ''
+  const secondsArg = opt('--seconds')
   const [packId, ...pats] = args
   if (!packId || !PACKS[packId]) { console.log('usage: npm run ear -- <dc|duel|shared> <cue or glob>... [--key G-lydian] [--tag before]'); process.exit(1) }
   const pack = await PACKS[packId]()
@@ -190,7 +201,7 @@ async function main() {
   const rows: EarMetrics[] = []
   for (const name of names) {
     const safe = name.replace(/[:@]/g, '_') + (tag ? '.' + tag : '')
-    const long = pack.scenes?.includes(name) ? 14 : 6
+    const long = secondsArg ? Number(secondsArg) : pack.scenes?.includes(name) ? 14 : 6
     let chans: Float32Array[]
     try { chans = trimTail(await render(pack, name, long)) } catch (e) { console.log('FAIL', name, (e as Error).message); continue }
     const mono = chans[0].map((v, i) => (v + chans[1][i]) / 2)

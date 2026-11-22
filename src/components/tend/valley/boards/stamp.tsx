@@ -3,7 +3,7 @@
 // red rim (one pulse when it turns payable); crossed is stamped. The Stamp: the good flies from the hand to its box on
 // a 70 px arc (420 ms, settle), then the cross lands from 1.6 and -8 degrees (240 ms, land). Reduced motion: no
 // flight, a 120 ms fade. `Fly` is also the Scratch's flight (a find going to the hand).
-import { useLayoutEffect, useRef, useState, type RefObject } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react'
 import { createPortal } from 'react-dom'
 import type { TendCostArea } from '../../../../types/tendData'
 import type { TendSheet } from '../../../../types/tend'
@@ -11,6 +11,8 @@ import { areaMarks } from '../../../../utils/tend/tendAreas'
 import { linePayment, newlyCrossed } from '../../../../utils/tend/tendShop'
 import { TEND_ITEM_BY_ID } from '../../../../data/tend/items'
 import { GoodIcon } from '../icons/GoodIcon'
+import { STAMP_FLIGHT_MS } from '../../../../utils/tend/tendBeats'
+import { tendCue } from '../../sound'
 import { arc, EASE, reduced } from '../motion'
 import { FAMILY, TINT, VR, type Family } from '../palette'
 
@@ -55,7 +57,7 @@ export function flightBetween(good: string, from: DOMRect, to: DOMRect, o: Parti
 export function Fly({ f, onDone }: { f: Flight; onDone: () => void }) {
   const ref = useRef<HTMLDivElement>(null)
   useLayoutEffect(() => {
-    const a = ref.current?.animate(arc(f.dx, f.dy, f.lift ?? 70, 1, 0.86, 12), { duration: f.ms ?? 420, easing: EASE.settle, fill: 'forwards' })
+    const a = ref.current?.animate(arc(f.dx, f.dy, f.lift ?? 70, 1, 0.86, 12), { duration: f.ms ?? STAMP_FLIGHT_MS, easing: EASE.settle, fill: 'forwards' })
     if (!a) { onDone(); return }
     a.finished.then(onDone, onDone)
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
@@ -96,15 +98,20 @@ export function useStamp(root: RefObject<HTMLElement>, areas: TendCostArea[], sh
   const pending = useRef<{ area: string; good: string; from: DOMRect | null } | null>(null)
   const seen = useRef<{ marks: Record<string, string>; tracks: Record<string, string> } | null>(null)
   const { add, layer } = useFlights()
+  const sound = useRef<number[]>([])
+  useEffect(() => () => { sound.current.forEach(clearTimeout); sound.current = [] }, [])
   useLayoutEffect(() => {
     const marks = Object.fromEntries(areas.map((a) => [a.id, areaMarks(sheet, a)]))
     const prev = seen.current
     seen.current = { marks, tracks }
     const el = root.current
     if (!prev || !el) return
+    // one thump for the whole batch, when the first cross lands
+    let landAt: number | null = null
     const stamp = (target: Element | null, delay: number) => {
       const x = target?.querySelector('[data-x]') as HTMLElement | null
       if (!x?.animate) return
+      landAt = landAt === null ? delay : Math.min(landAt, delay)
       if (reduced()) { x.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 120, delay: Math.min(delay, 120), fill: 'backwards' }); return }
       x.animate([
         { opacity: 0, transform: 'scale(1.6) rotate(-8deg)' },
@@ -119,12 +126,16 @@ export function useStamp(root: RefObject<HTMLElement>, areas: TendCostArea[], sh
         const target = el.querySelector(`[data-box="${a.id}:${i}"]`)
         if (k === 0 && p?.area === a.id && p.from && target && !reduced()) {
           add(flightBetween(p.good, p.from, target.getBoundingClientRect()))
-          stamp(target, 420)
+          stamp(target, STAMP_FLIGHT_MS)
         } else stamp(target, 0)
       })
     }
     for (const [k, v] of Object.entries(tracks)) {
       newlyCrossed(prev.tracks[k] ?? '', v).forEach((i) => stamp(el.querySelector(`[data-box="${k}:${i}"]`), 0))
+    }
+    if (landAt !== null) {
+      if (landAt <= 0) tendCue('stamp')
+      else sound.current.push(window.setTimeout(() => tendCue('stamp'), landAt))
     }
   }) // every render: cheap string compares
 

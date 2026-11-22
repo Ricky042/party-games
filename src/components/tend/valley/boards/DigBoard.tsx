@@ -8,12 +8,14 @@
 // The Scratch (motion.html): the foil wipes off by clip-path (320 ms, in) while five flakes fall (420 ms); the find
 // pops 0.4 to 1.25 to 1 (280 ms, land), then a good arcs to its tile in the hand, a level up to the Shop stop on the
 // road, extra actions to the task card. Reduced motion: the foil fades in 120 ms, no flakes, no pop, no flights.
-import { useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
 import type { TendSheet, TendWork } from '../../../../types/tend'
 import { actionCost, generateScratchCard, SCRATCH_SIZE, TOP_ROWS, type ScratchArea, type ScratchCell } from '../../../../utils/tend/tendScratch'
 import { digCell, digIndex, digLook, FIND, newlyOpened, openCount } from '../../../../utils/tend/tendDig'
 import { TEND_FONT } from '../../theme'
 import { GoodIcon } from '../icons/GoodIcon'
+import { DIG_FIND_AT_MS, DIG_WIPE_MS } from '../../../../utils/tend/tendBeats'
+import { tendCue } from '../../sound'
 import { EASE, Fx, reduced } from '../motion'
 import { VR } from '../palette'
 import { flightBetween, useFlights } from './stamp'
@@ -23,6 +25,9 @@ const FOIL: Record<ScratchArea, [string, string]> = { woods: ['#B58BB0', '#8F659
 const OPEN_BG: Record<ScratchArea, string> = { woods: '#26172B', mines: '#2E1F12' }
 const STRIPES = 'repeating-linear-gradient(60deg,rgba(255,255,255,.2) 0 3px,transparent 3px 9px)'
 const UI = TEND_FONT.ui
+
+/** What a dug square sounds like at the pop: a plain good, a gem or geode, an extra action, or a level up. */
+const FIND_CUE: Partial<Record<ScratchCell, string>> = { w: 'find', s: 'find', f: 'find', b: 'find', g: 'findRare', o: 'findRare', m: 'bonus', '1': 'bonus', '2': 'bonus', u: 'levelUp' }
 
 const foilStyle = (area: ScratchArea, r: number): CSSProperties => ({ backgroundColor: FOIL[area][r < TOP_ROWS ? 0 : 1], backgroundImage: STRIPES })
 
@@ -61,6 +66,8 @@ export function DigBoard({ sheet, area, work, disabled, onDig, onOpenTasks }: {
   const seen = useRef({ seed: sheet.scratch.seed, marks })
   const [wipes, setWipes] = useState<Wipe[]>([])
   const flights = useFlights()
+  const sound = useRef<number[]>([])
+  useEffect(() => () => { sound.current.forEach(clearTimeout); sound.current = [] }, [])
   useLayoutEffect(() => {
     const prev = seen.current
     seen.current = { seed: sheet.scratch.seed, marks }
@@ -70,10 +77,14 @@ export function DigBoard({ sheet, area, work, disabled, onDig, onOpenTasks }: {
     const now = Date.now()
     setWipes((all) => [...all, ...fresh.map((i, k) => ({ key: now + k, i }))])
     window.setTimeout(() => setWipes((all) => all.filter((w) => !fresh.includes(w.i))), reduced() ? 200 : 760)
+    // the scratch at the wipe start, then the find's own sound as its icon pops (the card is this player's own)
+    tendCue('dig')
+    const found = fresh.map((i) => { const [r, c] = digCell(i); return FIND_CUE[card[r][c] as ScratchCell] }).find(Boolean)
+    if (found) sound.current.push(window.setTimeout(() => tendCue(found), DIG_FIND_AT_MS))
     if (reduced()) return
     for (const i of fresh) {
       const icon = gridRef.current?.querySelector(`[data-find="${i}"]`) as HTMLElement | null
-      icon?.animate?.([{ transform: 'scale(.4)' }, { transform: 'scale(1.25)', offset: 0.6 }, { transform: 'none' }], { duration: 280, delay: 320, easing: EASE.land, fill: 'backwards' })
+      icon?.animate?.([{ transform: 'scale(.4)' }, { transform: 'scale(1.25)', offset: 0.6 }, { transform: 'none' }], { duration: 280, delay: DIG_FIND_AT_MS, easing: EASE.land, fill: 'backwards' })
       const [r, c] = digCell(i)
       const find = FIND[card[r][c] as ScratchCell]
       if (!find.icon || !find.to) continue
@@ -176,7 +187,7 @@ function scratch(el: HTMLElement) {
   const foil = el.querySelector('[data-foil]') as HTMLElement | null
   if (!foil?.animate) return
   if (reduced()) { foil.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 120, fill: 'forwards' }); return }
-  foil.animate([{ clipPath: 'inset(0 0 0 0)' }, { clipPath: 'inset(0 0 0 100%)' }], { duration: 320, easing: EASE.in, fill: 'forwards' })
+  foil.animate([{ clipPath: 'inset(0 0 0 0)' }, { clipPath: 'inset(0 0 0 100%)' }], { duration: DIG_WIPE_MS, easing: EASE.in, fill: 'forwards' })
   el.querySelectorAll<HTMLElement>('[data-flake]').forEach((f, q) => {
     f.animate([
       { transform: 'translate(0,0) rotate(0deg)', opacity: 1 },

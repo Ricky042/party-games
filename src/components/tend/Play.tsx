@@ -98,7 +98,7 @@ export function TendPlay(p: TendPlayProps) {
         {p.nb ? null : !p.done ? (
           <button type="button" onClick={() => { if (p.tray.length && !confirmLose) setConfirmLose(true); else { setConfirmLose(false); p.onFinish() } }} style={{ appearance: 'none', minHeight: 44, padding: '0 16px', borderRadius: 10, cursor: 'pointer', background: confirmLose ? TEND.you : TEND.mint, color: confirmLose ? TEND.ink : TEND.field, border: 0, fontFamily: TEND_FONT.ui, fontWeight: 800, fontSize: 14 }}>{confirmLose ? `Lose ${p.tray.length} good${p.tray.length === 1 ? '' : 's'}?` : 'Finish round'}</button>
         ) : p.amHost && p.allDone ? (
-          <button type="button" onClick={p.onNext} style={{ appearance: 'none', minHeight: 44, padding: '0 16px', borderRadius: 10, cursor: 'pointer', background: TEND.you, color: TEND.ink, border: 0, fontFamily: TEND_FONT.ui, fontWeight: 800, fontSize: 14 }}>{last || p.final ? 'Score the game' : 'Next round'}</button>
+          <button type="button" data-sfx="none" onClick={p.onNext} style={{ appearance: 'none', minHeight: 44, padding: '0 16px', borderRadius: 10, cursor: 'pointer', background: TEND.you, color: TEND.ink, border: 0, fontFamily: TEND_FONT.ui, fontWeight: 800, fontSize: 14 }}>{last || p.final ? 'Score the game' : 'Next round'}</button>
         ) : (
           <span style={{ fontSize: 12, fontWeight: 700, color: TEND.paperTextSoft, maxWidth: 96, textAlign: 'right', lineHeight: 1.2 }}>Done. {p.doneCount}/{p.seatCount} finished</span>
         )}

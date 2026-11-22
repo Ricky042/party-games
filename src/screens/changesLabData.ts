@@ -37,7 +37,21 @@ export interface CommitChanges {
 
 export const COMMIT_CHANGES: CommitChanges[] = [
   {
-    decision: 422, date: '2026-11-22',
+    decision: 432, date: '2026-11-22',
+    subject: 'Tend has its own sound: about 80 cues, seven flowing handpan songs and a rotating valley ambience, with a Sound sheet in the game menu',
+    changes: [{
+      title: 'Tend’s sound and music',
+      was: 'Tend played the shared sounds and had no music.',
+      what: 'Every tap, move, animation beat and season score has a hang drum, Aria and piano sound, all in C major pentatonic. A quiet valley ambience rotates through five of the seven handpan songs by season, on the host’s phone and in solo test mode (guests get a Play the music on this phone switch). The game menu has a Sound button. Not heard in the game by Claude: awaiting your listen on a phone.',
+      tries: [],
+      links: [
+        { label: 'The Sound sheet', href: '#/tend-lab?valley', look: 'Open the game menu and tap Sound: volume, ambience, the music switch and a Test button. Check 375 × 667.' },
+        { label: 'The lab SOUND panel', href: '#/tend-lab?valley', look: 'Tap the SOUND pill: audition every cue, the valley bed and each song:* bed (all seven, including the two kept out of the rotation), with a live log.' },
+      ],
+    }],
+  },
+  {
+    decision: 422, hash: '5c881dc', date: '2026-11-22',
     subject: 'An app-wide What’s new on Home: a pop-up once per release, a star button with an unread dot, and a history sorted by game',
     changes: [{
       title: 'What’s new',

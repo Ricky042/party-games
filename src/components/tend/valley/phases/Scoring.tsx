@@ -6,7 +6,7 @@
 // motion: everything is there at once (120 ms fades). The results: the winner, a table per player (S1, S2, S3,
 // neighbors, stalls, badges, total), six tiles from your own sheets, See my sheets and Play again. Points come from the
 // engine: seasonPoints taken at each scoring and tendRound.finalScores.
-import { useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { OBJECTIVE_CARDS } from '../../../../data/tend/objectives'
 import type { FinalScore } from '../../../../utils/tend/tendRound'
 import { gameTiles, SEASON_WHEN, seatColor, standings, winnerLine } from '../../../../utils/tend/tendPhases'
@@ -15,6 +15,10 @@ import { useFrame } from '../../../lotr/frame'
 import { GoodIcon } from '../icons/GoodIcon'
 import { an, reduced, transient } from '../motion'
 import { VR, VR_FONT } from '../palette'
+import { SCORE_COUNT_AT, SCORE_COUNT_MS } from '../../../../utils/tend/tendBeats'
+import { fadeScene } from '../../../../audio/engine'
+import { duckBed } from '../../../../audio/packs/tendBed'
+import { tendAuto } from '../../sound'
 import { bigBtn, label, PhaseFrame, SOFT, UI } from './PhaseFrame'
 
 /** A seat at the table, as the phases need it. */
@@ -67,11 +71,11 @@ export function SeasonScoring({ season, seats, objectives, round, onDone, doneLa
       transient(an(el, [{ opacity: 0, transform: 'translateY(16px)' }, { opacity: 1, transform: 'none' }], 320, 480 + i * 170, 'settle'))
       transient(an(el.querySelector('[data-pts]'), [{ transform: 'scale(1)' }, { transform: 'scale(1.5)' }, { transform: 'none' }], 300, 680 + i * 170, 'land'))
     })
-    const t0 = 1000
+    const t0 = SCORE_COUNT_AT
     timers.push(window.setTimeout(() => {
       const start = performance.now()
       const step = (now: number) => {
-        const u = Math.min(1, (now - start) / 700)
+        const u = Math.min(1, (now - start) / SCORE_COUNT_MS)
         setShown(Math.round(mine * (1 - Math.pow(1 - u, 3))))
         if (u < 1) raf = requestAnimationFrame(step)
         else {
@@ -88,6 +92,19 @@ export function SeasonScoring({ season, seats, objectives, round, onDone, doneLa
     const cta = root.closest('.tv-stage')?.querySelector('[data-cta]')
     transient(an(cta, [{ opacity: 0, transform: 'translateY(18px)' }, { opacity: 1, transform: 'none' }], 320, t0 + 1100 + seats.length * 110, 'land'))
     return () => { timers.forEach((t) => window.clearTimeout(t)); cancelAnimationFrame(raf) }
+  }, []) // eslint-disable-line react-hooks/exhaustive-deps
+
+  // the season's score plays once as the panel opens, with the bed ducked under it
+  useEffect(() => {
+    let t = 0
+    try {
+      // duck only while the cue sounds (a reload plays nothing), then let the song back up
+      if (tendAuto('seasonScore', `season:${season}:${objectives.join('.')}:${mine}`)) {
+        duckBed(0.35, 0.6)
+        t = window.setTimeout(() => { try { duckBed(1, 1.5) } catch { /* ignore */ } }, 4500)
+      }
+    } catch { /* sound is never worth a broken screen */ }
+    return () => { window.clearTimeout(t); try { duckBed(1, 0.6); fadeScene() } catch { /* ignore */ } }
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
 
   const next = season < 3 ? objectives[season] : null
@@ -178,13 +195,28 @@ export function FinalResults({ seats, scores, sheet, amHost, onSheets, onPlayAga
   const head = ['S1', 'S2', 'S3', 'Nbr', 'Stall', 'Badge', 'Total']
   const tiles = gameTiles(sheet)
   const replay = amHost && onPlayAgain
+  // the results play once, then the win on the winners' phones only (scores are public); the bed ducks under both
+  const iWon = !!rows.find((r) => r.you && win.ids.includes(r.id))
+  useEffect(() => {
+    const key = `results:${rows.map((r) => `${r.id}=${r.score?.total ?? 0}`).join(',')}`
+    let t = 0, u = 0
+    try {
+      if (tendAuto('results', key)) {
+        duckBed(0.35, 0.6)
+        if (iWon) t = window.setTimeout(() => { tendAuto('win', key.replace('results', 'win')) }, 1600)
+        // the songs for the end come back up once the cue has rung
+        u = window.setTimeout(() => { try { duckBed(1, 2) } catch { /* ignore */ } }, 7000)
+      }
+    } catch { /* sound is never worth a broken screen */ }
+    return () => { window.clearTimeout(t); window.clearTimeout(u); try { duckBed(1, 0.6); fadeScene() } catch { /* ignore */ } }
+  }, []) // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <PhaseFrame round={12} stop="depot" title="The season is over" sub={`12 rounds · ${seats.length} player${seats.length === 1 ? '' : 's'}`}
       onExit={onExit} exitLabel={exitLabel} extra={extra}
       foot={(
         <div style={{ display: 'flex', gap: 10 }}>
           <button type="button" onClick={onSheets} style={{ ...bigBtn('cream'), flex: 1 }}>See my sheets</button>
-          <button type="button" onClick={replay ? onPlayAgain : onExit} style={{ ...bigBtn('ink'), flex: 1 }}>{replay ? 'Play again' : exitLabel}</button>
+          <button type="button" data-sfx={replay ? 'playAgain' : undefined} onClick={replay ? onPlayAgain : onExit} style={{ ...bigBtn('ink'), flex: 1 }}>{replay ? 'Play again' : exitLabel}</button>
         </div>
       )}>
       {top && (

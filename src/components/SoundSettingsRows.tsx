@@ -18,6 +18,8 @@ export interface SoundSkin {
   on: string
   /** The knob and the off track. */
   track: string
+  /** The knob when a switch is on (default near-black, for light "on" colours). */
+  knob?: string
   label: CSSProperties
   body: CSSProperties
   small: CSSProperties
@@ -38,13 +40,14 @@ function Switch({ on, onChange, label, skin }: { on: boolean; onChange: (v: bool
   return (
     <button
       role="switch"
+      data-sfx="none"
       aria-checked={on}
       aria-label={label}
       onClick={() => onChange(!on)}
       style={{ flex: 'none', width: 62, height: 44, border: 0, padding: 0, cursor: 'pointer', background: 'transparent', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
     >
       <span style={{ width: 50, height: 30, borderRadius: 15, padding: 3, boxSizing: 'border-box', background: on ? skin.on : skin.track, display: 'flex', alignItems: 'center', justifyContent: on ? 'flex-end' : 'flex-start', transition: 'background .15s' }}>
-        <span style={{ width: 24, height: 24, borderRadius: 12, background: on ? '#111' : skin.muted }} />
+        <span style={{ width: 24, height: 24, borderRadius: 12, background: on ? (skin.knob ?? '#111') : skin.muted }} />
       </span>
     </button>
   )
@@ -102,6 +105,7 @@ export function SoundSettingsRows({ skin = homeSkin, game = 'shared', mix, ambie
       </Row>
       <div style={{ paddingTop: 10 }}>
         <button
+          data-sfx="none"
           onClick={() => { cue(game, 'yourTurn') }}
           style={{ ...skin.body, color: skin.text, background: 'transparent', border: `1px solid ${skin.line}`, borderRadius: 10, minHeight: 44, padding: '0 16px', cursor: 'pointer' }}
         >
