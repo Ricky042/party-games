@@ -1,4 +1,5 @@
-// The shared sounds every game falls back on: a lamplit table, soft wooden clicks and warm two-note calls.
+// The shared sounds, only for games with no pack of their own (Clocktower, Fake Artist…): a lamplit table, soft wooden clicks
+// and warm two-note calls. A game with its own pack (Duel, DC) never plays these: no two games share a sound.
 
 import type { SoundPack } from '../types'
 
@@ -6,7 +7,7 @@ const N = { C4: 261.63, E4: 329.63, G4: 392, A4: 440, C5: 523.25, E5: 659.25, G5
 
 export const sharedPack: SoundPack = {
   id: 'shared',
-  name: 'Every game (shared)',
+  name: 'Games with no pack of their own (shared)',
   groups: [
     { label: 'Interface: buttons and sheets', cues: ['tap', 'toggle', 'sheetIn', 'sheetOut', 'error', 'toast'] },
     { label: 'The room: joining and leaving', cues: ['join', 'leave', 'playAgain'] },

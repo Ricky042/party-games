@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { parseSettings, getAudioSettings, setAudioSettings, resetAudioSettingsForTest } from './settings'
 import { HAPTIC_PATTERNS, patternFor, haptic } from './haptics'
-import { playCue, registerPack, resetEngineForTest, setEngineForTest } from './engine'
+import { claimOwnPack, playCue, registerPack, resetEngineForTest, setEngineForTest } from './engine'
 import { DEFAULT_AUDIO_SETTINGS } from './types'
 import { sharedPack } from './packs/shared'
 
@@ -101,6 +101,15 @@ describe('engine', () => {
   it('falls back to the shared pack for a game with no pack of its own', () => {
     const ctx = fakeContext()
     setEngineForTest(ctx as unknown as AudioContext, ctx.createGain() as unknown as GainNode)
-    expect(playCue('dc', 'win')).toBe(true)
+    expect(playCue('fakeArtist', 'win')).toBe(true)
+  })
+  it('never lends a shared sound to a game with a pack of its own, loaded or still loading', () => {
+    const ctx = fakeContext()
+    setEngineForTest(ctx as unknown as AudioContext, ctx.createGain() as unknown as GainNode)
+    registerPack({ id: 'mine', cues: { own: () => {} } })
+    expect(playCue('mine', 'win')).toBe(false)
+    expect(playCue('mine', 'own')).toBe(true)
+    claimOwnPack('later')
+    expect(playCue('later', 'win')).toBe(false)
   })
 })

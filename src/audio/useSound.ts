@@ -1,5 +1,5 @@
-// How a screen plays a sound: const { cue, haptic } = useSound('dc'); cue('yourTurn'). The game's own pack is tried
-// first, then the shared one. Plain functions are also exported for code that isn't a component.
+// How a screen plays a sound: const { cue, haptic } = useSound('dc'); cue('yourTurn'). The game's own pack plays it;
+// only a game with no pack of its own falls back to the shared one. Plain functions are also exported for code that isn't a component.
 
 import { useEffect, useMemo } from 'react'
 import { armAudio, hasPack, playCue, registerPack, startAmbience, stopAmbience } from './engine'

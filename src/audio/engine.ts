@@ -123,6 +123,13 @@ export function hasPack(id: string) {
   return packs.has(id)
 }
 
+/** Games that have a pack of their own (packs/index.ts names them): they never borrow a shared sound, not even while their
+ *  pack is still loading. No two games share a sound; only a game with no pack at all falls back to the shared one. */
+const ownPacks = new Set<string>()
+export function claimOwnPack(id: string) {
+  ownPacks.add(id)
+}
+
 /** Watch every cue as it is asked for (the sound lab's live log). Returns the unsubscribe. */
 export function onCue(fn: (e: CueEvent) => void) {
   heard.add(fn)
@@ -134,11 +141,12 @@ export function canPlay(): boolean {
   return !!ctx && ctx.state === 'running' && !document.hidden && !getAudioSettings().muted
 }
 
-/** Play `cue` from `packId` (falling back to the shared pack). Returns true if it made a sound. */
+/** Play `cue` from `packId`. Only a game with no pack of its own falls back to the shared pack. Returns true if it made a sound. */
 export function playCue(packId: string, cue: string, opts: CueOpts = {}): boolean {
   const pack = packs.get(packId)
   const shared = packs.get('shared')
-  const owner = pack?.cues[cue] ? pack : shared?.cues[cue] ? shared : undefined
+  const borrow = packId === 'shared' || (!pack && !ownPacks.has(packId))
+  const owner = pack?.cues[cue] ? pack : borrow && shared?.cues[cue] ? shared : undefined
   const tell = (played: boolean) => { if (heard.size) heard.forEach(f => f({ pack: owner?.id ?? packId, cue, at: Date.now(), played })) }
   if (!owner) { tell(false); return false }
   // The haptic is separate from the sound: it still buzzes when sound is muted, as long as haptics are on.

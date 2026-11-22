@@ -6,6 +6,7 @@ export const DC_UI_CUES = [
   'menuOpen', 'menuClose', 'back', 'toggle', 'copy', 'error', 'confirm', 'ok', 'undo', 'playAll', 'playAllStop', 'endTurn',
   'look', 'callBack', 'seatTap', 'pickerOpen', 'emoteSend', 'chatSend', 'kickVote', 'coinCall', 'skip', 'join', 'leave',
   'startGame', 'playAgain', 'call', 'set:base', 'set:bn', 'set:jld', 'set:wol',
+  'sheetIn', 'sheetOut', 'toast', 'countdown', 'tick', // DC's own versions of the names every game has
 ] as const
 
 export const DC_TABLE_CUES = [
@@ -22,7 +23,7 @@ export const DC_NEWS_CUES = [
 export const DC_BN_CUES = ['rise', 'madness', 'haunt', 'fallen', 'reborn', 'restored', 'surveil', 'toPile', 'risePay', 'cryptOpen'] as const
 export const DC_JLD_CUES = ['ommm', 'seal', 'surge', 'returned', 'blegh', 'sealToast', 'zone'] as const
 export const DC_WOL_CUES = ['called', 'knockedOut', 'lineupSweep', 'undying', 'crownPop', 'tide', 'delirium', 'devour', 'resurrect', 'dredge'] as const
-export const DC_COUNT_CUES = ['countGroup', 'countPaid', 'leadChange', 'countVillains'] as const
+export const DC_COUNT_CUES = ['countGroup', 'countPaid', 'leadChange', 'countVillains', 'win', 'lose', 'draw'] as const
 
 /** Whole scenes: they play on the scene bus and fade when the screen closes (`scenes` in the pack). The villains' themes
  *  (`villain:<id>`) are scenes too, and come from villainCue(). */

@@ -9,7 +9,7 @@ the `AudioContext`; they call a cue by name.
 - `settings.ts`: muted, sfx volume, ambience volume, three category volumes (`ui`, `play`, `score`; #415), haptics on/off, kept in localStorage `pg-audio`.
 - `haptics.ts`: Android uses `navigator.vibrate`; iOS 18 gets a checkbox-switch tick, which only works inside a tap.
 - `synth.ts`, `engine.ts`: one `AudioContext`, unlocked on the first tap. Each cue is throttled to once per 40 ms, at most 10 voices at once (each call holds its voice for 500 ms), a limiter on the output, silent while the page is hidden. iOS `audioSession` is `ambient`, so the silent switch is obeyed.
-- `useSound.ts`: the hook screens use. `packs/shared.ts` holds the common cues (always loaded); `packs/index.ts` is a lazy loader (`PACK_LOADERS`, `loadPack`, `loadAllPacks`): each game's pack is its own chunk, loaded when its screen first plays a cue (`cue()` and `useSound()` kick the load). `derive/` holds pure code that turns a screen's own timings into cues.
+- `useSound.ts`: the hook screens use. `packs/shared.ts` holds the shared cues (always loaded), used only by games with no pack of their own: a game in `PACK_LOADERS` never borrows a shared sound, even while its pack loads (`claimOwnPack`), so no two games share a sound; `packs/index.ts` is a lazy loader (`PACK_LOADERS`, `loadPack`, `loadAllPacks`): each game's pack is its own chunk, loaded when its screen first plays a cue (`cue()` and `useSound()` kick the load). `derive/` holds pure code that turns a screen's own timings into cues.
 - Engine v2 (#413): `synth.ts` instruments (string/Karplus-Strong, drum, metal/bell/gong, flute, horn, pad, rattle, noise, `loopNoise`, `loopTone`) with per-voice pan and wet send; `engine.ts` has a shared room reverb and echo, ambience beds (`startAmbience`, hook `useAmbience`), an `onCue` listener and `fadeScene()`. A pack may carry a `trim` table (per-cue loudness) and a `scenes` list (cues that are long scores): `fadeScene()` fades them out, called when a cinematic closes (`nile/Cinema.tsx`).
 - Categories (#415): a pack may declare `categories` (cue to `ui`, `play` or `score`, default `play`); each has its own slider next to the sfx volume. A game's in-game Sound panel lists them (Duel: `SoundPanel` and `DUEL_MIX` in `components/duel/Views.tsx`; DC: `components/dc/SoundView.tsx`). `src/components/AmbienceRows.tsx` is an ambience on/off row in the sound lab and the Duel lab. `src/audio/tapSfx.ts` is the delegated tap listener shared by Duel and DC.
 - Synth additions for DC (#414): `fm`, `swept`, `timp`, `organ`, a horn attack.
@@ -18,6 +18,7 @@ the `AudioContext`; they call a cue by name.
 
 ## Rules
 
+- No two games share a sound. A game with its own pack has its own version of every name it plays (DC has its own sheetIn, sheetOut, toast, countdown, tick, win, lose and draw); the shared pack is only for games with none.
 - No sound or haptic may depend on secret role information. In a hidden-role game the same cue plays on every phone.
 - Write no sound code in a screen: add a cue to the game's pack.
 - A cue inside an animated show is timed from that show's own times (`derive/duelShow.ts`), never a second set of guesses; its timers are cleared on unmount so a skip stops them.

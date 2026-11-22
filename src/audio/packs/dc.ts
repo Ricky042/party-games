@@ -77,6 +77,13 @@ const ui: Record<string, CueFn> = {
   startGame: s => { dunDunDah(s, n(Bb, 3), 0.15); glock(s, n(Bb, 6), 0.5, 0.08, 1.2); glock(s, n(F, 6), 0.6, 0.06, 1.2) },
   playAgain: s => { brassStab(s, [n(Bb, 3)], 0, 0.11, 0.3); brassStab(s, [n(F, 4)], 0.14, 0.12, 0.6); s.timp(n(Bb, 2), { at: 0.14, gain: 0.25 }) },
   call: s => { glock(s, n(Bb, 6), 0, 0.08, 0.8); glock(s, n(F, 6), 0.1, 0.08, 0.8) },
+  // DC's own versions of the names every game has (no shared sound plays in DC): a panel sliding in and out, a toast,
+  // a countdown beat and a clock tick, all in the orchestra's Bb
+  sheetIn: s => { harpGl(s, [n(F, 4), n(Bb, 4), n(D, 5)], 0, 0.05, 0.08); s.fm(n(Bb, 5), { ratio: 3, index: 0.6, dur: 0.3, gain: 0.05, at: 0.12 }) },
+  sheetOut: s => { harpGl(s, [n(D, 5), n(Bb, 4), n(F, 4)], 0, 0.045, 0.07); tek(s, 240, 0.14, 0.06) },
+  toast: s => { vibes(s, n(D, 6), 0, 0.08, 0.9); celesta(s, n(Bb, 5), 0.07, 0.06, 0.7) },
+  countdown: s => { s.timp(n(F, 2), { gain: 0.24, dur: 0.5 }); pizz(s, n(F, 5), 0, 0.08) },
+  tick: s => tek(s, 900, 0, 0.06),
 }
 
 const table: Record<string, CueFn> = {
@@ -205,6 +212,11 @@ const count: Record<string, CueFn> = {
   countPaid: s => { s.bell(n(D, 6), { gain: 0.1, dur: 1.2, wet: 0.45 }); coin(s, 0.07, 0.06, 2800) },
   leadChange: s => { [n(Bb, 4), n(D, 5), n(F, 5), n(Bb, 5)].forEach((f, i) => pizz(s, f, i * 0.05, 0.09)) },
   countVillains: s => { s.timp(n(Bb, 2), { gain: 0.3, dur: 0.9 }); brassStab(s, chordOf(n(Bb, 2), MIN), 0.03, 0.13, 0.6) },
+  // Short end stings, DC's own (the long endings are the youWin / theyWin scores): a brass fanfare, a falling minor
+  // horn line, and an even fifth for a tie
+  win: s => { dunDunDah(s, n(Bb, 3), 0.13); glock(s, n(Bb, 6), 0.45, 0.07, 1.2); glock(s, n(D, 7), 0.55, 0.06, 1.2) },
+  lose: s => { low(s, n(F, 3), 0, 0.1, 0.4); low(s, n(Db, 3), 0.25, 0.1, 0.4); low(s, n(Bb, 2), 0.5, 0.11, 0.9); s.timp(n(Bb, 1), { at: 0.5, gain: 0.25, dur: 1 }) },
+  draw: s => { brassStab(s, chordOf(n(Bb, 3), FIFTH), 0, 0.11, 0.8); harpGl(s, [n(Bb, 4), n(F, 5), n(Bb, 5)], 0.15, 0.06, 0.07) },
 }
 
 // ── the scores (all scenes) ───────────────────────────────────────────────────────────────────────────
@@ -320,7 +332,7 @@ const lantern = (s: Synth): Stop => {
 }
 
 // ── levels, categories, scenes ────────────────────────────────────────────────────────────────────────
-const TICKS = ['tap', 'press', 'select', 'unselect', 'tab', 'page', 'back', 'toggle', 'copy', 'read', 'seatTap', 'discFlip', 'tagPop', 'chipPop', 'answered', 'deal', 'topdeck', 'reflow', 'recapTag', 'cardLand', 'cardFly', 'refill', 'countGroup', 'skip', 'look', 'callBack', 'crownPop', 'emote', 'chat', 'chatSend', 'emoteSend']
+const TICKS = ['tap', 'tick', 'press', 'select', 'unselect', 'tab', 'page', 'back', 'toggle', 'copy', 'read', 'seatTap', 'discFlip', 'tagPop', 'chipPop', 'answered', 'deal', 'topdeck', 'reflow', 'recapTag', 'cardLand', 'cardFly', 'refill', 'countGroup', 'skip', 'look', 'callBack', 'crownPop', 'emote', 'chat', 'chatSend', 'emoteSend']
 const WORDS = ['zap', 'wham', 'zrakk', 'klik', 'fwump', 'punch', 'kaChing', 'stamp', 'whoom', 'ugh', 'rrrip', 'pow', 'clang', 'oof', 'kaBoom', 'boom', 'frozen', 'thawed', 'blegh', 'seal', 'surge', 'rise', 'madness', 'haunt', 'fallen']
 
 const baseCues: Record<string, CueFn> = { ...ui, ...table, ...news, ...bn, ...jld, ...wol, ...count, ...score, ...variants }
@@ -358,8 +370,8 @@ export const dcPack: SoundPack = {
     tap: 'tap', press: 'tap', tab: 'tap', read: 'tap', back: 'tap', seatTap: 'tap', select: 'tap', unselect: 'tap', undo: 'tap',
     cardOpen: 'select', playAll: 'select', countGroup: 'select',
     confirm: 'confirm', endTurn: 'confirm', ok: 'confirm',
-    error: 'fail', theyWin: 'fail',
-    startGame: 'success', notAScratch: 'success', youWin: 'success',
+    error: 'fail', theyWin: 'fail', lose: 'fail', toggle: 'select',
+    startGame: 'success', notAScratch: 'success', youWin: 'success', win: 'success',
     yourTurn: 'turn', incoming: 'alert', hitYou: 'impact', drumroll: 'heartbeat',
   },
   // War of Light's bed first: it is the set being worked on, so the sound lab leads with it
