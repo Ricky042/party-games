@@ -74,13 +74,13 @@ export function LineUp(p: LineUpProps) {
       {p.rowsOnly ? null : <>
       <div style={{ flex: 'none', display: 'grid', gridTemplateColumns: '1fr 2fr', gap: space.row, marginTop: 4 }}>
         {p.kick.count > 0 ? (
-          <div role="button" data-dc="kick" aria-label={(p.kickCard?.name ?? 'Kick') + ', cost ' + (p.kick.cost ?? 3) + ', ' + p.kick.count + ' left'} onClick={() => p.onOpen?.('kick')}
+          <div role="button" data-sfx="cardOpen" data-dc="kick" aria-label={(p.kickCard?.name ?? 'Kick') + ', cost ' + (p.kick.cost ?? 3) + ', ' + p.kick.count + ' left'} onClick={() => p.onOpen?.('kick')}
             // dimmed when you can't afford one, as the Super-Villain is
             style={{ color: color.ink, height: 66, background: color.card, border: '2px solid ' + color.ink, borderRadius: radius.tile, boxShadow: shadow.stack, display: 'flex', flexDirection: 'column', overflow: 'hidden', opacity: !p.readOnly && !p.kick.affordable && (p.kick.need ?? 0) > 0 ? 0.6 : 1 }}>
             <div style={{ flex: 'none', display: 'flex', alignItems: 'stretch', borderBottom: '2px solid ' + color.ink }}>
               <div style={{ color: color.ink, width: 24, flex: 'none', background: color.white, borderRight: '2px solid ' + color.ink, display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: font.display, fontSize: 17 }}>{p.kick.cost ?? 3}</div>
               <div style={{ flex: 1, minWidth: 0, padding: '3px 5px 2px', fontFamily: font.display, fontSize: 15, lineHeight: 1, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{(p.kickCard?.name ?? 'Kick').toUpperCase()}</div>
-              {!p.readOnly && p.kick.affordable ? <div role="button" aria-label={'Buy a ' + (p.kickCard?.name ?? 'Kick')} onClick={ev => { ev.stopPropagation(); p.onBuy?.('kick'); }} style={{ color: color.ink, background: color.gold, borderLeft: '2px solid ' + color.ink, padding: '3px 6px 2px', fontFamily: font.display, fontSize: 13, cursor: 'pointer', position: 'relative', overflow: 'hidden' }}>BUY<Shimmer /></div> : null}
+              {!p.readOnly && p.kick.affordable ? <div role="button" data-sfx="press" aria-label={'Buy a ' + (p.kickCard?.name ?? 'Kick')} onClick={ev => { ev.stopPropagation(); p.onBuy?.('kick'); }} style={{ color: color.ink, background: color.gold, borderLeft: '2px solid ' + color.ink, padding: '3px 6px 2px', fontFamily: font.display, fontSize: 13, cursor: 'pointer', position: 'relative', overflow: 'hidden' }}>BUY<Shimmer /></div> : null}
             </div>
             <div style={{ flex: 1, display: 'flex' }}>
               <CardArt cardId={p.kickCard?.id ?? 'kick'} type="superPower" iconSize={36} style={{ width: 40, flex: 'none', borderRight: '2px solid ' + color.ink }} />
@@ -91,7 +91,7 @@ export function LineUp(p: LineUpProps) {
           <div style={{ ...dashed, height: 66 }}>{p.kickCard?.empty ?? 'No Kicks left'}</div>
         )}
         {sv ? (
-          <div role="button" data-dc="superVillain" aria-label={sv.faceDown || !sv.card ? 'Next Super-Villain, face down' : sv.card.name + ', Super-Villain, cost ' + sv.card.cost}
+          <div role="button" data-sfx="cardOpen" data-dc="superVillain" aria-label={sv.faceDown || !sv.card ? 'Next Super-Villain, face down' : sv.card.name + ', Super-Villain, cost ' + sv.card.cost}
             onClick={() => (sv.card && !sv.faceDown ? p.onOpen?.('superVillain') : undefined)}
             style={{ height: 66, background: color.ink, color: color.card, border: '2px solid ' + color.ink, borderRadius: radius.tile, boxShadow: shadow.stack, display: 'flex', alignItems: 'stretch', overflow: 'hidden', opacity: !p.readOnly && !sv.affordable && (sv.need ?? 0) > 0 ? 0.6 : 1 }}>
             <div style={{ width: 32, flex: 'none', background: color.white, color: color.ink, borderRight: '2px solid ' + color.ink, display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: font.display, fontSize: 23 }}>{sv.faceDown || !sv.card ? '?' : sv.card.cost}</div>
@@ -103,7 +103,7 @@ export function LineUp(p: LineUpProps) {
               <div style={{ fontFamily: font.body, fontWeight: 700, fontSize: 11, lineHeight: 1.15, color: color.mutedOnInk, overflow: 'hidden' }}>{sv.faceDown || !sv.card ? 'Face down · ' + sv.count + ' left' : (sv.card.level ? 'Level ' + sv.card.level + ' of 4 · ' : 'Super-Villain · ') + sv.card.vp + ' VP · ' + (sv.count - 1) + ' more'}</div>
             </div>
             {!p.readOnly && sv.card && !sv.faceDown ? (sv.affordable
-              ? <div role="button" aria-label={'Defeat ' + sv.card.name} onClick={ev => { ev.stopPropagation(); p.onBuy?.('superVillain'); }} style={{ width: 42, flex: 'none', background: color.gold, color: color.ink, borderLeft: '2px solid ' + color.ink, display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: font.display, fontSize: 15, cursor: 'pointer', position: 'relative', overflow: 'hidden' }}>BUY<Shimmer /></div>
+              ? <div role="button" data-sfx="press" aria-label={'Defeat ' + sv.card.name} onClick={ev => { ev.stopPropagation(); p.onBuy?.('superVillain'); }} style={{ width: 42, flex: 'none', background: color.gold, color: color.ink, borderLeft: '2px solid ' + color.ink, display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: font.display, fontSize: 15, cursor: 'pointer', position: 'relative', overflow: 'hidden' }}>BUY<Shimmer /></div>
               : <div style={{ width: 46, flex: 'none', borderLeft: '2px dashed ' + color.card, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 2, textAlign: 'center' }}><div style={{ fontFamily: font.display, fontSize: 16, lineHeight: 1 }}>+{sv.need}</div><div style={{ fontFamily: font.body, fontWeight: 700, fontSize: 10.5, lineHeight: 1 }}>NEEDED</div></div>) : null}
           </div>
         ) : <div style={{ ...dashed, height: 66 }}>No Super-Villains left</div>}
@@ -111,7 +111,7 @@ export function LineUp(p: LineUpProps) {
       <div style={{ flex: 'none', display: 'flex', alignItems: 'center', gap: 8, fontFamily: font.body, fontWeight: 700, fontSize: 12.5, lineHeight: 1, color: onGround.muted, padding: '2px 2px 0' }}>
         <span style={{ flex: 1 }}>{p.weaknessCount > 0 ? <span data-dc="weakness">Weakness <RollingNumber value={p.weaknessCount} /></span> : 'No Weaknesses left'} · <span data-dc="mainDeck">Main deck <RollingNumber value={p.mainDeckCount} /></span></span>
         {p.zone ? (
-          <button onClick={p.zone.onOpen} aria-label="The Transformation Zone: look"
+          <button onClick={p.zone.onOpen} data-sfx="sheetOpen" aria-label="The Transformation Zone: look"
             style={{ flex: 'none', minHeight: 44, margin: '-12px 0', padding: '0 2px', background: 'transparent', border: 0, display: 'flex', alignItems: 'center', cursor: 'pointer' }}>
             <span style={{ display: 'flex', alignItems: 'center', gap: 5, height: 28, padding: '0 10px', borderRadius: 14, background: night.tfCard, border: '2px solid ' + night.mystic, color: night.mystic,
               fontFamily: font.display, fontSize: 14, letterSpacing: '.04em', whiteSpace: 'nowrap' }}>✦ TRANSFORMATION ZONE · {p.zone.count} · LOOK</span>
@@ -145,7 +145,7 @@ export function LineUpGrid(p: LineUpProps) {
         const grey = !p.readOnly && !p.seal && !s.affordable;
         const first = s.card.text.split('\n')[0] ?? '';
         return (
-          <div key={s.card.id + i} data-dc={'lineUp:' + i} role="button" aria-label={s.card.name + ', cost ' + s.card.cost + (ok ? ', you can afford it' : '')} onClick={() => p.onOpen?.(i)}
+          <div key={s.card.id + i} data-dc={'lineUp:' + i} data-sfx="cardOpen" role="button" aria-label={s.card.name + ', cost ' + s.card.cost + (ok ? ', you can afford it' : '')} onClick={() => p.onOpen?.(i)}
             style={{ position: 'relative', minHeight: 0, boxSizing: 'border-box', border: '2px solid ' + color.ink, borderRadius: 6, boxShadow: '2px 2px 0 #000', overflow: 'hidden',
               display: 'flex', flexDirection: 'column', color: color.ink, background: typeTint[s.card.type], cursor: 'pointer', opacity: p.seal && !eligible ? 0.45 : grey ? 0.5 : 1, filter: grey ? 'grayscale(.85)' : undefined }}>
             <div style={{ flex: '1 1 0', minHeight: 0, position: 'relative', borderBottom: '2px solid ' + color.ink }}>
@@ -157,7 +157,7 @@ export function LineUpGrid(p: LineUpProps) {
             <div style={{ flex: 'none', padding: '3px 6px 1px', fontFamily: font.display, fontSize: 15, lineHeight: 1.05, letterSpacing: '.02em', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{s.card.name}</div>
             <div style={{ flex: 'none', padding: '0 6px 4px', fontFamily: font.body, fontWeight: 600, fontSize: 10.5, lineHeight: 1.2, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{first}</div>
             {p.seal && eligible ? (
-              <div role="button" aria-label={(picked ? 'Picked to Seal: ' : 'Seal ') + s.card.name} aria-pressed={picked} onClick={ev => { ev.stopPropagation(); p.seal!.onToggle(i); }}
+              <div role="button" data-sfx={picked ? 'unselect' : 'select'} aria-label={(picked ? 'Picked to Seal: ' : 'Seal ') + s.card.name} aria-pressed={picked} onClick={ev => { ev.stopPropagation(); p.seal!.onToggle(i); }}
                 style={{ flex: 'none', height: 26, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 5, background: picked ? color.gold : night.mysticDeep, color: picked ? color.ink : color.white,
                   borderTop: '2px solid ' + color.ink, fontFamily: font.display, fontSize: 15, letterSpacing: '.05em', cursor: 'pointer' }}>
                 <SealMark size={14} tone={picked ? color.ink : undefined} />{picked ? '✓ SEAL' : 'SEAL'}

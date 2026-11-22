@@ -79,7 +79,7 @@ function Slider({ value, onChange, label, skin, disabled }: { value: number; onC
 
 export type MixRow = { id: 'ui' | 'play' | 'score'; title: string; note?: string }
 
-export function SoundSettingsRows({ skin = homeSkin, game = 'shared', mix }: { skin?: SoundSkin; game?: string; mix?: MixRow[] }) {
+export function SoundSettingsRows({ skin = homeSkin, game = 'shared', mix, ambienceNote }: { skin?: SoundSkin; game?: string; mix?: MixRow[]; ambienceNote?: string }) {
   const s = useAudioSettings()
   return (
     <div>
@@ -89,7 +89,7 @@ export function SoundSettingsRows({ skin = homeSkin, game = 'shared', mix }: { s
       <Row title="Volume" skin={skin}>
         <Slider value={s.sfx} disabled={s.muted} onChange={v => setAudioSettings({ sfx: v })} label="Sound volume" skin={skin} />
       </Row>
-      <Row title="Ambience" note={mix ? 'The river and night air' : 'Background loops in board games'} skin={skin}>
+      <Row title="Ambience" note={ambienceNote ?? (mix ? 'The river and night air' : 'Background loops in board games')} skin={skin}>
         <Slider value={s.ambience} disabled={s.muted} onChange={v => setAudioSettings({ ambience: v })} label="Ambience volume" skin={skin} />
       </Row>
       {mix?.map(m => (

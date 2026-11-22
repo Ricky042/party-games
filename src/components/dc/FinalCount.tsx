@@ -9,7 +9,9 @@ import type { VpGroup } from '../../utils/dcLogic'
 import { baseId, cardOf } from '../../utils/dcLogic'
 import { CardArt } from './CardArt'
 import { HeroDisc } from './marks'
-import { RaysLayer, Shout, buzz, mo } from './Frame'
+import { RaysLayer, Shout, mo } from './Frame'
+import { fadeScene } from '../../audio/engine'
+import { dcCue, sawPlay } from './sound'
 import { LineBurst } from './motion/pieces'
 import { color, font, night, typeTint } from './tokens'
 import { viewH } from '../../design/simulate'
@@ -21,7 +23,11 @@ const INTRO = 1700, GROUP = 1700, LAST_GROUP = 2600, WAIT = 2800, HOLD = 3200
 const PAID = 2200
 const THUMBS = 9
 
-export function FinalCount({ rows, winners, me, dark, tieBreak, onDone }: { rows: CountRow[]; winners: string[]; me: string; dark: boolean
+export function FinalCount({ rows, winners, me, dark, tieBreak, room, onWinner, onDone }: { rows: CountRow[]; winners: string[]; me: string; dark: boolean
+  /** the room: the count's sounds play only on a phone that watched this game being played */
+  room?: string
+  /** the count reached its winner (not skipped before it): the end screen then plays its epilogue */
+  onWinner?: () => void
   /** the VP were tied at the top, and this settled it */
   tieBreak?: string
   onDone: () => void }) {
@@ -56,15 +62,31 @@ export function FinalCount({ rows, winners, me, dark, tieBreak, onDone }: { rows
     const iv = window.setInterval(() => setAt(Date.now() - start.current), 40)
     return () => clearInterval(iv)
   }, [])
-  const finish = () => { if (!done.current) { done.current = true; onDone() } }
+  const sound = !!room && sawPlay(room)
+  const finish = () => { if (!done.current) { done.current = true; if (sound) fadeScene(0.25); onDone() } }
   useEffect(() => { if (at >= endAt) finish() })
 
-  // a buzz for each kind counted, a longer one on the winner
-  const buzzed = useRef(-1)
+  // a sound for each kind counted (the Super-Villains last), a gold chip's bell, the lead changing hands, the drumroll of the
+  // wait and the winner. The pack's haptics ride on these cues.
+  const played = useRef(-1)
   const beat = times.filter(x => at >= x.from).length
-  useEffect(() => { if (beat > buzzed.current + 1) { buzzed.current = beat - 1; buzz('select') } }, [beat])
+  useEffect(() => {
+    if (beat > played.current + 1) {
+      played.current = beat - 1
+      if (sound) dcCue(beat === times.length ? 'countVillains' : 'countGroup', { pitch: beat - 1 })
+    }
+  }, [beat]) // eslint-disable-line react-hooks/exhaustive-deps
   const isWin = at >= winAt
-  useEffect(() => { if (isWin) buzz('success') }, [isWin])
+  const drummed = useRef(false)
+  useEffect(() => {
+    if (at >= countEnd && !isWin && !drummed.current) { drummed.current = true; if (sound) dcCue('drumroll') }
+  }, [at >= countEnd && !isWin]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (!isWin || !sound) return
+    onWinner?.()
+    fadeScene(0.15)
+    dcCue(winners.includes(me) ? 'youWin' : 'theyWin')
+  }, [isWin]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const part = (from: number, len: number) => Math.max(0, Math.min(1, (at - from) / len))
   const totalOf = (r: CountRow) => times.reduce((n, x) => n + Math.round((r.groups.find(g => g.id === x.id)?.vp ?? 0) * part(x.from + x.beat * 0.45, x.beat * 0.35)), 0)
@@ -74,6 +96,21 @@ export function FinalCount({ rows, winners, me, dark, tieBreak, onDone }: { rows
   const order = [...rows].sort((a, b) => settledOf(b) - settledOf(a) || (isWin ? Number(winners.includes(b.id)) - Number(winners.includes(a.id)) : 0) || seat.get(a.id)! - seat.get(b.id)!)
   const topScore = Math.max(...rows.map(settledOf))
   const counted = times.some(x => at >= x.from + x.beat * 0.84)
+  // a gold chip's bell as its VP arrive, and a sound when the lead changes hands
+  const belled = useRef(new Set<string>())
+  const leader = useRef<string | null>(null)
+  const leadId = counted && !isWin && topScore > 0 ? order.filter(r => settledOf(r) === topScore).map(r => r.id).join(',') : null
+  useEffect(() => {
+    if (!sound) return
+    for (const x of times) {
+      if (at >= x.from + x.beat * 0.45 && rows.some(r => r.groups.find(g => g.id === x.id)?.paid.length) && !belled.current.has(x.id)) { belled.current.add(x.id); dcCue('countPaid') }
+    }
+  })
+  useEffect(() => {
+    if (leadId === null) return
+    if (leader.current !== null && leader.current !== leadId && sound) dcCue('leadChange')
+    leader.current = leadId
+  }, [leadId]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const current = [...times].reverse().find(x => at >= x.from && at < x.from + x.len)
   const waiting = at >= countEnd && !isWin
@@ -86,7 +123,7 @@ export function FinalCount({ rows, winners, me, dark, tieBreak, onDone }: { rows
   const winnersText = winners.length > 1 ? 'A TIE!' : winners[0] === me ? 'YOU WIN!' : `${(rows.find(r => r.id === winners[0])?.name ?? '').toUpperCase()} WINS!`
 
   return (
-    <div role="dialog" aria-label="The final count" onClick={finish} style={{ position: 'fixed', inset: 0, zIndex: 60, overflow: 'hidden', background: ground, color: color.card, cursor: 'pointer', boxSizing: 'border-box',
+    <div role="dialog" aria-label="The final count" data-sfx="skip" onClick={finish} style={{ position: 'fixed', inset: 0, zIndex: 60, overflow: 'hidden', background: ground, color: color.card, cursor: 'pointer', boxSizing: 'border-box',
       padding: 'calc(var(--pg-safe-top, env(safe-area-inset-top, 0px)) + 14px) 12px 0', display: 'flex', flexDirection: 'column' }}>
       <div aria-hidden className="dc-anim dc-fade-in" style={{ position: 'absolute', inset: 0, background: '#0b0806', opacity: 0.55, ...mo({ '--d': '500ms' }) }} />
       {isWin ? <div aria-hidden className="dc-anim dc-fade-in" style={{ position: 'absolute', inset: 0, opacity: 0.5, ...mo({ '--d': '260ms' }) }}><RaysLayer a={ground} b={edge} /></div> : null}

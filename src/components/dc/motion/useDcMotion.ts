@@ -12,6 +12,9 @@ import { useLogEvents } from './useLogEvents'
 import { useSequencer } from './sequencer'
 import { T, ms } from './timing'
 import { monitor, motionDebug } from './monitor'
+import type { CueOpts } from '../../../audio/types'
+import { SfxGate } from '../../../audio/derive/dcWords'
+import { dcCue } from '../sound'
 
 export interface DcMotionInput {
   /** the room's log (DcState.log); undefined until the room loads */
@@ -52,6 +55,8 @@ export function useDcMotion(input: DcMotionInput) {
   const deferred = useRef<DcMotionEntry[]>([])
   /** the next play's batch starts beside what's playing (Play All) */
   const overlapNext = useRef(false)
+  const lastQuickAt = useRef(0)
+  const gate = useRef(new SfxGate())
   // when each card dealt into your hand turns face up (Play All plays a drawn card then, not after the whole deal)
   const readyAt = useRef(new Map<string, number>())
   const { markShown, shownUpTo } = useLogEvents(input.log as never)
@@ -118,8 +123,13 @@ export function useDcMotion(input: DcMotionInput) {
         // Play All's next card starts beside the one before (overlapNext), if that's what this batch is
         const overlap = overlapNext.current && evs.some(x => x.kind === 'play')
         if (overlap) overlapNext.current = false
+        // Play All: only the round's first card flies with a sound (a quiet gap of 3 s starts a new round)
+        const firstQuick = overlap && Date.now() - lastQuickAt.current > 3000
+        if (overlap) lastQuickAt.current = Date.now()
+        // a beat's sound goes through the gate (a busy moment thins out), and is quieter when it isn't your turn
+        const sfx = (n: string, o?: CueOpts) => gate.current.offer(n, o, () => dcCue(n, { ...o, gain: (o?.gain ?? 1) * (inRef.current.turn === inRef.current.me ? 1 : 0.6) }))
         const plan = planBatch(evs, {
-          root, dealtAt, quick: overlap, prev: prevBoxes, now, me: inp.me, seats: inp.seats, face: inp.face, isWeakness: inp.isWeakness,
+          root, sfx, firstQuick, dealtAt, quick: overlap, prev: prevBoxes, now, me: inp.me, seats: inp.seats, face: inp.face, isWeakness: inp.isWeakness,
           lineUpBefore: before.current.lineUp, lineUpNow: inp.lineUp, handBefore: before.current.hand, handNow: inp.hand,
           turnBefore: before.current.turn, ghosts: h.ghosts, heroName: inp.heroName, heroOf: inp.heroOf, nameOf: inp.nameOf, copies, night: inp.night, cryptOf: inp.cryptOf,
         })

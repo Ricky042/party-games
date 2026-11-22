@@ -33,7 +33,7 @@ export function NewsLine({ card, hero, source, text, tag, small, onPress }: {
 }) {
   const w = small ? 34 : 46, h = small ? 48 : 64
   return (
-    <div role={onPress ? 'button' : undefined} onClick={onPress} style={{ display: 'grid', gridTemplateColumns: 'auto minmax(0, 1fr) auto', gap: small ? 8 : 10, alignItems: 'center', color: color.ink, cursor: onPress ? 'pointer' : undefined,
+    <div role={onPress ? 'button' : undefined} {...(onPress ? { 'data-sfx': 'cardOpen' } : {})} onClick={onPress} style={{ display: 'grid', gridTemplateColumns: 'auto minmax(0, 1fr) auto', gap: small ? 8 : 10, alignItems: 'center', color: color.ink, cursor: onPress ? 'pointer' : undefined,
       ...(small ? { padding: '5px 2px 5px 0', borderBottom: '1.5px solid #cbbd9f' } : { background: color.card, border: '2px solid ' + color.ink, borderRadius: 5, boxShadow: '2px 2px 0 ' + color.ink, padding: '6px 8px 6px 6px' }) }}>
       {card ? (small ? <CardArt cardId={card.id} type={card.type} iconSize={22} fit style={{ width: w, height: h, boxSizing: 'border-box', border: '2px solid ' + color.ink, borderRadius: 4, boxShadow: '2px 2px 0 ' + color.ink }} /> : <Thumb card={card} w={w} h={h} />) : <div style={{ width: w, height: h, borderRadius: 4, border: '2px solid ' + color.ink, boxSizing: 'border-box', display: 'flex', alignItems: 'center', justifyContent: 'center',
         background: 'repeating-conic-gradient(from -4deg, #2b2119 0 8deg, #3a2e24 8deg 16deg)', color: color.gold, fontFamily: font.display, fontSize: 22 }}>?</div>}

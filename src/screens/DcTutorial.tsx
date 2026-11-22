@@ -5,6 +5,8 @@ import { useMemo, useState } from 'react'
 import type { useGame } from '../hooks/useGame'
 import { normalizeDc } from '../utils/dcLogic'
 import { DcGameScreen } from './DcGameScreen'
+import { DcAudio } from '../components/dc/DcAudio'
+import { dcBed, dcFlavour } from '../audio/derive/dcCues'
 import { DcEndScreen } from './DcEndScreen'
 import { applyPaths } from './labPaths'
 import { useFrame } from '../components/lotr/frame'
@@ -38,6 +40,7 @@ export default function DcTutorial() {
   const isNight = st.set === 'jld'
   return (
     <div ref={setRoot} style={{ position: 'relative', height: 'var(--pg-app-h)', overflow: 'hidden' }}>
+      <DcAudio bed={dcBed(st)} flavour={dcFlavour(st)} />
       {st.phase === 'ended'
         ? <DcEndScreen key={t.round} game={game} />
         : <DcGameScreen key={t.round} game={game} lab={{ monitor: false }} onSettled={t.onSettled} />}

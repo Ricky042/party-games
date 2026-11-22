@@ -4,6 +4,7 @@
 import { useEffect, useRef } from 'react'
 import type { CSSProperties } from 'react'
 import { color, font, night as nightTone } from './tokens'
+import { dcAuto, dcCue } from './sound'
 
 /** `onPlayOn`: left out once the game is over */
 export interface DcGuideEnd { onPlayOn?: () => void; onRestart: () => void; onDone: () => void }
@@ -26,9 +27,11 @@ export function DcGuidePanel({ W, safeTop, safeBottom, night, place, slim, k, n,
 }) {
   const el = useRef<HTMLDivElement>(null)
   const seen = useRef(nudges)
+  useEffect(() => { dcAuto('page', 'guide:' + title + ':' + k) }, [title, k])
   useEffect(() => {
     if (nudges === seen.current) return
     seen.current = nudges
+    dcCue('error')
     const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
     el.current?.animate(reduce
       ? [{ opacity: 0.6 }, { opacity: 1 }]
@@ -46,7 +49,7 @@ export function DcGuidePanel({ W, safeTop, safeBottom, night, place, slim, k, n,
     animation: 'dc-guide-in 260ms cubic-bezier(.2,.8,.2,1) both',
   }
   const count = <span style={{ fontFamily: font.display, fontSize: 15, letterSpacing: '.06em', color: night ? nightTone.mystic : color.muted, flex: 'none' }}>{slim ? `${k + 1} OF ${n}` : `LEARN TO PLAY · ${k + 1} OF ${n}`}</span>
-  const exit = <button onClick={onExit} style={{ marginLeft: 'auto', marginRight: -8, height: 44, padding: '0 8px', border: 0, background: 'none', color: ink, fontFamily: font.display, fontSize: 18, letterSpacing: '.05em', cursor: 'pointer', flex: 'none' }}>EXIT</button>
+  const exit = <button data-sfx="back" onClick={onExit} style={{ marginLeft: 'auto', marginRight: -8, height: 44, padding: '0 8px', border: 0, background: 'none', color: ink, fontFamily: font.display, fontSize: 18, letterSpacing: '.05em', cursor: 'pointer', flex: 'none' }}>EXIT</button>
   const hintEl = hint ? (
     <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: slim ? 2 : 10, fontFamily: font.body, fontWeight: 700, fontSize: 15, lineHeight: '20px', color: accent }}>
       <span aria-hidden style={{ width: 9, height: 9, borderRadius: '50%', background: accent, flex: 'none' }} />{hint}
@@ -83,16 +86,16 @@ export function DcGuidePanel({ W, safeTop, safeBottom, night, place, slim, k, n,
       {hintEl}
       {onNext && !hint && !end && (
         <div style={{ display: 'flex', gap: 10, marginTop: 12 }}>
-          {onBack && <button style={btn(false)} onClick={onBack}>BACK</button>}
-          <button style={btn(true)} onClick={onNext}>NEXT</button>
+          {onBack && <button data-sfx="back" style={btn(false)} onClick={onBack}>BACK</button>}
+          <button data-sfx="page" style={btn(true)} onClick={onNext}>NEXT</button>
         </div>
       )}
       {end && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 10, marginTop: 12 }}>
-          {end.onPlayOn && <button style={{ ...btn(true), flex: 'none' }} onClick={end.onPlayOn}>PLAY ON</button>}
+          {end.onPlayOn && <button data-sfx="playAgain" style={{ ...btn(true), flex: 'none' }} onClick={end.onPlayOn}>PLAY ON</button>}
           <div style={{ display: 'flex', gap: 10 }}>
-            <button style={{ ...btn(false), flex: '1 1 0' }} onClick={end.onRestart}>START AGAIN</button>
-            <button style={{ ...btn(false), flex: '1 1 0' }} onClick={end.onDone}>DONE</button>
+            <button data-sfx="playAgain" style={{ ...btn(false), flex: '1 1 0' }} onClick={end.onRestart}>START AGAIN</button>
+            <button data-sfx="ok" style={{ ...btn(false), flex: '1 1 0' }} onClick={end.onDone}>DONE</button>
           </div>
         </div>
       )}

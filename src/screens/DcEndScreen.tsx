@@ -18,6 +18,7 @@ import { TalkLayer } from '../components/dc/emotes/TalkLayer'
 import { baseId, cardOf, dcPatch, dcToLobby, fivesOf, ownedCards, startDc, vpGroups, vpOf } from '../utils/dcLogic'
 import { CryptMark } from '../components/dc/bnMarks'
 import { revisedIn, setRevisedView } from '../data/dcBnRevised'
+import { dcCue } from '../components/dc/sound'
 
 type GameHook = ReturnType<typeof useGame>
 
@@ -40,6 +41,13 @@ export function DcEndScreen({ game }: { game: GameHook }) {
   // Justice League Dark's final count (round 3 §5): deck VP from +700, score pile VP from +1250, the winner at +2200
   const [elapsed, setElapsed] = useState(0)
   const [countDone, setCountDone] = useState(false)
+  // the epilogue plays only for a phone whose final count got as far as the winner (a reload or a late join hears none)
+  const countWon = useRef(false)
+  useEffect(() => {
+    if (!countDone || !countWon.current) return
+    const id = window.setTimeout(() => dcCue('endTheme'), 300)
+    return () => clearTimeout(id)
+  }, [countDone])
   const [reducedMotion] = useState(() => !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches)
   // each row's last place, so a re-order glides (FLIP)
   const rowEls = useRef(new Map<string, HTMLDivElement>())
@@ -143,7 +151,7 @@ export function DcEndScreen({ game }: { game: GameHook }) {
               const deckVp = sc.vp - (sc.pileVp ?? 0), pileVp = sc.pileVp ?? 0
               const deckNow = Math.round(deckVp * part(700, 500)), pileNow = Math.round(pileVp * part(1250 + 80 * i, 450))
               return (
-                <div key={sc.pid} ref={el => { if (el) rowEls.current.set(sc.pid, el); else rowEls.current.delete(sc.pid) }} role="button" aria-label={'See ' + (q?.name ?? '') + '’s cards'} onClick={() => { setViewing(sc.pid); setTab('all') }}
+                <div key={sc.pid} data-sfx="sheetOpen" ref={el => { if (el) rowEls.current.set(sc.pid, el); else rowEls.current.delete(sc.pid) }} role="button" aria-label={'See ' + (q?.name ?? '') + '’s cards'} onClick={() => { setViewing(sc.pid); setTab('all') }}
                   className="dc-anim dc-rise dc-ease-out" style={{ position: 'relative', isolation: 'isolate', overflow: 'hidden', flex: 'none', minHeight: 84, display: 'flex', flexDirection: 'column', gap: 6, padding: '9px 11px', cursor: 'pointer',
                     background: color.card, color: color.ink, border: '2px solid ' + color.ink, borderRadius: 8, boxShadow: win && lit ? '0 0 0 3px ' + color.gold + ', 3px 3px 0 3px #000' : '3px 3px 0 #000',
                     opacity: lit && !win ? 0.6 : 1, transition: 'opacity .2s, box-shadow .2s', ...mo({ '--d': '260ms', '--t': `${400 + 60 * i}ms` }) }}>
@@ -212,7 +220,7 @@ export function DcEndScreen({ game }: { game: GameHook }) {
           const i = order.findIndex(x => x.pid === s.pid)
           const k = Math.max(0, Math.min(1, shown * order.length - i))
           return (
-            <div key={s.pid} role="button" aria-label={'See ' + (p?.name ?? '') + '’s cards'} onClick={() => { setViewing(s.pid); setTab('all') }}
+            <div key={s.pid} data-sfx="sheetOpen" role="button" aria-label={'See ' + (p?.name ?? '') + '’s cards'} onClick={() => { setViewing(s.pid); setTab('all') }}
               className="dc-anim dc-rise dc-ease-out" style={{ flex: '1 1 0', minHeight: 50, maxHeight: 64, display: 'grid', gridTemplateColumns: cols, gap: 4, cursor: 'pointer',
               alignItems: 'center', padding: '0 8px', background: winners.includes(s.pid) ? color.gold : color.card, color: color.ink, border: '2px solid ' + color.ink, borderRadius: radius.tile, boxShadow: shadow.tile,
               ...mo({ '--d': '200ms', '--t': `${300 * i}ms` }) }}>
@@ -296,8 +304,8 @@ export function DcEndScreen({ game }: { game: GameHook }) {
       )) : null}
 
       <BottomBar>
-        <SecondaryButton onPress={() => setConfirming(dcAmHost ? 'close' : 'leave')}>{dcAmHost ? 'Close room' : 'Leave'}</SecondaryButton>
-        {dcAmHost ? <PrimaryButton onPress={again}>PLAY AGAIN</PrimaryButton> : <WaitingButton>THE HOST DEALS AGAIN</WaitingButton>}
+        <SecondaryButton sfx="leave" onPress={() => setConfirming(dcAmHost ? 'close' : 'leave')}>{dcAmHost ? 'Close room' : 'Leave'}</SecondaryButton>
+        {dcAmHost ? <PrimaryButton sfx="playAgain" onPress={again}>PLAY AGAIN</PrimaryButton> : <WaitingButton>THE HOST DEALS AGAIN</WaitingButton>}
       </BottomBar>
       {confirming && (
         <ConfirmRoomExit kind={confirming} onCancel={() => setConfirming(null)}
@@ -305,7 +313,7 @@ export function DcEndScreen({ game }: { game: GameHook }) {
       )}
     </DcFrame>
     {!countDone && !reducedMotion ? (
-      <FinalCount dark={jld} winners={winners} me={me} tieBreak={tieBreak} onDone={() => setCountDone(true)}
+      <FinalCount dark={jld} winners={winners} me={me} tieBreak={tieBreak} room={gs.roomCode} onWinner={() => { countWon.current = true }} onDone={() => setCountDone(true)}
         rows={gs.seatOrder.filter(id => gs.players[id]).map(id => ({ id, name: gs.players[id].name, hero: gs.players[id].hero, groups: vpGroups(gs.players[id], jld) }))} />
     ) : null}
     {talk.enabled ? <TalkLayer talk={talk} players={Object.fromEntries(gs.seatOrder.map(id => [id, { name: gs.players[id]?.name ?? '', hero: gs.players[id]?.hero || undefined }]))} seatOrder={gs.seatOrder} me={me} covered={false} /> : null}

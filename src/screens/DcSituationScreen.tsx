@@ -7,6 +7,8 @@ import type { useGame } from '../hooks/useGame'
 import type { DcState } from '../types/dc'
 import { buildDcPlayer, buildInitialDcState, normalizeDc } from '../utils/dcLogic'
 import { GameThemeProvider } from '../design/theme'
+import { DcAudio } from '../components/dc/DcAudio'
+import { dcBed, dcFlavour } from '../audio/derive/dcCues'
 import { getGame } from '../design/games'
 import { DcLobbyScreen } from './DcLobbyScreen'
 import { DcGameScreen } from './DcGameScreen'
@@ -49,5 +51,5 @@ export function DcScreen({ situation }: { situation: string }) {
   const screen = st.phase === 'lobby' ? <DcLobbyScreen game={game} />
     : st.phase === 'playing' ? <DcGameScreen key={me} game={game} lab={{ view: sc?.view, monitor: false }} />
     : <DcEndScreen key={me} game={game} />
-  return <GameThemeProvider flavor={getGame('dc') ?? null}>{screen}</GameThemeProvider>
+  return <GameThemeProvider flavor={getGame('dc') ?? null}><DcAudio bed={dcBed(st)} flavour={dcFlavour(st)} />{screen}</GameThemeProvider>
 }

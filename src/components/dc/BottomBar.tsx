@@ -11,24 +11,27 @@ export function BottomBar({ children }: { children: React.ReactNode }) {
   );
 }
 
-export function PrimaryButton({ children, onPress, width, anchor }: { children: React.ReactNode; onPress?: () => void; width?: number
+export function PrimaryButton({ children, onPress, width, anchor, sfx }: { children: React.ReactNode; onPress?: () => void; width?: number
+  /** sound cue (data-sfx), default tap */
+  sfx?: string
   /** data-dc name, for the tutorial's guide (END TURN) */
   anchor?: string }) {
   return (
-    <button onClick={onPress} data-dc={anchor} style={{ flex: width ? 'none' : 1, minWidth: 0, whiteSpace: 'nowrap', padding: '0 6px', width, height: 52, border: '2.5px solid ' + color.card, background: color.gold, borderRadius: radius.button,
+    <button onClick={onPress} data-dc={anchor} data-sfx={sfx} style={{ flex: width ? 'none' : 1, minWidth: 0, whiteSpace: 'nowrap', padding: '0 6px', width, height: 52, border: '2.5px solid ' + color.card, background: color.gold, borderRadius: radius.button,
       fontFamily: font.display, fontSize: 23, letterSpacing: '.05em', color: color.ink, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, cursor: 'pointer',
       position: 'relative', overflow: 'hidden' }}>{children}<Shimmer /></button>
   );
 }
 
-export function SecondaryButton({ children, onPress, tight, anchor }: { children: React.ReactNode; onPress?: () => void
+export function SecondaryButton({ children, onPress, tight, anchor, sfx }: { children: React.ReactNode; onPress?: () => void
+  sfx?: string
   /** data-dc name, for the tutorial's guide (PLAY ALL) */
   anchor?: string
   /** several buttons in one bar, on a narrow phone */
   tight?: boolean }) {
   const dark = useDcNight();
   return (
-    <button onClick={onPress} data-dc={anchor} style={{ height: 52, padding: tight ? '0 10px' : '0 18px', flex: 'none', whiteSpace: 'nowrap', border: '2.5px solid ' + color.card, background: 'transparent', borderRadius: radius.button,
+    <button onClick={onPress} data-dc={anchor} data-sfx={sfx} style={{ height: 52, padding: tight ? '0 10px' : '0 18px', flex: 'none', whiteSpace: 'nowrap', border: '2.5px solid ' + color.card, background: 'transparent', borderRadius: radius.button,
       color: color.card, cursor: 'pointer', ...(dark ? { fontFamily: font.display, fontWeight: 400, fontSize: 20, letterSpacing: '.05em', textTransform: 'uppercase' } : { fontFamily: font.body, fontWeight: 700, fontSize: 16 }) }}>{children}</button>
   );
 }
@@ -42,9 +45,9 @@ export function WaitingButton({ children }: { children: React.ReactNode }) {
 }
 
 /** Take it on the attack screen: card-coloured on ink. */
-export function TakeItButton({ children, onPress }: { children: React.ReactNode; onPress?: () => void }) {
+export function TakeItButton({ children, onPress, sfx = 'press' }: { children: React.ReactNode; onPress?: () => void; sfx?: string }) {
   return (
-    <button onClick={onPress} style={{ flex: 1, height: 52, border: '2.5px solid ' + color.ink, background: color.card, borderRadius: radius.button,
+    <button onClick={onPress} data-sfx={sfx} style={{ flex: 1, height: 52, border: '2.5px solid ' + color.ink, background: color.card, borderRadius: radius.button,
       fontFamily: font.display, fontSize: 23, letterSpacing: '.05em', color: color.ink, cursor: 'pointer' }}>{children}</button>
   );
 }

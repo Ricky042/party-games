@@ -37,7 +37,33 @@ export interface CommitChanges {
 
 export const COMMIT_CHANGES: CommitChanges[] = [
   {
-    decision: 413, date: '2026-11-22',
+    decision: 415, hash: '78b7e0f', date: '2026-11-22',
+    subject: 'Duel: a Sound panel in the in-game menu with a slider for each kind of sound, no more scraping noises, and ambience on and off in the labs',
+    changes: [{
+      title: 'Duel’s Sound panel and softer sounds',
+      was: 'Duel had one sound volume, and several sounds (whooshes, rustles, rattle hiss, sand, cricket-like chirps in the Nile bed) had a scraping noise.',
+      what: 'The menu has a Sound panel: sound volume, ambience, separate sliders for the interface, the game’s sounds and the scenes’ music, and vibration. The scraping sounds are soft tones now and the crickets are gone. Not heard by Claude: awaiting your listening feedback.',
+      tries: [],
+      links: [
+        { label: 'The Duel lab', href: '#/duel-lab', look: 'Open the in-game menu, then Sound: move each slider and tap the table. The SOUND pill has an ambience on/off button.' },
+      ],
+    }],
+  },
+  {
+    decision: 414, date: '2026-11-22',
+    subject: 'DC Deck-Building Game: its own sound and vibration, with a theme for every hero and Super-Villain, a bed for each set, and a Sound page and lab panel',
+    changes: [{
+      title: 'DC has sound',
+      was: 'DC had only a chime when your turn began or an attack came.',
+      what: 'About 200 sounds: taps, buying, playing, attacks, the Line-Up, the final count, a motif for each hero and a theme for each Super-Villain, and a quiet bed for each set. The menu’s Sound page has sliders. Not heard by Claude: awaiting your listening feedback.',
+      tries: [],
+      links: [
+        { label: 'The DC lab’s SOUND panel', href: '#/dc-lab', look: 'Open the SOUND tab on the right edge: audition each group and watch the live log while you run a situation.' },
+      ],
+    }],
+  },
+  {
+    decision: 413, hash: '17bccd9', date: '2026-11-22',
     subject: '7 Wonders Duel sound v2: a sound for every tap and action, a score for every cinematic and Wonder, a Nile ambience bed, and a sound panel in the Duel lab',
     changes: [{
       title: 'Every action in Duel has a sound',

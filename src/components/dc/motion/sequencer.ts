@@ -6,7 +6,14 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { monitor } from './monitor'
 import { powerGate, sealGate } from './powerGate'
 
-export interface Step { at: number; run: () => void; now?: boolean }
+export interface Step {
+  at: number; run: () => void; now?: boolean
+  /** a sound: a skip (finish) drops it rather than playing every one at once */
+  sfx?: true
+}
+
+/** What a skip runs: every step not yet run, in order, except the sounds. */
+export const skipSteps = (pending: Step[]): Step[] => [...pending].sort((a, b) => a.at - b.at).filter(s => !s.sfx)
 
 /** A batch arriving with more than this left of the running one finishes it instead of waiting (ms). */
 const QUEUE_MAX = 1600
@@ -26,7 +33,7 @@ export function useSequencer(onSkip: () => void) {
   const finish = useCallback(() => {
     if (!pending.current.length && !timers.current.length) return
     clear()
-    const rest = pending.current.sort((a, b) => a.at - b.at)
+    const rest = skipSteps(pending.current)
     pending.current = []
     rest.forEach(runSafe)
     powerGate.clear()

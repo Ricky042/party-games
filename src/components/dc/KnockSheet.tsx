@@ -2,7 +2,8 @@
 // card or a Location (or puts one on top of its owner's deck: Warth's Staff). A tab a foe with their count; their
 // commander first (KNOCK OUT), then their Ongoing cards and Locations (to their Crypt, or on top of their deck); a
 // footer saying what calling the commander would cost after. Pick, then the bar says it.
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
+import { dcAuto } from './sound'
 import type { CardFaceData } from './types'
 import { CardFace } from './CardFace'
 import { BottomBar, PrimaryButton, WaitingButton } from './BottomBar'
@@ -26,6 +27,7 @@ export function KnockSheet({ title, rule, foes, onTop, onPick, onRead }: {
 }) {
   const [tab, setTab] = useState(foes[0]?.pid ?? '')
   const [sel, setSel] = useState<string | null>(null)
+  useEffect(() => { dcAuto('sheetOpen', 'knock:' + title + ':' + foes.map(f => f.pid).join(',')) }, [title, foes])
   const foe = foes.find(f => f.pid === tab) ?? foes[0]
   const all = foes.flatMap(f => [...(f.commander ? [{ ...f.commander, f, cmd: true }] : []), ...f.cards.map(c => ({ ...c, f, cmd: false }))])
   const picked = all.find(x => x.key === sel)
@@ -37,7 +39,7 @@ export function KnockSheet({ title, rule, foes, onTop, onPick, onRead }: {
     return (
       <div key={key} style={{ height: narrow ? 86 : 66, flex: 'none', display: 'flex' }}>
         <CardFace card={card} variant="row" wrap={narrow} onPress={() => onRead(key)} style={{ flex: 1, borderTopRightRadius: 0, borderBottomRightRadius: 0 }} />
-        <button onClick={() => setSel(on ? null : key)} aria-pressed={on} style={{ width: 76, flex: 'none', cursor: 'pointer', border: '2px solid ' + color.ink, borderLeft: '2px dashed ' + color.ink, borderRadius: '0 6px 6px 0',
+        <button data-sfx={on ? 'unselect' : 'select'} onClick={() => setSel(on ? null : key)} aria-pressed={on} style={{ width: 76, flex: 'none', cursor: 'pointer', border: '2px solid ' + color.ink, borderLeft: '2px dashed ' + color.ink, borderRadius: '0 6px 6px 0',
           boxShadow: '2px 2px 0 ' + color.ink, background: on ? color.gold : cmd ? color.alarm : color.card, color: on ? color.ink : cmd ? color.white : color.ink,
           fontFamily: font.display, fontSize: 15, letterSpacing: '.03em', lineHeight: 1.05, padding: 4 }}>{on ? '✓ ' : ''}{verb(cmd)}</button>
       </div>
@@ -55,7 +57,7 @@ export function KnockSheet({ title, rule, foes, onTop, onPick, onRead }: {
           {foes.map(f => {
             const n = f.cards.length + (f.commander ? 1 : 0)
             const on = f.pid === foe?.pid
-            return <button key={f.pid} role="tab" aria-selected={on} onClick={() => setTab(f.pid)} style={{ flex: 1, minWidth: 0, height: 40, cursor: 'pointer', borderRadius: 6, border: '2px solid ' + color.ink,
+            return <button key={f.pid} data-sfx="tab" role="tab" aria-selected={on} onClick={() => setTab(f.pid)} style={{ flex: 1, minWidth: 0, height: 40, cursor: 'pointer', borderRadius: 6, border: '2px solid ' + color.ink,
               background: on ? color.ink : color.card, color: on ? color.card : color.ink, fontFamily: font.display, fontSize: 16, letterSpacing: '.03em', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{f.name.toUpperCase()} · {n}</button>
           })}
         </div>
@@ -76,7 +78,7 @@ export function KnockSheet({ title, rule, foes, onTop, onPick, onRead }: {
             Calling {foe.commander.card.name} again would cost {foe.name} {foe.commander.cost + KO_TAX} ({foe.commander.cost} + {KO_TAX})</div> : null}
         </div>
         <BottomBar>
-          {picked ? <PrimaryButton onPress={() => onPick(picked.key)}>{verb(picked.cmd)} {picked.card.name.toUpperCase()}</PrimaryButton> : <WaitingButton>PICK A CARD</WaitingButton>}
+          {picked ? <PrimaryButton sfx="confirm" onPress={() => onPick(picked.key)}>{verb(picked.cmd)} {picked.card.name.toUpperCase()}</PrimaryButton> : <WaitingButton>PICK A CARD</WaitingButton>}
         </BottomBar>
       </div>
     </div>

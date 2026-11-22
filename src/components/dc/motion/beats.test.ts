@@ -9,6 +9,7 @@ import type { DcMotionEntry } from './logKinds'
 import type { PlanCtx } from './beats'
 import { planBatch } from './beats'
 import { faceOf } from '../view'
+import { DC_ALL_CUES } from '../../../audio/derive/dcCues'
 
 const box = (x: number, y: number, w: number, h: number): Box => ({ x, y, w, h })
 /** The hand screen at 375 × 812, roughly as drawn: strip, table band, hand grid, counts. */
@@ -266,5 +267,111 @@ describe('DC motion: the deal follows the card', () => {
     } finally {
       if (!hadWindow) delete g.window
     }
+  })
+})
+
+describe('DC motion: the sounds each beat plays (names from audio/derive/dcCues.ts)', () => {
+  const names = (p: { cues: { cue: string }[] }) => p.cues.map(c => c.cue)
+  const at = (p: { cues: { at: number; cue: string }[] }, cue: string) => p.cues.find(c => c.cue === cue)?.at
+  it('every cue a beat plans is a real cue name', () => {
+    const evs: Partial<DcMotionEntry>[] = [
+      { kind: 'play', card: 'kick#0', power: 2 }, { kind: 'buy', card: 'robin#0', from: 'lineUp', slot: 2 }, { kind: 'gain', card: 'weakness#0', from: 'weakness' },
+      { kind: 'attack', by: 'p1', card: 'bane#0' }, { kind: 'defend', by: 'p1', card: 'lassoOfTruth#0' }, { kind: 'hit', by: 'p2' }, { kind: 'cleanup' },
+      { kind: 'turn', by: 'p1' }, { kind: 'shuffle', by: 'p1' }, { kind: 'freeze', by: '' }, { kind: 'thaw', by: '' }, { kind: 'undo', by: 'p1' }, { kind: 'kick', by: 'p2' },
+      { kind: 'reveal', by: '', card: 'joker#0' }, { kind: 'tuck', by: 'p1', card: 'punch#1' },
+    ]
+    for (const e of evs) for (const c of plan([e], { now: screen([['table:kick#0@0', box(12, 120, 70, 104)], ['seat:p1', box(100, 52, 44, 36)]]) }).cues) {
+      expect(DC_ALL_CUES.includes(c.cue) || c.cue.startsWith('villain:'), c.cue).toBe(true)
+    }
+  })
+  it('play (you): fly at the start, the landing sound, powerTag out and powerLand (pitch = Power) in', () => {
+    const p = plan([{ kind: 'play', card: 'kick#0', power: 2 }], { prev: screen([handTile('kick#0', 0)]), now: screen([['table:kick#0@0', box(12, 120, 70, 104)]]), handBefore: ['kick#0'] })
+    expect(names(p)).toEqual(expect.arrayContaining(['cardFly', 'powerTag', 'powerLand']))
+    expect(p.cues[0].cue).toBe('cardFly')
+    expect(p.cues.find(c => c.cue === 'powerLand')?.pitch).toBe(2)
+    expect(at(p, 'powerLand')!).toBeGreaterThan(at(p, 'powerTag')!)
+    expect(names(p).some(n => ['zap', 'wham', 'zrakk', 'klik', 'fwump', 'cardLand'].includes(n))).toBe(true)
+  })
+  it('a big Power is capped at 8 semitones', () => {
+    const p = plan([{ kind: 'play', card: 'kick#0', power: 12 }], { prev: screen([handTile('kick#0', 0)]), now: screen([['table:kick#0@0', box(12, 120, 70, 104)]]) })
+    expect(p.cues.find(c => c.cue === 'powerLand')?.pitch).toBe(8)
+  })
+  it('Play All: only the rounds first card flies with a sound', () => {
+    const over = { prev: screen([handTile('kick#0', 0)]), now: screen([['table:kick#0@0', box(12, 120, 70, 104)]]) }
+    expect(names(plan([{ kind: 'play', card: 'kick#0', power: 1 }], { ...over, quick: true }))).not.toContain('cardFly')
+    expect(names(plan([{ kind: 'play', card: 'kick#0', power: 1 }], { ...over, quick: true, firstQuick: true }))).toContain('cardFly')
+  })
+  it('your Location: it flies, then its own sound at the hover', () => {
+    const p = plan([{ kind: 'play', card: 'watchtower#0' }], {
+      prev: screen([handTile('watchtower#0', 0), ['table', box(0, 100, 375, 150)]]),
+      now: screen([['table', box(0, 144, 375, 150)], ['location:watchtower', box(80, 92, 160, 44)], ['locpill:watchtower', box(80, 99, 160, 34)]]),
+    })
+    expect(names(p)).toEqual(['cardFly', 'location'])
+  })
+  it('buy: the stamp and the register; a Weakness gained says UGH', () => {
+    const b = plan([{ kind: 'buy', card: 'robin#0', from: 'lineUp', slot: 2 }], { prev: screen([row(2)]), now: screen([row(2), ['bought:0', box(12, 718, 60, 18)]]), lineUpNow: ['bane#0', 'kick#9', '', 'mera#0', 'lobo#0'] })
+    expect(names(b)).toEqual(expect.arrayContaining(['stamp', 'kaChing']))
+    expect(names(plan([{ kind: 'gain', card: 'weakness#0', from: 'weakness' }]))).toContain('ugh')
+  })
+  it('Night: your own play says its word once, a Seal batch is one SEALED! that climbs', () => {
+    const night = { night: true }
+    const p = plan([{ kind: 'play', card: 'ember#0', power: 2 }], { ...night, prev: screen([handTile('ember#0', 0)]), now: screen([['table:ember#0@0', box(60, 200, 58, 86)]]) })
+    expect(names(p).filter(n => ['zap', 'wham', 'zrakk', 'klik', 'fwump'].includes(n)).length).toBeLessThanOrEqual(1)
+    const cards = ['punchJld#0', 'punchJld#1', 'punchJld#2']
+    const s = plan(cards.map(card => ({ kind: 'seal' as const, card, from: 'hand' as const })), { ...night, prev: screen([...cards.map(handTile), ['scorePile', box(250, 300, 64, 64)]]), now: screen([['scorePile', box(250, 300, 64, 64)]]) })
+    expect(s.cues.filter(c => c.cue === 'seal')).toEqual([expect.objectContaining({ pitch: 4 })])
+  })
+  it('deal: one sound per card, rising by position and never by which card it is', () => {
+    const p = plan([{ kind: 'draw', count: 2 }], { now: screen([handTile('kidFlash#0', 0), handTile('robin#0', 1)]), handNow: ['kidFlash#0', 'robin#0'] })
+    expect(p.cues.filter(c => c.cue === 'deal').map(c => c.pitch)).toEqual([0, 2])
+    const q = plan([{ kind: 'draw', count: 2 }], { now: screen([handTile('punch#0', 0), handTile('mera#0', 1)]), handNow: ['punch#0', 'mera#0'] })
+    expect(q.cues.filter(c => c.cue === 'deal').map(c => c.pitch)).toEqual([0, 2])
+  })
+  it('a draw tag pops; the end of a turn sweeps and refills in pitch order; the hand closes up; discard and topdeck', () => {
+    expect(names(plan([{ kind: 'draw', count: 1, source: 'kidFlash#0' }], { now: screen([handTile('robin#0', 0), ['table:kidFlash#0@0', box(12, 120, 70, 104)]]), handNow: ['robin#0'] }))).toContain('tagPop')
+    expect(names(plan([{ kind: 'cleanup' }], { prev: screen([['table:kick#0@0', box(12, 120, 70, 104)]]) }))).toContain('sweep')
+    expect(plan([{ kind: 'refill', by: '', slots: [1, 2] }], { now: screen([row(1), row(2)]), lineUpBefore: ['bane#0', '', '', 'mera#0', 'lobo#0'] }).cues.filter(c => c.cue === 'refill').map(c => c.pitch)).toEqual([0, 2])
+    const moved = plan([{ kind: 'discard', card: 'punch#0' }], { prev: screen([handTile('punch#0', 0), handTile('mera#0', 1)]), now: screen([handTile('mera#0', 0)]), handBefore: ['punch#0', 'mera#0'], handNow: ['mera#0'] })
+    expect(names(moved)).toEqual(expect.arrayContaining(['discard', 'reflow']))
+    expect(names(plan([{ kind: 'topdeck', card: 'punch#0', from: 'discard' }], { prev: screen([handTile('punch#0', 0)]) }))).toContain('topdeck')
+  })
+  it('turn: turnPass only when it is someone elses', () => {
+    expect(names(plan([{ kind: 'turn', by: 'p1' }]))).toContain('turnPass')
+    expect(names(plan([{ kind: 'turn', by: 'p0' }]))).not.toContain('turnPass')
+  })
+  it('attacks: POW on the card, OOF for the others hits and hitYou for yours, a BLOCKED stamp and CLANG', () => {
+    expect(names(plan([{ kind: 'attack', by: 'p1', card: 'bane#0' }], { now: (() => { const s = screen([['table:bane#0@0', box(12, 120, 70, 104)]]); s.delete('takeover'); return s })() }))).toContain('pow')
+    expect(names(plan([{ kind: 'hit', by: 'p1' }]))).toContain('oof')
+    expect(names(plan([{ kind: 'hit', by: 'p0' }]))).toEqual(['hitYou'])
+    expect(names(plan([{ kind: 'defend', by: 'p1', card: 'lassoOfTruth#0' }]))).toEqual(expect.arrayContaining(['stamp', 'clang']))
+  })
+  it('reveal: the villains own theme at the start, boom at the slam; kaBoom on a defeat', () => {
+    const p = plan([{ kind: 'reveal', by: '', card: 'joker#0' }])
+    expect(p.cues[0]).toMatchObject({ cue: 'villain:joker', at: 0 })
+    expect(at(p, 'boom')!).toBeGreaterThan(0)
+    expect(names(plan([{ kind: 'defeat', by: 'p1', card: 'rasAlGhul#0' }]))).toContain('kaBoom')
+  })
+  it('freeze flips every disc; thaw; shuffle; tuck/untuck; undo (others only) and kick', () => {
+    const discs: [string, Box][] = [['disc:p0', box(12, 52, 30, 30)], ['disc:p1', box(100, 52, 30, 30)]]
+    const f = plan([{ kind: 'freeze', by: '' }], { now: screen(discs) })
+    expect(names(f)).toEqual(expect.arrayContaining(['frozen', 'discFlip']))
+    expect(f.cues.filter(c => c.cue === 'discFlip')).toHaveLength(2)
+    expect(names(plan([{ kind: 'thaw', by: '' }]))).toContain('thawed')
+    expect(names(plan([{ kind: 'shuffle', by: 'p1' }]))).toContain('shuffle')
+    expect(names(plan([{ kind: 'tuck', by: 'p1', card: 'punch#1' }]))).toContain('tuck')
+    expect(names(plan([{ kind: 'untuck', by: 'p1', card: 'punch#1' }]))).toContain('untuck')
+    expect(names(plan([{ kind: 'undo', by: 'p1' }]))).toEqual(['undoSeen'])
+    expect(names(plan([{ kind: 'undo', by: 'p0' }]))).toEqual([])
+    expect(names(plan([{ kind: 'kick', by: 'p2' }]))).toEqual(['kicked'])
+  })
+  it('cards shown play one cardShown for a run of them', () => {
+    const p = plan([{ kind: 'show', by: 'p1', card: 'punch#1', source: 'x#0' }, { kind: 'show', by: 'p2', card: 'robin#0', source: 'x#0' }])
+    expect(names(p)).toEqual(['cardShown'])
+  })
+  it('every sound is a step marked sfx (a skip drops it) and runs through the ctx sfx', () => {
+    const played: string[] = []
+    const p = plan([{ kind: 'turn', by: 'p1' }, { kind: 'shuffle', by: 'p1' }], { sfx: n => { played.push(n) } })
+    expect(p.steps.filter(s => s.sfx)).toHaveLength(p.cues.length)
+    expect(played.sort()).toEqual(p.cues.map(c => c.cue).sort())
   })
 })

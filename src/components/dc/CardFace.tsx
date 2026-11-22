@@ -94,6 +94,8 @@ export interface CardFaceProps {
   /** Full: extra block under the text (First Appearance band). */
   footer?: React.ReactNode;
   onPress?: () => void;
+  /** sound cue (data-sfx) for a press of the card itself; default cardOpen (the card opens) */
+  tapSfx?: string;
   /** Tile: a READ button in the corner opens the card in full (choosing: tapping the card itself picks it). */
   onRead?: () => void;
   style?: React.CSSProperties;
@@ -174,7 +176,7 @@ export function ReadButton({ name, onRead, small, top }: { name: string; onRead:
   /** sit this far from the top (over a tile's picture) instead of in the bottom corner, where the name and text are */
   top?: number }) {
   return (
-    <div role="button" aria-label={'Read ' + name} onClick={ev => { ev.stopPropagation(); onRead(); }}
+    <div role="button" data-sfx="read" aria-label={'Read ' + name} onClick={ev => { ev.stopPropagation(); onRead(); }}
       style={{ position: 'absolute', right: 0, ...(top === undefined ? { bottom: 0 } : { top }), zIndex: 2, minWidth: small ? 36 : 48, height: small ? 24 : 30, padding: small ? '0 5px' : '0 8px', display: 'flex', alignItems: 'center', justifyContent: 'center',
         background: color.ink, color: color.card, ...(top === undefined ? { borderTopLeftRadius: radius.tile } : { borderBottomLeftRadius: radius.tile }), fontFamily: font.display, fontSize: small ? 13 : 15, letterSpacing: '.05em', cursor: 'pointer' }}>READ</div>
   );
@@ -356,7 +358,7 @@ export function CardFace(p: CardFaceProps) {
   // the night edition's one-line names; the tile's cost moves onto its picture so the name has the full width
   const dark = useDcNight();
   const label = card.name + ', ' + typeLabel[card.type] + ', cost ' + card.cost + '. ' + card.text;
-  const common = { role: p.onPress ? 'button' : undefined, 'aria-label': label, 'aria-pressed': p.selectable ? !!p.selected : undefined, onClick: p.onPress, 'data-dc': p.anchor } as const;
+  const common = { role: p.onPress ? 'button' : undefined, 'aria-label': label, 'aria-pressed': p.selectable ? !!p.selected : undefined, onClick: p.onPress, 'data-dc': p.anchor, 'data-sfx': p.onPress ? (p.tapSfx ?? 'cardOpen') : undefined } as const;
 
   const L = look(card);
   // Blackest Night's Black Lantern side: an ink header (tile, full), name area (row) or name strip (mini)
@@ -450,7 +452,7 @@ export function CardFace(p: CardFaceProps) {
             <span style={{ fontFamily: font.body, fontWeight: 700, fontSize: 10 }}>in ON bar</span>
           </div>
         ) : p.rise ? (
-          <div role="button" aria-label={(p.rise.ready ? 'Rise ' : 'No card to pay with for ') + card.name} aria-disabled={!p.rise.ready}
+          <div role="button" data-sfx="press" aria-label={(p.rise.ready ? 'Rise ' : 'No card to pay with for ') + card.name} aria-disabled={!p.rise.ready}
             onClick={p.rise.ready ? ev => { ev.stopPropagation(); p.rise!.onPress(); } : undefined}
             style={{ width: 54, flex: 'none', background: p.rise.ready ? color.lantern : 'transparent', color: p.rise.ready ? color.white : color.ink,
               borderLeft: '2px ' + (p.rise.ready ? 'solid' : 'dashed') + ' ' + color.ink, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 1,
@@ -460,11 +462,11 @@ export function CardFace(p: CardFaceProps) {
             <span style={{ fontFamily: font.body, fontWeight: 700, fontSize: 9, lineHeight: 1.05 }}>{p.rise.ready ? (p.rise.note ?? 'pay 1 card') : (p.rise.off ?? 'No card to pay with')}</span>
           </div>
         ) : p.seal ? (
-          <div role="button" aria-label={(p.seal.on ? 'Picked to Seal: ' : 'Seal ') + card.name} aria-pressed={p.seal.on} onClick={ev => { ev.stopPropagation(); p.seal!.onPress(); }}
+          <div role="button" data-sfx={p.seal.on ? 'unselect' : 'select'} aria-label={(p.seal.on ? 'Picked to Seal: ' : 'Seal ') + card.name} aria-pressed={p.seal.on} onClick={ev => { ev.stopPropagation(); p.seal!.onPress(); }}
             style={{ width: 62, flex: 'none', background: p.seal.on ? color.gold : night.mysticDeep, color: p.seal.on ? color.ink : color.white, borderLeft: '2px solid ' + color.ink,
               display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 3, fontFamily: font.display, fontSize: 17, letterSpacing: '.04em', cursor: 'pointer' }}>{p.seal.on ? '✓ SEAL' : 'SEAL'}</div>
         ) : p.buy ? (
-          <div role={p.onBuy ? 'button' : undefined} aria-label={p.onBuy ? 'Buy ' + card.name : undefined} onClick={p.onBuy ? ev => { ev.stopPropagation(); p.onBuy!(); } : undefined}
+          <div role={p.onBuy ? 'button' : undefined} data-sfx="press" aria-label={p.onBuy ? 'Buy ' + card.name : undefined} onClick={p.onBuy ? ev => { ev.stopPropagation(); p.onBuy!(); } : undefined}
             style={{ width: 54, flex: 'none', background: color.gold, borderLeft: '2px solid ' + color.ink, display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: font.display, fontSize: 20, letterSpacing: '.05em', color: color.ink, cursor: p.onBuy ? 'pointer' : undefined, position: 'relative', overflow: 'hidden' }}>BUY{p.onBuy ? <Shimmer /> : null}</div>
         ) : p.need && p.need > 0 ? (
           <div style={{ width: 54, flex: 'none', borderLeft: '2px dashed ' + color.ink, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 2, textAlign: 'center', color: color.ink }}>

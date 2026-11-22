@@ -205,6 +205,11 @@ export function audioRunning() {
   return !!ctx && ctx.state === 'running'
 }
 
+/** Whether `packId`'s pack has `cue` (a game's own variant of a sound is tried before the plain one). */
+export function hasCue(packId: string, cue: string) {
+  return !!packs.get(packId)?.cues[cue]
+}
+
 /** Test hook. */
 export function resetEngineForTest() {
   ctx = null

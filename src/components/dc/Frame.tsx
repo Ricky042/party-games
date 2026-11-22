@@ -66,10 +66,10 @@ export function Label({ children, note, onInk }: { children: React.ReactNode; no
 }
 
 /** A pill button drawn ~30 high with a 44 hit area (§11 Q10). */
-export function Pill({ children, onPress, dark }: { children: React.ReactNode; onPress?: () => void; dark?: boolean }) {
+export function Pill({ children, onPress, dark, sfx }: { children: React.ReactNode; onPress?: () => void; dark?: boolean; sfx?: string }) {
   return (
     // TODO(DC Q10): drawn about 30 high; the padding gives it a 44 hit area.
-    <button onClick={onPress} style={{ minHeight: 44, padding: 0, background: 'transparent', border: 0, cursor: 'pointer', display: 'flex', alignItems: 'center', flex: 'none' }}>
+    <button onClick={onPress} data-sfx={sfx} style={{ minHeight: 44, padding: 0, background: 'transparent', border: 0, cursor: 'pointer', display: 'flex', alignItems: 'center', flex: 'none' }}>
       <span style={{ display: 'flex', alignItems: 'center', gap: 4, height: 30, padding: '0 11px', borderRadius: 20, border: '2px solid ' + (dark ? color.card : color.ink),
         color: dark ? color.card : color.ink, background: dark ? 'transparent' : color.card, fontFamily: font.display, fontSize: 16, letterSpacing: '.04em' }}>{children}</span>
     </button>

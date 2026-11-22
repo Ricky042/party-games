@@ -170,7 +170,7 @@ function LogButton({ onPress, dark }: { onPress: () => void; dark: boolean }) {
     box.current?.animate([{ translate: '0 0' }, { translate: '3px 0', offset: 0.25 }, { translate: '-2px 0', offset: 0.6 }, { translate: '0 0' }], { duration: 300, delay: 60, easing: 'cubic-bezier(.2,.8,.2,1)' });
   }, [kick]);
   return (
-    <button onClick={onPress} aria-label={'What has happened: open the log' + (badge ? ', ' + badge + ' unread messages' : '')} data-dc="logButton"
+    <button onClick={onPress} data-sfx="sheetOpen" aria-label={'What has happened: open the log' + (badge ? ', ' + badge + ' unread messages' : '')} data-dc="logButton"
       style={{ flex: 'none', minHeight: 44, margin: '-4px 0', padding: 0, background: 'transparent', border: 0, display: 'flex', alignItems: 'center', cursor: 'pointer' }}>
       <span ref={box} style={{ position: 'relative', height: 30, padding: '0 5px', display: 'flex', alignItems: 'center', borderRadius: 6, border: '2px solid ' + (dark ? night.mystic : color.ink), color: dark ? night.mystic : color.ink,
         fontFamily: font.display, fontSize: 13.5, letterSpacing: '.03em' }}>LOG
@@ -192,7 +192,7 @@ function NightSeats({ seats, onSeatPress, onLog, selected }: PlayerStripProps) {
       {seats.map(s => {
         const hold = s.isYou && onSeatPress && talk ? talk.hold : undefined;
         return (
-        <div key={s.id} data-dc={'seat:' + s.id} role={onSeatPress ? 'button' : undefined} onClick={onSeatPress ? () => onSeatPress(s.id) : undefined} {...hold}
+        <div key={s.id} data-dc={'seat:' + s.id} data-sfx={s.isYou ? 'menuOpen' : 'seatTap'} role={onSeatPress ? 'button' : undefined} onClick={onSeatPress ? () => onSeatPress(s.id) : undefined} {...hold}
           aria-label={(s.isYou ? 'You' : s.name) + (s.isTurn ? ', whose turn it is' : '') + (s.sealed !== undefined ? ', ' + s.sealed + ' Sealed' : '') + (s.isYou ? ': menu' + (hold ? '; hold to react' : '') : '')}
           style={{ flex: '1 1 0', minWidth: 0, minHeight: 44, display: 'flex', alignItems: 'center', margin: '-4px 0', cursor: onSeatPress ? 'pointer' : undefined, ...(selected === s.id ? { position: 'relative' as const } : {}), ...(hold ? noCallout : {}) }}>
           <div style={{ flex: 1, minWidth: 0, height: 36, boxSizing: 'border-box', display: 'flex', alignItems: 'center', gap: narrow ? 3 : 5, padding: narrow ? '0 4px 0 2px' : '0 6px 0 3px', borderRadius: 18,
@@ -239,7 +239,7 @@ function DayStrip({ seats, note, onSeatPress, onLog, selected }: PlayerStripProp
           // hold for the emote picker (final_A/dc-chat §1); a tap still opens the menu
           const hold = press && talk ? talk.hold : undefined;
           return (
-            <div key={s.id} data-dc={'seat:' + s.id} style={{ ...hit, ...(hold ? noCallout : {}) }} onClick={press} {...hold} aria-label={'You' + (s.isTurn ? ', your turn' : '') + ': menu' + (hold ? '; hold to react' : '')}>
+            <div key={s.id} data-dc={'seat:' + s.id} data-sfx={press ? 'menuOpen' : 'none'} style={{ ...hit, ...(hold ? noCallout : {}) }} onClick={press} {...hold} aria-label={'You' + (s.isTurn ? ', your turn' : '') + ': menu' + (hold ? '; hold to react' : '')}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 7, background: color.ink, color: color.card, borderRadius: 20, padding: '3px 12px 3px 3px', border: s.lending ? '2px dashed ' + night.mystic : undefined,
                 boxShadow: hold && talk?.you === 'open' ? '0 0 0 3px ' + color.gold + ', 0 0 0 5px ' + color.ink : undefined }}>
                 <div data-dc={'disc:' + s.id} data-talk-disc={s.id} style={{ position: 'relative', width: 30, height: 30, borderRadius: '50%', background: color.gold, color: color.ink, display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: font.display, fontSize: 18 }}>{s.hero ? <HeroDisc hero={s.hero} size={30} faceDown={s.heroFaceDown} /> : s.initial}{s.sealed !== undefined ? <SealCount n={s.sealed} /> : null}{s.crypt !== undefined ? <CryptCount n={s.crypt} /> : null}{s.vp !== undefined && (s.vp > 0 || s.isYou) ? <VpCount n={s.vp} /> : null}{s.cmd ? <CmdCrown c={s.cmd} /> : null}
@@ -254,7 +254,7 @@ function DayStrip({ seats, note, onSeatPress, onLog, selected }: PlayerStripProp
         if (s.isTurn) {
           // the one seat that gives way: a long name ends in … rather than pushing "You're next" and LOG off the screen
           return (
-            <div key={s.id} data-dc={'seat:' + s.id} style={{ ...hit, flex: '0 1 auto', minWidth: 0 }} onClick={press} aria-label={s.name + "'s turn"}>
+            <div key={s.id} data-dc={'seat:' + s.id} data-sfx={press ? 'seatTap' : 'none'} style={{ ...hit, flex: '0 1 auto', minWidth: 0 }} onClick={press} aria-label={s.name + "'s turn"}>
               <div style={{ minWidth: 0, color: color.ink, display: 'flex', alignItems: 'center', gap: 6, background: color.gold, border: '2px ' + (s.lending ? 'dashed' : 'solid') + ' ' + color.ink, borderRadius: 20, padding: '1px 10px 1px 1px' }}>
                 <span data-dc={'disc:' + s.id} data-talk-disc={s.id} style={{ position: 'relative', display: 'inline-flex', flex: 'none' }}><HeroDisc hero={s.hero} size={30} faceDown={s.heroFaceDown} away={s.away} />{s.sealed !== undefined ? <SealCount n={s.sealed} /> : null}{s.crypt !== undefined ? <CryptCount n={s.crypt} /> : null}{s.vp !== undefined && (s.vp > 0 || s.isYou) ? <VpCount n={s.vp} /> : null}{s.cmd && !s.isYou ? <CmdCrown c={s.cmd} /> : null}{talk?.muted.has(s.id) ? <MuteMark /> : null}</span>
                 <FitName size={17} min={12} style={{ fontFamily: font.display, letterSpacing: '.04em' }}>▶ {s.name.toUpperCase()}</FitName>
@@ -264,7 +264,7 @@ function DayStrip({ seats, note, onSeatPress, onLog, selected }: PlayerStripProp
           );
         }
         return (
-          <div key={s.id} data-dc={'seat:' + s.id} style={{ ...hit, width: seats.length >= 5 ? 32 : 44, justifyContent: 'center', margin: seats.length >= 5 ? '-4px 0' : '-4px -5px' }} onClick={press} aria-label={s.name + (s.heroName ? ', ' + s.heroName : '') + (s.away ? ', away' : '')}>
+          <div key={s.id} data-dc={'seat:' + s.id} data-sfx={press ? 'seatTap' : 'none'} style={{ ...hit, width: seats.length >= 5 ? 32 : 44, justifyContent: 'center', margin: seats.length >= 5 ? '-4px 0' : '-4px -5px' }} onClick={press} aria-label={s.name + (s.heroName ? ', ' + s.heroName : '') + (s.away ? ', away' : '')}>
             <span data-dc={'disc:' + s.id} style={{ position: 'relative', display: 'inline-flex', borderRadius: '50%', outline: s.lending ? '2px dashed ' + night.mystic : undefined, outlineOffset: 1 }} data-talk-disc={s.id}><HeroDisc hero={s.hero} size={seats.length >= 5 ? 30 : 34} faceDown={s.heroFaceDown} away={s.away} />{s.sealed !== undefined ? <SealCount n={s.sealed} /> : null}{s.crypt !== undefined ? <CryptCount n={s.crypt} /> : null}{s.vp !== undefined && (s.vp > 0 || s.isYou) ? <VpCount n={s.vp} /> : null}{s.cmd && !s.isYou ? <CmdCrown c={s.cmd} /> : null}{talk?.muted.has(s.id) ? <MuteMark /> : null}</span>
             {selected === s.id ? <SelectedBar dark={false} /> : null}
           </div>

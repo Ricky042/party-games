@@ -21,7 +21,7 @@ const LEVEL_NAME = { easy: 'Easy', medium: 'Medium', hard: 'Hard', expert: 'Expe
 /** A small ink-edged button on a seat. */
 function SeatButton({ children, onPress, label, gold }: { children: React.ReactNode; onPress: () => void; label: string; gold?: boolean }) {
   return (
-    <button type="button" aria-label={label} onClick={onPress} style={{ flex: 'none', minHeight: 36, minWidth: 36, padding: '0 10px', cursor: 'pointer', fontFamily: font.body, fontWeight: 800, fontSize: 12, letterSpacing: '.04em',
+    <button type="button" data-sfx={gold ? 'press' : 'leave'} aria-label={label} onClick={onPress} style={{ flex: 'none', minHeight: 36, minWidth: 36, padding: '0 10px', cursor: 'pointer', fontFamily: font.body, fontWeight: 800, fontSize: 12, letterSpacing: '.04em',
       background: gold ? color.gold : color.white, color: color.ink, border: '2px solid ' + color.ink, borderRadius: 4, boxShadow: '2px 2px 0 ' + color.ink }}>{children}</button>
   )
 }
@@ -87,7 +87,7 @@ function GameCard({ g, host, onChange }: { g: GameChoices; host: boolean; onChan
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', height: 36 }}>
         <span style={{ fontFamily: font.display, fontSize: 20, letterSpacing: '.04em' }}>THE GAME</span>
         {host
-          ? <button type="button" onClick={onChange} style={{ height: 36, padding: '0 11px', border: '2px solid ' + color.ink, borderRadius: 20, background: color.card, color: color.ink, fontFamily: font.display, fontSize: 17, letterSpacing: '.03em', boxShadow: '2px 2px 0 #000', cursor: 'pointer' }}>CHANGE ›</button>
+          ? <button type="button" data-sfx="sheetOpen" onClick={onChange} style={{ height: 36, padding: '0 11px', border: '2px solid ' + color.ink, borderRadius: 20, background: color.card, color: color.ink, fontFamily: font.display, fontSize: 17, letterSpacing: '.03em', boxShadow: '2px 2px 0 #000', cursor: 'pointer' }}>CHANGE ›</button>
           : <span style={{ fontFamily: font.body, fontWeight: 600, fontSize: 12, color: color.mutedOnInk }}>The host sets this</span>}
       </div>
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 5 }}>
@@ -132,11 +132,11 @@ export function PlayersFirstLobby({ code, seats, max, g, host, listed, onChange,
 }
 
 /** A row of the setup sheet's list: its name (and mark), a line under it, its control on the right. */
-function Row({ name, line, right, sub, soon, off, onPress }: {
-  name: React.ReactNode; line?: string; right: React.ReactNode; sub?: boolean; soon?: boolean; off?: boolean; onPress?: () => void
+function Row({ name, line, right, sub, soon, off, onPress, sfx }: {
+  name: React.ReactNode; line?: string; right: React.ReactNode; sub?: boolean; soon?: boolean; off?: boolean; onPress?: () => void; sfx?: string
 }) {
   return (
-    <div role={onPress ? 'button' : undefined} onClick={off ? undefined : onPress} style={{ minHeight: soon ? 40 : 54, display: 'flex', alignItems: 'center', gap: 10, padding: sub ? '6px 10px 6px 28px' : '6px 10px',
+    <div role={onPress ? 'button' : undefined} {...(onPress && !off ? { 'data-sfx': sfx ?? 'toggle' } : {})} onClick={off ? undefined : onPress} style={{ minHeight: soon ? 40 : 54, display: 'flex', alignItems: 'center', gap: 10, padding: sub ? '6px 10px 6px 28px' : '6px 10px',
       borderTop: '1.5px solid rgba(43,33,25,.18)', opacity: off ? 0.55 : 1, cursor: onPress && !off ? 'pointer' : 'default',
       ...(sub ? { background: 'linear-gradient(90deg, ' + color.lanternLight + ' 0 4px, transparent 4px)' } : {}) }}>
       <div style={{ minWidth: 0, flex: 1 }}>
@@ -174,31 +174,31 @@ export function SetupSheet({ g, jld, revisedCount, wlStats, openLine, onClose, o
   return (
     <div style={{ position: 'fixed', left: 0, right: 0, top: 0, bottom: 'calc(var(--pg-safe-bottom, env(safe-area-inset-bottom, 0px)) + 68px)', zIndex: 40 }}>
       {/* the dimming stops above the tray, where DONE stays live */}
-      <div onClick={onClose} style={{ position: 'absolute', inset: 0, background: 'rgba(43,33,25,.55)' }} />
+      <div data-sfx="sheetClose" onClick={onClose} style={{ position: 'absolute', inset: 0, background: 'rgba(43,33,25,.55)' }} />
       <div className="dc-anim dc-rise dc-ease-out" style={{ position: 'absolute', left: 0, right: 0, top: 'calc(var(--pg-safe-top, env(safe-area-inset-top, 0px)) + ' + (tight ? 40 : 96) + 'px)',
         bottom: 0, background: color.card, border: '2.5px solid ' + color.ink, borderBottom: 0, borderRadius: '12px 12px 0 0', boxShadow: '0 -3px 0 ' + color.ink,
         padding: '12px 12px 10px', display: 'flex', flexDirection: 'column', gap: tight ? 6 : 10, overflowY: 'auto', color: color.ink }}>
         <div style={{ flex: 'none', height: 30, display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
           <span style={{ fontFamily: font.display, fontSize: 24, letterSpacing: '.04em' }}>SET UP THE GAME</span>
-          <button type="button" onClick={onClose} aria-label="Close" style={{ width: 44, height: 44, margin: '-7px -6px -7px 0', border: 0, background: 'transparent', fontFamily: font.body, fontWeight: 700, fontSize: 22, color: color.ink, cursor: 'pointer' }}>×</button>
+          <button type="button" data-sfx="sheetClose" onClick={onClose} aria-label="Close" style={{ width: 44, height: 44, margin: '-7px -6px -7px 0', border: 0, background: 'transparent', fontFamily: font.body, fontWeight: 700, fontSize: 22, color: color.ink, cursor: 'pointer' }}>×</button>
         </div>
         <div role="radiogroup" aria-label="The game" style={{ flex: 'none', height: 44, display: 'flex', border: '2.5px solid ' + color.ink, borderRadius: 6, overflow: 'hidden', boxShadow: '3px 3px 0 ' + color.ink }}>
-          <button type="button" role="radio" aria-checked={!jld} onClick={jld ? () => onGame(false) : undefined} style={seg(!jld)}>{!jld ? '✓ ' : ''}BASE GAME</button>
-          <button type="button" role="radio" aria-checked={jld} onClick={jld ? undefined : () => onGame(true)} style={{ ...seg(jld), borderLeft: '2px solid ' + color.ink }}>{jld ? '✓ ' : ''}JUSTICE LEAGUE DARK</button>
+          <button type="button" data-sfx="set:base" role="radio" aria-checked={!jld} onClick={jld ? () => onGame(false) : undefined} style={seg(!jld)}>{!jld ? '✓ ' : ''}BASE GAME</button>
+          <button type="button" data-sfx="set:jld" role="radio" aria-checked={jld} onClick={jld ? undefined : () => onGame(true)} style={{ ...seg(jld), borderLeft: '2px solid ' + color.ink }}>{jld ? '✓ ' : ''}JUSTICE LEAGUE DARK</button>
         </div>
         <div style={{ flex: 'none', display: 'flex', flexDirection: 'column', border: '2px solid ' + color.ink, borderRadius: 6, background: color.white, overflow: 'hidden' }}>
           <Header>THE CARDS</Header>
           <Row name={<><LanternRingMark size={15} />BLACKEST NIGHT</>} line={g.wol ? 'Can’t be played with War of Light' : 'The dead rise · 50 cards · 4 heroes'}
-            right={<Check on={g.bn} />} off={g.wol} onPress={onBn} />
+            right={<Check on={g.bn} />} off={g.wol} onPress={onBn} sfx={g.bn ? 'toggle' : 'set:bn'} />
           {g.bn ? (
             <Row sub name="BASE SET CARDS" line={`${revisedCount} base cards fixed for Blackest Night`} right={
               <div role="radiogroup" aria-label="Base set cards" style={{ display: 'flex', border: '2px solid ' + color.ink, borderRadius: 6, overflow: 'hidden', flex: 'none', height: 36 }}>
-                <button type="button" role="radio" aria-checked={!g.printed} onClick={() => onPrinted(false)} style={half(!g.printed, false)}><RevisedMark size={12} />REVISED</button>
-                <button type="button" role="radio" aria-checked={g.printed} onClick={() => onPrinted(true)} style={{ ...half(g.printed, true), borderLeft: '2px solid ' + color.ink }}>PRINTED</button>
+                <button type="button" data-sfx="toggle" role="radio" aria-checked={!g.printed} onClick={() => onPrinted(false)} style={half(!g.printed, false)}><RevisedMark size={12} />REVISED</button>
+                <button type="button" data-sfx="toggle" role="radio" aria-checked={g.printed} onClick={() => onPrinted(true)} style={{ ...half(g.printed, true), borderLeft: '2px solid ' + color.ink }}>PRINTED</button>
               </div>} />
           ) : null}
           <Row name={<><WolSetMark size={15} />WAR OF LIGHT</>} line={g.bn ? 'Can’t be played with Blackest Night' : 'Every Corps at war. Played on its own · ' + wlStats}
-            right={<Check on={g.wol} />} off={g.bn} onPress={onWol} />
+            right={<Check on={g.wol} />} off={g.bn} onPress={onWol} sfx={g.wol ? 'toggle' : 'set:wol'} />
           <Row soon name="LEGION OF DOOM · APOKOLIPS" right={<span style={{ fontFamily: font.body, fontWeight: 600, fontSize: 12, color: color.muted, whiteSpace: 'nowrap' }}>Coming soon</span>} />
           <Header>THE TABLE</Header>
           <Row name={g.wol ? 'COMMANDER DRAFT' : 'HERO DRAFT'} line={g.wol ? 'Players + 1 commanders, pick in turn' : 'Players + 1 heroes, pick in turn'} right={<Switch on={g.draft} />} onPress={onDraft} />

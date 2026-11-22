@@ -16,7 +16,10 @@ import { useIsAway } from '../design/roomCodeContext'
 import { viewH, viewW } from '../design/simulate'
 import { color, font, typeLabel } from '../components/dc/tokens'
 import { buzz } from '../components/dc/Frame'
-import { armSound, chime } from '../components/dc/sound'
+import { armSound, dcAuto, dcCue, lobbySeen, markPlaying } from '../components/dc/sound'
+import { DcSoundView } from '../components/dc/SoundView'
+import { heroCue } from '../audio/derive/dcCues'
+import { fadeScene } from '../audio/engine'
 import { DcNight } from '../components/dc/night'
 import { LocationChips } from '../components/dc/LocationChips'
 import { PrimaryButton, SecondaryButton, WaitingButton } from '../components/dc/BottomBar'
@@ -580,7 +583,7 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
     const myTurn = lastN(gs, e => e.kind === 'turn' && e.by === me)
     if (myTurn > lastTurnSeen.current) {
       lastTurnSeen.current = myTurn
-      chime('turn')
+      dcCue('yourTurn')
       setView('hand'); setZoom(null); setSheet(null)
       handScroll.current = 0
       setTurnBanner(myTurn)
@@ -633,7 +636,11 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
     if (!promptKey || promptChimed.current === promptKey) return
     promptChimed.current = promptKey
     const t = gsRef.current?.turn
-    if (!(t?.pid === me && !t.ending)) chime('call')
+    // an attack on you has its own sound (incoming, below), so a call is for what you're asked that isn't one
+    const atk = gsRef.current ? attackOn(gsRef.current, me) : null
+    const attacked = !!atk?.by && atk.pending.id === Number(promptKey)
+    if (!(t?.pid === me && !t.ending) && !attacked && prompt?.kind !== 'defend') dcCue('call')
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [promptKey, me])
   // the last Seal mode's prompt: a Seal from the Line-Up keeps you on the rack (design: the card flies into the pill on the
   // LINE-UP line)
@@ -682,16 +689,50 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
     // the hold starting is what starts it
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [holdPrompt])
-  useEffect(() => { if (prompt?.kind === 'defend') buzz() }, [promptKey, prompt?.kind])
+  // an attack on you sounds the same whether or not you hold a Defense, once per attack (the id is the pending question's)
+  const alerted = useRef(new Set<number>())
+  const alertAttack = (id: number) => {
+    if (!id || alerted.current.has(id)) return
+    alerted.current.add(id)
+    if (dcAuto('incoming', 'atk:' + id)) buzz('alert')
+  }
+  useEffect(() => { if (prompt?.kind === 'defend' && mine) alertAttack(mine.pending.id) },
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [promptKey, prompt?.kind])
   // no Defense in hand: you still hear the attack as it's played, not when the others have finished deciding
   const incoming = gs ? attackOn(gs, me) : null
   const incomingId = incoming && incoming.by && !incoming.pending.prompts[me] ? incoming.pending.id : 0
   const [ackAttack, setAckAttack] = useState(0)
   // the "Confirmed · waiting for…" screen, stepped out of to look at the table (the pending question's id)
   const [confirmAway, setConfirmAway] = useState(0)
-  useEffect(() => { if (incomingId) { buzz(); chime('call') } }, [incomingId])
-  // the sound needs a tap first (sound.ts)
-  useEffect(() => { armSound() }, [])
+  useEffect(() => { alertAttack(incomingId) }, [incomingId])
+  // the sound needs a tap first (sound.ts); this phone is watching the play (the final count sounds only for one that was)
+  useEffect(() => { armSound(); markPlaying(gs?.roomCode ?? '') },
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [])
+  // the hero draft: each pick plays its hero's leitmotif (the heroes already picked at mount stay quiet); the draft opening
+  // and the game's opening play only for a phone that stood in the lobby (a reload or a late open stays quiet)
+  const heroesNow = gs ? gs.seatOrder.map(id => gs.players[id]?.hero ?? '').filter(Boolean) : []
+  const heroesSeen = useRef(new Set(heroesNow))
+  const drafting = !!gs && !gs.set && !gs.turn
+  useEffect(() => {
+    for (const h of heroesNow) if (!heroesSeen.current.has(h)) { heroesSeen.current.add(h); if (drafting) dcAuto(heroCue(h), 'pick:' + h) }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [heroesNow.join(',')])
+  const dealtShown = !!gs?.turn && !!gs.players[me]?.hero
+  const [dealtSeenFirst] = useState(() => !gs || gs.logCount > 1)
+  useEffect(() => {
+    const room = gs?.roomCode ?? ''
+    if (!lobbySeen.has(room)) return
+    if (drafting) dcAuto('draftOpen', 'draftOpen:' + room)
+    else if (dealtShown && !dealtSeenFirst) dcAuto(gs?.draft ? 'heroesDealt' : 'gameStart:' + (gs?.wol ? 'wol' : gs?.set === 'jld' ? 'jld' : gs?.bn ? 'bn' : 'base'), 'start:' + room)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [drafting, dealtShown])
+  // your hero opened to read: its leitmotif
+  useEffect(() => { if (heroOpen && gs?.players[me]?.hero) dcCue(heroCue(gs.players[me].hero)) },
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [heroOpen])
+  const [soundOpen, setSoundOpen] = useState(false)
 
   // Play All: one card per move, so your hand stays and each card leaves it as it's played, the next one starting
   // PLAY_ALL_GAP after the last, beside its motion (overlapNext: neither cutting it short nor waiting for it), so each
@@ -1050,7 +1091,7 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
       <HeroesDealtView hero={p.hero as HeroId} heroName={heroName(p.hero)} ability={heroText(p.hero)}
         {...(gs.draft ? { title: 'HEROES DRAFTED!', plays: playsNth(gs, me) } : {})}
         others={gs.seatOrder.filter(id => id !== me).map(id => `${gs.players[id].name.toUpperCase()} · ${heroName(gs.players[id].hero).toUpperCase()}`)}
-        onGo={() => setDealtSeen(true)} />
+        onGo={() => { fadeScene(0.5); setDealtSeen(true) }} />
     )
   }
 
@@ -1075,7 +1116,7 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
           const defeated = gs.seatOrder.reduce((n, id) => n + gs.players[id].scorePile.filter(c => cardOf(c).superVillain).length, 0)
           return { defeated, total: defeated + gs.superVillains.length }
         })() : undefined}
-        action={prompt ? 'YOUR CALL' : 'OK'} onAction={() => setSeenReveal(reveal.n)} /></ScreenFx></div>
+        action={prompt ? 'YOUR CALL' : 'OK'} onAction={() => { fadeScene(0.5); setSeenReveal(reveal.n) }} /></ScreenFx></div>
     )
   }
 
@@ -1152,6 +1193,7 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
       ? [`${from.name} → Sealed in your score pile`, to ? `${to.name} → ${fromWord(tfEntry.from).toLowerCase()}, ${where}` : 'None left to gain: you gain nothing.']
       : [`${from.name} → ${baseId(tfEntry.card) === 'darkRaven' ? 'back to the Transformation Zone' : 'Sealed in your score pile'}`, to ? `${to.name} → out of your score pile, into your discard pile` : 'It wasn’t in your score pile: nothing comes back.']
     return <TransformView sealed={p.scorePile.length} kind={tf ? 'transform' : 'revert'} from={from} to={to} captions={captions} action={toHand ? 'INTO YOUR HAND ✓' : 'OK ✓'} onDone={() => {
+      fadeScene(0.5)
       setSeenTf(tfEntry.n)
       const got = toHand ? p.hand.find(c => baseId(c) === tfEntry.to) : undefined
       if (got) { setGlowKey(got); clearTimeout(glowTimer.current); glowTimer.current = window.setTimeout(() => setGlowKey(undefined), 1400) }
@@ -1345,10 +1387,11 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
   }
 
   // ── The menu ──
+  if (menuOpen && soundOpen) return <DcSoundView onBack={() => setSoundOpen(false)} />
   if (menuOpen) {
     return (
       <>
-        <MenuView roomCode={gs.roomCode} onBack={() => setMenuOpen(false)}
+        <MenuView roomCode={gs.roomCode} onBack={() => setMenuOpen(false)} onSound={() => setSoundOpen(true)}
           talk={talkSettings ? { emotes: talkSettings.prefs.emotes, bubbles: talkSettings.prefs.bubbles,
             onEmotes: () => talkSettings.setPrefs(x => ({ ...x, emotes: !x.emotes })), onBubbles: () => talkSettings.setPrefs(x => ({ ...x, bubbles: !x.bubbles })) } : undefined}
           onCards={() => { setMenuOpen(false); setSheet({ kind: 'piles', tab: playing ? 'played' : 'hand' }) }}
@@ -1913,7 +1956,7 @@ function BnFlips({ gs, me, wait, onUp }: { gs: DcState; me: string; wait: boolea
   const back = faceOf(flip.to + '#' + flip.card.split('#')[1], false)
   const owner = gs.players[flip.by]?.name ?? ''
   if (flip.by === me) {
-    return <ScreenFx key={flip.n} enter={false}><BlackLanternView front={front} back={back} onDone={() => setFlip(null)} toPile={!!gs.wol}
+    return <ScreenFx key={flip.n} enter={false}><BlackLanternView front={front} back={back} onDone={() => { fadeScene(0.5); setFlip(null) }} toPile={!!gs.wol}
       caption={gs.wol ? `Your ${front.name} was destroyed. Its Black Lantern side goes into your discard pile.` : `Your ${front.name} was destroyed. It comes back to your hand as its other side.`} /></ScreenFx>
   }
   // what destroyed it: the last card its owner played before it fell (itself, after a Rise)

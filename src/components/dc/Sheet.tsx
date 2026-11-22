@@ -30,7 +30,7 @@ export function Sheet(p: SheetProps) {
             {p.subtitle ? <div style={{ fontFamily: font.body, fontWeight: 700, fontSize: 14, lineHeight: 1.25 }}>{p.subtitle}</div> : null}
           </div>
           {p.onClose ? (
-            <button onClick={p.onClose} aria-label="Close" style={{ width: 44, height: 44, flex: 'none', border: '2px solid ' + color.ink, borderRadius: '50%', background: 'transparent', fontFamily: font.body, fontWeight: 700, fontSize: 20, color: color.ink, cursor: 'pointer' }}>✕</button>
+            <button onClick={p.onClose} data-sfx="sheetClose" aria-label="Close" style={{ width: 44, height: 44, flex: 'none', border: '2px solid ' + color.ink, borderRadius: '50%', background: 'transparent', fontFamily: font.body, fontWeight: 700, fontSize: 20, color: color.ink, cursor: 'pointer' }}>✕</button>
           ) : null}
         </div>
       ) : null}
@@ -54,7 +54,7 @@ export function Tabs({ tabs, active, onTab }: { tabs: SheetTab[]; active?: strin
       {tabs.map((t, i) => {
         const on = t.id === active;
         return (
-          <button key={t.id} role="tab" aria-selected={on} onClick={() => onTab?.(t.id)}
+          <button key={t.id} role="tab" data-sfx="tab" aria-selected={on} onClick={() => onTab?.(t.id)}
             style={{ flex: '1 0 auto', whiteSpace: 'nowrap', padding: '0 10px', height: 40, border: 0, borderLeft: i ? '2px solid ' + color.ink : 0, background: on ? (dark ? night.mysticDeep : color.ink) : (dark ? color.mutedOnInk : color.card), color: on ? (dark ? color.white : color.card) : color.ink,
               fontFamily: font.display, fontSize: 17, letterSpacing: '.05em', cursor: 'pointer' }}>
             {(on ? '▶ ' : '') + t.label.toUpperCase() + (t.count !== undefined ? ' · ' + t.count : '')}

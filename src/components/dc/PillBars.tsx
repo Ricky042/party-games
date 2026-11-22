@@ -29,7 +29,7 @@ const PILL_BG: Record<TapKind, string> = { any: color.gold, once: ONCE, destroy:
 function TapPill({ p, sel, onPress }: { p: TapPillData; sel: boolean; onPress: () => void }) {
   const used = p.kind === 'used', red = p.kind === 'destroy'
   return (
-    <button type="button" data-dc={'tap:' + p.key} onClick={onPress} aria-label={`${p.name}: ${p.fx}. ${HOW[p.kind]}`} className={p.ready && !used ? 'dc-anim dc-pop dc-ease-snap' : undefined}
+    <button type="button" data-sfx="press" data-dc={'tap:' + p.key} onClick={onPress} aria-label={`${p.name}: ${p.fx}. ${HOW[p.kind]}`} className={p.ready && !used ? 'dc-anim dc-pop dc-ease-snap' : undefined}
       style={{ ['--d' as string]: '200ms', flex: 'none', height: 32, display: 'inline-flex', alignItems: 'center', gap: 6, padding: used ? '0 4px 0 11px' : '0 4px 0 11px', background: PILL_BG[p.kind],
         border: '2px ' + (used ? 'dashed' : 'solid') + ' ' + color.ink, borderRadius: 16, boxShadow: used ? 'none' : sel ? '0 0 0 3px ' + color.ink + ', 3px 3px 0 #000' : '2px 2px 0 ' + color.ink,
         transform: sel ? 'translateY(-1px)' : undefined, whiteSpace: 'nowrap', color: used ? color.muted : red ? color.white : color.ink, cursor: 'pointer' }}>
@@ -45,7 +45,7 @@ function TapPill({ p, sel, onPress }: { p: TapPillData; sel: boolean; onPress: (
 function OnPill({ p, sel, onPress }: { p: OnPillData; sel: boolean; onPress: () => void }) {
   const lit = p.kind === 'lit'
   return (
-    <button type="button" data-dc={'on:' + p.key} onClick={onPress} aria-label={`${p.name}: ${p.fx}`} className={lit ? 'dc-anim dc-pop dc-ease-snap' : undefined}
+    <button type="button" data-sfx="press" data-dc={'on:' + p.key} onClick={onPress} aria-label={`${p.name}: ${p.fx}`} className={lit ? 'dc-anim dc-pop dc-ease-snap' : undefined}
       style={{ ['--d' as string]: '260ms', ['--kp' as string]: 1.1, flex: 'none', height: 24, display: 'inline-flex', alignItems: 'center', gap: 4, padding: '0 9px 0 6px', boxSizing: 'border-box', whiteSpace: 'nowrap', color: color.ink, cursor: 'pointer',
         background: lit ? color.lanternLight : p.kind === 'haunt' ? '#e7e0f7' : color.card, border: (lit ? 2 : 1.5) + 'px solid ' + color.ink, borderRadius: 12,
         boxShadow: lit ? '0 0 0 3px rgba(185,166,240,.45)' : sel ? '0 0 0 2px ' + color.ink : 'none', fontFamily: font.body, fontWeight: lit ? 700 : 600, fontSize: 11.5 }}>
@@ -87,7 +87,7 @@ export function CommanderPlace({ c, sel, onPress }: { c: CmdPlaceData; sel: bool
       : { ...words(11), background: '#d9ccb2', color: color.muted }
   const foot: React.CSSProperties = { flex: 'none', height: 22, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 3, borderTop: '2px solid ' + color.ink, whiteSpace: 'nowrap', ...look }
   return (
-    <div role="button" tabIndex={0} data-dc="cmd" onClick={onPress} onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') onPress() }} aria-label={`${c.short}, your commander: ${wait ? `waiting, call for ${c.cost} Power` : c.state === 'used' ? 'used this turn' : 'in play'}`}
+    <div role="button" tabIndex={0} data-sfx="select" data-dc="cmd" onClick={onPress} onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') onPress() }} aria-label={`${c.short}, your commander: ${wait ? `waiting, call for ${c.cost} Power` : c.state === 'used' ? 'used this turn' : 'in play'}`}
       style={{ flex: 'none', width: 68, height: 65, padding: 0, boxSizing: 'border-box', background: color.card, border: '2px ' + (wait && !c.can ? 'dashed' : 'solid') + ' ' + color.ink, borderRadius: 5,
         boxShadow: sel ? '0 0 0 3px ' + color.ink + ', 3px 3px 0 #000' : wait && !c.can ? 'none' : '2px 2px 0 ' + color.ink, display: 'flex', flexDirection: 'column', overflow: 'hidden', position: 'relative', cursor: 'pointer', textAlign: 'left' }}>
       <span style={{ height: 15, flex: 'none', display: 'flex', alignItems: 'center', gap: 2, padding: '0 3px', background: hx.hex, borderBottom: '2px solid ' + color.ink, color: hx.light ? color.ink : color.white }}>
@@ -151,7 +151,7 @@ export function PillNote({ anchor, head, mark, sub, tag, text, hint, onClose }: 
   return (
     <>
       {/* the hand dims under the note; the tray stays lit and live (its USE / CALL) */}
-      <div onClick={onClose} style={{ position: 'fixed', left: 0, right: 0, bottom: 'calc(var(--pg-safe-bottom, env(safe-area-inset-bottom, 0px)) + 68px)', top: pos.top - 6, zIndex: 25, background: 'rgba(43,33,25,.45)' }} />
+      <div onClick={onClose} data-sfx="cardClose" style={{ position: 'fixed', left: 0, right: 0, bottom: 'calc(var(--pg-safe-bottom, env(safe-area-inset-bottom, 0px)) + 68px)', top: pos.top - 6, zIndex: 25, background: 'rgba(43,33,25,.45)' }} />
       <div className="dc-anim dc-pop dc-ease-snap" style={{ position: 'fixed', left: 12, right: 12, top: pos.top, zIndex: 31, background: color.card, border: '2.5px solid ' + color.ink, borderRadius: 10, boxShadow: '5px 5px 0 #000',
         padding: '10px 12px', display: 'flex', flexDirection: 'column', gap: 6, color: color.ink, transformOrigin: pos.arrow + 9 + 'px 0', ['--d' as string]: '200ms', ['--kp' as string]: 1 } as React.CSSProperties}>
         <span style={{ position: 'absolute', top: -11, left: pos.arrow - 12, width: 18, height: 18, background: color.card, borderLeft: '2.5px solid ' + color.ink, borderTop: '2.5px solid ' + color.ink, transform: 'rotate(45deg)' }} />

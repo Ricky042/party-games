@@ -19,6 +19,7 @@ import { useDcNight } from './night'
 import { baseId } from '../../utils/dcLogic'
 import { dcCard } from '../../data/dcCards'
 import { LogChatTabs } from './emotes/ChatPane'
+import { dcAuto } from './sound'
 
 const useTone = (light = false) => {
   const dark = useDcNight()
@@ -117,10 +118,10 @@ export function LogSheet({ turns, onClose, chat, disc, heroOf }: { turns: LogTur
   if (reading) return <div style={{ position: 'fixed', inset: 0, zIndex: 64 }}><CardView card={faceOf(reading, false)} where="FROM THE LOG" power={0} onBack={() => setReading(null)} /></div>
   if (heroOf && !disc) {
     if (top === null) return null
-    const x = <button onClick={onClose} aria-label="Close" style={{ width: 44, height: 44, flex: 'none', border: 0, background: 'transparent', color: color.ink, fontFamily: font.body, fontWeight: 700, fontSize: 24, cursor: 'pointer' }}>×</button>
+    const x = <button data-sfx="sheetClose" onClick={onClose} aria-label="Close" style={{ width: 44, height: 44, flex: 'none', border: 0, background: 'transparent', color: color.ink, fontFamily: font.body, fontWeight: 700, fontSize: 24, cursor: 'pointer' }}>×</button>
     return (
       <div style={{ position: 'fixed', inset: 0, zIndex: 63 }}>
-        <div aria-hidden onClick={onClose} style={{ position: 'absolute', inset: 0, background: 'rgba(43,33,25,.72)' }} />
+        <div aria-hidden data-sfx="sheetClose" onClick={onClose} style={{ position: 'absolute', inset: 0, background: 'rgba(43,33,25,.72)' }} />
         <div role="dialog" aria-label={chat?.tab === 'chat' ? 'Chat' : 'The log'} className="dc-anim dc-rise dc-ease-out"
           style={{ position: 'absolute', left: 0, right: 0, top, bottom: chat?.tab === 'chat' ? 0 : 'calc(var(--pg-safe-bottom, env(safe-area-inset-bottom, 0px)) + 76px)', background: color.card, color: color.ink,
             border: '2.5px solid ' + color.ink, borderBottom: 0, borderRadius: '12px 12px 0 0', boxShadow: '0 -3px 0 ' + color.ink, padding: '6px 10px 0', display: 'flex', flexDirection: 'column', overflow: 'hidden', ...mo({ '--d': '220ms', '--y': '-24px' }) }}>
@@ -138,16 +139,16 @@ export function LogSheet({ turns, onClose, chat, disc, heroOf }: { turns: LogTur
             </div>
           )}
         </div>
-        {chat?.tab === 'chat' ? null : <div style={{ position: 'absolute', left: 0, right: 0, bottom: 0, zIndex: 1, padding: '0 12px' }}><BottomBar><PrimaryButton onPress={onClose}>BACK TO THE TABLE</PrimaryButton></BottomBar></div>}
+        {chat?.tab === 'chat' ? null : <div style={{ position: 'absolute', left: 0, right: 0, bottom: 0, zIndex: 1, padding: '0 12px' }}><BottomBar><PrimaryButton sfx="sheetClose" onPress={onClose}>BACK TO THE TABLE</PrimaryButton></BottomBar></div>}
       </div>
     )
   }
   const ink = chat ? t.text : color.card
-  const close = <button onClick={onClose} aria-label="Close" style={{ width: 44, height: 44, flex: 'none', border: '2px solid ' + ink, borderRadius: '50%', background: 'transparent', color: ink, fontFamily: font.body, fontWeight: 700, fontSize: 20, cursor: 'pointer' }}>✕</button>
+  const close = <button data-sfx="sheetClose" onClick={onClose} aria-label="Close" style={{ width: 44, height: 44, flex: 'none', border: '2px solid ' + ink, borderRadius: '50%', background: 'transparent', color: ink, fontFamily: font.body, fontWeight: 700, fontSize: 20, cursor: 'pointer' }}>✕</button>
   return (
     <div style={{ position: 'fixed', inset: 0, zIndex: 63 }}>
       {/* with table talk the strip stays above the scrim, so a sender is always seen (final_A/dc-chat §8) */}
-      <div aria-hidden onClick={onClose} style={{ position: 'absolute', inset: 0, ...(chat ? { top: 'calc(var(--pg-safe-top, env(safe-area-inset-top, 0px)) + 41px)' } : {}), background: chat ? 'rgba(11,8,6,.35)' : 'rgba(0,0,0,.45)' }} />
+      <div aria-hidden data-sfx="sheetClose" onClick={onClose} style={{ position: 'absolute', inset: 0, ...(chat ? { top: 'calc(var(--pg-safe-top, env(safe-area-inset-top, 0px)) + 41px)' } : {}), background: chat ? 'rgba(11,8,6,.35)' : 'rgba(0,0,0,.45)' }} />
       <div role="dialog" aria-label={chat?.tab === 'chat' ? 'Chat' : 'What has happened'} className="dc-anim dc-rise dc-ease-out"
         style={{ position: 'absolute', left: 0, right: 0, bottom: 0, top: 'calc(var(--pg-safe-top, env(safe-area-inset-top, 0px)) + ' + (chat ? 49 : 42) + 'px)', background: t.band, color: ink,
           borderTop: '2.5px solid ' + t.edge, borderRadius: '14px 14px 0 0', display: 'flex', flexDirection: 'column', ...(chat ? { boxShadow: '0 -6px 0 rgba(0,0,0,' + (t.dark ? '.35' : '.2') + ')' } : {}), ...mo({ '--d': '220ms', '--y': '60px' }) }}>
@@ -184,6 +185,9 @@ export function NewsSheet({ items, heroOf, counts, onDone }: {
   const [reading, setReading] = useState<string | null>(null)
   const [away, setAway] = useState(false)
   const dark = useDcNight()
+  const newsKey = items.map(x => x.n).join(',')
+  const hit = newsHead(items).title === 'YOU WERE HIT!'
+  useEffect(() => { dcAuto(hit ? 'newsHit' : 'newsItem', 'news:' + newsKey) }, [newsKey, hit])
   if (reading) return <div style={{ position: 'fixed', inset: 0, zIndex: 58 }}><CardView card={faceOf(reading, false)} where="WHAT HAPPENED TO YOU" power={0} onBack={() => setReading(null)} /></div>
   if (away) return <BackPill label="▶ WHAT HAPPENED TO YOU" onPress={() => setAway(false)} />
   const tight = viewH() < 700, tall = viewH() >= 900
@@ -202,7 +206,7 @@ export function NewsSheet({ items, heroOf, counts, onDone }: {
   return (
     <div role="alertdialog" aria-label="What happened to you" data-dc-news="" style={{ position: 'fixed', inset: 0, zIndex: 58 }}>
       <DcFrame style={{ height: '100%', gap: tight ? 8 : 12 }}>
-        <div style={{ flex: 'none', display: 'flex', margin: '2px 0 0' }}><Pill onPress={() => setAway(true)}>← Look at the table</Pill></div>
+        <div style={{ flex: 'none', display: 'flex', margin: '2px 0 0' }}><Pill sfx="look" onPress={() => setAway(true)}>← Look at the table</Pill></div>
         <div style={{ flex: 'none', position: 'relative', overflow: 'hidden', margin: '0 -12px', minHeight: tight ? 112 : tall ? 150 : 136, display: 'flex', alignItems: 'center', gap: 14, padding: '10px 14px', background: color.ink, color: color.card }}>
           <RaysLayer a={head.a} b={head.b} />
           {first?.srcCard ? <div style={{ position: 'relative', flex: 'none' }}><Thumb card={faceOf(first.srcCard)} w={tight ? 62 : tall ? 82 : 72} h={tight ? 88 : tall ? 116 : 102} style={{ transform: 'rotate(-5deg)', boxShadow: '4px 4px 0 #000' }} /></div> : null}
@@ -236,7 +240,7 @@ export function NewsSheet({ items, heroOf, counts, onDone }: {
           <StatChip>Discard {counts.discard}</StatChip>
           {weak ? <StatChip loss>▼ Weakness {weak}</StatChip> : null}
         </div>
-        <BottomBar><PrimaryButton onPress={onDone}>OK · GOT IT</PrimaryButton></BottomBar>
+        <BottomBar><PrimaryButton sfx="ok" onPress={onDone}>OK · GOT IT</PrimaryButton></BottomBar>
       </DcFrame>
     </div>
   )
@@ -264,6 +268,8 @@ function SmallCover({ card, w = 146, h = 204, whole, style, children }: { card: 
  *  card's cost decided it, so 2b's COST 0 card isn't drawn). */
 export function NotAScratch({ item, heroOf, me, onDone }: { item: HappenedItem; heroOf: (pid: string) => string | undefined; me: string; onDone: () => void }) {
   const dark = useDcNight()
+  const has = !!item.scratch
+  useEffect(() => { if (has) dcAuto('notAScratch', 'scratch:' + item.n) }, [has, item.n])
   if (!item.scratch) return null
   const tight = viewH() < 700
   const cw = tight ? 120 : 146, ch = tight ? 172 : 204
@@ -300,7 +306,7 @@ export function NotAScratch({ item, heroOf, me, onDone }: { item: HappenedItem; 
           {defense ? <NewsLine card={faceOf(defense)} {...(heroOf(me) ? { hero: heroOf(me)! } : {})} source={'Your ' + faceOf(defense).name} text={why ?? 'You discarded it to avoid the Attack.'} tag={['✓ NO EFFECT', 'ok']} /> : null}
           {!tight || !defense ? <NewsLine card={faceOf(attack)} {...(attacker && heroOf(attacker) ? { hero: heroOf(attacker)! } : {})} source={item.source} text={defense ? 'It didn’t reach your cards.' : (why ?? 'It changed nothing in your cards.')} tag={['✓ AVOIDED', 'ok']} /> : null}
         </div>
-        <BottomBar><PrimaryButton onPress={onDone}>OK</PrimaryButton></BottomBar>
+        <BottomBar><PrimaryButton sfx="ok" onPress={onDone}>OK</PrimaryButton></BottomBar>
       </DcFrame>
     </div>
   )
@@ -313,6 +319,11 @@ export function NotAScratch({ item, heroOf, me, onDone }: { item: HappenedItem; 
 export function TurnRecap({ recap, hero, onDone, ms = 7000 }: { recap: TurnRecapData; hero?: string; onDone: () => void; ms?: number }) {
   const t = useTone()
   const [reading, setReading] = useState<string | null>(null)
+  useEffect(() => {
+    dcAuto('recap', 'recap:' + recap.name + recap.cards.map(c => c.inst).join(','))
+    const ids = recap.cards.map((_, i) => window.setTimeout(() => dcAuto('recapTag', 'recapTag:' + i + recap.cards.map(x => x.inst).join(',')), 420 + i * 160))
+    return () => ids.forEach(clearTimeout)
+  }, [recap])
   // the clock: ms from when it shows, paused while a card is read (a timer, not the line's animation, which a
   // motion skip can finish early). The user's call (2026-11-14): the recap, unlike the other screens, goes by itself.
   const left = useRef(ms + 320)
@@ -335,7 +346,7 @@ export function TurnRecap({ recap, hero, onDone, ms = 7000 }: { recap: TurnRecap
   return (
     <div style={{ position: 'fixed', inset: 0, zIndex: 42, pointerEvents: 'none' }}>
       {/* above the sheet: a tap closes it, or puts a card being read back */}
-      <div onClick={() => (reading ? setReading(null) : onDone())} aria-hidden
+      <div data-sfx="sheetClose" onClick={() => (reading ? setReading(null) : onDone())} aria-hidden
         style={{ pointerEvents: 'auto', position: 'fixed', inset: 0, zIndex: 42, background: reading ? 'rgba(43,33,25,.72)' : 'rgba(43,33,25,.38)', transition: 'background 200ms' }} />
       <div role="status" data-dc="recap" className="dc-anim dc-rise dc-ease-out"
         style={{ pointerEvents: 'auto', position: 'fixed', left: 0, right: 0, bottom: 0, zIndex: 43, display: 'flex', flexDirection: 'column', gap: 10, overflow: 'hidden',
@@ -356,7 +367,7 @@ export function TurnRecap({ recap, hero, onDone, ms = 7000 }: { recap: TurnRecap
         </div>
         <div style={{ display: 'flex', gap: tight ? 8 : 10, justifyContent: cells.length >= 4 ? 'space-between' : 'flex-start', overflowX: 'auto', scrollbarWidth: 'none' }}>
           {cells.map(c => (
-            <div key={c.inst} role="button" aria-label={'Read ' + faceOf(baseId(c.inst)).name} onClick={() => setReading(c.inst)}
+            <div key={c.inst} data-sfx="cardOpen" role="button" aria-label={'Read ' + faceOf(baseId(c.inst)).name} onClick={() => setReading(c.inst)}
               style={{ flex: 'none', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6, cursor: 'pointer', opacity: reading === c.inst ? 0.35 : 1 }}>
               <Thumb card={faceOf(baseId(c.inst))} w={w} h={h} />
               <ResultTagView tag={c.tag} />
@@ -369,7 +380,7 @@ export function TurnRecap({ recap, hero, onDone, ms = 7000 }: { recap: TurnRecap
         </div>
       </div>
       {reading ? (
-        <div onClick={() => setReading(null)} className="dc-anim dc-fade-in" role="dialog" aria-label={faceOf(baseId(reading)).name}
+        <div data-sfx="cardClose" onClick={() => setReading(null)} className="dc-anim dc-fade-in" role="dialog" aria-label={faceOf(baseId(reading)).name}
           style={{ position: 'fixed', left: '50%', top: 'calc(' + safeTop + (tight ? ' + 10px)' : ' + 24px)'), zIndex: 44, transform: 'translateX(-50%) rotate(-2deg)', cursor: 'pointer', ...mo({ '--d': '300ms' }) }}>
           <SmallCover card={baseId(reading)} w={tight ? 210 : 250} h={tight ? 300 : 370} whole />
           <span style={{ position: 'absolute', right: -8, top: -14, zIndex: 2, height: 36, display: 'inline-flex', alignItems: 'center', padding: '0 12px', borderRadius: 18, border: '2px solid ' + color.ink, background: color.card, color: color.ink, boxShadow: '2px 2px 0 ' + color.ink, fontFamily: font.display, fontSize: 17, letterSpacing: '.04em', whiteSpace: 'nowrap' }}>× CLOSE</span>
@@ -422,7 +433,9 @@ export function ShownScreen({ source, sourceBy, firstAppearance, cards, me, name
   const whose = (pid: string) => (pid === me ? 'your' : nameOf(pid) + '’s')
   const srcName = firstAppearance ? src.name + '’s First Appearance' : sourceBy ? (sourceBy === me ? 'Your ' : nameOf(sourceBy) + '’s ') + src.name : src.name
   const hands = cards.some(c => c.from === 'hand')
-  const button = <BottomBar><PrimaryButton onPress={onDone}>{choice ? choice + ' →' : 'OK · CARRY ON'}</PrimaryButton></BottomBar>
+  const shownKey = cards.map(c => c.n).join(',')
+  useEffect(() => { dcAuto(hands ? 'shownHands' : 'shownTop', 'shown:' + shownKey) }, [hands, shownKey])
+  const button = <BottomBar><PrimaryButton sfx="ok" onPress={onDone}>{choice ? choice + ' →' : 'OK · CARRY ON'}</PrimaryButton></BottomBar>
   const frame = (body: React.ReactNode) => (
     <div role="alertdialog" aria-label={hands ? 'Hands shown' : 'Top card'} data-dc-show="" style={{ position: 'fixed', inset: 0, zIndex: 60 }}>
       <DcFrame style={{ height: '100%', gap: tight ? 8 : 10, paddingTop: 0 }}>{body}{button}</DcFrame>
@@ -516,6 +529,7 @@ const OWN_BANNER_MS = 2200
  *  discard pile, a Dredge, a Cycle, a card under your deck). It blocks nothing: only the pill takes a tap (which closes
  *  it), and it goes by itself. */
 export function OwnNewsBanner({ banner, onDone }: { banner: OwnBanner; onDone: () => void }) {
+  useEffect(() => { dcAuto('ownPill', 'own:' + banner.key) }, [banner])
   useEffect(() => {
     const id = window.setTimeout(onDone, OWN_BANNER_MS)
     return () => clearTimeout(id)
@@ -538,7 +552,7 @@ export function OwnNewsBanner({ banner, onDone }: { banner: OwnBanner; onDone: (
 function BackPill({ label, onPress }: { label: string; onPress: () => void }) {
   return (
     <div style={{ position: 'fixed', left: 12, right: 12, bottom: 'calc(var(--pg-safe-bottom, env(safe-area-inset-bottom, 0px)) + 82px)', zIndex: 58, display: 'flex', justifyContent: 'center', pointerEvents: 'none' }}>
-      <button onClick={onPress} className="dc-anim dc-rise dc-ease-out" style={{ pointerEvents: 'auto', minHeight: 44, padding: '0 16px', background: color.alarm, color: color.white, border: '2.5px solid ' + color.ink, borderRadius: 24,
+      <button data-sfx="callBack" onClick={onPress} className="dc-anim dc-rise dc-ease-out" style={{ pointerEvents: 'auto', minHeight: 44, padding: '0 16px', background: color.alarm, color: color.white, border: '2.5px solid ' + color.ink, borderRadius: 24,
         boxShadow: '3px 3px 0 #000', fontFamily: font.display, fontSize: 18, letterSpacing: '.04em', whiteSpace: 'nowrap', cursor: 'pointer' }}>{label}</button>
     </div>
   )

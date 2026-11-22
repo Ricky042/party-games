@@ -1,4 +1,5 @@
-import { useLayoutEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { dcCue, lobbySeen } from '../components/dc/sound'
 import { WL_HEROES, WL_MAIN_DECK } from '../data/dcWolCards'
 import type { useGame } from '../hooks/useGame'
 import { ConfirmRoomExit } from '../components/shared'
@@ -31,6 +32,17 @@ export function DcLobbyScreen({ game }: { game: GameHook }) {
   // the setup sheet (Round B 10a2), the host's
   const [setupOpen, setSetupOpen] = useState(false)
   const listing = useListing()
+  // this phone watched the lobby: the opening and the draft may play for it. A seat arriving or leaving sounds only against the
+  // count it saw when it got here (never at mount).
+  const room = gs?.roomCode
+  const seatCount = gs ? gs.seatOrder.filter(id => gs.players[id]).length : -1
+  const prevSeats = useRef(-1)
+  useEffect(() => { if (room) lobbySeen.add(room) }, [room])
+  useEffect(() => {
+    if (seatCount < 0) return
+    if (prevSeats.current >= 0 && seatCount !== prevSeats.current) dcCue(seatCount > prevSeats.current ? 'join' : 'leave')
+    prevSeats.current = seatCount
+  }, [seatCount])
   if (!gs) return null
   const seats = gs.seatOrder.filter(id => gs.players[id])
   const jld = gs.set === 'jld'
@@ -104,10 +116,10 @@ export function DcLobbyScreen({ game }: { game: GameHook }) {
             {...(listing?.isHost ? { onListed: listing.toggle } : {})} />
         ) : null}
         <BottomBar>
-          {setupOpen && dcAmHost ? <PrimaryButton onPress={() => setSetupOpen(false)}>DONE</PrimaryButton> : <>
-            <SecondaryButton onPress={() => setConfirming(dcAmHost ? 'close' : 'leave')}>Leave</SecondaryButton>
+          {setupOpen && dcAmHost ? <PrimaryButton sfx="sheetClose" onPress={() => setSetupOpen(false)}>DONE</PrimaryButton> : <>
+            <SecondaryButton sfx="leave" onPress={() => setConfirming(dcAmHost ? 'close' : 'leave')}>Leave</SecondaryButton>
             {dcAmHost
-              ? (seats.length >= DC_MIN_PLAYERS ? <PrimaryButton onPress={start}>START · {seats.length} PLAYERS</PrimaryButton> : <WaitingButton>WAITING FOR PLAYERS</WaitingButton>)
+              ? (seats.length >= DC_MIN_PLAYERS ? <PrimaryButton sfx="startGame" onPress={start}>START · {seats.length} PLAYERS</PrimaryButton> : <WaitingButton>WAITING FOR PLAYERS</WaitingButton>)
               : <button disabled style={{ flex: 1, minWidth: 0, height: 52, border: '2.5px dashed ' + color.mutedOnInk, background: 'transparent', borderRadius: 6, fontFamily: font.body, fontWeight: 700, fontSize: 15, color: color.mutedOnInk, whiteSpace: 'nowrap' }}>Waiting for the host to start</button>}
           </>}
         </BottomBar>
@@ -207,8 +219,8 @@ export function DcLobbyScreen({ game }: { game: GameHook }) {
               </div>
               {p.bot && dcAmHost ? (
                 <>
-                  <button type="button" aria-label={`${p.name}: change level, now ${p.bot}`} onClick={() => botControls.onLevel(id)} style={{ flex: 'none', minHeight: 30, padding: '0 5px', cursor: 'pointer', border: '1.5px solid ' + color.ink, background: color.gold, color: color.ink, fontFamily: font.body, fontWeight: 800, fontSize: 9 }}>{p.bot.toUpperCase()} ›</button>
-                  <button type="button" aria-label={`Remove ${p.name}`} onClick={() => botControls.onRemove(id)} style={{ flex: 'none', minHeight: 30, minWidth: 28, cursor: 'pointer', border: '1.5px solid ' + color.ink, background: color.white, color: color.ink, fontFamily: font.body, fontWeight: 800, fontSize: 11 }}>✕</button>
+                  <button type="button" data-sfx="press" aria-label={`${p.name}: change level, now ${p.bot}`} onClick={() => botControls.onLevel(id)} style={{ flex: 'none', minHeight: 30, padding: '0 5px', cursor: 'pointer', border: '1.5px solid ' + color.ink, background: color.gold, color: color.ink, fontFamily: font.body, fontWeight: 800, fontSize: 9 }}>{p.bot.toUpperCase()} ›</button>
+                  <button type="button" data-sfx="leave" aria-label={`Remove ${p.name}`} onClick={() => botControls.onRemove(id)} style={{ flex: 'none', minHeight: 30, minWidth: 28, cursor: 'pointer', border: '1.5px solid ' + color.ink, background: color.white, color: color.ink, fontFamily: font.body, fontWeight: 800, fontSize: 11 }}>✕</button>
                 </>
               ) : p.bot ? <div style={{ flex: 'none', border: '1.5px solid ' + color.ink, fontFamily: font.body, fontWeight: 700, fontSize: 9, padding: '2px 3px' }}>BOT</div> : p.isHost || p.viaList || away ? (
                 <div style={{ flex: 'none', border: '1.5px solid ' + color.ink, fontFamily: font.body, fontWeight: 700, fontSize: 9, letterSpacing: '.03em', padding: '2px 3px', whiteSpace: 'nowrap' }}>
@@ -219,7 +231,7 @@ export function DcLobbyScreen({ game }: { game: GameHook }) {
           )
         })}
         {open > 0 && dcAmHost ? (
-          <button type="button" aria-label="Add a bot to this seat" onClick={botControls.onAdd} style={{ minWidth: 0, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '0 10px', border: '2px dashed ' + (jld ? color.mutedOnInk : onGround.dash), borderRadius: 5, background: 'transparent',
+          <button type="button" data-sfx="join" aria-label="Add a bot to this seat" onClick={botControls.onAdd} style={{ minWidth: 0, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '0 10px', border: '2px dashed ' + (jld ? color.mutedOnInk : onGround.dash), borderRadius: 5, background: 'transparent',
             color: jld ? color.mutedOnInk : onGround.muted, fontFamily: font.body, fontWeight: 800, fontSize: 12, whiteSpace: 'nowrap' }}>+ ADD BOT · seat {seats.length + 1}</button>
         ) : open > 0 ? (
           <div style={{ minWidth: 0, display: 'flex', alignItems: 'center', padding: '0 10px', border: '2px dashed ' + (jld ? color.mutedOnInk : onGround.dash), borderRadius: 5,
@@ -232,10 +244,10 @@ export function DcLobbyScreen({ game }: { game: GameHook }) {
       {error ? <div role="alert" style={{ flex: 'none', fontFamily: font.body, fontWeight: 700, fontSize: 13, color: color.stamp }}>{error}</div> : null}
 
       <BottomBar>
-        <SecondaryButton onPress={() => setConfirming(dcAmHost ? 'close' : 'leave')}>Leave</SecondaryButton>
+        <SecondaryButton sfx="leave" onPress={() => setConfirming(dcAmHost ? 'close' : 'leave')}>Leave</SecondaryButton>
         {dcAmHost
           ? (seats.length >= DC_MIN_PLAYERS
-              ? <PrimaryButton onPress={start}>START · {seats.length} PLAYERS</PrimaryButton>
+              ? <PrimaryButton sfx="startGame" onPress={start}>START · {seats.length} PLAYERS</PrimaryButton>
               : <WaitingButton>WAITING FOR PLAYERS</WaitingButton>)
           : <WaitingButton>THE HOST STARTS</WaitingButton>}
       </BottomBar>
@@ -258,8 +270,8 @@ function GameSwitch({ jld, readOnly, onPick }: { jld: boolean; readOnly: boolean
   })
   return (
     <div role="radiogroup" aria-label="The game" style={{ flex: 'none', height: 44, display: 'flex', border: '2.5px solid ' + color.ink, borderRadius: 6, boxShadow: '3px 3px 0 ' + (jld ? '#000' : color.ink), overflow: 'hidden' }}>
-      <button role="radio" aria-checked={!jld} disabled={readOnly} onClick={readOnly || !jld ? undefined : () => onPick('base')} style={half(!jld, false)}>{!jld ? '✓ ' : ''}BASE GAME</button>
-      <button role="radio" aria-checked={jld} disabled={readOnly} onClick={readOnly || jld ? undefined : () => onPick('jld')} style={{ ...half(jld, true), borderLeft: '2px solid ' + color.ink }}>{jld ? '✓ ' : ''}JUSTICE LEAGUE DARK</button>
+      <button data-sfx="set:base" role="radio" aria-checked={!jld} disabled={readOnly} onClick={readOnly || !jld ? undefined : () => onPick('base')} style={half(!jld, false)}>{!jld ? '✓ ' : ''}BASE GAME</button>
+      <button data-sfx="set:jld" role="radio" aria-checked={jld} disabled={readOnly} onClick={readOnly || jld ? undefined : () => onPick('jld')} style={{ ...half(jld, true), borderLeft: '2px solid ' + color.ink }}>{jld ? '✓ ' : ''}JUSTICE LEAGUE DARK</button>
     </div>
   )
 }
@@ -280,8 +292,8 @@ function BaseCards({ tight, printed, readOnly, onPick }: { tight: boolean; print
     <div style={{ display: 'flex', flexDirection: 'column', gap: 3, padding: '0 8px 8px' }}>
       {tight ? null : <span style={{ fontFamily: font.body, fontWeight: 700, fontSize: 10, letterSpacing: '.07em', color: color.muted }}>BASE SET CARDS</span>}
       <div role="radiogroup" aria-label="Base set cards" style={{ display: 'flex', border: '2px solid ' + color.ink, borderRadius: 4, overflow: 'hidden', opacity: readOnly ? 0.7 : 1 }}>
-        <button type="button" role="radio" aria-checked={!printed} disabled={readOnly} onClick={() => onPick(false)} style={{ ...half(false), borderRight: '2px solid ' + color.ink }}>REVISED</button>
-        <button type="button" role="radio" aria-checked={printed} disabled={readOnly} onClick={() => onPick(true)} style={half(true)}>PRINTED</button>
+        <button type="button" data-sfx="toggle" role="radio" aria-checked={!printed} disabled={readOnly} onClick={() => onPick(false)} style={{ ...half(false), borderRight: '2px solid ' + color.ink }}>REVISED</button>
+        <button type="button" data-sfx="toggle" role="radio" aria-checked={printed} disabled={readOnly} onClick={() => onPick(true)} style={half(true)}>PRINTED</button>
       </div>
     </div>
   )
@@ -302,7 +314,7 @@ function AddOn({ name, line, stats = '50 CARDS · 4 HEROES', added, soon, tight,
   return (
     <div style={{ minWidth: 0, display: 'flex', flexDirection: 'column', background: color.card, borderRadius: 5, overflow: 'hidden',
       border: (added ? 3 : 2) + 'px ' + (soon ? 'dashed' : 'solid') + ' ' + color.ink, boxShadow: soon ? 'none' : shadow.tile }}>
-    <button type="button" aria-pressed={soon ? undefined : !!added} disabled={!tap} onClick={tap ? onToggle : undefined}
+    <button type="button" data-sfx={added ? 'toggle' : name === 'WAR OF LIGHT' ? 'set:wol' : 'set:bn'} aria-pressed={soon ? undefined : !!added} disabled={!tap} onClick={tap ? onToggle : undefined}
       style={{ minWidth: 0, padding: 0, textAlign: 'left', display: 'flex', flexDirection: 'column', background: 'transparent', color: color.ink, border: 0, cursor: tap ? 'pointer' : 'default' }}>
       <div style={{ flex: 'none', alignSelf: 'stretch', height: 34, display: 'flex', alignItems: 'center', gap: 4, padding: '0 5px 0 7px', background: added ? color.ink : 'transparent', color: added ? color.card : color.ink,
         borderBottom: (soon ? '2px dashed ' : '2px solid ') + color.ink }}>
@@ -329,7 +341,7 @@ function AddOn({ name, line, stats = '50 CARDS · 4 HEROES', added, soon, tight,
  *  ON). Guests see it at 55%, not tappable. */
 function LobbySwitch({ name, line, on, readOnly, night: dark, onToggle }: { name: string; line: string; on: boolean; readOnly: boolean; night: boolean; onToggle: () => void }) {
   return (
-    <button type="button" role="switch" aria-checked={on} disabled={readOnly} onClick={readOnly ? undefined : onToggle}
+    <button type="button" data-sfx="toggle" role="switch" aria-checked={on} disabled={readOnly} onClick={readOnly ? undefined : onToggle}
       style={{ flex: 1, minWidth: 0, height: 52, display: 'flex', alignItems: 'center', gap: 6, padding: '0 8px', textAlign: 'left', background: color.card, color: color.ink,
         border: '2px solid ' + color.ink, borderRadius: 5, boxShadow: dark ? '2px 2px 0 #000' : shadow.tile, opacity: readOnly ? 0.55 : 1, cursor: readOnly ? 'default' : 'pointer' }}>
       <span style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 2 }}>
@@ -376,7 +388,7 @@ function Segments({ label, items, onPick, readOnly, height, night: dark }: {
     <div role="radiogroup" aria-label={label} style={{ flex: 'none', display: 'flex', height, border: '2.5px solid ' + color.ink, borderRadius: 6, boxShadow: '3px 3px 0 ' + (dark ? '#000' : color.ink), overflow: 'hidden',
       background: dark ? night.band : color.card }}>
       {items.map((it, i) => (
-        <button key={it.id} role="radio" aria-checked={it.on} disabled={readOnly} onClick={readOnly || it.on ? undefined : () => onPick(it.id)}
+        <button key={it.id} data-sfx="select" role="radio" aria-checked={it.on} disabled={readOnly} onClick={readOnly || it.on ? undefined : () => onPick(it.id)}
           style={{ flex: 1, minWidth: 0, padding: '0 4px', borderLeft: i ? '2px solid ' + color.ink : 0, border: 0, ...(i ? { borderLeft: '2px solid ' + color.ink } : {}),
             background: it.on ? (dark ? night.mysticDeep : color.gold) : 'transparent', color: it.on ? (dark ? color.white : color.ink) : dark ? color.mutedOnInk : color.ink,
             display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 2, cursor: readOnly ? 'default' : 'pointer', opacity: readOnly && !it.on ? 0.7 : 1 }}>

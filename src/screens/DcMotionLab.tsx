@@ -18,6 +18,9 @@ import { JLD_LAB_SEATS, JLD_SCENARIOS } from './dcJldLabScenarios'
 import { answerDc, defaultAnswer, normalizeDc, promptOf, settleDc, waitingOn } from '../utils/dcLogic'
 import { applyPaths } from './labPaths'
 import { useLabTalk } from './labTalk'
+import { DcAudio } from '../components/dc/DcAudio'
+import { dcBed, dcFlavour } from '../audio/derive/dcCues'
+import { DcSoundPanel } from './DcSoundPanel'
 
 type GameHook = ReturnType<typeof useGame>
 
@@ -105,6 +108,8 @@ export function DcMotionLabView({ jld, initial, guide, notes, shot }: { jld: boo
   )
   return (
     <div>
+      <DcAudio bed={dcBed(st)} flavour={dcFlavour(st)} />
+      <DcSoundPanel round={round} />
       {st.phase === 'lobby'
         // a lobby: Open rooms stands in from the situation (the host's switch flips it here, as the real one would)
         ? <ListingContext.Provider value={{ state: listed, isHost: me === 'p0', hostName: 'You', toggle: () => setListed(l => (l === 'on' ? 'off' : 'on')) }}>
@@ -115,7 +120,7 @@ export function DcMotionLabView({ jld, initial, guide, notes, shot }: { jld: boo
         : <DcGameScreen key={`${round}-${me}`} game={game} lab={{ view: sc.view, reduced, monitor: false }} />}
 
       {open ? (
-        <div style={{ position: 'fixed', left: 8, right: 8, bottom: 'calc(var(--pg-safe-bottom, env(safe-area-inset-bottom, 0px)) + 8px)', zIndex: 95,
+        <div data-sfx-ignore="" style={{ position: 'fixed', left: 8, right: 8, bottom: 'calc(var(--pg-safe-bottom, env(safe-area-inset-bottom, 0px)) + 8px)', zIndex: 95,
           background: 'rgba(246,238,219,.97)', border: '2px solid #2b2119', borderRadius: 12, boxShadow: '0 6px 24px rgba(0,0,0,.35)', padding: 10,
           display: 'flex', flexDirection: 'column', gap: 8, fontFamily: 'system-ui, sans-serif', color: '#2b2119', maxHeight: '60%', overflowY: 'auto' }}>
           {guide}
@@ -147,7 +152,7 @@ export function DcMotionLabView({ jld, initial, guide, notes, shot }: { jld: boo
           <div style={{ fontSize: 12, opacity: 0.75 }}>Local only: nothing is saved. Run plays the steps; you can also play by hand. Hide the panel to see the whole screen.</div>
         </div>
       ) : (
-        <button onClick={() => setOpen(true)} aria-label="Open the motion lab"
+        <button data-sfx-ignore="" onClick={() => setOpen(true)} aria-label="Open the motion lab"
           style={{ position: 'fixed', left: 0, top: '42%', zIndex: 95, writingMode: 'vertical-rl', padding: '12px 6px', borderRadius: '0 8px 8px 0',
             border: '2px solid #2b2119', borderLeft: 0, background: '#f4cd4b', color: '#2b2119', fontWeight: 800, fontSize: 12, letterSpacing: '.1em', cursor: 'pointer' }}>
           LAB

@@ -14,6 +14,9 @@ import { whenDiscarded } from '../BnViews'
 import { T, ms } from './timing'
 import { viewH, viewW } from '../../../design/simulate'
 import { wlCommander } from '../../../data/dcWolCards'
+import type { CueOpts } from '../../../audio/types'
+import { ringCue, villainCue } from '../../../audio/derive/dcCues'
+import { wordCue, wordOpts } from '../../../audio/derive/dcWords'
 
 export interface PlanCtx {
   root: HTMLElement | null
@@ -47,25 +50,44 @@ export interface PlanCtx {
   night?: boolean
   /** Blackest Night: whose Crypt a card is in, if it's in one (a card played from a Crypt goes back there) */
   cryptOf?: (inst: string) => string | undefined
+  /** play a sound cue (useDcMotion: through the gate, quieter off your turn); absent in tests and for the close-a-card beat */
+  sfx?: (name: string, o?: CueOpts) => void
+  /** Play All: this quick batch is the round's first card (only that one's card flies with a sound) */
+  firstQuick?: boolean
 }
 export interface Plan {
   steps: Step[]; total: number; lockUntil: number
   /** for the debug log: each event, when its beat starts and how long it runs (0 = nothing to show) */
   beats: { n: number; kind: string; by: string; card?: string; at: number; len: number }[]
+  /** every sound the batch plays, when (ms, as stepped) and with what: for tests */
+  cues: { at: number; cue: string; pitch?: number }[]
 }
 
 const BIG = new Set(['attack', 'defeat', 'reveal'])
 
 class Beat {
   steps: Step[] = []
+  cues: Plan['cues'] = []
   end = 0
   lock = 0
   constructor(public c: PlanCtx, public t0: number) {}
   at(t: number, run: () => void) { this.steps.push({ at: ms(this.t0 + t), run }); this.end = Math.max(this.end, t) }
+  /** A sound at t into the beat, with the visual it goes with. A skip drops it. */
+  sfx(t: number, name: string, o?: CueOpts) {
+    const at = ms(this.t0 + t)
+    this.cues.push({ at, cue: name, ...(o?.pitch !== undefined ? { pitch: o.pitch } : {}) })
+    this.steps.push({ at, sfx: true, run: () => this.c.sfx?.(name, o) })
+  }
   /** A ghost on screen from t for `life` ms. Given a function, the ghost is drawn when it starts (from where things
    *  are then, not where they were when the beat was planned). */
   ghost(t: number, life: number, node: React.ReactNode | (() => React.ReactNode)) {
     let id = -1
+    // a comic word on a ghost has its sound with it (a lazy ghost can't be read: it gets its own b.sfx)
+    if (React.isValidElement(node) && WORD_PIECES.has(node.type)) {
+      const p = node.props as { text?: unknown; delay?: unknown }
+      const w = typeof p.text === 'string' ? wordCue(p.text) : null
+      if (w) this.sfx(t + (typeof p.delay === 'number' ? p.delay : 0), w, wordOpts(p.text as string))
+    }
     this.at(t, () => { id = this.c.ghosts.add(typeof node === 'function' ? node() : node) })
     this.at(t + life, () => { if (id >= 0) this.c.ghosts.remove(id) })
   }
@@ -93,6 +115,8 @@ class Beat {
     this.at(t, () => { release(this.c.root, name); then?.() })
   }
 }
+
+const WORD_PIECES = new Set<unknown>([Sfx, Stamp, FloatTag, TravelTag, BonusTag])
 
 const rotOf = (el: HTMLElement | null) => { const m = el?.style.transform.match(/rotate\((-?[\d.]+)deg\)/); return m ? +m[1] : 0 }
 const screenMid = (c: PlanCtx, w: number, h: number): Box => { const W = c.root?.offsetWidth ?? 375, H = c.root?.offsetHeight ?? 812; return { x: (W - w) / 2, y: (H - h) / 2 - 30, w, h } }
@@ -129,6 +153,8 @@ function playLocation(b: Beat, inst: string, from: Box, chipName: string, chip: 
   const settleAt = T.play + 520, settle = 420
   // the real pill takes over exactly where the flying one lands (no print-in: on the same spot it read as a flicker)
   b.holdUntil(settleAt + settle, chipName)
+  if (!c.quick || c.firstQuick) b.sfx(0, 'cardFly')
+  b.sfx(T.play, 'location')
   b.ghost(0, settleAt + 40, <FlyingCard card={card} from={from} to={hover} dur={T.play} lift={60} />)
   b.ghost(T.play, 520, <BonusTag text="LOCATION · STAYS ALL GAME" at={{ x: centre(hover).x, y: hover.y - 18 }} hold={300} />)
   b.ghost(settleAt, settle + 20, <FlyingCard body={<PillBody card={card} />} from={boxAt(centre(hover), chip.w, chip.h)} to={chip} dur={settle} ease="in" lift={30} />)
@@ -158,6 +184,10 @@ function play(b: Beat, e: DcMotionEntry, risen?: { at: Box; hold: number }) {
   if (risen?.hold) b.ghost(T.play, risen.hold, <HeldCard card={c.face(inst)} box={to} />)
   const target = name ?? A.location(inst.split('#')[0])
   if (c.night && e.by !== c.me && name && c.now.has('ribbon')) return theirPlay(b, e, name, to)
+  // the card's own sound when it lands, by what it is (it is face up for everyone by now); on your own Night phone the word says it
+  const typed = ({ hero: 'zap', villain: 'wham', superPower: 'zrakk', equipment: 'klik', location: 'fwump' } as Record<string, string>)[c.face(inst).type]
+  if (!(c.night && e.by === c.me && typed)) b.sfx(T.play, typed ?? 'cardLand')
+  if (from && (!c.quick || c.firstQuick)) b.sfx(0, 'cardFly')
   if (from) {
     b.holdUntil(T.play, target, () => { const el = findEl(c.root, target); kickEl(el?.firstElementChild as HTMLElement, 'squash', T.land, 0, 'snap') })
     b.ghost(0, T.play, <FlyingCard card={c.face(inst)} from={from} to={to} dur={T.play} lift={60} r0={r1 * 3} r1={r1}>
@@ -174,6 +204,7 @@ function play(b: Beat, e: DcMotionEntry, risen?: { at: Box; hold: number }) {
   const own = (e.power ?? 0) - (e.bonus ?? 0)
   if (burst && own > 0) {
     b.powerUntil(T.play + T.travel, own)
+    b.sfx(T.play + T.travel, 'powerLand', { pitch: Math.min(e.power ?? own, 8) })
     b.ghost(T.play, T.travel + 200, <TravelTag text={'+' + own + ' POWER'} from={centre(to)} to={centre(burst)} dur={T.travel} />)
     b.kick(T.play + T.travel, A.burst, 'pop', 220, 'snap', { '--kp': 1.18 })
     if (c.night) {
@@ -187,6 +218,7 @@ function play(b: Beat, e: DcMotionEntry, risen?: { at: Box; hold: number }) {
     const label = '+' + e.bonus + ' ' + (c.heroName?.(e.by) ?? 'HERO').toUpperCase()
     const t0 = T.play + 140, hold = 360
     b.powerUntil(t0 + hold + T.travel, e.bonus)
+    b.sfx(t0 + hold + T.travel, 'bonus')
     b.ghost(t0, hold + T.travel + 160, <BonusTag text={label} at={at} to={centre(burst)} hold={hold} dur={T.travel} />)
     b.kick(t0 + hold + T.travel, A.burst, 'pop', 220, 'snap', { '--kp': 1.22 })
     return t0 + hold + T.travel + 300
@@ -229,6 +261,7 @@ function theirPlay(b: Beat, e: DcMotionEntry, name: string, to: Box) {
   const mid = screenMid(c, 150, 222)
   const card = c.face(inst)
   b.holdUntil(1000, name, () => { const el = findEl(c.root, name); kickEl(el?.firstElementChild as HTMLElement, 'squash', T.land, 0, 'snap') })
+  if (!c.quick || c.firstQuick) b.sfx(0, 'cardFly')
   b.ghost(0, 340, <FlyingCard card={card} variant="mini" from={seat ? small(seat) : boxAt(centre(mid), 20, 30)} to={mid} dur={320} lift={20} />)
   b.ghost(320, 400, <HeldCard card={card} variant="mini" box={mid}>
     <div style={{ position: 'absolute', inset: -3, border: '3px solid #f4cd4b', borderRadius: 6, boxShadow: '0 0 0 3px #000', pointerEvents: 'none' }} />
@@ -266,6 +299,8 @@ function buy(b: Beat, e: DcMotionEntry) {
       box={from} leaveTo={leave} leaveAt={T.boughtAt} leaveDur={T.boughtOut}>
       <Stamp text="BOUGHT!" at={{ x: from.w / 2, y: from.h / 2 }} size={from.h < 70 ? 20 : 26} delay={T.stampAt} />
     </HeldCard>)
+  b.sfx(T.stampAt, 'stamp')
+  if (!c.night) b.sfx(100, 'kaChing')
   b.ghost(160, 500, <Glint box={from} delay={0} />)
   if (c.night) {
     const star = c.now.get(A.burst) ?? c.prev.get(A.burst)
@@ -323,6 +358,7 @@ function gain(b: Beat, e: DcMotionEntry) {
     return 1560
   }
   // A card gained some other way (an effect, the Riddler): from where it was, or dropped in from above.
+  b.sfx(0, 'cardFly')
   const slot = e.slot ?? c.lineUpBefore.indexOf(inst)
   const was = (slot >= 0 ? c.prev.get(A.lineUp(slot)) : undefined) ?? (e.from === 'mainDeck' ? c.now.get(A.mainDeck) : undefined) ?? { ...small(to), y: -80 }
   // from a Line-Up row: an upright card from its middle, as a watched buy flies (the row itself flew, sideways)
@@ -502,6 +538,7 @@ function returnBeat(b: Beat, e: DcMotionEntry) {
   b.ghost(0, 460, <HeldCard card={c.face(inst)} variant="tile" box={from}>
     <div style={{ position: 'absolute', inset: -3, border: '3px solid #a9d49c', borderRadius: 6, boxShadow: '0 0 16px rgba(169,212,156,.8)', pointerEvents: 'none' }} />
   </HeldCard>)
+  b.sfx(420, 'returned')
   b.ghost(420, 900, <Shatter card={c.face(inst)} variant="tile" box={from} toward={{ x: centre(away).x - from.x, y: centre(away).y - from.y }} dur={760} />)
   b.ghost(420, 600, <Motes at={centre(from)} n={12} spread={56} tone="#a9d49c" />)
   const tb = c.now.get('table')
@@ -525,6 +562,7 @@ function destroy(b: Beat, e: DcMotionEntry, risen = false) {
     b.ghost(0, 600, <div className="dc-anim dc-desat dc-ease-linear" style={{ position: 'absolute', inset: 0, ['--d' as string]: '200ms' }}>
       <FlyingCard card={c.face(inst)} variant={variant} from={from} to={boxAt(centre(crypt), from.w * 0.3, from.h * 0.3)} mode="in" dur={380} delay={200} r1={-10} lift={10} ease="in" /></div>)
     b.kick(580, 'crypt', 'pop', 160, 'snap')
+    b.sfx(580, 'entomb')
     return 740
   }
   if (!from) {
@@ -567,7 +605,7 @@ function defend(b: Beat, e: DcMotionEntry) {
 
 function hitBeat(b: Beat, e: DcMotionEntry) {
   const c = b.c
-  if (e.by === c.me) return 0
+  if (e.by === c.me) { b.sfx(0, 'hitYou'); return 0 }
   const s = seatOf(c, e.by); if (!s) return 0
   b.kick(0, A.seat(e.by), 'knock', T.knock, 'out', { '--kx': '-6px' })
   b.ghost(40, 900, <FloatTag text="OOF" at={top(s)} dark />)
@@ -576,11 +614,12 @@ function hitBeat(b: Beat, e: DcMotionEntry) {
 
 /** Cards turned over from decks or shown from hands: the shown screen puts them up until OK (Round A 5, TableShown in
  *  DcGameScreen), so the motion only takes the run of them as one, and holds nothing for it. */
-function showBeat(_b: Beat, events: DcMotionEntry[], e: DcMotionEntry, done: Set<number>) {
+function showBeat(b: Beat, events: DcMotionEntry[], e: DcMotionEntry, done: Set<number>) {
   if (done.has(e.n) || !e.card) return 0
   const rest = events.slice(events.indexOf(e))
   const stop = rest.findIndex(x => x.kind === 'show' && x.source !== e.source)
   ;(stop < 0 ? rest : rest.slice(0, stop)).filter(x => x.kind === 'show').forEach(x => done.add(x.n))
+  b.sfx(0, 'cardShown')
   return 0
 }
 
@@ -588,6 +627,7 @@ function showBeat(_b: Beat, events: DcMotionEntry[], e: DcMotionEntry, done: Set
  *  defeated (untuck), with a tag saying so; another player's seat shows a tag. */
 function tuck(b: Beat, e: DcMotionEntry) {
   const c = b.c, inst = e.card, out = e.kind === 'untuck'
+  b.sfx(0, out ? 'untuck' : 'tuck')
   if (e.by !== c.me || !inst) {
     const s = seatOf(c, e.by); if (!s) return 0
     b.ghost(0, 1000, <FloatTag text={out ? 'CARD BACK ON DECK' : 'CARD UNDER HERO'} at={top(s)} dark />)
@@ -610,6 +650,7 @@ function defeat(b: Beat, e: DcMotionEntry) {
   if (e.by !== c.me) {
     const s = seatOf(c, e.by)
     b.ghost(0, 1300, <Sfx text="KA-BOOM" at={centre(screenMid(c, 0, 0))} size={60} out={1000} />)
+    b.sfx(0, 'stamp')
     if (s) b.ghost(0, 600, <Beacon at={centre(s)} size={s.h + 6} />)
     b.kick(300, A.superVillain, 'dots-in', 300)
     return 1300
@@ -622,6 +663,7 @@ function defeat(b: Beat, e: DcMotionEntry) {
   b.ghost(0, T.defeatOut + 420, <HeldCard card={c.face(inst)} variant={from.w > 150 && from.h < 120 ? 'row' : 'tile'} box={from} leaveTo={tray?.[1]} leaveAt={T.defeatOut} leaveDur={360}>
     <Stamp text="DEFEATED!" at={{ x: from.w / 2, y: from.h / 2 }} size={from.h < 80 ? 20 : 30} rb={-8} />
   </HeldCard>)
+  b.sfx(T.stampAt, 'stamp')
   b.ghost(140, 300, <ZipLine from={{ x: from.x + 10, y: from.y + 8 }} to={{ x: from.x + from.w - 14, y: from.y + from.h - 6 }} dur={260} width={3} tone={'#ffffff'} />)
   b.ghost(140, 520, <Ring at={p} size={from.w * 1.4} />)
   b.ghost(200, 1300, <Sfx text="KA-BOOM" at={centre(screenMid(c, 0, 0))} size={64} out={900} />)
@@ -655,6 +697,7 @@ function defeatNight(b: Beat, e: DcMotionEntry) {
     <Cracks box={{ x: 0, y: 0, w: mid.w, h: mid.h }} delay={40} tone="#ffd2cc" />
     <Stamp text="DEFEATED!" at={{ x: mid.w / 2, y: mid.h / 2 }} size={34} delay={440} rb={-8} />
   </HeldCard>)
+  b.sfx(940, 'stamp')
   b.ghost(900, 300, <WhiteFlash />)
   b.ghost(900, 900, <Sfx text="KA-BOOM!" at={{ x: m.x, y: mid.y - 20 }} size={60} rb={-8} out={600} />)
   b.ghost(900, 520, <LineBurst at={m} n={18} r0={60} r1={200} tone="#ffffff" width={4} />)
@@ -674,8 +717,11 @@ function defeatNight(b: Beat, e: DcMotionEntry) {
   return 3300
 }
 
-function reveal(b: Beat) {
+function reveal(b: Beat, e: DcMotionEntry) {
   if (b.c.now.has(A.takeover)) b.lock = T.reveal                              // the reveal screen is up on this phone
+  // the villain's own theme as it appears, and the cover slamming down
+  if (e.card) b.sfx(0, villainCue(e.card.split('#')[0]))
+  b.sfx(T.reveal * 0.55, 'boom')
   return T.reveal
 }
 
@@ -683,6 +729,7 @@ function turn(b: Beat, e: DcMotionEntry, dealt: Set<string>) {
   const c = b.c
   const s = seatOf(c, e.by)
   const was = c.night && c.turnBefore && c.turnBefore !== e.by ? seatOf(c, c.turnBefore) : undefined
+  if (e.by !== c.me) b.sfx(0, 'turnPass')
   if (s && was) {
     b.ghost(0, 560, <Comet from={centre(was)} to={centre(s)} dur={420} />)
     b.kick(420, A.seat(e.by), 'slam', 220, 'snap', { '--k': 1.3, '--ra': '-4deg', '--rb': '0deg' })
@@ -740,6 +787,7 @@ function drawBeat(b: Beat, e: DcMotionEntry, dealt: Set<string>) {
     const start = c.now.get(A.scorePile) ?? screenMid(c, 28, 40)
     fresh.forEach((k, i) => {
       dealt.add(k)
+      b.sfx(t0 + T.dealStep * i, 'deal', { pitch: Math.min(2 * i, 10) })
       b.ghost(t0 + T.dealStep * i, T.deal + 40, <FlyingCard from={boxAt(centre(start), 34, 48)} to={small(hand)} mode="out" dur={T.deal} lift={50} r0={-14} />)
     })
     const land = t0 + T.dealStep * (fresh.length - 1) + T.deal
@@ -773,6 +821,7 @@ export function dealIn(b: Beat, keys: string[], t0: number, dealt: Set<string>) 
     // at its new one was a card flipping twice (the user, 2026-11-14).
     const at = () => measure(c.root, name) ?? to
     b.hide(name)
+    b.sfx(t, 'deal', { pitch: Math.min(2 * (i - 1), 10) })
     b.ghost(t, DEAL + 20, () => <FlyingCard from={from} to={at()} dur={DEAL} lift={70} r0={24} />)
     b.ghost(t + DEAL, FLIP + 20, () => <RefillFlip box={at()} dur={FLIP} />)
     b.at(t + DEAL + FLIP, () => { release(c.root, name); kick(c.root, name, 'flip-b', FLIP + 40, 0, 'out') })
@@ -794,6 +843,7 @@ export function sweepToDiscard(b: Beat, pid: string) {
     const card = n.startsWith('table:') ? c.face(inst) : undefined
     b.ghost(T.sweepStep * i, T.sweep + 40, <FlyingCard card={card} from={box} to={small(to)} mode="out" dur={T.sweep} lift={50} r0={-12} />)
   })
+  if (gone.length) b.sfx(0, 'sweep')
   if (gone.length) b.kick(T.sweepStep * (gone.length - 1) + T.sweep, pid === c.me && c.now.has(A.discard) ? A.discard : A.seat(pid), 'pop', 200, 'snap')
   let end = gone.length ? T.sweepStep * (gone.length - 1) + T.sweep + 100 : 0
   if (c.night && pid === c.me) {
@@ -825,6 +875,7 @@ export function refillFlip(b: Beat, slots: number[], slid?: number) {
     b.hide(name)
     if (deck) b.ghost(t, T.refillFly, <FlyingCard from={boxAt(centre(deck), 30, 44)} to={back} dur={T.refillFly} lift={30} />)
     b.ghost(t + arrive, T.flip + 20, <RefillFlip box={back} />)
+    b.sfx(t + arrive, 'refill', { pitch: 2 * k })
     b.at(t + arrive + T.flip, () => { release(c.root, name); kick(c.root, name, 'flip-b', T.flip + 20, 0, 'out') })
     b.ghost(t + arrive + T.flip * 2, 460, <Glint box={box} />)
   })
@@ -854,6 +905,7 @@ function freeze(b: Beat, thaw: boolean) {
     b.hide(name)
     // the old face stands in from the moment the disc is hidden, and turns away at t into the beat
     b.ghostNow(t + 200, <DiscFlip box={disc} hero={c.heroOf?.(id)} faceDown={thaw} delay={b.t0 + t} />)
+    b.sfx(t + 170, 'discFlip')
     b.at(t + 170, () => { release(c.root, name); kick(c.root, name, 'flip-b', 200, 0, 'out') })
     if (thaw) b.ghost(t + 360, 460, <Glint box={disc} round={disc.w} />)
     else b.kick(t + 420, name, 'shiver', 400, 'linear')
@@ -878,9 +930,11 @@ function regrid(b: Beat) {
 /** Your hand closing up when a card leaves it: each tile that moved slides from its old place. */
 function reflow(b: Beat) {
   const c = b.c
+  let sounded = false
   for (const key of c.handNow) {
     const a = c.prev.get(A.hand(key)), z = c.now.get(A.hand(key))
     if (!a || !z || (Math.abs(a.x - z.x) < 2 && Math.abs(a.y - z.y) < 2 && Math.abs(a.h - z.h) < 2)) continue
+    if (!sounded) { b.sfx(80, 'reflow'); sounded = true }
     b.kick(80, A.hand(key), 'reflow', T.reflow, 'out', { '--dx': (a.x - z.x) + 'px', '--dy': (a.y - z.y) + 'px', '--sx': (a.w / z.w).toFixed(3), '--sy': (a.h / z.h).toFixed(3) })
   }
 }
@@ -911,6 +965,7 @@ export function closeSteps(root: HTMLElement, ghosts: PlanCtx['ghosts'], name: s
 export function planBatch(events: DcMotionEntry[], c: PlanCtx): Plan {
   const steps: Step[] = []
   const beats: Plan['beats'] = []
+  const cues: Plan['cues'] = []
   let cursor = 0, end = 0, lockUntil = 0
   // every player's answer to one attack (BLOCKED! / OOF) plays at the same moment, not one after another
   let answersAt = -1
@@ -951,7 +1006,7 @@ export function planBatch(events: DcMotionEntry[], c: PlanCtx): Plan {
       case 'defend': len = defend(b, e); break
       case 'hit': len = hitBeat(b, e); break
       case 'defeat': len = defeat(b, e); break
-      case 'reveal': len = reveal(b); break
+      case 'reveal': len = reveal(b, e); break
       case 'turn': len = turn(b, e, dealt); break
       case 'cleanup': len = sweepToDiscard(b, e.by); swept = true; break
       case 'refill': {
@@ -976,10 +1031,14 @@ export function planBatch(events: DcMotionEntry[], c: PlanCtx): Plan {
       case 'seal': { const all = events.filter(x => x.kind === 'seal' && x.by === e.by); len = sealBeat(b, e, all.indexOf(e), all.length); break }
       case 'surge': len = surgeBeat(b, e); break
       case 'return': len = returnBeat(b, e); break
+      // someone else's undo (yours plays from your tap), and a player voted out
+      case 'undo': if (e.by !== c.me) b.sfx(0, 'undoSeen'); break
+      case 'kick': b.sfx(0, 'kicked'); break
       default: len = 0
     }
     beats.push({ n: e.n, kind: e.kind, by: e.by, ...(e.card ? { card: e.card } : {}), at: start, len })
     steps.push(...b.steps)
+    cues.push(...b.cues)
     if (b.lock) lockUntil = Math.max(lockUntil, start + b.lock)
     end = Math.max(end, start + len)
     // a draw waits for the play that caused it to land (Kid Flash's card, then its draw); other small beats overlap
@@ -1003,9 +1062,10 @@ export function planBatch(events: DcMotionEntry[], c: PlanCtx): Plan {
   reflow(b)
   regrid(b)
   steps.push(...b.steps)
+  cues.push(...b.cues)
   end = Math.max(end, b.t0 + Math.max(len0, len1, len2, b.end))
   if (len0 || len1 || len2) beats.push({ n: 0, kind: '(unlogged: ' + [len0 && 'sweep', len1 && 'deal', len2 && 'refill'].filter(Boolean).join(', ') + ')', by: '', at: b.t0, len: Math.max(len0, len1, len2) })
-  return { steps, total: ms(end + 60), lockUntil: ms(lockUntil), beats }
+  return { steps, total: ms(end + 60), lockUntil: ms(lockUntil), beats, cues: cues.sort((a, z) => a.at - z.at) }
 }
 
 const gapsFilled = (c: PlanCtx) => c.lineUpNow.map((x, i) => (x && !c.lineUpBefore[i] && c.lineUpBefore.length ? i : -1)).filter(i => i >= 0)
@@ -1078,6 +1138,7 @@ function leaveHand(b: Beat, e: DcMotionEntry) {
   const from = c.prev.get(A.hand(inst)) ?? shown ?? c.prev.get(A.cover)
   const to = e.kind === 'topdeck' ? c.now.get(A.deck) : discardOf(c, e.by)
   if (!from || !to) return 0
+  b.sfx(0, e.kind === 'topdeck' ? 'topdeck' : 'discard')
   if (shown && !c.prev.get(A.hand(inst))) {
     b.ghost(0, 560, <FlyingCard card={c.face(inst)} variant="full" from={from} to={small(to)} mode="out" dur={520} lift={50} r0={-14} />)
     if (c.now.has(A.discard)) b.kick(520, A.discard, 'slam', 200, 'snap', { '--k': 1.4, '--ra': '0deg', '--rb': '0deg' })
@@ -1153,6 +1214,7 @@ function sweepBeat(b: Beat, e: DcMotionEntry) {
   const from = c.prev.get(A.lineUp(e.slot))
   const to = c.now.get(A.mainDeck) ?? c.now.get(A.kick)
   if (!from) return 0
+  b.sfx(0, 'lineupSweep')
   if (to) b.ghost(0, 520, <FlyingCard card={c.face(e.card)} variant={from.w > 150 ? 'row' : 'mini'} from={from} to={small(to)} mode="out" dur={480} lift={20} />)
   b.ghost(0, 900, <FloatTag text={e.by ? "CYCLED" : "NEXT OUT"} at={top(from)} dark />)
   return 520
@@ -1173,6 +1235,7 @@ function knockedOut(b: Beat, e: DcMotionEntry) {
 function calledBeat(b: Beat, e: DcMotionEntry) {
   const c = b.c
   if (!e.card) return 0
+  b.sfx(0, ringCue(c.face(e.card).corps ?? 'green'))
   if (e.by !== c.me) { b.kick(0, A.seat(e.by), 'pop', 160, 'snap'); return 300 }
   const place = c.now.get('cmd') ?? c.prev.get('cmd')
   const w = Math.min(230, viewW() * 0.58), mid = boxAt({ x: viewW() / 2, y: viewH() * 0.42 }, w, Math.round(w * 1.4))

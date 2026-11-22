@@ -218,7 +218,7 @@ export class Synth {
   }
 
   /** A brass or ram horn: a saw that opens up as it swells, with a small scoop up to pitch. */
-  horn(freq: number, o: Place & { dur?: number } = {}) {
+  horn(freq: number, o: Place & { dur?: number; attack?: number } = {}) {
     const { ctx } = this
     const t = ctx.currentTime + (o.at ?? 0)
     const dur = o.dur ?? 1.2
@@ -231,7 +231,7 @@ export class Synth {
     osc2.detune.value = 9
     lp.type = 'lowpass'; lp.Q.value = 1.2
     lp.frequency.setValueAtTime(300, t); lp.frequency.exponentialRampToValueAtTime(2200, t + dur * 0.45)
-    this.env(g, t, (o.gain ?? 0.16) * this.gain, dur * 0.3, dur)
+    this.env(g, t, (o.gain ?? 0.16) * this.gain, o.attack ?? dur * 0.3, dur)
     osc.connect(lp); osc2.connect(lp); lp.connect(g)
     this.route(g, o)
     osc.start(t); osc2.start(t); osc.stop(t + dur + 0.05); osc2.stop(t + dur + 0.05)
@@ -319,6 +319,94 @@ export class Synth {
     this.route(g, o)
     src.start()
     return { gain: g, stop: () => { stops.forEach(s => s()); try { src.stop() } catch { /* stopped */ } } }
+  }
+
+  /** Two-operator FM: a sine carrier bent by a sine modulator at freq*ratio (depth index*freq). The index decays by
+   *  default: glockenspiel, vibraphone, zaps, bleeps. `to` glides the carrier. */
+  fm(freq: number, o: Place & { ratio?: number; index?: number; dur?: number; attack?: number; to?: number; decayIndex?: boolean } = {}) {
+    const { ctx } = this
+    const t = ctx.currentTime + (o.at ?? 0)
+    const dur = o.dur ?? 0.6
+    const f = this.hz(freq)
+    const ratio = o.ratio ?? 2
+    const index = o.index ?? 1.5
+    const car = ctx.createOscillator(), mod = ctx.createOscillator()
+    const mg = ctx.createGain(), g = ctx.createGain()
+    car.type = 'sine'; mod.type = 'sine'
+    car.frequency.setValueAtTime(f, t)
+    mod.frequency.setValueAtTime(f * ratio, t)
+    if (o.to) {
+      const f2 = Math.max(1, this.hz(o.to))
+      car.frequency.exponentialRampToValueAtTime(f2, t + dur)
+      mod.frequency.exponentialRampToValueAtTime(f2 * ratio, t + dur)
+    }
+    const depth = Math.max(0.0001, index * f)
+    mg.gain.setValueAtTime(depth, t)
+    if (o.decayIndex !== false) mg.gain.exponentialRampToValueAtTime(Math.max(0.0001, depth * 0.04), t + dur)
+    mod.connect(mg).connect(car.frequency)
+    this.env(g, t, (o.gain ?? 0.16) * this.gain, o.attack ?? 0.004, dur)
+    car.connect(g)
+    this.route(g, o)
+    car.start(t); mod.start(t)
+    car.stop(t + dur + 0.05); mod.stop(t + dur + 0.05)
+  }
+
+  /** A pitched whoosh, zap or rip: an oscillator through a resonant band-pass that glides from -> to (no noise). */
+  swept(o: Place & { from: number; to: number; dur?: number; type?: 'sawtooth' | 'square' | 'triangle'; freq?: number; q?: number; attack?: number }) {
+    const { ctx } = this
+    const t = ctx.currentTime + (o.at ?? 0)
+    const dur = o.dur ?? 0.4
+    const osc = ctx.createOscillator(), bp = ctx.createBiquadFilter(), g = ctx.createGain()
+    osc.type = o.type ?? 'sawtooth'
+    osc.frequency.value = this.hz(o.freq ?? 110)
+    bp.type = 'bandpass'; bp.Q.value = o.q ?? 7
+    bp.frequency.setValueAtTime(Math.max(20, this.hz(o.from)), t)
+    bp.frequency.exponentialRampToValueAtTime(Math.max(20, this.hz(o.to)), t + dur)
+    this.env(g, t, (o.gain ?? 0.2) * this.gain, o.attack ?? Math.min(0.03, dur * 0.2), dur)
+    osc.connect(bp).connect(g)
+    this.route(g, o)
+    osc.start(t); osc.stop(t + dur + 0.05)
+  }
+
+  /** A timpani: a quick pitch drop onto the note plus a few short inharmonic modes, all sines. */
+  timp(freq: number, o: Place & { dur?: number } = {}) {
+    const dur = o.dur ?? 0.9
+    const g = o.gain ?? 0.34
+    const base = { at: o.at, pan: o.pan, wet: o.wet, type: 'sine' as const, attack: 0.002 }
+    this.tone({ ...base, freq: freq * 1.06, to: freq, dur, gain: g })
+    ;([[1.5, 0.45, 0.3], [1.99, 0.3, 0.2], [2.44, 0.2, 0.12]] as const).forEach(([r, d, a]) => {
+      this.tone({ ...base, freq: freq * r, dur: dur * d, gain: g * a })
+    })
+  }
+
+  /** A drawbar organ: sines at harmonics 1,2,3,4,6,8 for each note, with an optional slow tremolo. */
+  organ(freqs: number[], o: Place & { dur?: number; attack?: number; drawbars?: number[]; tremolo?: number } = {}) {
+    const { ctx } = this
+    const t = ctx.currentTime + (o.at ?? 0)
+    const dur = o.dur ?? 2
+    const bars = o.drawbars ?? [1, 0.7, 0.5, 0.35, 0.2, 0.12]
+    const harm = [1, 2, 3, 4, 6, 8]
+    const g = ctx.createGain()
+    this.env(g, t, (o.gain ?? 0.14) * this.gain, o.attack ?? Math.min(0.08, dur * 0.2), dur)
+    const sum = bars.reduce((n, b) => n + b, 0) * Math.max(1, freqs.length)
+    const stops: OscillatorNode[] = []
+    freqs.forEach(f => harm.forEach((h, i) => {
+      const a = bars[i] ?? 0
+      if (!a) return
+      const osc = ctx.createOscillator(), og = ctx.createGain()
+      osc.type = 'sine'; osc.frequency.value = this.hz(f) * h
+      og.gain.value = a / sum
+      osc.connect(og).connect(g)
+      osc.start(t); osc.stop(t + dur + 0.05)
+      stops.push(osc)
+    }))
+    if (o.tremolo) {
+      const lfo = ctx.createOscillator(), lg = ctx.createGain()
+      lfo.frequency.value = 6; lg.gain.value = o.tremolo * (o.gain ?? 0.14) * this.gain * 0.5
+      lfo.connect(lg).connect(g.gain)
+      lfo.start(t); lfo.stop(t + dur + 0.05)
+    }
+    this.route(g, o)
   }
 
   /** A steady oscillator that runs until stopped (an insect chorus, a drone). */

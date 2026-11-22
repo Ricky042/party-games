@@ -33,13 +33,13 @@ export function LocationChips({ locations, onOpen, label, borrowed = [], before 
       {before}
       {locations.length || borrowed.length ? <div style={{ fontFamily: font.body, fontWeight: 700, fontSize: 11, lineHeight: 1.1, letterSpacing: '.08em', flex: 'none' }}>{(label ?? ['YOUR', 'LOCATIONS'])[0]}<br />{(label ?? ['YOUR', 'LOCATIONS'])[1]}</div> : null}
       {locations.map(l => (
-        <button key={l.id} data-dc={'location:' + l.id} onClick={() => onOpen?.(l.id)} aria-label={l.name + ', Location. ' + l.text}
+        <button key={l.id} data-sfx="cardOpen" data-dc={'location:' + l.id} onClick={() => onOpen?.(l.id)} aria-label={l.name + ', Location. ' + l.text}
           style={{ flex: 'none', minHeight: 44, display: 'flex', alignItems: 'center', background: 'transparent', border: 0, padding: 0, cursor: 'pointer' }}>
           <span data-dc={'locpill:' + l.id} style={{ display: 'flex' }}><LocationPill card={l} /></span>
         </button>
       ))}
       {borrowed.map(b => (
-        <button key={'b' + b.card.id} onClick={() => onOpen?.(b.card.id)} aria-label={b.card.name + ', ' + b.note}
+        <button key={'b' + b.card.id} data-sfx="cardOpen" onClick={() => onOpen?.(b.card.id)} aria-label={b.card.name + ', ' + b.note}
           style={{ flex: 'none', minHeight: 44, display: 'flex', alignItems: 'center', background: 'transparent', border: 0, padding: 0, cursor: 'pointer' }}>
           <LocationPill card={b.card} note={b.note} />
         </button>

@@ -65,7 +65,7 @@ export function DropZone({ source, verb, words, picked, limit, onBack, onReadSou
             {mini(c.card)}
             {ordered ? <span style={{ position: 'absolute', left: -8, top: -8, zIndex: 3, width: 26, height: 26, borderRadius: '50%', border: '2px solid ' + color.ink, background: color.gold, color: color.ink, display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: font.display, fontSize: 16 }}>{picked.length - shown.length + i + 1}</span> : null}
             {destroy ? <span aria-hidden style={{ position: 'absolute', left: '50%', top: '42%', transform: 'translate(-50%,-50%) rotate(-12deg)', fontFamily: font.display, fontSize: 24, color: color.gold, WebkitTextStroke: '1.5px ' + color.ink, letterSpacing: '.03em', whiteSpace: 'nowrap' }}>RRRIP!</span> : null}
-            <button onClick={() => onBack(c.key)} style={{ position: 'absolute', left: '50%', bottom: -29, transform: 'translateX(-50%)', height: 26, padding: '0 9px', borderRadius: 13, border: '2px solid ' + color.ink, background: color.card, color: color.ink, fontFamily: font.display, fontSize: 13, letterSpacing: '.04em', whiteSpace: 'nowrap', cursor: 'pointer' }}>↩ BACK</button>
+            <button onClick={() => onBack(c.key)} data-sfx="unselect" style={{ position: 'absolute', left: '50%', bottom: -29, transform: 'translateX(-50%)', height: 26, padding: '0 9px', borderRadius: 13, border: '2px solid ' + color.ink, background: color.card, color: color.ink, fontFamily: font.display, fontSize: 13, letterSpacing: '.04em', whiteSpace: 'nowrap', cursor: 'pointer' }}>↩ BACK</button>
           </div>
         ))}
         {Array.from({ length: empty }, (_, i) => (
@@ -93,11 +93,11 @@ export function DropZone({ source, verb, words, picked, limit, onBack, onReadSou
 }
 
 /** A card to pick, stood up (the choice's hcd): cost and name, the picture, the text unless compact, READ. */
-function PickTile({ card, compact, anchor, onPress, onRead }: { card: CardFaceData; compact: boolean; anchor: string; onPress: () => void; onRead?: () => void }) {
+function PickTile({ card, compact, anchor, onPress, onRead, sfx }: { card: CardFaceData; compact: boolean; anchor: string; onPress: () => void; onRead?: () => void; sfx?: string }) {
   const a = typeColor[card.type] ?? color.card
   return (
     // data-dc: the motion's anchor (a card turned over lands here, a discard flies from here), as the hand's tiles
-    <div role="button" aria-label={card.name} onClick={onPress} data-dc={anchor} style={{ position: 'relative', minHeight: 0, display: 'flex', flexDirection: 'column', overflow: 'hidden', cursor: 'pointer',
+    <div role="button" aria-label={card.name} onClick={onPress} data-sfx={sfx ?? 'select'} data-dc={anchor} style={{ position: 'relative', minHeight: 0, display: 'flex', flexDirection: 'column', overflow: 'hidden', cursor: 'pointer',
       background: color.card, color: color.ink, border: '2px solid ' + color.ink, borderRadius: radius.tile, boxShadow: '3px 3px 0 #000' }}>
       <div style={{ flex: 'none', height: compact ? 22 : 26, display: 'flex', alignItems: 'center', gap: 4, paddingRight: 4, borderBottom: '2px solid ' + color.ink, background: `color-mix(in oklch, ${a} 40%, ${color.card})` }}>
         <span style={{ width: compact ? 20 : 24, height: '100%', flex: 'none', display: 'flex', alignItems: 'center', justifyContent: 'center', borderRight: '2px solid ' + color.ink, background: color.white, fontFamily: font.display, fontSize: compact ? 15 : 17 }}>{card.cost}</span>
@@ -105,7 +105,7 @@ function PickTile({ card, compact, anchor, onPress, onRead }: { card: CardFaceDa
       </div>
       <CardArt cardId={card.id} type={card.type} iconSize={34} style={{ flex: '1 1 0', minHeight: 24, borderBottom: compact ? 0 : '2px solid ' + color.ink }} />
       {compact ? null : <div style={{ flex: 'none', maxHeight: 68, overflow: 'hidden', padding: '4px 5px 30px', fontFamily: font.body, fontWeight: 700, fontSize: 11.5, lineHeight: 1.25 }}>{card.text ? card.text.replace(/\n/g, ' ').split(/Madness\s*[—-]\s*/).flatMap((part, i, all) => i === 0 ? [<span key={i}>{part} </span>] : [<span key={'m' + i} style={{ display: 'inline-flex', verticalAlign: 'middle', padding: '1px 3px', marginRight: 3, background: color.madness, borderRadius: 2 }}><MadnessMark size={10} /></span>, <span key={i}>{part}{i < all.length - 1 ? ' ' : ''}</span>]) : '(No effect)'}</div>}
-      {onRead ? <button onClick={e => { e.stopPropagation(); onRead() }} style={{ position: 'absolute', right: -2, bottom: -2, width: compact ? 44 : 48, height: compact ? 26 : 28, zIndex: 3, border: 0, borderRadius: '6px 0 4px 0', background: color.ink, color: color.card, fontFamily: font.display, fontSize: compact ? 13 : 14, letterSpacing: '.04em', cursor: 'pointer' }}>READ</button> : null}
+      {onRead ? <button data-sfx="read" onClick={e => { e.stopPropagation(); onRead() }} style={{ position: 'absolute', right: -2, bottom: -2, width: compact ? 44 : 48, height: compact ? 26 : 28, zIndex: 3, border: 0, borderRadius: '6px 0 4px 0', background: color.ink, color: color.card, fontFamily: font.display, fontSize: compact ? 13 : 14, letterSpacing: '.04em', cursor: 'pointer' }}>READ</button> : null}
     </div>
   )
 }
@@ -125,7 +125,7 @@ export function TwoFaceCoins({ source, call, onCall, deckCosts, onReadSource }: 
   const coin = (id: 'even' | 'odd', digits: number[], dark: boolean) => {
     const on = call === id
     return (
-      <div role="button" aria-pressed={on} onClick={() => onCall(id)} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 12, padding: '16px 8px 48px', cursor: 'pointer', color: dark ? color.card : color.ink }}>
+      <div role="button" data-sfx="coinCall" aria-pressed={on} onClick={() => onCall(id)} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 12, padding: '16px 8px 48px', cursor: 'pointer', color: dark ? color.card : color.ink }}>
         <div style={{ position: 'relative', width: cs, height: cs, borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', transition: 'transform 160ms',
           ...(on ? { background: color.gold, color: color.ink, border: '3px solid ' + color.ink, transform: 'translateY(-6px) scale(1.04)', boxShadow: '0 0 0 4px ' + color.ink + ', 0 10px 0 4px #000' }
             : dark ? { background: '#3a2e24', border: '3px solid ' + color.card, boxShadow: '0 6px 0 #1b140f, 4px 10px 0 #000' } : { background: color.card, border: '3px solid ' + color.ink, boxShadow: '0 6px 0 ' + color.ink + ', 4px 10px 0 #000' }) }}>
@@ -153,8 +153,10 @@ export function TwoFaceCoins({ source, call, onCall, deckCosts, onReadSource }: 
   )
 }
 
-export function PickGrid({ cards, selected, ghost, onToggle, onRead }: {
+export function PickGrid({ cards, selected, ghost, onToggle, onRead, destroy }: {
   cards: { key: string; card: CardFaceData }[]; selected: string[]; ghost: string; onToggle: (key: string) => void; onRead?: (key: string) => void
+  /** picking tears the card (the sound is rrrip, not select) */
+  destroy?: boolean
 }) {
   const n = cards.length
   const cols = n >= 10 ? 4 : 3
@@ -168,8 +170,8 @@ export function PickGrid({ cards, selected, ghost, onToggle, onRead }: {
     <div style={{ flex: '1 1 0', minHeight: 0, overflowY: 'auto', display: 'flex', flexDirection: 'column' }}>
     <div style={{ flex: 'none', height: `min(100%, ${rows * rowMax + (rows - 1) * 8 + 8}px)`, display: 'grid', gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))`, gridTemplateRows: `repeat(${rows}, minmax(${rowMin}px, 1fr))`, gap: 8, padding: '2px 2px 6px' }}>
       {cards.map(c => selected.includes(c.key)
-        ? <div key={c.key} style={{ border: '2.5px dashed #b9ad9a', borderRadius: 6, display: 'flex', alignItems: 'center', justifyContent: 'center', textAlign: 'center', fontFamily: font.body, fontWeight: 700, fontSize: 12, color: color.muted, cursor: 'pointer' }} onClick={() => onToggle(c.key)}>{ghost}</div>
-        : <PickTile key={c.key} anchor={'hand:' + c.key} card={c.card} compact={compact} onPress={() => onToggle(c.key)} {...(onRead ? { onRead: () => onRead(c.key) } : {})} />)}
+        ? <div key={c.key} style={{ border: '2.5px dashed #b9ad9a', borderRadius: 6, display: 'flex', alignItems: 'center', justifyContent: 'center', textAlign: 'center', fontFamily: font.body, fontWeight: 700, fontSize: 12, color: color.muted, cursor: 'pointer' }} data-sfx="unselect" onClick={() => onToggle(c.key)}>{ghost}</div>
+        : <PickTile key={c.key} anchor={'hand:' + c.key} card={c.card} compact={compact} sfx={destroy ? 'rrrip' : 'select'} onPress={() => onToggle(c.key)} {...(onRead ? { onRead: () => onRead(c.key) } : {})} />)}
     </div>
     </div>
   )

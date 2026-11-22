@@ -1,7 +1,9 @@
 // Table talk over the game (final_A/dc-chat §2–4): the layer that plays emotes and bubbles from their seats on the
 // strip, and the emote picker, a tray from the bottom. The layer sits above takeovers and scrims and below the sheets,
 // and never takes a tap. Where things go is place.ts; the beats are the handoff's, played with the Web Animations API.
-import { useLayoutEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { dcCue } from '../sound'
+import { useMountCue } from '../useMountCue'
 import type { DcEmoteMood } from '../../../types/dc'
 import { DC_EMOTE_COOLDOWN_MS } from '../../../types/dc'
 import { color, font, night } from '../tokens'
@@ -165,6 +167,25 @@ export function TalkLayer({ talk, players, seatOrder, me, covered }: { talk: Tab
   const placed = useRef(new Map<string, { p: PlacedEmote; seat: SeatPoint; ring: boolean }>())
   const bubbleSeats = useRef(new Map<string, { seat: SeatPoint; table: Table }>())
   const reduced = reducedNow()
+  // a sound for each emote and bubble that arrives from another seat (yours has its own on the tap); those up at mount are
+  // taken as heard, so a reload is quiet
+  const heard = useRef<Set<string> | null>(null)
+  if (!heard.current) heard.current = new Set([...talk.emotes.map(e => 'e' + e.key), ...talk.bubbles.map(b => 'b' + b.key)])
+  useEffect(() => {
+    const h = heard.current!
+    for (const e of talk.emotes) {
+      if (h.has('e' + e.key)) continue
+      h.add('e' + e.key)
+      if (e.from === me) continue
+      const at = EMOTE_MOODS.findIndex(m => m.id === e.mood)
+      dcCue('emote', { pitch: at < 0 ? 0 : (at % 7) - 3 })
+    }
+    for (const b of talk.bubbles) {
+      if (h.has('b' + b.key)) continue
+      h.add('b' + b.key)
+      if (b.from !== me) dcCue('chat')
+    }
+  }, [talk.emotes, talk.bubbles, me])
   // forget what's gone; place what's new, among what's still up (worked out as it arrives, then kept)
   const live = new Set(talk.emotes.map(e => e.key))
   for (const k of [...placed.current.keys()]) if (!live.has(k)) placed.current.delete(k)
@@ -233,7 +254,7 @@ function PickerTabs({ tab, onTab, dark }: { tab: PickerTab; onTab: (t: PickerTab
       {PICKER_TABS.map(t => {
         const on = t.id === tab
         return (
-          <button key={t.id} role="tab" aria-selected={on} onClick={() => onTab(t.id)}
+          <button key={t.id} data-sfx="tab" role="tab" aria-selected={on} onClick={() => onTab(t.id)}
             style={{ flex: 1, border: 0, margin: 0, minHeight: 44, marginTop: -4, marginBottom: -4, cursor: 'pointer', fontFamily: font.display, fontSize: 18, letterSpacing: '.06em',
               background: on ? (dark ? night.mysticDeep : INK) : 'transparent', color: on ? (dark ? color.white : color.gold) : 'inherit' }}>{t.label}</button>
         )
@@ -246,6 +267,7 @@ export function EmotePicker({ hero, heroName, coolLeft, onSend, onClose, tab, on
   /** the tab shown (the last used, for the game) */
   tab: PickerTab; onTab: (t: PickerTab) => void }) {
   const dark = useDcNight()
+  useMountCue('pickerOpen')
   const small = viewH() < 740
   const reduced = reducedNow()
   const tray = useRef<HTMLDivElement>(null)
@@ -276,7 +298,7 @@ export function EmotePicker({ hero, heroName, coolLeft, onSend, onClose, tab, on
       {/* a tap outside closes it; no grey behind it (the user's call, #239: the handoff's 25% scrim greyed the game) */}
       {/* only a tap that starts here: letting go of the hold that opened the picker sends a click here too, which shut
           it at once unless the phone had begun selecting text (#277) */}
-      <div ref={scrim} aria-hidden onPointerDown={() => { outside.current = true }} onClick={() => { if (outside.current) onClose(); outside.current = false }} style={{ position: 'fixed', inset: 0, zIndex: 61, background: 'transparent' }} />
+      <div ref={scrim} aria-hidden onPointerDown={() => { outside.current = true }} data-sfx="sheetClose" onClick={() => { if (outside.current) onClose(); outside.current = false }} style={{ position: 'fixed', inset: 0, zIndex: 61, background: 'transparent' }} />
       <div ref={tray} role="dialog" aria-label={heroName + ': react'}
         onPointerDown={e => { drag.current = e.clientY }} onPointerUp={e => { if (drag.current !== null && e.clientY - drag.current > 60) onClose(); drag.current = null }}
         style={{ position: 'fixed', left: 0, right: 0, bottom: 0, zIndex: 63, background: dark ? night.band : color.card, color: ink, borderTop: '2.5px solid ' + (dark ? night.mystic : INK), borderRadius: '14px 14px 0 0',
@@ -294,12 +316,12 @@ export function EmotePicker({ hero, heroName, coolLeft, onSend, onClose, tab, on
               <text x="22" y="29" textAnchor="middle" fontFamily="Bangers" fontSize="21" fill="currentColor">{n}</text>
             </svg>
           ) : null}
-          <button onClick={onClose} aria-label="Close" style={{ flex: 'none', width: 44, height: 44, borderRadius: '50%', border: '2px solid currentColor', background: 'transparent', color: 'inherit', fontFamily: font.body, fontWeight: 700, fontSize: 18, cursor: 'pointer' }}>✕</button>
+          <button data-sfx="sheetClose" onClick={onClose} aria-label="Close" style={{ flex: 'none', width: 44, height: 44, borderRadius: '50%', border: '2px solid currentColor', background: 'transparent', color: 'inherit', fontFamily: font.body, fontWeight: 700, fontSize: 18, cursor: 'pointer' }}>✕</button>
         </div>
         <PickerTabs tab={tab} onTab={onTab} dark={dark} />
         <div ref={tiles} style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 8, padding: '0 12px' }}>
           {(tab === 'taunt' ? TAUNTS : tab === 'meme' ? MEMES : EMOTE_MOODS).map(m => (
-            <button key={m.id} data-tile aria-label={m.label} disabled={cool}
+            <button key={m.id} data-sfx="emoteSend" data-tile aria-label={m.label} disabled={cool}
               onPointerDown={e => { if (!cool) e.currentTarget.animate([{ transform: 'scale(1)' }, { transform: 'scale(.92)' }, { transform: 'scale(1)' }], { duration: 160, easing: EASE.out }) }}
               onClick={() => onSend(m.id)}
               style={{ position: 'relative', height: small ? 84 : 96, minWidth: 0, borderRadius: 10, border: dark ? '2px solid rgba(143,211,208,.6)' : '2px solid ' + INK, background: dark ? night.ground : color.white,

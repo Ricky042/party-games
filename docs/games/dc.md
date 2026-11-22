@@ -275,12 +275,16 @@ ported as written to `components/dc/emotes/emoteArt.ts`).
 - **The tip** "Hold your seat to react": the bubble's look, Archivo 700 14, its tail under YOU, 4 s (240 Snap in, 150
   out), once per install; a hold on YOU dismisses it for good.
 
-## A sound when you're needed (#237)
+## Sound and vibration (#237, #414)
 
-`components/dc/sound.ts`: a short chime made with the Web Audio API (no files), unlocked by the first tap (a phone
-allows sound only after one). Three rising notes when your turn begins; two higher ones when an attack is on its way
-to you or a question waits for you that you didn't cause (a Defense, a First Appearance, The Joker's pass, another
-player's card). Not for a question from your own card on your turn, nor on a reload. No switch to turn it off yet.
+DC has its own sound pack (`dc`, `src/audio/packs/dc.ts`; see `docs/audio.md`): about 200 cues, no noise, made with the shared synth. `components/dc/sound.ts` plays them with `dcCue`, which tries the set's variant first (`name@bn`, `@jld`, `@wol`). The old three-note chime is now the `yourTurn` cue.
+
+- **When you're needed:** `yourTurn` when your turn begins; `incoming` once per attack id, the same sound whether or not you hold a Defense; `call` and the other questions you didn't cause. Not for a question from your own card on your turn, nor on a reload. `draftOpen` and `gameStart` play only if the lobby was seen.
+- **Themes:** 38 hero motifs on the hero picks and 45 Super-Villain themes, 9 corps rings, a set stinger. Four ambience beds by set: gotham, crypt, mystery, lantern.
+- **Motion words:** the beats' words map to sounds (`derive/dcWords.ts`); skipping a beat drops its sounds. Taps are delegated (`useDcSfx.ts`); overlays play a cue on mount (`useMountCue`, `dcAuto`). The final count plays its count sounds, drumroll and win or lose themes only if you watched the play.
+- **Settings:** the menu's Sound page (`SoundView.tsx`) has sound, ambience, interface, game and score sliders and vibration; the cues carry their own haptics (the old `buzz()` calls are gone). The lab's SOUND panel (right-edge tab) auditions every cue.
+- **Not wired:** `zone`, `yourCardPlayed`, and log kinds transform, revert, control, pass, swap, salvage, cycle, flashback, offering, morbid, delirium, surveil and end beats.
+- **Rule:** hidden information never changes a sound. Awaiting the user's listening feedback: nobody has heard it.
 
 ## Simulator findings (2026-11-13, #113)
 

@@ -20,7 +20,7 @@ export function LogChatTabs({ tab, onTab, unread }: { tab: 'log' | 'chat'; onTab
   const seg = (id: 'log' | 'chat', label: string) => {
     const on = tab === id
     return (
-      <button role="tab" aria-selected={on} onClick={() => onTab(id)}
+      <button data-sfx="tab" role="tab" aria-selected={on} onClick={() => onTab(id)}
         style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6, border: 0, margin: 0, cursor: 'pointer', fontFamily: font.display, fontSize: 20, letterSpacing: '.06em',
           background: on ? (dark ? night.mysticDeep : color.ink) : 'transparent', color: on ? (dark ? color.white : color.gold) : 'inherit' }}>
         {label}
@@ -104,7 +104,7 @@ export function ChatPane({ msgs, me, players, onSend }: { msgs: DcChatMsg[]; me:
       </div>
       <div style={{ flex: 'none', display: 'flex', gap: 6, padding: '8px 12px 0', overflowX: 'auto', scrollbarWidth: 'none' }}>
         {PHRASES.map(t => (
-          <button key={t} onClick={() => send(t)} style={{ flex: 'none', height: 40, padding: '0 13px', borderRadius: 20, border: '2px solid ' + (dark ? night.mystic : color.ink), boxSizing: 'border-box',
+          <button key={t} data-sfx="chatSend" onClick={() => send(t)} style={{ flex: 'none', height: 40, padding: '0 13px', borderRadius: 20, border: '2px solid ' + (dark ? night.mystic : color.ink), boxSizing: 'border-box',
             background: dark ? night.ground : color.white, color: ink, fontFamily: font.body, fontWeight: 700, fontSize: 14.5, whiteSpace: 'nowrap', cursor: 'pointer' }}>{t}</button>
         ))}
       </div>
@@ -112,7 +112,7 @@ export function ChatPane({ msgs, me, players, onSend }: { msgs: DcChatMsg[]; me:
         <input value={text} onChange={e => setText(e.target.value.slice(0, DC_CHAT_MAX))} maxLength={DC_CHAT_MAX} placeholder="Say something…" aria-label="Message" enterKeyHint="send"
           style={{ flex: 1, minWidth: 0, height: 48, border: '2.5px solid ' + (dark ? night.mystic : color.ink), borderRadius: 8, background: dark ? night.tfBox : color.white, color: ink, padding: '0 12px',
             fontFamily: font.body, fontWeight: 600, fontSize: 16, boxSizing: 'border-box', outline: 'none' }} />
-        <button type="submit" disabled={!typed} style={{ height: 48, padding: '0 12px', border: '2.5px solid ' + color.ink, borderRadius: 6, background: color.gold, color: color.ink, fontFamily: font.display, fontSize: 19,
+        <button type="submit" data-sfx="chatSend" disabled={!typed} style={{ height: 48, padding: '0 12px', border: '2.5px solid ' + color.ink, borderRadius: 6, background: color.gold, color: color.ink, fontFamily: font.display, fontSize: 19,
           letterSpacing: '.04em', boxShadow: '3px 3px 0 #000', boxSizing: 'border-box', opacity: typed ? 1 : 0.45, cursor: typed ? 'pointer' : 'default' }}>SEND</button>
       </form>
       <div style={{ flex: 'none', padding: '4px 12px 0', fontFamily: font.body, fontWeight: 600, fontSize: 11.5, color: muted, display: 'flex', justifyContent: 'space-between', gap: 8, whiteSpace: 'nowrap' }}>
@@ -128,7 +128,7 @@ export function ChatPane({ msgs, me, players, onSend }: { msgs: DcChatMsg[]; me:
 export function TalkSwitch({ on, onToggle, label }: { on: boolean; onToggle: () => void; label: string }) {
   const dark = useDcNight()
   return (
-    <button role="switch" aria-checked={on} aria-label={label} onClick={onToggle}
+    <button data-sfx="toggle" role="switch" aria-checked={on} aria-label={label} onClick={onToggle}
       style={{ flex: 'none', minHeight: 44, padding: 0, border: 0, background: 'transparent', display: 'flex', alignItems: 'center', cursor: 'pointer' }}>
       <span style={{ position: 'relative', width: 52, height: 32, borderRadius: 16, boxSizing: 'border-box', border: '2px solid ' + (dark ? night.mystic : color.ink),
         background: on ? (dark ? night.mysticDeep : color.ink) : (dark ? night.ground : '#c8bca8'), transition: 'background 160ms' }}>

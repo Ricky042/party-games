@@ -4,7 +4,6 @@
 import type React from 'react'
 import { useContext, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useWatch } from '../../design/roomCodeContext'
-import { setAudioSettings, useAudioSettings } from '../../audio/settings'
 import { watchLabel } from '../WatchChip'
 import { IN, OUT, play } from './bnMotion'
 import { measureEl } from './motion/anchors'
@@ -176,7 +175,7 @@ function UnderHero({ cards, onOpen }: { cards: HandCard[]; onOpen: (key: string)
     <div data-dc="underHero" style={{ flex: 'none', display: 'flex', alignItems: 'center', gap: 6, minHeight: 32, overflowX: 'auto', whiteSpace: 'nowrap' }}>
       <div style={{ flex: 'none', fontFamily: font.body, fontWeight: 700, fontSize: 11, letterSpacing: '.06em', color: onGround.muted, lineHeight: 1.1 }}>UNDER YOUR HERO<br />until Atrocitus falls</div>
       {cards.map(c => (
-        <button key={c.key} onClick={() => onOpen(c.key)} aria-label={'Read ' + c.card.name + ', under your hero'}
+        <button key={c.key} data-sfx="cardOpen" onClick={() => onOpen(c.key)} aria-label={'Read ' + c.card.name + ', under your hero'}
           style={{ flex: 'none', minHeight: 30, padding: '3px 10px 1px', background: color.card, color: color.ink, border: '2px dashed ' + color.ink, borderRadius: 999,
             fontFamily: font.display, fontSize: 15, letterSpacing: '.03em', cursor: 'pointer' }}>{c.card.name.toUpperCase()}</button>
       ))}
@@ -246,11 +245,11 @@ export function HandView(p: {
         <div style={{ flex: '1 1 0', display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: font.body, fontWeight: 700, fontSize: 15, color: onGround.muted }}>Your hand is empty. Off to the rack.</div>
       )}
       {p.tray ? <BottomBar>{p.tray}</BottomBar> : <BottomBar>
-        {p.onUndo ? <SecondaryButton tight={!!p.onPlayAll} onPress={p.onUndo}>{p.undoName ? <BarStack top={p.onPlayAll ? '↶' : '↶ UNDO'} sub={p.undoName} /> : p.onPlayAll ? '↶' : '↶ Undo'}</SecondaryButton> : null}
-        {p.onPlayAll ? <SecondaryButton tight anchor="playAll" onPress={p.onPlayAll}>{p.playingAll ? 'STOP' : p.playAllN ? <BarStack top={'PLAY ALL · ' + p.playAllN} sub="skips cards that ask" display /> : 'PLAY ALL'}</SecondaryButton> : null}
+        {p.onUndo ? <SecondaryButton sfx="undo" tight={!!p.onPlayAll} onPress={p.onUndo}>{p.undoName ? <BarStack top={p.onPlayAll ? '↶' : '↶ UNDO'} sub={p.undoName} /> : p.onPlayAll ? '↶' : '↶ Undo'}</SecondaryButton> : null}
+        {p.onPlayAll ? <SecondaryButton sfx={p.playingAll ? 'playAllStop' : 'playAll'} tight anchor="playAll" onPress={p.onPlayAll}>{p.playingAll ? 'STOP' : p.playAllN ? <BarStack top={'PLAY ALL · ' + p.playAllN} sub="skips cards that ask" display /> : 'PLAY ALL'}</SecondaryButton> : null}
         <div data-dc="toRack" style={{ flex: 1, minWidth: 0, display: 'flex', position: 'relative' }}>
           {/* with Play All beside it there's room for the Power only */}
-          <PrimaryButton onPress={p.onRack}>{p.onPlayAll || (p.onUndo && viewW() < 390) ? <>RACK · <ShownPower value={p.power} /> →</> : <>TO THE RACK · <ShownPower value={p.power} /> POWER →</>}</PrimaryButton>
+          <PrimaryButton sfx="page" onPress={p.onRack}>{p.onPlayAll || (p.onUndo && viewW() < 390) ? <>RACK · <ShownPower value={p.power} /> →</> : <>TO THE RACK · <ShownPower value={p.power} /> POWER →</>}</PrimaryButton>
           {/* round 3 §1: something joined the rack while you were here (a Surge); clears when you open the rack */}
           {p.rackNew ? (
             <span data-dc="rackBadge" style={{ position: 'absolute', right: -6, top: -10, zIndex: 2, background: night.mysticDeep, color: color.white, border: '1.5px solid ' + night.mystic, borderRadius: 4,
@@ -313,9 +312,9 @@ export function RackView(p: {
         </LineUpLine>
         <LineUpGrid {...p.lineUp} />
         {p.sealBar ? <BottomBar>{p.sealBar}</BottomBar> : <BottomBar>
-          <div data-dc="yourHand" style={{ display: 'flex' }}><SecondaryButton onPress={p.onHand}>← Hand</SecondaryButton></div>
-          {p.onUndo ? <SecondaryButton onPress={p.onUndo}>↶ Undo</SecondaryButton> : null}
-          {p.endWait ? <WaitingButton><span style={{ fontFamily: font.body, fontWeight: 700, fontSize: 14, letterSpacing: 0, lineHeight: 1.2, whiteSpace: 'normal', textTransform: 'none' }}>{p.endWait}</span></WaitingButton> : <PrimaryButton anchor="endTurn" onPress={p.onEndTurn}>END TURN</PrimaryButton>}
+          <div data-dc="yourHand" style={{ display: 'flex' }}><SecondaryButton sfx="page" onPress={p.onHand}>← Hand</SecondaryButton></div>
+          {p.onUndo ? <SecondaryButton sfx="undo" onPress={p.onUndo}>↶ Undo</SecondaryButton> : null}
+          {p.endWait ? <WaitingButton><span style={{ fontFamily: font.body, fontWeight: 700, fontSize: 14, letterSpacing: 0, lineHeight: 1.2, whiteSpace: 'normal', textTransform: 'none' }}>{p.endWait}</span></WaitingButton> : <PrimaryButton sfx="endTurn" anchor="endTurn" onPress={p.onEndTurn}>END TURN</PrimaryButton>}
         </BottomBar>}
         {p.toast}
         {p.banner}
@@ -329,12 +328,12 @@ export function RackView(p: {
       {p.frozen ? <FrostStrip /> : null}
       {p.chipRow}
       <div style={{ flex: 'none', display: 'flex', alignItems: 'center', gap: 10, height: 48 }}>
-        <div data-dc="yourHand" style={{ display: 'flex' }}><Pill onPress={p.onHand}>← Hand {p.handCount}</Pill></div>
+        <div data-dc="yourHand" style={{ display: 'flex' }}><Pill sfx="page" onPress={p.onHand}>← Hand {p.handCount}</Pill></div>
         <div style={{ flex: 1, fontFamily: font.display, fontSize: 26, letterSpacing: '.05em' }}>THE RACK</div>
         <div data-dc="burst"><PowerBurst value={p.power} label="TO SPEND" size={76} rollDelay={120} /></div>
       </div>
       {p.riddler ? (
-        <button onClick={p.riddler.canPay ? p.riddler.onPay : undefined} disabled={!p.riddler.canPay}
+        <button data-sfx="press" onClick={p.riddler.canPay ? p.riddler.onPay : undefined} disabled={!p.riddler.canPay}
           style={{ flex: 'none', minHeight: 44, display: 'flex', alignItems: 'center', gap: 8, padding: '0 10px', background: p.riddler.canPay ? color.gold : 'transparent',
             border: '2px ' + (p.riddler.canPay ? 'solid' : 'dashed') + ' ' + color.ink, borderRadius: radius.tile, fontFamily: font.body, fontWeight: 700, fontSize: 13.5, color: color.ink, textAlign: 'left' }}>
           <TypeMark type="villain" size={16} />
@@ -342,7 +341,7 @@ export function RackView(p: {
         </button>
       ) : null}
       {p.cycle ? (
-        <button onClick={p.cycle.canPay ? p.cycle.onPay : undefined} disabled={!p.cycle.canPay} data-dc="cycle"
+        <button data-sfx="press" onClick={p.cycle.canPay ? p.cycle.onPay : undefined} disabled={!p.cycle.canPay} data-dc="cycle"
           style={{ flex: 'none', minHeight: 44, display: 'flex', alignItems: 'center', gap: 8, padding: '0 10px', background: p.cycle.canPay ? color.gold : 'transparent',
             border: '2px ' + (p.cycle.canPay ? 'solid' : 'dashed') + ' ' + color.ink, borderRadius: radius.tile, fontFamily: font.body, fontWeight: 700, fontSize: 13.5, color: color.ink, textAlign: 'left' }}>
           <span style={{ fontFamily: font.display, fontSize: 18, lineHeight: 1 }}>↻</span>
@@ -360,8 +359,8 @@ export function RackView(p: {
             )) : <div style={{ fontFamily: font.body, fontWeight: 600, fontSize: 12.5, color: color.mutedOnInk }}>Nothing yet</div>}
           </div>
         </div>
-        {p.onUndo ? <SecondaryButton onPress={p.onUndo}>↶ Undo</SecondaryButton> : null}
-        {p.endWait ? <WaitingButton><span style={{ fontFamily: font.body, fontWeight: 700, fontSize: 14, letterSpacing: 0, lineHeight: 1.2, whiteSpace: 'normal', textTransform: 'none' }}>{p.endWait}</span></WaitingButton> : <PrimaryButton anchor="endTurn" onPress={p.onEndTurn} width={p.onUndo ? 128 : 150}>END TURN</PrimaryButton>}
+        {p.onUndo ? <SecondaryButton sfx="undo" onPress={p.onUndo}>↶ Undo</SecondaryButton> : null}
+        {p.endWait ? <WaitingButton><span style={{ fontFamily: font.body, fontWeight: 700, fontSize: 14, letterSpacing: 0, lineHeight: 1.2, whiteSpace: 'normal', textTransform: 'none' }}>{p.endWait}</span></WaitingButton> : <PrimaryButton sfx="endTurn" anchor="endTurn" onPress={p.onEndTurn} width={p.onUndo ? 128 : 150}>END TURN</PrimaryButton>}
       </BottomBar>
       {p.toast}
       {p.banner}
@@ -405,19 +404,19 @@ export function WatchView(p: {
       <LineUp {...p.lineUp} readOnly rowsOnly={!!p.medal} />
       {p.medal ? (
         <BottomBar>
-          <div data-dc="yourHand" style={{ display: 'flex' }}><SecondaryButton onPress={p.onHand}>Your hand · <RollingNumber value={p.handCount} /></SecondaryButton></div>
-          {p.onSkip ? <SecondaryButton onPress={p.onSkip}>Skip</SecondaryButton> : null}
+          <div data-dc="yourHand" style={{ display: 'flex' }}><SecondaryButton sfx="page" onPress={p.onHand}>Your hand · <RollingNumber value={p.handCount} /></SecondaryButton></div>
+          {p.onSkip ? <SecondaryButton sfx="skip" onPress={p.onSkip}>Skip</SecondaryButton> : null}
           <WaitingButton>{p.name.toUpperCase()}’S TURN · <ShownPower value={p.power} /> POWER</WaitingButton>
         </BottomBar>
       ) : <BottomBar>
-        <button onClick={p.onHero} aria-label="Your hero: read its ability"
+        <button data-sfx="cardOpen" onClick={p.onHero} aria-label="Your hero: read its ability"
           style={{ flex: 1, minWidth: 0, minHeight: 44, padding: 0, background: 'transparent', border: 0, textAlign: 'left', cursor: 'pointer' }}>
           {/* the Rework has no heroes */}
           <div style={{ fontFamily: font.body, fontWeight: 700, fontSize: 10.5, letterSpacing: '.08em', color: color.mutedOnInk }}>{p.youHero ? 'UP NEXT · TAP FOR YOUR HERO' : 'UP NEXT'}</div>
           <div style={{ fontFamily: font.display, fontSize: 19, letterSpacing: '.04em', color: color.card }}>YOU{p.youHero ? ' · ' + p.youHero.toUpperCase() : ''}</div>
         </button>
-        {p.onSkip ? <SecondaryButton onPress={p.onSkip}>Skip {p.name} now</SecondaryButton> : null}
-        <div data-dc="yourHand" style={{ display: 'flex' }}><SecondaryButton onPress={p.onHand}>Your hand · <RollingNumber value={p.handCount} /></SecondaryButton></div>
+        {p.onSkip ? <SecondaryButton sfx="skip" onPress={p.onSkip}>Skip {p.name} now</SecondaryButton> : null}
+        <div data-dc="yourHand" style={{ display: 'flex' }}><SecondaryButton sfx="page" onPress={p.onHand}>Your hand · <RollingNumber value={p.handCount} /></SecondaryButton></div>
       </BottomBar>}
       {p.toast}
       {p.banner}
@@ -450,7 +449,7 @@ export function AttackView(p: {
         <RaysLayer a={color.alarm} b={color.alarmDark} />
         <div className={inn('dc-anim dc-shake dc-ease-shake')} style={{ position: 'absolute', inset: 0, ...mo({ '--d': '300ms', '--t': '360ms' }) }}>
           <DcFrame on="none">
-            {p.onLook && !p.exit ? <div style={{ flex: 'none', display: 'flex', margin: '-4px 0 -8px' }}><Pill onPress={p.onLook}>← Look at the table</Pill></div> : null}
+            {p.onLook && !p.exit ? <div style={{ flex: 'none', display: 'flex', margin: '-4px 0 -8px' }}><Pill sfx="look" onPress={p.onLook}>← Look at the table</Pill></div> : null}
             <div style={{ flex: 'none', display: 'flex', flexDirection: 'column', gap: 6 }}>
               <Shout size={p.compact ? 46 : 60} className={inn('dc-anim dc-slam dc-ease-snap')} style={mo({ '--d': '240ms', '--t': '40ms', '--k': 2.2, '--ra': '-12deg', '--rb': '-3deg' })}>INCOMING!</Shout>
               <div className={inn('dc-anim dc-rise dc-ease-out')} style={mo({ '--d': '200ms', '--t': '240ms', '--y': '-12px' })}><Caption>{p.caption}</Caption></div>
@@ -491,7 +490,7 @@ export function AttackView(p: {
                     <div style={{ fontFamily: font.display, fontSize: 19, lineHeight: 1 }}>{d.card.name}</div>
                     <div style={{ fontFamily: font.body, fontWeight: 700, fontSize: 12.5, lineHeight: 1.2 }}>{d.line}</div>
                   </div>
-                  <button onClick={() => p.onBlock?.(d.key)} style={{ width: 68, flex: 'none', background: color.gold, border: 0, borderLeft: '2.5px solid ' + color.ink, fontFamily: font.display, fontSize: 20, letterSpacing: '.05em', color: color.ink, cursor: 'pointer' }}>BLOCK</button>
+                  <button data-sfx="confirm" onClick={() => p.onBlock?.(d.key)} style={{ width: 68, flex: 'none', background: color.gold, border: 0, borderLeft: '2.5px solid ' + color.ink, fontFamily: font.display, fontSize: 20, letterSpacing: '.05em', color: color.ink, cursor: 'pointer' }}>BLOCK</button>
                 </div>
               ))}
             </div>
@@ -523,7 +522,7 @@ export function ConfirmedView({ what, waiting, onLook }: { what: string; waiting
         <div style={{ fontFamily: font.display, fontSize: 22, letterSpacing: '.04em', color: color.gold, marginTop: 6 }}>
           WAITING FOR {waiting.length ? waiting.join(' AND ').toUpperCase() : 'THE OTHERS'}…
         </div>
-        <div style={{ marginTop: 14 }}><Pill dark onPress={onLook}>← Look at the table</Pill></div>
+        <div style={{ marginTop: 14 }}><Pill sfx="look" dark onPress={onLook}>← Look at the table</Pill></div>
       </DcFrame>
     </div>
   )
@@ -538,8 +537,8 @@ export function ChoicePills({ onLook, onUndo, dark }: { onLook?: () => void; onU
   if (!onLook && !onUndo) return null
   return (
     <div style={{ flex: 'none', display: 'flex', justifyContent: 'space-between', gap: 8, margin: '-4px 0 -8px' }}>
-      {onLook ? <Pill dark={dark} onPress={onLook}>← Look at the table</Pill> : <span />}
-      {onUndo ? <Pill dark={dark} onPress={onUndo}>↶ Undo</Pill> : null}
+      {onLook ? <Pill sfx="look" dark={dark} onPress={onLook}>← Look at the table</Pill> : <span />}
+      {onUndo ? <Pill sfx="undo" dark={dark} onPress={onUndo}>↶ Undo</Pill> : null}
     </div>
   )
 }
@@ -550,7 +549,7 @@ function OptionRow({ label, on, compact, onPress }: { label: string; on: boolean
   const what = /destroy/.test(l) ? 'Out of the game for good' : /discard/.test(l) ? 'Into your discard pile' : /top|leave/.test(l) ? 'You draw it next' : /hand|draw/.test(l) ? 'Into your hand' : ''
   const mark = /destroy/.test(l) ? '✕' : /discard/.test(l) ? '▼' : /top|leave/.test(l) ? '■' : ''
   return (
-    <button onClick={onPress} aria-pressed={on} style={{ minHeight: compact ? 56 : 64, display: 'flex', alignItems: 'center', gap: 12, padding: '6px 14px 6px 12px', textAlign: 'left', cursor: 'pointer',
+    <button data-sfx="select" onClick={onPress} aria-pressed={on} style={{ minHeight: compact ? 56 : 64, display: 'flex', alignItems: 'center', gap: 12, padding: '6px 14px 6px 12px', textAlign: 'left', cursor: 'pointer',
       background: on ? color.gold : color.card, color: color.ink, border: '2.5px solid ' + color.ink, borderRadius: radius.tile, boxShadow: '3px 3px 0 ' + color.ink }}>
       <span style={{ width: 26, height: 26, flex: 'none', borderRadius: '50%', border: '2.5px solid ' + color.ink, background: on ? color.ink : color.white, color: color.gold, display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: font.body, fontWeight: 700, fontSize: 15 }}>{on ? '✓' : ''}</span>
       <span style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 2 }}>
@@ -656,7 +655,7 @@ export function ChoiceView(p: {
               </div>
             ) : null}
             {shown.length ? (
-              <PickGrid cards={shown.map(c => ({ key: c.key, card: c.card }))} selected={p.selected} ghost={/^DESTROY/i.test(p.verb) ? 'TORN ↑' : 'IN THE PILE ↑'} onToggle={p.onToggle} {...(p.onRead ? { onRead: p.onRead } : {})} />
+              <PickGrid cards={shown.map(c => ({ key: c.key, card: c.card }))} selected={p.selected} destroy={/^DESTROY/i.test(p.verb)} ghost={/^DESTROY/i.test(p.verb) ? 'TORN ↑' : 'IN THE PILE ↑'} onToggle={p.onToggle} {...(p.onRead ? { onRead: p.onRead } : {})} />
             ) : (
               <div style={{ flex: '1 1 0', display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: font.body, fontWeight: 700, fontSize: 15, color: onGround.muted }}>Nothing here.</div>
             )}
@@ -664,13 +663,13 @@ export function ChoiceView(p: {
         )}
         {p.options ? (
           <BottomBar>
-            {p.onSkip ? <SecondaryButton onPress={p.onSkip}>Skip</SecondaryButton> : null}
-            {picked ? <PrimaryButton onPress={() => p.onOption?.(picked.id)}>{twoFace ? 'CALL ' + picked.label.toUpperCase() : (it && /\bit\b/i.test(picked.label) ? picked.label.replace(/\bit\b/i, it) : picked.label).toUpperCase()}</PrimaryButton> : <WaitingButton>{twoFace ? 'TAP A COIN TO CALL IT' : 'PICK ONE'}</WaitingButton>}
+            {p.onSkip ? <SecondaryButton sfx="skip" onPress={p.onSkip}>Skip</SecondaryButton> : null}
+            {picked ? <PrimaryButton sfx={twoFace ? 'coinCall' : 'confirm'} onPress={() => p.onOption?.(picked.id)}>{twoFace ? 'CALL ' + picked.label.toUpperCase() : (it && /\bit\b/i.test(picked.label) ? picked.label.replace(/\bit\b/i, it) : picked.label).toUpperCase()}</PrimaryButton> : <WaitingButton>{twoFace ? 'TAP A COIN TO CALL IT' : 'PICK ONE'}</WaitingButton>}
           </BottomBar>
         ) : (
           <BottomBar>
-            {p.onSkip ? <SecondaryButton onPress={p.onSkip}>{p.options ? 'Skip' : p.verb.charAt(0) + p.verb.slice(1).toLowerCase() + ' none'}</SecondaryButton> : null}
-            {p.options ? null : valid && (n > 0 || !p.onSkip) ? <PrimaryButton onPress={p.onConfirm}>{go}</PrimaryButton> : <WaitingButton>{waiting}</WaitingButton>}
+            {p.onSkip ? <SecondaryButton sfx="skip" onPress={p.onSkip}>{p.options ? 'Skip' : p.verb.charAt(0) + p.verb.slice(1).toLowerCase() + ' none'}</SecondaryButton> : null}
+            {p.options ? null : valid && (n > 0 || !p.onSkip) ? <PrimaryButton sfx="confirm" onPress={p.onConfirm}>{go}</PrimaryButton> : <WaitingButton>{waiting}</WaitingButton>}
           </BottomBar>
         )}
       </DcFrame>
@@ -693,8 +692,8 @@ export function SideSwitch(p: { frontName: string; frontType: CardFaceData['type
   }
   return (
     <div role="group" aria-label="Which side" style={{ flex: 'none', height: 48, display: 'flex', border: '2.5px solid ' + color.card, borderRadius: radius.tile, overflow: 'hidden', boxShadow: shadow.major }}>
-      <button aria-pressed={!p.showingBack} onClick={() => p.onPick(false)} style={half(false)}><TypeMark type={p.frontType} size={14} />{p.frontName.toUpperCase()}</button>
-      <button aria-pressed={p.showingBack} onClick={() => p.onPick(true)} style={half(true)}><LanternRingMark size={16} />BLACK LANTERN</button>
+      <button data-sfx="toggle" aria-pressed={!p.showingBack} onClick={() => p.onPick(false)} style={half(false)}><TypeMark type={p.frontType} size={14} />{p.frontName.toUpperCase()}</button>
+      <button data-sfx="toggle" aria-pressed={p.showingBack} onClick={() => p.onPick(true)} style={half(true)}><LanternRingMark size={16} />BLACK LANTERN</button>
     </div>
   )
 }
@@ -713,8 +712,8 @@ export function RevisedSwitch(p: { printed: boolean; onPick: (printed: boolean) 
   }
   return (
     <div role="group" aria-label="Revised or as printed" style={{ flex: 'none', height: 48, display: 'flex', border: '2.5px solid ' + color.card, borderRadius: radius.tile, overflow: 'hidden', boxShadow: shadow.major }}>
-      <button aria-pressed={!p.printed} onClick={() => p.onPick(false)} style={half(false)}><LanternRingMark size={16} />REVISED</button>
-      <button aria-pressed={p.printed} onClick={() => p.onPick(true)} style={half(true)}>PRINTED</button>
+      <button data-sfx="toggle" aria-pressed={!p.printed} onClick={() => p.onPick(false)} style={half(false)}><LanternRingMark size={16} />REVISED</button>
+      <button data-sfx="toggle" aria-pressed={p.printed} onClick={() => p.onPick(true)} style={half(true)}>PRINTED</button>
     </div>
   )
 }
@@ -737,7 +736,7 @@ export function CardView(p: {
     <div className="dc-anim dc-fade-in dc-ease-out" style={{ position: 'fixed', inset: 0, zIndex: 44, ...mo({ '--d': '220ms' }) }}>
       <DcFrame on="ink">
         <div style={{ flex: 'none', display: 'flex', alignItems: 'center', gap: 10, height: 40 }}>
-          {p.noTopBack ? null : <Pill dark onPress={p.onBack}>← Back</Pill>}
+          {p.noTopBack ? null : <Pill sfx="back" dark onPress={p.onBack}>← Back</Pill>}
           <div style={{ flex: 1, fontFamily: font.body, fontWeight: 700, fontSize: 12.5, letterSpacing: '.08em', color: color.mutedOnInk }}>{p.where}</div>
           <PowerBurst value={p.power} size={64} />
         </div>
@@ -750,13 +749,13 @@ export function CardView(p: {
         {front ? <SideSwitch frontName={front.name} frontType={front.type} showingBack={backShown} onPick={b => setTurned(b !== (p.card.bl!.side === 'back'))} /> : null}
         {p.card.revised ? <RevisedSwitch printed={printed} onPick={setPrinted} /> : null}
         <BottomBar>
-          <SecondaryButton onPress={p.onBack}>Back</SecondaryButton>
+          <SecondaryButton sfx="back" onPress={p.onBack}>Back</SecondaryButton>
           {turned
             // frame 7c: a cream bar button turns it back
             ? <button onClick={() => setTurned(false)} style={{ flex: 1, minWidth: 0, height: 52, whiteSpace: 'nowrap', border: '2.5px solid ' + color.card, background: color.card, borderRadius: radius.button,
                 fontFamily: font.display, fontSize: 22, letterSpacing: '.05em', color: color.ink, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, cursor: 'pointer' }}>
                 ↻ SEE THE {p.card.bl!.side === 'back' ? 'BLACK LANTERN' : 'FRONT'}</button>
-            : p.action ? <div data-dc="action" className="dc-anim dc-rise dc-ease-out" style={{ flex: 1, display: 'flex', ...mo({ '--d': '200ms', '--t': '300ms' }) }}><PrimaryButton onPress={p.action.onPress}>{p.action.label}</PrimaryButton></div> : null}
+            : p.action ? <div data-dc="action" className="dc-anim dc-rise dc-ease-out" style={{ flex: 1, display: 'flex', ...mo({ '--d': '200ms', '--t': '300ms' }) }}><PrimaryButton sfx="press" onPress={p.action.onPress}>{p.action.label}</PrimaryButton></div> : null}
         </BottomBar>
       </DcFrame>
     </div>
@@ -765,14 +764,13 @@ export function CardView(p: {
 
 // ── The menu (behind YOU in the strip) ─────────────────────────────────────────────────────────────────────────
 
-export function MenuView(p: { roomCode: string; onCards: () => void; onHero: () => void; onLeave: () => void; onBack: () => void
+export function MenuView(p: { roomCode: string; onCards: () => void; onHero: () => void; onLeave: () => void; onBack: () => void; onSound: () => void
   /** table talk's two switches (final_A/dc-chat §6) */
   talk?: { emotes: boolean; bubbles: boolean; onEmotes: () => void; onBubbles: () => void } }) {
   const watch = useWatch()
   const helper = useContext(DcHelperContext)
-  const audio = useAudioSettings()
-  const item = (label: string, note: string, onPress: () => void, danger = false) => (
-    <button onClick={onPress} style={{ minHeight: 60, display: 'flex', flexDirection: 'column', alignItems: 'flex-start', justifyContent: 'center', gap: 2, padding: '8px 14px',
+  const item = (label: string, note: string, onPress: () => void, danger = false, sfx?: string) => (
+    <button data-sfx={sfx} onClick={onPress} style={{ minHeight: 60, display: 'flex', flexDirection: 'column', alignItems: 'flex-start', justifyContent: 'center', gap: 2, padding: '8px 14px',
       background: danger ? color.ink : color.card, color: danger ? color.card : color.ink, border: '2.5px solid ' + color.ink, borderRadius: radius.tile, boxShadow: shadow.major, cursor: 'pointer', textAlign: 'left' }}>
       <span style={{ fontFamily: font.display, fontSize: 22, letterSpacing: '.04em', lineHeight: 1 }}>{label}</span>
       <span style={{ fontFamily: font.body, fontWeight: 600, fontSize: 13, lineHeight: 1.2, opacity: 0.85 }}>{note}</span>
@@ -782,7 +780,7 @@ export function MenuView(p: { roomCode: string; onCards: () => void; onHero: () 
     <div role="dialog" aria-label="Menu" className="dc-anim dc-fade-in dc-ease-out" style={{ position: 'fixed', inset: 0, zIndex: 46, ...mo({ '--d': '180ms' }) }}>
       <DcFrame>
         <div style={{ flex: 'none', display: 'flex', alignItems: 'center', gap: 10, height: 40 }}>
-          <Pill onPress={p.onBack}>← Back</Pill>
+          <Pill sfx="menuClose" onPress={p.onBack}>← Back</Pill>
           <div style={{ flex: 1, fontFamily: font.display, fontSize: 26, letterSpacing: '.05em' }}>MENU</div>
         </div>
         {p.talk ? (
@@ -799,14 +797,13 @@ export function MenuView(p: { roomCode: string; onCards: () => void; onHero: () 
         <div style={{ flex: '1 1 0', minHeight: 0, display: 'flex', flexDirection: 'column', gap: 10, paddingTop: 6 }}>
           {item('YOUR CARDS', 'What you played, your discard pile and your deck.', p.onCards)}
           {item('YOUR HERO', 'Read your hero\'s ability.', p.onHero)}
-          {item(audio.muted ? 'SOUND: OFF' : 'SOUND: ON', 'Chimes and effects. Tap to turn them ' + (audio.muted ? 'on.' : 'off.'), () => setAudioSettings({ muted: !audio.muted }))}
-          {item(audio.haptics ? 'VIBRATION: ON' : 'VIBRATION: OFF', 'Buzzes for your turn and attacks. Tap to turn it ' + (audio.haptics ? 'off.' : 'on.'), () => setAudioSettings({ haptics: !audio.haptics }))}
+          {item('SOUND', 'Volumes, music, ambience, vibration.', p.onSound, false, 'sheetOpen')}
           {helper && item(helper.on ? 'TIPS: ON' : 'TIPS: OFF', 'Pointers as you play. Tap to turn them ' + (helper.on ? 'off.' : 'on.'), () => helper.setOn(!helper.on))}
           {helper && item('SHOW TIPS AGAIN', 'Start the first-game tips over.', () => { helper.replay(); p.onBack() })}
           {watch?.show && item('WATCHING', watchLabel(watch) + '. People watching see only what is played in the open.', () => { p.onBack(); watch.open() })}
-          {item('LEAVE THE GAME', 'Your seat is kept: come back with the room code, or Rejoin on Home.', p.onLeave, true)}
+          {item('LEAVE THE GAME', 'Your seat is kept: come back with the room code, or Rejoin on Home.', p.onLeave, true, 'leave')}
         </div>
-        <BottomBar><PrimaryButton onPress={p.onBack}>BACK TO THE GAME</PrimaryButton></BottomBar>
+        <BottomBar><PrimaryButton sfx="menuClose" onPress={p.onBack}>BACK TO THE GAME</PrimaryButton></BottomBar>
       </DcFrame>
     </div>
   )
@@ -832,7 +829,7 @@ export function PilesView(p: { title: string; tabs: PileTab[]; tab: string; onTa
         {t.caption}
         {t.body ?? <div style={{ flex: '1 1 0', minHeight: 0, overflowY: 'auto', display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gridAutoRows: 150, gap: 8, alignContent: 'start', padding: '2px 4px 4px 0' }}>
           {t.cards.map(c => (
-            <div key={c.key} onClick={() => p.onCard?.(c.key)} style={{ display: 'flex', justifyContent: 'center' }}>
+            <div key={c.key} data-sfx={p.onCard ? 'cardOpen' : 'none'} onClick={() => p.onCard?.(c.key)} style={{ display: 'flex', justifyContent: 'center' }}>
               <CardFace card={c.card} variant="mini" countTag={c.count} style={{ width: '100%', height: 146 }} />
             </div>
           ))}
@@ -842,7 +839,7 @@ export function PilesView(p: { title: string; tabs: PileTab[]; tab: string; onTa
         {p.extra}
         <BottomBar>
           {p.footer}
-          <PrimaryButton onPress={p.onBack}>BACK</PrimaryButton>
+          <PrimaryButton sfx="back" onPress={p.onBack}>BACK</PrimaryButton>
         </BottomBar>
       </DcFrame>
     </div>
@@ -883,7 +880,7 @@ export function PlayerView(p: {
               <div style={{ fontFamily: font.display, fontSize: 17, letterSpacing: '.04em', color: color.muted }}>{p.frozen ? 'FROZEN' : p.heroName.toUpperCase()}</div>
               <div style={{ fontFamily: font.body, fontWeight: 700, fontSize: 14, lineHeight: 1.25 }}>{p.ability}</div>
             </div>
-            <button onClick={p.onBack} aria-label="Close" style={{ width: 44, height: 44, flex: 'none', border: '2px solid ' + color.ink, borderRadius: '50%', background: 'transparent', fontFamily: font.body, fontWeight: 700, fontSize: 20, color: color.ink }}>✕</button>
+            <button data-sfx="sheetClose" onClick={p.onBack} aria-label="Close" style={{ width: 44, height: 44, flex: 'none', border: '2px solid ' + color.ink, borderRadius: '50%', background: 'transparent', fontFamily: font.body, fontWeight: 700, fontSize: 20, color: color.ink }}>✕</button>
           </div>
           {p.mute ? (
             // the player's sheet is the card colour on both grounds
@@ -894,7 +891,7 @@ export function PlayerView(p: {
           ) : null}
           {p.kick ? (
             p.kick.out ? <div style={{ fontFamily: font.body, fontWeight: 700, fontSize: 13, color: color.alarm }}>{p.name} was voted out: their turns pass.</div> : (
-            <button onClick={p.kick.onToggle} style={{ flex: 'none', minHeight: 44, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, padding: '0 12px', cursor: 'pointer',
+            <button data-sfx="toggle" onClick={p.kick.onToggle} style={{ flex: 'none', minHeight: 44, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, padding: '0 12px', cursor: 'pointer',
               background: p.kick.mine ? color.alarm : color.card, color: p.kick.mine ? color.white : color.ink, border: '2px solid ' + color.ink, borderRadius: radius.tile, fontFamily: font.display, fontSize: 17, letterSpacing: '.04em' }}>
               <span>{p.kick.mine ? '✓ YOU VOTED TO KICK' : 'VOTE TO KICK ' + p.name.toUpperCase()}</span>
               <span style={{ fontFamily: font.body, fontWeight: 700, fontSize: 12.5 }}>{p.kick.votes} of {p.kick.need}</span>
@@ -927,7 +924,7 @@ export function PlayerView(p: {
                 )}
                 <div style={{ display: 'flex', gap: 8 }}>
                   {([['locations', `LOCATIONS ${p.locations.length}`], ['discard', 'DISCARD TOP'], ['crypt', `CRYPT ${p.bn.crypt.length}`]] as const).map(([id, label]) => (
-                    <button key={id} onClick={() => setTab(id)} aria-pressed={tab === id} style={{ flex: 1, height: 40, border: '2px solid ' + color.ink, borderRadius: radius.tile,
+                    <button key={id} data-sfx="tab" onClick={() => setTab(id)} aria-pressed={tab === id} style={{ flex: 1, height: 40, border: '2px solid ' + color.ink, borderRadius: radius.tile,
                       background: tab === id ? color.ink : color.card, color: tab === id ? color.card : color.ink, fontFamily: font.display, fontSize: 16, letterSpacing: '.04em', cursor: 'pointer',
                       display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 4 }}>{id === 'crypt' ? <CryptMark size={12} /> : null}{label}</button>
                   ))}
@@ -966,7 +963,7 @@ export function PlayerView(p: {
           <div style={{ fontFamily: font.body, fontWeight: 600, fontSize: 12.5, color: color.muted }}>{p.scorePile ? 'The VP in their deck stay hidden until the end.' : 'Victory Points stay hidden until the end.'}</div>
           </>}
         </div>
-        <BottomBar><PrimaryButton onPress={p.onBack}>BACK</PrimaryButton></BottomBar>
+        <BottomBar><PrimaryButton sfx="back" onPress={p.onBack}>BACK</PrimaryButton></BottomBar>
       </DcFrame>
     </div>
   )
@@ -1095,7 +1092,7 @@ export function RevealView(p: {
             </div>
           ))}
         </div>
-        <BottomBar><PrimaryButton onPress={p.onAction}>{p.action}</PrimaryButton></BottomBar>
+        <BottomBar><PrimaryButton sfx="confirm" onPress={p.onAction}>{p.action}</PrimaryButton></BottomBar>
       </DcFrame>
       </div>
     </div>
@@ -1136,13 +1133,13 @@ export function HeroView(p: { hero: HeroId; heroName: string; ability: string; f
       <RaysLayer a={color.ink} b="#3a2d22" />
       <DcFrame on="none" style={{ color: color.card }}>
         <div style={{ flex: 'none', display: 'flex', alignItems: 'center', gap: 10, height: 40 }}>
-          {p.noTopBack ? null : <Pill dark onPress={p.onBack}>← Back</Pill>}
+          {p.noTopBack ? null : <Pill sfx="back" dark onPress={p.onBack}>← Back</Pill>}
           <div style={{ flex: 1, fontFamily: font.body, fontWeight: 700, fontSize: 12.5, letterSpacing: '.08em', color: color.mutedOnInk }}>{p.title ?? 'YOUR HERO'}</div>
         </div>
         <div style={{ flex: '1 1 0', minHeight: 0, display: 'flex', justifyContent: 'center', alignItems: 'center' }}>
           <div data-dc="cover" style={{ display: 'flex', maxHeight: '100%' }}><HeroCover hero={p.hero} heroName={p.heroName} ability={p.ability} frozen={p.frozen} width={coverWidth(214, 150)} className="dc-anim dc-fly dc-ease-out" style={mo({ '--d': '280ms', '--k0': 0.5, '--o0': 0 })} /></div>
         </div>
-        <BottomBar><PrimaryButton onPress={p.onBack}>BACK</PrimaryButton></BottomBar>
+        <BottomBar><PrimaryButton sfx="back" onPress={p.onBack}>BACK</PrimaryButton></BottomBar>
       </DcFrame>
     </div>
   )
@@ -1172,7 +1169,7 @@ export function HeroesDealtView(p: { hero: HeroId; heroName: string; ability: st
             </div>
           </div>
         ) : null}
-        <BottomBar><PrimaryButton onPress={p.onGo}>LET’S GO</PrimaryButton></BottomBar>
+        <BottomBar><PrimaryButton sfx="confirm" onPress={p.onGo}>LET’S GO</PrimaryButton></BottomBar>
       </DcFrame>
     </div>
   )
@@ -1211,7 +1208,7 @@ function PickPanel({ n, place }: { n: number; place: DraftPlace }) {
  *  greyed with the picker's name stamped. */
 function RackHero({ h, on, tilt, onPress, stamp, w = 64 }: { h: DraftHero; on: boolean; tilt: number; onPress: () => void; stamp?: boolean; w?: number }) {
   return (
-    <button type="button" data-rack={h.id} onClick={onPress} aria-pressed={on} aria-label={h.name + (h.takenBy ? ', taken by ' + h.takenBy : '') + '. ' + h.text}
+    <button type="button" data-sfx="select" data-rack={h.id} onClick={onPress} aria-pressed={on} aria-label={h.name + (h.takenBy ? ', taken by ' + h.takenBy : '') + '. ' + h.text}
       style={{ width: w, height: Math.round(w * 1.5), flex: 'none', padding: 0, position: 'relative', display: 'flex', flexDirection: 'column', textAlign: 'left', cursor: 'pointer',
         background: color.card, color: color.ink, border: (on ? 3 : 2) + 'px solid ' + color.ink, borderRadius: 4,
         boxShadow: on ? '0 0 0 3px ' + color.gold + ', 3px 3px 0 3px #000' : '2px 2px 0 #000', transform: on ? 'translateY(-12px)' : `rotate(${tilt}deg)`,
@@ -1343,7 +1340,7 @@ export function DraftView(p: {
             </div>
           ) : null}
           {p.myPick
-            ? (sel && !sel.takenBy ? <PrimaryButton onPress={pick}>PICK {sel.name.toUpperCase()}</PrimaryButton> : <WaitingButton>TAP A HERO TO PICK</WaitingButton>)
+            ? (sel && !sel.takenBy ? <PrimaryButton sfx="confirm" onPress={pick}>PICK {sel.name.toUpperCase()}</PrimaryButton> : <WaitingButton>TAP A HERO TO PICK</WaitingButton>)
             : <WaitingButton>{p.waiting}</WaitingButton>}
         </BottomBar>
       </DcFrame>
