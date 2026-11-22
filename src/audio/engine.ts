@@ -92,9 +92,18 @@ function unlock() {
       // iOS 17+: obey the silent switch and mix with the player's own music instead of stopping it.
       const nav = navigator as AudioSessionNav
       if (nav.audioSession) nav.audioSession.type = 'ambient'
+      const c = ctx
+      ctxWaiters.splice(0).forEach(fn => { try { fn(c) } catch { /* a loader's problem stays its own */ } })
     }
     if (ctx.state !== 'running') void ctx.resume()
   } catch { /* no sound on this phone */ }
+}
+
+const ctxWaiters: ((c: AudioContext) => void)[] = []
+/** Run `fn` with the audio context once there is one (now, or on the first tap): the sampler starts downloads here. */
+export function onAudioContext(fn: (c: AudioContext) => void) {
+  if (ctx) fn(ctx)
+  else ctxWaiters.push(fn)
 }
 
 function applyVolumes() {
@@ -233,6 +242,7 @@ export function resetEngineForTest() {
   voices.length = 0
   beds.clear()
   heard.clear()
+  ctxWaiters.length = 0
 }
 
 /** Test hook: put a stand-in context in, so cues can run without a browser. */

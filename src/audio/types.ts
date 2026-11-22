@@ -2,6 +2,7 @@
 // Synth (Web Audio, no sound files). Games never touch the AudioContext directly.
 
 import type { Synth } from './synth'
+import type { SampleBank } from './sampler'
 
 export type SoundCategory = 'ui' | 'play' | 'score'
 export type HapticId = 'tap' | 'select' | 'confirm' | 'turn' | 'alert' | 'impact' | 'success' | 'fail' | 'heartbeat'
@@ -37,6 +38,8 @@ export interface SoundPack {
   categories?: Record<string, SoundCategory>
   /** How much of this game's sound goes into the shared room reverb, 0..1 (default 0.25): a temple wants more than a pub. */
   space?: number
+  /** Recorded instruments this pack's cues play (sampler.ts). The offline renderer loads them all before it plays. */
+  banks?: SampleBank[]
 }
 
 export interface AudioSettings {

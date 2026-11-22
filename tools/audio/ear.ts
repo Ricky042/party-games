@@ -15,6 +15,7 @@ import { OfflineAudioContext } from 'node-web-audio-api'
 import { Synth } from '../../src/audio/synth'
 import { buildRoom } from '../../src/audio/engine'
 import type { SoundPack } from '../../src/audio/types'
+import { setSampleFetcher } from '../../src/audio/sampler'
 
 const SR = 44100
 
@@ -176,6 +177,10 @@ async function main() {
   const [packId, ...pats] = args
   if (!packId || !PACKS[packId]) { console.log('usage: npm run ear -- <dc|duel|shared> <cue or glob>... [--key G-lydian] [--tag before]'); process.exit(1) }
   const pack = await PACKS[packId]()
+  // recorded instruments: read the files from public/ and decode them all before anything renders
+  setSampleFetcher(async url => { const b = fs.readFileSync(path.join('public', url)); return b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength) as ArrayBuffer })
+  const decoder = new OfflineAudioContext(1, SR, SR)
+  for (const bank of pack.banks ?? []) await bank.load(decoder as unknown as BaseAudioContext)
   const key = keyName ? KEYS[keyName] : undefined
   const names = Object.keys(pack.cues).filter(n => (pats.length ? pats : ['*']).some(p => glob(p).test(n)))
   const dir = path.join(out, packId)
