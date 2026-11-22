@@ -8,8 +8,10 @@ import { tend } from '../anchors'
 export const TEND_HELP: HelperContent = {
   game: 'tend',
   title: 'Tend',
-  version: 1,
-  news: [],
+  version: 2,
+  news: [
+    { version: 2, title: 'Tend has sound', text: 'Every move, stamp and score has a sound, and the host’s phone plays gentle handpan songs through the game. Others can turn the music on in the menu under Sound.' },
+  ],
   tips: [
     { id: 'neighbors', title: 'Meet your neighbors', text: 'Draw two cards and keep one for your left side and one for your right. Giving a card to that neighbor pays you its goods and crosses boxes on that side’s track.', when: c => c.phase === 'neighbors' },
     { id: 'season', title: 'Season scoring', text: 'At rounds 6, 10 and 12 the table’s objectives for that season are scored. Stalls, badges and neighbor boxes count at the end.', when: c => c.phase === 'choose' && c.flags.seasonRound === true },
