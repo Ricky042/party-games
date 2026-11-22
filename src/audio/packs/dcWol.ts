@@ -10,6 +10,7 @@ import { DC_WOL_COMMANDERS, DC_WOL_HEROES } from './dcWolCommanders'
 import { DC_WOL_ATTACKS } from './dcWolAttack'
 import { DC_WOL_VILLAIN_CUES } from './dcWolVillains'
 import { DC_WOL_TABLE } from './dcWolTable'
+import { DC_WOL_MORE } from './dcWolMore'
 import { DC_CORPS } from '../derive/dcCues'
 
 /** Called when the set is chosen: fetch the comic bank (the synth stands in until it has decoded). */
@@ -21,6 +22,7 @@ export const DC_WOL: Record<string, CueFn> = {
   ...DC_WOL_ATTACKS,
   ...DC_WOL_VILLAIN_CUES,
   ...DC_WOL_TABLE,
+  ...DC_WOL_MORE,
   ...DC_WOL_RINGS,
 
   /** The set's tune (the lobby toggle): a scratch, POW, the hook's first notes in sixteenths, and the record stopped.

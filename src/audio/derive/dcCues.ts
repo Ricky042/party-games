@@ -53,6 +53,13 @@ export const DC_VARIANTS: Record<Exclude<DcFlavour, 'base'>, string[]> = {
     'tap', 'press', 'select', 'unselect', 'cardOpen', 'cardClose', 'read', 'sheetOpen', 'sheetClose', 'back', 'seatTap', 'confirm',
     'endTurn', 'playAll', 'playAllStop', 'cardFly', 'cardLand', 'zap', 'wham', 'zrakk', 'klik', 'fwump', 'powerTag', 'bonus', 'tagPop',
     'chipPop', 'discard', 'sweep', 'refill', 'reflow', 'kaChing', 'shuffle',
+    // every other in-game sound, in the comic kit (packs/dcWolMore.ts)
+    'tab', 'page', 'menuOpen', 'menuClose', 'toggle', 'error', 'ok', 'undo', 'look', 'callBack', 'pickerOpen', 'skip',
+    'call', 'sheetIn', 'sheetOut', 'toast', 'countdown', 'tick', 'punch', 'topdeck', 'stamp', 'whoom', 'ugh', 'rrrip',
+    'pow', 'oof', 'kaBoom', 'boom', 'discFlip', 'tuck', 'cardShown', 'location', 'answered', 'notAScratch', 'recap', 'recapTag',
+    'ownPill', 'shownTop', 'shownHands', 'yourCardPlayed', 'rise', 'risePay', 'madness', 'haunt', 'fallen', 'reborn', 'restored', 'surveil',
+    'toPile', 'cryptOpen', 'blackLantern', 'countGroup', 'countPaid', 'leadChange', 'countVillains', 'drumroll', 'youWin', 'theyWin', 'win', 'lose',
+    'draw', 'endTheme', 'draftOpen', 'heroesDealt',
   ],
 }
 

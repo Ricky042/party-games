@@ -9,6 +9,7 @@ import { MAX_SAMPLE_VOICES, SampleBank, peakVoices, recordSampleNotes, resetSamp
 import { COMIC } from './dcWolKit'
 import { DC_COMIC_BANK } from '../banks/dcComic'
 import { DC_VARIANTS } from '../derive/dcCues'
+import { DC_WOL_MORE_MOMENTS, DC_WOL_MORE_SCORES } from './dcWolMore'
 import { DC_HERO_MOTIFS } from './dcThemes'
 import { DC_WOL } from './dcWol'
 import { BAR, LANTERN_EVENTS, lanternBar, lanternEvent, pickEvent } from './dcWolBed'
@@ -92,7 +93,7 @@ describe('War of Light in the comic kit', () => {
 
   it('keeps every cue inside its budget of sources at once, with at most two crunch buses', () => {
     const budget = (k: string) => /^(commander|hero):/.test(k) ? 48 : /^(villain|defeat|set|gameStart):/.test(k) ? 64
-      : /^(incoming|hitYou|clang)@/.test(k) ? 40 : k.startsWith('ring:') ? 24 : 24
+      : /^(incoming|hitYou|clang)@/.test(k) ? 40 : DC_WOL_MORE_SCORES.some(n => k === n + '@wol') ? 48 : k.startsWith('ring:') ? 24 : 24
     const over = Object.keys(DC_WOL).map(k => [k, peak(play(k)), shapers] as const).filter(([k, p, w]) => p > budget(k) || w > 2)
     expect(over).toEqual([])
   })
@@ -109,7 +110,7 @@ describe('War of Light in the comic kit', () => {
   })
 
   it('keeps the small sounds small: at most eight sources at once', () => {
-    const small = DC_VARIANTS.wol.filter(k => !['incoming', 'hitYou', 'clang', 'yourTurn'].includes(k)).map(k => k + '@wol')
+    const small = DC_VARIANTS.wol.filter(k => !['incoming', 'hitYou', 'clang', 'yourTurn', ...DC_WOL_MORE_SCORES, ...DC_WOL_MORE_MOMENTS].includes(k)).map(k => k + '@wol')
     expect(small.map(k => [k, peak(play(k))] as const).filter(([, p]) => p > 8)).toEqual([])
   })
 
