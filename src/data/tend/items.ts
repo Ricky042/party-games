@@ -22,7 +22,7 @@ const U = 'icon unclear'
 export const TEND_ITEMS: TendItem[] = [
   // Farm
   { id: 'tiny-orange-sprout', name: 'Tiny orange sprout', family: 'farm', coins: 1, shape: S1, note: `${U}: very small` },
-  { id: 'pineapple', name: 'Pineapple-like fruit', family: 'farm', coins: 2, shape: S1, note: 'icon unclear: yellow fruit with green leaves' },
+  { id: 'pineapple', name: 'Sunspike fruit', family: 'farm', coins: 2, shape: S1, note: 'icon unclear: yellow fruit with green leaves' },
   { id: 'purple-flower', name: 'Purple flower', family: 'farm', coins: 2, shape: L3 },
   { id: 'blue-bird', name: 'Blue bird', family: 'farm', coins: 2, shape: L3, note: 'icon unclear: small blue and red creature' },
   { id: 'pink-lotus', name: 'Pink lotus flower', family: 'farm', coins: 3, shape: S3 },
@@ -43,13 +43,13 @@ export const TEND_ITEMS: TendItem[] = [
   { id: 'purple-sea-creature', name: 'Purple sea creature', family: 'fish', coins: 1, shape: S1, note: U },
   { id: 'yellow-fish', name: 'Yellow fish', family: 'fish', coins: 2, shape: S2, note: U },
   { id: 'pink-fish', name: 'Pink fish', family: 'fish', coins: 2, shape: S2, note: U },
-  { id: 'white-duck-fish', name: 'White and orange bird-like fish', family: 'fish', coins: 2, shape: S2, note: U },
+  { id: 'white-duck-fish', name: 'Whitewing darter', family: 'fish', coins: 2, shape: S2, note: U },
   { id: 'blue-orb-creature', name: 'Blue orb creature', family: 'fish', coins: 2, shape: S2, note: U },
   { id: 'red-mask-fish', name: 'Red-orange masked fish', family: 'fish', coins: 3, shape: S3, note: U },
   { id: 'green-seahorse', name: 'Green sea serpent', family: 'fish', coins: 3, shape: S3, note: U },
   { id: 'pink-squid', name: 'Pink and white creature', family: 'fish', coins: 3, shape: S3, note: U },
   { id: 'grey-green-creature', name: 'Grey-green creature', family: 'fish', coins: 3, shape: S3, note: U },
-  { id: 'green-dragonfly', name: 'Green dragonfly-like creature', family: 'fish', coins: 4, shape: Q4, note: U },
+  { id: 'green-dragonfly', name: 'Emerald skimmer', family: 'fish', coins: 4, shape: Q4, note: U },
   { id: 'pink-axolotl', name: 'Pink axolotl', family: 'fish', coins: 4, shape: Q4, note: U },
   // Social
   { id: 'red-card', name: 'Red-white card', family: 'social', coins: 1, shape: S1, note: 'icon unclear: card with red band' },

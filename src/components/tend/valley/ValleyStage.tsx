@@ -19,6 +19,7 @@ import { DIG_BG, DigBoard } from './boards/DigBoard'
 import { GeodeCard, POND_BG, PondBoard } from './boards/PondBoard'
 import { RoundDoneBody } from './phases/RoundDone'
 import { TendSheet } from './sheets/TendSheet'
+import { GoalsBody } from './phases/Scoring'
 import { EditToggle, GoodBody, NeighborsBody, PickerBody, TASK_COLOR, TASK_ICON, TasksBody } from './sheets/Sheets'
 import { GoodIcon } from './icons/GoodIcon'
 import { TEND, TEND_FONT, SAFE_BOTTOM, SAFE_TOP } from '../theme'
@@ -75,6 +76,7 @@ export function ValleyStage(p: TendPlayProps & { start?: ValleyStart; onResults?
   const [stop, setStop] = useState<StopId>(() => p.start?.stop ?? stopForWork(p.work))
   const [depotPage, setDepotPage] = useState<DepotPage>('manifest')
   const [menuOpen, setMenuOpen] = useState(false)
+  const [showGoals, setShowGoals] = useState(false)
   const [confirmLose, setConfirmLose] = useState(false)
   const boardRef = useRef<HTMLDivElement>(null)
   const ghostRef = useRef<HTMLDivElement>(null)
@@ -219,8 +221,8 @@ export function ValleyStage(p: TendPlayProps & { start?: ValleyStart; onResults?
   }
 
   // ---------------------------------------------------------------- the sheets
-  const sheetUp = picker ? 'picker' : showFish === 'geode' ? 'geode' : menu !== null && play.menuGood ? 'menu' : showNeighbors && neighbors ? 'neighbors' : showTasks ? 'tasks' : doneOpen && p.done ? 'done' : null
-  const closeSheets = () => { setPicker(false); setShowFish(null); setMenu(null); setShowNeighbors(false); setShowTasks(false); setDoneOpen(false) }
+  const sheetUp = picker ? 'picker' : showFish === 'geode' ? 'geode' : menu !== null && play.menuGood ? 'menu' : showNeighbors && neighbors ? 'neighbors' : showTasks ? 'tasks' : showGoals && p.table ? 'goals' : doneOpen && p.done ? 'done' : null
+  const closeSheets = () => { setShowGoals(false); setPicker(false); setShowFish(null); setMenu(null); setShowNeighbors(false); setShowTasks(false); setDoneOpen(false) }
   // the back pill while a sheet is lowered to look around: just over the hand row, clear of the road and the bar
   const peekBottom = `calc(${z.hand + z.road + z.bar + 2 * z.barPad + 6}px + ${SAFE_BOTTOM})`
 
@@ -257,6 +259,7 @@ export function ValleyStage(p: TendPlayProps & { start?: ValleyStart; onResults?
         <>
           <div data-sfx="menuClose" onClick={() => setMenuOpen(false)} style={{ position: 'absolute', inset: 0, zIndex: 20 }} />
           <div style={{ position: 'absolute', right: 10, top: `calc(${SAFE_TOP} + ${fr.c ? 56 : 60}px)`, zIndex: 21, background: VR.cream, border: `1.5px solid ${VR.ink}`, borderRadius: 13, boxShadow: `0 3px 0 ${VR.ink}`, padding: 8, display: 'flex', flexDirection: 'column', gap: 6, minWidth: 160 }}>
+            {p.table && <button type="button" data-tend="goals-btn" onClick={() => { setMenuOpen(false); setShowGoals(true) }} style={{ ...barBtn(VR.cream, VR.ink), height: 44, fontSize: 15 }}>Season goals</button>}
             <button type="button" onClick={() => { setMenuOpen(false); p.onExit() }} style={{ ...barBtn(VR.ink, VR.cream), height: 44, fontSize: 15 }}>{p.exitLabel}</button>
             {p.extra}
           </div>
@@ -385,7 +388,12 @@ export function ValleyStage(p: TendPlayProps & { start?: ValleyStart; onResults?
           <RoundDoneBody seats={p.table?.seats} doneCount={p.doneCount} seatCount={p.seatCount} amHost={p.amHost} allDone={p.allDone} nextLabel={nextLabel} onNext={() => { setDoneOpen(false); p.onNext() }} />
         </TendSheet>
       )}
-      {sheetUp && sheetUp !== 'geode' && sheetUp !== 'done' && (
+      {sheetUp === 'goals' && p.table && (
+        <TendSheet key="goals" onClose={closeSheets} peekBottom={peekBottom} back="Season goals" title="Season goals">
+          <GoalsBody objectives={p.table.objectives} season={p.season} seats={p.table.seats} />
+        </TendSheet>
+      )}
+      {sheetUp && sheetUp !== 'geode' && sheetUp !== 'done' && sheetUp !== 'goals' && (
         <TendSheet key={sheetUp} onClose={closeSheets} peekBottom={peekBottom}
           back={sheetUp === 'tasks' ? 'Tasks' : sheetUp === 'neighbors' ? 'cards' : sheetUp === 'picker' ? 'goods' : play.menuGood ? goodName(play.menuGood) : 'the good'}
           title={sheetUp === 'tasks' ? 'Tasks' : sheetUp === 'neighbors' ? 'Neighbor cards' : sheetUp === 'picker' ? 'Place a good' : play.menuGood

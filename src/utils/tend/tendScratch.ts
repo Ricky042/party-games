@@ -9,7 +9,7 @@ export const SCRATCH_SIZE = 7
 export const TOP_ROWS = 3
 export type ScratchArea = 'woods' | 'mines'
 
-/** One character per square. '.' nothing; woods: w log, s stump, m mushroom; mines: f fossil, b bone, g gem, o geode;
+/** One character per square. '.' nothing (no longer dealt: every square hides a find); woods: w log, s stump, m mushroom; mines: f fossil, b bone, g gem, o geode;
  * both: u level up (chop / mine track), 1 and 2 extra actions. */
 export type ScratchCell = '.' | 'w' | 's' | 'm' | 'f' | 'b' | 'g' | 'o' | 'u' | '1' | '2'
 
@@ -56,11 +56,10 @@ function makeArea(rand: () => number, area: ScratchArea) {
   for (let r = 0; r < SCRATCH_SIZE; r++) for (let c = 0; c < SCRATCH_SIZE; c++) {
     const top = r < TOP_ROWS
     grid[r][c] = area === 'woods'
-      ? pick<ScratchCell>(rand, top ? [['.', 3], ['w', 4], ['m', 2], ['s', 1], [level, 1], ['1', 1]] : [['.', 2], ['w', 3], ['s', 3], ['m', 2], [level, 1.5], ['1', 1], ['2', 1]])
-      : pick<ScratchCell>(rand, top ? [['.', 3], ['f', 3], ['b', 2], ['g', 1], [level, 1], ['1', 1]] : [['.', 2], ['f', 2], ['b', 2], ['g', 3], ['o', 1.5], [level, 1.5], ['1', 1], ['2', 1]])
+      ? pick<ScratchCell>(rand, top ? [['w', 4], ['m', 2], ['s', 1], [level, 1], ['1', 1]] : [['w', 3], ['s', 3], ['m', 2], [level, 1.5], ['1', 1], ['2', 1]])
+      : pick<ScratchCell>(rand, top ? [['f', 3], ['b', 2], ['g', 1], [level, 1], ['1', 1]] : [['f', 2], ['b', 2], ['g', 3], ['o', 1.5], [level, 1.5], ['1', 1], ['2', 1]])
   }
-  // The printed route pays: a few extra-action icons sit on it, so the quickest way down is also a fair way down.
-  for (const [r, c] of path) if (grid[r][c] === '.' && rand() < 0.4) grid[r][c] = '1'
+  // No square is empty (the user's ruling): every one hides a find.
   return { rows: grid.map((row) => row.join('')), path }
 }
 

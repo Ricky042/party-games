@@ -29,6 +29,29 @@ const Disc = ({ color, size = 26 }: { color: string; size?: number }) => (
   <i aria-hidden style={{ width: size, height: size, borderRadius: '50%', background: color, border: `2px solid ${VR.ink}`, boxSizing: 'border-box', flex: 'none', display: 'block' }} />
 )
 
+/** The Season goals sheet, opened from the round's menu: the three objective cards, this season's lit, past seasons with
+ *  your points, later ones dashed with when they score. */
+export function GoalsBody({ objectives, season, seats }: { objectives: string[]; season: 1 | 2 | 3; seats: TendSeatView[] }) {
+  const me = seats.find((s) => s.you)
+  return (
+    <div data-tend="goals" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+      {objectives.slice(0, 3).map((id, i) => {
+        const n = i + 1, now = n === season, past = n < season
+        return (
+          <div key={id + n}>
+            <div style={{ ...label, display: 'flex', alignItems: 'center', gap: 8 }}>
+              Season {n}{now && <span style={{ background: VR.ink, color: VR.cream, borderRadius: 7, padding: '1px 7px', fontSize: 11 }}>Now</span>}
+            </div>
+            <div style={{ marginTop: 6 }}>
+              <ObjectiveRow id={id} dashed={!now && !past} points={past ? me?.seasonPoints[i] ?? 0 : undefined} note={past ? undefined : `scores ${SEASON_WHEN[i]}`} />
+            </div>
+          </div>
+        )
+      })}
+    </div>
+  )
+}
+
 function ObjectiveRow({ id, points, dashed, note }: { id: string; points?: number; dashed?: boolean; note?: string }) {
   const card = OBJ[id]
   if (!card) return null

@@ -106,3 +106,12 @@ describe('digging', () => {
     expect(dig(a.play, 'woods', 0, 0)).toBeNull()
   })
 })
+
+describe('the scratch cards', () => {
+  it('hide a find under every square, in both the woods and the mines', () => {
+    for (let seed = 1; seed <= 200; seed++) {
+      const card = generateScratchCard(seed)
+      for (const rows of [card.woods, card.mines]) expect(rows.join('')).not.toContain('.')
+    }
+  })
+})
