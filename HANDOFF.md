@@ -18,6 +18,7 @@ the DC Deck-Building Game (#192). Spyfall, Two Rooms, Wingspan Pocket (Pokémon-
 
 ## Most recent work
 
+- **2026-11-22:** Home sound, "the lamplit games room" (#431, `docs/audio.md`): wood taps, vibes and celesta chimes, the code boxes as a little tune, room found/made/joined/watched, a quiet lounge bed on every Home view. Not yet heard on a phone.
 - **2026-11-22:** War of Light sound rebuilt in a comic-book style on recorded drums, scratches, brass and keys over a synth 808 and effects (#426, #427, #428, #430, `docs/audio.md`), the twelve hero themes included: the opening, nine rings, twelve commanders, ten villains, attacks, small sounds, the endings and every other in-game sound and a lo-fi bed. Not yet heard on a phone; ratings in the "War of Light Sound Ratings" artifact. Next: a phone listen and the ratings.
 - **2026-11-22:** app-wide What's new (#422, `docs/whats-new.md`): star button and once-only pop-up on Home, history sheet sorted by game, three seed releases; Claude writes each release at ship time. Try `/#/app-lab?wn=popup`. Check on a phone.
 - **2026-11-22:** DC Deck-Building Game sound and haptics pack (#414, `docs/audio.md`): about 200 cues, hero and Super-Villain themes, four set beds, a Sound page and a lab SOUND panel; Duel got a Sound panel with category sliders and lost its noise sounds (#415). Awaiting the user's listening feedback (agents can't hear).

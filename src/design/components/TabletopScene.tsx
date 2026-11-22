@@ -414,8 +414,10 @@ function usePick(onGo: (key: string) => void) {
 }
 
 /** A positioned, rotated, clipped box button plus its focus ring (a sibling, so clip-path can't cut it). */
-function SceneBox({ b, label, children, onClick, lifting, ring, liftX, focusProps, veilDelay }: {
+function SceneBox({ b, label, children, onClick, lifting, ring, liftX, focusProps, veilDelay, sfx }: {
   b: BoxLayout; label: string; children: ReactNode; onClick: () => void
+  /** The sound the tap plays (Home's pack, data-sfx): a game box lifts with its own, at the touch, not after the lift. */
+  sfx?: string
   lifting: boolean; ring: boolean; liftX: number
   focusProps: { onFocus: (e: FocusEvent<HTMLButtonElement>) => void; onBlur: () => void }
   veilDelay?: number
@@ -435,6 +437,7 @@ function SceneBox({ b, label, children, onClick, lifting, ring, liftX, focusProp
       <button
         type="button"
         aria-label={label}
+        data-sfx={sfx}
         onClick={onClick}
         {...focusProps}
         style={{
@@ -570,7 +573,7 @@ export function TabletopScene<G extends SceneGame = SceneGame>(props: TabletopSc
         const g = games[i]
         if (!g) return null
         return (
-          <SceneBox key={b.key} b={b} label={hostLabel(g)} onClick={() => pick(b.key)}
+          <SceneBox key={b.key} b={b} label={hostLabel(g)} onClick={() => pick(b.key)} sfx="boxPick"
             lifting={lifting === b.key} ring={focusKey === b.key || tapRing === b.key} liftX={TAP_LIFT.slide.x}
             focusProps={focusProps(b.key)} veilDelay={anim ? ENTRANCE.boxes.at + i * ENTRANCE.boxes.stagger : undefined}>
             <BoxFace d={b} g={g} lit skin={props.stackSkin} />
@@ -589,7 +592,7 @@ export function TabletopScene<G extends SceneGame = SceneGame>(props: TabletopSc
         }
         const g = extras[i]
         return (
-          <SceneBox key={b.key} b={b} label={hostLabel(g)} onClick={() => pick(b.key)}
+          <SceneBox key={b.key} b={b} label={hostLabel(g)} onClick={() => pick(b.key)} sfx="boxPick"
             lifting={lifting === b.key} ring={focusKey === b.key || tapRing === b.key} liftX={0}
             focusProps={focusProps(b.key)} veilDelay={veilDelay}>
             <BoxFace d={b} g={g} lit={false} />

@@ -7,6 +7,7 @@ import type { SoundPack } from '../types'
 export const PACK_LOADERS: Record<string, () => Promise<{ default: SoundPack }>> = {
   duel: () => import('./duel'),
   dc: () => import('./dc'),
+  home: () => import('./home'),
 }
 
 // A game listed here never borrows the shared sounds (engine.ts), even before its pack has loaded.

@@ -34,6 +34,9 @@ import { OpenRoomsLink, OpenRoomsView, flavorOf, scriptOf } from '../components/
 import { checkWatchable } from '../hooks/spectateStore'
 import type { WatchCheck } from '../hooks/spectateStore'
 import { clearHomeView, peekHomeView } from './homeView'
+import { homeCue, useHomeSound } from '../components/home/homeSound'
+import { codeKeyPitch } from '../audio/derive/homeCues'
+import type { HomeCue } from '../audio/derive/homeCues'
 
 type GameHook = ReturnType<typeof useGame>
 type GameType = 'botc' | 'fakeArtist' | 'skull' | 'whatOnEarth' | 'spyfall' | 'twoRooms' | 'harmonies' | 'duel' | 'dc' | 'lotr' | 'wingspan' | 'tend' | 'heat'
@@ -225,7 +228,44 @@ export function HomeScreen({ game, onWatch }: { game: GameHook; onWatch: (code: 
     if (game.error) game.setError(null)
   }
 
-  function go(v: View) { clearErrors(); setBusy(false); setView(v) }
+  // Each move between Home's views has its sound (packs/home.ts): Back to the table, a box or banner lifted, the shelf
+  // opened, the rooms board. `sound` overrides it (a found code opens Join with its own chord), null keeps it quiet.
+  function go(v: View, sound?: HomeCue | null) {
+    const s = sound !== undefined ? sound
+      : v === 'home' ? 'back'
+      : v === 'create' ? (view === 'moreGames' ? 'bannerPick' : 'boxPick')
+      : v === 'moreGames' ? 'seeAll'
+      : v === 'openRooms' ? 'roomsOpen'
+      : v === 'join' ? 'ticketPick'
+      : null
+    if (s) homeCue(s)
+    clearErrors(); setBusy(false); setView(v)
+  }
+
+  // The room's sound: the lamplight bed under every view but Tend's own create screen, and the taps.
+  useHomeSound(!(view === 'create' && picked.id === 'tend'))
+  // A mistake said kindly (a name left empty, a full room, a failed join): once each time one appears.
+  const anyErr = !!(nameErr || codeErr || rawErr)
+  const hadErr = useRef(anyErr)
+  useEffect(() => { if (anyErr && !hadErr.current) homeCue('error'); hadErr.current = anyErr }, [anyErr])
+  // "You were in room…": the celesta's doorbell when the offer appears
+  const hasRejoin = !!game.rejoinOffer
+  const hadRejoin = useRef(hasRejoin)
+  useEffect(() => { if (hasRejoin && !hadRejoin.current) homeCue('rejoinOffer'); hadRejoin.current = hasRejoin }, [hasRejoin])
+  // Open rooms: a ticket sliding on as a room opens, a soft note as one goes (only while the board is up, never on arrival)
+  const roomCodes = openRooms.map(r => r.code).join(',')
+  const seenRooms = useRef<string[] | null>(null)
+  useEffect(() => {
+    if (view !== 'openRooms') { seenRooms.current = null; return }
+    const now = roomCodes ? roomCodes.split(',') : []
+    const was = seenRooms.current
+    seenRooms.current = now
+    if (!was) return
+    if (now.some(c => !was.includes(c))) homeCue('roomAppear')
+    else if (was.some(c => !now.includes(c))) homeCue('roomGone')
+  }, [view, roomCodes])
+
+  function watch(code: string) { homeCue('watch'); onWatch(code) }
 
   // Home checks the room exists as soon as the 6th character is typed, so a wrong code is
   // caught right there instead of after filling in a name. A lookup failure (e.g. offline)
@@ -238,8 +278,8 @@ export function HomeScreen({ game, onWatch }: { game: GameHook; onWatch: (code: 
     try { exists = await roomExists(code) } catch { /* let joinGame handle it */ }
     if (latestHomeCode.current !== code) return // the code was edited while we were checking
     setCheckingCode(false)
-    if (exists) { setJoinCode(code); setJoinFrom(null); go('join') }
-    else setHomeCodeErr(joinErrorCopy('Game not found', code))
+    if (exists) { setJoinCode(code); setJoinFrom(null); go('join', 'codeFound') }
+    else { homeCue('codeMissing'); setHomeCodeErr(joinErrorCopy('Game not found', code)) }
   }
 
   // A shared link (?join=K7QM2X) opens straight to the join step for that room; the param is used once and removed.
@@ -275,7 +315,14 @@ export function HomeScreen({ game, onWatch }: { game: GameHook; onWatch: (code: 
     return () => { live = false }
   }, [view, joinCode])
 
-  function pick(flavor: GameFlavor) { setPicked(flavor); go('create') }
+  // The code boxes climb F major pentatonic, one step a character; a deleted one knocks
+  function codeSound(was: string, now: string) {
+    if (now.length > was.length) homeCue('codeKey', { pitch: codeKeyPitch(now.length - 1) })
+    else if (now.length < was.length) homeCue('codeDelete')
+  }
+
+  // a box on Home's table plays its lift at the touch (data-sfx), a banner on All games here
+  function pick(flavor: GameFlavor) { setPicked(flavor); go('create', view === 'moreGames' ? 'bannerPick' : null) }
 
   function checkName(): string | null {
     if (!name.trim()) { setNameErr('Enter your name so everyone knows who you are.'); return null }
@@ -306,6 +353,7 @@ export function HomeScreen({ game, onWatch }: { game: GameHook; onWatch: (code: 
       else if (gameType === 'tend') await game.createTendGame(clean)
       else if (gameType === 'heat') await game.createHeatGame(clean)
       else await game.createGame(clean, script)
+      homeCue('created')
     } catch (e) {
       setNameErr((e as Error).message)
       setBusy(false)
@@ -321,7 +369,8 @@ export function HomeScreen({ game, onWatch }: { game: GameHook; onWatch: (code: 
     storeName(clean)
     try {
       const ok = await game.joinGame(joinCode, clean, !!joinFrom && joinFrom.code === joinCode)
-      if (!ok) setBusy(false)
+      if (ok) homeCue('joined')
+      else setBusy(false)
     } catch (e) {
       setCodeErr((e as Error).message)
       setBusy(false)
@@ -335,7 +384,8 @@ export function HomeScreen({ game, onWatch }: { game: GameHook; onWatch: (code: 
     clearErrors()
     setBusy(true)
     const ok = await game.joinGame(offer.code, offer.name)
-    if (!ok) { setBusy(false); game.dismissRejoinOffer() }
+    if (ok) homeCue('joined')
+    else { setBusy(false); game.dismissRejoinOffer() }
   }
 
   async function handleSolo() {
@@ -353,6 +403,7 @@ export function HomeScreen({ game, onWatch }: { game: GameHook; onWatch: (code: 
       else if (soloGame === 'tend') await game.createTendSoloGame(soloCount)
       else if (soloGame === 'heat') await game.createHeatSoloGame(soloCount)
       else await game.createSoloGame(soloCount)
+      homeCue('created')
     } catch (e) {
       setCodeErr((e as Error).message)
       setBusy(false)
@@ -396,7 +447,7 @@ export function HomeScreen({ game, onWatch }: { game: GameHook; onWatch: (code: 
         tray={watchable === 'ok' ? (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
             <div style={{ ...T.small, color: C.smoke, textAlign: 'center' }}>This game has started. Watch it, or join to take your seat back.</div>
-            <PrimaryButton label="Watch the game" icon="eye" onClick={() => onWatch(joinCode)} disabled={busy} />
+            <PrimaryButton label="Watch the game" icon="eye" onClick={() => watch(joinCode)} disabled={busy} />
             <SecondaryButton label={busy ? 'Joining…' : 'Join room'} onClick={handleJoin} disabled={busy} />
           </div>
         ) : <PrimaryButton label={busy ? 'Joining…' : 'Join room'} onClick={handleJoin} disabled={busy} />}
@@ -410,7 +461,7 @@ export function HomeScreen({ game, onWatch }: { game: GameHook; onWatch: (code: 
               : <div style={{ ...T.label, color: C.chalk, marginBottom: 8 }}>Room code</div>}
             <CodeEntry
               value={joinCode}
-              onChange={v => { setJoinCode(v); if (codeErr || serverCodeErr) clearErrors() }}
+              onChange={v => { codeSound(joinCode, v); setJoinCode(v); if (codeErr || serverCodeErr) clearErrors() }}
               error={!!codeMessage} cascade={!!from}
             />
             {from && !codeMessage && (
@@ -449,8 +500,8 @@ export function HomeScreen({ game, onWatch }: { game: GameHook; onWatch: (code: 
     return (
       <OpenRoomsView rooms={openRooms} width={Math.min(viewW(), 480)} onBack={() => go('home')}
         onPick={r => { setJoinCode(r.code); setJoinFrom(r); go('join') }}
-        onWatch={r => onWatch(r.code)}
-        onEnterCode={() => { setFocusCode(true); go('home') }} />
+        onWatch={r => watch(r.code)}
+        onEnterCode={() => { setFocusCode(true); go('home', 'tap') }} />
     )
   }
 
@@ -547,7 +598,7 @@ export function HomeScreen({ game, onWatch }: { game: GameHook; onWatch: (code: 
       rawErr={rawErr} onDismissErr={() => game.setError(null)}
       rejoin={game.rejoinOffer} rejoining={busy} onRejoin={handleRejoin} onDismissRejoin={game.dismissRejoinOffer}
       homeCode={homeCode} homeCodeErr={homeCodeErr} checkingCode={checkingCode}
-      onCode={v => { setHomeCode(v); setHomeCodeErr(null); setCheckingCode(false); latestHomeCode.current = v }}
+      onCode={v => { codeSound(homeCode, v); setHomeCode(v); setHomeCodeErr(null); setCheckingCode(false); latestHomeCode.current = v }}
       onCodeComplete={checkHomeCode}
       onPick={pick} onMore={() => go('moreGames')} onDevtools={() => go('devtools')}
       openRooms={openRooms} onOpenRooms={() => { setFocusCode(false); go('openRooms') }} focusCode={focusCode}
@@ -662,6 +713,9 @@ function HomeView({ rawErr, onDismissErr, rejoin, rejoining, onRejoin, onDismiss
   const [wnView, setWnView] = useState<'popup' | 'history' | null>(null)
   const popupReady = wn.popupReleases.length > 0 && entranceDone && !rejoin && !rawErr && !youOpen
   const wnShown = wnView ?? (popupReady ? 'popup' : null)
+  // What's new popping by itself gets its sparkle; opened by hand it is a sheet like the rest
+  const popped = wnShown === 'popup' && !wnView
+  useEffect(() => { if (popped) homeCue('whatsNew') }, [popped])
   return (
     <Screen fixedHeight style={{ paddingTop: 0, background: TABLETOP.wall, overflowY: 'auto', ...HOME_PIN }}>
       {Probe}
@@ -682,7 +736,7 @@ function HomeView({ rawErr, onDismissErr, rejoin, rejoining, onRejoin, onDismiss
         onPick={onPick} onSeeAll={onMore} onMore={onMore} onDevtools={onDevtools}
         entrance={entrance} onEntranceDone={() => { markLit(); setEntranceDone(true) }}
       />
-      <button type="button" onClick={() => { wn.markRead(); setWnView('history') }}
+      <button type="button" onClick={() => { homeCue('sheetIn'); wn.markRead(); setWnView('history') }}
         aria-label={wn.unread ? 'What’s new, unread' : 'What’s new'}
         style={{ position: 'fixed', top: safeTop + 8, right: 62, zIndex: 20, width: 44, height: 44, display: 'grid', placeItems: 'center', padding: 0, borderRadius: '50%', border: `1px solid ${chalkA(0.25)}`, background: TABLETOP.ticket, cursor: 'pointer', boxShadow: '0 4px 8px rgba(10,8,6,.45)' }}>
         <Icon name="spark" size={22} color={C.chalk} />
@@ -690,14 +744,14 @@ function HomeView({ rawErr, onDismissErr, rejoin, rejoining, onRejoin, onDismiss
       </button>
       {wnShown && (
         <WhatsNewSheet mode={wnShown} releases={wnShown === 'popup' ? wn.popupReleases : wn.releases}
-          onClose={() => { wn.dismissPopup(); setWnView(null) }} onRead={wn.markRead}
+          onClose={() => { homeCue('sheetOut'); wn.dismissPopup(); setWnView(null) }} onRead={wn.markRead}
           onSeeAll={() => setWnView('history')} />
       )}
-      <button type="button" onClick={() => setYouOpen(true)} aria-label={youName ? `You, ${youName}: your games and stats` : 'You: your games and stats'}
+      <button type="button" onClick={() => { homeCue('sheetIn'); setYouOpen(true) }} aria-label={youName ? `You, ${youName}: your games and stats` : 'You: your games and stats'}
         style={{ position: 'fixed', top: safeTop + 8, right: 10, zIndex: 20, width: 44, height: 44, display: 'grid', placeItems: 'center', padding: 0, borderRadius: '50%', border: `1px solid ${chalkA(0.25)}`, background: TABLETOP.ticket, cursor: 'pointer', boxShadow: '0 4px 8px rgba(10,8,6,.45)' }}>
         <span aria-hidden style={{ width: 34, height: 34, borderRadius: '50%', background: C.highlighter, color: C.ink, display: 'grid', placeItems: 'center', ...T.token }}>{youName.trim() ? youName.trim()[0].toUpperCase() : 'You'}</span>
       </button>
-      {youOpen && <ProfileSheet onClose={() => setYouOpen(false)} />}
+      {youOpen && <ProfileSheet onClose={() => { homeCue('sheetOut'); setYouOpen(false) }} />}
       {rejoin && !rawErr && (
         // This phone was in a room that's still open: one tap back into the same seat.
         <div style={{ position: 'fixed', top: safeTop + 8, left: '50%', transform: 'translateX(-50%)', width: w - 24, zIndex: 30, boxSizing: 'border-box', padding: 12, borderRadius: 10, background: TABLETOP.ticket, boxShadow: '0 8px 10px rgba(10,8,6,.55)', display: 'flex', alignItems: 'center', gap: 8 }}>

@@ -23,6 +23,7 @@ const PACKS: Record<string, () => Promise<SoundPack>> = {
   dc: async () => (await import('../../src/audio/packs/dc')).default,
   duel: async () => (await import('../../src/audio/packs/duel')).default,
   shared: async () => (await import('../../src/audio/packs/shared')).sharedPack,
+  home: async () => (await import('../../src/audio/packs/home')).default,
   voices: async () => {
     const v = await import('../../src/audio/voices')
     const G = 196, B = 246.94, D = 293.66, Cs = 277.18, A = 220
@@ -50,6 +51,7 @@ const PACKS: Record<string, () => Promise<SoundPack>> = {
 const KEYS: Record<string, number[]> = {
   'G-lydian': [7, 9, 11, 1, 2, 4, 6],
   'Bb-major': [10, 0, 2, 3, 5, 7, 9],
+  'F-major': [5, 7, 9, 10, 0, 2, 4],
   'C-phrygian': [0, 1, 3, 5, 7, 8, 10],
   'E-whole': [4, 6, 8, 10, 0, 2],
   'D-phrygdom': [2, 3, 6, 7, 9, 10, 0],
