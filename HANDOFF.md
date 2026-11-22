@@ -19,6 +19,7 @@ the DC Deck-Building Game (#192). Spyfall, Two Rooms, Wingspan Pocket (Pokémon-
 ## Most recent work
 
 - **2026-11-22:** DC Deck-Building Game sound and haptics pack (#414, `docs/audio.md`): about 200 cues, hero and Super-Villain themes, four set beds, a Sound page and a lab SOUND panel; Duel got a Sound panel with category sliders and lost its noise sounds (#415). Awaiting the user's listening feedback (agents can't hear).
+- **2026-11-22:** 7 Wonders Duel bot (#416): Add a bot in the Duel lobby, plays the draft, turns and choices from the host's phone (`duelBot.ts`, `useDuelBot.ts`). Not yet played by hand on a phone.
 - **2026-11-22:** 7 Wonders Duel sound v2 (#413): engine v2 (instruments, reverb, ambience, scene fades), about 92 Duel cues, a SOUND panel in `/#/duel-lab`, Sound lab in Home dev tools. Awaiting the user's listening feedback (agents can't hear). First pack: #412.
 - **2026-11-22:** shared audio and haptics engine (#411, `src/audio/`, `docs/audio.md`): Web Audio, settings in the You sheet and DC's menu, lab at `/#/sound-lab`. Check by ear and on a phone with the silent switch.
 - **2026-11-21:** 7 Wonders Duel Wonder poster tiles (#410): every Wonder has its own sky, tone and emblem across the pick, draft, Cities, Cards and sheets; plus five-token pair pick in two rows, Reveals badge headroom, end-screen tidy. Check on a phone.

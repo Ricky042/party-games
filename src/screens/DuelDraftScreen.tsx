@@ -10,6 +10,7 @@ import { DuelGameScreen } from './DuelGameScreen'
 import { DuelMenu } from './DuelMenu'
 import { DuelEndScreen, EndingCinema } from './DuelEndScreen'
 import { picksBetween } from './duelMoments'
+import { useDuelBot } from '../hooks/useDuelBot'
 import { cue as playCue } from '../audio/useSound'
 import { lobbySeen } from '../components/duel/useDuelSfx'
 import type { DraftPick } from './duelMoments'
@@ -23,6 +24,8 @@ const FLIGHT_MS = 620
 /** The draft, then the table. A phone that watched the draft stays on it after the last pick (both sets, until "On to
  *  Age I"); one that opens the room later goes straight to the table. */
 export function DuelDraftThenTable({ game }: { game: GameHook }) {
+  // a bot seat's draft picks, turns and choices are played from the host's phone
+  useDuelBot(game)
   const [onDraft, setOnDraft] = useState(game.duelGameState?.phase === 'draft')
   // Begin Age I from the draft's end screen: the table opens with Age I's cinematic (a phone that opens the room later gets none)
   const [began, setBegan] = useState(false)

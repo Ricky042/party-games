@@ -72,6 +72,8 @@ export interface DuelPlayer {
   name: string
   isHost: boolean
   connected: boolean
+  /** a bot seat: the host's phone plays it (omit the key for a person) */
+  bot?: true
   coins: number
   /** card ids built, in order */
   city: string[]

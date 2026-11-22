@@ -46,6 +46,11 @@ export function buildDuelPlayer(id: string, name: string, isHost: boolean): Duel
   return { id, name, isHost, connected: true, coins: 0, city: [], wonders: [], progress: [] }
 }
 
+/** A bot's seat: a player with the `bot` flag (the host's phone plays it; it has no connection of its own). */
+export function buildDuelBot(id: string, name: string): DuelPlayer {
+  return { ...buildDuelPlayer(id, name, false), bot: true }
+}
+
 export function buildInitialDuelState(roomCode: string, hostId: string, hostName: string): DuelState {
   return {
     gameType: 'duel', roomCode, phase: 'lobby', hostId, createdAt: Date.now(),

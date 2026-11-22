@@ -6,7 +6,8 @@ import { ConfirmRoomExit } from '../components/shared'
 import { RulesPanel } from '../components/duel/Views'
 import { NileLobby } from '../components/duel/nile/screens'
 import { ListedChip } from '../components/openRooms/Listing'
-import { duelPatch, shortName, startDuel } from '../utils/duelLogic'
+import { buildDuelBot, duelPatch, shortName, startDuel } from '../utils/duelLogic'
+import { DUEL_BOT_NAMES } from '../utils/duelBot'
 
 type GameHook = ReturnType<typeof useGame>
 
@@ -49,12 +50,27 @@ export function DuelLobbyScreen({ game }: { game: GameHook }) {
     try { await updateRoomPaths(duelPatch(gs, next)) } catch { setError('Couldn’t start the game. Check your connection and try again.') }
   }
 
+  /** The host seats a bot in the empty seat (it never has a connection of its own: nothing writes its `connected`). */
+  async function addBot() {
+    if (!gs || guest) return
+    const used = new Set(Object.values(gs.players).map(p => p.name))
+    const name = DUEL_BOT_NAMES.find(n => !used.has(n)) ?? 'Bot'
+    const id = `bot${Date.now().toString(36)}`
+    setError(undefined)
+    try { await updateRoomPaths({ [`players/${id}`]: buildDuelBot(id, name), seatOrder: [...seats, id] }) } catch { setError('Couldn’t add the bot. Check your connection and try again.') }
+  }
+  async function removeBot() {
+    if (!gs || !guest?.bot) return
+    try { await updateRoomPaths({ [`players/${guest.id}`]: null, seatOrder: seats.filter(id => id !== guest.id) }) } catch { setError('Couldn’t remove the bot.') }
+  }
+
   return (
     <>
       <NileLobby
         code={gs.roomCode} host={shortName(host?.name ?? '')} guest={guest && shortName(guest.name)} isHost={duelAmHost}
         away={other?.connected === false} error={error}
         extra={<div style={{ display: 'flex', justifyContent: 'center', margin: '10px 0 0' }}><ListedChip skin={{ font: 'system-ui, sans-serif', surface: 'rgba(36,16,46,.74)', under: '#2a1636', ink: '#fbeed8' }} /></div>}
+        guestBot={!!guest?.bot} onAddBot={addBot} onRemoveBot={removeBot}
         onStart={start} onRules={() => setRules(true)} onLeave={() => setConfirming(duelAmHost ? 'close' : 'leave')}
       />
       {rules && <RulesPanel onClose={() => setRules(false)} />}

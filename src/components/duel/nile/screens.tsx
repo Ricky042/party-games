@@ -93,15 +93,17 @@ export function NileStarter({ age, reason, theirName, onYou, onThem, you = 'You'
 }
 
 /** The lobby, as a versus screen. */
-export function NileLobby({ code, host, guest, isHost, away, error, onStart, onRules, onLeave, extra }: {
+export function NileLobby({ code, host, guest, isHost, away, error, onStart, onRules, onLeave, extra, guestBot, onAddBot, onRemoveBot }: {
   code: string; host: string; guest?: string; isHost: boolean; away?: boolean; error?: string; onStart?: () => void; onRules?: () => void; onLeave?: () => void; extra?: React.ReactNode
+  /** the guest seat is a bot; the host can add one to an empty seat or remove it */
+  guestBot?: boolean; onAddBot?: () => void; onRemoveBot?: () => void
 }) {
   const [copied, setCopied] = useState(false)
   const me = isHost ? host : guest ?? ''
   const other = isHost ? guest : host
-  const col = (who: 'me' | 'opp', name: string | undefined, mine: boolean, hostSide: boolean) => name
-    ? <div className={`pc ${who} rdy`}><div className="aura" /><i className="mono">{name[0]}</i><div className="nmb"><span>{mine ? 'You' : 'Rival'}{hostSide ? ' · Host' : ''}</span><b>{name}</b></div></div>
-    : <div className="pc empty"><div className="aura" /><i className="mono">?</i><div className="nmb"><span>Room code <u>{code}</u></span><b>Empty seat</b><div className="pbtns"><span style={{ fontSize: 13, opacity: 0.85 }}>Read the code to the other player</span></div></div></div>
+  const col = (who: 'me' | 'opp', name: string | undefined, mine: boolean, hostSide: boolean, bot = false) => name
+    ? <div className={`pc ${who} rdy`}><div className="aura" /><i className="mono">{name[0]}</i><div className="nmb"><span>{mine ? 'You' : bot ? 'Bot' : 'Rival'}{hostSide ? ' · Host' : ''}</span><b>{name}</b>{bot && isHost && onRemoveBot && <div className="pbtns"><button type="button" data-sfx="leave" className="alt" onClick={onRemoveBot}>Remove bot</button></div>}</div></div>
+    : <div className="pc empty"><div className="aura" /><i className="mono">?</i><div className="nmb"><span>Room code <u>{code}</u></span><b>Empty seat</b><div className="pbtns"><span style={{ fontSize: 13, opacity: 0.85 }}>Read the code to the other player</span>{isHost && onAddBot && <button type="button" data-sfx="confirm" className="alt" onClick={onAddBot}>Add a bot</button>}</div></div></div>
   return (
     <NileShell kind="dusk" cls="lobby">
       <div className="lhead">
@@ -112,7 +114,7 @@ export function NileLobby({ code, host, guest, isHost, away, error, onStart, onR
       <button type="button" data-sfx="copy" className="rcode" aria-label={`Room code ${code.split('').join(' ')}. Tap to copy`} onClick={() => { void navigator.clipboard?.writeText(code).catch(() => {}); setCopied(true); playCue('duel', 'copied'); window.setTimeout(() => setCopied(false), 1500) }} style={bare}>
         <small>{copied ? 'COPIED' : 'ROOM CODE'}</small><b>{code}</b>
       </button>
-      <div className="vs3">{col('me', me, true, isHost)}{col('opp', other, false, !isHost)}<div className="vsm"><span>VS</span></div></div>
+      <div className="vs3">{col('me', me, true, isHost)}{col('opp', other, false, !isHost, isHost ? !!guestBot : false)}<div className="vsm"><span>VS</span></div></div>
       {extra}
       <Foot note={error ?? (other && away ? `${other} stepped away` : other ? (isHost ? 'Both players are here' : `Waiting for ${host} to start`) : 'Waiting for a second player')}>
         {isHost
