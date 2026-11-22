@@ -9,6 +9,7 @@ import { MAX_SAMPLE_VOICES, SampleBank, peakVoices, recordSampleNotes, resetSamp
 import { COMIC } from './dcWolKit'
 import { DC_COMIC_BANK } from '../banks/dcComic'
 import { DC_VARIANTS } from '../derive/dcCues'
+import { DC_HERO_MOTIFS } from './dcThemes'
 import { DC_WOL } from './dcWol'
 import { BAR, LANTERN_EVENTS, lanternBar, lanternEvent, pickEvent } from './dcWolBed'
 import { lastRunNote, resetRunForTest } from './dcWolTable'
@@ -49,6 +50,7 @@ const PENT = new Set([7, 10, 0, 2, 5])
 const inPent = (m: number) => PENT.has(((m % 12) + 12) % 12)
 
 const commanders = Object.keys(DC_WOL).filter(k => k.startsWith('commander:'))
+const heroes = Object.keys(DC_WOL).filter(k => k.startsWith('hero:'))
 const scores = Object.keys(DC_WOL).filter(k => /^(villain|defeat):wlSv/.test(k))
 
 describe('War of Light in the comic kit', () => {
@@ -89,10 +91,16 @@ describe('War of Light in the comic kit', () => {
   })
 
   it('keeps every cue inside its budget of sources at once, with at most two crunch buses', () => {
-    const budget = (k: string) => k.startsWith('commander:') ? 48 : /^(villain|defeat|set|gameStart):/.test(k) ? 64
+    const budget = (k: string) => /^(commander|hero):/.test(k) ? 48 : /^(villain|defeat|set|gameStart):/.test(k) ? 64
       : /^(incoming|hitYou|clang)@/.test(k) ? 40 : k.startsWith('ring:') ? 24 : 24
     const over = Object.keys(DC_WOL).map(k => [k, peak(play(k)), shapers] as const).filter(([k, p, w]) => p > budget(k) || w > 2)
     expect(over).toEqual([])
+  })
+
+  it('gives every War of Light hero a comic theme, each different', () => {
+    expect(heroes.sort()).toEqual(Object.keys(DC_HERO_MOTIFS).filter(id => id.startsWith('wlh')).map(id => 'hero:' + id).sort())
+    const sig = (c: string) => play(c).map(x => `${x.type}${Math.round(x.f)}@${x.start.toFixed(3)}`).sort().join(' ')
+    expect(new Set(heroes.map(sig)).size).toBe(heroes.length)
   })
 
   it('gives every commander a call of its own', () => {

@@ -212,3 +212,51 @@ const COMMANDERS: Record<string, Commander> = {
 export const DC_WOL_COMMANDERS: Record<string, CueFn> = Object.fromEntries(
   Object.entries(COMMANDERS).map(([id, c]) => [`commander:${id}`, (s: Synth) => frame(s, c)]),
 )
+
+// ── the heroes ──
+// A War of Light hero's theme (`hero:<card id>`: drafted, or its card opened) is the same character's music as its
+// commander call, framed as a short panel of its own rather than fitted to the call's animation:
+//
+//   0.15       a snare pickup (two sixteenth-of-a-sixteenth hits)
+//   0.30       the hit: kick, 808, clap, the corps's colour stab and a brass G
+//   0.30–1.20  the riff, over closed hats
+//   1.20       the button: a kick, a brass stab on the riff's last note, a crash ringing out
+
+/** Dead Earth has no commander: a crunched whole-tone fall (G F E flat D flat B A), a low "oo", and the earth glitching. */
+const DEAD_EARTH: Commander = {
+  corps: 'black', last: N.A3,
+  riff: s => {
+    const c = crunch(s, 4, 3)
+    seq(ones([N.G4, N.F4, N.Eb4, N.Db4, N.B3, N.A3]), HIT, S, (m, at, d) => pluck(c, m, at, { wave: 'sawtooth', dur: d, cut: 2400, gain: 0.07 }))
+    vox(s, [N.G3, N.Db4], HIT, { dur: 0.9, vowel: 'o', to: 'u', gain: 0.07, wet: 0.3 })
+    sub808(s, N.G1, 0.75, 0.45, 0.2, N.Db2)
+  },
+  seat: () => {},
+  noHats: true,
+}
+
+function heroTheme(s: Synth, c: Commander) {
+  snare(s, 0.15, 0.08); snare(s, 0.225, 0.14)
+  kick(s, HIT, 0.45)
+  sub808(s, N.G1, HIT, 0.6, 0.24)
+  clap(s, HIT, 0.18)
+  CORPS[c.corps].stab(s, HIT, 0.8)
+  brass(s, [N.G3, N.D4, N.G4], HIT, { dur: 0.2, gain: 0.06 })
+  if (!c.noHats) for (let k = 1; HIT + k * S < BACK; k++) hat(s, HIT + k * S, false, 0.022 + (k % 2) * 0.01)
+  c.riff(s)
+  kick(s, BACK, 0.35)
+  brass(s, [c.last - 12, c.last], BACK, { dur: 0.35, gain: 0.08, wet: 0.3 })
+  crash(s, BACK, 0.9, 0.035)
+}
+
+/** Each War of Light hero and the commander whose music it shares. */
+const HERO_OF: Record<string, Commander> = {
+  wlhPsychoPirate: COMMANDERS.wlcPsychoPirate, wlhSinestro: COMMANDERS.wlcSinestro, wlhHawkman: COMMANDERS.wlcHawkman,
+  wlhBlackHand: COMMANDERS.wlcBlackHand, wlhMera: COMMANDERS.wlcMera, wlhBlackRacer: COMMANDERS.wlcBlackRacer,
+  wlhDeadEarth: DEAD_EARTH, wlhKyle: COMMANDERS.wlcKyle, wlhAtom: COMMANDERS.wlcAtom, wlhAquaman: COMMANDERS.wlcAquaman,
+  wlhStarSapphire: COMMANDERS.wlcStarSapphire, wlhWonderWoman: COMMANDERS.wlcWonderWoman,
+}
+
+export const DC_WOL_HEROES: Record<string, CueFn> = Object.fromEntries(
+  Object.entries(HERO_OF).map(([id, c]) => [`hero:${id}`, (s: Synth) => heroTheme(s, c)]),
+)
