@@ -5,6 +5,14 @@
     <link rel="icon" type="image/svg+xml" href="/icon.svg" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+    <script>
+      // Android 15+ draws home-screen apps edge to edge, and viewport-fit=cover lets them slide under the status and
+      // navigation bars without Chrome reporting how tall those are. Without it Chrome keeps the page clear of them.
+      // (iPhones need cover: the app measures their notch and home bar itself.)
+      if (/Android/i.test(navigator.userAgent)) {
+        document.querySelector('meta[name="viewport"]').setAttribute('content', 'width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no')
+      }
+    </script>
     <meta name="theme-color" content="#2E2924" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
