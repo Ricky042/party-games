@@ -4,17 +4,18 @@
 // banks/dcWol.ts is no longer War of Light's; Duel's music still plays it.
 
 import type { CueFn } from '../types'
-import { GM9, HOOK, N, S, T, bell, brass, orch, trumpet, wantComic, clap, crash, crunch, glitch, hat, hiss, impact, kick, osc, pent, pluck, rhodes, riser, scratch, snare, spinUp, stab, sub808, tapeStop, thwip, vox, whoosh, WIKA } from './dcWolKit'
+import { GM9, HOOK, N, S, T, brass, orch, trumpet, wantComic, clap, crunch, hat, hiss, impact, kick, osc, pent, pluck, riser, scratch, snare, sub808, tapeStop, thwip, whoosh } from './dcWolKit'
 import { CORPS, DC_WOL_RINGS } from './dcWolRings'
 import { DC_WOL_COMMANDERS, DC_WOL_HEROES } from './dcWolCommanders'
 import { DC_WOL_ATTACKS } from './dcWolAttack'
 import { DC_WOL_VILLAIN_CUES } from './dcWolVillains'
 import { DC_WOL_TABLE } from './dcWolTable'
 import { DC_WOL_MORE } from './dcWolMore'
+import { DC_WOL_KEYWORDS, wantCrypt } from './dcWolKeywords'
 import { DC_CORPS } from '../derive/dcCues'
 
-/** Called when the set is chosen: fetch the comic bank (the synth stands in until it has decoded). */
-export const wantWol = () => wantComic()
+/** Called when the set is chosen: fetch the comic and crypt banks (the synth stands in until they have decoded). */
+export const wantWol = () => { wantComic(); wantCrypt() }
 
 export const DC_WOL: Record<string, CueFn> = {
   ...DC_WOL_COMMANDERS,
@@ -76,18 +77,8 @@ export const DC_WOL: Record<string, CueFn> = {
   },
   /** The Line-Up swept: a whoosh and the pentatonic falling. */
   lineupSweep: s => { whoosh(s, 0, { dur: 0.4, gain: 0.04 }); pent(N.G4, 8).reverse().forEach((m, i) => pluck(s, m, 0.05 + i * 0.04, { gain: 0.035, dur: 0.12 })) },
-  /** Undying: spun back up from the pile, and a ghostly "oo". */
-  undying: s => { spinUp(s, [N.G3, N.D4], 0, { dur: 0.35, gain: 0.07 }); vox(s, [N.D5], 0.3, { dur: 0.6, gain: 0.08, wet: 0.35 }) },
   /** A crown pops: a bubble. */
   crownPop: s => { osc(s, { hz: 400, toHz: 1200, dur: 0.03, gain: 0.04 }); pluck(s, N.D6, 0.02, { gain: 0.04, dur: 0.15, wave: 'triangle' }) },
-  /** The tide: a noise wave rolling in, bubbles. */
-  tide: s => { hiss(s, { dur: 0.8, filter: 'lowpass', freq: 500, to: 2000, attack: 0.4, gain: 0.06 }); [0.3, 0.45, 0.55].forEach(t => osc(s, { hz: 500, toHz: 1100, dur: 0.04, gain: 0.025, at: t })); bell(s, N.Bb5, 0.4, { ratio: 2, index: 1.5, gain: 0.04 }) },
-  /** Delirium: a detuned chord glitching. */
-  delirium: s => { glitch(s, [N.A4, N.B4, N.Db5], 0, { dur: 0.4, gain: 0.04 }); [-30, 30].forEach(d => osc(s, { type: 'sawtooth', m: N.Db4, dur: 0.6, lp: 1500, gain: 0.03, detune: d, attack: 0.1 })) },
-  /** Devour: GULP. */
-  devour: s => { osc(s, { hz: 600, toHz: 80, dur: 0.15, gain: 0.09 }); kick(s, 0.12, 0.3); [0.2, 0.28].forEach(t => bell(s, N.D6, t, { ratio: 1, index: 4, dur: 0.06, gain: 0.03 })) },
-  /** Resurrect: a reversed crash into a stab, and a glint. */
-  resurrect: s => { crash(s, 0, 0.35, 0.04, true); stab(s, [N.G4, N.D5, N.A5], 0.35, { dur: 0.3, gain: 0.08, wet: 0.3 }); thwip(s, 0.4, { gain: 0.035 }) },
-  /** Dredge: an 808 sliding up out of the pile and a scratch. */
-  dredge: s => { sub808(s, N.G1, 0, 0.6, 0.25, N.D1); scratch(s, 0.1, { dur: 0.22, shape: WIKA, gain: 0.03 }); rhodes(s, [N.Bb4, N.F5], 0.35, { dur: 0.4, gain: 0.06 }) },
+  // the keywords last: each its own sound (dcWolKeywords.ts)
+  ...DC_WOL_KEYWORDS,
 }

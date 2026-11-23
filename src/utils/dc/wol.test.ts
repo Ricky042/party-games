@@ -438,6 +438,43 @@ describe('War of Light: the keywords', () => {
     st = playCard(st, 'p0', 'wlRisingHope#0')!
     expect(power(st)).toBe(3)
   })
+  it('a keyword going off writes a keyword entry, so every phone hears it; one not met writes none', () => {
+    const kws = (s: DcState) => s.log.filter(e => e.kind === 'keyword').map(e => e.note + ':' + e.card + (e.count !== undefined ? ':' + e.count : ''))
+    let st = table(2, { p0: ['wlBloodRage#0'] })
+    st.players.p0.discard = ['wlArkillo#0']
+    st = answer(playCard(st, 'p0', 'wlBloodRage#0')!, 'p0', { cards: ['wlArkillo#0'] })
+    expect(kws(st)).toEqual(['devour:wlBloodRage#0:1'])
+
+    st = table(2, { p0: ['wlKryb#0', 'wlRisingHope#0'] })
+    st = playCard(st, 'p0', 'wlKryb#0')!
+    st = answer(st, 'p0', { cards: [st.players.p0.hand.find(c => c !== 'wlRisingHope#0')!] })
+    st = playCard(st, 'p0', 'wlRisingHope#0')!
+    expect(kws(st)).toContain('tide:wlRisingHope#0')
+
+    st = table(2, { p0: ['wlEmbrace#0', 'wlEmbrace#1'] })
+    st.players.p0.discard = ['punch#t0', 'wlKryb#0', 'wlFearGas#0']
+    st = playCard(st, 'p0', 'wlEmbrace#0')!
+    expect(kws(st)).toEqual([])
+    st.players.p0.discard.push('weakness#t0')
+    st = playCard(st, 'p0', 'wlEmbrace#1')!
+    expect(kws(st)).toEqual(['delirium:wlEmbrace#1'])
+
+    st = table(2, { p0: ['wlSoranik#0'] })
+    st.players.p0.discard = ['wlVeon#0', 'punch#y']
+    st = answer(playCard(st, 'p0', 'wlSoranik#0')!, 'p0', { cards: ['wlVeon#0'] })
+    expect(kws(st)).toEqual(['dredge:wlVeon#0'])
+
+    st = table(2, { p0: ['punch#x'] })
+    st.players.p0.discard = ['wlScar#0']
+    st = activateDcAbility(st, 'p0', 'undying:wlScar#0')!
+    expect(kws(st)).toEqual(['undying:wlScar#0'])
+
+    st = table(2, {}, { p0: 'wlhDeadEarth' })
+    st.players.p0.locations = ['wlcChampion#p0']
+    st.players.p0.crypt = ['wlYellowRing#0']
+    st = answer(activateDcAbility(st, 'p0', 'use:wlcChampion#p0')!, 'p0', { cards: ['wlYellowRing#0'] })
+    expect(kws(st)).toEqual(['resurrect:wlYellowRing#0'])
+  })
   it('Delirium: four card types in the pile (starters and Weaknesses count); Love\'s Embrace +4 then, +1 otherwise', () => {
     let st = table(2, { p0: ['wlEmbrace#0', 'wlEmbrace#1'] })
     st.players.p0.discard = ['punch#t0', 'wlKryb#0', 'wlFearGas#0']

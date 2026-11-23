@@ -1046,6 +1046,10 @@ export function planBatch(events: DcMotionEntry[], c: PlanCtx): Plan {
       // someone else's undo (yours plays from your tap), and a player voted out
       case 'undo': if (e.by !== c.me) b.sfx(0, 'undoSeen'); break
       case 'kick': b.sfx(0, 'kicked'); break
+      // War of Light: a keyword went off; its own sound on every phone, a breath before what it does
+      case 'keyword': if (e.note) { b.sfx(0, e.note); len = KEYWORD_LEAD } break
+      // someone else surveilling (yours sounds when the Surveil sheet opens)
+      case 'surveil': if (e.by !== c.me) b.sfx(0, 'surveil'); break
       default: len = 0
     }
     beats.push({ n: e.n, kind: e.kind, by: e.by, ...(e.card ? { card: e.card } : {}), at: start, len })
@@ -1107,6 +1111,9 @@ function overHand(c: PlanCtx): Box | undefined {
   if (!w) return undefined
   return boxAt({ x: (l + r) / 2, y: (t + btm) / 2 }, w * 1.12, h * 1.12)
 }
+
+/** How long a keyword's sound leads before what it does plays out. */
+const KEYWORD_LEAD = 320
 
 /** How long a risen card sits on the table, its effect done, before it goes to the Crypt. */
 const RISEN_SITS = 520

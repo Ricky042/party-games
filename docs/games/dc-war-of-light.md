@@ -197,6 +197,7 @@ It's never a card of the deck: it scores nothing and doesn't count as destroyed 
 
 ## The code
 
+- The log: a keyword going off writes `keyword` (`note` devour, resurrect, dredge, undying, tide, delirium, tithe or evolve; for Devour `count` 1 when the card eaten cost enough), only for the sound (#442).
 - Cards: `src/data/dcWolCards.ts`. Each card's effect is data (`wl`): `fx` when played, `madness`, `dredge`,
   `defend` (a Defense once used), `on` (an Ongoing card's, Location's or commander's passive), `pile` (while in the
   discard pile), `use` (an ability), `fa` (a First Appearance), `vp`, `double` (Sinestro). The text says the same; a

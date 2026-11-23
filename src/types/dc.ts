@@ -282,6 +282,9 @@ export interface DcLogEntry {
     | 'madness' | 'madnessBack' | 'replay' | 'salvage' | 'cycle' | 'take' | 'flashback' | 'rebirth' | 'offering' | 'morbid' | 'delirium' | 'ongoing' | 'surveil'
     /** War of Light: `card` left the Line-Up for the bottom of the main deck (`slot`), nothing having left it that turn */
     | 'sweep'
+    /** War of Light: a keyword on `card` went off (`note`: devour, resurrect, dredge, undying, tide, delirium, tithe,
+     *  evolve; for devour `count` 1 when the card destroyed cost enough). Written for the sound: every phone hears it */
+    | 'keyword'
     /** `card` went from by's hand, discard pile or score pile (`from`) to the bottom of their deck, or with `to`
      *  'mainDeck' out of their score pile to the bottom of the main deck (Lord Satanus); `card` shuffled from by's
      *  discard pile into their deck (Doctor Destiny). Written so the player it happened to is told (the news). */

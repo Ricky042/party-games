@@ -14,6 +14,7 @@ import {
 import { DC_HERO_MOTIFS, DC_THEME_CUES, DC_VILLAIN_THEMES } from './dcThemes'
 import { DC_WOL } from './dcWol'
 import { COMIC } from './dcWolKit'
+import { CRYPT } from './dcWolKeywords'
 import { lanternBed } from './dcWolBed'
 import {
   FIFTH, MAJ, MIN, N, P, brassStab, celesta, chordOf, choirPad, coin, crash, glass, glock, harpGl, heartbeat, knell, orchHit, pizz,
@@ -342,7 +343,7 @@ export const dcPack: SoundPack = {
   id: 'dc',
   space: 0.22,
   cues,
-  banks: [COMIC],
+  banks: [COMIC, CRYPT],
   haptic: {
     tap: 'tap', press: 'tap', tab: 'tap', read: 'tap', back: 'tap', seatTap: 'tap', select: 'tap', unselect: 'tap', undo: 'tap',
     cardOpen: 'select', playAll: 'select', countGroup: 'select',

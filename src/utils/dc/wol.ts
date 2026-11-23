@@ -137,6 +137,9 @@ function holds(st: DcState, pid: string, src: string, c: WlCond): boolean {
  *  being in play) nor the card playing it. */
 /** For the bots: whether this condition on one of pid's cards holds now (Tide, Delirium, Tithe, "discarded two"…).
  *  Reads only what pid can see. */
+/** The conditions that are keywords (Tide, Delirium, Tithe, Evolve): met, they write a 'keyword' entry. */
+const KEYWORD_CONDS = ['tide', 'delirium', 'tithe', 'evolved'] as const
+
 export const wolHolds = (st: DcState, pid: string, inst: string, c: WlCond): boolean => holds(st, pid, inst, c)
 
 function playable(st: DcState, pid: string, src: string, op: Extract<WlOp, { k: 'play' }>): string[] {
@@ -270,7 +273,13 @@ function runOps(st: DcState, pid: string, src: string, ops: WlOp[], ctx: Ctx = {
         attack(st, pid, baseId(src), foesOf(st, pid), 'wlHit', { wlSrc: src, wlFoe: op.foe }); break
       }
       case 'eachFoe': runFoe(st, pid, src, foesOf(st, pid), arr<WlFoeOp>(op.foe), cont('ops')); return
-      case 'if': return runOps(st, pid, src, [...arr<WlOp>(holds(st, pid, src, op.c) ? op.then : op.else), ...rest], ctx)
+      case 'if': {
+        const met = holds(st, pid, src, op.c)
+        // a keyword going off is marked in the log, so every phone hears it (its own sound: the motion plays it)
+        const kw = met ? KEYWORD_CONDS.find(k => k in op.c) : undefined
+        if (kw) log(st, 'keyword', pid, src, undefined, { note: kw === 'evolved' ? 'evolve' : kw })
+        return runOps(st, pid, src, [...arr<WlOp>(met ? op.then : op.else), ...rest], ctx)
+      }
       case 'toTop':
         if (!p.hand.length) break
         choose([...p.hand], op.n, op.n, `${nm}: put ${plural(op.n, 'card')} from your hand on top of your deck.`, 'topped', 'ON TOP')
@@ -472,6 +481,7 @@ export function wolDredgeTake(st: DcState, pid: string, cards: string[], n: numb
     const need = info(c)?.dredge
     if (!need || left <= 0 || p.deck.length < need || !p.discard.includes(c)) continue
     log(st, 'ongoing', pid, c)
+    log(st, 'keyword', pid, c, undefined, { note: 'dredge' })
     for (const top of p.deck.splice(0, need)) destroy(st, pid, top, 'deck', undefined, c)
     if (!remove(p.discard, c)) continue
     p.hand.push(c)
@@ -768,6 +778,7 @@ export function activateWolAbility(st: DcState, pid: string, key: string): DcSta
   }
   if (base.startsWith('undying:')) {
     bump(s, 'undying')
+    log(s, 'keyword', pid, a.source, undefined, { note: 'undying' })
     s.queue.unshift(...fromPile(s, pid, a.source, 'stay'))
     run(s)
     return s
@@ -865,9 +876,11 @@ export function wolStep(st: DcState, cont: DcCont, answers?: Record<string, DcAn
       const c = got[0]
       const from = c && p ? takeFromPlayer(p, c) : null
       if (!c || !from || op?.k !== 'devour') { goOn(); return true }
-      const cost = cardOf(c).cost
+      const cost = cardOf(c).cost, fed = cost >= ((d.need as number) ?? op.n)
+      // count 1: it cost enough, so the Devour effect happens
+      log(st, 'keyword', by, src, undefined, { note: 'devour', count: fed ? 1 : 0 })
       destroy(st, by, c, from)
-      goOn({ ...ctx, last: 1, lastCost: cost }, cost >= ((d.need as number) ?? op.n) ? arr<WlOp>(op.then) : [])
+      goOn({ ...ctx, last: 1, lastCost: cost }, fed ? arr<WlOp>(op.then) : [])
       return true
     }
     case 'resurrected': {
@@ -877,6 +890,7 @@ export function wolStep(st: DcState, cont: DcCont, answers?: Record<string, DcAn
       p.hand.push(c)
       // a foe's card is only borrowed: back to their Crypt at the end of the turn, unless it's kept (Hal Jordan Reborn)
       if (owner !== by && !op.keep) turnOf(st).wlBorrowed = [...(turnOf(st).wlBorrowed ?? []), `${c}|${owner}`]
+      log(st, 'keyword', by, c, undefined, { note: 'resurrect' })
       log(st, 'take', by, c, owner !== by ? owner : undefined, { from: 'crypt' })
       resurrected(st, by)
       goOn()

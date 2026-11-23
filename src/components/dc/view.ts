@@ -306,6 +306,7 @@ function logLineOf(st: DcState, e: DcState['log'][number]): string {
     case 'offering': return `${who} offered ${e.to ? anyName(e.to) : 'a card'} to ${card}.`
     case 'morbid': return `${card} · Morbid.`
     case 'delirium': return `${card} · Delirium.`
+    case 'keyword': return `${card} · ${(e.note ?? '').replace(/^./, m => m.toUpperCase())}.`
     case 'ongoing': return `${card} went off.`
     case 'surveil': return `${who} surveilled with ${card}: ${e.count ?? 0} into the discard pile.`
   }
