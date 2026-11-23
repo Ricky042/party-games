@@ -16,12 +16,12 @@ describe('tendDig', () => {
 
   it('an open square opens its neighbours; a lower row needs two actions', () => {
     let s = fresh()
-    for (let r = 0; r <= 2; r++) s = reveal(s, 'mines', r, 0)!.sheet
-    expect(digLook(s, 'mines', 2, 0, 1)).toBe('open')
+    for (let r = 0; r <= 3; r++) s = reveal(s, 'mines', r, 0)!.sheet
+    expect(digLook(s, 'mines', 3, 0, 1)).toBe('open')
     expect(digLook(s, 'mines', 1, 1, 1)).toBe('can')
-    expect(digLook(s, 'mines', 3, 0, 1)).toBe('reachable')
-    expect(digLook(s, 'mines', 3, 0, 2)).toBe('can')
-    expect(openCount(s, 'mines')).toBe(3)
+    expect(digLook(s, 'mines', 4, 0, 1)).toBe('reachable')
+    expect(digLook(s, 'mines', 4, 0, 2)).toBe('can')
+    expect(openCount(s, 'mines')).toBe(4)
     expect(openCount(s, 'woods')).toBe(0)
   })
 
@@ -30,11 +30,9 @@ describe('tendDig', () => {
     expect(newlyOpened('1000', '1000')).toEqual([])
   })
 
-  it('every find has a drawing except nothing, and goods go to the hand', () => {
-    const cells: ScratchCell[] = ['.', 'w', 's', 'm', 'f', 'b', 'g', 'o', 'u', '1', '2']
-    for (const c of cells) expect(FIND[c]).toBeDefined()
-    expect(FIND['.'].icon).toBeNull()
-    expect(FIND.u.to).toBe('shop')
+  it('every find has a drawing, goods go to the hand and extra actions to the task', () => {
+    const cells: ScratchCell[] = ['w', 's', 'f', 'b', 'j', 'o', 'r', 'n', 'p', 'g', 'e', 'a', '1', '2']
+    for (const c of cells) { expect(FIND[c]).toBeDefined(); expect(FIND[c].icon).not.toBeNull() }
     expect(FIND.g.to).toBe('hand')
     expect(FIND['2'].to).toBe('task')
   })

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { OBJECTIVE_CARDS } from '../../data/tend/objectives'
 import { OBJECTIVE_IDS_WITH_SCORER, emptyAreaSizes, objectiveScore, objectivesOfSeason, seasonScore } from './tendObjectives'
 import { newSheet, placeGood, placedGoods } from './tendSheet'
-import { actionCost, canReveal, generateScratchCard, reveal, withScratchSeed, SCRATCH_SIZE } from './tendScratch'
+import { actionCost, canReveal, generateScratchCard, reveal, withScratchSeed, SCRATCH_ROWS } from './tendScratch'
 
 describe('objectives', () => {
   it('every card has a scorer, nine per season', () => {
@@ -46,10 +46,10 @@ describe('scratch-off card', () => {
     expect(a).toEqual(b)
     for (const path of [a.woodsPath, a.minesPath]) {
       expect(path[0][0]).toBe(0)
-      expect(path[path.length - 1][0]).toBe(SCRATCH_SIZE - 1)
+      expect(path[path.length - 1][0]).toBe(SCRATCH_ROWS - 1)
       for (let i = 1; i < path.length; i++) expect(Math.abs(path[i][0] - path[i - 1][0]) + Math.abs(path[i][1] - path[i - 1][1])).toBe(1)
     }
-    expect(a.woods).toHaveLength(7)
+    expect(a.woods).toHaveLength(8)
     expect(a.woods.every((r) => r.length === 7)).toBe(true)
   })
   it('reveals from the top row or beside a revealed square, and costs 1 then 2 actions', () => {
@@ -61,12 +61,13 @@ describe('scratch-off card', () => {
     s = r.sheet
     expect(reveal(s, 'woods', 0, 3)).toBeNull()
     expect(canReveal(s, 'woods', 1, 3)).toBe(true)
-    expect(actionCost(5)).toBe(2)
+    expect(actionCost(3)).toBe(1)
+    expect(actionCost(4)).toBe(2)
   })
   it('reaching the bottom row unlocks the fishing location', () => {
     let s = withScratchSeed(newSheet(), 9)
     let unlocked: string | undefined
-    for (let r = 0; r < SCRATCH_SIZE; r++) {
+    for (let r = 0; r < SCRATCH_ROWS; r++) {
       const res = reveal(s, 'mines', r, 0)!
       s = res.sheet
       unlocked = res.unlocked

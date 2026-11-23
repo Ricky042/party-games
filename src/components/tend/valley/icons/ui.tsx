@@ -236,7 +236,7 @@ export const UI_ART: Record<string, ReactElement> = {
 
 /** What each scratch-off square shows once open ('.' is nothing; the rest are goods or marks above). */
 export const SCRATCH_FIND_ICON: Record<string, string> = {
-  '.': 'dust', w: 'wood', s: 'exo-wood', m: 'mush', f: 'fossil', b: 'bone', g: 'blue-gem', o: 'geode', u: 'up', 1: 'plus1', 2: 'plus2',
+  w: 'wood', s: 'exo-wood', f: 'fossil', b: 'bone', j: 'pink-jar', o: 'geode', r: 'blue-rock', n: 'orange-rock', p: 'purple-crystal', g: 'blue-gem', e: 'orange-shell', a: 'rainbow-rock', 1: 'plus1', 2: 'plus2',
 }
 
 /** The task marks. */

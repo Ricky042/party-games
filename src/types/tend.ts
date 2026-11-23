@@ -40,7 +40,7 @@ export interface TendSheet {
   rowsPaid: string
   /** Goods placed in the manifest, keyed by their first square 'row_col' (row-major): 'itemId|r,c;r,c;...'. */
   goods: Record<string, string>
-  /** Scratch-off card: the layout seed and which squares are revealed (49 chars of '0'/'1', row by row, each). */
+  /** Scratch-off card: the layout seed and which squares are revealed (56 chars of '0'/'1', row by row, each). */
   scratch: { seed: number; woods: string; mines: string }
   /** Fishing locations unlocked from the scratch-off card ('lake', 'grotto'); the river comes from the bridge. */
   locations: Record<string, 1>

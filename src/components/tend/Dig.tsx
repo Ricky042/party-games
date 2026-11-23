@@ -1,13 +1,14 @@
 // Tend: the woods and mines overlay (the scratch-off card). A 7 x 7 grid; the Chop task digs the woods, the Mine task the
 // mines. Top rows cost 1 action, bottom rows 2 (see tendScratch.ts). Presentational: FarmSheet calls `dig` and saves.
-import { generateScratchCard, canReveal, isRevealed, actionCost, SCRATCH_SIZE, type ScratchArea, type ScratchCell } from '../../utils/tend/tendScratch'
+import { cellOf, generateScratchCard, canReveal, isRevealed, actionCost, SCRATCH_COLS, SCRATCH_CELLS, type ScratchArea, type ScratchCell } from '../../utils/tend/tendScratch'
 import type { TendSheet, TendWork } from '../../types/tend'
 import { TEND, TEND_FONT } from './theme'
 
 const CELL: Record<ScratchCell, { t: string; name: string }> = {
-  '.': { t: '', name: 'nothing' }, w: { t: 'Log', name: 'a log' }, s: { t: 'Stump', name: 'a stump' }, m: { t: 'Mush', name: 'a mushroom' },
-  f: { t: 'Fossil', name: 'a fossil' }, b: { t: 'Bone', name: 'a bone' }, g: { t: 'Gem', name: 'a blue gem' }, o: { t: 'Geode', name: 'a geode' },
-  u: { t: '▲', name: 'a level up' }, '1': { t: '+1', name: '+1 action' }, '2': { t: '+2', name: '+2 actions' },
+  w: { t: 'Log', name: 'a log' }, s: { t: 'Stump', name: 'a stump' }, f: { t: 'Fossil', name: 'a fossil' }, b: { t: 'Bone', name: 'a bone' },
+  j: { t: 'Jar', name: 'a jar of sap' }, o: { t: 'Geode', name: 'a geode' }, r: { t: 'Rock', name: 'a teal rock' }, n: { t: 'Ore', name: 'an orange ore' },
+  p: { t: 'Crystal', name: 'a blue crystal' }, g: { t: 'Gem', name: 'a blue gem' }, e: { t: 'Shell', name: 'an orange shell' }, a: { t: 'Rainbow', name: 'a rainbow rock' },
+  '1': { t: '+1', name: '+1 action' }, '2': { t: '+2', name: '+2 actions' },
 }
 
 export function Dig({ sheet, area, work, onReveal, onClose, disabled, note, inline = false, gridMax }: {
@@ -29,13 +30,13 @@ export function Dig({ sheet, area, work, onReveal, onClose, disabled, note, inli
         {running ? `${task} task · ${left} action${left === 1 ? '' : 's'} left.` : `Start a ${task} task to dig.`} Start in the top row or beside a dug square. Top rows cost 1 action, the lower rows 2. Reaching the bottom row opens {area === 'woods' ? 'the Lake' : 'the Grotto'}.
       </div>
       {!inline && <div style={{ minHeight: 18, fontSize: 13, fontWeight: 700, color: note?.bad ? TEND.warn : TEND.mint }} role="status" aria-live="polite">{note?.text ?? ''}</div>}
-      <div style={{ flex: inline ? 'none' : 1, minHeight: 0, display: 'grid', gridTemplateColumns: `repeat(${SCRATCH_SIZE}, 1fr)`, gap: 3, alignContent: 'start', ...(gridMax ? { width: '100%', maxWidth: gridMax, alignSelf: 'center' } : {}) }}>
-        {Array.from({ length: SCRATCH_SIZE * SCRATCH_SIZE }, (_v, i) => {
-          const r = Math.floor(i / SCRATCH_SIZE), c = i % SCRATCH_SIZE
+      <div style={{ flex: inline ? 'none' : 1, minHeight: 0, display: 'grid', gridTemplateColumns: `repeat(${SCRATCH_COLS}, 1fr)`, gap: 3, alignContent: 'start', ...(gridMax ? { width: '100%', maxWidth: gridMax, alignSelf: 'center' } : {}) }}>
+        {Array.from({ length: SCRATCH_CELLS }, (_v, i) => {
+          const r = Math.floor(i / SCRATCH_COLS), c = i % SCRATCH_COLS
           const done = isRevealed(sheet, area, r, c)
           const open = !done && canReveal(sheet, area, r, c)
           const ok = open && running && !disabled && left >= actionCost(r)
-          const cell = card[r][c] as ScratchCell
+          const cell = cellOf(card[r][c]).cell
           return (
             <button key={i} type="button" disabled={!ok} aria-label={done ? `Row ${r + 1}, ${CELL[cell].name}` : `Row ${r + 1}, column ${c + 1}, ${open ? `dig for ${actionCost(r)} action${actionCost(r) === 1 ? '' : 's'}` : 'covered'}`} onClick={() => onReveal(r, c)} style={{
               appearance: 'none', padding: 0, aspectRatio: '1', minHeight: inline ? 0 : 36, borderRadius: 6, display: 'grid', placeItems: 'center', cursor: ok ? 'pointer' : 'default',

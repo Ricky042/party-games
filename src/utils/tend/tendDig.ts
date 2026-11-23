@@ -2,7 +2,7 @@
 // read-only: digging is still tendTask dig() through usePlay's tapDig; this says how a square looks now (open, can be
 // dug, reachable but too dear, covered), what a find is drawn with and where it travels when it is scratched off.
 import type { TendSheet } from '../../types/tend'
-import { actionCost, canReveal, isRevealed, SCRATCH_SIZE, type ScratchArea, type ScratchCell } from './tendScratch'
+import { actionCost, canReveal, isRevealed, SCRATCH_COLS, type ScratchArea, type ScratchCell } from './tendScratch'
 
 export type DigLook = 'open' | 'can' | 'reachable' | 'covered'
 
@@ -26,24 +26,27 @@ export function newlyOpened(before: string, after: string): number[] {
   return out
 }
 
-/** Where a find travels when scratched off: goods to the hand, a level up to the Shop stop, extra actions to the task card. */
+/** Where a find travels when scratched off: goods to the hand, extra actions to the task card (a square with the level-up arrow also sends an arrow to the Shop stop). */
 export type FindTo = 'hand' | 'shop' | 'task' | null
 
 /** Each find: its drawing (a valley icon id), its spoken name and where it goes. */
 export const FIND: Record<ScratchCell, { icon: string | null; name: string; to: FindTo }> = {
-  '.': { icon: null, name: 'nothing', to: null },
   w: { icon: 'wood', name: 'a log', to: 'hand' },
   s: { icon: 'exo-wood', name: 'a stump', to: 'hand' },
-  m: { icon: 'mush', name: 'a mushroom (+1 action and a coin)', to: 'task' },
   f: { icon: 'fossil', name: 'a fossil', to: 'hand' },
   b: { icon: 'bone', name: 'a bone', to: 'hand' },
-  g: { icon: 'blue-gem', name: 'a blue gem', to: 'hand' },
+  j: { icon: 'pink-jar', name: 'a jar of sap', to: 'hand' },
   o: { icon: 'geode', name: 'a geode', to: 'hand' },
-  u: { icon: 'up', name: 'a level up', to: 'shop' },
+  r: { icon: 'blue-rock', name: 'a teal rock', to: 'hand' },
+  n: { icon: 'orange-rock', name: 'an orange ore', to: 'hand' },
+  p: { icon: 'purple-crystal', name: 'a blue crystal', to: 'hand' },
+  g: { icon: 'blue-gem', name: 'a blue gem', to: 'hand' },
+  e: { icon: 'orange-shell', name: 'an orange shell', to: 'hand' },
+  a: { icon: 'rainbow-rock', name: 'a rainbow rock', to: 'hand' },
   '1': { icon: 'plus1', name: '+1 action', to: 'task' },
   '2': { icon: 'plus2', name: '+2 actions', to: 'task' },
 }
 
 /** A square's index on the card and back. */
-export const digIndex = (r: number, c: number) => r * SCRATCH_SIZE + c
-export const digCell = (i: number): [number, number] => [Math.floor(i / SCRATCH_SIZE), i % SCRATCH_SIZE]
+export const digIndex = (r: number, c: number) => r * SCRATCH_COLS + c
+export const digCell = (i: number): [number, number] => [Math.floor(i / SCRATCH_COLS), i % SCRATCH_COLS]

@@ -46,7 +46,7 @@ export function newSheet(): TendSheet {
     manifest: encodeManifest(decodeManifest([])),
     rowsPaid: '0'.repeat(MANIFEST_ROWS),
     goods: {},
-    scratch: { seed: 0, woods: '0'.repeat(49), mines: '0'.repeat(49) },
+    scratch: { seed: 0, woods: '0'.repeat(56), mines: '0'.repeat(56) },
     locations: {},
     doubled: '',
   }
@@ -81,8 +81,8 @@ export function normalizeSheet(raw: Partial<TendSheet> | null | undefined): Tend
     goods: { ...(raw.goods ?? {}) },
     scratch: {
       seed: typeof raw.scratch?.seed === 'number' ? raw.scratch.seed : 0,
-      woods: str(raw.scratch?.woods, 49, '0'),
-      mines: str(raw.scratch?.mines, 49, '0'),
+      woods: str(raw.scratch?.woods, 56, '0'),
+      mines: str(raw.scratch?.mines, 56, '0'),
     },
     locations: { ...(raw.locations ?? {}) },
     doubled: raw.doubled ?? '',

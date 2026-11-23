@@ -64,8 +64,7 @@ export const digTask = (area: ScratchArea): TendTask => (area === 'woods' ? 'cho
 
 /**
  * Reveal a square of the woods (Chop task) or mines (Mine task): 1 action in the top rows, 2 in the bottom. The reward is
- * collected at once: goods and geodes into the tray, a level up crosses the next track box (its good into the tray), a
- * mushroom gives +1 action and a coin, '+1'/'+2' squares add actions. Null if no matching task runs, too few actions, or
+ * collected at once: goods and geodes into the tray, a square with the level-up arrow crosses the next track box (its good into the tray), '+1'/'+2' squares add actions. Null if no matching task runs, too few actions, or
  * the square can't be revealed.
  */
 export function dig(p: TendPlay, area: ScratchArea, r: number, c: number): { play: TendPlay; text: string } | null {
@@ -76,9 +75,8 @@ export function dig(p: TendPlay, area: ScratchArea, r: number, c: number): { pla
   let sheet = res.sheet
   const tray = [...p.tray, ...res.goods]
   const bits: string[] = res.goods.length ? [`found ${res.goods.join(', ')}`] : []
-  let extra = res.extraActions
+  const extra = res.extraActions
   if (res.extraActions) bits.push(`+${res.extraActions} action${res.extraActions === 1 ? '' : 's'}`)
-  if (res.mushroom) { extra += 1; tray.push('coin'); bits.push('mushroom: +1 action and a coin') }
   if (res.geode) { tray.push('geode'); bits.push('a geode') }
   if (res.levelUp) {
     const l = levelUp(sheet, task === 'chop' ? 'chop' : 'mine')

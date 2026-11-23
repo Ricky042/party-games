@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { TASK_CARD_BY_ID } from './tendRound'
 import { newSheet } from './tendSheet'
-import { generateScratchCard, withScratchSeed } from './tendScratch'
+import { generateScratchCard, SCRATCH_MIX, SCRATCH_UPS_PER_HALF, withScratchSeed } from './tendScratch'
 import {
   addActions, applyGain, bottomDone, canClaimBottom, claimBottom, claimTop, endTask, energyUp, gainNeedsChoice, queueFree, skipTop, spendActions,
   dig, startTask, tendActionCost, topDone, type TendPlay,
@@ -90,16 +90,15 @@ describe('digging', () => {
     expect(top.play.work!.left).toBeLessThanOrEqual(5 - 1 + 2 + 1)
     expect(dig(chop(0), 'woods', 0, 0)).toBeNull()
     // a bottom-row square can't be reached from the top, so reveal a column down (cost check on a prepared sheet)
-    const deep = { ...sheet, scratch: { ...sheet.scratch, woods: '1'.repeat(21) + '0'.repeat(28) } }
-    const r = dig(play({ sheet: deep, work: { task: 'chop', from: 'c0', left: 1, energy: 0 } }), 'woods', 3, 0)
+    const deep = { ...sheet, scratch: { ...sheet.scratch, woods: '1'.repeat(28) + '0'.repeat(28) } }
+    const r = dig(play({ sheet: deep, work: { task: 'chop', from: 'c0', left: 1, energy: 0 } }), 'woods', 4, 0)
     expect(r).toBeNull() // 2 actions needed, 1 left
   })
-  it('collects goods, level ups, mushrooms and geodes', () => {
-    const w = find('woods', 'w', [0, 1]); const m = find('woods', 'm', [0, 1])
+  it('collects goods, geodes and the level-up arrow on top of the find', () => {
+    const w = find('woods', 'w', [0, 1])
     if (w) { const r = dig(chop(), 'woods', w[0], w[1])!; expect(r.play.tray).toContain('wood'); expect(r.play.work!.left).toBe(4) }
-    if (m) { const r = dig(chop(), 'woods', m[0], m[1])!; expect(r.play.tray).toContain('coin'); expect(r.play.work!.left).toBe(5) }
-    const u = find('woods', 'u', [0, 1])
-    if (u) { const r = dig(chop(), 'woods', u[0], u[1])!; expect(r.play.sheet.chop).toBe(1) }
+    const W = find('woods', 'W', [0, 1])
+    if (W) { const r = dig(chop(), 'woods', W[0], W[1])!; expect(r.play.tray).toContain('wood'); expect(r.play.sheet.chop).toBe(1) }
   })
   it('a revealed square cannot be revealed again', () => {
     const a = dig(chop(), 'woods', 0, 0)!
@@ -107,11 +106,37 @@ describe('digging', () => {
   })
 })
 
-describe('the scratch cards', () => {
-  it('hide a find under every square, in both the woods and the mines', () => {
-    for (let seed = 1; seed <= 200; seed++) {
+describe('the scratch cards: the same finds every time, the route and the level-up arrows', () => {
+  const tally = (rows: string[]) => {
+    const t: Record<string, number> = {}
+    for (const ch of rows.join('')) t[ch.toLowerCase()] = (t[ch.toLowerCase()] ?? 0) + 1
+    return t
+  }
+  const half = (rows: string[], top: boolean) => rows.slice(top ? 0 : 4, top ? 4 : 8)
+  it('deal every card of an area the same count of each find in each half, in new places, with ten level-up arrows a half', () => {
+    const cards = Array.from({ length: 200 }, (_v, i) => generateScratchCard(i + 1))
+    expect(new Set(cards.map((c) => c.woods.join(''))).size).toBeGreaterThan(150)
+    for (const area of ['woods', 'mines'] as const) for (const top of [true, false]) {
+      const mix = SCRATCH_MIX[area][top ? 'top' : 'bottom']
+      expect(Object.values(mix).reduce((a, b) => a + b, 0)).toBe(28)
+      for (const c of cards) {
+        expect(tally(half(c[area], top))).toEqual(mix)
+        expect([...half(c[area], top).join('')].filter((ch) => ch !== ch.toLowerCase())).toHaveLength(SCRATCH_UPS_PER_HALF)
+      }
+    }
+  })
+  it('put three +1 in the top half of the route, two +2 in its bottom half, no level-up arrow on it, and every extra action on it', () => {
+    for (let seed = 1; seed <= 300; seed++) {
       const card = generateScratchCard(seed)
-      for (const rows of [card.woods, card.mines]) expect(rows.join('')).not.toContain('.')
+      for (const [rows, path] of [[card.woods, card.woodsPath], [card.mines, card.minesPath]] as const) {
+        expect(path.every(([, c]) => c >= 2 && c <= 4)).toBe(true)
+        const route = new Set(path.map(([r, c]) => `${r},${c}`))
+        const onRoute = path.map(([r, c]) => rows[r][c])
+        expect(onRoute.filter((ch, i) => ch === '1' && path[i][0] < 4)).toHaveLength(3)
+        expect(onRoute.filter((ch, i) => ch === '2' && path[i][0] >= 4)).toHaveLength(2)
+        expect(onRoute.every((ch) => ch === ch.toLowerCase())).toBe(true)
+        rows.forEach((row, r) => [...row].forEach((ch, c) => { if (ch === '1' || ch === '2') expect(route.has(`${r},${c}`)).toBe(true) }))
+      }
     }
   })
 })

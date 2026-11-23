@@ -16,7 +16,7 @@ describe('Tend icons', () => {
 
   it('draws every scratch find, task mark and tool mark', () => {
     for (const id of [...Object.values(SCRATCH_FIND_ICON), ...Object.values(TASK_ICON), ...Object.values(TOOL_ICON)]) expect(id in ALL, id).toBe(true)
-    expect(Object.keys(SCRATCH_FIND_ICON).sort()).toEqual(['.', '1', '2', 'b', 'f', 'g', 'm', 'o', 's', 'u', 'w'].sort())
+    expect(Object.keys(SCRATCH_FIND_ICON).sort()).toEqual(['1', '2', 'a', 'b', 'e', 'f', 'g', 'j', 'n', 'o', 'p', 'r', 's', 'w'].sort())
   })
 
   it('keeps every icon to three colours at most', () => {
