@@ -52,7 +52,10 @@ export function trackAppHeight() {
       const { width, height } = window.screen
       sizes.push(portrait ? Math.max(width, height) : Math.min(width, height))
     }
-    const h = Math.round(Math.max(...sizes))
+    // Android (Samsung Internet, Chrome): the tallest measure can be the viewport with the toolbar or navigation bar
+    // folded away, which pushes the bottom of the screen (pass turn, play all...) out of sight. innerHeight is what's visible.
+    const android = /Android/i.test(navigator.userAgent)
+    const h = Math.round(android && window.innerHeight ? window.innerHeight : Math.max(...sizes))
     if (h && h !== current) {
       current = h
       document.documentElement.style.setProperty('--pg-app-h', `${h}px`)
