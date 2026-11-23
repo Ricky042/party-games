@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { TASK_CARD_BY_ID } from './tendRound'
 import { newSheet } from './tendSheet'
-import { generateScratchCard, SCRATCH_MIX, SCRATCH_UPS_PER_HALF, withScratchSeed } from './tendScratch'
+import { generateScratchCard, SCRATCH_MIX, SCRATCH_UPS, withScratchSeed } from './tendScratch'
 import {
   addActions, applyGain, bottomDone, canClaimBottom, claimBottom, claimTop, endTask, energyUp, gainNeedsChoice, queueFree, skipTop, spendActions,
   dig, startTask, tendActionCost, topDone, type TendPlay,
@@ -113,7 +113,7 @@ describe('the scratch cards: the same finds every time, the route and the level-
     return t
   }
   const half = (rows: string[], top: boolean) => rows.slice(top ? 0 : 4, top ? 4 : 8)
-  it('deal every card of an area the same count of each find in each half, in new places, with ten level-up arrows a half', () => {
+  it('deal every card of an area the same count of each find in each half, in new places, with 11 level-up arrows in the top half and 13 in the bottom', () => {
     const cards = Array.from({ length: 200 }, (_v, i) => generateScratchCard(i + 1))
     expect(new Set(cards.map((c) => c.woods.join(''))).size).toBeGreaterThan(150)
     for (const area of ['woods', 'mines'] as const) for (const top of [true, false]) {
@@ -121,7 +121,7 @@ describe('the scratch cards: the same finds every time, the route and the level-
       expect(Object.values(mix).reduce((a, b) => a + b, 0)).toBe(28)
       for (const c of cards) {
         expect(tally(half(c[area], top))).toEqual(mix)
-        expect([...half(c[area], top).join('')].filter((ch) => ch !== ch.toLowerCase())).toHaveLength(SCRATCH_UPS_PER_HALF)
+        expect([...half(c[area], top).join('')].filter((ch) => ch !== ch.toLowerCase())).toHaveLength(SCRATCH_UPS[top ? 'top' : 'bottom'])
       }
     }
   })

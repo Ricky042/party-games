@@ -58,8 +58,8 @@ export const SCRATCH_MIX: Record<ScratchArea, { top: Partial<Record<ScratchCell,
   woods: { top: { w: 17, s: 4, f: 4, '1': 3 }, bottom: { s: 15, b: 4, j: 4, o: 3, '2': 2 } },
   mines: { top: { r: 12, n: 10, p: 3, '1': 3 }, bottom: { p: 5, e: 4, f: 2, o: 7, b: 2, g: 4, a: 2, '2': 2 } },
 }
-/** Squares carrying the level-up arrow in each half (about a third of the printed card's squares; unconfirmed count). */
-export const SCRATCH_UPS_PER_HALF = 10
+/** Squares carrying the level-up arrow in each half of a card: 11 in the top half and 13 in the bottom (the user counted them on their printed card, 2026-11-23). */
+export const SCRATCH_UPS: Record<'top' | 'bottom', number> = { top: 11, bottom: 13 }
 
 function shuffle<T>(rand: () => number, a: T[]): T[] {
   for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rand() * (i + 1)); [a[i], a[j]] = [a[j], a[i]] }
@@ -83,7 +83,7 @@ function makeArea(rand: () => number, area: ScratchArea) {
     // the other squares: the rest of the finds, ten of them with the level-up arrow
     const free: Array<[number, number]> = []
     for (let r = rows[0]; r < rows[1]; r++) for (let c = 0; c < SCRATCH_COLS; c++) if (!onPath.has(r * SCRATCH_COLS + c)) free.push([r, c])
-    shuffle(rand, free).forEach(([r, c], i) => { const f = goods.pop()!; grid[r][c] = i < SCRATCH_UPS_PER_HALF ? f.toUpperCase() : f })
+    shuffle(rand, free).forEach(([r, c], i) => { const f = goods.pop()!; grid[r][c] = i < SCRATCH_UPS[half] ? f.toUpperCase() : f })
   }
   return { rows: grid.map((row) => row.join('')), path }
 }
