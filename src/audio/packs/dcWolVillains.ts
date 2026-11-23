@@ -24,6 +24,7 @@ import {
   riser, scratch, snare, spinUp, splat, stab, sub808, supersaw, tapeStop, thwip, vox, whoosh,
 } from './dcWolKit'
 import { defeatCue, villainCue } from '../derive/dcCues'
+import { c as crypt, chord as cchord, lid } from './dcWolKeywords'
 
 const SLAM = 0.74, FLOURISH = 0.94, GROOVE = 1.2, TAIL = 3.6
 
@@ -70,6 +71,9 @@ function arrival(s: Synth, v: Villain) {
   osc(s, { type: 'sawtooth', m: top, to: top + 12, dur: SLAM - 0.04, lp: 600, lpTo: 4000, attack: 0.5, release: 0.02, gain: 0.03, pan: -0.2 })
   // the slam
   impact(s, v.pedal, v.slam, SLAM, { big: true, crash: 1.2 })
+  // the graveyard under it: the organ on the slam and a bell tolling the pedal (meshes with the keywords)
+  cchord(s, 'organ', v.slam, SLAM, 0.22, { dur: 1.2, release: 0.8, wet: 0.4 })
+  crypt(s, 'tubBell', v.pedal + 24, SLAM, 0.14, { wet: 0.5 })
   // First Appearance
   if (!v.noFlourish) {
     scratch(s, FLOURISH, { dur: 0.13, gain: 0.04 })
@@ -86,6 +90,7 @@ function arrival(s: Synth, v: Villain) {
   // the tail
   tapeStop(s, v.slam.slice(-2), TAIL, { dur: 0.6, gain: 0.06 })
   sub808(s, v.pedal, TAIL + 0.3, 0.6, 0.22)
+  crypt(s, 'tubBell', v.pedal + 24, TAIL + 0.3, 0.09, { wet: 0.6 })
 }
 
 function fall(s: Synth, v: Villain) {
@@ -102,6 +107,7 @@ function fall(s: Synth, v: Villain) {
   // to the tray
   whoosh(s, 0.9, { dur: 0.34, from: 600, to: 4000, gain: 0.04, pan: -0.3, panTo: 0.4 })
   scratch(s, 0.98, { dur: 0.26, shape: [1.8, 0.5, 1.2, 0.3], gain: 0.035 })
+  lid(s, 1.2, 0.3)   // into the grave: the coffin lid
   // the victory
   const V = 1.26
   ;[0, 4, 8, 12].forEach(k => kick(s, V + k * T, k ? 0.3 : 0.45))
@@ -114,6 +120,8 @@ function fall(s: Synth, v: Villain) {
   orch(s, N.G4, V + 16 * T, { gain: 0.08, wet: 0.4 })
   kick(s, V + 16 * T, 0.4)
   crash(s, V + 16 * T, 1, 0.04)
+  cchord(s, 'choirAh', [N.G4, N.B4, N.D5], V + 16 * T, 0.2, { dur: 0.9, attack: 0.03, release: 0.7, wet: 0.5 })
+  crypt(s, 'tubBell', N.G5, V + 16 * T, 0.1, { wet: 0.5 })
 }
 
 // ── timbres ──

@@ -1047,7 +1047,7 @@ export function planBatch(events: DcMotionEntry[], c: PlanCtx): Plan {
       case 'undo': if (e.by !== c.me) b.sfx(0, 'undoSeen'); break
       case 'kick': b.sfx(0, 'kicked'); break
       // War of Light: a keyword went off; its own sound on every phone, a breath before what it does
-      case 'keyword': if (e.note) { b.sfx(0, e.note); len = KEYWORD_LEAD } break
+      case 'keyword': len = keywordBeat(b, e); break
       // someone else surveilling (yours sounds when the Surveil sheet opens)
       case 'surveil': if (e.by !== c.me) b.sfx(0, 'surveil'); break
       default: len = 0
@@ -1112,8 +1112,19 @@ function overHand(c: PlanCtx): Box | undefined {
   return boxAt({ x: (l + r) / 2, y: (t + btm) / 2 }, w * 1.12, h * 1.12)
 }
 
-/** How long a keyword's sound leads before what it does plays out. */
+/** How long a keyword's word and sound lead before what it does plays out. */
 const KEYWORD_LEAD = 320
+
+/** War of Light: a keyword went off. DEVOUR!, TIDE!, RESURRECT! slams over the player's discard pile (yours) or their
+ *  seat (a foe's), and the word's sound (its own: packs/dcWolKeywords.ts) plays on every phone. */
+function keywordBeat(b: Beat, e: DcMotionEntry) {
+  if (!e.note) return 0
+  const word = e.note.toUpperCase() + '!'
+  const at = discardOf(b.c, e.by)
+  if (at) b.ghost(0, 900, <Sfx text={word} at={top(at)} size={e.by === b.c.me ? 36 : 28} rb={-8} />)
+  else b.sfx(0, e.note)
+  return KEYWORD_LEAD
+}
 
 /** How long a risen card sits on the table, its effect done, before it goes to the Crypt. */
 const RISEN_SITS = 520

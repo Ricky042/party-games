@@ -12,12 +12,13 @@ import { DC_WOL_VILLAIN_CUES } from './dcWolVillains'
 import { DC_WOL_TABLE } from './dcWolTable'
 import { DC_WOL_MORE } from './dcWolMore'
 import { DC_WOL_KEYWORDS, wantCrypt } from './dcWolKeywords'
+import { withGrave } from './dcWolGrave'
 import { DC_CORPS } from '../derive/dcCues'
 
 /** Called when the set is chosen: fetch the comic and crypt banks (the synth stands in until they have decoded). */
 export const wantWol = () => { wantComic(); wantCrypt() }
 
-export const DC_WOL: Record<string, CueFn> = {
+export const DC_WOL: Record<string, CueFn> = withGrave({
   ...DC_WOL_COMMANDERS,
   ...DC_WOL_HEROES,
   ...DC_WOL_ATTACKS,
@@ -81,4 +82,4 @@ export const DC_WOL: Record<string, CueFn> = {
   crownPop: s => { osc(s, { hz: 400, toHz: 1200, dur: 0.03, gain: 0.04 }); pluck(s, N.D6, 0.02, { gain: 0.04, dur: 0.15, wave: 'triangle' }) },
   // the keywords last: each its own sound (dcWolKeywords.ts)
   ...DC_WOL_KEYWORDS,
-}
+})

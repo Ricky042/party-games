@@ -757,6 +757,21 @@ export const SCENARIOS: LabScenario[] = [
     steps: [],
   },
   {
+    id: 'wl-keywords', title: '95 · War of Light: keywords you can hear (DEVOUR!, DELIRIUM!, UNDYING!)', me: 'p0',
+    note: '#442. Each keyword slams its word over your discard pile with its own sound. Blood Rage devours Arkillo from your discard pile (cost 3: +3): DEVOUR!, a chomp and a gulp. Love’s Embrace with four types in the pile: DELIRIUM!, a music box out of tune. Scar from the pile: UNDYING!, a theremin.',
+    build: () => {
+      const s = wlTable()
+      P(s, 'p0').hand = ['wlBloodRage#50', 'wlEmbrace#50']
+      P(s, 'p0').discard = ['wlArkillo#50', 'punch#71', 'wlKryb#50', 'wlFearGas#50', 'weakness#71', 'wlScar#50']
+      return s
+    },
+    steps: [
+      play('p0', 'wlBloodRage#50', 600), answer('p0', ['wlArkillo#50']),
+      play('p0', 'wlEmbrace#50', 2200),
+      { wait: 2200, run: s => activateDcAbility(s, 'p0', 'undying:wlScar#50') },
+    ],
+  },
+  {
     id: 'wl-pile', title: '70 · War of Light: the pile deck (Madness into Undying)', me: 'p0',
     note: 'Yellow into Black. Book of Parallax stays in front of you: discard Fear Gas to it (+1, Madness +3: 4). Then Scar from your discard pile with Undying (+3: 7): UNDYING!, and it stays on the table with your other played cards. Then Talia: +2, +2 for the card played from the pile: 11. Open the pile: UNDYING · 1, played this turn. (Sinestro, your commander, waits beside you: not called.)',
     build: () => {

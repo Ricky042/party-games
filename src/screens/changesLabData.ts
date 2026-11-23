@@ -37,7 +37,17 @@ export interface CommitChanges {
 
 export const COMMIT_CHANGES: CommitChanges[] = [
   {
-    decision: 437, date: '2026-11-23',
+    decision: 443, date: '2026-11-23',
+    subject: 'War of Light: keywords print their word over the discard pile, and the graveyard colours the whole set',
+    changes: [{
+      title: 'Keywords you can see and hear',
+      was: 'A keyword going off only made a sound (since 442); nothing showed which one it was.',
+      what: 'Devour, Resurrect, Dredge, Undying, Tide, Delirium, Tithe and Evolve now ghost their printed word (DEVOUR!, DELIRIUM!) over that player’s discard pile for 0.9 s, and the word plays the keyword’s sound. The crypt colour (organ, bell, choir, music box, xylophone) also sits under the opening, the turns, the Crypt, every villain and defeat, the endings and the lantern bed.',
+      tries: [{ label: 'Keywords', lab: 'dc', entry: 'wl-keywords', look: 'Each keyword in turn: its word should appear over the discard pile, readable and inside the screen, and briefly cover the discard label. Not heard on a phone yet.' }],
+    }],
+  },
+  {
+    decision: 437, hash: '6110ac7', date: '2026-11-23',
     subject: 'Heat: the ambience is a racing instrumental on electric guitar',
     changes: [{
       title: 'Heat’s race music',

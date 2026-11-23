@@ -27,13 +27,13 @@ import { N, brass, coin, crash, crunch, glitch, hiss, kick, orch, osc, riser, sc
 export const CRYPT = new SampleBank(DC_CRYPT_BANK)
 export const wantCrypt = () => wantBank(CRYPT)
 
-type Op = { dur?: number; attack?: number; release?: number; vel?: number; pan?: number; wet?: number }
-const c = (s: Synth, name: string, m: number, at: number, gain: number, o: Op = {}) => note(s, CRYPT, name, m, { at, gain, ...o })
+export type Op = { dur?: number; attack?: number; release?: number; vel?: number; pan?: number; wet?: number }
+export const c = (s: Synth, name: string, m: number, at: number, gain: number, o: Op = {}) => note(s, CRYPT, name, m, { at, gain, ...o })
 /** A chord on one crypt instrument, spread a little across the speakers. */
-const chord = (s: Synth, name: string, ms: number[], at: number, gain: number, o: Op = {}) =>
+export const chord = (s: Synth, name: string, ms: number[], at: number, gain: number, o: Op = {}) =>
   ms.forEach((m, i) => c(s, name, m, at + i * 0.008, gain / Math.sqrt(ms.length), { pan: (i - (ms.length - 1) / 2) * 0.25, ...o }))
 /** The coffin lid: the orchestral bass drum with the comic kick under it for phones. */
-const lid = (s: Synth, at: number, g = 0.4) => { c(s, 'bassDrum', 36, at, g, { wet: 0.2 }); kick(s, at, g * 0.5, 44) }
+export const lid = (s: Synth, at: number, g = 0.4) => { c(s, 'bassDrum', 36, at, g, { wet: 0.2 }); kick(s, at, g * 0.5, 44) }
 /** Gravel off a shovel. */
 const shovel = (s: Synth, at: number, g = 0.07, pan = 0) => hiss(s, { at, dur: 0.2, filter: 'lowpass', freq: 2600, to: 500, q: 1.5, gain: g, attack: 0.015, release: 0.12, pan })
 /** A theremin: two sines a few cents apart gliding, so it wobbles. */

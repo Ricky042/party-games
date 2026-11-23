@@ -3,7 +3,7 @@
 // Gm9, C9, Fmaj9, Gm9 (two bars each): a rhodes chord and a low sine on the root, record crackle; the drums (a kick,
 // a rim on three, swung hats) play only in every other section, a shaker tick keeps the pulse in the rest. Every 12 to
 // 20 seconds, on a bar line, an event: a Lantern ring far off, a soft scratch, a city siren, a vocal chop, a glitch of
-// the chord, a riser. Everything goes through one low-pass (the wall), so it never tires the ear.
+// the chord, a riser, a bell tolling or a music box from the graveyard (the crypt bank). Everything goes through one low-pass (the wall), so it never tires the ear.
 //
 // Bars and events are pure functions of a Synth and a time, so the bed tool (tools/audio/bed.ts) renders it offline.
 
@@ -12,6 +12,7 @@ import { Synth } from '../synth'
 import { DC_CORPS } from '../derive/dcCues'
 import { N, S, hat, hiss, kick, midiHz, osc, rhodes, rim, riser, scratch, glitch, vox } from './dcWolKit'
 import { ring } from './dcWolRings'
+import { c as crypt } from './dcWolKeywords'
 
 export const BAR = 2.4
 export const SECTION = BAR * 8
@@ -64,9 +65,9 @@ export function lanternSection(s: Synth, i: number, at: number) {
   for (let b = 0; b < 8; b++) lanternBar(s, i * 8 + b, at + b * BAR)
 }
 
-export const LANTERN_EVENTS = ['flare', 'scratch', 'siren', 'vox', 'glitch', 'riser'] as const
+export const LANTERN_EVENTS = ['flare', 'scratch', 'siren', 'vox', 'glitch', 'riser', 'toll', 'musicBox'] as const
 export type LanternEvent = typeof LANTERN_EVENTS[number]
-const WEIGHTS: Record<LanternEvent, number> = { flare: 0.3, scratch: 0.15, siren: 0.15, vox: 0.15, glitch: 0.1, riser: 0.15 }
+const WEIGHTS: Record<LanternEvent, number> = { flare: 0.25, scratch: 0.12, siren: 0.1, vox: 0.13, glitch: 0.1, riser: 0.12, toll: 0.1, musicBox: 0.08 }
 
 /** An event for a random 0..1. */
 export const pickEvent = (r: number): LanternEvent => {
@@ -93,6 +94,9 @@ export function lanternEvent(s: Synth, far: Synth, kind: LanternEvent, at: numbe
     o.start(t); lfo.start(t); o.stop(t + 4.05); lfo.stop(t + 4.05)
   } else if (kind === 'vox') vox(s, [r < 0.5 ? N.G4 : N.D5], at, { dur: 0.4, gain: 0.05, pan, wet: 0.35 })
   else if (kind === 'glitch') glitch(s, voicing, at, { dur: 0.3, gain: 0.02 })
+  // the graveyard down the road: a bell tolling twice, or a music box playing the chord's top notes
+  else if (kind === 'toll') [0, BAR].forEach((t, i) => crypt(s, 'tubBell', N.G3, at + t, 0.05 - i * 0.015, { pan, wet: 0.6 }))
+  else if (kind === 'musicBox') [voicing[2], voicing[1], voicing[0], voicing[1]].forEach((m, i) => crypt(s, 'musicBox', m + 24, at + i * 2 * S, 0.03, { pan, wet: 0.5 }))
   else { riser(s, N.G3, at, 2, { gain: 0.015, ticks: false }); osc(s, { m: voicing[2] + 12, dur: 0.6, gain: 0.015, at: at + 2, wet: 0.4 }) }
 }
 
