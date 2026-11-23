@@ -31,6 +31,7 @@ installPreloadRecovery()
 // Dev-only design-system gallery at /#/design (never in production builds).
 const DesignPreview = import.meta.env.DEV ? lazy(() => import('./design/DesignPreview')) : null
 // The app at several phone sizes side by side, at /#/devices (Development tools › Phone sizes).
+const ViewportProbe = lazy(() => import('./screens/ViewportProbe'))
 const DevicePreview = lazy(() => import('./screens/DevicePreview'))
 // The DC motion lab at /#/dc-lab (and /#/dc-lab/jld for Justice League Dark): the game screen on a local table, in each
 // situation Claude Design animated.
@@ -89,6 +90,7 @@ function Root() {
     return () => window.removeEventListener('hashchange', on)
   }, [])
   if (hash.startsWith('#/launch')) return <LaunchScreen ready={false} preview />
+  if (hash.startsWith('#/viewport')) return <Suspense fallback={null}><ViewportProbe /></Suspense>
   if (hash.startsWith('#/devices')) return <Suspense fallback={null}><DevicePreview /></Suspense>
   if (hash.startsWith('#/dc-lab')) return <Suspense fallback={null}><DcMotionLab /></Suspense>
   if (hash.startsWith('#/lotr-lab')) return <Suspense fallback={null}><LotrLab /></Suspense>
