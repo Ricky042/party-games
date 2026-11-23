@@ -1,4 +1,4 @@
-// The bed's ear: renders minutes of War of Light's ambience bed (the quiet comic-kit beat, on the recorded comic bank) offline, as the live bed
+// The bed's ear: renders minutes of War of Light's ambience bed (the beat and the graveyard, on the comic and crypt banks) offline, as the live bed
 // would book it (eight-bar sections, an event on a bar line every 12 to 20 s, seeded so a run repeats), with the real
 // room and limiter. The live bed books on window timers, which an offline render has none of, so this drives the bed's
 // pure parts (lanternSection, lanternEvent) on the render's own clock, stopping the render at each booking time.
@@ -15,6 +15,7 @@ import { Synth } from '../../src/audio/synth'
 import { buildRoom } from '../../src/audio/engine'
 import { BAR, SECTION, bedSynths, lanternEvent, lanternSection, pickEvent } from '../../src/audio/packs/dcWolBed'
 import { COMIC } from '../../src/audio/packs/dcWolKit'
+import { CRYPT } from '../../src/audio/packs/dcWolKeywords'
 import { setSampleFetcher } from '../../src/audio/sampler'
 
 const SR = 44100
@@ -41,7 +42,8 @@ function writeWav(file: string, chans: Float32Array[]) {
 async function main() {
   // the comic bank (recorded drums and keys), read from public/ and decoded before anything is booked
   setSampleFetcher(async url => { const b = fs.readFileSync(path.join('public', url)); return b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength) as ArrayBuffer })
-  await COMIC.load(new OfflineAudioContext(1, SR, SR) as unknown as BaseAudioContext)
+  const dec = new OfflineAudioContext(1, SR, SR) as unknown as BaseAudioContext
+  await COMIC.load(dec); await CRYPT.load(dec)
   const ctx = new OfflineAudioContext(2, Math.round(SR * seconds), SR)
   const limiter = ctx.createDynamicsCompressor()
   limiter.threshold.value = -10
