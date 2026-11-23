@@ -130,6 +130,8 @@ describe('the scratch cards: the same finds every time, the route and the level-
       const card = generateScratchCard(seed)
       for (const [rows, path] of [[card.woods, card.woodsPath], [card.mines, card.minesPath]] as const) {
         expect(path.every(([, c]) => c >= 2 && c <= 4)).toBe(true)
+        expect(path.length).toBeGreaterThanOrEqual(10) // at least two sideways jogs: never straight down one column
+        expect(new Set(path.map(([, c]) => c)).size).toBeGreaterThanOrEqual(2)
         const route = new Set(path.map(([r, c]) => `${r},${c}`))
         const onRoute = path.map(([r, c]) => rows[r][c])
         expect(onRoute.filter((ch, i) => ch === '1' && path[i][0] < 4)).toHaveLength(3)

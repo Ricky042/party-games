@@ -10,7 +10,7 @@
 // road, extra actions to the task card. Reduced motion: the foil fades in 120 ms, no flakes, no pop, no flights.
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
 import type { TendSheet, TendWork } from '../../../../types/tend'
-import { actionCost, cellOf, generateScratchCard, SCRATCH_CELLS, SCRATCH_COLS, SCRATCH_ROWS, TOP_ROWS, type ScratchArea, type ScratchCell } from '../../../../utils/tend/tendScratch'
+import { actionCost, cellOf, generateScratchCard, SCRATCH_CELLS, SCRATCH_MIX, SCRATCH_COLS, SCRATCH_ROWS, TOP_ROWS, type ScratchArea, type ScratchCell } from '../../../../utils/tend/tendScratch'
 import { digCell, digIndex, digLook, FIND, newlyOpened, openCount } from '../../../../utils/tend/tendDig'
 import { TEND_FONT } from '../../theme'
 import { GoodIcon } from '../icons/GoodIcon'
@@ -60,8 +60,11 @@ export function DigBoard({ sheet, area, work, disabled, onDig, onOpenTasks }: {
   const card = whole[area]
   const route = area === 'woods' ? whole.woodsPath : whole.minesPath
   const marks = sheet.scratch[area]
-  const COST_W = 28, GAP = 8
-  const cell = Math.max(34, Math.min(56, Math.floor((size.w - 16 - COST_W - GAP) / SCRATCH_COLS), Math.floor((size.h - 16 - 30 - 70) / SCRATCH_ROWS)))
+  const COST_W = 24, GAP = 6, LEG_W = 52
+  // squares may be taller than wide so the card fills the panel
+  const cw = Math.max(30, Math.floor((size.w - 12 - COST_W - 2 * GAP - LEG_W) / SCRATCH_COLS))
+  const ch = Math.max(30, Math.min(Math.floor((size.h - 12 - 34) / SCRATCH_ROWS), Math.floor(cw * 1.5)))
+  const cell = Math.min(cw, ch)
   const open = openCount(sheet, area)
 
   // ---------------------------------------------------------------- the scratch
@@ -118,7 +121,7 @@ export function DigBoard({ sheet, area, work, disabled, onDig, onOpenTasks }: {
         <button key={i} data-cell={i} type="button" disabled={!ok} onClick={() => onDig(r, c)}
           aria-label={look === 'open' ? `Row ${r + 1}, column ${c + 1}: ${find.name}${sq.up ? ', with a level up' : ''}` : `Row ${r + 1}, column ${c + 1}, ${ok ? `dig for ${cost} action${cost === 1 ? '' : 's'}` : look === 'reachable' && running ? `needs ${cost} actions` : 'covered'}`}
           style={{
-            appearance: 'none', position: 'relative', width: cell, height: cell, padding: 0, border: 0, display: 'grid', placeItems: 'center', cursor: ok ? 'pointer' : 'default',
+            appearance: 'none', position: 'relative', width: cw, height: ch, padding: 0, border: 0, display: 'grid', placeItems: 'center', cursor: ok ? 'pointer' : 'default',
             fontFamily: UI, fontWeight: 800, fontSize: cell >= 44 ? 17 : 15, color: VR.ink,
             ...(look === 'open' ? { background: OPEN_BG[area], boxShadow: 'inset 0 0 0 1px rgba(255,255,255,.1)' } : { ...foilStyle(area, r), boxShadow: ok ? `inset 0 0 0 3px ${VR.gold}` : 'inset 0 0 0 1px rgba(255,255,255,.1)' }),
           }}>
@@ -131,10 +134,10 @@ export function DigBoard({ sheet, area, work, disabled, onDig, onOpenTasks }: {
     }
   }
 
-  const gridW = SCRATCH_COLS * cell, gridH = SCRATCH_ROWS * cell
+  const gridW = SCRATCH_COLS * cw, gridH = SCRATCH_ROWS * ch
   return (
-    <div ref={root} style={{ flex: 1, minHeight: 0, overflowY: 'auto', WebkitOverflowScrolling: 'touch', padding: 8, color: VR.cream, fontFamily: UI, display: 'flex', flexDirection: 'column' }} aria-label={area === 'woods' ? 'The woods' : 'The mines'}>
-      <div style={{ width: COST_W + GAP + gridW, margin: 'auto', flex: 'none' }}>
+    <div ref={root} style={{ flex: 1, minHeight: 0, overflowY: 'auto', WebkitOverflowScrolling: 'touch', padding: 6, color: VR.cream, fontFamily: UI, display: 'flex', flexDirection: 'column' }} aria-label={area === 'woods' ? 'The woods' : 'The mines'}>
+      <div style={{ width: COST_W + 2 * GAP + gridW + LEG_W, margin: 'auto', flex: 'none' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, fontWeight: 700, fontSize: 13, height: 22, alignItems: 'center', whiteSpace: 'nowrap' }}>
           <span style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>{running ? 'Dig a square next to an open one' : `Look only: no ${Task} task is running`}</span>
           <span style={{ flex: 'none' }}>{open} of {SCRATCH_CELLS} open</span>
@@ -142,24 +145,24 @@ export function DigBoard({ sheet, area, work, disabled, onDig, onOpenTasks }: {
         <div style={{ display: 'flex', gap: GAP, marginTop: 6 }}>
           <div aria-hidden style={{ width: COST_W, flex: 'none' }}>
             {Array.from({ length: SCRATCH_ROWS }, (_v, r) => (
-              <div key={r} style={{ height: cell, display: 'grid', placeItems: 'center' }}>
-                <span style={{ width: 28, height: 28, borderRadius: 14, background: VR.cream, color: VR.ink, fontWeight: 800, fontSize: 14, lineHeight: '28px', textAlign: 'center' }}>{actionCost(r)}</span>
+              <div key={r} style={{ height: ch, display: 'grid', placeItems: 'center' }}>
+                <span style={{ width: 24, height: 24, borderRadius: 12, background: VR.cream, color: VR.ink, fontWeight: 800, fontSize: 13, lineHeight: '24px', textAlign: 'center' }}>{actionCost(r)}</span>
               </div>
             ))}
           </div>
           <div style={{ position: 'relative', width: gridW, height: gridH, flex: 'none' }}>
             <div ref={gridRef} role="group" aria-label={`${area === 'woods' ? 'Woods' : 'Mines'} scratch card`} style={{
-              display: 'grid', gridTemplateColumns: `repeat(${SCRATCH_COLS}, ${cell}px)`, width: gridW, height: gridH, borderRadius: 8, overflow: 'hidden', background: 'rgba(0,0,0,.25)',
+              display: 'grid', gridTemplateColumns: `repeat(${SCRATCH_COLS}, ${cw}px)`, width: gridW, height: gridH, borderRadius: 8, overflow: 'hidden', background: 'rgba(0,0,0,.25)',
               opacity: running ? 1 : 0.6, position: 'relative', touchAction: 'manipulation',
             }}>
               {cells}
               {wipes.map((w) => {
                 const [r, c] = digCell(w.i)
                 return (
-                  <Fx key={w.key} x={c * cell} y={r * cell} z={3} style={{ position: 'absolute', width: cell, height: cell }} play={(el) => scratch(el)}>
+                  <Fx key={w.key} x={c * cw} y={r * ch} z={3} style={{ position: 'absolute', width: cw, height: ch }} play={(el) => scratch(el)}>
                     <span data-foil style={{ position: 'absolute', inset: 0, ...foilStyle(area, r) }} />
                     {!reduced() && Array.from({ length: 5 }, (_v, q) => (
-                      <i key={q} data-flake={q} style={{ position: 'absolute', left: cell * 0.16 + q * cell * 0.16, top: cell * 0.36, width: 7, height: 5, background: VR.cream, borderRadius: 1 }} />
+                      <i key={q} data-flake={q} style={{ position: 'absolute', left: cell * 0.16 + q * cell * 0.16, top: ch * 0.36, width: 7, height: 5, background: VR.cream, borderRadius: 1 }} />
                     ))}
                   </Fx>
                 )
@@ -173,13 +176,14 @@ export function DigBoard({ sheet, area, work, disabled, onDig, onOpenTasks }: {
                 {route.map(([r, c], i) => {
                   // room only where something shows: a dug find's icon, or a covered square's small cost digit; plain foil lets the line through
                   const look = digLook(sheet, area, r, c, left)
-                  const rad = look === 'open' ? (FIND[cellOf(card[r][c]).cell].icon ? 0.36 : 0) : look === 'can' || (look === 'reachable' && running) ? 0.2 : 0
-                  return <circle key={i} cx={(c + 0.5) * cell} cy={(r + 0.5) * cell} r={cell * rad} fill="#000" />
+                  const rad = look === 'open' ? (FIND[cellOf(card[r][c]).cell].icon ? 0.36 : 0.3) : look === 'can' || (look === 'reachable' && running) ? 0.32 : 0
+                  return <circle key={i} cx={(c + 0.5) * cw} cy={(r + 0.5) * ch} r={cell * rad} fill="#000" />
                 })}
               </mask>
+              <line x1={0} x2={gridW} y1={TOP_ROWS * ch} y2={TOP_ROWS * ch} stroke={VR.cream} strokeOpacity={0.55} strokeWidth={2} strokeDasharray="7 5" />
               <g mask={`url(#route-${area})`}>
-                <polyline points={route.map(([r, c]) => `${(c + 0.5) * cell},${(r + 0.5) * cell}`).join(' ')} fill="none" stroke={VR.ink} strokeOpacity={0.45} strokeWidth={7} strokeLinecap="round" strokeLinejoin="round" />
-                <polyline points={route.map(([r, c]) => `${(c + 0.5) * cell},${(r + 0.5) * cell}`).join(' ')} fill="none" stroke={VR.cream} strokeWidth={4} strokeDasharray="5 6" strokeLinecap="round" strokeLinejoin="round" />
+                <polyline points={route.map(([r, c]) => `${(c + 0.5) * cw},${(r + 0.5) * ch}`).join(' ')} fill="none" stroke={VR.ink} strokeOpacity={0.45} strokeWidth={7} strokeLinecap="round" strokeLinejoin="round" />
+                <polyline points={route.map(([r, c]) => `${(c + 0.5) * cw},${(r + 0.5) * ch}`).join(' ')} fill="none" stroke={VR.cream} strokeWidth={4} strokeDasharray="5 6" strokeLinecap="round" strokeLinejoin="round" />
               </g>
             </svg>
             {!running && (
@@ -192,12 +196,16 @@ export function DigBoard({ sheet, area, work, disabled, onDig, onOpenTasks }: {
               </div>
             )}
           </div>
-        </div>
-        <div style={{ marginTop: 6, fontSize: 12.5, fontWeight: 500, lineHeight: 1.3 }}>
-          <b style={{ fontWeight: 800 }}>Rows 1 to 4 cost 1 action, rows 5 to 8 cost 2.</b> The dotted line is the quickest way down.{' '}
-          {area === 'woods'
-            ? 'Finds go to the hand. Arrows raise Chop. +1 and +2 give actions. The bottom row opens the Lake.'
-            : 'Finds go to the hand. Arrows raise Mine. +1 and +2 give actions. Geodes open the Geode card. The bottom row opens the Grotto.'}
+          {/* what each half hides, like the printed card's key */}
+          <div aria-label={`What the ${area === 'woods' ? 'woods' : 'mines'} hide`} style={{ width: LEG_W, flex: 'none' }}>
+            {(['top', 'bottom'] as const).map((half) => (
+              <div key={half} style={{ height: (SCRATCH_ROWS / 2) * ch, display: 'flex', flexWrap: 'wrap', alignContent: 'center', justifyContent: 'center', gap: 4, borderTop: half === 'bottom' ? `2px dashed rgba(255,255,255,.35)` : undefined, boxSizing: 'border-box' }}>
+                {(Object.keys(SCRATCH_MIX[area][half]) as ScratchCell[]).filter((k) => k !== '1' && k !== '2').map((k) => (
+                  <span key={k} title={FIND[k].name} style={{ display: 'grid' }}><GoodIcon id={FIND[k].icon!} size={Math.min(26, Math.round(cell * 0.62))} label={FIND[k].name} /></span>
+                ))}
+              </div>
+            ))}
+          </div>
         </div>
       </div>
       {flights.layer}

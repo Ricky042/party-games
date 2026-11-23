@@ -34,17 +34,21 @@ export function rng(seed: number) {
   }
 }
 
-/** The printed "quickest route": from a top-row square near the middle, down one row at a time with now and then a step
- *  sideways, never leaving the middle three columns, ending in the bottom row. */
+/** The printed "quickest route": from a top-row square near the middle, down one row at a time, never leaving the middle
+ *  three columns, ending in the bottom row. It always jogs sideways at least twice (once in each half, a third time half the
+ *  time), so it can never be walked straight down one column. */
 function makePath(rand: () => number): Array<[number, number]> {
-  const path: Array<[number, number]> = []
   const mid = Math.floor(SCRATCH_COLS / 2)
+  const jogRows = new Set<number>()
+  jogRows.add(Math.floor(rand() * TOP_ROWS)) // a jog among rows 1-4
+  jogRows.add(TOP_ROWS + Math.floor(rand() * (SCRATCH_ROWS - 1 - TOP_ROWS))) // and one among rows 5-7
+  if (rand() < 0.5) jogRows.add(Math.floor(rand() * (SCRATCH_ROWS - 1))) // sometimes a third
+  const path: Array<[number, number]> = []
   let c = mid + (rand() < 0.5 ? 0 : rand() < 0.5 ? -1 : 1)
   for (let r = 0; r < SCRATCH_ROWS; r++) {
     path.push([r, c])
-    if (r < SCRATCH_ROWS - 1 && rand() < 0.3) {
-      const dir = c < mid ? 1 : c > mid ? -1 : rand() < 0.5 ? -1 : 1
-      c += dir
+    if (r < SCRATCH_ROWS - 1 && jogRows.has(r)) {
+      c += c < mid ? 1 : c > mid ? -1 : rand() < 0.5 ? -1 : 1
       path.push([r, c])
     }
   }
