@@ -120,7 +120,7 @@ their choice from their hand on top of their deck (`topdeckHand`), put a starter
 (`topdeckStarter`), turn over their top card, or (Terror Wave) make each foe discard a card or gain a Weakness, their
 choice (`discardOrWeakness`). Atrocitus attacks only when his Devour is met, The Predator and Fatality only with
 Delirium. What still takes apart an engine (and knocks out a commander): Relic and The Anti-Monitor destroy any in
-play; Superboy-Prime destroys one at random; Relic's First Appearance knocks out every commander. The Super-Villains'
+play; Superboy-Prime destroys one at random; Relic's First Appearance gives a Weakness to each player with a commander in play (#445: a commander can't be destroyed, and Relic and the Anti-Monitor are "you may"). The Super-Villains'
 First Appearances are unchanged (random discards among them). Eleven Defenses: Romat-Ru, Fear Shield, Grave Chill,
 Laira, Red Lantern Oath, Osiris, Entity's Grace, Trickster, Foresight, Sapphire Gaze and Violet Shield.
 
@@ -279,6 +279,7 @@ War of Light shares the DC Helper (`docs/helper.md`); content is `src/helper/con
 
 ## Open
 
+- Commanders can't be destroyed (#445): every destroy pool skips them; `wolBuried`'s knock-out stays only as a safety net. Check on phones that Relic, Anti-Monitor and Superboy-Prime aren't now too weak.
 - Design's round (`docs/briefs/wl-design.md`, answering design's first questions); it now owes the #310 screens too:
   the five new tags, Dredge's question (above all at the end of a turn), Evolve on a card, a borrowed card's mark.
 - The review's open cards (Martian Manhunter's Adjust; White, Blue and Violet not reviewed).
