@@ -43,6 +43,26 @@ const LAYERS: Record<string, (s: Synth) => void> = {
   },
   knockedOut: s => { lid(s, 0.9, 0.25); chord(s, 'organ', [N.G2, N.Db3], 0.9, 0.16, { dur: 0.7, release: 0.6, wet: 0.45 }); toll(s, N.G3, 0.9, 0.08) },
 
+  // ── cards to the grave: discards, the Line-Up swept ──
+  'discard@wol': s => c(s, 'xylo', N.G3, 0.1, 0.035),
+  'sweep@wol': s => { c(s, 'bassDrum', 36, 0, 0.035); c(s, 'xylo', N.D4, 0.12, 0.02, { pan: -0.3 }) },
+  lineupSweep: s => { c(s, 'bassDrum', 36, 0.05, 0.045); chord(s, 'organ', [N.G2, N.D3], 0.05, 0.045, { dur: 0.4, release: 0.3, wet: 0.4 }) },
+  'shuffle@wol': s => chord(s, 'organ', [N.G2, N.D3, N.Bb3], 0.15, 0.03, { dur: 0.45, attack: 0.1, release: 0.3, wet: 0.45 }),
+
+  // ── hit: attacks make you discard and destroy ──
+  'incoming@wol': s => { toll(s, N.G3, 0.04, 0.1); c(s, 'bassDrum', 36, 0.04, 0.2) },
+  'hitYou@wol': s => { lid(s, 0, 0.22); toll(s, N.Ab3, 0.05, 0.08) },
+  'newsHit@wol': s => toll(s, N.G3, 0.6, 0.07),
+
+  // ── the reckoning: the final count ──
+  'countPaid@wol': s => toll(s, N.G5, 0.05, 0.06),
+  'leadChange@wol': s => chord(s, 'organ', [N.G3, N.D4], 0.2, 0.08, { dur: 0.35, release: 0.3, wet: 0.4 }),
+  'countVillains@wol': s => { lid(s, 0, 0.25); chord(s, 'organ', [N.G2, N.D3, N.Bb3], 0, 0.16, { dur: 0.7, release: 0.6, wet: 0.45 }) },
+  'drumroll@wol': s => { for (let k = 0; k < 12; k++) c(s, 'bassDrum', 36, k * 0.15, 0.02 + k * 0.005); toll(s, N.D4, 1.9, 0.08) },
+
+  // ── Black Hand, the Black Lantern: his call is the one commander that belongs to the grave ──
+  'commander:wlcBlackHand': s => { toll(s, N.G3, 0.3, 0.1); c(s, 'choirOo', N.G4, 0.5, 0.1, { dur: 0.8, attack: 0.25, release: 0.5, wet: 0.55 }); lid(s, 1.56, 0.22) },
+
   // ── the ending ──
   'youWin@wol': s => { chord(s, 'organ', [N.G2, N.D3, N.G3, N.B3], 4 * B, 0.22, { dur: 1.4, release: 1, wet: 0.45 }); chord(s, 'choirAh', [N.G4, N.B4, N.D5], 4 * B, 0.18, { dur: 1.2, attack: 0.03, release: 0.8, wet: 0.5 }); toll(s, N.G5, 4 * B, 0.1) },
   'theyWin@wol': s => { chord(s, 'organ', [N.Eb2, N.Bb2, N.G3], 2.2, 0.2, { dur: 1.2, release: 1, wet: 0.5 }); toll(s, N.G3, 2.2, 0.12); c(s, 'choirOo', N.G4, 2.3, 0.1, { dur: 0.9, attack: 0.3, release: 0.6, wet: 0.55 }) },

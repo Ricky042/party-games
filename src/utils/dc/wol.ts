@@ -264,7 +264,7 @@ function runOps(st: DcState, pid: string, src: string, ops: WlOp[], ctx: Ctx = {
         const aimed = foe.length === 1 && (foe[0].k === 'destroyOngoing' || foe[0].k === 'bounceOngoing') ? foe[0].k : null
         if (aimed) {
           // pick the card first; only its owner is attacked (and can defend). Nothing in play: nobody is attacked
-          const pool = foesOf(st, pid).flatMap(f => P(st, f).locations)
+          const pool = foesOf(st, pid).flatMap(f => P(st, f).locations).filter(c => !isCommander(c))
           if (!pool.length) break
           choose(pool, 1, 1, aimed === 'destroyOngoing' ? `${nm}: pick the Ongoing card or Location to destroy. Only its owner is attacked.` : `${nm}: pick the Ongoing card or Location to put on top of its owner's deck. Only its owner is attacked.`,
             'aim', aimed === 'destroyOngoing' ? 'DESTROY' : 'ON TOP', { foe })
@@ -286,9 +286,10 @@ function runOps(st: DcState, pid: string, src: string, ops: WlOp[], ctx: Ctx = {
         return
       case 'svDiscount': if (ownTurn(st, pid)) turnOf(st).svDiscount += op.n; break
       case 'destroyInPlay': {
-        const pool = st.seatOrder.flatMap(id => P(st, id).locations)
+        const pool = st.seatOrder.flatMap(id => P(st, id).locations).filter(c => !isCommander(c))
         if (!pool.length) break
-        choose(pool, 1, 1, `${nm}: destroy an Ongoing card or a Location in play.`, 'unmade', 'DESTROY')
+        // a "may" (the user, 2026-11-23): you are never forced to destroy your own cards; commanders can't be destroyed
+        choose(pool, 0, 1, `${nm}: you may destroy an Ongoing card or a Location in play.`, 'unmade', 'DESTROY')
         return
       }
       case 'destroySelf': if (remove(p.discard, src)) destroy(st, pid, src, 'discard'); break
@@ -320,14 +321,15 @@ function runFoe(st: DcState, by: string, src: string, hits: string[], ops: WlFoe
         break
       case 'destroyRandomOngoing':
         for (const f of hits) {
-          const c = random(st, P(st, f).locations)
+          const c = random(st, P(st, f).locations.filter(x => !isCommander(x)))
           if (c && remove(P(st, f).locations, c)) destroy(st, f, c, 'locations')
           else discardRandom(f, 1)
         }
         break
       case 'weaknessPerOngoing': for (const f of hits) for (let n = P(st, f).locations.length; n > 0; n--) gainWeakness(st, f); break
-      case 'knockOut':
-        for (const f of hits) for (const c of P(st, f).locations.filter(isCommander)) if (remove(P(st, f).locations, c)) destroy(st, f, c, 'locations')
+      // commanders can't be destroyed (the user, 2026-11-23): Relic's First Appearance now weighs on a commander in play
+      case 'weaknessIfCommander':
+        for (const f of hits) if (P(st, f).locations.some(isCommander)) gainWeakness(st, f)
         break
       case 'taxUp': for (const f of hits) P(st, f).cmdTax = (P(st, f).cmdTax ?? 0) + 2; break
       case 'destroyTopIfCost':
@@ -342,7 +344,7 @@ function runFoe(st: DcState, by: string, src: string, hits: string[], ops: WlFoe
         break
       case 'destroyOngoing':
       case 'bounceOngoing': {
-        const pool = hits.flatMap(f => P(st, f).locations)
+        const pool = hits.flatMap(f => P(st, f).locations).filter(c => !isCommander(c))
         if (!pool.length || !by) break
         askBy(pool, 1, op.k === 'destroyOngoing' ? `${nm}: destroy an Ongoing card or a Location a foe has in play.` : `${nm}: put an Ongoing card or a Location a foe has in play on top of its owner's deck.`,
           op.k, op.k === 'destroyOngoing' ? 'DESTROY' : 'ON TOP')
@@ -933,6 +935,7 @@ export function wolStep(st: DcState, cont: DcCont, answers?: Record<string, DcAn
       return true
     case 'unmade':
       for (const c of got) {
+        if (isCommander(c)) continue
         const owner = st.seatOrder.find(id => P(st, id).locations.includes(c))
         if (owner && remove(P(st, owner).locations, c)) destroy(st, owner, c, 'locations')
       }

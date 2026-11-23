@@ -8,7 +8,7 @@ import type { CueFn } from '../types'
 import { Synth } from '../synth'
 import {
   B, GM9, HOOK, N, S, T, bell, brass, clap, coin, crash, crunch, hat, hiss, impact, kick, orch, osc, pent, pluck,
-  rhodes, rim, riser, scratch, snare, spinUp, stab, sub808, tapeStop, thud, thwip, trumpet, vox, whoosh,
+  rhodes, rim, riser, scratch, snare, stab, sub808, tapeStop, thud, thwip, trumpet, vox, whoosh,
 } from './dcWolKit'
 
 const p = (s: Synth, m: number, at = 0, g = 0.035, dur = 0.12) => pluck(s, m, at, { gain: g, dur })
@@ -136,16 +136,8 @@ const CUES: Record<string, CueFn> = {
   'rise@wol': s => { riser(s, N.G3, 0, 0.8, { gain: 0.03 }); sub808(s, N.G2, 0, 0.9, 0.2, N.G1); vox(s, [N.D5], 0.6, { dur: 0.7, vowel: 'o', gain: 0.07, wet: 0.4 }) },
   /** Paying for it: a coin and a low brass G. */
   'risePay@wol': s => { coin(s, 0, 0.035); brass(s, [N.G3, N.D4], 0.04, { dur: 0.25, gain: 0.06 }) },
-  /** Madness: the beat glitching on a tritone. */
-  /** A haunting: a tremolo "oo" bending from G to Ab. */
-  'haunt@wol': s => { vox(s, [N.G4], 0, { dur: 1.1, vowel: 'u', to: 'o', gain: 0.07, wet: 0.5 }); osc(s, { type: 'triangle', m: N.G5, to: N.Ab5, glide: 0.8, dur: 1, gain: 0.02, at: 0.15, wet: 0.5 }) },
-  /** A hero falls: the record stops on a falling G minor, and a low thud. */
-  'fallen@wol': s => { tapeStop(s, [N.G4, N.Bb4, N.D5], 0, { dur: 0.8, gain: 0.06 }); kick(s, 0.7, 0.3, 40); sub808(s, N.G1, 0.7, 0.7, 0.18) },
-  /** Reborn: the record spun back up into a bright brass G major and a crash. */
-  'reborn@wol': s => { spinUp(s, [N.G3, N.D4], 0, { dur: 0.4, gain: 0.06 }); kick(s, 0.4, 0.35); brass(s, [N.G3, N.B3, N.D4], 0.4, { dur: 0.6, gain: 0.08 }); crash(s, 0.4, 1, 0.03) },
   /** Restored: a riser into rhodes G minor 9 and a bell. */
   'restored@wol': s => { riser(s, N.G3, 0, 0.6, { gain: 0.025 }); rhodes(s, [N.Bb4, N.D5, N.A5], 0.6, { dur: 0.8, gain: 0.07 }); bell(s, N.G6, 0.65, { dur: 0.6, gain: 0.03 }) },
-  /** Looking through a deck: three bells. */
   /** To the pile: F D C falling. */
   'toPile@wol': s => [N.F5, N.D5, N.C5].forEach((m, i) => p(s, m, i * 0.05, 0.03 - i * 0.004, 0.1)),
   /** The crypt opens: a slow tape-stop on a low G and a bell Db. */
@@ -232,7 +224,7 @@ function vol(s: Synth, k: number): Synth {
 /** Levels, matched (by the ear tool) to the sounds they replace and to the set's other taps. */
 const LEVEL: Record<string, number> = {
   menuClose: 1.4, pickerOpen: 1.4, ownPill: 1.4, sheetIn: 1.3, sheetOut: 1.3, risePay: 1.8, restored: 1.6,
-  countPaid: 1.5, draftOpen: 0.5, endTheme: 0.55, blackLantern: 0.55, haunt: 0.55, youWin: 0.75, win: 0.65,
+  countPaid: 1.5, draftOpen: 0.5, endTheme: 0.55, blackLantern: 0.55, youWin: 0.75, win: 0.65,
   heroesDealt: 0.7, newsItem: 2.2,
 }
 export const DC_WOL_MORE: Record<string, CueFn> = Object.fromEntries(Object.entries(CUES).map(([k, fn]) => {
@@ -240,6 +232,6 @@ export const DC_WOL_MORE: Record<string, CueFn> = Object.fromEntries(Object.entr
   return [k, g ? ((s, o) => fn(vol(s, g), o)) as CueFn : fn]
 }))
 /** The cues above that are moments, not taps (a hit, a card shown, a hero rising): up to the general budget. */
-export const DC_WOL_MORE_MOMENTS = ['pow', 'cardShown', 'location', 'notAScratch', 'shownHands', 'rise', 'reborn', 'restored', 'countVillains', 'win']
+export const DC_WOL_MORE_MOMENTS = ['pow', 'cardShown', 'location', 'notAScratch', 'shownHands', 'rise', 'restored', 'countVillains', 'win']
 /** The cues above that are scores (budgets of a big moment, not a tap). */
 export const DC_WOL_MORE_SCORES = ['kaBoom', 'blackLantern', 'drumroll', 'youWin', 'theyWin', 'endTheme', 'draftOpen', 'heroesDealt']

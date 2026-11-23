@@ -58,8 +58,8 @@ export type WlFoeOp =
   | { k: 'destroyHighest' }
   | { k: 'destroyRandomOngoing' }
   | { k: 'weaknessPerOngoing' }
-  /** every commander in play is knocked out (Relic) */
-  | { k: 'knockOut' }
+  /** a player with a commander in play gains a Weakness (Relic; commanders can't be destroyed) */
+  | { k: 'weaknessIfCommander' }
   /** calling a commander costs 2 more for the rest of the game (Volthoom) */
   | { k: 'taxUp' }
 export type WlOp =
@@ -380,13 +380,13 @@ export const WL_SUPER_VILLAINS: DcCard[] = [
   sv('wlSvNekron', 'Nekron', 8, 4, '+2 Power\nResurrect 5.', '', { colour: 'black', fx: [P(2), RES(5)] }),
   sv('wlSvAgentOrange', 'Agent Orange', 9, 4, 'Gain up to two cards costing 5 or less from the Line-Up.', 'Each player gains a Weakness.', { colour: 'orange', fx: [{ k: 'gain', costMax: 5 }, { k: 'gain', costMax: 5 }], fa: [{ k: 'weakness' }] }),
   sv('wlSvButcher', 'The Butcher', 10, 5, '+3 Power\nYou may destroy a card in your hand. If you do, draw two cards.', 'Each player discards two random cards.', { colour: 'red', fx: [P(3), { k: 'destroy', from: 'hand', n: 1, may: true, then: [DRAW(2)] }], fa: [{ k: 'discardRandom', n: 2 }] }),
-  sv('wlSvRelic', 'Relic', 10, 5, '+3 Power\nDestroy an Ongoing card or a Location in play.', 'Every commander in play is knocked out.', { colour: 'orange', fx: [P(3), { k: 'destroyInPlay' }], fa: [{ k: 'knockOut' }] }),
+  sv('wlSvRelic', 'Relic', 10, 5, '+3 Power\nYou may destroy an Ongoing card or a Location in play.', 'Each player with a commander in play gains a Weakness.', { colour: 'orange', fx: [P(3), { k: 'destroyInPlay' }], fa: [{ k: 'weaknessIfCommander' }] }),
   sv('wlSvAtrocitus', 'Atrocitus Unbound', 10, 5, '+3 Power\nDevour 5 — Draw two cards.', 'Each player destroys a random card in their hand.', { colour: 'red', fx: [P(3), DEV(5, [DRAW(2)])], fa: [{ k: 'destroyRandomHand' }] }),
   sv('wlSvParallax', 'Parallax', 11, 6, '+4 Power\nMadness — +4 Power.', 'Each player discards a random card, then puts the top two cards of their deck into their discard pile.', { colour: 'yellow', fx: [P(4)], madness: [P(4)], fa: [{ k: 'discardRandom', n: 1 }, { k: 'mill', n: 2 }] }),
   sv('wlSvKrona', 'Krona', 11, 6, '+3 Power\nResurrect 7.', 'Each player destroys the card with the highest cost in their hand.', { colour: 'white', fx: [P(3), RES(7)], fa: [{ k: 'destroyHighest' }] }),
   sv('wlSvSuperboyPrime', 'Superboy-Prime', 11, 6, '+4 Power\nAttack: Each foe destroys a random Ongoing card or Location they have in play.', 'Each player destroys a random Ongoing card or Location they have in play; a player with none discards a random card.', { colour: 'yellow', fx: [P(4), { k: 'attack', foe: [{ k: 'destroyRandomOngoing' }] }], fa: [{ k: 'destroyRandomOngoing' }] }, { attack: true }),
   sv('wlSvVolthoom', 'Volthoom', 12, 6, '+3 Power, and +1 Power for each card type in your discard pile (up to +4).', 'For the rest of the game, calling a commander costs each player 2 more.', { colour: 'green', fx: [{ k: 'power', n: 3, per: { of: 'pileTypes' }, max: 4 }], fa: [{ k: 'taxUp' }] }),
-  sv('wlSvAntiMonitor', 'The Anti-Monitor', 13, 7, '+4 Power\nDestroy an Ongoing card or a Location in play.', 'Each player gains a Weakness for each Ongoing card and Location they have in play.', { colour: 'violet', fx: [P(4), { k: 'destroyInPlay' }], fa: [{ k: 'weaknessPerOngoing' }] }),
+  sv('wlSvAntiMonitor', 'The Anti-Monitor', 13, 7, '+4 Power\nYou may destroy an Ongoing card or a Location in play.', 'Each player gains a Weakness for each Ongoing card and Location they have in play.', { colour: 'violet', fx: [P(4), { k: 'destroyInPlay' }], fa: [{ k: 'weaknessPerOngoing' }] }),
 ]
 /** How many Super-Villains a game uses: Nekron and seven of the rest. */
 export const WL_SV_IN_GAME = 8
@@ -395,7 +395,7 @@ const cmd = (id: string, name: string, colour: WlColour, cost: number, text: str
   card(id, name, 'hero', cost, 1, `Commander: call it into play for ${cost} Power (1 more each time it's been knocked out).\n${text}`, { colour, ...wl }, { ongoing: true, vp: 0 })
 
 /** The commanders: each hero's card, waiting beside its player until called into play for its cost (+1 for each time
- *  it's been knocked out). In play it stays like an Ongoing card, and an Attack that destroys one knocks it out. */
+ *  it's been knocked out). In play it stays like an Ongoing card; nothing can destroy it (the user, 2026-11-23). */
 export const WL_COMMANDERS: DcCard[] = [
   cmd('wlcPsychoPirate', 'Psycho-Pirate', 'yellow', 3, 'Ongoing: The first two times you discard a card from your hand each turn, +1 Power.', { on: [{ when: 'discard', ops: [P(1)], limit: 2 }], role: ['payoff'] }),
   cmd('wlcSinestro', 'Sinestro', 'yellow', 6, 'Ongoing: Each time a card\'s Madness goes off during your turn, it happens twice.', { double: 'madness', role: ['payoff'] }),
