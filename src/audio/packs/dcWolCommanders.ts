@@ -182,7 +182,7 @@ const COMMANDERS: Record<string, Commander> = {
     seat: s => { hiss(s, { at: SEAT, dur: 0.4, freq: 900, q: 0.7, gain: 0.06 }); sub808(s, N.G1, SEAT, 0.3, 0.15) },
   },
   /** Star Sapphire: a rhodes B flat major seventh, a high shimmer, and a sigh. Two scratches back and two flicks up as
-   *  she sits (discard two, draw two). */
+   *  she sits (once a turn she discards and draws). */
   wlcStarSapphire: {
     corps: 'violet', last: N.Bb4,
     riff: s => {

@@ -177,7 +177,7 @@ It's never a card of the deck: it scores nothing and doesn't count as destroyed 
 | White | Kyle Rayner | 6 | passive, engine | each Resurrect: +1 Power and a card (twice a turn) |
 | Blue | The Atom | 3 | passive, simple | your first card each turn also mills two |
 | Blue | Aquaman | 6 | passive, engine | your Tide counts two more cards (`tidePlus`) |
-| Violet | Star Sapphire | 4 | active, simple | once a turn: discard two, then draw two |
+| Violet | Star Sapphire | 5 | active, simple | once a turn: discard a card, then draw a card (4 Power, two and two, until #448) |
 | Violet | Wonder Woman, Star Sapphire | 6 | passive, engine | at the start of your turn, +1 Power for each card type in your pile (up to +3) |
 
 ## Rulings made while building

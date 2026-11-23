@@ -844,7 +844,7 @@ export const SCENARIOS: LabScenario[] = [
   },
   {
     id: 'wl-bars', title: '76 · War of Light: the TAP and ON bars and your commander', me: 'p0',
-    note: 'Round B 16 and round W, W3–W4. Under the table: your commander Star Sapphire waiting (CALL 4, gold: your 4 Power covers it), then TAP (Book of Parallax ANY, Blood Altar 1×) and ON (Qward, Odym). Tap a pill: its note, and the tray says USE …. Tap Star Sapphire: her note and CALL HER · 4 POWER. Sam\'s Sinestro is in play (a filled crown on his token), Jo\'s Black Hand waits (a dashed crown).',
+    note: 'Round B 16 and round W, W3–W4. Under the table: your commander Star Sapphire waiting (CALL 5, gold: your 5 Power covers it), then TAP (Book of Parallax ANY, Blood Altar 1×) and ON (Qward, Odym). Tap a pill: its note, and the tray says USE …. Tap Star Sapphire: her note and CALL HER · 5 POWER. Sam\'s Sinestro is in play (a filled crown on his token), Jo\'s Black Hand waits (a dashed crown).',
     build: () => {
       const s = wlTable()
       P(s, 'p0').hero = 'wlhStarSapphire'
@@ -858,7 +858,7 @@ export const SCENARIOS: LabScenario[] = [
       P(s, 'p0').locations = ['wlBookOfParallax#50', 'wlBloodAltar#50', 'wlQward#50', 'wlOdym#50']
       P(s, 'p0').discard = ['wlSapphireRing#51', 'punch#81', 'wlCarol#50']
       P(s, 'p0').hand = ['wlCarol#51', 'wlSapphireRing#50', 'punch#80', 'vulnerability#80']
-      s.turn!.power = 4
+      s.turn!.power = 5
       return s
     },
     steps: [],

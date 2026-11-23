@@ -408,8 +408,8 @@ export const WL_COMMANDERS: DcCard[] = [
   cmd('wlcKyle', 'Kyle Rayner', 'white', 6, 'Ongoing: Each time you Resurrect a card, +1 Power and draw a card (up to twice a turn).', { on: [{ when: 'resurrect', ops: [P(1), DRAW(1)], limit: 2 }], role: ['payoff'] }),
   cmd('wlcAtom', 'The Atom', 'blue', 3, 'Ongoing: The first card you play each turn also puts the top two cards of your deck into your discard pile.', { on: [{ when: 'firstPlay', ops: [MILL(2)] }], role: ['enabler'] }),
   cmd('wlcAquaman', 'Aquaman', 'blue', 6, 'Ongoing: Your Tide counts two more cards than went into your discard pile.', { tidePlus: 2, role: ['payoff'] }),
-  cmd('wlcStarSapphire', 'Star Sapphire', 'violet', 4, 'Ongoing: Once each turn: discard two cards, then draw two cards.', {
-    use: { cost: { k: 'none' }, ops: [{ k: 'discard', n: 2 }, DRAW(2)], label: 'Star Sapphire: discard two, then draw two' }, role: ['enabler'] }),
+  cmd('wlcStarSapphire', 'Star Sapphire', 'violet', 5, 'Ongoing: Once each turn: discard a card, then draw a card.', {
+    use: { cost: { k: 'none' }, ops: [{ k: 'discard', n: 1 }, DRAW(1)], label: 'Star Sapphire: discard a card, then draw a card' }, role: ['enabler'] }),
   cmd('wlcWonderWoman', 'Wonder Woman, Star Sapphire', 'violet', 6, 'Ongoing: At the start of your turn, +1 Power for each card type in your discard pile (up to +3).', { on: [{ when: 'turnStart', ops: [{ k: 'power', per: { of: 'pileTypes' }, max: 3 }] }], role: ['payoff'] }),
 ]
 export const wlCommander = (id: string): DcCard | undefined => WL_COMMANDERS.find(c => c.id === id)
