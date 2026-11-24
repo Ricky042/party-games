@@ -46,6 +46,7 @@ export function tagsOf(c: DcCard): Set<string> {
   if (w.madness) tags.add('madness')
   if (w.undying || w.undyingPlus || w.undyingGrant) tags.add('undying')
   if (w.dredge) tags.add('dredge')
+  if (w.deliriumLess) tags.add('delirium')
   const walk = (x: unknown) => {
     if (Array.isArray(x)) x.forEach(walk)
     else if (x && typeof x === 'object') {

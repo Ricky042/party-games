@@ -462,15 +462,6 @@ export const EXPERT_NODES = 40
 
 function expertAnswer(view: View, pr: DcPrompt, rng: Rng, bw: BotWeights | undefined, ap?: AnswerParams): DcAnswer {
   const owned = view.owned.map(cardOf)
-  // a card in play to destroy (Relic, The Anti-Monitor, an aimed Attack): a foe's, the dearest; never my own
-  if (pr.kind === 'choose' && /Ongoing card or (a )?Location/i.test(pr.text) && /destroy|discard|put on top/i.test(pr.text) && pr.cards.length) {
-    const mine = new Set(view.locations)
-    const foes = pr.cards.filter(c => !mine.has(c))
-    const pool = foes.length ? foes : pr.cards
-    const worth = (c: string) => (baseId(c).startsWith('wlc') ? 5 : cardOf(c).cost)
-    if (foes.length || pr.min > 0) return { cards: [pool.reduce((a, b) => (worth(b) > worth(a) ? b : a))] }
-    return { cards: [] }
-  }
   return sensibleAnswer(view, pr, rng, { keep: i => keepOf(i, view, owned, undefined, bw), hold: i => holdOf(i, view, owned, undefined, bw), dredgeMin: dredgeMinOf(view, owned, bw, ap ?? DEFAULT_ANSWER_PARAMS), madnessEdge: i => madnessEdge(i, view, owned, bw), ...(ap ? { p: ap } : {}) }, bw?.junk)
 }
 

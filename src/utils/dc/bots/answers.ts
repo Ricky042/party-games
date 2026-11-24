@@ -115,6 +115,17 @@ export function sensibleAnswer(_view: View, pr: DcPrompt, rng: Rng, v: AnswerVal
 
   if (pr.kind === 'defend') return { cards: byKeep.length ? [byKeep[0]] : [] }
 
+  // a card in play to take out (Relic, The Anti-Monitor, an aimed Attack; discarded since 2026-11-25, destroyed before): a
+  // foe's, the dearest; never my own. Every level, so a "discard" here is never read as discarding my own worst card.
+  if (pr.kind === 'choose' && /Ongoing card or (a )?Location/i.test(text) && /destroy|discard|put on top/i.test(text) && pr.cards.length) {
+    const mine = new Set(_view.locations)
+    const foes = pr.cards.filter(c => !mine.has(c))
+    const pool = foes.length ? foes : pr.cards
+    const worth = (c: string) => (baseId(c).startsWith('wlc') ? 5 : cardOf(c).cost)
+    if (foes.length || pr.min > 0) return { cards: [pool.reduce((a, b) => (worth(b) > worth(a) ? b : a))] }
+    return { cards: [] }
+  }
+
   // Dredge: instead of a draw, take a card back from the pile, at the price of the deck's top cards. Only for a card worth
   // more than an average draw, and only while the deck is not nearly gone.
   if (verb === 'DREDGE' || /^Dredge/.test(text)) {
