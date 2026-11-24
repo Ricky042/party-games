@@ -168,6 +168,7 @@ function opsWorth(ops: WlOp[] | undefined, holds?: (c: WlCond) => boolean): numb
       case 'discard': v += o.may ? 0.5 * opsWorth(o.then, holds) : -0.4 * o.n; break
       case 'destroy': v += 0.3 + 0.5 * opsWorth(o.then, holds); break
       case 'gain': v += 2; break
+      case 'steal': v += 1.5; break
       case 'take': v += 1.2; break
       case 'play': v += 1.5; break
       case 'undying': v += 1; break
@@ -189,7 +190,7 @@ function revealsNow(ops: WlOp[] | undefined, holds: (c: WlCond) => boolean): boo
     if (o.k === 'draw' || o.k === 'surveil' || o.k === 'mill' || o.k === 'eachFoe') return true
     if (o.k === 'if') { const r = revealsNow(holds(o.c) ? o.then : o.else, holds); if (r === true) return true; if (r) maybe = true }
     if ((o.k === 'devour' || o.k === 'discard' || o.k === 'destroy') && o.then && hasOp(o.then, 'draw')) maybe = true
-    if (o.k === 'devour' || o.k === 'destroy' || o.k === 'resurrect' || o.k === 'take' || o.k === 'play' || o.k === 'gain') maybe = true
+    if (o.k === 'devour' || o.k === 'destroy' || o.k === 'resurrect' || o.k === 'take' || o.k === 'play' || o.k === 'gain' || o.k === 'steal') maybe = true
   }
   return maybe ? 'maybe' : false
 }

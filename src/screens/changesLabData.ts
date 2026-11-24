@@ -37,7 +37,25 @@ export interface CommitChanges {
 
 export const COMMIT_CHANGES: CommitChanges[] = [
   {
-    decision: 449, date: '2026-11-24',
+    decision: 450, date: '2026-11-24',
+    subject: 'War of Light: Agent Orange steals from your foes, and Delirium counts your Crypt too',
+    changes: [
+      {
+        title: 'Agent Orange steals',
+        was: 'He gained two cards of cost 5 or less from the Line-Up, which felt like nothing for a cost 9 Super-Villain.',
+        what: 'He reads “Gain any of the top cards of your foes’ discard piles.” You choose any number, none up to one per foe, and each goes from that foe’s pile into yours. Everyone still gains a Weakness on his First Appearance.',
+        tries: [{ label: 'Keywords', lab: 'dc', entry: 'wl-keywords', look: 'Read Agent Orange’s card text. No lab situation of its own yet.' }],
+      },
+      {
+        title: 'Delirium counts the Crypt',
+        was: 'Delirium switched off at every reshuffle and was nearly impossible in the first pass.',
+        what: 'It counts card types in your discard pile and your Crypt together. The Delirium gauge on the pile rail shows the combined types.',
+        tries: [{ label: 'Keywords', lab: 'dc', entry: 'wl-keywords', look: 'Look at the Delirium gauge on the pile rail: types in the pile and the Crypt both light its marks.' }],
+      },
+    ],
+  },
+  {
+    decision: 449, hash: '1ee4593', date: '2026-11-24',
     subject: 'War of Light: Sinestro doubles Madness only three times a turn, and a new bot level, Master',
     changes: [
       {

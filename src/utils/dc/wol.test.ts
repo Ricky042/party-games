@@ -2,10 +2,13 @@ import { describe, expect, it } from 'vitest'
 import type { DcAnswer, DcPrompt, DcState } from '../../types/dc'
 import {
   activateDcAbility, answerDc, answerNext, buildDcPlayer, buildInitialDcState, buyCard, canAct, dcAbilities, endTurn, normalizeDc,
-  ownedCards, playCard, priceOf, scoresOf, setDcBaseOptions, setDcOptions, startDc, waitingOn, wolCycle,
+  ownedCards, playCard, priceOf, promptOf, scoresOf, wolPileTypeList, setDcBaseOptions, setDcOptions, startDc, waitingOn, wolCycle,
 } from '../dcLogic'
 import { dcCard, heroesIn } from '../../data/dcCards'
 import { happenedTo, logLine, logTurns, newsHead, untouchedBy, zonesSig } from '../../components/dc/view'
+import { botFor } from './bots/drive'
+import { viewOf } from './bots/view'
+import { mulberry32 } from './bots/rng'
 import { WL_BACKS, WL_COMMANDERS, WL_HEROES, WL_MAIN_DECK, WL_SUPER_VILLAINS } from '../../data/dcWolCards'
 
 function lobby(n: number, o: { wol?: boolean; bn?: boolean; draft?: boolean } = { wol: true }): DcState {
@@ -500,6 +503,14 @@ describe('War of Light: the keywords', () => {
     st = playCard(st, 'p0', 'wlEmbrace#1')!
     expect(power(st)).toBe(1 + 4)
   })
+  it('Delirium counts the Crypt too, so it survives a reshuffle (the user, 2026-11-24)', () => {
+    let st = table(2, { p0: ['wlEmbrace#0'] })
+    st.players.p0.discard = ['punch#t0', 'wlKryb#0']
+    st.players.p0.crypt = ['wlFearGas#0', 'weakness#t0']
+    st = playCard(st, 'p0', 'wlEmbrace#0')!
+    expect(power(st)).toBe(1 + 3)
+    expect(wolPileTypeList(st, 'p0')).toHaveLength(4)
+  })
 })
 
 describe('War of Light: Ongoing cards, Attacks, Defenses, Super-Villains', () => {
@@ -699,6 +710,21 @@ describe('War of Light: Ongoing cards, Attacks, Defenses, Super-Villains', () =>
     const d = st.players.p1.deck
     ;[d[3], d[4]] = [d[4], d[3]]
     expect(zonesSig(st, 'p1')).not.toBe(sig)
+  })
+  it('Agent Orange gains any of the top cards of the foes\' discard piles; the bots leave a Weakness', () => {
+    let st = table(3, { p0: ['wlSvAgentOrange#0'] })
+    st.players.p1.discard = ['punch#a', 'wlFearGas#1']
+    st.players.p2.discard = ['weakness#w']
+    st = playCard(st, 'p0', 'wlSvAgentOrange#0')!
+    const pr = promptOf(st, 'p0')!.prompt
+    expect(pr.kind === 'choose' && [...pr.cards].sort()).toEqual(['weakness#w', 'wlFearGas#1'])
+    const bot = botFor('expert', 'wol').answer(viewOf(st, 'p0', 'wol'), pr, mulberry32(1))
+    expect(bot.cards).toEqual(['wlFearGas#1'])
+    st = answer(st, 'p0', { cards: ['wlFearGas#1'] })
+    expect(st.players.p0.discard).toContain('wlFearGas#1')
+    expect(st.players.p1.discard).toEqual(['punch#a'])
+    expect(st.players.p2.discard).toEqual(['weakness#w'])
+    expect(Object.values(st.log ?? {}).some(e => e.kind === 'gain' && e.victim === 'p1' && e.card === 'wlFearGas#1')).toBe(true)
   })
   it('an ordinary hit is no news by itself', () => {
     let st = table(2, {})

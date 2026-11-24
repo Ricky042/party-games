@@ -163,5 +163,7 @@ export function sensibleAnswer(_view: View, pr: DcPrompt, rng: Rng, v: AnswerVal
   // Gives me cards: the best, as many as allowed. Never the card asking: X-Ray Vision playing the X-Ray Vision it just
   // revealed on a foe's deck reveals it again, for ever (a stall the first tournament found).
   const best = [...byKeep].reverse().filter(c => baseId(c) !== pr.cardId)
+  // an optional gain (Agent Orange's pick of the foes' piles): never a Weakness or a card I would destroy anyway
+  if (verb === 'GAIN' && pr.min === 0 && /foes' discard piles/i.test(text)) return done(best.filter(c => v.keep(c) > JUNK).slice(0, pr.max))
   return done(take(best, nearest(pr.max)))
 }

@@ -69,6 +69,7 @@ function opValue(ops: WlOp[] | undefined, w: BotWeights, weight = 1): number {
       case 'surveil': v += w.surveil; break
       case 'resurrect': v += w.resurrect; break
       case 'gain': v += 1; break
+      case 'steal': v += 1; break
       case 'attack': v += w.attack; break
       case 'if': v += 0.6 * opValue(o.then, w); break
       case 'devour': v += 0.6 * opValue(o.then, w); break

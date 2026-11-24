@@ -80,6 +80,8 @@ export type WlOp =
   | { k: 'play'; from: 'pile' | 'crypt' | 'anyCrypt'; n: number; costMax?: number; type?: DcCardType; after: 'destroy' | 'bottom' | 'return' | 'pile' | 'stay'; may?: true; newType?: true }
   /** `plusLast`: the cost limit is the last card destroyed's cost plus this (Mera) */
   | { k: 'gain'; costMax: number; type?: DcCardType; to?: 'hand'; plusLast?: number }
+  /** gain any of the top cards of the foes' discard piles (Agent Orange) */
+  | { k: 'steal' }
   | { k: 'attack'; foe: WlFoeOp[] }
   | { k: 'eachFoe'; foe: WlFoeOp[] }
   | { k: 'if'; c: WlCond; then: WlOp[]; else?: WlOp[] }
@@ -378,7 +380,7 @@ const sv = (id: string, name: string, cost: number, vp: number, text: string, fa
 /** The Super-Villains: Nekron face up on top, seven of the other nine shuffled under him. */
 export const WL_SUPER_VILLAINS: DcCard[] = [
   sv('wlSvNekron', 'Nekron', 8, 4, '+2 Power\nResurrect 5.', '', { colour: 'black', fx: [P(2), RES(5)] }),
-  sv('wlSvAgentOrange', 'Agent Orange', 9, 4, 'Gain up to two cards costing 5 or less from the Line-Up.', 'Each player gains a Weakness.', { colour: 'orange', fx: [{ k: 'gain', costMax: 5 }, { k: 'gain', costMax: 5 }], fa: [{ k: 'weakness' }] }),
+  sv('wlSvAgentOrange', 'Agent Orange', 9, 4, 'Gain any of the top cards of your foes\' discard piles.', 'Each player gains a Weakness.', { colour: 'orange', fx: [{ k: 'steal' }], fa: [{ k: 'weakness' }] }),
   sv('wlSvButcher', 'The Butcher', 10, 5, '+3 Power\nYou may destroy a card in your hand. If you do, draw two cards.', 'Each player discards two random cards.', { colour: 'red', fx: [P(3), { k: 'destroy', from: 'hand', n: 1, may: true, then: [DRAW(2)] }], fa: [{ k: 'discardRandom', n: 2 }] }),
   sv('wlSvRelic', 'Relic', 10, 5, '+3 Power\nYou may destroy an Ongoing card or a Location in play.', 'Each player with a commander in play gains a Weakness.', { colour: 'orange', fx: [P(3), { k: 'destroyInPlay' }], fa: [{ k: 'weaknessIfCommander' }] }),
   sv('wlSvAtrocitus', 'Atrocitus Unbound', 10, 5, '+3 Power\nDevour 5 — Draw two cards.', 'Each player destroys a random card in their hand.', { colour: 'red', fx: [P(3), DEV(5, [DRAW(2)])], fa: [{ k: 'destroyRandomHand' }] }),

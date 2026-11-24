@@ -57,12 +57,16 @@ function later(st: DcState, pid: string, src: string, ops: WlOp[], ctx: Ctx = {}
 
 /** Delirium's count: the card types in pid's discard pile, starters and Weaknesses too. */
 const pileTypes = (st: DcState, pid: string) => new Set(P(st, pid).discard.map(x => cardOf(x).type)).size
+/** Delirium's count: the card types in pid's discard pile and Crypt together (the Crypt counts since the user's ruling of
+ *  2026-11-24, so Delirium survives a reshuffle). Volthoom's and Wonder Woman's "types in your discard pile" stay the pile's. */
+const deliriumTypeList = (st: DcState, pid: string) => [...new Set([...P(st, pid).discard, ...(P(st, pid).crypt ?? [])].map(x => cardOf(x).type))]
 /** Delirium on the pile rail: pid's card types in the pile. */
 export const wolPileTypes = (st: DcState, pid: string) => pileTypes(st, pid)
 /** A card that's always on while it's in your discard pile (Sapphire Crystal): the pile sheet's WORKS FROM HERE (W6c). */
 export const wolWorksFromPile = (inst: string) => !!info(inst)?.pile
 /** The card types in pid's discard pile, for the Delirium gauge's marks (README_ROUND_W.md W6). */
-export const wolPileTypeList = (st: DcState, pid: string) => [...new Set(P(st, pid).discard.map(x => cardOf(x).type))]
+/** Delirium's gauge: the types in pid's discard pile and Crypt. */
+export const wolPileTypeList = (st: DcState, pid: string) => deliriumTypeList(st, pid)
 /** Tide's count: cards that went from the deck or the hand into the discard pile this turn (two more with Aquaman). */
 const tide = (st: DcState) => mem(st, 'milled') + mem(st, 'discHand')
   + (st.turn && st.players[st.turn.pid] ? Math.max(0, ...P(st, st.turn.pid).locations.map(l => info(l)?.tidePlus ?? 0)) : 0)
@@ -116,7 +120,7 @@ function count(st: DcState, pid: string, c: WlCount, ctx: Ctx, src = ''): number
 
 function holds(st: DcState, pid: string, src: string, c: WlCond): boolean {
   if ('tide' in c) return tide(st) >= c.tide
-  if ('delirium' in c) return pileTypes(st, pid) >= 4
+  if ('delirium' in c) return deliriumTypeList(st, pid).length >= 4
   if ('mem' in c) return mem(st, c.mem) >= (c.min ?? 1)
   if ('handEmpty' in c) return !P(st, pid).hand.length
   if ('played' in c) {
@@ -257,6 +261,13 @@ function runOps(st: DcState, pid: string, src: string, ops: WlOp[], ctx: Ctx = {
         const pool = st.lineUp.filter(c => c && cardOf(c).cost <= most && (!op.type || cardOf(c).type === op.type))
         if (!pool.length) break
         choose(pool, 1, 1, `${nm}: gain a card costing ${most} or less from the Line-Up.`, 'gained', 'GAIN', { op })
+        return
+      }
+      case 'steal': {
+        // Agent Orange: any of the top cards of the foes' discard piles (the user, 2026-11-24)
+        const pool = foesOf(st, pid).map(f => P(st, f).discard[P(st, f).discard.length - 1]).filter((c): c is string => !!c)
+        if (!pool.length) break
+        choose(pool, 0, pool.length, `${nm}: gain any of the top cards of your foes' discard piles.`, 'stolen', 'GAIN', { op })
         return
       }
       case 'attack': {
@@ -928,6 +939,16 @@ export function wolStep(st: DcState, cont: DcCont, answers?: Record<string, DcAn
         if (slot < 0) continue
         gainCard(st, by, c, 'gain', { from: 'lineUp', slot })
         if (op?.k === 'gain' && op.to === 'hand' && p && remove(p.discard, c)) p.hand.push(c)
+      }
+      goOn()
+      return true
+    }
+    case 'stolen': {
+      for (const c of got) {
+        const owner = st.seatOrder.find(id => id !== by && P(st, id).discard[P(st, id).discard.length - 1] === c)
+        if (!owner) continue
+        P(st, owner).discard.pop()
+        gainCard(st, by, c, 'gain', { from: 'discard', victim: owner })
       }
       goOn()
       return true

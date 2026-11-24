@@ -34,7 +34,7 @@ and are built as proposed. The sections below ("The set", "The colours", "Keywor
 
 The set's artifact (https://claude.ai/artifact/3sARj9cqDHgmgw53kNXPvG, built by tools/wol/build.mjs) shows each card's picture (the app's art, published beside it as art/<file>.webp) and takes a verdict on every card and commander: Buff, Leave or Nerf, a note and a suggested change, kept in the artifact's database (collection `verdicts`, a document a card id), which Claude reads back.
 
-The two oldest Line-Up cards go to the bottom of the main deck at the end of every turn, whatever was bought (one card until #308; at first only when nothing left, and expensive cards sat there all game). No more than two cards of one colour in the Line-Up (#308). No NEW tag. A knock-out adds +1 to calling that commander again (`KO_TAX`, was +2). Destroying a card of yours and bringing one back from your Crypt (or playing one from a Crypt) are "may" unless a card's destroy is an exact cost: the card text is rewritten to say so (`mayText` in dcWolCards.ts). Tapping a player shows their Delirium (the types in their pile), not Threshold.
+The two oldest Line-Up cards go to the bottom of the main deck at the end of every turn, whatever was bought (one card until #308; at first only when nothing left, and expensive cards sat there all game). No more than two cards of one colour in the Line-Up (#308). No NEW tag. A knock-out adds +1 to calling that commander again (`KO_TAX`, was +2). Destroying a card of yours and bringing one back from your Crypt (or playing one from a Crypt) are "may" unless a card's destroy is an exact cost: the card text is rewritten to say so (`mayText` in dcWolCards.ts). Tapping a player shows their Delirium (the types in their pile and Crypt together), not Threshold.
 
 Batch 2 (#303): an Attack on one foe's Ongoing card or Location (Atrocitus, Warth's Staff…) is aimed first: the attacker picks the card, then only its owner is attacked (and can block); nothing in play, nobody is attacked. Each Corps colours the whole card (its text box too, 28% of the Corps colour; the row ground 45%), not just its bar: a change from design's option A, the user's ask.
 
@@ -148,8 +148,9 @@ Laira, Red Lantern Oath, Osiris, Entity's Grace, Trickster, Foresight, Sapphire 
 - **Surveil N.** Blackest Night's.
 - **Tide N —** if N or more cards went from your deck or your hand into your discard pile this turn (not cards played
   or bought), this also happens (#283: discards count, so Yellow feeds Blue).
-- **Delirium —** if your discard pile has cards of four or more types, this also happens. Starters and Weaknesses
-  count (for now, the user).
+- **Delirium —** if your discard pile and your Crypt together hold cards of four or more types, this also happens
+  (#450: the Crypt never empties, so Delirium survives a reshuffle). Starters and Weaknesses count (for now, the
+  user). Volthoom's and Wonder Woman, Star Sapphire's "types in your discard pile" still count the pile alone.
 - "Discarded two or more cards from your hand this turn" is plain wording on cards, not a keyword.
 
 Linger and Threshold were cut (#283). Ongoing is a frame, not a keyword: the card stays in front of you. Some have a
@@ -184,7 +185,7 @@ It's never a card of the deck: it scores nothing and doesn't count as destroyed 
 
 - "Card types played" counts Heroes, Villains, Super Powers, Equipment and Locations, not starters or Weaknesses.
 - An Attack that destroys or bounces an Ongoing card picks one card among all the players hit, not one each.
-- Agent Orange's gains are compulsory when the Line-Up has a card that fits (always a gain); so is Mera's.
+- Mera's gain is compulsory when the Line-Up has a card that fits (always a gain). Agent Orange's is not (#450): "Gain any of the top cards of your foes' discard piles" takes any number, 0 up to one per foe, each from that foe's pile into yours (`{ k: 'steal' }`); bots never take a Weakness or junk on an optional gain.
 - Cards that stay in play (Locations, Ongoing cards) are never played from a pile; a foe's is never Resurrected
   (your own may be, into your hand).
 - Dredge at the end of your turn comes after your played cards reach the pile, so a Dredge card you played this turn
@@ -229,7 +230,7 @@ built in phases logged in `docs/briefs/dc-pass-build.md`. Built so far (#285):
 - **The tags** (`wlMarks.tsx`): FALLEN, REBORN, TIDE N, DELIRIUM and STAYS (which replaces the stays-in-play sentence on
   War of Light's and Blackest Night's cards); Tide and Delirium gold with ✓ when met on your hand; Round B's Madness
   (crimson, a mask) and Haunt (lantern-light, a ghost) tags; the reminders; WAR OF LIGHT's set line on the cover.
-- **The Delirium gauge** on the pile rail: the seven type marks (dashed when missing), its words, RISE N ›; **the pile
+- **The Delirium gauge** on the pile rail (pile and Crypt types combined): the seven type marks (dashed when missing), its words, RISE N ›; **the pile
   sheet**: the types, WORKS FROM HERE, CAN RISE, the rest by type; **Tide's chip** under the Power burst.
 - **The commander's place** (#286, `PillBars.tsx`, `barsData.ts`) at the head of Round B's TAP and ON bars: the Corps
   header, the picture (the hero's), WAITING or n MORE, the +2 badge per knock-out (`cmdKo`), and its foot (CALL N gold
