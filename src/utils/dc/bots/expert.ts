@@ -42,6 +42,8 @@ export interface ExpertModel {
   note?: string
   /** the answers' thresholds (absent: the defaults); learned by the simulator's champion loop */
   answers?: Partial<AnswerParams>
+  /** what an enabler and a payoff are worth together, by PAIR_KEYS (absent: none, and play is as without them) */
+  pairs?: Record<string, number>
 }
 
 /** A buy-phase option: what the table calls it, and the move that takes it. */
@@ -95,6 +97,54 @@ export function buyFeatures(o: BuyOption, x: BuyCtx): Partial<Record<SlopeKey, n
   return f
 }
 
+/** Enablers and payoffs that work together (wol.ts): cards that throw cards away, cards that send them to the Crypt, and what pays for each. */
+export const TOSS = ['discard', 'mill', 'surveil'] as const
+export const CRYPT = ['destroy', 'devour', 'dredge'] as const
+export const PAYOFFS = ['madness', 'tide', 'delirium', 'undying', 'tithe', 'resurrect'] as const
+const GROUPS = [['toss', TOSS], ['crypt', CRYPT]] as const
+/** a payoff valued by my enablers ('madness<toss'), then an enabler valued by my payoffs ('toss>madness') */
+export const PAIR_KEYS: string[] = [...PAYOFFS.flatMap(p => GROUPS.map(([g]) => `${p}<${g}`)), ...GROUPS.flatMap(([g]) => PAYOFFS.map(p => `${g}>${p}`))]
+
+const tagMemo = new Map<string, Set<string>>()
+function tagsOfId(c: DcCard): Set<string> {
+  let t = tagMemo.get(c.id)
+  if (!t) { t = tagsOf(c); tagMemo.set(c.id, t) }
+  return t
+}
+interface Shares { toss: number; crypt: number; p: number[] }
+const sharesMemo = new WeakMap<BuyCtx, Shares>()
+function sharesOf(x: BuyCtx): Shares {
+  let s = sharesMemo.get(x)
+  if (!s) {
+    const mine = x.owned.filter(q => !isStarter(q) && q.wl)
+    const d = mine.length + 3
+    let toss = 0, crypt = 0
+    const p = PAYOFFS.map(() => 0)
+    for (const q of mine) {
+      const t = tagsOfId(q)
+      if (TOSS.some(k => t.has(k))) toss += 1
+      if (CRYPT.some(k => t.has(k))) crypt += 1
+      PAYOFFS.forEach((k, i) => { if (t.has(k)) p[i] += 1 })
+    }
+    s = { toss: toss / d, crypt: crypt / d, p: p.map(v => v / d) }
+    sharesMemo.set(x, s)
+  }
+  return s
+}
+/** the deck's make-up as eight numbers (the enablers' shares, then each payoff's): what the fit holds fixed */
+export function deckShares(x: BuyCtx): number[] { const s = sharesOf(x); return [s.toss, s.crypt, ...s.p] }
+
+/** The enabler/payoff features of a card option (only the ones that are not zero). */
+export function pairFeatures(o: BuyOption, x: BuyCtx): Record<string, number> {
+  const f: Record<string, number> = {}
+  const c = o.card
+  if (!c?.wl || o.id === 'stop' || o.id === 'vp' || o.id === 'sv' || o.id === 'cycle' || o.id.startsWith('call:')) return f
+  const t = tagsOfId(c), s = sharesOf(x)
+  PAYOFFS.forEach(p => { if (t.has(p)) { if (s.toss) f[`${p}<toss`] = s.toss; if (s.crypt) f[`${p}<crypt`] = s.crypt } })
+  GROUPS.forEach(([g, tags]) => { if (tags.some(k => t.has(k))) PAYOFFS.forEach((p, i) => { if (s.p[i]) f[`${g}>${p}`] = s.p[i] }) })
+  return f
+}
+
 /** The value before any model is fitted (and the fall-back for an option a model has no entry for). */
 function priorValue(o: BuyOption, x: BuyCtx, view: View, bw: BotWeights | undefined): number {
   if (o.id === 'stop') return 0
@@ -113,6 +163,7 @@ export function optionValue(o: BuyOption, x: BuyCtx, view: View, model: ExpertMo
   let v = base
   const f = buyFeatures(o, x)
   for (const k of Object.keys(f) as SlopeKey[]) v += (model.slopes[k] ?? 0) * (f[k] ?? 0)
+  if (model.pairs) { const p = pairFeatures(o, x); for (const k in p) v += (model.pairs[k] ?? 0) * p[k] }
   return v
 }
 
