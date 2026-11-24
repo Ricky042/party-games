@@ -640,5 +640,7 @@ function showTab(id) {
 for (const [b, p] of tabs) document.getElementById(b).addEventListener('click', () => { showTab(p); window.scrollTo(0, 0) })
 // no Rework proposal now: its tab is hidden
 if (!DATA.rework) document.getElementById('tabBtnRework').hidden = true
-try { const t = localStorage.getItem('wolTab'); if (t === 'tabIdeas' || (t === 'tabRework' && DATA.rework)) showTab(t) } catch { /* private window */ }
+// no Ideas tab now either (the proposals stay in tools/wol/ideas.mjs; pass them as `ideas` in build.mjs to show them again)
+if (!DATA.ideas) document.getElementById('tabBtnIdeas').hidden = true
+try { const t = localStorage.getItem('wolTab'); if ((t === 'tabIdeas' && DATA.ideas) || (t === 'tabRework' && DATA.rework)) showTab(t) } catch { /* private window */ }
 </script>

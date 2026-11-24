@@ -12,6 +12,7 @@ const { WL_MAIN_DECK, WL_SUPER_VILLAINS, WL_HEROES, WL_BACKS, WL_COLOURS, WL_COM
 const RW = await import('./rework.mjs')
 const ID = await import('./ideas.mjs')
 const SHOW_REWORK = false
+const SHOW_IDEAS = false
 // each card's picture (the app's own, public/dc-art/<file>.webp), published beside the page as art/<file>.webp
 const { artFile } = await s.ssrLoadModule('/src/components/dc/artAliases.ts')
 const arts = new Set()
@@ -148,7 +149,8 @@ const data = {
   // the game (#310); pass rework() here again to show a new proposal beside the set.
   rework: SHOW_REWORK ? rework() : null,
   // the Ideas tab: proposals not in the game (tools/wol/ideas.mjs)
-  ideas: { title: ID.IDEAS_TITLE, lede: ID.IDEAS_LEDE, sections: ID.IDEAS },
+  // (hidden since 2026-11-24, the user: pass { title: ID.IDEAS_TITLE, lede: ID.IDEAS_LEDE, sections: ID.IDEAS } to show it)
+  ideas: SHOW_IDEAS ? { title: ID.IDEAS_TITLE, lede: ID.IDEAS_LEDE, sections: ID.IDEAS } : null,
   themes: THEMES,
   // the latest patch, at the top of the set (replace it with each patch; the history is in docs/decisions.md)
   patch: {
@@ -159,7 +161,6 @@ const data = {
       ['Tide is now Mill.', 'Same rule (N or more cards went from your deck or hand into your discard pile this turn), a name that isn’t about water. 15 cards reworded.'],
       ['Black Lantern Ring gives +1 Power.', 'Bought, then played free from the pile with Undying, it was a free card at +2. The one nerf.'],
       ['Dredge and Tithe cards get +1 Power.', 'Dark Summons, Death’s Embrace, Skallox, Red Lantern Ring and White Lantern Ring did nothing when Dredge was bad and Tithe missed.'],
-      ['The Ideas tab.', 'Proposals, not in the game: replacing Violet and Delirium (Bond, Gift, Captivate, Mirror, and per-turn variety or Longing), new keywords, the Central Batteries as ideas, and new Super-Villains and commanders. Mark each one.'],
     ],
   },
 }
