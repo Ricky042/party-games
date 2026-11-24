@@ -921,7 +921,7 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
 
   // War of Light: Tide's chip on the table, only you, on your turn; gold when a Tide in your hand is met (W7)
   const tideN = gs.wol && myTurn ? wolTideCount(gs) : 0
-  const tideChip = gs.wol && myTurn ? { n: tideN, on: p.hand.some(c => { const m = /Shed (\d) —/.exec(cardOf(c).text); return !!m && tideN >= Number(m[1]) }) } : null
+  const tideChip = gs.wol && myTurn ? { n: tideN, on: p.hand.some(c => { const m = /Mill (\d) —/.exec(cardOf(c).text); return !!m && tideN >= Number(m[1]) }) } : null
 
   // ── Pieces every view uses ──
   const played: TableCard[] = t.playedInsts.filter(inst => cardOf(inst).type !== 'location' && !cardOf(inst).ongoing

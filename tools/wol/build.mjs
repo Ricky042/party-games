@@ -28,19 +28,19 @@ function keywords(c) {
   if (w.dredge) k.push('Dredge')
   if (/Tithe \d/.test(c.text)) k.push('Tithe')
   if (/Evolve/.test(c.text)) k.push('Evolve')
-  if (/Shed \d/.test(c.text)) k.push('Shed')
+  if (/Mill \d/.test(c.text)) k.push('Mill')
   if (/Delirium/.test(c.text)) k.push('Delirium')
   if (/[Ss]urveil/.test(c.text)) k.push('Surveil')
   return k
 }
 // What each card does and wants, read from its rules data (not its text), for the saturation table. Each id is a row.
 const THEMES = [
-  ['Keywords', [['k:Madness', 'Madness'], ['k:Undying', 'Undying'], ['k:Devour', 'Devour'], ['k:Resurrect', 'Resurrect'], ['k:Dredge', 'Dredge'], ['k:Tithe', 'Tithe'], ['k:Evolve', 'Evolve'], ['k:Surveil', 'Surveil'], ['k:Shed', 'Shed'], ['k:Delirium', 'Delirium']]],
+  ['Keywords', [['k:Madness', 'Madness'], ['k:Undying', 'Undying'], ['k:Devour', 'Devour'], ['k:Resurrect', 'Resurrect'], ['k:Dredge', 'Dredge'], ['k:Tithe', 'Tithe'], ['k:Evolve', 'Evolve'], ['k:Surveil', 'Surveil'], ['k:Mill', 'Mill'], ['k:Delirium', 'Delirium']]],
   ['Wants', [
     ['w:discarded', 'Wants to be discarded (Madness)'], ['w:discarding', 'Pays off discarding from your hand'],
     ['w:destroyed', 'Wants to be destroyed (Black Lantern cards)'], ['w:destroying', 'Pays off destroying your cards'],
     ['w:pilePlay', 'Pays off playing from your pile'],
-    ['w:crypt', 'Pays off a full Crypt (Tithe) or Resurrecting'], ['w:milled', 'Pays off cards into your pile this turn (Shed)'],
+    ['w:crypt', 'Pays off a full Crypt (Tithe) or Resurrecting'], ['w:milled', 'Pays off cards into your pile this turn (Mill)'],
     ['w:pile', 'Pays off what\u2019s in your pile (Delirium, card types)'], ['w:types', 'Pays off card types (typal)'],
     ['w:handEmpty', 'Pays off an empty hand'], ['w:two', 'Pays off discarding two or more'],
   ]],
@@ -152,10 +152,10 @@ const data = {
   themes: THEMES,
   // the latest patch, at the top of the set (replace it with each patch; the history is in docs/decisions.md)
   patch: {
-    date: '2026-11-24', title: 'a balance pass: defences draw, Tide is Shed, the Ring is +1',
+    date: '2026-11-24', title: 'a balance pass: defences draw, Tide is Mill, the Ring is +1',
     notes: [
       ['Every Defense draws a card.', 'Grave Chill, Laira, Entity’s Grace, Trickster, Foresight, Sapphire Gaze and Violet Shield now draw a card too when used (the other four already did): a Defense replaces itself.'],
-      ['Tide is now Shed.', 'Same rule (N or more cards went from your deck or hand into your discard pile this turn), a name that isn’t about water.'],
+      ['Tide is now Mill.', 'Same rule (N or more cards went from your deck or hand into your discard pile this turn), a name that isn’t about water.'],
       ['Black Lantern Ring gives +1 Power.', 'Bought, then played free from the pile with Undying, it was a free card at +2.'],
       ['Dredge and Tithe cards get +1 Power.', 'Dark Summons, Death’s Embrace, Skallox, Red Lantern Ring and White Lantern Ring did nothing when Dredge was bad and Tithe missed.'],
       ['New: the Ideas tab.', 'Proposals, not in the game: replacing Violet and Delirium (Bond, Gift, Captivate, Mirror), new keywords, the Central Batteries as ideas, and new Super-Villains and commanders. Mark each one.'],

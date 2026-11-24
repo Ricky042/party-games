@@ -155,7 +155,7 @@ ol.decisions li { padding-left: 4px }
 
   <section>
     <h2>The colours</h2>
-    <p>Each colour has its keyword, on about 15 of its 30 cards. No colour is tied to another, but some flow together: Yellow's discarding (and Blue's and Violet's milling) sets off Madness and feeds Blue's Shed and Violet's Delirium; Black plays back what lands in the pile; Red fills the Crypts that White plays from; Blue and Violet both fill the pile. Dredge and Tithe are on Black, Red and White; every colour has three Black Lantern cards.</p>
+    <p>Each colour has its keyword, on about 15 of its 30 cards. No colour is tied to another, but some flow together: Yellow's discarding (and Blue's and Violet's milling) sets off Madness and feeds Blue's Mill and Violet's Delirium; Black plays back what lands in the pile; Red fills the Crypts that White plays from; Blue and Violet both fill the pile. Dredge and Tithe are on Black, Red and White; every colour has three Black Lantern cards.</p>
     <div class="macros">
       <div class="macro">
         <div class="pair"><span class="ring lg" style="--c:var(--yellow)"></span>Yellow · fear</div>
@@ -171,7 +171,7 @@ ol.decisions li { padding-left: 4px }
       </div>
       <div class="macro">
         <div class="pair"><span class="ring lg" style="--c:var(--blue)"></span>Blue · hope</div>
-        <div class="side"><div class="who">The Blue Lanterns</div><p><span class="kw">Shed N</span>: N or more cards went from your deck or your hand into your discard pile this turn. Milling, surveilling, milling everyone, and Yellow's discards all count.</p></div>
+        <div class="side"><div class="who">The Blue Lanterns</div><p><span class="kw">Mill N</span>: N or more cards went from your deck or your hand into your discard pile this turn. Milling, surveilling, milling everyone, and Yellow's discards all count.</p></div>
         <div class="pair"><span class="ring lg" style="--c:var(--violet)"></span>Violet · love</div>
         <div class="side"><div class="who">The Star Sapphires</div><p>Discard and mill in bulk. <span class="kw">Delirium</span> is on while your discard pile holds four or more card types (starters and Weaknesses count).</p></div>
       </div>
@@ -249,8 +249,8 @@ ol.decisions li { padding-left: 4px }
       <li><b>The name.</b> War of Light is a working name; the set sits in the lobby's next expansion slot, where Task Force X was kept.</li>
       <li><b>Played on its own.</b> Its main deck replaces the base set's, so it and Blackest Night are one or the other in the lobby; adding either turns the hero draft on.</li>
       <li><b>Commanders.</b> A hero does nothing until called (no small ability while it waits: it would be too strong). Knocked out, it costs 1 more each time (was 2, after the first playtest); Volthoom's First Appearance adds 2 for everyone.</li>
-      <li><b>One keyword a colour.</b> Madness, Undying, Devour, Resurrect, Shed, Delirium; Dredge and Tithe on Black, Red and White; Surveil where it fits. Fallen and Reborn were cut (2026-11-11), with Linger and Threshold before them. "Discarded two or more this turn" is plain wording, not a keyword.</li>
-      <li><b>Shed</b> counts cards that went into your discard pile from your deck or your hand this turn (not cards played or bought), so Yellow's discarding feeds Blue.</li>
+      <li><b>One keyword a colour.</b> Madness, Undying, Devour, Resurrect, Mill, Delirium; Dredge and Tithe on Black, Red and White; Surveil where it fits. Fallen and Reborn were cut (2026-11-11), with Linger and Threshold before them. "Discarded two or more this turn" is plain wording, not a keyword.</li>
+      <li><b>Mill</b> counts cards that went into your discard pile from your deck or your hand this turn (not cards played or bought), so Yellow's discarding feeds Blue.</li>
       <li><b>Delirium</b> counts every card type in your pile, starters and Weaknesses too (for now).</li>
       <li><b>Madness</b> goes off from your hand or the top of your deck, on your own turn only.</li>
       <li><b>Dredge</b> is asked before any draw, the five at the end of your turn too. Each card taken back replaces one card of the draw; a deck too small to pay is never reshuffled for it.</li>
@@ -310,7 +310,7 @@ const GLOSS = [
   ['Undying', 'Once each turn, you may play one card with Undying from your discard pile, as if it were in your hand.', 'Black'],
   ['Devour N', 'You may destroy a card from your hand or discard pile. If it cost N or more, the effect happens.', 'Red'],
   ['Resurrect N', 'You may put a card costing N or less from any player’s Crypt into your hand. A foe’s card goes back to their Crypt at the end of the turn, played or not.', 'White'],
-  ['Shed N', 'If N or more cards went from your deck or your hand into your discard pile this turn, this also happens.', 'Blue'],
+  ['Mill N', 'If N or more cards went from your deck or your hand into your discard pile this turn, this also happens.', 'Blue'],
   ['Delirium', 'If your discard pile has cards of four or more types (starters and Weaknesses count), this also happens.', 'Violet'],
   ['Dredge N', 'When you would draw a card, you may instead destroy the top N cards of your deck and put this card from your discard pile into your hand.', 'Black, Red, White'],
   ['Tithe N', 'If the cards in your Crypt cost N or more in total (starters cost 0), this also happens.', 'Black, Red, White'],
@@ -489,7 +489,7 @@ for (const b of DATA.backs) backs.append(item(b))
 
 // every card
 const kwSel = document.getElementById('kw')
-for (const k of ['Madness', 'Undying', 'Devour', 'Resurrect', 'Dredge', 'Tithe', 'Shed', 'Delirium', 'Surveil']) kwSel.append(el('option', { value: k, text: k }))
+for (const k of ['Madness', 'Undying', 'Devour', 'Resurrect', 'Dredge', 'Tithe', 'Mill', 'Delirium', 'Surveil']) kwSel.append(el('option', { value: k, text: k }))
 const on = new Set()
 const chips = document.getElementById('colourChips')
 const allChip = el('button', { class: 'chip', type: 'button', 'aria-pressed': 'true', text: 'Every colour' })
@@ -533,7 +533,7 @@ render()
 
 // the Rework tab: the whole set (tools/wol/rework.mjs)
 const RWKW = [
-  ['Madness', /Madness —/], ['Undying', /\bUndying\./], ['Devour', /Devour \d/], ['Resurrect', /Resurrect (\d|X)/], ['Shed', /Shed \d/], ['Delirium', /Delirium —/],
+  ['Madness', /Madness —/], ['Undying', /\bUndying\./], ['Devour', /Devour \d/], ['Resurrect', /Resurrect (\d|X)/], ['Mill', /Mill \d/], ['Delirium', /Delirium —/],
   ['Dredge', /Dredge \d/], ['Tithe', /Tithe \d/], ['Evolve', /Evolve/], ['Surveil', /[Ss]urveil \d/],
 ]
 const rwKws = t => RWKW.filter(([, re]) => re.test(t)).map(([k]) => k)
@@ -574,7 +574,7 @@ if (DATA.rework) {
   // the numbers, by colour
   const by = c => live.filter(r => r.colour === c)
   const kwc = (list, k) => cp(list.filter(r => rwKws(r.text).includes(k)))
-  const kwCols = ['Madness', 'Undying', 'Devour', 'Resurrect', 'Shed', 'Delirium', 'Dredge', 'Tithe', 'Surveil']
+  const kwCols = ['Madness', 'Undying', 'Devour', 'Resurrect', 'Mill', 'Delirium', 'Dredge', 'Tithe', 'Surveil']
   const frames = l => [cp(l.filter(r => r.blBack)), l.filter(r => /Attack:/.test(r.text)).length, l.filter(r => /Defense:/.test(r.text)).length,
     l.filter(r => /Ongoing:/.test(r.text)).length, l.filter(r => /At the end of the game/.test(r.text)).length]
   rwTable('rwNumbers', ['Colour', 'Designs', 'Copies', ...kwCols, 'Black Lantern', 'Attacks', 'Defenses', 'Ongoing', 'End VP'], [
@@ -584,7 +584,7 @@ if (DATA.rework) {
   // keywords now and after (copies in the main deck)
   const nowKw = k => DATA.cards.filter(c => c.keywords.includes(k)).reduce((n, c) => n + c.copies, 0)
   rwTable('rwKw', ['Keyword', 'Colour', 'Now', 'Rework'], [
-    ['Madness', 'Yellow'], ['Undying', 'Black'], ['Fallen', 'Red (cut)'], ['Devour', 'Red'], ['Reborn', 'White (cut)'], ['Resurrect', 'White'], ['Shed', 'Blue'], ['Delirium', 'Violet'],
+    ['Madness', 'Yellow'], ['Undying', 'Black'], ['Fallen', 'Red (cut)'], ['Devour', 'Red'], ['Reborn', 'White (cut)'], ['Resurrect', 'White'], ['Mill', 'Blue'], ['Delirium', 'Violet'],
     ['Dredge', 'Black, Red, White'], ['Tithe', 'Black, Red, White'], ['Surveil', 'Not Red or White (Dredge does it there)'],
   ].map(([k, w]) => [el('span', { class: 'kw', text: k }), w, nowKw(k), RWKW.some(([x]) => x === k) ? kwc(live, k) : 0]))
   // into the Crypt and out of it

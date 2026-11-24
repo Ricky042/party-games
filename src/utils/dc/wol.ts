@@ -1043,7 +1043,7 @@ const HAS: Record<WlVp, (id: string) => boolean> = {
   types: () => false,
 }
 const WORD: Record<WlVp, string> = {
-  madness: 'with Madness', undying: 'with Undying', tide: 'with Shed', delirium: 'with Delirium',
+  madness: 'with Madness', undying: 'with Undying', tide: 'with Mill', delirium: 'with Delirium',
   locations: 'Locations', types: '',
 }
 
