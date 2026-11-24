@@ -29,8 +29,8 @@ export type WlCount =
 export type WlCond =
   /** Mill N: N or more cards went from your deck or your hand into your discard pile this turn */
   | { tide: number }
-  /** Delirium: four or more card types in your discard pile (starters and Weaknesses count) */
-  | { delirium: true }
+  /** Delirium X: X or more card types between your discard pile and Crypt (starters and Weaknesses count) */
+  | { delirium: number }
   | { mem: WlMem; min?: number }
   | { handEmpty: true }
   | { played: DcCardType; min?: number }
@@ -161,7 +161,7 @@ const DRAW = (n: number): WlOp => ({ k: 'draw', n })
 const MILL = (n: number): WlOp => ({ k: 'mill', n })
 const SURV = (n: number): WlOp => ({ k: 'surveil', n })
 const TIDE = (n: number, then: WlOp[]): WlOp => ({ k: 'if', c: { tide: n }, then })
-const DELI = (then: WlOp[]): WlOp => ({ k: 'if', c: { delirium: true }, then })
+const DELI = (n: number, then: WlOp[]): WlOp => ({ k: 'if', c: { delirium: n }, then })
 const TWO = (then: WlOp[]): WlOp => ({ k: 'if', c: { mem: 'discHand', min: 2 }, then })
 const TITHE = (n: number, then: WlOp[]): WlOp => ({ k: 'if', c: { tithe: n }, then })
 const DEV = (n: number, then: WlOp[]): WlOp => ({ k: 'devour', n, then })
@@ -313,32 +313,32 @@ export const WL_MAIN_DECK: DcCard[] = [
   card('wlTomeOfOa', 'Tome of the Guardians', 'equipment', 6, 1, '+3 Power\nMill 4 — Draw two cards.', { colour: 'blue', fx: [P(3), TIDE(4, [DRAW(2)])], role: ['payoff'] }),
 
   // ── Violet · love (the Star Sapphires): discard and mill in bulk. Delirium. ──
-  card('wlSapphireRing', 'Star Sapphire Ring', 'equipment', 2, 2, 'You may discard a card. If you do, draw a card.\nDelirium — +2 Power.', { colour: 'violet', fx: [{ k: 'discard', n: 1, may: true, then: [DRAW(1)] }, DELI([P(2)])], role: ['enabler', 'payoff'] }),
+  card('wlSapphireRing', 'Star Sapphire Ring', 'equipment', 2, 2, 'You may discard a card. If you do, draw a card.\nDelirium 3 — +2 Power.', { colour: 'violet', fx: [{ k: 'discard', n: 1, may: true, then: [DRAW(1)] }, DELI(3, [P(2)])], role: ['enabler', 'payoff'] }),
   card('wlPriestess', 'Zamaron Priestess', 'hero', 2, 2, '+1 Power\nPut the top two cards of your deck into your discard pile.', { colour: 'violet', fx: [P(1), MILL(2)], role: ['enabler'] }),
-  card('wlHeartbreak', 'Heartbreak', 'superPower', 2, 1, 'Discard a card, then put the top card of your deck into your discard pile.\nDelirium — +3 Power.', { colour: 'violet', fx: [{ k: 'discard', n: 1 }, MILL(1), DELI([P(3)])], role: ['enabler', 'payoff'] }),
-  card('wlSapphireGaze', 'Sapphire Gaze', 'superPower', 2, 1, 'Surveil 2.\n' + DEF + 'draw a card, then put the top two cards of your deck into your discard pile.\nDelirium — +2 Power.', { colour: 'violet', fx: [SURV(2), DELI([P(2)])], defend: [DRAW(1), MILL(2)], role: ['enabler', 'payoff'] }, { defense: true }),
-  card('wlCarol', 'Carol Ferris', 'hero', 3, 2, '+1 Power\nPut the top two cards of your deck into your discard pile.\nDelirium — Draw a card.', { colour: 'violet', fx: [P(1), MILL(2), DELI([DRAW(1)])], role: ['enabler', 'payoff'] }),
-  card('wlDove', 'Dove', 'hero', 3, 1, '+2 Power\nDelirium — Draw a card.', { colour: 'violet', fx: [P(2), DELI([DRAW(1)])], role: ['payoff'] }, { blBack: 'wlBlDove' }),
-  card('wlFatalDevotion', 'Fatal Devotion', 'superPower', 3, 1, '+2 Power\nDelirium — Draw a card.', { colour: 'violet', fx: [P(2), DELI([DRAW(1)])], role: ['payoff'] }),
+  card('wlHeartbreak', 'Heartbreak', 'superPower', 2, 1, 'Discard a card, then put the top card of your deck into your discard pile.\nDelirium 3 — +3 Power.', { colour: 'violet', fx: [{ k: 'discard', n: 1 }, MILL(1), DELI(3, [P(3)])], role: ['enabler', 'payoff'] }),
+  card('wlSapphireGaze', 'Sapphire Gaze', 'superPower', 2, 1, 'Surveil 2.\n' + DEF + 'draw a card, then put the top two cards of your deck into your discard pile.\nDelirium 3 — +2 Power.', { colour: 'violet', fx: [SURV(2), DELI(3, [P(2)])], defend: [DRAW(1), MILL(2)], role: ['enabler', 'payoff'] }, { defense: true }),
+  card('wlCarol', 'Carol Ferris', 'hero', 3, 2, '+1 Power\nPut the top two cards of your deck into your discard pile.\nDelirium 3 — Draw a card.', { colour: 'violet', fx: [P(1), MILL(2), DELI(3, [DRAW(1)])], role: ['enabler', 'payoff'] }),
+  card('wlDove', 'Dove', 'hero', 3, 1, '+2 Power\nDelirium 3 — Draw a card.', { colour: 'violet', fx: [P(2), DELI(3, [DRAW(1)])], role: ['payoff'] }, { blBack: 'wlBlDove' }),
+  card('wlFatalDevotion', 'Fatal Devotion', 'superPower', 3, 1, '+2 Power\nDelirium 3 — Draw a card.', { colour: 'violet', fx: [P(2), DELI(3, [DRAW(1)])], role: ['payoff'] }),
   card('wlJillian', 'Jillian Pearlman', 'hero', 3, 1, '+1 Power\nYou may discard up to two cards. +1 Power for each.', { colour: 'violet', fx: [P(1), { k: 'discard', n: 2, may: true, then: [{ k: 'power', per: { of: 'last' } }] }], role: ['enabler'] }),
   card('wlCocoon', 'Sapphire Cocoon', 'equipment', 3, 1, '+1 Power\nPut the top three cards of your deck into your discard pile.', { colour: 'violet', fx: [P(1), MILL(3)], role: ['enabler'] }),
   card('wlMemory', 'Sapphire Memory', 'superPower', 3, 1, '+1 Power for each Hero in your discard pile (up to +4).', { colour: 'violet', fx: [{ k: 'power', per: { of: 'pileType', type: 'hero' }, max: 4 }], role: ['payoff'] }),
   card('wlUnrequited', 'Unrequited', 'superPower', 3, 1, '+1 Power\nIf you\'ve discarded two or more cards from your hand this turn, draw two cards.', { colour: 'violet', fx: [P(1), TWO([DRAW(2)])], role: ['payoff'] }),
   card('wlVioletShield', 'Violet Shield', 'superPower', 3, 1, '+2 Power\n' + DEF + 'draw a card, then put the top two cards of your deck into your discard pile.', { colour: 'violet', fx: [P(2)], defend: [DRAW(1), MILL(2)] }, { defense: true }),
-  card('wlHawkgirl', 'Hawkgirl', 'hero', 4, 1, '+2 Power\nDelirium — Draw a card.', { colour: 'violet', fx: [P(2), DELI([DRAW(1)])], role: ['payoff'] }, { blBack: 'wlBlHawkgirl' }),
-  card('wlMiri', 'Miri Riam', 'hero', 4, 1, '+2 Power\nDelirium — Put a card from your discard pile into your hand.', { colour: 'violet', fx: [P(2), DELI([{ k: 'take', from: 'pile', n: 1, to: 'hand' }])], role: ['payoff'] }),
-  card('wlDeborah', 'Deborah Camille Darnell', 'villain', 4, 1, 'Discard two cards, then draw two cards.\nDelirium — +2 Power.', { colour: 'violet', fx: [{ k: 'discard', n: 2 }, DRAW(2), DELI([P(2)])], role: ['enabler', 'payoff'] }, { blBack: 'wlBlDeborah' }),
-  card('wlEmbrace', 'Love\'s Embrace', 'superPower', 4, 1, '+1 Power\nDelirium — +3 more Power.', { colour: 'violet', fx: [P(1), DELI([P(3)])], role: ['payoff'] }),
-  card('wlFatality', 'Fatality', 'villain', 4, 1, '+2 Power\nDelirium — Attack: Each foe puts a card from their hand on top of their deck.', { colour: 'violet', fx: [P(2), DELI([{ k: 'attack', foe: [{ k: 'topdeckHand' }] }])], role: ['payoff'] }, { attack: true }),
+  card('wlHawkgirl', 'Hawkgirl', 'hero', 4, 1, '+2 Power\nDelirium 3 — Draw a card.', { colour: 'violet', fx: [P(2), DELI(3, [DRAW(1)])], role: ['payoff'] }, { blBack: 'wlBlHawkgirl' }),
+  card('wlMiri', 'Miri Riam', 'hero', 4, 1, '+2 Power\nDelirium 3 — Put a card from your discard pile into your hand.', { colour: 'violet', fx: [P(2), DELI(3, [{ k: 'take', from: 'pile', n: 1, to: 'hand' }])], role: ['payoff'] }),
+  card('wlDeborah', 'Deborah Camille Darnell', 'villain', 4, 1, 'Discard two cards, then draw two cards.\nDelirium 3 — +2 Power.', { colour: 'violet', fx: [{ k: 'discard', n: 2 }, DRAW(2), DELI(3, [P(2)])], role: ['enabler', 'payoff'] }, { blBack: 'wlBlDeborah' }),
+  card('wlEmbrace', 'Love\'s Embrace', 'superPower', 4, 1, '+1 Power\nDelirium 4 — +3 more Power.', { colour: 'violet', fx: [P(1), DELI(4, [P(3)])], role: ['payoff'] }),
+  card('wlFatality', 'Fatality', 'villain', 4, 1, '+2 Power\nDelirium 3 — Attack: Each foe puts a card from their hand on top of their deck.', { colour: 'violet', fx: [P(2), DELI(3, [{ k: 'attack', foe: [{ k: 'topdeckHand' }] }])], role: ['payoff'] }, { attack: true }),
   card('wlJealousy', 'Jealousy', 'superPower', 4, 1, '+2 Power\nAttack: Each foe puts a card from their hand on top of their deck.', { colour: 'violet', fx: [P(2), TOPHAND] }, { attack: true }),
   card('wlAgapo', 'Queen Aga\'po', 'villain', 5, 1, '+1 Power, and +1 Power for each Villain in your discard pile (up to +4).', { colour: 'violet', fx: [{ k: 'power', n: 1, per: { of: 'pileType', type: 'villain' }, max: 4 }], role: ['payoff'] }),
   card('wlZamarons', 'The Zamarons', 'villain', 5, 1, '+1 Power for each card type in your discard pile (up to +5).', { colour: 'violet', fx: [{ k: 'power', per: { of: 'pileTypes' }, max: 5 }], role: ['payoff'] }),
-  card('wlPredator', 'The Predator', 'villain', 5, 1, '+3 Power\nDelirium — Attack: Each foe gains a Weakness.', { colour: 'violet', fx: [P(3), DELI([WEAK])], role: ['payoff'] }, { attack: true }),
+  card('wlPredator', 'The Predator', 'villain', 5, 1, '+3 Power\nDelirium 4 — Attack: Each foe gains a Weakness.', { colour: 'violet', fx: [P(3), DELI(4, [WEAK])], role: ['payoff'] }, { attack: true }),
   card('wlZamaron', 'Zamaron', 'location', 5, 1, STAYS + 'Ongoing: Once each turn: discard two cards, then draw two cards.', { colour: 'violet', use: { cost: { k: 'none' }, ops: [{ k: 'discard', n: 2 }, DRAW(2)], label: 'Zamaron: discard two cards, then draw two' }, role: ['enabler'] }),
   card('wlChamber', 'Crystal Chamber', 'location', 5, 1, STAYS + 'Ongoing: At the start of your turn, put the top two cards of your deck into your discard pile.', { colour: 'violet', on: [{ when: 'turnStart', ops: [MILL(2)] }], role: ['enabler'] }),
-  card('wlVioletBattery', 'Violet Central Battery', 'equipment', 6, 1, STAYS + 'Ongoing: While you have Delirium, the first card you play each turn gives +2 Power.', { colour: 'violet', on: [{ when: 'firstPlay', ops: [DELI([P(2)])] }], role: ['payoff'] }, { ongoing: true }),
-  card('wlLoveConquers', 'Love Conquers All', 'superPower', 6, 1, '+3 Power\nDelirium — Draw two cards.', { colour: 'violet', fx: [P(3), DELI([DRAW(2)])], role: ['payoff'] }),
-  card('wlZamaronCrystal', 'The Heart of Zamaron', 'equipment', 6, 1, '+3 Power\nDelirium — +2 more Power.', { colour: 'violet', fx: [P(3), DELI([P(2)])], role: ['payoff'] }),
+  card('wlVioletBattery', 'Violet Central Battery', 'equipment', 6, 1, STAYS + 'Ongoing: While you have Delirium 4, the first card you play each turn gives +2 Power.', { colour: 'violet', on: [{ when: 'firstPlay', ops: [DELI(4, [P(2)])] }], role: ['payoff'] }, { ongoing: true }),
+  card('wlLoveConquers', 'Love Conquers All', 'superPower', 6, 1, '+3 Power\nDelirium 4 — Draw two cards.', { colour: 'violet', fx: [P(3), DELI(4, [DRAW(2)])], role: ['payoff'] }),
+  card('wlZamaronCrystal', 'The Heart of Zamaron', 'equipment', 6, 1, '+3 Power\nDelirium 4 — +2 more Power.', { colour: 'violet', fx: [P(3), DELI(4, [P(2)])], role: ['payoff'] }),
 ]
 
 /** The Black Lantern sides, three a colour (#310): never in the main deck. A front destroyed flips to its Black Lantern
@@ -364,9 +364,9 @@ export const WL_BACKS: DcCard[] = [
   back('wlBlElongatedMan', 'wlElongatedMan', 'Elongated Man', 'blue', 3, '+1 Power, and +1 Power for each Evolve.\nMill 2 — +2 Power and draw a card.', { fx: [EVP(1), TIDE(2, [P(2), DRAW(1)])] }),
   back('wlBlJade', 'wlJade', 'Jade', 'blue', 3, '+3 Power\nPut the top card of your deck into your discard pile for each Evolve.', { fx: [P(3), { k: 'mill', n: 0, per: EV }] }),
   back('wlBlFlash', 'wlBlueFlash', 'Flash', 'blue', 5, '+3 Power\nMill 2 — +1 Power for each Evolve.', { fx: [P(3), TIDE(2, [EVP()])] }),
-  back('wlBlDove', 'wlDove', 'Dove', 'violet', 3, '+1 Power, and +1 Power for each Evolve.\nDelirium — +2 Power.', { fx: [EVP(1), DELI([P(2)])] }),
-  back('wlBlHawkgirl', 'wlHawkgirl', 'Hawkgirl', 'violet', 4, '+2 Power\nDelirium — Draw a card and +1 Power for each Evolve.', { fx: [P(2), DELI([DRAW(1), EVP()])] }),
-  back('wlBlDeborah', 'wlDeborah', 'Deborah Darnell', 'violet', 4, '+2 Power, and +1 Power for each Evolve.\nDelirium — Draw two cards.', { fx: [EVP(2), DELI([DRAW(2)])] }),
+  back('wlBlDove', 'wlDove', 'Dove', 'violet', 3, '+1 Power, and +1 Power for each Evolve.\nDelirium 3 — +2 Power.', { fx: [EVP(1), DELI(3, [P(2)])] }),
+  back('wlBlHawkgirl', 'wlHawkgirl', 'Hawkgirl', 'violet', 4, '+2 Power\nDelirium 3 — Draw a card and +1 Power for each Evolve.', { fx: [P(2), DELI(3, [DRAW(1), EVP()])] }),
+  back('wlBlDeborah', 'wlDeborah', 'Deborah Darnell', 'violet', 4, '+2 Power, and +1 Power for each Evolve.\nDelirium 4 — Draw two cards.', { fx: [EVP(2), DELI(4, [DRAW(2)])] }),
 ]
 
 /** War of Light's Victory Points (the user, 2026-11-10, after Wes's idea: buy VP with spare Power rather than a card

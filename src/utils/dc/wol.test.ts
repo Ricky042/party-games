@@ -106,7 +106,7 @@ describe('War of Light: the cards', () => {
   })
   it('each colour keyword is on 13 to 17 copies; Dredge and Tithe only on Black, Red and White', () => {
     const copies = (re: RegExp) => WL_MAIN_DECK.filter(c => re.test(c.text)).reduce((n, c) => n + c.copies, 0)
-    for (const re of [/Madness —/, /\nUndying\.$/,/Devour \d —/, /Resurrect \d/, /Mill \d —/, /Delirium —/]) {
+    for (const re of [/Madness —/, /\nUndying\.$/,/Devour \d —/, /Resurrect \d/, /Mill \d —/, /Delirium \d —/]) {
       expect(copies(re), String(re)).toBeGreaterThanOrEqual(13)
       expect(copies(re), String(re)).toBeLessThanOrEqual(17)
     }
@@ -502,6 +502,18 @@ describe('War of Light: the keywords', () => {
     st.players.p0.discard.push('weakness#t0')
     st = playCard(st, 'p0', 'wlEmbrace#1')!
     expect(power(st)).toBe(1 + 4)
+  })
+  it('Delirium X: each card names its own number (Dove asks for 3 types, Love\'s Embrace for 4)', () => {
+    const kws = (s: DcState) => s.log.filter(e => e.kind === 'keyword').map(e => e.note + ':' + e.card + (e.count !== undefined ? ':' + e.count : ''))
+    let st = table(2, { p0: ['wlDove#0'] })
+    st.players.p0.discard = ['punch#t0', 'wlKryb#0']
+    st = playCard(st, 'p0', 'wlDove#0')!
+    expect(kws(st)).toEqual([])
+    st = table(2, { p0: ['wlDove#0'] })
+    st.players.p0.discard = ['punch#t0', 'wlKryb#0']
+    st.players.p0.crypt = ['weakness#t0']
+    st = playCard(st, 'p0', 'wlDove#0')!
+    expect(kws(st)).toEqual(['delirium:wlDove#0'])
   })
   it('Delirium counts the Crypt too, so it survives a reshuffle (the user, 2026-11-24)', () => {
     let st = table(2, { p0: ['wlEmbrace#0'] })

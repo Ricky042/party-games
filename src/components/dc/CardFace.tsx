@@ -260,7 +260,7 @@ export const withStays = (text: string) => text
 // War of Light's tags (README_ROUND_W.md W2): TIDE N, DELIRIUM and STAYS, each a mark and a word; Tide and Delirium turn
 // gold with ✓ when met on your own hand. The whole-set rework's (#310, our own, no design round): DEVOUR N (Fallen's
 // mark), RESURRECT N (Reborn's), DREDGE N, TITHE N (gold with ✓ when met) and EVOLVE N on a Black Lantern side.
-const BN_TOKEN = /(When you discard this from your hand,|Threshold —|Madness —|Haunt —|\bRise\.|\bUndying\.(?=\n|$)|Black Lantern\.|[Ss]urveil \d\.?|\b(?:Attack|Defense|Ongoing):|Devour \d —|Resurrect [\dX]\.?|Dredge \d\.|Tithe \d+ —|Evolves: \d|Mill \d —|Delirium —|§ST§)/
+const BN_TOKEN = /(When you discard this from your hand,|Threshold —|Madness —|Haunt —|\bRise\.|\bUndying\.(?=\n|$)|Black Lantern\.|[Ss]urveil \d\.?|\b(?:Attack|Defense|Ongoing):|Devour \d —|Resurrect [\dX]\.?|Dredge \d\.|Tithe \d+ —|Evolves: \d|Mill \d —|Delirium \d —|§ST§)/
 function keywordTags(line: string, th?: CardFaceData['threshold'], met?: CardFaceData['wlMet']): React.ReactNode {
   if (!BN_TOKEN.test(line)) return line
   const tag = (bg: string, fg: string, extra: React.CSSProperties = {}): React.CSSProperties => ({
@@ -308,9 +308,10 @@ function keywordTags(line: string, th?: CardFaceData['threshold'], met?: CardFac
       const on = !!met && met.tide >= n
       return <span key={i + (on ? 'met' : '')} className={on ? 'dc-anim dc-pop dc-ease-snap' : undefined} style={on ? { ...gold, ['--d' as string]: '160ms' } as React.CSSProperties : tag(WL_TAG.tide, color.white)}>{on ? '✓ ' : ''}<TideMark size={11} color={on ? color.ink : color.white} />{word('MILL ' + n)}</span>
     }
-    if (part === 'Delirium —') {
-      const on = !!met?.delirium
-      return <span key={i} style={on ? gold : tag(WL_TAG.delirium, color.white)}>{on ? '✓ ' : ''}<DeliriumMark size={11} color={on ? color.ink : color.white} />{word('DELIRIUM')}</span>
+    if (/^Delirium \d —$/.test(part)) {
+      const n = Number(part.slice(9, 10))
+      const on = !!met && met.delirium >= n
+      return <span key={i} style={on ? gold : tag(WL_TAG.delirium, color.white)}>{on ? '✓ ' : ''}<DeliriumMark size={11} color={on ? color.ink : color.white} />{word('DELIRIUM ' + n)}</span>
     }
     // the words on the line's baseline, the eye centred beside them (inline-flex set the line by the icon, #277)
     if (/urveil \d/.test(part)) return <span key={i} style={{ fontWeight: 700, whiteSpace: 'nowrap' }}><span style={{ display: 'inline-flex', verticalAlign: 'middle', position: 'relative', top: '-0.08em', marginRight: 2 }}><SurveilMark size={12} /></span>{part}</span>
@@ -337,7 +338,7 @@ function Reminders({ card }: { card: CardFaceData }) {
   if (wl && card.bl?.side === 'front') lines.push(['Black Lantern:', 'destroyed, this card flips to its Black Lantern side and goes into your discard pile.'])
   if (wl && card.bl?.side === 'back') lines.push(['Evolve:', 'each time this side is destroyed it goes to the Crypt with an Evolve counter (up to 5). Resurrect brings it back with them.'])
   if (/Mill \d —/.test(t)) lines.push(['Mill N:', 'if N or more cards went from your deck or your hand into your discard pile this turn, this also happens.'])
-  if (/Delirium —/.test(t)) lines.push(['Delirium:', 'if your discard pile and Crypt together have cards of four or more types, this also happens.'])
+  if (/Delirium \d —/.test(t)) lines.push(['Delirium X:', 'if your discard pile and Crypt together have cards of X or more types, this also happens.'])
   // the STAYS tag's reminder (W2), on War of Light's and Blackest Night's cards that stay in play
   if (/leave it in front of you|^Ongoing:/.test(t)) lines.push(['Stays:', 'when you play it, it stays in front of you for the rest of the game, and its Ongoing effect works from there.'])
   if (/Haunt —/.test(t)) lines.push(['Haunt:', 'while this is in your Crypt, you have this.'])

@@ -120,7 +120,7 @@ function count(st: DcState, pid: string, c: WlCount, ctx: Ctx, src = ''): number
 
 function holds(st: DcState, pid: string, src: string, c: WlCond): boolean {
   if ('tide' in c) return tide(st) >= c.tide
-  if ('delirium' in c) return deliriumTypeList(st, pid).length >= 4
+  if ('delirium' in c) return deliriumTypeList(st, pid).length >= c.delirium
   if ('mem' in c) return mem(st, c.mem) >= (c.min ?? 1)
   if ('handEmpty' in c) return !P(st, pid).hand.length
   if ('played' in c) {

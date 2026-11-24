@@ -65,8 +65,8 @@ const status = (n: number, line: number) => (n >= line ? ['THRESHOLD', 'ON'] : [
 
 /** The seven card types, in the Delirium gauge's order (README_ROUND_W.md W6). */
 export const PILE_TYPES: CardType[] = ['hero', 'villain', 'superPower', 'equipment', 'location', 'starter', 'weakness']
-/** Delirium's words: n MORE FOR DELIRIUM, or ✓ DELIRIUM ON · N TYPES. */
-export const deliriumWords = (k: number) => (k >= 4 ? `✓ DELIRIUM ON · ${k} TYPES` : `${4 - k} MORE FOR DELIRIUM`)
+/** Delirium's words: how many types the pile and Crypt hold (each card names its own X). */
+export const deliriumWords = (k: number) => `${k} TYPE${k === 1 ? '' : 'S'} FOR DELIRIUM`
 
 /** War of Light's RISE N › badge on the discard gauge (W6, as Round B's): violet, opening the pile; RISE 0 dashed. */
 function RiseBadge({ n, word = 'RISE' }: { n: number; word?: string }) {
@@ -207,7 +207,7 @@ export function DiscardSheet(p: {
             // War of Light: the seven card types, filled for each in the pile, and how far Delirium is
             <div style={{ flex: 'none', display: 'flex', alignItems: 'center', gap: 8, fontFamily: font.body, fontWeight: 700, fontSize: 12 }}>
               <span style={{ display: 'flex', gap: 3 }}>{PILE_TYPES.map(t => <TypeMark key={t} type={t} size={17} missing={!p.types!.includes(t)} />)}</span>
-              <span>{k >= 4 ? `✓ Delirium on · ${k} types` : `${k} of 4 types · ${4 - k} more for Delirium`}</span>
+              <span>{`${k} type${k === 1 ? '' : 's'} for Delirium`}</span>
             </div>
           ) : (
             <div style={{ flex: 'none', display: 'flex', alignItems: 'center', gap: 10, fontFamily: font.body, fontWeight: 700, fontSize: 12.5 }}>

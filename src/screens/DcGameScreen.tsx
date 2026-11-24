@@ -917,7 +917,7 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
   const myHandFace = (inst: string) => ((gs.bn || gs.wol) ? { ...faceOf(inst), threshold: { on: threshold(gs, me), line: gs.wol ? 7 : thresholdLine(gs, me),
     ...(thTagged.includes(inst) ? { flash: 600 + 60 * thTagged.indexOf(inst) } : {}) },
     // War of Light: Tide and Delirium met on your own hand during your turn (README_ROUND_W.md W2)
-    ...(gs.wol && myTurn ? { wlMet: { tide: wolTideCount(gs), delirium: wolPileTypeList(gs, me).length >= 4, tithe: wolTithe(gs, me) } } : {}) } : faceOf(inst))
+    ...(gs.wol && myTurn ? { wlMet: { tide: wolTideCount(gs), delirium: wolPileTypeList(gs, me).length, tithe: wolTithe(gs, me) } } : {}) } : faceOf(inst))
 
   // War of Light: Tide's chip on the table, only you, on your turn; gold when a Tide in your hand is met (W7)
   const tideN = gs.wol && myTurn ? wolTideCount(gs) : 0

@@ -150,8 +150,9 @@ Every Defense also draws a card when used (#451).
 - **Surveil N.** Blackest Night's.
 - **Mill N —** (was Tide; ids and the `tide` log note keep the old name) if N or more cards went from your deck or your hand into your discard pile this turn (not cards played
   or bought), this also happens (#283: discards count, so Yellow feeds Blue).
-- **Delirium —** if your discard pile and your Crypt together hold cards of four or more types, this also happens
-  (#450: the Crypt never empties, so Delirium survives a reshuffle). Starters and Weaknesses count (for now, the
+- **Delirium X —** if your discard pile and your Crypt together hold cards of X or more types, this also happens
+  (#450: the Crypt never empties, so Delirium survives a reshuffle; #452: each card names its X, 3 on the cheaper and
+  weaker payoffs, 4 on the big ones, was a flat 4). Starters and Weaknesses count (for now, the
   user). Volthoom's and Wonder Woman, Star Sapphire's "types in your discard pile" still count the pile alone.
 - "Discarded two or more cards from your hand this turn" is plain wording on cards, not a keyword.
 

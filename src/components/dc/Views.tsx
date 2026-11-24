@@ -914,7 +914,7 @@ export function PlayerView(p: {
                   // War of Light: Delirium, not Threshold (the user, 2026-11-08)
                   <div style={{ display: 'flex', alignItems: 'center', gap: 10, fontFamily: font.body, fontWeight: 600, fontSize: 12.5 }}>
                     <span style={{ display: 'flex', gap: 2 }}>{PILE_TYPES.map(t => <TypeMark key={t} type={t} size={14} missing={!p.bn!.types!.includes(t)} />)}</span>
-                    <span>{p.bn.types.length >= 4 ? `${p.name}’s Delirium is on` : `${4 - p.bn.types.length} more type${4 - p.bn.types.length === 1 ? '' : 's'} for ${p.name}’s Delirium`}</span>
+                    <span>{`${p.name} has ${p.bn.types.length} type${p.bn.types.length === 1 ? '' : 's'} for Delirium`}</span>
                   </div>
                 ) : (
                 <div style={{ display: 'flex', alignItems: 'center', gap: 10, fontFamily: font.body, fontWeight: 600, fontSize: 12.5 }}>
