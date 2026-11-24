@@ -106,7 +106,7 @@ describe('War of Light: the cards', () => {
   })
   it('each colour keyword is on 13 to 17 copies; Dredge and Tithe only on Black, Red and White', () => {
     const copies = (re: RegExp) => WL_MAIN_DECK.filter(c => re.test(c.text)).reduce((n, c) => n + c.copies, 0)
-    for (const re of [/Madness —/, /\nUndying\.$/,/Devour \d —/, /Resurrect \d/, /Tide \d —/, /Delirium —/]) {
+    for (const re of [/Madness —/, /\nUndying\.$/,/Devour \d —/, /Resurrect \d/, /Swell \d —/, /Delirium —/]) {
       expect(copies(re), String(re)).toBeGreaterThanOrEqual(13)
       expect(copies(re), String(re)).toBeLessThanOrEqual(17)
     }
@@ -161,7 +161,7 @@ describe('War of Light: the keywords', () => {
     st.players.p0.deck = ['wlFearGas#0', 'punch#a', 'punch#b']
     st = playCard(st, 'p0', 'wlBlueRing#0')!
     st = answer(st, 'p0', { cards: ['wlFearGas#0', 'punch#a'] })
-    // two cards moved: Tide 3 not met; Fear Gas's Madness +3
+    // two cards moved: Swell 3 not met; Fear Gas's Madness +3
     expect(power(st)).toBe(3)
     expect(st.players.p0.discard).toContain('wlFearGas#0')
   })
@@ -374,10 +374,10 @@ describe('War of Light: the keywords', () => {
     let st = table(2, { p0: ['wlSkallox#0', 'wlSkallox#1'] })
     st.players.p0.crypt = ['wlArkillo#0', 'punch#c0', 'punch#c1', 'wlYellowRing#0']
     st = playCard(st, 'p0', 'wlSkallox#0')!
-    expect(power(st)).toBe(0)
+    expect(power(st)).toBe(1)
     st.players.p0.crypt!.push('wlFearGas#0')
     st = playCard(st, 'p0', 'wlSkallox#1')!
-    expect(power(st)).toBe(3)
+    expect(power(st)).toBe(1 + 1 + 3)
   })
   it('Undying: one a turn from the pile, free, as if from the hand; it stays played, nothing is destroyed (#306)', () => {
     let st = table(2, { p0: ['punch#x'] })
@@ -399,9 +399,9 @@ describe('War of Light: the keywords', () => {
     st.players.p0.discard = ['wlBlackRing#0']
     st = activateDcAbility(st, 'p0', 'undying:wlBlackRing#0')!
     st = playCard(st, 'p0', 'wlTalia#0')!
-    expect(power(st)).toBe(2 + 4)
+    expect(power(st)).toBe(2 + 3)
   })
-  it('Aquaman: Tide counts two more cards', () => {
+  it('Aquaman: Swell counts two more cards', () => {
     let st = table(2, { p0: ['wlWarth#0'] }, { p0: 'wlhAquaman' })
     st.players.p0.locations = ['wlcAquaman#p0']
     st.turn!.mem = { milled: 2 }
@@ -414,21 +414,21 @@ describe('War of Light: the keywords', () => {
     st = activateDcAbility(st, 'p0', 'undying:wlScar#0')!
     st = playCard(st, 'p0', 'wlKidEternity#0')!
     st = activateDcAbility(st, 'p0', 'undying:wlBlackRing#0')!
-    expect(power(st)).toBe(3 + 2 + 2)
+    expect(power(st)).toBe(3 + 2 + 1)
     expect(activateDcAbility(st, 'p0', 'undying:wlBlackRing#1')).toBeNull()
 
     st = table(2, { p0: ['wlNecromancy#0'] })
     st.players.p0.discard = ['wlScar#0', 'wlBlackRing#0', 'wlBlackRing#1']
     st = playCard(st, 'p0', 'wlNecromancy#0')!
     for (const c of ['wlScar#0', 'wlBlackRing#0', 'wlBlackRing#1']) st = activateDcAbility(st, 'p0', 'undying:' + c)!
-    expect(power(st)).toBe(1 + 3 + 2 + 2)
+    expect(power(st)).toBe(1 + 3 + 1 + 1)
 
     st = table(2, {}, { p0: 'wlhBlackHand' })
     st.players.p0.locations = ['wlcBlackHand#p0']
     st.players.p0.discard = ['wlScar#0', 'wlBlackRing#0']
     st = activateDcAbility(st, 'p0', 'undying:wlScar#0')!
     st = activateDcAbility(st, 'p0', 'undying:wlBlackRing#0')!
-    expect(power(st)).toBe(5)
+    expect(power(st)).toBe(4)
 
     st = table(2, {})
     st.players.p0.locations = ['wlScythe#0']
@@ -450,7 +450,7 @@ describe('War of Light: the keywords', () => {
     st = activateDcAbility(st, 'p0', 'undying:wlScar#0')!
     expect(power(st)).toBe(5 + 3 + 1 + 2)
   })
-  it('Tide: a card discarded from the hand counts with the cards milled; Kryb discards one, Rising Hope mills two, Tide 3 +3', () => {
+  it('Swell: a card discarded from the hand counts with the cards milled; Kryb discards one, Rising Hope mills two, Swell 3 +3', () => {
     let st = table(2, { p0: ['wlKryb#0', 'wlRisingHope#0'] })
     st = playCard(st, 'p0', 'wlKryb#0')!
     st = answer(st, 'p0', { cards: [st.players.p0.hand.find(c => c !== 'wlRisingHope#0')!] })

@@ -306,7 +306,7 @@ function keywordTags(line: string, th?: CardFaceData['threshold'], met?: CardFac
     if (/^Tide \d —$/.test(part)) {
       const n = Number(part.slice(5, 6))
       const on = !!met && met.tide >= n
-      return <span key={i + (on ? 'met' : '')} className={on ? 'dc-anim dc-pop dc-ease-snap' : undefined} style={on ? { ...gold, ['--d' as string]: '160ms' } as React.CSSProperties : tag(WL_TAG.tide, color.white)}>{on ? '✓ ' : ''}<TideMark size={11} color={on ? color.ink : color.white} />{word('TIDE ' + n)}</span>
+      return <span key={i + (on ? 'met' : '')} className={on ? 'dc-anim dc-pop dc-ease-snap' : undefined} style={on ? { ...gold, ['--d' as string]: '160ms' } as React.CSSProperties : tag(WL_TAG.tide, color.white)}>{on ? '✓ ' : ''}<TideMark size={11} color={on ? color.ink : color.white} />{word('SWELL ' + n)}</span>
     }
     if (part === 'Delirium —') {
       const on = !!met?.delirium
@@ -336,7 +336,7 @@ function Reminders({ card }: { card: CardFaceData }) {
   if (/Tithe \d/.test(t)) lines.push(['Tithe N:', 'if the cards in your Crypt cost N or more in total, this also happens.'])
   if (wl && card.bl?.side === 'front') lines.push(['Black Lantern:', 'destroyed, this card flips to its Black Lantern side and goes into your discard pile.'])
   if (wl && card.bl?.side === 'back') lines.push(['Evolve:', 'each time this side is destroyed it goes to the Crypt with an Evolve counter (up to 5). Resurrect brings it back with them.'])
-  if (/Tide \d —/.test(t)) lines.push(['Tide N:', 'if N or more cards went from your deck or your hand into your discard pile this turn, this also happens.'])
+  if (/Tide \d —/.test(t)) lines.push(['Swell N:', 'if N or more cards went from your deck or your hand into your discard pile this turn, this also happens.'])
   if (/Delirium —/.test(t)) lines.push(['Delirium:', 'if your discard pile and Crypt together have cards of four or more types, this also happens.'])
   // the STAYS tag's reminder (W2), on War of Light's and Blackest Night's cards that stay in play
   if (/leave it in front of you|^Ongoing:/.test(t)) lines.push(['Stays:', 'when you play it, it stays in front of you for the rest of the game, and its Ongoing effect works from there.'])

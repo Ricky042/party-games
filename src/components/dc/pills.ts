@@ -81,7 +81,7 @@ export const CMD_SHORT: Record<string, [string, string]> = {
   wlcChampion: ['CHAMPION', 'Resurrect 3'],
   wlcKyle: ['KYLE', 'Resurrect: +1, draw (×2)'],
   wlcAtom: ['THE ATOM', '1st card: 2 to pile'],
-  wlcAquaman: ['AQUAMAN', 'Tide counts 2 more'],
+  wlcAquaman: ['AQUAMAN', 'Swell counts 2 more'],
   wlcStarSapphire: ['STAR SAPPH.', 'Discard 1, draw 1'],
   wlcWonderWoman: ['W. WOMAN', 'Turn start: +1 a type (to 3)'],
 }

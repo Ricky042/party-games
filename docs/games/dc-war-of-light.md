@@ -23,6 +23,7 @@ and are built as proposed. The sections below ("The set", "The colours", "Keywor
   costs 3; The Blackest Night costs 7; Black Lantern Corps and Superboy give +3; Bleez costs 4 with +2 Power; Blood
   Pact is Devour 3; Laira costs 4 ("Bulletproof does this for 4"), and Entity's Grace, the same card in White, with
   her; Red Lantern Oath draws one; Hawkman costs 3, Black Hand 6, The Entity's Champion Resurrects 3.
+- **#451 (2026-11-24):** Black Lantern Ring gives +1 Power, not +2 (bought, then played free from the pile, it was a free card); every Defense draws a card; Tide is renamed Swell (display only); the five Dredge + Tithe cards (Dark Summons, Death's Embrace, Skallox, Red and White Lantern Ring) gain +1 Power.
 - **Left for the user:** Martian Manhunter was marked Adjust with no note (unchanged); Black Lantern Ring, Book of
   Parallax, Bedovian and Psycho-Pirate were marked Leave with a worry (unchanged, to watch).
 - **Screens, our own (no design round, the user's word):** the tags DEVOUR N (Fallen's mark), RESURRECT N, DREDGE N,
@@ -106,10 +107,10 @@ colour just flow together a little bit better than others"):
 | Black | Black Lanterns (death) | play from your discard pile | **Undying** |
 | Red | Red Lanterns (rage) | destroy your own cards for value | **Devour N** |
 | White | the White Lantern (life) | take cards out of any Crypt | **Resurrect N** |
-| Blue | Blue Lanterns (hope) | cards into your discard pile this turn; mill everyone | **Tide N** |
+| Blue | Blue Lanterns (hope) | cards into your discard pile this turn; mill everyone | **Swell N** (was Tide) |
 | Violet | Star Sapphires (love) | discard and mill in bulk | **Delirium** |
 
-Yellow's discards set off Madness and count for Tide and Delirium; Red (and Dredge, and Attacks) fill the Crypts White
+Yellow's discards set off Madness and count for Swell and Delirium; Red (and Dredge, and Attacks) fill the Crypts White
 plays from; Blue and Violet both fill the pile, which Black plays from. **Dredge** and **Tithe** are on Black, Red and
 White; **Surveil** on Yellow, Black, Blue and Violet. There are no general cards (#307).
 
@@ -123,6 +124,7 @@ Delirium. What still takes apart an engine (and knocks out a commander): Relic a
 play; Superboy-Prime destroys one at random; Relic's First Appearance gives a Weakness to each player with a commander in play (#445: a commander can't be destroyed, and Relic and the Anti-Monitor are "you may"). The Super-Villains'
 First Appearances are unchanged (random discards among them). Eleven Defenses: Romat-Ru, Fear Shield, Grave Chill,
 Laira, Red Lantern Oath, Osiris, Entity's Grace, Trickster, Foresight, Sapphire Gaze and Violet Shield.
+Every Defense also draws a card when used (#451).
 
 ## Keywords
 
@@ -146,7 +148,7 @@ Laira, Red Lantern Oath, Osiris, Entity's Grace, Trickster, Foresight, Sapphire 
   Starters cost 0. Since #354 you can see it without counting: the pile rail shows TITHE N beside the CRYPT count (the total cost of your Crypt, `PileRail`'s `tithe` prop), and the Crypt tab's caption has a gold TITHE chip.
 - **Evolve.** A Black Lantern side's counters (above: the first flip is Evolve 1, each later destruction one more), read by `{ of: 'evolve' }` and `{ evolved }`.
 - **Surveil N.** Blackest Night's.
-- **Tide N —** if N or more cards went from your deck or your hand into your discard pile this turn (not cards played
+- **Swell N —** (was Tide; ids and the `tide` log note keep the old name) if N or more cards went from your deck or your hand into your discard pile this turn (not cards played
   or bought), this also happens (#283: discards count, so Yellow feeds Blue).
 - **Delirium —** if your discard pile and your Crypt together hold cards of four or more types, this also happens
   (#450: the Crypt never empties, so Delirium survives a reshuffle). Starters and Weaknesses count (for now, the
@@ -177,7 +179,7 @@ It's never a card of the deck: it scores nothing and doesn't count as destroyed 
 | White | The Entity's Champion | 4 | active, simple | once a turn: Resurrect 3 |
 | White | Kyle Rayner | 6 | passive, engine | each Resurrect: +1 Power and a card (twice a turn) |
 | Blue | The Atom | 3 | passive, simple | your first card each turn also mills two |
-| Blue | Aquaman | 6 | passive, engine | your Tide counts two more cards (`tidePlus`) |
+| Blue | Aquaman | 6 | passive, engine | your Swell counts two more cards (`tidePlus`) |
 | Violet | Star Sapphire | 5 | active, simple | once a turn: discard a card, then draw a card (4 Power, two and two, until #448) |
 | Violet | Wonder Woman, Star Sapphire | 6 | passive, engine | at the start of your turn, +1 Power for each card type in your pile (up to +3) |
 
@@ -227,11 +229,11 @@ built in phases logged in `docs/briefs/dc-pass-build.md`. Built so far (#285):
 - **The Corps on cards, option A** (`components/dc/wlLook.ts`): the name bar is the Corps shade, the ground a 13% tint of
   the card type, the Corps named in the foot (the full name on the cover); a card with no Corps in a War of Light game
   (Punch, Vulnerability, Weakness, the Lantern Charge) is plain cream (`setWolView`, view.ts).
-- **The tags** (`wlMarks.tsx`): FALLEN, REBORN, TIDE N, DELIRIUM and STAYS (which replaces the stays-in-play sentence on
-  War of Light's and Blackest Night's cards); Tide and Delirium gold with ✓ when met on your hand; Round B's Madness
+- **The tags** (`wlMarks.tsx`): FALLEN, REBORN, SWELL N, DELIRIUM and STAYS (which replaces the stays-in-play sentence on
+  War of Light's and Blackest Night's cards); Swell and Delirium gold with ✓ when met on your hand; Round B's Madness
   (crimson, a mask) and Haunt (lantern-light, a ghost) tags; the reminders; WAR OF LIGHT's set line on the cover.
 - **The Delirium gauge** on the pile rail (pile and Crypt types combined): the seven type marks (dashed when missing), its words, RISE N ›; **the pile
-  sheet**: the types, WORKS FROM HERE, CAN RISE, the rest by type; **Tide's chip** under the Power burst.
+  sheet**: the types, WORKS FROM HERE, CAN RISE, the rest by type; **Swell's chip** under the Power burst.
 - **The commander's place** (#286, `PillBars.tsx`, `barsData.ts`) at the head of Round B's TAP and ON bars: the Corps
   header, the picture (the hero's), WAITING or n MORE, the +2 badge per knock-out (`cmdKo`), and its foot (CALL N gold
   or ink, 1× · USE, ON, USED ✓); tapping it opens its note, and the tray says CALL HER · 4 POWER or USE …; waiting and
@@ -286,3 +288,5 @@ War of Light shares the DC Helper (`docs/helper.md`); content is `src/helper/con
 - The review's open cards (Martian Manhunter's Adjust; White, Blue and Violet not reviewed).
 - `wl.vp` (`wlWorth`, `wlWhy`) and `wl.pile` (`wolWorksFromPile`) are unused since #310: no card has them.
 - Play it on phones; the balance by play (commander costs first).
+- Asked for by the user (2026-11-24), not built: rework or replace the whole Violet colour and Delirium (talk it through
+  first); Central Batteries too tied to their colour's keyword; new keywords and playstyles; new Super-Villains and Heroes.
