@@ -42,6 +42,23 @@ export interface Release {
 /** Newest first. */
 export const RELEASES: Release[] = [
   {
+    id: 4, date: '2026-11-24', title: 'War of Light: Delirium X',
+    lead: 'Delirium now names its own number, every Defense draws a card, and Tide is now Mill.',
+    stats: [
+      { game: 'dc', n: '7', label: 'Defenses now draw' },
+      { game: 'dc', n: '10', label: 'easier Delirium cards' },
+      { game: 'dc', n: '15', label: 'cards renamed to Mill' },
+    ],
+    items: [
+      { game: 'dc', set: 'War of Light', kind: 'feature', title: 'Delirium X', text: 'Each card names its number: X or more card types in your discard pile and Crypt. 3 on cheap cards, 4 on big ones.' },
+      { game: 'dc', set: 'War of Light', kind: 'buff', title: 'Cheap Violet payoffs', count: 10, text: 'Delirium 4 → 3 on ten Violet cards.' },
+      { game: 'dc', set: 'War of Light', kind: 'buff', title: 'Defenses draw a card', count: 7, text: 'Grave Chill, Laira, Entity’s Grace, Trickster, Foresight, Sapphire Gaze and Violet Shield replace themselves.' },
+      { game: 'dc', set: 'War of Light', kind: 'buff', title: 'Dredge and Tithe cards', count: 5, text: '+1 Power on Dark Summons, Death’s Embrace, Skallox and the Red and White Lantern Rings.' },
+      { game: 'dc', set: 'War of Light', kind: 'nerf', title: 'Black Lantern Ring', text: '+2 Power becomes +1: it was a free card.' },
+      { game: 'dc', set: 'War of Light', kind: 'feature', title: 'Tide is now Mill', count: 15, text: 'Same rule, a new name, on fifteen cards.' },
+    ],
+  },
+  {
     id: 3, date: '2026-11-22', title: 'Every game sounds like itself',
     lead: '7 Wonders Duel and the DC Deck-Building Game get their own sound, music and vibration, and Duel gets a bot to play against.',
     stats: [

@@ -152,13 +152,14 @@ const data = {
   themes: THEMES,
   // the latest patch, at the top of the set (replace it with each patch; the history is in docs/decisions.md)
   patch: {
-    date: '2026-11-24', title: 'a balance pass: defences draw, Tide is Mill, the Ring is +1',
+    date: '2026-11-24', title: 'Delirium X, defences draw, Mill, the Ring is +1',
     notes: [
+      ['Delirium is now Delirium X.', 'Each card names its own number: the effect happens if your discard pile and Crypt together hold X or more card types. X is 3 on the cheaper payoffs (Star Sapphire Ring, Heartbreak, Sapphire Gaze, Carol Ferris, Dove, Fatal Devotion, Hawkgirl, Miri Riam, Deborah Camille Darnell, Fatality, and the Dove and Hawkgirl Black Lantern sides) and 4 on the big ones (Love’s Embrace, The Predator, Love Conquers All, The Heart of Zamaron, the Violet Central Battery, Deborah’s Black Lantern side). It was a flat 4.'],
       ['Every Defense draws a card.', 'Grave Chill, Laira, Entity’s Grace, Trickster, Foresight, Sapphire Gaze and Violet Shield now draw a card too when used (the other four already did): a Defense replaces itself.'],
-      ['Tide is now Mill.', 'Same rule (N or more cards went from your deck or hand into your discard pile this turn), a name that isn’t about water.'],
-      ['Black Lantern Ring gives +1 Power.', 'Bought, then played free from the pile with Undying, it was a free card at +2.'],
+      ['Tide is now Mill.', 'Same rule (N or more cards went from your deck or hand into your discard pile this turn), a name that isn’t about water. 15 cards reworded.'],
+      ['Black Lantern Ring gives +1 Power.', 'Bought, then played free from the pile with Undying, it was a free card at +2. The one nerf.'],
       ['Dredge and Tithe cards get +1 Power.', 'Dark Summons, Death’s Embrace, Skallox, Red Lantern Ring and White Lantern Ring did nothing when Dredge was bad and Tithe missed.'],
-      ['New: the Ideas tab.', 'Proposals, not in the game: replacing Violet and Delirium (Bond, Gift, Captivate, Mirror), new keywords, the Central Batteries as ideas, and new Super-Villains and commanders. Mark each one.'],
+      ['The Ideas tab.', 'Proposals, not in the game: replacing Violet and Delirium (Bond, Gift, Captivate, Mirror, and per-turn variety or Longing), new keywords, the Central Batteries as ideas, and new Super-Villains and commanders. Mark each one.'],
     ],
   },
 }

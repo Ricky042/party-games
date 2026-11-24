@@ -173,7 +173,7 @@ ol.decisions li { padding-left: 4px }
         <div class="pair"><span class="ring lg" style="--c:var(--blue)"></span>Blue · hope</div>
         <div class="side"><div class="who">The Blue Lanterns</div><p><span class="kw">Mill N</span>: N or more cards went from your deck or your hand into your discard pile this turn. Milling, surveilling, milling everyone, and Yellow's discards all count.</p></div>
         <div class="pair"><span class="ring lg" style="--c:var(--violet)"></span>Violet · love</div>
-        <div class="side"><div class="who">The Star Sapphires</div><p>Discard and mill in bulk. <span class="kw">Delirium</span> is on while your discard pile holds four or more card types (starters and Weaknesses count).</p></div>
+        <div class="side"><div class="who">The Star Sapphires</div><p>Discard and mill in bulk. <span class="kw">Delirium</span> X: each card names its number, and it is on while your discard pile and Crypt together hold X or more card types (starters and Weaknesses count). X is 3 on the cheaper payoffs, 4 on the big ones.</p></div>
       </div>
     </div>
   </section>
@@ -251,7 +251,7 @@ ol.decisions li { padding-left: 4px }
       <li><b>Commanders.</b> A hero does nothing until called (no small ability while it waits: it would be too strong). Knocked out, it costs 1 more each time (was 2, after the first playtest); Volthoom's First Appearance adds 2 for everyone.</li>
       <li><b>One keyword a colour.</b> Madness, Undying, Devour, Resurrect, Mill, Delirium; Dredge and Tithe on Black, Red and White; Surveil where it fits. Fallen and Reborn were cut (2026-11-11), with Linger and Threshold before them. "Discarded two or more this turn" is plain wording, not a keyword.</li>
       <li><b>Mill</b> counts cards that went into your discard pile from your deck or your hand this turn (not cards played or bought), so Yellow's discarding feeds Blue.</li>
-      <li><b>Delirium</b> counts every card type in your pile, starters and Weaknesses too (for now).</li>
+      <li><b>Delirium X</b> counts every card type in your discard pile and Crypt, starters and Weaknesses too (for now); each card names its X (3 or 4).</li>
       <li><b>Madness</b> goes off from your hand or the top of your deck, on your own turn only.</li>
       <li><b>Dredge</b> is asked before any draw, the five at the end of your turn too. Each card taken back replaces one card of the draw; a deck too small to pay is never reshuffled for it.</li>
       <li><b>Resurrect</b> never borrows a foe's card that stays in play (a Location, an Ongoing card); Hal Jordan Reborn, who keeps what he takes, can. A borrowed card you destroy goes back to its owner's Crypt.</li>
@@ -311,7 +311,7 @@ const GLOSS = [
   ['Devour N', 'You may destroy a card from your hand or discard pile. If it cost N or more, the effect happens.', 'Red'],
   ['Resurrect N', 'You may put a card costing N or less from any player’s Crypt into your hand. A foe’s card goes back to their Crypt at the end of the turn, played or not.', 'White'],
   ['Mill N', 'If N or more cards went from your deck or your hand into your discard pile this turn, this also happens.', 'Blue'],
-  ['Delirium', 'If your discard pile has cards of four or more types (starters and Weaknesses count), this also happens.', 'Violet'],
+  ['Delirium X', 'If your discard pile and Crypt together have cards of X or more types (starters and Weaknesses count), this also happens.', 'Violet'],
   ['Dredge N', 'When you would draw a card, you may instead destroy the top N cards of your deck and put this card from your discard pile into your hand.', 'Black, Red, White'],
   ['Tithe N', 'If the cards in your Crypt cost N or more in total (starters cost 0), this also happens.', 'Black, Red, White'],
   ['Evolve', 'A Black Lantern side goes into the Crypt with an Evolve counter each time it’s destroyed (up to 5), and reads them.', 'Black Lantern sides'],
@@ -533,7 +533,7 @@ render()
 
 // the Rework tab: the whole set (tools/wol/rework.mjs)
 const RWKW = [
-  ['Madness', /Madness —/], ['Undying', /\bUndying\./], ['Devour', /Devour \d/], ['Resurrect', /Resurrect (\d|X)/], ['Mill', /Mill \d/], ['Delirium', /Delirium —/],
+  ['Madness', /Madness —/], ['Undying', /\bUndying\./], ['Devour', /Devour \d/], ['Resurrect', /Resurrect (\d|X)/], ['Mill', /Mill \d/], ['Delirium', /Delirium d —/],
   ['Dredge', /Dredge \d/], ['Tithe', /Tithe \d/], ['Evolve', /Evolve/], ['Surveil', /[Ss]urveil \d/],
 ]
 const rwKws = t => RWKW.filter(([, re]) => re.test(t)).map(([k]) => k)

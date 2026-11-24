@@ -1,0 +1,104 @@
+{
+  "game": "dc",
+  "set": "War of Light",
+  "from": "10302aa",
+  "to": "1558450",
+  "date": "2026-11-24",
+  "file": "War of Light patch 2026-11-24",
+  "kicker": "DC Deck-Building · War of Light",
+  "title": "Delirium X",
+  "titleAccent": "patch",
+  "badge": "Live",
+  "accent": "#f2c230",
+  "accent2": "#c27cf0",
+  "stats": [
+    {
+      "n": "7",
+      "l": "Defenses draw"
+    },
+    {
+      "n": "12",
+      "l": "Cards buffed"
+    },
+    {
+      "n": "1",
+      "l": "Card nerfed"
+    },
+    {
+      "n": "15",
+      "l": "Renamed to Mill"
+    }
+  ],
+  "headlines": [
+    {
+      "label": "Violet",
+      "title": "Delirium X",
+      "body": "Each card names its number: <b>X or more card types</b> in your discard pile and Crypt. <b>3</b> on the cheap payoffs, <b>4</b> on the big ones. Was a flat 4.",
+      "colour": "#c27cf0"
+    },
+    {
+      "label": "All colours",
+      "stat": "+1",
+      "title": "Defenses draw",
+      "body": "<b>Seven Defenses</b> now draw a card when used (the other four already did). A Defense replaces itself.",
+      "colour": "#4aa3ff"
+    },
+    {
+      "label": "Blue",
+      "was": "Tide",
+      "title": "Mill N",
+      "body": "Renamed from Tide. Same rule: <b>N or more cards</b> went from your deck or hand into your discard pile this turn.",
+      "colour": "#4aa3ff"
+    },
+    {
+      "label": "Black, Red, White",
+      "title": "Dredge · Tithe",
+      "body": "The five cards that did nothing when Dredge was bad and Tithe missed now give <b>+1 Power</b>.",
+      "colour": "#ff5a4e"
+    },
+    {
+      "span": true,
+      "label": "Also",
+      "pills": [
+        "Nerf: Black Lantern Ring +2 → +1",
+        "Delirium tag shows its number",
+        "Pile gauge shows types held"
+      ]
+    }
+  ],
+  "buffs": [
+    {
+      "name": "7 Defenses",
+      "change": "now draw a card"
+    },
+    {
+      "name": "Dark Summons",
+      "change": "+1 Power"
+    },
+    {
+      "name": "Death's Embrace",
+      "change": "+1 Power"
+    },
+    {
+      "name": "Skallox",
+      "change": "+1 Power"
+    },
+    {
+      "name": "Red + White Rings",
+      "change": "+1 Power"
+    },
+    {
+      "name": "10 cheap Violet cards",
+      "change": "Delirium 4 → 3"
+    }
+  ],
+  "nerfs": [
+    {
+      "name": "Black Lantern Ring",
+      "change": "+2 → +1 Power"
+    }
+  ],
+  "added": [],
+  "removed": [],
+  "footer": "15 Mill cards reworded (Tide → Mill) · the 4 big Delirium payoffs stay at Delirium 4"
+}
