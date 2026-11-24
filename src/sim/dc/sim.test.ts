@@ -190,6 +190,25 @@ describe('DC bots in a room: botStep drives whole games through the same entry p
       expect(Object.values(st.players).every(p => !!p.bot)).toBe(true)
     }, 180_000)
   }
+  it('wol: Expert and Master seats play a whole room game; Master is offered only in War of Light', async () => {
+    const { levelsFor } = await import('../../utils/dc/bots/levels')
+    const { masterModel } = await import('../../utils/dc/bots/tuned')
+    expect(levelsFor(true)).toContain('master')
+    expect(levelsFor(false)).not.toContain('master')
+    expect(masterModel('wol')?.answers).toBeDefined()
+    expect(masterModel('base')).toBeUndefined()
+    const st0 = lobbyFor('wol', 3)
+    const levels = ['master', 'expert', 'master'] as const
+    st0.seatOrder.forEach((id, i) => { st0.players[id].bot = levels[i] })
+    let st = startDc(st0, 4243)!
+    for (let steps = 0; st.phase === 'playing' && steps < 12000; steps++) {
+      const who = botToAct(st)
+      const next = who ? botStep(st, who.pid, steps)?.next ?? null : settleDc(st)
+      if (!next) throw new Error(`stuck at step ${steps}`)
+      st = normalizeDc(JSON.parse(JSON.stringify(next)))
+    }
+    expect(st.phase).toBe('ended')
+  }, 180_000)
   it('a bot is not a voter, and cannot be voted out', () => {
     const st = startDc((() => { const s = lobbyFor('base', 3); s.players.p2.bot = 'easy'; return s })(), 1)!
     expect(voteKick(st, 'p0', 'p2')).toBeNull()

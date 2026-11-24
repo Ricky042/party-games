@@ -8,7 +8,7 @@ import { WL_HEROES, type WlOp } from '../../../data/dcWolCards'
 import type { DcCard } from '../../../types/dc'
 import { cardOf } from '../core'
 import { pick } from './rng'
-import { sensibleAnswer } from './answers'
+import { DEFAULT_ANSWER_PARAMS, sensibleAnswer, type AnswerParams } from './answers'
 import { DEFAULT_WEIGHTS, type BotWeights } from './weights'
 import type { Bot, Move, Policy, View } from './types'
 
@@ -206,10 +206,10 @@ export function madnessEdge(inst: string, view: View, owned: DcCard[], bw: BotWe
 
 /** The least a card is worth taking back by Dredge: anything but junk in a deck that wants cards destroyed, and in the opening (the
  *  top of a young deck is mostly Punches and Vulnerabilities); a good card otherwise. */
-export function dredgeMinOf(view: View, owned: DcCard[], bw: BotWeights = DEFAULT_WEIGHTS): number {
+export function dredgeMinOf(view: View, owned: DcCard[], bw: BotWeights = DEFAULT_WEIGHTS, p: AnswerParams = DEFAULT_ANSWER_PARAMS): number {
   const plan = planOf(view, owned, bw)
   if (destroyLean(plan) >= 2) return 0
-  return owned.length < START_DECK + 8 ? 0.8 : 2.2
+  return owned.length < START_DECK + p.dredgeOpenBuys ? p.dredgeOpen : p.dredgeLate
 }
 
 export function plannerMoveFor(spec?: PlanSpec, bw: BotWeights = DEFAULT_WEIGHTS): Policy {

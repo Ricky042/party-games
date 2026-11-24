@@ -15,7 +15,7 @@ import { defaultAnswer, priceOf, promptOf, scoresOf, waitingOn, wolCallCost, wol
 import { baseId, cardOf, staysInPlay } from '../core'
 import { applyMove, legalMoves } from './moves'
 import { holdOf, keepOf, madnessGain, plannerFor, scoreOf, tagsOf, dredgeMinOf, madnessEdge } from './planner'
-import { sensibleAnswer } from './answers'
+import { clampAnswers, DEFAULT_ANSWER_PARAMS, sensibleAnswer, type AnswerParams } from './answers'
 import { mix, mulberry32, type Rng } from './rng'
 import type { Bot, BotSet, Move, View } from './types'
 import { viewOf } from './view'
@@ -40,6 +40,8 @@ export interface ExpertModel {
   nodes?: number
   trainedAt?: string
   note?: string
+  /** the answers' thresholds (absent: the defaults); learned by the simulator's champion loop */
+  answers?: Partial<AnswerParams>
 }
 
 /** A buy-phase option: what the table calls it, and the move that takes it. */
@@ -399,12 +401,14 @@ export interface ExpertHooks {
   value?: (o: BuyOption, ctx: BuyCtx, st: DcState, pid: string) => number | undefined
   /** an answer in place of the expert's (tried first; undefined: the expert's answer) */
   answer?: (view: View, pr: DcPrompt, rng: Rng) => DcAnswer | undefined
+  /** the answers' thresholds for this seat in place of the model's (the simulator's exploring nudges) */
+  answerParams?: (view: View) => AnswerParams | undefined
 }
 
 /** The app's node cap for one move's search. The simulator's research bots may use more. */
 export const EXPERT_NODES = 40
 
-function expertAnswer(view: View, pr: DcPrompt, rng: Rng, bw: BotWeights | undefined): DcAnswer {
+function expertAnswer(view: View, pr: DcPrompt, rng: Rng, bw: BotWeights | undefined, ap?: AnswerParams): DcAnswer {
   const owned = view.owned.map(cardOf)
   // a card in play to destroy (Relic, The Anti-Monitor, an aimed Attack): a foe's, the dearest; never my own
   if (pr.kind === 'choose' && /Ongoing card or (a )?Location/i.test(pr.text) && /destroy|put on top/i.test(pr.text) && pr.cards.length) {
@@ -415,14 +419,15 @@ function expertAnswer(view: View, pr: DcPrompt, rng: Rng, bw: BotWeights | undef
     if (foes.length || pr.min > 0) return { cards: [pool.reduce((a, b) => (worth(b) > worth(a) ? b : a))] }
     return { cards: [] }
   }
-  return sensibleAnswer(view, pr, rng, { keep: i => keepOf(i, view, owned, undefined, bw), hold: i => holdOf(i, view, owned, undefined, bw), dredgeMin: dredgeMinOf(view, owned, bw), madnessEdge: i => madnessEdge(i, view, owned, bw) }, bw?.junk)
+  return sensibleAnswer(view, pr, rng, { keep: i => keepOf(i, view, owned, undefined, bw), hold: i => holdOf(i, view, owned, undefined, bw), dredgeMin: dredgeMinOf(view, owned, bw, ap ?? DEFAULT_ANSWER_PARAMS), madnessEdge: i => madnessEdge(i, view, owned, bw), ...(ap ? { p: ap } : {}) }, bw?.junk)
 }
 
 /** The expert: `model` absent, it buys by the planner's own scores (its first generation, before any fit). */
 export function expertFor(name: string, set: BotSet, model: ExpertModel | undefined, bw: BotWeights | undefined, hooks: ExpertHooks = {}): Bot {
   const hard = plannerFor(name, undefined, bw)
   if (set !== 'wol') return hard
-  const answer: Bot['answer'] = (view, pr, rng) => hooks.answer?.(view, pr, rng) ?? expertAnswer(view, pr, rng, bw)
+  const ap = model?.answers ? clampAnswers(model.answers) : undefined
+  const answer: Bot['answer'] = (view, pr, rng) => hooks.answer?.(view, pr, rng) ?? expertAnswer(view, pr, rng, bw, hooks.answerParams?.(view) ?? ap)
   const cap = model?.nodes ?? EXPERT_NODES
   return {
     name,

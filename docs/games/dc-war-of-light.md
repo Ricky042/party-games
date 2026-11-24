@@ -168,7 +168,7 @@ It's never a card of the deck: it scores nothing and doesn't count as destroyed 
 | Colour | Commander | Cost | Kind | In play |
 | --- | --- | --- | --- | --- |
 | Yellow | Psycho-Pirate | 3 | passive, simple | the first two cards you discard from your hand each turn: +1 Power each |
-| Yellow | Sinestro | 6 | passive, engine | each Madness goes off twice |
+| Yellow | Sinestro | 6 | passive, engine | the first three times a card's Madness goes off during your turn, it happens twice (`WL_RULES.sinestroMax`, counter `sinDouble`) |
 | Black | Hawkman | 3 | passive, simple | the first card played from your pile each turn: +2 Power |
 | Black | Black Hand | 6 | passive, engine | play any number of Undying cards from your pile each turn |
 | Red | The Black Racer | 4 | passive, simple | the first card of yours destroyed each turn: draw a card |

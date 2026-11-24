@@ -11,12 +11,12 @@ import { WolSetMark } from './wlMarks'
 /** Seat colours, in seat order (design's four; the fifth ours). */
 const SEAT_COLOURS = ['#3b8fd0', '#8c3287', '#d9a521', '#2f8a55', '#c8141e']
 
-export interface LobbySeat { id: string; name: string; you: boolean; host: boolean; via: boolean; away: boolean; /** a bot's level */ bot?: 'easy' | 'medium' | 'hard' | 'expert' }
+export interface LobbySeat { id: string; name: string; you: boolean; host: boolean; via: boolean; away: boolean; /** a bot's level */ bot?: 'easy' | 'medium' | 'hard' | 'expert' | 'master' }
 
 /** What the host can do with the bots at the table (the user, 2026-11-13). */
 export interface BotControls { onAdd: () => void; onLevel: (id: string) => void; onRemove: (id: string) => void }
 
-const LEVEL_NAME = { easy: 'Easy', medium: 'Medium', hard: 'Hard', expert: 'Expert' } as const
+const LEVEL_NAME = { easy: 'Easy', medium: 'Medium', hard: 'Hard', expert: 'Expert', master: 'Master' } as const
 
 /** A small ink-edged button on a seat. */
 function SeatButton({ children, onPress, label, gold }: { children: React.ReactNode; onPress: () => void; label: string; gold?: boolean }) {

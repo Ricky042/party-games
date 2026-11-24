@@ -8,7 +8,7 @@ import { GREEDY } from './greedy'
 import { applyMove, describeMove, legalMoves } from './moves'
 import { PLANNER, plannerFor } from './planner'
 import { mix, mulberry32 } from './rng'
-import { expertModel, tunedWeights } from './tuned'
+import { expertModel, masterModel, tunedWeights } from './tuned'
 import { expertFor } from './expert'
 import type { Bot, BotSet, Move } from './types'
 import { viewOf } from './view'
@@ -24,11 +24,13 @@ export function botSetOf(st: DcState): BotSet {
 }
 
 /** easy: greedy buys with sensible answers; medium: the planner; hard: the planner with the tuned weights for the set;
- *  expert: the turn search and the learned buy values (War of Light; Hard's play on the other sets). */
+ *  expert: the turn search and the learned buy values (War of Light; Hard's play on the other sets); master: the same search with
+ *  the simulator league's best values and answers (War of Light only; the Expert elsewhere). */
 export function botFor(level: BotLevel, set: BotSet): Bot {
   if (level === 'easy') return { name: 'easy', move: GREEDY.move, answer: PLANNER.answer }
   if (level === 'hard') return plannerFor('hard', undefined, tunedWeights(set))
   if (level === 'expert') return expertFor('expert', set, expertModel(set), tunedWeights(set))
+  if (level === 'master') return expertFor('master', set, masterModel(set) ?? expertModel(set), tunedWeights(set))
   return PLANNER
 }
 

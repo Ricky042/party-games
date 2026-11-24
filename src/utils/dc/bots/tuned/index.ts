@@ -14,4 +14,7 @@ export const tunedWeights = (set: BotSet): BotWeights => clampWeights(FILES[set]
 import wolExpert from './wolExpert.json'
 import type { ExpertModel } from '../expert'
 const EXPERT: Partial<Record<BotSet, ExpertModel>> = { wol: wolExpert as ExpertModel }
+// Master: the simulator league's best War of Light champion (src/sim/dc/leagueRun.ts, release/<lineage>.json), the user's yes 2026-11-24
+import wolMaster from './wolMaster.json'
+export const masterModel = (set: BotSet): ExpertModel | undefined => (set === 'wol' ? (wolMaster as ExpertModel) : undefined)
 export const expertModel = (set: BotSet): ExpertModel | undefined => { const m = EXPERT[set]; return m && Object.keys(m.values).length ? m : undefined }

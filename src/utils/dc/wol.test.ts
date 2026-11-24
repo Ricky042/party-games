@@ -162,6 +162,22 @@ describe('War of Light: the keywords', () => {
     expect(power(st)).toBe(3)
     expect(st.players.p0.discard).toContain('wlFearGas#0')
   })
+  it('Sinestro doubles the first three Madness cards a turn, not the fourth; a new turn starts the count again', () => {
+    let st = table(2, { p0: ['wlScarecrow#0', 'wlScarecrow#1', 'wlFearGas#0', 'wlFearGas#1', 'wlFearGas#2', 'wlFearGas#3'] })
+    st.players.p0.locations = ['wlcSinestro#p0']
+    st = playCard(st, 'p0', 'wlScarecrow#0')!
+    st = answer(st, 'p0', { cards: ['wlFearGas#0', 'wlFearGas#1'] })
+    expect(power(st)).toBe(12)
+    st = playCard(st, 'p0', 'wlScarecrow#1')!
+    st = answer(st, 'p0', { cards: ['wlFearGas#2', 'wlFearGas#3'] })
+    // the third doubled (+6), the fourth once (+3)
+    expect(power(st)).toBe(21)
+    st.turn!.mem = {}
+    st.players.p0.hand = ['wlScarecrow#2', 'wlFearGas#4', 'punch#x']
+    st = playCard(st, 'p0', 'wlScarecrow#2')!
+    st = answer(st, 'p0', { cards: ['wlFearGas#4', 'punch#x'] })
+    expect(power(st)).toBe(27)
+  })
   it('Madness: milled by a foe\'s Attack on their turn, it does not go off', () => {
     let st = table(2, { p0: ['wlCaptainCold#0'] })
     st.players.p1.deck = ['wlFearGas#1', 'wlDespotellis#1', 'punch#b']

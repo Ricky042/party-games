@@ -398,7 +398,7 @@ const cmd = (id: string, name: string, colour: WlColour, cost: number, text: str
  *  it's been knocked out). In play it stays like an Ongoing card; nothing can destroy it (the user, 2026-11-23). */
 export const WL_COMMANDERS: DcCard[] = [
   cmd('wlcPsychoPirate', 'Psycho-Pirate', 'yellow', 3, 'Ongoing: The first two times you discard a card from your hand each turn, +1 Power.', { on: [{ when: 'discard', ops: [P(1)], limit: 2 }], role: ['payoff'] }),
-  cmd('wlcSinestro', 'Sinestro', 'yellow', 6, 'Ongoing: Each time a card\'s Madness goes off during your turn, it happens twice.', { double: 'madness', role: ['payoff'] }),
+  cmd('wlcSinestro', 'Sinestro', 'yellow', 6, 'Ongoing: The first three times a card\'s Madness goes off during your turn, it happens twice.', { double: 'madness', role: ['payoff'] }),
   cmd('wlcHawkman', 'Hawkman', 'black', 3, 'Ongoing: The first time you play a card from your discard pile each turn, +2 Power.', { on: [{ when: 'pilePlay', ops: [P(2)] }], role: ['payoff'] }),
   cmd('wlcBlackHand', 'Black Hand', 'black', 6, 'Ongoing: You may play any number of cards with Undying from your discard pile each turn.', { undyingPlus: 'all', role: ['payoff'] }),
   cmd('wlcBlackRacer', 'The Black Racer', 'red', 4, 'Ongoing: The first time a card of yours is destroyed during each of your turns, draw a card.', { on: [{ when: 'destroyed', ops: [DRAW(1)] }], role: ['payoff'] }),

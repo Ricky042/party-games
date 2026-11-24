@@ -13,7 +13,7 @@ import { CHIP_TEXT, useListing } from '../components/openRooms/Listing'
 import { LanternRingMark } from '../components/dc/bnMarks'
 import { viewH } from '../design/simulate'
 import { PlayersFirstLobby, SetupSheet, type BotControls } from '../components/dc/DcLobbyPass'
-import { BOT_LEVELS } from '../utils/dc/bots/levels'
+import { levelsFor } from '../utils/dc/bots/levels'
 const BOT_NAMES = ['Alfred', 'Oracle', 'Robin', 'Cyborg', 'Zatanna', 'Vixen', 'Starfire', 'Raven']
 import { BN_REVISED } from '../data/dcBnRevised'
 
@@ -91,8 +91,9 @@ export function DcLobbyScreen({ game }: { game: GameHook }) {
       void updateRoomPaths({ [`players/${id}`]: buildDcBot(id, name, 'medium', seats.length), seatOrder: [...seats, id] })
     },
     onLevel: id => {
-      const at = BOT_LEVELS.indexOf(gs.players[id]?.bot ?? 'medium')
-      void updateRoomPaths({ [`players/${id}/bot`]: BOT_LEVELS[(at + 1) % BOT_LEVELS.length] })
+      const levels = levelsFor(!!gs.wol)
+      const at = levels.indexOf(gs.players[id]?.bot ?? 'medium')
+      void updateRoomPaths({ [`players/${id}/bot`]: levels[(at + 1) % levels.length] })
     },
     onRemove: id => { void updateRoomPaths({ [`players/${id}`]: null, seatOrder: seats.filter(x => x !== id) }) },
   }

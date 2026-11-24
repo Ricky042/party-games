@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { DcPrompt } from '../../../types/dc'
 import { mulberry32 } from './rng'
-import { optionScore, sensibleAnswer, type AnswerValues } from './answers'
+import { clampAnswers, DEFAULT_ANSWER_PARAMS, optionScore, sensibleAnswer, type AnswerValues } from './answers'
 import type { View } from './types'
 
 const view = { myDeckSize: 20 } as unknown as View
@@ -35,5 +35,46 @@ describe('bot answers', () => {
     expect(optionScore('Draw a card')).toBeGreaterThan(optionScore('Discard a card'))
     const a = sensibleAnswer(view, { kind: 'option', cardId: 'x', by: 'p0', text: '', cards: [], min: 1, max: 1, options: [{ id: 'bad', label: 'Each foe gains a Weakness' }, { id: 'good', label: '+2 Power' }] }, rng, v)
     expect(a.option).toBe('good')
+  })
+})
+
+describe('answer thresholds (AnswerParams)', () => {
+  const dredge = (cards: string[]) => choose({ verb: 'DREDGE', text: 'Dredge: you are about to draw 2 cards.', cards, min: 0, max: 2 })
+  const prompts: DcPrompt[] = [
+    choose({ text: 'Qward: surveil 2.', cards: ['punch#1', 'wlFearGas#1', 'wlMaash#1'], min: 0, max: 3 }),
+    choose({ verb: 'DISCARD', text: 'you may discard a card.', cards: ['wlMaash#1', 'wlFearGas#1'], min: 0, max: 1 }),
+    choose({ verb: 'DEVOUR', text: 'Devour. If it costs 3 or more: +2 Power.', cards: ['punch#1', 'wlMaash#1'] }),
+    choose({ text: 'Discard a card or gain a Weakness.', cards: ['wlKryb#1', 'wlMaash#1'], min: 0, max: 1 }),
+    dredge(['wlMaash#1', 'wlMongul#1']),
+  ]
+  it('the defaults play exactly as before', () => {
+    for (const deck of [20, 5]) for (const pr of prompts) {
+      const vw = { myDeckSize: deck } as unknown as View
+      expect(sensibleAnswer(vw, pr, mulberry32(3), { ...v, p: DEFAULT_ANSWER_PARAMS })).toEqual(sensibleAnswer(vw, pr, mulberry32(3), v))
+    }
+  })
+  it('dredgeMax and dredgeDeck change how much is dredged and when', () => {
+    expect(sensibleAnswer(view, dredge(['wlMaash#1', 'wlMongul#1']), rng, v).cards).toEqual(['wlMongul#1'])
+    expect([...sensibleAnswer(view, dredge(['wlMaash#1', 'wlMongul#1']), rng, { ...v, p: clampAnswers({ dredgeMax: 2 }) }).cards].sort()).toEqual(['wlMaash#1', 'wlMongul#1'])
+    const small = { myDeckSize: 5 } as unknown as View
+    expect(sensibleAnswer(small, dredge(['wlMongul#1']), rng, v).cards).toEqual([])
+    expect(sensibleAnswer(small, dredge(['wlMongul#1']), rng, { ...v, p: clampAnswers({ dredgeDeck: 0 }) }).cards).toEqual(['wlMongul#1'])
+  })
+  it('the Madness edge and the junk line move what is discarded and binned', () => {
+    const may = choose({ verb: 'DISCARD', text: 'you may discard a card.', cards: ['wlFearGas#1'], min: 0, max: 1 })
+    const edge = { ...v, hold: (i: string) => worth[i] ?? 3, madnessEdge: () => -0.5 }
+    expect(sensibleAnswer(view, may, rng, edge).cards).toEqual([])
+    expect(sensibleAnswer(view, may, rng, { ...edge, p: clampAnswers({ madnessEdge: -1 }) }).cards).toEqual(['wlFearGas#1'])
+    const sv = choose({ text: 'surveil 2.', cards: ['wlKryb#1', 'wlMaash#1'], min: 0, max: 2 })
+    expect(sensibleAnswer(view, sv, rng, v).cards).toEqual([])
+    expect(sensibleAnswer(view, sv, rng, { ...v, p: clampAnswers({ junkShift: 1.2 }) }).cards).toEqual(['wlKryb#1'])
+  })
+  it('clampAnswers fills, clamps and rounds', () => {
+    const p = clampAnswers({ dredgeMax: 7.6, dredgeLate: -3, junkShift: NaN })
+    expect(p.dredgeMax).toBe(3)
+    expect(p.dredgeLate).toBe(0)
+    expect(p.junkShift).toBe(0)
+    expect(clampAnswers({ dredgeDeck: 5.4 }).dredgeDeck).toBe(5)
+    expect(clampAnswers()).toEqual(DEFAULT_ANSWER_PARAMS)
   })
 })

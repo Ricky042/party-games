@@ -81,7 +81,7 @@ export const wolTideCount = (st: DcState) => (st.wol && st.turn ? tide(st) : 0)
 export const KO_TAX = 1
 /** The set's global numbers as the engine reads them. The app never changes them (they are the constants beside each rule);
  *  the simulator's patches do (src/sim/dc/patch.ts), to test a rule change without touching the game. */
-export const WL_RULES = { koTax: 1, sweep: 2, colourCap: 2, cycleCost: 1, svInGame: WL_SV_IN_GAME }
+export const WL_RULES = { koTax: 1, sweep: 2, colourCap: 2, cycleCost: 1, svInGame: WL_SV_IN_GAME, /** Sinestro doubles this many Madness cards a turn */ sinestroMax: 3 }
 const isCommander = (inst: string) => !!wlCommander(baseId(inst))
 /** pid's commander card, called or not: one instance, named for its owner. */
 const commanderOf = (st: DcState, pid: string): string | undefined => {
@@ -557,8 +557,11 @@ export function wolDiscarded(st: DcState, pid: string, inst: string, from: 'hand
   log(st, 'madness', pid, inst)
   fire(st, pid, 'madness')
   later(st, pid, inst, madness)
-  // Sinestro: it happens twice
-  if (P(st, pid).locations.some(l => info(l)?.double === 'madness')) later(st, pid, inst, madness)
+  // Sinestro: it happens twice, for the first three Madness cards a turn (the user, 2026-11-24)
+  if (P(st, pid).locations.some(l => info(l)?.double === 'madness') && mem(st, 'sinDouble') < WL_RULES.sinestroMax) {
+    bump(st, 'sinDouble')
+    later(st, pid, inst, madness)
+  }
 }
 
 /** Where pid's destroyed card goes: their Crypt; a Black Lantern front flips into their discard pile as its Black Lantern side;

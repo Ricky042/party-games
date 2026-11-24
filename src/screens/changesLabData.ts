@@ -37,7 +37,25 @@ export interface CommitChanges {
 
 export const COMMIT_CHANGES: CommitChanges[] = [
   {
-    decision: 443, date: '2026-11-23',
+    decision: 449, date: '2026-11-24',
+    subject: 'War of Light: Sinestro doubles Madness only three times a turn, and a new bot level, Master',
+    changes: [
+      {
+        title: 'Sinestro stops at three',
+        was: 'Sinestro doubled every Madness that went off in your turn, so a turn of many discards ran away.',
+        what: 'The first three times a card’s Madness goes off during your turn it happens twice; after that it goes off once. The commander’s text says so.',
+        tries: [{ label: 'Keywords', lab: 'dc', entry: 'wl-keywords', look: 'Read Sinestro’s card text: “The first three times a card’s Madness goes off during your turn, it happens twice.” No lab situation of its own yet.' }],
+      },
+      {
+        title: 'Master, a bot level for War of Light',
+        was: 'The strongest bot was Expert.',
+        what: 'With War of Light on, the host’s level chip also offers Master, the simulator league’s current best player. On any other set a Master seat plays as Expert.',
+        tries: [{ label: 'Keywords', lab: 'dc', entry: 'wl-keywords', look: 'The lab has no lobby: open a War of Light lobby, add a bot and tap its level chip. Master comes after Expert; on another set it is gone.' }],
+      },
+    ],
+  },
+  {
+    decision: 443, hash: 'cf2e3c4', date: '2026-11-23',
     subject: 'War of Light: keywords print their word over the discard pile, and the graveyard colours the whole set',
     changes: [{
       title: 'Keywords you can see and hear',

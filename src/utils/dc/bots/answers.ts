@@ -18,6 +18,51 @@ export const DEFAULT_JUNK = 1.2
 
 export type Valuer = (inst: string) => number
 
+/** The thresholds the answers use, as numbers the simulator's champion loop can tune (climb). Every default is the
+ *  behaviour before they were numbers, so a bot given none plays exactly as it did. */
+export interface AnswerParams {
+  /** most Dredge cards taken back at one prompt */
+  dredgeMax: number
+  /** take only while my deck holds at least this many cards */
+  dredgeDeck: number
+  /** the least a card is worth taking back by Dredge while the deck is young */
+  dredgeOpen: number
+  /** "young": I own fewer than 10 + this many cards */
+  dredgeOpenBuys: number
+  /** the least a card is worth taking back by Dredge after that */
+  dredgeLate: number
+  /** Devour eats a card costing the need or more only if it is worth at most this to me */
+  devourFodder: number
+  /** added to the junk line everywhere */
+  junkShift: number
+  /** added on top of the junk line for what surveil bins */
+  surveilShift: number
+  /** an optional discard takes a Madness card when its edge is above this */
+  madnessEdge: number
+  /** an attack giving a Weakness or a card: give the card when it is worth at most this */
+  weaknessTake: number
+}
+export const DEFAULT_ANSWER_PARAMS: AnswerParams = { dredgeMax: 1, dredgeDeck: 8, dredgeOpen: 0.8, dredgeOpenBuys: 8, dredgeLate: 2.2, devourFodder: 3.4, junkShift: 0, surveilShift: 0, madnessEdge: 0, weaknessTake: 3.6 }
+/** [least, most, one step] */
+export const ANSWER_RANGES: Record<keyof AnswerParams, [number, number, number]> = {
+  dredgeMax: [0, 3, 1], dredgeDeck: [0, 16, 2], dredgeOpen: [-1, 3, 0.4], dredgeOpenBuys: [0, 16, 2], dredgeLate: [0, 4, 0.4],
+  devourFodder: [1.5, 6, 0.4], junkShift: [-1, 2, 0.3], surveilShift: [-1, 2, 0.3], madnessEdge: [-1.5, 1.5, 0.3], weaknessTake: [1.5, 6, 0.4],
+}
+export const ANSWER_KEYS = Object.keys(DEFAULT_ANSWER_PARAMS) as (keyof AnswerParams)[]
+export const ANSWER_INT: (keyof AnswerParams)[] = ['dredgeMax', 'dredgeDeck', 'dredgeOpenBuys']
+/** Defaults filled in, each kept in its range, the counts whole. */
+export function clampAnswers(p?: Partial<AnswerParams>): AnswerParams {
+  const out = { ...DEFAULT_ANSWER_PARAMS }
+  for (const k of ANSWER_KEYS) {
+    const v = p?.[k]
+    if (typeof v !== 'number' || !Number.isFinite(v)) continue
+    const [lo, hi] = ANSWER_RANGES[k]
+    const c = Math.min(hi, Math.max(lo, v))
+    out[k] = ANSWER_INT.includes(k) ? Math.round(c) : +c.toFixed(4)
+  }
+  return out
+}
+
 export interface AnswerValues {
   /** what the card is worth in my deck */
   keep: Valuer
@@ -27,6 +72,8 @@ export interface AnswerValues {
   dredgeMin?: number
   /** discarding a Madness card gains this much more than playing it would bring (above 0: discard it; absent: not weighed) */
   madnessEdge?: Valuer
+  /** the thresholds (absent: DEFAULT_ANSWER_PARAMS) */
+  p?: AnswerParams
 }
 
 /** Words in an option's label that say it is good for me (+) or for a foe (-). */
@@ -36,7 +83,9 @@ export function optionScore(label: string): number {
   return GOOD.reduce((t, r) => t + (r.test(label) ? 1 : 0), 0) - BAD.reduce((t, r) => t + (r.test(label) ? 1.5 : 0), 0)
 }
 
-export function sensibleAnswer(_view: View, pr: DcPrompt, rng: Rng, v: AnswerValues, JUNK = DEFAULT_JUNK): DcAnswer {
+export function sensibleAnswer(_view: View, pr: DcPrompt, rng: Rng, v: AnswerValues, junkLine = DEFAULT_JUNK): DcAnswer {
+  const P = v.p ?? DEFAULT_ANSWER_PARAMS
+  const JUNK = junkLine + P.junkShift
   if (pr.kind === 'option') {
     const opts = pr.options ?? []
     if (!opts.length) return randomAnswer(pr, rng)
@@ -70,14 +119,14 @@ export function sensibleAnswer(_view: View, pr: DcPrompt, rng: Rng, v: AnswerVal
   // more than an average draw, and only while the deck is not nearly gone.
   if (verb === 'DREDGE' || /^Dredge/.test(text)) {
     const worth = [...byKeep].reverse().filter(c => v.keep(c) >= (v.dredgeMin ?? 2.2) && !/^(punch|vulnerability|weakness)/.test(baseId(c)))
-    return done(take(worth, Math.min(1, pr.max, _view.myDeckSize >= 8 ? 1 : 0)))
+    return done(take(worth, Math.min(P.dredgeMax, pr.max, _view.myDeckSize >= P.dredgeDeck ? P.dredgeMax : 0)))
   }
 
   // Devour: destroy a card worth the payoff. Fodder costing the need or more, the least valuable, if it is not a card I want;
   // otherwise only a junk card (a thinner deck is its own reward); otherwise nothing.
   if (verb === 'DEVOUR') {
     const need = Number(/costs (\d+) or more/.exec(text)?.[1] ?? 99)
-    const fodder = byKeep.filter(c => cardOf(c).cost >= need && v.keep(c) <= 3.4)
+    const fodder = byKeep.filter(c => cardOf(c).cost >= need && v.keep(c) <= P.devourFodder)
     if (fodder.length) return done([fodder[0]])
     const junk = byKeep.filter(c => v.keep(c) <= JUNK)
     return done(junk.length ? [junk[0]] : [])
@@ -86,14 +135,14 @@ export function sensibleAnswer(_view: View, pr: DcPrompt, rng: Rng, v: AnswerVal
   // Surveil: bin what I do not want to draw (junk, a cheap Madness card whose payoff is cheap to get later, an Undying card
   // that works from the pile); the rest go back on top.
   if (/surveil/i.test(text)) {
-    const bin = byHold.filter(c => v.hold(c) <= JUNK)
+    const bin = byHold.filter(c => v.hold(c) <= JUNK + P.surveilShift)
     return done(take(bin, nearest(Math.min(pr.max, bin.length))))
   }
 
   // An attack on me: discard or gain a Weakness, put a card on top, destroy my dearest. A Weakness costs more than a card
   // I would barely miss.
   if (/gain a Weakness/i.test(text)) {
-    return done(byHold.length && v.keep(byHold[0]) <= 3.6 ? [byHold[0]] : [])
+    return done(byHold.length && v.keep(byHold[0]) <= P.weaknessTake ? [byHold[0]] : [])
   }
   if (verb === 'ON TOP' && /put a card from your hand on top/i.test(text)) return done(take(byKeep, nearest(pr.min)))
   if (verb === 'ON TOP' && /Punch or a Vulnerability/i.test(text)) return done(take(byKeep, nearest(pr.min)))
@@ -106,7 +155,7 @@ export function sensibleAnswer(_view: View, pr: DcPrompt, rng: Rng, v: AnswerVal
     const val = verb === 'DESTROY' || /destroy/i.test(text) ? v.keep : v.hold
     // a Madness card goes off when discarded, so an optional discard takes one even if it is worth a fair amount
     const mad = (c: string) => !!cardOf(c).wl?.madness
-    const junk = order.filter(c => val(c) <= JUNK || (verb === 'DISCARD' && mad(c) && (v.madnessEdge ? v.madnessEdge(c) > 0 : val(c) <= JUNK + 2.2)))
+    const junk = order.filter(c => val(c) <= JUNK || (verb === 'DISCARD' && mad(c) && (v.madnessEdge ? v.madnessEdge(c) > P.madnessEdge : val(c) <= JUNK + 2.2)))
     const want = pr.min > 0 ? nearest(pr.min) : nearest(Math.min(pr.max, junk.length))
     return done(take(pr.min > 0 ? order : junk, want))
   }
