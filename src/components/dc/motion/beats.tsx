@@ -1119,7 +1119,7 @@ const KEYWORD_LEAD = 320
  *  seat (a foe's), and the word's sound (its own: packs/dcWolKeywords.ts) plays on every phone. */
 function keywordBeat(b: Beat, e: DcMotionEntry) {
   if (!e.note) return 0
-  const word = (e.note === 'tide' ? 'SWELL' : e.note.toUpperCase()) + '!'
+  const word = (e.note === 'tide' ? 'SHED' : e.note.toUpperCase()) + '!'
   const at = discardOf(b.c, e.by)
   if (at) b.ghost(0, 900, <Sfx text={word} at={top(at)} size={e.by === b.c.me ? 36 : 28} rb={-8} />)
   else b.sfx(0, e.note)

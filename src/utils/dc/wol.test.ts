@@ -106,7 +106,7 @@ describe('War of Light: the cards', () => {
   })
   it('each colour keyword is on 13 to 17 copies; Dredge and Tithe only on Black, Red and White', () => {
     const copies = (re: RegExp) => WL_MAIN_DECK.filter(c => re.test(c.text)).reduce((n, c) => n + c.copies, 0)
-    for (const re of [/Madness —/, /\nUndying\.$/,/Devour \d —/, /Resurrect \d/, /Swell \d —/, /Delirium —/]) {
+    for (const re of [/Madness —/, /\nUndying\.$/,/Devour \d —/, /Resurrect \d/, /Shed \d —/, /Delirium —/]) {
       expect(copies(re), String(re)).toBeGreaterThanOrEqual(13)
       expect(copies(re), String(re)).toBeLessThanOrEqual(17)
     }
@@ -161,7 +161,7 @@ describe('War of Light: the keywords', () => {
     st.players.p0.deck = ['wlFearGas#0', 'punch#a', 'punch#b']
     st = playCard(st, 'p0', 'wlBlueRing#0')!
     st = answer(st, 'p0', { cards: ['wlFearGas#0', 'punch#a'] })
-    // two cards moved: Swell 3 not met; Fear Gas's Madness +3
+    // two cards moved: Shed 3 not met; Fear Gas's Madness +3
     expect(power(st)).toBe(3)
     expect(st.players.p0.discard).toContain('wlFearGas#0')
   })
@@ -401,7 +401,7 @@ describe('War of Light: the keywords', () => {
     st = playCard(st, 'p0', 'wlTalia#0')!
     expect(power(st)).toBe(2 + 3)
   })
-  it('Aquaman: Swell counts two more cards', () => {
+  it('Aquaman: Shed counts two more cards', () => {
     let st = table(2, { p0: ['wlWarth#0'] }, { p0: 'wlhAquaman' })
     st.players.p0.locations = ['wlcAquaman#p0']
     st.turn!.mem = { milled: 2 }
@@ -450,7 +450,7 @@ describe('War of Light: the keywords', () => {
     st = activateDcAbility(st, 'p0', 'undying:wlScar#0')!
     expect(power(st)).toBe(5 + 3 + 1 + 2)
   })
-  it('Swell: a card discarded from the hand counts with the cards milled; Kryb discards one, Rising Hope mills two, Swell 3 +3', () => {
+  it('Shed: a card discarded from the hand counts with the cards milled; Kryb discards one, Rising Hope mills two, Shed 3 +3', () => {
     let st = table(2, { p0: ['wlKryb#0', 'wlRisingHope#0'] })
     st = playCard(st, 'p0', 'wlKryb#0')!
     st = answer(st, 'p0', { cards: [st.players.p0.hand.find(c => c !== 'wlRisingHope#0')!] })
