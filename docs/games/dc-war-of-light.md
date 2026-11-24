@@ -130,7 +130,8 @@ Every Defense also draws a card when used (#451).
 ## Keywords
 
 - **Madness —** when this is discarded from your hand or the top of your deck during your turn, this happens (#306:
-  the deck too, the same effect). Never on a foe's turn.
+  the deck too, the same effect). Never on a foe's turn. Each card's Madness goes off at most once a turn
+  (`WL_RULES.madnessPerCard`, counter `mad:<card>`; #456): Amon Sur could otherwise surveil itself back forever.
 - **Undying.** Once each turn, you may play one card with Undying from your discard pile, as if it were in your hand
   (#306, in Rise's place). It stays played; nothing is destroyed. Black Central Battery gives Undying to the cards in
   your pile costing 3 or less.
