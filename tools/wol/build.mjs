@@ -10,6 +10,7 @@ const out = process.argv[2] ?? 'A:/claude-work/wol-artifact/war-of-light.html'
 const s = await createServer({ root: 'A:/BloodOnTheClocktower', configFile: false, logLevel: 'error', server: { middlewareMode: true, hmr: false }, appType: 'custom', optimizeDeps: { noDiscovery: true, include: [] } })
 const { WL_MAIN_DECK, WL_SUPER_VILLAINS, WL_HEROES, WL_BACKS, WL_COLOURS, WL_COMMANDERS, WL_VP, WL_SV_IN_GAME } = await s.ssrLoadModule('/src/data/dcWolCards.ts')
 const RW = await import('./rework.mjs')
+const ID = await import('./ideas.mjs')
 const SHOW_REWORK = false
 // each card's picture (the app's own, public/dc-art/<file>.webp), published beside the page as art/<file>.webp
 const { artFile } = await s.ssrLoadModule('/src/components/dc/artAliases.ts')
@@ -27,19 +28,19 @@ function keywords(c) {
   if (w.dredge) k.push('Dredge')
   if (/Tithe \d/.test(c.text)) k.push('Tithe')
   if (/Evolve/.test(c.text)) k.push('Evolve')
-  if (/Tide \d/.test(c.text)) k.push('Tide')
+  if (/Shed \d/.test(c.text)) k.push('Shed')
   if (/Delirium/.test(c.text)) k.push('Delirium')
   if (/[Ss]urveil/.test(c.text)) k.push('Surveil')
   return k
 }
 // What each card does and wants, read from its rules data (not its text), for the saturation table. Each id is a row.
 const THEMES = [
-  ['Keywords', [['k:Madness', 'Madness'], ['k:Undying', 'Undying'], ['k:Devour', 'Devour'], ['k:Resurrect', 'Resurrect'], ['k:Dredge', 'Dredge'], ['k:Tithe', 'Tithe'], ['k:Evolve', 'Evolve'], ['k:Surveil', 'Surveil'], ['k:Tide', 'Tide'], ['k:Delirium', 'Delirium']]],
+  ['Keywords', [['k:Madness', 'Madness'], ['k:Undying', 'Undying'], ['k:Devour', 'Devour'], ['k:Resurrect', 'Resurrect'], ['k:Dredge', 'Dredge'], ['k:Tithe', 'Tithe'], ['k:Evolve', 'Evolve'], ['k:Surveil', 'Surveil'], ['k:Shed', 'Shed'], ['k:Delirium', 'Delirium']]],
   ['Wants', [
     ['w:discarded', 'Wants to be discarded (Madness)'], ['w:discarding', 'Pays off discarding from your hand'],
     ['w:destroyed', 'Wants to be destroyed (Black Lantern cards)'], ['w:destroying', 'Pays off destroying your cards'],
     ['w:pilePlay', 'Pays off playing from your pile'],
-    ['w:crypt', 'Pays off a full Crypt (Tithe) or Resurrecting'], ['w:milled', 'Pays off cards into your pile this turn (Tide)'],
+    ['w:crypt', 'Pays off a full Crypt (Tithe) or Resurrecting'], ['w:milled', 'Pays off cards into your pile this turn (Shed)'],
     ['w:pile', 'Pays off what\u2019s in your pile (Delirium, card types)'], ['w:types', 'Pays off card types (typal)'],
     ['w:handEmpty', 'Pays off an empty hand'], ['w:two', 'Pays off discarding two or more'],
   ]],
@@ -146,21 +147,18 @@ const data = {
   // the Rework tab: none now. The whole-set rework (tools/wol/rework.mjs, kept as the record of the proposal) is in
   // the game (#310); pass rework() here again to show a new proposal beside the set.
   rework: SHOW_REWORK ? rework() : null,
+  // the Ideas tab: proposals not in the game (tools/wol/ideas.mjs)
+  ideas: { title: ID.IDEAS_TITLE, lede: ID.IDEAS_LEDE, sections: ID.IDEAS },
   themes: THEMES,
   // the latest patch, at the top of the set (replace it with each patch; the history is in docs/decisions.md)
   patch: {
-    date: '2026-11-11', title: 'the whole set reworked: it’s in the game',
+    date: '2026-11-24', title: 'a balance pass: defences draw, Tide is Shed, the Ring is +1',
     notes: [
-      ['One keyword a colour.', 'Yellow Madness, Black Undying, Red Devour, White Resurrect, Blue Tide, Violet Delirium, each on about 15 copies. Fallen and Reborn are gone.'],
-      ['Devour N (Red).', 'You may destroy a card from your hand or discard pile; if it cost N or more, the effect happens. Whatever it eats goes into your Crypt.'],
-      ['Resurrect N (White).', 'You may put a card costing N or less from any player’s Crypt into your hand. Your own is back for good; a foe’s goes back to their Crypt at the end of your turn, played or not (never a foe’s Location or Ongoing card). Hal Jordan Reborn keeps what he takes.'],
-      ['Dredge N (Black, Red, White).', 'When you would draw a card, you may instead destroy the top N cards of your deck and take the Dredge card back from your discard pile. You’re asked before every draw, the five at the end of your turn too.'],
-      ['Tithe N (Black, Red, White).', 'If the cards in your Crypt cost N or more in total, this also happens. Starters cost 0.'],
-      ['Black Lantern cards and Evolve.', 'Three in every colour, eighteen in all. The front, destroyed, flips to its Black Lantern side into your discard pile. That side, destroyed, goes to your Crypt with an Evolve counter (up to 5) and reads its counters when it’s Resurrected and played.'],
-      ['New and cut.', 'In: Blue Beetle (Yellow), Ice (Red), Jade (Blue), The Life Equation (White); Hawkgirl moves to Violet; Aquaman Reborn is Aquaman. Out: Karu-Sil, Rankorr, Captain Boomerang, Sapphire Crystal.'],
-      ['Commanders.', 'Psycho-Pirate: +1 for your first two discards. The Black Racer (4): the first card destroyed each turn draws. Mera (6): Devour needs 2 less. The Entity’s Champion: Resurrect 3 once a turn. Kyle Rayner: each Resurrect gives +1 Power and a card, twice a turn. Aquaman: Tide counts two more. Star Sapphire: discard two, draw two. Wonder Woman: up to +3. Hawkman costs 3, Black Hand 6.'],
-      ['From your review of the Rework tab.', 'No cards worth VP by a count: Fear Incarnate, Rage Eternal, Book of Life, Tome of the Guardians and The Heart of Zamaron are plain top-end cards. Yellow Impulse surveils 2 (so it isn’t a worse Fear Lantern). Slushh is +2 Power and a discard for +1 more. Terror Wave’s Attack: each foe discards a card or gains a Weakness, their choice. Parallax’s Whisper costs 5 (+2 Power). Gentleman Ghost surveils 2 instead of drawing; Resurrection Man draws two and discards two; Undying Will costs 3; The Blackest Night costs 7; Black Lantern Corps and Superboy give +3. Bleez costs 4 (+2 Power); Blood Pact is Devour 3; Laira (and Entity’s Grace, the same card in White) costs 4; Red Lantern Oath draws one.'],
-      ['Not changed, for you to rule on.', 'Martian Manhunter was marked Adjust with no note: left as it was. Black Lantern Ring, Book of Parallax, Bedovian and Psycho-Pirate were marked Leave with a worry: left, to watch in play. White, Blue and Violet weren’t reviewed: built as the Rework tab had them.'],
+      ['Every Defense draws a card.', 'Grave Chill, Laira, Entity’s Grace, Trickster, Foresight, Sapphire Gaze and Violet Shield now draw a card too when used (the other four already did): a Defense replaces itself.'],
+      ['Tide is now Shed.', 'Same rule (N or more cards went from your deck or hand into your discard pile this turn), a name that isn’t about water.'],
+      ['Black Lantern Ring gives +1 Power.', 'Bought, then played free from the pile with Undying, it was a free card at +2.'],
+      ['Dredge and Tithe cards get +1 Power.', 'Dark Summons, Death’s Embrace, Skallox, Red Lantern Ring and White Lantern Ring did nothing when Dredge was bad and Tithe missed.'],
+      ['New: the Ideas tab.', 'Proposals, not in the game: replacing Violet and Delirium (Bond, Gift, Captivate, Mirror), new keywords, the Central Batteries as ideas, and new Super-Villains and commanders. Mark each one.'],
     ],
   },
 }
