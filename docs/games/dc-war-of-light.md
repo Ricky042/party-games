@@ -24,6 +24,7 @@ and are built as proposed. The sections below ("The set", "The colours", "Keywor
   Pact is Devour 3; Laira costs 4 ("Bulletproof does this for 4"), and Entity's Grace, the same card in White, with
   her; Red Lantern Oath draws one; Hawkman costs 3, Black Hand 6, The Entity's Champion Resurrects 3.
 - **#451 (2026-11-24):** Black Lantern Ring gives +1 Power, not +2 (bought, then played free from the pile, it was a free card); every Defense draws a card; Tide is renamed Mill (display only); the five Dredge + Tithe cards (Dark Summons, Death's Embrace, Skallox, Red and White Lantern Ring) gain +1 Power.
+- **#454 (2026-11-25, uncommitted card pass):** Relic, Anti-Monitor, Superboy-Prime and the destroy ops discard instead of Crypt; Tithe numbers down; Devour capped at 4; every Central Battery +2 Power; many cards retuned. Read the cards in `dcWolCards.ts`, not this list.
 - **Left for the user:** Martian Manhunter was marked Adjust with no note (unchanged); Black Lantern Ring, Book of
   Parallax, Bedovian and Psycho-Pirate were marked Leave with a worry (unchanged, to watch).
 - **Screens, our own (no design round, the user's word):** the tags DEVOUR N (Fallen's mark), RESURRECT N, DREDGE N,
@@ -121,8 +122,8 @@ their choice from their hand on top of their deck (`topdeckHand`), put a starter
 (`topdeckStarter`), turn over their top card, or (Terror Wave) make each foe discard a card or gain a Weakness, their
 choice (`discardOrWeakness`). Atrocitus attacks only when his Devour is met, The Predator and Fatality only with
 Delirium. What still takes apart an engine (and knocks out a commander): Relic and The Anti-Monitor destroy any in
-play; Superboy-Prime destroys one at random; Relic's First Appearance gives a Weakness to each player with a commander in play (#445: a commander can't be destroyed, and Relic and the Anti-Monitor are "you may"). The Super-Villains'
-First Appearances are unchanged (random discards among them). Eleven Defenses: Romat-Ru, Fear Shield, Grave Chill,
+play; Superboy-Prime destroys one at random (#454: the card goes to its owner's discard pile, not the Crypt); Relic's First Appearance gives a Weakness to each player with a commander in play (#445: a commander can't be destroyed, and Relic and the Anti-Monitor are "you may"). The Super-Villains'
+First Appearances are unchanged (random discards among them). Eleven Defenses: Romat-Ru, Fear Shield, Grave Chill (#454: only surveils 2, no draw),
 Laira, Red Lantern Oath, Osiris, Entity's Grace, Trickster, Foresight, Sapphire Gaze and Violet Shield.
 Every Defense also draws a card when used (#451).
 
@@ -134,7 +135,7 @@ Every Defense also draws a card when used (#451).
   (#306, in Rise's place). It stays played; nothing is destroyed. Black Central Battery gives Undying to the cards in
   your pile costing 3 or less.
 - **Devour N —** you may destroy a card from your hand or discard pile. If it cost N or more, this happens (`devour`).
-  Whatever it eats goes into your Crypt. Mera in play: 2 less.
+  Whatever it eats goes into your Crypt. #454: no Devour costs more than 4. Mera in play: 2 less.
 - **Resurrect N.** You may put a card costing N or less from any player's Crypt into your hand (`resurrect`). Your own
   is yours again. A foe's is borrowed (`turn.wlBorrowed`): at the end of the turn, played or not, it goes back to their
   Crypt (`wolReturnBorrowed`); destroyed meanwhile, it goes back there too. Never a foe's card that stays in play.
@@ -145,7 +146,7 @@ Every Defense also draws a card when used (#451).
   gives and before the five at the end of the turn; each card taken back replaces one card of the draw. Not offered
   when the deck has fewer than N cards (never a reshuffle).
 - **Tithe N —** if the cards in your Crypt cost N or more in total, this also happens (`{ tithe }`, `wolTithe`).
-  Starters cost 0. Since #354 you can see it without counting: the pile rail shows TITHE N beside the CRYPT count (the total cost of your Crypt, `PileRail`'s `tithe` prop), and the Crypt tab's caption has a gold TITHE chip.
+  Starters cost 0. #454 lowered the numbers across the set. Since #354 you can see it without counting: the pile rail shows TITHE N beside the CRYPT count (the total cost of your Crypt, `PileRail`'s `tithe` prop), and the Crypt tab's caption has a gold TITHE chip.
 - **Evolve.** A Black Lantern side's counters (above: the first flip is Evolve 1, each later destruction one more), read by `{ of: 'evolve' }` and `{ evolved }`.
 - **Surveil N.** Blackest Night's.
 - **Mill N —** (was Tide; ids and the `tide` log note keep the old name) if N or more cards went from your deck or your hand into your discard pile this turn (not cards played
@@ -153,7 +154,7 @@ Every Defense also draws a card when used (#451).
 - **Delirium X —** if your discard pile and your Crypt together hold cards of X or more types, this also happens
   (#450: the Crypt never empties, so Delirium survives a reshuffle; #452: each card names its X, 3 on the cheaper and
   weaker payoffs, 4 on the big ones, was a flat 4). Starters and Weaknesses count (for now, the
-  user). Volthoom's and Wonder Woman, Star Sapphire's "types in your discard pile" still count the pile alone.
+  user). Volthoom's and Wonder Woman, Star Sapphire's "types in your discard pile" still count the pile alone. #454: Violet Central Battery makes your Delirium effects need one fewer type (`WlInfo.deliriumLess`); Light of Life counts types in pile and Crypt together (`pileCryptTypes`, power op `div`).
 - "Discarded two or more cards from your hand this turn" is plain wording on cards, not a keyword.
 
 Linger and Threshold were cut (#283). Ongoing is a frame, not a keyword: the card stays in front of you. Some have a

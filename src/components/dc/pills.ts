@@ -64,7 +64,7 @@ export const PILL: Record<string, [string, string]> = {
   wlBlueBattery: ['BLUE BATTERY', '3 to pile: draw 2'],
   wlZamaron: ['ZAMARON', 'Discard 2, draw 2'],
   wlChamber: ['CRYSTAL CHAMBER', 'Turn start: 2 to pile'],
-  wlVioletBattery: ['VIOLET BATTERY', 'Delirium: 1st card +2'],
+  wlVioletBattery: ['VIOLET BATTERY', 'Delirium needs 1 fewer type'],
   wlHoard: ['LARFLEEZE’S HOARD', 'Super-Villains cost 1 less'],
   wlOa: ['OA', '3rd card type: draw'],
   wlCrystal: ['SAPPHIRE CRYSTAL', 'In your pile · 1st card +1'],

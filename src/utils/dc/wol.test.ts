@@ -97,7 +97,7 @@ describe('War of Light: the cards', () => {
       expect(has(c, '"k":"devour"'), c.id).toBe(/Devour \d —/.test(c.text))
       expect(has(c, '"k":"resurrect"'), c.id).toBe(/Resurrect (\d|X)/.test(c.text))
       expect(has(c, '"tithe"'), c.id).toBe(/Tithe \d+ —/.test(c.text))
-      expect(has(c, '"delirium"'), c.id).toBe(/Delirium/.test(c.text))
+      expect(has(c, '"delirium') || has(c, 'deliriumLess'), c.id).toBe(/Delirium/.test(c.text))
       expect(has(c, '"evol'), c.id).toBe(/Evolve/.test(c.text))
       expect(c.text).not.toMatch(/Fallen|Reborn —|At the end of the game/)
       if (c.defense) expect(c.text).toMatch(/Defense:/)
@@ -152,8 +152,8 @@ describe('War of Light: the keywords', () => {
     st.players.p0.locations = ['wlYellowBattery#0', 'wlcPsychoPirate#p0']
     st = playCard(st, 'p0', 'wlScarecrow#0')!
     st = answer(st, 'p0', { cards: ['wlFearGas#0', st.players.p0.hand.find(c => c !== 'wlFearGas#0')!] })
-    // Fear Gas's Madness 3, the Battery 1, Psycho-Pirate 1 for each card (a Super Power, a Punch)
-    expect(power(st)).toBe(6)
+    // Fear Gas's Madness 3, Psycho-Pirate 1 for each card (a Super Power, a Punch); the Battery no longer pays Madness (2026-11-25)
+    expect(power(st)).toBe(5)
     expect(st.players.p0.hand).toHaveLength(1)
   })
   it('Madness: a card surveiled off the deck on your turn goes off too, the same effect (#306)', () => {
@@ -290,24 +290,24 @@ describe('War of Light: the keywords', () => {
     st = answer(st, 'p0', { cards: ['wlArkillo#1'] })
     st = playCard(st, 'p0', 'wlBloodRage#0')!
     st = answer(st, 'p0', { cards: ['wlArkillo#1'] })
-    expect(power(st)).toBe(1 + 1 + 3)
+    expect(power(st)).toBe(2 + 1 + 3)
     expect(st.players.p1.crypt).toEqual(['wlArkillo#1'])
     expect(st.players.p0.crypt).toEqual(['wlFearGas#0'])
   })
-  it('Kyle Rayner and Resurrection pay each Resurrect; The Entity\'s Champion Resurrects 3 once a turn', () => {
+  it('Kyle Rayner pays each Resurrect; The Entity\'s Champion Resurrects 3 once a turn', () => {
     let st = table(2, { p0: ['wlRestoration#0'] }, { p0: 'wlhKyle' })
-    st.players.p0.locations = ['wlcKyle#p0', 'wlResurrection#0']
-    st.players.p0.crypt = ['wlFearGas#0', 'wlScar#0']
+    st.players.p0.locations = ['wlcKyle#p0']
+    st.players.p0.crypt = ['wlFearGas#0', 'wlArkillo#0']
     st = playCard(st, 'p0', 'wlRestoration#0')!
     const first = st.pending!.id
     st = answer(st, 'p0', { cards: ['wlFearGas#0'] })
     // #348: the second Resurrect is a question of its own (a new id: the screen's picker is keyed by it), offering what's left
     expect(st.pending!.id).not.toBe(first)
     expect(st.pending!.cont.step).toBe('resurrected')
-    expect(st.pending!.prompts.p0.cards).toEqual(['wlScar#0'])
-    st = answer(st, 'p0', { cards: ['wlScar#0'] })
-    // Kyle +1 and a card, twice; Resurrection +1, twice
-    expect(power(st)).toBe(4)
+    expect(st.pending!.prompts.p0.cards).toEqual(['wlArkillo#0'])
+    st = answer(st, 'p0', { cards: ['wlArkillo#0'] })
+    // Kyle +1 and a card, twice
+    expect(power(st)).toBe(2)
     expect(st.players.p0.hand).toHaveLength(4)
 
     st = table(2, {}, { p0: 'wlhDeadEarth' })
@@ -320,9 +320,9 @@ describe('War of Light: the keywords', () => {
     expect(dcAbilities(st, 'p0').find(a => a.key === 'use:wlcChampion#p0')!.ready).toBe(false)
   })
   it('Dredge: in a draw\'s place, the top N cards of the deck are destroyed and the card comes back from the pile', () => {
-    let st = table(2, { p0: ['wlSoranik#0'] })
+    let st = table(2, { p0: ['wlMartianManhunter#0'] })
     st.players.p0.discard = ['wlVeon#0', 'punch#y']
-    st = playCard(st, 'p0', 'wlSoranik#0')!
+    st = playCard(st, 'p0', 'wlMartianManhunter#0')!
     expect(st.pending!.prompts.p0.cards).toEqual(['wlVeon#0'])
     st = answer(st, 'p0', { cards: ['wlVeon#0'] })
     expect(st.players.p0.hand).toEqual(['wlVeon#0'])
@@ -330,18 +330,18 @@ describe('War of Light: the keywords', () => {
     expect(st.players.p0.crypt).toEqual(['punch#p0d0', 'punch#p0d1'])
 
     // saying no draws the card
-    st = table(2, { p0: ['wlSoranik#0'] })
+    st = table(2, { p0: ['wlMartianManhunter#0'] })
     st.players.p0.discard = ['wlVeon#0']
-    st = playCard(st, 'p0', 'wlSoranik#0')!
+    st = playCard(st, 'p0', 'wlMartianManhunter#0')!
     st = answer(st, 'p0', {})
     expect(st.players.p0.hand).toEqual(['punch#p0d0'])
     expect(st.players.p0.crypt).toEqual([])
 
     // a deck too small to pay is never asked (and never reshuffled for it)
-    st = table(2, { p0: ['wlSoranik#0'] })
+    st = table(2, { p0: ['wlMartianManhunter#0'] })
     st.players.p0.discard = ['wlVeon#0']
     st.players.p0.deck = ['punch#only']
-    st = playCard(st, 'p0', 'wlSoranik#0')!
+    st = playCard(st, 'p0', 'wlMartianManhunter#0')!
     expect(st.pending).toBeUndefined()
     expect(st.players.p0.hand).toEqual(['punch#only'])
   })
@@ -372,7 +372,7 @@ describe('War of Light: the keywords', () => {
   })
   it('Tithe: the Crypt\'s cards cost 8 or more in all (starters cost nothing)', () => {
     let st = table(2, { p0: ['wlSkallox#0', 'wlSkallox#1'] })
-    st.players.p0.crypt = ['wlArkillo#0', 'punch#c0', 'punch#c1', 'wlYellowRing#0']
+    st.players.p0.crypt = ['wlArkillo#0', 'punch#c0', 'punch#c1']
     st = playCard(st, 'p0', 'wlSkallox#0')!
     expect(power(st)).toBe(1)
     st.players.p0.crypt!.push('wlFearGas#0')
@@ -399,7 +399,7 @@ describe('War of Light: the keywords', () => {
     st.players.p0.discard = ['wlBlackRing#0']
     st = activateDcAbility(st, 'p0', 'undying:wlBlackRing#0')!
     st = playCard(st, 'p0', 'wlTalia#0')!
-    expect(power(st)).toBe(2 + 3)
+    expect(power(st)).toBe(2 + 4)
   })
   it('Aquaman: Mill counts two more cards', () => {
     let st = table(2, { p0: ['wlWarth#0'] }, { p0: 'wlhAquaman' })
@@ -409,26 +409,28 @@ describe('War of Light: the keywords', () => {
     expect(power(st)).toBe(5)
   })
   it('Undying: Kid Eternity gives a second; Necromancy and Black Hand no limit; Scythe one more each turn', () => {
+    // Kid Eternity (2026-11-25): +1, then plays a card costing 3 or less from the pile, which goes to the bottom of the deck
     let st = table(2, { p0: ['wlKidEternity#0'] })
-    st.players.p0.discard = ['wlScar#0', 'wlBlackRing#0', 'wlBlackRing#1']
-    st = activateDcAbility(st, 'p0', 'undying:wlScar#0')!
+    st.players.p0.discard = ['wlScar#0', 'wlBlackRing#0']
     st = playCard(st, 'p0', 'wlKidEternity#0')!
-    st = activateDcAbility(st, 'p0', 'undying:wlBlackRing#0')!
-    expect(power(st)).toBe(3 + 2 + 1)
-    expect(activateDcAbility(st, 'p0', 'undying:wlBlackRing#1')).toBeNull()
+    expect(st.pending!.prompts.p0.cards).toEqual(['wlBlackRing#0'])
+    st = answer(st, 'p0', { cards: ['wlBlackRing#0'] })
+    expect(power(st)).toBe(1 + 2)
+    expect(st.players.p0.deck[st.players.p0.deck.length - 1]).toBe('wlBlackRing#0')
+    expect(st.players.p0.discard).toEqual(['wlScar#0'])
 
     st = table(2, { p0: ['wlNecromancy#0'] })
     st.players.p0.discard = ['wlScar#0', 'wlBlackRing#0', 'wlBlackRing#1']
     st = playCard(st, 'p0', 'wlNecromancy#0')!
     for (const c of ['wlScar#0', 'wlBlackRing#0', 'wlBlackRing#1']) st = activateDcAbility(st, 'p0', 'undying:' + c)!
-    expect(power(st)).toBe(1 + 3 + 1 + 1)
+    expect(power(st)).toBe(1 + 3 + 2 + 2)
 
     st = table(2, {}, { p0: 'wlhBlackHand' })
     st.players.p0.locations = ['wlcBlackHand#p0']
     st.players.p0.discard = ['wlScar#0', 'wlBlackRing#0']
     st = activateDcAbility(st, 'p0', 'undying:wlScar#0')!
     st = activateDcAbility(st, 'p0', 'undying:wlBlackRing#0')!
-    expect(power(st)).toBe(4)
+    expect(power(st)).toBe(5)
 
     st = table(2, {})
     st.players.p0.locations = ['wlScythe#0']
@@ -443,12 +445,78 @@ describe('War of Light: the keywords', () => {
     st.players.p0.discard = ['wlFearGas#0', 'punch#y', 'wlScar#0', 'wlArkillo#0']
     const keys = dcAbilities(st, 'p0').map(a => a.key).filter(k => k.startsWith('undying:'))
     expect(keys).toEqual(['undying:wlFearGas#0', 'undying:punch#y', 'undying:wlScar#0'])
-    // William Hand: +2, and Fear Gas, Punch, Scar (3, the most)
+    // William Hand (2026-11-25): +2, and nothing to take until a card has been played from the pile
     st = playCard(st, 'p0', 'wlWilliamHand#0')!
-    expect(power(st)).toBe(5)
-    // Scar from the pile: +3, Lazarus Pit +1, Hawkman +2 (the first)
+    expect(power(st)).toBe(2)
+    expect(st.pending).toBeUndefined()
+    // Scar from the pile: +3, Lazarus Pit +2, Hawkman +2 (the first)
     st = activateDcAbility(st, 'p0', 'undying:wlScar#0')!
-    expect(power(st)).toBe(5 + 3 + 1 + 2)
+    expect(power(st)).toBe(2 + 3 + 2 + 2)
+  })
+  it('William Hand: after a card played from the pile, you may take a card from the pile into your hand', () => {
+    let st = table(2, { p0: ['wlWilliamHand#0'] })
+    st.players.p0.discard = ['wlBlackRing#0', 'punch#y']
+    st = activateDcAbility(st, 'p0', 'undying:wlBlackRing#0')!
+    st = playCard(st, 'p0', 'wlWilliamHand#0')!
+    expect(st.pending!.prompts.p0.cards).toEqual(['punch#y'])
+    st = answer(st, 'p0', { cards: ['punch#y'] })
+    expect(st.players.p0.hand).toEqual(['punch#y'])
+    expect(power(st)).toBe(2 + 2)
+  })
+  it('Queen Aga\'po, Precognition, Ysmault, Resurrection and Gentleman Ghost (2026-11-25)', () => {
+    // Aga'po: discard up to three, draw that many, +1 Power
+    let st = table(2, { p0: ['wlAgapo#0', 'wlKryb#0', 'wlFearGas#0'] })
+    st = playCard(st, 'p0', 'wlAgapo#0')!
+    st = answer(st, 'p0', { cards: ['wlKryb#0', 'wlFearGas#0'] })
+    expect(st.players.p0.hand).toHaveLength(2)
+    expect(st.players.p0.discard).toEqual(expect.arrayContaining(['wlKryb#0', 'wlFearGas#0']))
+    // Aga'po, discarding nothing: no draw, no Power
+    st = table(2, { p0: ['wlAgapo#0', 'wlKryb#0'] })
+    st = answer(playCard(st, 'p0', 'wlAgapo#0')!, 'p0', { cards: [] })
+    expect(st.players.p0.hand).toEqual(['wlKryb#0'])
+    expect(power(st)).toBe(1)
+    // Precognition: each surveil is +1 Power, at most +2 a turn
+    st = table(2, { p0: ['wlTrickster#0', 'wlForesight#0'] })
+    st.players.p0.locations = ['wlPrecognition#0']
+    st = playCard(st, 'p0', 'wlTrickster#0')!
+    for (let i = 0; i < 3 && st.pending; i++) st = answer(st, 'p0', { cards: [] })
+    expect(power(st)).toBe(1 + 1)
+    // Gentleman Ghost: may put a card from the pile on top of the deck
+    st = table(2, { p0: ['wlGentlemanGhost#0'] })
+    st.players.p0.discard = ['wlKryb#0']
+    st = playCard(st, 'p0', 'wlGentlemanGhost#0')!
+    st = answer(st, 'p0', { cards: ['wlKryb#0'] })
+    expect(st.players.p0.deck[0]).toBe('wlKryb#0')
+    // Ysmault: destroy a card in hand, gain a card costing up to 2 more
+    st = table(2, { p0: ['wlKryb#0'] })
+    st.players.p0.locations = ['wlYsmault#0']
+    st = activateDcAbility(st, 'p0', 'use:wlYsmault#0')!
+    expect(st.players.p0.crypt).toEqual(['wlKryb#0'])
+    expect(st.pending).toBeTruthy()
+  })
+  it('Kid Eternity, Soranik and the new Black, Yellow and White cards (2026-11-25)', () => {
+    // Soranik: draw, discard; the second discard from the hand in a turn is +2
+    let st = table(2, { p0: ['wlSoranik#0', 'wlKryb#0'] })
+    st = playCard(st, 'p0', 'wlSoranik#0')!
+    st = answer(st, 'p0', { cards: ['wlKryb#0'] })
+    expect(power(st)).toBe(1) // Kryb's Madness, not the two-discard bonus
+    // Light of Life: +2, and +1 for every 2 cards in the Crypt (up to +4)
+    st = table(2, { p0: ['wlLightOfLife#0'] })
+    st.players.p0.crypt = ['punch#a', 'punch#b', 'punch#c']
+    st = playCard(st, 'p0', 'wlLightOfLife#0')!
+    expect(power(st)).toBe(2 + 1)
+    // The Zamarons count types in the pile and the Crypt together
+    st = table(2, { p0: ['wlZamarons#0'] })
+    st.players.p0.discard = ['punch#a']
+    st.players.p0.crypt = ['wlKryb#0']
+    st = playCard(st, 'p0', 'wlZamarons#0')!
+    expect(power(st)).toBe(2)
+    // Violet Central Battery: Delirium needs one fewer type
+    st = table(2, { p0: ['wlEmbrace#0'] })
+    st.players.p0.locations = ['wlVioletBattery#0']
+    st.players.p0.discard = ['punch#t0', 'wlKryb#0']
+    st = playCard(st, 'p0', 'wlEmbrace#0')!
+    expect(power(st)).toBe(2 + 3)
   })
   it('Mill: a card discarded from the hand counts with the cards milled; Kryb discards one, Rising Hope mills two, Mill 3 +3', () => {
     let st = table(2, { p0: ['wlKryb#0', 'wlRisingHope#0'] })
@@ -471,16 +539,16 @@ describe('War of Light: the keywords', () => {
     expect(kws(st)).toContain('tide:wlRisingHope#0')
 
     st = table(2, { p0: ['wlEmbrace#0', 'wlEmbrace#1'] })
-    st.players.p0.discard = ['punch#t0', 'wlKryb#0', 'wlFearGas#0']
+    st.players.p0.discard = ['punch#t0', 'wlKryb#0']
     st = playCard(st, 'p0', 'wlEmbrace#0')!
     expect(kws(st)).toEqual([])
     st.players.p0.discard.push('weakness#t0')
     st = playCard(st, 'p0', 'wlEmbrace#1')!
     expect(kws(st)).toEqual(['delirium:wlEmbrace#1'])
 
-    st = table(2, { p0: ['wlSoranik#0'] })
+    st = table(2, { p0: ['wlMartianManhunter#0'] })
     st.players.p0.discard = ['wlVeon#0', 'punch#y']
-    st = answer(playCard(st, 'p0', 'wlSoranik#0')!, 'p0', { cards: ['wlVeon#0'] })
+    st = answer(playCard(st, 'p0', 'wlMartianManhunter#0')!, 'p0', { cards: ['wlVeon#0'] })
     expect(kws(st)).toEqual(['dredge:wlVeon#0'])
 
     st = table(2, { p0: ['punch#x'] })
@@ -494,16 +562,16 @@ describe('War of Light: the keywords', () => {
     st = answer(activateDcAbility(st, 'p0', 'use:wlcChampion#p0')!, 'p0', { cards: ['wlYellowRing#0'] })
     expect(kws(st)).toEqual(['resurrect:wlYellowRing#0'])
   })
-  it('Delirium: four card types in the pile (starters and Weaknesses count); Love\'s Embrace +4 then, +1 otherwise', () => {
+  it('Delirium: three card types in the pile (starters and Weaknesses count); Love\'s Embrace +3 more then', () => {
     let st = table(2, { p0: ['wlEmbrace#0', 'wlEmbrace#1'] })
-    st.players.p0.discard = ['punch#t0', 'wlKryb#0', 'wlFearGas#0']
+    st.players.p0.discard = ['punch#t0', 'wlKryb#0']
     st = playCard(st, 'p0', 'wlEmbrace#0')!
-    expect(power(st)).toBe(1)
+    expect(power(st)).toBe(2)
     st.players.p0.discard.push('weakness#t0')
     st = playCard(st, 'p0', 'wlEmbrace#1')!
-    expect(power(st)).toBe(1 + 4)
+    expect(power(st)).toBe(2 + 2 + 3)
   })
-  it('Delirium X: each card names its own number (Dove asks for 3 types, Love\'s Embrace for 4)', () => {
+  it('Delirium X: each card names its own number (Dove asks for 3 types)', () => {
     const kws = (s: DcState) => s.log.filter(e => e.kind === 'keyword').map(e => e.note + ':' + e.card + (e.count !== undefined ? ':' + e.count : ''))
     let st = table(2, { p0: ['wlDove#0'] })
     st.players.p0.discard = ['punch#t0', 'wlKryb#0']
@@ -520,7 +588,7 @@ describe('War of Light: the keywords', () => {
     st.players.p0.discard = ['punch#t0', 'wlKryb#0']
     st.players.p0.crypt = ['wlFearGas#0', 'weakness#t0']
     st = playCard(st, 'p0', 'wlEmbrace#0')!
-    expect(power(st)).toBe(1 + 3)
+    expect(power(st)).toBe(2 + 3)
     expect(wolPileTypeList(st, 'p0')).toHaveLength(4)
   })
 })
@@ -545,13 +613,14 @@ describe('War of Light: Ongoing cards, Attacks, Defenses, Super-Villains', () =>
     expect(st.players.p0.crypt).toEqual(['wlArkillo#0'])
     expect(dcAbilities(st, 'p0').find(a => a.key === 'use:wlBloodAltar#0')!.ready).toBe(false)
   })
-  it('Relic destroys an Ongoing card a foe has in play; it goes to their Crypt', () => {
+  it('Relic discards an Ongoing card a foe has in play; it goes to their discard pile, not the Crypt (2026-11-25)', () => {
     let st = table(2, { p0: ['wlSvRelic#0'] })
     st.players.p1.locations = ['wlQward#0']
     st = playCard(st, 'p0', 'wlSvRelic#0')!
     for (let i = 0; i < 4 && waitingOn(st).length; i++) st = answerNext(st, pr => ({ cards: pr.kind === 'defend' ? [] : [pr.cards[0]] }))!
     expect(st.players.p1.locations).toEqual([])
-    expect(st.players.p1.crypt).toEqual(['wlQward#0'])
+    expect(st.players.p1.discard).toContain('wlQward#0')
+    expect(st.players.p1.crypt).toEqual([])
     expect(power(st)).toBe(3)
   })
   it('Warth\'s Staff (2026-11-10): each foe puts a card of their choice from their hand on top of their deck', () => {

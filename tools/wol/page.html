@@ -140,7 +140,7 @@ ol.decisions li { padding-left: 4px }
   <nav class="tabs" role="tablist" aria-label="Pages">
     <button type="button" role="tab" id="tabBtnSet" aria-selected="true" aria-controls="tabSet">The set</button>
     <button type="button" role="tab" id="tabBtnRework" aria-selected="false" aria-controls="tabRework">Rework</button>
-    <button type="button" role="tab" id="tabBtnIdeas" aria-selected="false" aria-controls="tabIdeas">Ideas</button>
+    <button type="button" role="tab" id="tabBtnIdeas" aria-selected="false" aria-controls="tabIdeas">Proposed changes</button>
   </nav>
   <div id="tabSet" class="tabpane" role="tabpanel" aria-labelledby="tabBtnSet">
   <header style="display:flex;flex-direction:column;gap:14px">
@@ -292,8 +292,8 @@ ol.decisions li { padding-left: 4px }
   </div>
   <div id="tabIdeas" class="tabpane" role="tabpanel" aria-labelledby="tabBtnIdeas" hidden>
     <header style="display:flex;flex-direction:column;gap:14px">
-      <div class="label">Proposals, not in the game</div>
-      <h1>Ideas</h1>
+      <div class="label">Built, not live yet</div>
+      <h1>Proposed changes</h1>
       <p class="lede" id="idLede"></p>
     </header>
     <div id="idSections" style="display:flex;flex-direction:column;gap:44px"></div>
@@ -621,6 +621,28 @@ function ideaItem(r, sid) {
     verdictBox({ id: 'idea:' + r.name, name: 'Idea · ' + r.name }, 'idea'),
   ])
 }
+function propItem(r) {
+  const label = r.kind === 'villain' ? 'Super-Villain' : (TYPE[r.type] ?? '')
+  const costChanged = r.cost !== r.wasCost
+  const textChanged = r.text !== r.was || r.fa !== r.wasFa
+  return el('article', { class: 'item' }, [
+    r.art ? el('div', { class: 'pic' }, el('img', { src: 'art/' + r.art + '.webp', alt: '', loading: 'lazy', decoding: 'async' })) : null,
+    el('div', { class: 'top' }, [el('div', { class: 'name', text: r.name }), el('div', { class: 'cost', text: String(r.cost) })]),
+    el('div', { class: 'meta' }, [ring(r.colour), el('span', { text: label + (r.colour === 'orange' ? ' · Super-Villains' : ' · ' + cname(r.colour)) })]),
+    el('div', { class: 'text', text: r.text }),
+    r.fa ? el('div', { class: 'fa' }, [el('b', { text: 'First Appearance: ' }), r.fa]) : null,
+    costChanged || textChanged ? el('div', {}, [el('div', { class: 'lbl', text: 'Was' + (costChanged ? ' · cost ' + r.wasCost : '') }), textChanged ? el('div', { class: 'was', text: r.was + (r.fa !== r.wasFa && r.wasFa ? ' / First Appearance: ' + r.wasFa : '') }) : null]) : null,
+    r.why ? el('div', { class: 'why', text: 'You said: ' + r.why }) : null,
+    verdictBox({ id: 'prop:' + r.id, name: 'Proposed · ' + r.name }, 'idea'),
+  ])
+}
+if (DATA.proposed) {
+  const Q = DATA.proposed
+  document.getElementById('idLede').textContent = Q.lede
+  document.getElementById('idSections').append(
+    el('section', {}, [el('h2', { text: 'Rules and across-the-board changes' }), el('div', { style: 'display:flex;flex-direction:column;gap:10px;margin-top:12px' }, Q.rules.map(([t, d]) => el('div', {}, [el('b', { text: t }), el('p', { class: 'note', text: d })])))]),
+    ...Q.groups.map(g => el('section', {}, [el('h2', { text: g.title }), el('div', { class: 'grid', style: 'margin-top:14px' }, g.items.map(propItem))])))
+}
 if (DATA.ideas) {
   document.getElementById('idLede').textContent = DATA.ideas.lede
   document.getElementById('idSections').append(...DATA.ideas.sections.map(s => el('section', {}, [
@@ -641,6 +663,6 @@ for (const [b, p] of tabs) document.getElementById(b).addEventListener('click', 
 // no Rework proposal now: its tab is hidden
 if (!DATA.rework) document.getElementById('tabBtnRework').hidden = true
 // no Ideas tab now either (the proposals stay in tools/wol/ideas.mjs; pass them as `ideas` in build.mjs to show them again)
-if (!DATA.ideas) document.getElementById('tabBtnIdeas').hidden = true
-try { const t = localStorage.getItem('wolTab'); if ((t === 'tabIdeas' && DATA.ideas) || (t === 'tabRework' && DATA.rework)) showTab(t) } catch { /* private window */ }
+if (!DATA.ideas && !DATA.proposed) document.getElementById('tabBtnIdeas').hidden = true
+try { const t = localStorage.getItem('wolTab'); if ((t === 'tabIdeas' && (DATA.ideas || DATA.proposed)) || (t === 'tabRework' && DATA.rework)) showTab(t) } catch { /* private window */ }
 </script>

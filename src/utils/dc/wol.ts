@@ -53,6 +53,12 @@ function later(st: DcState, pid: string, src: string, ops: WlOp[], ctx: Ctx = {}
   if (ops.length) st.queue.unshift({ k: 'cont', cont: { card: '_wl', step: 'ops', by: pid, data: { src, ops, ctx } } })
 }
 
+/** An Ongoing card or Location taken out of play by a foe's card or Relic's kin goes into its owner's discard pile, not the Crypt (the user, 2026-11-25). */
+function discardInPlay(st: DcState, pid: string, inst: string) {
+  P(st, pid).discard.push(inst)
+  log(st, 'discard', pid, inst, undefined, { from: 'locations' })
+}
+
 // ── What a card counts and checks ───────────────────────────────────────────────────────────────────────────────
 
 /** Delirium's count: the card types in pid's discard pile, starters and Weaknesses too. */
@@ -67,6 +73,8 @@ export const wolWorksFromPile = (inst: string) => !!info(inst)?.pile
 /** The card types in pid's discard pile, for the Delirium gauge's marks (README_ROUND_W.md W6). */
 /** Delirium's gauge: the types in pid's discard pile and Crypt. */
 export const wolPileTypeList = (st: DcState, pid: string) => deliriumTypeList(st, pid)
+/** Card types a Delirium effect is excused (Violet Central Battery), so the tag's "met" matches `holds`. */
+export const wolDeliriumLess = (st: DcState, pid: string) => Math.max(0, ...P(st, pid).locations.map(l => info(l)?.deliriumLess ?? 0))
 /** Tide's count: cards that went from the deck or the hand into the discard pile this turn (two more with Aquaman). */
 const tide = (st: DcState) => mem(st, 'milled') + mem(st, 'discHand')
   + (st.turn && st.players[st.turn.pid] ? Math.max(0, ...P(st, st.turn.pid).locations.map(l => info(l)?.tidePlus ?? 0)) : 0)
@@ -106,6 +114,7 @@ function count(st: DcState, pid: string, c: WlCount, ctx: Ctx, src = ''): number
   switch (c.of) {
     case 'pileType': return p.discard.filter(x => cardOf(x).type === c.type).length
     case 'pileTypes': return pileTypes(st, pid)
+    case 'pileCryptTypes': return deliriumTypeList(st, pid).length
     case 'crypt': return (p.crypt ?? []).length
     case 'mem': return mem(st, c.key)
     case 'last': return ctx.last ?? 0
@@ -120,7 +129,7 @@ function count(st: DcState, pid: string, c: WlCount, ctx: Ctx, src = ''): number
 
 function holds(st: DcState, pid: string, src: string, c: WlCond): boolean {
   if ('tide' in c) return tide(st) >= c.tide
-  if ('delirium' in c) return deliriumTypeList(st, pid).length >= c.delirium
+  if ('delirium' in c) return deliriumTypeList(st, pid).length >= c.delirium - Math.max(0, ...P(st, pid).locations.map(l => info(l)?.deliriumLess ?? 0))
   if ('mem' in c) return mem(st, c.mem) >= (c.min ?? 1)
   if ('handEmpty' in c) return !P(st, pid).hand.length
   if ('played' in c) {
@@ -192,7 +201,7 @@ function runOps(st: DcState, pid: string, src: string, ops: WlOp[], ctx: Ctx = {
     const choose = (cards: string[], min: number, max: number, text: string, step: string, verb: string, data: Record<string, unknown> = {}) =>
       ask(st, asker(src), pid, { [pid]: { kind: 'choose', min: Math.min(min, cards.length), max: Math.min(max, cards.length), cards, text, verb } }, cont(step, data))
     switch (op.k) {
-      case 'power': gainPower(st, pid, (op.n ?? 0) + (op.per ? Math.min(op.max ?? 99, count(st, pid, op.per, ctx, src)) : 0)); break
+      case 'power': gainPower(st, pid, (op.n ?? 0) + (op.per ? Math.min(op.max ?? 99, Math.floor(count(st, pid, op.per, ctx, src) / (op.div ?? 1))) : 0)); break
       case 'draw': {
         const n = op.n + (op.per ? Math.min(op.max ?? 99, count(st, pid, op.per, ctx, src)) : 0)
         if (n <= 0) break
@@ -277,8 +286,8 @@ function runOps(st: DcState, pid: string, src: string, ops: WlOp[], ctx: Ctx = {
           // pick the card first; only its owner is attacked (and can defend). Nothing in play: nobody is attacked
           const pool = foesOf(st, pid).flatMap(f => P(st, f).locations).filter(c => !isCommander(c))
           if (!pool.length) break
-          choose(pool, 1, 1, aimed === 'destroyOngoing' ? `${nm}: pick the Ongoing card or Location to destroy. Only its owner is attacked.` : `${nm}: pick the Ongoing card or Location to put on top of its owner's deck. Only its owner is attacked.`,
-            'aim', aimed === 'destroyOngoing' ? 'DESTROY' : 'ON TOP', { foe })
+          choose(pool, 1, 1, aimed === 'destroyOngoing' ? `${nm}: pick the Ongoing card or Location to discard. Only its owner is attacked.` : `${nm}: pick the Ongoing card or Location to put on top of its owner's deck. Only its owner is attacked.`,
+            'aim', aimed === 'destroyOngoing' ? 'DISCARD' : 'ON TOP', { foe })
           return
         }
         attack(st, pid, baseId(src), foesOf(st, pid), 'wlHit', { wlSrc: src, wlFoe: op.foe }); break
@@ -300,7 +309,7 @@ function runOps(st: DcState, pid: string, src: string, ops: WlOp[], ctx: Ctx = {
         const pool = st.seatOrder.flatMap(id => P(st, id).locations).filter(c => !isCommander(c))
         if (!pool.length) break
         // a "may" (the user, 2026-11-23): you are never forced to destroy your own cards; commanders can't be destroyed
-        choose(pool, 0, 1, `${nm}: you may destroy an Ongoing card or a Location in play.`, 'unmade', 'DESTROY')
+        choose(pool, 0, 1, `${nm}: you may discard an Ongoing card or a Location in play (it goes to its owner's discard pile).`, 'unmade', 'DISCARD')
         return
       }
       case 'destroySelf': if (remove(p.discard, src)) destroy(st, pid, src, 'discard'); break
@@ -333,7 +342,7 @@ function runFoe(st: DcState, by: string, src: string, hits: string[], ops: WlFoe
       case 'destroyRandomOngoing':
         for (const f of hits) {
           const c = random(st, P(st, f).locations.filter(x => !isCommander(x)))
-          if (c && remove(P(st, f).locations, c)) destroy(st, f, c, 'locations')
+          if (c && remove(P(st, f).locations, c)) discardInPlay(st, f, c)
           else discardRandom(f, 1)
         }
         break
@@ -357,8 +366,8 @@ function runFoe(st: DcState, by: string, src: string, hits: string[], ops: WlFoe
       case 'bounceOngoing': {
         const pool = hits.flatMap(f => P(st, f).locations).filter(c => !isCommander(c))
         if (!pool.length || !by) break
-        askBy(pool, 1, op.k === 'destroyOngoing' ? `${nm}: destroy an Ongoing card or a Location a foe has in play.` : `${nm}: put an Ongoing card or a Location a foe has in play on top of its owner's deck.`,
-          op.k, op.k === 'destroyOngoing' ? 'DESTROY' : 'ON TOP')
+        askBy(pool, 1, op.k === 'destroyOngoing' ? `${nm}: discard an Ongoing card or a Location a foe has in play.` : `${nm}: put an Ongoing card or a Location a foe has in play on top of its owner's deck.`,
+          op.k, op.k === 'destroyOngoing' ? 'DISCARD' : 'ON TOP')
         return
       }
       case 'stealDiscard': {
@@ -746,6 +755,7 @@ function payable(st: DcState, pid: string, u: WlUse, src: string): boolean {
     case 'self': return true
     case 'none': {
       const first = u.ops[0]
+      if (first?.k === 'take' && first.from === 'pile') return p.discard.length > 0
       if (first?.k === 'resurrect') return resurrectable(st, pid, first.n, first).length > 0
       return first?.k === 'play' ? playable(st, pid, src, first).length > 0 : true
     }
@@ -839,7 +849,7 @@ export function wolStep(st: DcState, cont: DcCont, answers?: Record<string, DcAn
       const f = dataList(cont, 'hits').find(id => P(st, id).locations.includes(aim))
       if (f && remove(P(st, f).locations, aim)) {
         if (k === 'bounceOngoing' && !isCommander(aim)) { P(st, f).deck.unshift(aim); log(st, 'topdeck', f, aim) }
-        else destroy(st, f, aim, 'locations')
+        else discardInPlay(st, f, aim)
       }
       return true
     }
@@ -961,7 +971,7 @@ export function wolStep(st: DcState, cont: DcCont, answers?: Record<string, DcAn
       for (const c of got) {
         if (isCommander(c)) continue
         const owner = st.seatOrder.find(id => P(st, id).locations.includes(c))
-        if (owner && remove(P(st, owner).locations, c)) destroy(st, owner, c, 'locations')
+        if (owner && remove(P(st, owner).locations, c)) discardInPlay(st, owner, c)
       }
       goOn()
       return true
@@ -990,7 +1000,7 @@ export function wolStep(st: DcState, cont: DcCont, answers?: Record<string, DcAn
       const plays: DcOp[] = []
       switch (d.sub) {
         case 'destroyOngoing':
-          for (const c of got) { const f = owner(c, 'locations'); if (f && remove(P(st, f).locations, c)) destroy(st, f, c, 'locations') }
+          for (const c of got) { const f = owner(c, 'locations'); if (f && remove(P(st, f).locations, c)) discardInPlay(st, f, c) }
           break
         case 'bounceOngoing':
           // a commander isn't a card of the deck: put back, it's knocked out

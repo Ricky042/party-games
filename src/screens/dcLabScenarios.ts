@@ -1076,17 +1076,17 @@ export const SCENARIOS: LabScenario[] = [
   },
   {
     id: 'wl-dredge', title: '89 · War of Light: Dredge in a draw\'s place, and Tithe', me: 'p0',
-    note: '#310. Skallox (Dredge 2) is in your discard pile. Veon: +1. Soranik Natu draws a card: first you\'re asked, and Skallox comes back instead of the draw; the top two cards of your deck (Fear Gas, Arkillo) are destroyed into your Crypt, which now costs 6. Play Skallox: Tithe 8 isn\'t met yet (1 Power). Then end your turn yourself: before the five cards you\'re asked again (Veon and Skallox, both played, are in your pile). Each one taken back replaces one card of the five and destroys two more from your deck.',
+    note: '#310. Skallox (Dredge 2) is in your discard pile. Veon: +1. Martian Manhunter draws a card: first you\'re asked, and Skallox comes back instead of the draw; the top two cards of your deck (Fear Gas, Arkillo) are destroyed into your Crypt, which now costs 6. Play Skallox: Tithe 8 isn\'t met yet (1 Power). Then end your turn yourself: before the five cards you\'re asked again (Veon and Skallox, both played, are in your pile). Each one taken back replaces one card of the five and destroys two more from your deck.',
     build: () => {
       const s = wlTable()
-      P(s, 'p0').hand = ['wlVeon#50', 'wlSoranik#50', 'punch#80']
+      P(s, 'p0').hand = ['wlVeon#50', 'wlMartianManhunter#50', 'punch#80']
       P(s, 'p0').discard = ['wlSkallox#50', 'punch#81']
       P(s, 'p0').deck = ['wlFearGas#50', 'wlArkillo#50', 'wlScar#50', 'wlBleez#50', ...P(s, 'p0').deck]
       return s
     },
     steps: [
       play('p0', 'wlVeon#50', 600),
-      play('p0', 'wlSoranik#50', 1400), answer('p0', ['wlSkallox#50'], 2600),
+      play('p0', 'wlMartianManhunter#50', 1400), answer('p0', ['wlSkallox#50'], 2600),
       play('p0', 'wlSkallox#50', 1600),
     ],
   },

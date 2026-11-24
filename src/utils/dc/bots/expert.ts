@@ -463,7 +463,7 @@ export const EXPERT_NODES = 40
 function expertAnswer(view: View, pr: DcPrompt, rng: Rng, bw: BotWeights | undefined, ap?: AnswerParams): DcAnswer {
   const owned = view.owned.map(cardOf)
   // a card in play to destroy (Relic, The Anti-Monitor, an aimed Attack): a foe's, the dearest; never my own
-  if (pr.kind === 'choose' && /Ongoing card or (a )?Location/i.test(pr.text) && /destroy|put on top/i.test(pr.text) && pr.cards.length) {
+  if (pr.kind === 'choose' && /Ongoing card or (a )?Location/i.test(pr.text) && /destroy|discard|put on top/i.test(pr.text) && pr.cards.length) {
     const mine = new Set(view.locations)
     const foes = pr.cards.filter(c => !mine.has(c))
     const pool = foes.length ? foes : pr.cards

@@ -9,10 +9,17 @@ import { dirname } from 'node:path'
 const out = process.argv[2] ?? 'A:/claude-work/wol-artifact/war-of-light.html'
 const s = await createServer({ root: 'A:/BloodOnTheClocktower', configFile: false, logLevel: 'error', server: { middlewareMode: true, hmr: false }, appType: 'custom', optimizeDeps: { noDiscovery: true, include: [] } })
 const { WL_MAIN_DECK, WL_SUPER_VILLAINS, WL_HEROES, WL_BACKS, WL_COLOURS, WL_COMMANDERS, WL_VP, WL_SV_IN_GAME } = await s.ssrLoadModule('/src/data/dcWolCards.ts')
+// the live set (git HEAD), to show what the proposed pass changes
+writeFileSync('src/data/__wolHead.ts', execSync('git show HEAD:src/data/dcWolCards.ts', { maxBuffer: 1 << 26 }).toString())
+let OLD
+try { OLD = await s.ssrLoadModule('/src/data/__wolHead.ts') } finally { unlinkSync('src/data/__wolHead.ts') }
 const RW = await import('./rework.mjs')
 const ID = await import('./ideas.mjs')
 const SHOW_REWORK = false
 const SHOW_IDEAS = false
+const PR = await import('./proposed.mjs')
+import { execSync } from 'node:child_process'
+import { unlinkSync } from 'node:fs'
 // each card's picture (the app's own, public/dc-art/<file>.webp), published beside the page as art/<file>.webp
 const { artFile } = await s.ssrLoadModule('/src/components/dc/artAliases.ts')
 const arts = new Set()
@@ -137,6 +144,21 @@ function rework() {
     villains: RW.REWORK_VILLAINS.map(r => { const c = WL_SUPER_VILLAINS.find(x => x.id === r.id); return { ...r, name: c.name, colour: c.wl.colour, type: 'villain', copies: 1, cost: c.cost, was: c.text, wasCost: c.cost, art: art(r.id) } }),
   }
 }
+// The Proposed changes tab: every card whose text or cost differs from the live set (git HEAD), with what it was
+function proposed() {
+  const groups = []
+  const all = [...WL_MAIN_DECK, ...WL_SUPER_VILLAINS]
+  const oldAll = [...OLD.WL_MAIN_DECK, ...OLD.WL_SUPER_VILLAINS]
+  const changed = all.map(c => ({ c, o: oldAll.find(x => x.id === c.id) })).filter(({ c, o }) => o && (o.text !== c.text || o.cost !== c.cost || (o.firstAppearance || '') !== (c.firstAppearance || '')))
+  for (const col of [...new Set([...Object.keys(WL_COLOURS), 'orange'])]) {
+    const items = changed.filter(({ c }) => c.wl?.colour === col).map(({ c, o }) => ({
+      kind: c.id.startsWith('wlSv') ? 'villain' : 'card', id: c.id, name: c.name, type: c.type, cost: c.cost, colour: col, text: c.text, fa: c.firstAppearance || '',
+      was: o.text, wasCost: o.cost, wasFa: o.firstAppearance || '', why: PR.WHY[c.id] ?? '', art: art(c.id),
+    }))
+    if (items.length) groups.push({ title: (WL_COLOURS[col]?.name ?? 'Super-Villains') + ' · ' + items.length, items })
+  }
+  return { title: PR.PROPOSED_TITLE, lede: PR.PROPOSED_LEDE, rules: PR.RULES, groups }
+}
 const data = {
   colours: WL_COLOURS,
   cards: WL_MAIN_DECK.map(card),
@@ -150,6 +172,7 @@ const data = {
   rework: SHOW_REWORK ? rework() : null,
   // the Ideas tab: proposals not in the game (tools/wol/ideas.mjs)
   // (hidden since 2026-11-24, the user: pass { title: ID.IDEAS_TITLE, lede: ID.IDEAS_LEDE, sections: ID.IDEAS } to show it)
+  proposed: proposed(),
   ideas: SHOW_IDEAS ? { title: ID.IDEAS_TITLE, lede: ID.IDEAS_LEDE, sections: ID.IDEAS } : null,
   themes: THEMES,
   // the latest patch, at the top of the set (replace it with each patch; the history is in docs/decisions.md)
