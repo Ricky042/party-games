@@ -1,6 +1,7 @@
 // The changes lab at /#/changes (also Home › Development tools): pick a commit, see what it changed that can be seen, and
 // try each change in its game's motion lab, one after another. Every try is the build you're running, not the old commit.
 // `?c=<decision>` is a commit, `&t=<n>` a try in it, so reloading and the back button keep your place. Nothing is saved.
+import { useState } from 'react'
 import type { ReactNode } from 'react'
 import { LotrMotionLab } from './LotrLab'
 import { DuelMotionLab } from './DuelLab'
@@ -30,51 +31,36 @@ const tally = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`
 const triesOf = (c: CommitChanges) => c.changes.flatMap(ch => ch.tries.map(t => ({ change: ch, tryIt: t })))
 const hashOf = (c: CommitChanges) => c.hash ?? 'newest'
 
-/** Every commit, newest first: its message cut into points and the folders it touched. The ones with something to try link to it. */
-function EveryCommit() {
-  const tried = new Map(COMMIT_CHANGES.filter(c => c.hash).map(c => [c.hash as string, c]))
-  return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-      {COMMIT_LOG.map(c => {
-        const t = tried.get(c.h)
-        return (
-          <details key={c.h} style={{ ...btn, padding: 12, fontWeight: 500, textAlign: 'left' }}>
-            <summary style={{ cursor: 'pointer', display: 'flex', flexDirection: 'column', gap: 4, listStyle: 'none' }}>
-              <span style={{ ...small, fontFamily: 'ui-monospace, monospace' }}>{c.h} · {c.d} · {tally(c.n, 'file')}{t ? ' · has things to try' : ''}</span>
-              <span style={{ fontWeight: 700, lineHeight: 1.3 }}>{c.t}</span>
-            </summary>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginTop: 10, fontSize: 13, lineHeight: 1.4 }}>
-              {c.p.length > 0 && <ul style={{ margin: 0, paddingLeft: 18, display: 'flex', flexDirection: 'column', gap: 4 }}>{c.p.map((p, i) => <li key={i}>{p}</li>)}</ul>}
-              {c.a.length > 0 && <div style={small}>Touched: {c.a.map(([f, n]) => `${f} ×${n}`).join(' · ')}</div>}
-              {t && <button style={{ ...btn, alignSelf: 'flex-start' }} onClick={() => go(t.decision)}>See and try it ›</button>}
-            </div>
-          </details>
-        )
-      })}
-    </div>
-  )
-}
-
+/** Every commit, newest first: its message cut into points and the folders it touched. A star marks the ones with something to try. */
 function Commits() {
-  const all = (window.location.hash.split('?')[1] ?? '').includes('view=all')
-  const show = (a: boolean) => { window.location.hash = a ? '#/changes?view=all' : '#/changes' }
+  const [onlyStarred, setOnlyStarred] = useState(false)
+  const tried = new Map(COMMIT_CHANGES.filter(c => c.hash).map(c => [c.hash as string, c]))
+  const rows = onlyStarred ? COMMIT_LOG.filter(c => tried.has(c.h)) : COMMIT_LOG
   return (
     <LabPage title="Changes lab">
-      <p style={{ ...small, margin: '0 0 12px' }}>Pick a commit to see what it changed and try each thing. Every try runs this build on a pretend table, so a later commit’s changes show too.</p>
-      <button style={{ ...btn, width: '100%', marginBottom: 12 }} onClick={() => { window.location.hash = '#/labs' }}>All the motion labs ›</button>
+      <p style={{ ...small, margin: '0 0 12px' }}>Every commit, newest first. Tap one for what changed. A ★ means there is something to try: it runs this build on a pretend table, so a later commit’s changes show too.</p>
       <div style={{ display: 'flex', gap: 8, marginBottom: 12 }}>
-        <button style={{ ...btn, flex: 1, background: all ? undefined : '#f4cd4b' }} onClick={() => show(false)}>Things to try</button>
-        <button style={{ ...btn, flex: 1, background: all ? '#f4cd4b' : undefined }} onClick={() => show(true)}>Every commit ({COMMIT_LOG.length})</button>
+        <button style={{ ...btn, flex: 1 }} onClick={() => { window.location.hash = '#/labs' }}>All the motion labs ›</button>
+        <button style={{ ...btn, flex: 1, background: onlyStarred ? '#f4cd4b' : undefined }} onClick={() => setOnlyStarred(v => !v)}>★ Only things to try</button>
       </div>
-      {all ? <EveryCommit /> : <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-        {COMMIT_CHANGES.map(c => (
-          <button key={c.decision} onClick={() => go(c.decision)} style={{ ...btn, padding: 12, textAlign: 'left', display: 'flex', flexDirection: 'column', gap: 4, fontWeight: 500 }}>
-            <span style={{ ...small, fontFamily: 'ui-monospace, monospace' }}>{hashOf(c)} · {c.date}</span>
-            <span style={{ fontWeight: 700, lineHeight: 1.3 }}>{c.subject}</span>
-            <span style={small}>{tally(c.changes.length, 'change')} · {tally(triesOf(c).length + c.changes.reduce((n, ch) => n + (ch.links?.length ?? 0), 0), 'thing')} to try</span>
-          </button>
-        ))}
-      </div>}
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+        {rows.map(c => {
+          const t = tried.get(c.h)
+          return (
+            <details key={c.h} style={{ ...btn, minWidth: 0, boxSizing: 'border-box', padding: 12, fontWeight: 500, textAlign: 'left', background: t ? '#fbefc4' : undefined }}>
+              <summary style={{ cursor: 'pointer', display: 'flex', flexDirection: 'column', gap: 4, listStyle: 'none' }}>
+                <span style={{ ...small, fontFamily: 'ui-monospace, monospace' }}>{t ? '★ ' : ''}{c.h} · {c.d} · {tally(c.n, 'file')}</span>
+                <span style={{ fontWeight: 700, lineHeight: 1.3 }}>{c.t}</span>
+              </summary>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginTop: 10, fontSize: 13, lineHeight: 1.4 }}>
+                {c.p.length > 0 && <ul style={{ margin: 0, paddingLeft: 18, display: 'flex', flexDirection: 'column', gap: 4 }}>{c.p.map((p, i) => <li key={i}>{p}</li>)}</ul>}
+                {c.a.length > 0 && <div style={small}>Touched: {c.a.map(([f, n]) => `${f} ×${n}`).join(' · ')}</div>}
+                {t && <button style={{ ...btn, alignSelf: 'flex-start' }} onClick={() => go(t.decision)}>★ See and try it ({tally(triesOf(t).length + t.changes.reduce((n, ch) => n + (ch.links?.length ?? 0), 0), 'thing')}) ›</button>}
+              </div>
+            </details>
+          )
+        })}
+      </div>
     </LabPage>
   )
 }

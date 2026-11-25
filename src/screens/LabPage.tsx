@@ -7,7 +7,7 @@ export const small: CSSProperties = { fontSize: 13, lineHeight: 1.4, opacity: 0.
 
 export function LabPage({ title, onBack, children }: { title: string; onBack?: () => void; children: ReactNode }) {
   return (
-    <div style={{ height: 'var(--pg-app-h)', overflowY: 'auto', background: PAPER, color: INK, fontFamily: 'system-ui, sans-serif', boxSizing: 'border-box',
+    <div style={{ height: 'var(--pg-app-h)', overflowY: 'auto', overflowX: 'hidden', overflowWrap: 'anywhere', background: PAPER, color: INK, fontFamily: 'system-ui, sans-serif', boxSizing: 'border-box',
       padding: 'calc(var(--pg-safe-top, env(safe-area-inset-top, 0px)) + 12px) 16px calc(var(--pg-safe-bottom, env(safe-area-inset-bottom, 0px)) + 16px)' }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 12 }}>
         <button style={btn} onClick={onBack ?? (() => { window.location.hash = '' })}>‹ Back</button>
