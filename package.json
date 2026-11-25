@@ -8,6 +8,7 @@
     "preview": "vite preview",
     "test": "vitest run",
     "lint": "eslint .",
+    "changes:log": "node tools/changes/commit-log.mjs",
     "icons": "node tools/make-icons.mjs",
     "prebuild": "node tools/make-icons.mjs",
     "sim": "tsx src/sim/dc/cli.ts",

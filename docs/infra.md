@@ -70,6 +70,12 @@ commit, so a later change to the same thing shows too. Each change says what was
 look for (`was`, `what`, `look`; all required). `/#/labs` lists every game's motion lab, Home's one way in to them. Only Middle-earth and 7 Wonders Duel are wired in so far (`LabId`); another
 game needs its lab to take `initial`, `seat` and `guide`. A test checks every try still opens a situation its lab has.
 
+**Every commit is logged** (the user's ruling, 2026-11-25): the lab's "Every commit" view lists all of them with the message cut
+into points and the folders touched, whether or not there is anything to try. It reads `commitLog.generated.ts`, written by
+`npm run changes:log` (`tools/changes/commit-log.mjs`; never edit it by hand). After each commit, run it and commit the result as
+"Changes lab: log" before pushing; commits that touch only that file are left out, so it never chases itself. A commit with something
+to see also still gets a hand-written entry in `changesLabData.ts` (its `hash` links the two views).
+
 ## The Claude Code setup (#311)
 
 Kept in git under `.claude/` (the rest of `.claude/` is ignored):

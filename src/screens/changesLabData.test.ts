@@ -4,6 +4,7 @@ import { LOTR_LAB_ENTRIES } from './lotrLabScenarios'
 import { DUEL_LAB_ENTRIES } from './duelLabScenarios'
 import { JLD_SCENARIOS } from './dcJldLabScenarios'
 import { SCENARIOS as DC_SCENARIOS } from './dcLabScenarios'
+import { COMMIT_LOG } from './commitLog.generated'
 import { HARMONIES_LAB_ENTRIES } from './harmoniesLabScenarios'
 
 const ENTRIES = { lotr: LOTR_LAB_ENTRIES, duel: DUEL_LAB_ENTRIES, jld: JLD_SCENARIOS, dc: DC_SCENARIOS, harmonies: HARMONIES_LAB_ENTRIES }
@@ -24,5 +25,15 @@ describe("the changes lab's list", () => {
       expect(ch.what, ch.title).toBeTruthy()
       for (const t of ch.tries) expect(ENTRIES[t.lab].some(e => e.id === t.entry), `${ch.title}: ${t.entry}`).toBe(true)
     }
+  })
+  it("every entry's hash is a commit in the every-commit log", () => {
+    const known = new Set(COMMIT_LOG.map(c => c.h))
+    for (const c of COMMIT_CHANGES) if (c.hash) expect(known.has(c.hash), c.hash).toBe(true)
+  })
+})
+describe('the every-commit log', () => {
+  it('has each commit once, with a headline', () => {
+    expect(new Set(COMMIT_LOG.map(c => c.h)).size).toBe(COMMIT_LOG.length)
+    for (const c of COMMIT_LOG) expect(c.t, c.h).toBeTruthy()
   })
 })

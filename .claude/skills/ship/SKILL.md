@@ -62,4 +62,5 @@ Claude or Anthropic attribution of any kind.**
 1. Stage the files by name (not `git add -A`), and commit.
 2. `git push origin main`. If it's rejected, `git fetch origin && git rebase origin/main`, re-run the checks if the
    rebase brought in code changes, and push again. Never force-push.
-3. Report the commit hash, that Vercel deploys `main` by itself, and anything the user still has to do by hand.
+3. Log it in the changes lab: `npm run changes:log`, then `git add src/screens/commitLog.generated.ts`, commit "Changes lab: log" and push again (that commit is skipped by the log, so it never chases itself). Do this after every commit you push, not only ones with something to see.
+4. Report the commit hash, that Vercel deploys `main` by itself, and anything the user still has to do by hand.

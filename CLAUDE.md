@@ -103,7 +103,8 @@ When a change lands, the docs change in the same commit (the `doc-keeper` agent 
 2. Add a numbered entry at the end of `docs/decisions.md`: two or three lines on what changed, why, and any rule it
    leaves. The story of the bug goes in the commit message.
 3. Update `HANDOFF.md` if the current state or the next tasks changed. It stays one page.
-4. If there's something to see, add the commit to the changes lab (`src/screens/changesLabData.ts`), adding a
+4. Every commit is logged in the changes lab's "Every commit" view: after committing, run `npm run changes:log` and commit the
+   result as "Changes lab: log" before pushing. If there's something to see, also add the commit to the changes lab (`src/screens/changesLabData.ts`), adding a
    motion-lab situation if none shows it. Fill in the previous entry's hash, if missing.
 5. Fold any `docs/changes/issue-*.md` notes (written by auto-fix PRs) into `docs/decisions.md` and delete them.
 

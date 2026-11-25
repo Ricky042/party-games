@@ -37,7 +37,7 @@ export interface CommitChanges {
 
 export const COMMIT_CHANGES: CommitChanges[] = [
   {
-    decision: 450, date: '2026-11-24',
+    decision: 450, hash: '10302aa', date: '2026-11-24',
     subject: 'War of Light: Agent Orange steals from your foes, and Delirium counts your Crypt too',
     changes: [
       {

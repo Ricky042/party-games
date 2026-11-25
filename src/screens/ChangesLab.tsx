@@ -8,6 +8,7 @@ import { DcMotionLabView } from './DcMotionLab'
 import { HarmoniesMotionLab } from './HarmoniesLab'
 import { LabPage, INK, btn, small } from './LabPage'
 import { COMMIT_CHANGES } from './changesLabData'
+import { COMMIT_LOG } from './commitLog.generated'
 import type { Change, ChangeTry, CommitChanges } from './changesLabData'
 
 const go = (c?: number, t?: number) => {
@@ -29,12 +30,43 @@ const tally = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`
 const triesOf = (c: CommitChanges) => c.changes.flatMap(ch => ch.tries.map(t => ({ change: ch, tryIt: t })))
 const hashOf = (c: CommitChanges) => c.hash ?? 'newest'
 
+/** Every commit, newest first: its message cut into points and the folders it touched. The ones with something to try link to it. */
+function EveryCommit() {
+  const tried = new Map(COMMIT_CHANGES.filter(c => c.hash).map(c => [c.hash as string, c]))
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+      {COMMIT_LOG.map(c => {
+        const t = tried.get(c.h)
+        return (
+          <details key={c.h} style={{ ...btn, padding: 12, fontWeight: 500, textAlign: 'left' }}>
+            <summary style={{ cursor: 'pointer', display: 'flex', flexDirection: 'column', gap: 4, listStyle: 'none' }}>
+              <span style={{ ...small, fontFamily: 'ui-monospace, monospace' }}>{c.h} · {c.d} · {tally(c.n, 'file')}{t ? ' · has things to try' : ''}</span>
+              <span style={{ fontWeight: 700, lineHeight: 1.3 }}>{c.t}</span>
+            </summary>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginTop: 10, fontSize: 13, lineHeight: 1.4 }}>
+              {c.p.length > 0 && <ul style={{ margin: 0, paddingLeft: 18, display: 'flex', flexDirection: 'column', gap: 4 }}>{c.p.map((p, i) => <li key={i}>{p}</li>)}</ul>}
+              {c.a.length > 0 && <div style={small}>Touched: {c.a.map(([f, n]) => `${f} ×${n}`).join(' · ')}</div>}
+              {t && <button style={{ ...btn, alignSelf: 'flex-start' }} onClick={() => go(t.decision)}>See and try it ›</button>}
+            </div>
+          </details>
+        )
+      })}
+    </div>
+  )
+}
+
 function Commits() {
+  const all = (window.location.hash.split('?')[1] ?? '').includes('view=all')
+  const show = (a: boolean) => { window.location.hash = a ? '#/changes?view=all' : '#/changes' }
   return (
     <LabPage title="Changes lab">
       <p style={{ ...small, margin: '0 0 12px' }}>Pick a commit to see what it changed and try each thing. Every try runs this build on a pretend table, so a later commit’s changes show too.</p>
       <button style={{ ...btn, width: '100%', marginBottom: 12 }} onClick={() => { window.location.hash = '#/labs' }}>All the motion labs ›</button>
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+      <div style={{ display: 'flex', gap: 8, marginBottom: 12 }}>
+        <button style={{ ...btn, flex: 1, background: all ? undefined : '#f4cd4b' }} onClick={() => show(false)}>Things to try</button>
+        <button style={{ ...btn, flex: 1, background: all ? '#f4cd4b' : undefined }} onClick={() => show(true)}>Every commit ({COMMIT_LOG.length})</button>
+      </div>
+      {all ? <EveryCommit /> : <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
         {COMMIT_CHANGES.map(c => (
           <button key={c.decision} onClick={() => go(c.decision)} style={{ ...btn, padding: 12, textAlign: 'left', display: 'flex', flexDirection: 'column', gap: 4, fontWeight: 500 }}>
             <span style={{ ...small, fontFamily: 'ui-monospace, monospace' }}>{hashOf(c)} · {c.date}</span>
@@ -42,7 +74,7 @@ function Commits() {
             <span style={small}>{tally(c.changes.length, 'change')} · {tally(triesOf(c).length + c.changes.reduce((n, ch) => n + (ch.links?.length ?? 0), 0), 'thing')} to try</span>
           </button>
         ))}
-      </div>
+      </div>}
     </LabPage>
   )
 }
