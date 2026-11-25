@@ -28,6 +28,10 @@ export interface View {
   owned: readonly string[]
   /** the cards in my deck (unordered: the order is hidden), my discard pile and my cards in play */
   myDeckSize: number
+  /** the top of my deck that I saw go there (a surveil I kept, a card I put on top), top first: my seat's own knowledge, never a foe's */
+  deckTop: readonly string[]
+  /** my Tide count this turn (cards that went from my deck or hand to my pile, with Aquaman's extra); 0 on a foe's turn */
+  tide: number
   /** the cards in my Crypt (public) */
   crypt: readonly string[]
   /** the cards I have played this turn (public; empty on a foe's turn) */

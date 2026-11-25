@@ -4,6 +4,7 @@
 // --policy: random | greedy | heuristic | planner | plans (every plan kind: a colour, a keyword, attack, power) | a kind by name, or a list dealt to the seats in turn (planner,greedy: seat 1 plays
 //   the planner, seat 2 greedy, …), and the table's "by policy" line says who wins
 // --balance (with --set wol): the balance scorecard on --games games a count (balance.ts), the expert in every seat
+// --full (with --set wol): the full read of the expert's games (analysis.ts: cards, timing, archetypes, keywords, deck size, Power)
 // --behaviour: also print what each bot did and was offered (keywords, abilities, Defenses…) and what it never did
 // --set: dc (the base set) | base | bn | bnPrinted | wol | jld | all
 // --players: a count, or a range (2-5) dealt in turn; --draft on|off (the base set's hero draft);
@@ -12,6 +13,7 @@
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { dirname } from 'node:path'
 import { Score, scoreMd } from './balance'
+import { Full, fullMd } from './analysis'
 import { neverHappens, totalsOf, type BehaviourTotals } from './behaviour'
 import { metricsOf, type Metrics } from './metrics'
 import { GREEDY } from './policies/greedy'
@@ -69,6 +71,19 @@ if (a.balance) {
   console.log(scoreMd('War of Light scorecard', res))
   if (a.json) { mkdirSync(dirname(a.json), { recursive: true }); writeFileSync(a.json, JSON.stringify(res, null, 1)) }
   process.exit(res.issues ? 1 : 0)
+}
+
+// --full: the full read (analysis.ts) of the expert's games at detail 3: the same sections as the lab's `full` stage, on --games a count
+// (the lab plays the real numbers: npm run sim:lab -- full)
+if (a.full) {
+  if (sets[0] !== 'wol') die('--full is the War of Light full read: --set wol')
+  const full = new Full()
+  const counts = a.players ? playersFor('wol') : [3, 4, 5]
+  for (const t of chunks({ set: 'wol', seed, bots: [a.policy ?? 'expert'], detail: 3 }, counts, Number(a.games ?? 20))) for (const r of playTask(t)) full.add(r, 'ref')
+  const res = full.result()
+  console.log(fullMd(res))
+  if (a.json) { mkdirSync(dirname(a.json), { recursive: true }); writeFileSync(a.json, JSON.stringify(res, null, 1)) }
+  process.exit(0)
 }
 
 const pct = (x: number) => `${(100 * x).toFixed(1)}%`

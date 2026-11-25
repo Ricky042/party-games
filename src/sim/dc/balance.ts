@@ -12,8 +12,8 @@ import { Tally, f1, f2, liftCells, liftLine, pct, table } from './stats'
 export const CARDS = new Map(WL_MAIN_DECK.map(c => [c.id, c]))
 export const NAME = (id: string) => CARDS.get(id)?.name ?? WL_HEROES.find(h => h.id === id)?.name ?? WL_COMMANDERS.find(c => `call:${c.id}` === id || c.id === id)?.name ?? id
 
-const TAGS = ['madness', 'tide', 'devour', 'resurrect', 'delirium', 'undying', 'discard', 'mill', 'surveil', 'destroy', 'dredge']
-const CARD_TAGS = new Map(WL_MAIN_DECK.map(c => [c.id, [...tagsOf(c)]]))
+export const TAGS = ['madness', 'tide', 'devour', 'resurrect', 'delirium', 'undying', 'discard', 'mill', 'surveil', 'destroy', 'dredge']
+export const CARD_TAGS = new Map(WL_MAIN_DECK.map(c => [c.id, [...tagsOf(c)]]))
 export const DRAWS = new Set(WL_MAIN_DECK.filter(c => JSON.stringify(c.wl ?? {}).includes('"k":"draw"')).map(c => c.id))
 
 /** Everything the scorecard counts, added to game by game. */

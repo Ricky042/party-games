@@ -31,39 +31,63 @@ export function trackKey(m: Move, set: string): string | null {
   return null
 }
 
+const hasOp = (x: unknown, k: string) => JSON.stringify(x ?? []).includes(`"k":"${k}"`)
+const isJunk = (c: string) => { const t = cardOf(c).type; return t === 'starter' || t === 'weakness' }
+
 export function newTracker() {
   const b: Behaviour = {}
-  const row = (bot: string, key: string) => ((b[bot] ??= {})[key] ??= { offered: 0, used: 0 })
-  const count = (bot: string, key: string, offered: number, used: number) => { const r = row(bot, key); r.offered += offered; r.used += used }
+  /** the same, by seat (pid) */
+  const bySeat: Record<string, Record<string, BehaviourRow>> = {}
+  /** a seat that played a Resurrect card and has not been asked yet */
+  const pending = new Set<string>()
+  const count = (bot: string, key: string, offered: number, used: number, seat?: string) => {
+    const r = ((b[bot] ??= {})[key] ??= { offered: 0, used: 0 }); r.offered += offered; r.used += used
+    if (seat) { const q = ((bySeat[seat] ??= {})[key] ??= { offered: 0, used: 0 }); q.offered += offered; q.used += used }
+  }
+  const settle = (bot: string, seat?: string) => { if (seat && pending.delete(seat)) count(bot, 'resurrectWhiff', 0, 1, seat) }
   return {
     behaviour: b,
+    bySeat,
+    /** a count made outside the three hooks below (the game's end) */
+    add: count,
     /** a turn decision: what was legal, what was taken */
-    decided(bot: string, set: string, legal: readonly Move[], took: Move) {
+    decided(bot: string, set: string, legal: readonly Move[], took: Move, seat?: string) {
+      settle(bot, seat)
       const seen = new Set<string>()
       for (const m of legal) {
         const k = trackKey(m, set)
         if (!k || seen.has(k)) continue
         seen.add(k)
-        count(bot, k, 1, trackKey(took, set) === k ? 1 : 0)
+        count(bot, k, 1, trackKey(took, set) === k ? 1 : 0, seat)
       }
+      // a Resurrect card played: did a question about it follow (a Crypt with nothing to take back asks nothing)?
+      if (took.kind === 'play' && seat && hasOp(cardOf(took.inst).wl?.fx, 'resurrect')) { count(bot, 'resurrectWhiff', 1, 0, seat); pending.add(seat) }
     },
     /** a prompt answered */
-    answered(bot: string, pr: DcPrompt, cards: readonly string[]) {
-      if (pr.kind === 'defend') { count(bot, 'defend', 1, cards.length ? 1 : 0); return }
+    answered(bot: string, pr: DcPrompt, cards: readonly string[], seat?: string) {
+      if (pr.kind === 'defend') { count(bot, 'defend', 1, cards.length ? 1 : 0, seat); return }
       if (pr.kind !== 'choose') return
       const verb = (pr.verb ?? 'CHOOSE').toLowerCase()
-      count(bot, `ask:${verb}`, 1, cards.length ? 1 : 0)
-      if (verb === 'discard' && pr.cards.some(c => cardOf(c).wl?.madness)) count(bot, 'discardedMadness', 1, cards.some(c => cardOf(c).wl?.madness) ? 1 : 0)
+      count(bot, `ask:${verb}`, 1, cards.length ? 1 : 0, seat)
+      if (verb === 'resurrect' && seat) pending.delete(seat)
+      if (verb === 'discard' && pr.cards.some(c => cardOf(c).wl?.madness)) count(bot, 'discardedMadness', 1, cards.some(c => cardOf(c).wl?.madness) ? 1 : 0, seat)
+      if (verb === 'devour' && pr.cards.length) {
+        // answered with a card that cost enough for the payoff (the prompt says how much), and with junk
+        const need = Number(/costs (\d+) or more/.exec(pr.text)?.[1] ?? 99)
+        count(bot, 'devourMet', 1, cards.some(c => cardOf(c).cost >= need) ? 1 : 0, seat)
+        count(bot, 'devourJunk', 1, cards.some(isJunk) ? 1 : 0, seat)
+      }
+      if (/surveil/i.test(pr.text) && pr.cards.length) count(bot, 'surveilBinned', pr.cards.length, cards.length, seat)
     },
     /** Evolve counters gained by one move, and the log entries it made */
-    moved(bot: string, before: DcState, after: DcState) {
+    moved(bot: string, before: DcState, after: DcState, seat?: string) {
       const sum = (s: DcState) => Object.values(s.wlEvolve ?? {}).reduce((t, n) => t + n, 0)
       const gained = sum(after) - sum(before)
-      if (gained > 0) count(bot, 'evolve', 0, gained)
+      if (gained > 0) count(bot, 'evolve', 0, gained, seat)
     },
     /** whole game's log, by who did each thing: `botOf` maps a seat to its bot's name */
     fromLog(log: readonly DcLogEntry[], botOf: (pid: string) => string) {
-      for (const e of log) if (LOG_KINDS.has(e.kind) && e.by) count(botOf(e.by), `log:${e.kind}`, 0, 1)
+      for (const e of log) if (LOG_KINDS.has(e.kind) && e.by) count(botOf(e.by), `log:${e.kind}`, 0, 1, e.by)
     },
   }
 }

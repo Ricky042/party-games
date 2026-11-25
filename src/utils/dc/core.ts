@@ -197,9 +197,35 @@ export function revealHands(st: DcState, pids: string[], source: string, mark?: 
   for (const f of pids) for (const c of st.players[f]?.hand ?? []) show(st, f, c, source, mark?.(c) || undefined, 'hand')
 }
 
+/** The cards at the top of pid's deck that pid knows (saw go on top), top first. A draw, mill or Dredge off the top just
+ *  moves along the run; a card taken from the middle ends it there. It only shrinks from what was recorded, never invents
+ *  (instance ids are unique), and a reshuffle clears it (topOfDeck, topCards). */
+export function knownTopOf(st: DcState, pid: string): string[] {
+  const p = st.players[pid]
+  const known = p?.topKnown
+  if (!p || !known?.length || !p.deck.length) return []
+  const i = known.indexOf(p.deck[0])
+  if (i < 0) return []
+  const out: string[] = []
+  for (let j = 0; i + j < known.length && j < p.deck.length && known[i + j] === p.deck[j]; j++) out.push(known[i + j])
+  return out
+}
+/** Write the known top (none: the key goes, never undefined: Firebase refuses it). */
+export function setKnown(p: DcPlayer, list: readonly string[]) {
+  if (list.length) p.topKnown = [...list]
+  else delete p.topKnown
+}
+/** Put a card on top of pid's deck, where its owner knows it is. */
+export function toTop(st: DcState, pid: string, c: string) {
+  const p = P(st, pid)
+  setKnown(p, [c, ...knownTopOf(st, pid)])
+  p.deck.unshift(c)
+}
+
 /** The top card of a player's deck, shuffling the discard pile into a new deck if the deck is empty. */
 export function topOfDeck(st: DcState, pid: string): string | null {
   const p = P(st, pid)
+  setKnown(p, knownTopOf(st, pid))
   if (!p.deck.length && p.discard.length) {
     p.deck = shuffle(st, p.discard)
     p.discard = []
@@ -212,6 +238,7 @@ export function topOfDeck(st: DcState, pid: string): string | null {
  *  part-way, as drawing them one by one would. */
 export function topCards(st: DcState, pid: string, n: number): string[] {
   const p = P(st, pid)
+  setKnown(p, knownTopOf(st, pid))
   if (p.deck.length < n && p.discard.length) {
     p.deck.push(...shuffle(st, p.discard))
     p.discard = []
@@ -263,7 +290,7 @@ export function noteGained(st: DcState, pid: string, inst: string) {
 export function gainWeakness(st: DcState, pid: string, onTop = false) {
   const w = st.weaknesses.pop()
   if (!w) return
-  if (onTop) P(st, pid).deck.unshift(w)
+  if (onTop) toTop(st, pid, w)
   else P(st, pid).discard.push(w)
   log(st, 'gain', pid, w, undefined, { from: 'weakness' })
 }
@@ -1095,7 +1122,7 @@ export function normalizeDc(raw: unknown): DcState {
   for (const [id, p] of Object.entries(g.players ?? {})) {
     players[id] = {
       id, name: p.name ?? '', isHost: !!p.isHost, connected: p.connected !== false, seatIndex: p.seatIndex ?? 0, hero: p.hero ?? '',
-      deck: arr(p.deck), hand: arr(p.hand), discard: arr(p.discard), locations: arr(p.locations), underHero: arr(p.underHero),
+      deck: arr(p.deck), ...(p.topKnown?.length ? { topKnown: arr<string>(p.topKnown) } : {}), hand: arr(p.hand), discard: arr(p.discard), locations: arr(p.locations), underHero: arr(p.underHero),
       scorePile: arr(p.scorePile),
       ...(!g.set && (g.bn || g.wol) ? { crypt: arr<string>(p.crypt) } : {}),
       ...(!g.set && g.wol && !g.bn ? { wlVp: arr<string>(p.wlVp) } : {}),

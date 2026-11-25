@@ -93,6 +93,9 @@ export interface DcPlayer {
   /** Justice League Dark: the two characters dealt, until one is kept */
   dealt?: string[]
   deck: string[]
+  /** the cards at the top of the deck that their owner saw go there (surveilled and kept, put on top), top first. Read it
+   *  only through knownTopOf (core.ts): it is a claim that holds just while the deck still starts with it */
+  topKnown?: string[]
   hand: string[]
   discard: string[]
   /** cards that stay in play in front of the player for the rest of the game: Locations, and in Justice League Dark

@@ -11,10 +11,17 @@ import type { DcAnswer, DcPrompt } from '../../../types/dc'
 import { baseId, cardOf } from '../../dcLogic'
 import type { Rng } from './rng'
 import { randomAnswer } from './random'
+import { tideGap } from './crypt'
+import { deckOf, nextCards } from './deck'
 import type { View } from './types'
 
 /** at or below this a card is junk: it can go without a thought */
 export const DEFAULT_JUNK = 1.2
+/** what a Black Lantern front is worth keeping in the deck when Dredge would destroy it: less than junk, as it flips
+ *  into the pile as its back */
+const BL_FRONT = -1.5
+/** the seeded N-card draws from the deck that Dredge averages its Crypt gain over, when the top is not known */
+const DREDGE_WINDOWS = 40
 
 export type Valuer = (inst: string) => number
 
@@ -23,33 +30,37 @@ export type Valuer = (inst: string) => number
 export interface AnswerParams {
   /** most Dredge cards taken back at one prompt */
   dredgeMax: number
-  /** take only while my deck holds at least this many cards */
-  dredgeDeck: number
-  /** the least a card is worth taking back by Dredge while the deck is young */
-  dredgeOpen: number
-  /** "young": I own fewer than 10 + this many cards */
-  dredgeOpenBuys: number
-  /** the least a card is worth taking back by Dredge after that */
-  dredgeLate: number
+  /** Dredge takes a card back when what it gains (the card over an average draw, plus what the cards it destroys are
+   *  worth losing) is at least this */
+  dredgeEdge: number
+  /** how much a card destroyed off the deck is worth per point it falls below my deck's average (thinning) */
+  dredgeThin: number
+  /** how much of what destroying a card does for my Crypt lines (Tithe, Delirium, Crypt counts: bots/crypt.ts) counts
+   *  against its keep value, when Dredge, Devour or a destroy cost chooses */
+  cryptPay: number
   /** Devour eats a card costing the need or more only if it is worth at most this to me */
   devourFodder: number
   /** added to the junk line everywhere */
   junkShift: number
   /** added on top of the junk line for what surveil bins */
   surveilShift: number
+  /** added to the junk line when the cards put back on top are ordered with a Dredge card in my pile (junk goes on top, to be destroyed) */
+  topJunk: number
+  /** the expert plays its mills before its draws when the top card it knows of its deck is worse than the rest by this much (draws first when better by it) */
+  millEdge: number
   /** an optional discard takes a Madness card when its edge is above this */
   madnessEdge: number
   /** an attack giving a Weakness or a card: give the card when it is worth at most this */
   weaknessTake: number
 }
-export const DEFAULT_ANSWER_PARAMS: AnswerParams = { dredgeMax: 1, dredgeDeck: 8, dredgeOpen: 0.8, dredgeOpenBuys: 8, dredgeLate: 2.2, devourFodder: 3.4, junkShift: 0, surveilShift: 0, madnessEdge: 0, weaknessTake: 3.6 }
+export const DEFAULT_ANSWER_PARAMS: AnswerParams = { dredgeMax: 1, dredgeEdge: 0.5, dredgeThin: 1, cryptPay: 0.6, devourFodder: 3.4, junkShift: 0, surveilShift: 0, topJunk: 0, millEdge: 0.3, madnessEdge: 0, weaknessTake: 3.6 }
 /** [least, most, one step] */
 export const ANSWER_RANGES: Record<keyof AnswerParams, [number, number, number]> = {
-  dredgeMax: [0, 3, 1], dredgeDeck: [0, 16, 2], dredgeOpen: [-1, 3, 0.4], dredgeOpenBuys: [0, 16, 2], dredgeLate: [0, 4, 0.4],
-  devourFodder: [1.5, 6, 0.4], junkShift: [-1, 2, 0.3], surveilShift: [-1, 2, 0.3], madnessEdge: [-1.5, 1.5, 0.3], weaknessTake: [1.5, 6, 0.4],
+  dredgeMax: [0, 3, 1], dredgeEdge: [-4, 3, 0.3], dredgeThin: [0, 2.5, 0.2], cryptPay: [0, 2, 0.15],
+  devourFodder: [1.5, 6, 0.4], junkShift: [-1, 2, 0.3], surveilShift: [-1, 2, 0.3], topJunk: [-1, 2, 0.3], millEdge: [-2, 2, 0.25], madnessEdge: [-1.5, 1.5, 0.3], weaknessTake: [1.5, 6, 0.4],
 }
 export const ANSWER_KEYS = Object.keys(DEFAULT_ANSWER_PARAMS) as (keyof AnswerParams)[]
-export const ANSWER_INT: (keyof AnswerParams)[] = ['dredgeMax', 'dredgeDeck', 'dredgeOpenBuys']
+export const ANSWER_INT: (keyof AnswerParams)[] = ['dredgeMax']
 /** Defaults filled in, each kept in its range, the counts whole. */
 export function clampAnswers(p?: Partial<AnswerParams>): AnswerParams {
   const out = { ...DEFAULT_ANSWER_PARAMS }
@@ -68,8 +79,8 @@ export interface AnswerValues {
   keep: Valuer
   /** what it is worth to hold on to when I am choosing what to discard (a Madness card is cheaper to discard) */
   hold: Valuer
-  /** the least a card is worth taking back by Dredge (default 2.2) */
-  dredgeMin?: number
+  /** what these cards, destroyed into my Crypt now, bring my deck's Crypt lines (Tithe, Delirium, Crypt counts), in Power (absent: nothing) */
+  cryptGain?: (cards: string[]) => number
   /** discarding a Madness card gains this much more than playing it would bring (above 0: discard it; absent: not weighed) */
   madnessEdge?: Valuer
   /** the thresholds (absent: DEFAULT_ANSWER_PARAMS) */
@@ -126,28 +137,120 @@ export function sensibleAnswer(_view: View, pr: DcPrompt, rng: Rng, v: AnswerVal
     return { cards: [] }
   }
 
-  // Dredge: instead of a draw, take a card back from the pile, at the price of the deck's top cards. Only for a card worth
-  // more than an average draw, and only while the deck is not nearly gone.
-  if (verb === 'DREDGE' || /^Dredge/.test(text)) {
-    const worth = [...byKeep].reverse().filter(c => v.keep(c) >= (v.dredgeMin ?? 2.2) && !/^(punch|vulnerability|weakness)/.test(baseId(c)))
-    return done(take(worth, Math.min(P.dredgeMax, pr.max, _view.myDeckSize >= P.dredgeDeck ? P.dredgeMax : 0)))
+  // What destroying cards is worth to me: a card's keep value less what its going to the Crypt does for my Crypt lines (Tithe,
+  // Delirium, Crypt counts), greedily, so a second card is weighed after the first (the last to cross a line is worth the most).
+  const pay = v.cryptGain && P.cryptPay ? P.cryptPay : 0
+  const gainOf = (chosen: readonly string[], c: string) => (pay ? v.cryptGain!([...chosen, c]) - (chosen.length ? v.cryptGain!([...chosen]) : 0) : 0)
+  const effOf = (chosen: readonly string[], c: string) => v.keep(c) - pay * gainOf(chosen, c)
+  const rankDestroy = (steps: number): { order: string[]; val: (c: string) => number } => {
+    const left = [...byKeep], order: string[] = [], val = new Map<string, number>()
+    for (let k = 0; k < steps && left.length; k++) {
+      let bi = 0, bv = Infinity
+      left.forEach((c, i) => { const e = effOf(order, c); if (e < bv) { bv = e; bi = i } })
+      const [c] = left.splice(bi, 1)
+      order.push(c); val.set(c, bv)
+    }
+    const rest = left.map((c, i) => ({ c, e: effOf(order, c), i })).sort((a, b) => a.e - b.e || a.i - b.i)
+    for (const r of rest) { order.push(r.c); val.set(r.c, r.e) }
+    return { order, val: c => val.get(c) ?? v.keep(c) }
   }
 
-  // Devour: destroy a card worth the payoff. Fodder costing the need or more, the least valuable, if it is not a card I want;
-  // otherwise only a junk card (a thinner deck is its own reward); otherwise nothing.
+  // Dredge N: instead of a draw, take a card back from the pile and destroy the top N cards of the deck. The user
+  // (2026-11-25): weigh what is likely to be destroyed, not how many cards are left. What is in the deck is known from
+  // what I own (everything not in hand, pile, play or Locations); its top is known for the cards I saw go there (a
+  // surveil I kept, a card I put on top: view.deckTop). The gain is the card over the draw it replaces (the known top
+  // card, else an average one), plus what the destroyed cards are worth losing: junk (Punches, Vulnerabilities,
+  // Weaknesses) and Black Lantern fronts (they flip into the pile) gain, good cards cost; plus, for a deck with Crypt
+  // lines, what they bring them (the actual top cards when known, else the average of some N-card draws from the deck).
+  if (verb === 'DREDGE' || /^Dredge/.test(text)) {
+    const owned = _view.owned ?? []
+    const deck = deckOf(_view)
+    const known = _view.deckTop ?? []
+    const lost = (c: string) => (cardOf(c).blBack ? BL_FRONT : v.keep(c))
+    const mean = (xs: readonly string[], f: Valuer) => xs.reduce((t, c) => t + f(c), 0) / xs.length
+    const meanOwned = owned.length ? mean(owned, lost) : 0
+    const meanDeck = deck.length ? mean(deck, lost) : meanOwned
+    const draw = known.length ? v.keep(known[0]) : deck.length ? mean(deck, v.keep) : owned.length ? mean(owned, v.keep) : 0
+    const windows = new Map<number, number>()
+    // the Crypt lines' gain for N destroyed cards: the known ones, the rest averaged over seeded draws from what is left
+    const cryptTerm = (slots: (string | null)[]): number => {
+      if (!pay) return 0
+      const kn = slots.filter((s): s is string => s !== null)
+      const u = slots.length - kn.length
+      if (!u) return pay * v.cryptGain!(kn)
+      const key = slots.length
+      let avg = windows.get(key)
+      if (avg === undefined) {
+        const pool = deck.filter(d => !kn.includes(d)).sort()
+        if (pool.length <= u) avg = v.cryptGain!([...kn, ...pool])
+        else {
+          let s = (pool.length * 131 + u * 17 + kn.length) >>> 0, tot = 0
+          const rand = () => { s = (Math.imul(s, 1664525) + 1013904223) >>> 0; return s / 4294967296 }
+          for (let w = 0; w < DREDGE_WINDOWS; w++) {
+            const idx = new Set<number>()
+            while (idx.size < u) idx.add(Math.floor(rand() * pool.length))
+            tot += v.cryptGain!([...kn, ...[...idx].sort((a, b) => a - b).map(i => pool[i])])
+          }
+          avg = tot / DREDGE_WINDOWS
+        }
+        windows.set(key, avg)
+      }
+      return pay * avg
+    }
+    // `from`: the cards already destroyed by the Dredge cards picked before this one (each destroys the next N in turn)
+    const gain = (c: string, from = 0) => {
+      const n = cardOf(c).wl?.dredge ?? 1
+      const slots = nextCards(_view, from + n).slice(from)
+      const thin = slots.reduce((t, s) => t + P.dredgeThin * (meanOwned - (s === null ? meanDeck : lost(s))), 0)
+      return v.keep(c) - draw + (deck.length || known.length ? thin : 0) + (from ? 0 : cryptTerm(slots))
+    }
+    const cands = [...new Set(pr.cards)].filter(c => !/^(punch|vulnerability|weakness)/.test(baseId(c)))
+    const picked: string[] = []
+    let from = 0
+    while (picked.length < Math.min(P.dredgeMax, pr.max)) {
+      const left = cands.filter(c => !picked.includes(c)).map(c => [c, gain(c, from)] as const).filter(([, g]) => g >= P.dredgeEdge).sort((a, b) => b[1] - a[1])
+      if (!left.length) break
+      picked.push(left[0][0])
+      from += cardOf(left[0][0]).wl?.dredge ?? 1
+    }
+    return done(picked)
+  }
+
+  // Devour: destroy a card worth the payoff. Fodder costing the need or more, the least valuable, if it is not a card I want
+  // (what it does for my Crypt lines counts against its value); otherwise only a junk card (a thinner deck is its own reward);
+  // otherwise nothing.
   if (verb === 'DEVOUR') {
     const need = Number(/costs (\d+) or more/.exec(text)?.[1] ?? 99)
-    const fodder = byKeep.filter(c => cardOf(c).cost >= need && v.keep(c) <= P.devourFodder)
+    const { order, val } = rankDestroy(1)
+    const fodder = order.filter(c => cardOf(c).cost >= need && val(c) <= P.devourFodder)
     if (fodder.length) return done([fodder[0]])
-    const junk = byKeep.filter(c => v.keep(c) <= JUNK)
+    const junk = order.filter(c => val(c) <= JUNK)
     return done(junk.length ? [junk[0]] : [])
   }
 
   // Surveil: bin what I do not want to draw (junk, a cheap Madness card whose payoff is cheap to get later, an Undying card
-  // that works from the pile); the rest go back on top.
+  // that works from the pile); the rest go back on top. A Mill N line in my hand (or on the card resolving) that is short by
+  // g cards bins up to g more, the cheapest, when I can reach it.
   if (/surveil/i.test(text)) {
     const bin = byHold.filter(c => v.hold(c) <= JUNK + P.surveilShift)
+    const g = tideGap(_view, pr.cardId)
+    if (g > 0) {
+      const reach = byHold.filter(c => v.hold(c) <= JUNK + P.surveilShift + 1)
+      if (reach.length >= g) for (const c of reach.slice(0, g)) if (!bin.includes(c)) bin.push(c)
+    }
     return done(take(bin, nearest(Math.min(pr.max, bin.length))))
+  }
+
+  // The cards put back on top of the deck, in order (the first picked ends up on top): with a Dredge card in my pile the
+  // junk goes first, where Dredge destroys it, and the rest best first; else the best first, to be drawn.
+  if (verb === 'ON TOP' && pr.ordered && /back on top/i.test(text)) {
+    const dredger = (_view.discard ?? []).some(c => cardOf(c).wl?.dredge)
+    const best = [...byKeep].reverse()
+    if (dredger) {
+      const junk = byKeep.filter(c => v.keep(c) <= JUNK + P.topJunk)
+      return done(take([...junk, ...best.filter(c => !junk.includes(c))], pr.max))
+    }
+    return done(take(best, nearest(pr.max)))
   }
 
   // An attack on me: discard or gain a Weakness, put a card on top, destroy my dearest. A Weakness costs more than a card
@@ -162,8 +265,10 @@ export function sensibleAnswer(_view: View, pr: DcPrompt, rng: Rng, v: AnswerVal
   const gives = ['GAIN', 'PLAY', 'TAKE', 'RESURRECT'].includes(verb) || /into your hand|gain a|choose .* to play|you may play/i.test(text)
   const costs = verb === 'DISCARD' || verb === 'DESTROY' || (!gives && (/to discard|discard (a|two|one)|destroy/i.test(text) || /bottom of your deck|add to the Line-Up|dealt back/i.test(text)))
   if (costs) {
-    const order = verb === 'DESTROY' || /destroy/i.test(text) ? byKeep : byHold
-    const val = verb === 'DESTROY' || /destroy/i.test(text) ? v.keep : v.hold
+    const destroying = verb === 'DESTROY' || /destroy/i.test(text)
+    const ranked = destroying ? rankDestroy(Math.min(pr.max, 4)) : null
+    const order = ranked ? ranked.order : byHold
+    const val = ranked ? ranked.val : v.hold
     // a Madness card goes off when discarded, so an optional discard takes one even if it is worth a fair amount
     const mad = (c: string) => !!cardOf(c).wl?.madness
     const junk = order.filter(c => val(c) <= JUNK || (verb === 'DISCARD' && mad(c) && (v.madnessEdge ? v.madnessEdge(c) > P.madnessEdge : val(c) <= JUNK + 2.2)))

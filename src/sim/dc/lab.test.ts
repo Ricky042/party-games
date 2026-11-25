@@ -4,6 +4,10 @@ import { cardOf } from '../../utils/dc/core'
 import { botStep, botToAct } from '../../utils/dc/bots/drive'
 import { EXPERT_NODES, SOLVES } from '../../utils/dc/bots/expert'
 import { priceOf, startDc, WL_RULES } from '../../utils/dcLogic'
+import { viewOf } from '../../utils/dc/bots/view'
+import { mulberry32 } from '../../utils/dc/bots/rng'
+import { wolDredgeTake } from '../../utils/dc/wol'
+import { botOf } from './bots'
 import { Score, scoreMd } from './balance'
 import type { Decision } from './bots'
 import { FitSums, fitModel } from './fit'
@@ -72,6 +76,51 @@ describe('the lab: pooled games and the scorecard', () => {
     const md = scoreMd('test', res)
     expect(md).toContain('## Heroes')
     expect(md).toContain('## Degenerate turns')
+  })
+})
+
+describe('the lab: detail 3 and the thin bot', () => {
+  it('detail 3 adds the per-turn series and behaviour, and the same game is won by the same seats', () => {
+    const task = { set: 'wol' as const, seed: 5, players: 3, from: 0, to: 1, bots: ['x:m=none,n=0,as=X'] }
+    const [a] = playTask({ ...task, detail: 2 })
+    const [b] = playTask({ ...task, detail: 3 })
+    expect(b.s.map(s => s.w)).toEqual(a.s.map(s => s.w))
+    expect(b.turns).toBe(a.turns)
+    for (const s of b.s) {
+      expect(s.st!.size![0]).toBe(10)
+      expect(s.st!.pw!.length).toBeGreaterThan(2)
+      expect(s.bh).toBeDefined()
+      expect(s.en!.deckEnd.length).toBeGreaterThan(5)
+    }
+  }, 60_000)
+  it('the thin bot plays four whole games with no issue, and its record is on the row', () => {
+    const rows = playTask({ set: 'wol', seed: 11, players: 4, from: 0, to: 4, bots: ['thin:n=0,as=T', 'x:m=none,n=0,as=X', 'x:m=none,n=0,as=X', 'x:m=none,n=0,as=X'], detail: 3 })
+    for (const r of rows) {
+      expect(r.issue).toBeUndefined()
+      expect(r.end).toBe('superVillains')
+      const t = r.s.find(s => s.b === 'T')!
+      expect(t.t).toBeDefined()
+      expect(t.t!.size[0]).toBe(10)
+      expect(r.s.filter(s => s.t).length).toBe(1)
+    }
+  }, 180_000)
+})
+
+describe('the thin bot and Dredge', () => {
+  it('with an all-starter deck and a Dredge card in the pile it takes the Dredge, and the cycle shrinks', () => {
+    const st = dealt(3, 7, 'hard')
+    const pid = st.seatOrder[0]
+    const p = st.players[pid]
+    p.discard = ['wlVeon#0']
+    const cycle = () => p.deck.length + p.hand.length + p.discard.length
+    const before = cycle()
+    const bot = botOf('thin:n=0,as=T', 'wol')
+    const pr = { cardId: 'wlVeon', by: pid, kind: 'choose' as const, min: 0, max: 1, cards: ['wlVeon#0'], verb: 'DREDGE', text: 'Dredge: you are about to draw 5 cards. Take any of these back from your discard pile instead of a draw?' }
+    const ans = bot.answer(viewOf(st, pid, 'wol'), pr, mulberry32(1))
+    expect(ans).toEqual({ cards: ['wlVeon#0'] })
+    wolDredgeTake(st, pid, ans && 'cards' in ans ? ans.cards : [], 5)
+    expect(p.hand).toContain('wlVeon#0')
+    expect(cycle()).toBe(before - 2)
   })
 })
 

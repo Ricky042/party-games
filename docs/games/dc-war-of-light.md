@@ -146,6 +146,13 @@ Every Defense also draws a card when used (#451).
   your discard pile into your hand (`wl.dredge`, `wolDredgeAsk`, `wolDredgeTake`). Asked before every draw a card
   gives and before the five at the end of the turn; each card taken back replaces one card of the draw. Not offered
   when the deck has fewer than N cards (never a reshuffle).
+- **Bots and Dredge (#458).** The bot weighs what Dredge would destroy, not how many cards are left: the card taken
+  back over the draw it replaces, plus `dredgeThin` for each point the destroyed cards fall below the deck's average
+  (a Black Lantern front counts -1.5), plus `cryptPay` times what the Crypt would pay (`bots/crypt.ts`: Tithe, Delirium
+  and Crypt minimums; a Weakness, a commander and a Black Lantern front do not reach the Crypt). It reads the cards it
+  saw go on top of its own deck (`DcPlayer.topKnown`, set by surveil keeps and put-on-top effects, pruned before every
+  reshuffle), else the deck's average (`bots/deck.ts`, never the order). Two Dredge cards are scored in turn.
+  Params `dredgeDeck`, `dredgeOpen`, `dredgeOpenBuys`, `dredgeLate` are gone.
 - **Tithe N —** if the cards in your Crypt cost N or more in total, this also happens (`{ tithe }`, `wolTithe`).
   Starters cost 0. #454 lowered the numbers across the set. Since #354 you can see it without counting: the pile rail shows TITHE N beside the CRYPT count (the total cost of your Crypt, `PileRail`'s `tithe` prop), and the Crypt tab's caption has a gold TITHE chip.
 - **Evolve.** A Black Lantern side's counters (above: the first flip is Evolve 1, each later destruction one more), read by `{ of: 'evolve' }` and `{ evolved }`.

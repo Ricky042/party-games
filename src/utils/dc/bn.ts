@@ -18,7 +18,8 @@ import { dcHero, heroesIn } from '../../data/dcCards'
 import {
   P, answersOf, ask, attack, baseId, beginTurn, canAct, cardOf, clone, dataList, destroy, discardCard, draw, everyoneFrom,
   foesOf, gain as gainCard, gainWeakness, heroOn, isType, log, optionOf, picked, playBorrowed, rand, remove, revealHands, run, shuffle,
-  staysInPlay, takeFromLineUp, takeFromPlayer, topCards, turnOf,
+  staysInPlay, takeFromLineUp, takeFromPlayer, toTop, topCards, turnOf,
+  knownTopOf, setKnown,
 } from './core'
 import type { PromptIn } from './core'
 import type { DcAbility } from './jld'
@@ -228,6 +229,8 @@ export const bnPlayTop = playTop
 function surveil(st: DcState, pid: string, n: number, src: string, then?: DcCont) {
   if (ownTurn(st, pid) && inCrypt(st, pid, 'bnJade').length && first(st, 'h:jade')) n += 1
   const top = topCards(st, pid, n)
+  // the owner now sees these cards, in this order, on top
+  if (top.length) setKnown(P(st, pid), [...top, ...knownTopOf(st, pid).slice(top.length)])
   // a look at your deck: the turn can't be undone back past it (core.ts, undoable)
   if (top.length && st.turn?.pid === pid) bump(st, 'seen')
   if (!top.length) { if (then) st.queue.unshift({ k: 'cont', cont: { ...then, data: { ...(then.data ?? {}), binned: 0, cards: [] } } }); return }
@@ -468,6 +471,8 @@ export function bnStep(st: DcState, cont: DcCont, answers?: Record<string, DcAns
       const src = cont.data?.src as string
       const out = picked(cont, answers, by).filter(c => top.includes(c))
       for (const c of out) discardCard(st, by, c, 'deck')
+      // what was binned leaves the known run; the cards kept stay known on top
+      if (p) setKnown(p, knownTopOf(st, by).filter(c => !out.includes(c)))
       if (ownTurn(st, by)) {
         bump(st, 'surv')
         if (out.length) bump(st, 'survN', out.length)
@@ -494,7 +499,9 @@ export function bnStep(st: DcState, cont: DcCont, answers?: Record<string, DcAns
         // only what's still in the deck goes back on top: a card that left it meanwhile (milled by an Attack while the
         // answer was awaited) isn't put back, or it would be in two places
         const keep = (order.length === rest.length ? order : rest).filter(c => p.deck.includes(c))
+        const tail = knownTopOf(st, by).filter(c => !rest.includes(c))
         p.deck = [...keep, ...p.deck.filter(c => !rest.includes(c))]
+        setKnown(p, [...keep, ...tail])
       }
       const then = cont.data?.then as DcCont | undefined
       if (then) st.queue.unshift({ k: 'cont', cont: { ...then, data: { ...(then.data ?? {}), binned, cards: dataList(cont, 'cards') } } })
@@ -532,7 +539,7 @@ export function bnStep(st: DcState, cont: DcCont, answers?: Record<string, DcAns
       return true
     case '_bn/precog': {
       const c = picked(cont, answers, by)[0]
-      if (c && p && remove(p.hand, c)) { p.deck.unshift(c); log(st, 'topdeck', by, c, undefined, { from: 'hand' }) }
+      if (c && p && remove(p.hand, c)) { toTop(st, by, c); log(st, 'topdeck', by, c, undefined, { from: 'hand' }) }
       surveil(st, by, 2, inst ?? 'bnPrecognition')
       return true
     }
@@ -624,7 +631,7 @@ export function bnStep(st: DcState, cont: DcCont, answers?: Record<string, DcAns
       choose(mine('discard'), 0, 1, 'Indigo Staff: you may put a card from your discard pile on top of your deck.', 'put', 'ON TOP')
       return true
     case 'bnIndigoStaff/put':
-      for (const c of picked(cont, answers, by)) if (p && remove(p.discard, c)) { p.deck.unshift(c); log(st, 'topdeck', by, c, undefined, { from: 'discard' }) }
+      for (const c of picked(cont, answers, by)) if (p && remove(p.discard, c)) { toTop(st, by, c); log(st, 'topdeck', by, c, undefined, { from: 'discard' }) }
       return true
     case 'bnNecroticSurge/play': {
       power(1)

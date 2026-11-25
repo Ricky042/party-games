@@ -4,11 +4,15 @@
 import { fork, type ChildProcess } from 'node:child_process'
 import { appendFileSync, mkdirSync } from 'node:fs'
 import { dirname } from 'node:path'
-import { baseId } from '../../utils/dcLogic'
+import { baseId, cardOf } from '../../utils/dcLogic'
+import type { DcState } from '../../types/dc'
 import { ownedCards } from '../../utils/dc/core'
 import { mix, mulberry32 } from '../../utils/dc/bots/rng'
-import { botOf, DECISIONS, type Decision } from './bots'
+import { AP_GAME, botOf, commitSpec, DECISIONS, type Decision } from './bots'
+import { commitOf } from './plans'
+import { answerSigns } from './answerSearch'
 import { applyPatch, loadPatch, resetPatch, type Patch } from './patch'
+import { THIN_LOG, type ThinRec } from './policies/thin'
 import { runGame, type SeatStats } from './runGame'
 import type { SetKey, SetupOptions } from './setups'
 
@@ -25,8 +29,9 @@ export interface Task {
   setup?: SetupOptions
   /** a patch file (sim-out/patches/x.json), or the patch itself */
   patch?: string | Patch
-  /** 0: who won; 1: and what each seat owned and bought; 2: and what was offered, the turn peaks, the conditions met */
-  detail?: 0 | 1 | 2
+  /** 0: who won; 1: and what each seat owned and bought; 2: and what was offered, the turn peaks, the conditions met; 3: and the
+   *  per-turn series, keyword counts, behaviour by seat and the end deck (the full stage) */
+  detail?: 0 | 1 | 2 | 3
   /** hero for the seat a named bot takes: { '<bot name>': '<hero id>' } (the others are dealt at random from the rest) */
   heroFor?: Record<string, string>
 }
@@ -44,6 +49,31 @@ export interface SeatRow {
   pos: number
   own?: string[]
   st?: SeatStats
+  /** detail 3: this seat's non-zero behaviour rows, key → [offered, used] */
+  bh?: Record<string, [number, number]>
+  /** detail 3: the seat as it ended */
+  en?: SeatEnd
+  /** a thin-deck bot's record of its game (policies/thin.ts) */
+  t?: ThinRow
+  /** an apx bot's answer nudges this game (±1 a threshold, answerSearch.ts) */
+  ap?: number[]
+  /** a pcx bot's whole-game plan this game (plans.ts) */
+  pc?: string
+}
+export type ThinRow = Omit<ThinRec, 'pid'>
+const thinRow = ({ pid: _pid, ...r }: ThinRec): ThinRow => r
+/** What a seat held when the game ended. */
+export interface SeatEnd {
+  /** card ids in its Crypt */
+  crypt: string[]
+  cryptCost: number
+  /** times its commander was knocked out */
+  ko: number
+  /** the most Evolve counters on a Black Lantern side it owns, and how many such sides */
+  evMax: number
+  blSides: number
+  /** every card it owned that was not in the Crypt or a Victory Point (starters and Weaknesses too) */
+  deckEnd: string[]
 }
 export interface Row {
   g: number
@@ -69,14 +99,31 @@ function setPatch(p: Task['patch']) {
 
 const HEROES = ['wlhPsychoPirate', 'wlhSinestro', 'wlhHawkman', 'wlhBlackHand', 'wlhMera', 'wlhBlackRacer', 'wlhDeadEarth', 'wlhKyle', 'wlhAtom', 'wlhAquaman', 'wlhStarSapphire', 'wlhWonderWoman']
 
+/** What a seat held when the game ended (detail 3). */
+function endOf(end: DcState, pid: string): SeatEnd {
+  const p = end.players[pid]
+  const evolve = end.wlEvolve ?? {}
+  const sides = ownedCards(p).filter(c => cardOf(c).blFront)
+  return {
+    crypt: (p.crypt ?? []).map(baseId), cryptCost: (p.crypt ?? []).reduce((n, c) => n + cardOf(c).cost, 0), ko: p.cmdKo ?? 0,
+    evMax: Math.max(0, ...sides.map(c => Math.min(5, evolve[c.replace(/#/g, '_')] ?? 0))), blSides: sides.length,
+    deckEnd: [...p.deck, ...p.hand, ...p.discard, ...p.locations].filter(c => !baseId(c).startsWith('wlc')).map(baseId),
+  }
+}
+
 /** Play a task's games in this process. */
 export function playTask(t: Task): Row[] {
   setPatch(t.patch)
   const bots = t.bots.map(b => botOf(b, t.set))
+  // the bots exploring their answers (apx), by the name they play under
+  const apxNames = new Set(bots.filter((_b, i) => /^x:(.*,)?apx=/.test(t.bots[i])).map(b => b.name))
+  const commits = new Map(bots.map((b, i) => [b.name, commitSpec(t.bots[i])] as const).filter(([, c]) => c))
   const detail = t.detail ?? 0
   const rows: Row[] = []
   for (let g = t.from; g < t.to; g++) {
+    AP_GAME.seed = t.seed; AP_GAME.g = g
     DECISIONS.length = 0
+    THIN_LOG.length = 0
     // the draft off: heroes dealt uniformly. A hero named for a bot: that bot's seat gets it, the rest of the deal stands
     // unless it dealt the same hero to someone else (who then takes the hero the bot's seat was dealt).
     const setup: SetupOptions = { draft: false, ...t.setup }
@@ -96,7 +143,7 @@ export function playTask(t: Task): Row[] {
       }
       setup.heroes = heroes
     }
-    const rec = runGame({ set: t.set, players: t.players, seed: t.seed, game: g, bots, setup, roundTripEvery: 0, keepLog: false, keepEnd: true, stats: detail >= 2, moveCap: 6000 })
+    const rec = runGame({ set: t.set, players: t.players, seed: t.seed, game: g, bots, setup, roundTripEvery: 0, keepLog: false, keepEnd: true, stats: detail >= 2, trace: detail >= 3, moveCap: 6000 })
     const end = rec.end!
     const share = (pid: string) => (rec.winners.includes(pid) ? 1 / rec.winners.length : 0)
     const first = rec.firstSeat ?? 0
@@ -112,6 +159,10 @@ export function playTask(t: Task): Row[] {
           pos: (i - first + t.players) % t.players,
           ...(detail >= 1 ? { own: own.map(baseId).filter(c => c !== 'punch' && c !== 'vulnerability' && c !== 'wlVp') } : {}),
           ...(detail >= 2 && rec.stats ? { st: rec.stats[i] } : {}),
+          ...(THIN_LOG.find(r => r.pid === pid) ? { t: thinRow(THIN_LOG.find(r => r.pid === pid)!) } : {}),
+          ...(apxNames.has(rec.policies[i]) ? { ap: answerSigns(t.seed, g, pid) } : {}),
+          ...((pc => (pc ? { pc } : {}))(commits.has(rec.policies[i]) ? commitOf(t.seed, g, pid, commits.get(rec.policies[i])!.rate, commits.get(rec.policies[i])!.ids) : null)),
+          ...(detail >= 3 ? { bh: Object.fromEntries(Object.entries(rec.seatBehaviour?.[i] ?? {}).filter(([, r]) => r.offered || r.used).map(([k, r]) => [k, [r.offered, r.used]])), en: endOf(end, pid) } : {}),
         }
       }),
       ...(detail >= 2 && rec.offered ? { off: rec.offered } : {}),

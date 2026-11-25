@@ -16,6 +16,7 @@ import { expertModel, tunedWeights } from '../../../utils/dc/bots/tuned'
 import type { Bot, BotSet } from '../../../utils/dc/bots/types'
 import { existsSync, readFileSync } from 'node:fs'
 import { runGame } from '../runGame'
+import { thinHooks } from './thin'
 
 function shuffled<T>(xs: T[], rng: Rng): T[] {
   const a = [...xs]
@@ -49,7 +50,9 @@ export function oracleFor(name: string, set: BotSet, opts: string): Bot {
   // inside a rollout every seat plays the expert with a shallow search (speed)
   const inner = expertFor('inner', set, model ? { ...model, nodes: 0 } : { values: {}, slopes: {}, nodes: 0 }, bw)
   let depth = 0
+  // thin=1: the options and the answers are the thin bot's (policies/thin.ts); the rollouts still play the expert
   const base = expertFor(name, set, model, bw, {
+    ...(o.thin === '1' ? thinHooks() : {}),
     onBuy(options, values, _ctx, pid, st, rng) {
       if (depth > 0 || options.length < 2) return undefined
       const order = options.map((_, i) => i).sort((a, b) => values[b] - values[a])

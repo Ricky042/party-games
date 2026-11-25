@@ -20,7 +20,7 @@ import { PUNCH, VULNERABILITY, WEAKNESS, dcCard, dcHero } from '../../data/dcCar
 import {
   HAND_SIZE, P, answersOf, arr, ask, attack, baseId, beginTurn, canAct, cardOf, clone, copiesOf, dataList, destroy,
   LINE_UP_SIZE, discardCard, draw, drawRaw, foesOf, gain as gainCard, gainWeakness, log, picked, rand, rec, refillLineUp,
-  remove, run, show, shuffle, staysInPlay, takeFromLineUp, takeFromPlayer, topCards, topOfDeck, turnOf,
+  remove, run, show, shuffle, staysInPlay, takeFromLineUp, takeFromPlayer, toTop, topCards, topOfDeck, turnOf,
   spend,
 } from './core'
 import type { PromptIn } from './core'
@@ -852,7 +852,7 @@ export function wolStep(st: DcState, cont: DcCont, answers?: Record<string, DcAn
     if (aim) {
       const f = dataList(cont, 'hits').find(id => P(st, id).locations.includes(aim))
       if (f && remove(P(st, f).locations, aim)) {
-        if (k === 'bounceOngoing' && !isCommander(aim)) { P(st, f).deck.unshift(aim); log(st, 'topdeck', f, aim) }
+        if (k === 'bounceOngoing' && !isCommander(aim)) { toTop(st, f, aim); log(st, 'topdeck', f, aim) }
         else discardInPlay(st, f, aim)
       }
       return true
@@ -932,7 +932,7 @@ export function wolStep(st: DcState, cont: DcCont, answers?: Record<string, DcAn
         const moved = op.from === 'pile' ? (remove(p.discard, c) ? c : null) : fromCrypt(st, by, c)
         if (!moved) continue
         if (op.to === 'hand') p.hand.push(moved)
-        else p.deck.unshift(moved)
+        else toTop(st, by, moved)
         log(st, 'take', by, moved, undefined, { from: op.from === 'pile' ? 'discard' : 'crypt' })
       }
       goOn()
@@ -968,7 +968,7 @@ export function wolStep(st: DcState, cont: DcCont, answers?: Record<string, DcAn
       return true
     }
     case 'topped':
-      for (const c of got) if (p && remove(p.hand, c)) { p.deck.unshift(c); log(st, 'topdeck', by, c, undefined, { from: 'hand' }) }
+      for (const c of got) if (p && remove(p.hand, c)) { toTop(st, by, c); log(st, 'topdeck', by, c, undefined, { from: 'hand' }) }
       goOn()
       return true
     case 'unmade':
@@ -984,7 +984,7 @@ export function wolStep(st: DcState, cont: DcCont, answers?: Record<string, DcAn
       let n = 0, cost = 0
       for (const c of got) {
         if (d.cost === 'discard' && p.hand.includes(c)) discardCard(st, by, c)
-        else if (d.cost === 'topFromHand' && remove(p.hand, c)) { p.deck.unshift(c); log(st, 'topdeck', by, c, undefined, { from: 'hand' }) }
+        else if (d.cost === 'topFromHand' && remove(p.hand, c)) { toTop(st, by, c); log(st, 'topdeck', by, c, undefined, { from: 'hand' }) }
         else if ((d.cost === 'destroyHand' && remove(p.hand, c)) || (d.cost === 'destroyPile' && remove(p.discard, c))) {
           if (!n) cost = cardOf(c).cost
           destroy(st, by, c, d.cost === 'destroyHand' ? 'hand' : 'discard')
@@ -1012,7 +1012,7 @@ export function wolStep(st: DcState, cont: DcCont, answers?: Record<string, DcAn
             const f = owner(c, 'locations')
             if (!f || !remove(P(st, f).locations, c)) continue
             if (isCommander(c)) destroy(st, f, c, 'locations')
-            else { P(st, f).deck.unshift(c); log(st, 'topdeck', f, c) }
+            else { toTop(st, f, c); log(st, 'topdeck', f, c) }
           }
           break
         case 'steal':
@@ -1022,10 +1022,10 @@ export function wolStep(st: DcState, cont: DcCont, answers?: Record<string, DcAn
           for (const c of got) plays.push({ k: 'play', pid: by, inst: c, replay: true })
           break
         case 'topdeck':
-          for (const [f, a] of Object.entries(all)) for (const c of a.cards) if (remove(P(st, f).discard, c)) { P(st, f).deck.unshift(c); log(st, 'topdeck', f, c, undefined, { from: 'discard' }) }
+          for (const [f, a] of Object.entries(all)) for (const c of a.cards) if (remove(P(st, f).discard, c)) { toTop(st, f, c); log(st, 'topdeck', f, c, undefined, { from: 'discard' }) }
           break
         case 'topdeckHand':
-          for (const [f, a] of Object.entries(all)) for (const c of a.cards) if (remove(P(st, f).hand, c)) { P(st, f).deck.unshift(c); log(st, 'topdeck', f, c, undefined, { from: 'hand' }) }
+          for (const [f, a] of Object.entries(all)) for (const c of a.cards) if (remove(P(st, f).hand, c)) { toTop(st, f, c); log(st, 'topdeck', f, c, undefined, { from: 'hand' }) }
           break
         case 'discardOrWeakness':
           for (const f of hits) {

@@ -12,9 +12,11 @@
 import { WL_HEROES, type WlCond, type WlOp } from '../../../data/dcWolCards'
 import type { DcAnswer, DcCard, DcPrompt, DcState } from '../../../types/dc'
 import { defaultAnswer, priceOf, promptOf, scoresOf, waitingOn, wolCallCost, wolHolds } from '../../dcLogic'
-import { baseId, cardOf, staysInPlay } from '../core'
+import { baseId, cardOf, knownTopOf, staysInPlay } from '../core'
+import { deckOf, nextCards } from './deck'
 import { applyMove, legalMoves } from './moves'
-import { holdOf, keepOf, madnessGain, plannerFor, scoreOf, tagsOf, dredgeMinOf, madnessEdge } from './planner'
+import { holdOf, keepOf, madnessGain, plannerFor, scoreOf, tagsOf, madnessEdge } from './planner'
+import { cryptGain } from './crypt'
 import { clampAnswers, DEFAULT_ANSWER_PARAMS, sensibleAnswer, type AnswerParams } from './answers'
 import { mix, mulberry32, type Rng } from './rng'
 import type { Bot, BotSet, Move, View } from './types'
@@ -234,12 +236,25 @@ export function playWorth(inst: string, st?: DcState, pid?: string): number {
   return opsWorth(c.wl.fx, st && pid ? cond => wolHolds(st, pid, inst, cond) : undefined)
 }
 
-/** Whether these ops would show something hidden as things stand (a draw, a look at the deck, cards off its top). */
-function revealsNow(ops: WlOp[] | undefined, holds: (c: WlCond) => boolean): boolean | 'maybe' {
-  let maybe = false
+/** Whether these ops would show something hidden as things stand (a draw, a look at the deck, cards off its top). The
+ *  top `known` cards of my deck are not hidden: a draw or a mill that stays within them shows me nothing new, counted op
+ *  by op (decision 458). */
+function revealsNow(ops: WlOp[] | undefined, holds: (c: WlCond) => boolean, known = 0): boolean | 'maybe' {
+  let maybe = false, left = known
   for (const o of ops ?? []) {
-    if (o.k === 'draw' || o.k === 'surveil' || o.k === 'mill' || o.k === 'eachFoe') return true
-    if (o.k === 'if') { const r = revealsNow(holds(o.c) ? o.then : o.else, holds); if (r === true) return true; if (r) maybe = true }
+    if (o.k === 'draw' || o.k === 'mill') {
+      if (o.per || o.n > left) return true
+      left -= o.n
+      continue
+    }
+    if (o.k === 'surveil' || o.k === 'eachFoe') return true
+    if (o.k === 'if') {
+      const branch = holds(o.c) ? o.then : o.else
+      const r = revealsNow(branch, holds, left)
+      if (r === true) return true
+      if (r) maybe = true
+      if (hasOp(branch, 'draw') || hasOp(branch, 'mill')) left = 0
+    }
     if ((o.k === 'devour' || o.k === 'discard' || o.k === 'destroy') && o.then && hasOp(o.then, 'draw')) maybe = true
     if (o.k === 'devour' || o.k === 'destroy' || o.k === 'resurrect' || o.k === 'take' || o.k === 'play' || o.k === 'gain' || o.k === 'steal') maybe = true
   }
@@ -262,12 +277,25 @@ const opsOf = (m: Move): WlOp[] | undefined => {
 function sameHidden(a: DcState, b: DcState, pid: string): boolean {
   if (b.phase !== 'playing' || b.turn?.pid !== pid || b.turn.ending) return false
   if (a.seed !== b.seed || a.mainDeck.length !== b.mainDeck.length || a.mainDeck[0] !== b.mainDeck[0]) return false
-  if ((b.turn.mem?.seen ?? 0) !== (a.turn?.mem?.seen ?? 0)) return false
+  // my own deck may lose k cards off its top when I know them (a draw or mill of known cards shows me nothing new); a look
+  // at the deck (the 'seen' count rising) is only excused then
+  const k = a.players[pid].deck.length - b.players[pid].deck.length
+  if (k < 0 || k > knownTopOf(a, pid).length || b.players[pid].deck[0] !== a.players[pid].deck[k]) return false
+  if (k === 0 && (b.turn.mem?.seen ?? 0) !== (a.turn?.mem?.seen ?? 0)) return false
+  if (k > 0) {
+    // a look at the deck is excused only when it showed nothing new: every card that left my deck was one I knew on its
+    // top, and the top I know after holds no card I did not know before (a Madness surveil set off by a mill would)
+    const knew = knownTopOf(a, pid), gone = new Set(knew.slice(0, k)), deckA = new Set(a.players[pid].deck)
+    const q = b.players[pid]
+    for (const c of [...q.hand, ...q.discard, ...q.locations, ...(q.crypt ?? []), ...(b.turn.played ?? [])]) if (deckA.has(c) && !gone.has(c)) return false
+    const knewSet = new Set(knew)
+    if (knownTopOf(b, pid).some(c => !knewSet.has(c))) return false
+  }
   if (waitingOn(b).some(id => id !== pid)) return false
   if (!!b.bg !== !!a.bg) return false
   for (const id of b.seatOrder) {
     const p = a.players[id], q = b.players[id]
-    if (p.deck.length !== q.deck.length || p.deck[0] !== q.deck[0]) return false
+    if (id !== pid && (p.deck.length !== q.deck.length || p.deck[0] !== q.deck[0])) return false
     if (id !== pid && (p.hand.length !== q.hand.length || p.discard.length !== q.discard.length || p.locations.length !== q.locations.length || (p.crypt?.length ?? 0) !== (q.crypt?.length ?? 0))) return false
   }
   return true
@@ -354,7 +382,7 @@ function search(z: Solver, s: DcState, depth: number): number {
   for (const c of candidates(legalMoves(s, z.pid))) {
     if (z.nodes >= z.cap) break
     const h = holds(c.inst)
-    if (revealsNow(c.ops, h) === true || hasAttack(c.ops, h)) continue
+    if (revealsNow(c.ops, h, knownTopOf(s, z.pid).length) === true || hasAttack(c.ops, h)) continue
     const r = simulate(z, s, c.m)
     if (!r || r.kind !== 'det') continue
     best = Math.max(best, search(z, r.s, depth + 1))
@@ -362,8 +390,45 @@ function search(z: Solver, s: DcState, depth: number): number {
   return best
 }
 
+/** A line's Mill N counts as met when my Tide, with what these ops mill themselves, reaches N (a Rising Hope or Hope Flare
+ *  can play now, not only at the end of the hand). */
+function ownMill(ops: WlOp[] | undefined, tide: number, holds: (c: WlCond) => boolean): (c: WlCond) => boolean {
+  const own = (ops ?? []).reduce((n, o) => n + (o.k === 'mill' && !o.per ? o.n : 0), 0)
+  return c => holds(c) || ('tide' in c && tide + own >= c.tide)
+}
+/** A card or ability whose first card-moving op is a mill (Odym mills, then draws). */
+function millsFirst(ops: WlOp[] | undefined): boolean {
+  for (const o of ops ?? []) { if (o.k === 'draw' || o.k === 'surveil') return false; if (o.k === 'mill') return true }
+  return false
+}
+const millAmount = (ops: WlOp[] | undefined) => (ops ?? []).reduce((n, o) => n + (o.k === 'mill' && !o.per ? o.n : 0), 0) || 1
+
+/** Which first: milling n or drawing. The top card I know being worse than the rest of my deck by `edge` (milling a Madness
+ *  card adds what its Madness is worth) says mill first, to dig past it; better by `edge` says draw first. With
+ *  nothing known on top, or a deck of n or fewer cards (milling it takes the lot), the deck's own average stands in. */
+function millLean(view: View, owned: DcCard[], bw: BotWeights | undefined, edge: number, n: number): 'mill' | 'draw' | null {
+  const deck = deckOf(view)
+  if (!deck.length) return null
+  const val = (c: string) => keepOf(c, view, owned, undefined, bw)
+  const milled = (c: string) => val(c) - madnessGain(c, view, owned, bw)
+  const mean = (xs: readonly string[], f: (c: string) => number) => xs.reduce((t, c) => t + f(c), 0) / xs.length
+  let diff: number
+  if (view.myDeckSize <= n) {
+    // the whole deck goes; the draws after come from the pile reshuffled
+    if (!view.discard.length) return null
+    diff = mean(view.discard, val) - mean(deck, milled)
+  } else {
+    const top = nextCards(view, n).filter((c): c is string => c !== null)
+    if (!top.length) return null
+    const rest = deck.filter(c => !top.includes(c))
+    if (!rest.length) return null
+    diff = mean(rest, val) - mean(top, milled)
+  }
+  return diff >= edge ? 'mill' : diff <= -edge ? 'draw' : null
+}
+
 /** The next card or ability to play, or null when the playing is done and it is time to buy. */
-export function nextPlay(st: DcState, pid: string, set: BotSet, legal: readonly Move[], answer: Bot['answer'], view: View, cap: number, bw?: BotWeights): Move | null {
+export function nextPlay(st: DcState, pid: string, set: BotSet, legal: readonly Move[], answer: Bot['answer'], view: View, cap: number, bw?: BotWeights, millEdge = DEFAULT_ANSWER_PARAMS.millEdge): Move | null {
   // an any-number ability (Book of Parallax) is left alone after sixty discards in a turn: with a Madness card that draws
   // itself back from an empty deck it would never stop
   const spent = (st.turn?.mem?.discHand ?? 0) >= 60
@@ -390,19 +455,22 @@ export function nextPlay(st: DcState, pid: string, set: BotSet, legal: readonly 
     const h = holds(c.inst)
     const first = discardsFirst(c.ops)
     const isUse = c.m.kind === 'ability' && c.m.key.startsWith('use:')
-    const kind: Kind = hasAttack(c.ops, h) ? 'attack' : revealsNow(c.ops, h) === true || first ? 'reveal' : 'det'
+    const kind: Kind = hasAttack(c.ops, h) ? 'attack' : revealsNow(c.ops, h, view.deckTop.length) === true || first ? 'reveal' : 'det'
     // a discard-then-draw: once the junk for it is in hand, or once everything else is played
     const d = first && c.ops![0].k === 'discard' ? c.ops![0] : null
     const ready = d ? others(c).length === 0 || (fodder.length > 0 && (!!d.may || fodder.length >= Math.min(d.n, hand.length - (c.m.kind === 'play' ? 1 : 0))))
       : isUse && kind !== 'det' ? true
-        : unmet(c.ops, h) === 0
+        : unmet(c.ops, ownMill(c.ops, view.tide, h)) === 0
     return { ...c, kind, ready }
   })
 
   // 1. cards that show new cards, conditions met: the sooner the hand is known the better the rest is ordered
   const ready = seen.filter(c => c.kind === 'reveal' && c.ready)
   if (ready.length) {
+    // with the top of my deck known: mills before draws when it is worse than the rest (dig past it), draws first when it is better
+    const lean = ready.some(c => millsFirst(c.ops)) && ready.some(c => !millsFirst(c.ops) && hasOp(c.ops, 'draw')) ? millLean(view, owned, bw, millEdge, Math.max(...ready.filter(c => millsFirst(c.ops)).map(c => millAmount(c.ops)))) : null
     const rank = (c: Seen) => (discardsFirst(c.ops) ? 0 : 10) + (hasOp(c.ops, 'draw') ? 2 : 0) + (hasOp(c.ops, 'discard') ? 1 : 0)
+      + (lean === 'mill' && millsFirst(c.ops) ? 5 : 0) + (lean === 'draw' && !millsFirst(c.ops) && hasOp(c.ops, 'draw') ? 5 : 0)
     return ready.reduce((a, b) => (rank(b) > rank(a) ? b : a)).m
   }
   // 2. the cards the engine can be asked about: the order that leaves the turn best
@@ -434,7 +502,7 @@ export function nextPlay(st: DcState, pid: string, set: BotSet, legal: readonly 
   if (attack) return attack.m
   const rest = seen.filter(c => c.kind === 'reveal')
   if (rest.length) {
-    const cost = (c: Seen) => (discardsFirst(c.ops) ? 50 : 0) + unmet(c.ops, holds(c.inst)) * 10 + playWorth(c.inst)
+    const cost = (c: Seen) => (discardsFirst(c.ops) ? 50 : 0) + unmet(c.ops, ownMill(c.ops, view.tide, holds(c.inst))) * 10 + playWorth(c.inst)
     return rest.reduce((a, b) => (cost(b) < cost(a) ? b : a)).m
   }
   // only the junk kept back is left: play what plays
@@ -462,7 +530,7 @@ export const EXPERT_NODES = 40
 
 function expertAnswer(view: View, pr: DcPrompt, rng: Rng, bw: BotWeights | undefined, ap?: AnswerParams): DcAnswer {
   const owned = view.owned.map(cardOf)
-  return sensibleAnswer(view, pr, rng, { keep: i => keepOf(i, view, owned, undefined, bw), hold: i => holdOf(i, view, owned, undefined, bw), dredgeMin: dredgeMinOf(view, owned, bw, ap ?? DEFAULT_ANSWER_PARAMS), madnessEdge: i => madnessEdge(i, view, owned, bw), ...(ap ? { p: ap } : {}) }, bw?.junk)
+  return sensibleAnswer(view, pr, rng, { keep: i => keepOf(i, view, owned, undefined, bw), hold: i => holdOf(i, view, owned, undefined, bw), cryptGain: cards => cryptGain(view, cards), madnessEdge: i => madnessEdge(i, view, owned, bw), ...(ap ? { p: ap } : {}) }, bw?.junk)
 }
 
 /** The expert: `model` absent, it buys by the planner's own scores (its first generation, before any fit). */
@@ -500,7 +568,7 @@ export function expertFor(name: string, set: BotSet, model: ExpertModel | undefi
           if (!svSoon) return options[call].move
         }
       }
-      const play = nextPlay(st, pid, set, legal, answer, view, cap, bw)
+      const play = nextPlay(st, pid, set, legal, answer, view, cap, bw, (hooks.answerParams?.(view) ?? ap)?.millEdge)
       if (play) return play
       const { options, values, ctx } = w ?? weigh()
       if (!options.length) return null

@@ -927,10 +927,6 @@
  "note": "dredge round 28: 367343 buy decisions over c003",
  "answers": {
   "dredgeMax": 2,
-  "dredgeDeck": 0,
-  "dredgeOpen": 0.8,
-  "dredgeOpenBuys": 8,
-  "dredgeLate": 2.2,
   "devourFodder": 3.8,
   "junkShift": 0.3,
   "surveilShift": -0.3,

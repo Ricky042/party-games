@@ -55,6 +55,8 @@ export interface GameRecord {
   issues: Issue[]
   /** what each bot did and was offered (behaviour.ts), by bot name */
   behaviour?: Behaviour
+  /** the same by seat (the order of `seats`) */
+  seatBehaviour?: Record<string, { offered: number; used: number }>[]
   /** by seat, when asked for (RunOptions.stats) */
   stats?: SeatStats[]
   /** the seat that took the first turn */
@@ -80,6 +82,22 @@ export interface SeatStats {
   called: number
   /** conditional lines met and seen when their card was played: tide, delirium, tithe, two (discards), other */
   conds: Record<string, [number, number]>
+  // ── what RunOptions.trace adds (the full stage, analysis.ts); absent otherwise, so rows at detail 2 are unchanged ──
+  /** by own turn: cards in the cycle (deck + hand + discard pile + played) when it began */
+  size?: number[]
+  /** by own turn: the starters and Weaknesses among them */
+  junk?: number[]
+  /** by own turn: the Power made */
+  pw?: number[]
+  /** by own turn: the hand's size when it began */
+  hand0?: number[]
+  /** card id (or 'vp', 'sv') → turns that ended (End turn) with the card still on offer and affordable */
+  declined?: Record<string, number>
+  /** card id (or 'vp', 'sv') → own turns it was on offer and affordable at some point */
+  seen?: Record<string, number>
+  /** keyword counts from the log: madness, replay, rebirth, resurrectOwn, resurrectFoe, dredgeTake, dredgeJunk, dredgeReal,
+   *  dredgeBL, aimed, cycle, weaknessGain, surveil, surveilBinned */
+  kw?: Record<string, number>
 }
 
 export interface RunOptions {
@@ -103,6 +121,8 @@ export interface RunOptions {
   onState?: (st: DcState) => void
   /** keep what each seat did (SeatStats) and what was offered */
   stats?: boolean
+  /** with stats: also the per-turn series and keyword counts (SeatStats.size…kw). Never calls the generator. */
+  trace?: boolean
   /** keep the room as it ended */
   keepEnd?: boolean
   /** keep the whole log (default true; the pool turns it off) */
@@ -200,6 +220,42 @@ function shuffled<T>(xs: readonly T[], rng: Rng): T[] {
 
 const whyEnded = (st: DcState): EndReason => (!st.superVillains.length ? 'superVillains' : st.mainDeck.length < 1 ? 'mainDeck' : 'other')
 
+/** Keyword counts by seat from a whole game's log (SeatStats.kw). */
+function traceKeywords(log: readonly DcLogEntry[], seats: string[], stats: SeatStats[]) {
+  let turnNo = 0
+  const cycled = new Set<number>()
+  for (const e of log) {
+    if (e.kind === 'turn') { turnNo += 1; continue }
+    const i = e.by ? seats.indexOf(e.by) : -1
+    if (i < 0) continue
+    const kw = stats[i].kw!
+    const bump = (k: string, n = 1) => { kw[k] = (kw[k] ?? 0) + n }
+    switch (e.kind) {
+      case 'madness': bump('madness'); break
+      case 'replay': bump('replay'); break
+      case 'rebirth': bump('rebirth'); break
+      case 'surveil': bump('surveil'); bump('surveilBinned', e.count ?? 0); break
+      case 'sweep': if (!cycled.has(turnNo)) { cycled.add(turnNo); bump('cycle') } break
+      case 'gain': if (e.from === 'weakness') bump('weaknessGain'); break
+      case 'discard': bump(e.from === 'deck' ? 'milled' : 'discarded'); break
+      case 'keyword': if (e.note) bump(`kw:${e.note}`); break
+      case 'take':
+        if (e.source) bump('dredgeTake')
+        else if (e.from === 'crypt') bump(e.to ? 'resurrectFoe' : 'resurrectOwn')
+        break
+      case 'destroy': {
+        if (e.from === 'lineUp' || e.from === 'mainDeck' || !e.card) break
+        if (e.source) {
+          const c = cardOf(e.card)
+          bump(c.type === 'starter' || c.type === 'weakness' ? 'dredgeJunk' : c.blBack ? 'dredgeBL' : 'dredgeReal')
+        } else bump('aimed')
+        break
+      }
+      default: break
+    }
+  }
+}
+
 export function runGame(o: RunOptions): GameRecord {
   const game = o.game ?? 0
   const seed = dealSeed(o.seed, game)
@@ -233,12 +289,15 @@ export function runGame(o: RunOptions): GameRecord {
   if (!o.from && o.setup?.heroes) seats.forEach((pid, i) => { const h = o.setup!.heroes![i]; if (h) st.players[pid].hero = h })
   const firstSeat = Math.max(0, seats.indexOf(st.turn?.pid ?? seats[0]))
   const startTurn = st.turnCount ?? 0
-  const stats: SeatStats[] | null = o.stats ? seats.map(() => ({ turns: 0, peakPower: 0, peakDraws: 0, peakMoves: 0, powerTotal: 0, draws: 0, buys: [], called: -1, conds: {} })) : null
+  const tr = !!o.trace
+  const stats: SeatStats[] | null = o.stats ? seats.map(() => ({ turns: 0, peakPower: 0, peakDraws: 0, peakMoves: 0, powerTotal: 0, draws: 0, buys: [], called: -1, conds: {},
+    ...(tr ? { size: [], junk: [], pw: [], hand0: [], declined: {}, seen: {}, kw: {} } : {}) } as SeatStats)) : null
   const offered: Record<string, number> = {}
-  let cur = { pid: '', power: 0, draws: 0, moves: 0, seen: new Set<string>() }
+  let cur = { pid: '', power: 0, draws: 0, moves: 0, seen: new Set<string>(), seenX: new Set<string>() }
   const closeTurn = () => {
     if (!stats || !cur.pid) return
     const x = stats[seats.indexOf(cur.pid)]
+    if (tr) { x.pw!.push(cur.power); for (const id of cur.seenX) x.seen![id] = (x.seen![id] ?? 0) + 1 }
     x.turns += 1; x.powerTotal += cur.power; x.draws += cur.draws
     x.peakPower = Math.max(x.peakPower, cur.power); x.peakDraws = Math.max(x.peakDraws, cur.draws); x.peakMoves = Math.max(x.peakMoves, cur.moves)
     for (const id of cur.seen) offered[id] = (offered[id] ?? 0) + 1
@@ -256,7 +315,17 @@ export function runGame(o: RunOptions): GameRecord {
       if (e.kind === 'turn') quietTurns += 1
       if (e.kind === 'buy' || e.kind === 'defeat') quietTurns = 0
       if (stats) {
-        if (e.kind === 'turn') { closeTurn(); cur = { pid: e.by, power: 0, draws: 0, moves: 0, seen: new Set() } }
+        if (e.kind === 'turn') {
+          closeTurn(); cur = { pid: e.by, power: 0, draws: 0, moves: 0, seen: new Set(), seenX: new Set() }
+          const q = tr ? s.players[e.by] : null
+          if (q) {
+            const x = stats[seats.indexOf(e.by)]
+            const cyc = [...q.deck, ...q.hand, ...q.discard, ...(s.turn?.pid === e.by ? s.turn.played : [])]
+            x.size!.push(cyc.length)
+            x.junk!.push(cyc.filter(c => { const t = cardOf(c).type; return t === 'starter' || t === 'weakness' }).length)
+            x.hand0!.push(q.hand.length)
+          }
+        }
         else if (e.kind === 'draw' && e.by === cur.pid) cur.draws += e.count ?? 1
         else if ((e.kind === 'buy' || e.kind === 'defeat') && e.by === cur.pid) {
           const x = stats[seats.indexOf(e.by)]
@@ -290,14 +359,19 @@ export function runGame(o: RunOptions): GameRecord {
       const found = promptOf(st, pid)
       if (!found) { fail('stuck', `waiting on ${pid}, who has no prompt`); break }
       move = { kind: 'answer', pid, answer: botOf(pid).answer(viewOf(st, pid, o.set), found.prompt, rng) }
-      track.answered(botOf(pid).name, found.prompt, move.answer.cards)
+      track.answered(botOf(pid).name, found.prompt, move.answer.cards, pid)
     } else if (turnCan) {
       if (!legal.length) { fail('stuck', `${turnPid} can act but has no legal move (attack track: ${JSON.stringify(st.bg).slice(0, 200)})`); break }
       move = planned && planned !== 'wait' ? planned : botOf(turnPid).move(viewOf(st, turnPid, o.set), legal, rng)
-      track.decided(botOf(turnPid).name, o.set, legal, move)
+      track.decided(botOf(turnPid).name, o.set, legal, move, turnPid)
       if (stats) {
         for (const m of legal) if (m.kind === 'buy' && m.buy.from === 'lineUp') cur.seen.add(baseId(m.buy.inst))
         const x = stats[seats.indexOf(turnPid)]
+        if (tr) {
+          const here = new Set<string>()
+          for (const m of legal) if (m.kind === 'buy') here.add(m.buy.from === 'lineUp' ? baseId(m.buy.inst) : m.buy.from === 'kick' ? 'vp' : 'sv')
+          for (const id of here) { cur.seenX.add(id); if (move.kind === 'end') x.declined![id] = (x.declined![id] ?? 0) + 1 }
+        }
         if (move.kind === 'ability' && move.key.startsWith('call:') && x.called < 0) x.called = x.turns + 1
         const inst = move.kind === 'play' ? move.inst : move.kind === 'ability' && move.key.startsWith('undying:') ? move.key.slice(8) : ''
         for (const op of (inst ? cardOf(inst).wl?.fx : undefined) ?? []) {
@@ -321,7 +395,7 @@ export function runGame(o: RunOptions): GameRecord {
       }
     } catch (e) { fail('throw', e instanceof Error ? e.message : String(e)); break }
     if (!next) { fail('refused', `the engine refused a legal move: ${describeMove(move)}`); break }
-    track.moved(botOf(move.pid).name, st, next)
+    track.moved(botOf(move.pid).name, st, next, move.pid)
     st = next
     moves += 1
     if (stats && st.turn && st.turn.pid === cur.pid) { cur.moves += 1; cur.power = Math.max(cur.power, st.turn.power + (st.turn.spent ?? 0)) }
@@ -339,6 +413,13 @@ export function runGame(o: RunOptions): GameRecord {
 
   track.fromLog(log, botOf0)
   closeTurn()
+  // a Dredge card owned at the end and never used
+  for (const pid of seats) {
+    const q = st.players[pid]
+    if (![...q.deck, ...q.hand, ...q.discard].some(c => cardOf(c).wl?.dredge)) continue
+    track.add(botOf0(pid), 'dredgeOwnedNoUse', 1, log.some(e => e.kind === 'take' && e.by === pid && e.source) ? 0 : 1, pid)
+  }
+  if (stats && tr) traceKeywords(log, seats, stats)
   const scores = st.scores ?? []
   return {
     set: o.set, players: o.players, seed: o.seed, game, dealSeed: seed, seats,
@@ -348,6 +429,7 @@ export function runGame(o: RunOptions): GameRecord {
     scores, turns: st.turnCount ?? 0, moves,
     endReason: ended ?? (st.phase === 'ended' ? whyEnded(st) : 'error'),
     log: o.keepLog === false ? [] : log, lineUpSeen, issues, behaviour: track.behaviour, firstSeat,
+    seatBehaviour: seats.map(pid => track.bySeat[pid] ?? {}),
     ...(stats ? { stats, offered } : {}), ...(o.keepEnd ? { end: st } : {}),
   }
 }
