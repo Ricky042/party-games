@@ -358,7 +358,7 @@ export function runGame(o: RunOptions): GameRecord {
       const pid = waiting[0]
       const found = promptOf(st, pid)
       if (!found) { fail('stuck', `waiting on ${pid}, who has no prompt`); break }
-      move = { kind: 'answer', pid, answer: botOf(pid).answer(viewOf(st, pid, o.set), found.prompt, rng) }
+      move = { kind: 'answer', pid, answer: botOf(pid).answerAt?.(st, pid, found.prompt, rng) ?? botOf(pid).answer(viewOf(st, pid, o.set), found.prompt, rng) }
       track.answered(botOf(pid).name, found.prompt, move.answer.cards, pid)
     } else if (turnCan) {
       if (!legal.length) { fail('stuck', `${turnPid} can act but has no legal move (attack track: ${JSON.stringify(st.bg).slice(0, 200)})`); break }

@@ -1,11 +1,13 @@
 // What a policy may see (#113): its own hand and the public zones, never another hand, a deck's order or the main deck.
 import type { DcState } from '../../../types/dc'
-import { knownTopOf } from '../core'
+import { knownTopOf, ownedCards, scoresOf } from '../core'
 import { wolTideCount } from '../wol'
 import type { View, BotSet } from './types'
 
 export function viewOf(st: DcState, pid: string, set: BotSet): View {
   const p = st.players[pid]
+  let scores: Map<string, number> | null = null
+  const vpOfSeat = (id: string) => (scores ??= new Map(scoresOf(st).map(s => [s.pid, s.vp]))).get(id) ?? 0
   return {
     me: pid,
     set,
@@ -27,8 +29,16 @@ export function viewOf(st: DcState, pid: string, set: BotSet): View {
     kicksLeft: st.kicks.length,
     players: st.seatOrder.map(id => {
       const q = st.players[id]
-      return { pid: id, hero: q.hero, handSize: q.hand.length, deckSize: q.deck.length, discard: q.discard, locations: q.locations }
+      let owned: string[] | null = null
+      return {
+        pid: id, hero: q.hero, handSize: q.hand.length, deckSize: q.deck.length, discard: q.discard, locations: q.locations,
+        // sorted: the set of cards only, never which are in the hand or the order of the deck
+        get owned() { return (owned ??= [...ownedCards(q), ...(st.turn?.pid === id ? st.turn.played : [])].sort()) },
+        crypt: q.crypt ?? [],
+        get vp() { return vpOfSeat(id) },
+      }
     }),
+    get nextOut() { const live = new Set(st.lineUp); return (st.wlOrder ?? []).filter(c => live.has(c)).slice(0, 2) },
     log: st.log,
   }
 }

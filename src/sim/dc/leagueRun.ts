@@ -2,7 +2,7 @@
 // npm run sim:lab -- lineages --out sim-out/league [--from shipped|<file>] [--lineages open,madness,dredge,red,white,blue]
 //   [--explore 2400] [--explore-nodes <nodes>] [--eps 0.25] [--apx 1] [--pcx 0.3] [--pcb 1.5] [--b0 1] [--hold 3] [--bdecay 0.7]
 //   [--gate-every 2] [--batch 50] [--mu1 1.05] [--max-keys 1600] [--hof-deals 150] [--yard 300] [--exploit-every 2]
-//   [--cross-every 3] [--cross 100] [--reseed 1] [--decay 0.5] [--ridge 800] [--ridge-pair 100] [--rounds N]
+//   [--cross-every 3] [--cross 100] [--reseed 1] [--decay 0.5] [--ridge 800] [--ridge-pair 100] [--rounds N] [--human 1]
 // A round: explore at shared tables (each lineage's explorer, with plan commitments and the pool), fit and gate the due
 // lineages (a sequential test), train or check an exploiter, and every few rounds cross-play for ratings. Every step
 // writes its file, so the same command picks a stopped run up again; <out>/STOP stops it between steps. Nothing here
@@ -137,7 +137,9 @@ export async function stageLineages(c: LeagueCtx): Promise<string> {
   if (state && state.codeHash !== codeHash) log(`warning: the bundle changed since this run began (${state.codeHash} → ${codeHash})`)
   if (!state) {
     const from = A.from ?? 'shipped'
-    const base: ExpertModel = from === 'shipped' ? { ...expertModel('wol')! } : JSON.parse(readFileSync(resolve(from), 'utf8')) as ExpertModel
+    const loaded: ExpertModel = from === 'shipped' ? { ...expertModel('wol')! } : JSON.parse(readFileSync(resolve(from), 'utf8')) as ExpertModel
+    // --human 1 (the default): decision 463's deeper play on from the start, and Attacks aimed at the leader to begin with
+    const base: ExpertModel = A.human === '0' ? loaded : { ...loaded, human: loaded.human ?? { turnBuy: 1, odds: 3, look: 1 }, answers: { aimLead: 1, ...(loaded.answers ?? {}) } }
     const ids = (A.lineages ?? 'open,madness,dredge,red,white,blue').split(',').filter(x => PLANS[x])
     const lineages = ids.map(id => newLineage(id, id, base, from, 1))
     state = { round: 1, startedAt: new Date().toISOString(), codeHash, leader: lineages[0].id, lineages, exploiters: [], reserve: ['violet', 'black', 'yellow', 'attack', 'vp'].filter(x => !ids.includes(x)) }

@@ -59,7 +59,7 @@ export function botStep(st: DcState, pid: string, tick = 0): BotStep | null {
   const rng = mulberry32(mix(st.seed, st.logCount, tick, 91))
   const found = promptOf(st, pid)
   if (found && waitingOn(st).includes(pid)) {
-    const move: Move = { kind: 'answer', pid, answer: bot.answer(viewOf(st, pid, set), found.prompt, rng) }
+    const move: Move = { kind: 'answer', pid, answer: bot.answerAt?.(st, pid, found.prompt, rng) ?? bot.answer(viewOf(st, pid, set), found.prompt, rng) }
     const next = applyMove(st, move)
     if (next) return { next, what: 'answered' }
     // the engine refused the answer: the plainest one that is allowed

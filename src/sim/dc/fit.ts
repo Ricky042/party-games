@@ -34,8 +34,8 @@ const NDECK = 8
 // then the fit with the deck by stage and each commander's lean (EXT_KEYS, card options only)
 const baseExt = baseDeck + NDECK
 const N = baseExt + EXT_KEYS.length
-/** earlier layouts (before the pairs; before the fit and commander weights; before the junk weights): an older sums.bin is the first block of the new matrix */
-const LEGACY_N = [basePair, baseExt, N - 3]
+/** earlier layouts (before the pairs; before the fit and commander weights; before the fam and junk weights; before the deny, hlink, crit, pp and vpLead weights, decision 463): an older sums.bin is the first block of the new matrix */
+const LEGACY_N = [basePair, baseExt, baseExt + 30, baseExt + 33, baseExt + 36]
 
 /** The sums a fit needs, added to decision by decision (so the games never have to be kept). */
 export class FitSums {
@@ -111,7 +111,7 @@ export class FitSums {
 export interface FitOptions {
   /** shrink toward this model instead of toward nothing (the champion loop: a little data moves a good table a little) */
   prior?: ExpertModel
-  ridgeCard?: number; ridgeCurve?: number; ridgeSlope?: number; /** the enabler/payoff weights (default 100) */ ridgePair?: number; /** the fit and commander weights (default 100) */ ridgeExt?: number; ridgeOther?: number; nodes?: number; note?: string }
+  ridgeCard?: number; ridgeCurve?: number; ridgeSlope?: number; /** the enabler/payoff weights (default 100) */ ridgePair?: number; /** the fit and commander weights (default 100) */ ridgeExt?: number; ridgeOther?: number; /** the play switches carried over (the prior's when absent) */ human?: ExpertModel['human']; nodes?: number; note?: string }
 
 /** The model the decisions support. */
 export function fitModel(sums: FitSums, o: FitOptions = {}): { model: ExpertModel; info: { decisions: number; count: Record<string, number[]>; dev: Record<string, number[]>; support: Record<string, number> } } {
@@ -157,6 +157,7 @@ export function fitModel(sums: FitSums, o: FitOptions = {}): { model: ExpertMode
   const support: Record<string, number> = {}
   PAIR_KEYS.forEach((k, i) => { support[k] = +sums.A[(basePair + i) * N + basePair + i].toFixed(3) })
   EXT_KEYS.forEach((k, i) => { support[k] = +sums.A[(baseExt + i) * N + baseExt + i].toFixed(3) })
-  const model: ExpertModel = { values, slopes, costCurve, pairs, ext, ...(o.nodes !== undefined ? { nodes: o.nodes } : {}), trainedAt: new Date().toISOString().slice(0, 10), note: o.note ?? `${sums.n} explored buy decisions` }
+  const human = o.human ?? o.prior?.human
+  const model: ExpertModel = { values, slopes, costCurve, pairs, ext, ...(human ? { human } : {}), ...(o.nodes !== undefined ? { nodes: o.nodes } : {}), trainedAt: new Date().toISOString().slice(0, 10), note: o.note ?? `${sums.n} explored buy decisions` }
   return { model, info: { decisions: sums.n, count: sums.count, dev, support } }
 }

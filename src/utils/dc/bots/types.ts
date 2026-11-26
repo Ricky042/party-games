@@ -46,7 +46,11 @@ export interface View {
   superVillainsLeft: number
   mainDeckSize: number
   kicksLeft: number
-  players: { pid: string; hero: string; handSize: number; deckSize: number; discard: readonly string[]; locations: readonly string[] }[]
+  /** each seat's public face. `owned`, `crypt` and `vp` are what a player with a perfect memory knows (every buy, gain and
+   *  destroy is seen): the cards a seat has, sorted, so no order or hand/deck split shows. Built when first read. */
+  players: { pid: string; hero: string; handSize: number; deckSize: number; discard: readonly string[]; locations: readonly string[]; readonly owned: readonly string[]; readonly crypt: readonly string[]; readonly vp: number }[]
+  /** the two oldest Line-Up cards (War of Light's NEXT OUT: swept at the end of the turn when nothing was bought), oldest first */
+  readonly nextOut: readonly string[]
   /** the log's latest entries (public) */
   log: readonly DcLogEntry[]
 }
@@ -58,6 +62,6 @@ export type AnswerPolicy = (view: View, prompt: DcPrompt, rng: Rng) => DcAnswer
 
 /** `plan`: a bot that looks ahead with the engine takes the whole room's state (and must read only what its seat can
  *  see); it returns its move, null to leave it to `move`, or 'wait' when it wants nothing until the others have answered. */
-export interface Bot { name: string; move: Policy; answer: AnswerPolicy; plan?: (st: DcState, pid: string, legal: readonly Move[], rng: Rng) => Move | null | 'wait' }
+export interface Bot { name: string; move: Policy; answer: AnswerPolicy; /** an answer worked out with the whole room's state (decision 463: my own answers played out), tried before `answer`; undefined: `answer` */ answerAt?: (st: DcState, pid: string, pr: DcPrompt, rng: Rng) => DcAnswer | undefined; plan?: (st: DcState, pid: string, legal: readonly Move[], rng: Rng) => Move | null | 'wait' }
 
 export type { DcState }

@@ -52,12 +52,14 @@ export interface AnswerParams {
   madnessEdge: number
   /** an attack giving a Weakness or a card: give the card when it is worth at most this */
   weaknessTake: number
+  /** a foe's card I choose to hit or take is worth this much more for each 10 VP its owner leads the field by (decision 463; 0: as before) */
+  aimLead: number
 }
-export const DEFAULT_ANSWER_PARAMS: AnswerParams = { dredgeMax: 1, dredgeEdge: 0.5, dredgeThin: 1, cryptPay: 0.6, devourFodder: 3.4, junkShift: 0, surveilShift: 0, topJunk: 0, millEdge: 0.3, madnessEdge: 0, weaknessTake: 3.6 }
+export const DEFAULT_ANSWER_PARAMS: AnswerParams = { dredgeMax: 1, dredgeEdge: 0.5, dredgeThin: 1, cryptPay: 0.6, devourFodder: 3.4, junkShift: 0, surveilShift: 0, topJunk: 0, millEdge: 0.3, madnessEdge: 0, weaknessTake: 3.6, aimLead: 0 }
 /** [least, most, one step] */
 export const ANSWER_RANGES: Record<keyof AnswerParams, [number, number, number]> = {
   dredgeMax: [0, 3, 1], dredgeEdge: [-4, 3, 0.3], dredgeThin: [0, 2.5, 0.2], cryptPay: [0, 2, 0.15],
-  devourFodder: [1.5, 6, 0.4], junkShift: [-1, 2, 0.3], surveilShift: [-1, 2, 0.3], topJunk: [-1, 2, 0.3], millEdge: [-2, 2, 0.25], madnessEdge: [-1.5, 1.5, 0.3], weaknessTake: [1.5, 6, 0.4],
+  devourFodder: [1.5, 6, 0.4], junkShift: [-1, 2, 0.3], surveilShift: [-1, 2, 0.3], topJunk: [-1, 2, 0.3], millEdge: [-2, 2, 0.25], madnessEdge: [-1.5, 1.5, 0.3], weaknessTake: [1.5, 6, 0.4], aimLead: [0, 3, 0.5],
 }
 export const ANSWER_KEYS = Object.keys(DEFAULT_ANSWER_PARAMS) as (keyof AnswerParams)[]
 export const ANSWER_INT: (keyof AnswerParams)[] = ['dredgeMax']
@@ -132,7 +134,14 @@ export function sensibleAnswer(_view: View, pr: DcPrompt, rng: Rng, v: AnswerVal
     const mine = new Set(_view.locations)
     const foes = pr.cards.filter(c => !mine.has(c))
     const pool = foes.length ? foes : pr.cards
-    const worth = (c: string) => (baseId(c).startsWith('wlc') ? 5 : cardOf(c).cost)
+    const base = (c: string) => (baseId(c).startsWith('wlc') ? 5 : cardOf(c).cost)
+    // decision 463: hurt the leader. A card is worth more the further its owner leads the rest of the table (aimLead 0: as before)
+    const lead = (c: string) => {
+      const ps = _view.players ?? [], o = ps.find(q => q.locations.includes(c))
+      if (!o) return 0
+      return Math.max(0, o.vp - Math.max(0, ...ps.filter(q => q.pid !== o.pid).map(q => q.vp)))
+    }
+    const worth = (c: string) => (P.aimLead ? base(c) * (1 + P.aimLead * lead(c) / 10) : base(c))
     if (foes.length || pr.min > 0) return { cards: [pool.reduce((a, b) => (worth(b) > worth(a) ? b : a))] }
     return { cards: [] }
   }

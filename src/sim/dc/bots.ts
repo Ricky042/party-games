@@ -83,7 +83,11 @@ export function botOf(spec: string, set: BotSet): Bot {
     const base = loaded && o.nopairs === '1' && loaded.pairs ? (({ pairs: _p, ...rest }) => rest as ExpertModel)(loaded) : loaded
     const pb = Number(o.pb ?? 0)
     const model = base && o.pl && pb && PLANS[o.pl] ? biasModel(base, PLANS[o.pl], pb) : base
-    const withNodes = o.n !== undefined ? { ...(model ?? { values: {}, slopes: {} }), nodes: Number(o.n) } : model
+    // tb, odds, look: decision 463's play switches set or cleared for this seat (ablations)
+    const hu = ['tb', 'odds', 'look'].some(k => o[k] !== undefined) && model
+      ? { ...model, human: { ...(model.human ?? {}), ...(o.tb !== undefined ? { turnBuy: Number(o.tb) } : {}), ...(o.odds !== undefined ? { odds: Number(o.odds) } : {}), ...(o.look !== undefined ? { look: Number(o.look) } : {}) } }
+      : model
+    const withNodes = o.n !== undefined ? { ...(hu ?? { values: {}, slopes: {} }), nodes: Number(o.n) } : hu
     // a model with no values but a node cap still buys by the planner's scores (optionValue falls back option by option)
     const hooks: ExpertHooks = {}
     if (o.call === 'never' || o.call === 'always') hooks.call = o.call
