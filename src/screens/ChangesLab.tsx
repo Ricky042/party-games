@@ -34,7 +34,7 @@ const hashOf = (c: CommitChanges) => c.hash ?? 'newest'
 /** Every commit, newest first: its message cut into points and the folders it touched. A star marks the ones with something to try. */
 function Commits() {
   const [onlyStarred, setOnlyStarred] = useState(false)
-  const tried = new Map(COMMIT_CHANGES.filter(c => c.hash).map(c => [c.hash as string, c]))
+  const tried = new Map(COMMIT_CHANGES.flatMap(c => [c.hash, ...(c.also ?? [])].filter(Boolean).map(h => [h as string, c] as const)))
   const rows = onlyStarred ? COMMIT_LOG.filter(c => tried.has(c.h)) : COMMIT_LOG
   return (
     <LabPage title="Changes lab">

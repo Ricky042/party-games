@@ -30,12 +30,121 @@ export interface Change {
 export interface CommitChanges {
   decision: number
   hash?: string
+  /** other commits of the same piece of work: they get the star and open this entry too */
+  also?: string[]
   date: string
   subject: string
   changes: Change[]
 }
 
 export const COMMIT_CHANGES: CommitChanges[] = [
+  {
+    decision: 467, hash: 'a0eefc3', date: '2026-11-26',
+    subject: 'War of Light: Your deck over a Dredge choice, and Gravedigger, Grave Chill and Deborah retuned',
+    changes: [
+      {
+        title: 'Look in your deck before a Dredge',
+        was: 'A Dredge asked you to give up a draw and destroy the top cards of your deck with no way to see what was left in it.',
+        what: 'A Dredge choice has a Your deck button beside Undo. It lists every card in your deck, grouped with a count, in no order. Back returns to the choice with your picks kept.',
+        tries: [{ label: 'The open Dredge', lab: 'dc', entry: 'wl-dredge-open', look: 'Let the two cards play. On the Dredge ask, check Look at the table and Your deck sit in one row (Undo joins them only when you play by hand); open Your deck, then Back to the choice.' }],
+      },
+      {
+        title: 'Three cards retuned',
+        was: 'Gravedigger’s bonus needed only two cards in the Crypt, Grave Chill gave +2, and Deborah discarded two before drawing two.',
+        what: 'Gravedigger needs five cards in the Crypt for its +2. Grave Chill gives +1. Deborah draws two, then discards two.',
+        tries: [{ label: 'The three cards', lab: 'dc', entry: 'wl-retune', look: 'Grave Chill adds 1, Gravedigger adds 3, then Deborah draws two and asks for two discards.' }],
+      },
+    ],
+  },
+  {
+    decision: 465, hash: '7a56f57', date: '2026-11-26',
+    subject: 'War of Light: a card’s Madness goes off any number of times a turn, and Amon Sur draws instead of surveilling',
+    changes: [{
+      title: 'Amon Sur and repeat Madness',
+      was: 'Amon Sur’s Madness surveilled 2, which could shuffle him straight back and loop for ever, so a limit was put on every Madness.',
+      what: 'His Madness is +1 Power and draw a card, and there is no limit on how often one card’s Madness goes off in a turn.',
+      tries: [{ label: 'Three times over', lab: 'dc', entry: 'wl-madness-again', look: 'Amon Sur is discarded, drawn straight back and discarded again: +2 each time, 6 Power in all.' }],
+    }],
+  },
+  {
+    decision: 464, hash: 'a4a8d4f', date: '2026-11-26',
+    subject: 'War of Light: Queen Aga’po gives +1 Power for each card discarded',
+    changes: [{
+      title: 'Queen Aga’po',
+      was: 'She discarded up to three, drew that many and gave a flat +1.',
+      what: 'She gives +1 Power for each card discarded. (Aquaman’s text says Mill. The Madness limit tried here was removed again in the next change.)',
+      tries: [{ label: 'Discard three', lab: 'dc', entry: 'wl-agapo', look: 'Three cards go: three draws, +3 from her, and each discarded card’s Madness. 9 Power.' }],
+    }],
+  },
+  {
+    decision: 457, hash: 'dcae152', also: ['9904dff'], date: '2026-11-26',
+    subject: 'Changes lab: every commit is listed, in one list',
+    changes: [{
+      title: 'Every commit',
+      was: 'Only commits with something to see had an entry, so most of the history was missing.',
+      what: 'One newest-first list of every commit, each cut into points with the folders it touched. A star and a tint mark the ones with something to try, and a filter shows only those.',
+      tries: [],
+      links: [{ label: 'The list', href: '#/changes', look: 'Open a row, switch ★ Only things to try on and off, and check nothing scrolls sideways.' }],
+    }],
+  },
+  {
+    decision: 454, hash: '2a28bba', date: '2026-11-25',
+    subject: 'War of Light: a card pass across all colours, and destroyed cards in play are discarded',
+    changes: [
+      {
+        title: 'Cards in play are discarded, not destroyed',
+        was: 'Relic and the others sent an Ongoing card or Location to the Crypt.',
+        what: 'It goes to its owner’s discard pile.',
+        tries: [{ label: 'Relic', lab: 'dc', entry: 'wl-knock', look: 'Pick Qward or The Lazarus Pit: it lands in its owner’s discard pile.' }],
+      },
+      {
+        title: 'Batteries, Tithe and Devour',
+        was: 'Tithe numbers and some Devour costs were high, and the Central Batteries gave little on the turn you played them.',
+        what: 'Tithe numbers are lower, Devour tops out at 4, every Central Battery gives +2 Power, the Violet one makes your Delirium need one card type fewer, and about 60 cards across the six colours changed.',
+        tries: [{ label: 'The Violet Battery', lab: 'dc', entry: 'wl-battery', look: 'The Battery gives +2, then Star Sapphire Ring’s Delirium is met on only two types: 4 Power.' }],
+      },
+    ],
+  },
+  {
+    decision: 452, hash: '1558450', also: ['3a84cf7'], date: '2026-11-24',
+    subject: 'War of Light: Delirium X, each card with its own number',
+    changes: [
+      {
+        title: 'Delirium 3 and 4',
+        was: 'Delirium always meant four card types.',
+        what: 'Each card names its number (3 on the cheaper payoffs, 4 on the big ones), counted over your discard pile and Crypt. Tags read DELIRIUM 3 or 4 and the gauge shows how many types you hold.',
+        tries: [
+          { label: 'The tags', lab: 'dc', entry: 'wl-tags', look: 'Tap Star Sapphire Ring: Delirium 3, not yet met on two types. (Its tag is cut off on the small tile at 375 and 390.)' },
+          { label: 'The gauge', lab: 'dc', entry: 'wl-pilesheet', look: 'Read the gauge on the pile rail, then tap it for the pile sheet.' },
+        ],
+      },
+      {
+        title: 'The patch notes in What’s new',
+        was: 'The 2026-11-24 card changes were not announced in the app.',
+        what: 'A What’s new release covers Delirium X, Defenses drawing, Mill, and +1 on the Dredge and Tithe cards.',
+        tries: [],
+        links: [{ label: 'What’s new history', href: '#/app-lab?wn=history', look: 'Find the War of Light release of 24 November.' }],
+      },
+    ],
+  },
+  {
+    decision: 451, hash: 'ff4e79a', also: ['22fb6d0', '7df9626'], date: '2026-11-24',
+    subject: 'War of Light: Tide is renamed Mill, every Defense draws a card, and the weak Dredge and Tithe cards gain +1',
+    changes: [
+      {
+        title: 'Mill',
+        was: 'The keyword was called Tide (Swell and Shed were tried).',
+        what: 'It is Mill on cards, tags, the chip under the Power burst and the big word.',
+        tries: [{ label: 'The tags', lab: 'dc', entry: 'wl-tags', look: 'Tap Hope Flare: it reads Mill 3. The chip under the Power burst says 3 into your pile this turn.' }],
+      },
+      {
+        title: 'Defenses replace themselves',
+        was: 'Seven of the eleven Defenses drew nothing when used.',
+        what: 'Every Defense draws a card. Dark Summons, Death’s Embrace, Skallox and the Red and White Lantern Rings gained +1 Power. (The Black Lantern Ring’s change here was undone by the next day’s card pass.)',
+        tries: [{ label: 'Block with Trickster', lab: 'dc', entry: 'wl-topdeck', look: 'Defend with Trickster: you draw a card and surveil 2.' }],
+      },
+    ],
+  },
   {
     decision: 450, hash: '10302aa', date: '2026-11-24',
     subject: 'War of Light: Agent Orange steals from your foes, and Delirium counts your Crypt too',
@@ -44,13 +153,13 @@ export const COMMIT_CHANGES: CommitChanges[] = [
         title: 'Agent Orange steals',
         was: 'He gained two cards of cost 5 or less from the Line-Up, which felt like nothing for a cost 9 Super-Villain.',
         what: 'He reads “Gain any of the top cards of your foes’ discard piles.” You choose any number, none up to one per foe, and each goes from that foe’s pile into yours. Everyone still gains a Weakness on his First Appearance.',
-        tries: [{ label: 'Keywords', lab: 'dc', entry: 'wl-keywords', look: 'Read Agent Orange’s card text. No lab situation of its own yet.' }],
+        tries: [{ label: 'Agent Orange', lab: 'dc', entry: 'wl-orange', look: 'Two top cards are offered, none for the empty pile. Take both and see them in your discard pile.' }],
       },
       {
         title: 'Delirium counts the Crypt',
         was: 'Delirium switched off at every reshuffle and was nearly impossible in the first pass.',
         what: 'It counts card types in your discard pile and your Crypt together. The Delirium gauge on the pile rail shows the combined types.',
-        tries: [{ label: 'Keywords', lab: 'dc', entry: 'wl-keywords', look: 'Look at the Delirium gauge on the pile rail: types in the pile and the Crypt both light its marks.' }],
+        tries: [{ label: 'Keywords', lab: 'dc', entry: 'wl-keywords', look: 'Press ▶. Blood Rage puts Arkillo in your Crypt; then look at the Delirium gauge: types in the pile and the Crypt both light its marks.' }],
       },
     ],
   },
@@ -62,13 +171,69 @@ export const COMMIT_CHANGES: CommitChanges[] = [
         title: 'Sinestro stops at three',
         was: 'Sinestro doubled every Madness that went off in your turn, so a turn of many discards ran away.',
         what: 'The first three times a card’s Madness goes off during your turn it happens twice; after that it goes off once. The commander’s text says so.',
-        tries: [{ label: 'Keywords', lab: 'dc', entry: 'wl-keywords', look: 'Read Sinestro’s card text: “The first three times a card’s Madness goes off during your turn, it happens twice.” No lab situation of its own yet.' }],
+        tries: [{ label: 'Four Madness', lab: 'dc', entry: 'wl-sinestro', look: 'The first three Madness go off twice, the fourth (Despotellis) once: 22 Power.' }],
       },
       {
         title: 'Master, a bot level for War of Light',
         was: 'The strongest bot was Expert.',
         what: 'With War of Light on, the host’s level chip also offers Master, the simulator league’s current best player. On any other set a Master seat plays as Expert.',
-        tries: [{ label: 'Keywords', lab: 'dc', entry: 'wl-keywords', look: 'The lab has no lobby: open a War of Light lobby, add a bot and tap its level chip. Master comes after Expert; on another set it is gone.' }],
+        tries: [{ label: 'The lobby', lab: 'dc', entry: 'wl-lobby', look: 'Tap + ADD BOT, then its level chip: Master comes after Expert.' }],
+      },
+    ],
+  },
+  {
+    decision: 448, hash: '2d912fe', date: '2026-11-24',
+    subject: 'War of Light: the commander Star Sapphire costs 5 and discards one, draws one',
+    changes: [{
+      title: 'Star Sapphire',
+      was: 'For 4 Power she let you discard two and draw two every turn, and nothing could destroy her.',
+      what: 'She costs 5. Once each turn: discard a card, then draw a card.',
+      tries: [{ label: 'Your commander', lab: 'dc', entry: 'wl-bars', look: 'Tap Star Sapphire: her note and CALL HER · 5 POWER.' }],
+    }],
+  },
+  {
+    decision: 447, hash: '2daa6b2', date: '2026-11-23',
+    subject: 'Tend: the scratch card fills the board and shows a key of what each half hides',
+    changes: [{
+      title: 'The scratch card',
+      was: 'A paragraph of rules sat under a small card, and the quickest route could run straight down.',
+      what: 'The card fills the panel with a key on the right and a line between the two halves; the route always jogs sideways.',
+      tries: [],
+      links: [
+        { label: 'Mining', href: '#/tend-lab?valley&stop=mines&task=mine', look: 'The card fills the board, the key lists each half’s finds, and the dotted route jogs. Check 375 × 667.' },
+        { label: 'Chopping', href: '#/tend-lab?valley&stop=woods&task=chop', look: 'The same card for the woods.' },
+      ],
+    }],
+  },
+  {
+    decision: 446, hash: 'b192034', date: '2026-11-23',
+    subject: 'War of Light’s background music is graveyard after dark',
+    changes: [{
+      title: 'The lantern bed',
+      was: 'The quiet sections ran on an electric piano, with a siren, a vocal chop and a glitch among the far-off sounds.',
+      what: 'A soft church organ, a far bell opening each section, a hummed last chord, and far-off bells, a music box, a choir sigh and wind. Same chords, tempo and loudness.',
+      tries: [],
+      links: [{ label: 'The sound lab', href: '#/sound-lab', look: 'Under DC, play War of Light’s lantern bed and let it run through a quiet section.' }],
+    }],
+  },
+  {
+    decision: 445, hash: '8df7952', date: '2026-11-23',
+    subject: 'War of Light: commanders can’t be destroyed, and the graveyard sound reaches discards, hits and the final count',
+    changes: [
+      {
+        title: 'Commanders stay',
+        was: 'Relic, The Anti-Monitor, Superboy-Prime and aimed Attacks could knock a commander out, and Relic and The Anti-Monitor forced you to destroy something.',
+        what: 'None of them can pick a commander, and both Super-Villains say “you may”. Relic’s First Appearance gives a Weakness to each player with a commander in play.',
+        tries: [
+          { label: 'Relic beside a commander', lab: 'dc', entry: 'wl-knock', look: 'Sam’s commander is not offered.' },
+          { label: 'Relic against yours', lab: 'dc', entry: 'wl-knocked', look: 'Sam plays Relic and your commander stays.' },
+        ],
+      },
+      {
+        title: 'Graveyard on discards and hits',
+        was: 'Discards, hits and the final count kept the plain comic sound.',
+        what: 'Discards, shuffles, the line-up moving on, INCOMING!, hits and the final count carry one quiet organ or bell note (decision 444).',
+        tries: [{ label: 'A hit that destroys', lab: 'dc', entry: 'wl-zox', look: 'Listen to INCOMING!, the discards and the hit news. Not heard on a phone yet.' }],
       },
     ],
   },
@@ -81,6 +246,39 @@ export const COMMIT_CHANGES: CommitChanges[] = [
       what: 'Devour, Resurrect, Dredge, Undying, Tide, Delirium, Tithe and Evolve now ghost their printed word (DEVOUR!, DELIRIUM!) over that player’s discard pile for 0.9 s, and the word plays the keyword’s sound. The crypt colour (organ, bell, choir, music box, xylophone) also sits under the opening, the turns, the Crypt, every villain and defeat, the endings and the lantern bed.',
       tries: [{ label: 'Keywords', lab: 'dc', entry: 'wl-keywords', look: 'Each keyword in turn: its word should appear over the discard pile, readable and inside the screen, and briefly cover the discard label. Not heard on a phone yet.' }],
     }],
+  },
+  {
+    decision: 442, hash: '2b39990', date: '2026-11-23',
+    subject: 'War of Light: every keyword sounds like itself, on every phone',
+    changes: [{
+      title: 'Keyword sounds',
+      was: 'The keyword sounds existed but nothing played them.',
+      what: 'Devour, Resurrect, Dredge, Undying, Mill, Delirium, Tithe and Evolve each have their own lead instrument over a crypt bank.',
+      tries: [
+        { label: 'Devour, Delirium, Undying', lab: 'dc', entry: 'wl-keywords', look: 'A chomp, an out-of-tune music box, a theremin. Not heard on a phone yet.' },
+        { label: 'Evolve and Resurrect', lab: 'dc', entry: 'wl-evolve', look: 'Each keyword has its own sound as it goes off.' },
+      ],
+    }],
+  },
+  {
+    decision: 441, hash: 'cc5dc84', also: ['8d98e06', 'fa3e65a'], date: '2026-11-23',
+    subject: 'Tend: the woods and mines cards rebuilt from the printed card, and a Season goals sheet',
+    changes: [
+      {
+        title: 'The printed card',
+        was: 'The card was 7 by 7 with mushrooms, and level-up squares were squares of their own.',
+        what: '7 wide and 8 tall, four rows at 1 action and four at 2, the same mix on every card of an area, and level-up arrows (11 above, 13 below) marked on find squares. Decisions 438 to 441.',
+        tries: [],
+        links: [{ label: 'Mining', href: '#/tend-lab?valley&stop=mines&task=mine', look: 'Dig a few squares: a square with an arrow gives its find and moves the track.' }],
+      },
+      {
+        title: 'Season goals',
+        was: 'The three objective cards had no place of their own in the round, empty squares showed under the scratch cards, and three items had no names.',
+        what: 'The round menu has a Season goals sheet, every square holds something, and the items have names.',
+        tries: [],
+        links: [{ label: 'The round', href: '#/tend-lab?valley&phase=done', look: 'Close the Round done sheet, open the game menu and tap Season goals.' }],
+      },
+    ],
   },
   {
     decision: 437, hash: '6110ac7', date: '2026-11-23',

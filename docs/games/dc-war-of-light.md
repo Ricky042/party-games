@@ -130,8 +130,8 @@ Every Defense also draws a card when used (#451).
 ## Keywords
 
 - **Madness —** when this is discarded from your hand or the top of your deck during your turn, this happens (#306:
-  the deck too, the same effect). Never on a foe's turn. Each card's Madness goes off at most once a turn
-  (`WL_RULES.madnessPerCard`, counter `mad:<card>`; #456): Amon Sur could otherwise surveil itself back forever.
+  the deck too, the same effect). Never on a foe's turn. There is no limit on how often one card's Madness goes off
+  in a turn (#465). The old loop was Amon Sur's surveil; his Madness is now +1 Power and draw a card.
 - **Undying.** Once each turn, you may play one card with Undying from your discard pile, as if it were in your hand
   (#306, in Rise's place). It stays played; nothing is destroyed. Black Central Battery gives Undying to the cards in
   your pile costing 3 or less.
@@ -145,7 +145,8 @@ Every Defense also draws a card when used (#451).
 - **Dredge N.** When you would draw a card, you may instead destroy the top N cards of your deck and put this card from
   your discard pile into your hand (`wl.dredge`, `wolDredgeAsk`, `wolDredgeTake`). Asked before every draw a card
   gives and before the five at the end of the turn; each card taken back replaces one card of the draw. Not offered
-  when the deck has fewer than N cards (never a reshuffle).
+  when the deck has fewer than N cards (never a reshuffle). The Dredge choice has a **Your deck** button (`DeckPeek`)
+  that lists the deck over it, grouped with counts and in no order (#467).
 - **Bots and Dredge (#458).** The bot weighs what Dredge would destroy, not how many cards are left: the card taken
   back over the draw it replaces, plus `dredgeThin` for each point the destroyed cards fall below the deck's average
   (a Black Lantern front counts -1.5), plus `cryptPay` times what the Crypt would pay (`bots/crypt.ts`: Tithe, Delirium

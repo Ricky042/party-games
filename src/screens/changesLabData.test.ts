@@ -28,7 +28,11 @@ describe("the changes lab's list", () => {
   })
   it("every entry's hash is a commit in the every-commit log", () => {
     const known = new Set(COMMIT_LOG.map(c => c.h))
-    for (const c of COMMIT_CHANGES) if (c.hash) expect(known.has(c.hash), c.hash).toBe(true)
+    for (const c of COMMIT_CHANGES) for (const h of [c.hash, ...(c.also ?? [])]) if (h) expect(known.has(h), h).toBe(true)
+  })
+  it('no commit belongs to two entries', () => {
+    const all = COMMIT_CHANGES.flatMap(c => [c.hash, ...(c.also ?? [])]).filter(Boolean)
+    expect(new Set(all).size).toBe(all.length)
   })
 })
 describe('the every-commit log', () => {
