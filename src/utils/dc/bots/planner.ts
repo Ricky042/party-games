@@ -1,7 +1,7 @@
 // The planner policy (the user's idea, 2026-11-13): play everything and buy the Super-Villain whenever it can, as
 // greedy does; but buy the way a person builds a deck. For the first few buys it takes the strongest effect it can
 // afford. Once the deck has a shape it takes only what fits the plan (War of Light: the deck's main colour, and the
-// keywords already in it: Madness, Tide, Devour, Undying, Resurrect, Delirium…; the base set: its main card type)
+// keywords already in it: Madness, Mill, Devour, Undying, Resurrect, Delirium…; the base set: its main card type)
 // or what is strong enough anyway, and Power when nothing fits. Cards that feed others (draw, discard, surveil) are
 // played before the ones that pay off. It answers prompts at random, like greedy.
 import { WL_HEROES, type WlOp } from '../../../data/dcWolCards'
@@ -17,7 +17,7 @@ import type { Bot, Move, Policy, View } from './types'
 export interface PlanSpec {
   /** only this War of Light colour (others lose 2.5) */
   colour?: string
-  /** value cards with this tag (madness, tide, devour, resurrect, delirium, undying, discard…) */
+  /** value cards with this tag (madness, mill, devour, resurrect, delirium, undying, discard…) */
   tag?: string
   /** value Attacks */
   attack?: boolean
@@ -34,12 +34,12 @@ const HERO_TAGS: Record<string, string[]> = {
   wlhHawkman: ['undying'], wlhBlackHand: ['undying'],
   wlhBlackRacer: ['devour', 'destroy'], wlhMera: ['devour', 'destroy'],
   wlhDeadEarth: ['resurrect'], wlhKyle: ['resurrect'],
-  wlhAtom: ['mill', 'tide'], wlhAquaman: ['tide', 'mill'],
+  wlhAtom: ['mill', 'mill'], wlhAquaman: ['mill', 'mill'],
   wlhStarSapphire: ['discard', 'surveil'], wlhWonderWoman: ['delirium'],
 }
 
-const KEYS = new Set(['tide', 'delirium', 'mem', 'evolved', 'tithe', 'cryptMin', 'handEmpty'])
-/** What a card is about: its op kinds and the conditions it asks for ('madness', 'undying', 'tide', 'devour'…). */
+const KEYS = new Set(['mill', 'delirium', 'mem', 'evolved', 'tithe', 'cryptMin', 'handEmpty'])
+/** What a card is about: its op kinds and the conditions it asks for ('madness', 'undying', 'mill', 'devour'…). */
 export function tagsOf(c: DcCard): Set<string> {
   const tags = new Set<string>()
   const w = c.wl
@@ -192,13 +192,13 @@ export function holdOf(inst: string, view: View, owned: DcCard[], spec?: PlanSpe
   return keepOf(inst, view, owned, spec, bw) - madnessGain(inst, view, owned, bw) - (w?.undying ? 1 : 0) - (w?.dredge ? 1 : 0)
 }
 
-/** What discarding a Madness card gains me: its Madness effect in full, and the keywords it feeds in this deck (a Tide, Delirium,
+/** What discarding a Madness card gains me: its Madness effect in full, and the keywords it feeds in this deck (a Mill, Delirium,
  *  Devour or discard payoff the discard helps to meet). 0 for a card without Madness. */
 export function madnessGain(inst: string, view: View, owned: DcCard[], bw: BotWeights = DEFAULT_WEIGHTS): number {
   const w = cardOf(inst).wl
   if (!w?.madness) return 0
   const plan = planOf(view, owned, bw)
-  const feeds = (plan.tags.get('tide') ?? 0) + (plan.tags.get('delirium') ?? 0) + (plan.tags.get('devour') ?? 0) + (plan.tags.get('discard') ?? 0) * 0.5
+  const feeds = (plan.tags.get('mill') ?? 0) + (plan.tags.get('delirium') ?? 0) + (plan.tags.get('devour') ?? 0) + (plan.tags.get('discard') ?? 0) * 0.5
   return opValue(w.madness, bw) + Math.min(1.5, feeds * 0.25) + 0.3
 }
 /** Discarding the Madness card beats playing it when this is above 0: what the discard gains less what playing it brings. */
@@ -263,7 +263,7 @@ export const plannerMove = plannerMoveFor()
 export const PLANNER: Bot = plannerFor('planner')
 
 const COLOURS = ['yellow', 'black', 'red', 'white', 'blue', 'violet'] as const
-const TAGS = ['madness', 'tide', 'devour', 'resurrect', 'delirium', 'undying', 'discard'] as const
+const TAGS = ['madness', 'mill', 'devour', 'resurrect', 'delirium', 'undying', 'discard'] as const
 /** Every kind: the adaptive planner, one for each colour, each keyword, Attacks and plain Power (--policy plans). */
 export const PLAN_KINDS: Bot[] = [
   PLANNER,

@@ -116,12 +116,12 @@ describe('a bot that knows the top of its deck, and the Crypt lines (decision 45
     expect(sensibleAnswer(view, order, rng, v).cards).toEqual(['wlMaash#1', 'punch#1'])
   })
   it('a Mill line short by one bins one more card', () => {
-    // Blue Lantern Ring (Mill 3) is resolving with Tide at 1: surveil 2 can bin one to reach it, but not two
+    // Blue Lantern Ring (Mill 3) is resolving with Mill at 1: surveil 2 can bin one to reach it, but not two
     const sv = choose({ cardId: 'wlBlueRing', text: 'Blue Lantern Ring: surveil 2. Put any of these into your discard pile.', cards: ['wlKryb#1', 'wlMaash#1'], min: 0, max: 2 })
     const w = { ...v, hold: (i: string) => (i === 'wlKryb#1' ? 2.0 : 5) }
-    const tide = (n: number) => ({ myTurn: true, tide: n, hand: [], played: ['wlBlueRing#0'], myDeckSize: 9 }) as unknown as View
-    expect(sensibleAnswer(tide(2), sv, rng, w).cards).toEqual(['wlKryb#1'])
-    expect(sensibleAnswer(tide(0), sv, rng, w).cards).toEqual([])
+    const mill = (n: number) => ({ myTurn: true, mill: n, hand: [], played: ['wlBlueRing#0'], myDeckSize: 9 }) as unknown as View
+    expect(sensibleAnswer(mill(2), sv, rng, w).cards).toEqual(['wlKryb#1'])
+    expect(sensibleAnswer(mill(0), sv, rng, w).cards).toEqual([])
   })
 })
 

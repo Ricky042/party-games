@@ -49,9 +49,9 @@ export interface CardFaceData {
   corps?: 'yellow' | 'black' | 'red' | 'white' | 'blue' | 'violet' | 'orange' | 'indigo' | 'green' | 'none';
   /** War of Light: a commander's card (its text box takes the commander tint) */
   commander?: boolean;
-  /** War of Light, on your own hand's tiles during your turn: this turn's Tide count and whether Delirium is on, so a
+  /** War of Light, on your own hand's tiles during your turn: this turn's Mill count and whether Delirium is on, so a
    *  met tag turns gold with ✓ (README_ROUND_W.md W2); `tithe`: what your Crypt's cards cost in all (#310) */
-  wlMet?: { tide: number; delirium: number; tithe: number };
+  wlMet?: { mill: number; delirium: number; tithe: number };
 }
 
 export interface ArtLayer { d: string; fill: string; stroke?: string; strokeWidth?: number }

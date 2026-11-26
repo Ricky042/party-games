@@ -1115,11 +1115,11 @@ function overHand(c: PlanCtx): Box | undefined {
 /** How long a keyword's word and sound lead before what it does plays out. */
 const KEYWORD_LEAD = 320
 
-/** War of Light: a keyword went off. DEVOUR!, TIDE!, RESURRECT! slams over the player's discard pile (yours) or their
+/** War of Light: a keyword went off. DEVOUR!, MILL!, RESURRECT! slams over the player's discard pile (yours) or their
  *  seat (a foe's), and the word's sound (its own: packs/dcWolKeywords.ts) plays on every phone. */
 function keywordBeat(b: Beat, e: DcMotionEntry) {
   if (!e.note) return 0
-  const word = (e.note === 'tide' ? 'MILL' : e.note.toUpperCase()) + '!'
+  const word = (e.note === 'mill' ? 'MILL' : e.note.toUpperCase()) + '!'
   const at = discardOf(b.c, e.by)
   if (at) b.ghost(0, 900, <Sfx text={word} at={top(at)} size={e.by === b.c.me ? 36 : 28} rb={-8} />)
   else b.sfx(0, e.note)

@@ -72,11 +72,11 @@ export function cryptGain(view: View, added: readonly string[]): number {
 
 /** How many more cards must reach my pile this turn for a Mill N line to go off, among the cards in my hand and the card
  *  resolving (`resolving`, a base id; in play, its line comes after what it is doing now); the smallest gap above 0, or
- *  0 when no line is short. Needs `view.tide` (my turn). */
-export function tideGap(view: View, resolving?: string): number {
+ *  0 when no line is short. Needs `view.mill` (my turn). */
+export function millGap(view: View, resolving?: string): number {
   if (!view.myTurn) return 0
   const lines = (ops: readonly WlOp[] | undefined, out: number[] = []): number[] => {
-    for (const o of ops ?? []) if (o.k === 'if') { if ('tide' in o.c) out.push(o.c.tide); lines(o.then, out) }
+    for (const o of ops ?? []) if (o.k === 'if') { if ('mill' in o.c) out.push(o.c.mill); lines(o.then, out) }
     return out
   }
   const cards = [...(view.hand ?? [])]
@@ -84,7 +84,7 @@ export function tideGap(view: View, resolving?: string): number {
   if (cur) cards.push(cur)
   let best = 0
   for (const c of cards) for (const need of lines(cardOf(c).wl?.fx)) {
-    const gap = need - (view.tide ?? 0)
+    const gap = need - (view.mill ?? 0)
     if (gap > 0 && (best === 0 || gap < best)) best = gap
   }
   return best

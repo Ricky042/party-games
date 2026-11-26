@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { cryptGain } from './crypt'
 import type { View } from './types'
 
-const base = (o: Partial<View>): View => ({ myTurn: true, hand: [], owned: [], discard: [], locations: [], played: [], crypt: [], deckTop: [], myDeckSize: 0, tide: 0, ...o }) as unknown as View
+const base = (o: Partial<View>): View => ({ myTurn: true, hand: [], owned: [], discard: [], locations: [], played: [], crypt: [], deckTop: [], myDeckSize: 0, mill: 0, ...o }) as unknown as View
 // Dark Summons: Tithe 6, +3 Power. Fear Gas, Kryb and Despotellis each cost 2.
 describe('cryptGain', () => {
   it('a Tithe 6 card in hand with the Crypt at 4 pays most of its payoff for the card that makes 6', () => {

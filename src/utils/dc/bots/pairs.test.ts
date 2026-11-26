@@ -5,9 +5,9 @@ import { deckShares, optionValue, pairFeatures, PAIR_KEYS, type BuyCtx, type Buy
 import { tagsOf } from './planner'
 
 const has = (c: DcCard, ...ks: string[]) => ks.some(k => tagsOf(c).has(k))
-const plain = WL_MAIN_DECK.filter(c => c.wl && !has(c, 'discard', 'mill', 'surveil', 'destroy', 'devour', 'dredge', 'madness', 'tide', 'delirium', 'undying', 'tithe', 'resurrect'))
-const enablers = WL_MAIN_DECK.filter(c => c.wl && has(c, 'discard', 'mill', 'surveil') && !has(c, 'destroy', 'devour', 'dredge', 'madness', 'tide', 'delirium', 'undying', 'tithe', 'resurrect'))
-const madness = WL_MAIN_DECK.filter(c => c.wl && has(c, 'madness') && !has(c, 'discard', 'mill', 'surveil', 'destroy', 'devour', 'dredge', 'tide', 'delirium', 'undying', 'tithe', 'resurrect'))
+const plain = WL_MAIN_DECK.filter(c => c.wl && !has(c, 'discard', 'mill', 'surveil', 'destroy', 'devour', 'dredge', 'madness', 'mill', 'delirium', 'undying', 'tithe', 'resurrect'))
+const enablers = WL_MAIN_DECK.filter(c => c.wl && has(c, 'discard', 'mill', 'surveil') && !has(c, 'destroy', 'devour', 'dredge', 'madness', 'mill', 'delirium', 'undying', 'tithe', 'resurrect'))
+const madness = WL_MAIN_DECK.filter(c => c.wl && has(c, 'madness') && !has(c, 'discard', 'mill', 'surveil', 'destroy', 'devour', 'dredge', 'mill', 'delirium', 'undying', 'tithe', 'resurrect'))
 const ctx = (owned: DcCard[]): BuyCtx => ({ phase: 0, players: 4, power: 6, svLeft: 8, owned, hero: '', lead: 0, svLosing: false })
 const opt = (c: DcCard): BuyOption => ({ id: c.id, move: { kind: 'pass' } as never, price: c.cost, card: c })
 

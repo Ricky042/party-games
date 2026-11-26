@@ -71,11 +71,11 @@ const FOE = { discardRandom: 'f:discard', discardOrWeakness: 'f:discard', mill: 
 const SELF = { power: 'd:power', draw: 'd:draw', discard: 'd:discard', mill: 'd:mill', surveil: 'd:surveil', destroy: 'd:destroy', destroySelf: 'd:destroy', devour: 'd:destroy', resurrect: 'd:fromCrypt', gain: 'd:gain', kick: 'd:gain',
   toTop: 'd:toTop', svDiscount: 'd:discount', destroyInPlay: 'f:ongoing' }
 const MEM = { madness: 'w:discarding', discHand: 'w:discarding', pilePlay: 'w:pilePlay', undying: 'w:pilePlay', destroyed: 'w:destroying', resurrect: 'w:crypt', milled: 'w:milled' }
-const COND = c => c.tide ? 'w:milled' : c.delirium ? 'w:pile' : c.mem === 'discHand' && c.min >= 2 ? 'w:two' : c.handEmpty ? 'w:handEmpty' : c.played || c.playedTypes ? 'w:types' : c.cryptMin || c.tithe ? 'w:crypt' : c.evolved ? 'w:destroyed' : c.mem ? MEM[c.mem] : null
-const COUNT = p => !p ? null : p.of === 'mem' ? MEM[p.key] : p.of === 'crypt' ? 'w:crypt' : p.of === 'evolve' ? 'w:destroyed' : p.of === 'playedTypes' ? 'w:types' : p.of === 'tide' ? 'w:milled' : ['pileType', 'pileTypes'].includes(p.of) ? 'w:pile' : null
+const COND = c => c.mill ? 'w:milled' : c.delirium ? 'w:pile' : c.mem === 'discHand' && c.min >= 2 ? 'w:two' : c.handEmpty ? 'w:handEmpty' : c.played || c.playedTypes ? 'w:types' : c.cryptMin || c.tithe ? 'w:crypt' : c.evolved ? 'w:destroyed' : c.mem ? MEM[c.mem] : null
+const COUNT = p => !p ? null : p.of === 'mem' ? MEM[p.key] : p.of === 'crypt' ? 'w:crypt' : p.of === 'evolve' ? 'w:destroyed' : p.of === 'playedTypes' ? 'w:types' : p.of === 'mill' ? 'w:milled' : ['pileType', 'pileTypes'].includes(p.of) ? 'w:pile' : null
 const WHEN = { discard: 'w:discarding', madness: 'w:discarding', destroyed: 'w:destroying', resurrect: 'w:crypt', mill: 'w:milled', surveil: 'w:milled', pilePlay: 'w:pilePlay',
   typesPlayed3: 'w:types', playHero: 'w:types', playVillain: 'w:types' }
-const VPW = { madness: 'w:discarding', undying: 'w:pilePlay', tide: 'w:milled', delirium: 'w:pile', locations: 'w:types', types: 'w:types' }
+const VPW = { madness: 'w:discarding', undying: 'w:pilePlay', mill: 'w:milled', delirium: 'w:pile', locations: 'w:types', types: 'w:types' }
 function themesOf(c) {
   const t = new Set()
   const add = x => { if (x) t.add(x) }
@@ -103,7 +103,7 @@ function themesOf(c) {
   if (c.blBack || c.blFront) add('w:destroyed')
   if (w.dredge) add('d:destroy')
   if (w.devourLess) add('w:destroying')
-  if (w.tidePlus) add('w:milled')
+  if (w.millPlus) add('w:milled')
   if (w.vp) add(VPW[w.vp])
   if (w.undying || w.undyingPlus || w.undyingGrant) add('d:pilePlay')
   for (const k of keywords(c)) add('k:' + k)
@@ -181,7 +181,7 @@ const data = {
     notes: [
       ['Delirium is now Delirium X.', 'Each card names its own number: the effect happens if your discard pile and Crypt together hold X or more card types. X is 3 on the cheaper payoffs (Star Sapphire Ring, Heartbreak, Sapphire Gaze, Carol Ferris, Dove, Fatal Devotion, Hawkgirl, Miri Riam, Deborah Camille Darnell, Fatality, and the Dove and Hawkgirl Black Lantern sides) and 4 on the big ones (Love’s Embrace, The Predator, Love Conquers All, The Heart of Zamaron, the Violet Central Battery, Deborah’s Black Lantern side). It was a flat 4.'],
       ['Every Defense draws a card.', 'Grave Chill, Laira, Entity’s Grace, Trickster, Foresight, Sapphire Gaze and Violet Shield now draw a card too when used (the other four already did): a Defense replaces itself.'],
-      ['Tide is now Mill.', 'Same rule (N or more cards went from your deck or hand into your discard pile this turn), a name that isn’t about water. 15 cards reworded.'],
+      ['Mill is now Mill.', 'Same rule (N or more cards went from your deck or hand into your discard pile this turn), a name that isn’t about water. 15 cards reworded.'],
       ['Black Lantern Ring gives +1 Power.', 'Bought, then played free from the pile with Undying, it was a free card at +2. The one nerf.'],
       ['Dredge and Tithe cards get +1 Power.', 'Dark Summons, Death’s Embrace, Skallox, Red Lantern Ring and White Lantern Ring did nothing when Dredge was bad and Tithe missed.'],
     ],

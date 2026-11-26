@@ -820,7 +820,7 @@ export const SCENARIOS: LabScenario[] = [
   },
   {
     id: 'wl-tags', title: '74 · War of Light: the Corps on cards and the keyword tags', me: 'p0',
-    note: 'Design round W, W1–W2 (option A): each card\'s name bar is its Corps, the text box a tint of the Corps too, the Corps named in the foot. The tags: Dex-Starr\'s DEVOUR 1, Jason Todd\'s RESURRECT 2 (and 2 sides: a Black Lantern card), Skallox\'s DREDGE 2 and TITHE 8 (gold ✓: your Crypt\'s two cards cost 8), Hope Flare\'s TIDE 3 (gold ✓: three cards have gone into your pile this turn) and Star Sapphire Ring\'s DELIRIUM (not yet: two types in your pile). Book of Parallax\'s STAYS. Under the Power burst, Tide\'s chip: TIDE 3. Devour, Resurrect, Dredge and Tithe are our own tags (#310), not design\'s.',
+    note: 'Design round W, W1–W2 (option A): each card\'s name bar is its Corps, the text box a tint of the Corps too, the Corps named in the foot. The tags: Dex-Starr\'s DEVOUR 1, Jason Todd\'s RESURRECT 2 (and 2 sides: a Black Lantern card), Skallox\'s DREDGE 2 and TITHE 8 (gold ✓: your Crypt\'s two cards cost 8), Hope Flare\'s MILL 3 (gold ✓: three cards have gone into your pile this turn) and Star Sapphire Ring\'s DELIRIUM (not yet: two types in your pile). Book of Parallax\'s STAYS. Under the Power burst, Mill\'s chip: MILL 3. Devour, Resurrect, Dredge and Tithe are our own tags (#310), not design\'s.',
     build: () => {
       const s = wlTable()
       P(s, 'p0').hand = ['wlDexStarr#50', 'wlJasonTodd#50', 'wlHopeFlare#50', 'wlSapphireRing#50', 'wlBookOfParallax#50', 'wlSkallox#50']

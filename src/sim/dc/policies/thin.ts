@@ -11,7 +11,7 @@
 //   · NO colour lean, and nothing is "off plan" because of where its keyword lives (the user's ruling): a card is worth what
 //     it does in a deck this size (a draw is worth little once the cycle is short; a card that works from the pile is
 //     worth most when the cycle is small, since it will nearly always be there) PLUS its synergy with the shell the deck has
-//     now: enablers for a payoff it owns (discard, mill and Surveil for Madness, Undying, Delirium and Tide; destroyers for
+//     now: enablers for a payoff it owns (discard, mill and Surveil for Madness, Undying, Delirium and Mill; destroyers for
 //     Devour and the Crypt's payoffs) and payoffs for an enabler it owns. Re-read at every buy: the shell is not a plan.
 //   · Never below 6 cards in the cycle; Dredge only when its expected value is positive.
 // It reads only what its seat can see. Nothing here draws from the generator (the same game goes the same way).
@@ -106,7 +106,7 @@ interface Snap {
   madnessP: number
   pileP: number
   deliriumP: number
-  tideP: number
+  millP: number
   cryptP: number
   types: number
   cryptLen: number
@@ -135,7 +135,7 @@ function snapOf(cycIds: readonly string[], locIds: readonly string[], cryptIds: 
     resN: realAll.filter(c => hasOp(c.wl?.fx, 'resurrect')).length, undyingN: realAll.filter(c => c.wl?.undying).length,
     outlets: realAll.filter(isOutlet).length, destroyers: realAll.filter(isDestroyer).length,
     madnessP: realAll.filter(c => c.wl?.madness).length, pileP: realAll.filter(hasPile).length,
-    deliriumP: realAll.filter(c => tagsOf(c).has('delirium')).length, tideP: realAll.filter(c => tagsOf(c).has('tide')).length,
+    deliriumP: realAll.filter(c => tagsOf(c).has('delirium')).length, millP: realAll.filter(c => tagsOf(c).has('mill')).length,
     cryptP: realAll.filter(isCryptPayoff).length,
     types: new Set(cyc.map(c => c.type)).size, cryptLen: crypt.length, cryptCost: crypt.reduce((n, c) => n + c.cost, 0), cryptReal: crypt.filter(c => !isJunk(c)).length,
     svLeft, players, target: 0, seen: Math.min(1, HAND / Math.max(1, D)), brick: 0,
@@ -147,7 +147,7 @@ function snapOf(cycIds: readonly string[], locIds: readonly string[], cryptIds: 
 
 /** How likely a card's "if" line is to be met in a deck like this. */
 function chance(c: WlCond, S: Snap): number {
-  if ('tide' in c) return Math.min(0.9, 0.2 + 0.25 * S.outlets)
+  if ('mill' in c) return Math.min(0.9, 0.2 + 0.25 * S.outlets)
   if ('delirium' in c) return S.types >= c.delirium + 1 ? 0.75 : S.types === c.delirium ? 0.5 : Math.min(0.5, 0.15 + 0.15 * S.outlets)
   if ('tithe' in c) return S.cryptCost >= c.tithe ? 0.95 : Math.min(0.7, 0.1 + 0.5 * S.cryptCost / c.tithe + 0.1 * S.destroyers)
   if ('cryptMin' in c) return S.cryptLen >= c.cryptMin ? 1 : Math.min(0.6, 0.1 + 0.1 * S.destroyers + 0.3 * S.cryptLen / c.cryptMin)
@@ -206,11 +206,11 @@ const powerOf = (c: DcCard) => (c.wl?.fx ?? []).reduce((n, o) => n + (o.k === 'p
 function synergy(c: DcCard, S: Snap): number {
   let s = 0
   const t = tagsOf(c)
-  const feeds = S.madnessP + S.pileP + S.deliriumP + S.tideP
+  const feeds = S.madnessP + S.pileP + S.deliriumP + S.millP
   if (c.wl?.madness) s += S.outlets > 0 ? 1.2 + 0.3 * Math.min(2, S.outlets - 1) : -0.8
   if (hasPile(c)) s += S.outlets > 0 ? 0.6 + 0.3 * Math.min(2, S.outlets) : 0.2
   if (t.has('delirium')) s += S.outlets > 0 || S.types >= 3 ? 0.9 : -0.6
-  if (t.has('tide')) s += S.outlets > 0 ? 0.9 : -0.6
+  if (t.has('mill')) s += S.outlets > 0 ? 0.9 : -0.6
   if (isCryptPayoff(c)) s += S.destroyers > 0 ? 1.2 : -0.5
   if (isOutlet(c)) s += Math.min(1.2, 0.5 * feeds)
   if (isDestroyer(c)) s += Math.min(1.2, 0.5 * S.cryptP)
@@ -219,7 +219,7 @@ function synergy(c: DcCard, S: Snap): number {
 
 /** The shell the deck has, by the cards of each kind it holds, for the thin stage's table. */
 export function shellOf(S: Snap): string {
-  const n: [string, number][] = [['madness', S.madnessP], ['undying', S.pileP], ['delirium', S.deliriumP], ['tide', S.tideP], ['devour', S.real.concat(S.loc).filter(c => tagsOf(c).has('devour')).length],
+  const n: [string, number][] = [['madness', S.madnessP], ['undying', S.pileP], ['delirium', S.deliriumP], ['mill', S.millP], ['devour', S.real.concat(S.loc).filter(c => tagsOf(c).has('devour')).length],
     ['crypt', S.cryptP], ['discard', S.outlets], ['draw', S.draws]]
   const top = n.filter(([, k]) => k >= 2).sort((a, b) => b[1] - a[1]).slice(0, 2).map(([k]) => k)
   return top.length ? top.join('+') : 'power'
@@ -231,7 +231,7 @@ const THIN_CMD = new Set(['wlhBlackRacer', 'wlhMera', 'wlhDeadEarth', 'wlhKyle',
 const HERO_TAGS: Record<string, string[]> = {
   wlhPsychoPirate: ['discard', 'madness'], wlhSinestro: ['madness', 'discard'], wlhHawkman: ['undying'], wlhBlackHand: ['undying'],
   wlhBlackRacer: ['devour', 'destroy'], wlhMera: ['devour', 'destroy'], wlhDeadEarth: ['resurrect'], wlhKyle: ['resurrect'],
-  wlhAtom: ['mill', 'tide'], wlhAquaman: ['tide', 'mill'], wlhStarSapphire: ['discard', 'surveil'], wlhWonderWoman: ['delirium'],
+  wlhAtom: ['mill', 'mill'], wlhAquaman: ['mill', 'mill'], wlhStarSapphire: ['discard', 'surveil'], wlhWonderWoman: ['delirium'],
 }
 
 type Phase = 0 | 1 | 2 | 3

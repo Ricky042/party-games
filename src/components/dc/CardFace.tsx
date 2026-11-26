@@ -6,7 +6,7 @@ import { CardArt } from './CardArt';
 import { Flourish, LevelBadgeMark, TransformReadyMark } from './jldMarks';
 import { useDcNight } from './night';
 import { HauntMark, LanternRingMark, MadnessMark, RiseMark, SurveilMark, TwoSidesMark, WhenDiscardedMark } from './bnMarks';
-import { DeliriumMark, FallenMark, StaysMark, TideMark, WolSetMark } from './wlMarks';
+import { DeliriumMark, FallenMark, StaysMark, MillMark, WolSetMark } from './wlMarks';
 import { WL_TAG, corpsLook } from './wlLook';
 
 /** Blackest Night's Black Lantern side: the 2 px lantern keyline inside its picture (SPEC §2). */
@@ -226,7 +226,7 @@ export function WholeLines({ style, children }: { style: React.CSSProperties; ch
  *  (keywordTags). */
 export function CardText({ text, gap = '0.45em', style, threshold, met, stays }: {
   text: string; gap?: string; style?: React.CSSProperties; threshold?: CardFaceData['threshold']
-  /** War of Light: Tide and Delirium met on your own hand (gold ✓) */
+  /** War of Light: Mill and Delirium met on your own hand (gold ✓) */
   met?: CardFaceData['wlMet']
   /** the stays-in-play sentence (and its "Ongoing:") becomes the STAYS tag: War of Light's and Blackest Night's cards */
   stays?: boolean
@@ -257,7 +257,7 @@ export const withStays = (text: string) => text
  *  Threshold — an ink tag (gold with a tick while on, on your own hand; with the line when it isn't 7), Surveil N bold
  *  with the eye, "When you discard this from your hand," a white tag. An ability's word after one ("Threshold —
  *  Attack:") is set off as at a line's start. */
-// War of Light's tags (README_ROUND_W.md W2): TIDE N, DELIRIUM and STAYS, each a mark and a word; Tide and Delirium turn
+// War of Light's tags (README_ROUND_W.md W2): MILL N, DELIRIUM and STAYS, each a mark and a word; Mill and Delirium turn
 // gold with ✓ when met on your own hand. The whole-set rework's (#310, our own, no design round): DEVOUR N (Fallen's
 // mark), RESURRECT N (Reborn's), DREDGE N, TITHE N (gold with ✓ when met) and EVOLVE N on a Black Lantern side.
 const BN_TOKEN = /(When you discard this from your hand,|Threshold —|Madness —|Haunt —|\bRise\.|\bUndying\.(?=\n|$)|Black Lantern\.|[Ss]urveil \d\.?|\b(?:Attack|Defense|Ongoing):|Devour \d —|Resurrect [\dX]\.?|Dredge \d\.|Tithe \d+ —|Evolves: \d|Mill \d —|Delirium \d —|§ST§)/
@@ -305,8 +305,8 @@ function keywordTags(line: string, th?: CardFaceData['threshold'], met?: CardFac
     if (part === STAYS_TOKEN) return <span key={i}><span style={tag(WL_TAG.stays, color.card)}><StaysMark size={11} />{word('STAYS')}</span> </span>
     if (/^Mill \d —$/.test(part)) {
       const n = Number(part.slice(5, 6))
-      const on = !!met && met.tide >= n
-      return <span key={i + (on ? 'met' : '')} className={on ? 'dc-anim dc-pop dc-ease-snap' : undefined} style={on ? { ...gold, ['--d' as string]: '160ms' } as React.CSSProperties : tag(WL_TAG.tide, color.white)}>{on ? '✓ ' : ''}<TideMark size={11} color={on ? color.ink : color.white} />{word('MILL ' + n)}</span>
+      const on = !!met && met.mill >= n
+      return <span key={i + (on ? 'met' : '')} className={on ? 'dc-anim dc-pop dc-ease-snap' : undefined} style={on ? { ...gold, ['--d' as string]: '160ms' } as React.CSSProperties : tag(WL_TAG.mill, color.white)}>{on ? '✓ ' : ''}<MillMark size={11} color={on ? color.ink : color.white} />{word('MILL ' + n)}</span>
     }
     if (/^Delirium \d —$/.test(part)) {
       const n = Number(part.slice(9, 10))

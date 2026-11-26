@@ -22,7 +22,7 @@ export function trackKey(m: Move, set: string): string | null {
   }
   if (m.kind === 'play') {
     const w = cardOf(m.inst).wl
-    return w && JSON.stringify(w.fx ?? []).includes('"tide"') ? 'tidePlay' : null
+    return w && JSON.stringify(w.fx ?? []).includes('"mill"') ? 'millPlay' : null
   }
   if (m.kind === 'cycle') return 'cycle'
   if (m.kind === 'riddler') return 'riddler'

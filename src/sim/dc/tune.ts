@@ -37,7 +37,7 @@ const BEST = `src/utils/dc/bots/tuned/${set}.json`
 const kind = (n: string) => PLAN_KINDS.find(b => b.name === n)!
 
 /** The opponents the champion is trained against; the held-out ones are never in it. */
-const POOL: Bot[] = [GREEDY, PLANNER, ...['attack', 'undying', 'black', 'devour', 'delirium', 'tide'].map(kind)]
+const POOL: Bot[] = [GREEDY, PLANNER, ...['attack', 'undying', 'black', 'devour', 'delirium', 'mill'].map(kind)]
 const UNSEEN: Bot[] = [HEURISTIC, RANDOM, ...['power', 'madness', 'white', 'yellow'].map(kind)]
 
 /** The candidate's win share in each of `n` games (a shared win counts 1/winners), against opponents drawn by game. */

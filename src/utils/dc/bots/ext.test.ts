@@ -15,8 +15,8 @@ const opt = (c: DcCard): BuyOption => ({ id: c.id, move: { kind: 'end' } as neve
 describe('extFeatures', () => {
   // cards with exactly these keywords among the ones that matter here
   const only = (want: string[], not: string[]) => WL_MAIN_DECK.map(c => cardOf(c.id)).filter(c => { const t = tagsOf(c); return want.every(k => t.has(k)) && !not.some(k => t.has(k)) })
-  const TOSSY = ['discard', 'mill', 'surveil'], CRYPTY = ['destroy', 'devour', 'dredge'], PAYS = ['madness', 'tide', 'undying', 'delirium', 'tithe', 'resurrect']
-  const mad = only(['madness'], [...TOSSY, ...CRYPTY, 'tide', 'undying', 'delirium', 'tithe', 'resurrect'])
+  const TOSSY = ['discard', 'mill', 'surveil'], CRYPTY = ['destroy', 'devour', 'dredge'], PAYS = ['madness', 'mill', 'undying', 'delirium', 'tithe', 'resurrect']
+  const mad = only(['madness'], [...TOSSY, ...CRYPTY, 'mill', 'undying', 'delirium', 'tithe', 'resurrect'])
   const discarders = only(['discard'], [...PAYS, ...CRYPTY])
   it('a Madness card wants what discards (from hand or deck) most: a direct link, curved, keyed by stage', () => {
     expect(fitOf(extFeatures(opt(mad[0]), ctx([])))).toEqual({})
@@ -41,7 +41,7 @@ describe('extFeatures', () => {
     expect(linked(new Set(['delirium']), new Set(['mill']))).toBe(true)
     expect(linked(new Set(['delirium']), new Set(['dredge']))).toBe(true)
     expect(linked(new Set(['madness']), new Set(['dredge']))).toBe(false)
-    expect(sameFamily(new Set(['madness']), new Set(['tide']))).toBe(true)
+    expect(sameFamily(new Set(['madness']), new Set(['mill']))).toBe(true)
     expect(sameFamily(new Set(['madness']), new Set(['tithe']))).toBe(false)
   })
   it('Dredge and Devour are worth more the more of the deck is junk; other cards are not', () => {

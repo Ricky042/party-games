@@ -1,5 +1,5 @@
 // War of Light's marks (final_A/dc-pass/README_ROUND_W.md W2, W3, W9; paths from design/dcp-w1.js), 24 × 24 like the
-// type marks: Fallen (a torn card), Reborn (a sprout from a ring), Tide (two waves), Delirium (four shapes), Stays (a
+// type marks: Fallen (a torn card), Reborn (a sprout from a ring), Mill (two waves), Delirium (four shapes), Stays (a
 // card on a stand), the commander's crown, and the set mark (a lantern ring in the six main Corps colours).
 import { color } from './tokens'
 
@@ -32,8 +32,8 @@ export function RebornMark({ size = 12 }: { size?: number }) {
   )
 }
 
-/** Tide: two waves. */
-export function TideMark({ size = 12, color: c = color.white }: MarkProps) {
+/** Mill: two waves. */
+export function MillMark({ size = 12, color: c = color.white }: MarkProps) {
   return (
     <svg {...svg(size)} fill="none" stroke={c} strokeWidth={2.5} strokeLinecap="round">
       <path d="M2 9c2.4-3 5-3 7.4 0s5 3 7.4 0 3.8-2.4 5.2-1.4M2 16.5c2.4-3 5-3 7.4 0s5 3 7.4 0 3.8-2.4 5.2-1.4" />

@@ -78,7 +78,7 @@ export interface BuyCtx {
 const HERO_TAGS: Record<string, string[]> = {
   wlhPsychoPirate: ['discard', 'madness'], wlhSinestro: ['madness', 'discard'], wlhHawkman: ['undying'], wlhBlackHand: ['undying'],
   wlhBlackRacer: ['devour', 'destroy'], wlhMera: ['devour', 'destroy'], wlhDeadEarth: ['resurrect'], wlhKyle: ['resurrect'],
-  wlhAtom: ['mill', 'tide'], wlhAquaman: ['tide', 'mill'], wlhStarSapphire: ['discard', 'surveil'], wlhWonderWoman: ['delirium'],
+  wlhAtom: ['mill', 'mill'], wlhAquaman: ['mill', 'mill'], wlhStarSapphire: ['discard', 'surveil'], wlhWonderWoman: ['delirium'],
 }
 const isStarter = (c: DcCard) => c.type === 'starter' || c.type === 'weakness'
 const hasOp = (ops: WlOp[] | undefined, k: string): boolean => JSON.stringify(ops ?? []).includes(`"k":"${k}"`)
@@ -114,7 +114,7 @@ export function buyFeatures(o: BuyOption, x: BuyCtx): Partial<Record<SlopeKey, n
 /** Enablers and payoffs that work together (wol.ts): cards that throw cards away, cards that send them to the Crypt, and what pays for each. */
 export const TOSS = ['discard', 'mill', 'surveil'] as const
 export const CRYPT = ['destroy', 'devour', 'dredge'] as const
-export const PAYOFFS = ['madness', 'tide', 'delirium', 'undying', 'tithe', 'resurrect'] as const
+export const PAYOFFS = ['madness', 'mill', 'delirium', 'undying', 'tithe', 'resurrect'] as const
 const GROUPS = [['toss', TOSS], ['crypt', CRYPT]] as const
 /** a payoff valued by my enablers ('madness<toss'), then an enabler valued by my payoffs ('toss>madness') */
 export const PAIR_KEYS: string[] = [...PAYOFFS.flatMap(p => GROUPS.map(([g]) => `${p}<${g}`)), ...GROUPS.flatMap(([g]) => PAYOFFS.map(p => `${g}>${p}`))]
@@ -187,11 +187,11 @@ export const isJunk = (c: DcCard) => isStarter(c) || !!c.blBack
 /** What each payoff is fed by (the keyword rules): Madness, Mill N and Undying by cards going to the discard pile;
  *  Tithe and Resurrect by cards going to the Crypt; Delirium by both. */
 export const FEEDS: Record<string, readonly string[]> = {
-  madness: TOSS, tide: TOSS, undying: TOSS, delirium: [...TOSS, ...CRYPT], tithe: CRYPT, resurrect: CRYPT,
+  madness: TOSS, mill: TOSS, undying: TOSS, delirium: [...TOSS, ...CRYPT], tithe: CRYPT, resurrect: CRYPT,
 }
 /** The two kinds of deck: the discard pile's, and the Crypt's (Delirium is in both). */
 export const FAMILY: readonly (readonly string[])[] = [
-  [...TOSS, 'madness', 'tide', 'undying', 'delirium'], [...CRYPT, 'tithe', 'resurrect', 'delirium'],
+  [...TOSS, 'madness', 'mill', 'undying', 'delirium'], [...CRYPT, 'tithe', 'resurrect', 'delirium'],
 ]
 const feeds = (pay: Set<string>, en: Set<string>) => [...pay].some(p => (FEEDS[p] ?? []).some(k => en.has(k)))
 /** a card that feeds the other, either way round */
@@ -495,11 +495,11 @@ function search(z: Solver, s: DcState, depth: number): number {
   return best
 }
 
-/** A line's Mill N counts as met when my Tide, with what these ops mill themselves, reaches N (a Rising Hope or Hope Flare
+/** A line's Mill N counts as met when my Mill, with what these ops mill themselves, reaches N (a Rising Hope or Hope Flare
  *  can play now, not only at the end of the hand). */
-function ownMill(ops: WlOp[] | undefined, tide: number, holds: (c: WlCond) => boolean): (c: WlCond) => boolean {
+function ownMill(ops: WlOp[] | undefined, mill: number, holds: (c: WlCond) => boolean): (c: WlCond) => boolean {
   const own = (ops ?? []).reduce((n, o) => n + (o.k === 'mill' && !o.per ? o.n : 0), 0)
-  return c => holds(c) || ('tide' in c && tide + own >= c.tide)
+  return c => holds(c) || ('mill' in c && mill + own >= c.mill)
 }
 /** A card or ability whose first card-moving op is a mill (Odym mills, then draws). */
 function millsFirst(ops: WlOp[] | undefined): boolean {
@@ -592,7 +592,7 @@ export function nextPlay(st: DcState, pid: string, set: BotSet, legal: readonly 
     const d = first && c.ops![0].k === 'discard' ? c.ops![0] : null
     const ready = d ? others(c).length === 0 || (fodder.length > 0 && (!!d.may || fodder.length >= Math.min(d.n, hand.length - (c.m.kind === 'play' ? 1 : 0))))
       : isUse && kind !== 'det' ? true
-        : unmet(c.ops, ownMill(c.ops, view.tide, h)) === 0
+        : unmet(c.ops, ownMill(c.ops, view.mill, h)) === 0
     return { ...c, kind, ready }
   })
 
@@ -662,7 +662,7 @@ export function nextPlay(st: DcState, pid: string, set: BotSet, legal: readonly 
   if (attack) return attack.m
   const rest = seen.filter(c => c.kind === 'reveal')
   if (rest.length) {
-    const cost = (c: Seen) => (discardsFirst(c.ops) ? 50 : 0) + unmet(c.ops, ownMill(c.ops, view.tide, holds(c.inst))) * 10 + playWorth(c.inst)
+    const cost = (c: Seen) => (discardsFirst(c.ops) ? 50 : 0) + unmet(c.ops, ownMill(c.ops, view.mill, holds(c.inst))) * 10 + playWorth(c.inst)
     return rest.reduce((a, b) => (cost(b) < cost(a) ? b : a)).m
   }
   // only the junk kept back is left: play what plays

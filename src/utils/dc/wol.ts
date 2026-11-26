@@ -7,7 +7,7 @@
 //   discard pile; Devour N: destroy a card of yours, and if it cost N or more the effect happens; Resurrect N: a card
 //   costing N or less from any Crypt into your hand, a foe's only for the turn; Dredge N: instead of a draw, destroy the
 //   top N cards of your deck and take the card back from your pile; Tithe N: your Crypt's cards cost N or more in all;
-//   Tide N: N cards went from your deck or your hand into your discard pile this turn; Delirium: four or more card
+//   Mill N: N cards went from your deck or your hand into your discard pile this turn; Delirium: four or more card
 //   types in your discard pile; Evolve: a Black Lantern side's counters, one each time it's destroyed), the passives of Ongoing cards, Locations, commanders and cards in the pile
 //   (fire), the commanders (called for Power, knocked out by Attacks on Ongoing cards), the abilities used from the
 //   screen, the line-up moving on, the deal and the VP.
@@ -75,9 +75,9 @@ export const wolWorksFromPile = (inst: string) => !!info(inst)?.pile
 export const wolPileTypeList = (st: DcState, pid: string) => deliriumTypeList(st, pid)
 /** Card types a Delirium effect is excused (Violet Central Battery), so the tag's "met" matches `holds`. */
 export const wolDeliriumLess = (st: DcState, pid: string) => Math.max(0, ...P(st, pid).locations.map(l => info(l)?.deliriumLess ?? 0))
-/** Tide's count: cards that went from the deck or the hand into the discard pile this turn (two more with Aquaman). */
-const tide = (st: DcState) => mem(st, 'milled') + mem(st, 'discHand')
-  + (st.turn && st.players[st.turn.pid] ? Math.max(0, ...P(st, st.turn.pid).locations.map(l => info(l)?.tidePlus ?? 0)) : 0)
+/** Mill's count: cards that went from the deck or the hand into the discard pile this turn (two more with Aquaman). */
+const mill = (st: DcState) => mem(st, 'milled') + mem(st, 'discHand')
+  + (st.turn && st.players[st.turn.pid] ? Math.max(0, ...P(st, st.turn.pid).locations.map(l => info(l)?.millPlus ?? 0)) : 0)
 /** A Black Lantern side's Evolve counters: one each time it's been destroyed, up to five. */
 export const WL_EVOLVE_MAX = 5
 const evKey = (inst: string) => inst.replace(/#/g, '_')
@@ -86,8 +86,8 @@ export const wolEvolve = (st: DcState, inst: string) => Math.min(WL_EVOLVE_MAX, 
 export const wolTithe = (st: DcState, pid: string) => (st.players[pid]?.crypt ?? []).reduce((n, c) => n + cardOf(c).cost, 0)
 /** What a Devour N needs the card eaten to cost: N, less Mera's 2 while she's in play. */
 const devourNeed = (st: DcState, pid: string, n: number) => Math.max(0, n - Math.max(0, ...P(st, pid).locations.map(l => info(l)?.devourLess ?? 0)))
-/** Tide's count on the screen: this turn's, for the player whose turn it is (README_ROUND_W.md W7). */
-export const wolTideCount = (st: DcState) => (st.wol && st.turn ? tide(st) : 0)
+/** Mill's count on the screen: this turn's, for the player whose turn it is (README_ROUND_W.md W7). */
+export const wolMillCount = (st: DcState) => (st.wol && st.turn ? mill(st) : 0)
 /** A commander's card (in its owner's in-play row while called). */
 /** What a knock-out adds to calling a commander again (the user, 2026-11-08: +1, was +2). */
 export const KO_TAX = 1
@@ -120,7 +120,7 @@ function count(st: DcState, pid: string, c: WlCount, ctx: Ctx, src = ''): number
     case 'last': return ctx.last ?? 0
     case 'lastCost': return ctx.lastCost ?? 0
     case 'playedTypes': return typesPlayed(st).length
-    case 'tide': return tide(st)
+    case 'mill': return mill(st)
     case 'foes': return foesOf(st, pid).length
     case 'pileUndying': return p.discard.filter(x => wolHasUndying(st, x, pid)).length
     case 'evolve': return wolEvolve(st, src)
@@ -128,7 +128,7 @@ function count(st: DcState, pid: string, c: WlCount, ctx: Ctx, src = ''): number
 }
 
 function holds(st: DcState, pid: string, src: string, c: WlCond): boolean {
-  if ('tide' in c) return tide(st) >= c.tide
+  if ('mill' in c) return mill(st) >= c.mill
   if ('delirium' in c) return deliriumTypeList(st, pid).length >= c.delirium - Math.max(0, ...P(st, pid).locations.map(l => info(l)?.deliriumLess ?? 0))
   if ('mem' in c) return mem(st, c.mem) >= (c.min ?? 1)
   if ('handEmpty' in c) return !P(st, pid).hand.length
@@ -148,10 +148,10 @@ function holds(st: DcState, pid: string, src: string, c: WlCond): boolean {
 
 /** The cards an op may play: from the pile, your Crypt or anyone's, never a card that stays in play (its effect is
  *  being in play) nor the card playing it. */
-/** For the bots: whether this condition on one of pid's cards holds now (Tide, Delirium, Tithe, "discarded two"…).
+/** For the bots: whether this condition on one of pid's cards holds now (Mill, Delirium, Tithe, "discarded two"…).
  *  Reads only what pid can see. */
-/** The conditions that are keywords (Tide, Delirium, Tithe, Evolve): met, they write a 'keyword' entry. */
-const KEYWORD_CONDS = ['tide', 'delirium', 'tithe', 'evolved'] as const
+/** The conditions that are keywords (Mill, Delirium, Tithe, Evolve): met, they write a 'keyword' entry. */
+const KEYWORD_CONDS = ['mill', 'delirium', 'tithe', 'evolved'] as const
 
 export const wolHolds = (st: DcState, pid: string, inst: string, c: WlCond): boolean => holds(st, pid, inst, c)
 
@@ -560,7 +560,7 @@ export const wolUndyingPlayable = (st: DcState, inst: string, pid: string) => wo
 
 // ── The hooks base.ts calls ─────────────────────────────────────────────────────────────────────────────────────
 
-/** A card went into pid's discard pile from their hand or the top of their deck. On their own turn it counts for Tide,
+/** A card went into pid's discard pile from their hand or the top of their deck. On their own turn it counts for Mill,
  *  and a card with Madness goes off from either (#306: the deck too, the same effect; never on a foe's turn). */
 export function wolDiscarded(st: DcState, pid: string, inst: string, from: 'hand' | 'deck') {
   if (!st.wol || !ownTurn(st, pid)) return
@@ -1047,13 +1047,13 @@ export function wolStep(st: DcState, cont: DcCont, answers?: Record<string, DcAn
 const HAS: Record<WlVp, (id: string) => boolean> = {
   madness: id => !!dcCard(id).wl?.madness,
   undying: id => !!dcCard(id).wl?.undying,
-  tide: id => JSON.stringify(dcCard(id).wl?.fx ?? []).includes('"tide"'),
+  mill: id => JSON.stringify(dcCard(id).wl?.fx ?? []).includes('"mill"'),
   delirium: id => JSON.stringify(dcCard(id).wl ?? {}).includes('"delirium"'),
   locations: id => dcCard(id).type === 'location',
   types: () => false,
 }
 const WORD: Record<WlVp, string> = {
-  madness: 'with Madness', undying: 'with Undying', tide: 'with Mill', delirium: 'with Delirium',
+  madness: 'with Madness', undying: 'with Undying', mill: 'with Mill', delirium: 'with Delirium',
   locations: 'Locations', types: '',
 }
 

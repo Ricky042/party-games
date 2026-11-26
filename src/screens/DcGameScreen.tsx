@@ -61,7 +61,7 @@ import { dcCard } from '../data/dcCards'
 import {
   answerDc, answerForAway, kickNeed, voteKick, attackOn, baseId, hauntWent, wolCallCost, wolCommanderInst, buyCard, canAct, undoTo, undoable, UNDO_MAX, cardOf, dcPatch, endTurn, foesOf, nextPlayAll, passAway, playCard, promptOf, riddlerGain,
   settleDc, superVillainCost, trackSettler, dcAbilities, activateDcAbility, transformReady, transformSource, vpOf, waitingOn,
-  priceOf, draftOf, draftPool, hasRise, risesFree, threshold, thresholdLine, wolPileTypeList, wolDeliriumLess, wolTideCount, wolTithe, wolWorksFromPile, wolCanCycle, wolCycle, WL_CYCLE_COST, WL_SWEEP, wolUndyingPlayable, wolUndyingCards, wolUndyingLeft,
+  priceOf, draftOf, draftPool, hasRise, risesFree, threshold, thresholdLine, wolPileTypeList, wolDeliriumLess, wolMillCount, wolTithe, wolWorksFromPile, wolCanCycle, wolCycle, WL_CYCLE_COST, WL_SWEEP, wolUndyingPlayable, wolUndyingCards, wolUndyingLeft,
 } from '../utils/dcLogic'
 import { revisedIn, setRevisedView } from '../data/dcBnRevised'
 
@@ -142,7 +142,7 @@ export function DcGameScreen({ game, lab, onSettled }: { game: GameHook; lab?: D
     defending: !!gs && promptOf(gs, me)?.prompt.kind === 'defend', hasWeakness: !!myP?.hand.some(c => baseId(c).startsWith('weakness')),
     wol: !!gs?.wol, crypt: myP?.crypt?.length ?? 0,
     black: Object.keys(gs?.wlEvolve ?? {}).length > 0,
-    keywords: gs?.wol && myP ? [...new Set([...myP.hand, ...myP.discard].flatMap(c => cardOf(c).text.toLowerCase().match(/\b(devour|resurrect|dredge|tithe|madness|undying|tide|delirium)\b/g) ?? []))] : [],
+    keywords: gs?.wol && myP ? [...new Set([...myP.hand, ...myP.discard].flatMap(c => cardOf(c).text.toLowerCase().match(/\b(devour|resurrect|dredge|tithe|madness|undying|mill|delirium)\b/g) ?? []))] : [],
   })
   const helper = useHelper(gs?.wol ? WOL_HELP : DC_HELP, helperCtx, {
     roomKey: gs ? `${gs.roomCode}:${gs.createdAt}` : '', enabled: typeof window !== 'undefined' && !!gs && !onSettled && !game.isSoloMode && (!lab || /[?&]helper/.test(window.location?.hash ?? '')),
@@ -916,12 +916,12 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
   const thTagged = thFlash ? p.hand.filter(c => /Threshold —/.test(cardOf(c).text)) : []
   const myHandFace = (inst: string) => ((gs.bn || gs.wol) ? { ...faceOf(inst), threshold: { on: threshold(gs, me), line: gs.wol ? 7 : thresholdLine(gs, me),
     ...(thTagged.includes(inst) ? { flash: 600 + 60 * thTagged.indexOf(inst) } : {}) },
-    // War of Light: Tide and Delirium met on your own hand during your turn (README_ROUND_W.md W2)
-    ...(gs.wol && myTurn ? { wlMet: { tide: wolTideCount(gs), delirium: wolPileTypeList(gs, me).length + wolDeliriumLess(gs, me), tithe: wolTithe(gs, me) } } : {}) } : faceOf(inst))
+    // War of Light: Mill and Delirium met on your own hand during your turn (README_ROUND_W.md W2)
+    ...(gs.wol && myTurn ? { wlMet: { mill: wolMillCount(gs), delirium: wolPileTypeList(gs, me).length + wolDeliriumLess(gs, me), tithe: wolTithe(gs, me) } } : {}) } : faceOf(inst))
 
-  // War of Light: Tide's chip on the table, only you, on your turn; gold when a Tide in your hand is met (W7)
-  const tideN = gs.wol && myTurn ? wolTideCount(gs) : 0
-  const tideChip = gs.wol && myTurn ? { n: tideN, on: p.hand.some(c => { const m = /Mill (\d) —/.exec(cardOf(c).text); return !!m && tideN >= Number(m[1]) }) } : null
+  // War of Light: Mill's chip on the table, only you, on your turn; gold when a Mill in your hand is met (W7)
+  const millN = gs.wol && myTurn ? wolMillCount(gs) : 0
+  const millChip = gs.wol && myTurn ? { n: millN, on: p.hand.some(c => { const m = /Mill (\d) —/.exec(cardOf(c).text); return !!m && millN >= Number(m[1]) }) } : null
 
   // ── Pieces every view uses ──
   const played: TableCard[] = t.playedInsts.filter(inst => cardOf(inst).type !== 'location' && !cardOf(inst).ongoing
@@ -1694,7 +1694,7 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
     }
     const handEl = (
       <HandView seats={seats} onSeat={onSeat} played={played} power={t.power} note={note} compact={compact} onLog={() => onLog(true)}
-        {...(tideChip ? { tide: tideChip } : {})}
+        {...(millChip ? { mill: millChip } : {})}
         {...(barData ? { bars: barsEl ?? null } : {})}
         {...(pillTray ? { tray: pillTray } : {})}
         playingAll={playingAll} onPlayAll={playingAll || (can && !busy && p.hand.filter(c => jld ? baseId(c) !== 'weaknessJld' : true).length >= 2) ? () => setPlayingAll(x => !x) : undefined}

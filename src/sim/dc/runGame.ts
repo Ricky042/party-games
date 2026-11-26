@@ -80,7 +80,7 @@ export interface SeatStats {
   buys: [number, string, number][]
   /** the player's own turn number the commander was first called on (-1: never) */
   called: number
-  /** conditional lines met and seen when their card was played: tide, delirium, tithe, two (discards), other */
+  /** conditional lines met and seen when their card was played: mill, delirium, tithe, two (discards), other */
   conds: Record<string, [number, number]>
   // ── what RunOptions.trace adds (the full stage, analysis.ts); absent otherwise, so rows at detail 2 are unchanged ──
   /** by own turn: cards in the cycle (deck + hand + discard pile + played) when it began */
@@ -302,7 +302,7 @@ export function runGame(o: RunOptions): GameRecord {
     x.peakPower = Math.max(x.peakPower, cur.power); x.peakDraws = Math.max(x.peakDraws, cur.draws); x.peakMoves = Math.max(x.peakMoves, cur.moves)
     for (const id of cur.seen) offered[id] = (offered[id] ?? 0) + 1
   }
-  const condKey = (c: Record<string, unknown>) => ('tide' in c ? 'tide' : 'delirium' in c ? 'delirium' : 'tithe' in c ? 'tithe' : 'mem' in c && c.mem === 'discHand' && Number(c.min ?? 1) >= 2 ? 'two' : 'other')
+  const condKey = (c: Record<string, unknown>) => ('mill' in c ? 'mill' : 'delirium' in c ? 'delirium' : 'tithe' in c ? 'tithe' : 'mem' in c && c.mem === 'discHand' && Number(c.min ?? 1) >= 2 ? 'two' : 'other')
   const fail = (kind: IssueKind, message: string) => {
     issues.push({ kind, message, set: o.set, players: o.players, seed: o.seed, game, dealSeed: seed, move: moves, lastMoves: lastMoves.slice(-10), lastLog: log.slice(-REPRO_LOG) })
     ended = kind === 'moveCap' || kind === 'noBuy' ? 'stall' : 'error'

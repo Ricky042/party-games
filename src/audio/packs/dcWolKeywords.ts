@@ -8,7 +8,7 @@
 //   Resurrect  a reversed cymbal into a major choir, the bell and the brass: back from the grave
 //   Dredge     two shovels of gravel, then the record pulled out of the pile
 //   Undying    a theremin gliding up and a choir "oo": it won't stay dead
-//   Tide       a wave breaking left to right and spray off a music box
+//   Mill       a wave breaking left to right and spray off a music box
 //   Delirium   a music box out of tune with itself, wobbling across the speakers
 //   Tithe      coins on the plate and the church organ
 //   Evolve     a riser into three organ chords climbing and the orchestra hit
@@ -43,7 +43,7 @@ const theremin = (s: Synth, m: number, to: number, at: number, dur: number, g = 
 }
 
 /** The keyword cues: moments, budgeted like a score (they're meant to stand out). */
-export const DC_WOL_KEYWORD_CUES = ['devour', 'resurrect', 'dredge', 'undying', 'tide', 'delirium', 'tithe', 'evolve', 'madness@wol', 'surveil@wol']
+export const DC_WOL_KEYWORD_CUES = ['devour', 'resurrect', 'dredge', 'undying', 'mill', 'delirium', 'tithe', 'evolve', 'madness@wol', 'surveil@wol']
 
 const CUES: Record<string, CueFn> = {
   devour: s => {
@@ -79,7 +79,7 @@ const CUES: Record<string, CueFn> = {
     kick(s, 0.3, 0.25, 44)
     c(s, 'musicBox', N.G6, 0.7, 0.1, { wet: 0.5 })
   },
-  tide: s => {
+  mill: s => {
     hiss(s, { at: 0, dur: 0.7, filter: 'lowpass', freq: 300, to: 3500, q: 1.2, attack: 0.5, release: 0.15, gain: 0.09, pan: -0.7, panTo: 0.7 })
     hiss(s, { at: 0.55, dur: 0.9, filter: 'highpass', freq: 2500, to: 800, attack: 0.01, release: 0.8, gain: 0.05, pan: 0.6, wet: 0.35 })
     lid(s, 0.55, 0.3)
@@ -127,6 +127,6 @@ const CUES: Record<string, CueFn> = {
 }
 
 /** Levels, set by the ear tool: every keyword about -31 dB, above a card landing (-35) and under a KA-BOOM (-27). */
-const LEVEL: Record<string, number> = { devour: 0.75, dredge: 1.3, tide: 1.3, delirium: 1.8, 'madness@wol': 0.85, 'surveil@wol': 1.9 }
+const LEVEL: Record<string, number> = { devour: 0.75, dredge: 1.3, mill: 1.3, delirium: 1.8, 'madness@wol': 0.85, 'surveil@wol': 1.9 }
 const vol = (s: Synth, k: number) => { const v = new Synth(s.ctx, s.out, s.gain * k, s.pitch, s.send, s.space); v.tag = s.tag; return v }
 export const DC_WOL_KEYWORDS: Record<string, CueFn> = Object.fromEntries(Object.entries(CUES).map(([k, fn]) => [k, LEVEL[k] ? ((s, o) => fn(vol(s, LEVEL[k]), o)) as CueFn : fn]))

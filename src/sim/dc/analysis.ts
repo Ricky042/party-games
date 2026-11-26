@@ -47,7 +47,7 @@ const KEYWORDS: KwDef[] = [
   { k: 'Resurrect', tag: 'resurrect', trig: s => kwOf(s, 'resurrectOwn') + kwOf(s, 'resurrectFoe'), offered: s => bh(s, 'ask:resurrect', 0), used: s => bh(s, 'ask:resurrect', 1), met: s => [bh(s, 'resurrectWhiff', 0) - bh(s, 'resurrectWhiff', 1), bh(s, 'resurrectWhiff', 0)] },
   { k: 'Dredge', tag: 'dredge', trig: s => kwOf(s, 'dredgeTake'), offered: s => bh(s, 'ask:dredge', 0), used: s => bh(s, 'ask:dredge', 1) },
   { k: 'Tithe', tag: 'tithe', trig: s => cond(s, 'tithe')[0], met: s => cond(s, 'tithe') },
-  { k: 'Tide', tag: 'tide', trig: s => cond(s, 'tide')[0], met: s => cond(s, 'tide') },
+  { k: 'Mill', tag: 'mill', trig: s => cond(s, 'mill')[0], met: s => cond(s, 'mill') },
   { k: 'Delirium', tag: 'delirium', trig: s => cond(s, 'delirium')[0], met: s => cond(s, 'delirium') },
   { k: 'Evolve', tag: 'evolved', trig: s => bh(s, 'evolve', 1) },
   { k: 'Surveil', tag: 'surveil', trig: s => kwOf(s, 'surveil'), offered: s => bh(s, 'surveilBinned', 0), used: s => bh(s, 'surveilBinned', 1) },

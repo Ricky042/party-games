@@ -11,7 +11,7 @@ import type { DcAnswer, DcPrompt } from '../../../types/dc'
 import { baseId, cardOf } from '../../dcLogic'
 import type { Rng } from './rng'
 import { randomAnswer } from './random'
-import { tideGap } from './crypt'
+import { millGap } from './crypt'
 import { deckOf, nextCards } from './deck'
 import type { View } from './types'
 
@@ -242,7 +242,7 @@ export function sensibleAnswer(_view: View, pr: DcPrompt, rng: Rng, v: AnswerVal
   // g cards bins up to g more, the cheapest, when I can reach it.
   if (/surveil/i.test(text)) {
     const bin = byHold.filter(c => v.hold(c) <= JUNK + P.surveilShift)
-    const g = tideGap(_view, pr.cardId)
+    const g = millGap(_view, pr.cardId)
     if (g > 0) {
       const reach = byHold.filter(c => v.hold(c) <= JUNK + P.surveilShift + 1)
       if (reach.length >= g) for (const c of reach.slice(0, g)) if (!bin.includes(c)) bin.push(c)

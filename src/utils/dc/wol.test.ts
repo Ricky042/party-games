@@ -545,7 +545,7 @@ describe('War of Light: the keywords', () => {
     st = playCard(st, 'p0', 'wlKryb#0')!
     st = answer(st, 'p0', { cards: [st.players.p0.hand.find(c => c !== 'wlRisingHope#0')!] })
     st = playCard(st, 'p0', 'wlRisingHope#0')!
-    expect(kws(st)).toContain('tide:wlRisingHope#0')
+    expect(kws(st)).toContain('mill:wlRisingHope#0')
 
     st = table(2, { p0: ['wlEmbrace#0', 'wlEmbrace#1'] })
     st.players.p0.discard = ['punch#t0', 'wlKryb#0']
