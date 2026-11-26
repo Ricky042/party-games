@@ -68,6 +68,8 @@ export type WlOp =
   | { k: 'power'; n?: number; per?: WlCount; max?: number; /** the count is divided by this, rounded down (Light of Life: for every 2 cards) */ div?: number }
   | { k: 'draw'; n: number; per?: WlCount; max?: number }
   | { k: 'surveil'; n: number }
+  /** internal: a card's Madness has finished resolving, so it may go off again */
+  | { k: 'madEnd' }
   | { k: 'mill'; n: number; per?: WlCount }
   /** Devour N: you may destroy a card from your hand or discard pile; if it cost N or more, `then` happens */
   | { k: 'devour'; n: number; then: WlOp[] }
@@ -335,7 +337,7 @@ export const WL_MAIN_DECK: DcCard[] = [
   card('wlEmbrace', 'Love\'s Embrace', 'superPower', 4, 1, '+2 Power\nDelirium 3 — +3 more Power.', { colour: 'violet', fx: [P(2), DELI(3, [P(3)])], role: ['payoff'] }),
   card('wlFatality', 'Fatality', 'villain', 4, 1, '+2 Power\nDelirium 3 — Attack: Each foe puts a card from their hand on top of their deck.', { colour: 'violet', fx: [P(2), DELI(3, [{ k: 'attack', foe: [{ k: 'topdeckHand' }] }])], role: ['payoff'] }, { attack: true }),
   card('wlJealousy', 'Jealousy', 'superPower', 4, 1, '+2 Power\nAttack: Each foe puts a card from their hand on top of their deck.', { colour: 'violet', fx: [P(2), TOPHAND] }, { attack: true }),
-  card('wlAgapo', 'Queen Aga\'po', 'villain', 5, 1, 'You may discard up to three cards. Draw that many cards, and +1 Power.', { colour: 'violet', fx: [{ k: 'discard', n: 3, may: true, then: [{ k: 'draw', n: 0, per: { of: 'last' } }] }, P(1)], role: ['enabler'] }),
+  card('wlAgapo', 'Queen Aga\'po', 'villain', 5, 1, 'You may discard up to three cards. Draw that many cards, and +1 Power for each card discarded.', { colour: 'violet', fx: [{ k: 'discard', n: 3, may: true, then: [{ k: 'draw', n: 0, per: { of: 'last' } }, { k: 'power', n: 0, per: { of: 'last' } }] }], role: ['enabler'] }),
   card('wlZamarons', 'The Zamarons', 'villain', 5, 1, '+1 Power for each card type in your discard pile and Crypt (up to +5).', { colour: 'violet', fx: [{ k: 'power', per: { of: 'pileCryptTypes' }, max: 5 }], role: ['payoff'] }),
   card('wlPredator', 'The Predator', 'villain', 5, 1, '+3 Power\nSurveil 2.\nDelirium 4 — Attack: Each foe gains a Weakness.', { colour: 'violet', fx: [P(3), SURV(2), DELI(4, [WEAK])], role: ['payoff'] }, { attack: true }),
   card('wlZamaron', 'Zamaron', 'location', 5, 1, STAYS + 'Ongoing: Once each turn: draw two cards, then discard two cards.', { colour: 'violet', use: { cost: { k: 'none' }, ops: [DRAW(2), { k: 'discard', n: 2 }], label: 'Zamaron: draw two cards, then discard two' }, role: ['enabler'] }),
@@ -413,7 +415,7 @@ export const WL_COMMANDERS: DcCard[] = [
     use: { cost: { k: 'none' }, ops: [RES(3)], label: 'The Entity\'s Champion: Resurrect 3' }, role: ['enabler'] }),
   cmd('wlcKyle', 'Kyle Rayner', 'white', 6, 'Ongoing: Each time you Resurrect a card, +1 Power and draw a card (up to twice a turn).', { on: [{ when: 'resurrect', ops: [P(1), DRAW(1)], limit: 2 }], role: ['payoff'] }),
   cmd('wlcAtom', 'The Atom', 'blue', 3, 'Ongoing: The first card you play each turn also puts the top two cards of your deck into your discard pile.', { on: [{ when: 'firstPlay', ops: [MILL(2)] }], role: ['enabler'] }),
-  cmd('wlcAquaman', 'Aquaman', 'blue', 6, 'Ongoing: Your Tide counts two more cards than went into your discard pile.', { tidePlus: 2, role: ['payoff'] }),
+  cmd('wlcAquaman', 'Aquaman', 'blue', 6, 'Ongoing: Your Mill counts two more cards than went into your discard pile.', { tidePlus: 2, role: ['payoff'] }),
   cmd('wlcStarSapphire', 'Star Sapphire', 'violet', 5, 'Ongoing: Once each turn: discard a card, then draw a card.', {
     use: { cost: { k: 'none' }, ops: [{ k: 'discard', n: 1 }, DRAW(1)], label: 'Star Sapphire: discard a card, then draw a card' }, role: ['enabler'] }),
   cmd('wlcWonderWoman', 'Wonder Woman, Star Sapphire', 'violet', 6, 'Ongoing: At the start of your turn, +1 Power for each card type in your discard pile (up to +3).', { on: [{ when: 'turnStart', ops: [{ k: 'power', per: { of: 'pileTypes' }, max: 3 }] }], role: ['payoff'] }),

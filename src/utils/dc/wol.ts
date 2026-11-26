@@ -201,6 +201,7 @@ function runOps(st: DcState, pid: string, src: string, ops: WlOp[], ctx: Ctx = {
     const choose = (cards: string[], min: number, max: number, text: string, step: string, verb: string, data: Record<string, unknown> = {}) =>
       ask(st, asker(src), pid, { [pid]: { kind: 'choose', min: Math.min(min, cards.length), max: Math.min(max, cards.length), cards, text, verb } }, cont(step, data))
     switch (op.k) {
+      case 'madEnd': { const t = turnOf(st); t.mem = { ...(t.mem ?? {}), ['madLive:' + src.replace(/#/g, '_')]: 0 }; break }
       case 'power': gainPower(st, pid, (op.n ?? 0) + (op.per ? Math.min(op.max ?? 99, Math.floor(count(st, pid, op.per, ctx, src) / (op.div ?? 1))) : 0)); break
       case 'draw': {
         const n = op.n + (op.per ? Math.min(op.max ?? 99, count(st, pid, op.per, ctx, src)) : 0)
@@ -573,14 +574,14 @@ export function wolDiscarded(st: DcState, pid: string, inst: string, from: 'hand
   }
   const madness = arr<WlOp>(info(inst)?.madness)
   if (!madness.length) return
-  // once a turn for each card: a Madness that surveils (Amon Sur) could shuffle itself back from an otherwise empty
-  // deck and discard pile, be discarded again and go off forever (the bot sim, 2026-11-25)
-  if (mem(st, 'mad:' + inst) >= WL_RULES.madnessPerCard) return
-  bump(st, 'mad:' + inst)
+  // a card's Madness can go off again in a turn, but not while its own Madness is still resolving: Amon Sur surveils,
+  // could shuffle itself back from an otherwise empty deck, be discarded again and go off forever (the bot sim, 2026-11-25)
+  if (mem(st, 'madLive:' + inst) > 0) return
+  bump(st, 'madLive:' + inst)
   bump(st, 'madness')
   log(st, 'madness', pid, inst)
   fire(st, pid, 'madness')
-  later(st, pid, inst, madness)
+  later(st, pid, inst, [...madness, { k: 'madEnd' }])
   // Sinestro: it happens twice, for the first three Madness cards a turn (the user, 2026-11-24)
   if (P(st, pid).locations.some(l => info(l)?.double === 'madness') && mem(st, 'sinDouble') < WL_RULES.sinestroMax) {
     bump(st, 'sinDouble')

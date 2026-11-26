@@ -486,7 +486,7 @@ describe('War of Light: the keywords', () => {
     st = table(2, { p0: ['wlAgapo#0', 'wlKryb#0'] })
     st = answer(playCard(st, 'p0', 'wlAgapo#0')!, 'p0', { cards: [] })
     expect(st.players.p0.hand).toEqual(['wlKryb#0'])
-    expect(power(st)).toBe(1)
+    expect(power(st)).toBe(0)
     // Precognition: each surveil is +1 Power, at most +2 a turn
     st = table(2, { p0: ['wlTrickster#0', 'wlForesight#0'] })
     st.players.p0.locations = ['wlPrecognition#0']
