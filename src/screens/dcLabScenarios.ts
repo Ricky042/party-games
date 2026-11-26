@@ -1091,6 +1091,21 @@ export const SCENARIOS: LabScenario[] = [
     ],
   },
   {
+    id: 'wl-dredge-open', title: '89b · War of Light: a Dredge choice left open (Your deck pill)', me: 'p0',
+    note: 'Same table as 89, but the choice is not answered for you: Martian Manhunter draws, and the Dredge ask stays open. Look at the table, Undo and Your deck sit in one row; Your deck opens the deck list, Back returns to the choice.',
+    build: () => {
+      const s = wlTable()
+      P(s, 'p0').hand = ['wlVeon#50', 'wlMartianManhunter#50', 'punch#80']
+      P(s, 'p0').discard = ['wlSkallox#50', 'punch#81']
+      P(s, 'p0').deck = ['wlFearGas#50', 'wlArkillo#50', 'wlScar#50', 'wlBleez#50', ...P(s, 'p0').deck]
+      return s
+    },
+    steps: [
+      play('p0', 'wlVeon#50', 600),
+      play('p0', 'wlMartianManhunter#50', 1400),
+    ],
+  },
+  {
     id: 'wl-volthoom', title: '90 · War of Light: Volthoom appears (your commander costs 2 more)', me: 'p0',
     note: 'Sam ends his turn and Volthoom turns up: his First Appearance makes calling a commander cost each player 2 more for the rest of the game. No card of yours moves, so it used to pass in silence (and must never read NOT A SCRATCH!). After the reveal: COMMANDER COSTS MORE!, Volthoom in the header, one row tagged ▲ COSTS 2 MORE saying what calling Sinestro costs now. OK · GOT IT; the CALL price under the table is 2 higher.',
     build: () => {

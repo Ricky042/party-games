@@ -533,12 +533,39 @@ export function ConfirmedView({ what, waiting, onLook }: { what: string; waiting
 export interface ChoiceCard { key: string; card: CardFaceData; pile: string }
 
 /** The pills over a choice: ← Look at the table (step out, a pill brings you back) and ↶ Undo (take the card back). */
-export function ChoicePills({ onLook, onUndo, dark }: { onLook?: () => void; onUndo?: () => void; dark?: boolean }) {
-  if (!onLook && !onUndo) return null
+export function ChoicePills({ onLook, onUndo, onDeck, dark }: { onLook?: () => void; onUndo?: () => void; onDeck?: () => void; dark?: boolean }) {
+  if (!onLook && !onUndo && !onDeck) return null
   return (
     <div style={{ flex: 'none', display: 'flex', justifyContent: 'space-between', gap: 8, margin: '-4px 0 -8px' }}>
       {onLook ? <Pill sfx="look" dark={dark} onPress={onLook}>← Look at the table</Pill> : <span />}
-      {onUndo ? <Pill sfx="undo" dark={dark} onPress={onUndo}>↶ Undo</Pill> : null}
+      <span style={{ display: 'flex', gap: 8 }}>
+        {onDeck ? <Pill sfx="look" dark={dark} onPress={onDeck}>Your deck</Pill> : null}
+        {onUndo ? <Pill sfx="undo" dark={dark} onPress={onUndo}>↶ Undo</Pill> : null}
+      </span>
+    </div>
+  )
+}
+
+/** Your deck over a choice (a Dredge asks before a draw): every card in it, grouped, with how many; no order, as the deck is
+ *  in no order. Back returns to the choice with your picks kept. */
+export function DeckPeek({ cards, total, note, onBack }: { cards: { key: string; card: CardFaceData; count: number }[]; total: number; note?: string; onBack: () => void }) {
+  return (
+    <div data-dc="page" style={{ position: 'fixed', inset: 0, zIndex: 48, display: 'flex', flexDirection: 'column', gap: 8, padding: 'calc(var(--pg-safe-top, env(safe-area-inset-top, 0px)) + 10px) 12px calc(var(--pg-safe-bottom, env(safe-area-inset-bottom, 0px)) + 10px)', background: color.card, color: color.ink }}>
+      <div style={{ flex: 'none', display: 'flex', alignItems: 'baseline', gap: 10 }}>
+        <span style={{ fontFamily: font.display, fontSize: 26, letterSpacing: '.03em', lineHeight: 1 }}>YOUR DECK</span>
+        <span style={{ fontFamily: font.body, fontWeight: 700, fontSize: 14 }}>{total} card{total === 1 ? '' : 's'}</span>
+      </div>
+      {note ? <span style={{ flex: 'none', fontFamily: font.body, fontWeight: 600, fontSize: 12.5, lineHeight: 1.3 }}>{note}</span> : null}
+      <div style={{ flex: '1 1 0', minHeight: 0, overflowY: 'auto', display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 8, alignContent: 'start', padding: '2px 2px 6px' }}>
+        {cards.map(c => (
+          <div key={c.key} style={{ position: 'relative' }}>
+            <CardFace card={c.card} variant="mini" riseBand={false} style={{ width: '100%', aspectRatio: '0.72', height: 'auto' }} />
+            {c.count > 1 ? <span style={{ position: 'absolute', top: 3, right: 3, minWidth: 24, height: 24, padding: '0 5px', boxSizing: 'border-box', borderRadius: 12, background: color.gold, border: '2px solid ' + color.ink, display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: font.display, fontSize: 15 }}>×{c.count}</span> : null}
+          </div>
+        ))}
+        {!cards.length ? <span style={{ gridColumn: '1 / -1', fontFamily: font.body, fontWeight: 700, fontSize: 14 }}>Your deck is empty.</span> : null}
+      </div>
+      <button data-sfx="read" onClick={onBack} style={{ flex: 'none', height: 52, border: '2.5px solid ' + color.ink, borderRadius: radius.tile, background: color.ink, color: color.card, fontFamily: font.display, fontSize: 20, letterSpacing: '.04em', cursor: 'pointer' }}>BACK TO THE CHOICE</button>
     </div>
   )
 }
@@ -569,6 +596,8 @@ export function ChoiceView(p: {
   onRead?: (key: string) => void
   /** step out to look at your hand, the rack, your cards; a pill there brings you back */
   onLook?: () => void
+  /** open your deck over the choice (a Dredge: what's in it decides the pick) */
+  onDeck?: () => void
   /** take back the card that asks (it goes back to your hand), while nothing new has been seen (core.ts, undoable) */
   onUndo?: () => void
   /** 6d: the order matters (the first picked is drawn first) */
@@ -603,7 +632,7 @@ export function ChoiceView(p: {
     <div data-dc="page" style={{ position: 'fixed', inset: 0, zIndex: 45 }}>
       <DcFrame>
         {/* the header, centred: the card asking (tap to read), its name and the question */}
-        <ChoicePills onLook={p.onLook} onUndo={p.onUndo} />
+        <ChoicePills onLook={p.onLook} onUndo={p.onUndo} {...(p.onDeck ? { onDeck: p.onDeck } : {})} />
         {/* a pick of cards has design's drop zone (Round A 6, ChoiceZone.tsx); a pick of options its ink band and answers (7b) */}
         {p.options && twoFace ? (
           <>

@@ -35,7 +35,7 @@ import type { SpreadPile } from '../components/dc/JldViews'
 import { JLD_TRANSFORMED } from '../data/dcJldCards'
 import type { CharacterChoice } from '../components/dc/JldViews'
 import {
-  AttackView, ConfirmedView, CardView, ChoiceView, DraftView, HandView, HeroView, MenuView, HeroesDealtView, PilesView, PlayerView, RackView, RevealView, WatchView, YourTurnBanner,
+  AttackView, ConfirmedView, CardView, ChoiceView, DeckPeek, DraftView, HandView, HeroView, MenuView, HeroesDealtView, PilesView, PlayerView, RackView, RevealView, WatchView, YourTurnBanner,
 } from '../components/dc/Views'
 import type { ChoiceCard, PileTab, TableCard } from '../components/dc/Views'
 import { MotionRoot, MotionMonitor, monitor, motionDebug, useDcMotion, useExit, EXIT, A, T, ms, ScreenFx } from '../components/dc/motion'
@@ -407,6 +407,8 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
   const [reading, setReading] = useState<string | null>(null)
   // a choice waiting for you, stepped out of to look at your hand, the rack or your cards (a pill brings you back)
   const [peek, setPeek] = useState(false)
+  // your deck over a Dredge choice
+  const [deckPeek, setDeckPeek] = useState(false)
   // the same for an attack's takeover with nothing to answer (on its way to you, or the hit to acknowledge): which one
   // ('i:' pending id, 'h:' hit entry), so the pill brings you back to it and a new attack still takes over
   const [lookAway, setLookAway] = useState('')
@@ -632,7 +634,7 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
   // a question for you: a chime, unless it came of your own move on your turn (a card you just played asking)
   const promptChimed = useRef(promptKey)
   useEffect(() => {
-    setSelected([]); setChoiceTab(''); setPeek(false)
+    setSelected([]); setChoiceTab(''); setPeek(false); setDeckPeek(false)
     if (!promptKey || promptChimed.current === promptKey) return
     promptChimed.current = promptKey
     const t = gsRef.current?.turn
@@ -1375,7 +1377,13 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
             ) } : {})} />
         </div>
       ) : null}
-      <ChoiceView compact={compact} onRead={setReading} onLook={() => { setReading(null); setPeek(true) }} onUndo={undoAsk} source={faceOf(askingCardOf(prompt), false)} ask={prompt.text} verb={act.verb} stamp={act.stamp}
+      {deckPeek && gs.wol ? (() => {
+        const m = new Map<string, { key: string; card: ReturnType<typeof faceOf>; count: number }>()
+        for (const c of gs.players[me].deck) { const id = baseId(c); const g = m.get(id); if (g) g.count += 1; else m.set(id, { key: c, card: faceOf(c), count: 1 }) }
+        const need = prompt.verb === 'DREDGE' ? 'A Dredge takes the top cards of this deck into your Crypt; which ones is not known. ' : ''
+        return <DeckPeek cards={[...m.values()].sort((a, b) => a.card.cost - b.card.cost)} total={gs.players[me].deck.length} note={need + 'In no order.'} onBack={() => setDeckPeek(false)} />
+      })() : null}
+      <ChoiceView compact={compact} onRead={setReading} onLook={() => { setReading(null); setPeek(true) }} {...(gs.wol && prompt.verb === 'DREDGE' ? { onDeck: () => setDeckPeek(true) } : {})} onUndo={undoAsk} source={faceOf(askingCardOf(prompt), false)} ask={prompt.text} verb={act.verb} stamp={act.stamp}
         min={prompt.min} max={prompt.max} counts={prompt.counts} cards={cards} selected={selected} tab={tab} onTab={setChoiceTab}
         onToggle={key => motion.finish() ?? setSelected(s => s.includes(key) ? s.filter(k => k !== key) : s.length >= (prompt.counts ? Math.max(...prompt.counts) : prompt.max) ? (prompt.max === 1 ? [key] : s) : [...s, key])}
         onConfirm={() => answer(selected)}

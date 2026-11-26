@@ -22,7 +22,7 @@ describe('plan options on the expert', () => {
 })
 
 const sha = (rows: ReturnType<typeof playTask>) => createHash('sha1').update(JSON.stringify(rows.map(r => ({ ...r, s: r.s.map(({ b: _b, ...s }) => s), ...(r.d ? { d: r.d.map(({ p: _p, g: _g, ...d }) => d) } : {}) })))).digest('hex')
-const GOLDEN: Record<string, string> = { 'shipped:4': '92a6d40663f19a3d7c206e3e80eca86e357803aa', 'shipped:5': 'e03bf13065e8ea8662df0577a9309026688e2da5', 'master:4': '8fab8d6d386d8346d4aec320f3f6d9c6f90e50d2', 'master:5': '7f70337156cc4fc176c0c89b74e0e64dc9469b6d' }
+const GOLDEN: Record<string, string> = { 'shipped:4': '82d8a06c6625da87d8fb18ce832f624c3fd0f1d1', 'shipped:5': 'f6b5f508c0f4c42e33f2b107653fd0b7a1e7d75b', 'master:4': '8c24ec621a249310b00d9ec60f87b399ead9a708', 'master:5': 'a3b84df8cf1f56dd7633c0ab6fb437ade4a7ac8c' }
 describe("golden play (play changes only on purpose: re-set for the bots' deck knowledge, decision 458)", () => {
   for (const [name, spec] of [['shipped', 'x:m=shipped,n=6,as=A'], ['master', 'x:m=src/utils/dc/bots/tuned/wolMaster.json,n=6,as=A']] as const) {
     for (const players of [4, 5]) {
