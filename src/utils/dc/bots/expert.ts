@@ -164,7 +164,11 @@ export const EXT_KEYS: string[] = [
   ...STAGES.map(p => `fit@${p}`), ...STAGES.map(p => `link@${p}`),
   ...WL_HEROES.flatMap(h => [`tag:${h.id}`, `col:${h.id}`]),
   ...STAGES.map(p => `fam@${p}`),
+  // the user: "things like dredge and devour should be more likely to be picked with more junk in our deck"
+  ...STAGES.map(p => `junk@${p}`),
 ]
+/** What is good to destroy: starters, Weaknesses, and Black Lantern fronts (destroyed, they flip and evolve). */
+export const isJunk = (c: DcCard) => isStarter(c) || !!c.blBack
 /** What each payoff is fed by (the keyword rules): Madness, Mill N and Undying by cards going to the discard pile;
  *  Tithe and Resurrect by cards going to the Crypt; Delirium by both. */
 export const FEEDS: Record<string, readonly string[]> = {
@@ -200,6 +204,8 @@ export function extFeatures(o: BuyOption, x: BuyCtx): Record<string, number> {
   if (same) f[`fit@${x.phase}`] = curved(same)
   if (link) f[`link@${x.phase}`] = curved(link)
   if (fam) f[`fam@${x.phase}`] = curved(fam)
+  // a card that destroys my own cards (Dredge, Devour, destroy) is worth more the more of my deck is junk
+  if (x.owned.length && CRYPT.some(k => t.has(k))) { const j = x.owned.filter(isJunk).length / x.owned.length; if (j) f[`junk@${x.phase}`] = j }
   const hero = WL_HEROES.find(h => h.id === x.hero)
   if (hero) {
     if ((HERO_TAGS[hero.id] ?? []).some(k => t.has(k))) f[`tag:${hero.id}`] = 1

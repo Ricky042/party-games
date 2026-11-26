@@ -90,7 +90,7 @@ describe('the champion loop', () => {
     expect(kept.ext!['tag:wlhHawkman']).toBeCloseTo(EXT_PRIOR['tag:wlhHawkman'], 4)
     expect(kept.ext!['fit@1']).toBe(0)
   })
-  it.each([['the pair columns', PAIR_KEYS.length + 8 + EXT_KEYS.length], ['the fit and commander columns', EXT_KEYS.length]])('sums saved before %s load into the new layout', (_what, cut) => {
+  it.each([['the pair columns', PAIR_KEYS.length + 8 + EXT_KEYS.length], ['the fit and commander columns', EXT_KEYS.length], ['the junk columns', 3]])('sums saved before %s load into the new layout', (_what, cut) => {
     const sums = new FitSums()
     const d = (id: string, y: number): Decision => ({ pid: 'p0', id, ph: 1, n: 4, pw: 6, f: {}, k: 3, s: [0, 12, 5], y })
     for (const [id, y] of [['wlVeon', 1], ['vp', 0], ['stop', 0], ['wlMaash', 1]] as const) sums.add(d(id, y))

@@ -34,8 +34,8 @@ const NDECK = 8
 // then the fit with the deck by stage and each commander's lean (EXT_KEYS, card options only)
 const baseExt = baseDeck + NDECK
 const N = baseExt + EXT_KEYS.length
-/** earlier layouts (before the pairs; before the fit and commander weights): an older sums.bin is the first block of the new matrix */
-const LEGACY_N = [basePair, baseExt]
+/** earlier layouts (before the pairs; before the fit and commander weights; before the junk weights): an older sums.bin is the first block of the new matrix */
+const LEGACY_N = [basePair, baseExt, N - 3]
 
 /** The sums a fit needs, added to decision by decision (so the games never have to be kept). */
 export class FitSums {

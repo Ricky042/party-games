@@ -42,6 +42,15 @@ describe('extFeatures', () => {
     expect(sameFamily(new Set(['madness']), new Set(['tide']))).toBe(true)
     expect(sameFamily(new Set(['madness']), new Set(['tithe']))).toBe(false)
   })
+  it('Dredge and Devour are worth more the more of the deck is junk; other cards are not', () => {
+    const starters = Array.from({ length: 6 }, () => cardOf('punch'))
+    const dredger = only(['dredge'], [])[0], devourer = only(['devour'], [])[0]
+    const good = mad.filter(c => !c.blBack).slice(0, 2)
+    expect(extFeatures(opt(dredger), ctx([...starters, ...good]))['junk@1']).toBeCloseTo(6 / 8)
+    expect(extFeatures(opt(devourer), ctx([starters[0], ...good], 2))['junk@2']).toBeCloseTo(1 / 3)
+    expect(extFeatures(opt(dredger), ctx(good))['junk@1']).toBeUndefined()
+    expect(extFeatures(opt(mad[0]), ctx(starters))['junk@1']).toBeUndefined()
+  })
   it('there are cards for each case', () => {
     expect(mad.length).toBeGreaterThan(2); expect(discarders.length).toBeGreaterThan(2)
   })
