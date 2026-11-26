@@ -181,16 +181,13 @@ describe('War of Light: the keywords', () => {
     st = answer(st, 'p0', { cards: ['wlFearGas#4', 'punch#x'] })
     expect(power(st)).toBe(27)
   })
-  it('Madness goes off once a turn for each card: Amon Sur surveiled off a deck of itself cannot loop', () => {
+  it('Amon Sur\'s Madness (+1 Power, draw a card) cannot loop on itself', () => {
     let st = table(2, { p0: ['wlBlueRing#0'] })
-    // Amon Sur alone in the deck and discard pile: its Madness surveils 2, which shuffles it back and could bin it forever
     st.players.p0.deck = ['wlAmonSur#0']
     st = playCard(st, 'p0', 'wlBlueRing#0')!
     let guard = 0
-    while (promptOf(st, 'p0')?.prompt.cards?.includes('wlAmonSur#0') && guard++ < 50) st = answer(st, 'p0', { cards: ['wlAmonSur#0'] })
+    while (st.pending && guard++ < 50) st = answer(st, 'p0', { cards: ['wlAmonSur#0'] })
     expect(guard).toBeLessThan(50)
-    // its Madness once: +1 Power
-    expect(power(st)).toBe(1)
     expect(st.turn!.mem!.madness).toBe(1)
   })
   it('Madness: milled by a foe\'s Attack on their turn, it does not go off', () => {

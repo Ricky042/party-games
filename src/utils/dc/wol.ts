@@ -93,7 +93,7 @@ export const wolTideCount = (st: DcState) => (st.wol && st.turn ? tide(st) : 0)
 export const KO_TAX = 1
 /** The set's global numbers as the engine reads them. The app never changes them (they are the constants beside each rule);
  *  the simulator's patches do (src/sim/dc/patch.ts), to test a rule change without touching the game. */
-export const WL_RULES = { koTax: 1, sweep: 2, colourCap: 2, cycleCost: 1, svInGame: WL_SV_IN_GAME, /** Sinestro doubles this many Madness cards a turn */ sinestroMax: 3, /** times one card's Madness goes off a turn */ madnessPerCard: 1 }
+export const WL_RULES = { koTax: 1, sweep: 2, colourCap: 2, cycleCost: 1, svInGame: WL_SV_IN_GAME, /** Sinestro doubles this many Madness cards a turn */ sinestroMax: 3 }
 const isCommander = (inst: string) => !!wlCommander(baseId(inst))
 /** pid's commander card, called or not: one instance, named for its owner. */
 const commanderOf = (st: DcState, pid: string): string | undefined => {
@@ -201,7 +201,6 @@ function runOps(st: DcState, pid: string, src: string, ops: WlOp[], ctx: Ctx = {
     const choose = (cards: string[], min: number, max: number, text: string, step: string, verb: string, data: Record<string, unknown> = {}) =>
       ask(st, asker(src), pid, { [pid]: { kind: 'choose', min: Math.min(min, cards.length), max: Math.min(max, cards.length), cards, text, verb } }, cont(step, data))
     switch (op.k) {
-      case 'madEnd': { const t = turnOf(st); t.mem = { ...(t.mem ?? {}), ['madLive:' + src.replace(/#/g, '_')]: 0 }; break }
       case 'power': gainPower(st, pid, (op.n ?? 0) + (op.per ? Math.min(op.max ?? 99, Math.floor(count(st, pid, op.per, ctx, src) / (op.div ?? 1))) : 0)); break
       case 'draw': {
         const n = op.n + (op.per ? Math.min(op.max ?? 99, count(st, pid, op.per, ctx, src)) : 0)
@@ -574,14 +573,10 @@ export function wolDiscarded(st: DcState, pid: string, inst: string, from: 'hand
   }
   const madness = arr<WlOp>(info(inst)?.madness)
   if (!madness.length) return
-  // a card's Madness can go off again in a turn, but not while its own Madness is still resolving: Amon Sur surveils,
-  // could shuffle itself back from an otherwise empty deck, be discarded again and go off forever (the bot sim, 2026-11-25)
-  if (mem(st, 'madLive:' + inst) > 0) return
-  bump(st, 'madLive:' + inst)
   bump(st, 'madness')
   log(st, 'madness', pid, inst)
   fire(st, pid, 'madness')
-  later(st, pid, inst, [...madness, { k: 'madEnd' }])
+  later(st, pid, inst, madness)
   // Sinestro: it happens twice, for the first three Madness cards a turn (the user, 2026-11-24)
   if (P(st, pid).locations.some(l => info(l)?.double === 'madness') && mem(st, 'sinDouble') < WL_RULES.sinestroMax) {
     bump(st, 'sinDouble')

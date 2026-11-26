@@ -67,10 +67,7 @@ export type WlFoeOp =
 export type WlOp =
   | { k: 'power'; n?: number; per?: WlCount; max?: number; /** the count is divided by this, rounded down (Light of Life: for every 2 cards) */ div?: number }
   | { k: 'draw'; n: number; per?: WlCount; max?: number }
-  | { k: 'surveil'; n: number }
-  /** internal: a card's Madness has finished resolving, so it may go off again */
-  | { k: 'madEnd' }
-  | { k: 'mill'; n: number; per?: WlCount }
+  | { k: 'surveil'; n: number }  | { k: 'mill'; n: number; per?: WlCount }
   /** Devour N: you may destroy a card from your hand or discard pile; if it cost N or more, `then` happens */
   | { k: 'devour'; n: number; then: WlOp[] }
   /** Resurrect N: you may put a card costing N or less from any player's Crypt into your hand. A foe's goes back to
@@ -180,7 +177,7 @@ const MAYDESTROY: WlOp = { k: 'destroy', from: 'hand', n: 1, may: true }
 /** The main deck: 177 cards, 154 designs, the six colours about 30 each (#310: the whole-set rework). */
 export const WL_MAIN_DECK: DcCard[] = [
   // ── Yellow · fear (the Sinestro Corps): discard from your hand. Madness. ──
-  card('wlAmonSur', 'Amon Sur', 'villain', 3, 1, '+2 Power\nMadness — +1 Power and surveil 2.', { colour: 'yellow', fx: [P(2)], madness: [P(1), SURV(2)], role: ['payoff'] }, { blBack: 'wlBlAmonSur' }),
+  card('wlAmonSur', 'Amon Sur', 'villain', 3, 1, '+2 Power\nMadness — +1 Power and draw a card.', { colour: 'yellow', fx: [P(2)], madness: [P(1), DRAW(1)], role: ['payoff'] }, { blBack: 'wlBlAmonSur' }),
   card('wlYellowImpulse', 'Yellow Impulse', 'superPower', 2, 1, 'Surveil 2.\nMadness — Draw a card.', { colour: 'yellow', fx: [SURV(2)], madness: [DRAW(1)], role: ['enabler', 'payoff'] }),
   card('wlBlueBeetle', 'Blue Beetle', 'hero', 3, 1, '+2 Power\nMadness — +2 Power.', { colour: 'yellow', fx: [P(2)], madness: [P(2)], role: ['payoff'] }, { blBack: 'wlBlBlueBeetle' }),
   card('wlFirestorm', 'Firestorm', 'hero', 4, 1, '+1 Power\nMadness — Draw a card and +1 Power.', { colour: 'yellow', fx: [P(1)], madness: [DRAW(1), P(1)], role: ['payoff'] }, { blBack: 'wlBlFirestorm' }),
