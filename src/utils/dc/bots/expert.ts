@@ -46,6 +46,8 @@ export interface ExpertModel {
   answers?: Partial<AnswerParams>
   /** what an enabler and a payoff are worth together, by PAIR_KEYS (absent: none, and play is as without them) */
   pairs?: Record<string, number>
+  /** fit with what the deck already holds, by stage, and each commander's own lean, by EXT_KEYS (absent: none) */
+  ext?: Record<string, number>
 }
 
 /** A buy-phase option: what the table calls it, and the move that takes it. */
@@ -147,6 +149,48 @@ export function pairFeatures(o: BuyOption, x: BuyCtx): Record<string, number> {
   return f
 }
 
+// ── Building toward what the deck holds (the user, 2026-11-26) ──────────────────────────────────────────────────
+// "later on when we've taken some cards then the cards that work with what we have should be more inclined to buy;
+// same with our commander, a bit of a bias towards our commander and what it works with". Early buys go on a card's
+// own strength; what fits the deck gets a weight for each stage of the game, so the fit can learn that fit counts for
+// more later. The count is curved: the first few cards of a theme matter most, the eighth adds little. Each commander
+// has its own weights for its colour and for the keywords it rewards, so one commander's plan can be learned without
+// another's dragging it to zero.
+const STAGES = Array.from({ length: PHASES }, (_, p) => p)
+export const EXT_KEYS: string[] = [
+  ...STAGES.map(p => `fit@${p}`), ...STAGES.map(p => `link@${p}`),
+  ...WL_HEROES.flatMap(h => [`tag:${h.id}`, `col:${h.id}`]),
+]
+/** Where a fit starts before any data on a weight: a small lean toward the commander's keywords and colour. */
+export const EXT_PRIOR: Record<string, number> = Object.fromEntries(WL_HEROES.flatMap(h => [[`tag:${h.id}`, 0.005], [`col:${h.id}`, 0.002]]))
+/** 0 for none, rising toward 1: 1 card 0.25, 3 cards 0.58, 6 cards 0.82 */
+export const curved = (n: number) => 1 - 0.75 ** n
+const isEnabler = (t: Set<string>) => TOSS.some(k => t.has(k)) || CRYPT.some(k => t.has(k))
+const isPayoff = (t: Set<string>) => PAYOFFS.some(k => t.has(k))
+
+/** The fit and commander features of a card option (only the ones that are not zero). */
+export function extFeatures(o: BuyOption, x: BuyCtx): Record<string, number> {
+  const f: Record<string, number> = {}
+  const c = o.card
+  if (!c?.wl || o.id === 'stop' || o.id === 'vp' || o.id === 'sv' || o.id === 'cycle' || o.id.startsWith('call:')) return f
+  const t = tagsOfId(c), en = isEnabler(t), pay = isPayoff(t)
+  let same = 0, link = 0
+  for (const q of x.owned) {
+    if (isStarter(q) || !q.wl) continue
+    const u = tagsOfId(q)
+    for (const k of t) if (u.has(k)) { same += 1; break }
+    if ((en && isPayoff(u)) || (pay && isEnabler(u))) link += 1
+  }
+  if (same) f[`fit@${x.phase}`] = curved(same)
+  if (link) f[`link@${x.phase}`] = curved(link)
+  const hero = WL_HEROES.find(h => h.id === x.hero)
+  if (hero) {
+    if ((HERO_TAGS[hero.id] ?? []).some(k => t.has(k))) f[`tag:${hero.id}`] = 1
+    if (hero.wl.colour === c.wl.colour) f[`col:${hero.id}`] = 1
+  }
+  return f
+}
+
 /** The value before any model is fitted (and the fall-back for an option a model has no entry for). */
 function priorValue(o: BuyOption, x: BuyCtx, view: View, bw: BotWeights | undefined): number {
   if (o.id === 'stop') return 0
@@ -166,6 +210,7 @@ export function optionValue(o: BuyOption, x: BuyCtx, view: View, model: ExpertMo
   const f = buyFeatures(o, x)
   for (const k of Object.keys(f) as SlopeKey[]) v += (model.slopes[k] ?? 0) * (f[k] ?? 0)
   if (model.pairs) { const p = pairFeatures(o, x); for (const k in p) v += (model.pairs[k] ?? 0) * p[k] }
+  if (model.ext) { const e = extFeatures(o, x); for (const k in e) v += (model.ext[k] ?? 0) * e[k] }
   return v
 }
 

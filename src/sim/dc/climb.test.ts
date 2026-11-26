@@ -3,7 +3,7 @@ import { DEFAULT_ANSWER_PARAMS } from '../../utils/dc/bots/answers'
 import { gateVerdict, hofOk, hofPick, progressHtml, progressMd, type ChampionEntry, type GenRecord } from './climb'
 import { FitSums, fitModel } from './fit'
 import type { Decision } from './bots'
-import { PAIR_KEYS } from '../../utils/dc/bots/expert'
+import { EXT_KEYS, EXT_PRIOR, PAIR_KEYS } from '../../utils/dc/bots/expert'
 
 const champ = (i: number): ChampionEntry => ({ id: `c00${i}`, file: `c00${i}.json`, gen: i, at: '', answers: DEFAULT_ANSWER_PARAMS, yard: { expert: { headline: 1 + i / 20, se: 0.02, games: 600 }, hard: { headline: 1.4, se: 0.03, games: 600 } } })
 const rec = (gen: number, promoted: boolean): GenRecord => ({
@@ -77,13 +77,26 @@ describe('the champion loop', () => {
     const none = fitModel(new FitSums(), { prior: fitModel(new FitSums()).model }).model
     expect(PAIR_KEYS.every(k => none.pairs![k] === 0)).toBe(true)
   })
-  it('sums saved before the pair columns load into the new layout', () => {
+  it('commander weights: a lean that wins is fitted up; with no data a fit keeps the starting lean', () => {
+    const sums = new FitSums()
+    let seed = 11
+    const rnd = () => { seed = (seed * 1664525 + 1013904223) % 4294967296; return seed / 4294967296 }
+    for (let i = 0; i < 4000; i++) {
+      const on = rnd() < 0.5
+      sums.add({ pid: 'p0', id: 'wlVeon', ph: 1, n: 4, pw: 6, f: {}, k: 3, s: [0, 12, 5], e: on ? { 'tag:wlhPsychoPirate': 1 } : {}, y: 0.3 + (on ? 0.4 : 0) + (rnd() - 0.5) * 0.1 })
+    }
+    expect(fitModel(sums, { ridgeExt: 1 }).model.ext!['tag:wlhPsychoPirate']).toBeGreaterThan(0.3)
+    const kept = fitModel(new FitSums(), { prior: { values: {}, slopes: {} } }).model
+    expect(kept.ext!['tag:wlhHawkman']).toBeCloseTo(EXT_PRIOR['tag:wlhHawkman'], 4)
+    expect(kept.ext!['fit@1']).toBe(0)
+  })
+  it.each([['the pair columns', PAIR_KEYS.length + 8 + EXT_KEYS.length], ['the fit and commander columns', EXT_KEYS.length]])('sums saved before %s load into the new layout', (_what, cut) => {
     const sums = new FitSums()
     const d = (id: string, y: number): Decision => ({ pid: 'p0', id, ph: 1, n: 4, pw: 6, f: {}, k: 3, s: [0, 12, 5], y })
     for (const [id, y] of [['wlVeon', 1], ['vp', 0], ['stop', 0], ['wlMaash', 1]] as const) sums.add(d(id, y))
     const buf = sums.toBuffer()
     const f = new Float64Array(buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength))
-    const N = f[0], old = N - PAIR_KEYS.length - 8
+    const N = f[0], old = N - cut
     const legacy = new Float64Array(2 + old * old + old)
     legacy[0] = old; legacy[1] = f[1]
     for (let i = 0; i < old; i++) { legacy.set(f.subarray(2 + i * N, 2 + i * N + old), 2 + i * old); legacy[2 + old * old + i] = f[2 + N * N + i] }

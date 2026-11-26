@@ -38,7 +38,7 @@ import { thinFor } from './policies/thin'
 
 /** A buy decision an exploring bot made at random: what it chose among what, and where the game stood. `y` (its win
  *  share) is filled in when the game ends. */
-export interface Decision { pid: string; id: string; ph: number; n: number; pw: number; f: Record<string, number>; k: number; /** where the seat stood, whatever it chose: its lead (tens of VP, -1..1), cards owned, Super-Villains left */ s?: [number, number, number]; /** enabler/payoff features of the option (PAIR_KEYS) and the deck shares held fixed in the fit */ p?: Record<string, number>; g?: number[]; y?: number }
+export interface Decision { pid: string; id: string; ph: number; n: number; pw: number; f: Record<string, number>; k: number; /** where the seat stood, whatever it chose: its lead (tens of VP, -1..1), cards owned, Super-Villains left */ s?: [number, number, number]; /** enabler/payoff features of the option (PAIR_KEYS) and the deck shares held fixed in the fit */ p?: Record<string, number>; g?: number[]; /** fit and commander features (EXT_KEYS) */ e?: Record<string, number>; y?: number }
 /** Where the exploring bots of the game being played put their decisions (the worker reads and clears it). */
 export const DECISIONS: Decision[] = []
 /** apx: the game being played (the worker sets it before each game), which with the seat fixes its nudges */
@@ -52,7 +52,7 @@ function modelOf(set: BotSet, m: string | undefined): ExpertModel | undefined {
   return models.get(m)
 }
 
-import { buyFeatures, deckShares, pairFeatures } from '../../utils/dc/bots/expert'
+import { buyFeatures, deckShares, extFeatures, pairFeatures } from '../../utils/dc/bots/expert'
 
 export function botOf(spec: string, set: BotSet): Bot {
   const [head, rest = ''] = [spec.slice(0, spec.indexOf(':') < 0 ? spec.length : spec.indexOf(':')), spec.indexOf(':') < 0 ? '' : spec.slice(spec.indexOf(':') + 1)]
@@ -97,7 +97,7 @@ export function botOf(spec: string, set: BotSet): Bot {
         if (eps > 0 && options.length > 1 && rng() < eps) {
           const k = Math.floor(rng() * options.length)
           const q = options[k]
-          DECISIONS.push({ pid, id: q.id, ph: ctx.phase, n: ctx.players, pw: Math.min(14, ctx.power), f: buyFeatures(q, ctx) as Record<string, number>, k: options.length, s: [ctx.lead, ctx.owned.length, ctx.svLeft], p: pairFeatures(q, ctx), g: deckShares(ctx) })
+          DECISIONS.push({ pid, id: q.id, ph: ctx.phase, n: ctx.players, pw: Math.min(14, ctx.power), f: buyFeatures(q, ctx) as Record<string, number>, k: options.length, s: [ctx.lead, ctx.owned.length, ctx.svLeft], p: pairFeatures(q, ctx), g: deckShares(ctx), e: extFeatures(q, ctx) })
           return k
         }
         if (never.length) {

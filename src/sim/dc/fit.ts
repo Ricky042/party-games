@@ -6,7 +6,7 @@
 // stopping. A card's value is a curve by cost and stage plus its own deviation (shrunk hard: a card seen little stays on
 // the curve); a few slopes say how the value moves with the deck (same colour, shared keywords, hero…).
 import { WL_COMMANDERS, WL_MAIN_DECK } from '../../data/dcWolCards'
-import { PAIR_KEYS, PHASES, SLOPES, type ExpertModel, type SlopeKey } from '../../utils/dc/bots/expert'
+import { EXT_KEYS, EXT_PRIOR, PAIR_KEYS, PHASES, SLOPES, type ExpertModel, type SlopeKey } from '../../utils/dc/bots/expert'
 import type { Decision } from './bots'
 import { solveRidge } from './stats'
 
@@ -31,9 +31,11 @@ const baseState = basePlayers + 4
 const basePair = baseState + 3 * PHASES
 const baseDeck = basePair + PAIR_KEYS.length
 const NDECK = 8
-const N = baseDeck + NDECK
-/** the columns before the pairs were added: an older sums.bin is this block of the new matrix */
-const LEGACY_N = basePair
+// then the fit with the deck by stage and each commander's lean (EXT_KEYS, card options only)
+const baseExt = baseDeck + NDECK
+const N = baseExt + EXT_KEYS.length
+/** earlier layouts (before the pairs; before the fit and commander weights): an older sums.bin is the first block of the new matrix */
+const LEGACY_N = [basePair, baseExt]
 
 /** The sums a fit needs, added to decision by decision (so the games never have to be kept). */
 export class FitSums {
@@ -58,6 +60,7 @@ export class FitSums {
       if (cost !== undefined) { col.push(cCurve(cost, ph)); val.push(1) }
       SLOPES.forEach((k, i) => { const v = d.f[k]; if (v) { col.push(baseSlope + i); val.push(v) } })
       if (d.p) PAIR_KEYS.forEach((k, i) => { const v = d.p![k]; if (v) { col.push(basePair + i); val.push(v) } })
+      if (d.e) EXT_KEYS.forEach((k, i) => { const v = d.e![k]; if (v) { col.push(baseExt + i); val.push(v) } })
     }
     col.push(cPow(d.pw, ph)); val.push(1)
     col.push(basePlayers + Math.min(3, Math.max(0, d.n - 2))); val.push(1)
@@ -92,7 +95,7 @@ export class FitSums {
   static fromBuffer(buf: Buffer, count: Record<string, number[]> = {}): FitSums {
     const f = new Float64Array(buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength))
     const old = f[0]
-    if ((old !== N && old !== LEGACY_N) || f.length !== 2 + old * old + old) throw new Error(`fit sums for ${old} columns, now ${N}`)
+    if ((old !== N && !LEGACY_N.includes(old)) || f.length !== 2 + old * old + old) throw new Error(`fit sums for ${old} columns, now ${N}`)
     const s = new FitSums()
     s.n = f[1]
     if (old === N) { s.A.set(f.subarray(2, 2 + N * N)); s.b.set(f.subarray(2 + N * N)) }
@@ -108,7 +111,7 @@ export class FitSums {
 export interface FitOptions {
   /** shrink toward this model instead of toward nothing (the champion loop: a little data moves a good table a little) */
   prior?: ExpertModel
-  ridgeCard?: number; ridgeCurve?: number; ridgeSlope?: number; /** the enabler/payoff weights (default 100) */ ridgePair?: number; ridgeOther?: number; nodes?: number; note?: string }
+  ridgeCard?: number; ridgeCurve?: number; ridgeSlope?: number; /** the enabler/payoff weights (default 100) */ ridgePair?: number; /** the fit and commander weights (default 100) */ ridgeExt?: number; ridgeOther?: number; nodes?: number; note?: string }
 
 /** The model the decisions support. */
 export function fitModel(sums: FitSums, o: FitOptions = {}): { model: ExpertModel; info: { decisions: number; count: Record<string, number[]>; dev: Record<string, number[]>; support: Record<string, number> } } {
@@ -118,7 +121,8 @@ export function fitModel(sums: FitSums, o: FitOptions = {}): { model: ExpertMode
   for (let i = baseSlope; i < basePow; i++) ridge[i] = o.ridgeSlope ?? 60
   for (let i = basePow; i < basePair; i++) ridge[i] = 0.5
   for (let i = basePair; i < baseDeck; i++) ridge[i] = o.ridgePair ?? 100
-  for (let i = baseDeck; i < N; i++) ridge[i] = 0.5
+  for (let i = baseDeck; i < baseExt; i++) ridge[i] = 0.5
+  for (let i = baseExt; i < N; i++) ridge[i] = o.ridgeExt ?? 100
   let b = sums.b
   if (o.prior) {
     const x0 = new Float64Array(N), pr = o.prior
@@ -132,6 +136,7 @@ export function fitModel(sums: FitSums, o: FitOptions = {}): { model: ExpertMode
     })
     SLOPES.forEach((k, i) => { x0[baseSlope + i] = pr.slopes[k] ?? 0 })
     PAIR_KEYS.forEach((k, i) => { x0[basePair + i] = pr.pairs?.[k] ?? 0 })
+    EXT_KEYS.forEach((k, i) => { x0[baseExt + i] = pr.ext?.[k] ?? EXT_PRIOR[k] ?? 0 })
     b = Float64Array.from(sums.b, (v, i) => v + ridge[i] * x0[i])
   }
   const x = solveRidge(sums.A, b, ridge, N)
@@ -147,8 +152,11 @@ export function fitModel(sums: FitSums, o: FitOptions = {}): { model: ExpertMode
   SLOPES.forEach((k, i) => { slopes[k] = +x[baseSlope + i].toFixed(5) })
   const pairs: Record<string, number> = {}
   PAIR_KEYS.forEach((k, i) => { pairs[k] = +x[basePair + i].toFixed(5) || 0 })
+  const ext: Record<string, number> = {}
+  EXT_KEYS.forEach((k, i) => { ext[k] = +x[baseExt + i].toFixed(5) || 0 })
   const support: Record<string, number> = {}
   PAIR_KEYS.forEach((k, i) => { support[k] = +sums.A[(basePair + i) * N + basePair + i].toFixed(3) })
-  const model: ExpertModel = { values, slopes, costCurve, pairs, ...(o.nodes !== undefined ? { nodes: o.nodes } : {}), trainedAt: new Date().toISOString().slice(0, 10), note: o.note ?? `${sums.n} explored buy decisions` }
+  EXT_KEYS.forEach((k, i) => { support[k] = +sums.A[(baseExt + i) * N + baseExt + i].toFixed(3) })
+  const model: ExpertModel = { values, slopes, costCurve, pairs, ext, ...(o.nodes !== undefined ? { nodes: o.nodes } : {}), trainedAt: new Date().toISOString().slice(0, 10), note: o.note ?? `${sums.n} explored buy decisions` }
   return { model, info: { decisions: sums.n, count: sums.count, dev, support } }
 }
