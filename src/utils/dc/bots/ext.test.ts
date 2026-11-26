@@ -3,30 +3,47 @@ import { describe, expect, it } from 'vitest'
 import { WL_HEROES, WL_MAIN_DECK } from '../../../data/dcWolCards'
 import type { DcCard } from '../../../types/dc'
 import { cardOf } from '../core'
-import { curved, EXT_KEYS, EXT_PRIOR, extFeatures, type BuyCtx, type BuyOption } from './expert'
+import { curved, EXT_KEYS, EXT_PRIOR, extFeatures, linked, sameFamily, type BuyCtx, type BuyOption } from './expert'
 import { tagsOf } from './planner'
 
 const withTag = (k: string) => WL_MAIN_DECK.filter(c => tagsOf(c).has(k)).map(c => cardOf(c.id))
-const plain = WL_MAIN_DECK.map(c => cardOf(c.id)).find(c => tagsOf(c).size === 0)!
 const ctx = (owned: DcCard[], phase = 1, hero = ''): BuyCtx => ({ phase, players: 4, power: 6, svLeft: 5, owned, hero, lead: 0, svLosing: false })
 const opt = (c: DcCard): BuyOption => ({ id: c.id, move: { kind: 'end' } as never, price: c.cost, card: c })
 
 describe('extFeatures', () => {
-  const mills = withTag('mill')
-  it('a card that shares a keyword with the deck fits more the more of it there is, curved, keyed by stage', () => {
-    const c = mills[0]
-    expect(extFeatures(opt(c), ctx([]))).toEqual({})
-    const one = extFeatures(opt(c), ctx(mills.slice(1, 2), 0))
-    const three = extFeatures(opt(c), ctx(mills.slice(1, 4), 2))
-    expect(one['fit@0']).toBeCloseTo(curved(1))
-    expect(three['fit@2']).toBeCloseTo(curved(3))
-    expect(three['fit@0']).toBeUndefined()
+  // cards with exactly these keywords among the ones that matter here
+  const only = (want: string[], not: string[]) => WL_MAIN_DECK.map(c => cardOf(c.id)).filter(c => { const t = tagsOf(c); return want.every(k => t.has(k)) && !not.some(k => t.has(k)) })
+  const TOSSY = ['discard', 'mill', 'surveil'], CRYPTY = ['destroy', 'devour', 'dredge'], PAYS = ['madness', 'tide', 'undying', 'delirium', 'tithe', 'resurrect']
+  const mad = only(['madness'], [...TOSSY, ...CRYPTY, 'tide', 'undying', 'delirium', 'tithe', 'resurrect'])
+  const discarders = only(['discard'], [...PAYS, ...CRYPTY])
+  it('a Madness card wants what discards (from hand or deck) most: a direct link, curved, keyed by stage', () => {
+    expect(extFeatures(opt(mad[0]), ctx([]))).toEqual({})
+    const one = extFeatures(opt(mad[0]), ctx(discarders.slice(0, 1), 0))
+    const three = extFeatures(opt(mad[0]), ctx(discarders.slice(0, 3), 2))
+    expect(one['link@0']).toBeCloseTo(curved(1))
+    expect(three['link@2']).toBeCloseTo(curved(3))
+    expect(three['link@0']).toBeUndefined()
     expect(curved(6) - curved(5)).toBeLessThan(curved(1) - curved(0))
+    // and the other way round: a discarder is linked to the Madness cards owned
+    expect(extFeatures(opt(discarders[0]), ctx(mad.slice(0, 2)))['link@1']).toBeCloseTo(curved(2))
   })
-  it('a payoff links to the enablers owned', () => {
-    const pay = withTag('madness')[0], en = withTag('discard').filter(c => !tagsOf(c).has('madness')).slice(0, 2)
-    expect(extFeatures(opt(pay), ctx(en))['link@1']).toBeCloseTo(curved(2))
-    expect(extFeatures(opt(plain), ctx(en))['link@1']).toBeUndefined()
+  it('another Madness card is the same keyword; a card of the discard-pile family is family; a Crypt card is nothing', () => {
+    expect(extFeatures(opt(mad[0]), ctx(mad.slice(1, 3)))).toEqual({ 'fit@1': curved(2) })
+    const undying = only(['undying'], [...TOSSY, ...CRYPTY, 'madness', 'tithe', 'resurrect', 'delirium'])
+    expect(extFeatures(opt(mad[0]), ctx(undying.slice(0, 1)))).toEqual({ 'fam@1': curved(1) })
+    const dredgers = only(['dredge'], [...TOSSY, ...PAYS, 'destroy', 'devour'])
+    expect(extFeatures(opt(mad[0]), ctx(dredgers.slice(0, 2)))).toEqual({})
+  })
+  it('the rules: Tithe is fed by the Crypt, Delirium by both, Madness by the discard pile only', () => {
+    expect(linked(new Set(['tithe']), new Set(['devour']))).toBe(true)
+    expect(linked(new Set(['delirium']), new Set(['mill']))).toBe(true)
+    expect(linked(new Set(['delirium']), new Set(['dredge']))).toBe(true)
+    expect(linked(new Set(['madness']), new Set(['dredge']))).toBe(false)
+    expect(sameFamily(new Set(['madness']), new Set(['tide']))).toBe(true)
+    expect(sameFamily(new Set(['madness']), new Set(['tithe']))).toBe(false)
+  })
+  it('there are cards for each case', () => {
+    expect(mad.length).toBeGreaterThan(2); expect(discarders.length).toBeGreaterThan(2)
   })
   it('the commander leans on its keywords and its colour only', () => {
     const pp = WL_HEROES.find(h => h.id === 'wlhPsychoPirate')!

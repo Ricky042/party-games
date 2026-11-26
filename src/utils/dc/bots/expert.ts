@@ -155,34 +155,51 @@ export function pairFeatures(o: BuyOption, x: BuyCtx): Record<string, number> {
 // own strength; what fits the deck gets a weight for each stage of the game, so the fit can learn that fit counts for
 // more later. The count is curved: the first few cards of a theme matter most, the eighth adds little. Each commander
 // has its own weights for its colour and for the keywords it rewards, so one commander's plan can be learned without
-// another's dragging it to zero.
+// another's dragging it to zero. Three kinds of fit (the user: "madness cards want cards that discard both from hand
+// and the top of the deck but also give a slight bump, not as big, to other madness and mill cards… they end up in
+// similar decks"): link, a card that feeds this one or that this one feeds (FEEDS, by the rules); fit, a card with the
+// same keyword; family, a card of the same kind of deck (FAMILY). Each owned card counts once, in the first that holds.
 const STAGES = Array.from({ length: PHASES }, (_, p) => p)
 export const EXT_KEYS: string[] = [
   ...STAGES.map(p => `fit@${p}`), ...STAGES.map(p => `link@${p}`),
   ...WL_HEROES.flatMap(h => [`tag:${h.id}`, `col:${h.id}`]),
+  ...STAGES.map(p => `fam@${p}`),
 ]
+/** What each payoff is fed by (the keyword rules): Madness, Mill N and Undying by cards going to the discard pile;
+ *  Tithe and Resurrect by cards going to the Crypt; Delirium by both. */
+export const FEEDS: Record<string, readonly string[]> = {
+  madness: TOSS, tide: TOSS, undying: TOSS, delirium: [...TOSS, ...CRYPT], tithe: CRYPT, resurrect: CRYPT,
+}
+/** The two kinds of deck: the discard pile's, and the Crypt's (Delirium is in both). */
+export const FAMILY: readonly (readonly string[])[] = [
+  [...TOSS, 'madness', 'tide', 'undying', 'delirium'], [...CRYPT, 'tithe', 'resurrect', 'delirium'],
+]
+const feeds = (pay: Set<string>, en: Set<string>) => [...pay].some(p => (FEEDS[p] ?? []).some(k => en.has(k)))
+/** a card that feeds the other, either way round */
+export const linked = (a: Set<string>, b: Set<string>) => feeds(a, b) || feeds(b, a)
+export const sameFamily = (a: Set<string>, b: Set<string>) => FAMILY.some(fm => fm.some(k => a.has(k)) && fm.some(k => b.has(k)))
 /** Where a fit starts before any data on a weight: a small lean toward the commander's keywords and colour. */
 export const EXT_PRIOR: Record<string, number> = Object.fromEntries(WL_HEROES.flatMap(h => [[`tag:${h.id}`, 0.005], [`col:${h.id}`, 0.002]]))
 /** 0 for none, rising toward 1: 1 card 0.25, 3 cards 0.58, 6 cards 0.82 */
 export const curved = (n: number) => 1 - 0.75 ** n
-const isEnabler = (t: Set<string>) => TOSS.some(k => t.has(k)) || CRYPT.some(k => t.has(k))
-const isPayoff = (t: Set<string>) => PAYOFFS.some(k => t.has(k))
 
 /** The fit and commander features of a card option (only the ones that are not zero). */
 export function extFeatures(o: BuyOption, x: BuyCtx): Record<string, number> {
   const f: Record<string, number> = {}
   const c = o.card
   if (!c?.wl || o.id === 'stop' || o.id === 'vp' || o.id === 'sv' || o.id === 'cycle' || o.id.startsWith('call:')) return f
-  const t = tagsOfId(c), en = isEnabler(t), pay = isPayoff(t)
-  let same = 0, link = 0
-  for (const q of x.owned) {
+  const t = tagsOfId(c)
+  let same = 0, link = 0, fam = 0
+  if (t.size) for (const q of x.owned) {
     if (isStarter(q) || !q.wl) continue
     const u = tagsOfId(q)
-    for (const k of t) if (u.has(k)) { same += 1; break }
-    if ((en && isPayoff(u)) || (pay && isEnabler(u))) link += 1
+    if (linked(t, u)) link += 1
+    else if ([...t].some(k => u.has(k))) same += 1
+    else if (sameFamily(t, u)) fam += 1
   }
   if (same) f[`fit@${x.phase}`] = curved(same)
   if (link) f[`link@${x.phase}`] = curved(link)
+  if (fam) f[`fam@${x.phase}`] = curved(fam)
   const hero = WL_HEROES.find(h => h.id === x.hero)
   if (hero) {
     if ((HERO_TAGS[hero.id] ?? []).some(k => t.has(k))) f[`tag:${hero.id}`] = 1
