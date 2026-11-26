@@ -7,6 +7,8 @@
 // dropped: a watcher draws cards by id. `decodeDc` never throws and answers null for anything malformed.
 import type { DcState } from '../../../types/dc'
 import { dcCard, dcHero } from '../../../data/dcCards'
+import { superVillainCost } from '../../dc/core'
+import { wolSvExtra } from '../../dc/wol'
 
 /** What the view carries. Lists that can be empty are left out (Firebase drops them) and rebuilt on decode. */
 export interface DcBoard {
@@ -19,6 +21,12 @@ export interface DcBoard {
   lineUp: string[]
   /** the top Super-Villain, once it is face up */
   sv?: string
+  /** War of Light: its price to the player whose turn it is (the surcharge makes it differ from the printed one) */
+  svCost?: number
+  /** War of Light: the surcharge in that price (a discount can hide it in the price) */
+  svExtra?: number
+  /** War of Light: the Super-Villains taken as weapons, by card id (there is one copy of each) */
+  weapons?: string[]
   svLeft: number
   kicks: number
   weaknesses: number
@@ -78,6 +86,13 @@ export function encodeDc(st: DcState, key: Record<string, string>): DcBoard {
   if (st.wol === true) board.wol = true
   if (st.bnPrinted === true) board.printed = true
   if (top) board.sv = top
+  if (top && st.wol === true && st.turn && key[st.turn.pid]) {
+    const cost = superVillainCost(st)
+    if (cost !== null) board.svCost = int(cost, 0, 99)
+    const extra = wolSvExtra(st, st.turn.pid).n
+    if (extra) board.svExtra = int(extra, 0, 99)
+  }
+  if (st.wol === true) { const weapons = ids(st.wlWeapons, 20); if (weapons.length) board.weapons = weapons }
   const zone = size(st.transformZone, 100)
   if (zone) board.zone = zone
   if (st.turn && key[st.turn.pid]) board.power = int(st.turn.power, 0, 99)
@@ -137,6 +152,9 @@ export interface DcWatch {
   printed: boolean
   lineUp: string[]
   sv?: string
+  svCost?: number
+  svExtra: number
+  weapons: string[]
   svLeft: number
   kicks: number
   weaknesses: number
@@ -183,8 +201,10 @@ export function decodeDc(view: {
       lineUp: b.lineUp.map(c => (typeof c === 'string' && knownCard(c) ? c : '')),
       svLeft: int(b.svLeft, 0, 50), kicks: int(b.kicks, 0, 200), weaknesses: int(b.weaknesses, 0, 200), mainDeck: int(b.mainDeck, 0, 400),
       zone: int(b.zone, 0, 100), power: int(b.power, 0, 99), turn: view.turn, round: Math.max(1, int(view.round, 0, 999)), order, seats,
+      svExtra: int(b.svExtra, 0, 99), weapons: idList(b.weapons, 20),
     }
     if (typeof b.sv === 'string' && knownCard(b.sv)) w.sv = b.sv
+    if (typeof b.svCost === 'number') w.svCost = int(b.svCost, 0, 99)
     return w
   } catch {
     return null

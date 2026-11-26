@@ -15,11 +15,11 @@
 // uses, `u:<inst>` for an ability used, `seen` for a look at the deck.
 import type { DcAnswer, DcCont, DcLogEntry, DcOp, DcState } from '../../types/dc'
 import type { WlCond, WlCount, WlFoeOp, WlInfo, WlOp, WlUse, WlVp, WlWhen } from '../../data/dcWolCards'
-import { WL_VP, WL_HEROES, WL_MAIN_DECK, WL_SUPER_VILLAINS, WL_SV_IN_GAME, wlCardOrNull, wlCommander } from '../../data/dcWolCards'
+import { WL_VP, WL_HEROES, WL_MAIN_DECK, WL_SUPER_VILLAINS, WL_SV_IN_GAME, WL_SV_SURCHARGE, WL_WEAPON_VP, wlCardOrNull, wlCommander } from '../../data/dcWolCards'
 import { PUNCH, VULNERABILITY, WEAKNESS, dcCard, dcHero } from '../../data/dcCards'
 import {
   HAND_SIZE, P, answersOf, arr, ask, attack, baseId, beginTurn, canAct, cardOf, clone, copiesOf, dataList, destroy,
-  LINE_UP_SIZE, discardCard, draw, drawRaw, foesOf, gain as gainCard, gainWeakness, log, picked, rand, rec, refillLineUp,
+  LINE_UP_SIZE, discardCard, draw, drawRaw, foesOf, gain as gainCard, gainWeakness, log, noteGained, picked, rand, rec, refillLineUp,
   remove, run, show, shuffle, staysInPlay, takeFromLineUp, takeFromPlayer, toTop, topCards, topOfDeck, turnOf,
   spend,
 } from './core'
@@ -93,7 +93,7 @@ export const wolMillCount = (st: DcState) => (st.wol && st.turn ? mill(st) : 0)
 export const KO_TAX = 1
 /** The set's global numbers as the engine reads them. The app never changes them (they are the constants beside each rule);
  *  the simulator's patches do (src/sim/dc/patch.ts), to test a rule change without touching the game. */
-export const WL_RULES = { koTax: 1, sweep: 2, colourCap: 2, cycleCost: 1, svInGame: WL_SV_IN_GAME, /** Sinestro doubles this many Madness cards a turn */ sinestroMax: 3 }
+export const WL_RULES = { koTax: 1, sweep: 2, colourCap: 2, cycleCost: 1, svInGame: WL_SV_IN_GAME, svSurcharge: WL_SV_SURCHARGE, weaponVp: WL_WEAPON_VP, /** Sinestro doubles this many Madness cards a turn */ sinestroMax: 3 }
 const isCommander = (inst: string) => !!wlCommander(baseId(inst))
 /** pid's commander card, called or not: one instance, named for its owner. */
 const commanderOf = (st: DcState, pid: string): string | undefined => {
@@ -654,10 +654,12 @@ export function wolSetup(s: DcState) {
     p.hero = drafting ? '' : heroes[i]
     p.crypt = []
     p.wlVp = []
-    s.wlEvolve = {}
+    p.wlTrophies = []
     p.deck = shuffle(s, [...copiesOf(PUNCH, i * 7, 7), ...copiesOf(VULNERABILITY, i * 3, 3)])
     drawRaw(s, id, HAND_SIZE)
   })
+  s.wlEvolve = {}
+  s.wlWeapons = []
   s.mainDeck = shuffle(s, WL_MAIN_DECK.flatMap(c => copiesOf(c)))
   s.kicks = copiesOf(WL_VP)
   s.weaknesses = copiesOf(WEAKNESS)
@@ -669,6 +671,39 @@ export function wolSetup(s: DcState) {
   s.logCount = 0
   if (drafting) return startDraft(s)
   beginTurn(s, ids[Math.floor(rand(s) * ids.length)])
+}
+
+// ── Super-Villains: trophy or weapon, and the leader pays more ──────────────────────────────────────────────────
+
+/** What the top Super-Villain costs pid over its printed price: `svSurcharge` for each one they've beaten beyond
+ *  whoever has beaten the fewest (`fewest`; a player removed from the game doesn't hold the count down). */
+export function wolSvExtra(st: DcState, pid: string): { n: number; beat: number; least: number; fewest: string[] } {
+  const beaten = (id: string) => st.players[id]?.wlBeat ?? 0
+  const there = st.seatOrder.filter(id => !st.kicked?.includes(id))
+  const field = there.length ? there : st.seatOrder
+  const least = Math.min(...field.map(beaten))
+  const beat = beaten(pid)
+  return { n: Math.max(0, beat - least) * WL_RULES.svSurcharge, beat, least, fewest: field.filter(id => beaten(id) === least) }
+}
+
+/** pid beat a Super-Villain: it waits among their trophies while they choose. A trophy stays there; a weapon goes to
+ *  their discard pile, worth `weaponVp` from then on. The last one asks nothing: the game ends at this turn's refill,
+ *  so a weapon could never be drawn. */
+export function wolDefeated(st: DcState, pid: string, sv: string) {
+  const p = P(st, pid)
+  p.wlBeat = (p.wlBeat ?? 0) + 1
+  p.wlTrophies = [...(p.wlTrophies ?? []), sv]
+  noteGained(st, pid, sv)
+  const last = !st.superVillains.length
+  log(st, 'defeat', pid, sv, undefined, { from: 'superVillain', ...(last ? { note: 'trophy' } : {}) })
+  if (last) return
+  const card = cardOf(sv)
+  const options = [
+    { id: 'trophy', label: `TROPHY · ${card.vp} VP` },
+    { id: 'weapon', label: `WEAPON · ${WL_RULES.weaponVp} VP` },
+  ]
+  const text = `You beat ${card.name}. A Trophy is worth ${card.vp} VP and never joins your deck. A Weapon goes into your deck and is worth ${WL_RULES.weaponVp} VP. You can't change it later.`
+  ask(st, baseId(sv), pid, { [pid]: { kind: 'option', cards: [], min: 0, max: 0, show: [sv], options, text } }, { card: '_wl', step: 'spoils', by: pid, data: { sv } })
 }
 
 // ── The line-up moves on ────────────────────────────────────────────────────────────────────────────────────
@@ -867,6 +902,18 @@ export function wolStep(st: DcState, cont: DcCont, answers?: Record<string, DcAn
 
   switch (cont.step) {
     case 'ops': goOn(); return true
+    case 'spoils': {
+      const sv = d.sv as string
+      if (!p?.wlTrophies?.includes(sv)) return true
+      const weapon = answers?.[by]?.option === 'weapon'
+      if (weapon) {
+        remove(p.wlTrophies, sv)
+        p.discard.push(sv)
+        st.wlWeapons = [...(st.wlWeapons ?? []), sv]
+      }
+      log(st, 'spoils', by, sv, undefined, { note: weapon ? 'weapon' : 'trophy', count: weapon ? WL_RULES.weaponVp : cardOf(sv).vp ?? 0 })
+      return true
+    }
     case 'aim': {
       const c = got[0]
       const owner = c ? st.seatOrder.find(id => id !== by && P(st, id).locations.includes(c)) : undefined

@@ -4,12 +4,13 @@
 // winner's total, and no turn that makes 25 Power or draws 15 cards. `Score` is added to game by game (pool rows with
 // detail 2); `scoreMd` writes it up. The lab (lab.ts) plays the games; `npm run sim -- --set wol --balance` plays a few
 // in one process.
-import { WL_COMMANDERS, WL_HEROES, WL_MAIN_DECK } from '../../data/dcWolCards'
+import { WL_COMMANDERS, WL_HEROES, WL_MAIN_DECK, WL_SUPER_VILLAINS } from '../../data/dcWolCards'
 import { tagsOf } from '../../utils/dc/bots/planner'
 import type { Row } from './pool'
 import { Tally, f1, f2, liftCells, liftLine, pct, table } from './stats'
 
 export const CARDS = new Map(WL_MAIN_DECK.map(c => [c.id, c]))
+const svName = (id: string) => WL_SUPER_VILLAINS.find(c => c.id === id)?.name ?? id
 export const NAME = (id: string) => CARDS.get(id)?.name ?? WL_HEROES.find(h => h.id === id)?.name ?? WL_COMMANDERS.find(c => `call:${c.id}` === id || c.id === id)?.name ?? id
 
 export const TAGS = ['madness', 'mill', 'devour', 'resurrect', 'delirium', 'undying', 'discard', 'mill', 'surveil', 'destroy', 'dredge']
@@ -31,6 +32,12 @@ export class Score {
   tag: Record<string, Tally> = {}
   conds: Record<string, [number, number]> = {}
   winVp = 0; winVb = 0; winSv = 0; winners = 0
+  /** Super-Villains beaten and kept as trophies by winners */
+  winBt = 0; winTr = 0
+  /** Super-Villain → [times taken as a weapon, choices made] */
+  took: Record<string, [number, number]> = {}
+  /** seats by what they did with the Super-Villains they beat */
+  how: Record<string, Tally> = {}
   peaks = { power25: 0, draws15: 0, moves80: 0, seats: 0 }
   top: { what: string; v: number; seed: number; g: number; n: number; hero: string }[] = []
   heroPower: Record<string, [number, number, number]> = {}
@@ -45,7 +52,9 @@ export class Score {
     for (const s of r.s) {
       (this.hero[s.h] ??= new Tally()).add(r.n, s.w)
       ;(this.pos[String(s.pos)] ??= new Tally()).add(r.n, s.w)
-      if (s.w > 0) { this.winners += s.w; this.winVp += s.w * s.vp; this.winVb += s.w * s.vb; this.winSv += s.w * s.sv }
+      if (s.w > 0) { this.winners += s.w; this.winVp += s.w * s.vp; this.winVb += s.w * s.vb; this.winSv += s.w * s.sv; this.winBt += s.w * (s.bt ?? 0); this.winTr += s.w * (s.tr ?? 0) }
+      if (s.bt !== undefined) (this.how[!s.bt ? 'none beaten' : s.tr === s.bt ? 'trophies only' : !s.tr ? 'weapons only' : 'both'] ??= new Tally()).add(r.n, s.w)
+      for (const [id, weapon] of s.st?.spoils ?? []) { const x = (this.took[id] ??= [0, 0]); x[0] += weapon; x[1] += 1 }
       const st = s.st
       if (st) {
         const cl = (this.called[s.h] ??= { seats: 0, called: 0, turn: 0, win: new Tally(), winNot: new Tally() })
@@ -117,6 +126,7 @@ export class Score {
       conds: Object.fromEntries(Object.entries(this.conds).map(([k, [m, s]]) => [k, { met: m, seen: s, rate: s ? m / s : NaN }])),
       winner: { vp: this.winVp / Math.max(1, this.winners), boughtVp: this.winVb / Math.max(1, this.winners), superVillains: this.winSv / Math.max(1, this.winners), boughtShare: this.winVb / Math.max(1, this.winVp) },
       bought: { vp: this.bought.vp ?? 0, sv: this.bought.sv ?? 0 },
+      spoils: { winnerBeaten: this.winBt / Math.max(1, this.winners), winnerTrophies: this.winTr / Math.max(1, this.winners), how: lifts(this.how), took: Object.entries(this.took).map(([id, [weapon, of]]) => ({ id, weapon, of })) },
       peaks: this.peaks, top: this.top, cards, pairs: this.pairs().slice(0, 40),
     }
   }
@@ -139,6 +149,10 @@ export function scoreMd(title: string, s: ReturnType<Score['result']>): string {
     '## Length and how games end', '',
     table(['players', 'rounds a game (wanted 13–20)'], Object.entries(s.rounds).map(([k, v]) => [k, `${f1(v)} ${band(v, 13, 20)}`])), '',
     `Ends: ${Object.entries(s.ends).map(([k, v]) => `${k} ${v}`).join(', ')}. The winner ends on ${f1(s.winner.vp)} VP: ${f1(s.winner.boughtVp)} bought Victory Points (${pct(s.winner.boughtShare)} of the total, wanted under about 35%) and ${f1(s.winner.superVillains)} Super-Villains.`, '',
+    '## Super-Villains: trophy or weapon', '',
+    `The winner beats ${f1(s.spoils.winnerBeaten)} and keeps ${f1(s.spoils.winnerTrophies)} of them as trophies. Of ${s.spoils.took.reduce((n, x) => n + x.of, 0)} choices, ${pct(s.spoils.took.reduce((n, x) => n + x.weapon, 0) / Math.max(1, s.spoils.took.reduce((n, x) => n + x.of, 0)))} took the weapon.`, '',
+    L(s.spoils.how, 0, 99, k => k), '',
+    table(['Super-Villain', 'taken as a weapon', 'choices'], [...s.spoils.took].sort((a, b) => b.weapon / b.of - a.weapon / a.of).map(x => [svName(x.id), pct(x.weapon / Math.max(1, x.of)), x.of])), '',
     '## Heroes (band 0.80–1.25)', '', L(s.hero, 0.8, 1.25), '',
     '## Commanders', '',
     table(['hero', 'called (wanted over 60%)', 'on turn', 'lift when called', 'lift when not', 'Power a turn', 'draws a turn'], Object.entries(s.called).sort((a, b) => b[1].rate - a[1].rate).map(([h, x]) => [NAME(h), `${pct(x.rate)} ${x.rate < 0.6 ? 'LOW' : ''}`, f1(x.turn), f2(x.liftCalled), f2(x.liftNot), f1(s.heroPower[h]?.power ?? NaN), f1(s.heroPower[h]?.draws ?? NaN)])), '',

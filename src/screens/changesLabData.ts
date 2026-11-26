@@ -39,6 +39,30 @@ export interface CommitChanges {
 
 export const COMMIT_CHANGES: CommitChanges[] = [
   {
+    decision: 468, date: '2026-11-27',
+    subject: 'War of Light: trophy or weapon for a beaten Super-Villain, and the leader pays more for the next',
+    changes: [
+      {
+        title: 'Trophy or weapon',
+        was: 'A beaten Super-Villain went into your deck at full VP, so it was both your score and a card you drew.',
+        what: 'You choose. A trophy stays in front of you at full VP, never in your deck. A weapon goes into your discard pile and is worth only 1 VP. The last Super-Villain is a trophy with no question. Undo works until you choose.',
+        tries: [
+          { label: 'Beat one and choose', lab: 'dc', entry: 'wl-spoils', look: 'Nekron falls, then the choice opens with the card and the question under it: TROPHY 4 VP or WEAPON 1 VP. Undo works while it is open, not after.' },
+          { label: 'Trophies and weapons in your cards', lab: 'dc', entry: 'wl-trophies', look: 'Your cards has a Trophies tab. The weapon in your discard pile reads as worth 1 VP. Tap Sam’s token for his beaten count and trophy button.' },
+          { label: 'Sam takes a weapon', lab: 'dc', entry: 'wl-spoils-news', look: 'The log says he defeated it, then a WEAPON tag (+1 VP). The turn recap says the same.' },
+          { label: 'The last Super-Villain', lab: 'dc', entry: 'wl-last-villain', look: 'It asks nothing: a trophy at full VP, and ending your turn ends the game.' },
+          { label: 'The end screen', lab: 'dc', entry: 'wl-spoils-end', look: 'Each row says how its Super-Villains were taken (2 trophies · 1 weapon). Trophies and Weapons tabs. The tie on VP goes to whoever beat more.' },
+        ],
+      },
+      {
+        title: 'The leader pays more',
+        was: 'Whoever was ahead on Super-Villains paid the same as everyone else for the next one.',
+        what: 'A Super-Villain costs +1 Power for each one you have beaten beyond whoever has beaten the fewest. The rack tile shows a gold +N; the full card says why.',
+        tries: [{ label: 'The surcharge', lab: 'dc', entry: 'wl-surcharge', look: 'You have beaten two, so Nekron costs 10, not 8: a gold +2 under the price. Open the card for the reason. On Sam’s turn it is +1 for him.' }],
+      },
+    ],
+  },
+  {
     decision: 467, hash: 'a0eefc3', date: '2026-11-26',
     subject: 'War of Light: Your deck over a Dredge choice, and Gravedigger, Grave Chill and Deborah retuned',
     changes: [

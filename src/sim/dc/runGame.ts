@@ -82,6 +82,9 @@ export interface SeatStats {
   called: number
   /** conditional lines met and seen when their card was played: mill, delirium, tithe, two (discards), other */
   conds: Record<string, [number, number]>
+  /** War of Light: [Super-Villain id, 1 taken as a weapon or 0 kept as a trophy] for each choice made (the last
+   *  Super-Villain asks nothing, so it isn't here) */
+  spoils?: [string, number][]
   // ── what RunOptions.trace adds (the full stage, analysis.ts); absent otherwise, so rows at detail 2 are unchanged ──
   /** by own turn: cards in the cycle (deck + hand + discard pile + played) when it began */
   size?: number[]
@@ -327,6 +330,8 @@ export function runGame(o: RunOptions): GameRecord {
           }
         }
         else if (e.kind === 'draw' && e.by === cur.pid) cur.draws += e.count ?? 1
+        // the choice can be answered after the turn's other effects, so it isn't tied to whose turn it is
+        else if (e.kind === 'spoils' && e.card && seats.includes(e.by)) (stats[seats.indexOf(e.by)].spoils ??= []).push([baseId(e.card), e.note === 'weapon' ? 1 : 0])
         else if ((e.kind === 'buy' || e.kind === 'defeat') && e.by === cur.pid) {
           const x = stats[seats.indexOf(e.by)]
           x.buys.push([x.turns + 1, e.kind === 'defeat' ? 'sv' : e.from === 'kick' ? 'vp' : e.card ? baseId(e.card) : '?', Math.max(cur.power, (s.turn?.power ?? 0) + (s.turn?.spent ?? 0))])

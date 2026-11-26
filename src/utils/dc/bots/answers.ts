@@ -4,11 +4,12 @@
 //   · costs me cards (discard, destroy, put on top for a foe's attack): the cards worth least to me, Madness ones first
 //     when discarding (discarding a Madness card plays it); an optional one only while a card is junk;
 //   · surveil / dredge / devour: their own rules below;
-//   · gives me cards (gain, take, play, resurrect): the best, as many as allowed, never the card asking.
+//   · gives me cards (gain, take, play, resurrect): the best, as many as allowed, never the card asking;
+//   · War of Light's beaten Super-Villain: trophy or weapon (`spoilsAnswer`).
 // `keep` is what a card is worth to my deck; `bin` what it is worth to leave in my hand or deck while discarding.
 // Option prompts are weighed by what their label says (`optionScore`), not drawn at random.
 import type { DcAnswer, DcPrompt } from '../../../types/dc'
-import { baseId, cardOf } from '../../dcLogic'
+import { WL_RULES, baseId, cardOf } from '../../dcLogic'
 import type { Rng } from './rng'
 import { randomAnswer } from './random'
 import { millGap } from './crypt'
@@ -54,15 +55,22 @@ export interface AnswerParams {
   weaknessTake: number
   /** a foe's card I choose to hit or take is worth this much more for each 10 VP its owner leads the field by (decision 463; 0: as before) */
   aimLead: number
+  /** a beaten Super-Villain is always a trophy once this many or fewer are left (a weapon would hardly be drawn) */
+  weaponLate: number
+  /** how much each Super-Villain left counts a weapon's edge over my average card */
+  weaponPace: number
+  /** what each VP given up by taking the weapon costs against that */
+  weaponEdge: number
 }
-export const DEFAULT_ANSWER_PARAMS: AnswerParams = { dredgeMax: 1, dredgeEdge: 0.5, dredgeThin: 1, cryptPay: 0.6, devourFodder: 3.4, junkShift: 0, surveilShift: 0, topJunk: 0, millEdge: 0.3, madnessEdge: 0, weaknessTake: 3.6, aimLead: 0 }
+export const DEFAULT_ANSWER_PARAMS: AnswerParams = { dredgeMax: 1, dredgeEdge: 0.5, dredgeThin: 1, cryptPay: 0.6, devourFodder: 3.4, junkShift: 0, surveilShift: 0, topJunk: 0, millEdge: 0.3, madnessEdge: 0, weaknessTake: 3.6, aimLead: 0, weaponLate: 2, weaponPace: 0.35, weaponEdge: 1 }
 /** [least, most, one step] */
 export const ANSWER_RANGES: Record<keyof AnswerParams, [number, number, number]> = {
   dredgeMax: [0, 3, 1], dredgeEdge: [-4, 3, 0.3], dredgeThin: [0, 2.5, 0.2], cryptPay: [0, 2, 0.15],
   devourFodder: [1.5, 6, 0.4], junkShift: [-1, 2, 0.3], surveilShift: [-1, 2, 0.3], topJunk: [-1, 2, 0.3], millEdge: [-2, 2, 0.25], madnessEdge: [-1.5, 1.5, 0.3], weaknessTake: [1.5, 6, 0.4], aimLead: [0, 3, 0.5],
+  weaponLate: [0, 7, 1], weaponPace: [0, 1.5, 0.05], weaponEdge: [0, 4, 0.25],
 }
 export const ANSWER_KEYS = Object.keys(DEFAULT_ANSWER_PARAMS) as (keyof AnswerParams)[]
-export const ANSWER_INT: (keyof AnswerParams)[] = ['dredgeMax']
+export const ANSWER_INT: (keyof AnswerParams)[] = ['dredgeMax', 'weaponLate']
 /** Defaults filled in, each kept in its range, the counts whole. */
 export function clampAnswers(p?: Partial<AnswerParams>): AnswerParams {
   const out = { ...DEFAULT_ANSWER_PARAMS }
@@ -96,12 +104,26 @@ export function optionScore(label: string): number {
   return GOOD.reduce((t, r) => t + (r.test(label) ? 1 : 0), 0) - BAD.reduce((t, r) => t + (r.test(label) ? 1.5 : 0), 0)
 }
 
+/** War of Light: a beaten Super-Villain kept as a trophy (its printed VP) or taken as a weapon (into the deck, worth
+ *  `weaponVp`). The weapon when what it adds over my average card, across the turns left (Super-Villains left), is worth
+ *  the VP it gives up. */
+function spoilsAnswer(view: View, sv: string, v: AnswerValues): 'trophy' | 'weapon' {
+  const P = v.p ?? DEFAULT_ANSWER_PARAMS
+  const left = view.superVillainsLeft
+  if (left <= P.weaponLate) return 'trophy'
+  const owned = view.owned ?? []
+  const average = owned.length ? owned.reduce((t, c) => t + v.keep(c), 0) / owned.length : 0
+  const gain = (v.keep(sv) - average) * left * P.weaponPace
+  return gain >= ((cardOf(sv).vp ?? 0) - WL_RULES.weaponVp) * P.weaponEdge ? 'weapon' : 'trophy'
+}
+
 export function sensibleAnswer(_view: View, pr: DcPrompt, rng: Rng, v: AnswerValues, junkLine = DEFAULT_JUNK): DcAnswer {
   const P = v.p ?? DEFAULT_ANSWER_PARAMS
   const JUNK = junkLine + P.junkShift
   if (pr.kind === 'option') {
     const opts = pr.options ?? []
     if (!opts.length) return randomAnswer(pr, rng)
+    if (pr.show?.length && opts.some(o => o.id === 'trophy') && opts.some(o => o.id === 'weapon')) return { cards: [], option: spoilsAnswer(_view, pr.show[0], v) }
     // the best by label; ties by a coin, so a symmetric choice (even or odd) is not always the first
     const top = Math.max(...opts.map(o => optionScore(o.label)))
     const best = opts.filter(o => optionScore(o.label) === top)

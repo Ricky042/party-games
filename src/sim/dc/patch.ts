@@ -6,7 +6,8 @@
 //   { "name": "ss-cost5", "why": "…",
 //     "cards": { "wlcStarSapphire": { "cost": 5 }, "wlZamaron": { "copies": 1, "wl": { "use": { … } } } },
 //     "set":   [ { "id": "wlBleez", "path": "wl.fx.0.n", "value": 3 } ],
-//     "rules": { "vpCost": 4, "vpCopies": 60, "sweep": 1, "cycleCost": 2, "koTax": 2, "svInGame": 7, "colourCap": 3 } }
+//     "rules": { "vpCost": 4, "vpCopies": 60, "sweep": 1, "cycleCost": 2, "koTax": 2, "svInGame": 7, "colourCap": 3,
+//                  "svSurcharge": 2, "weaponVp": 0 } }
 //
 // `cards` merges: cost, copies, vp at the top; under `wl` each key given replaces that key whole (fx, madness, on, use,
 // dredge…). `set` writes one value at a path. The text on the card is not kept in step: a patch is for measuring.

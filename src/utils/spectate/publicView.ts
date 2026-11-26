@@ -578,10 +578,11 @@ function dcView(game: 'dc', st: DcState, now: number): SpectateView {
   if (st.phase === 'playing') {
     const lines: string[] = []
     for (const e of st.log ?? []) {
-      if (e.kind !== 'play' && e.kind !== 'buy' && e.kind !== 'defeat') continue
+      if (e.kind !== 'play' && e.kind !== 'buy' && e.kind !== 'defeat' && e.kind !== 'spoils') continue
       const name = cardName(e.card)
       if (!name || !t.key[e.by]) continue
-      lines.push(cut(`${t.name(e.by)} ${e.kind === 'play' ? 'played' : e.kind === 'buy' ? 'bought' : 'defeated'} ${name}`))
+      lines.push(cut(e.kind === 'spoils' ? `${t.name(e.by)} ${e.note === 'weapon' ? 'took' : 'kept'} ${name} as a ${e.note === 'weapon' ? 'weapon' : 'trophy'}`
+        : `${t.name(e.by)} ${e.kind === 'play' ? 'played' : e.kind === 'buy' ? 'bought' : 'defeated'} ${name}`))
     }
     if (lines.length) view.log = lines.slice(-SPECTATE_LOG_MAX)
   }

@@ -44,7 +44,7 @@ import { StripTalkContext, TalkSettingsContext, useTableTalk, useTalkSettings } 
 import { EmotePicker, TalkLayer } from '../components/dc/emotes/TalkLayer'
 import { ChatPane, TalkSetRow } from '../components/dc/emotes/ChatPane'
 import {
-  actOf, askingCardOf, attackText, defenseLine, faceOf, happenedTo, heroName, heroText, logLine, logTurns, playerLabel, seatsOf, takeItLine,
+  actOf, andList, askingCardOf, attackText, defenseLine, faceOf, happenedTo, heroName, heroText, logLine, logTurns, playerLabel, seatsOf, takeItLine,
   ownBanners, ownTurnNews, promptWaitsForPlay, scratchItem, setWolView, shownItem, turnRecap, unmovedBy, untouchedBy, zonesHash,
 } from '../components/dc/view'
 import type { HappenedItem, OwnBanner, TurnRecapData } from '../components/dc/view'
@@ -60,7 +60,7 @@ import { CommanderMark } from '../components/dc/wlMarks'
 import { dcCard } from '../data/dcCards'
 import {
   answerDc, answerForAway, kickNeed, voteKick, attackOn, baseId, hauntWent, wolCallCost, wolCommanderInst, buyCard, canAct, undoTo, undoable, UNDO_MAX, cardOf, dcPatch, endTurn, foesOf, nextPlayAll, passAway, playCard, promptOf, riddlerGain,
-  settleDc, superVillainCost, trackSettler, dcAbilities, activateDcAbility, transformReady, transformSource, vpOf, waitingOn,
+  settleDc, superVillainCost, trackSettler, dcAbilities, activateDcAbility, transformReady, transformSource, vpIn, vpOf, waitingOn, WL_RULES, wolSvExtra,
   priceOf, draftOf, draftPool, hasRise, risesFree, threshold, thresholdLine, wolPileTypeList, wolDeliriumLess, wolMillCount, wolTithe, wolWorksFromPile, wolCanCycle, wolCycle, WL_CYCLE_COST, WL_SWEEP, wolUndyingPlayable, wolUndyingCards, wolUndyingLeft,
 } from '../utils/dcLogic'
 import { revisedIn, setRevisedView } from '../data/dcBnRevised'
@@ -99,7 +99,7 @@ export function DcGameScreen({ game, lab, onSettled }: { game: GameHook; lab?: D
   const { dcGameState: gs, myPlayerId: me } = game
   // the faces read the revised base set in a Blackest Night game (data/dcBnRevised.ts), before anything is drawn
   setRevisedView(revisedIn(gs))
-  setWolView(!!gs?.wol, gs?.wlEvolve)
+  setWolView(!!gs?.wol, gs?.wlEvolve, gs?.wlWeapons)
   const motion = useDcMotion({
     log: gs?.log, me, seats: gs?.seatOrder ?? [],
     face: inst => faceOf(inst), isWeakness: inst => baseId(inst).startsWith('weakness'),
@@ -142,6 +142,7 @@ export function DcGameScreen({ game, lab, onSettled }: { game: GameHook; lab?: D
     defending: !!gs && promptOf(gs, me)?.prompt.kind === 'defend', hasWeakness: !!myP?.hand.some(c => baseId(c).startsWith('weakness')),
     wol: !!gs?.wol, crypt: myP?.crypt?.length ?? 0,
     black: Object.keys(gs?.wlEvolve ?? {}).length > 0,
+    surcharge: !!gs?.wol && !!gs.players[me] && wolSvExtra(gs, me).n > 0,
     keywords: gs?.wol && myP ? [...new Set([...myP.hand, ...myP.discard].flatMap(c => cardOf(c).text.toLowerCase().match(/\b(devour|resurrect|dredge|tithe|madness|undying|mill|delirium)\b/g) ?? []))] : [],
   })
   const helper = useHelper(gs?.wol ? WOL_HELP : DC_HELP, helperCtx, {
@@ -613,6 +614,8 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
   const mine = asked && sent.current?.id !== asked.pending.id ? asked : null
   const prompt: DcPrompt | undefined = mine?.prompt
   const promptKey = mine ? `${mine.pending.id}` : ''
+  // War of Light: the trophy-or-weapon question for a Super-Villain you just beat
+  const spoilsQ = !!gs?.wol && mine?.pending.cont.card === '_wl' && mine.pending.cont.step === 'spoils'
   // your answer: a card you picked yourself isn't news to you
   const answerMe = (a: DcAnswer) => {
     a.cards.forEach(c => picks.current.add(c))
@@ -673,7 +676,8 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
     if (promptWas && sealModeKey.current === promptWas && gs?.turn?.pid === me) setView('rack')
     // ... and Blackest Night's, after a Rise: the card comes back to the hand and is played before it asks (#269)
     const risen = !!(gs?.bn || gs?.wol) && gs.log.slice(-4).some(e => e.kind === 'replay' && e.by === me)
-    if (promptKey && (gs?.set === 'jld' || risen) && promptWaitsForPlay(gs!.log, me)) setHoldPrompt(promptKey)
+    // (trophy or weapon always waits: it asks about the defeat that is still playing)
+    if (promptKey && (spoilsQ || ((gs?.set === 'jld' || risen) && promptWaitsForPlay(gs!.log, me)))) setHoldPrompt(promptKey)
   }
   useEffect(() => {
     if (!holdPrompt) return
@@ -982,6 +986,7 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
       superVillain: top ? {
         count: gs.superVillains.length, cost: svCost ?? cardOf(top).cost, faceDown: !gs.svFaceUp,
         ...(gs.svFaceUp ? { card: { ...faceOf(top), cost: svCost ?? cardOf(top).cost } } : {}),
+        ...(gs.wol ? { weaponVp: WL_RULES.weaponVp, surcharge: wolSvExtra(gs, t.pid).n } : {}),
         affordable: mine && svCost !== null && svCost <= t.power, need: (svCost ?? 0) - t.power,
       } : null,
       weaknessCount: gs.weaknesses.length, mainDeckCount: gs.mainDeck.length,
@@ -1339,7 +1344,11 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
     takeover.current = true
     const act = actOf(prompt)
     // an option about cards (a Transform, a look at a deck) shows them; a choice offers its cards
-    const cards: ChoiceCard[] = (prompt.kind === 'option' ? prompt.show ?? [] : prompt.cards).map(c => ({ key: c, card: faceOf(c, prompt.kind !== 'option'), pile: pileOf(gs, me, c) }))
+    // trophy or weapon: the card without its "Beaten:" line, which the question under it says in full
+    const cards: ChoiceCard[] = (prompt.kind === 'option' ? prompt.show ?? [] : prompt.cards).map(c => {
+      const face = faceOf(c, prompt.kind !== 'option')
+      return spoilsQ ? { key: c, card: { ...face, text: face.text.replace(/\n?Beaten: .*$/m, '') }, pile: 'Beaten' } : { key: c, card: face, pile: pileOf(gs, me, c) }
+    })
     const piles = [...new Set(cards.map(c => c.pile))]
     const tab = piles.includes(choiceTab) ? choiceTab : piles[0] ?? ''
     const answer = (cardsChosen: string[], option?: string) => void answerMe({ cards: cardsChosen, ...(option ? { option } : {}) })
@@ -1383,7 +1392,7 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
         const need = prompt.verb === 'DREDGE' ? 'A Dredge takes the top cards of this deck into your Crypt; which ones is not known. ' : ''
         return <DeckPeek cards={[...m.values()].sort((a, b) => a.card.cost - b.card.cost)} total={gs.players[me].deck.length} note={need + 'In no order.'} onBack={() => setDeckPeek(false)} />
       })() : null}
-      <ChoiceView compact={compact} onRead={setReading} onLook={() => { setReading(null); setPeek(true) }} {...(gs.wol && prompt.verb === 'DREDGE' ? { onDeck: () => setDeckPeek(true) } : {})} onUndo={undoAsk} source={faceOf(askingCardOf(prompt), false)} ask={prompt.text} verb={act.verb} stamp={act.stamp}
+      <ChoiceView compact={compact} {...(spoilsQ ? { showAsk: true } : {})} onRead={setReading} onLook={() => { setReading(null); setPeek(true) }} {...(gs.wol && prompt.verb === 'DREDGE' ? { onDeck: () => setDeckPeek(true) } : {})} onUndo={undoAsk} source={faceOf(askingCardOf(prompt), false)} ask={prompt.text} verb={act.verb} stamp={act.stamp}
         min={prompt.min} max={prompt.max} counts={prompt.counts} cards={cards} selected={selected} tab={tab} onTab={setChoiceTab}
         onToggle={key => motion.finish() ?? setSelected(s => s.includes(key) ? s.filter(k => k !== key) : s.length >= (prompt.counts ? Math.max(...prompt.counts) : prompt.max) ? (prompt.max === 1 ? [key] : s) : [...s, key])}
         onConfirm={() => answer(selected)}
@@ -1440,7 +1449,11 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
       : isKick ? `${jld ? 'MYSTIC RITUAL' : gs.wol ? 'VICTORY POINT' : 'KICK'} · ${gs.kicks.length} LEFT`
       : isSv ? `SUPER-VILLAIN · ${gs.superVillains.length} LEFT` : typeWord(c)
     const fa = isSv ? cardOf(c).firstAppearance : undefined
-    const note = jld ? zoomNote(gs, me, c, isSv) : fa ? `First Appearance (already happened): ${attackText(baseId(c), true)}` : ''
+    // War of Light: why this price is more than the printed one
+    const extra = isSv && gs.wol && t ? wolSvExtra(gs, t.pid) : null
+    const behind = extra ? andList(extra.fewest.map(id => (id === me ? 'you' : gs.players[id]?.name ?? ''))) : ''
+    const surchargeNote = extra?.n ? `+${extra.n} Power on this price: ${t.pid === me ? 'you have' : gs.players[t.pid]?.name + ' has'} beaten ${extra.beat} Super-Villain${extra.beat === 1 ? '' : 's'}, ${behind} only ${extra.least}.` : ''
+    const note = jld ? zoomNote(gs, me, c, isSv) : [surchargeNote, fa ? `First Appearance (already happened): ${attackText(baseId(c), true)}` : ''].filter(Boolean).join('\n')
     return (
       <CardView card={isSv ? { ...faceOf(c, false), cost: price } : faceOf(c, false)} where={where} power={myTurn ? t.power : 0} onBack={closeZoom} action={action}
         footer={note ? <div style={{ whiteSpace: 'pre-line', fontFamily: font.body, fontWeight: 600, fontSize: 13, lineHeight: 1.25, color: cardOf(c).transformed ? color.mutedOnInk : color.muted }}>{note}</div> : undefined} />
@@ -1497,6 +1510,15 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
             <span style={{ display: 'flex', alignItems: 'center', gap: 4, fontFamily: font.display, fontSize: 24 }}><VpMark size={20} />{(p.wlVp ?? []).length}</span>
           </div>
         ) }] : []),
+      // the Super-Villains kept as trophies (the user, 2026-11-27: trophy or weapon), once one has been beaten
+      ...(gs.wol && p.wlBeat ? [{ id: 'trophies', label: 'Trophies', cards: group(p.wlTrophies ?? []), note: 'Kept in front of you, never in your deck: nothing can touch them.',
+        caption: (
+          <div style={{ flex: 'none', display: 'flex', alignItems: 'center', gap: 10, padding: '8px 10px', background: color.white, border: '2px solid ' + color.ink, boxShadow: '3px 3px 0 ' + color.ink }}>
+            <VpMark size={24} />
+            <span style={{ flex: 1, fontFamily: font.body, fontWeight: 700, fontSize: 13, lineHeight: 1.25 }}>{`Super-Villains beaten: ${p.wlBeat}${p.wlBeat > (p.wlTrophies ?? []).length ? ` · ${p.wlBeat - (p.wlTrophies ?? []).length === 1 ? '1 taken as a weapon' : `${p.wlBeat - (p.wlTrophies ?? []).length} taken as weapons`}` : ''}.`}</span>
+            <span style={{ display: 'flex', alignItems: 'center', gap: 4, fontFamily: font.display, fontSize: 24 }}><VpMark size={20} />{vpOf(p.wlTrophies ?? [])}</span>
+          </div>
+        ) }] : []),
       // your Ongoing cards, Locations and commander in play, on any turn (the user, 2026-11-08: off-turn there was no way to see them)
       ...(p.locations.length ? [{ id: 'inplay', label: 'In play', cards: group(p.locations), note: 'In front of you: they work on every turn their text says. Tap one to read it.' }] : []),
       ...(p.underHero.length ? [{ id: 'under', label: 'Under hero', cards: group(p.underHero), note: 'Atrocitus put these under your hero. They go back on top of your deck when he’s defeated.' }] : []),
@@ -1511,7 +1533,7 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
             {gs.wol ? <span aria-label={`Tithe ${wolTithe(gs, me)}`} style={{ flex: 'none', display: 'flex', flexDirection: 'column', alignItems: 'center', padding: '2px 8px', background: color.gold, border: '2px solid ' + color.ink, lineHeight: 1 }}>
               <span style={{ fontFamily: font.body, fontWeight: 700, fontSize: 9.5, letterSpacing: '.08em' }}>TITHE</span>
               <span style={{ fontFamily: font.display, fontSize: 24 }}>{wolTithe(gs, me)}</span></span> : null}
-            <span style={{ display: 'flex', alignItems: 'center', gap: 4, fontFamily: font.display, fontSize: 24 }}><VpMark size={20} />{vpOf(p.crypt ?? [])}</span>
+            <span style={{ display: 'flex', alignItems: 'center', gap: 4, fontFamily: font.display, fontSize: 24 }}><VpMark size={20} />{vpIn(gs, p.crypt ?? [])}</span>
           </div>
         ),
         // Round B 15d: the Haunts first, under their own heading, each with a HAUNT band and a lantern-light ring
@@ -1574,7 +1596,8 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
         deck={q.deck.length} hand={q.hand.length} discard={q.discard.length} locations={q.locations.map(l => faceOf(l))} discardTop={top ? faceOf(top) : null}
         scorePile={jld ? { cards: q.scorePile.map(c => faceOf(c)), vp: vpOf(q.scorePile) } : undefined}
         {...((gs.bn || gs.wol) ? { bn: { crypt: (q.crypt ?? []).map(c => faceOf(c)), line: thresholdLine(gs, sheet.pid), ...(gs.wol ? { types: wolPileTypeList(gs, sheet.pid) } : {}) } } : {})}
-        onCard={id => { const inst = [...q.locations, ...q.discard, ...q.scorePile, ...(q.crypt ?? [])].find(c => baseId(c) === id); if (inst) setZoom({ inst, from: 'look' }) }}
+        {...(gs.wol ? { trophies: { cards: (q.wlTrophies ?? []).map(c => faceOf(c)), beaten: q.wlBeat ?? 0 } } : {})}
+        onCard={id => { const inst = [...q.locations, ...q.discard, ...q.scorePile, ...(q.crypt ?? []), ...(q.wlTrophies ?? [])].find(c => baseId(c) === id); if (inst) setZoom({ inst, from: 'look' }) }}
         onBack={() => setSheet(null)} mute={muteRow(sheet.pid)}
         {...(sheet.pid !== me && gs.phase === 'playing' ? { kick: { mine: (gs.kickVotes?.[sheet.pid] ?? []).includes(me), votes: (gs.kickVotes?.[sheet.pid] ?? []).length, need: kickNeed(gs, sheet.pid), out: (gs.kicked ?? []).includes(sheet.pid),
           onToggle: () => void save(s => voteKick(s, me, sheet.pid)) } } : {})} />

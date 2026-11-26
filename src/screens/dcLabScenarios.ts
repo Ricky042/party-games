@@ -1194,6 +1194,83 @@ export const SCENARIOS: LabScenario[] = [
     },
     steps: [end('p1', 700)],
   },
+  // ── Trophy or weapon, and the leader pays more (#468) ──
+  {
+    id: 'wl-surcharge', title: '102 · War of Light: the leader pays more for the next Super-Villain', me: 'p0', view: 'rack',
+    note: '#468. You have beaten two Super-Villains and the others none or one, so Nekron costs you 10, not 8: a gold +2 sits under the price, and the line under the name says what beating him gives (Trophy 4 VP or weapon 1 VP). Open the full card: it says why the price is higher. Then end your turn yourself and watch Sam’s turn: for Sam the same card is +1, as someone still has beaten none.',
+    build: () => {
+      const s = power(wlTable(), 9)
+      P(s, 'p0').hand = [...WL_PLAIN_HAND]
+      P(s, 'p0').wlBeat = 2
+      P(s, 'p0').wlTrophies = ['wlSvAtrocitus#0', 'wlSvButcher#0']
+      P(s, 'p1').wlBeat = 1
+      P(s, 'p1').wlTrophies = ['wlSvAgentOrange#0']
+      return s
+    },
+    steps: [],
+  },
+  {
+    id: 'wl-spoils', title: '103 · War of Light: beat a Super-Villain, then choose trophy or weapon', me: 'p0', view: 'rack',
+    note: '#468. Nekron is beaten (DEFEATED!, KA-BOOM) and the choice opens: TROPHY · 4 VP, stays in front of you, or WEAPON · 1 VP, into your discard pile. Look at the table and Undo both work while it is open; once you choose, there is no undo. A trophy shows in Your cards under Trophies; a weapon is in your discard pile, marked as worth 1 VP.',
+    build: () => { const s = power(wlTable(), 12); P(s, 'p0').hand = [...WL_PLAIN_HAND]; return s },
+    steps: [{ wait: 600, run: s => buyCard(s, 'p0', { from: 'superVillain' }) }],
+  },
+  {
+    id: 'wl-trophies', title: '104 · War of Light: trophies and weapons, yours and a foe’s', me: 'p0',
+    note: '#468. Open Your cards: the Trophies tab holds Atrocitus (full VP, never in your deck), and The Butcher is a weapon in your discard pile: read in full, it says it is worth 1 VP. Tap Sam’s token: ★ Super-Villains beaten: 2, with the trophy as a gold button that opens the card.',
+    build: () => {
+      const s = wlTable()
+      P(s, 'p0').hand = [...WL_PLAIN_HAND]
+      s.wlWeapons = ['wlSvButcher#0', 'wlSvParallax#9']
+      P(s, 'p0').wlBeat = 2
+      P(s, 'p0').wlTrophies = ['wlSvAtrocitus#0']
+      P(s, 'p0').discard = ['wlSvButcher#0', 'punch#70']
+      P(s, 'p1').wlBeat = 2
+      P(s, 'p1').wlTrophies = ['wlSvAgentOrange#0']
+      P(s, 'p1').discard = ['wlSvParallax#9']
+      return s
+    },
+    steps: [],
+  },
+  {
+    id: 'wl-spoils-news', title: '105 · War of Light: Sam takes a Super-Villain as a weapon', me: 'p0',
+    note: '#468. Sam beats Nekron: the log reads that he defeated it, then a WEAPON tag says he took it into his deck (+1 VP). The turn recap on your turn says the same. His token’s VP goes up by 1.',
+    build: () => { const s = power(wlTable('p1'), 12); P(s, 'p0').hand = [...WL_PLAIN_HAND]; return s },
+    // bought and chosen in one step: the lab answers for the other seats by itself, with the first option
+    steps: [{ wait: 600, run: s => { const a = buyCard(s, 'p1', { from: 'superVillain' }); return a && answerDc(a, 'p1', { cards: [], option: 'weapon' }) } }, end('p1', 4800)],
+  },
+  {
+    id: 'wl-last-villain', title: '106 · War of Light: the last Super-Villain is a trophy, no question', me: 'p0', view: 'rack',
+    note: '#468. The last Super-Villain asks nothing: it goes in front of you as a trophy at full VP (a weapon could never be drawn), and ending your turn ends the game.',
+    build: () => { const s = power(wlTable(), 14); P(s, 'p0').hand = [...WL_PLAIN_HAND]; s.superVillains = ['wlSvAntiMonitor#0']; return s },
+    steps: [{ wait: 600, run: s => buyCard(s, 'p0', { from: 'superVillain' }) }, end('p0', 3000)],
+  },
+  {
+    id: 'wl-spoils-end', title: '107 · War of Light: the end screen with trophies and weapons', me: 'p0',
+    note: '#468. Each row says how its Super-Villains were taken (2 trophies · 1 weapon). Tap a player’s cards: a Trophies tab and a Weapons tab. The VP count lists Trophies at full VP and Weapons at 1. You and Sam tie on VP; the one who beat more Super-Villains wins.',
+    build: () => {
+      const s = wlTable()
+      P(s, 'p0').hand = [...WL_PLAIN_HAND]
+      s.wlWeapons = ['wlSvButcher#0']
+      P(s, 'p0').wlBeat = 3
+      P(s, 'p0').wlTrophies = ['wlSvAtrocitus#0', 'wlSvAgentOrange#0']
+      P(s, 'p0').discard = ['wlSvButcher#0', 'punch#70']
+      P(s, 'p0').wlVp = ['wlVp#10']
+      s.kicks = s.kicks.filter(c => c !== 'wlVp#10')
+      P(s, 'p1').wlBeat = 2
+      P(s, 'p1').wlTrophies = ['wlSvParallax#0', 'wlSvRelic#0']
+      s.superVillains = []
+      s.phase = 'ended'
+      delete s.turn
+      s.scores = scoresOf(s)
+      const best = Math.max(...s.scores.map(x => x.vp))
+      const top = s.scores.filter(x => x.vp === best)
+      const most = Math.max(...top.map(x => x.superVillains))
+      s.winners = top.filter(x => x.superVillains === most).map(x => x.pid)
+      return s
+    },
+    steps: [],
+  },
   // ── The news, 2026-11-14: your own turn's banner, an Attack that only shows a card, a blocked Joker ──
   {
     id: 'own-banner-retrieve', title: '91 · Your own turn’s news: a small banner (Robin takes a card back)', me: 'p0',
@@ -1264,6 +1341,9 @@ function lobbyOf(o: { bn?: boolean; wol?: boolean; draft?: boolean; jld?: boolea
   else s = setDcBaseOptions(s, { bn: o.bn, wol: o.wol, draft: o.draft }) as DcState
   return s
 }
+
+/** A hand worth no VP, so a War of Light table's scores are only what the situation gives. */
+const WL_PLAIN_HAND = ['punch#50', 'punch#51', 'punch#52', 'punch#53', 'vulnerability#50']
 
 /** The lab's table playing War of Light: its cards in the Line-Up and the Super-Villain stack, a Crypt each, its
  *  heroes (Sinestro, Black Hand, Mera, Star Sapphire). */

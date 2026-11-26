@@ -377,8 +377,15 @@ export const WL_BACKS: DcCard[] = [
  *  (`DcPlayer.wlVp`), never into your deck, and is worth 1 VP at the end. The Lantern Charge is gone. */
 export const WL_VP: DcCard = { id: 'wlVp', name: 'Victory Point', type: 'none', cost: 3, vp: 1, copies: 60, text: '1 VP at the end of the game.\nIt goes in front of you, never into your deck.' }
 
+/** What a Super-Villain taken as a weapon (into your deck) is worth; kept as a trophy it's worth its printed VP (the
+ *  user, 2026-11-27: trophy or weapon). */
+export const WL_WEAPON_VP = 1
+/** What each Super-Villain beaten beyond whoever has beaten the fewest adds to the next one's price (the user,
+ *  2026-11-27: the relative surcharge). */
+export const WL_SV_SURCHARGE = 1
+
 const sv = (id: string, name: string, cost: number, vp: number, text: string, fa: string, wl: WlInfo, o: { attack?: true } = {}): DcCard =>
-  ({ id, name, type: 'villain', cost, vp, copies: 1, text, superVillain: true, firstAppearance: fa, ...(o.attack ? { attack: true as const } : {}), wl })
+  ({ id, name, type: 'villain', cost, vp, copies: 1, text: `${text}\nBeaten: a Trophy (${vp} VP) or a Weapon in your deck (${WL_WEAPON_VP}\u00a0VP).`, superVillain: true, firstAppearance: fa, ...(o.attack ? { attack: true as const } : {}), wl })
 
 /** The Super-Villains: Nekron face up on top, seven of the other nine shuffled under him. */
 export const WL_SUPER_VILLAINS: DcCard[] = [

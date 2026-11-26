@@ -45,6 +45,9 @@ export interface SeatRow {
   /** Victory Points bought, Super-Villains defeated */
   vb: number
   sv: number
+  /** War of Light: Super-Villains beaten, and how many of them are trophies */
+  bt?: number
+  tr?: number
   /** turn order: 0 went first */
   pos: number
   own?: string[]
@@ -156,6 +159,7 @@ export function playTask(t: Task): Row[] {
         return {
           b: rec.policies[i], h: rec.heroes[i], w: share(pid), vp: rec.scores.find(x => x.pid === pid)?.vp ?? 0,
           vb: (p.wlVp ?? []).length, sv: own.filter(c => baseId(c).startsWith('wlSv')).length,
+          ...(t.set === 'wol' ? { bt: p.wlBeat ?? 0, tr: (p.wlTrophies ?? []).length } : {}),
           pos: (i - first + t.players) % t.players,
           ...(detail >= 1 ? { own: own.map(baseId).filter(c => c !== 'punch' && c !== 'vulnerability' && c !== 'wlVp') } : {}),
           ...(detail >= 2 && rec.stats ? { st: rec.stats[i] } : {}),

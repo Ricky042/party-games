@@ -14,7 +14,7 @@ import { BN_MAIN_DECK, BN_SUPER_VILLAINS } from '../../data/dcBnCards'
 import { BN_DEFENSES, BN_SIMPLE, bnBegan, bnBump, bnBuried, bnDestroyed, bnDiscarded, bnMem, bnPlayed, bnStays, bnStep, startDraft } from './bn'
 import { revisedPlayed, revisedPrice, revisedStep } from './bnRevised'
 import { revisedIn } from '../../data/dcBnRevised'
-import { wolBegan, wolBuried, wolDefends, wolDestroyed, wolDiscarded, wolDredgeAsk, wolDredgeTake, wolGained, wolPlayed, wolReturnBorrowed, wolSetup, wolStep, wolSweep, wolLineUpOrder } from './wol'
+import { wolBegan, wolBuried, wolDefeated, wolSvExtra, wolDefends, wolDestroyed, wolDiscarded, wolDredgeAsk, wolDredgeTake, wolGained, wolPlayed, wolReturnBorrowed, wolSetup, wolStep, wolSweep, wolLineUpOrder } from './wol'
 import { wlInfo } from '../../data/dcWolCards'
 import type { DcBuy } from './core'
 
@@ -781,6 +781,7 @@ function turnStep(st: DcState, cont: DcCont, answers?: Record<string, DcAnswer>)
 
 /** Into the discard pile; Atrocitus gives back the cards under the heroes, Captain Cold turns the heroes face up. */
 function defeated(s: DcState, pid: string, sv: string) {
+  if (s.wol) return wolDefeated(s, pid, sv)
   gain(s, pid, sv, 'silent')
   log(s, 'defeat', pid, sv, undefined, { from: 'superVillain' })
   if (baseId(sv) === 'atrocitus') for (const id of s.seatOrder) {
@@ -844,7 +845,8 @@ function price(st: DcState, b: DcBuy): number | null {
   if (b.from === 'kick') return st.kicks.length ? cardOf(st.kicks[st.kicks.length - 1]).cost : null
   if (b.from === 'superVillain') {
     const top = st.superVillains[0]
-    return top && st.svFaceUp ? Math.max(0, cardOf(top).cost - (st.turn?.svDiscount ?? 0)) : null
+    const extra = st.wol && st.turn ? wolSvExtra(st, st.turn.pid).n : 0
+    return top && st.svFaceUp ? Math.max(0, cardOf(top).cost + extra - (st.turn?.svDiscount ?? 0)) : null
   }
   return st.lineUp.includes(b.inst) && b.inst ? cardOf(b.inst).cost : null
 }

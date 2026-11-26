@@ -20,7 +20,7 @@ import type {
 import { dcCard } from '../../data/dcCards'
 import { BASE_RULES } from './base'
 import { JLD_RULES } from './jld'
-import { wlWhy, wlWorth, wolNextIn } from './wol'
+import { WL_RULES, wlWhy, wlWorth, wolNextIn } from './wol'
 
 export const DC_MIN_PLAYERS = 2
 export const DC_MAX_PLAYERS = 5
@@ -363,6 +363,14 @@ export function buildInitialDcState(roomCode: string, hostId: string, hostName: 
 
 export const copiesOf = (card: DcCard, from = 0, count = card.copies) => Array.from({ length: count }, (_, i) => `${card.id}#${from + i}`)
 
+/** A game from a lobby with the turn order drawn at random (the user, 2026-11-27: it was the order players joined). The
+ *  rules' own tests and the sims keep using `startDc` with the order as given. */
+export function startDcRandomOrder(st: DcState, seed?: number): DcState | null {
+  const ids = st.seatOrder.filter(id => st.players[id])
+  for (let i = ids.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [ids[i], ids[j]] = [ids[j], ids[i]] }
+  return startDc({ ...st, seatOrder: ids }, seed)
+}
+
 /** Deal a new game, as the room's set deals it. */
 export function startDc(st: DcState, seed: number = Math.floor(Math.random() * 2 ** 31)): DcState | null {
   if (st.phase === 'playing') return null
@@ -549,17 +557,18 @@ export const playBorrowed = (st: DcState, pid: string, inst: string) => st.queue
 // ── Scoring ─────────────────────────────────────────────────────────────────────────────────────────────────────
 
 /** Every card a player owns: deck, hand, discard pile, cards in play that stay, and the score pile; Blackest Night's
- *  Crypt and War of Light's Victory Points. */
+ *  Crypt and War of Light's Victory Points and trophies. */
 export function ownedCards(p: DcPlayer): string[] {
-  return [...p.deck, ...p.hand, ...p.discard, ...p.locations, ...p.underHero, ...p.scorePile, ...arr<string>(p.crypt), ...arr<string>(p.wlVp)]
+  return [...p.deck, ...p.hand, ...p.discard, ...p.locations, ...p.underHero, ...p.scorePile, ...arr<string>(p.crypt), ...arr<string>(p.wlVp), ...arr<string>(p.wlTrophies)]
 }
 
-export function vpOf(cards: string[]): number {
+export function vpOf(cards: string[], weapons?: readonly string[]): number {
   const ids = cards.map(baseId)
   const count = (pred: (c: DcCard) => boolean) => ids.filter(id => pred(dcCard(id))).length
   let vp = 0
-  for (const id of ids) {
+  for (const [i, id] of ids.entries()) {
     const c = dcCard(id)
+    if (weapons?.includes(cards[i])) { vp += WL_RULES.weaponVp; continue }
     if (c.vp !== null) { vp += c.vp; continue }
     if (c.wl) vp += wlWorth(id, ids)
     else if (id === 'greenArrow') vp += count(x => x.type === 'hero') - 1 >= 4 ? 5 : 0
@@ -570,6 +579,9 @@ export function vpOf(cards: string[]): number {
   return vp
 }
 
+/** vpOf in this game: War of Light's weapons are worth less than printed. */
+export const vpIn = (st: DcState, cards: string[]) => vpOf(cards, st.wlWeapons)
+
 const isWeakness = (inst: string) => cardOf(inst).type === 'weakness'
 
 export function scoresOf(st: DcState): DcScore[] {
@@ -578,8 +590,9 @@ export function scoresOf(st: DcState): DcScore[] {
     const cards = ownedCards(p)
     const pile = p.scorePile
     return {
-      pid, vp: vpOf(cards),
-      superVillains: cards.filter(c => cardOf(c).superVillain).length,
+      pid, vp: vpIn(st, cards),
+      // War of Light counts the ones beaten, trophy or weapon: a stolen or destroyed weapon doesn't move the tie-break
+      superVillains: st.wol ? p.wlBeat ?? 0 : cards.filter(c => cardOf(c).superVillain).length,
       weaknesses: cards.filter(isWeakness).length,
       ...(st.set === 'jld' ? { pileVp: vpOf(pile), cards: cards.length - pile.length } : {}),
     }
@@ -718,7 +731,7 @@ export function canAct(st: DcState, pid: string): boolean {
 // move, more each move: undo made the game slower whether or not anyone used it.
 
 export const UNDO_MAX = 20
-const SEEN: ReadonlySet<DcLogEntry['kind']> = new Set(['draw', 'shuffle', 'attack', 'defend', 'hit', 'reveal', 'freeze', 'thaw', 'show', 'surge'])
+const SEEN: ReadonlySet<DcLogEntry['kind']> = new Set(['draw', 'shuffle', 'attack', 'defend', 'hit', 'reveal', 'freeze', 'thaw', 'show', 'surge', 'spoils'])
 
 /** Whether `after` (pid's move, or moves) can be taken back to `before` without taking back something already seen. */
 export function undoable(before: DcState, after: DcState, pid: string): boolean {
@@ -1004,11 +1017,12 @@ export interface VpGroup { id: string; label: string; vp: number; cards: string[
 /** What a player's VP is made of, in the order the final count reveals it: the deck by kind, the score pile, the
  *  Weaknesses, and the Super-Villains last. The groups' VP add up to vpOf(owned cards). Bizarro's are counted with the
  *  Weaknesses, which make them. */
-export function vpGroups(p: DcPlayer, night: boolean): VpGroup[] {
+export function vpGroups(p: DcPlayer, night: boolean, weapons: readonly string[] = []): VpGroup[] {
   const owned = ownedCards(p)
   const all = owned.map(baseId)
   const worth = (inst: string): number => {
     const id = baseId(inst), c = cardOf(inst)
+    if (weapons.includes(inst)) return WL_RULES.weaponVp
     if (c.vp !== null) return c.vp
     if (c.wl) return wlWorth(id, all)
     if (id === 'greenArrow') return all.filter(x => dcCard(x).type === 'hero').length - 1 >= 4 ? 5 : 0
@@ -1019,13 +1033,14 @@ export function vpGroups(p: DcPlayer, night: boolean): VpGroup[] {
   }
   const why = (inst: string): string => {
     const id = baseId(inst)
+    if (weapons.includes(inst)) return `a weapon: ${cardOf(inst).vp} VP only as a trophy`
     if (cardOf(inst).wl) return wlWhy(id, all)
     if (id === 'greenArrow') return `${all.filter(x => dcCard(x).type === 'hero').length - 1} other heroes`
     if (id === 'utilityBelt') return `${all.filter(x => dcCard(x).type === 'equipment').length - 1} other Equipment`
     if (id === 'bizarro') return `+2 for each Weakness`
     return `${all.filter(x => x === 'suicideSquad').length} Suicide Squads`
   }
-  const varies = (inst: string) => cardOf(inst).vp === null && worth(inst) > 0
+  const varies = (inst: string) => (weapons.includes(inst) || cardOf(inst).vp === null) && worth(inst) > 0
   const bizarros = owned.filter(c => baseId(c) === 'bizarro' && worth(c) > 0)
   const pile = new Set(night ? p.scorePile : [])
   const of = (id: string, label: string, is: (c: string) => boolean): VpGroup => {
@@ -1043,6 +1058,7 @@ export function vpGroups(p: DcPlayer, night: boolean): VpGroup[] {
   }
   const sv = (c: string) => !!cardOf(c).superVillain
   const bought = (c: string) => baseId(c) === 'wlVp'
+  const trophy = (c: string) => !!p.wlTrophies?.includes(c)
   const inDeck = (c: string, ...types: DcCardType[]) => !pile.has(c) && !sv(c) && !bought(c) && types.includes(cardOf(c).type)
   const weak = of('weak', 'Weaknesses', c => isWeakness(c) && !sv(c))
   if (bizarros.length) weak.paid.push({ card: bizarros[0], vp: bizarros.reduce((n, b) => n + worth(b), 0), why: why(bizarros[0]) })
@@ -1056,7 +1072,8 @@ export function vpGroups(p: DcPlayer, night: boolean): VpGroup[] {
     // War of Light: the Victory Points bought with spare Power
     ...(p.wlVp ? [of('bought', 'Victory Points', bought)] : []),
     weak,
-    of('sv', 'Super-Villains', sv),
+    ...(p.wlTrophies ? [of('trophies', 'Trophies', trophy)] : []),
+    of('sv', p.wlTrophies ? 'Weapons' : 'Super-Villains', c => sv(c) && !trophy(c)),
   ]
 }
 
@@ -1065,7 +1082,7 @@ export function playerSummary(st: DcState, pid: string) {
   const p = P(st, pid)
   return {
     deck: p.deck.length, hand: p.hand.length, discard: p.discard.length, discardTop: p.discard[p.discard.length - 1] ?? '',
-    scorePile: p.scorePile.length, vp: vpOf(ownedCards(p)),
+    scorePile: p.scorePile.length, vp: vpIn(st, ownedCards(p)),
   }
 }
 
@@ -1125,7 +1142,7 @@ export function normalizeDc(raw: unknown): DcState {
       deck: arr(p.deck), ...(p.topKnown?.length ? { topKnown: arr<string>(p.topKnown) } : {}), hand: arr(p.hand), discard: arr(p.discard), locations: arr(p.locations), underHero: arr(p.underHero),
       scorePile: arr(p.scorePile),
       ...(!g.set && (g.bn || g.wol) ? { crypt: arr<string>(p.crypt) } : {}),
-      ...(!g.set && g.wol && !g.bn ? { wlVp: arr<string>(p.wlVp) } : {}),
+      ...(!g.set && g.wol && !g.bn ? { wlVp: arr<string>(p.wlVp), wlTrophies: arr<string>(p.wlTrophies), ...(p.wlBeat ? { wlBeat: p.wlBeat } : {}) } : {}),
       ...(p.viaList ? { viaList: true as const } : {}),
       ...(p.bot ? { bot: p.bot } : {}),
       ...(p.heroDown ? { heroDown: true as const } : {}),
@@ -1171,7 +1188,7 @@ export function normalizeDc(raw: unknown): DcState {
     ...(g.set === 'jld' ? { set: 'jld' as const, length: g.length ?? 'standard', transformZone: arr<string>(g.transformZone) } : {}),
     // the base set's options: Blackest Night (its base set revised, or as printed), the hero draft
     ...(!g.set && g.bn ? { bn: true as const } : {}),
-    ...(!g.set && g.wol && !g.bn ? { wol: true as const, wlOrder: arr<string>(g.wlOrder), wlEvolve: { ...rec<number>(g.wlEvolve) } } : {}),
+    ...(!g.set && g.wol && !g.bn ? { wol: true as const, wlOrder: arr<string>(g.wlOrder), wlEvolve: { ...rec<number>(g.wlEvolve) }, wlWeapons: arr<string>(g.wlWeapons) } : {}),
     ...(!g.set && g.bnPrinted ? { bnPrinted: true as const } : {}),
     ...(!g.set && g.draft ? { draft: true as const } : {}),
     ...(turn ? { turn } : {}),

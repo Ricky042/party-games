@@ -122,7 +122,8 @@ drawing (`art.ts`) for a card without one. The pictures are generated locally an
   Super-Villain's successor flips and its First Appearance attacks everyone, who may defend.
 - **The end:** when the Line-Up can't be refilled or no Super-Villain is left to flip, checked at the end of a turn.
   VP of every owned card (Weaknesses −1; Green Arrow, Utility Belt, Bizarro, Suicide Squad counted then); a tie goes
-  to the most Super-Villains, otherwise it's shared.
+  to the most Super-Villains, otherwise it's shared. (War of Light differs: a beaten Super-Villain is a trophy or a
+  1 VP weapon, the leader pays more for the next, and a tie goes to whoever beat more: `docs/games/dc-war-of-light.md`, #468.)
 - **Attacks:** each foe with a Defense in hand is asked; Blue Beetle stays in hand, the rest are discarded and draw.
   A player with no Defense isn't asked (the game doesn't wait) but sees the attack and taps Take it.
 - **Locations** draw on the first card of their type each turn, counted from the next card played (not the Location

@@ -8,7 +8,7 @@ import { BottomBar, PrimaryButton, SecondaryButton, WaitingButton } from '../com
 import { color, font, night, onGround, shadow } from '../components/dc/tokens'
 import { DcNight } from '../components/dc/night'
 import type { DcLength, DcSet } from '../types/dc'
-import { DC_MAX_PLAYERS, DC_MIN_PLAYERS, buildDcBot, dcPatch, nemesisCounts, setDcBaseOptions, setDcOptions, startDc } from '../utils/dcLogic'
+import { DC_MAX_PLAYERS, DC_MIN_PLAYERS, buildDcBot, dcPatch, nemesisCounts, setDcBaseOptions, setDcOptions, startDcRandomOrder } from '../utils/dcLogic'
 import { CHIP_TEXT, useListing } from '../components/openRooms/Listing'
 import { LanternRingMark } from '../components/dc/bnMarks'
 import { viewH } from '../design/simulate'
@@ -72,7 +72,7 @@ export function DcLobbyScreen({ game }: { game: GameHook }) {
 
   async function start() {
     if (!gs) return
-    const next = startDc(gs)
+    const next = startDcRandomOrder(gs)
     if (!next) { setError(`Two to ${max} players are needed to start${seats.length > max ? ' this set' : ''}.`); return }
     setError(undefined)
     // a new game starts with an empty CHAT (the last game's messages were kept for it)

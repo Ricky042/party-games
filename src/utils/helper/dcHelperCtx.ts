@@ -15,6 +15,8 @@ export interface DcHelperInput {
   keywords?: string[]
   /** War of Light: a Black Lantern side has been flipped somewhere */
   black?: boolean
+  /** War of Light: your next Super-Villain costs more than printed */
+  surcharge?: boolean
 }
 
 /** What the DC screen tells the Helper. Phases: play (a game running) or none. */
@@ -30,6 +32,7 @@ export function dcHelperCtx(i: DcHelperInput): HelperCtx {
       hasCommander: i.wol,
       crypt: i.crypt > 0,
       black: !!i.black,
+      surcharge: !!i.surcharge,
       ...Object.fromEntries((i.keywords ?? []).map(k => ['kw_' + k, true])),
     },
   }

@@ -5,7 +5,7 @@ open rulings, what to play-test) is in `docs/games/`; the history is in `docs/de
 Keep this file to one page: replace a line when it changes, remove it when it's done, and keep only the last five
 "Most recent work" lines.
 
-Last updated 2026-11-23.
+Last updated 2026-11-27.
 
 ## The games
 
@@ -18,11 +18,11 @@ the DC Deck-Building Game (#192). Spyfall, Two Rooms, Wingspan Pocket (Pokémon-
 
 ## Most recent work
 
+- **2026-11-27:** War of Light trophy or weapon, and the leader paying more for the next Super-Villain (#468, `docs/games/dc-war-of-light.md`, lab situations 102 to 107); the bots' weapon thresholds are untuned. Passives and Oaths are open discussions with the user, nothing built.
 - **2026-11-23:** Heat sound (#434, `docs/audio.md`): race-day pack of 71 cues on a recorded bank (drums, brass, guitar, crowd) with synthesized engines and tyres, a trackside song (a guitar-and-drums racing instrumental that follows the race, #437; cheers are voices, #436), a Sound sheet in the race Menu. Not heard on a phone; the crowd plays on the host and solo test, guests opt in (the default is open to the user).
 - **2026-11-23:** Elo leaderboards verified by code and tests (#433, `docs/spectate-leaderboards-plan.md`): Wingspan, Tend and Heat added to the rated list (only Two Rooms is unrated); a rating status line on each Your games card. Not seen live yet.
 - **2026-11-22:** Tend sound (#432, `docs/audio.md`): about 80 cues, seven handpan songs (five rotate as the valley ambience on the host's phone), a Sound sheet and a lab SOUND panel. Not heard in the game yet; Aria and Mumi licences pending the user.
 - **2026-11-22:** Home sound, "the lamplit games room" (#431, `docs/audio.md`): wood taps, vibes and celesta chimes, the code boxes as a little tune, room found/made/joined/watched, a quiet lounge bed on every Home view. Not yet heard on a phone.
-- **2026-11-22:** War of Light sound rebuilt in a comic-book style on recorded drums, scratches, brass and keys over a synth 808 and effects (#426, #427, #428, #430, #442 keyword sounds, #443 printed keyword words and the graveyard colour through the set, #444 discards, hits and the count, #446 graveyard background music, `docs/audio.md`), the twelve hero themes included: the opening, nine rings, twelve commanders, ten villains, attacks, small sounds, the endings and every other in-game sound and a lo-fi bed. Not yet heard on a phone; ratings in the "War of Light Sound Ratings" artifact. Next: a phone listen and the ratings.
 
 ## Roadmap: make it a real app (#320; free plan, friends and the odd stranger)
 

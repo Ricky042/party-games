@@ -573,8 +573,11 @@ export function DeckPeek({ cards, total, note, onBack }: { cards: { key: string;
 /** An answer to an option question (Round A 7b): a radio, the word, what it does, a mark (■ ▼ ✕); gold when picked. */
 function OptionRow({ label, on, compact, onPress }: { label: string; on: boolean; compact: boolean; onPress: () => void }) {
   const l = label.toLowerCase()
-  const what = /destroy/.test(l) ? 'Out of the game for good' : /discard/.test(l) ? 'Into your discard pile' : /top|leave/.test(l) ? 'You draw it next' : /hand|draw/.test(l) ? 'Into your hand' : ''
-  const mark = /destroy/.test(l) ? '✕' : /discard/.test(l) ? '▼' : /top|leave/.test(l) ? '■' : ''
+  // War of Light's beaten Super-Villain: trophy or weapon
+  const spoil = /^trophy ·/.test(l) ? 'trophy' : /^weapon ·/.test(l) ? 'weapon' : ''
+  const what = spoil === 'trophy' ? 'Stays in front of you, never in your deck' : spoil === 'weapon' ? 'Into your discard pile, to draw and play'
+    : /destroy/.test(l) ? 'Out of the game for good' : /discard/.test(l) ? 'Into your discard pile' : /top|leave/.test(l) ? 'You draw it next' : /hand|draw/.test(l) ? 'Into your hand' : ''
+  const mark = spoil === 'trophy' ? '★' : spoil === 'weapon' ? '▲' : /destroy/.test(l) ? '✕' : /discard/.test(l) ? '▼' : /top|leave/.test(l) ? '■' : ''
   return (
     <button data-sfx="select" onClick={onPress} aria-pressed={on} style={{ minHeight: compact ? 56 : 64, display: 'flex', alignItems: 'center', gap: 12, padding: '6px 14px 6px 12px', textAlign: 'left', cursor: 'pointer',
       background: on ? color.gold : color.card, color: color.ink, border: '2.5px solid ' + color.ink, borderRadius: radius.tile, boxShadow: '3px 3px 0 ' + color.ink }}>
@@ -604,6 +607,9 @@ export function ChoiceView(p: {
   ordered?: boolean
   /** 7a: your deck's costs, for Two-Face's call */
   deckCosts?: number[]
+  /** options about the asking card itself (War of Light's trophy or weapon): the question is written under the one card,
+   *  which is drawn wider, with no corner copy of it */
+  showAsk?: boolean
 }) {
   const piles = [...new Set(p.cards.map(c => c.pile))]
   const shown = piles.length > 1 ? p.cards.filter(c => c.pile === p.tab) : p.cards
@@ -647,23 +653,26 @@ export function ChoiceView(p: {
             <div style={{ flex: '1 1 0', minHeight: 0, position: 'relative', overflow: 'hidden', margin: '0 -12px', background: color.ink, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 8, padding: 12 }}>
               <RaysLayer a="#2b2119" b="#3a2e24" />
               {/* the card that asked, on the corner: tap to read */}
-              <div role={p.onRead ? 'button' : undefined} aria-label={'Read ' + p.source.name} onClick={p.onRead ? () => p.onRead!('source') : undefined}
-                style={{ position: 'absolute', right: 14, top: 12, zIndex: 2, transform: 'rotate(4deg)', cursor: p.onRead ? 'pointer' : undefined }}>
-                <CardFace card={p.source} variant="mini" riseBand={false} nameSize={12.5} style={{ width: 70, height: 98, boxShadow: '3px 3px 0 #000' }} />
-                {p.onRead ? <span style={{ position: 'absolute', left: '50%', bottom: -8, transform: 'translateX(-50%)', height: 24, padding: '0 8px', borderRadius: 12, border: '2px solid ' + color.ink, background: color.ink, color: color.card, display: 'flex', alignItems: 'center', fontFamily: font.display, fontSize: 12, letterSpacing: '.04em', whiteSpace: 'nowrap' }}>TAP TO READ</span> : null}
-              </div>
+              {p.showAsk ? null : (
+                <div role={p.onRead ? 'button' : undefined} aria-label={'Read ' + p.source.name} onClick={p.onRead ? () => p.onRead!('source') : undefined}
+                  style={{ position: 'absolute', right: 14, top: 12, zIndex: 2, transform: 'rotate(4deg)', cursor: p.onRead ? 'pointer' : undefined }}>
+                  <CardFace card={p.source} variant="mini" riseBand={false} nameSize={12.5} style={{ width: 70, height: 98, boxShadow: '3px 3px 0 #000' }} />
+                  {p.onRead ? <span style={{ position: 'absolute', left: '50%', bottom: -8, transform: 'translateX(-50%)', height: 24, padding: '0 8px', borderRadius: 12, border: '2px solid ' + color.ink, background: color.ink, color: color.card, display: 'flex', alignItems: 'center', fontFamily: font.display, fontSize: 12, letterSpacing: '.04em', whiteSpace: 'nowrap' }}>TAP TO READ</span> : null}
+                </div>
+              )}
               {p.cards.length === 1 ? (
                 <>
                   <span style={{ position: 'relative', fontFamily: font.body, fontWeight: 700, fontSize: 11.5, letterSpacing: '.06em', color: color.mutedOnInk }}>{p.cards[0].pile ? p.cards[0].pile.toUpperCase() : 'THE CARD'}</span>
                   <div style={{ position: 'relative', flex: '0 1 auto', minHeight: 0, display: 'flex', justifyContent: 'center', transform: 'rotate(-3deg)' }}>
-                    <CardFace card={p.cards[0].card} anchor={'shown:' + p.cards[0].key} variant="full" sfx={false} style={{ width: p.compact ? 150 : 180, maxHeight: '100%', boxShadow: '5px 5px 0 #000' }} />
+                    <CardFace card={p.cards[0].card} anchor={'shown:' + p.cards[0].key} variant="full" sfx={false} {...(p.showAsk && p.onRead ? { onPress: () => p.onRead!(p.cards[0].key) } : {})}
+                      style={{ width: p.showAsk ? (p.compact ? 200 : 236) : p.compact ? 150 : 180, maxHeight: '100%', boxShadow: '5px 5px 0 #000' }} />
                   </div>
                 </>
               ) : p.cards.length ? (
                 <Hand align="start" maxRow={112} cards={p.cards.map(c => ({ key: c.key, card: c.card }))} onCardPress={p.onRead} onCardRead={p.onRead} style={{ flex: 'none', position: 'relative', alignSelf: 'stretch' }} />
               ) : null}
               {/* with no card to show, the question says what's asked */}
-              {p.cards.length !== 1 ? <div style={{ position: 'relative', fontFamily: font.body, fontWeight: 700, fontSize: 16, lineHeight: 1.3, textAlign: 'center', color: color.card, padding: '0 86px 0 6px' }}>{p.ask}</div> : null}
+              {p.cards.length !== 1 || p.showAsk ? <div style={{ position: 'relative', flex: 'none', fontFamily: font.body, fontWeight: 700, fontSize: p.showAsk ? (p.compact ? 13 : 14.5) : 16, lineHeight: 1.3, textAlign: 'center', color: color.card, padding: p.showAsk ? '2px 6px 0' : '0 86px 0 6px' }}>{p.ask}</div> : null}
             </div>
             <div style={{ flex: 'none', display: 'flex', flexDirection: 'column', gap: 8 }}>
               {p.options.map(o => <OptionRow key={o.id} label={o.label} on={chosen === o.id} compact={p.compact} onPress={() => setChosen(o.id)} />)}
@@ -875,6 +884,10 @@ export function PilesView(p: { title: string; tabs: PileTab[]; tab: string; onTa
   )
 }
 
+/** "1 weapon · trophy:" before the trophy buttons, or that every one went into their deck */
+const spoilsWords = (weapons: number, trophies: number) => !trophies ? 'all taken as weapons'
+  : (weapons ? `${weapons} ${weapons === 1 ? 'weapon' : 'weapons'} · ` : '') + (trophies === 1 ? 'trophy:' : 'trophies:')
+
 export function PlayerView(p: {
   seats: Seat[]; name: string; hero: HeroId | undefined; heroName: string; ability: string; frozen: boolean
   deck: number; hand: number; discard: number; locations: CardFaceData[]; discardTop: CardFaceData | null; onCard: (id: string) => void; onBack: () => void
@@ -888,6 +901,8 @@ export function PlayerView(p: {
   bn?: { crypt: CardFaceData[]; line: number
     /** War of Light: the card types in their pile, for Delirium in Threshold's place */
     types?: CardType[] }
+  /** War of Light: the Super-Villains they've beaten, and the ones kept as trophies (public: they sit in front) */
+  trophies?: { cards: CardFaceData[]; beaten: number }
 }) {
   const [tab, setTab] = useState<'locations' | 'discard' | 'crypt'>('crypt')
   const count = (label: string, n: number) => (
@@ -938,7 +953,7 @@ export function PlayerView(p: {
             const shown = tab === 'locations' ? p.locations : tab === 'discard' ? (p.discardTop ? [p.discardTop] : []) : p.bn.crypt
             return (
               <>
-                <div style={{ display: 'flex', border: '2px solid ' + color.ink, borderRadius: radius.tile, overflow: 'hidden' }}>{cell('HAND', p.hand)}{cell('DECK', p.deck)}{cell('DISCARD', p.discard, on)}{cell('CRYPT', p.bn.crypt.length)}</div>
+                <div style={{ flex: 'none', display: 'flex', border: '2px solid ' + color.ink, borderRadius: radius.tile, overflow: 'hidden' }}>{cell('HAND', p.hand)}{cell('DECK', p.deck)}{cell('DISCARD', p.discard, on)}{cell('CRYPT', p.bn.crypt.length)}</div>
                 {p.bn.types ? (
                   // War of Light: Delirium, not Threshold (the user, 2026-11-08)
                   <div style={{ display: 'flex', alignItems: 'center', gap: 10, fontFamily: font.body, fontWeight: 600, fontSize: 12.5 }}>
@@ -951,6 +966,15 @@ export function PlayerView(p: {
                   <span>{on ? `${p.name}’s Threshold is on` : `${p.bn.line - p.discard} more for ${p.name}’s Threshold`}</span>
                 </div>
                 )}
+                {p.trophies?.beaten ? (
+                  <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 6, fontFamily: font.body, fontWeight: 600, fontSize: 12.5 }}>
+                    <span>{`★ Super-Villains beaten: ${p.trophies.beaten} · ${spoilsWords(p.trophies.beaten - p.trophies.cards.length, p.trophies.cards.length)}`}</span>
+                    {p.trophies.cards.map(c => (
+                      <button key={c.id} data-sfx="cardOpen" onClick={() => p.onCard(c.id)} style={{ minHeight: 44, padding: '2px 10px', background: color.gold, color: color.ink, border: '2px solid ' + color.ink, borderRadius: radius.tile,
+                        fontFamily: font.display, fontSize: 14, letterSpacing: '.03em', cursor: 'pointer' }}>{c.name.toUpperCase()} · {c.vp} VP</button>
+                    ))}
+                  </div>
+                ) : null}
                 <div style={{ display: 'flex', gap: 8 }}>
                   {([['locations', `LOCATIONS ${p.locations.length}`], ['discard', 'DISCARD TOP'], ['crypt', `CRYPT ${p.bn.crypt.length}`]] as const).map(([id, label]) => (
                     <button key={id} data-sfx="tab" onClick={() => setTab(id)} aria-pressed={tab === id} style={{ flex: 1, height: 40, border: '2px solid ' + color.ink, borderRadius: radius.tile,

@@ -125,6 +125,25 @@ describe('a bot that knows the top of its deck, and the Crypt lines (decision 45
   })
 })
 
+describe('trophy or weapon (War of Light)', () => {
+  const spoils: DcPrompt = { kind: 'option', cardId: 'wlSvKrona', by: 'p0', text: '', cards: [], min: 0, max: 0, show: ['wlSvKrona#0'], options: [{ id: 'trophy', label: 'TROPHY' }, { id: 'weapon', label: 'WEAPON' }] }
+  const vw = (left: number) => ({ superVillainsLeft: left, owned: ['punch#1', 'punch#2', 'wlMaash#1'] }) as unknown as View
+  const strong = { ...v, keep: (i: string) => (i.startsWith('wlSv') ? 12 : worth[i] ?? 3) }
+  const weak = { ...v, keep: (i: string) => (i.startsWith('wlSv') ? 2 : worth[i] ?? 3) }
+  it('takes a strong one as a weapon early, keeps it as a trophy late', () => {
+    expect(sensibleAnswer(vw(6), spoils, rng, strong).option).toBe('weapon')
+    expect(sensibleAnswer(vw(2), spoils, rng, strong).option).toBe('trophy')
+  })
+  it('keeps a trophy when the card adds little to the deck', () => {
+    expect(sensibleAnswer(vw(6), spoils, rng, weak).option).toBe('trophy')
+  })
+  it('the thresholds move it', () => {
+    expect(sensibleAnswer(vw(6), spoils, rng, { ...strong, p: clampAnswers({ weaponLate: 7 }) }).option).toBe('trophy')
+    expect(sensibleAnswer(vw(6), spoils, rng, { ...strong, p: clampAnswers({ weaponPace: 0 }) }).option).toBe('trophy')
+    expect(sensibleAnswer(vw(2), spoils, rng, { ...strong, p: clampAnswers({ weaponLate: 0, weaponEdge: 0 }) }).option).toBe('weapon')
+  })
+})
+
 describe('tuned answer keys', () => {
   it('every key in the Master model\'s answers is one the bots read', async () => {
     const master = (await import('./tuned/wolMaster.json')).default as { answers?: Record<string, number> }

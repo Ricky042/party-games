@@ -177,13 +177,10 @@ const data = {
   themes: THEMES,
   // the latest patch, at the top of the set (replace it with each patch; the history is in docs/decisions.md)
   patch: {
-    date: '2026-11-24', title: 'Delirium X, defences draw, Mill, the Ring is +1',
+    date: '2026-11-27', title: 'Trophy or weapon, and the leader pays more',
     notes: [
-      ['Delirium is now Delirium X.', 'Each card names its own number: the effect happens if your discard pile and Crypt together hold X or more card types. X is 3 on the cheaper payoffs (Star Sapphire Ring, Heartbreak, Sapphire Gaze, Carol Ferris, Dove, Fatal Devotion, Hawkgirl, Miri Riam, Deborah Camille Darnell, Fatality, and the Dove and Hawkgirl Black Lantern sides) and 4 on the big ones (Love’s Embrace, The Predator, Love Conquers All, The Heart of Zamaron, the Violet Central Battery, Deborah’s Black Lantern side). It was a flat 4.'],
-      ['Every Defense draws a card.', 'Grave Chill, Laira, Entity’s Grace, Trickster, Foresight, Sapphire Gaze and Violet Shield now draw a card too when used (the other four already did): a Defense replaces itself.'],
-      ['Mill is now Mill.', 'Same rule (N or more cards went from your deck or hand into your discard pile this turn), a name that isn’t about water. 15 cards reworded.'],
-      ['Black Lantern Ring gives +1 Power.', 'Bought, then played free from the pile with Undying, it was a free card at +2. The one nerf.'],
-      ['Dredge and Tithe cards get +1 Power.', 'Dark Summons, Death’s Embrace, Skallox, Red Lantern Ring and White Lantern Ring did nothing when Dredge was bad and Tithe missed.'],
+      ['Trophy or weapon.', 'Beat a Super-Villain and choose. A Trophy stays in front of you for its full VP and never joins your deck. A Weapon goes into your discard pile and is worth 1 VP, wherever it ends up. The last Super-Villain is always a Trophy.'],
+      ['The leader pays more.', 'Your next Super-Villain costs 1 more for each you have beaten beyond whoever has beaten the fewest. A tie on VP goes to whoever beat more.'],
     ],
   },
 }

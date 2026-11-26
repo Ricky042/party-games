@@ -4,7 +4,7 @@ import type { DcPrompt, DcState } from '../../types/dc'
 import type { CardFaceData, HeroId } from './types'
 import type { Seat } from './PlayerStrip'
 import { SUPER_HEROES, dcCard, dcHero } from '../../data/dcCards'
-import { baseId, jldPrintedPower, lentBy, liveLog, printedPower, KO_TAX, wolCallCost, wolCommanderInst, zonesHash, zonesSig } from '../../utils/dcLogic'
+import { baseId, jldPrintedPower, lentBy, liveLog, printedPower, KO_TAX, WL_RULES, wolCallCost, wolCommanderInst, zonesHash, zonesSig } from '../../utils/dcLogic'
 import { CORPS_HEX } from './wlLook'
 import { JLD_CHARACTERS, JLD_MAIN_DECK, JLD_STARTERS, jldCardOrNull } from '../../data/dcJldCards'
 import { BN_REVISED_HERO_TEXT, revisedCard, revisedView, revisionOf } from '../../data/dcBnRevised'
@@ -16,9 +16,11 @@ import type { WlFoeOp } from '../../data/dcWolCards'
 // for Blackest Night's revised cards: there, a card with no Corps (Punch, Vulnerability, Weakness) is the plain cream
 // card (README_ROUND_W.md W1). The engine never reads this.
 let wolShown = false
-export const setWolView = (on: boolean, evolve?: Record<string, number>) => { wolShown = on; wolEvolves = on ? (evolve ?? {}) : {} }
+export const setWolView = (on: boolean, evolve?: Record<string, number>, weapons?: readonly string[]) => { wolShown = on; wolEvolves = on ? (evolve ?? {}) : {}; wolWeapons = new Set(on ? weapons : []) }
 /** War of Light: the Evolve counters on Black Lantern sides, by instance, so a card's face can say its own */
 let wolEvolves: Record<string, number> = {}
+/** War of Light: the Super-Villains taken as weapons, worth less wherever they are */
+let wolWeapons = new Set<string>()
 export const wolView = () => wolShown
 
 /** A card's Corps on its face: a War of Light card's own, or none for a starter, a Victory Point or a
@@ -47,6 +49,8 @@ export function textOf(id: string, short = false, printed = false): string {
     else if (c.superVillain) lines = lines.filter(l => !/First Appearance/.test(l) && !/^Reward: /.test(l))
   }
   // the printed lines stay apart (the card faces draw each as its own paragraph); one line when short and in a row
+  // War of Light: "Beaten: a Trophy or a Weapon" matters on the stack, read in full; a tile or row leaves it out
+  if (short) lines = lines.filter(l => !l.startsWith('Beaten: '))
   return lines.join('\n') || (/^vulnerability/.test(id) ? 'Does nothing.' : '')
 }
 
@@ -72,9 +76,12 @@ export function faceOf(instOrId: string, short = true): CardFaceData {
   const pw = rev ? rev.power : c.edition ? jldPrintedPower(c.id) : printedPower(c.id)
   const from = c.transformed ? baseVersionName(c.id) : undefined
   const corps = corpsOf(c)
+  const weapon = wolWeapons.has(instOrId)
+  const text = withBlackLantern(textOf(c.id, short), wolShown && !!c.blBack && c.id.startsWith('wl')) + (wolShown && c.blFront && instOrId.includes('#') ? `\nEvolves: ${Math.min(5, wolEvolves[instOrId.replace(/#/g, '_')] ?? 0)}` : '')
   return {
     // a War of Light Black Lantern side says its own Evolve counters (an instance, in a game)
-    id: c.id, name: c.name, type: c.type, cost: c.cost, vp: c.vp ?? '*', text: withBlackLantern(textOf(c.id, short), wolShown && !!c.blBack && c.id.startsWith('wl')) + (wolShown && c.blFront && instOrId.includes('#') ? `\nEvolves: ${Math.min(5, wolEvolves[instOrId.replace(/#/g, '_')] ?? 0)}` : ''),
+    id: c.id, name: c.name, type: c.type, cost: c.cost, vp: weapon ? WL_RULES.weaponVp : c.vp ?? '*',
+    text: weapon ? text.replace(/^Beaten: .*$/m, `A Weapon: worth ${WL_RULES.weaponVp} VP.`) : text,
     ...(rev ? { revised: { printed: textOf(c.id, short, true), ...(rev.rise ? { rise: true } : {}) } } : {}),
     ...(c.superVillain ? { superVillain: true } : {}),
     ...(pw !== undefined ? { power: pw } : {}),
@@ -259,6 +266,7 @@ function logLineOf(st: DcState, e: DcState['log'][number]): string {
     case 'buy': return `${who} bought ${card}.`
     case 'gain': return `${who} gained ${card}.`
     case 'defeat': return `${who} defeated ${card}!`
+    case 'spoils': return `${who} ${e.note === 'weapon' ? 'took' : 'kept'} ${card} as a ${e.note === 'weapon' ? 'weapon' : 'trophy'} · ${e.count ?? 0} VP.`
     case 'destroy': return `${who} destroyed ${card}.`
     case 'attack': return `${who} attacked with ${card}.`
     case 'defend': return `${who} blocked with ${card}.`
@@ -335,7 +343,9 @@ function logNews(st: DcState, e: DcState['log'][number], turnPid: string, source
       return { src: 'PLAYED', text: e.power ? `${name} · +${e.power} Power` : first && first.length <= 70 ? `${name} · ${first}` : name, tag: ['▶ PLAYED', 'n'] }
     }
     if (e.kind === 'buy' && e.card) return { src: 'BOUGHT', text: `${name} · ${dcCard(baseId(e.card)).cost} Power`, tag: ['▲ BOUGHT', 'gain'] }
-    if (e.kind === 'defeat' && e.card) { const vp = dcCard(baseId(e.card)).vp; return { src: 'DEFEATED', text: vp ? `${name} · ${vp} VP` : name, tag: ['★ DEFEATED', 'gain'] } }
+    // War of Light: what it's worth waits on the trophy-or-weapon choice (the last one is a trophy at once)
+    if (e.kind === 'defeat' && e.card) { const vp = wolShown && e.note !== 'trophy' ? 0 : dcCard(baseId(e.card)).vp; return { src: 'DEFEATED', text: vp ? `${name} · ${vp} VP` : name, tag: ['★ DEFEATED', 'gain'] } }
+    if (e.kind === 'spoils') return { src: e.note === 'weapon' ? 'WEAPON' : 'TROPHY', text: `${name} · ${e.count ?? 0} VP`, tag: [e.note === 'weapon' ? '▲ WEAPON' : '★ TROPHY', 'gain'] }
     if (e.kind === 'gain' && e.from !== 'weakness') return { src: 'GAINED', text: name, tag: ['▲ GAINED', 'gain'] }
     return { src: source ? source.toUpperCase() : 'THEIR TURN', text: logRowLine(st, e) }
   }
@@ -869,7 +879,7 @@ export interface TurnRecapData {
 }
 
 /** "A", "A and B", "A, B and C" */
-const andList = (xs: string[]) => xs.length < 2 ? xs.join('') : xs.slice(0, -1).join(', ') + ' and ' + xs[xs.length - 1]
+export const andList = (xs: string[]) => xs.length < 2 ? xs.join('') : xs.slice(0, -1).join(', ') + ' and ' + xs[xs.length - 1]
 
 /** What the player before the newest turn took from the table, for the players after them. Null if nothing, or it was `me`. */
 export function turnRecap(st: DcState, me: string): TurnRecapData | null {
@@ -898,7 +908,12 @@ export function turnRecap(st: DcState, me: string): TurnRecapData | null {
   const parts = [
     named('BOUGHT').length ? 'bought ' + andList(named('BOUGHT')) : '',
     named('GAINED').length ? 'gained ' + andList(named('GAINED')) : '',
-    ...cards.filter(c => c.how === 'DEFEATED').map(c => { const d = dcCard(baseId(c.inst)); return `defeated ${d.name}${d.vp ? ` (+${d.vp} VP)` : ''}` }),
+    ...cards.filter(c => c.how === 'DEFEATED').map(c => {
+      const d = dcCard(baseId(c.inst))
+      // War of Light: taken as a weapon, it's worth less
+      const spoils = live.find(e => e.kind === 'spoils' && e.card === c.inst && e.note === 'weapon')
+      return spoils ? `defeated ${d.name} and took it as a weapon (+${spoils.count ?? 0} VP)` : `defeated ${d.name}${d.vp ? ` (+${d.vp} VP)` : ''}`
+    }),
     named('SEALED').length ? 'Sealed ' + andList(named('SEALED')) : '',
     who.length ? `${andList(who)} ${who.length > 1 ? 'each gained' : 'gained'} a Weakness` : '',
   ].filter(Boolean)

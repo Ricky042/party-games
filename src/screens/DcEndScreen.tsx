@@ -15,7 +15,7 @@ import { ms } from '../components/dc/motion/timing'
 import type { PileTab } from '../components/dc/Views'
 import { useTableTalk } from '../components/dc/emotes/useTableTalk'
 import { TalkLayer } from '../components/dc/emotes/TalkLayer'
-import { baseId, cardOf, dcPatch, dcToLobby, fivesOf, ownedCards, startDc, vpGroups, vpOf } from '../utils/dcLogic'
+import { baseId, cardOf, dcPatch, dcToLobby, fivesOf, ownedCards, startDcRandomOrder, vpGroups, vpIn } from '../utils/dcLogic'
 import { CryptMark } from '../components/dc/bnMarks'
 import { revisedIn, setRevisedView } from '../data/dcBnRevised'
 import { dcCue } from '../components/dc/sound'
@@ -33,7 +33,7 @@ export function DcEndScreen({ game }: { game: GameHook }) {
   const { dcGameState: gs, myPlayerId: me, dcAmHost, updateRoomPaths, leaveGame, closeRoom } = game
   // the faces read the revised base set in a Blackest Night game (data/dcBnRevised.ts)
   setRevisedView(revisedIn(gs))
-  setWolView(!!gs?.wol, gs?.wlEvolve)
+  setWolView(!!gs?.wol, gs?.wlEvolve, gs?.wlWeapons)
   const [confirming, setConfirming] = useState<'leave' | 'close' | null>(null)
   // table talk plays on here too, over the final count (final_A/dc-chat §2): received only, the strip isn't drawn
   const talk = useTableTalk({ talk: game.dcTalk, me, turn: '', chatOnScreen: false, noTip: true })
@@ -91,7 +91,7 @@ export function DcEndScreen({ game }: { game: GameHook }) {
   }
   const jld = gs.set === 'jld'
   const tied = scores.filter(x => x.vp === (scores.find(y => y.pid === winners[0])?.vp ?? 0)).length
-  const tieBreak = tied > winners.length ? (jld ? 'Tied on VP: settled by Super-Villains, then cards' : 'Tied on VP: settled by Super-Villains') : undefined
+  const tieBreak = tied > winners.length ? (jld ? 'Tied on VP: settled by Super-Villains, then cards' : gs.wol ? 'Tied on VP: settled by Super-Villains beaten' : 'Tied on VP: settled by Super-Villains') : undefined
   const winnerNames = winners.map(id => (id === me ? 'YOU' : gs.players[id]?.name.toUpperCase() ?? ''))
   const winnerScore = scores.find(s => s.pid === winners[0])
   const why = gs.superVillains.length === 0 ? (jld ? ['THE LAST', 'VILLAIN', 'FELL'] : ['ALL 8', 'VILLAINS', 'DOWN']) : ['THE RACK', 'RAN', 'DRY']
@@ -105,6 +105,13 @@ export function DcEndScreen({ game }: { game: GameHook }) {
   }
 
   const cardsOf = (pid: string) => (gs.players[pid] ? ownedCards(gs.players[pid]) : [])
+  /** War of Light: how a row's Super-Villains were taken ("2 trophies · 1 weapon") */
+  const spoilsLine = (pid: string) => {
+    const q = gs.players[pid]
+    if (!gs.wol || !q?.wlBeat) return ''
+    const t = q.wlTrophies?.length ?? 0, w = q.wlBeat - t
+    return [t ? `${t} ${t === 1 ? 'trophy' : 'trophies'}` : '', w ? `${w} ${w === 1 ? 'weapon' : 'weapons'}` : ''].filter(Boolean).join(' · ')
+  }
   /** "+5s 1 of 2" for a row: how many of the player's +5 cards paid (copies, not kinds) */
   const fivesLine = (pid: string) => {
     const f = fivesOf(cardsOf(pid))
@@ -114,7 +121,7 @@ export function DcEndScreen({ game }: { game: GameHook }) {
 
   async function again() {
     if (!gs) return
-    const next = startDc(dcToLobby(gs))
+    const next = startDcRandomOrder(dcToLobby(gs))
     // a new game starts with an empty CHAT
     if (next) void game.dcTalk?.clearChat().catch(() => {})
     if (next) await updateRoomPaths(dcPatch(gs, next))
@@ -226,18 +233,18 @@ export function DcEndScreen({ game }: { game: GameHook }) {
               ...mo({ '--d': '200ms', '--t': `${300 * i}ms` }) }}>
               <div style={{ fontFamily: font.display, fontSize: 20 }}>{rankOf(s.pid)}</div>
               <div style={{ display: 'flex', alignItems: 'center', gap: 6, minWidth: 0 }}>
-                <HeroDisc hero={(p?.hero || undefined) as HeroId | undefined} size={(gs.bn || gs.wol) ? 26 : 30} />
+                <HeroDisc hero={(p?.hero || undefined) as HeroId | undefined} size={(gs.bn || gs.wol) ? (gs.wol ? 22 : 26) : 30} />
                 <div style={{ minWidth: 0 }}>
                   <div style={{ fontFamily: font.display, fontSize: 18, letterSpacing: '.03em', lineHeight: 1, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                     {(gs.bn || gs.wol) && s.pid === me ? 'YOU' : (p?.name ?? '').toUpperCase()}{s.pid === me && !(gs.bn || gs.wol) ? <span style={{ marginLeft: 5, background: color.ink, color: color.card, fontFamily: font.body, fontSize: 10.5, padding: '1px 4px' }}>YOU</span> : null}
                   </div>
-                  <div style={{ fontFamily: font.body, fontWeight: 600, fontSize: 11, color: color.muted, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                    {jld ? splitLine(s.pid) : [heroName(p?.hero ?? ''), gs.wol && p?.wlVp?.length ? `★ ${p.wlVp.length} VP bought` : '', fivesLine(s.pid), 'tap for cards'].filter(Boolean).join(' · ')}
-                  </div>
+                  {gs.wol ? null : <div style={{ fontFamily: font.body, fontWeight: 600, fontSize: 11, color: color.muted, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                    {jld ? splitLine(s.pid) : [heroName(p?.hero ?? ''), fivesLine(s.pid), 'tap for cards'].filter(Boolean).join(' · ')}
+                  </div>}
                 </div>
               </div>
               {(gs.bn || gs.wol) ? (() => {
-                const crypt = vpOf(p?.crypt ?? [])
+                const crypt = vpIn(gs, p?.crypt ?? [])
                 const weak = -s.weaknesses
                 return <>
                   <div style={{ fontFamily: font.display, fontSize: 20 }}>{s.vp - crypt - weak}</div>
@@ -245,6 +252,10 @@ export function DcEndScreen({ game }: { game: GameHook }) {
                   <div style={{ fontFamily: font.display, fontSize: 20 }}>{weak ? weak : '–'}</div>
                   <div style={{ fontFamily: font.display, fontSize: 20 }}>{s.superVillains}</div>
                   <div style={{ fontFamily: font.display, fontSize: 24 }}>{Math.round(s.vp * k)}</div>
+                  {/* War of Light: a line of its own under the name and the counts, so the trophies and weapons can be read */}
+                  {gs.wol ? <div style={{ gridColumn: '2 / -1', marginTop: -4, fontFamily: font.body, fontWeight: 600, fontSize: 11, lineHeight: 1.15, color: color.muted, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                    {[spoilsLine(s.pid), p?.wlVp?.length ? `★ ${p.wlVp.length} VP bought` : '', heroName(p?.hero ?? '')].filter(Boolean).join(' · ')}
+                  </div> : null}
                 </>
               })() : <>
               <div style={{ display: 'flex', alignItems: 'center', gap: 2, fontFamily: font.display, fontSize: 22 }}><VpMark size={14} />{Math.round(s.vp * k)}</div>
@@ -258,7 +269,8 @@ export function DcEndScreen({ game }: { game: GameHook }) {
       <div style={{ flex: 'none', fontFamily: font.body, fontWeight: 600, fontSize: 12, color: onGround.muted, lineHeight: 1.3 }}>
         {jld
           ? 'VP counts every card in each deck and score pile, Weaknesses −2 each. Ties: more Super-Villains, then more cards in the deck. Tap a player to see their cards.'
-          : (gs.bn || gs.wol) ? 'Crypt cards count like the rest of your cards. Weaknesses −1 each. A destroyed Weakness went back to its stack and isn’t counted.'
+          : gs.wol ? 'Crypt cards count like the rest of your cards. Weaknesses −1 each. A Super-Villain weapon counts 1 VP. A tie goes to whoever beat more Super-Villains.'
+          : gs.bn ? 'Crypt cards count like the rest of your cards. Weaknesses −1 each. A destroyed Weakness went back to its stack and isn’t counted.'
           : 'VP counts every card in each deck, Weaknesses −1 each. A tie goes to whoever defeated more Super-Villains. Tap a player to see their cards.'}
       </div>
 
@@ -276,7 +288,8 @@ export function DcEndScreen({ game }: { game: GameHook }) {
         const score = scores.find(x => x.pid === viewing)
         const kinds: [string, string, (c: string) => boolean][] = [
           ...(gs.wol ? [['wlvp', 'VP cards', (c: string) => baseId(c) === 'wlVp'] as [string, string, (c: string) => boolean]] : []),
-          ['sv', 'Super-Villains', c => !!cardOf(c).superVillain],
+          ...(gs.wol ? [['trophies', 'Trophies', (c: string) => !!gs.players[viewing].wlTrophies?.includes(c)] as [string, string, (c: string) => boolean]] : []),
+          ['sv', gs.wol ? 'Weapons' : 'Super-Villains', c => !!cardOf(c).superVillain && !gs.players[viewing].wlTrophies?.includes(c)],
           ...(['hero', 'villain', 'equipment', 'superPower', 'location', 'starter', 'weakness', 'none'] as const).map(t => [t, typeLabel[t] || 'No type', (c: string) => cardOf(c).type === t && !cardOf(c).superVillain && baseId(c) !== 'wlVp'] as [string, string, (c: string) => boolean]),
         ]
         const pile = gs.players[viewing].scorePile
@@ -314,7 +327,7 @@ export function DcEndScreen({ game }: { game: GameHook }) {
     </DcFrame>
     {!countDone && !reducedMotion ? (
       <FinalCount dark={jld} winners={winners} me={me} tieBreak={tieBreak} room={gs.roomCode} onWinner={() => { countWon.current = true }} onDone={() => setCountDone(true)}
-        rows={gs.seatOrder.filter(id => gs.players[id]).map(id => ({ id, name: gs.players[id].name, hero: gs.players[id].hero, groups: vpGroups(gs.players[id], jld) }))} />
+        rows={gs.seatOrder.filter(id => gs.players[id]).map(id => ({ id, name: gs.players[id].name, hero: gs.players[id].hero, groups: vpGroups(gs.players[id], jld, gs.wlWeapons) }))} />
     ) : null}
     {talk.enabled ? <TalkLayer talk={talk} players={Object.fromEntries(gs.seatOrder.map(id => [id, { name: gs.players[id]?.name ?? '', hero: gs.players[id]?.hero || undefined }]))} seatOrder={gs.seatOrder} me={me} covered={false} /> : null}
     </DcNight.Provider>

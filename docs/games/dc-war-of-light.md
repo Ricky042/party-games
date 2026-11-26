@@ -72,7 +72,8 @@ An Attack that destroys a foe's Ongoing card or Location (or puts one on top of 
   about 15 copies (a test holds it between 13 and 17). No general cards (#307). New designs are single cards.
 - **Commanders:** the twelve heroes, two for each main colour, drafted (players + 1 on the rack) or dealt. See below.
 - **Super-Villains:** ten. Nekron starts face up on top; seven of the other nine are shuffled under him
-  (`WL_SV_IN_GAME`, 8 a game). Each First Appearance hits every player.
+  (`WL_SV_IN_GAME`, 8 a game). Each First Appearance hits every player. Beating one is a choice, and the leader pays
+  more for the next (#468, below).
 - **Victory Points** (`WL_VP`, #308, Wes's idea from the playtest): in the Kicks' place, sixty, 3 Power each, as many as
   you like. Bought, one goes in front of the player (`DcPlayer.wlVp`, `wolGained`), never into the deck, and is worth
   1 VP at the end (its own line in the final count, "Victory Points"). The Lantern Charge is gone. Since #353 they show:
@@ -96,6 +97,56 @@ An Attack that destroys a foe's Ongoing card or Location (or puts one on top of 
 - **Two of a colour at most (#308):** every refill (`refillLineUp` calls `wolNextIn`) takes the first main-deck card
   whose colour isn't in the Line-Up twice already; the cards passed over go to the bottom. If every card left would
   break it, the top card comes in anyway.
+
+## Trophy or weapon, and the leader pays more (#468, 2026-11-27)
+
+The user's ruling ("trophy or weapon with weapon giving only 1vp and relative surcharge"). Super-Villains were the
+score and the engine at once (a 4 to 6 VP card dropped into your deck); now beating one is a choice.
+
+- **The choice** (`wolDefeated`, `spoils` step in `wolStep`, `wol.ts`; `base.ts`'s `defeated` hands over when `st.wol`).
+  Beat one: it waits among your trophies while you choose. **Trophy:** stays in front of you (`DcPlayer.wlTrophies`),
+  its full printed VP, never in your deck or any zone a card reads, so nothing can touch it. **Weapon:** into your
+  discard pile, a card you play as before, worth only `WL_WEAPON_VP` = 1 VP wherever it ends up (`st.wlWeapons`, read by
+  `vpOf(cards, weapons)` / `vpIn(st, cards)`; a foe who steals it or a Crypt that holds it still counts 1). A weapon keeps
+  its printed cost, so it counts for Tithe and Devour (reviewer's note: strong fodder to destroy, being worth 1 VP).
+  The **last** Super-Villain asks nothing and is a trophy (the game ends that turn's refill, so a weapon could never be
+  drawn). Undo works while the question is open, never after the choice (`spoils` is a log kind in `SEEN`).
+- **The relative surcharge** (`wolSvExtra`, `WL_SV_SURCHARGE` = 1): a Super-Villain costs +1 Power for each one you
+  have beaten beyond whoever has beaten the fewest (`DcPlayer.wlBeat`; trophy or weapon both count; a voted-out seat does
+  not hold the minimum down). The rack tile shows a gold +N under the price; the full card says why.
+- **Ties on VP** go to whoever beat more Super-Villains (`scoresOf` reads `wlBeat`, so a stolen or destroyed weapon doesn't
+  move it).
+- **Screens:** the question waits for the defeat motion and shows the card with the question under it (`showAsk` on
+  `ChoiceView`; options TROPHY · N VP and WEAPON · 1 VP). The tile line reads "Trophy N VP · M more". A Trophies tab in
+  Your cards once you have beaten one. A player's sheet lists their beaten count with a gold button for each trophy. The end
+  screen gives each row a line of its own ("2 trophies · 1 weapon"), Trophies and Weapons tabs, and count groups in the
+  final count. Watchers see the surcharged price and weapons at 1 VP (`svCost`, `svExtra`, `weapons` on the spectator
+  board); they don't see trophies. Helper tips and "what's new" are version 3.
+- **Bots** choose in `spoilsAnswer` (`bots/answers.ts`), three params, untuned defaults: `weaponLate` 2 (this few
+  Super-Villains left or fewer: always a trophy), `weaponPace` 0.35, `weaponEdge` 1. The sim reports have a "Super-Villains:
+  trophy or weapon" section; a patch can set `svSurcharge` and `weaponVp`. The WoL workbook (`tools/wol`) has the patch note.
+- **Lab:** situations 102 to 107 on `/#/dc-lab` (`wl-surcharge`, `wl-spoils`, `wl-trophies`, `wl-spoils-news`,
+  `wl-last-villain`, `wl-spoils-end`). Tests: `src/utils/dc/wolSpoils.test.ts`.
+- **Open ideas, not built (the user, 2026-11-27):** "I want to hear some more ideas for passives, more interesting ones, be
+  willing to shape the game around them" and "oaths we'll talk about a bit more later". Passives and Oaths are
+  discussions only; nothing is decided.
+
+### Balance read (2026-11-27, Master model, 1,500 games, 2 to 5 players, no engine issues or stalls)
+
+| | Surcharge on (as built) | Surcharge off |
+| --- | --- | --- |
+| Rounds, 2 / 3 / 4 / 5 players | 16.4 / 14.8 / 14.1 / 13.7 | 15.8 / 14.1 / 13.4 / 13.1 |
+| Winner's VP | 40.9 | 38.1 |
+| Seat win lift, seats 1 to 5 | 1.24, 1.05, 0.95, 0.81, 0.76 | 1.25, 1.10, 0.98, 0.73, 0.70 |
+| The Entity's Champion lift | 1.65 (high) | 1.52 |
+| A turn of 25+ Power, share of seat-games | 10.9% | 7.1% |
+
+- As built the winner's 40.9 VP has 2.3 bought VP (5.7%); the winner beats 3.5 Super-Villains and keeps 2.4 as trophies.
+  The other heroes sit at 0.83 to 1.15. The biggest turn: 76 Power and 67 draws (The Atom, 5 players, seed 501, game 175).
+- Of 10,500 choices, 45.9% were a weapon. Weapon rate by card: Nekron 99.9%, Atrocitus 61.9, Parallax 61.0,
+  Superboy-Prime 53.0, Krona 47.1, Volthoom 45.5, Anti-Monitor 27.0, The Butcher 19.5, Relic 15.6, Agent Orange 0.8.
+- **Reading:** the surcharge adds about half a round and narrows the seat gap, but big-Power turns went up. The bots'
+  weapon thresholds are untuned, so the weapon rates (Nekron nearly always) say little about a human table.
 
 ## The colours
 
@@ -289,7 +340,7 @@ richer, not the card.
 
 ## The Helper (#382)
 
-War of Light shares the DC Helper (`docs/helper.md`); content is `src/helper/content/wol.ts`, version 2, with news for Cycle the Line-Up and the knock-out tax now +1. The Black Lanterns and Undying tips were dropped: no state yet to trigger them. A player-noticeable War of Light change bumps the version.
+War of Light shares the DC Helper (`docs/helper.md`); content is `src/helper/content/wol.ts`, version 3 (#468: news and tips for trophy or weapon and the surcharge; the `surcharge` flag), with news for Cycle the Line-Up and the knock-out tax now +1. The Black Lanterns and Undying tips were dropped: no state yet to trigger them. A player-noticeable War of Light change bumps the version.
 
 ## Open
 

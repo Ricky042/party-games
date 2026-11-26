@@ -112,6 +112,10 @@ export interface DcPlayer {
   crypt?: string[]
   /** War of Light: the Victory Points bought (3 Power each), in front of the player, never in the deck; 1 VP each */
   wlVp?: string[]
+  /** War of Light: Super-Villains kept as trophies, in front of the player, never in a zone a card reads; full VP */
+  wlTrophies?: string[]
+  /** War of Light: Super-Villains this player has beaten. It only goes up; the surcharge and the tie-break read it */
+  wlBeat?: number
   /** joined from Open rooms (the lobby's VIA OPEN ROOMS seat tag) */
   viaList?: true
   /** a seat played by the host's phone (src/utils/dc/bots): how well it plays. Never counts as a person. */
@@ -261,7 +265,7 @@ export interface DcTurn {
 /** One thing that happened, for the other players' view and for motion (§6 of the handoff). */
 export interface DcLogEntry {
   n: number
-  kind: 'turn' | 'play' | 'buy' | 'gain' | 'defeat' | 'reveal' | 'attack' | 'defend' | 'hit' | 'destroy' | 'end'
+  kind: 'turn' | 'play' | 'buy' | 'gain' | 'defeat' | 'spoils' | 'reveal' | 'attack' | 'defend' | 'hit' | 'destroy' | 'end'
     | 'draw' | 'discard' | 'shuffle' | 'refill' | 'cleanup' | 'topdeck' | 'freeze' | 'thaw' | 'undo'
     /** Atrocitus: `card` went from by's hand under their hero (tuck), or from under it onto their deck (untuck) */
     | 'tuck' | 'untuck'
@@ -385,6 +389,8 @@ export interface DcState {
   wlOrder?: string[]
   /** War of Light: the Evolve counters on Black Lantern sides, by instance (its # written _), up to 5 each */
   wlEvolve?: Record<string, number>
+  /** War of Light: the Super-Villain instances taken as weapons (worth less, wherever they end up) */
+  wlWeapons?: string[]
   /** the base set: heroes drafted before the first turn instead of dealt (the first to pick plays last) */
   draft?: true
 

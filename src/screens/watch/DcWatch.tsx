@@ -21,6 +21,7 @@ import { BottomBar, PrimaryButton, SecondaryButton, WaitingButton } from '../../
 import { PowerBurst } from '../../components/dc/marks'
 import { CardView, HeroView } from '../../components/dc/Views'
 import { faceOf, heroName, heroText, setWolView } from '../../components/dc/view'
+import { WL_RULES } from '../../utils/dcLogic'
 import type { HeroId } from '../../components/dc/types'
 import { color, font, night, onGround, radius, shadow } from '../../components/dc/tokens'
 import { watchLabel } from '../../components/WatchChip'
@@ -40,7 +41,8 @@ function lineUpOf(w: DcWatchTable): LineUpProps {
     slots: w.lineUp.map((c): LineUpSlot => (c ? { kind: 'card', card: faceOf(c) } : { kind: 'gap', note: 'Refills at end of turn' })),
     readOnly: true,
     kick: { count: w.kicks, cost: 3 },
-    superVillain: w.svLeft > 0 ? { count: w.svLeft, cost: top ? dcCard(top).cost : 0, faceDown: !top, ...(top ? { card: faceOf(top) } : {}) } : null,
+    superVillain: w.svLeft > 0 ? { count: w.svLeft, cost: top ? w.svCost ?? dcCard(top).cost : 0, faceDown: !top, ...(top ? { card: { ...faceOf(top), cost: w.svCost ?? dcCard(top).cost } } : {}),
+      ...(top && w.wol ? { weaponVp: WL_RULES.weaponVp, surcharge: w.svExtra } : {}) } : null,
     weaknessCount: w.weaknesses, mainDeckCount: w.mainDeck,
     ...(w.wol ? { kickCard: { id: 'wlVp', name: '1 VP', text: 'Not in deck', empty: 'No VP left to buy' } } : {}),
     ...(w.jld ? { kickCard: { id: 'mysticRitual', name: 'Mystic Ritual', text: '+2 Power · Surge', empty: 'No Mystic Rituals left' }, zone: { count: w.zone, onOpen: () => undefined } } : {}),
@@ -50,7 +52,7 @@ function lineUpOf(w: DcWatchTable): LineUpProps {
 export function DcWatch({ w, watchers, onLeave, onTable }: { w: DcWatchTable; code: string; watchers: number; onLeave: () => void; onTable: () => void }) {
   // the faces read the revised base set in a Blackest Night game, and War of Light's plain cards, before anything is drawn
   setRevisedView(w.bn && !w.printed)
-  setWolView(w.wol)
+  setWolView(w.wol, undefined, w.weapons)
   const { shown, following, onPick, follow } = useFollow(w.turn, w.order)
   const [sheet, setSheet] = useState<Sheet | null>(null)
 
