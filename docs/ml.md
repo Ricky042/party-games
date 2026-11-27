@@ -7,8 +7,9 @@ teacher and rough check). Plan by an Opus Plan agent, 2026-11-27.
 
 **Status (2026-11-28):** step 0 and stages (a), (d) and (b) done, gates passed (stage a's speed gate missed and
 accepted); DAgger skipped. The cloned net is run `bc3`. Stage (c), the PPO league: the first long run `ppo1` ended at
-08:30 with champion `c010`, and the second run `ppo2` started from it about 08:32 with no time limit. The newest champion
-can be played on the dev server as the "Champion" bot (see "Playing the champion"). Next: below, "Next steps".
+08:30 with champion `c010`, and the second run `ppo2` started from it about 08:32 with no time limit (champion `c002`
+at 09:51). The newest champion can be played on the dev server as the "Champion" bot (see "Playing the champion"), where
+it now also thinks about the order it plays its turn in (see "Thinking about play order"). Next: below, "Next steps".
 
 **Master is not the target** (the user, 2026-11-27): "we might be putting too much weight on how good master was, like
 it was okay, it was just good compared to a poor bot in expert. I would win 80% of games against master quite easily i
@@ -36,7 +37,8 @@ to 5 player games".
   choices must never encode the same (tests in `src/utils/dc/ml/ml.test.ts`).
 - **Network** (~0.8M parameters): a card MLP whose table is computed once per weight load, per-zone sums plus globals into a
   256-wide context, an option scorer, and a value head with one win share per seat (works for 2 to 5 players). ReLU and
-  LayerNorm only, ties to the lowest index, search budgets in nodes, so every phone agrees.
+  LayerNorm only, ties to the lowest index, search budgets in nodes, so every phone agrees. The play-order search is the
+  exception: it stops on time, and only the host's phone runs it.
 - **Inference is pure TypeScript, in-process,** in the same file the phone would run. The Python trainer (PyTorch on the
   RTX 3080) only trains and publishes weights; nothing crosses TS↔Python per decision. Actors write columnar shards.
 - **Installs stay on A:** venv `A:\claude-work\ml-venv`, uv cache `A:\claude-work\uv-cache`, CPython 3.12 from
@@ -52,7 +54,7 @@ to 5 player games".
 | d | Eval harness (before b) | Master vs Master reads 0 ± CI | done |
 | b | Behaviour cloning from Master (DAgger skipped) | ≥ 85% move agreement; ≥ 30% 3p win share vs two Masters | done (85.3%; 32.3%) |
 | c | PPO self-play league (mostly itself and its snapshots, KL to the cloned net early) | each champion passes the champion rule; then clearly past Master, and the user plays it | built; `ppo1` done, `ppo2` running; 2–5 days |
-| e | Search at play time (determinised PUCT, value-head leaves) | ≥ +30 Elo over the net alone, ≤ 100 ms a decision | 2–3 days |
+| e | Search at play time (determinised PUCT, value-head leaves) | ≥ +30 Elo over the net alone, ≤ 100 ms a decision | only play order built (#482); the rest 2–3 days |
 | f | Weights export, `nn:` sim bot, lab | 2p–5p eval passes; ≤ 5 ms a forward pass at phone speed | 1 day |
 | g | Patch workflow: card and rules hashes in each model's manifest, warm-start retrain script | a stale model is flagged | ½ day; 4–12 h per patch |
 
@@ -264,6 +266,65 @@ Start from the cloned net `bc3`, the learner against Hard only, 23 iterations. T
   the 10% of seats that were Master and Hard go to old league champions at 2.5% each (vp `c006`, attack `c005`, dredge
   `c010`, yellow `c007`); the learning rates are halved (`lr` 5e-5, `value_lr` 1.5e-4); the pull towards the anchor stays
   at 0.005.
+- Champions against the live Master, one seat against Masters (win share; an even share is in the header). Reports in
+  `sim-out/ml/ppo2/champions/`:
+
+| Champion | 2p (.50) | 3p (.33) | 4p (.25) | 5p (.20) | All counts, Elo | Head to head with the one before |
+| --- | --- | --- | --- | --- | --- | --- |
+| `c000`, `ppo1`'s `c010` | .930 | .922 | .813 | .693 | +450 | |
+| `c001` (09:11) | .945 | .913 | .826 | .740 | +470 | +34 [+10, +58], 1,000 games |
+| `c002` (09:51) | .970 | .913 | .853 | .739 | +497 | +28 [+8, +49], 1,400 games |
+
+- `c002` against the old league's vp `c006` (1,000 games each, one champion seat, vp `c006` elsewhere): 4p .746, 5p
+  .612, pooled +349 Elo [+332, +365]. `ppo2`'s start read .701, .567 and +313. This is the plain net, thinking nothing
+  ahead.
+- The gap may flatter the champion: vp `c006` learned its values before all the Super-Villain passives were in (#473),
+  and `ppo2` meets it in 2.5% of seats.
+- Run that eval with a current bundle (`sim-out/ml/ppo2/bundle/ml.mjs`, or rebuild): the old `sim-out/bundle/ml.mjs`
+  refuses today's weights.
+
+## Thinking about play order (2026-11-28, decision 482)
+
+The user: "for your own turn sure, that would be helpful because you know what's in your deck and when you would trigger
+shuffles". Measured first, then built ("sure sounds good"). Dev server only; a production build has none of it.
+
+**What it does** (`src/utils/dc/ml/search.ts`, tests in `search.test.ts`):
+
+- The net still makes every decision. Before a turn move that isn't forced, it tries its own move, its next 4 best plays
+  and its likeliest buy in 12 guessed worlds, lets the net finish the turn in each, and switches only when clearly better
+  (paired mean gain above 0.004 and above 1.5 standard errors). It aims at win chance, not Power. The net still judges
+  buying.
+- A guessed world reshuffles everything the seat can't know, never keeping the real order: its own deck under any known
+  top, the main deck, the Super-Villains under the face-up one, each foe's hand and deck together, and the dice. So it
+  can't exploit an opponent's hand.
+- While a human has not yet answered one of a bot's attacks, the bot's moves are the plain net's. So are its answers.
+
+**In the app:** `search.worker.ts` runs it off the main thread with a 1.5 s budget and at least 6 worlds.
+`readyChampion` (`champion.ts`) thinks the move before `botStep` takes it; `DcGameScreen.tsx` starts the thinking during
+the bot's pause. Any failure, or 10 s without an answer, plays the plain net's move.
+
+**Measured first** (on `ppo1`'s `c010`, one thinking bot against plain champions; tool in `sim-out/ml/tools/order/`,
+gitignored):
+
+| | 4 players (even 25%) | 5 players (even 20%) |
+| --- | --- | --- |
+| Win share, aiming at win chance (what was built) | 37.8% ± 10.1, 90 games | 37.2% ± 9.1, 109 games |
+| Extra Power a turn, aiming at win chance | +0.2 | +0.6 |
+| Extra Power a turn, if it aimed at Power | +1.3 ± 0.4 | +1.8 ± 0.8 |
+
+- The champion alone makes about 9 Power a turn there. The search changes about 10 to 12 moves a game. The runs were
+  stopped early, being clearly above even.
+
+**Speed:**
+
+| Per thought-about move | Median | 90% | Worst |
+| --- | --- | --- | --- |
+| This computer, with training also running | 0.23 s | 1.2 s | 2.8 s |
+| The same search on a 4x slower processor | 1.5 s | 3.8 s | 7 s |
+
+- A headless browser game with 3 Champion bots: no errors, the worker's moves used, no bot stuck over 5 s. Per bot move,
+  with the 0.45 s pause: median 0.62 s, worst 1.8 s.
+- On a slow processor the 6-world minimum is why it runs past the budget. Not tried on a real phone.
 
 ## Playing the champion (2026-11-28, decision 480)
 
@@ -272,16 +333,16 @@ Start from the cloned net `bc3`, the learner against Hard only, 23 iterations. T
   be on the dev server.
 - The `pg-champion` plugin in `vite.config.ts` serves `/__ml/champion`: the newest `ppo2` champion, else `ppo1`'s (the
   run names are listed there). `src/utils/dc/ml/champion.ts` loads it; `levelsFor(wol, lan)` offers the level;
-  `DcGameScreen.tsx` waits for the weights. A newer champion is picked up when the page is reloaded.
+  `DcGameScreen.tsx` waits for the weights and the thought-out move (see "Thinking about play order"). A newer champion
+  is picked up when the page is reloaded.
 - `botFor` (`drive.ts`) plays Master if the net isn't loaded. A production build has no loader (checked), so the live app
   offers nothing new.
 
 ## Next steps
 
-1. The user plays the champion on their phone. Read new champions on the yardstick above.
-2. Play order within a turn, to make more Power (one part of thinking ahead; the user: "that ones probably good to add").
-   First measure how much Power `c010` leaves on the table through its play order, then build it if worth it (Master's
-   turn search in `expert.ts` exists).
+1. The user plays the champion on their phone, thinking included (its speed on a real phone is untried). Read new
+   champions on the yardstick above.
+2. Done: play order within a turn (#482, "Thinking about play order").
 3. Left for now (the user, 2026-11-28: "sure please add those changes then i'll play against them. leave thinking ahead
    and bigger network for now."): the rest of stage e (search) and a bigger network.
 4. Later: stages f (export and the app, only with the user's yes) and g (patch workflow).

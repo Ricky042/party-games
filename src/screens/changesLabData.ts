@@ -39,7 +39,7 @@ export interface CommitChanges {
 
 export const COMMIT_CHANGES: CommitChanges[] = [
   {
-    decision: 481, date: '2026-11-28',
+    decision: 481, hash: '29fbc71', date: '2026-11-28',
     subject: 'DC: fixes from the in-app test',
     changes: [
       {
