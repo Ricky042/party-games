@@ -26,7 +26,7 @@ import {
 import type { PromptIn } from './core'
 import { bnBump, bnMem, bnSurveil, startDraft } from './bn'
 import type { DcAbility } from './jld'
-import { WL_PASSIVE_RULES, passiveAbilities, passiveActivate, passiveClaimSwept, passiveLeave, passiveStep, wolPassiveRulesFrom } from './wolPassives'
+import { WL_PASSIVE_RULES, wolDark, wolLocked, wolStolenFrom, passiveAbilities, passiveActivate, passiveClaimSwept, passiveLeave, passiveStep, wolPassiveRulesFrom, wolTurnStart } from './wolPassives'
 
 type Ctx = { last?: number; lastCost?: number }
 
@@ -101,7 +101,8 @@ wolPassiveRulesFrom(() => WL_RULES)
 const isCommander = (inst: string) => !!wlCommander(baseId(inst))
 /** pid's commander card, called or not: one instance, named for its owner. */
 const commanderOf = (st: DcState, pid: string): string | undefined => {
-  const h = WL_HEROES.find(x => x.id === P(st, pid).hero)
+  // the ONE place a commander is chosen (Volthoom on top: the commander of the player on your left); the instance stays named for the user
+  const h = WL_HEROES.find(x => x.id === P(st, wolStolenFrom(st, pid) ?? pid).hero)
   return h ? `${h.cmd}#${pid}` : undefined
 }
 /** pid's commander card (its instance, named for its owner), for the screen. */
@@ -132,6 +133,8 @@ function count(st: DcState, pid: string, c: WlCount, ctx: Ctx, src = ''): number
 }
 
 function holds(st: DcState, pid: string, src: string, c: WlCond): boolean {
+  // Relic: a dark colour's keyword conditions (Mill, Delirium, Tithe, Evolve) never hold
+  if (KEYWORD_CONDS.some(k => k in c) && wolDark(st, src)) return false
   if ('mill' in c) return mill(st) >= c.mill
   if ('delirium' in c) return deliriumTypeList(st, pid).length >= c.delirium - Math.max(0, ...P(st, pid).locations.map(l => info(l)?.deliriumLess ?? 0))
   if ('mem' in c) return mem(st, c.mem) >= (c.min ?? 1)
@@ -201,6 +204,8 @@ function runOps(st: DcState, pid: string, src: string, ops: WlOp[], ctx: Ctx = {
   for (let i = 0; i < ops.length; i++) {
     const op = ops[i]
     const rest = ops.slice(i + 1)
+    // Relic: a dark colour's Devour and Resurrect do nothing
+    if ((op.k === 'devour' || op.k === 'resurrect') && wolDark(st, src)) continue
     const cont = (step: string, data: Record<string, unknown> = {}): DcCont => ({ card: '_wl', step, by: pid, data: { src, ops: rest, ctx, ...data } })
     const choose = (cards: string[], min: number, max: number, text: string, step: string, verb: string, data: Record<string, unknown> = {}) =>
       ask(st, asker(src), pid, { [pid]: { kind: 'choose', min: Math.min(min, cards.length), max: Math.min(max, cards.length), cards, text, verb } }, cont(step, data))
@@ -483,15 +488,15 @@ export function wolReturnBorrowed(st: DcState, pid: string) {
 
 /** The Dredge cards in pid's discard pile they could take back now: the deck must hold the N cards to destroy (it's
  *  never reshuffled for it). */
-export function wolDredgeCards(st: DcState, pid: string): string[] {
+export function wolDredgeCards(st: DcState, pid: string, ignoreDark = false): string[] {
   if (!st.wol || !st.players[pid]) return []
   const p = P(st, pid)
-  return [...new Set(p.discard)].filter(c => { const n = info(c)?.dredge; return !!n && p.deck.length >= n })
+  return [...new Set(p.discard)].filter(c => { const n = info(c)?.dredge; return !!n && p.deck.length >= n && (ignoreDark || !wolDark(st, c)) })
 }
 /** pid is about to draw n cards: with a Dredge card in their pile they're asked first (true: asked, carry on at `cont`
  *  with wolDredgeTake). Each card taken back takes the place of one card of the draw. */
-export function wolDredgeAsk(st: DcState, pid: string, n: number, cont: DcCont): boolean {
-  const cards = wolDredgeCards(st, pid)
+export function wolDredgeAsk(st: DcState, pid: string, n: number, cont: DcCont, ignoreDark = false): boolean {
+  const cards = wolDredgeCards(st, pid, ignoreDark)
   if (!cards.length || n <= 0) return false
   // the card shown asking is the first Dredge card (there's no one card behind a draw)
   ask(st, baseId(cards[0]), pid, { [pid]: { kind: 'choose', min: 0, max: Math.min(n, cards.length), cards, verb: 'DREDGE',
@@ -542,6 +547,7 @@ function fromCryptPlay(st: DcState, pid: string, inst: string): DcOp[] {
 /** Undying (#306, in Rise's place): a card in pid's discard pile has it printed, or Black Central Battery gives it. */
 export function wolHasUndying(st: DcState, inst: string, pid: string): boolean {
   if (!st.wol || !pid || !st.players[pid]) return false
+  if (wolDark(st, inst)) return false
   if (info(inst)?.undying) return true
   const grant = Math.max(0, ...P(st, pid).locations.map(l => info(l)?.undyingGrant ?? 0))
   return grant > 0 && cardOf(inst).cost <= grant && P(st, pid).discard.includes(inst)
@@ -576,7 +582,7 @@ export function wolDiscarded(st: DcState, pid: string, inst: string, from: 'hand
     fire(st, pid, 'discard', { type: cardOf(inst).type })
   }
   const madness = arr<WlOp>(info(inst)?.madness)
-  if (!madness.length) return
+  if (!madness.length || wolDark(st, inst)) return
   bump(st, 'madness')
   log(st, 'madness', pid, inst)
   fire(st, pid, 'madness')
@@ -636,7 +642,9 @@ export function wolPlayed(st: DcState, pid: string, inst: string) {
 
 /** The start of pid's turn. */
 export function wolBegan(st: DcState, pid: string) {
-  if (st.wol && st.players[pid]) fire(st, pid, 'turnStart')
+  if (!st.wol || !st.players[pid]) return
+  wolTurnStart(st, pid)
+  fire(st, pid, 'turnStart')
 }
 
 /** The Defenses that do something once used: queued, one defender after another, before the hit (base.ts). */
@@ -808,18 +816,20 @@ function payable(st: DcState, pid: string, u: WlUse, src: string): boolean {
 export function wolAbilities(st: DcState, pid: string): DcAbility[] {
   if (!st.wol || !canAct(st, pid)) return []
   const p = P(st, pid)
-  const undying: DcAbility[] = wolUndyingCards(st, pid)
+  // Krona's clock struck: no more cards can be played this turn, so no Undying plays and no ability that begins by playing one
+  const locked = wolLocked(st)
+  const undying: DcAbility[] = locked ? [] : wolUndyingCards(st, pid)
     .map(c => ({ key: `undying:${c}`, source: c, label: `Undying: play ${cardOf(c).name} from your discard pile`, ready: true }))
   const uses: DcAbility[] = p.locations.flatMap(l => {
     const u = info(l)?.use
-    if (!u) return []
+    if (!u || (locked && u.ops[0]?.k === 'play')) return []
     const used = mem(st, 'u:' + l) > 0
     return [{ key: `use:${l}`, source: l, label: u.label, ready: (!!u.any || !used) && payable(st, pid, u, l), ...(u.any ? { paid: true as const } : {}) }]
   })
   // the commander, waiting beside you: call it into play for its cost
   const cmd = commanderOf(st, pid)
   const cost = wolCallCost(st, pid)
-  const calls: DcAbility[] = cmd && cost !== null && !p.locations.includes(cmd)
+  const calls: DcAbility[] = cmd && cost !== null && !p.locations.some(isCommander)
     ? [{ key: `call:${cmd}`, source: cmd, label: `Call ${cardOf(cmd).name}: ${cost} Power`, ready: turnOf(st).power >= cost }] : []
   return [...calls, ...undying, ...uses, ...passiveAbilities(st, pid)]
 }
@@ -842,7 +852,7 @@ export function activateWolAbility(st: DcState, pid: string, key: string): DcSta
     ask(s, baseId(a.source), pid, { [pid]: { kind: 'choose', min: Math.min(n, cards.length), max: Math.min(n, cards.length), cards, text, verb } }, { card: '_wl', step, by: pid, data })
   if (base.startsWith('call:')) {
     const cost = wolCallCost(s, pid)
-    if (cost === null || turnOf(s).power < cost || p.locations.includes(a.source)) return null
+    if (cost === null || turnOf(s).power < cost || p.locations.some(isCommander)) return null
     spend(s, cost)
     p.locations.push(a.source)
     log(s, 'play', pid, a.source)

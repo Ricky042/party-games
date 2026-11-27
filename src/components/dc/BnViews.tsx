@@ -69,11 +69,14 @@ export const PILE_TYPES: CardType[] = ['hero', 'villain', 'superPower', 'equipme
 export const deliriumWords = (k: number) => `${k} TYPE${k === 1 ? '' : 'S'} FOR DELIRIUM`
 
 /** War of Light's RISE N › badge on the discard gauge (W6, as Round B's): violet, opening the pile; RISE 0 dashed. */
-function RiseBadge({ n, word = 'RISE' }: { n: number; word?: string }) {
+function RiseBadge({ n, word = 'RISE', stacked }: { n: number; word?: string
+  /** a narrow phone: the word over its count, with no mark, so both fit beside the gauge */
+  stacked?: boolean }) {
   return (
-    <span style={{ marginLeft: 'auto', flex: 'none', height: 30, display: 'inline-flex', alignItems: 'center', gap: 3, padding: '0 7px', borderRadius: 15, fontFamily: font.display, fontSize: 14, letterSpacing: '.04em', whiteSpace: 'nowrap',
+    <span data-dc="riseBadge" style={{ marginLeft: 'auto', flex: 'none', height: stacked ? 34 : 30, display: 'inline-flex', alignItems: 'center', gap: 3, padding: stacked ? '0 4px' : '0 7px', borderRadius: stacked ? 8 : 15, fontFamily: font.display, fontSize: stacked ? 13 : 14, letterSpacing: '.04em', whiteSpace: 'nowrap',
+      ...(stacked ? { flexDirection: 'column' as const, justifyContent: 'center', gap: 1, lineHeight: 1 } : {}),
       ...(n ? { background: color.lantern, color: color.white, border: '2px solid ' + color.ink, boxShadow: '2px 2px 0 ' + color.ink } : { background: 'transparent', color: color.muted, border: '2px dashed ' + color.ink }) }}>
-      <RiseMark size={12} color={n ? color.white : color.muted} />{n ? `${word} ${n} ›` : `${word} 0`}</span>
+      {stacked ? <><span>{word}</span><span>{n ? `${n} ›` : '0'}</span></> : <><RiseMark size={12} color={n ? color.white : color.muted} />{n ? `${word} ${n} ›` : `${word} 0`}</>}</span>
   )
 }
 
@@ -97,6 +100,8 @@ export function PileRail(props: { discard: number; line: number; rise: number; c
     boxShadow: '2px 2px 0 ' + color.ink, color: color.ink, cursor: 'pointer', textAlign: 'left', minWidth: 0 }
   // a narrow or short phone: smaller pips, so the words beside them keep their room
   const tight = viewH() < 700 || viewW() < 420
+  // War of Light on a narrow phone: shorter words, smaller marks and a stacked badge, so UNDYING and its count both fit
+  const narrow = !!types && viewW() < 420
   // Threshold on (SPEC §5): the line's pip pops, gold floods left to right, THRESHOLD ON slams. Off: the pips empty
   // right to left, then the gold drains the same way. `flip` counts the changes, so each one replays.
   const was = useRef({ on, n: p.discard })
@@ -110,7 +115,7 @@ export function PileRail(props: { discard: number; line: number; rise: number; c
   return (
     <div style={{ flex: 'none', display: 'flex', gap: 8 }}>
       <button type="button" data-sfx="sheetOpen" onClick={p.onPile} data-dc="discard" aria-label={`Your discard pile, ${p.cards} cards. ${a} ${b}.${p.rise ? ` ${p.rise} can Rise.` : ''}`}
-        style={{ ...box, flex: 1, background: color.card, position: 'relative', isolation: 'isolate', overflow: 'hidden' }}>
+        style={{ ...box, flex: 1, background: color.card, position: 'relative', isolation: 'isolate', overflow: 'hidden', ...(narrow ? { gap: 4, padding: '0 5px' } : {}) }}>
         {gold ? <span key={flip?.k ?? 0} aria-hidden className={flip ? `dc-anim ${flip.on ? 'dc-flood dc-ease-out' : 'dc-ebb dc-ease-in dc-fwd'}` : undefined}
           onAnimationEnd={() => { if (flip && !flip.on) setFlip(null) }}
           style={{ position: 'absolute', inset: 0, zIndex: -1, background: color.gold,
@@ -123,12 +128,12 @@ export function PileRail(props: { discard: number; line: number; rise: number; c
         {types ? (
           <>
             <span style={{ flex: 'none', display: 'flex', flexDirection: 'column', gap: 3, minWidth: 0 }}>
-              <span style={{ fontFamily: font.body, fontWeight: 700, fontSize: 10.5, lineHeight: 1, letterSpacing: '.03em', whiteSpace: 'nowrap' }}>{a}</span>
+              <span style={{ fontFamily: font.body, fontWeight: 700, fontSize: 10.5, lineHeight: 1, letterSpacing: '.03em', whiteSpace: 'nowrap' }}>{narrow ? `DELIRIUM ${types.length}` : a}</span>
               <span style={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-                {PILE_TYPES.map(t => <span key={t + (types.includes(t) ? '+' : '-')} data-dc={'type:' + t} className={types.includes(t) ? 'dc-anim dc-pop dc-ease-snap' : undefined} style={{ display: 'inline-flex', ['--d' as string]: '160ms' } as React.CSSProperties}><TypeMark type={t} size={13} missing={!types.includes(t)} /></span>)}
+                {PILE_TYPES.map(t => <span key={t + (types.includes(t) ? '+' : '-')} data-dc={'type:' + t} className={types.includes(t) ? 'dc-anim dc-pop dc-ease-snap' : undefined} style={{ display: 'inline-flex', ['--d' as string]: '160ms' } as React.CSSProperties}><TypeMark type={t} size={narrow ? 10 : 13} missing={!types.includes(t)} /></span>)}
               </span>
             </span>
-            <RiseBadge n={p.rise} {...(p.riseWord ? { word: p.riseWord } : {})} />
+            <RiseBadge n={p.rise} stacked={narrow} {...(p.riseWord ? { word: p.riseWord } : {})} />
           </>
         ) : <Pips n={p.discard} line={p.line} small={tight} live />}
         <span key={on && flip?.on ? 'on' + flip.k : 'still'} className={on && flip?.on ? 'dc-anim dc-slam dc-ease-snap' : undefined}
@@ -175,7 +180,9 @@ export function DiscardSheet(p: {
   /** a card that can rise (its own Rise, or Central Power Battery's, #279); by default, the card's text */
   rises?: (key: string) => boolean
   /** War of Light (#306): the cards are Undying, not Rise: free to play, `left` more this turn */
-  undying?: { left: number }
+  undying?: { left: number
+    /** none can be played this turn (Krona's clock), in these words */
+    locked?: string }
   onRise: (key: string) => void; onRead: (key: string) => void; onClose: () => void; onUndo?: () => void
 }) {
   const rise = p.cards.filter(c => (p.rises ? p.rises(c.key) : /\bRise\./.test(c.card.text) && (c.card.id.startsWith('bn') || c.card.id.startsWith('wl') || !!c.card.revised?.rise)))
@@ -233,11 +240,11 @@ export function DiscardSheet(p: {
               })}
             </> : null}
             {rise.length && p.undying ? <>
-              {label(`UNDYING · ${rise.length}`, p.undying.left === Infinity ? 'Play any of them this turn' : p.undying.left > 0 ? `Play ${p.undying.left === 1 ? 'one' : p.undying.left} this turn, as if from your hand` : 'Played this turn · again next turn')}
+              {label(`UNDYING · ${rise.length}`, p.undying.locked ?? (p.undying.left === Infinity ? 'Play any of them this turn' : p.undying.left > 0 ? `Play ${p.undying.left === 1 ? 'one' : p.undying.left} this turn, as if from your hand` : 'Played this turn · again next turn'))}
               {rise.map(c => (
                 <div key={c.key} style={{ height: rowH, flex: 'none', display: 'flex' }}>
                   <CardFace card={c.card} variant="row" onPress={() => p.onRead(c.key)} style={{ flex: 1 }}
-                    {...(p.canRise ? { rise: { ready: p.undying!.left > 0, onPress: () => p.onRise(c.key), word: 'PLAY', note: 'free', off: 'used' } } : {})} />
+                    {...(p.canRise ? { rise: { ready: !p.undying!.locked && p.undying!.left > 0, onPress: () => p.onRise(c.key), word: 'PLAY', note: 'free', off: p.undying!.locked ? 'locked' : 'used' } } : {})} />
                 </div>
               ))}
             </> : rise.length ? <>

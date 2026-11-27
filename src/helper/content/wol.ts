@@ -11,13 +11,20 @@ import { DC_BASE_TIPS } from './dc'
  * Version 2 is the whole-set rework (#310, where Dredge, Devour, Resurrect, Tithe and Evolve came in) and everything
  * after it. Nobody had played since before it, so the baseline is 1: a player who says "I've played" gets all of it.
  * Version 3 is trophy or weapon, and the leader paying more (#468).
+ * Version 4 is the Super-Villains' passives that came with Nekron, Parallax and Krona (decision 471).
+ * Version 5 is Relic's and Volthoom's passives (decision 472).
  */
 export const WOL_HELP: HelperContent = {
   game: 'wol',
   title: 'War of Light',
-  version: 3,
+  version: 5,
   baseline: 1,
   news: [
+    { version: 5, title: 'Relic: Draining the Spectrum', text: 'He costs 2 less per colour you played this turn. The colours a player plays go dark for the next player: no colour keywords.', tipId: 'wol-relic' },
+    { version: 5, title: 'Volthoom: Stolen Rings', text: 'Each player uses the commander of the player on their left, as long as Volthoom is on top.', tipId: 'wol-volthoom' },
+    { version: 4, title: 'Nekron: the Open Graves', text: 'While he is on top, anyone may buy a card out of any Crypt for its cost. A foe’s Crypt pays them 1 VP.', tipId: 'wol-nekron' },
+    { version: 4, title: 'Parallax: Possession', text: 'The player with the most Power last turn is possessed: their first card’s Power goes to the player on their right.', tipId: 'wol-parallax' },
+    { version: 4, title: 'Krona: the Shared Clock', text: 'Every card anyone plays ticks a clock. At 12 the player who struck it can play no more cards that turn.', tipId: 'wol-krona' },
     { version: 3, title: 'Trophy or weapon', text: 'Beat a Super-Villain and choose: a Trophy for its full VP, or a Weapon in your deck worth 1 VP.', tipId: 'wol-spoils' },
     { version: 3, title: 'The leader pays more', text: 'Each Super-Villain you have beaten beyond whoever has beaten the fewest adds 1 to your next one.', tipId: 'wol-surcharge' },
     { version: 2, title: 'A new set of keywords', text: 'Each colour has one: Madness (yellow), Undying (black), Devour (red), Resurrect (white), Mill (blue), Delirium (violet).', tipId: 'wol-corps' },
@@ -34,6 +41,11 @@ export const WOL_HELP: HelperContent = {
     ...DC_BASE_TIPS,
     { id: 'wol-spoils', title: 'Trophy or weapon', text: 'Beat a Super-Villain and choose. A Trophy is worth its full VP and stays in front of you. A Weapon goes into your deck and is worth 1 VP.', since: 3, when: c => c.myTurn, aim: [dc('superVillain')] },
     { id: 'wol-surcharge', title: 'The leader pays more', text: 'Your next Super-Villain costs 1 more for each you have beaten beyond whoever has beaten the fewest. The gold +N under its price shows it.', since: 3, when: c => c.myTurn && c.flags.surcharge === true, aim: [dc('superVillain')] },
+    { id: 'wol-nekron', title: 'The Open Graves', text: 'While Nekron is on top, tap any Crypt card (yours or a foe’s) and buy it for its cost, into your own discard pile. A foe whose Crypt you raid gets 1 VP.', since: 4, when: c => c.myTurn && c.flags.pv_nekron === true, aim: [dc('superVillain')] },
+    { id: 'wol-parallax', title: 'Possession', text: 'While Parallax is on top, whoever alone made the most Power last turn is possessed: the first card they play sends its Power to the player on their right, paid next turn.', since: 4, when: c => c.flags.pv_parallax === true, aim: [dc('superVillain')] },
+    { id: 'wol-krona', title: 'The Shared Clock', text: 'While Krona is on top, every card anyone plays ticks the clock on his tile. The 12th card resolves, then its player can play no more cards that turn. A turn with no card played resets it.', since: 4, when: c => c.flags.pv_krona === true, aim: [dc('superVillain')] },
+    { id: 'wol-relic', title: 'Draining the Spectrum', text: 'While Relic is on top he costs 2 less per colour you played this turn. Those colours go dark for the next player: their cards give Power and plain text, no colour keywords.', since: 5, when: c => c.flags.pv_relic === true, aim: [dc('superVillain')] },
+    { id: 'wol-volthoom', title: 'Stolen Rings', text: 'While Volthoom is on top you use the commander of the player on your left, not your own. A commander already in play stays until it is knocked out or he falls.', since: 5, when: c => c.flags.pv_volthoom === true, aim: [dc('cmd')] },
     { id: 'wol-commander', title: 'Your Commander', text: 'It waits beside you doing nothing until you call it on your turn by paying its cost in Power. Each time it is knocked out, calling it again costs 1 more.', since: 2, when: c => c.myTurn && c.flags.hasCommander === true, aim: [dc('cmd')] },
     { id: 'wol-corps', title: 'Corps colours', text: 'Each colour is a Corps with its own keyword. Yellow Madness, Black Undying, Red Devour, White Resurrect, Blue Mill, Violet Delirium.', since: 2, when: c => c.myTurn, aim: [dc('yourHand')] },
     { id: 'wol-vp', title: 'Power into Victory Points', text: 'Spend 3 Power on a Victory Point in the Kicks’ place. As many as you like; each is worth 1 VP at the end and never joins your deck.', since: 2, when: c => c.myTurn && c.flags.power !== 0, aim: [dc('vpCount')] },

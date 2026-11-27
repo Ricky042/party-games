@@ -19,7 +19,9 @@ export interface TapPillData { key: string; inst: string; name: string; fx: stri
 export interface OnPillData { key: string; inst: string; name: string; fx: string; icon: 'type' | 'haunt' | 'pile'; type: CardType; kind: 'plain' | 'haunt' | 'lit' }
 /** Your commander's place (W3): waiting (`can`: your Power covers the call), in play (active: once, passive: on),
  *  or spent this turn; `ko` times knocked out (the red +2 badge); `need`: Power short of the call. */
-export interface CmdPlaceData { inst: string; cardId: string; short: string; corps: WlCorps; state: 'wait' | 'once' | 'on' | 'used'; cost: number; ko: number; can: boolean; need: number }
+export interface CmdPlaceData { inst: string; cardId: string; short: string; corps: WlCorps; state: 'wait' | 'once' | 'on' | 'used'; cost: number; ko: number; can: boolean; need: number
+  /** Volthoom on top: whose commander this is (the player on your left) */
+  stolen?: string }
 
 const HOW: Record<TapKind, string> = { any: 'ANY', once: '1×', destroy: '✕', pile: 'PILE', used: 'USED ✓' }
 const ONCE = 'repeating-linear-gradient(135deg, ' + color.gold + ' 0 7px, #f7d966 7px 11px)'
@@ -87,7 +89,7 @@ export function CommanderPlace({ c, sel, onPress }: { c: CmdPlaceData; sel: bool
       : { ...words(11), background: '#d9ccb2', color: color.muted }
   const foot: React.CSSProperties = { flex: 'none', height: 22, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 3, borderTop: '2px solid ' + color.ink, whiteSpace: 'nowrap', ...look }
   return (
-    <div role="button" tabIndex={0} data-sfx="select" data-dc="cmd" onClick={onPress} onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') onPress() }} aria-label={`${c.short}, your commander: ${wait ? `waiting, call for ${c.cost} Power` : c.state === 'used' ? 'used this turn' : 'in play'}`}
+    <div role="button" tabIndex={0} data-sfx="select" data-dc="cmd" onClick={onPress} onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') onPress() }} aria-label={`${c.short}, your commander${c.stolen !== undefined ? ` (stolen from ${c.stolen})` : ''}: ${wait ? `waiting, call for ${c.cost} Power` : c.state === 'used' ? 'used this turn' : 'in play'}`}
       style={{ flex: 'none', width: 68, height: 65, padding: 0, boxSizing: 'border-box', background: color.card, border: '2px ' + (wait && !c.can ? 'dashed' : 'solid') + ' ' + color.ink, borderRadius: 5,
         boxShadow: sel ? '0 0 0 3px ' + color.ink + ', 3px 3px 0 #000' : wait && !c.can ? 'none' : '2px 2px 0 ' + color.ink, display: 'flex', flexDirection: 'column', overflow: 'hidden', position: 'relative', cursor: 'pointer', textAlign: 'left' }}>
       <span style={{ height: 15, flex: 'none', display: 'flex', alignItems: 'center', gap: 2, padding: '0 3px', background: hx.hex, borderBottom: '2px solid ' + color.ink, color: hx.light ? color.ink : color.white }}>
@@ -97,9 +99,11 @@ export function CommanderPlace({ c, sel, onPress }: { c: CmdPlaceData; sel: bool
       <span style={{ flex: 1, minHeight: 0, position: 'relative', display: 'block', ...(wait ? { filter: 'saturate(.3)', opacity: 0.75 } : {}) }}>
         <CardArt cardId={c.cardId} type="hero" iconSize={20} dot={3} fit style={{ position: 'absolute', inset: 0 }} />
       </span>
-      {wait ? <span style={{ position: 'absolute', left: 3, top: 18, zIndex: 2, height: 15, padding: '0 4px', background: color.ink, color: color.card, borderRadius: 3, fontFamily: font.body, fontWeight: 700, fontSize: 9, lineHeight: '15px', letterSpacing: '.04em' }}>{c.can ? 'WAITING' : c.need + ' MORE'}</span> : null}
+      {wait && c.stolen === undefined ? <span style={{ position: 'absolute', left: 3, top: 18, zIndex: 2, height: 15, padding: '0 4px', background: color.ink, color: color.card, borderRadius: 3, fontFamily: font.body, fontWeight: 700, fontSize: 9, lineHeight: '15px', letterSpacing: '.04em' }}>{c.can ? 'WAITING' : c.need + ' MORE'}</span> : null}
+      {/* Volthoom: one band in the WAITING tag's place, naming whose commander it is (waiting shows in the greyed picture and the foot) */}
+      {c.stolen !== undefined ? <span data-dc="stolen" style={{ position: 'absolute', left: 0, right: 0, bottom: 22, zIndex: 2, height: 12, padding: '0 2px', background: '#6a3d9a', color: color.white, fontFamily: font.body, fontWeight: 700, fontSize: 9, lineHeight: '12px', letterSpacing: 0, textAlign: 'center', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>FROM {c.stolen.toUpperCase()}</span> : null}
       {c.ko ? <span style={{ position: 'absolute', right: 2, top: 17, zIndex: 2, height: 17, padding: '0 4px', boxSizing: 'border-box', background: '#d02d27', color: color.white, border: '1.5px solid ' + color.ink, borderRadius: 9, fontFamily: font.body, fontWeight: 700, fontSize: 10.5, lineHeight: '14px' }}>+{c.ko}</span> : null}
-      <span style={foot}>{wait ? `CALL ${c.cost}` : c.state === 'once' ? '1× · USE' : c.state === 'on' ? 'ON' : 'USED ✓'}</span>
+      <span style={foot}>{wait ? (c.stolen !== undefined && !c.can ? `${c.need} MORE` : `CALL ${c.cost}`) : c.state === 'once' ? '1× · USE' : c.state === 'on' ? 'ON' : 'USED ✓'}</span>
     </div>
   )
 }

@@ -374,7 +374,7 @@ export function runGame(o: RunOptions): GameRecord {
         const x = stats[seats.indexOf(turnPid)]
         if (tr) {
           const here = new Set<string>()
-          for (const m of legal) if (m.kind === 'buy') here.add(m.buy.from === 'lineUp' ? baseId(m.buy.inst) : m.buy.from === 'kick' ? 'vp' : 'sv')
+          for (const m of legal) if (m.kind === 'buy') here.add(m.buy.from === 'lineUp' ? baseId(m.buy.inst) : m.buy.from === 'crypt' ? `crypt:${baseId(m.buy.inst)}` : m.buy.from === 'kick' ? 'vp' : 'sv')
           for (const id of here) { cur.seenX.add(id); if (move.kind === 'end') x.declined![id] = (x.declined![id] ?? 0) + 1 }
         }
         if (move.kind === 'ability' && move.key.startsWith('call:') && x.called < 0) x.called = x.turns + 1

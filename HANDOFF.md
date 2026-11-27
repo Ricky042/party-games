@@ -18,7 +18,7 @@ the DC Deck-Building Game (#192). Spyfall, Two Rooms, Wingspan Pocket (Pokémon-
 
 ## Most recent work
 
-- **2026-11-27:** War of Light trophy or weapon, and the leader paying more for the next Super-Villain (#468, `docs/games/dc-war-of-light.md`, lab situations 102 to 107); the bots' weapon thresholds are untuned. Passives and Oaths are open discussions with the user, nothing built.
+- **2026-11-27:** War of Light: all ten Super-Villain passives are in (#470 to #473, `docs/games/dc-war-of-light.md`, lab situations 108 to 112 show the last five), as are trophy or weapon and the leader paying more (#468, 102 to 107). Numbers are the user's, not sim tuned; the bots barely use the passives. Not played on a phone.
 - **2026-11-23:** Heat sound (#434, `docs/audio.md`): race-day pack of 71 cues on a recorded bank (drums, brass, guitar, crowd) with synthesized engines and tyres, a trackside song (a guitar-and-drums racing instrumental that follows the race, #437; cheers are voices, #436), a Sound sheet in the race Menu. Not heard on a phone; the crowd plays on the host and solo test, guests opt in (the default is open to the user).
 - **2026-11-23:** Elo leaderboards verified by code and tests (#433, `docs/spectate-leaderboards-plan.md`): Wingspan, Tend and Heat added to the rated list (only Two Rooms is unrated); a rating status line on each Your games card. Not seen live yet.
 - **2026-11-22:** Tend sound (#432, `docs/audio.md`): about 80 cues, seven handpan songs (five rotate as the valley ambience on the host's phone), a Sound sheet and a lab SOUND panel. Not heard in the game yet; Aria and Mumi licences pending the user.
@@ -65,6 +65,8 @@ Issues #99 Infamy (rules `docs/games/infamy.md`, brief `docs/briefs/infamy.md`);
 - **Tutorials (#96):** plan in `docs/tutorials.md`; first step is the `TutorialHost` refactor with LOTR and DC ported.
 - **Heat:** listen to the sound on a phone (#434) and say whether guests should get the crowd by default; a "Heat Sound Room" artifact for ratings comes next.
 - **Tend:** listen to the sound on a phone (#432) and answer the Aria/Mumi licence question; play a whole season on two phones (lobby to results); check objectives and season scoring against the cards; the unconfirmed readings (die faces, `x:` token scopes, objectives per season) in `docs/games/tend.md`.
+- **War of Light:** the user checks the passives on their phone; Oaths are still to discuss; the card artifact
+  (`tools/wol`) is not rebuilt with the passives; the bots are to be rebuilt.
 - **Play on phones:** War of Light (Dredge's question above all), Blackest Night, Justice League Dark at 375 × 667,
   the base set's attack-played-on-through (#228), Middle-earth; the connection fixes (#232, #234), the `useGame`
   rewrite (#126), open rooms (#260) and the app's self-update (#100) are untested on real phones.

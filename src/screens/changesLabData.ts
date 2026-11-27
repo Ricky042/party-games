@@ -39,7 +39,45 @@ export interface CommitChanges {
 
 export const COMMIT_CHANGES: CommitChanges[] = [
   {
-    decision: 468, date: '2026-11-27',
+    decision: 473, also: ['2bf0cc9'], date: '2026-11-27',
+    subject: 'War of Light: all ten Super-Villains have a passive while they are on top',
+    changes: [
+      {
+        title: 'Nekron, Parallax and Krona',
+        was: 'These three did nothing while they waited on top.',
+        what: 'Nekron: anyone may buy a card out of any Crypt for its cost, and a foe whose Crypt it left gets 1 VP. Parallax: whoever alone made the most Power last turn loses their first card’s Power to the player on their right, who is paid next turn. Krona: the 12th card anyone plays stops its player playing any more that turn.',
+        tries: [
+          { label: 'Nekron: the open graves', lab: 'dc', entry: 'wl-pv-nekron', look: 'You buy a card out of Sam’s Crypt: the log names the Crypt and he gets 1 VP. Open a Crypt tab and tap a card: BUY FOR, greyed when you can’t pay.' },
+          { label: 'Parallax: possession', lab: 'dc', entry: 'wl-pv-parallax', look: 'You end your turn and Sam is possessed: Parallax’s tile reads POSSESSED · SAM, and the Power of his first card goes to you, paid on your next turn.' },
+          { label: 'Krona: the clock strikes', lab: 'dc', entry: 'wl-pv-krona', look: 'The chip reads CLOCK 11/12 in red. Your next card strikes: a red line on your hand, the hand dimmed, PLAY ALL off. You can still buy, cycle and end the turn.' },
+        ],
+      },
+      {
+        title: 'Relic and Volthoom',
+        was: 'These two did nothing while they waited on top.',
+        what: 'Relic: costs 2 less for each colour you played, and those colours go dark for the next player (Power and plain text, no colour keywords). Volthoom: you use the commander of the player on your left.',
+        tries: [
+          { label: 'Relic: the spectrum drains', lab: 'dc', entry: 'wl-pv-relic', look: 'Yellow then red: his price drops 2 for each. The turn ends, the log says the colours go dark, and Relic’s tile reads DARK · YELLOW RED.' },
+          { label: 'Volthoom: stolen rings', lab: 'dc', entry: 'wl-pv-volthoom', look: 'Your commander place shows Sam’s commander with a FROM SAM band. Tap it: the note says stolen from him.' },
+        ],
+      },
+      {
+        title: 'The first five',
+        was: 'The Butcher, Atrocitus, Superboy-Prime, Agent Orange and the Anti-Monitor did nothing while they waited on top.',
+        what: 'Butcher: feed him a card for +3 Power, and he costs more. Atrocitus: pass a Weakness left for +2 Power. Superboy-Prime: make over 10 Power and your dearest new card is destroyed. Agent Orange: hoards swept cards. Anti-Monitor: strike his 30 health with Power.',
+        tries: [],
+        links: [{ label: 'The DC lab', href: '#/dc-lab', look: 'No situation of their own: they act in any War of Light table where one of them is on top. Open his card to read “While on top”.' }],
+      },
+      {
+        title: 'Screens at 375 wide',
+        was: 'The trophy-or-weapon card and the discard pill ran short of room on a narrow phone.',
+        what: 'The card’s picture shrinks and its words scroll. The discard pill says DELIRIUM N, with UNDYING over its count.',
+        tries: [{ label: 'The choice', lab: 'dc', entry: 'wl-spoils', look: 'At 375 × 667, when the choice opens, the card sits above TROPHY and WEAPON: its picture shrinks first, and any words that don’t fit scroll.' }],
+      },
+    ],
+  },
+  {
+    decision: 468, hash: 'e363da3', date: '2026-11-27',
     subject: 'War of Light: trophy or weapon for a beaten Super-Villain, and the leader pays more for the next',
     changes: [
       {

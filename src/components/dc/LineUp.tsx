@@ -26,7 +26,9 @@ export interface LineUpProps {
     /** War of Light: kept as a trophy it's worth the card's VP, as a weapon this */
     weaponVp?: number
     /** War of Light: what the price includes because the player on turn has beaten the most */
-    surcharge?: number }) | null;
+    surcharge?: number
+    /** War of Light: what the Super-Villain's passive is counting (Krona's CLOCK 7/12, a POSSESSED seat) */
+    chips?: { text: string; warn?: boolean }[] }) | null;
   /** Justice League Dark: the Mystic Ritual stack in the Kick's place (its name, picture, line and empty note) */
   kickCard?: { id: string; name: string; text: string; empty: string };
   /** Justice League Dark: the Transformation Zone, opened to read (never bought) */
@@ -95,6 +97,7 @@ export function LineUp(p: LineUpProps) {
           <div style={{ ...dashed, height: 66 }}>{p.kickCard?.empty ?? 'No Kicks left'}</div>
         )}
         {sv ? (
+          <div style={{ position: 'relative', minWidth: 0 }}>
           <div role="button" data-sfx="cardOpen" data-dc="superVillain" aria-label={sv.faceDown || !sv.card ? 'Next Super-Villain, face down' : sv.card.name + ', Super-Villain, cost ' + sv.card.cost}
             onClick={() => (sv.card && !sv.faceDown ? p.onOpen?.('superVillain') : undefined)}
             style={{ height: 66, background: color.ink, color: color.card, border: '2px solid ' + color.ink, borderRadius: radius.tile, boxShadow: shadow.stack, display: 'flex', alignItems: 'stretch', overflow: 'hidden', opacity: !p.readOnly && !sv.affordable && (sv.need ?? 0) > 0 ? 0.6 : 1 }}>
@@ -104,13 +107,16 @@ export function LineUp(p: LineUpProps) {
             {sv.card && !sv.faceDown ? <CardArt cardId={sv.card.id} type="villain" iconSize={58} style={{ width: viewW() < 375 ? 44 : 66, flex: 'none', borderRight: '2px solid ' + color.ink }} /> : <div style={{ width: viewW() < 375 ? 44 : 66, flex: 'none', borderRight: '2px solid ' + color.ink, backgroundImage: 'radial-gradient(circle, rgba(244,205,75,.4) 1.4px, transparent 1.8px)', backgroundSize: '6px 6px', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
               <svg viewBox="0 0 24 24" aria-hidden style={{ width: 34, height: 34 }}><path d={STAR_PATH} fill={color.gold} stroke={color.card} strokeWidth={1.2} strokeLinejoin="round" /></svg>
             </div>}
-            <div style={{ flex: 1, minWidth: 0, padding: '5px 7px', display: 'flex', flexDirection: 'column', justifyContent: 'center', gap: 3 }}>
-              <div style={{ fontFamily: font.display, fontSize: 17, lineHeight: 1.02, whiteSpace: viewW() < 375 && !(sv.faceDown || !sv.card) ? 'nowrap' : undefined, overflow: 'hidden', textOverflow: 'ellipsis' }}>{sv.faceDown || !sv.card ? 'NEXT SUPER-VILLAIN' : sv.card.name.toUpperCase()}</div>
+            <div style={{ flex: 1, minWidth: 0, padding: '5px 7px', display: 'flex', flexDirection: 'column', justifyContent: 'center', gap: 3, position: 'relative' }}>
+              <div style={{ fontFamily: font.display, fontSize: 17, lineHeight: 1.02, whiteSpace: viewW() < 375 && !(sv.faceDown || !sv.card) ? 'nowrap' : undefined, overflow: 'hidden', textOverflow: 'ellipsis', ...(sv.chips?.length ? { paddingTop: 11 } : {}) }}>{sv.faceDown || !sv.card ? 'NEXT SUPER-VILLAIN' : sv.card.name.toUpperCase()}</div>
               <div style={{ fontFamily: font.body, fontWeight: 700, fontSize: 11, lineHeight: 1.15, color: color.mutedOnInk, overflow: 'hidden' }}>{sv.faceDown || !sv.card ? 'Face down · ' + sv.count + ' left' : sv.weaponVp !== undefined ? 'Trophy ' + sv.card.vp + ' VP · ' + (sv.count > 1 ? (sv.count - 1) + ' more' : 'the last') : (sv.card.level ? 'Level ' + sv.card.level + ' of 4 · ' : 'Super-Villain · ') + sv.card.vp + ' VP · ' + (sv.count - 1) + ' more'}</div>
             </div>
             {!p.readOnly && sv.card && !sv.faceDown ? (sv.affordable
               ? <div role="button" data-sfx="press" aria-label={'Defeat ' + sv.card.name} onClick={ev => { ev.stopPropagation(); p.onBuy?.('superVillain'); }} style={{ width: 42, flex: 'none', background: color.gold, color: color.ink, borderLeft: '2px solid ' + color.ink, display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: font.display, fontSize: 15, cursor: 'pointer', position: 'relative', overflow: 'hidden' }}>BUY<Shimmer /></div>
               : <div style={{ width: 46, flex: 'none', borderLeft: '2px dashed ' + color.card, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 2, textAlign: 'center' }}><div style={{ fontFamily: font.display, fontSize: 16, lineHeight: 1 }}>+{sv.need}</div><div style={{ fontFamily: font.body, fontWeight: 700, fontSize: 10.5, lineHeight: 1 }}>NEEDED</div></div>) : null}
+          </div>
+          {/* what his passive is counting: one line over the tile (so a dimmed tile doesn't fade it), from after the price to before BUY / NEEDED */}
+          {sv.chips?.length && sv.card && !sv.faceDown ? <div style={{ position: 'absolute', top: 4, left: 37, right: p.readOnly ? 6 : sv.affordable ? 48 : 52, display: 'flex', justifyContent: 'flex-end', gap: 3, pointerEvents: 'none' }}>{sv.chips.map(ch => <span key={ch.text} data-dc="passiveChip" style={{ minWidth: 0, maxWidth: '100%', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', background: ch.warn ? color.alarm : color.gold, color: ch.warn ? color.white : color.ink, border: '1.5px solid ' + color.ink, borderRadius: 3, padding: '1px 3px 0', fontFamily: font.display, fontSize: 10, lineHeight: 1.1, letterSpacing: 0.3 }}>{ch.text}</span>)}</div> : null}
           </div>
         ) : <div style={{ ...dashed, height: 66 }}>No Super-Villains left</div>}
       </div>

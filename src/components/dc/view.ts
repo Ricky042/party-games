@@ -263,7 +263,7 @@ function logLineOf(st: DcState, e: DcState['log'][number]): string {
   const card = e.card ? dcCard(baseId(e.card)).name : ''
   switch (e.kind) {
     case 'play': return `${who} played ${card}.`
-    case 'buy': return `${who} bought ${card}.`
+    case 'buy': return e.from === 'crypt' ? `${who} bought ${card} out of ${e.victim && e.victim !== e.by ? (st.players[e.victim]?.name ?? 'a foe') + '’s' : 'their'} Crypt.` : `${who} bought ${card}.`
     case 'gain': return `${who} gained ${card}.`
     case 'defeat': return `${who} defeated ${card}!`
     case 'spoils': return `${who} ${e.note === 'weapon' ? 'took' : 'kept'} ${card} as a ${e.note === 'weapon' ? 'weapon' : 'trophy'} · ${e.count ?? 0} VP.`
@@ -314,7 +314,16 @@ function logLineOf(st: DcState, e: DcState['log'][number]): string {
     case 'offering': return `${who} offered ${e.to ? anyName(e.to) : 'a card'} to ${card}.`
     case 'morbid': return `${card} · Morbid.`
     case 'delirium': return `${card} · Delirium.`
-    case 'keyword': return `${card} · ${(e.note ?? '').replace(/^./, m => m.toUpperCase())}.`
+    // Super-Villain passives (wolPassives.ts): Parallax's Possession, Krona's clock
+    case 'keyword': {
+      const to = st.players[e.to ?? '']?.name ?? 'the next player'
+      if (e.note === 'possessed') return `${who} is possessed: their first card's Power goes to ${to}.`
+      if (e.note === 'siphon') return `${who}'s ${card} made ${e.power ?? 0} Power: it goes to ${to}.`
+      if (e.note === 'bank') return `${who} was paid ${e.power ?? 0} Power banked by Parallax.`
+      if (e.note?.startsWith('dark:')) return `Colours go dark: ${e.note.slice(5).split(',').map(c => c.toUpperCase()).join(', ')}. Their keywords are off for the next player's turn.`
+      if (e.note === 'clock') return `CLOCK STRUCK: ${who}'s card was the 12th. They can play no more cards this turn.`
+      return `${card} · ${(e.note ?? '').replace(/^./, m => m.toUpperCase())}.`
+    }
     case 'ongoing': return `${card} went off.`
     case 'surveil': return `${who} surveilled with ${card}: ${e.count ?? 0} into the discard pile.`
   }
@@ -923,7 +932,8 @@ export function turnRecap(st: DcState, me: string): TurnRecapData | null {
 
 /** War of Light: a player's commander for the crown on their token (W3): its Corps colour, in play or waiting. */
 function crownOf(st: DcState, pid: string): { cmd?: Seat['cmd'] } {
-  const inst = wolCommanderInst(st, pid)
+  // the commander actually in play wins (under Volthoom the one waiting beside you is the stolen one)
+  const inst = st.players[pid].locations.find(l => !!wlCommander(baseId(l))) ?? wolCommanderInst(st, pid)
   const c = inst ? wlCardOrNull(baseId(inst)) : undefined
   if (!inst || !c?.wl) return {}
   const hx = CORPS_HEX[c.wl.colour]

@@ -29,7 +29,7 @@ export interface DcBoard {
   /** War of Light: the Super-Villains taken as weapons, by card id (there is one copy of each) */
   weapons?: string[]
   /** War of Light: the top Super-Villain's passive, with what it counts (the hoard's size, the damage by seat, the cards fed) */
-  passive?: { id: string; hoard?: number; damage?: [string, number][]; fed?: number }
+  passive?: { id: string; hoard?: number; damage?: [string, number][]; fed?: number; clock?: number; possessed?: string; dark?: string[] }
   svLeft: number
   kicks: number
   weaknesses: number
@@ -105,6 +105,11 @@ export function encodeDc(st: DcState, key: Record<string, string>): DcBoard {
     const damage = Object.entries(st.wlDamage ?? {}).filter(([id, n]) => key[id] && typeof n === 'number' && n > 0).map(([id, n]): [string, number] => [key[id], int(n, 0, 99)])
     if (damage.length) passive.damage = damage
     if (st.wlFed) passive.fed = int(st.wlFed, 0, 99)
+    // Krona's clock; Parallax's possessed seat (until its first card is played)
+    if (st.wlClock) passive.clock = int(st.wlClock, 0, 99)
+    if (st.turn?.wlRedirect && key[st.turn.pid]) passive.possessed = key[st.turn.pid]
+    // Relic: the colours gone dark
+    if (st.wlDark?.length) passive.dark = st.wlDark.slice(0, 8).map(c => String(c).slice(0, 12))
     board.passive = passive
   }
   if (st.wol === true) { const weapons = ids(st.wlWeapons, 20); if (weapons.length) board.weapons = weapons }
@@ -172,7 +177,7 @@ export interface DcWatch {
   svCost?: number
   svExtra: number
   weapons: string[]
-  passive?: { id: string; hoard: number; damage: [string, number][]; fed: number }
+  passive?: { id: string; hoard: number; damage: [string, number][]; fed: number; clock?: number; possessed?: string; dark?: string[] }
   svLeft: number
   kicks: number
   weaknesses: number
@@ -227,7 +232,8 @@ export function decodeDc(view: {
     const pv = b.passive
     if (pv && typeof pv === 'object' && typeof pv.id === 'string' && Object.prototype.hasOwnProperty.call(PASSIVES, pv.id)) {
       const damage = (Array.isArray(pv.damage) ? pv.damage : []).filter((d): d is [string, number] => Array.isArray(d) && typeof d[0] === 'string' && order.includes(d[0]) && typeof d[1] === 'number').slice(0, 8).map((d): [string, number] => [d[0], int(d[1], 0, 99)])
-      w.passive = { id: pv.id, hoard: int(pv.hoard, 0, 100), damage, fed: int(pv.fed, 0, 99) }
+      w.passive = { id: pv.id, hoard: int(pv.hoard, 0, 100), damage, fed: int(pv.fed, 0, 99), ...(pv.clock ? { clock: int(pv.clock, 0, 99) } : {}), ...(typeof pv.possessed === 'string' && order.includes(pv.possessed) ? { possessed: pv.possessed } : {}),
+        ...(Array.isArray(pv.dark) && pv.dark.length ? { dark: pv.dark.filter((c): c is string => typeof c === 'string').slice(0, 8).map((c: string) => c.slice(0, 12)) } : {}) }
     }
     return w
   } catch {

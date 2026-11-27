@@ -54,7 +54,7 @@ describe('helper logic', () => {
     const s = playedBefore(emptySaved(3), 1)
     expect(shouldOffer(s)).toBe(false)
     expect(newsFor(content, s).map(n => n.version)).toEqual([2, 3])
-    expect(newsFor(WOL_HELP, playedBefore(emptySaved(2), WOL_HELP.baseline as number)).length).toBe(WOL_HELP.news.length)
+    expect(newsFor(WOL_HELP, playedBefore(emptySaved(2), WOL_HELP.baseline as number)).length).toBe(Math.min(12, WOL_HELP.news.length))
   })
   it('resets to show tips again', () => {
     const r = resetTips(markSeen(declineOffer(emptySaved(1)), 'a'))

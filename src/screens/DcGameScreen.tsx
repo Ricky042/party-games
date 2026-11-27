@@ -61,7 +61,7 @@ import { dcCard } from '../data/dcCards'
 import {
   answerDc, answerForAway, kickNeed, voteKick, attackOn, baseId, hauntWent, wolCallCost, wolCommanderInst, buyCard, canAct, undoTo, undoable, UNDO_MAX, cardOf, dcPatch, endTurn, foesOf, nextPlayAll, passAway, playCard, promptOf, riddlerGain,
   settleDc, superVillainCost, trackSettler, dcAbilities, activateDcAbility, transformReady, transformSource, vpIn, vpOf, waitingOn, WL_RULES, wolSvExtra,
-  priceOf, draftOf, draftPool, hasRise, risesFree, threshold, thresholdLine, wolPileTypeList, wolDeliriumLess, wolMillCount, wolTithe, wolWorksFromPile, wolCanCycle, wolCycle, WL_CYCLE_COST, WL_SWEEP, wolUndyingPlayable, wolUndyingCards, wolUndyingLeft,
+  priceOf, passiveChips, passiveCryptPrice, wolPassive, draftOf, draftPool, hasRise, risesFree, threshold, thresholdLine, wolPileTypeList, wolDeliriumLess, wolMillCount, wolTithe, wolWorksFromPile, wolCanCycle, wolCycle, WL_CYCLE_COST, WL_SWEEP, wolUndyingPlayable, wolUndyingCards, wolUndyingLeft, wolLocked,
 } from '../utils/dcLogic'
 import { revisedIn, setRevisedView } from '../data/dcBnRevised'
 
@@ -80,6 +80,8 @@ const AFTER_TAKEOVER = 250
 const BANNER_GAP = 600
 const BANNER_STALE_MS = 6000
 const PLAY_ALL_POLL = 60
+/** War of Light: what the hand, Undying and a card read in full say once Krona's clock has struck on your turn */
+const KRONA_LOCK = 'KRONA: NO MORE CARDS THIS TURN'
 const lastN = (st: DcState, pred: (e: DcState['log'][number]) => boolean) => [...st.log].reverse().find(pred)?.n ?? 0
 
 /**
@@ -143,6 +145,7 @@ export function DcGameScreen({ game, lab, onSettled }: { game: GameHook; lab?: D
     wol: !!gs?.wol, crypt: myP?.crypt?.length ?? 0,
     black: Object.keys(gs?.wlEvolve ?? {}).length > 0,
     surcharge: !!gs?.wol && !!gs.players[me] && wolSvExtra(gs, me).n > 0,
+    passive: gs?.wol ? wolPassive(gs) : undefined,
     keywords: gs?.wol && myP ? [...new Set([...myP.hand, ...myP.discard].flatMap(c => cardOf(c).text.toLowerCase().match(/\b(devour|resurrect|dredge|tithe|madness|undying|mill|delirium)\b/g) ?? []))] : [],
   })
   const helper = useHelper(gs?.wol ? WOL_HELP : DC_HELP, helperCtx, {
@@ -388,7 +391,7 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
   const [view, setView] = useState<'hand' | 'rack'>(initialView)
   const viewRef = useRef(view)
   viewRef.current = view
-  const [zoom, setZoom] = useState<{ inst: string; from: 'hand' | 'lineUp' | 'kick' | 'superVillain' | 'look'; index?: number } | null>(null)
+  const [zoom, setZoom] = useState<{ inst: string; from: 'hand' | 'lineUp' | 'kick' | 'superVillain' | 'look' | 'crypt'; index?: number; owner?: string } | null>(null)
   // a pill in the TAP or ON bar (or War of Light's commander) tapped: its note is open (Round B 16p, W4a)
   const [pillSel, setPillSel] = useState<{ kind: 'tap' | 'on' | 'cmd'; key: string } | null>(null)
   const [sheet, setSheet] = useState<{ kind: 'piles'; tab: string } | { kind: 'player'; pid: string } | { kind: 'zone'; tab: string } | null>(null)
@@ -986,7 +989,7 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
       superVillain: top ? {
         count: gs.superVillains.length, cost: svCost ?? cardOf(top).cost, faceDown: !gs.svFaceUp,
         ...(gs.svFaceUp ? { card: { ...faceOf(top), cost: svCost ?? cardOf(top).cost } } : {}),
-        ...(gs.wol ? { weaponVp: WL_RULES.weaponVp, surcharge: wolSvExtra(gs, t.pid).n } : {}),
+        ...(gs.wol ? { weaponVp: WL_RULES.weaponVp, surcharge: wolSvExtra(gs, t.pid).n, chips: passiveChips(gs) } : {}),
         affordable: mine && svCost !== null && svCost <= t.power, need: (svCost ?? 0) - t.power,
       } : null,
       weaknessCount: gs.weaknesses.length, mainDeckCount: gs.mainDeck.length,
@@ -1431,6 +1434,9 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
     const inHand = zoom.from === 'hand' && p.hand.includes(c)
     const inLine = zoom.from === 'lineUp' && gs.lineUp.includes(c)
     const cost = (gs.bn || gs.wol) && inLine ? priceOf(gs, { from: 'lineUp', inst: c }) ?? cardOf(c).cost : cardOf(c).cost
+    // War of Light, Nekron's Open Graves: a Crypt card opens with BUY when it can be bought
+    const cryptOwner = zoom.from === 'crypt' ? zoom.owner : undefined
+    const cryptPrice = cryptOwner && (gs.players[cryptOwner]?.crypt ?? []).includes(c) ? passiveCryptPrice(gs, cryptOwner, c) : null
     const isKick = zoom.from === 'kick'
     const isSv = zoom.from === 'superVillain' && gs.superVillains[0] === c && gs.svFaceUp
     const price = isSv ? superVillainCost(gs) ?? cost : cost
@@ -1438,14 +1444,21 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
     const affordable = can && price <= t.power
     const pw = faceOf(c).power
     const isWeak = jld && baseId(c) === 'weaknessJld'
-    const playable = inHand && can && (!isWeak || p.hand.length >= 3)
-    const action = playable ? { label: isWeak ? 'RETURN IT · DISCARD 2' : `PLAY IT${pw ? ' · +' + pw : ''}`, onPress: () => { motion.finish(); motion.keepFrom(A.cover, A.hand(c)); setZoom(null); void save(s => playCard(s, me, c)) } }
+    // War of Light, Krona's clock struck: no more cards this turn
+    const clockLocked = inHand && myTurn && wolLocked(gs)
+    const playable = inHand && can && !clockLocked && (!isWeak || p.hand.length >= 3)
+    const action = clockLocked ? { label: KRONA_LOCK, disabled: true, onPress: () => {} }
+      : playable ? { label: isWeak ? 'RETURN IT · DISCARD 2' : `PLAY IT${pw ? ' · +' + pw : ''}`, onPress: () => { motion.finish(); motion.keepFrom(A.cover, A.hand(c)); setZoom(null); void save(s => playCard(s, me, c)) } }
       : inLine && affordable ? buy({ from: 'lineUp', inst: c })
+      : cryptOwner && cryptPrice !== null && can && cryptPrice <= t.power ? { label: `BUY FOR ${cryptPrice}`, onPress: () => { motion.finish(); setZoom(null); void save(s => buyCard(s, me, { from: 'crypt', owner: cryptOwner, inst: c })) } }
       : isKick && affordable && gs.kicks.length ? buy({ from: 'kick' })
       : isSv && affordable ? buy({ from: 'superVillain' })
+      // Nekron's Open Graves, short of Power: the button is there, greyed
+      : cryptOwner && cryptPrice !== null && can ? { label: `BUY FOR ${cryptPrice}`, disabled: true, onPress: () => {} }
       : null
     const where = inHand ? `YOUR HAND · ${p.hand.indexOf(c) + 1} OF ${p.hand.length}`
       : inLine ? `LINE-UP · ${(zoom.index ?? gs.lineUp.indexOf(c)) + 1} OF ${gs.lineUp.length}`
+      : cryptOwner ? `${cryptOwner === me ? 'YOUR' : (gs.players[cryptOwner]?.name ?? '').toUpperCase() + '’S'} CRYPT${cryptPrice !== null ? ` · COSTS ${cryptPrice}` : ''}`
       : isKick ? `${jld ? 'MYSTIC RITUAL' : gs.wol ? 'VICTORY POINT' : 'KICK'} · ${gs.kicks.length} LEFT`
       : isSv ? `SUPER-VILLAIN · ${gs.superVillains.length} LEFT` : typeWord(c)
     const fa = isSv ? cardOf(c).firstAppearance : undefined
@@ -1453,7 +1466,8 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
     const extra = isSv && gs.wol && t ? wolSvExtra(gs, t.pid) : null
     const behind = extra ? andList(extra.fewest.map(id => (id === me ? 'you' : gs.players[id]?.name ?? ''))) : ''
     const surchargeNote = extra?.n ? `+${extra.n} Power on this price: ${t.pid === me ? 'you have' : gs.players[t.pid]?.name + ' has'} beaten ${extra.beat} Super-Villain${extra.beat === 1 ? '' : 's'}, ${behind} only ${extra.least}.` : ''
-    const note = jld ? zoomNote(gs, me, c, isSv) : [surchargeNote, fa ? `First Appearance (already happened): ${attackText(baseId(c), true)}` : ''].filter(Boolean).join('\n')
+    const graveNote = cryptOwner && cryptPrice !== null ? `Nekron: buy it for ${cryptPrice} into your discard pile.${cryptOwner !== me ? ` ${gs.players[cryptOwner]?.name} gets ${WL_RULES.graveVp} VP.` : ''}${cryptPrice > t.power ? ` You need ${cryptPrice - t.power} more Power.` : ''}` : ''
+    const note = jld ? zoomNote(gs, me, c, isSv) : [graveNote, surchargeNote, fa ? `First Appearance (already happened): ${attackText(baseId(c), true)}` : ''].filter(Boolean).join('\n')
     return (
       <CardView card={isSv ? { ...faceOf(c, false), cost: price } : faceOf(c, false)} where={where} power={myTurn ? t.power : 0} onBack={closeZoom} action={action}
         footer={note ? <div style={{ whiteSpace: 'pre-line', fontFamily: font.body, fontWeight: 600, fontSize: 13, lineHeight: 1.25, color: cardOf(c).transformed ? color.mutedOnInk : color.muted }}>{note}</div> : undefined} />
@@ -1524,7 +1538,7 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
       ...(p.underHero.length ? [{ id: 'under', label: 'Under hero', cards: group(p.underHero), note: 'Atrocitus put these under your hero. They go back on top of your deck when he’s defeated.' }] : []),
       // Blackest Night (frame 8a): your Crypt, as it died, and its VP
       ...((gs.bn || gs.wol) ? [{ id: 'crypt', label: 'Crypt', cards: group(p.crypt ?? []),
-        note: gs.wol ? `A Weakness you destroy goes back to its stack, not here. Resurrect takes a card from any player’s Crypt. Tithe: your Crypt’s cards cost ${wolTithe(gs, me)} in all.`
+        note: gs.wol ? `A Weakness you destroy goes back to its stack, not here. Resurrect takes a card from any player’s Crypt. Tithe: your Crypt’s cards cost ${wolTithe(gs, me)} in all.${wolPassive(gs) === 'nekron' ? ' Nekron is on top: tap a card to buy it back, for its cost.' : ''}`
           : 'A Weakness you destroy goes back to its stack, not here. Kid Eternity, Book of the Black and Nekron can play from any player’s Crypt.',
         caption: (
           <div style={{ flex: 'none', display: 'flex', alignItems: 'center', gap: 10, padding: '8px 10px', background: color.white, border: '2px solid ' + color.ink, boxShadow: '3px 3px 0 ' + color.ink }}>
@@ -1562,7 +1576,7 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
     return (
       <>
         <PilesView title="YOUR CARDS" tabs={tabs} tab={sheet.tab} onTab={tab => setSheet({ kind: 'piles', tab })} onBack={() => setSheet(null)}
-          onCard={key => setZoom({ inst: key, from: 'look' })} />
+          onCard={key => setZoom((p.crypt ?? []).includes(key) && passiveCryptPrice(gs, me, key) !== null ? { inst: key, from: 'crypt', owner: me } : { inst: key, from: 'look' })} />
       </>
     )
   }
@@ -1597,7 +1611,7 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
         scorePile={jld ? { cards: q.scorePile.map(c => faceOf(c)), vp: vpOf(q.scorePile) } : undefined}
         {...((gs.bn || gs.wol) ? { bn: { crypt: (q.crypt ?? []).map(c => faceOf(c)), line: thresholdLine(gs, sheet.pid), ...(gs.wol ? { types: wolPileTypeList(gs, sheet.pid) } : {}) } } : {})}
         {...(gs.wol ? { trophies: { cards: (q.wlTrophies ?? []).map(c => faceOf(c)), beaten: q.wlBeat ?? 0 } } : {})}
-        onCard={id => { const inst = [...q.locations, ...q.discard, ...q.scorePile, ...(q.crypt ?? []), ...(q.wlTrophies ?? [])].find(c => baseId(c) === id); if (inst) setZoom({ inst, from: 'look' }) }}
+        onCard={id => { const inst = [...q.locations, ...q.discard, ...q.scorePile, ...(q.crypt ?? []), ...(q.wlTrophies ?? [])].find(c => baseId(c) === id); if (inst) setZoom((q.crypt ?? []).includes(inst) && passiveCryptPrice(gs, sheet.pid, inst) !== null ? { inst, from: 'crypt', owner: sheet.pid } : { inst, from: 'look' }) }}
         onBack={() => setSheet(null)} mute={muteRow(sheet.pid)}
         {...(sheet.pid !== me && gs.phase === 'playing' ? { kick: { mine: (gs.kickVotes?.[sheet.pid] ?? []).includes(me), votes: (gs.kickVotes?.[sheet.pid] ?? []).length, need: kickNeed(gs, sheet.pid), out: (gs.kicked ?? []).includes(sheet.pid),
           onToggle: () => void save(s => voteKick(s, me, sheet.pid)) } } : {})} />
@@ -1701,7 +1715,7 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
       const active = m.state === 'once' || m.state === 'used' || !!cardOf(m.inst).wl?.use
       const corps = CORPS[m.corps].name
       const name = cardOf(m.inst).name
-      pillNote = <PillNote anchor="cmd" mark={<CommanderMark size={18} />} head={name.toUpperCase()} sub={<>{corps} · commander</>}
+      pillNote = <PillNote anchor="cmd" mark={<CommanderMark size={18} />} head={name.toUpperCase()} sub={<>{corps} · commander{m.stolen !== undefined ? ` · STOLEN FROM ${m.stolen.toUpperCase()}` : ''}</>}
         text={noteText(faceOf(m.inst, false).text)}
         hint={`Call ${obj} for ${m.cost} Power and ${subj} stays in front of you, ${active ? 'with this button once a turn' : 'always on'}. Knocked out, ${subj} comes back here and costs 2 more each time.`}
         onClose={() => setPillSel(null)} />
@@ -1727,6 +1741,7 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
       <HandView seats={seats} onSeat={onSeat} played={played} power={t.power} note={note} compact={compact} onLog={() => onLog(true)}
         {...(millChip ? { mill: millChip } : {})}
         {...(barData ? { bars: barsEl ?? null } : {})}
+        {...(myTurn && wolLocked(gs) ? { locked: KRONA_LOCK } : {})}
         {...(pillTray ? { tray: pillTray } : {})}
         playingAll={playingAll} onPlayAll={playingAll || (can && !busy && p.hand.filter(c => jld ? baseId(c) !== 'weaknessJld' : true).length >= 2) ? () => setPlayingAll(x => !x) : undefined}
         hand={p.hand.map(c => ({ key: c, card: jld ? { ...faceOf(c), ...footOf(gs, me, c) } : myHandFace(c) }))} onCard={key => { motion.finish(); motion.zoomFrom(A.hand(key)); setZoom({ inst: key, from: 'hand' }) }}
@@ -1737,7 +1752,7 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
         {...(onUndo && t.played.length ? { undoName: cardOf(t.played[t.played.length - 1]).name } : {})} {...(playAllN ? { playAllN } : {})}
         {...(atkWait && p.hand.length <= 4 ? { answers: <AttackAnswers attack={atkWait.name} rows={atkWait.rows} /> } : {})}
         underHero={underCards} onUnder={readUnder} handScroll={handScroll}
-        pileRail={(gs.bn || gs.wol) ? <PileRail discard={p.discard.length} line={thresholdLine(gs, me)} rise={gs.wol ? wolUndyingCards(gs, me).length : p.discard.filter(c => hasRise(gs, c, me)).length} crypt={(p.crypt ?? []).length}
+        pileRail={(gs.bn || gs.wol) ? <PileRail discard={p.discard.length} line={thresholdLine(gs, me)} rise={gs.wol ? (myTurn && wolLocked(gs) ? 0 : wolUndyingCards(gs, me).length) : p.discard.filter(c => hasRise(gs, c, me)).length} crypt={(p.crypt ?? []).length}
           {...(gs.wol ? { delirium: wolPileTypeList(gs, me), riseWord: 'UNDYING', tithe: wolTithe(gs, me) } : {})}
           unburied={gs.bn ? p.discard.some(c => baseId(c) === 'bnUnburied') : false}
           haunts={gs.bn ? (p.crypt ?? []).filter(c => /Haunt —/.test(cardOf(c).text)).length : 0} onHaunts={() => setHauntsOpen(true)}
@@ -1756,7 +1771,7 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
         </div>
         {pileOpen && (gs.bn || gs.wol) ? (
           <DiscardSheet takes={Object.fromEntries((myTurn && can ? dcAbilities(gs, me) : []).filter(a => a.key.startsWith('dredge:')).map(a => [a.source, { ready: a.ready, onPress: () => { setPileOpen(false); motion.finish(); void save(s => activateDcAbility(s, me, a.key)) } }]))}
-            cards={[...p.discard].map(c => ({ key: c, card: faceOf(c) }))} line={thresholdLine(gs, me)} {...(gs.wol ? { types: wolPileTypeList(gs, me), works: wolWorksFromPile, undying: { left: wolUndyingLeft(gs, me) } } : {})} mine canRise={myTurn && can} handCount={p.hand.length} free={key => risesFree(key, gs)} rises={key => (gs.wol ? wolUndyingPlayable(gs, key, me) : hasRise(gs, key, me))}
+            cards={[...p.discard].map(c => ({ key: c, card: faceOf(c) }))} line={thresholdLine(gs, me)} {...(gs.wol ? { types: wolPileTypeList(gs, me), works: wolWorksFromPile, undying: { left: wolUndyingLeft(gs, me), ...(myTurn && wolLocked(gs) ? { locked: KRONA_LOCK } : {}) } } : {})} mine canRise={myTurn && can} handCount={p.hand.length} free={key => risesFree(key, gs)} rises={key => (gs.wol ? wolUndyingPlayable(gs, key, me) : hasRise(gs, key, me))}
             onRise={key => {
               // War of Light's Undying (#306): free, played at once
               if (gs.wol) { setPileOpen(false); motion.finish(); void save(s => activateDcAbility(s, me, 'undying:' + key)); return }

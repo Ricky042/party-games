@@ -1,15 +1,18 @@
-// War of Light: the Super-Villains' passives (decision 470): The Butcher, Atrocitus, Superboy-Prime, Agent Orange, The Anti-Monitor.
+// War of Light: the Super-Villains' passives (decisions 470, 471): The Butcher, Atrocitus, Superboy-Prime, Agent Orange, The Anti-Monitor, Nekron, Parallax, Krona.
 import { afterEach, describe, expect, it } from 'vitest'
 import type { DcAnswer, DcPrompt, DcState } from '../../types/dc'
 import {
   activateDcAbility, answerDc, answerNext, buildDcPlayer, buildInitialDcState, buyCard, canAct, dcAbilities, endTurn, normalizeDc,
-  ownedCards, playCard, priceOf, promptOf, scoresOf, setDcBaseOptions, startDc, undoable, waitingOn, wolCycle, WL_RULES,
+  ownedCards, passiveChips, playCard, priceOf, promptOf, scoresOf, setDcBaseOptions, startDc, undoable, waitingOn, wolCanCycle, wolCycle, WL_RULES,
 } from '../dcLogic'
 
-import { WL_MAIN_DECK } from '../../data/dcWolCards'
+import { WL_HEROES, WL_MAIN_DECK, WL_SUPER_VILLAINS } from '../../data/dcWolCards'
 import { applyPatch, resetPatch } from '../../sim/dc/patch'
 import { decodeDc, encodeDc } from '../spectate/boards/dc'
-import { wolPassive } from './wolPassives'
+import { seatsOf } from '../../components/dc/view'
+import { dcCard } from '../../data/dcCards'
+import { wolPassive, wolStolenFrom } from './wolPassives'
+import { wolDiscarded, wolDredgeCards, wolUndyingCards, wolCommanderInst, wolCallCost } from './wol'
 
 const BUTCHER = 'wlSvButcher#0'
 const ATROCITUS = 'wlSvAtrocitus#0'
@@ -73,7 +76,9 @@ describe('the window: from the reveal to the defeat', () => {
     expect(wolPassive(st)).toBe('butcher')
     st.svFaceUp = false
     expect(wolPassive(st)).toBeUndefined()
-    expect(wolPassive(table(NEKRON))).toBeUndefined()
+    expect(wolPassive(table(NEKRON))).toBe('nekron')
+    expect(wolPassive(table('wlSvRelic#0'))).toBe('relic')
+    expect(wolPassive(table('wlSvVolthoom#0'))).toBe('volthoom')
     expect(wolPassive(table(ATROCITUS))).toBe('atrocitus')
     expect(wolPassive(table(PRIME))).toBe('superboyPrime')
     expect(wolPassive(table(ORANGE))).toBe('agentOrange')
@@ -413,11 +418,210 @@ describe('The Anti-Monitor: Raid Boss', () => {
     const odd = JSON.parse(JSON.stringify(board))
     odd.passive = { id: 'x'.repeat(40), hoard: 9999 }
     expect(decodeDc({ board: odd, order: st.seatOrder.map(id => key[id]), seats, turn: 's0', phase: 'playing' })!.passive).toBeUndefined()
-    // no passive under Nekron
-    expect(encodeDc(table(NEKRON), key).passive).toBeUndefined()
+    // no passive while he is face down, none to show under Nekron but his id
+    const down = table('wlSvRelic#0')
+    down.svFaceUp = false
+    expect(encodeDc(down, key).passive).toBeUndefined()
+    expect(encodeDc(table(NEKRON), key).passive).toEqual({ id: 'nekron' })
     const hoard = lineUpOf(table(ORANGE))
     hoard.wlHoard = [hoard.mainDeck[0], hoard.mainDeck[1], hoard.mainDeck[2]]
     expect(encodeDc(hoard, key).passive).toEqual({ id: 'agentOrange', hoard: 3 })
+  })
+})
+
+// ── Slice 2 (decision 471): Nekron, Parallax, Krona ────────────────────────────────────────────────────────────
+
+const PARALLAX = 'wlSvParallax#0'
+const KRONA = 'wlSvKrona#0'
+const evKey = (inst: string) => inst.replace(/#/g, '_')
+const cryptBuy = (st: DcState, owner: string, inst: string, pid = 'p0') => buyCard(st, pid, { from: 'crypt', owner, inst })
+
+describe('Nekron: The Open Graves', () => {
+  it('buys any card out of any Crypt at its printed cost into your own discard pile', () => {
+    const card = cardOfWl(3, 6)[0]
+    const c = card.id
+    const st = table(NEKRON, 3, 20)
+    st.players.p0.crypt = [`${c}#a`]
+    st.players.p1.crypt = [`${c}#b`]
+    expect(priceOf(st, { from: 'crypt', owner: 'p1', inst: `${c}#b` })).toBe(card.cost)
+    const own = cryptBuy(st, 'p0', `${c}#a`)!
+    expect(own.players.p0.discard).toContain(`${c}#a`)
+    expect(own.players.p0.crypt).toEqual([])
+    expect(own.turn!.power).toBe(20 - card.cost)
+    expect(own.players.p0.wlPassVp).toBeUndefined()
+    const foe = cryptBuy(st, 'p1', `${c}#b`)!
+    expect(foe.players.p0.discard).toContain(`${c}#b`)
+    expect(foe.players.p1.crypt).toEqual([])
+    expect(foe.players.p1.wlPassVp).toBe(WL_RULES.graveVp)
+    expect(foe.players.p0.wlPassVp).toBeUndefined()
+    expect(foe.log.some(e => e.kind === 'buy' && e.from === 'crypt' && e.victim === 'p1')).toBe(true)
+    expect(everyCard(foe).length).toBe(everyCard(st).length)
+  })
+  it('only while he is on top, on your own turn, with the Power, and never a Super-Villain', () => {
+    const c = cardOfWl(3, 6)[0].id
+    const st = table(BUTCHER, 3, 20)
+    st.players.p1.crypt = [`${c}#b`]
+    expect(cryptBuy(st, 'p1', `${c}#b`)).toBeNull()
+    const n = table(NEKRON, 3, 1)
+    n.players.p1.crypt = [`${c}#b`, ATROCITUS]
+    expect(cryptBuy(n, 'p1', `${c}#b`)).toBeNull()
+    n.turn!.power = 30
+    expect(cryptBuy(n, 'p1', ATROCITUS)).toBeNull()
+    expect(cryptBuy(n, 'p1', `${c}#zz`)).toBeNull()
+    expect(cryptBuy(n, 'p1', `${c}#b`, 'p1')).toBeNull()
+    expect(cryptBuy(n, 'p1', `${c}#b`)).not.toBeNull()
+  })
+  it('keeps Evolve counters and weapon marks, and can be undone like another buy', () => {
+    const st = table(NEKRON, 3, 20)
+    const bl = WL_MAIN_DECK.find(x => x.blBack)!
+    const card = `${bl.blBack}#7`
+    st.players.p1.crypt = [card]
+    st.wlEvolve = { [evKey(card)]: 3 }
+    st.wlWeapons = [card]
+    const after = cryptBuy(st, 'p1', card)!
+    expect(after.wlEvolve![evKey(card)]).toBe(3)
+    expect(after.wlWeapons).toEqual([card])
+    expect(undoable(st, after, 'p0')).toBe(true)
+  })
+})
+
+describe('Parallax: Possession', () => {
+  function begin(last: Record<string, number>, top = PARALLAX) {
+    const st = table(top, 3, 0)
+    st.wlLastPower = last
+    st.players.p1.hand = ['punch#p1a', 'punch#p1b']
+    return st
+  }
+  it('records each turn’s Power at the clean-up (spent counts)', () => {
+    const st = table(PARALLAX, 3, 7)
+    st.turn!.spent = 2
+    expect(endTurn(st, 'p0')!.wlLastPower!.p0).toBe(9)
+  })
+  it('the single highest last turn is possessed: the first card’s Power goes to the right, paid at their next turn', () => {
+    let next = endTurn(begin({ p0: 0, p1: 9, p2: 3 }), 'p0')!
+    expect(next.turn!.pid).toBe('p1')
+    expect(next.turn!.wlRedirect).toBe('p0')
+    expect(next.log.some(e => e.kind === 'keyword' && e.note === 'possessed' && e.by === 'p1' && e.to === 'p0')).toBe(true)
+    next = playCard(next, 'p1', 'punch#p1a')!
+    expect(next.turn!.power).toBe(0)
+    expect(next.players.p0.wlBank).toBe(1)
+    expect(next.turn!.wlRedirect).toBeUndefined()
+    next = playCard(next, 'p1', 'punch#p1b')!
+    expect(next.turn!.power).toBe(1)
+    expect(next.players.p0.wlBank).toBe(1)
+    // Parallax is gone by the time p0's turn comes: the bank is still paid, and cleared
+    next.superVillains = [BUTCHER, ...next.superVillains.slice(1)]
+    next = endTurn(next, 'p1')!
+    next = endTurn(next, 'p2')!
+    expect(next.turn!.pid).toBe('p0')
+    expect(wolPassive(next)).toBe('butcher')
+    expect(next.turn!.power).toBe(1)
+    expect(next.players.p0.wlBank).toBeUndefined()
+  })
+  it('a tie for the highest, nothing made, or someone else highest possesses nobody', () => {
+    expect(endTurn(begin({ p0: 0, p1: 9, p2: 9 }), 'p0')!.turn!.wlRedirect).toBeUndefined()
+    expect(endTurn(begin({ p0: 0, p1: 0, p2: 0 }), 'p0')!.turn!.wlRedirect).toBeUndefined()
+    expect(endTurn(begin({ p0: 0, p1: 3, p2: 9 }), 'p0')!.turn!.wlRedirect).toBeUndefined()
+  })
+  it('works only while Parallax is on top', () => {
+    expect(endTurn(begin({ p0: 0, p1: 9, p2: 3 }, BUTCHER), 'p0')!.turn!.wlRedirect).toBeUndefined()
+  })
+  it('a first card that makes no Power spends the possession; two players work too', () => {
+    const st = begin({ p0: 0, p1: 9, p2: 3 })
+    st.players.p1.hand = ['weakness#w', 'punch#p1b']
+    let next = endTurn(st, 'p0')!
+    next = playCard(next, 'p1', 'weakness#w')!
+    expect(next.turn!.wlRedirect).toBeUndefined()
+    next = playCard(next, 'p1', 'punch#p1b')!
+    expect(next.turn!.power).toBe(1)
+    const two = table(PARALLAX, 2, 0)
+    two.wlLastPower = { p0: 0, p1: 5 }
+    expect(endTurn(two, 'p0')!.turn!.wlRedirect).toBe('p0')
+  })
+  it('is rebuilt from Firebase, cleared by a new game, and a watcher sees the possessed seat', () => {
+    const next = endTurn(begin({ p0: 0, p1: 9, p2: 3 }), 'p0')!
+    next.players.p0.wlBank = 4
+    const back = normalizeDc(JSON.parse(JSON.stringify(next)))
+    expect(back.turn!.wlRedirect).toBe('p0')
+    expect(back.players.p0.wlBank).toBe(4)
+    expect(back.wlLastPower!.p1).toBe(9)
+    const key = Object.fromEntries(next.seatOrder.map((id, i) => [id, `s${i}`]))
+    expect(encodeDc(next, key).passive).toEqual({ id: 'parallax', possessed: 's1' })
+    const fresh = startDc({ ...next, phase: 'ended' }, 5)!
+    expect(fresh.wlLastPower).toBeUndefined()
+    expect(fresh.players.p0.wlBank).toBeUndefined()
+  })
+})
+
+describe('Krona: The Shared Clock', () => {
+  const punches = (st: DcState, pid: string, n: number) => { st.players[pid].hand = Array.from({ length: n }, (_, i) => `punch#${pid}k${i}`) }
+  it('every card played by anyone ticks the clock, across turns and players', () => {
+    let st = table(KRONA, 3, 0)
+    punches(st, 'p0', 3)
+    punches(st, 'p1', 2)
+    st = playCard(st, 'p0', 'punch#p0k0')!
+    st = playCard(st, 'p0', 'punch#p0k1')!
+    expect(st.wlClock).toBe(2)
+    st = endTurn(st, 'p0')!
+    expect(st.turn!.pid).toBe('p1')
+    expect(st.wlClock).toBe(2)
+    st = playCard(st, 'p1', 'punch#p1k0')!
+    expect(st.wlClock).toBe(3)
+  })
+  it('the 12th card resolves, then no more cards this turn (buying, abilities and cycling stay), the clock starts again', () => {
+    let st = lineUpOf(table(KRONA, 3, 0))
+    st.wlClock = 11
+    st.players.p0.hand = ['punch#a', 'punch#b']
+    st = playCard(st, 'p0', 'punch#a')!
+    expect(st.turn!.power).toBe(1)
+    expect(st.wlClock).toBeUndefined()
+    expect(st.turn!.wlLocked).toBe(true)
+    expect(st.log.some(e => e.kind === 'keyword' && e.note === 'clock')).toBe(true)
+    expect(playCard(st, 'p0', 'punch#b')).toBeNull()
+    expect(st.turn!.pid).toBe('p0')
+    expect(canAct(st, 'p0')).toBe(true)
+    expect(wolCanCycle(st, 'p0')).toBe(true)
+    st.turn!.power = 9
+    expect(buyCard(st, 'p0', { from: 'lineUp', inst: st.lineUp[0] })).not.toBeNull()
+    expect(buyCard(st, 'p0', { from: 'kick' })).not.toBeNull()
+    // the next turn is free again, and the clock counts from 0
+    const next = endTurn(st, 'p0')!
+    expect(next.turn!.wlLocked).toBeUndefined()
+    expect(next.wlClock).toBeUndefined()
+  })
+  it('a turn in which nothing was played resets the clock; one with plays keeps it', () => {
+    const idle = table(KRONA, 3, 0)
+    idle.wlClock = 11
+    expect(endTurn(idle, 'p0')!.wlClock).toBeUndefined()
+    const busy = table(KRONA, 3, 0)
+    busy.wlClock = 5
+    busy.players.p0.hand = ['punch#a']
+    expect(endTurn(playCard(busy, 'p0', 'punch#a')!, 'p0')!.wlClock).toBe(6)
+  })
+  it('the clock ends with him', () => {
+    let st = table(KRONA, 3, 40)
+    st.wlClock = 4
+    st = buy(st)
+    expect(st.wlClock).toBeUndefined()
+  })
+  it('is rebuilt from Firebase, and a watcher sees the clock', () => {
+    const st = table(KRONA)
+    st.wlClock = 7
+    expect(normalizeDc(JSON.parse(JSON.stringify(st))).wlClock).toBe(7)
+    const key = Object.fromEntries(st.seatOrder.map((id, i) => [id, `s${i}`]))
+    const board = encodeDc(st, key)
+    expect(board.passive).toEqual({ id: 'krona', clock: 7 })
+    const seats = Object.fromEntries(st.seatOrder.map(id => [key[id], { name: st.players[id].name }]))
+    const back = decodeDc({ board: JSON.parse(JSON.stringify(board)), order: st.seatOrder.map(id => key[id]), seats, turn: 's0', phase: 'playing' })!
+    expect(back.passive!.clock).toBe(7)
+    expect(startDc({ ...st, phase: 'ended' }, 3)!.wlClock).toBeUndefined()
+  })
+  it('chips: the clock, amber at 11', () => {
+    const st = table(KRONA)
+    st.wlClock = 11
+    expect(passiveChips(st)).toEqual([{ text: 'CLOCK 11/12', warn: true }])
+    st.wlClock = 3
+    expect(passiveChips(st)).toEqual([{ text: 'CLOCK 3/12', warn: false }])
   })
 })
 
@@ -439,7 +643,7 @@ function randomAnswer(pr: DcPrompt, r: () => number): DcAnswer {
 
 describe('random games with a passive on top from the start', () => {
   const cardCount = (n: number) => WL_MAIN_DECK.reduce((t, c) => t + c.copies, 0) + 60 + 20 + 8 + n * 10
-  for (const [name, sv] of [['The Butcher', BUTCHER], ['Atrocitus', ATROCITUS], ['Superboy-Prime', PRIME], ['Agent Orange', ORANGE], ['The Anti-Monitor', MONITOR]] as const) {
+  for (const [name, sv] of [['The Butcher', BUTCHER], ['Atrocitus', ATROCITUS], ['Superboy-Prime', PRIME], ['Agent Orange', ORANGE], ['The Anti-Monitor', MONITOR], ['Nekron', NEKRON], ['Parallax', PARALLAX], ['Krona', KRONA], ['Relic', 'wlSvRelic#0'], ['Volthoom', 'wlSvVolthoom#0']] as const) {
     it(`${name}: 40 games end, and no card is lost or copied`, () => {
       for (let g = 0; g < 40; g++) {
         const r = lcg(g + 77)
@@ -468,7 +672,8 @@ describe('random games with a passive on top from the start', () => {
               next = activateDcAbility(st, pid, a.key)
             } else if (p.hand.length && roll < 0.75) next = playCard(st, pid, p.hand[Math.floor(r() * p.hand.length)])
             else if (roll < 0.95) {
-              const opts = [{ from: 'superVillain' as const }, { from: 'kick' as const }, ...st.lineUp.filter(Boolean).map(inst => ({ from: 'lineUp' as const, inst }))]
+              const opts = [{ from: 'superVillain' as const }, { from: 'kick' as const }, ...st.lineUp.filter(Boolean).map(inst => ({ from: 'lineUp' as const, inst })),
+                ...st.seatOrder.flatMap(owner => (st.players[owner].crypt ?? []).map(inst => ({ from: 'crypt' as const, owner, inst })))]
               const affordable = opts.filter(b => { const c = priceOf(st, b); return c !== null && c <= st.turn!.power })
               if (affordable.length) next = buyCard(st, pid, affordable[Math.floor(r() * affordable.length)])
             }
@@ -483,4 +688,236 @@ describe('random games with a passive on top from the start', () => {
       }
     }, 600_000)
   }
+})
+
+// ── Relic and Volthoom (decision 472) ──────────────────────────────────────────────────────────────────────────
+
+const RELIC = 'wlSvRelic#0'
+const VOLTHOOM = 'wlSvVolthoom#0'
+type WlCardT = (typeof WL_MAIN_DECK)[number]
+const wlOf = (colour: string, pred: (c: WlCardT) => boolean = () => true) =>
+  WL_MAIN_DECK.find(c => c.wl?.colour === colour && c.type !== 'weakness' && !c.ongoing && pred(c))!
+/** a plain card of this colour that is only Power (no question, no keyword) */
+const plain = (colour: string) => wlOf(colour)
+const RELIC_COST = 10
+const cardOfSv = (inst: string) => WL_SUPER_VILLAINS.find(c => c.id === inst.split('#')[0])!.cost
+function discardTry(st: DcState, inst: string): DcState {
+  const s = JSON.parse(JSON.stringify(st)) as DcState
+  wolDiscarded(s, 'p0', inst, 'hand')
+  return s
+}
+
+describe('Relic: Draining the Spectrum', () => {
+  const play = (st: DcState, ...cards: string[]) => { st.turn!.playedIds.push(...cards.map(c => c.split("#")[0])); return st }
+  it('costs 2 less for each different colour played this turn, never below 0', () => {
+    expect(cardOfSv(RELIC)).toBe(RELIC_COST)
+    let st = table(RELIC, 3, 0)
+    expect(priceOf(st, { from: 'superVillain' })).toBe(RELIC_COST)
+    st = play(st, `${plain('yellow').id}#a`)
+    expect(priceOf(st, { from: 'superVillain' })).toBe(RELIC_COST - 2)
+    st = play(st, `${plain('yellow').id}#b`)
+    expect(priceOf(st, { from: 'superVillain' })).toBe(RELIC_COST - 2)
+    st = play(st, `${plain('black').id}#c`)
+    expect(priceOf(st, { from: 'superVillain' })).toBe(RELIC_COST - 4)
+    st = play(st, 'punch#p0z')
+    expect(priceOf(st, { from: 'superVillain' })).toBe(RELIC_COST - 4)
+    st.turn!.playedIds = ['yellow', 'black', 'red', 'white', 'blue', 'violet'].map(c => plain(c).id)
+    expect(priceOf(st, { from: 'superVillain' })).toBe(0)
+  })
+  it('comes off before the surcharge', () => {
+    const st = table(RELIC, 3, 0)
+    st.turn!.playedIds = [plain('yellow').id, plain('black').id]
+    st.players.p0.wlBeat = 1
+    expect(priceOf(st, { from: 'superVillain' })).toBe(RELIC_COST - 4 + WL_RULES.svSurcharge)
+    st.turn!.playedIds = ['yellow', 'black', 'red', 'white', 'blue', 'violet'].map(c => plain(c).id)
+    expect(priceOf(st, { from: 'superVillain' })).toBe(WL_RULES.svSurcharge)
+  })
+  it('colours played go dark for the next player at the clean-up, replaced each turn, and are announced', () => {
+    let st = table(RELIC, 3, 0)
+    st = play(st, `${plain('yellow').id}#a`, `${plain('red').id}#b`)
+    st = endTurn(st, 'p0')!
+    expect(st.wlDark).toEqual(['yellow', 'red'])
+    expect(st.log.some(e => e.kind === 'keyword' && e.note === 'dark:yellow,red')).toBe(true)
+    expect(passiveChips(st)).toEqual([{ text: 'DARK · YELLOW RED', warn: true }])
+    st = endTurn(st, 'p1')!
+    expect(st.wlDark).toBeUndefined()
+  })
+  it('dark colours: Power and plain text stay; Madness, Undying, Dredge, Devour, Resurrect and keyword conditions go off', () => {
+    const st = table(RELIC, 3, 0)
+    const mad = wlOf('yellow', c => !!c.wl!.madness)
+    const madInst = `${mad.id}#m`
+    st.players.p0.hand = [madInst]
+    expect(discardTry(st, madInst).log.some(e => e.kind === 'madness')).toBe(true)
+    st.wlDark = ['yellow']
+    expect(discardTry(st, madInst).log.some(e => e.kind === 'madness')).toBe(false)
+    const und = wlOf('black', c => !!c.wl!.undying)
+    st.players.p0.discard = [`${und.id}#u`]
+    delete st.wlDark
+    expect(wolUndyingCards(st, 'p0')).toEqual([`${und.id}#u`])
+    st.wlDark = ['black']
+    expect(wolUndyingCards(st, 'p0')).toEqual([])
+    const dre = wlOf('black', c => !!c.wl!.dredge)
+    st.players.p0.discard = [`${dre.id}#d`]
+    expect(wolDredgeCards(st, 'p0')).toEqual([])
+    delete st.wlDark
+    expect(wolDredgeCards(st, 'p0')).toEqual([`${dre.id}#d`])
+    // Resurrect: the Power is still made, nothing is asked
+    const res = wlOf('white', c => c.wl!.fx?.length === 2 && c.wl!.fx.some(o => o.k === 'resurrect') && c.wl!.fx.some(o => o.k === 'power'))
+    const resInst = `${res.id}#r`
+    const run = (dark?: string) => {
+      const s = table(RELIC, 3, 0)
+      s.players.p1.crypt = ['punch#p1c']
+      s.players.p0.hand = [resInst]
+      if (dark) s.wlDark = [dark]
+      return playCard(s, 'p0', resInst)!
+    }
+    expect(promptOf(run(), 'p0')).not.toBeNull()
+    const dim = run('white')
+    expect(promptOf(dim, 'p0')).toBeNull()
+    expect(dim.turn!.power).toBeGreaterThan(0)
+    expect(promptOf(run('yellow'), 'p0')).not.toBeNull()
+  })
+  it('wlDark is rebuilt from Firebase only when full, shown to watchers, cleared by a new game and when he falls', () => {
+    let st = table(RELIC, 3, 40)
+    expect(normalizeDc(JSON.parse(JSON.stringify(st))).wlDark).toBeUndefined()
+    st.wlDark = ['red']
+    expect(normalizeDc(JSON.parse(JSON.stringify(st))).wlDark).toEqual(['red'])
+    const key = Object.fromEntries(st.seatOrder.map((id, i) => [id, `s${i}`]))
+    expect(encodeDc(st, key).passive).toEqual({ id: 'relic', dark: ['red'] })
+    expect(startDc({ ...st, phase: 'ended' }, 3)!.wlDark).toBeUndefined()
+    st = buy(st)
+    expect(st.wlDark).toBeUndefined()
+  })
+  it('does nothing under another villain', () => {
+    const st = table(BUTCHER, 3, 0)
+    st.turn!.playedIds = [plain('yellow').id]
+    expect(priceOf(st, { from: 'superVillain' })).toBe(cardOfSv(BUTCHER))
+    expect(endTurn(st, 'p0')!.wlDark).toBeUndefined()
+  })
+})
+
+// ── Reviewer fixes (decision 472) ──────────────────────────────────────────────────────────────────────────────
+
+describe('reviewer fixes: Krona, Relic, Parallax', () => {
+  it('Krona locked: no Undying plays and no ability that begins by playing a card; unlocked they are offered', () => {
+    const und = wlOf('black', c => !!c.wl!.undying)
+    const ryut = WL_MAIN_DECK.find(c => c.id === 'wlRyut')!
+    const use = ryut.wl!.use!
+    const saved = use.ops
+    try {
+      use.ops = [{ k: 'play', from: 'pile', n: 1, after: 'bottom', may: true }]
+      const st = table(KRONA, 3, 0)
+      st.players.p0.discard = [`${und.id}#u`, 'punch#pd']
+      st.players.p0.locations = ['wlRyut#r']
+      expect(keyOf(st, `undying:${und.id}#u`)).toBeTruthy()
+      expect(keyOf(st, 'use:wlRyut#r')).toBeTruthy()
+      st.turn!.wlLocked = true
+      expect(keyOf(st, `undying:${und.id}#u`)).toBeUndefined()
+      expect(keyOf(st, 'use:wlRyut#r')).toBeUndefined()
+      expect(activateDcAbility(st, 'p0', `undying:${und.id}#u`)).toBeNull()
+      // an ability that does not play a card stays
+      use.ops = saved
+      expect(keyOf(st, 'use:wlRyut#r')).toBeTruthy()
+    } finally { use.ops = saved }
+  })
+  it('Krona beaten: the lock ends with him', () => {
+    let st = table(KRONA, 3, 40)
+    st.turn!.wlLocked = true
+    st = buy(st)
+    expect(st.turn!.wlLocked).toBeUndefined()
+  })
+  it('Relic: the player ending their turn can still Dredge for their next hand (dark is for the next player)', () => {
+    const dre = wlOf('black', c => !!c.wl!.dredge)
+    const st = table(RELIC, 3, 0)
+    st.turn!.playedIds = [plain('black').id]
+    st.players.p0.discard = [`${dre.id}#d`]
+    const next = endTurn(st, 'p0')!
+    expect(next.wlDark).toEqual(['black'])
+    expect(promptOf(next, 'p0')?.prompt.cards).toContain(`${dre.id}#d`)
+  })
+  it('Parallax beaten: the possession ends at once', () => {
+    let st = endTurn((() => { const s = table(PARALLAX, 3, 0); s.wlLastPower = { p0: 0, p1: 9, p2: 3 }; return s })(), 'p0')!
+    expect(st.turn!.wlRedirect).toBe('p0')
+    st.turn!.power = 40
+    st = buy(st, 'p1')
+    expect(st.turn!.wlRedirect).toBeUndefined()
+  })
+  it('Parallax: only the first card’s own Power is sent, not what the cards it played made', () => {
+    const s0 = table(PARALLAX, 3, 0)
+    s0.wlLastPower = { p0: 0, p1: 9, p2: 3 }
+    let st = endTurn(s0, 'p0')!
+    st.players.p1.hand = ['wlKidEternity#k']
+    st.players.p1.discard = ['punch#pd']
+    st = playCard(st, 'p1', 'wlKidEternity#k')!
+    if (waitingOn(st).length) st = answerNext(st, pr => ({ cards: pr.cards.slice(0, 1) })) as DcState
+    expect(st.players.p0.wlBank).toBe(1)
+    expect(st.turn!.power).toBe(1)
+  })
+})
+
+describe('Volthoom: Stolen Rings', () => {
+  const heroes = ['wlhKyle', 'wlhStarSapphire', 'wlhAtom', 'wlhMera']
+  const cmdId = (h: string) => WL_HEROES.find(x => x.id === h)!.cmd
+  function ring(n: number, power = 20) {
+    const st = table(VOLTHOOM, n, power)
+    st.seatOrder.forEach((id, i) => { st.players[id].hero = heroes[i] })
+    return st
+  }
+  it('each player uses the commander of the player on their left, in 2 and 4 player games', () => {
+    const two = ring(2)
+    expect(wolCommanderInst(two, 'p0')).toBe(`${cmdId('wlhStarSapphire')}#p0`)
+    expect(wolCommanderInst(two, 'p1')).toBe(`${cmdId('wlhKyle')}#p1`)
+    const four = ring(4)
+    const left = (pid: string) => four.seatOrder[(four.seatOrder.indexOf(pid) + 1) % 4]
+    for (const id of four.seatOrder) expect(wolCommanderInst(four, id)).toBe(`${cmdId(four.players[left(id)].hero!)}#${id}`)
+    four.kicked = [left('p0')]
+    expect(wolStolenFrom(four, 'p0')).toBe(left(left('p0')))
+  })
+  it('only while he is on top; his own commander comes back after', () => {
+    const st = ring(3)
+    expect(wolCommanderInst(st, 'p0')).not.toBe(`${cmdId('wlhKyle')}#p0`)
+    st.superVillains = [BUTCHER, ...st.superVillains.slice(1)]
+    expect(wolCommanderInst(st, 'p0')).toBe(`${cmdId('wlhKyle')}#p0`)
+    expect(wolStolenFrom(st, 'p0')).toBeUndefined()
+  })
+  it('calling it costs its own price plus your tax, and its once-a-turn use stays on the user', () => {
+    let st = ring(2, 20)
+    const inst = wolCommanderInst(st, 'p0')!
+    expect(wolCallCost(st, 'p0')).toBe(5)
+    st.players.p0.cmdTax = 2
+    expect(wolCallCost(st, 'p0')).toBe(7)
+    expect(keyOf(st, `call:${inst}`)).toBeTruthy()
+    st = use(st, `call:${inst}`)
+    expect(st.players.p0.locations).toContain(inst)
+    expect(st.turn!.power).toBe(13)
+    st.players.p0.hand = ['punch#a']
+    st.players.p0.deck = ['punch#d1', 'punch#d2']
+    expect(keyOf(st, `use:${inst}`)?.ready).toBe(true)
+    st = use(st, `use:${inst}`)
+    if (waitingOn(st).length) st = answerNext(st, pr => ({ cards: pr.cards.slice(0, Math.max(1, pr.min)) })) as DcState
+    expect(keyOf(st, `use:${inst}`)?.ready).toBe(false)
+  })
+  it('a stolen commander goes back beside its player when he falls; no knock-out tax', () => {
+    let st = ring(2, 40)
+    const inst = wolCommanderInst(st, 'p0')!
+    st = use(st, `call:${inst}`)
+    expect(st.players.p0.locations).toContain(inst)
+    st = buy(st)
+    expect(st.players.p0.locations).not.toContain(inst)
+    expect(st.players.p0.cmdTax ?? 0).toBe(0)
+    expect(wolCommanderInst(st, 'p0')).toBe(`${cmdId('wlhKyle')}#p0`)
+  })
+  it('only one commander at a time in play', () => {
+    const st = ring(2, 20)
+    st.players.p0.locations = [`${cmdId('wlhKyle')}#p0`]
+    expect(dcAbilities(st, 'p0').some(a => a.key.startsWith('call:'))).toBe(false)
+  })
+  it('the crown shows the commander in play, even when the waiting one is stolen', () => {
+    const st = ring(2, 20)
+    const crown = () => seatsOf(st, 'p0', () => false)[0].cmd!
+    const nameOf = (h: string) => dcCard(cmdId(h)).name
+    expect(crown()).toMatchObject({ name: nameOf('wlhStarSapphire'), inPlay: false })
+    st.players.p0.locations = [`${cmdId('wlhKyle')}#p0`]
+    expect(crown()).toMatchObject({ name: nameOf('wlhKyle'), inPlay: true })
+  })
 })

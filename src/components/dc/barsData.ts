@@ -3,7 +3,7 @@
 // ON: an in-play card that just works, a Haunt in your Crypt (Blackest Night), a card that works from your pile (War
 // of Light's Sapphire Crystal). A War of Light commander has its own place, never a pill.
 import type { DcState } from '../../types/dc'
-import { abilityUsed, baseId, cardOf, dcAbilities, wolCallCost, wolCommanderInst, hauntWent } from '../../utils/dcLogic'
+import { abilityUsed, baseId, cardOf, dcAbilities, wolCallCost, wolCommanderInst, wolStolenFrom, hauntWent } from '../../utils/dcLogic'
 import { wlCardOrNull, wlInfo } from '../../data/dcWolCards'
 import type { CmdPlaceData, OnPillData, TapKind, TapPillData } from './PillBars'
 import { CMD_SHORT, pillWords } from './pills'
@@ -64,11 +64,14 @@ export function barsOf(gs: DcState, me: string, myTurn: boolean, power: number):
     const card = wlCardOrNull(id)
     const cost = wolCallCost(gs, me) ?? 0
     const inPlay = p.locations.includes(cmdInst)
+    const stolen = wolStolenFrom(gs, me)
     const active = !!card?.wl?.use
     const state: CmdPlaceData['state'] = !inPlay ? 'wait' : !active ? 'on' : abilityUsed(gs, cmdInst) ? 'used' : 'once'
     cmd = {
       inst: cmdInst, cardId: id, short: CMD_SHORT[id]?.[0] ?? (card?.name ?? '').toUpperCase(), corps: card?.wl?.colour ?? 'yellow', state, cost,
       ko: p.cmdKo ?? 0, can: myTurn && power >= cost, need: Math.max(0, cost - power),
+      // Volthoom: the commander of the player on your left (Stolen Rings)
+      ...(stolen ? { stolen: gs.players[stolen]?.name ?? '' } : {}),
     }
   }
   return { tap, on, cmd }

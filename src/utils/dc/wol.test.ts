@@ -788,8 +788,9 @@ describe('War of Light: Ongoing cards, Attacks, Defenses, Super-Villains', () =>
       expect(newsHead(news).title).toBe('COMMANDER COSTS MORE!')
     }
     // with a commander it says the new price; without one, the rule
-    expect(happenedTo(st, 'p1', from, new Set()).find(x => x.fx === 'tax')!.line).toBe(`Calling ${dcCard(WL_HEROES[0].cmd).name} now costs ${cost + 2}: 2 more, for the rest of the game.`)
-    expect(happenedTo(st, 'p0', from, new Set()).find(x => x.fx === 'tax')!.line).toMatch(/costs you 2 more/)
+    // (Volthoom is on top now, so p0 uses p1's commander and p1 has none to use: p0's left)
+    expect(happenedTo(st, 'p0', from, new Set()).find(x => x.fx === 'tax')!.line).toBe(`Calling ${dcCard(WL_HEROES[0].cmd).name} now costs ${cost + 2}: 2 more, for the rest of the game.`)
+    expect(happenedTo(st, 'p1', from, new Set()).find(x => x.fx === 'tax')!.line).toMatch(/costs you 2 more/)
     // and the snapshot of what's yours sees it too
     expect(zonesSig(st, 'p1')).not.toBe(before.p1)
     expect(zonesSig({ ...st, players: { ...st.players, p1: { ...st.players.p1, cmdTax: 0 } } }, 'p1')).toBe(before.p1)

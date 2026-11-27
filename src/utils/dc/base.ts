@@ -14,7 +14,7 @@ import { BN_MAIN_DECK, BN_SUPER_VILLAINS } from '../../data/dcBnCards'
 import { BN_DEFENSES, BN_SIMPLE, bnBegan, bnBump, bnBuried, bnDestroyed, bnDiscarded, bnMem, bnPlayed, bnStays, bnStep, startDraft } from './bn'
 import { revisedPlayed, revisedPrice, revisedStep } from './bnRevised'
 import { revisedIn } from '../../data/dcBnRevised'
-import { passiveSvBase, passiveTurnEnd } from './wolPassives'
+import { passiveCryptPrice, passivePlayed, passiveSvBase, wolLocked, wolTurnEnded } from './wolPassives'
 import { wolBegan, wolBuried, wolDefeated, wolSvExtra, wolDefends, wolDestroyed, wolDiscarded, wolDredgeAsk, wolDredgeTake, wolGained, wolPlayed, wolReturnBorrowed, wolSetup, wolStep, wolSweep, wolLineUpOrder } from './wol'
 import { wlInfo } from '../../data/dcWolCards'
 import type { DcBuy } from './core'
@@ -109,6 +109,12 @@ function play(st: DcState, pid: string, inst: string) {
   if ((c.type === 'superPower' || c.type === 'equipment') && t.highTechOwed) { hiTechAdd = 2 * t.highTechOwed; t.power += hiTechAdd; t.highTechOwed = 0 }
   bnPlayed(st, pid, inst)
   wolPlayed(st, pid, inst)
+  // War of Light's passives: a card played ticks Krona's clock; a possessed player's first card sends its Power away (core.ts, 'after')
+  let to: string | undefined
+  if (st.wol) {
+    passivePlayed(st, pid, inst)
+    if (first && t.wlRedirect) { to = t.wlRedirect; delete t.wlRedirect }
+  }
 
   t.playedIds.push(c.id)
   t.playedInsts.push(inst)
@@ -127,7 +133,7 @@ function play(st: DcState, pid: string, inst: string) {
 
   const ops: DcOp[] = [{ k: 'cont', cont: { card: c.id, step: 'play', by: pid, data: { inst, first } } }]
   if (c.id === 'catwoman' && t.darkKnightOwed) ops.push({ k: 'cont', cont: { card: 'darkKnight', step: 'catwoman', by: pid } })
-  ops.push({ k: 'after', pid, draws: srcs.length, srcs, logN: st.logCount, p0 })
+  ops.push({ k: 'after', pid, draws: srcs.length, srcs, logN: st.logCount, p0, ...(to ? { to } : {}) })
   st.queue.unshift(...ops)
 }
 
@@ -747,7 +753,7 @@ function turnStep(st: DcState, cont: DcCont, answers?: Record<string, DcAnswer>)
       // War of Light: a foe's cards Resurrected this turn go back to their Crypt, played or not
       wolReturnBorrowed(st, pid)
       // a Super-Villain's passive at the end of the turn (Superboy-Prime's Tantrum), before the cards go to the discard pile
-      if (st.wol) passiveTurnEnd(st, pid)
+      if (st.wol) wolTurnEnded(st, pid)
       const ras = t.played.filter(c => baseId(c) === 'rasAlGhul')
       p.discard.push(...t.played.filter(c => !ras.includes(c)), ...p.hand)
       p.hand = []
@@ -755,7 +761,7 @@ function turnStep(st: DcState, cont: DcCont, answers?: Record<string, DcAnswer>)
       p.deck.push(...ras)
       const n = HAND_SIZE + t.villains * (heroOn(st, pid, 'wonderWoman') ? 1 : 0)
       // War of Light's Dredge: a card in the pile may come back in a drawn card's place (asked first)
-      if (wolDredgeAsk(st, pid, n, { card: '_turn', step: 'drawn', by: pid, data: { n } })) return
+      if (wolDredgeAsk(st, pid, n, { card: '_turn', step: 'drawn', by: pid, data: { n } }, true)) return
       drawRaw(st, pid, n)
       return turnStep(st, { card: '_turn', step: 'refill', by: pid })
     }
@@ -846,6 +852,8 @@ function price(st: DcState, b: DcBuy): number | null {
   const lasso = revisedPrice(st, b)
   if (lasso !== null) return lasso
   if (b.from === 'kick') return st.kicks.length ? cardOf(st.kicks[st.kicks.length - 1]).cost : null
+  // War of Light, Nekron's Open Graves: a card out of any Crypt
+  if (b.from === 'crypt') return st.wol ? passiveCryptPrice(st, b.owner, b.inst) : null
   if (b.from === 'superVillain') {
     const top = st.superVillains[0]
     const extra = st.wol && st.turn ? wolSvExtra(st, st.turn.pid).n : 0
@@ -862,6 +870,7 @@ export const BASE_RULES: DcRules = {
   destroyedBy: (st, pid, inst, from) => { bnDestroyed(st, pid, inst, from); wolDestroyed(st, pid, inst, from) },
   began: (st, pid) => { bnBegan(st, pid); wolBegan(st, pid) },
   gained: (st, pid, inst) => wolGained(st, pid, inst),
+  canPlay: st => !wolLocked(st),
   defenses: (st, pid) => P(st, pid).hand.filter(c => cardOf(c).defense),
   price,
   tieOnCards: false,

@@ -127,15 +127,18 @@ score and the engine at once (a 4 to 6 VP card dropped into your deck); now beat
   trophy or weapon" section; a patch can set `svSurcharge` and `weaponVp`. The WoL workbook (`tools/wol`) has the patch note.
 - **Lab:** situations 102 to 107 on `/#/dc-lab` (`wl-surcharge`, `wl-spoils`, `wl-trophies`, `wl-spoils-news`,
   `wl-last-villain`, `wl-spoils-end`). Tests: `src/utils/dc/wolSpoils.test.ts`.
-- **Open ideas, not built (the user, 2026-11-27):** "I want to hear some more ideas for passives, more interesting ones, be
-  willing to shape the game around them" and "oaths we'll talk about a bit more later". Passives and Oaths are
-  discussions only; nothing is decided.
+- **Open (the user, 2026-11-27):** "oaths we'll talk about a bit more later". Oaths are a discussion only; nothing is
+  decided. The passives asked for at the same time are built (below).
 
-### Super-Villain passives (decision 470, slice 1 of 2026-11-27)
+### Super-Villain passives (decisions 470 to 473, 2026-11-27)
+
+All ten Super-Villains have one, and each card's text says it ("While on top: ..."). The numbers are as the user gave
+them: no sim tuning yet. The bots will be rebuilt later (user ruling), so they know little about the passives. The
+balance read below is from before them.
 
 While a Super-Villain is the face-up top one (`st.wol && st.svFaceUp && st.superVillains[0]`) his passive is active. It
 ends the moment he is beaten (before the trophy-or-weapon question) and the next one's starts when he is turned over at the
-refill, so nothing is active in between. Nekron is face up from setup (no passive yet). The registry is
+refill, so nothing is active in between. Nekron is face up from setup. The registry is
 `src/utils/dc/wolPassives.ts`: one entry per villain with generic hooks (`svBase`, `abilities`, `activate`, `onTurnEnd`,
 `claimSwept`, `onLeave`, `step`) that core and base call without naming anyone; ability keys start `pv:`, steps are `_wl` steps
 named `pv:...` carrying `data.pv`. Numbers are `WL_PASSIVE_RULES`, merged into `WL_RULES` (a sim patch can change them).
@@ -149,9 +152,73 @@ discard pile, asked after the spoils question when more than 2, and the rest go 
 Anti-Monitor, Raid Boss** (30 health: his price is 30 less the Power struck into him, plus the surcharge, never below 0; the
 `pv:strike` ability spends 1, 2, 3, 5, 8 or "all" of your Power, never the last point of health; damage stays in
 `st.wlDamage`; beaten: every OTHER player tied for the most damage among the others gets 4 VP in `wlPassVp`, added in
-`scoresOf`). Not built yet: Nekron, Relic, Volthoom, Parallax, Krona. Watchers see `passive` and seat `passVp` on the board.
+`scoresOf`). Nekron, Parallax and Krona are slice 2 (below). Relic and Volthoom are slice 3 (below). Watchers see `passive` and seat `passVp` on the board.
 Bots: `legalMoves` offers a passive ability only when worth it (Butcher with a Weakness or a starter in hand, Atrocitus always,
 Anti-Monitor with a played-out hand that can buy nothing else, always "all"). Tests: `wolPassives.test.ts`.
+
+#### Slice 2 (decision 471): Nekron, Parallax, Krona
+
+New generic hooks: `buysCrypt`, `onTurnStart`, `onPlay`, `chips` (the tile's small chips). Numbers: `graveVp`, `kronaClock`.
+- **Nekron, The Open Graves**: any player may buy any card out of any Crypt (own or a foe's) at its printed cost into their own
+  discard pile (`DcBuy {from:'crypt'; owner; inst}`, undoable like other buys, logged as a buy naming the Crypt). The foe whose
+  Crypt it left gets 1 VP in `wlPassVp`; your own Crypt gives none. Evolve counters and weapon marks stay. Never a Super-Villain.
+  The card is read in full from the Crypt tab (BUY FOR). Bots: crypt buys are legal moves, the Expert does not choose them.
+- **Parallax, Possession**: `st.wlLastPower[pid]` (Power made plus spent) is set at the clean-up. At the start of a turn the
+  single highest last turn (a tie means nobody; at least 1) is possessed: `turn.wlRedirect` names the seat on their right and
+  the first card they play sends its Power there, banked in `players[id].wlBank` and paid at the start of that player's next
+  turn, even after Parallax is beaten. Only that card's own Power moves: what the cards it played made stays (each nested play's
+  `after` op reports its total to its parent's, `after.nested`). A card making no Power spends the possession, and beating
+  Parallax ends a possession not yet spent. Log note `possessed` / `siphon` / `bank`.
+- **Krona, The Shared Clock**: `st.wlClock` counts every card played by anyone (plays only, not commander calls). The 12th
+  resolves in full, then that player can play no more cards for the rest of the turn (`turn.wlLocked`, read by the base
+  `canPlay` and by `wolAbilities`: no Undying plays and no ability that begins by playing a card); they can still buy, use their
+  other abilities, cycle and end the turn themselves (nothing ends it for them). Beating Krona lifts the lock. The clock then
+  restarts at 0. A turn with no card played resets it at the clean-up (anti-stall). The tile shows a CLOCK n/12 chip (red at
+  11), also on the watcher view and in the spectate `passive` entry. Log note `clock`.
+Tests: `wolPassives.test.ts` (40 forced-passive games each, crypt buys included); lab scenarios `wl-pv-nekron`, `wl-pv-parallax`, `wl-pv-krona`.
+
+#### Slice 3 (decision 472): Relic, Volthoom
+
+New numbers: `relicOff` 2. New state: `st.wlDark` (colours, rebuilt in `normalizeDc` only when non-empty).
+- **Relic, Draining the Spectrum**: his price base is his cost less `relicOff` for each DIFFERENT colour among the cards played this
+  turn (`turn.playedIds`, so Undying, Crypt and replays count; the card colour is `wl.colour`, one per card, colourless cards
+  such as base cards, Weaknesses and VP count none; `cardColours()` returns a list so a two-colour card would count both). It is
+  applied as `svBase` (floor 0) BEFORE the surcharge and `svDiscount`. At each clean-up `st.wlDark` is replaced with the colours
+  that player played (deleted when none) and the news reads "Colours go dark: X, Y" (log note `dark:x,y`); it is cleared when he is
+  beaten and by a new game. Dark means: for the player now on turn, a card whose colour is in `wlDark` still gives its Power and
+  every plain line, but its colour KEYWORDS are off. "Keyword" here is exactly: Madness (a discard no longer triggers it),
+  Undying and Dredge (the card is not offered from the pile), the Devour and Resurrect ops (skipped), and the Mill, Delirium,
+  Tithe and Evolve conditions (`holds()` is false). Each gate is one call to `wolDark(st, inst)` in wol.ts. Not gated: "per"
+  counts (a Power scaled by Mill, Evolve or card types), Crypt play ops, Surveil, and the card text is not struck through.
+  Ongoing cards and Locations in play are gated by their own colour the same way. The Dredge offer for the new hand at a player's own
+  clean-up ignores dark (the colours just recorded are for the next player; the set that covered the ending turn is over). The tile shows a DARK · COLOURS chip (also on
+  the watcher view, spectate `passive.dark`).
+- **Volthoom, Stolen Rings**: each player uses the commander of the player on their left (`leftSeat`, the one Atrocitus uses,
+  skipping kicked seats; in 2 players each uses the other's). The one place a commander is chosen is `commanderOf` in wol.ts
+  (`wolStolenFrom(st, pid)` names the seat): everything reads it through there: `wolCommanderInst` (screen, bars), `wolCallCost`
+  (the stolen card's cost plus the USER's knock-out tax) and `wolAbilities` / `activateWolAbility` (`call:`). The stolen
+  instance is named for the user (`wlcX#user`), so the once-a-turn flag `u:<inst>`, knock-outs and `cmdKo` stay on the user, and a
+  commander in play works through the usual `on` / `use` / `double` / `millPlus` readers of the player's own Locations. Only one commander
+  may be in play: with one already in play you cannot call another (an own commander called before he arrived stays until it is
+  knocked out; the tile then offers the stolen one, which cannot be called until it leaves). Hero draft / hero cards do not act as
+  commanders. When he is beaten a stolen commander in play goes back beside its player (no tax); own ones stay. The commander place
+  shows the stolen card with a FROM NAME band (the WAITING chip is dropped; short of Power the foot reads n MORE), and the note says STOLEN FROM NAME.
+Tests: `wolPassives.test.ts` (windows, colour counting, floor, surcharge order, dark gates, 2 and 4 player rings, use flags, 40
+forced-passive games each); lab scenarios `wl-pv-relic`, `wl-pv-volthoom`. Bots do not reason about either (user ruling).
+
+#### Screens (decision 473)
+
+- **The tile's chips** are one line each, laid over the top of the Super-Villain tile so a dimmed tile doesn't fade them.
+- **Krona's lock:** on your hand the deck line becomes a red KRONA: NO MORE CARDS THIS TURN, the hand is dimmed and PLAY ALL
+  is off. A card read in full shows the same words on a dead button, Undying cards read locked and the rail's UNDYING
+  count is 0.
+- **Nekron:** BUY FOR is greyed when you can't pay, and the note says how much more Power you need.
+- **Trophy or weapon:** the card asked about is wider, and in a short space its picture shrinks first, then its words
+  scroll (for 375 × 667).
+- **A narrow phone** (under 420 wide): the discard pill says DELIRIUM N with smaller type marks, and UNDYING sits over its
+  count.
+- A Super-Villain read in full names its VP and its Corps on two lines. The end count's passive VP group is
+  "Super-Villain bonus".
 
 ### Balance read (2026-11-27, Master model, 1,500 games, 2 to 5 players, no engine issues or stalls)
 
@@ -362,7 +429,7 @@ richer, not the card.
 
 ## The Helper (#382)
 
-War of Light shares the DC Helper (`docs/helper.md`); content is `src/helper/content/wol.ts`, version 3 (#468: news and tips for trophy or weapon and the surcharge; the `surcharge` flag), with news for Cycle the Line-Up and the knock-out tax now +1. The Black Lanterns and Undying tips were dropped: no state yet to trigger them. A player-noticeable War of Light change bumps the version.
+War of Light shares the DC Helper (`docs/helper.md`); content is `src/helper/content/wol.ts`, version 5 (4: news and tips for Nekron, Parallax and Krona; 5: Relic and Volthoom; each tip shows while that Super-Villain is on top, by its `pv_<id>` flag). Version 3 was trophy or weapon and the surcharge (#468, the `surcharge` flag). News also covers Cycle the Line-Up and the knock-out tax now +1; at most the newest 12 items are shown. The Black Lanterns and Undying tips were dropped: no state yet to trigger them. A player-noticeable War of Light change bumps the version.
 
 ## Open
 

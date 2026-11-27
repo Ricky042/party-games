@@ -272,6 +272,8 @@ export function buyOptions(st: DcState, pid: string, legal: readonly Move[]): Bu
     if (m.kind === 'buy') {
       const price = priceOf(st, m.buy) ?? 0
       if (m.buy.from === 'lineUp') out.push({ id: baseId(m.buy.inst), move: m, price, card: cardOf(m.buy.inst) })
+      // Nekron's Open Graves: the Expert does not buy from a Crypt (the bots are rebuilt later, decision 471)
+      else if (m.buy.from === 'crypt') continue
       else if (m.buy.from === 'kick') { if (st.wol) out.push({ id: 'vp', move: m, price }) }
       else out.push({ id: 'sv', move: m, price })
     } else if (m.kind === 'ability' && m.key.startsWith('call:')) out.push({ id: `call:${baseId(m.key.slice(5))}`, move: m, price: wolCallCost(st, pid) ?? 0 })

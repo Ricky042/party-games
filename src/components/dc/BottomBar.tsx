@@ -23,16 +23,18 @@ export function PrimaryButton({ children, onPress, width, anchor, sfx }: { child
   );
 }
 
-export function SecondaryButton({ children, onPress, tight, anchor, sfx }: { children: React.ReactNode; onPress?: () => void
+export function SecondaryButton({ children, onPress, tight, anchor, sfx, disabled }: { children: React.ReactNode; onPress?: () => void
   sfx?: string
+  /** can't be used now: dashed and faded */
+  disabled?: boolean
   /** data-dc name, for the tutorial's guide (PLAY ALL) */
   anchor?: string
   /** several buttons in one bar, on a narrow phone */
   tight?: boolean }) {
   const dark = useDcNight();
   return (
-    <button onClick={onPress} data-dc={anchor} data-sfx={sfx} style={{ height: 52, padding: tight ? '0 10px' : '0 18px', flex: 'none', whiteSpace: 'nowrap', border: '2.5px solid ' + color.card, background: 'transparent', borderRadius: radius.button,
-      color: color.card, cursor: 'pointer', ...(dark ? { fontFamily: font.display, fontWeight: 400, fontSize: 20, letterSpacing: '.05em', textTransform: 'uppercase' } : { fontFamily: font.body, fontWeight: 700, fontSize: 16 }) }}>{children}</button>
+    <button onClick={onPress} disabled={disabled} data-dc={anchor} data-sfx={disabled ? undefined : sfx} style={{ height: 52, padding: tight ? '0 10px' : '0 18px', flex: 'none', whiteSpace: 'nowrap', border: '2.5px ' + (disabled ? 'dashed ' : 'solid ') + color.card, background: 'transparent', borderRadius: radius.button,
+      color: color.card, cursor: disabled ? 'default' : 'pointer', ...(disabled ? { opacity: 0.45 } : {}), ...(dark ? { fontFamily: font.display, fontWeight: 400, fontSize: 20, letterSpacing: '.05em', textTransform: 'uppercase' } : { fontFamily: font.body, fontWeight: 700, fontSize: 16 }) }}>{children}</button>
   );
 }
 

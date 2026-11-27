@@ -199,6 +199,9 @@ export function HandView(p: {
   answers?: React.ReactNode
   /** play every card in hand, one after another; `playingAll` while that's under way (the button stops it) */
   onPlayAll?: () => void; playingAll?: boolean
+  /** no more cards can be played this turn (War of Light: Krona's clock struck): the line saying so; the hand is dimmed
+   *  and Play all disabled */
+  locked?: string
   onLog?: () => void
   /** cards under your hero (Atrocitus) */
   underHero: HandCard[]; onUnder: (key: string) => void
@@ -235,18 +238,19 @@ export function HandView(p: {
       {p.pileRail}
       {p.answers}
       {/* TODO(DC Q13): 5c reads "YOUR HAND · 7 CARDS", the spec "YOUR HAND · 7". Using the spec. */}
-      <Label note={p.pileRail ? <span data-dc="deck">Deck <RollingNumber value={p.deck} flash /> · tap a card to play it</span> : dark
+      {/* locked, the line takes the note's place (the hand keeps its height); it stays the deck's anchor */}
+      <Label note={p.locked ? <span data-dc="deck"><span role="status" data-dc="locked" style={{ display: 'inline-block', padding: '3px 7px 1px', background: color.alarm, color: color.white, border: '1.5px solid ' + color.ink, borderRadius: 4, fontFamily: font.display, fontWeight: 400, fontSize: 14, letterSpacing: '.03em', lineHeight: 1.1, whiteSpace: 'nowrap' }}>{p.locked}</span></span> : p.pileRail ? <span data-dc="deck">Deck <RollingNumber value={p.deck} flash /> · tap a card to play it</span> : dark
         // round 3 §1: tiny piles before the counts, a back and the discard's top picture; they are the deck and discard anchors
         ? <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>Swipe · <TinyPile anchor="deck" back />Deck <RollingNumber value={p.deck} flash /> · <TinyPile anchor="discard" face={p.discardTop ?? undefined} empty={!p.discard} />Discard <RollingNumber value={p.discard} flash /></span>
         : <><span data-dc="deck">Deck <RollingNumber value={p.deck} flash /></span> · <span data-dc="discard">Discard <RollingNumber value={p.discard} flash /></span></>}>
         YOUR HAND · <RollingNumber value={p.hand.length} />
       </Label>
-      {p.hand.length ? (dark ? <HandRow cards={p.hand} onCard={p.onCard} short={p.compact || viewW() < 375} gap={p.handGap} glow={p.handGlow} scroll={p.handScroll} /> : <Hand fill cards={p.hand} onCardPress={p.onCard} />) : (
+      {p.hand.length ? (dark ? <HandRow cards={p.hand} onCard={p.onCard} short={p.compact || viewW() < 375} gap={p.handGap} glow={p.handGlow} scroll={p.handScroll} /> : <Hand fill cards={p.hand} onCardPress={p.onCard} {...(p.locked ? { style: { opacity: 0.5, filter: 'grayscale(.85)' } } : {})} />) : (
         <div style={{ flex: '1 1 0', display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: font.body, fontWeight: 700, fontSize: 15, color: onGround.muted }}>Your hand is empty. Off to the rack.</div>
       )}
       {p.tray ? <BottomBar>{p.tray}</BottomBar> : <BottomBar>
         {p.onUndo ? <SecondaryButton sfx="undo" tight={!!p.onPlayAll} onPress={p.onUndo}>{p.undoName ? <BarStack top={p.onPlayAll ? '↶' : '↶ UNDO'} sub={p.undoName} /> : p.onPlayAll ? '↶' : '↶ Undo'}</SecondaryButton> : null}
-        {p.onPlayAll ? <SecondaryButton sfx={p.playingAll ? 'playAllStop' : 'playAll'} tight anchor="playAll" onPress={p.onPlayAll}>{p.playingAll ? 'STOP' : p.playAllN ? <BarStack top={'PLAY ALL · ' + p.playAllN} sub="skips cards that ask" display /> : 'PLAY ALL'}</SecondaryButton> : null}
+        {p.onPlayAll ? <SecondaryButton sfx={p.playingAll ? 'playAllStop' : 'playAll'} tight anchor="playAll" onPress={p.onPlayAll} disabled={!!p.locked}>{p.playingAll ? 'STOP' : p.playAllN ? <BarStack top={'PLAY ALL · ' + p.playAllN} sub="skips cards that ask" display /> : 'PLAY ALL'}</SecondaryButton> : null}
         <div data-dc="toRack" style={{ flex: 1, minWidth: 0, display: 'flex', position: 'relative' }}>
           {/* with Play All beside it there's room for the Power only */}
           <PrimaryButton sfx="page" onPress={p.onRack}>{p.onPlayAll || (p.onUndo && viewW() < 390) ? <>RACK · <ShownPower value={p.power} /> →</> : <>TO THE RACK · <ShownPower value={p.power} /> POWER →</>}</PrimaryButton>
@@ -663,9 +667,9 @@ export function ChoiceView(p: {
               {p.cards.length === 1 ? (
                 <>
                   <span style={{ position: 'relative', fontFamily: font.body, fontWeight: 700, fontSize: 11.5, letterSpacing: '.06em', color: color.mutedOnInk }}>{p.cards[0].pile ? p.cards[0].pile.toUpperCase() : 'THE CARD'}</span>
-                  <div style={{ position: 'relative', flex: '0 1 auto', minHeight: 0, display: 'flex', justifyContent: 'center', transform: 'rotate(-3deg)' }}>
-                    <CardFace card={p.cards[0].card} anchor={'shown:' + p.cards[0].key} variant="full" sfx={false} {...(p.showAsk && p.onRead ? { onPress: () => p.onRead!(p.cards[0].key) } : {})}
-                      style={{ width: p.showAsk ? (p.compact ? 200 : 236) : p.compact ? 150 : 180, maxHeight: '100%', boxShadow: '5px 5px 0 #000' }} />
+                  <div style={{ position: 'relative', flex: '0 1 auto', minHeight: 0, display: 'flex', justifyContent: 'center', transform: p.showAsk && p.compact ? undefined : 'rotate(-3deg)' }}>
+                    <CardFace card={p.cards[0].card} anchor={'shown:' + p.cards[0].key} variant="full" sfx={false} {...(p.showAsk && p.onRead ? { onPress: () => p.onRead!(p.cards[0].key) } : {})} {...(p.showAsk ? { scrollText: true } : {})}
+                      style={{ width: p.showAsk ? Math.min(p.compact ? 300 : 270, viewW() - 48) : p.compact ? 150 : 180, maxHeight: '100%', boxShadow: '5px 5px 0 #000' }} />
                   </div>
                 </>
               ) : p.cards.length ? (
@@ -758,7 +762,8 @@ export function RevisedSwitch(p: { printed: boolean; onPick: (printed: boolean) 
 
 export function CardView(p: {
   card: CardFaceData; where: string; power: number; onBack: () => void
-  action?: { label: string; onPress: () => void } | null; footer?: React.ReactNode
+  /** `disabled`: drawn dashed, the label saying what can't be done */
+  action?: { label: string; onPress: () => void; disabled?: boolean } | null; footer?: React.ReactNode
   /** a watcher's view keeps only the bottom Back */
   noTopBack?: boolean
 }) {
@@ -793,7 +798,10 @@ export function CardView(p: {
             ? <button onClick={() => setTurned(false)} style={{ flex: 1, minWidth: 0, height: 52, whiteSpace: 'nowrap', border: '2.5px solid ' + color.card, background: color.card, borderRadius: radius.button,
                 fontFamily: font.display, fontSize: 22, letterSpacing: '.05em', color: color.ink, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, cursor: 'pointer' }}>
                 ↻ SEE THE {p.card.bl!.side === 'back' ? 'BLACK LANTERN' : 'FRONT'}</button>
-            : p.action ? <div data-dc="action" className="dc-anim dc-rise dc-ease-out" style={{ flex: 1, display: 'flex', ...mo({ '--d': '200ms', '--t': '300ms' }) }}><PrimaryButton sfx="press" onPress={p.action.onPress}>{p.action.label}</PrimaryButton></div> : null}
+            : p.action ? <div data-dc="action" className="dc-anim dc-rise dc-ease-out" style={{ flex: 1, minWidth: 0, display: 'flex', ...mo({ '--d': '200ms', '--t': '300ms' }) }}>{p.action.disabled
+              // a long reason wraps to two small lines, as End turn's wait does
+              ? <WaitingButton>{p.action.label.length > 18 ? <span style={{ display: 'block', fontFamily: font.body, fontWeight: 700, fontSize: 13.5, letterSpacing: 0, lineHeight: 1.2, whiteSpace: 'normal' }}>{p.action.label}</span> : p.action.label}</WaitingButton>
+              : <PrimaryButton sfx="press" onPress={p.action.onPress}>{p.action.label}</PrimaryButton>}</div> : null}
         </BottomBar>
       </DcFrame>
     </div>

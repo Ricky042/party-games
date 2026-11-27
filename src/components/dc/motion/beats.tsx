@@ -1011,7 +1011,7 @@ export function planBatch(events: DcMotionEntry[], c: PlanCtx): Plan {
         if (at) risenLanded.set(e.card!, start + T.play)
         len = cryptReturn(b, e, len); break
       }
-      case 'buy': len = events.some(x => x.kind === 'defeat' && x.card === e.card) ? 0 : buy(b, e); break
+      case 'buy': len = events.some(x => x.kind === 'defeat' && x.card === e.card) ? 0 : e.from === 'crypt' ? gain(b, e) : buy(b, e); break
       case 'gain': len = gain(b, e); break
       case 'destroy': len = e.card && wlCommander(e.card.split('#')[0]) ? knockedOut(b, e) : destroy(b, e, risenLanded.has(e.card ?? '')); break
       case 'attack': len = attack(b, e); break

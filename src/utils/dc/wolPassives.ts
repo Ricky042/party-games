@@ -9,8 +9,8 @@
 // asked for carries `data.pv`, the passive's id, so it finds its way back here.
 // Imports only core, bn and the data: core imports wol.ts, which imports this, so everything here runs inside functions.
 import type { DcAnswer, DcCont, DcLogEntry, DcState } from '../../types/dc'
-import { WL_VP } from '../../data/dcWolCards'
-import { P, ask, baseId, cardOf, destroy, foesOf, log, picked, remove, optionOf, turnOf } from './core'
+import { WL_VP, WL_HEROES, wlCommander } from '../../data/dcWolCards'
+import { P, ask, baseId, cardOf, destroy, foesOf, gain as gainCard, log, picked, remove, optionOf, turnOf } from './core'
 import { bnBump, bnMem } from './bn'
 import type { DcAbility } from './jld'
 
@@ -30,6 +30,12 @@ export const WL_PASSIVE_RULES = {
   amHealth: 30,
   /** The Anti-Monitor: VP for each other player tied for the most damage when he falls */
   amAssistVp: 4,
+  /** Nekron: VP to a foe for each card bought out of their Crypt */
+  graveVp: 1,
+  /** Krona: the card that makes the clock strike (the cards played by anyone) */
+  kronaClock: 12,
+  /** Relic: he costs this much less for each different colour you played this turn */
+  relicOff: 2,
 }
 
 type Rules = typeof WL_PASSIVE_RULES
@@ -53,12 +59,27 @@ export interface Passive {
   onLeave?: (st: DcState, by: string, sv: string) => void
   /** a step this passive asked for; true when it was its own */
   step?: (st: DcState, cont: DcCont, answers?: Record<string, DcAnswer>) => boolean
+  /** any player may buy a card out of any Crypt (a `DcBuy` from 'crypt'); a foe's Crypt pays its owner `graveVp` */
+  buysCrypt?: true
+  /** the start of pid's turn (their bank is already paid) */
+  onTurnStart?: (st: DcState, pid: string) => void
+  /** pid played `inst` (any play: hand, Undying, Crypt, replays; not a commander call), before its effect */
+  onPlay?: (st: DcState, pid: string, inst: string) => void
+  /** chips for the Super-Villain's tile on the screen */
+  chips?: (st: DcState) => { text: string; warn?: boolean }[]
 }
 
 /** Which passive each Super-Villain has, by card id. */
 const PASSIVE_OF: Record<string, string> = {
   wlSvButcher: 'butcher', wlSvAtrocitus: 'atrocitus', wlSvSuperboyPrime: 'superboyPrime', wlSvAgentOrange: 'agentOrange', wlSvAntiMonitor: 'antiMonitor',
+  wlSvNekron: 'nekron', wlSvParallax: 'parallax', wlSvKrona: 'krona', wlSvRelic: 'relic', wlSvVolthoom: 'volthoom',
 }
+
+/** The colours of a card: its one Lantern colour, none for a colourless card (the base set's, a Weakness, a VP).
+ *  A list so a card of two colours would count both. */
+export const cardColours = (inst: string): string[] => { const c = inst ? cardOf(inst).wl?.colour : undefined; return c ? [c] : [] }
+/** The different colours among the cards played this turn. */
+const coloursPlayed = (st: DcState): string[] => [...new Set((st.turn?.playedIds ?? []).flatMap(cardColours))]
 
 const ownTurn = (st: DcState, pid: string) => !!pid && !!st.turn && st.turn.pid === pid && !st.turn.ending
 const gain = (st: DcState, pid: string, n: number) => { if (n > 0 && ownTurn(st, pid)) turnOf(st).power += n }
@@ -223,6 +244,94 @@ export const PASSIVES: Record<string, Passive> = {
       delete st.wlDamage
     },
   },
+
+  // ── Nekron: The Open Graves ──
+  nekron: { buysCrypt: true },
+
+  // ── Parallax: Possession ──
+  // At the start of a turn the one player with the single highest Power made last turn (st.wlLastPower, written at every
+  // clean-up) is possessed: the first card they play sends its Power to the player on their right (turn.wlRedirect; base.ts
+  // marks that card's 'after' op, core.ts moves the Power), banked in wlBank and paid at the start of that player's next turn.
+  parallax: {
+    chips: st => (st.turn?.wlRedirect ? [{ text: `POSSESSED · ${st.players[st.turn.pid]?.name ?? ''}`.trim() }] : []),
+    onLeave: st => { if (st.turn) delete st.turn.wlRedirect },
+    onTurnStart: (st, pid) => {
+      const lp = st.wlLastPower ?? {}
+      const ids = st.seatOrder.filter(id => st.players[id] && !st.kicked?.includes(id))
+      const best = Math.max(0, ...ids.map(id => lp[id] ?? 0))
+      if (best < 1 || (lp[pid] ?? 0) !== best || ids.some(id => id !== pid && (lp[id] ?? 0) === best)) return
+      const to = rightSeat(st, pid)
+      if (!to) return
+      turnOf(st).wlRedirect = to
+      log(st, 'keyword', pid, undefined, to, { note: 'possessed', power: best })
+    },
+  },
+
+  // ── Krona: The Shared Clock ──
+  // Every card anyone plays ticks st.wlClock. The card that makes it strike resolves in full, then that player can play no more cards this
+  // turn (turn.wlLocked; they still buy, use abilities, cycle and end the turn) and the clock starts again.
+  // A turn in which the player played nothing resets it, so stopping at 11 for ever cannot hold the table.
+  krona: {
+    chips: st => [{ text: `CLOCK ${st.wlClock ?? 0}/${rules().kronaClock}`, warn: (st.wlClock ?? 0) >= rules().kronaClock - 1 }],
+    onPlay: (st, pid) => {
+      if (!ownTurn(st, pid)) return
+      const n = (st.wlClock ?? 0) + 1
+      if (n < rules().kronaClock) { st.wlClock = n; return }
+      delete st.wlClock
+      turnOf(st).wlLocked = true
+      log(st, 'keyword', pid, undefined, undefined, { note: 'clock' })
+    },
+    onTurnEnd: st => { if (!turnOf(st).playedIds.length) delete st.wlClock },
+    onLeave: st => { delete st.wlClock; if (st.turn) delete st.turn.wlLocked },
+  },
+
+  // ── Relic: Draining the Spectrum ──
+  // The price falls relicOff for each different colour you played this turn (before the surcharge, never below 0). The colours
+  // a player played go dark for the next player (st.wlDark, replaced at every clean-up): see wolDark, which wol.ts asks.
+  relic: {
+    svBase: st => Math.max(0, cardOf(st.superVillains[0]).cost - rules().relicOff * coloursPlayed(st).length),
+    chips: st => (st.wlDark?.length ? [{ text: `DARK · ${st.wlDark.map(c => c.toUpperCase()).join(' ')}`, warn: true }] : []),
+    onTurnEnd: (st, pid) => {
+      const dark = coloursPlayed(st)
+      if (dark.length) { st.wlDark = dark; log(st, 'keyword', pid, undefined, undefined, { note: 'dark:' + dark.join(',') }) } else delete st.wlDark
+    },
+    onLeave: st => { delete st.wlDark },
+  },
+
+  // ── Volthoom: Stolen Rings ──
+  // Everyone uses the commander of the player on their left (wol.ts commanderOf asks wolStolenFrom). A commander called from the
+  // wrong ring goes back beside its player when he is beaten (no tax).
+  volthoom: {
+    onLeave: st => {
+      for (const id of st.seatOrder) {
+        const p = st.players[id]
+        if (!p) continue
+        const own = `${wlOwnCmd(p.hero)}#${id}`
+        for (const c of [...p.locations]) if (wlCommander(baseId(c)) && c !== own) remove(p.locations, c)
+      }
+    },
+  },
+}
+
+const wlOwnCmd = (hero: string | undefined) => WL_HEROES.find(h => h.id === hero)?.cmd ?? ''
+
+/** Volthoom on top: the seat whose commander pid uses (the player on their left); undefined otherwise. */
+export function wolStolenFrom(st: DcState, pid: string): string | undefined {
+  if (wolPassive(st) !== 'volthoom') return undefined
+  return leftSeat(st, pid)
+}
+
+/** Relic: a card whose colour went dark for this turn: its colour keywords are off (wol.ts gates them in one place each). */
+export function wolDark(st: DcState, inst: string): boolean {
+  const dark = st.wlDark
+  return !!st.wol && !!dark?.length && cardColours(inst).some(c => dark.includes(c))
+}
+
+/** The seat on pid's right still in the game: the one whose left is pid. */
+const rightSeat = (st: DcState, pid: string) => {
+  const n = st.seatOrder.length, i = st.seatOrder.indexOf(pid)
+  for (let k = 1; k < n; k++) { const id = st.seatOrder[(i - k + n * 2) % n]; if (st.players[id] && !st.kicked?.includes(id)) return id }
+  return undefined
 }
 
 /** The most Power one strike may spend: what's left, and never the last point of health (the final blow is a normal buy). */
@@ -248,6 +357,56 @@ export const passiveTurnEnd = (st: DcState, pid: string) => { active(st)?.onTurn
 export const passiveClaimSwept = (st: DcState, inst: string): boolean => active(st)?.claimSwept?.(st, inst) ?? false
 /** A Super-Villain was beaten (call it first, before the trophy-or-weapon question). The passive is found by the card, not by the table. */
 export const passiveLeave = (st: DcState, by: string, sv: string) => { passiveOfCard(sv)?.onLeave?.(st, by, sv) }
+/** Small chips for the Super-Villain's tile: what the passive on top is counting (Krona's clock, Parallax's possessed seat). */
+export interface PassiveChip { text: string; warn?: boolean }
+export const passiveChips = (st: DcState): PassiveChip[] => active(st)?.chips?.(st) ?? []
+
+export const passiveTurnStart = (st: DcState, pid: string) => { active(st)?.onTurnStart?.(st, pid) }
+export const passivePlayed = (st: DcState, pid: string, inst: string) => { active(st)?.onPlay?.(st, pid, inst) }
+/** Krona's clock struck this turn: no more cards can be played (everything else is as usual). */
+export const wolLocked = (st: DcState): boolean => !!st.wol && !!st.turn?.wlLocked
+
+/** What a card in `owner`'s Crypt costs to buy now (Nekron on top); null when it can't be bought. */
+export function passiveCryptPrice(st: DcState, owner: string, inst: string): number | null {
+  if (!active(st)?.buysCrypt || !inst || cardOf(inst).superVillain) return null
+  return st.players[owner]?.crypt?.includes(inst) ? cardOf(inst).cost : null
+}
+/** pid buys `inst` out of `owner`'s Crypt into their own discard pile (the price is paid by the caller). A foe's Crypt pays
+ *  its owner `graveVp`. The instance moves whole, so its Evolve counters and weapon mark stay. */
+export function wolCryptBuy(st: DcState, pid: string, owner: string, inst: string): boolean {
+  if (passiveCryptPrice(st, owner, inst) === null) return false
+  const o = P(st, owner)
+  if (!o.crypt || !remove(o.crypt, inst)) return false
+  gainCard(st, pid, inst, 'buy', { from: 'crypt', victim: owner !== pid ? owner : undefined })
+  if (owner !== pid) o.wlPassVp = (o.wlPassVp ?? 0) + rules().graveVp
+  return true
+}
+
+/** Possession: the Power `n` a card made goes from pid's turn to `to`'s bank. */
+export function wolRedirect(st: DcState, pid: string, to: string, n: number, card?: string) {
+  turnOf(st).power -= n
+  P(st, to).wlBank = (P(st, to).wlBank ?? 0) + n
+  log(st, 'keyword', pid, card, to, { note: 'siphon', power: n })
+}
+
+/** The start of pid's turn: banked Power is paid (even once Parallax is gone), then the passive on top starts. */
+export function wolTurnStart(st: DcState, pid: string) {
+  const bank = st.players[pid]?.wlBank ?? 0
+  if (bank > 0 && ownTurn(st, pid)) {
+    turnOf(st).power += bank
+    log(st, 'keyword', pid, undefined, undefined, { note: 'bank', power: bank })
+  }
+  if (st.players[pid]) delete st.players[pid].wlBank
+  passiveTurnStart(st, pid)
+}
+
+/** The end of pid's turn: what they made is remembered for Possession, then the passive on top ends its turn. */
+export function wolTurnEnded(st: DcState, pid: string) {
+  const t = turnOf(st)
+  st.wlLastPower = { ...(st.wlLastPower ?? {}), [pid]: t.power + (t.spent ?? 0) }
+  passiveTurnEnd(st, pid)
+}
+
 /** A step named 'pv:…': its passive is in `data.pv`. */
 export function passiveStep(st: DcState, cont: DcCont, answers?: Record<string, DcAnswer>): boolean {
   const pv = cont.data?.pv

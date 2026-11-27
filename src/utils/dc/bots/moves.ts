@@ -7,7 +7,7 @@ import {
   settleDc, wolCanCycle, wolCycle,
 } from '../../dcLogic'
 import type { DcBuy } from '../../dcLogic'
-import { cardOf, rulesOf } from '../core'
+import { baseId, cardOf, rulesOf } from '../core'
 import type { Move } from './types'
 
 /** The moves `pid` can make on their turn now (none when it isn't their turn or something is waiting on an answer).
@@ -21,6 +21,17 @@ export function legalMoves(st: DcState, pid: string): Move[] {
   for (const inst of new Set(p.hand)) if (!can || can(st, pid, inst)) out.push({ kind: 'play', pid, inst })
 
   const buys: DcBuy[] = [{ from: 'superVillain' }, { from: 'kick' }, ...st.lineUp.filter(Boolean).map(inst => ({ from: 'lineUp' as const, inst }))]
+  // Nekron's Open Graves: a card out of a Crypt, one of each kind in each (your own first), the dearer ones only (a starter is not worth a turn's Power)
+  if (st.wol) {
+    for (const owner of [pid, ...st.seatOrder.filter(id => id !== pid)]) {
+      const seen = new Set<string>()
+      for (const inst of st.players[owner]?.crypt ?? []) {
+        if (seen.has(baseId(inst)) || cardOf(inst).cost < 1) continue
+        seen.add(baseId(inst))
+        buys.push({ from: 'crypt', owner, inst })
+      }
+    }
+  }
   for (const buy of buys) { const c = priceOf(st, buy); if (c !== null && c <= t.power) out.push({ kind: 'buy', pid, buy }) }
 
   for (const a of dcAbilities(st, pid)) {
@@ -68,7 +79,7 @@ export function applyMove(st: DcState, m: Move): DcState | null {
 export function describeMove(m: Move): string {
   switch (m.kind) {
     case 'play': return `${m.pid} play ${m.inst}`
-    case 'buy': return `${m.pid} buy ${m.buy.from === 'lineUp' ? m.buy.inst : m.buy.from}`
+    case 'buy': return `${m.pid} buy ${m.buy.from === 'lineUp' || m.buy.from === 'crypt' ? m.buy.inst : m.buy.from}`
     case 'ability': return `${m.pid} ability ${m.key}`
     case 'answer': return `${m.pid} answer ${JSON.stringify(m.answer)}`
     default: return `${m.pid} ${m.kind}`

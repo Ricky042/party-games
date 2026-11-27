@@ -118,6 +118,8 @@ export interface DcPlayer {
   wlBeat?: number
   /** War of Light: VP from a Super-Villain's passive (The Anti-Monitor's assist), added to this player's score */
   wlPassVp?: number
+  /** War of Light, Parallax's Possession: Power banked for this player by a possessed foe, paid out at the start of their next turn */
+  wlBank?: number
   /** joined from Open rooms (the lobby's VIA OPEN ROOMS seat tag) */
   viaList?: true
   /** a seat played by the host's phone (src/utils/dc/bots): how well it plays. Never counts as a person. */
@@ -189,7 +191,7 @@ export interface DcPending {
 /** Work the engine still has to do, in order (a card's effect waits behind a prompt; its "after" step behind that). */
 export type DcOp = (
   | { k: 'play'; pid: string; inst: string; replay?: true }
-  | { k: 'after'; pid: string; draws: number; logN?: number; p0?: number; srcs?: string[] }
+  | { k: 'after'; pid: string; draws: number; logN?: number; p0?: number; srcs?: string[]; /** the card's Power goes to this seat (Possession) */ to?: string; /** Power made by the cards this one played (their 'after' ops add it) */ nested?: number }
   | { k: 'cont'; cont: DcCont }
   | { k: 'attack'; by: string; cardId: string; targets: string[]; step: string; data?: Record<string, unknown> }
   /** `atk`: the Attack this work is part of (its id: see DcLogEntry.atk) */
@@ -262,6 +264,10 @@ export interface DcTurn {
   mem?: Record<string, number>
   /** War of Light: a foe's cards Resurrected this turn, each `<inst>|<owner>`: back to that Crypt at the end of the turn */
   wlBorrowed?: string[]
+  /** War of Light, Parallax's Possession: the seat the first card played this turn sends its Power to (until it is played) */
+  wlRedirect?: string
+  /** War of Light, Krona's Shared Clock struck on this turn: no more cards can be played this turn (buying, abilities and cycling stay open) */
+  wlLocked?: true
 }
 
 /** One thing that happened, for the other players' view and for motion (§6 of the handoff). */
@@ -399,6 +405,12 @@ export interface DcState {
   wlDamage?: Record<string, number>
   /** War of Light, The Butcher's Feed the Beast: the cards fed to him; each makes him cost 1 more */
   wlFed?: number
+  /** War of Light, Krona's Shared Clock: cards played by anyone since it last struck (or a player played none) */
+  wlClock?: number
+  /** War of Light: the Power each player made in their last turn (Parallax's Possession reads the highest) */
+  wlLastPower?: Record<string, number>
+  /** War of Light, Relic's Draining the Spectrum: the colours the last player played; dark for the player now on turn */
+  wlDark?: string[]
   /** the base set: heroes drafted before the first turn instead of dealt (the first to pick plays last) */
   draft?: true
 

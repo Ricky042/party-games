@@ -21,6 +21,7 @@ import { dcCard } from '../../data/dcCards'
 import { BASE_RULES } from './base'
 import { JLD_RULES } from './jld'
 import { WL_RULES, wlWhy, wlWorth, wolNextIn } from './wol'
+import { wolCryptBuy, wolRedirect } from './wolPassives'
 
 export const DC_MIN_PLAYERS = 2
 export const DC_MAX_PLAYERS = 5
@@ -388,6 +389,9 @@ export function startDc(st: DcState, seed: number = Math.floor(Math.random() * 2
   delete s.wlHoard
   delete s.wlDamage
   delete s.wlFed
+  delete s.wlClock
+  delete s.wlLastPower
+  delete s.wlDark
   s.svFaceUp = true
   s.phase = 'playing'
   s.queue = []
@@ -654,6 +658,16 @@ function runOp(st: DcState, op: DcOp) {
     // the play's log entry gets the Power it made, now that it has resolved
     const entry = op.logN ? st.log.find(x => x.n === op.logN && x.kind === 'play') : undefined
     if (entry && t && op.p0 !== undefined && t.power > op.p0) entry.power = t.power - op.p0
+    // a possessed turn's first card: its Power goes to another seat, banked for their next turn (wolPassives.ts)
+    // Only the card's own Power moves: cards it played ran first, and each reports its whole total to the 'after' queued next
+    // behind it (its parent), which takes it off.
+    if (t && op.p0 !== undefined) {
+      const total = Math.max(0, t.power - op.p0)
+      const parent = total > 0 ? st.queue.find(o => o.k === 'after' && o.p0 !== undefined) : undefined
+      if (parent && parent.k === 'after') parent.nested = (parent.nested ?? 0) + total
+      const own = total - (op.nested ?? 0)
+      if (op.to && own > 0 && st.players[op.to]) wolRedirect(st, op.pid, op.to, own, entry?.card)
+    }
   }
 }
 
@@ -842,6 +856,8 @@ export function nextToPlay(st: DcState, pid: string, only?: readonly string[]): 
 }
 
 export type DcBuy = { from: 'lineUp'; inst: string } | { from: 'kick' } | { from: 'superVillain' }
+  /** War of Light, Nekron's Open Graves: a card out of anyone's Crypt, at its printed cost, into your discard pile */
+  | { from: 'crypt'; owner: string; inst: string }
 
 export function superVillainCost(st: DcState): number | null {
   const rules = rulesOf(st)
@@ -856,6 +872,7 @@ export function priceOf(st: DcState, b: DcBuy): number | null {
   if (rules.price) return rules.price(st, b)
   if (b.from === 'kick') return st.kicks.length ? cardOf(st.kicks[st.kicks.length - 1]).cost : null
   if (b.from === 'superVillain') return superVillainCost(st)
+  if (b.from === 'crypt') return null
   return st.lineUp.includes(b.inst) && b.inst ? cardOf(b.inst).cost : null
 }
 
@@ -867,6 +884,7 @@ export function buyCard(st: DcState, pid: string, b: DcBuy): DcState | null {
   spend(s, price)
   if (b.from === 'kick') gain(s, pid, s.kicks.pop() as string, 'buy', { from: 'kick' })
   else if (b.from === 'lineUp') { const slot = takeFromLineUp(s, b.inst); gain(s, pid, b.inst, 'buy', { from: 'lineUp', slot }) }
+  else if (b.from === 'crypt') { if (!wolCryptBuy(s, pid, b.owner, b.inst)) return null }
   else defeatTop(s, pid)
   run(s)
   return s
@@ -1077,8 +1095,8 @@ export function vpGroups(p: DcPlayer, night: boolean, weapons: readonly string[]
     weak,
     ...(p.wlTrophies ? [of('trophies', 'Trophies', trophy)] : []),
     of('sv', p.wlTrophies ? 'Weapons' : 'Super-Villains', c => sv(c) && !trophy(c)),
-    // War of Light: VP a Super-Villain's passive paid (the Anti-Monitor's Raid Boss)
-    ...(p.wlPassVp ? [{ id: 'passives', label: 'Raid Boss bonus', vp: p.wlPassVp, cards: [], paid: [] } as VpGroup] : []),
+    // War of Light: VP a Super-Villain's passive paid (the Anti-Monitor's Raid Boss, Nekron's Open Graves)
+    ...(p.wlPassVp ? [{ id: 'passives', label: 'Super-Villain bonus', vp: p.wlPassVp, cards: [], paid: [] } as VpGroup] : []),
   ]
 }
 
@@ -1147,7 +1165,7 @@ export function normalizeDc(raw: unknown): DcState {
       deck: arr(p.deck), ...(p.topKnown?.length ? { topKnown: arr<string>(p.topKnown) } : {}), hand: arr(p.hand), discard: arr(p.discard), locations: arr(p.locations), underHero: arr(p.underHero),
       scorePile: arr(p.scorePile),
       ...(!g.set && (g.bn || g.wol) ? { crypt: arr<string>(p.crypt) } : {}),
-      ...(!g.set && g.wol && !g.bn ? { wlVp: arr<string>(p.wlVp), wlTrophies: arr<string>(p.wlTrophies), ...(p.wlBeat ? { wlBeat: p.wlBeat } : {}), ...(p.wlPassVp ? { wlPassVp: p.wlPassVp } : {}) } : {}),
+      ...(!g.set && g.wol && !g.bn ? { wlVp: arr<string>(p.wlVp), wlTrophies: arr<string>(p.wlTrophies), ...(p.wlBeat ? { wlBeat: p.wlBeat } : {}), ...(p.wlPassVp ? { wlPassVp: p.wlPassVp } : {}), ...(p.wlBank ? { wlBank: p.wlBank } : {}) } : {}),
       ...(p.viaList ? { viaList: true as const } : {}),
       ...(p.bot ? { bot: p.bot } : {}),
       ...(p.heroDown ? { heroDown: true as const } : {}),
@@ -1172,6 +1190,8 @@ export function normalizeDc(raw: unknown): DcState {
     else delete turn.mem
     if (arr(t?.wlBorrowed).length) turn.wlBorrowed = arr<string>(t?.wlBorrowed)
     else delete turn.wlBorrowed
+    if (!t?.wlRedirect) delete turn.wlRedirect
+    if (!t?.wlLocked) delete turn.wlLocked
   }
   const normalizePending = (pend: DcPending | undefined): DcPending | undefined => (pend ? {
     id: pend.id ?? 0,
@@ -1197,7 +1217,10 @@ export function normalizeDc(raw: unknown): DcState {
       // the Super-Villains' passives (wolPassives.ts): only what's in use is written
       ...(arr<string>(g.wlHoard).length ? { wlHoard: arr<string>(g.wlHoard) } : {}),
       ...(Object.keys(rec(g.wlDamage)).length ? { wlDamage: { ...rec<number>(g.wlDamage) } } : {}),
-      ...(g.wlFed ? { wlFed: g.wlFed } : {}) } : {}),
+      ...(g.wlFed ? { wlFed: g.wlFed } : {}),
+      ...(g.wlClock ? { wlClock: g.wlClock } : {}),
+      ...(arr<string>(g.wlDark).length ? { wlDark: arr<string>(g.wlDark) } : {}),
+      ...(Object.keys(rec(g.wlLastPower)).length ? { wlLastPower: { ...rec<number>(g.wlLastPower) } } : {}) } : {}),
     ...(!g.set && g.bnPrinted ? { bnPrinted: true as const } : {}),
     ...(!g.set && g.draft ? { draft: true as const } : {}),
     ...(turn ? { turn } : {}),

@@ -1316,6 +1316,67 @@ export const SCENARIOS: LabScenario[] = [
     // (one step: the lab's other seats would answer Sam's choice for him, with no card)
     steps: [{ wait: 500, run: s => { const a = playCard(s, 'p1', 'xRayVision#51'); return a && answerDc(a, 'p1', { cards: ['kick#58'] }) } }],
   },
+  // ── Super-Villain passives, slice 2 (decision 471) ──
+  {
+    id: 'wl-pv-nekron', title: '108 · War of Light: Nekron on top, the open graves', me: 'p0', view: 'rack',
+    note: '#471. Nekron is on top: any Crypt card is for sale at its printed cost, into your own discard pile. Open the Crypt tab on a player (yours, Sam’s, Jo’s) and tap a card: the full card with BUY FOR, greyed when you cannot pay. Buy one of Sam’s: the news names the Crypt it came out of, he gets 1 VP, and your own Crypt gives no VP. Counters and weapon marks stay on the card.',
+    build: () => {
+      const s = power(wlTable(), 8)
+      P(s, 'p0').hand = [...WL_PLAIN_HAND]
+      P(s, 'p0').crypt = ['wlCarol#61']
+      P(s, 'p1').crypt = ['wlSaintWalker#62', 'wlRedRing#62']
+      P(s, 'p2').crypt = ['wlLazarusPit#63']
+      return s
+    },
+    steps: [{ wait: 800, run: s => buyCard(s, 'p0', { from: 'crypt', owner: 'p1', inst: 'wlSaintWalker#62' }) }],
+  },
+  {
+    id: 'wl-pv-parallax', title: '109 · War of Light: Parallax on top, possession', me: 'p0',
+    note: '#471. Parallax is on top and Sam made the most Power last turn (7, nobody tied). You end your turn: Sam is POSSESSED, and the news says so. His first card’s Power goes to you, on his right, and arrives at the start of your next turn. While it is Sam’s turn, Parallax’s tile reads POSSESSED · SAM, and the watcher view names the possessed seat.',
+    build: () => {
+      const s = wlTable('p0')
+      s.superVillains = ['wlSvParallax#0', 'wlSvNekron#0', 'wlSvKrona#0', 'wlSvRelic#0']
+      s.wlLastPower = { p0: 2, p1: 7, p2: 4, p3: 3 }
+      P(s, 'p1').hand = ['punch#51', 'punch#52', 'punch#53']
+      return s
+    },
+    steps: [end('p0', 800), play('p1', 'punch#51', 1800), play('p1', 'punch#52', 1200)],
+  },
+  {
+    id: 'wl-pv-krona', title: '110 · War of Light: Krona on top, the shared clock', me: 'p0',
+    note: '#471. Krona is on top and the clock reads CLOCK 11/12 in amber on his tile. You play the card that strikes 12: it resolves and the news says CLOCK STRUCK: you can play no more cards this turn, but you can still buy, use abilities, cycle and end the turn yourself (nothing ends it for you). The clock starts again at 0.',
+    build: () => {
+      const s = power(wlTable(), 6)
+      s.superVillains = ['wlSvKrona#0', 'wlSvNekron#0', 'wlSvParallax#0', 'wlSvRelic#0']
+      s.wlClock = 11
+      P(s, 'p0').hand = [...WL_PLAIN_HAND]
+      return s
+    },
+    steps: [play('p0', 'punch#50', 1500)],
+  },
+  {
+    id: 'wl-pv-relic', title: '111 · War of Light: Relic on top, draining the spectrum', me: 'p0',
+    note: '#472. Relic is on top. Play the yellow card and then the red one: his price drops 2 for each colour. End the turn: the news says "Colours go dark: YELLOW, RED" and his tile shows DARK · YELLOW RED for Sam, whose yellow and red cards give their Power but no colour keywords for his turn.',
+    build: () => {
+      const s = power(wlTable(), 4)
+      s.superVillains = ['wlSvRelic#0', 'wlSvNekron#0', 'wlSvParallax#0', 'wlSvKrona#0']
+      P(s, 'p0').hand = ['wlAmonSur#51', 'wlRedRing#51', ...WL_PLAIN_HAND.slice(0, 2)]
+      P(s, 'p1').hand = [...WL_PLAIN_HAND]
+      return s
+    },
+    steps: [play('p0', 'wlAmonSur#51', 1200), play('p0', 'wlRedRing#51', 1400), end('p0', 1200)],
+  },
+  {
+    id: 'wl-pv-volthoom', title: '112 · War of Light: Volthoom on top, stolen rings', me: 'p0',
+    note: '#472. Volthoom is on top: your commander place shows the commander of the player on your left (Black Hand), labelled FROM SAM, and calling it uses your own Power and tax. Sam in turn holds Mera. When Volthoom is beaten, your own Sinestro comes back.',
+    build: () => {
+      const s = power(wlTable(), 8)
+      s.superVillains = ['wlSvVolthoom#0', 'wlSvNekron#0', 'wlSvParallax#0', 'wlSvKrona#0']
+      P(s, 'p0').hand = [...WL_PLAIN_HAND]
+      return s
+    },
+    steps: [],
+  },
 ]
 
 /** Frames 5a, 5b: Crypts round the table (one empty), and the card that plays from them in your hand. */
