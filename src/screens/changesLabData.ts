@@ -39,7 +39,52 @@ export interface CommitChanges {
 
 export const COMMIT_CHANGES: CommitChanges[] = [
   {
-    decision: 473, also: ['2bf0cc9'], date: '2026-11-27',
+    decision: 481, date: '2026-11-28',
+    subject: 'DC: fixes from the in-app test',
+    changes: [
+      {
+        title: 'Where you play, after the draft',
+        was: 'HEROES DRAFTED! counted your turn position from whoever was playing at that moment, so it could be wrong once the first turn had passed.',
+        what: 'It counts from the player who took the game’s first turn.',
+        tries: [{ label: 'The hero draft', lab: 'dc', entry: 'bn-draft', look: 'On your pick, tap a hero to read it, then PICK; the others pick for themselves. On HEROES DRAFTED!, YOU PLAY matches the PLAYS tag you had in the pick order during the draft.' }],
+      },
+      {
+        title: 'Putting a card on top',
+        was: 'The bar read “PICK A CARD TO ON TOP”, and the empty place and the picked card’s space used a discard’s words.',
+        what: 'PICK A CARD TO PUT ON TOP, then PUT … ON TOP (PUT IT ON TOP for a long name). Where it can be skipped, the button says Skip. The empty place says Tap a card, and a picked card leaves ON TOP ↑. Long answers on other picks shorten the same way (Darkseid reads DESTROY 2 CARDS).',
+        tries: [
+          { label: 'One card back', lab: 'dc', entry: 'wl-topdeck', look: 'Tap Run, then TAKE IT. The bar reads PICK A CARD TO PUT ON TOP and the place says Tap a card. Tap one: ON TOP ↑ where it was, and the bar says PUT … ON TOP.' },
+          { label: 'Three in order', lab: 'dc', entry: 'choice-order', look: 'Hide the panel. The bar reads PICK 3 CARDS TO PUT ON TOP. The place says Tap a card, then Under it after the first pick. All three picked: PUT 3 CARDS ON TOP.' },
+        ],
+      },
+      {
+        title: 'TAP TO READ clear of the name',
+        was: 'The TAP TO READ pill covered the name of the card asking.',
+        what: 'It hangs below the card, in cream.',
+        tries: [
+          { label: 'The Penguin asks', lab: 'dc', entry: 'choice-discard', look: 'Tap Run. The Penguin’s name on the corner card reads in full, the pill under it. Tap the card to read it.' },
+          { label: 'Two-Face asks', lab: 'dc', entry: 'choice-option', look: 'Tap Run. The pill hangs under Two-Face’s card on the split screen, clear of its name.' },
+        ],
+      },
+      {
+        title: 'The menu scrolls, and promises only the room code',
+        was: 'On a small phone LEAVE THE GAME and the tips rows were off the screen with no way to reach them. It also promised “Rejoin on Home”, which leaving on purpose never offers.',
+        what: 'Everything between the title and BACK TO THE GAME scrolls. Leave says to come back with the room code.',
+        tries: [{ label: 'Open the menu', lab: 'dc', entry: 'play', look: 'Hide the panel and tap YOU ☰ in the strip. At 375 × 667, scroll down to LEAVE THE GAME and read its line; BACK TO THE GAME stays put.' }],
+      },
+      {
+        title: 'The lobby’s open seat',
+        was: 'On a small phone the open seat’s lines were cut off, and tall phones left the seats small.',
+        what: 'The lines always fit, each way in on its own line beside + ADD BOT. On tall phones the seats grow.',
+        tries: [
+          { label: 'The host’s lobby', lab: 'dc', entry: 'bn-lobby', look: 'Hide the panel. The open seat reads SEAT 5 IS OPEN, the room code and “or from Open Rooms” in full beside + ADD BOT. Compare 375 × 667 with 430 × 932.' },
+          { label: 'A guest’s lobby', lab: 'dc', entry: 'bn-lobby-guest', look: 'Hide the panel. No + ADD BOT: the open seat’s lines are still whole.' },
+        ],
+      },
+    ],
+  },
+  {
+    decision: 473, hash: '8f90338', also: ['2bf0cc9'], date: '2026-11-27',
     subject: 'War of Light: all ten Super-Villains have a passive while they are on top',
     changes: [
       {

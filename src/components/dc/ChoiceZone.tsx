@@ -71,7 +71,7 @@ export function DropZone({ source, verb, words, picked, limit, onBack, onReadSou
         {Array.from({ length: empty }, (_, i) => (
           <div key={'e' + i} style={{ width: w, height: h, flex: 'none', border: '2.5px dashed ' + color.mutedOnInk, borderRadius: 6, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 4, color: color.mutedOnInk, fontFamily: font.body, fontWeight: 700, fontSize: 12, lineHeight: 1.25, textAlign: 'center', padding: 4, boxSizing: 'border-box' }}>
             <span style={{ width: 28, height: 28, borderRadius: '50%', border: '2px dashed currentColor', display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: font.display, fontSize: 17 }}>{picked.length + i + 1}</span>
-            {i === 0 ? (ordered ? 'Under it' : verb.toUpperCase() === 'DREDGE' ? 'Tap a card from your pile' : verb.toUpperCase() === 'DEVOUR' ? 'Tap a card: hand or pile' : 'Tap a card in your hand') : null}
+            {i === 0 ? (ordered && picked.length ? 'Under it' : verb.toUpperCase() === 'DREDGE' ? 'Tap a card from your pile' : verb.toUpperCase() === 'DEVOUR' ? 'Tap a card: hand or pile' : ordered || verb.toUpperCase().endsWith('ON TOP') ? 'Tap a card' : 'Tap a card in your hand') : null}
           </div>
         ))}
       </div>
@@ -86,7 +86,7 @@ export function DropZone({ source, verb, words, picked, limit, onBack, onReadSou
       <div role={onReadSource ? 'button' : undefined} aria-label={'Read ' + source.name} onClick={onReadSource}
         style={{ position: 'relative', flex: 'none', transform: 'rotate(4deg)', cursor: onReadSource ? 'pointer' : undefined }}>
         {mini(source, { width: tight ? 62 : 70, height: tight ? 88 : 98 })}
-        {onReadSource ? <span style={{ position: 'absolute', left: '50%', bottom: -8, transform: 'translateX(-50%)', height: 24, padding: '0 8px', borderRadius: 12, border: '2px solid ' + color.ink, background: color.ink, color: color.card, display: 'flex', alignItems: 'center', fontFamily: font.display, fontSize: 12, letterSpacing: '.04em', whiteSpace: 'nowrap' }}>TAP TO READ</span> : null}
+        {onReadSource ? <span style={{ position: 'absolute', left: '50%', bottom: -22, transform: 'translateX(-50%)', height: 24, padding: '0 8px', borderRadius: 12, border: '2px solid ' + color.ink, background: color.card, color: color.ink, display: 'flex', alignItems: 'center', fontFamily: font.display, fontSize: 12, letterSpacing: '.04em', whiteSpace: 'nowrap' }}>TAP TO READ</span> : null}
       </div>
     </div>
   )
@@ -146,7 +146,7 @@ export function TwoFaceCoins({ source, call, onCall, deckCosts, onReadSource }: 
       <div role={onReadSource ? 'button' : undefined} aria-label={'Read ' + source.name} onClick={onReadSource}
         style={{ position: 'absolute', left: '50%', top: 14, transform: 'translateX(-50%) rotate(-4deg)', zIndex: 2, cursor: onReadSource ? 'pointer' : undefined }}>
         <CardFace card={source} variant="mini" riseBand={false} nameSize={12.5} style={{ width: tight ? 62 : 74, height: tight ? 88 : 104, boxShadow: '3px 3px 0 #000' }} />
-        {onReadSource ? <span style={{ position: 'absolute', left: '50%', bottom: -8, transform: 'translateX(-50%)', height: 24, padding: '0 8px', borderRadius: 12, border: '2px solid ' + color.ink, background: color.card, color: color.ink, display: 'flex', alignItems: 'center', fontFamily: font.display, fontSize: 12, letterSpacing: '.04em', whiteSpace: 'nowrap' }}>TAP TO READ</span> : null}
+        {onReadSource ? <span style={{ position: 'absolute', left: '50%', bottom: -22, transform: 'translateX(-50%)', height: 24, padding: '0 8px', borderRadius: 12, border: '2px solid ' + color.ink, background: color.card, color: color.ink, display: 'flex', alignItems: 'center', fontFamily: font.display, fontSize: 12, letterSpacing: '.04em', whiteSpace: 'nowrap' }}>TAP TO READ</span> : null}
       </div>
       <div style={{ position: 'absolute', left: '50%', bottom: 12, transform: 'translateX(-50%)', background: color.card, color: color.ink, border: '2px solid ' + color.ink, borderRadius: 14, padding: '4px 12px', whiteSpace: 'nowrap', boxShadow: '2px 2px 0 #000', fontFamily: font.body, fontWeight: 700, fontSize: 12.5 }}>{deckLine}</div>
     </div>

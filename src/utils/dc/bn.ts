@@ -388,6 +388,16 @@ export function draftOf(st: DcState): { order: string[]; picking: string | null 
   return { order, picking: order[(cont.data?.i as number) ?? 0] ?? null }
 }
 
+/** Where pid plays in the first round (1ST…), counted round the table from the player who took the game's first turn:
+ *  not whoever is playing now, who may be further round by the time the draft's last screen is read. Undefined once the
+ *  log no longer holds that turn. */
+export function playsNth(st: DcState, pid: string): string | undefined {
+  const first = st.log.find(e => e.kind === 'turn' && e.count === 1)?.by
+  if (!first) return undefined
+  const seats = st.seatOrder
+  return ['1ST', '2ND', '3RD', '4TH', '5TH'][(seats.indexOf(pid) - seats.indexOf(first) + seats.length) % seats.length]
+}
+
 // ── Each card's effect ──────────────────────────────────────────────────────────────────────────────────────────
 
 /** The cards whose effect is only Power or a draw: the base set's table takes them. Ongoing cards that only stay (their

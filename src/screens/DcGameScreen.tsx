@@ -61,7 +61,7 @@ import { dcCard } from '../data/dcCards'
 import {
   answerDc, answerForAway, kickNeed, voteKick, attackOn, baseId, hauntWent, wolCallCost, wolCommanderInst, buyCard, canAct, undoTo, undoable, UNDO_MAX, cardOf, dcPatch, endTurn, foesOf, nextPlayAll, passAway, playCard, promptOf, riddlerGain,
   settleDc, superVillainCost, trackSettler, dcAbilities, activateDcAbility, transformReady, transformSource, vpIn, vpOf, waitingOn, WL_RULES, wolSvExtra,
-  priceOf, passiveChips, passiveCryptPrice, wolPassive, draftOf, draftPool, hasRise, risesFree, threshold, thresholdLine, wolPileTypeList, wolDeliriumLess, wolMillCount, wolTithe, wolWorksFromPile, wolCanCycle, wolCycle, WL_CYCLE_COST, WL_SWEEP, wolUndyingPlayable, wolUndyingCards, wolUndyingLeft, wolLocked,
+  priceOf, passiveChips, passiveCryptPrice, wolPassive, draftOf, draftPool, playsNth, hasRise, risesFree, threshold, thresholdLine, wolPileTypeList, wolDeliriumLess, wolMillCount, wolTithe, wolWorksFromPile, wolCanCycle, wolCycle, WL_CYCLE_COST, WL_SWEEP, wolUndyingPlayable, wolUndyingCards, wolUndyingLeft, wolLocked,
 } from '../utils/dcLogic'
 import { revisedIn, setRevisedView } from '../data/dcBnRevised'
 
@@ -1650,7 +1650,9 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
         const c = a.cards?.[0]
         const disc = pr?.verb === 'DISCARD' || /discard/i.test(pr?.text ?? '')
         if (pr?.kind === 'defend') return c ? { ...base, card: faceOf(c), text: 'Blocked it with ' + cardOf(c).name + '.', tag: ['✓ BLOCKED', 'ok'] as ResultTag } : { ...base, text: 'Takes it.', tag: ['▶ TAKES IT', 'n'] as ResultTag }
-        return { ...base, ...(c ? { card: faceOf(c) } : {}), text: c ? (disc ? 'Discarded' : pr?.verb ? pr.verb.charAt(0) + pr.verb.slice(1).toLowerCase() : 'Chose') + ' ' + cardOf(c).name + '.' : 'Answered.', ...(disc && c ? { tag: ['▼ DISCARDED', 'loss'] as ResultTag } : {}) }
+        const did = disc ? 'Discarded' : pr?.verb ? pr.verb.charAt(0) + pr.verb.slice(1).toLowerCase() : 'Chose'
+        const said = !c ? 'Answered.' : !disc && pr?.verb === 'ON TOP' ? `Put ${cardOf(c).name} on top.` : `${did} ${cardOf(c).name}.`
+        return { ...base, ...(c ? { card: faceOf(c) } : {}), text: said, ...(disc && c ? { tag: ['▼ DISCARDED', 'loss'] as ResultTag } : {}) }
       })
       return rows.length ? { card, name: dcCard(card).name, rows } : null
     })()
@@ -1967,15 +1969,6 @@ function othersLine(st: DcState, me: string, isAway: (id: string) => boolean): s
     else parts.push(`${name} is deciding`)
   }
   return parts.join(' · ')
-}
-
-/** Where pid plays in the first round (1ST…), counted round the table from the first turn's player: the draft's order. */
-function playsNth(st: DcState, pid: string): string | undefined {
-  const first = st.turn?.pid
-  if (!first) return undefined
-  const seats = st.seatOrder
-  const k = (seats.indexOf(pid) - seats.indexOf(first) + seats.length) % seats.length
-  return ['1ST', '2ND', '3RD', '4TH', '5TH'][k]
 }
 
 /** What a Rise card will do, for Rise's pay step (3c): its effect from the pile, then where it goes. */

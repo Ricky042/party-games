@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { DcAnswer, DcPrompt, DcState } from '../../types/dc'
 import {
   activateDcAbility, answerDc, answerNext, buildDcPlayer, buildInitialDcState, buyCard, canAct, dcAbilities, dcPatch, endTurn, normalizeDc,
-  draftOf, draftPool, ownedCards, playCard, priceOf, scoresOf, setDcBaseOptions, setDcOptions, startDc, undoTo, undoable, waitingOn,
+  draftOf, draftPool, ownedCards, playCard, playsNth, priceOf, scoresOf, setDcBaseOptions, setDcOptions, startDc, undoTo, undoable, waitingOn,
 } from '../dcLogic'
 import { MAIN_DECK, dcCard, heroesIn } from '../../data/dcCards'
 import { BN_BACKS, BN_HEROES, BN_MAIN_DECK, BN_SUPER_VILLAINS } from '../../data/dcBnCards'
@@ -106,6 +106,18 @@ describe('Blackest Night: the deal and the draft', () => {
     const heroes = st.seatOrder.map(id => st.players[id].hero)
     expect(new Set(heroes).size).toBe(3)
     for (const h of heroes) expect(pool).toContain(h)
+  })
+  it('says where each plays from the first turn taken, however far round the table has moved since', () => {
+    let st = startDc(lobby(3), 11) as DcState
+    const order = draftOf(st)!.order
+    st = drafted(st)
+    const places = () => order.map(id => playsNth(st, id))
+    expect(places()).toEqual(['3RD', '2ND', '1ST'])
+    st.turn!.pid = order[0]
+    st.turnCount = 3
+    expect(places()).toEqual(['3RD', '2ND', '1ST'])
+    st.log = st.log.filter(e => e.kind !== 'turn')
+    expect(playsNth(st, order[0])).toBeUndefined()
   })
   it('the expansion can be dealt too: HERO DRAFT off deals from the base set and its heroes', () => {
     const lob = setDcBaseOptions(lobby(3), { draft: false }) as DcState

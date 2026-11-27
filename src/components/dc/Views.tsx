@@ -622,13 +622,24 @@ export function ChoiceView(p: {
   const limit = p.counts ? Math.max(...p.counts) : p.max
   const names = p.cards.filter(c => p.selected.includes(c.key)).map(c => c.card.name.toUpperCase())
   // design names them (DISCARD KICK + PUNCH) when two fit
-  const go = n === 1 ? `${p.verb} ${names[0]}` : n === 0 ? `${p.verb} NOTHING` : n === 2 && (names[0] + names[1]).length <= 22 ? `${p.verb} ${names[0]} + ${names[1]}` : `${p.verb} ${n} CARDS`
+  // 'ON TOP' says where the card goes, not what you do with it: the words around it need the PUT
+  const top = p.verb === 'ON TOP' || p.verb === 'PUT ON TOP'
+  const what = n === 1 ? names[0] : n === 0 ? 'NOTHING' : n === 2 && (names[0] + names[1]).length <= 22 ? `${names[0]} + ${names[1]}` : `${n} CARDS`
+  // (a long label would be cut at both ends on a small phone: it, or the count, then. A "Destroy none" beside the bar
+  // leaves it less room than a "Skip" does)
+  const room = p.onSkip && !top ? 21 : 24
+  const verb = top ? 'PUT' : p.verb
+  const to = top ? ' ON TOP' : ''
+  const full = `${verb} ${what}${to}`
+  const go = full.length <= room ? full : n === 1 ? `${verb} IT${to}` : `${verb} ${n} CARDS${to}`
   const need = p.counts ? p.counts.find(x => x > n) ?? limit : Math.max(p.min, 1)
   // design counts down once you've started (Round A 6a: Pick 1 more card to discard)
   const more = need - n
-  const doing = p.ordered ? 'place' : p.verb.toLowerCase()
-  const waiting = n > 0 && more > 0 ? `Pick ${more} more card${more > 1 ? 's' : ''} to ${doing}`
-    : need === 1 ? `PICK A CARD TO ${p.verb}` : `PICK ${need} CARDS TO ${p.verb}`
+  const doing = p.ordered ? 'place' : top ? 'put on top' : p.verb.toLowerCase()
+  const pick = `PICK ${need === 1 ? 'A CARD' : `${need} CARDS`}`
+  const pickTo = `${pick} TO ${top ? 'PUT ON TOP' : p.verb}`
+  const waiting = n > 0 && more > 0 ? `Pick ${more} more card${more > 1 ? 's' : ''}${p.onSkip ? '' : ` to ${doing}`}`
+    : !p.onSkip || (!top && pickTo.length <= 23) ? pickTo : pick
   const dark = useDcNight()
   // the options' buttons are sized for a card drawn in full above them
   // an option is picked, then said (Round A 7: the answers are rows, the bar says it)
@@ -661,7 +672,7 @@ export function ChoiceView(p: {
                 <div role={p.onRead ? 'button' : undefined} aria-label={'Read ' + p.source.name} onClick={p.onRead ? () => p.onRead!('source') : undefined}
                   style={{ position: 'absolute', right: 14, top: 12, zIndex: 2, transform: 'rotate(4deg)', cursor: p.onRead ? 'pointer' : undefined }}>
                   <CardFace card={p.source} variant="mini" riseBand={false} nameSize={12.5} style={{ width: 70, height: 98, boxShadow: '3px 3px 0 #000' }} />
-                  {p.onRead ? <span style={{ position: 'absolute', left: '50%', bottom: -8, transform: 'translateX(-50%)', height: 24, padding: '0 8px', borderRadius: 12, border: '2px solid ' + color.ink, background: color.ink, color: color.card, display: 'flex', alignItems: 'center', fontFamily: font.display, fontSize: 12, letterSpacing: '.04em', whiteSpace: 'nowrap' }}>TAP TO READ</span> : null}
+                  {p.onRead ? <span style={{ position: 'absolute', left: '50%', bottom: -22, transform: 'translateX(-50%)', height: 24, padding: '0 8px', borderRadius: 12, border: '2px solid ' + color.ink, background: color.card, color: color.ink, display: 'flex', alignItems: 'center', fontFamily: font.display, fontSize: 12, letterSpacing: '.04em', whiteSpace: 'nowrap' }}>TAP TO READ</span> : null}
                 </div>
               )}
               {p.cards.length === 1 ? (
@@ -697,7 +708,7 @@ export function ChoiceView(p: {
               </div>
             ) : null}
             {shown.length ? (
-              <PickGrid cards={shown.map(c => ({ key: c.key, card: c.card }))} selected={p.selected} destroy={/^DESTROY/i.test(p.verb)} ghost={/^DESTROY/i.test(p.verb) ? 'TORN ↑' : 'IN THE PILE ↑'} onToggle={p.onToggle} {...(p.onRead ? { onRead: p.onRead } : {})} />
+              <PickGrid cards={shown.map(c => ({ key: c.key, card: c.card }))} selected={p.selected} destroy={/^DESTROY/i.test(p.verb)} ghost={/^DESTROY/i.test(p.verb) ? 'TORN ↑' : top ? 'ON TOP ↑' : 'IN THE PILE ↑'} onToggle={p.onToggle} {...(p.onRead ? { onRead: p.onRead } : {})} />
             ) : (
               <div style={{ flex: '1 1 0', display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: font.body, fontWeight: 700, fontSize: 15, color: onGround.muted }}>Nothing here.</div>
             )}
@@ -710,7 +721,7 @@ export function ChoiceView(p: {
           </BottomBar>
         ) : (
           <BottomBar>
-            {p.onSkip ? <SecondaryButton sfx="skip" onPress={p.onSkip}>{p.options ? 'Skip' : p.verb.charAt(0) + p.verb.slice(1).toLowerCase() + ' none'}</SecondaryButton> : null}
+            {p.onSkip ? <SecondaryButton sfx="skip" onPress={p.onSkip}>{p.options || top ? 'Skip' : p.verb.charAt(0) + p.verb.slice(1).toLowerCase() + ' none'}</SecondaryButton> : null}
             {p.options ? null : valid && (n > 0 || !p.onSkip) ? <PrimaryButton sfx="confirm" onPress={p.onConfirm}>{go}</PrimaryButton> : <WaitingButton>{waiting}</WaitingButton>}
           </BottomBar>
         )}
@@ -816,7 +827,7 @@ export function MenuView(p: { roomCode: string; onCards: () => void; onHero: () 
   const watch = useWatch()
   const helper = useContext(DcHelperContext)
   const item = (label: string, note: string, onPress: () => void, danger = false, sfx?: string) => (
-    <button data-sfx={sfx} onClick={onPress} style={{ minHeight: 60, display: 'flex', flexDirection: 'column', alignItems: 'flex-start', justifyContent: 'center', gap: 2, padding: '8px 14px',
+    <button data-sfx={sfx} onClick={onPress} style={{ flex: 'none', minHeight: 60, display: 'flex', flexDirection: 'column', alignItems: 'flex-start', justifyContent: 'center', gap: 2, padding: '8px 14px',
       background: danger ? color.ink : color.card, color: danger ? color.card : color.ink, border: '2.5px solid ' + color.ink, borderRadius: radius.tile, boxShadow: shadow.major, cursor: 'pointer', textAlign: 'left' }}>
       <span style={{ fontFamily: font.display, fontSize: 22, letterSpacing: '.04em', lineHeight: 1 }}>{label}</span>
       <span style={{ fontFamily: font.body, fontWeight: 600, fontSize: 13, lineHeight: 1.2, opacity: 0.85 }}>{note}</span>
@@ -829,6 +840,8 @@ export function MenuView(p: { roomCode: string; onCards: () => void; onHero: () 
           <Pill sfx="menuClose" onPress={p.onBack}>← Back</Pill>
           <div style={{ flex: 1, fontFamily: font.display, fontSize: 26, letterSpacing: '.05em' }}>MENU</div>
         </div>
+        {/* everything between the title and the bar scrolls as one, so no row is ever out of reach */}
+        <div data-dc="menu-scroll" style={{ flex: '1 1 0', minHeight: 0, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 10, padding: '2px 6px 6px 2px' }}>
         {p.talk ? (
           <div style={{ flex: 'none' }}>
             <div style={{ fontFamily: font.body, fontWeight: 700, fontSize: 11, letterSpacing: '.1em', opacity: 0.75, paddingTop: 2 }}>TABLE TALK</div>
@@ -840,14 +853,15 @@ export function MenuView(p: { roomCode: string; onCards: () => void; onHero: () 
           <div style={{ fontFamily: font.body, fontWeight: 700, fontSize: 12, letterSpacing: '.12em' }}>ROOM CODE</div>
           <div style={{ fontFamily: font.display, fontSize: 56, lineHeight: 1, letterSpacing: '.14em', paddingLeft: '.14em' }}>{p.roomCode}</div>
         </div>
-        <div style={{ flex: '1 1 0', minHeight: 0, display: 'flex', flexDirection: 'column', gap: 10, paddingTop: 6 }}>
+        <div style={{ flex: 'none', display: 'flex', flexDirection: 'column', gap: 10, paddingTop: 6 }}>
           {item('YOUR CARDS', 'What you played, your discard pile and your deck.', p.onCards)}
           {item('YOUR HERO', 'Read your hero\'s ability.', p.onHero)}
           {item('SOUND', 'Volumes, music, ambience, vibration.', p.onSound, false, 'sheetOpen')}
           {helper && item(helper.on ? 'TIPS: ON' : 'TIPS: OFF', 'Pointers as you play. Tap to turn them ' + (helper.on ? 'off.' : 'on.'), () => helper.setOn(!helper.on))}
           {helper && item('SHOW TIPS AGAIN', 'Start the first-game tips over.', () => { helper.replay(); p.onBack() })}
           {watch?.show && item('WATCHING', watchLabel(watch) + '. People watching see only what is played in the open.', () => { p.onBack(); watch.open() })}
-          {item('LEAVE THE GAME', 'Your seat is kept: come back with the room code, or Rejoin on Home.', p.onLeave, true, 'leave')}
+          {item('LEAVE THE GAME', 'Your seat is kept: come back with the room code.', p.onLeave, true, 'leave')}
+        </div>
         </div>
         <BottomBar><PrimaryButton sfx="menuClose" onPress={p.onBack}>BACK TO THE GAME</PrimaryButton></BottomBar>
       </DcFrame>

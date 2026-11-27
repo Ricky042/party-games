@@ -18,7 +18,7 @@ export { SUPER_VILLAINS_IN_GAME, fivesOf, printedPower, riddlerGain } from './dc
 export { characterName, lentBy, nemesisCounts, transformReady, transformSource, transforms } from './dc/jld'
 export type { DcAbility } from './dc/jld'
 export { jldPrintedPower } from './dc/jldCards'
-export { abilityUsed, hauntWent, crypts, draftOf, draftPool, draftWith, hasRise, risesFree, threshold, thresholdLine } from './dc/bn'
+export { abilityUsed, hauntWent, crypts, draftOf, draftPool, draftWith, playsNth, hasRise, risesFree, threshold, thresholdLine } from './dc/bn'
 export { KO_TAX, WL_RULES, wolHolds, WL_CYCLE_COST, WL_SWEEP, wolCanCycle, wolCycle, wolCallCost, wolCommanderInst, wolSvExtra, wolPileTypeList, wolDeliriumLess, wolPileTypes, wolMillCount, wolTithe, wolEvolve, wolDredgeCards, wolWorksFromPile, wolUndyingPlayable, wolUndyingCards, wolUndyingLeft } from './dc/wol'
 
 export { passiveChips, passiveCryptPrice, wolLocked, wolPassive, wolStolenFrom } from './dc/wolPassives'

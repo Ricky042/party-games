@@ -7,7 +7,7 @@ type GameHook = ReturnType<typeof useGame>
 
 /**
  * 7 Wonders Duel's menu once the game has begun (the draft and the table): How to play and Leave the room. Leaving
- * mid-game keeps the seat (the room code or Home's Rejoin brings you back), so it's always "leave", even for the host.
+ * mid-game keeps the seat (the room code brings you back), so it's always "leave", even for the host.
  * `open` / `setOpen` come from the screen, whose bar has the menu button.
  */
 export function DuelMenu({ game, open, setOpen }: { game: GameHook; open: boolean; setOpen: (v: boolean) => void }) {

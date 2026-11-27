@@ -5,7 +5,7 @@
 import type React from 'react'
 import type { DcPlayer } from '../../types/dc'
 import { color, font, onGround } from './tokens'
-import { viewH } from '../../design/simulate'
+import { viewH, viewW } from '../../design/simulate'
 import { LanternRingMark, RevisedMark } from './bnMarks'
 import { WolSetMark } from './wlMarks'
 
@@ -27,19 +27,25 @@ function SeatButton({ children, onPress, label, gold }: { children: React.ReactN
   )
 }
 
-/** One player's seat (70, 58–86 as the phone allows): their disc, name and status, YOU on yours. */
-function Seat({ s, i, tight, bots }: { s: LobbySeat; i: number; tight: boolean; bots?: BotControls }) {
+/** A seat's sizes by the phone's height: its disc, name, status line and how tall it may grow. */
+const seatSize = () => {
+  const h = viewH()
+  return h < 700 ? { disc: 40, name: 24, line: 12.5, max: 86 } : h < 800 ? { disc: 48, name: 30, line: 12.5, max: 86 } : { disc: 58, name: 36, line: 14, max: 124 }
+}
+
+/** One player's seat (58 and up, as the phone allows): their disc, name and status, YOU on yours. */
+function Seat({ s, i, bots }: { s: LobbySeat; i: number; bots?: BotControls }) {
   const status = s.bot ? `Bot · ${LEVEL_NAME[s.bot]}` : s.away ? 'Away' : s.host ? (s.you ? 'Host · you' : 'Host') : s.you ? 'You' : s.via ? 'Joined from Open Rooms' : 'Ready'
-  const disc = tight ? 40 : 48
+  const z = seatSize()
   return (
-    <div style={{ flex: '1 1 0', minHeight: 58, maxHeight: 86, display: 'flex', alignItems: 'center', gap: 12, padding: '0 12px 0 10px', minWidth: 0, boxSizing: 'border-box',
+    <div style={{ flex: '1 1 0', minHeight: 58, maxHeight: z.max, display: 'flex', alignItems: 'center', gap: 12, padding: '0 12px 0 10px', minWidth: 0, boxSizing: 'border-box',
       background: color.card, color: color.ink, border: (s.you ? 3 : 2) + 'px ' + (s.away ? 'dashed' : 'solid') + ' ' + color.ink, borderRadius: 6, boxShadow: s.away ? 'none' : '3px 3px 0 ' + color.ink }}>
-      <span style={{ width: disc, height: disc, borderRadius: '50%', flex: 'none', background: SEAT_COLOURS[i % SEAT_COLOURS.length], border: '2.5px solid ' + color.ink, boxSizing: 'border-box',
-        display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: font.display, fontSize: tight ? 20 : 24, color: color.white, WebkitTextStroke: '1px ' + color.ink,
+      <span style={{ width: z.disc, height: z.disc, borderRadius: '50%', flex: 'none', background: SEAT_COLOURS[i % SEAT_COLOURS.length], border: '2.5px solid ' + color.ink, boxSizing: 'border-box',
+        display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: font.display, fontSize: z.disc / 2, color: color.white, WebkitTextStroke: '1px ' + color.ink,
         boxShadow: s.you ? '0 0 0 3px ' + color.gold + ', 0 0 0 5px ' + color.ink : '0 2px 0 ' + color.ink }}>{(s.name.trim()[0] ?? '?').toUpperCase()}</span>
       <div style={{ minWidth: 0, flex: 1 }}>
-        <div style={{ fontFamily: font.display, fontSize: tight ? 24 : 30, lineHeight: 0.95, letterSpacing: '.03em', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{s.you ? 'YOU' : s.name.toUpperCase()}</div>
-        <div style={{ fontFamily: font.body, fontWeight: 600, fontSize: 12.5, color: color.muted, marginTop: 1, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{status}</div>
+        <div style={{ fontFamily: font.display, fontSize: z.name, lineHeight: 0.95, letterSpacing: '.03em', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{s.you ? 'YOU' : s.name.toUpperCase()}</div>
+        <div style={{ fontFamily: font.body, fontWeight: 600, fontSize: z.line, color: color.muted, marginTop: 1, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{status}</div>
       </div>
       {s.bot && bots ? (
         <span style={{ flex: 'none', marginLeft: 'auto', display: 'flex', gap: 6 }}>
@@ -53,15 +59,17 @@ function Seat({ s, i, tight, bots }: { s: LobbySeat; i: number; tight: boolean; 
 }
 
 /** The open seat: dashed, a dashed disc with +, how to join. */
-function OpenSeat({ n, code, tight, onAddBot }: { n: number; code: string; tight: boolean; onAddBot?: () => void }) {
-  const disc = tight ? 40 : 48
+function OpenSeat({ n, code, onAddBot }: { n: number; code: string; onAddBot?: () => void }) {
+  const z = seatSize()
+  // beside + ADD BOT the column is narrow: the title takes what fits it, and the two ways in get a line each
+  const title = !onAddBot ? z.name : viewW() < 380 ? 22 : Math.min(z.name, viewW() < 400 ? 30 : 36)
   return (
-    <div style={{ flex: '1 1 0', minHeight: 58, maxHeight: 86, display: 'flex', alignItems: 'center', gap: 12, padding: '0 12px 0 10px', minWidth: 0, boxSizing: 'border-box',
+    <div style={{ flex: '1 1 0', minHeight: 58, maxHeight: z.max, display: 'flex', alignItems: 'center', gap: 12, padding: '0 12px 0 10px', minWidth: 0, boxSizing: 'border-box',
       border: '2px dashed ' + color.ink, borderRadius: 6, color: color.ink }}>
-      <span style={{ width: disc, height: disc, borderRadius: '50%', flex: 'none', border: '2.5px dashed ' + color.ink, boxSizing: 'border-box', display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: font.display, fontSize: 22 }}>+</span>
-      <div style={{ minWidth: 0 }}>
-        <div style={{ fontFamily: font.display, fontSize: tight ? 22 : 30, lineHeight: 0.95, letterSpacing: '.03em', color: color.muted, whiteSpace: 'nowrap' }}>SEAT {n} IS OPEN</div>
-        <div style={{ fontFamily: font.body, fontWeight: 600, fontSize: 12.5, color: color.muted, marginTop: 1, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>Join with {code} · or from Open Rooms</div>
+      <span style={{ width: z.disc, height: z.disc, borderRadius: '50%', flex: 'none', border: '2.5px dashed ' + color.ink, boxSizing: 'border-box', display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: font.display, fontSize: 22 }}>+</span>
+      <div style={{ minWidth: 0, flex: 1 }}>
+        <div style={{ fontFamily: font.display, fontSize: title, lineHeight: 0.95, letterSpacing: '.03em', color: color.muted }}>SEAT {n} IS OPEN</div>
+        <div style={{ fontFamily: font.body, fontWeight: 600, fontSize: onAddBot && viewW() < 400 ? 12 : z.line, lineHeight: 1.2, color: color.muted, marginTop: 1 }}>Join with {code}{onAddBot ? <br /> : ' · '}or from Open Rooms</div>
       </div>
       {onAddBot ? <span style={{ flex: 'none', marginLeft: 'auto' }}><SeatButton label="Add a bot to this seat" onPress={onAddBot} gold>+ ADD BOT</SeatButton></span> : null}
     </div>
@@ -124,8 +132,8 @@ export function PlayersFirstLobby({ code, seats, max, g, host, listed, onChange,
         <span style={{ fontFamily: font.body, fontWeight: 600, fontSize: 12, color: onGround.muted, whiteSpace: 'nowrap' }}>{`${who} are ${g.draft ? 'drafted' : 'dealt'} at Start`}</span>
       </div>
       <div style={{ flex: '1 1 0', minHeight: 0, display: 'flex', flexDirection: 'column', gap: tight ? 6 : 8, overflowY: 'auto', padding: '0 3px 3px 0' }}>
-        {seats.map((s, i) => <Seat key={s.id} s={s} i={i} tight={tight} {...(bots && host ? { bots } : {})} />)}
-        {open ? <OpenSeat n={seats.length + 1} code={code} tight={tight} {...(bots && host ? { onAddBot: bots.onAdd } : {})} /> : null}
+        {seats.map((s, i) => <Seat key={s.id} s={s} i={i} {...(bots && host ? { bots } : {})} />)}
+        {open ? <OpenSeat n={seats.length + 1} code={code} {...(bots && host ? { onAddBot: bots.onAdd } : {})} /> : null}
       </div>
       <GameCard g={g} host={host} onChange={onChange} />
     </div>
