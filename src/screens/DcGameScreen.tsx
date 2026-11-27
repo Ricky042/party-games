@@ -526,7 +526,11 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
     let off = false
     const t = setTimeout(async () => {
       let drive: typeof import('../utils/dc/bots/drive')
-      try { drive = await import('../utils/dc/bots/drive') } catch {
+      try {
+        drive = await import('../utils/dc/bots/drive')
+        // the dev server's self-play net (decision 480): its weights are fetched before its seat first acts
+        if (import.meta.env.DEV && gs.seatOrder.some(id => gs.players[id]?.bot === 'champion')) await (await import('../utils/dc/ml/champion')).loadChampion()
+      } catch {
         if (!off) setTimeout(() => setBotRetry(n => n + 1), 3000)
         return
       }

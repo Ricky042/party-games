@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest'
 import { runGame } from '../../../sim/dc/runGame'
 import { WL_HEROES } from '../../../data/dcWolCards'
 import type { DcState } from '../../../types/dc'
+import { botFor, setChampion } from '../bots/drive'
+import { levelsFor } from '../bots/levels'
 import { RANDOM } from '../bots/random'
 import { mulberry32 } from '../bots/rng'
 import type { Bot } from '../bots/types'
@@ -142,6 +144,15 @@ describe('War of Light ML net bot', () => {
       expect(r.issues.filter(i => i.kind !== 'moveCap' as string).map(i => `${i.kind}: ${i.message.slice(0, 200)}`)).toEqual([])
     }
   }, 120_000)
+  it('is offered as Champion only to a War of Light lobby on the dev server', () => {
+    expect(levelsFor(true, true)).toContain('champion')
+    expect(levelsFor(true)).not.toContain('champion')
+    expect(levelsFor(false, true)).not.toContain('champion')
+    expect(botFor('champion', 'wol').name).toBe('master')
+    setChampion(netBot(new Net(randomWeights(3)), { name: 'champion' }))
+    expect(botFor('champion', 'wol').name).toBe('champion')
+    expect(botFor('champion', 'base').name).toBe('master')
+  })
   it('the best-move bot plays the same game twice', () => {
     const play = () => runGame({ set: 'wol', players: 3, seed: 4, game: 0, bots: netBot(new Net(randomWeights(9))), roundTripEvery: 0, keepLog: false, answerFirst: 0, moveCap: 1500 })
     const a = play()

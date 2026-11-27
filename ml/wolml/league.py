@@ -42,7 +42,8 @@ GPU_SHARE = 0.6
 DEFAULTS = {
     "decisions": 300_000,
     "workers": 18,
-    "players": {"2": 0.25, "3": 0.35, "4": 0.25, "5": 0.15},
+    # every count is played, 4 and 5 players most: the user mostly plays one of them with bots (decision 480)
+    "players": {"2": 0.15, "3": 0.20, "4": 0.40, "5": 0.25},
     # who sits beside the learner (the first seat is always the learner)
     # Master is far under the user's level (they reckon on beating it 4 games in 5), so the learner mostly meets itself
     # and its past selves; the hand-written bots are a little variety
@@ -57,7 +58,8 @@ DEFAULTS = {
     "keep_iters": 2,
     "keep_weights": 5,
     "ppo": {},
-    "eval": {"h2h_elo": 30, "h2h_max": 3000, "h2h_games": "50,100,50", "master_players": "2,3,4,5", "master_games": "300,600,300,150", "hof_games": "150,300,150",
+    # h2h (a batch) and hof (old champions): player counts, and games at each
+    "eval": {"h2h_elo": 30, "h2h_max": 3000, "h2h": ["2,3,4,5", "30,40,80,50"], "master_players": "2,3,4,5", "master_games": "200,300,500,400", "hof": ["2,3,4,5", "75,125,250,150"],
              # beating the champion is what crowns; Master only catches a collapse (loose slacks)
              "master_slack": 100, "peak_slack": 120, "count_slack": 150, "hof_floor": -20, "max_issues": 0.005},
 }
@@ -418,7 +420,7 @@ class League:
         self.status("evaluating", what=f"iteration {k}")
         verdict = {"iteration": k, "champion": best["name"], "pass": False, "reasons": []}
         me = f"net:{self.rel(cand)},as=cand"
-        h = self.run_eval(folder / "h2h.json", me, f"net:{self.rel(champ)},as=champ", "2,3,4", e["h2h_games"], ["--sprt", str(e["h2h_elo"]), "--max-games", str(e["h2h_max"])])
+        h = self.run_eval(folder / "h2h.json", me, f"net:{self.rel(champ)},as=champ", *e["h2h"], ["--sprt", str(e["h2h_elo"]), "--max-games", str(e["h2h_max"])])
         lines = ["## Head to head", "", f"Against {best['name']}: {h['pooled']['elo']:+.0f} Elo [{h['pooled']['eloLo']:+.0f}, {h['pooled']['eloHi']:+.0f}] over {h['pooled']['games']} games (sequential test: {h['sprt']['verdict']})."]
         # a game with a problem is left out of the shares, so too many of them could hide losses
         def unfair(r: dict, name: str):
@@ -443,7 +445,7 @@ class League:
                     verdict["reasons"].append(f"{c['players']} players against Master {c['elo']:+.0f}, the champion {was[c['players']]:+.0f}")
             older = sorted({"c000", f"c{max(0, best['number'] - 1):03d}"} - {best["name"]})
             for name in older if not verdict["reasons"] else []:
-                r = self.run_eval(folder / f"hof-{name}.json", me, f"net:{self.rel(self.dir / 'champions' / name / 'weights.bin')},as={name}", "2,3,4", e["hof_games"])
+                r = self.run_eval(folder / f"hof-{name}.json", me, f"net:{self.rel(self.dir / 'champions' / name / 'weights.bin')},as={name}", *e["hof"])
                 lines.append(f"Against {name}: {r['pooled']['elo']:+.0f} Elo [{r['pooled']['eloLo']:+.0f}, {r['pooled']['eloHi']:+.0f}] over {r['pooled']['games']} games.")
                 unfair(r, name)
                 if r["pooled"]["eloLo"] <= e["hof_floor"]:

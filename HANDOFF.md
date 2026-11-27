@@ -5,7 +5,7 @@ open rulings, what to play-test) is in `docs/games/`; the history is in `docs/de
 Keep this file to one page: replace a line when it changes, remove it when it's done, and keep only the last five
 "Most recent work" lines.
 
-Last updated 2026-11-27.
+Last updated 2026-11-28.
 
 ## The games
 
@@ -18,11 +18,11 @@ the DC Deck-Building Game (#192). Spyfall, Two Rooms, Wingspan Pocket (Pokémon-
 
 ## Most recent work
 
+- **2026-11-28:** War of Light ML bot (#480): the first self-play run ended at champion `c010`, a second run started, and the champion is playable on the dev server. Not played on a phone yet.
 - **2026-11-27:** War of Light: all ten Super-Villain passives are in (#470 to #473, `docs/games/dc-war-of-light.md`, lab situations 108 to 112 show the last five), as are trophy or weapon and the leader paying more (#468, 102 to 107). Numbers are the user's, not sim tuned; the bots barely use the passives. Not played on a phone.
 - **2026-11-23:** Heat sound (#434, `docs/audio.md`): race-day pack of 71 cues on a recorded bank (drums, brass, guitar, crowd) with synthesized engines and tyres, a trackside song (a guitar-and-drums racing instrumental that follows the race, #437; cheers are voices, #436), a Sound sheet in the race Menu. Not heard on a phone; the crowd plays on the host and solo test, guests opt in (the default is open to the user).
 - **2026-11-23:** Elo leaderboards verified by code and tests (#433, `docs/spectate-leaderboards-plan.md`): Wingspan, Tend and Heat added to the rated list (only Two Rooms is unrated); a rating status line on each Your games card. Not seen live yet.
 - **2026-11-22:** Tend sound (#432, `docs/audio.md`): about 80 cues, seven handpan songs (five rotate as the valley ambience on the host's phone), a Sound sheet and a lab SOUND panel. Not heard in the game yet; Aria and Mumi licences pending the user.
-- **2026-11-22:** Home sound, "the lamplit games room" (#431, `docs/audio.md`): wood taps, vibes and celesta chimes, the code boxes as a little tune, room found/made/joined/watched, a quiet lounge bed on every Home view. Not yet heard on a phone.
 
 ## Roadmap: make it a real app (#320; free plan, friends and the odd stranger)
 
@@ -59,7 +59,7 @@ Issues #99 Infamy (rules `docs/games/infamy.md`, brief `docs/briefs/infamy.md`);
 
 ## Next
 
-- **War of Light ML bot (user, 2026-11-27; `docs/ml.md`, #474 to #479):** the self-play run `ppo1` is going until about 08:30 on 2026-11-28 (`sim-out/ml/ppo1`); champion `c004` is +409 Elo against Master (4p .785, 5p .650; the bar is the user's 80% in 4 and 5 player games). Next: read the run's last champion; the user to answer whether to play it on their phone (LAN only; into the app only with their yes).
+- **War of Light ML bot (`docs/ml.md`, #474 to #480):** run `ppo2` is going from `ppo1`'s champion `c010`, with 4 and 5 players weighted most (`sim-out/ml/ppo2`, no time limit, a `STOP` file ends it). Next: the user plays it as the "Champion" bot (dev server only, port 5173; into the app only with their yes); measure the Power `c010` loses through play order and fix that if worth it. The rest of thinking ahead and a bigger network are left for now.
 - **Audio and the rest, in order (user, 2026-11-22; `docs/audio.md`):** per-game sound packs (DC done, #414, awaiting a listen; Heat done, #434, awaiting a listen; then Harmonies/Wingspan (Tend done, #432, awaiting a listen), then Middle-earth (Duel done, #412, #413, awaiting a listen), then the social games), ambience, generalised talk (needs `firebase deploy --only database`), per-game emotes and chat, then the What's new sheet, the tutorial engine, then bots (only where a bot can really play). Infamy stays on hold until after all of these.
 - **Fable goal (user, 2026-11-13):** 50% of this week's usage on Fable before the reset expires 2026-11-17 18:59 GMT+11: send big building to Fable agents. Next Fable-sized work, in order: **Elo leaderboards** (built and verified, #433, awaiting the first live two-phone game through `api/board`; spectating is built, #328; its per-game boards, step 6, come later) (both in `docs/spectate-leaderboards-plan.md`, with the user's rulings at the end: Elo per game, always on, watching on by default, open rooms watchable after they start; the service account key is undecided), the #96 tutorial engine, the #113 per-set runs for base and War of Light.
 - **Simulations (#113):** steps 1 to 6 done (greedy, heuristic, `--report`, in-browser run in the app lab); step 7 (per-set runs into docs) waits for the user; conclusions only for base and War of Light.

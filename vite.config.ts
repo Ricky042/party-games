@@ -1,7 +1,8 @@
-import { defineConfig } from 'vite'
+import { defineConfig, type Plugin } from 'vite'
 import react from '@vitejs/plugin-react'
 import { VitePWA } from 'vite-plugin-pwa'
 import { execSync } from 'child_process'
+import { readFileSync } from 'fs'
 
 function git(cmd: string, fallback: string) {
   try { return execSync(cmd, { encoding: 'utf8' }).trim() } catch { return fallback }
@@ -22,6 +23,30 @@ function noteOf(message: string) {
 }
 const buildNote = noteOf(process.env.VERCEL_GIT_COMMIT_MESSAGE ?? git('git log -1 --format=%B', ''))
 
+// Dev server only (decision 480): the newest War of Light self-play champion's weights, to play it on the LAN. The newest
+// run that has one wins; nothing of this is in a build.
+const champion = (): Plugin => ({
+  name: 'pg-champion',
+  apply: 'serve',
+  configureServer(server) {
+    server.middlewares.use('/__ml/champion', (_req, res) => {
+      for (const run of ['ppo2', 'ppo1']) {
+        try {
+          const { name } = JSON.parse(readFileSync(`sim-out/ml/${run}/best.json`, 'utf8')) as { name: string }
+          const weights = readFileSync(`sim-out/ml/${run}/champions/${name}/weights.bin`)
+          res.setHeader('content-type', 'application/octet-stream')
+          res.setHeader('cache-control', 'no-store')
+          res.setHeader('x-champion', `${run} ${name}`)
+          res.end(weights)
+          return
+        } catch { /* no champion in that run yet */ }
+      }
+      res.statusCode = 404
+      res.end()
+    })
+  },
+})
+
 export default defineConfig({
   define: {
     __BUILD_HASH__: JSON.stringify(buildHash),
@@ -30,6 +55,7 @@ export default defineConfig({
   },
   plugins: [
     react(),
+    champion(),
     VitePWA({
       // 'prompt': a new version waits until the app says so and reloads into it (src/appUpdate.tsx)
       registerType: 'prompt',

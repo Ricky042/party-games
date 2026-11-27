@@ -5,16 +5,19 @@ changes are in, but card numbers will still be patched, so the bot is built to s
 (`climb`/`lineages` in `docs/sim.md`, which tune heuristic weights); this reuses the sim (`runGame`, `pool.ts`, Master as
 teacher and rough check). Plan by an Opus Plan agent, 2026-11-27.
 
-**Status (2026-11-27):** step 0 and stages (a), (d) and (b) done, gates passed (stage a's speed gate missed and
-accepted); DAgger skipped. The cloned net is run `bc3`. Stage (c), the PPO league, is built, its sign test passed, and
-the long run `ppo1` is going (to about 08:30 on 2026-11-28). Its champion `c004` (3.5 hours in) reads +409 Elo against
-Master (see "The long run `ppo1`"). Next: below, "Next steps".
+**Status (2026-11-28):** step 0 and stages (a), (d) and (b) done, gates passed (stage a's speed gate missed and
+accepted); DAgger skipped. The cloned net is run `bc3`. Stage (c), the PPO league: the first long run `ppo1` ended at
+08:30 with champion `c010`, and the second run `ppo2` started from it about 08:32 with no time limit. The newest champion
+can be played on the dev server as the "Champion" bot (see "Playing the champion"). Next: below, "Next steps".
 
 **Master is not the target** (the user, 2026-11-27): "we might be putting too much weight on how good master was, like
 it was okay, it was just good compared to a poor bot in expert. I would win 80% of games against master quite easily i
-think", and later "when i say 80% win it was in 4 and 5 player lobbies". So the bot is judged against that on its 4 and
-5 player win shares against Masters. Master is a head start and a rough check. The real test is the user playing the
-net.
+think", and later "when i say 80% win it was in 4 and 5 player lobbies". So 4 and 5 players matter most. Master is a head
+start and a rough check, and it can no longer measure 4 and 5 player progress (see "The yardstick now"). The real test
+is the user playing the net.
+
+On 2026-11-28: "i want them to improve in all areas but to be fair i usually play against like 3 other bots + myself so 4
+to 5 player games".
 
 ## Design
 
@@ -48,13 +51,13 @@ net.
 | a | Env, features, encoder, TS net, actors, shards, Python env | hidden-info test; 10k random-net games with no refusals; TS vs PyTorch within 1e-4; ≥ 50 games/s with the net | done (28 games/s, accepted) |
 | d | Eval harness (before b) | Master vs Master reads 0 ± CI | done |
 | b | Behaviour cloning from Master (DAgger skipped) | ≥ 85% move agreement; ≥ 30% 3p win share vs two Masters | done (85.3%; 32.3%) |
-| c | PPO self-play league (mostly itself and its snapshots, KL to the cloned net early) | each champion passes the champion rule; then clearly past Master, and the user plays it | built, `ppo1` running; 2–5 days |
+| c | PPO self-play league (mostly itself and its snapshots, KL to the cloned net early) | each champion passes the champion rule; then clearly past Master, and the user plays it | built; `ppo1` done, `ppo2` running; 2–5 days |
 | e | Search at play time (determinised PUCT, value-head leaves) | ≥ +30 Elo over the net alone, ≤ 100 ms a decision | 2–3 days |
 | f | Weights export, `nn:` sim bot, lab | 2p–5p eval passes; ≤ 5 ms a forward pass at phone speed | 1 day |
 | g | Patch workflow: card and rules hashes in each model's manifest, warm-start retrain script | a stale model is flagged | ½ day; 4–12 h per patch |
 
-**Playing it:** once it is clearly past Master, a LAN-only way for the user to play it on their phone. **Into the app only
-with the user's yes** (decision 362): then an opt-in level, weights fetched from `public/`, no new npm dependency.
+**Playing it:** a way for the user to play it over the home network (built, see "Playing the champion"). **Into the app
+only with the user's yes** (decision 362): then an opt-in level, weights fetched from `public/`, no new npm dependency.
 
 **If throughput disappoints:** the net decides only the strategic choices (buys, calls, cycles, answers) and Master's turn
 search orders the plays (about 3× faster); train 3–4 players first; a narrower net.
@@ -159,8 +162,8 @@ players: random bot 4,900 → 9,300 moves/s, Hard 3,100 → 5,000 moves/s. Maste
 - One iteration: write a plan (who sits in each game), play it with the Node actors, train on the shards, write the next
   weights. Settings in `sim-out/ml/<run>/league.json`, read again every iteration. The same command resumes a killed run;
   a `STOP` file ends it between iterations. Child processes die with the league (`procs.py`).
-- Defaults: 300,000 decisions an iteration, 2 to 5 players; the first seat is the learner, the others learner 45%,
-  snapshots 45%, Master 5%, Hard 5%; 3 warm-up iterations train only the value head; the pull towards the anchor (the
+- Defaults: 300,000 decisions an iteration; games at 2, 3, 4 and 5 players 15%, 20%, 40% and 25% (`ppo1` used 25, 35,
+  25 and 15); the first seat is the learner, the others learner 45%, snapshots 45%, Master 5%, Hard 5%; 3 warm-up iterations train only the value head; the pull towards the anchor (the
   starting net) eases from 0.05 to 0.005 by iteration 150; a snapshot every 10 iterations, a test every 25.
 - Learning (`ppo.py`): the only reward is the seat's win share at the end; advantages (GAE) run unbroken through a turn
   and decay from one of the seat's turns to the next. The recorded odds are checked against the weights'.
@@ -170,6 +173,10 @@ players: random bot 4,900 → 9,300 moves/s, Hard 3,100 → 5,000 moves/s. Maste
   19 s).
 - **Champion rule** (`c000` is the starting net):
   - Beats the champion head to head: sequential test at Elo 30 not rejected, pooled lower bound above 0.
+  - Head to head and against old champions, every count from 2 to 5 players is tested, 4 and 5 weighted most (`eval.h2h`:
+    30, 40, 80 and 50 games a batch; `eval.hof`: 75, 125, 250 and 150). Master plays 200, 300, 500 and 400
+    (`eval.master_games`). Through `ppo1` the head to head and old-champion tests were fixed at 2 to 4 players (3 players
+    weighted most), so 5 players never counted toward crowning.
   - More than 0.5% of games with a problem (`max_issues`) in any test (head to head, against Master or against an old
     champion) refuses it.
   - Master (2 to 5 players) only catches a collapse: no more than 100 Elo under the champion, 120 under the best any
@@ -190,8 +197,9 @@ Start from the cloned net `bc3`, the learner against Hard only, 23 iterations. T
 
 ## The long run `ppo1` (2026-11-27, decision 479)
 
-- Started about 20:30 from `bc3` for 12 hours, detached; ends about 08:30 on 2026-11-28. Paused and restarted at 23:35
-  at iteration 162 for the graphics-memory and problem-games fixes (about 17 minutes lost, no learning lost).
+- Started about 20:30 from `bc3` for 12 hours, detached; ended 08:30 on 2026-11-28: 704 iterations, 491,090 games,
+  10.5 hours of running. Paused and restarted at 23:35 at iteration 162 for the graphics-memory and problem-games fixes
+  (about 17 minutes lost, no learning lost). The final champion is `c010` (06:31).
 - Output in `sim-out/ml/ppo1`. A `STOP` file there ends it between iterations. Resume from `ml/` with `python -m
   wolml.league --run ppo1 --hours <n>` (no `--init` once its state exists; take the `STOP` file away first).
 - Iterations 50 to 150 (five tests) were all refused for only 1 to 3 never-ending games (6,000 moves) each: the Master
@@ -206,8 +214,17 @@ Start from the cloned net `bc3`, the learner against Hard only, 23 iterations. T
 | `c002` (2.6 hours) | 175 | .903 | .823 | .747 | .650 | +381 [+356, +406] |
 | `c003` | 200 | .927 | .836 | .753 | .680 | +404 [+376, +431] |
 | `c004` (3.5 hours) | 225 | .922 | .841 | .785 | .650 | +409 [+381, +436] |
+| `c005` | 250 | .950 | .848 | .777 | .693 | +433 [+402, +464] |
+| `c006` | 300 | .960 | .849 | .772 | .730 | +445 [+412, +478] |
+| `c007` | 325 | .963 | .886 | .818 | .683 | +480 [+444, +516] |
+| `c008` | 400 | .958 | .882 | .782 | .693 | +464 [+430, +497] |
+| `c009` | 475 | .968 | .887 | .792 | .820 | +495 [+458, +532] |
+| `c010` (8.6 hours) | 575 | .967 | .899 | .773 | .670 | +483 [+445, +520] |
 
-- Head to head: `c002` beats `c001` by 275 Elo, `c003` beats `c002` by 40, `c004` beats `c003` by 32.
+- The 5 player cells in these reports are only 150 games. `c009`'s .820, checked on 1,000 games, was .677 (4 players
+  .775).
+- Head to head: `c002` beats `c001` by 275 Elo, `c003` beats `c002` by 40, and each champion from `c004` to `c010` beats
+  the one before by 23 to 32.
 - How `c002` to `c004` play beside Master: more Power a turn (about 13 v 8), beat more Super-Villains (3.3 v 1.9) and
   keep 97% as trophies (v 52%), buy about twice the Victory Points and cost 5 to 6 cards, own more cards and fewer
   Weaknesses, and call the commander in more games.
@@ -216,9 +233,55 @@ Start from the cloned net `bc3`, the learner against Hard only, 23 iterations. T
   league4 madness `c000` .165 / .115 (-101). `c003`, one seat against the best of them (vp `c006`): 4p .594, 5p .492
   (+247 [+221, +274]).
 
+### The yardstick now (2026-11-28)
+
+- Against Masters the 4 and 5 player shares are flat from `c004` to `c010`, but the net kept improving: `c010`, one seat
+  against `c004`s, wins .407 at 4 players (even .25) and .316 at 5 (even .20), +116 Elo [+98, +134].
+- Against the old league's vp `c006`, `c010` wins .701 and .567 (4 and 5 players, +313 Elo), where `c003` won .594 and
+  .492 (+247).
+- So new champions are read against vp `c006` and against `c010`, at 4 and 5 players, on 1,000 games.
+
+### How `c010` plays by player count (self-play, per seat)
+
+| | 2p | 3p | 4p | 5p |
+| --- | --- | --- | --- | --- |
+| Turns a game | 16.0 | 14.5 | 13.5 | 12.6 |
+| Cards drawn a turn | 4.3 | 3.1 | 2.5 | 1.9 |
+| Cards bought a turn | 2.05 | 1.86 | 1.71 | 1.52 |
+| Super-Villains | 4.0 | 2.6 | 2.0 | 1.5 |
+| Victory Points bought | 17.1 | 10.3 | 6.6 | 4.7 |
+
+- The opening and the colour mix are the same at every count. At 5 players it buys more cheap red and black cards (Vice,
+  Wrath of the Red, Ratchet, Black Lantern Ring); at 2 players more Despotellis, more yellow and violet, and some more
+  cards of cost 5 to 6.
+- Mill-engine decks win 1.31 times an even share at 2 players and 0.86 times at 5 (a correlation).
+
+## The second run `ppo2` (2026-11-28, decision 480)
+
+- Started about 08:32 from `ppo1`'s `c010`, with no time limit. A `STOP` file in `sim-out/ml/ppo2` ends it; resume from
+  `ml/` with `python -m wolml.league --run ppo2` (take the `STOP` file away first).
+- It uses the new player counts and test sizes above. Its own `sim-out/ml/ppo2/league.json` also changes three things:
+  the 10% of seats that were Master and Hard go to old league champions at 2.5% each (vp `c006`, attack `c005`, dredge
+  `c010`, yellow `c007`); the learning rates are halved (`lr` 5e-5, `value_lr` 1.5e-4); the pull towards the anchor stays
+  at 0.005.
+
+## Playing the champion (2026-11-28, decision 480)
+
+- A "Champion" bot level, on the dev server only and for War of Light only. Open the app over the home network (the LAN
+  dev server, port 5173), add a bot and tap its level chip to Champion. The host's phone runs the bots, so the host must
+  be on the dev server.
+- The `pg-champion` plugin in `vite.config.ts` serves `/__ml/champion`: the newest `ppo2` champion, else `ppo1`'s (the
+  run names are listed there). `src/utils/dc/ml/champion.ts` loads it; `levelsFor(wol, lan)` offers the level;
+  `DcGameScreen.tsx` waits for the weights. A newer champion is picked up when the page is reloaded.
+- `botFor` (`drive.ts`) plays Master if the net isn't loaded. A production build has no loader (checked), so the live app
+  offers nothing new.
+
 ## Next steps
 
-1. When `ppo1` ends, read `progress.md` and the last champion's `report.md`. Judge it on the 4 and 5 player shares
-   against the user's 80% (`c004`: .785 and .650).
-2. The user playing it on their phone, LAN only: offered, not yet answered.
-3. Stages e (search), f (export and the app, only with the user's yes) and g (patch workflow).
+1. The user plays the champion on their phone. Read new champions on the yardstick above.
+2. Play order within a turn, to make more Power (one part of thinking ahead; the user: "that ones probably good to add").
+   First measure how much Power `c010` leaves on the table through its play order, then build it if worth it (Master's
+   turn search in `expert.ts` exists).
+3. Left for now (the user, 2026-11-28: "sure please add those changes then i'll play against them. leave thinking ahead
+   and bigger network for now."): the rest of stage e (search) and a bigger network.
+4. Later: stages f (export and the app, only with the user's yes) and g (patch workflow).

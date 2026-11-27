@@ -91,7 +91,7 @@ export function DcLobbyScreen({ game }: { game: GameHook }) {
       void updateRoomPaths({ [`players/${id}`]: buildDcBot(id, name, 'medium', seats.length), seatOrder: [...seats, id] })
     },
     onLevel: id => {
-      const levels = levelsFor(!!gs.wol)
+      const levels = levelsFor(!!gs.wol, import.meta.env.DEV)
       const at = levels.indexOf(gs.players[id]?.bot ?? 'medium')
       void updateRoomPaths({ [`players/${id}/bot`]: levels[(at + 1) % levels.length] })
     },
