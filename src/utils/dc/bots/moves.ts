@@ -7,7 +7,7 @@ import {
   settleDc, wolCanCycle, wolCycle,
 } from '../../dcLogic'
 import type { DcBuy } from '../../dcLogic'
-import { rulesOf } from '../core'
+import { cardOf, rulesOf } from '../core'
 import type { Move } from './types'
 
 /** The moves `pid` can make on their turn now (none when it isn't their turn or something is waiting on an answer).
@@ -25,6 +25,8 @@ export function legalMoves(st: DcState, pid: string): Move[] {
 
   for (const a of dcAbilities(st, pid)) {
     if (!a.ready) continue
+    // a Super-Villain's passive ability (decision 470): offered only when it is worth using, so every bot, even a random one, plays them sensibly
+    if (a.key.startsWith('pv:') && !passiveWorth(st, pid, a.key)) continue
     out.push({ kind: 'ability', pid, key: a.key })
     // Rise's pay step (the screen's 'rise:<inst>|<pay>'): the card paid with named at once, so no question is asked
     if ((st.bn || st.wol) && a.key.startsWith('rise:') && !risesFree(a.source, st)) {
@@ -36,6 +38,16 @@ export function legalMoves(st: DcState, pid: string): Move[] {
   // End turn waits for an attack still being answered
   if (!st.bg) out.push({ kind: 'end', pid })
   return out
+}
+
+/** Whether a passive ability is worth making: the Butcher takes a Weakness or a starter, Atrocitus passes any Weakness, and the
+ *  Anti-Monitor is struck only with a played-out hand whose Power buys nothing in the Line-Up or the Victory Points (the answer is "all"). */
+function passiveWorth(st: DcState, pid: string, key: string): boolean {
+  const hand = st.players[pid].hand
+  if (key === 'pv:feed') return hand.some(c => { const t = cardOf(c).type; return t === 'weakness' || t === 'starter' })
+  // (a played-out hand with Power left: the Expert strikes with what it would not spend; greedy never does)
+  if (key === 'pv:strike') return !hand.length
+  return true
 }
 
 /** Make the move: the new state, or null when the engine refuses it. An answer carries on as the phones would

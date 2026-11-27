@@ -9,6 +9,7 @@ import type { DcState } from '../../../types/dc'
 import { dcCard, dcHero } from '../../../data/dcCards'
 import { superVillainCost } from '../../dc/core'
 import { wolSvExtra } from '../../dc/wol'
+import { PASSIVES, wolPassive } from '../../dc/wolPassives'
 
 /** What the view carries. Lists that can be empty are left out (Firebase drops them) and rebuilt on decode. */
 export interface DcBoard {
@@ -27,6 +28,8 @@ export interface DcBoard {
   svExtra?: number
   /** War of Light: the Super-Villains taken as weapons, by card id (there is one copy of each) */
   weapons?: string[]
+  /** War of Light: the top Super-Villain's passive, with what it counts (the hoard's size, the damage by seat, the cards fed) */
+  passive?: { id: string; hoard?: number; damage?: [string, number][]; fed?: number }
   svLeft: number
   kicks: number
   weaknesses: number
@@ -55,6 +58,8 @@ export interface DcSeatBoard {
   sealed?: number
   /** Blackest Night, War of Light: the Crypt's size */
   crypt?: number
+  /** War of Light: VP from a Super-Villain's passive */
+  passVp?: number
   /** the seat was voted out */
   out?: true
 }
@@ -92,6 +97,16 @@ export function encodeDc(st: DcState, key: Record<string, string>): DcBoard {
     const extra = wolSvExtra(st, st.turn.pid).n
     if (extra) board.svExtra = int(extra, 0, 99)
   }
+  const pv = st.wol === true ? wolPassive(st) : undefined
+  if (pv) {
+    const passive: NonNullable<DcBoard['passive']> = { id: pv }
+    const hoard = size(st.wlHoard, 100)
+    if (hoard) passive.hoard = hoard
+    const damage = Object.entries(st.wlDamage ?? {}).filter(([id, n]) => key[id] && typeof n === 'number' && n > 0).map(([id, n]): [string, number] => [key[id], int(n, 0, 99)])
+    if (damage.length) passive.damage = damage
+    if (st.wlFed) passive.fed = int(st.wlFed, 0, 99)
+    board.passive = passive
+  }
   if (st.wol === true) { const weapons = ids(st.wlWeapons, 20); if (weapons.length) board.weapons = weapons }
   const zone = size(st.transformZone, 100)
   if (zone) board.zone = zone
@@ -118,6 +133,7 @@ export function encodeDc(st: DcState, key: Record<string, string>): DcBoard {
     }
     if (st.set === 'jld') { const n = size(p.scorePile, 100); if (n) seat.sealed = n }
     if (st.bn === true || st.wol === true) { const n = size(p.crypt, 200); if (n) seat.crypt = n }
+    if (st.wol === true && p.wlPassVp) seat.passVp = int(p.wlPassVp, 0, 99)
     if (kicked.includes(id)) seat.out = true
     board.seats[key[id]] = seat
   }
@@ -141,6 +157,7 @@ export interface DcWatchSeat {
   played: string[]
   sealed?: number
   crypt?: number
+  passVp?: number
   out: boolean
 }
 
@@ -155,6 +172,7 @@ export interface DcWatch {
   svCost?: number
   svExtra: number
   weapons: string[]
+  passive?: { id: string; hoard: number; damage: [string, number][]; fed: number }
   svLeft: number
   kicks: number
   weaknesses: number
@@ -194,6 +212,7 @@ export function decodeDc(view: {
       if (typeof s.hero2 === 'string' && knownHero(s.hero2)) seat.hero2 = s.hero2
       if (typeof s.sealed === 'number') seat.sealed = int(s.sealed, 0, 100)
       if (typeof s.crypt === 'number') seat.crypt = int(s.crypt, 0, 200)
+      if (typeof s.passVp === 'number' && s.passVp > 0) seat.passVp = int(s.passVp, 0, 99)
       seats[k] = seat
     }
     const w: DcWatch = {
@@ -205,6 +224,11 @@ export function decodeDc(view: {
     }
     if (typeof b.sv === 'string' && knownCard(b.sv)) w.sv = b.sv
     if (typeof b.svCost === 'number') w.svCost = int(b.svCost, 0, 99)
+    const pv = b.passive
+    if (pv && typeof pv === 'object' && typeof pv.id === 'string' && Object.prototype.hasOwnProperty.call(PASSIVES, pv.id)) {
+      const damage = (Array.isArray(pv.damage) ? pv.damage : []).filter((d): d is [string, number] => Array.isArray(d) && typeof d[0] === 'string' && order.includes(d[0]) && typeof d[1] === 'number').slice(0, 8).map((d): [string, number] => [d[0], int(d[1], 0, 99)])
+      w.passive = { id: pv.id, hoard: int(pv.hoard, 0, 100), damage, fed: int(pv.fed, 0, 99) }
+    }
     return w
   } catch {
     return null

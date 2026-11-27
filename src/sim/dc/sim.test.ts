@@ -125,7 +125,8 @@ describe('DC simulator: the greedy policy', () => {
       for (let g = 0; g < 4; g++) {
         const r = runGame({ set, players: 2 + (g % 3), seed: 113, game: g, bots: g % 2 ? HEURISTIC : GREEDY, roundTripEvery: 10 })
         expect(r.issues).toEqual([])
-        expect(r.endReason).toBe('superVillains')
+        // Agent Orange's hoard (decision 470) keeps cards out of the main deck, so a table that leaves him unbought can run it dry
+        expect(set === 'wol' ? ['superVillains', 'mainDeck'] : ['superVillains']).toContain(r.endReason)
         expect(r.winners.length).toBeGreaterThan(0)
       }
     }, 120_000)
@@ -138,7 +139,8 @@ describe('DC simulator: the planner policy', () => {
       for (let g = 0; g < 4; g++) {
         const r = runGame({ set, players: 2 + (g % 3), seed: 113, game: g, bots: g % 2 ? [PLANNER, GREEDY] : PLANNER, roundTripEvery: 10 })
         expect(r.issues).toEqual([])
-        expect(r.endReason).toBe('superVillains')
+        // Agent Orange's hoard (decision 470) keeps cards out of the main deck, so a table that leaves him unbought can run it dry
+        expect(set === 'wol' ? ['superVillains', 'mainDeck'] : ['superVillains']).toContain(r.endReason)
         expect(r.winners.length).toBeGreaterThan(0)
       }
     }, 120_000)
@@ -150,7 +152,7 @@ describe('DC simulator: the plan kinds', () => {
     for (let g = 0; g < 6; g++) {
       const r = runGame({ set: 'wol', players: 2 + (g % 4), seed: 7, game: g, bots: PLAN_KINDS, roundTripEvery: 10 })
       expect(r.issues).toEqual([])
-      expect(r.endReason).toBe('superVillains')
+      expect(['superVillains', 'mainDeck']).toContain(r.endReason)
     }
   }, 120_000)
 })

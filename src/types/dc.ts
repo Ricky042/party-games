@@ -116,6 +116,8 @@ export interface DcPlayer {
   wlTrophies?: string[]
   /** War of Light: Super-Villains this player has beaten. It only goes up; the surcharge and the tie-break read it */
   wlBeat?: number
+  /** War of Light: VP from a Super-Villain's passive (The Anti-Monitor's assist), added to this player's score */
+  wlPassVp?: number
   /** joined from Open rooms (the lobby's VIA OPEN ROOMS seat tag) */
   viaList?: true
   /** a seat played by the host's phone (src/utils/dc/bots): how well it plays. Never counts as a person. */
@@ -391,6 +393,12 @@ export interface DcState {
   wlEvolve?: Record<string, number>
   /** War of Light: the Super-Villain instances taken as weapons (worth less, wherever they end up) */
   wlWeapons?: string[]
+  /** War of Light, Agent Orange's The Hoard: cards swept from the Line-Up while he is on top; part of the card total */
+  wlHoard?: string[]
+  /** War of Light, The Anti-Monitor's Raid Boss: the Power each seat has put into him; stays across turns */
+  wlDamage?: Record<string, number>
+  /** War of Light, The Butcher's Feed the Beast: the cards fed to him; each makes him cost 1 more */
+  wlFed?: number
   /** the base set: heroes drafted before the first turn instead of dealt (the first to pick plays last) */
   draft?: true
 

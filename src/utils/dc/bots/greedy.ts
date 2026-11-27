@@ -14,7 +14,7 @@ export const greedyMove: Policy = (_view, moves, rng) => {
   const sv = moves.find(m => m.kind === 'buy' && m.buy.from === 'superVillain')
   if (sv) return sv
   // an ability once ready (a Rise's pay step is named in the key; the plain one is enough)
-  const ab = moves.filter(m => m.kind === 'ability' && !m.key.includes('|'))
+  const ab = moves.filter(m => m.kind === 'ability' && !m.key.includes('|') && m.key !== 'pv:strike')
   if (ab.length) return pick(rng, ab)
   const buys = moves.filter(m => m.kind === 'buy')
   const lineUp = buys.filter(m => m.kind === 'buy' && m.buy.from === 'lineUp')

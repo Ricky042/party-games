@@ -26,6 +26,7 @@ import {
 import type { PromptIn } from './core'
 import { bnBump, bnMem, bnSurveil, startDraft } from './bn'
 import type { DcAbility } from './jld'
+import { WL_PASSIVE_RULES, passiveAbilities, passiveActivate, passiveClaimSwept, passiveLeave, passiveStep, wolPassiveRulesFrom } from './wolPassives'
 
 type Ctx = { last?: number; lastCost?: number }
 
@@ -93,7 +94,10 @@ export const wolMillCount = (st: DcState) => (st.wol && st.turn ? mill(st) : 0)
 export const KO_TAX = 1
 /** The set's global numbers as the engine reads them. The app never changes them (they are the constants beside each rule);
  *  the simulator's patches do (src/sim/dc/patch.ts), to test a rule change without touching the game. */
-export const WL_RULES = { koTax: 1, sweep: 2, colourCap: 2, cycleCost: 1, svInGame: WL_SV_IN_GAME, svSurcharge: WL_SV_SURCHARGE, weaponVp: WL_WEAPON_VP, /** Sinestro doubles this many Madness cards a turn */ sinestroMax: 3 }
+export const WL_RULES = { koTax: 1, sweep: 2, colourCap: 2, cycleCost: 1, svInGame: WL_SV_IN_GAME, svSurcharge: WL_SV_SURCHARGE, weaponVp: WL_WEAPON_VP, /** Sinestro doubles this many Madness cards a turn */ sinestroMax: 3,
+  /** The Super-Villains' passives (wolPassives.ts): their numbers sit here too, so a patch can change them */
+  ...WL_PASSIVE_RULES }
+wolPassiveRulesFrom(() => WL_RULES)
 const isCommander = (inst: string) => !!wlCommander(baseId(inst))
 /** pid's commander card, called or not: one instance, named for its owner. */
 const commanderOf = (st: DcState, pid: string): string | undefined => {
@@ -690,6 +694,8 @@ export function wolSvExtra(st: DcState, pid: string): { n: number; beat: number;
  *  their discard pile, worth `weaponVp` from then on. The last one asks nothing: the game ends at this turn's refill,
  *  so a weapon could never be drawn. */
 export function wolDefeated(st: DcState, pid: string, sv: string) {
+  // his passive ends here, before the trophy-or-weapon question (the hoard, the raid's assist)
+  passiveLeave(st, pid, sv)
   const p = P(st, pid)
   p.wlBeat = (p.wlBeat ?? 0) + 1
   p.wlTrophies = [...(p.wlTrophies ?? []), sv]
@@ -719,7 +725,7 @@ export function wolSweep(st: DcState) {
     if (!live.length) return
     const old = (st.wlOrder ?? []).find(c => live.includes(c)) ?? live[0]
     const slot = takeFromLineUp(st, old)
-    st.mainDeck.push(old)
+    if (!passiveClaimSwept(st, old)) st.mainDeck.push(old)
     log(st, 'sweep', '', old, undefined, { slot })
   }
 }
@@ -762,7 +768,7 @@ export function wolCycle(st: DcState, pid: string): DcState | null {
   const order = [...(s.wlOrder ?? []).filter(c => live.includes(c)), ...live.filter(c => !(s.wlOrder ?? []).includes(c))]
   for (const c of order) {
     const slot = takeFromLineUp(s, c)
-    s.mainDeck.push(c)
+    if (!passiveClaimSwept(s, c)) s.mainDeck.push(c)
     log(s, 'sweep', pid, c, undefined, { slot })
   }
   refillLineUp(s)
@@ -815,7 +821,7 @@ export function wolAbilities(st: DcState, pid: string): DcAbility[] {
   const cost = wolCallCost(st, pid)
   const calls: DcAbility[] = cmd && cost !== null && !p.locations.includes(cmd)
     ? [{ key: `call:${cmd}`, source: cmd, label: `Call ${cardOf(cmd).name}: ${cost} Power`, ready: turnOf(st).power >= cost }] : []
-  return [...calls, ...undying, ...uses]
+  return [...calls, ...undying, ...uses, ...passiveAbilities(st, pid)]
 }
 
 /** `undying:<inst>` plays that card from the discard pile, as if from the hand. `use:<inst>` pays the ability's cost
@@ -826,6 +832,12 @@ export function activateWolAbility(st: DcState, pid: string, key: string): DcSta
   if (!a || !a.ready) return null
   const s: DcState = clone(st)
   const p = P(s, pid)
+  // the Super-Villain on top's passive abilities (wolPassives.ts)
+  if (base.startsWith('pv:')) {
+    if (!passiveActivate(s, pid, base)) return null
+    run(s)
+    return s
+  }
   const choose = (cards: string[], n: number, text: string, step: string, verb: string, data: Record<string, unknown>) =>
     ask(s, baseId(a.source), pid, { [pid]: { kind: 'choose', min: Math.min(n, cards.length), max: Math.min(n, cards.length), cards, text, verb } }, { card: '_wl', step, by: pid, data })
   if (base.startsWith('call:')) {
@@ -891,6 +903,7 @@ export function wolStep(st: DcState, cont: DcCont, answers?: Record<string, DcAn
     runFoe(st, by, d.wlSrc as string, dataList(cont, 'hits'), arr<WlFoeOp>(d.wlFoe)); return true
   }
   if (cont.card !== '_wl') return false
+  if (cont.step.startsWith('pv:')) return passiveStep(st, cont, answers) || true
 
   const src = (d.src as string) ?? ''
   const ops = arr<WlOp>(d.ops)

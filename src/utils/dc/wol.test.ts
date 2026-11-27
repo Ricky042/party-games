@@ -46,7 +46,7 @@ const answer = (st: DcState, pid: string, a: Partial<DcAnswer>) => answerDc(st, 
 const power = (st: DcState) => st.turn!.power
 
 function allCards(st: DcState): string[] {
-  const out = [...st.mainDeck, ...st.lineUp.filter(Boolean), ...st.kicks, ...st.weaknesses, ...st.superVillains, ...st.destroyed]
+  const out = [...st.mainDeck, ...st.lineUp.filter(Boolean), ...st.kicks, ...st.weaknesses, ...st.superVillains, ...st.destroyed, ...(st.wlHoard ?? [])]
   for (const id of st.seatOrder) out.push(...ownedCards(st.players[id]))
   if (st.turn) out.push(...st.turn.played, ...st.turn.borrowed.map(b => b.inst))
   // a commander's card is beside its player, not one of the cards

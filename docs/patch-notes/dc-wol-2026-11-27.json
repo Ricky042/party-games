@@ -1,0 +1,139 @@
+{
+  "game": "dc",
+  "set": "War of Light",
+  "from": "1558450",
+  "to": "working tree",
+  "date": "2026-11-27",
+  "file": "War of Light patch 2026-11-27",
+  "kicker": "DC Deck-Building · War of Light",
+  "title": "Tithe, Devour",
+  "titleAccent": "patch",
+  "badge": "Live",
+  "accent": "#f2c230",
+  "accent2": "#c27cf0",
+  "stats": [
+    {
+      "n": "60+",
+      "l": "Cards reworked"
+    },
+    {
+      "n": "4",
+      "l": "Devour cap"
+    },
+    {
+      "n": "1 VP",
+      "l": "Weapon Super-Villain"
+    },
+    {
+      "n": "5",
+      "l": "Villain passives"
+    }
+  ],
+  "headlines": [
+    {
+      "label": "Red · White · Black",
+      "title": "Tithe & Devour",
+      "body": "<b>Tithe thresholds fall</b> (Rage Eternal 15 → 12, Life Equation 15 → 8). <b>Devour costs cap at 4</b> (Vice 4 → 2).",
+      "colour": "#ff5a4e"
+    },
+    {
+      "label": "Violet",
+      "title": "Big purple cards",
+      "body": "Violet Battery: Delirium needs <b>one fewer type</b>. Zamarons count <b>pile + Crypt</b>. Aga'po pays <b>per discard</b>.",
+      "colour": "#c27cf0"
+    },
+    {
+      "label": "Super-Villains",
+      "title": "Trophy or weapon",
+      "body": "Pick a <b>Trophy</b> (full VP, kept) or a <b>Weapon</b> (<b>1 VP</b>, into your deck). Each one beaten past the fewest adds <b>+1 Power</b>.",
+      "colour": "#f2c230"
+    },
+    {
+      "label": "Coming",
+      "title": "Villain passives",
+      "body": "The top Super-Villain gets a <b>rule while he is face up</b>: Feed the Beast, Blood Plague, Tantrum, Hoard, a 30-health Anti-Monitor.",
+      "colour": "#4aa3ff"
+    },
+    {
+      "span": true,
+      "label": "Also",
+      "pills": [
+        "Central Batteries +2 Power",
+        "Madness has no limit",
+        "Destroyed Ongoing cards are discarded",
+        "Random turn order"
+      ]
+    }
+  ],
+  "buffs": [
+    {
+      "name": "Necromancy",
+      "change": "cost 5 → 4"
+    },
+    {
+      "name": "Crystal Chamber",
+      "change": "cost 5 → 4"
+    },
+    {
+      "name": "Rage Eternal",
+      "change": "Tithe 12 → +5 Power"
+    },
+    {
+      "name": "Guy Gardner",
+      "change": "Tithe 12 → 8"
+    },
+    {
+      "name": "Death's Embrace",
+      "change": "+2 Power, Tithe 7"
+    },
+    {
+      "name": "Vice",
+      "change": "Devour 4 → 2"
+    },
+    {
+      "name": "Atrocitus's Fury",
+      "change": "Devour 5 → 3, +1 Power"
+    },
+    {
+      "name": "The Zamarons",
+      "change": "counts pile + Crypt"
+    },
+    {
+      "name": "5 Central Batteries",
+      "change": "+2 Power on play"
+    }
+  ],
+  "nerfs": [
+    {
+      "name": "Scar",
+      "change": "cost 4 → 5"
+    },
+    {
+      "name": "Blood Altar",
+      "change": "cost 4 → 5"
+    },
+    {
+      "name": "Black Lantern Corps",
+      "change": "+3 → +2 Power"
+    },
+    {
+      "name": "Martian Manhunter",
+      "change": "+3 → +2 Power"
+    },
+    {
+      "name": "Purify",
+      "change": "+3 → +2 Power"
+    },
+    {
+      "name": "Grave Chill",
+      "change": "no draw, +1 Power"
+    },
+    {
+      "name": "Light of Life",
+      "change": "1 per 2 Crypt cards"
+    }
+  ],
+  "added": [],
+  "removed": [],
+  "footer": "Villain passives still in testing · 15 Mill cards reworded · bots retrained"
+}

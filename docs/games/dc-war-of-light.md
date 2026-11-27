@@ -131,6 +131,28 @@ score and the engine at once (a 4 to 6 VP card dropped into your deck); now beat
   willing to shape the game around them" and "oaths we'll talk about a bit more later". Passives and Oaths are
   discussions only; nothing is decided.
 
+### Super-Villain passives (decision 470, slice 1 of 2026-11-27)
+
+While a Super-Villain is the face-up top one (`st.wol && st.svFaceUp && st.superVillains[0]`) his passive is active. It
+ends the moment he is beaten (before the trophy-or-weapon question) and the next one's starts when he is turned over at the
+refill, so nothing is active in between. Nekron is face up from setup (no passive yet). The registry is
+`src/utils/dc/wolPassives.ts`: one entry per villain with generic hooks (`svBase`, `abilities`, `activate`, `onTurnEnd`,
+`claimSwept`, `onLeave`, `step`) that core and base call without naming anyone; ability keys start `pv:`, steps are `_wl` steps
+named `pv:...` carrying `data.pv`. Numbers are `WL_PASSIVE_RULES`, merged into `WL_RULES` (a sim patch can change them).
+Built: **The Butcher, Feed the Beast** (once a turn, destroy a card in your hand for +3 Power; he costs +1 each time anyone does,
+`st.wlFed`), **Atrocitus, Blood Plague** (any number of times, pass a Weakness from your hand to the discard pile of the player
+on your left, skipping voted-out seats, for +2 Power; a foe's pile changed, so it can't be undone), **Superboy-Prime, Tantrum**
+(end a turn having made more than 10 Power, spent included: destroy the dearest card you bought or gained that turn still in
+your discard pile; never a Victory Point or a Super-Villain; ties the first), **Agent Orange, The Hoard** (cards swept or cycled
+out of the Line-Up go to `st.wlHoard`, counted in the card total; he costs +1 per 2 hoarded; beaten: the beater takes 2 into their
+discard pile, asked after the spoils question when more than 2, and the rest go to the bottom of the main deck), **The
+Anti-Monitor, Raid Boss** (30 health: his price is 30 less the Power struck into him, plus the surcharge, never below 0; the
+`pv:strike` ability spends 1, 2, 3, 5, 8 or "all" of your Power, never the last point of health; damage stays in
+`st.wlDamage`; beaten: every OTHER player tied for the most damage among the others gets 4 VP in `wlPassVp`, added in
+`scoresOf`). Not built yet: Nekron, Relic, Volthoom, Parallax, Krona. Watchers see `passive` and seat `passVp` on the board.
+Bots: `legalMoves` offers a passive ability only when worth it (Butcher with a Weakness or a starter in hand, Atrocitus always,
+Anti-Monitor with a played-out hand that can buy nothing else, always "all"). Tests: `wolPassives.test.ts`.
+
 ### Balance read (2026-11-27, Master model, 1,500 games, 2 to 5 players, no engine issues or stalls)
 
 | | Surcharge on (as built) | Surcharge off |

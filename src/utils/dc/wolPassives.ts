@@ -1,0 +1,255 @@
+// War of Light: the Super-Villains' passives (docs/games/dc-war-of-light.md, decision 470). While a Super-Villain is the
+// face-up top one (st.wol && st.svFaceUp && st.superVillains[0]) his passive is active. It ends the moment he is
+// defeated (wolDefeated calls `onLeave` first) and a new villain's starts when he is turned over (base.ts, 'refill'),
+// so nothing is active between a defeat and the reveal.
+//
+// The engine never names a villain: it calls the generic functions at the bottom (passiveSvBase, passiveAbilities,
+// passiveActivate, passiveTurnEnd, passiveClaimSwept, passiveLeave, passiveStep). A villain is one entry of PASSIVES,
+// keyed by the card's id; a new one only needs an entry and a line in PASSIVE_OF. Ability keys start 'pv:'; a step
+// asked for carries `data.pv`, the passive's id, so it finds its way back here.
+// Imports only core, bn and the data: core imports wol.ts, which imports this, so everything here runs inside functions.
+import type { DcAnswer, DcCont, DcLogEntry, DcState } from '../../types/dc'
+import { WL_VP } from '../../data/dcWolCards'
+import { P, ask, baseId, cardOf, destroy, foesOf, log, picked, remove, optionOf, turnOf } from './core'
+import { bnBump, bnMem } from './bn'
+import type { DcAbility } from './jld'
+
+/** The passives' numbers, in one place: merged into WL_RULES (wol.ts) so a simulator patch can change them. */
+export const WL_PASSIVE_RULES = {
+  /** The Butcher: Power for a card destroyed from your hand, once a turn */
+  feedPower: 3,
+  /** Atrocitus: Power for each Weakness passed to the player on your left */
+  plaguePower: 2,
+  /** Superboy-Prime: more Power than this made in a turn and the dearest card gained is destroyed */
+  tantrumOver: 10,
+  /** Agent Orange: he costs 1 more for each this many cards in the hoard */
+  hoardPer: 2,
+  /** Agent Orange: the cards from the hoard the player who beats him takes */
+  hoardTake: 2,
+  /** The Anti-Monitor: his health, in Power; his price is this less the damage dealt */
+  amHealth: 30,
+  /** The Anti-Monitor: VP for each other player tied for the most damage when he falls */
+  amAssistVp: 4,
+}
+
+type Rules = typeof WL_PASSIVE_RULES
+/** The rules as the engine reads them now (wol.ts's WL_RULES, which a patch changes, holds the same keys). */
+let rules: () => Rules = () => WL_PASSIVE_RULES
+/** wol.ts hands over its merged WL_RULES, so a patch to it reaches here. */
+export function wolPassiveRulesFrom(get: () => Rules) { rules = get }
+
+export interface Passive {
+  /** the price base in place of the printed cost (the surcharge and discount are added after) */
+  svBase?: (st: DcState) => number
+  /** abilities on the screen for pid (their keys start 'pv:') */
+  abilities?: (st: DcState, pid: string) => DcAbility[]
+  /** pid uses an ability: asks or does it; false when it can't be used */
+  activate?: (st: DcState, pid: string, key: string) => boolean
+  /** the end of pid's turn, before their hand and played cards go to the discard pile */
+  onTurnEnd?: (st: DcState, pid: string) => void
+  /** a card swept from the Line-Up: true when the passive keeps it */
+  claimSwept?: (st: DcState, inst: string) => boolean
+  /** `sv` was beaten by `by`: before the trophy-or-weapon question */
+  onLeave?: (st: DcState, by: string, sv: string) => void
+  /** a step this passive asked for; true when it was its own */
+  step?: (st: DcState, cont: DcCont, answers?: Record<string, DcAnswer>) => boolean
+}
+
+/** Which passive each Super-Villain has, by card id. */
+const PASSIVE_OF: Record<string, string> = {
+  wlSvButcher: 'butcher', wlSvAtrocitus: 'atrocitus', wlSvSuperboyPrime: 'superboyPrime', wlSvAgentOrange: 'agentOrange', wlSvAntiMonitor: 'antiMonitor',
+}
+
+const ownTurn = (st: DcState, pid: string) => !!pid && !!st.turn && st.turn.pid === pid && !st.turn.ending
+const gain = (st: DcState, pid: string, n: number) => { if (n > 0 && ownTurn(st, pid)) turnOf(st).power += n }
+const topId = (st: DcState) => baseId(st.superVillains[0] ?? '')
+const isWeakness = (c: string) => cardOf(c).type === 'weakness'
+const total = (damage?: Record<string, number>) => Object.values(damage ?? {}).reduce((t, n) => t + (n || 0), 0)
+/** The seat on pid's left still in the game. */
+const leftSeat = (st: DcState, pid: string) => foesOf(st, pid).find(id => st.players[id] && !st.kicked?.includes(id))
+/** The Anti-Monitor's health left: the strikes' damage comes off it. */
+export const wolAmHealth = (st: DcState) => Math.max(0, rules().amHealth - total(st.wlDamage))
+
+const choose = (st: DcState, sv: string, pid: string, cards: string[], n: number, text: string, verb: string, step: string, data: Record<string, unknown>) =>
+  ask(st, sv, pid, { [pid]: { kind: 'choose', min: Math.min(n, cards.length), max: Math.min(n, cards.length), cards, text, verb } }, { card: '_wl', step, by: pid, data })
+
+export const PASSIVES: Record<string, Passive> = {
+  // ── The Butcher: Feed the Beast ──
+  butcher: {
+    svBase: st => cardOf(st.superVillains[0]).cost + (st.wlFed ?? 0),
+    abilities: (st, pid) => [{
+      key: 'pv:feed', source: st.superVillains[0], label: `Feed the Beast: destroy a card in hand, +${rules().feedPower} Power`,
+      ready: !bnMem(st, 'pv:feed') && P(st, pid).hand.length > 0,
+    }],
+    activate: (st, pid, key) => {
+      if (key !== 'pv:feed' || bnMem(st, 'pv:feed') || !P(st, pid).hand.length) return false
+      bnBump(st, 'pv:feed')
+      choose(st, 'wlSvButcher', pid, [...P(st, pid).hand], 1, `The Butcher: feed him a card from your hand. Destroy it for +${rules().feedPower} Power.`, 'DESTROY', 'pv:feed', { pv: 'butcher' })
+      return true
+    },
+    step: (st, cont, answers) => {
+      if (cont.step !== 'pv:feed') return false
+      const by = cont.by
+      const c = picked(cont, answers, by)[0]
+      if (c && remove(P(st, by).hand, c)) {
+        destroy(st, by, c, 'hand')
+        gain(st, by, rules().feedPower)
+        st.wlFed = (st.wlFed ?? 0) + 1
+      }
+      return true
+    },
+    onLeave: st => { delete st.wlFed },
+  },
+
+  // ── Atrocitus: Blood Plague ──
+  atrocitus: {
+    abilities: (st, pid) => [{
+      key: 'pv:plague', source: st.superVillains[0], label: `Blood Plague: pass a Weakness left, +${rules().plaguePower} Power`, paid: true,
+      ready: P(st, pid).hand.some(isWeakness) && !!leftSeat(st, pid),
+    }],
+    activate: (st, pid, key) => {
+      const weak = P(st, pid).hand.filter(isWeakness)
+      if (key !== 'pv:plague' || !weak.length || !leftSeat(st, pid)) return false
+      choose(st, 'wlSvAtrocitus', pid, weak, 1, `Atrocitus: pass a Weakness to the player on your left for +${rules().plaguePower} Power.`, 'PASS', 'pv:plague', { pv: 'atrocitus' })
+      return true
+    },
+    step: (st, cont, answers) => {
+      if (cont.step !== 'pv:plague') return false
+      const by = cont.by
+      const c = picked(cont, answers, by)[0]
+      const to = leftSeat(st, by)
+      if (c && to && isWeakness(c) && remove(P(st, by).hand, c)) {
+        P(st, to).discard.push(c)
+        log(st, 'pass', by, c, to)
+        gain(st, by, rules().plaguePower)
+      }
+      return true
+    },
+  },
+
+  // ── Superboy-Prime: Tantrum ──
+  superboyPrime: {
+    onTurnEnd: (st, pid) => {
+      const t = turnOf(st)
+      if (t.power + (t.spent ?? 0) <= rules().tantrumOver) return
+      const p = P(st, pid)
+      // the dearest card bought or gained this turn, never a Victory Point or a Super-Villain; ties: the first. It goes
+      // from wherever it is (put on top of the deck, played); nothing if it has left your cards.
+      let worst: string | undefined
+      for (const c of t.gained) {
+        if (baseId(c) === WL_VP.id || cardOf(c).superVillain) continue
+        if (!worst || cardOf(c).cost > cardOf(worst).cost) worst = c
+      }
+      if (!worst) return
+      const from = remove(p.discard, worst) ? 'discard' : remove(p.hand, worst) ? 'hand' : remove(p.deck, worst) ? 'deck' : remove(p.locations, worst) ? 'locations' : null
+      if (!from) return
+      const before = st.logCount
+      destroy(st, pid, worst, from === 'deck' ? undefined : from)
+      const e = st.log.find((x: DcLogEntry) => x.n > before && x.kind === 'destroy')
+      if (e) e.note = 'tantrum'
+    },
+  },
+
+  // ── Agent Orange: The Hoard ──
+  agentOrange: {
+    svBase: st => cardOf(st.superVillains[0]).cost + Math.floor((st.wlHoard ?? []).length / Math.max(1, rules().hoardPer)),
+    claimSwept: (st, inst) => { st.wlHoard = [...(st.wlHoard ?? []), inst]; return true },
+    onLeave: (st, by) => {
+      const hoard = st.wlHoard ?? []
+      if (!hoard.length) { delete st.wlHoard; return }
+      const take = rules().hoardTake
+      if (hoard.length <= take) {
+        P(st, by).discard.push(...hoard)
+        for (const c of hoard) log(st, 'take', by, c, undefined, { note: 'hoard' })
+        delete st.wlHoard
+        return
+      }
+      // the rest waits (still counted as the hoard) until the beater has chosen, after the spoils question
+      st.queue.unshift({ k: 'cont', cont: { card: '_wl', step: 'pv:ao', by, data: { pv: 'agentOrange' } } })
+    },
+    step: (st, cont, answers) => {
+      if (cont.step !== 'pv:ao' && cont.step !== 'pv:ao:take') return false
+      const by = cont.by
+      const hoard = st.wlHoard ?? []
+      if (cont.step === 'pv:ao') {
+        if (!hoard.length) return true
+        choose(st, 'wlSvAgentOrange', by, [...hoard], rules().hoardTake, `Agent Orange's hoard: take ${rules().hoardTake} of these cards into your discard pile. The rest go to the bottom of the main deck.`, 'TAKE', 'pv:ao:take', { pv: 'agentOrange' })
+        return true
+      }
+      const want = rules().hoardTake
+      const mine = picked(cont, answers, by).filter(c => hoard.includes(c)).slice(0, want)
+      for (const c of hoard) if (mine.length < want && !mine.includes(c)) mine.push(c)
+      for (const c of mine) { remove(hoard, c); P(st, by).discard.push(c); log(st, 'take', by, c, undefined, { note: 'hoard' }) }
+      st.mainDeck.push(...hoard)
+      delete st.wlHoard
+      return true
+    },
+  },
+
+  // ── The Anti-Monitor: Raid Boss ──
+  antiMonitor: {
+    svBase: st => wolAmHealth(st),
+    abilities: st => [{
+      key: 'pv:strike', source: st.superVillains[0], label: `Raid Boss: strike with your Power (${wolAmHealth(st)} health left)`, paid: true,
+      ready: strikeCap(st) >= 1,
+    }],
+    activate: (st, pid, key) => {
+      const cap = strikeCap(st)
+      if (key !== 'pv:strike' || cap < 1) return false
+      // 1, 2, 3, 5, 8 below what can be spent, and "all" for all of it
+      const options = [...[1, 2, 3, 5, 8].filter(n => n < cap).map(n => ({ id: String(n), label: `${n} damage` })), { id: 'all', label: `All: ${cap} damage` }]
+      const text = `The Anti-Monitor has ${wolAmHealth(st)} health left. Spend Power to strike him; it comes off his price, and stays off.`
+      ask(st, 'wlSvAntiMonitor', pid, { [pid]: { kind: 'option', cards: [], min: 0, max: 0, options, text } }, { card: '_wl', step: 'pv:strike', by: pid, data: { pv: 'antiMonitor' } })
+      return true
+    },
+    step: (st, cont, answers) => {
+      if (cont.step !== 'pv:strike') return false
+      const by = cont.by
+      const o = optionOf(cont, answers, by)
+      const cap = strikeCap(st)
+      const n = o === 'all' ? cap : Math.min(cap, Number(o) || 0)
+      if (n >= 1 && ownTurn(st, by)) {
+        turnOf(st).power -= n
+        turnOf(st).spent = (turnOf(st).spent ?? 0) + n
+        st.wlDamage = { ...(st.wlDamage ?? {}), [by]: (st.wlDamage?.[by] ?? 0) + n }
+      }
+      return true
+    },
+    onLeave: (st, by) => {
+      const damage = st.wlDamage ?? {}
+      const others = st.seatOrder.filter(id => id !== by && st.players[id] && !st.kicked?.includes(id) && (damage[id] ?? 0) > 0)
+      const top = Math.max(0, ...others.map(id => damage[id]))
+      if (top > 0) for (const id of others) if (damage[id] === top) P(st, id).wlPassVp = (P(st, id).wlPassVp ?? 0) + rules().amAssistVp
+      delete st.wlDamage
+    },
+  },
+}
+
+/** The most Power one strike may spend: what's left, and never the last point of health (the final blow is a normal buy). */
+const strikeCap = (st: DcState) => Math.max(0, Math.min(st.turn?.power ?? 0, wolAmHealth(st) - 1))
+
+// ── What the engine calls ───────────────────────────────────────────────────────────────────────────────────────
+
+/** The passive of a Super-Villain card, whether or not it is on top. */
+const passiveOfCard = (sv: string): Passive | undefined => PASSIVES[PASSIVE_OF[baseId(sv)] ?? '']
+
+/** The id of the active passive: the Super-Villain on top, face up, in a War of Light game. */
+export function wolPassive(st: DcState): string | undefined {
+  if (!st.wol || !st.svFaceUp || !st.superVillains?.length) return undefined
+  return PASSIVE_OF[topId(st)]
+}
+const active = (st: DcState): Passive | undefined => PASSIVES[wolPassive(st) ?? '']
+
+/** The top Super-Villain's price before the surcharge, when his passive sets it; null: the printed cost. */
+export const passiveSvBase = (st: DcState): number | null => active(st)?.svBase?.(st) ?? null
+export const passiveAbilities = (st: DcState, pid: string): DcAbility[] => active(st)?.abilities?.(st, pid) ?? []
+export const passiveActivate = (st: DcState, pid: string, key: string): boolean => active(st)?.activate?.(st, pid, key) ?? false
+export const passiveTurnEnd = (st: DcState, pid: string) => { active(st)?.onTurnEnd?.(st, pid) }
+export const passiveClaimSwept = (st: DcState, inst: string): boolean => active(st)?.claimSwept?.(st, inst) ?? false
+/** A Super-Villain was beaten (call it first, before the trophy-or-weapon question). The passive is found by the card, not by the table. */
+export const passiveLeave = (st: DcState, by: string, sv: string) => { passiveOfCard(sv)?.onLeave?.(st, by, sv) }
+/** A step named 'pv:…': its passive is in `data.pv`. */
+export function passiveStep(st: DcState, cont: DcCont, answers?: Record<string, DcAnswer>): boolean {
+  const pv = cont.data?.pv
+  return typeof pv === 'string' && !!PASSIVES[pv]?.step?.(st, cont, answers)
+}

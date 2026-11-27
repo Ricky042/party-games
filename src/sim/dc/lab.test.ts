@@ -51,7 +51,8 @@ describe('the lab: pooled games and the scorecard', () => {
     expect(rows).toHaveLength(4)
     for (const r of rows) {
       expect(r.issue).toBeUndefined()
-      expect(r.end).toBe('superVillains')
+      // Agent Orange's hoard (decision 470) keeps cards out of the main deck, so a table that leaves him unbought can run it dry
+      expect(['superVillains', 'mainDeck']).toContain(r.end)
       expect(r.s.reduce((n, s) => n + s.w, 0)).toBeCloseTo(1)
     }
     expect(JSON.stringify(tasks.flatMap(playTask))).toBe(JSON.stringify(rows))
@@ -97,7 +98,8 @@ describe('the lab: detail 3 and the thin bot', () => {
     const rows = playTask({ set: 'wol', seed: 11, players: 4, from: 0, to: 4, bots: ['thin:n=0,as=T', 'x:m=none,n=0,as=X', 'x:m=none,n=0,as=X', 'x:m=none,n=0,as=X'], detail: 3 })
     for (const r of rows) {
       expect(r.issue).toBeUndefined()
-      expect(r.end).toBe('superVillains')
+      // (a passive can drain the main deck first: Agent Orange's Hoard)
+      expect(['superVillains', 'mainDeck']).toContain(r.end)
       const t = r.s.find(s => s.b === 'T')!
       expect(t.t).toBeDefined()
       expect(t.t!.size[0]).toBe(10)

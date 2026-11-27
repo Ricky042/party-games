@@ -14,6 +14,7 @@ import { BN_MAIN_DECK, BN_SUPER_VILLAINS } from '../../data/dcBnCards'
 import { BN_DEFENSES, BN_SIMPLE, bnBegan, bnBump, bnBuried, bnDestroyed, bnDiscarded, bnMem, bnPlayed, bnStays, bnStep, startDraft } from './bn'
 import { revisedPlayed, revisedPrice, revisedStep } from './bnRevised'
 import { revisedIn } from '../../data/dcBnRevised'
+import { passiveSvBase, passiveTurnEnd } from './wolPassives'
 import { wolBegan, wolBuried, wolDefeated, wolSvExtra, wolDefends, wolDestroyed, wolDiscarded, wolDredgeAsk, wolDredgeTake, wolGained, wolPlayed, wolReturnBorrowed, wolSetup, wolStep, wolSweep, wolLineUpOrder } from './wol'
 import { wlInfo } from '../../data/dcWolCards'
 import type { DcBuy } from './core'
@@ -745,6 +746,8 @@ function turnStep(st: DcState, cont: DcCont, answers?: Record<string, DcAnswer>)
       log(st, 'cleanup', pid, undefined, undefined, { power: t.power + (t.spent ?? 0) })
       // War of Light: a foe's cards Resurrected this turn go back to their Crypt, played or not
       wolReturnBorrowed(st, pid)
+      // a Super-Villain's passive at the end of the turn (Superboy-Prime's Tantrum), before the cards go to the discard pile
+      if (st.wol) passiveTurnEnd(st, pid)
       const ras = t.played.filter(c => baseId(c) === 'rasAlGhul')
       p.discard.push(...t.played.filter(c => !ras.includes(c)), ...p.hand)
       p.hand = []
@@ -846,7 +849,7 @@ function price(st: DcState, b: DcBuy): number | null {
   if (b.from === 'superVillain') {
     const top = st.superVillains[0]
     const extra = st.wol && st.turn ? wolSvExtra(st, st.turn.pid).n : 0
-    return top && st.svFaceUp ? Math.max(0, cardOf(top).cost + extra - (st.turn?.svDiscount ?? 0)) : null
+    return top && st.svFaceUp ? Math.max(0, ((st.wol ? passiveSvBase(st) : null) ?? cardOf(top).cost) + extra - (st.turn?.svDiscount ?? 0)) : null
   }
   return st.lineUp.includes(b.inst) && b.inst ? cardOf(b.inst).cost : null
 }

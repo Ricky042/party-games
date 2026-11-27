@@ -94,15 +94,15 @@ describe('trophy or weapon', () => {
   })
   it('the last Super-Villain is a trophy without asking, and the game ends with that turn', () => {
     const one = table()
-    one.superVillains = ['wlSvAntiMonitor#0']
+    one.superVillains = ['wlSvKrona#0']
     let st = beat(one)
     expect(st.pending).toBeFalsy()
-    expect(st.players.p0.wlTrophies).toEqual(['wlSvAntiMonitor#0'])
+    expect(st.players.p0.wlTrophies).toEqual(['wlSvKrona#0'])
     expect(st.log.find(e => e.kind === 'defeat')).toMatchObject({ note: 'trophy' })
     st = endTurn(st, 'p0')!
     for (let i = 0; i < 6 && st.pending; i++) st = answerNext(st, () => ({ cards: [] }))!
     expect(st.phase).toBe('ended')
-    expect(score(st, 'p0').vp).toBe(vp('wlSvAntiMonitor'))
+    expect(score(st, 'p0').vp).toBe(vp('wlSvKrona'))
   })
   it('a tie on VP goes to whoever beat more', () => {
     const st = table(2)

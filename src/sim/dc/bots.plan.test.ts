@@ -22,8 +22,8 @@ describe('plan options on the expert', () => {
 })
 
 const sha = (rows: ReturnType<typeof playTask>) => createHash('sha1').update(JSON.stringify(rows.map(r => ({ ...r, s: r.s.map(({ b: _b, bt: _bt, tr: _tr, ...s }) => s), ...(r.d ? { d: r.d.map(({ p: _p, g: _g, ...d }) => d) } : {}) })))).digest('hex')
-const GOLDEN: Record<string, string> = { 'shipped:4': 'fb6fb60da48698ebf68f4d7aef8ba6576f6912ba', 'shipped:5': '5b4a088387162d43affabb4f3a1a50328e3f0af2', 'master:4': 'e49d95f2f7319424323a124021c135c10a0413b0', 'master:5': '2f76fd1f6b5437e6a83959415255586c250bcdea' }
-describe("golden play (play changes only on purpose: re-set for trophy or weapon and the surcharge, decision 468)", () => {
+const GOLDEN: Record<string, string> = { 'shipped:4': '8b8ebad09bf8f8b499ab0afcf06ea0969836f0f5', 'shipped:5': 'd8632b4c70f6243ee885030a51b725fa89c7548c', 'master:4': '275015536fedfc823d206df6344f5d50a66acb63', 'master:5': '5f6c70490bc7a93ad2bda42388b85699fa5d7c72' }
+describe("golden play (play changes only on purpose: re-set for the Super-Villain passives, decision 470)", () => {
   for (const [name, spec] of [['shipped', 'x:m=shipped,n=6,as=A'], ['master', 'x:m=src/utils/dc/bots/tuned/wolMaster.json,n=6,as=A']] as const) {
     for (const players of [4, 5]) {
       it(`${name} at ${players} players`, () => {

@@ -385,6 +385,9 @@ export function startDc(st: DcState, seed: number = Math.floor(Math.random() * 2
   s.seatOrder = ids
   s.lineUp = []
   s.destroyed = []
+  delete s.wlHoard
+  delete s.wlDamage
+  delete s.wlFed
   s.svFaceUp = true
   s.phase = 'playing'
   s.queue = []
@@ -590,7 +593,7 @@ export function scoresOf(st: DcState): DcScore[] {
     const cards = ownedCards(p)
     const pile = p.scorePile
     return {
-      pid, vp: vpIn(st, cards),
+      pid, vp: vpIn(st, cards) + (p.wlPassVp ?? 0),
       // War of Light counts the ones beaten, trophy or weapon: a stolen or destroyed weapon doesn't move the tie-break
       superVillains: st.wol ? p.wlBeat ?? 0 : cards.filter(c => cardOf(c).superVillain).length,
       weaknesses: cards.filter(isWeakness).length,
@@ -1074,6 +1077,8 @@ export function vpGroups(p: DcPlayer, night: boolean, weapons: readonly string[]
     weak,
     ...(p.wlTrophies ? [of('trophies', 'Trophies', trophy)] : []),
     of('sv', p.wlTrophies ? 'Weapons' : 'Super-Villains', c => sv(c) && !trophy(c)),
+    // War of Light: VP a Super-Villain's passive paid (the Anti-Monitor's Raid Boss)
+    ...(p.wlPassVp ? [{ id: 'passives', label: 'Raid Boss bonus', vp: p.wlPassVp, cards: [], paid: [] } as VpGroup] : []),
   ]
 }
 
@@ -1142,7 +1147,7 @@ export function normalizeDc(raw: unknown): DcState {
       deck: arr(p.deck), ...(p.topKnown?.length ? { topKnown: arr<string>(p.topKnown) } : {}), hand: arr(p.hand), discard: arr(p.discard), locations: arr(p.locations), underHero: arr(p.underHero),
       scorePile: arr(p.scorePile),
       ...(!g.set && (g.bn || g.wol) ? { crypt: arr<string>(p.crypt) } : {}),
-      ...(!g.set && g.wol && !g.bn ? { wlVp: arr<string>(p.wlVp), wlTrophies: arr<string>(p.wlTrophies), ...(p.wlBeat ? { wlBeat: p.wlBeat } : {}) } : {}),
+      ...(!g.set && g.wol && !g.bn ? { wlVp: arr<string>(p.wlVp), wlTrophies: arr<string>(p.wlTrophies), ...(p.wlBeat ? { wlBeat: p.wlBeat } : {}), ...(p.wlPassVp ? { wlPassVp: p.wlPassVp } : {}) } : {}),
       ...(p.viaList ? { viaList: true as const } : {}),
       ...(p.bot ? { bot: p.bot } : {}),
       ...(p.heroDown ? { heroDown: true as const } : {}),
@@ -1188,7 +1193,11 @@ export function normalizeDc(raw: unknown): DcState {
     ...(g.set === 'jld' ? { set: 'jld' as const, length: g.length ?? 'standard', transformZone: arr<string>(g.transformZone) } : {}),
     // the base set's options: Blackest Night (its base set revised, or as printed), the hero draft
     ...(!g.set && g.bn ? { bn: true as const } : {}),
-    ...(!g.set && g.wol && !g.bn ? { wol: true as const, wlOrder: arr<string>(g.wlOrder), wlEvolve: { ...rec<number>(g.wlEvolve) }, wlWeapons: arr<string>(g.wlWeapons) } : {}),
+    ...(!g.set && g.wol && !g.bn ? { wol: true as const, wlOrder: arr<string>(g.wlOrder), wlEvolve: { ...rec<number>(g.wlEvolve) }, wlWeapons: arr<string>(g.wlWeapons),
+      // the Super-Villains' passives (wolPassives.ts): only what's in use is written
+      ...(arr<string>(g.wlHoard).length ? { wlHoard: arr<string>(g.wlHoard) } : {}),
+      ...(Object.keys(rec(g.wlDamage)).length ? { wlDamage: { ...rec<number>(g.wlDamage) } } : {}),
+      ...(g.wlFed ? { wlFed: g.wlFed } : {}) } : {}),
     ...(!g.set && g.bnPrinted ? { bnPrinted: true as const } : {}),
     ...(!g.set && g.draft ? { draft: true as const } : {}),
     ...(turn ? { turn } : {}),

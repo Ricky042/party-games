@@ -1242,7 +1242,7 @@ export const SCENARIOS: LabScenario[] = [
   {
     id: 'wl-last-villain', title: '106 · War of Light: the last Super-Villain is a trophy, no question', me: 'p0', view: 'rack',
     note: '#468. The last Super-Villain asks nothing: it goes in front of you as a trophy at full VP (a weapon could never be drawn), and ending your turn ends the game.',
-    build: () => { const s = power(wlTable(), 14); P(s, 'p0').hand = [...WL_PLAIN_HAND]; s.superVillains = ['wlSvAntiMonitor#0']; return s },
+    build: () => { const s = power(wlTable(), 14); P(s, 'p0').hand = [...WL_PLAIN_HAND]; s.superVillains = ['wlSvKrona#0']; return s },
     steps: [{ wait: 600, run: s => buyCard(s, 'p0', { from: 'superVillain' }) }, end('p0', 3000)],
   },
   {

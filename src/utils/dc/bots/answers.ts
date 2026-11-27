@@ -124,6 +124,8 @@ export function sensibleAnswer(_view: View, pr: DcPrompt, rng: Rng, v: AnswerVal
     const opts = pr.options ?? []
     if (!opts.length) return randomAnswer(pr, rng)
     if (pr.show?.length && opts.some(o => o.id === 'trophy') && opts.some(o => o.id === 'weapon')) return { cards: [], option: spoilsAnswer(_view, pr.show[0], v) }
+    // The Anti-Monitor's Raid Boss (decision 470): strike with all of it
+    if (pr.cardId === 'wlSvAntiMonitor' && opts.some(o => o.id === 'all')) return { cards: [], option: 'all' }
     // the best by label; ties by a coin, so a symmetric choice (even or odd) is not always the first
     const top = Math.max(...opts.map(o => optionScore(o.label)))
     const best = opts.filter(o => optionScore(o.label) === top)

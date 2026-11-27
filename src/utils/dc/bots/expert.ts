@@ -801,8 +801,13 @@ export function expertFor(name: string, set: BotSet, model: ExpertModel | undefi
       }
       const play = nextPlay(st, pid, set, legal, answer, view, cap, bw, (hooks.answerParams?.(view) ?? ap)?.millEdge ?? DEFAULT_ANSWER_PARAMS.millEdge, model?.human?.odds ?? 0)
       if (play) return play
+      // a Super-Villain's passive ability (Atrocitus passes a Weakness, the Butcher feeds): moves.ts offers them only when worth making
+      const passive = legal.find(m => m.kind === 'ability' && (m.key === 'pv:plague' || m.key === 'pv:feed'))
+      if (passive) return passive
+      // the Anti-Monitor: Power the seat would not spend goes to him (the rest of this turn's buying is decided first)
+      const strike = legal.find(m => m.kind === 'ability' && m.key === 'pv:strike')
       const { options, values, ctx } = w ?? weigh()
-      if (!options.length) return null
+      if (!options.length) return strike ?? null
       const forced = hooks.onBuy?.(options, values, ctx, pid, st, rng)
       if (forced !== undefined && options[forced]) return options[forced].move
       if (model?.human?.turnBuy) {
@@ -811,6 +816,7 @@ export function expertFor(name: string, set: BotSet, model: ExpertModel | undefi
           const cyc = options.findIndex(o => o.id === 'cycle')
           if (cyc >= 0 && values[cyc] > plan.total && values[cyc] > 0) return options[cyc].move
           if (plan.pick >= 0) return options[plan.pick].move
+          if (strike) return strike
           const stop = options.findIndex(o => o.id === 'stop')
           return stop >= 0 ? options[stop].move : 'wait'
         }
@@ -818,7 +824,8 @@ export function expertFor(name: string, set: BotSet, model: ExpertModel | undefi
       let best = 0
       for (let k = 1; k < options.length; k++) if (values[k] > values[best] + 1e-12) best = k
       if (values[best] > 0 && options[best].id !== 'stop') return options[best].move
-      // nothing worth more than stopping: stop, or wait while End isn't offered (an Attack of mine still being answered)
+      // nothing worth more than stopping: strike the Anti-Monitor with what is left, or stop, or wait while End isn't offered (an Attack of mine still being answered)
+      if (strike) return strike
       const stop = options.findIndex(o => o.id === 'stop')
       return stop >= 0 ? options[stop].move : 'wait'
     },
