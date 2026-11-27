@@ -5,7 +5,7 @@ changes are in, but card numbers will still be patched, so the bot is built to s
 (`climb`/`lineages` in `docs/sim.md`, which tune heuristic weights); this reuses the sim (`runGame`, `pool.ts`, Master as
 teacher and yardstick). Plan by an Opus Plan agent, 2026-11-27.
 
-**Status:** step 0 done (engine 2× faster, below). Stage (a) next.
+**Status:** step 0 done (engine 2× faster). Stage (a) half built (below): features, encoder, TS net, the net as a bot, the PyTorch twin and the parity check. Next in (a): actors and shards, then the eval harness (d).
 
 ## Design
 
@@ -57,3 +57,25 @@ move) taking 36% of all time, and `baseId` (`split('#')`) 5%. Both are now hand-
 (`core.test.ts`); 110 full game records at 2 to 5 players hash the same before and after. One core, War of Light, 3
 players: random bot 4,900 → 9,300 moves/s, Hard 3,100 → 5,000 moves/s. Master's own thinking dominates its time
 (~0.7 games/s). Bench: `sim-out/bench/bench.ts` (gitignored).
+
+## Stage (a) so far (2026-11-27)
+
+- `src/utils/dc/ml/features.ts`: 48 plain columns plus 256 signed hash buckets over every leaf of a card's `wl` tree
+  (full path and op-plus-field). Ids are hashed in only where the engine's own code holds the card's behaviour
+  (Super-Villains, commanders, cards with no `wl`). `FEATURE_VERSION` 1.
+- `encode.ts`: 96 globals, 33 zones (mine 8, each foe 5, shared 5), options of 32 kinds (13 fixed, 10 hashed ability
+  prefixes, 9 hashed option ids) with 8 numbers (price, Power after, STOP). `CARD_IDS` is the fixed card order the shards
+  store; a hero maps to its commander's card. Cards are sorted in each decision, so a hidden order can't change a sum.
+- `net.ts`: 750,406 weights (`SHAPES` is the contract with `ml/wolml/model.py`); per-card work cached.
+- `netBot.ts`: the net as a `Bot`; `sample` for training, else the best option. Run with `answerFirst: 0`, so a
+  move `plan` returns is always the one made.
+- Tests (`ml.test.ts`): every card's features; the hidden-information check (a redeal the seat can't tell from the real one
+  encodes the same, over 30 rooms × every seat); fresh-net games at 2 to 5 players with nothing refused; the best-move bot
+  repeats a game exactly.
+- Parity: `npx tsx src/sim/dc/ml/dump.ts --out sim-out/ml/parity`, then from `ml/` (after `. ./env.sh`)
+  `A:/claude-work/ml-venv/Scripts/python.exe -m wolml.parity ../sim-out/ml/parity`. Exact: 2,327 decisions, 15,082 options,
+  0 logit error in double precision.
+- Python: `ml/pyproject.toml` + `uv.lock` (torch 2.6 cu124); `. ml/env.sh` then `uv sync` from `ml/` builds the venv on A:.
+- Speed, one core: a fresh net makes ~2,200 decisions/s with the engine included. Fresh-net games run ~5,000 decisions
+  (700 turns), so games/s waits for a trained net; at the ~500 decisions of a real game that is ~0.23 s, about 70 games/s
+  on 16 workers.
