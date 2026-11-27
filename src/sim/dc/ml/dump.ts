@@ -1,13 +1,13 @@
 // War of Light ML bot (docs/ml.md): what the Python trainer needs from TypeScript, and the parity check's inputs.
-//   npx tsx src/sim/dc/ml/dump.ts --out sim-out/ml/parity --games 4 --seed 1
-// writes meta.json (the shapes), cards.bin (every card's features, float32, CARD_IDS order), weights.bin (a random net)
+//   npx tsx src/sim/dc/ml/dump.ts --out sim-out/ml/parity --games 4 --seed 1 [--weights <trained weights.bin>]
+// writes meta.json (the shapes), cards.bin (every card's features, float32, CARD_IDS order), weights.bin (a random net, or the --weights given)
 // and decisions.jsonl (decisions from games that net played, with the logits and win shares TS gave them).
-import { mkdirSync, writeFileSync } from 'node:fs'
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { runGame } from '../runGame'
 import { CARD_DIM, FEATURE_VERSION, cardFeatures } from '../../../utils/dc/ml/features'
 import { CARD_IDS, G, K, NK, SEATS, Z } from '../../../utils/dc/ml/encode'
-import { Net, PARAMS, SHAPES, randomWeights } from '../../../utils/dc/ml/net'
+import { Net, PARAMS, SHAPES, randomWeights, weightsFrom } from '../../../utils/dc/ml/net'
 import { netBot, type Step } from '../../../utils/dc/ml/netBot'
 
 export function writeMeta(dir: string) {
@@ -31,7 +31,8 @@ if (process.argv[1]?.replace(/\\/g, '/').match(/ml\/dump\.(ts|mjs)$/)) {
   const games = Number(arg('games', '4'))
   const seed = Number(arg('seed', '1'))
   writeMeta(dir)
-  const w = randomWeights(seed)
+  const from = process.argv.includes('--weights') ? arg('weights', '') : ''
+  const w = from ? weightsFrom(new Float32Array(new Uint8Array(readFileSync(from)).buffer)) : randomWeights(seed)
   writeFileSync(join(dir, 'weights.bin'), Buffer.from(flat(w).buffer))
   const net = new Net(w)
   const lines: string[] = []
