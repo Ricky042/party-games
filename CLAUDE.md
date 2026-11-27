@@ -83,6 +83,7 @@ task unrelated to the session so far and the context is large, say once that `/c
 | DC: Justice League Dark (the second set) | `docs/games/dc-jld.md`, then `docs/games/dc.md`; cards in `docs/data/jld/` |
 | DC: Blackest Night (our own expansion for the base set) and the hero draft | `docs/games/dc-blackest-night.md`, then `docs/games/dc.md` |
 | DC: War of Light (`wol`: our own set of its own, the Lantern Corps, in the next expansion slot) | `docs/games/dc-war-of-light.md`, then `docs/games/dc-blackest-night.md`; cards in `src/data/dcWolCards.ts` |
+| The War of Light machine-learning bot (training, encoder, eval) | `docs/ml.md`, then `docs/sim.md` |
 | Tend (`tend`, More games shelf) | `docs/games/tend.md` |
 | Heat: Pedal to the Metal (`heat`, More games shelf) | `docs/games/heat.md`, rules in `docs/games/heat-rules.md` |
 | Skull | no doc; `src/utils/skullLogic.ts`, `src/screens/SkullGameScreen.tsx` |

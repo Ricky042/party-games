@@ -76,9 +76,27 @@ export const rulesOf = (st: DcState): DcRules =>
 
 // ── Small helpers ───────────────────────────────────────────────────────────────────────────────────────────────
 
-export const baseId = (inst: string) => inst.split('#')[0]
+export const baseId = (inst: string) => { const i = inst.indexOf('#'); return i < 0 ? inst : inst.slice(0, i) }
 export const cardOf = (inst: string): DcCard => dcCard(baseId(inst))
-export const clone = <T,>(v: T): T => JSON.parse(JSON.stringify(v)) as T
+/** A deep copy with JSON's meaning (undefined keys dropped, undefined in arrays → null, NaN/Infinity → null), written out
+ *  by hand: JSON.parse(JSON.stringify()) was over a third of the simulator's time. */
+export const clone = <T,>(v: T): T => copyJson(v) as T
+function copyJson(v: unknown): unknown {
+  if (v === null || typeof v !== 'object') return typeof v === 'number' && !Number.isFinite(v) ? null : v
+  if (Array.isArray(v)) {
+    const out = new Array<unknown>(v.length)
+    for (let i = 0; i < v.length; i++) { const x = v[i]; out[i] = x === undefined || typeof x === 'function' || typeof x === 'symbol' ? null : copyJson(x) }
+    return out
+  }
+  if (typeof (v as { toJSON?: unknown }).toJSON === 'function') return JSON.parse(JSON.stringify(v))
+  const out: Record<string, unknown> = {}
+  for (const k of Object.keys(v)) {
+    const x = (v as Record<string, unknown>)[k]
+    if (x === undefined || typeof x === 'function' || typeof x === 'symbol') continue
+    out[k] = copyJson(x)
+  }
+  return out
+}
 export const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
 export const arr = <T,>(v: unknown): T[] => (Array.isArray(v) ? v as T[] : v && typeof v === 'object' ? Object.values(v as object) as T[] : [])
 export const rec = <T,>(v: unknown): Record<string, T> => (v && typeof v === 'object' && !Array.isArray(v) ? v as Record<string, T> : {})
