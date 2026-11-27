@@ -1,0 +1,74 @@
+// War of Light ML bot (docs/ml.md): how a bot plays, from eval rows (pool.ts, detail 2) — for a champion's report,
+// beside the opponents at the same tables and the champion before it. Pure, tested.
+import { cardOf } from '../../../utils/dcLogic'
+import type { Row } from '../pool'
+
+export interface Style {
+  /** games (a seat each) the numbers come from */
+  seats: number
+  /** per game */
+  turns: number
+  vpBought: number
+  svBeaten: number
+  /** of the Super-Villains beaten, the share kept as trophies (the rest taken as weapons) */
+  trophies: number
+  /** the share of games the commander was called in, and the own turn it first was (in those games) */
+  calledShare: number
+  calledTurn: number
+  powerPerTurn: number
+  cardsAtEnd: number
+  weaknessShare: number
+  /** cards bought a game by cost: 0-2, 3-4, 5-6, 7+ (Victory Points and Super-Villains aside) */
+  byCost: [number, number, number, number]
+  /** card id → bought a game */
+  buys: Record<string, number>
+}
+
+const band = (cost: number) => (cost <= 2 ? 0 : cost <= 4 ? 1 : cost <= 6 ? 2 : 3)
+const nameOf = (id: string) => { try { return cardOf(id).name } catch { return id } }
+
+/** The style of the seats `name` played in `rows` (games that ran into an issue are left out). */
+export function styleOf(rows: readonly Row[], name: string): Style {
+  const seats = rows.filter(r => !r.issue).flatMap(r => r.s.filter(s => s.b === name))
+  const n = seats.length || 1
+  const sum = (f: (s: (typeof seats)[number]) => number) => seats.reduce((a, s) => a + f(s), 0)
+  const turns = sum(s => s.st?.turns ?? 0)
+  const beaten = sum(s => s.bt ?? 0)
+  const called = seats.filter(s => (s.st?.called ?? -1) >= 0)
+  const owned = sum(s => s.own?.length ?? 0)
+  const byCost: Style['byCost'] = [0, 0, 0, 0]
+  const buys: Record<string, number> = {}
+  for (const s of seats) for (const [, id] of s.st?.buys ?? []) {
+    if (id === 'vp' || id === 'sv' || id === '?') continue
+    buys[id] = (buys[id] ?? 0) + 1 / n
+    byCost[band(cardOf(id).cost)] += 1 / n
+  }
+  return {
+    seats: seats.length, turns: turns / n, vpBought: sum(s => s.vb) / n, svBeaten: beaten / n, trophies: sum(s => s.tr ?? 0) / Math.max(1, beaten),
+    calledShare: called.length / n, calledTurn: called.reduce((a, s) => a + s.st!.called, 0) / Math.max(1, called.length),
+    powerPerTurn: sum(s => s.st?.powerTotal ?? 0) / Math.max(1, turns), cardsAtEnd: owned / n,
+    weaknessShare: sum(s => s.own?.filter(c => c === 'weakness').length ?? 0) / Math.max(1, owned), byCost, buys,
+  }
+}
+
+/** The table and the cards it favours: `cand` against `field` (the others at its tables), and `prev` (the champion
+ *  before) when there is one. */
+export function styleMd(cand: Style, field: Style, fieldName: string, prev?: Style): string {
+  const cols = ['', 'candidate', fieldName, ...(prev ? ['champion before'] : [])]
+  const all = [cand, field, ...(prev ? [prev] : [])]
+  const row = (label: string, f: (s: Style) => string) => `| ${label} | ${all.map(f).join(' | ')} |`
+  const d = (k: number) => (x: number) => x.toFixed(k)
+  const pct = (x: number) => `${(100 * x).toFixed(0)}%`
+  const lines = [`| ${cols.join(' | ')} |`, `|${' --- |'.repeat(cols.length)}`,
+    row('Turns a game', s => d(1)(s.turns)), row('Power a turn', s => d(2)(s.powerPerTurn)),
+    row('Victory Points bought', s => d(2)(s.vpBought)), row('Super-Villains beaten', s => d(2)(s.svBeaten)),
+    row('…kept as trophies', s => pct(s.trophies)), row('Games the commander is called', s => pct(s.calledShare)),
+    row('…on own turn', s => d(1)(s.calledTurn)), row('Cards owned at the end (starters aside)', s => d(1)(s.cardsAtEnd)),
+    row('…of them Weaknesses', s => pct(s.weaknessShare)),
+    ...(['0-2', '3-4', '5-6', '7+'] as const).map((b, i) => row(`Cards bought, cost ${b}`, s => d(2)(s.byCost[i]))),
+  ]
+  const ids = [...new Set([...Object.keys(cand.buys), ...Object.keys(field.buys)])]
+  const diff = ids.map(id => ({ id, a: cand.buys[id] ?? 0, b: field.buys[id] ?? 0 })).sort((x, y) => (y.a - y.b) - (x.a - x.b))
+  const list = (xs: typeof diff) => xs.map(x => `- ${nameOf(x.id)}: ${x.a.toFixed(2)} a game (${fieldName} ${x.b.toFixed(2)})`)
+  return [...lines, '', `**Buys more than ${fieldName}:**`, ...list(diff.slice(0, 10).filter(x => x.a > x.b)), '', `**Buys less than ${fieldName}:**`, ...list(diff.slice(-10).reverse().filter(x => x.a < x.b))].join('\n')
+}

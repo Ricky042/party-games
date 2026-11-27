@@ -1,14 +1,16 @@
 import { describe, expect, it } from 'vitest'
 import { runGame } from '../../../sim/dc/runGame'
+import { WL_HEROES } from '../../../data/dcWolCards'
 import type { DcState } from '../../../types/dc'
 import { RANDOM } from '../bots/random'
 import { mulberry32 } from '../bots/rng'
+import type { Bot } from '../bots/types'
 import { viewOf } from '../bots/view'
 import { clone } from '../core'
 import { CARD_DIM, cardFeatures } from './features'
-import { CARD_IDS, decision, cardIndex } from './encode'
+import { CARD_IDS, decision, cardIndex, optionOpt, optKey, pickOpt } from './encode'
 import { Net, randomWeights } from './net'
-import { netBot } from './netBot'
+import { netBot, publicOf } from './netBot'
 
 /** Rooms from a few random games, every so often. */
 function rooms(n: number): DcState[] {
@@ -41,9 +43,8 @@ function redeal(st: DcState, me: string, seed: number): DcState {
   return s
 }
 
-const pub = (st: DcState) => ({ players: st.seatOrder.length, turnCount: st.turnCount ?? 0 })
 const sortedCtx = (st: DcState, me: string) => {
-  const d = decision(viewOf(st, me, 'wol'), pub(st), { kind: 'move' }, [])
+  const d = decision(viewOf(st, me, 'wol'), publicOf(st, me), { kind: 'move' }, [])
   return { glob: Array.from(d.glob), zones: Array.from(d.zones), cards: Array.from(d.cards) }
 }
 
@@ -69,10 +70,67 @@ describe('War of Light ML encoder', () => {
       for (const c of [...p.deck, ...p.hand, ...p.discard, ...p.locations, ...(p.crypt ?? []), ...st.lineUp.filter(Boolean)]) expect(() => cardIndex(c)).not.toThrow()
     }
   })
+  it('sees the Super-Villain passives and the turn counts: each changes what the net is told', () => {
+    const st = sample.find(s => s.turn)!
+    const me = st.turn!.pid
+    const foe = st.seatOrder.find(x => x !== me)!
+    const changes: ((s: DcState) => void)[] = [
+      s => { s.wlClock = (s.wlClock ?? 0) + 3 }, s => { s.turn!.wlLocked = true }, s => { s.wlDark = ['green'] },
+      s => { s.turn!.wlRedirect = foe }, s => { s.wlLastPower = { [foe]: 17 } }, s => { s.wlDamage = { [foe]: 9 } },
+      s => { s.wlFed = (s.wlFed ?? 0) + 2 }, s => { s.wlHoard = [...(s.wlHoard ?? []), s.mainDeck[0]] },
+      s => { s.players[me].cmdTax = (s.players[me].cmdTax ?? 0) + 2 }, s => { s.players[foe].wlBank = 4 },
+      s => { s.players[foe].wlBeat = (s.players[foe].wlBeat ?? 0) + 1 }, s => { s.turn!.spent = (s.turn!.spent ?? 0) + 7 },
+      s => { s.turn!.mem = { ...s.turn!.mem, discHand: 3 } }, s => { s.turn!.mem = { ...s.turn!.mem, pilePlay: 2 } },
+    ]
+    const before = JSON.stringify(sortedCtx(st, me))
+    const unseen = changes.flatMap((change, i) => { const s = clone(st); change(s); return JSON.stringify(sortedCtx(s, me)) === before ? [i] : [] })
+    expect(unseen).toEqual([])
+  })
   it('sees only what the seat can see: two deals it cannot tell apart encode the same', () => {
     for (const [i, st] of sample.entries()) for (const me of st.seatOrder) {
       expect(sortedCtx(redeal(st, me, i + 1), me)).toEqual(sortedCtx(st, me))
     }
+  })
+})
+
+describe('War of Light ML options', () => {
+  it('never shows two ids of one option prompt as the same choice', () => {
+    for (const ids of [['trophy', 'weapon'], ['1', '2', '3', '5', '8', 'all'], WL_HEROES.map(h => h.id)]) {
+      expect(new Set(ids.map(id => optKey(optionOpt(id)))).size).toBe(ids.length)
+    }
+  })
+  it('merges only lookalikes: the same card, in the same kind of place, of the same player', () => {
+    /** the truth, from the room: whose the card is and what it lies in */
+    const truth = (st: DcState, card: string) => {
+      const base = card.split('#')[0]
+      for (const pid of st.seatOrder) {
+        const p = st.players[pid]
+        const zones = { hand: p.hand, discard: p.discard, crypt: p.crypt ?? [], inPlay: [...p.locations, ...(st.turn?.pid === pid ? st.turn.played : [])] }
+        for (const [zone, list] of Object.entries(zones)) if (list.includes(card)) return `${base} ${pid} ${zone}`
+      }
+      return `${base} ${st.lineUp.includes(card) ? 'lineUp' : 'elsewhere'}`
+    }
+    const wrong = new Set<string>()
+    let merged = 0
+    const spy: Bot = {
+      ...RANDOM,
+      answerAt(st, pid, pr) {
+        if (pr.kind !== 'option') {
+          const v = viewOf(st, pid, 'wol')
+          const seen = new Map<string, string>()
+          for (const c of pr.cards) {
+            const key = optKey(pickOpt(c, v, publicOf(st, pid)))
+            const was = seen.get(key)
+            if (was === undefined) seen.set(key, truth(st, c))
+            else { merged += 1; if (was !== truth(st, c)) wrong.add(`${pr.cardId}: ${was} | ${truth(st, c)}`) }
+          }
+        }
+        return undefined
+      },
+    }
+    for (let g = 0; g < 24; g++) runGame({ set: 'wol', players: 2 + (g % 4), seed: 5, game: g, bots: spy, roundTripEvery: 0, keepLog: false, moveCap: 1500 })
+    expect([...wrong]).toEqual([])
+    expect(merged).toBeGreaterThan(0)
   })
 })
 

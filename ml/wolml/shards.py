@@ -3,6 +3,9 @@ batches of decisions drawn from them for the net (model.Batch)."""
 from __future__ import annotations
 
 import json
+import queue
+import threading
+import zlib
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -12,9 +15,24 @@ import torch
 from .model import Batch
 
 DT = {"f4": "<f4", "u1": "u1", "u2": "<u2", "u4": "<u4"}
-PER_DECISION = ["glob", "players", "nTok", "nOpt", "label", "logp", "value", "game", "seat", "turn"]
+PER_DECISION = ["glob", "players", "nTok", "nOpt", "label", "logp", "value", "game", "seat", "turn", "end"]
+# columns older shards don't have, and so read as zeros: end (1: the game stalled)
+LATER = {"end": {"dtype": "u1", "shape": [0]}}
 PER_TOKEN = ["tokZ", "tokC"]
 PER_OPTION = ["optKind", "optC1", "optC2", "optNum"]
+
+
+def read_head(path: Path) -> dict:
+    """A shard's header alone: its counts and columns."""
+    with open(path, "rb") as f:
+        pre = f.read(8)
+        assert pre[:4] == b"WLS1", f"{path}: not a shard"
+        return json.loads(f.read(int.from_bytes(pre[4:8], "little")))
+
+
+def file_key(path: Path) -> int:
+    """A shard's own number, the same whichever other runs it is loaded beside (its run folder and file name)."""
+    return zlib.crc32(f"{path.parent.parent.name}/{path.name}".encode()) & 0x7FFFFFFF
 
 
 def read_shard(path: Path) -> dict:
@@ -39,20 +57,34 @@ class Data:
     tok0: np.ndarray
     opt0: np.ndarray
     n: int
-    shard: np.ndarray  # [n] which file each decision came from (with `game`, the game it was in)
+    shard: np.ndarray  # [n] the file_key of each decision's file (with `game`, the game it was in)
 
     @staticmethod
     def load(paths: list[Path], limit: int | None = None) -> "Data":
-        parts = []
+        # headers first, so each column is made once at its full size (no second copy of millions of decisions)
+        heads = []
         total = 0
         for p in paths:
-            s = read_shard(p)
-            parts.append(s)
-            total += s["_head"]["n"]
+            h = read_head(p)
+            heads.append((p, h))
+            total += h["n"]
             if limit and total >= limit:
                 break
-        cols = {k: np.concatenate([s[k] for s in parts]) for k in PER_DECISION + PER_TOKEN + PER_OPTION}
-        shard = np.concatenate([np.full(s["_head"]["n"], i, dtype=np.int32) for i, s in enumerate(parts)])
+        size = {key: sum(h[key] for _, h in heads) for key in ("n", "t", "o")}
+        groups = (("n", PER_DECISION), ("t", PER_TOKEN), ("o", PER_OPTION))
+        like = {**LATER, **{c["name"]: c for c in heads[0][1]["cols"]}}
+        cols = {k: np.zeros((size[key], *like[k]["shape"][1:]), dtype=DT[like[k]["dtype"]]) for key, names in groups for k in names}
+        shard = np.empty(size["n"], dtype=np.int64)
+        at = {"n": 0, "t": 0, "o": 0}
+        for p, h in heads:
+            s = read_shard(p)
+            for key, names in groups:
+                for k in names:
+                    if k in s or k not in LATER:
+                        cols[k][at[key]:at[key] + h[key]] = s[k]
+            shard[at["n"]:at["n"] + h["n"]] = file_key(p)
+            for key in at:
+                at[key] += h[key]
         nt = cols["nTok"].astype(np.int64)
         no = cols["nOpt"].astype(np.int64)
         tok0 = np.concatenate([[0], np.cumsum(nt)])
@@ -61,7 +93,16 @@ class Data:
 
     def game_keys(self) -> np.ndarray:
         """One number per decision naming its game (the file and the game in it)."""
-        return self.shard.astype(np.int64) * (1 << 32) + self.cols["game"].astype(np.int64)
+        return self.shard * (1 << 32) + self.cols["game"].astype(np.int64)
+
+    def held_out(self, percent: int = 4) -> np.ndarray:
+        """True for the decisions of the games kept from training: the same games every time, about `percent` of them."""
+        mixed = self.game_keys().astype(np.uint64) * np.uint64(0x9E3779B97F4A7C15)
+        return (mixed >> np.uint64(32)) % np.uint64(100) < percent
+
+    def opt_index(self, idx: np.ndarray) -> np.ndarray:
+        """The options of the decisions `idx`, in the order a batch of them holds its options."""
+        return ragged(self.opt0[idx], self.cols["nOpt"][idx].astype(np.int64))
 
     def batch(self, idx: np.ndarray, dev="cpu"):
         """The decisions `idx` as a Batch, the label of each as an index into the batch's options, the option count of
@@ -79,6 +120,26 @@ class Data:
                       L(np.repeat(b, no)), L(c["optKind"][osel]), L(c["optC1"][osel]), L(c["optC2"][osel]), F(c["optNum"][osel]))
         label = L(ostart + c["label"][idx])
         return batch.to(dev), label.to(dev), L(no).to(dev), F(c["value"][idx]).to(dev), F(c["logp"][idx]).to(dev)
+
+
+def prefetch(data: Data, idxs, dev, depth: int = 4):
+    """(idx, batch on `dev`) for each of `idxs`, in order, the batches built on a second thread while the net trains."""
+    q: queue.Queue = queue.Queue(depth)
+
+    def work():
+        try:
+            for idx in idxs:
+                q.put((idx, data.batch(idx, "cpu")))
+            q.put(None)
+        except BaseException as e:  # hand it to the reader, or it waits for ever
+            q.put(e)
+
+    threading.Thread(target=work, daemon=True).start()
+    while (item := q.get()) is not None:
+        if isinstance(item, BaseException):
+            raise item
+        idx, (b, *rest) = item
+        yield idx, (b.to(dev), *(x.to(dev) for x in rest))
 
 
 def ragged(start: np.ndarray, count: np.ndarray) -> np.ndarray:

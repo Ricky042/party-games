@@ -80,7 +80,7 @@ describe('DC simulator: metrics', () => {
   const game = (over: Partial<GameRecord>): GameRecord => ({
     set: 'base', players: 2, seed: 1, game: 0, dealSeed: 1, seats: ['p0', 'p1'], policies: ['random', 'random'], heroes: ['batman', 'flash'],
     winners: ['p0'], scores: [{ pid: 'p0', vp: 30, superVillains: 2, weaknesses: 0 }, { pid: 'p1', vp: 20, superVillains: 1, weaknesses: 1 }],
-    turns: 4, moves: 50, endReason: 'superVillains', log: [], lineUpSeen: {}, issues: [], ...over,
+    turns: 4, moves: 50, endReason: 'superVillains', log: [], lineUpSeen: {}, issues: [], answerFallbacks: [], ...over,
   })
 
   it('wins by seat, hero and policy; turns, VP and how games ended; each card offered, bought and its buyer\'s wins', () => {

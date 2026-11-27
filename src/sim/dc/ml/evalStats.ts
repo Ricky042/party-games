@@ -41,3 +41,40 @@ export function render(cells: readonly EvalCell[], cand: string, vs: string): st
   for (const c of cells) lines.push(`| ${c.players} | ${c.games} | ${f(c.share)} | ${f(c.fair)} | ${c.edge >= 0 ? '+' : ''}${f(c.edge)} ± ${f(c.ci)} | ${c.elo.toFixed(0)} [${c.eloLo.toFixed(0)}, ${c.eloHi.toFixed(0)}] |`)
   return lines.join('\n')
 }
+
+/** The cells as one Elo: each count weighted by its games (a run's counts are in set proportions), with its interval. */
+export function pooled(cells: readonly EvalCell[]): { games: number; elo: number; eloLo: number; eloHi: number } {
+  const played = cells.filter(c => c.games > 0)
+  const games = played.reduce((a, c) => a + c.games, 0)
+  if (!games) return { games: 0, elo: 0, eloLo: 0, eloHi: 0 }
+  const elo = played.reduce((a, c) => a + c.games * c.elo, 0) / games
+  // each count's half-width in Elo (the mean of its two sides), summed as independent errors
+  const half = Math.sqrt(played.reduce((a, c) => a + (c.games * (c.eloHi - c.eloLo) / 2) ** 2, 0)) / games
+  return { games, elo, eloLo: elo - half, eloHi: elo + half }
+}
+
+/** The share a seat takes at `players` when it is `elo` above each of the others (eloOf's inverse). */
+export function shareOf(elo: number, players: number): number {
+  const r = 10 ** (elo / 400)
+  return r / (r + players - 1)
+}
+
+export interface Sprt { llr: number; lower: number; upper: number; games: number; verdict: 'accept' | 'reject' | 'continue' }
+
+/** The sequential test of "Elo 0" against "Elo `elo1`" over the games so far, the counts' log likelihood ratios summed
+ *  (a normal approximation on each count's win share). Accept: the candidate is that much better. */
+export function sprtCells(shares: ReadonlyMap<number, readonly number[]>, elo1 = 30, alpha = 0.05, beta = 0.1, minGames = 400): Sprt {
+  let llr = 0, games = 0
+  for (const [players, xs] of shares) {
+    const n = xs.length
+    if (n < 2) continue
+    const fair = 1 / players
+    const mean = xs.reduce((a, b) => a + b, 0) / n
+    const variance = Math.max(0.25 * fair * (1 - fair), xs.reduce((a, b) => a + (b - mean) ** 2, 0) / (n - 1))
+    const d = shareOf(elo1, players) - fair
+    llr += (d * n * (mean - fair) - n * d * d / 2) / variance
+    games += n
+  }
+  const lower = Math.log(beta / (1 - alpha)), upper = Math.log((1 - beta) / alpha)
+  return { llr, lower, upper, games, verdict: games < minGames ? 'continue' : llr >= upper ? 'accept' : llr <= lower ? 'reject' : 'continue' }
+}

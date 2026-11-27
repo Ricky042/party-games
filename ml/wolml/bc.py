@@ -2,7 +2,9 @@
 (src/sim/dc/ml/teacher.ts), and its value head the games' results.
 
   python -m wolml.bc --data ../sim-out/ml/bc1 [--data ../sim-out/ml/dagger1 ...] --out ../sim-out/ml/bc1/net
-         [--init <weights.bin>] [--epochs 6] [--batch 2048] [--lr 1e-3] [--value 0.5] [--limit N]
+         [--init <weights.bin>] [--epochs 6] [--batch 2048] [--lr 1e-3] [--value 0.1] [--limit N]
+
+(A heavier value weight learns each training game's result by heart: its held-out loss ends above a coin's.)
 
 Games are split, not decisions: 4% of games (by a hash of the file and game) are held out, and agreement (the net's best
 option is Master's) is measured on them. Writes weights.bin (the flat order net.ts reads) and manifest.json after each
@@ -19,17 +21,19 @@ import numpy as np
 import torch
 
 from .model import Meta, WolNet, load_cards
-from .shards import Data, segment_argmax, segment_log_softmax
+from .shards import Data, prefetch, segment_argmax, segment_log_softmax
 
 
 def card_hash(run: Path) -> str:
     return hashlib.sha256((run / "cards.bin").read_bytes()).hexdigest()[:16]
 
 
-def losses(net: WolNet, data: Data, idx: np.ndarray, dev, value_w: float):
-    b, label, nopt, value, _ = data.batch(idx, dev)
+def losses(net: WolNet, batch: tuple, value_w: float):
+    """The loss of one batch (Data.batch), with its two parts and whether each decision's best option is the label."""
+    b, label, nopt, value, _ = batch
+    dev = label.device
     logits, v = net(b)
-    n = len(idx)
+    n = len(label)
     lp = segment_log_softmax(logits, b.opt_b, n)
     pol = -lp[label].mean()
     mask = torch.isfinite(v)
@@ -49,7 +53,7 @@ def main():
     ap.add_argument("--epochs", type=int, default=6)
     ap.add_argument("--batch", type=int, default=2048)
     ap.add_argument("--lr", type=float, default=1e-3)
-    ap.add_argument("--value", type=float, default=0.5)
+    ap.add_argument("--value", type=float, default=0.1)
     ap.add_argument("--limit", type=int)
     ap.add_argument("--seed", type=int, default=0)
     a = ap.parse_args()
@@ -57,12 +61,13 @@ def main():
     runs = [Path(d) for d in a.data]
     meta = Meta.load(runs[0])
     for r in runs[1:]:
-        assert card_hash(r) == card_hash(runs[0]), f"{r}: other card features than {runs[0]}"
+        assert card_hash(r) == card_hash(runs[0]) and Meta.load(r).feature_version == meta.feature_version, f"{r}: other features than {runs[0]}"
     paths = sorted(p for r in runs for p in (r / "traj").glob("*.wls"))
+    if a.limit:  # a fair slice: shards taken at random (by name they come count by count)
+        paths = [paths[i] for i in np.random.default_rng(a.seed).permutation(len(paths))]
     t0 = time.time()
     data = Data.load(paths, a.limit)
-    keys = data.game_keys()
-    held = (np.frombuffer(np.ascontiguousarray(keys).astype("<i8").tobytes(), dtype=np.uint8).reshape(-1, 8).sum(1) * 2654435761 % 100) < 4
+    held = data.held_out()
     val_idx = np.nonzero(held)[0]
     tr_idx = np.nonzero(~held)[0]
     print(f"{data.n} decisions from {len(paths)} shards ({time.time() - t0:.0f} s): {len(tr_idx)} to train, {len(val_idx)} held out; {dev}")
@@ -85,23 +90,28 @@ def main():
     def evaluate():
         net.eval()
         tot = {"pol": 0.0, "val": 0.0, "agree": 0.0, "n": 0}
+        hit, seen = np.zeros(meta.NK), np.zeros(meta.NK)
         with torch.no_grad():
-            for i in range(0, len(val_idx), 8192):
-                idx = val_idx[i:i + 8192]
-                _, pol, val, agree = losses(net, data, idx, dev, a.value)
+            chunks = [val_idx[i:i + 4096] for i in range(0, len(val_idx), 4096)]
+            for idx, batch in prefetch(data, chunks, dev):
+                _, pol, val, agree = losses(net, batch, a.value)
                 tot["pol"] += pol.item() * len(idx); tot["val"] += val.item() * len(idx); tot["agree"] += agree.sum().item(); tot["n"] += len(idx)
+                # by the kind of the option Master took (encode.ts KIND): where the net still differs
+                kind = data.cols["optKind"][data.opt0[idx] + data.cols["label"][idx]]
+                np.add.at(seen, kind, 1)
+                np.add.at(hit, kind, agree.cpu().numpy())
         net.train()
         n = max(1, tot["n"])
-        return {"pol": tot["pol"] / n, "val": tot["val"] / n, "agree": tot["agree"] / n}
+        kinds = {int(k): [int(seen[k]), round(float(hit[k] / seen[k]), 4)] for k in np.nonzero(seen)[0]}
+        return {"pol": tot["pol"] / n, "val": tot["val"] / n, "agree": tot["agree"] / n, "kinds": kinds}
 
     for ep in range(a.epochs):
         rng.shuffle(tr_idx)
         t1 = time.time()
         run_pol = run_agree = 0.0
         nb = len(tr_idx) // a.batch
-        for k in range(nb):
-            idx = tr_idx[k * a.batch:(k + 1) * a.batch]
-            loss, pol, _, agree = losses(net, data, idx, dev, a.value)
+        for k, (_, batch) in enumerate(prefetch(data, (tr_idx[k * a.batch:(k + 1) * a.batch] for k in range(nb)), dev)):
+            loss, pol, _, agree = losses(net, batch, a.value)
             opt.zero_grad(set_to_none=True)
             loss.backward()
             torch.nn.utils.clip_grad_norm_(net.parameters(), 1.0)
@@ -122,6 +132,7 @@ def main():
                 "featureVersion": meta.feature_version, "cardHash": card_hash(runs[0]), "params": int(sum(p.numel() for p in net.parameters())),
                 "data": [str(r) for r in runs], "decisions": int(data.n), "init": a.init, "best": e, "log": log,
             }, indent=1))
+    print(f"by the kind taken (kind: decisions, agreement), last epoch: {log[-1]['kinds']}")
     print(f"best held-out agreement {best:.4f}; weights in {out / 'weights.bin'}")
 
 

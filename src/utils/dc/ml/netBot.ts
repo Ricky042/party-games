@@ -5,12 +5,13 @@
 //
 // `walker` is the shape of every decision, whoever makes it: the net (netBot), or the Master teacher (teacher.ts), which
 // labels the same decisions with the option Master took, so behaviour cloning learns exactly what the net is asked.
-import { cardOf, priceOf } from '../../dcLogic'
+import { cardOf, priceOf, wolCallCost, wolCommanderInst, wolPassive } from '../../dcLogic'
 import type { DcAnswer, DcPrompt, DcState } from '../../../types/dc'
 import { randomAnswer, randomMove } from '../bots/random'
 import type { Rng } from '../bots/rng'
 import type { Bot, Move, View } from '../bots/types'
 import { viewOf } from '../bots/view'
+import { wolAmHealth } from '../wolPassives'
 import { decision, moveOpt, optionOpt, optKey, pickOpt, stopOpt, type Ask, type Decision, type Opt, type Public } from './encode'
 import { softmax, type Net } from './net'
 
@@ -24,9 +25,27 @@ export interface NetBotOptions {
   temperature?: number
   /** every decision the net made, as it made it */
   record?: (s: Step) => void
+  /** the last `n` recorded decisions weren't what was played after all (an answer given up on): forget them */
+  unrecord?: (n: number) => void
 }
 
-export const publicOf = (st: DcState): Public => ({ players: st.seatOrder.length, turnCount: st.turnCount ?? 0 })
+/** The public facts the encoder reads beside the seat's View, for the seat `pid`: nothing a player couldn't see. */
+export function publicOf(st: DcState, pid: string): Public {
+  const t = st.turn
+  return {
+    players: st.seatOrder.length, turnCount: st.turnCount ?? 0, turnPid: t?.pid ?? null,
+    made: t ? t.power + (t.spent ?? 0) : 0, played: t?.played ?? [], svPrice: priceOf(st, { from: 'superVillain' }),
+    discarded: t?.mem?.discHand ?? 0, pilePlays: t?.mem?.pilePlay ?? 0,
+    clock: st.wlClock ?? 0, locked: !!t?.wlLocked, dark: st.wlDark ?? [], redirect: t?.wlRedirect ?? null,
+    fed: st.wlFed ?? 0, hoard: st.wlHoard?.length ?? 0, amHealth: wolPassive(st) === 'antiMonitor' ? wolAmHealth(st) : 0,
+    evolve: st.wlEvolve ?? {},
+    seats: Object.fromEntries(st.seatOrder.map(id => {
+      const p = st.players[id]
+      return [id, { damage: st.wlDamage?.[id] ?? 0, lastPower: st.wlLastPower?.[id] ?? 0, bank: p.wlBank ?? 0, tax: p.cmdTax ?? 0, beaten: p.wlBeat ?? 0 }]
+    })),
+    commander: wolCommanderInst(st, pid) || null, callCost: wolCallCost(st, pid),
+  }
+}
 
 export interface Item<T> { opt: Opt; it: T }
 /** Picks one of `items` (at least two, lookalikes already merged) for the decision `mk()` builds (built only if wanted). */
@@ -41,17 +60,20 @@ export function uniqItems<T>(items: Item<T>[]): Item<T>[] {
 }
 
 /** A turn move's options, as the net sees them. */
-export function moveItems(st: DcState, pid: string, legal: readonly Move[], v = viewOf(st, pid, 'wol')): Item<Move>[] {
-  return uniqItems(legal.map(m => ({ opt: moveOpt(m, v, m.kind === 'buy' ? priceOf(st, m.buy) : null), it: m })))
+export function moveItems(st: DcState, pid: string, legal: readonly Move[], v = viewOf(st, pid, 'wol'), pub = publicOf(st, pid)): Item<Move>[] {
+  return uniqItems(legal.map(m => ({ opt: moveOpt(m, v, pub, m.kind === 'buy' ? priceOf(st, m.buy) : null), it: m })))
 }
 
-/** Answer a prompt one decision at a time with `choose` (the ask says what has been picked so far). */
-export function walkAnswer(st: DcState, pid: string, pr: DcPrompt, rng: Rng, choose: Chooser): DcAnswer {
+/** Answer a prompt one decision at a time with `choose` (the ask says what has been picked so far). When the picks
+ *  can't reach an allowed count, a random answer is made instead and `gaveUp` hears how many decisions that voids. */
+export function walkAnswer(st: DcState, pid: string, pr: DcPrompt, rng: Rng, choose: Chooser, gaveUp?: (asked: number) => void): DcAnswer {
   const v = viewOf(st, pid, 'wol')
-  const pub = publicOf(st)
+  const pub = publicOf(st, pid)
+  let asked = 0
   const pick = <T,>(ask: Ask, items: Item<T>[]): T => {
     const u = uniqItems(items)
     if (u.length === 1) return u[0].it
+    asked += 1
     return u[choose(pid, ask, () => decision(v, pub, ask, u.map(x => x.opt)), u, rng)].it
   }
   if (pr.kind === 'option') {
@@ -67,13 +89,13 @@ export function walkAnswer(st: DcState, pid: string, pr: DcPrompt, rng: Rng, cho
   for (;;) {
     const left = pr.cards.filter(c => !picked.includes(c) && !(pr.distinct && picked.some(p => key(p) === key(c))))
     if (picked.length >= maxCount || !left.length) break
-    const items: Item<string | null>[] = left.map(c => ({ opt: pickOpt(c), it: c }))
+    const items: Item<string | null>[] = left.map(c => ({ opt: pickOpt(c, v, pub), it: c }))
     if (okCount(picked.length)) items.push({ opt: stopOpt(), it: null })
     const c = pick({ kind: 'answer', prompt: pr, picked: [...picked] }, items)
     if (c === null) break
     picked.push(c)
   }
-  if (!okCount(picked.length) && counts) return randomAnswer(pr, rng)
+  if (!okCount(picked.length) && counts) { if (asked) gaveUp?.(asked); return randomAnswer(pr, rng) }
   return picked.length ? { cards: picked } : { cards: [], none: true }
 }
 
@@ -101,18 +123,19 @@ export function netChooser(net: Net, o: NetBotOptions = {}): Chooser {
 }
 
 /** A Bot that makes every decision with `choose`. */
-export function walker(name: string, choose: Chooser): Bot {
+export function walker(name: string, choose: Chooser, gaveUp?: (asked: number) => void): Bot {
   return {
     name,
     plan(st: DcState, pid: string, legal: readonly Move[], rng: Rng): Move | null {
       if (legal.length === 1) return legal[0]
       const v = viewOf(st, pid, 'wol')
-      const items = moveItems(st, pid, legal, v)
+      const pub = publicOf(st, pid)
+      const items = moveItems(st, pid, legal, v, pub)
       if (items.length === 1) return items[0].it
       const ask: Ask = { kind: 'move' }
-      return items[choose(pid, ask, () => decision(v, publicOf(st), ask, items.map(x => x.opt)), items, rng)].it
+      return items[choose(pid, ask, () => decision(v, pub, ask, items.map(x => x.opt)), items, rng)].it
     },
-    answerAt: (st, pid, pr, rng) => walkAnswer(st, pid, pr, rng, choose),
+    answerAt: (st, pid, pr, rng) => walkAnswer(st, pid, pr, rng, choose, gaveUp),
     // only if a caller has no room state (never in the simulator)
     move: (view: View, moves, rng) => randomMove(view, moves, rng),
     answer: (_view, pr, rng) => randomAnswer(pr, rng),
@@ -120,5 +143,5 @@ export function walker(name: string, choose: Chooser): Bot {
 }
 
 export function netBot(net: Net, o: NetBotOptions = {}): Bot {
-  return walker(o.name ?? 'net', netChooser(net, o))
+  return walker(o.name ?? 'net', netChooser(net, o), o.unrecord)
 }

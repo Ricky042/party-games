@@ -5,8 +5,9 @@
 // context cards (t) and options (o) the shard holds. Per decision: glob [n,G] f32, players u8, nTok u16, nOpt u16, label
 // u16 (the option taken, or the teacher's), logp f32 (the acting policy's log odds of it; 0 for a teacher's label),
 // value [n,SEATS] f32 (each seat's final win share, me first then clockwise; 0 past the game's seats), game u32 (the
-// shard's own game number), seat u8, turn u16. Per context card: tokZ u8, tokC u16. Per option: optKind u8, optC1 u16,
-// optC2 u16, optNum [o,K] f32. A decision's cards and options follow the ones before it.
+// shard's own game number), seat u8, turn u16, end u8 (0: the game ended; 1: it stalled, every share 0). Per context
+// card: tokZ u8, tokC u16. Per option: optKind u8, optC1 u16, optC2 u16, optNum [o,K] f32. A decision's cards and
+// options follow the ones before it, and a seat's decisions are in the order they were made.
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { dirname } from 'node:path'
 import { FEATURE_VERSION } from '../../../utils/dc/ml/features'
@@ -19,7 +20,7 @@ const DT = (a: Arr) => (a instanceof Float32Array ? 'f4' : a instanceof Uint8Arr
 
 export class ShardWriter {
   private game: Pending[] = []
-  private done: (Pending & { value: Float32Array; g: number; seat: number; turn: number })[] = []
+  private done: (Pending & { value: Float32Array; g: number; seat: number; turn: number; end: number })[] = []
   private games = 0
   private files = 0
   decisions = 0
@@ -31,14 +32,18 @@ export class ShardWriter {
     this.game.push({ d, label, logp, pid })
   }
 
-  /** The game is over: `seats` in turn order, each seat's win share. Its decisions get their value targets. */
-  endGame(seats: readonly string[], share: (pid: string) => number) {
+  /** The last `n` decisions added weren't what was played (netBot's `unrecord`). */
+  unrecord(n: number) { this.game.splice(Math.max(0, this.game.length - n), n) }
+
+  /** The game is over: `seats` in turn order, each seat's win share. Its decisions get their value targets.
+   *  `end` 1: the game stalled. */
+  endGame(seats: readonly string[], share: (pid: string) => number, end = 0) {
     const g = this.games++
     for (const p of this.game) {
       const at = seats.indexOf(p.pid)
       const value = new Float32Array(SEATS)
       for (let i = 0; i < seats.length; i++) value[i] = share(seats[(at + i) % seats.length])
-      this.done.push({ ...p, value, g, seat: at, turn: Math.round(p.d.glob[4] * 50) })
+      this.done.push({ ...p, value, g, seat: at, turn: Math.round(p.d.glob[4] * 50), end })
     }
     this.decisions += this.game.length
     this.game = []
@@ -58,7 +63,7 @@ export class ShardWriter {
     for (const r of rows) { t += r.d.cards.length; o += r.d.options.length }
     const glob = new Float32Array(n * G), players = new Uint8Array(n), nTok = new Uint16Array(n), nOpt = new Uint16Array(n)
     const label = new Uint16Array(n), logp = new Float32Array(n), value = new Float32Array(n * SEATS)
-    const game = new Uint32Array(n), seat = new Uint8Array(n), turn = new Uint16Array(n)
+    const game = new Uint32Array(n), seat = new Uint8Array(n), turn = new Uint16Array(n), end = new Uint8Array(n)
     const tokZ = new Uint8Array(t), tokC = new Uint16Array(t)
     const optKind = new Uint8Array(o), optC1 = new Uint16Array(o), optC2 = new Uint16Array(o), optNum = new Float32Array(o * K)
     let ti = 0, oi = 0
@@ -70,13 +75,13 @@ export class ShardWriter {
       label[i] = r.label
       logp[i] = r.logp
       value.set(r.value, i * SEATS)
-      game[i] = r.g; seat[i] = r.seat; turn[i] = r.turn
+      game[i] = r.g; seat[i] = r.seat; turn[i] = r.turn; end[i] = r.end
       tokZ.set(r.d.zones, ti); tokC.set(r.d.cards, ti); ti += r.d.cards.length
       for (const op of r.d.options) { optKind[oi] = op.kind; optC1[oi] = op.c1; optC2[oi] = op.c2; optNum.set(op.num, oi * K); oi += 1 }
     })
     const cols: [string, Arr, number[]][] = [
       ['glob', glob, [n, G]], ['players', players, [n]], ['nTok', nTok, [n]], ['nOpt', nOpt, [n]], ['label', label, [n]],
-      ['logp', logp, [n]], ['value', value, [n, SEATS]], ['game', game, [n]], ['seat', seat, [n]], ['turn', turn, [n]],
+      ['logp', logp, [n]], ['value', value, [n, SEATS]], ['game', game, [n]], ['seat', seat, [n]], ['turn', turn, [n]], ['end', end, [n]],
       ['tokZ', tokZ, [t]], ['tokC', tokC, [t]], ['optKind', optKind, [o]], ['optC1', optC1, [o]], ['optC2', optC2, [o]], ['optNum', optNum, [o, K]],
     ]
     let at = 0

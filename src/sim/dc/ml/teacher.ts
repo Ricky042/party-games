@@ -3,6 +3,7 @@
 // DAgger: with a student, the student acts on a share (1 − beta) of the decisions and Master still labels them all, so the
 // net also learns what to do in the rooms its own mistakes lead to.
 import type { DcAnswer } from '../../../types/dc'
+import { priceOf } from '../../../utils/dcLogic'
 import type { Bot, Move } from '../../../utils/dc/bots/types'
 import { viewOf } from '../../../utils/dc/bots/view'
 import { decision, moveOpt, optKey, pickOpt, type Decision } from '../../../utils/dc/ml/encode'
@@ -36,12 +37,13 @@ export function teacherBot(master: Bot, o: TeacherOptions): Bot {
       const mm = planned ?? master.move(viewOf(st, pid, 'wol'), legal, rng)
       if (legal.length === 1) return mm
       const v = viewOf(st, pid, 'wol')
-      const items = moveItems(st, pid, legal, v)
+      const pub = publicOf(st, pid)
+      const items = moveItems(st, pid, legal, v, pub)
       if (items.length === 1) return mm
       let label = items.findIndex(x => same(x.it, mm))
-      if (label < 0) { const k = optKey(moveOpt(mm, v, null)); label = items.findIndex(x => optKey(x.opt) === k) }
+      if (label < 0) { const k = optKey(moveOpt(mm, v, pub, mm.kind === 'buy' ? priceOf(st, mm.buy) : null)); label = items.findIndex(x => optKey(x.opt) === k) }
       if (label < 0) { stats.dropped += 1; return mm }
-      const d = decision(v, publicOf(st), { kind: 'move' }, items.map(x => x.opt))
+      const d = decision(v, pub, { kind: 'move' }, items.map(x => x.opt))
       o.record({ pid, d, chosen: label, logp: 0 })
       stats.labelled += 1
       if (studentActs(rng)) {
@@ -64,7 +66,7 @@ export function teacherBot(master: Bot, o: TeacherOptions): Bot {
           if (want === undefined) at = items.findIndex(x => x.it === null)
           else {
             at = items.findIndex(x => x.it === want)
-            if (at < 0) { const key = optKey(pickOpt(want)); at = items.findIndex(x => optKey(x.opt) === key) }
+            if (at < 0) { const key = optKey(pickOpt(want, viewOf(st, pid, 'wol'), publicOf(st, pid))); at = items.findIndex(x => optKey(x.opt) === key) }
           }
         }
         if (at < 0) { ok = false; return 0 }

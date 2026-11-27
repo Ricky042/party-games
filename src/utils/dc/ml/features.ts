@@ -8,11 +8,13 @@ import { dcCard } from '../../../data/dcCards'
 import type { DcCard, DcCardType } from '../../../types/dc'
 import type { WlColour } from '../../../data/dcWolCards'
 
-/** Bumped whenever the columns change meaning (a model trained on another version is stale). */
-export const FEATURE_VERSION = 1
+/** Bumped whenever the card columns or the option encoding change meaning (a model trained on another version is
+ *  stale). 2: options say where a picked card lies and whose it is; option ids don't share a kind. 3: the Super-Villain
+ *  passives and the turn's counts are in the globals; options carry Evolve counters and dark colours. */
+export const FEATURE_VERSION = 3
 
 const TYPES: DcCardType[] = ['hero', 'villain', 'superPower', 'equipment', 'location', 'starter', 'weakness', 'none']
-const COLOURS: WlColour[] = ['yellow', 'black', 'red', 'white', 'blue', 'violet', 'orange', 'indigo', 'green']
+export const COLOURS: WlColour[] = ['yellow', 'black', 'red', 'white', 'blue', 'violet', 'orange', 'indigo', 'green']
 const VP_KINDS = ['madness', 'undying', 'mill', 'delirium', 'locations', 'types']
 
 /** plain columns, then the hashed buckets */

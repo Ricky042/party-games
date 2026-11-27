@@ -53,6 +53,8 @@ export interface GameRecord {
   /** each card instance that was in the Line-Up, with the turn it was first seen there */
   lineUpSeen: Record<string, number>
   issues: Issue[]
+  /** the player of each answer the engine refused, the plainest answer made in its place (the policy's fault) */
+  answerFallbacks: string[]
   /** what each bot did and was offered (behaviour.ts), by bot name */
   behaviour?: Behaviour
   /** the same by seat (the order of `seats`) */
@@ -279,6 +281,7 @@ export function runGame(o: RunOptions): GameRecord {
   const log: DcLogEntry[] = []
   const lineUpSeen: Record<string, number> = {}
   const issues: Issue[] = []
+  const answerFallbacks: string[] = []
   const lastMoves: string[] = []
   let lastN = 0
   let moves = 0
@@ -395,6 +398,7 @@ export function runGame(o: RunOptions): GameRecord {
       // a policy's answer the engine refused: the plainest answer instead (the policy's fault, not the engine's)
       if (!next && move.kind === 'answer') {
         const found = promptOf(st, move.pid)!
+        answerFallbacks.push(move.pid)
         next = applyMove(st, { ...move, answer: defaultAnswer(found.prompt) })
         if (!next) { fail('answerRefused', `even the default answer was refused: ${JSON.stringify(found.prompt).slice(0, 300)}`); break }
       }
@@ -433,7 +437,7 @@ export function runGame(o: RunOptions): GameRecord {
     winners: st.phase === 'ended' ? st.winners ?? [] : [],
     scores, turns: st.turnCount ?? 0, moves,
     endReason: ended ?? (st.phase === 'ended' ? whyEnded(st) : 'error'),
-    log: o.keepLog === false ? [] : log, lineUpSeen, issues, behaviour: track.behaviour, firstSeat,
+    log: o.keepLog === false ? [] : log, lineUpSeen, issues, answerFallbacks, behaviour: track.behaviour, firstSeat,
     seatBehaviour: seats.map(pid => track.bySeat[pid] ?? {}),
     ...(stats ? { stats, offered } : {}), ...(o.keepEnd ? { end: st } : {}),
   }

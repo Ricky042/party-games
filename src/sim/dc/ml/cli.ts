@@ -1,18 +1,25 @@
 // War of Light ML bot (docs/ml.md): the command line. Bundle it, then run the bundle (the workers fork it):
 //   npx esbuild src/sim/dc/ml/cli.ts --bundle --platform=node --format=esm --outfile=sim-out/bundle/ml.mjs --log-level=warning
 //   node sim-out/bundle/ml.mjs actors --run <name> --mode self|bc|dagger [--games 1000] [--players 2,3,4] [--workers 18]
-//        [--weights <file> | --net-seed 1] [--beta 0.5] [--temp 1] [--opp master,...] [--no-write] [--seed 1] [--chunk 10]
+//        [--weights <file> | --net-seed 1] [--beta 0.5] [--temp 1] [--no-write] [--seed 1] [--chunk 10]
 //     writes sim-out/ml/<run>/traj/*.wls, status.json and progress.md; a file named STOP in the run's folder ends it
 //     after the chunks being played
+//   node sim-out/bundle/ml.mjs actors --plan <plan.json> [--workers 18]
+//     one league iteration: self-play with the plan's line-ups, into the plan's folder (and games.jsonl, a line a game)
 //   node sim-out/bundle/ml.mjs eval --cand <bot> [--vs master] [--players 2,3,4] [--games 300,600,300] [--workers 18]
-//        [--seed 9001] [--out <file.json>]
-//     the candidate at one seat a game (each seat in turn), the rest the opponent; prints the share, edge and Elo per count
-import { appendFileSync, existsSync, mkdirSync, writeFileSync } from 'node:fs'
-import { join } from 'node:path'
+//        [--seed 9001] [--out <file.json>] [--detail 2] [--rows <rows.jsonl>] [--sprt 30 [--max-games 3000]]
+//     the candidate at one seat a game (each seat in turn), the rest the opponent; prints the share, edge and Elo per
+//     count and pooled; --sprt plays batches until the sequential test of that many Elo decides
+//   node sim-out/bundle/ml.mjs style --rows <rows.jsonl> --cand <name> [--vs master] [--prev <style.json>] --out <dir>
+//     how the candidate played in an eval run with --detail 2 (style.json and style.md)
+import { createHash } from 'node:crypto'
+import { appendFileSync, existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
+import { dirname, join } from 'node:path'
 import { botOf } from '../bots'
 import { chunks, playTask, runPool, type Row, type Task } from '../pool'
 import { playActors, type ActorMode, type ActorRow, type ActorTask } from './actors'
-import { render, summarize, type EvalCell } from './evalStats'
+import { pooled, render, sprtCells, summarize, type EvalCell, type Sprt } from './evalStats'
+import { styleMd, styleOf, type Style } from './style'
 import { writeMeta } from './dump'
 
 const argv = process.argv.slice(2)
@@ -30,20 +37,35 @@ if (flag('worker')) {
   })
 } else {
   const cmd = argv[0]
-  const run = cmd === 'actors' ? actors : cmd === 'eval' ? evaluate : null
-  if (!run) { console.error('ml: actors | eval'); process.exit(2) }
+  const run = cmd === 'actors' ? actors : cmd === 'eval' ? evaluate : cmd === 'style' ? style : null
+  if (!run) { console.error('ml: actors | eval | style'); process.exit(2) }
   run().catch(e => { console.error(e); process.exit(1) })
 }
 
+/** A plan (the league's, ml/wolml/league.py): one iteration's games, who sits in each, and where they go. */
+interface Plan { iter: number; seed: number; weights: string; temp?: number; moveCap?: number; out: string; tasks: { players: number; from: number; to: number; lineup: string[] }[] }
+
+// (a function, not a const: the command runs from above, before a const down here would exist)
+function sha(b: Buffer | string) { return createHash('sha256').update(b).digest('hex').slice(0, 16) }
+
 async function actors() {
+  const workers = Number(arg('workers', '18'))
+  if (argv.includes('--plan')) {
+    const text = readFileSync(arg('plan', ''), 'utf8')
+    const p = JSON.parse(text) as Plan
+    const weightsSha = sha(readFileSync(p.weights))
+    const temperature = p.temp ?? 1
+    mkdirSync(join(p.out, 'traj'), { recursive: true })
+    const tasks: ActorTask[] = p.tasks.map(t => ({ ml: 'actors', set: 'wol', mode: 'self', seed: p.seed, bots: t.lineup, players: t.players, from: t.from, to: t.to, lineup: t.lineup,
+      weights: p.weights, temperature, moveCap: p.moveCap ?? 5000, out: join(p.out, 'traj', 'self'), meta: { iter: p.iter, weightsSha, temp: temperature, sample: true } }))
+    await runActors(tasks, p.out, 'self', workers, { iter: p.iter, planSha: sha(text), weightsSha }, join(p.out, 'games.jsonl'))
+    return
+  }
   const name = arg('run', 'scratch')
   const dir = join('sim-out/ml', name)
-  mkdirSync(join(dir, 'traj'), { recursive: true })
-  writeMeta(dir)
   const mode = arg('mode', 'self') as ActorMode
   const counts = nums(arg('players', '2,3,4'))
   const games = Number(arg('games', '1000'))
-  const workers = Number(arg('workers', '18'))
   const seed = Number(arg('seed', '1'))
   const size = Number(arg('chunk', '10'))
   const write = !flag('no-write')
@@ -51,18 +73,26 @@ async function actors() {
   const base: Omit<ActorTask, 'from' | 'to' | 'players'> = {
     ml: 'actors', set: 'wol', mode, seed, bots: [mode], ...(weights ? { weights } : { netSeed: Number(arg('net-seed', '1')) }),
     temperature: Number(arg('temp', '1')), beta: Number(arg('beta', '0.5')),
-    ...(argv.includes('--opp') ? { opp: arg('opp', '').split(',').filter(Boolean) } : {}),
     ...(write ? { out: join(dir, 'traj', mode) } : {}), moveCap: Number(arg('move-cap', '12000')),
   }
   const tasks = chunks(base as unknown as Omit<Task, 'from' | 'to' | 'players'>, counts, games, size) as unknown as ActorTask[]
-  const total: ActorRow & { byPlayers: Record<number, { games: number; share: number; seats: number }> } = { games: 0, decisions: 0, share: 0, learnerSeats: 0, turns: 0, moves: 0, ms: 0, issues: {}, files: [], byPlayers: {} }
+  await runActors(tasks, dir, mode, workers, { run: name })
+}
+
+/** Play actor tasks over the workers, writing `dir`'s status.json as they come in. */
+async function runActors(tasks: ActorTask[], dir: string, mode: ActorMode, workers: number, extra: Record<string, unknown>, jsonl?: string) {
+  writeMeta(dir)
+  const total = { games: 0, decisions: 0, turns: 0, moves: 0, files: [] as string[], issues: {} as ActorRow['issues'], firstIssue: undefined as string | undefined,
+    fallbacks: 0, gaveUp: 0, errors: 0, firstError: undefined as string | undefined,
+    byPlayers: {} as Record<number, { games: number; share: number; seats: number }>, byBot: {} as Record<string, { seats: number; share: number }> }
   const labels = { labelled: 0, dropped: 0, studentActs: 0 }
   const t0 = Date.now()
   const status = (state: string) => {
     const s = (Date.now() - t0) / 1000
-    const st = { state, run: name, mode, games: total.games, of: tasks.reduce((a, t) => a + t.to - t.from, 0), decisions: total.decisions, files: total.files.length,
+    const st = { state, ...extra, mode, games: total.games, of: tasks.reduce((a, t) => a + t.to - t.from, 0), tasks: tasks.length, decisions: total.decisions, files: total.files.length,
       gamesPerSec: +(total.games / s).toFixed(2), decisionsPerSec: Math.round(total.decisions / s), turnsPerGame: +(total.turns / Math.max(1, total.games)).toFixed(1),
-      issues: total.issues, firstIssue: total.firstIssue, teacher: mode === 'self' ? undefined : labels, byPlayers: total.byPlayers, seconds: Math.round(s) }
+      issues: total.issues, firstIssue: total.firstIssue, fallbacks: total.fallbacks, gaveUp: total.gaveUp, errors: total.errors, firstError: total.firstError,
+      teacher: mode === 'self' ? undefined : labels, byPlayers: total.byPlayers, byBot: total.byBot, seconds: Math.round(s) }
     writeFileSync(join(dir, 'status.json'), JSON.stringify(st, null, 1))
     return st
   }
@@ -70,24 +100,28 @@ async function actors() {
   const round = workers * 3
   for (let at = 0; at < tasks.length; at += round) {
     if (existsSync(join(dir, 'STOP'))) { status('stopped'); console.log('STOP found'); return }
+    // a chunk that fails is counted and the rest play on: the caller decides how many errors are too many
     await runPool(tasks.slice(at, at + round) as unknown as Task[], {
       workers,
       onRows: (t, rows) => {
-        const r = rows[0] as unknown as ActorRow
-        total.games += r.games; total.decisions += r.decisions; total.share += r.share; total.learnerSeats += r.learnerSeats
-        total.turns += r.turns; total.moves += r.moves; total.files.push(...r.files)
+        const r = rows[0] as unknown as ActorRow | undefined
+        if (!r) return
+        total.games += r.games; total.decisions += r.decisions; total.turns += r.turns; total.moves += r.moves; total.files.push(...r.files)
+        total.fallbacks += r.fallbacks; total.gaveUp += r.gaveUp
         for (const [k, v] of Object.entries(r.issues)) total.issues[k as keyof typeof total.issues] = (total.issues[k as keyof typeof total.issues] ?? 0) + (v ?? 0)
         total.firstIssue ??= r.firstIssue
         if (r.teacher) { labels.labelled += r.teacher.labelled; labels.dropped += r.teacher.dropped; labels.studentActs += r.teacher.studentActs }
         const bp = (total.byPlayers[t.players] ??= { games: 0, share: 0, seats: 0 })
         bp.games += r.games; bp.share += r.share; bp.seats += r.learnerSeats
+        for (const line of r.lines) line.b.forEach((b, i) => { const x = (total.byBot[b] ??= { seats: 0, share: 0 }); x.seats += 1; x.share += line.w[i] })
+        if (jsonl && r.lines.length) appendFileSync(jsonl, r.lines.map(l => JSON.stringify(l)).join('\n') + '\n')
       },
-    })
+    }).catch(e => { total.errors += 1; total.firstError ??= (e instanceof Error ? e.message : String(e)).slice(0, 600) })
     const st = status('running')
-    console.log(`${st.games}/${st.of} games, ${st.gamesPerSec}/s, ${st.decisionsPerSec} decisions/s, ${st.turnsPerGame} turns a game, issues ${JSON.stringify(st.issues)}`)
+    console.log(`${st.games}/${st.of} games, ${st.gamesPerSec}/s, ${st.decisionsPerSec} decisions/s, ${st.turnsPerGame} turns a game, issues ${JSON.stringify(st.issues)}${st.errors ? `, ${st.errors} errors` : ''}`)
   }
   const st = status('done')
-  appendFileSync(join(dir, 'progress.md'), `- ${new Date().toISOString().slice(0, 16)} actors ${mode}: ${st.games} games, ${st.decisions} decisions, ${st.files} shards, ${st.gamesPerSec} games/s, issues ${JSON.stringify(st.issues)}\n`)
+  appendFileSync(join(dir, 'progress.md'), `- ${new Date().toISOString().slice(0, 16)} actors ${mode}: ${st.games} games, ${st.decisions} decisions, ${st.files} shards, ${st.gamesPerSec} games/s, issues ${JSON.stringify(st.issues)}${st.errors ? `, ${st.errors} errors` : ''}\n`)
   console.log(JSON.stringify(st, null, 1))
 }
 
@@ -99,16 +133,22 @@ async function evaluate() {
   const gl = nums(arg('games', '300,600,300'))
   const seed = Number(arg('seed', '9001'))
   const workers = Number(arg('workers', '18'))
+  const detail = Number(arg('detail', '0')) as Task['detail']
+  // --sprt <elo>: play batches until the sequential test decides, or --max-games
+  const sprt = argv.includes('--sprt') ? Number(arg('sprt', '30')) : null
+  const maxGames = Number(arg('max-games', '3000'))
+  const rowsOut = argv.includes('--rows') ? arg('rows', '') : ''
   const candName = botOf(cand, 'wol').name
   const vsName = botOf(vs, 'wol').name
   if (candName === vsName) throw new Error(`eval: the candidate and the field are both called ${candName} (use as=)`)
-  const tasks: Task[] = []
-  counts.forEach((n, i) => tasks.push(...chunks({ set: 'wol', seed, bots: [cand, ...Array(n - 1).fill(vs)] }, [n], gl[i] ?? gl[gl.length - 1], 10)))
+  const base = (n: number) => ({ set: 'wol' as const, seed, bots: [cand, ...Array(n - 1).fill(vs) as string[]], ...(detail ? { detail } : {}) })
   const shares = new Map<number, number[]>()
   const issues: string[] = []
   const t0 = Date.now()
-  await runPool(tasks, {
+  if (rowsOut) { mkdirSync(dirname(rowsOut), { recursive: true }); writeFileSync(rowsOut, '') }
+  const play = (tasks: Task[]) => runPool(tasks, {
     workers,
+    ...(rowsOut ? { jsonl: rowsOut } : {}),
     onRows: (_t, rows) => {
       for (const r of rows as Row[]) {
         if (r.issue) { issues.push(r.issue); continue }
@@ -118,11 +158,49 @@ async function evaluate() {
     },
     onProgress: (d, t) => { if (d % 100 === 0 || d === t) process.stdout.write(`\r${d}/${t} games`) },
   })
+  let test: Sprt | null = null
+  if (sprt === null) {
+    await play(counts.flatMap((n, i) => chunks(base(n), [n], gl[i] ?? gl[gl.length - 1], 10)))
+  } else {
+    // batches of about 200 games in the proportions of --games
+    const weight = counts.map((_, i) => gl[i] ?? gl[gl.length - 1])
+    const sum = weight.reduce((a, b) => a + b, 0)
+    const batch = weight.map(w => Math.max(10, Math.round((200 * w) / sum / 10) * 10))
+    const from = counts.map(() => 0)
+    for (let played = 0; played < maxGames;) {
+      await play(counts.flatMap((n, i) => chunks(base(n), [n], batch[i], 10, from[i])))
+      counts.forEach((_, i) => { from[i] += batch[i] })
+      played += batch.reduce((a, b) => a + b, 0)
+      test = sprtCells(shares, sprt)
+      console.log(`\r${played} games, LLR ${test.llr.toFixed(2)} in [${test.lower.toFixed(2)}, ${test.upper.toFixed(2)}]: ${test.verdict}`)
+      if (test.verdict !== 'continue' || issues.length > 20) break
+    }
+  }
   process.stdout.write('\n')
   const cells: EvalCell[] = counts.map(n => summarize(shares.get(n) ?? [], n))
+  const all = pooled(cells)
   const text = render(cells, candName, vsName)
   console.log(text)
+  console.log(`pooled Elo ${all.elo.toFixed(0)} [${all.eloLo.toFixed(0)}, ${all.eloHi.toFixed(0)}]${test ? `, sequential test: ${test.verdict}` : ''}`)
   console.log(`${issues.length} issues${issues.length ? `: ${issues[0]}` : ''}; ${((Date.now() - t0) / 1000).toFixed(0)} s`)
   const out = arg('out', '')
-  if (out) writeFileSync(out, JSON.stringify({ cand, vs, seed, cells, issues, seconds: (Date.now() - t0) / 1000 }, null, 1))
+  if (out) {
+    mkdirSync(dirname(out), { recursive: true })
+    // whole or not at all: the league takes a file that is there as a finished test
+    writeFileSync(`${out}.tmp`, JSON.stringify({ cand, vs, seed, cells, pooled: all, ...(test ? { sprt: test } : {}), table: text, issues: issues.length, firstIssue: issues[0], seconds: (Date.now() - t0) / 1000 }, null, 1))
+    renameSync(`${out}.tmp`, out)
+  }
+}
+
+/** --rows <eval rows.jsonl> --cand <name> --vs <name> [--prev <style.json>] --out <dir>: how the candidate plays. */
+async function style() {
+  const rows = readFileSync(arg('rows', ''), 'utf8').split('\n').filter(Boolean).map(l => JSON.parse(l) as Row)
+  const vs = arg('vs', 'master')
+  const cand = styleOf(rows, arg('cand', 'cand')), field = styleOf(rows, vs)
+  const prevPath = argv.includes('--prev') ? arg('prev', '') : ''
+  const prev = prevPath && existsSync(prevPath) ? JSON.parse(readFileSync(prevPath, 'utf8')) as Style : undefined
+  const dir = arg('out', '.')
+  mkdirSync(dir, { recursive: true })
+  writeFileSync(join(dir, 'style.json'), JSON.stringify(cand, null, 1))
+  writeFileSync(join(dir, 'style.md'), styleMd(cand, field, vs, prev) + '\n')
 }

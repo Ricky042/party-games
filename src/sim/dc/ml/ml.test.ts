@@ -1,13 +1,19 @@
-import { mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs'
+import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { botOf } from '../bots'
 import { runGame } from '../runGame'
-import { Net, randomWeights } from '../../../utils/dc/ml/net'
-import { netChooser, type Step } from '../../../utils/dc/ml/netBot'
+import { Net, PARAMS, SHAPES, randomWeights } from '../../../utils/dc/ml/net'
+import { netChooser, walkAnswer, type Step } from '../../../utils/dc/ml/netBot'
+import type { DcState } from '../../../types/dc'
+import { mulberry32 } from '../../../utils/dc/bots/rng'
+import type { Row } from '../pool'
+import { RANDOM } from '../policies/random'
 import { playActors } from './actors'
-import { eloOf, summarize } from './evalStats'
+import { eloOf, pooled, shareOf, sprtCells, summarize } from './evalStats'
+import { ShardWriter } from './shard'
+import { styleMd, styleOf } from './style'
 import { teacherBot, type TeacherStats } from './teacher'
 
 describe('War of Light ML teacher (Master labels the net\'s decisions)', () => {
@@ -61,7 +67,99 @@ describe('War of Light ML shards', () => {
   }, 120_000)
 })
 
+/** A shard's header and a column of it. */
+function readShard(path: string) {
+  const raw = readFileSync(path)
+  const hlen = raw.readUInt32LE(4)
+  const head = JSON.parse(raw.subarray(8, 8 + hlen).toString())
+  const col = (name: string): number[] => {
+    const c = head.cols.find((x: { name: string }) => x.name === name)
+    const buf = raw.buffer.slice(raw.byteOffset + 8 + hlen + c.offset, raw.byteOffset + 8 + hlen + c.offset + c.bytes)
+    return Array.from(c.dtype === 'f4' ? new Float32Array(buf) : c.dtype === 'u2' ? new Uint16Array(buf) : c.dtype === 'u4' ? new Uint32Array(buf) : new Uint8Array(buf))
+  }
+  return { head, col }
+}
+
+describe('War of Light ML league actors', () => {
+  it('a line-up: only the learner is recorded, and a stalled game is kept with every share 0', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'wls-'))
+    try {
+      const w = randomWeights(6)
+      const flat = new Float32Array(PARAMS)
+      let at = 0
+      for (const [name] of SHAPES) { flat.set(w[name], at); at += w[name].length }
+      const snap = join(dir, 'snap.bin')
+      writeFileSync(snap, Buffer.from(flat.buffer))
+      const lineup = ['learner', 'hard', `net:${snap},sample=1,as=snap`]
+      const row = playActors({ ml: 'actors', set: 'wol', mode: 'self', players: 3, seed: 8, from: 0, to: 2, bots: lineup, lineup, netSeed: 4, moveCap: 60, out: join(dir, 't'), meta: { iter: 3, temp: 1 } })
+      expect(row.lines.map(l => [...l.b].sort())).toEqual([['hard', 'learner', 'snap'], ['hard', 'learner', 'snap']])
+      expect(row.lines.map(l => l.end)).toEqual(['stall', 'stall'])
+      expect(row.issues).toEqual({ moveCap: 2 })
+      expect(row.learnerSeats).toBe(2)
+      const { head, col } = readShard(row.files[0])
+      expect([head.n, head.iter, head.temp]).toEqual([row.decisions, 3, 1])
+      expect(new Set(col('end'))).toEqual(new Set([1]))
+      expect(col('value').every(x => x === 0)).toBe(true)
+      // one seat of each game recorded: the learner's, which moves round the table; its decisions in the order made
+      const turn = col('turn'), game = col('game'), seat = col('seat')
+      expect(new Set(game.map((g, i) => `${g}:${seat[i]}`)).size).toBe(2)
+      for (let i = 1; i < head.n; i++) if (game[i] === game[i - 1]) expect(turn[i]).toBeGreaterThanOrEqual(turn[i - 1])
+    } finally { rmSync(dir, { recursive: true, force: true }) }
+  }, 120_000)
+  it('an answer given up on says how many decisions it voids, and the shard forgets them', () => {
+    let room: DcState | null = null
+    runGame({ set: 'wol', players: 2, seed: 1, game: 0, bots: RANDOM, roundTripEvery: 0, keepLog: false, moveCap: 20, onState: st => { room ??= st } })
+    const st = room as unknown as DcState
+    const steps: Step[] = []
+    let voided = 0
+    const pid = st.seatOrder[0]
+    const cards = [st.players[pid].hand[0], st.lineUp.find(Boolean)!]
+    // two cards offered, three asked for: one real choice (the other pick is forced), then nothing left
+    const a = walkAnswer(st, pid, { kind: 'choose', cardId: 'punch', by: pid, text: '', cards, min: 3, max: 3, counts: [3] }, mulberry32(1),
+      netChooser(new Net(randomWeights(1)), { record: s => steps.push(s) }), n => { voided += n })
+    expect(a.cards.length).toBeLessThanOrEqual(2)
+    expect(steps.length).toBe(1)
+    expect(voided).toBe(1)
+    const dir = mkdtempSync(join(tmpdir(), 'wls-'))
+    try {
+      const w = new ShardWriter(join(dir, 't'))
+      for (let i = 0; i < 3; i++) w.add(steps[0].d, 0, -1, pid)
+      w.unrecord(voided)
+      w.endGame(st.seatOrder, () => 0.5)
+      expect(readShard(w.flush()!).head.n).toBe(2)
+    } finally { rmSync(dir, { recursive: true, force: true }) }
+  }, 60_000)
+})
+
+describe('War of Light ML play style', () => {
+  it("counts a bot's seats and sets them beside the field's", () => {
+    const seat = (b: string, called: number) => ({ b, h: 'x', w: 0, vp: 0, vb: 2, sv: 0, bt: 2, tr: 1, pos: 0, own: ['weakness', 'x'],
+      st: { turns: 10, peakPower: 0, peakDraws: 0, peakMoves: 0, powerTotal: 40, draws: 0, buys: [[1, 'vp', 3]] as [number, string, number][], called, conds: {} } })
+    const rows: Row[] = [{ g: 0, n: 2, seed: 1, end: 'superVillains', turns: 20, moves: 100, s: [seat('cand', 4), seat('master', -1)] }]
+    const a = styleOf(rows, 'cand'), b = styleOf(rows, 'master')
+    expect([a.seats, a.turns, a.powerPerTurn, a.trophies, a.calledTurn, a.weaknessShare]).toEqual([1, 10, 4, 0.5, 4, 0.5])
+    expect([a.calledShare, b.calledShare]).toEqual([1, 0])
+    expect(a.buys).toEqual({})
+    expect(styleMd(a, b, 'master')).toContain('| Power a turn | 4.00 | 4.00 |')
+  })
+})
+
 describe('War of Light ML eval stats', () => {
+  it('pools the counts by their games, and the sequential test tells a stronger bot from a weaker one', () => {
+    const r = mulberry32(5)
+    const games = (n: number, share: number) => Array.from({ length: n }, () => (r() < share ? 1 : 0))
+    const run = (elo: number) => sprtCells(new Map([2, 3, 4].map(n => [n, games(1000, shareOf(elo, n))])), 30)
+    expect(run(80).verdict).toBe('accept')
+    expect(run(-30).verdict).toBe('reject')
+    expect(sprtCells(new Map([[2, games(100, 0.9)]]), 30).verdict).toBe('continue')
+    for (const n of [2, 3, 4, 5]) expect(eloOf(shareOf(25, n), n)).toBeCloseTo(25, 6)
+    const cells = [summarize(games(300, 0.5), 2), summarize(games(600, 1 / 3), 3)]
+    const p = pooled(cells)
+    expect(p.games).toBe(900)
+    expect(p.elo).toBeCloseTo((cells[0].elo + 2 * cells[1].elo) / 3, 9)
+    expect(p.eloLo).toBeLessThan(p.elo)
+    expect(p.eloHi - p.eloLo).toBeLessThan(cells[1].eloHi - cells[1].eloLo)
+  })
   it('a fair seat reads 0 Elo at every count, and the 2p Elo is the usual one', () => {
     for (const n of [2, 3, 4, 5]) expect(eloOf(1 / n, n)).toBeCloseTo(0, 6)
     expect(eloOf(0.75, 2)).toBeCloseTo(190.85, 1)
