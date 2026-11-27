@@ -6,12 +6,15 @@ changes are in, but card numbers will still be patched, so the bot is built to s
 teacher and rough check). Plan by an Opus Plan agent, 2026-11-27.
 
 **Status (2026-11-27):** step 0 and stages (a), (d) and (b) done, gates passed (stage a's speed gate missed and
-accepted); DAgger skipped. The cloned net is run `bc3`. Stage (c), the PPO league, is built; a sign test of self-play
-(run `sign1`) is running, no result yet. Next: below, "Next steps".
+accepted); DAgger skipped. The cloned net is run `bc3`. Stage (c), the PPO league, is built, its sign test passed, and
+the long run `ppo1` is going (to about 08:30 on 2026-11-28). Its champion `c004` (3.5 hours in) reads +409 Elo against
+Master (see "The long run `ppo1`"). Next: below, "Next steps".
 
 **Master is not the target** (the user, 2026-11-27): "we might be putting too much weight on how good master was, like
 it was okay, it was just good compared to a poor bot in expert. I would win 80% of games against master quite easily i
-think". Master is a head start and a rough check. The real test is the user playing the net.
+think", and later "when i say 80% win it was in 4 and 5 player lobbies". So the bot is judged against that on its 4 and
+5 player win shares against Masters. Master is a head start and a rough check. The real test is the user playing the
+net.
 
 ## Design
 
@@ -45,7 +48,7 @@ think". Master is a head start and a rough check. The real test is the user play
 | a | Env, features, encoder, TS net, actors, shards, Python env | hidden-info test; 10k random-net games with no refusals; TS vs PyTorch within 1e-4; ≥ 50 games/s with the net | done (28 games/s, accepted) |
 | d | Eval harness (before b) | Master vs Master reads 0 ± CI | done |
 | b | Behaviour cloning from Master (DAgger skipped) | ≥ 85% move agreement; ≥ 30% 3p win share vs two Masters | done (85.3%; 32.3%) |
-| c | PPO self-play league (mostly itself and its snapshots, KL to the cloned net early) | each champion passes the champion rule; then clearly past Master, and the user plays it | built; 2–5 days running |
+| c | PPO self-play league (mostly itself and its snapshots, KL to the cloned net early) | each champion passes the champion rule; then clearly past Master, and the user plays it | built, `ppo1` running; 2–5 days |
 | e | Search at play time (determinised PUCT, value-head leaves) | ≥ +30 Elo over the net alone, ≤ 100 ms a decision | 2–3 days |
 | f | Weights export, `nn:` sim bot, lab | 2p–5p eval passes; ≤ 5 ms a forward pass at phone speed | 1 day |
 | g | Patch workflow: card and rules hashes in each model's manifest, warm-start retrain script | a stale model is flagged | ½ day; 4–12 h per patch |
@@ -161,23 +164,61 @@ players: random bot 4,900 → 9,300 moves/s, Hard 3,100 → 5,000 moves/s. Maste
   starting net) eases from 0.05 to 0.005 by iteration 150; a snapshot every 10 iterations, a test every 25.
 - Learning (`ppo.py`): the only reward is the seat's win share at the end; advantages (GAE) run unbroken through a turn
   and decay from one of the seat's turns to the next. The recorded odds are checked against the weights'.
+- Graphics memory: the league holds PyTorch to 0.6 of the card (`GPU_SHARE`) and empties its cache after each
+  iteration. Without that the cache grew until it filled the RTX 3080 (10 GB), Windows paged it to system memory and
+  training froze (iteration 162 of `ppo1`). A step needs about 1.2 GB; training time per iteration is unchanged (about
+  19 s).
 - **Champion rule** (`c000` is the starting net):
   - Beats the champion head to head: sequential test at Elo 30 not rejected, pooled lower bound above 0.
-  - More than 0.5% of games with a problem, head to head or against an old champion, refuses it.
-  - Master (2 to 5 players) only catches a collapse: no issues, no more than 100 Elo under the champion, 120 under the
-    best any champion read, or 150 at one player count.
+  - More than 0.5% of games with a problem (`max_issues`) in any test (head to head, against Master or against an old
+    champion) refuses it.
+  - Master (2 to 5 players) only catches a collapse: no more than 100 Elo under the champion, 120 under the best any
+    champion read, or 150 at one player count.
   - Not clearly behind `c000` and the champion before (Elo lower bound above −20).
   - The deals change with the iteration, and a restart can't crown twice.
 - Each champion gets `champions/cNNN/` with weights, `report.md` (with how it plays) and `style.json`.
 - The run stops if more than 0.5% of games break, or more than 2% stall three iterations running; falling entropy,
   longer games or a weak value head are logged as alarms.
+- Watching a run: a frozen run never reads as failed, so the watcher must also catch a stall (`status.json` not updated
+  for over 12 minutes), not only a failed state.
 - Check: bundle, then `python -m wolml.test_ppo` from `ml/`.
+
+## Sign test `sign1`, passed (2026-11-27)
+
+Start from the cloned net `bc3`, the learner against Hard only, 23 iterations. The learner's share rose from 0.54 to
+0.645 and Hard's fell from 0.20 to 0.154. First-batch ratio 1.00001, clip fraction 0, no errors.
+
+## The long run `ppo1` (2026-11-27, decision 479)
+
+- Started about 20:30 from `bc3` for 12 hours, detached; ends about 08:30 on 2026-11-28. Paused and restarted at 23:35
+  at iteration 162 for the graphics-memory and problem-games fixes (about 17 minutes lost, no learning lost).
+- Output in `sim-out/ml/ppo1`. A `STOP` file there ends it between iterations. Resume from `ml/` with `python -m
+  wolml.league --run ppo1 --hours <n>` (no `--init` once its state exists; take the `STOP` file away first).
+- Iterations 50 to 150 (five tests) were all refused for only 1 to 3 never-ending games (6,000 moves) each: the Master
+  check allowed none. It now allows the same 0.5% as the other tests.
+- Champions against the live Master (`src/utils/dc/bots/tuned/wolMaster.json`, the first league's dredge `c004`), one
+  seat against Masters. Win share; an even share is in the header:
+
+| Champion | Iteration | 2p (.50) | 3p (.33) | 4p (.25) | 5p (.20) | All counts, Elo |
+| --- | --- | --- | --- | --- | --- | --- |
+| `c000`, the cloned net | 0 | .507 | .323 | .238 | .180 | -7 |
+| `c001` | 25 | .673 | .458 | .388 | .360 | +109 |
+| `c002` (2.6 hours) | 175 | .903 | .823 | .747 | .650 | +381 [+356, +406] |
+| `c003` | 200 | .927 | .836 | .753 | .680 | +404 [+376, +431] |
+| `c004` (3.5 hours) | 225 | .922 | .841 | .785 | .650 | +409 [+381, +436] |
+
+- Head to head: `c002` beats `c001` by 275 Elo, `c003` beats `c002` by 40, `c004` beats `c003` by 32.
+- How `c002` to `c004` play beside Master: more Power a turn (about 13 v 8), beat more Super-Villains (3.3 v 1.9) and
+  keep 97% as trophies (v 52%), buy about twice the Victory Points and cost 5 to 6 cards, own more cards and fewer
+  Weaknesses, and call the commander in more games.
+- The old first-league champions (never on `main`), one seat against Masters, 4p / 5p share: vp `c006` .453 / .350
+  (+147 Elo), attack `c005` .444 / .338 (+140), dredge `c010` .431 / .307 (+124), yellow `c007` .405 / .283 (+105),
+  league4 madness `c000` .165 / .115 (-101). `c003`, one seat against the best of them (vp `c006`): 4p .594, 5p .492
+  (+247 [+221, +274]).
 
 ## Next steps
 
-1. Sign test: run `sign1` (the learner against Hard only, 23 iterations) was running at handover. Read
-   `sim-out/ml/sign1/progress.md` and `metrics.jsonl`: does the learner improve?
-2. First real iterations: the ratio starts at 1, clip fraction 0, stalls under 1%.
-3. The long league run `ppo1` from `bc3`.
-4. Once clearly past Master: the LAN-only way for the user to play it on their phone.
-5. Stages e (search), f (export and the app, only with the user's yes) and g (patch workflow).
+1. When `ppo1` ends, read `progress.md` and the last champion's `report.md`. Judge it on the 4 and 5 player shares
+   against the user's 80% (`c004`: .785 and .650).
+2. The user playing it on their phone, LAN only: offered, not yet answered.
+3. Stages e (search), f (export and the app, only with the user's yes) and g (patch workflow).

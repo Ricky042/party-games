@@ -37,6 +37,7 @@ from .procs import spawn
 from .shards import Data
 
 REPO = Path(__file__).resolve().parents[2]
+GPU_SHARE = 0.6
 
 DEFAULTS = {
     "decisions": 300_000,
@@ -96,6 +97,11 @@ class League:
         self.dir = REPO / "sim-out" / "ml" / a.run
         self.dir.mkdir(parents=True, exist_ok=True)
         self.dev = "cuda" if torch.cuda.is_available() else "cpu"
+        # PyTorch keeps what it has allocated, and batches of ever-changing sizes grow that cache until it fills the card;
+        # Windows then pages it to system memory and a step takes minutes. A step needs about 1.2 GB, so the cache is held
+        # to a share of the card (and emptied after each iteration)
+        if self.dev == "cuda":
+            torch.cuda.set_per_process_memory_fraction(GPU_SHARE)
         self.t0 = time.time()
         if not (self.dir / "league.json").exists():
             write_atomic(self.dir / "league.json", json.dumps(DEFAULTS, indent=1))
@@ -271,6 +277,8 @@ class League:
         ppo = PpoConfig(**cfg["ppo"])
         warm = k < cfg["warmup"]
         m = train(self.net, self.anchor, self.opt, self.value_opt, data, ppo, self.beta(k, cfg), self.dev, value_only=warm, seed=k)
+        if self.dev == "cuda":
+            torch.cuda.empty_cache()
         learner_seats = sum(v["seats"] for v in played["byPlayers"].values())
         mine = played["byBot"].get("learner", {"seats": 0, "share": 0})
         stall = (played["issues"].get("moveCap", 0) + played["issues"].get("noBuy", 0)) / max(1, played["games"])
@@ -422,8 +430,7 @@ class League:
             verdict["reasons"].append(f"head to head {h['pooled']['elo']:+.0f} Elo, lower bound {h['pooled']['eloLo']:+.0f}")
         if not verdict["reasons"]:
             m = self.master_eval(cand, folder, cfg)
-            if m["issues"]:
-                verdict["reasons"].append(f"{m['issues']} games with a problem: {m.get('firstIssue')}")
+            unfair(m, "Master")
             if m["pooled"]["elo"] < best["master"]["elo"] - e["master_slack"]:
                 verdict["reasons"].append(f"against Master {m['pooled']['elo']:+.0f}, the champion {best['master']['elo']:+.0f}")
             # and never far under the best any champion has read, or small losses would add up champion by champion
