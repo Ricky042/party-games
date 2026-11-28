@@ -6,7 +6,7 @@ import { useDcNight } from './night'
 import { haptic } from '../../audio/haptics'
 import type { HapticId } from '../../audio/types'
 
-/** Every DC screen: one vertical flex column, 12 px sides, the notch + 5 at the top, the bottom bar at the foot. */
+/** Every DC screen: one vertical flex column, 12 px sides, the notch + 10 at the top (clear of the status bar's blur), the bottom bar at the foot. */
 export function DcFrame({ children, on = 'newsprint', style, className }: {
   children: React.ReactNode; on?: 'newsprint' | 'ink' | 'none'; style?: React.CSSProperties; className?: string
 }) {
@@ -18,7 +18,7 @@ export function DcFrame({ children, on = 'newsprint', style, className }: {
   return (
     <div className={className} style={{ ...vars,
       position: 'relative', height: 'var(--pg-app-h, 100dvh)', overflow: 'hidden', boxSizing: 'border-box',
-      paddingTop: 'calc(var(--pg-safe-top, env(safe-area-inset-top, 0px)) + 5px)', paddingLeft: space.edge, paddingRight: space.edge,
+      paddingTop: 'calc(var(--pg-safe-top, env(safe-area-inset-top, 0px)) + 10px)', paddingLeft: space.edge, paddingRight: space.edge,
       display: 'flex', flexDirection: 'column', gap: space.block, color: on === 'ink' || nightGround ? color.card : color.ink, ...bg, ...style,
     }}>
       {children}

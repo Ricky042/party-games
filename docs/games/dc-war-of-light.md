@@ -202,7 +202,7 @@ New numbers: `relicOff` 2. New state: `st.wlDark` (colours, rebuilt in `normaliz
   may be in play: with one already in play you cannot call another (an own commander called before he arrived stays until it is
   knocked out; the tile then offers the stolen one, which cannot be called until it leaves). Hero draft / hero cards do not act as
   commanders. When he is beaten a stolen commander in play goes back beside its player (no tax); own ones stay. The commander place
-  shows the stolen card with a FROM NAME band (the WAITING chip is dropped; short of Power the foot reads n MORE), and the note says STOLEN FROM NAME.
+  shows the stolen card with a FROM NAME band (the WAITING chip is dropped; short of Power the foot reads n MORE), and the full view's top line says "· STOLEN FROM NAME" (#485).
 Tests: `wolPassives.test.ts` (windows, colour counting, floor, surcharge order, dark gates, 2 and 4 player rings, use flags, 40
 forced-passive games each); lab scenarios `wl-pv-relic`, `wl-pv-volthoom`. Bots do not reason about either (user ruling).
 
@@ -424,8 +424,10 @@ built in phases logged in `docs/briefs/dc-pass-build.md`. Built so far (#285):
   sheet**: the types, WORKS FROM HERE, CAN RISE, the rest by type; **Mill's chip** under the Power burst.
 - **The commander's place** (#286, `PillBars.tsx`, `barsData.ts`) at the head of Round B's TAP and ON bars: the Corps
   header, the picture (the hero's), WAITING or n MORE, the +2 badge per knock-out (`cmdKo`), and its foot (CALL N gold
-  or ink, 1× · USE, ON, USED ✓); tapping it opens its note, and the tray says CALL HER · 4 POWER or USE …; waiting and
-  short of Power it can't be tapped. Foes' commanders are crowns on their seat tokens, filled in play, dashed waiting.
+  or ink, 1× · USE, ON, USED ✓); tapping it opens the commander in full (#485: `CardView`, zoom from 'cmd' in `DcGameScreen.tsx`). The top line reads
+  "<CORPS> · COMMANDER", plus "· STOLEN FROM NAME" (Volthoom) or "· IN PLAY"; a note under the card gives the cost and the knock-out tax. The button is
+  CALL NAME · N POWER; short of Power it is a greyed "N more Power to call him", off your turn "Call him on your turn · N Power"; in play with a
+  once-a-turn use it is USE …. It opens even when short of Power, so it can be read. (The old note and tray buttons are gone; `pressLabelOf` is a module function.) Champion hints ring the full view's action for a commander (`hintAnchors.ts`). Foes' commanders are crowns on their seat tokens, filled in play, dashed waiting.
   Sapphire Crystal in your pile is an ON pill.
 
 Still stand-ins until their phase: the Kick tile is the Kick's, as 1 VP (#308); the draft rack labels its heroes WAR OF

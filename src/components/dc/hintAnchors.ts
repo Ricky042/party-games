@@ -70,6 +70,8 @@ export function hintAnchors(spot: HintSpot, page: HintPage): string[] {
     || (spot.at === 'kick' && z.from === 'kick')
     || (spot.at === 'sv' && z.from === 'superVillain')
     || (spot.at === 'crypt' && z.from === 'crypt' && z.owner === spot.owner && z.inst === spot.inst)
+    // your commander, opened in full from its place by the hand: its CALL / USE
+    || (spot.at === 'cmd' && z.from === 'cmd')
   return here ? ['action'] : []
 }
 

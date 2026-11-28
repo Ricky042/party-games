@@ -140,7 +140,7 @@ function FrostStrip() {
 /** The Super-Villain-defeated banner for everyone else (§6): villain colour, under the strip, 1.6 s. */
 export function DefeatedBanner({ text }: { text: string }) {
   return (
-    <div className="dc-anim dc-rise dc-ease-out" style={{ position: 'absolute', left: 0, right: 0, top: 'calc(var(--pg-safe-top, env(safe-area-inset-top, 0px)) + 48px)', zIndex: 30,
+    <div className="dc-anim dc-rise dc-ease-out" style={{ position: 'absolute', left: 0, right: 0, top: 'calc(var(--pg-safe-top, env(safe-area-inset-top, 0px)) + 53px)', zIndex: 30,
       background: color.villainBanner, color: color.white, borderTop: '2.5px solid ' + color.ink, borderBottom: '2.5px solid ' + color.ink, padding: '8px 12px',
       fontFamily: font.display, fontSize: 22, letterSpacing: '.04em', textAlign: 'center', ...mo({ '--d': '240ms', '--y': '-30px' }) }}>{text}</div>
   )

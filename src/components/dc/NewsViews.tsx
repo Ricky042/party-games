@@ -148,9 +148,9 @@ export function LogSheet({ turns, onClose, chat, disc, heroOf }: { turns: LogTur
   return (
     <div style={{ position: 'fixed', inset: 0, zIndex: 63 }}>
       {/* with table talk the strip stays above the scrim, so a sender is always seen (final_A/dc-chat §8) */}
-      <div aria-hidden data-sfx="sheetClose" onClick={onClose} style={{ position: 'absolute', inset: 0, ...(chat ? { top: 'calc(var(--pg-safe-top, env(safe-area-inset-top, 0px)) + 41px)' } : {}), background: chat ? 'rgba(11,8,6,.35)' : 'rgba(0,0,0,.45)' }} />
+      <div aria-hidden data-sfx="sheetClose" onClick={onClose} style={{ position: 'absolute', inset: 0, ...(chat ? { top: 'calc(var(--pg-safe-top, env(safe-area-inset-top, 0px)) + 46px)' } : {}), background: chat ? 'rgba(11,8,6,.35)' : 'rgba(0,0,0,.45)' }} />
       <div role="dialog" aria-label={chat?.tab === 'chat' ? 'Chat' : 'What has happened'} className="dc-anim dc-rise dc-ease-out"
-        style={{ position: 'absolute', left: 0, right: 0, bottom: 0, top: 'calc(var(--pg-safe-top, env(safe-area-inset-top, 0px)) + ' + (chat ? 49 : 42) + 'px)', background: t.band, color: ink,
+        style={{ position: 'absolute', left: 0, right: 0, bottom: 0, top: 'calc(var(--pg-safe-top, env(safe-area-inset-top, 0px)) + ' + (chat ? 54 : 47) + 'px)', background: t.band, color: ink,
           borderTop: '2.5px solid ' + t.edge, borderRadius: '14px 14px 0 0', display: 'flex', flexDirection: 'column', ...(chat ? { boxShadow: '0 -6px 0 rgba(0,0,0,' + (t.dark ? '.35' : '.2') + ')' } : {}), ...mo({ '--d': '220ms', '--y': '60px' }) }}>
         {chat ? (
           <>

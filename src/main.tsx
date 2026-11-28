@@ -6,6 +6,7 @@ import './index.css'
 import App from './App'
 import { trackAppHeight } from './design/appHeight'
 import { applySimulation } from './design/simulate'
+import { guardSafeTop } from './design/safeTop'
 import { LaunchScreen } from './appUpdate'
 import { ensureSignedIn } from './firebase'
 import { installErrorReporting } from './utils/errorReport'
@@ -23,6 +24,8 @@ if (safe) {
 
 // Development tools › Simulate iPhone 14 size: the app in an iPhone 14-sized area on a bigger phone
 if (!window.location.hash.startsWith('#/devices')) applySimulation()
+// an iPhone home-screen app that reports no notch: the top inset it should have (design/safeTop.ts)
+guardSafeTop()
 
 trackAppHeight()
 installErrorReporting()

@@ -24,6 +24,7 @@ describe('where the Champion’s choice is rung', () => {
     expect(hintAnchors({ at: 'hand', inst: 'a#1' }, zoom)).toEqual(['action'])
     expect(hintAnchors({ at: 'hand', inst: 'a#2' }, zoom)).toEqual([])
     expect(hintAnchors({ at: 'lineUp', slot: 3 }, { on: 'zoom', zoom: { inst: 'b#1', from: 'lineUp' }, slot: 3 })).toEqual(['action'])
+    expect(hintAnchors({ at: 'cmd' }, { on: 'zoom', zoom: { inst: 'c#1', from: 'cmd' }, slot: -1 })).toEqual(['action'])
   })
   it('rings the answer on a question’s screen', () => {
     const q: HintPage = { on: 'answer' }

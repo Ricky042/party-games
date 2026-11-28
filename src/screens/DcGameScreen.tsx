@@ -60,7 +60,6 @@ import { HowTag, PillBars, PillNote } from '../components/dc/PillBars'
 import { barsOf } from '../components/dc/barsData'
 import { CMD_SHORT, CMD_WORDS } from '../components/dc/pills'
 import { CORPS } from '../components/dc/wlLook'
-import { CommanderMark } from '../components/dc/wlMarks'
 import { dcCard } from '../data/dcCards'
 import {
   answerDc, answerForAway, kickNeed, voteKick, attackOn, baseId, hauntWent, wolCallCost, wolCommanderInst, buyCard, canAct, undoTo, undoable, UNDO_MAX, cardOf, dcPatch, endTurn, foesOf, nextPlayAll, passAway, playCard, promptOf, riddlerGain,
@@ -400,7 +399,7 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
   const [view, setView] = useState<'hand' | 'rack'>(initialView)
   const viewRef = useRef(view)
   viewRef.current = view
-  const [zoom, setZoom] = useState<{ inst: string; from: 'hand' | 'lineUp' | 'kick' | 'superVillain' | 'look' | 'crypt'; index?: number; owner?: string } | null>(null)
+  const [zoom, setZoom] = useState<{ inst: string; from: 'hand' | 'lineUp' | 'kick' | 'superVillain' | 'look' | 'crypt' | 'cmd'; index?: number; owner?: string } | null>(null)
   // a pill in the TAP or ON bar (or War of Light's commander) tapped: its note is open (Round B 16p, W4a)
   const [pillSel, setPillSel] = useState<{ kind: 'tap' | 'on' | 'cmd'; key: string } | null>(null)
   const [sheet, setSheet] = useState<{ kind: 'piles'; tab: string } | { kind: 'player'; pid: string } | { kind: 'zone'; tab: string } | null>(null)
@@ -1473,6 +1472,30 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
   }
 
   // ── S6a · A card read in full ──
+  // War of Light: your commander, tapped from its place by the hand, opens in full with its CALL (or USE) under it
+  // (the user, 2026-11-28: the note over half the screen was hard to read; "pull up my commander into fullscreen")
+  if (zoom?.from === 'cmd' && !jld) {
+    const m = barsOf(gs, me, myTurn && can && !busy, t.power).cmd
+    if (m && m.inst === zoom.inst) {
+      const [obj, subj] = CMD_WORDS[m.cardId] ?? ['it', 'it']
+      const active = m.state === 'once' || m.state === 'used' || !!cardOf(m.inst).wl?.use
+      const short = CMD_SHORT[m.cardId] ?? [cardOf(m.inst).name.toUpperCase(), '']
+      const press = (key: string) => { motion.finish(); setZoom(null); void save(s => activateDcAbility(s, me, key)) }
+      const action = m.state === 'wait'
+        ? (m.can ? { label: `CALL ${obj.toUpperCase()} · ${m.cost} POWER`, onPress: () => press('call:' + m.inst) }
+          : { label: myTurn ? `${m.need} more Power to call ${obj}` : `Call ${obj} on your turn · ${m.cost} Power`, disabled: true, onPress: () => {} })
+        : m.state === 'once' && myTurn ? { label: pressLabelOf(short[0], short[1]), onPress: () => press('use:' + m.inst) }
+          : null
+      const where = `${CORPS[m.corps].name.toUpperCase()} · COMMANDER${m.stolen !== undefined ? ' · STOLEN FROM ' + m.stolen.toUpperCase() : ''}${m.state === 'wait' ? '' : ' · IN PLAY'}`
+      const note = m.state === 'wait'
+        ? `Call ${obj} for ${m.cost} Power and ${subj} stays in front of you, ${active ? 'used once a turn' : 'always on'}. Knocked out, ${subj} comes back here and costs 2 more each time.`
+        : m.state === 'used' ? 'Used this turn.' : ''
+      return withHint('turn', { on: 'zoom', zoom, slot: -1 },
+        <CardView card={faceOf(m.inst, false)} where={where} power={myTurn ? t.power : 0} onBack={closeZoom} action={action}
+          footer={note ? <div style={{ fontFamily: font.body, fontWeight: 600, fontSize: 13, lineHeight: 1.25, color: color.muted }}>{note}</div> : undefined} />,
+      )
+    }
+  }
   if (zoom) {
     const c = zoom.inst
     const inHand = zoom.from === 'hand' && p.hand.includes(c)
@@ -1732,7 +1755,7 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
     const readIt = (inst: string) => { setPillSel(null); setZoom({ inst, from: 'look' }) }
     const noteText = (text: string) => text.split('\n').filter(l => !/^Commander:/.test(l) && !/leave it in front of you for the rest of the game/.test(l)).map(l => l.replace(/^Ongoing:\s*/, '')).join(' ')
     // the tray's USE: the name, and its payoff (after the colon) when the two fit on the button (16p: USE ECLIPSO · +2)
-    const pressLabel = (name: string, fx: string) => { const pay = fx.split(':').pop()!.trim().toUpperCase(); const full = 'USE ' + name + (pay ? ' · ' + pay : ''); return full.length <= 20 ? full : 'USE ' + name }
+    const pressLabel = pressLabelOf
     let pillNote: React.ReactNode = null
     let pillTray: React.ReactNode = undefined
     const notNow = <SecondaryButton onPress={() => setPillSel(null)}>Not now</SecondaryButton>
@@ -1754,28 +1777,12 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
           text={noteText(faceOf(x.inst, false).text)} onClose={() => setPillSel(null)} />
         pillTray = <>{notNow}<PrimaryButton onPress={() => readIt(x.inst)}>READ THE CARD</PrimaryButton></>
       }
-    } else if (barData?.cmd && pillSel?.kind === 'cmd') {
-      const m = barData.cmd
-      const id = m.cardId
-      const [obj, subj] = CMD_WORDS[id] ?? ['it', 'it']
-      const active = m.state === 'once' || m.state === 'used' || !!cardOf(m.inst).wl?.use
-      const corps = CORPS[m.corps].name
-      const name = cardOf(m.inst).name
-      pillNote = <PillNote anchor="cmd" mark={<CommanderMark size={18} />} head={name.toUpperCase()} sub={<>{corps} · commander{m.stolen !== undefined ? ` · STOLEN FROM ${m.stolen.toUpperCase()}` : ''}</>}
-        text={noteText(faceOf(m.inst, false).text)}
-        hint={`Call ${obj} for ${m.cost} Power and ${subj} stays in front of you, ${active ? 'with this button once a turn' : 'always on'}. Knocked out, ${subj} comes back here and costs 2 more each time.`}
-        onClose={() => setPillSel(null)} />
-      const short = CMD_SHORT[id] ?? [name.toUpperCase(), '']
-      pillTray = <>{notNow}{m.state === 'wait'
-        ? (m.can ? <PrimaryButton anchor="trayAct" onPress={() => pressIt('call:' + m.inst)}>CALL {obj.toUpperCase()} · {m.cost} POWER</PrimaryButton> : <WaitingButton>{m.need} more Power to call</WaitingButton>)
-        : m.state === 'once' && myTurn ? <PrimaryButton anchor="trayAct" onPress={() => pressIt('use:' + m.inst)}>{pressLabel(short[0], short[1])}</PrimaryButton>
-          : <PrimaryButton onPress={() => readIt(m.inst)}>READ THE CARD</PrimaryButton>}</>
     }
     const barsEl = barData ? (
       <PillBars tap={barData.tap} on={barData.on} cmd={barData.cmd} sel={pillSel ? (pillSel.kind === 'cmd' ? 'cmd' : pillSel.kind + ':' + pillSel.key) : null}
         onTap={x => setPillSel({ kind: 'tap', key: x.key })} onOn={x => setPillSel({ kind: 'on', key: x.key })}
-        // waiting and short of Power, the commander has nothing to tap until its foot is gold (W3b)
-        onCmd={() => { if (barData.cmd && (barData.cmd.state !== 'wait' || barData.cmd.can)) setPillSel({ kind: 'cmd', key: 'cmd' }) }} />
+        // the commander opens in full, short of Power too: it can be read, its CALL greyed (the user, 2026-11-28)
+        onCmd={() => { const m = barData.cmd; if (!m) return; setPillSel(null); motion.finish(); setZoom({ inst: m.inst, from: 'cmd' }) }} />
     ) : undefined
     // Round A 8: how many cards Play all would play before one asks (it skips those)
     let playAllN = 0
@@ -1900,6 +1907,9 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
 })
 
 /** Stepped out of a choice: a gold pill above the bar, back to it. */
+/** the tray's USE: the name, and its payoff (after the colon) when the two fit on the button (16p: USE ECLIPSO · +2) */
+function pressLabelOf(name: string, fx: string): string { const pay = fx.split(':').pop()!.trim().toUpperCase(); const full = 'USE ' + name + (pay ? ' · ' + pay : ''); return full.length <= 20 ? full : 'USE ' + name }
+
 function BackToCall({ name, onPress, card, line }: { name: string; onPress: () => void
   /** Round A 8c: the asking card's thumb and where you are (The Penguin · discard 2 · 1 picked): design's gold bar over the tray */
   card?: string; line?: string }) {
