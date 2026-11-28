@@ -5,7 +5,7 @@
 //
 // `walker` is the shape of every decision, whoever makes it: the net (netBot), or the Master teacher (teacher.ts), which
 // labels the same decisions with the option Master took, so behaviour cloning learns exactly what the net is asked.
-import { cardOf, priceOf, wolCallCost, wolCommanderInst, wolPassive } from '../../dcLogic'
+import { WL_RULES, cardOf, priceOf, wolCallCost, wolCommanderInst, wolPassive } from '../../dcLogic'
 import type { DcAnswer, DcPrompt, DcState } from '../../../types/dc'
 import { randomAnswer, randomMove } from '../bots/random'
 import type { Rng } from '../bots/rng'
@@ -36,7 +36,8 @@ export function publicOf(st: DcState, pid: string): Public {
     players: st.seatOrder.length, turnCount: st.turnCount ?? 0, turnPid: t?.pid ?? null,
     made: t ? t.power + (t.spent ?? 0) : 0, played: t?.played ?? [], svPrice: priceOf(st, { from: 'superVillain' }),
     discarded: t?.mem?.discHand ?? 0, pilePlays: t?.mem?.pilePlay ?? 0,
-    clock: st.wlClock ?? 0, locked: !!t?.wlLocked, dark: st.wlDark ?? [], redirect: t?.wlRedirect ?? null,
+    // how near Krona's strike is, on the scale the champions learned it on (it struck at 12 then)
+    clock: (st.wlClock ?? 0) * (12 / WL_RULES.kronaClock), locked: !!t?.wlLocked, dark: st.wlDark ?? [], redirect: t?.wlRedirect ?? null,
     fed: st.wlFed ?? 0, hoard: st.wlHoard?.length ?? 0, amHealth: wolPassive(st) === 'antiMonitor' ? wolAmHealth(st) : 0,
     evolve: st.wlEvolve ?? {},
     seats: Object.fromEntries(st.seatOrder.map(id => {

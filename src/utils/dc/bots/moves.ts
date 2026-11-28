@@ -51,8 +51,8 @@ export function legalMoves(st: DcState, pid: string): Move[] {
   return out
 }
 
-/** Whether a passive ability is worth making: the Butcher takes a Weakness or a starter, Atrocitus passes any Weakness, and the
- *  Anti-Monitor is struck only with a played-out hand whose Power buys nothing in the Line-Up or the Victory Points (the answer is "all"). */
+/** Whether a passive ability is worth making: the Butcher takes a Weakness or a starter, and the Anti-Monitor is struck
+ *  only with a played-out hand whose Power buys nothing in the Line-Up or the Victory Points (the answer is "all"). */
 function passiveWorth(st: DcState, pid: string, key: string): boolean {
   const hand = st.players[pid].hand
   if (key === 'pv:feed') return hand.some(c => { const t = cardOf(c).type; return t === 'weakness' || t === 'starter' })

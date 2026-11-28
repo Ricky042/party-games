@@ -18,7 +18,7 @@ import type { DcAbility } from './jld'
 export const WL_PASSIVE_RULES = {
   /** The Butcher: Power for a card destroyed from your hand, once a turn */
   feedPower: 3,
-  /** Atrocitus: Power for each Weakness passed to the player on your left */
+  /** Atrocitus: Power for each Weakness played (it goes to the player on your left) */
   plaguePower: 2,
   /** Superboy-Prime: more Power than this made in a turn and the dearest card gained is destroyed */
   tantrumOver: 10,
@@ -33,7 +33,7 @@ export const WL_PASSIVE_RULES = {
   /** Nekron: VP to a foe for each card bought out of their Crypt */
   graveVp: 1,
   /** Krona: the card that makes the clock strike (the cards played by anyone) */
-  kronaClock: 12,
+  kronaClock: 24,
   /** Relic: he costs this much less for each different colour you played this turn */
   relicOff: 2,
 }
@@ -65,6 +65,8 @@ export interface Passive {
   onTurnStart?: (st: DcState, pid: string) => void
   /** pid played `inst` (any play: hand, Undying, Crypt, replays; not a commander call), before its effect */
   onPlay?: (st: DcState, pid: string, inst: string) => void
+  /** pid's played card `inst` resolves: true when the passive did something in place of its effect */
+  resolve?: (st: DcState, pid: string, inst: string) => boolean
   /** chips for the Super-Villain's tile on the screen */
   chips?: (st: DcState) => { text: string; warn?: boolean }[]
 }
@@ -90,6 +92,9 @@ const total = (damage?: Record<string, number>) => Object.values(damage ?? {}).r
 const leftSeat = (st: DcState, pid: string) => foesOf(st, pid).find(id => st.players[id] && !st.kicked?.includes(id))
 /** The seat on pid's left still in the game (Atrocitus passes there; Volthoom's ring takes its commander). */
 export const wolLeftSeat = (st: DcState, pid: string) => leftSeat(st, pid)
+/** Blood Plague: the seat a card goes to when pid plays it (a Weakness, with Atrocitus on top); undefined otherwise. */
+export const wolPlagueTo = (st: DcState, pid: string, inst: string): string | undefined =>
+  wolPassive(st) === 'atrocitus' && isWeakness(inst) ? leftSeat(st, pid) : undefined
 /** The seat on pid's right still in the game (Parallax pays it). */
 export const wolRightSeat = (st: DcState, pid: string) => rightSeat(st, pid)
 /** Superboy-Prime: the card a tantrum would destroy now, the dearest bought or gained this turn, never a Victory Point or
@@ -137,27 +142,15 @@ export const PASSIVES: Record<string, Passive> = {
   },
 
   // ── Atrocitus: Blood Plague ──
+  // Playing a Weakness is the whole of it (the user, 2026-11-28: "i just want to be able to play a weakness and it gives +2
+  // and goes into the players pile"): its player gets the Power, and it goes to the discard pile of the player on their left.
   atrocitus: {
-    abilities: (st, pid) => [{
-      key: 'pv:plague', source: st.superVillains[0], label: `Blood Plague: pass a Weakness left, +${rules().plaguePower} Power`, paid: true,
-      ready: P(st, pid).hand.some(isWeakness) && !!leftSeat(st, pid),
-    }],
-    activate: (st, pid, key) => {
-      const weak = P(st, pid).hand.filter(isWeakness)
-      if (key !== 'pv:plague' || !weak.length || !leftSeat(st, pid)) return false
-      choose(st, 'wlSvAtrocitus', pid, weak, 1, `Atrocitus: pass a Weakness to the player on your left for +${rules().plaguePower} Power.`, 'PASS', 'pv:plague', { pv: 'atrocitus' })
-      return true
-    },
-    step: (st, cont, answers) => {
-      if (cont.step !== 'pv:plague') return false
-      const by = cont.by
-      const c = picked(cont, answers, by)[0]
-      const to = leftSeat(st, by)
-      if (c && to && isWeakness(c) && remove(P(st, by).hand, c)) {
-        P(st, to).discard.push(c)
-        log(st, 'pass', by, c, to)
-        gain(st, by, rules().plaguePower)
-      }
+    resolve: (st, pid, inst) => {
+      const to = wolPlagueTo(st, pid, inst)
+      if (!to || !remove(turnOf(st).played, inst)) return false
+      P(st, to).discard.push(inst)
+      log(st, 'pass', pid, inst, to)
+      gain(st, pid, rules().plaguePower)
       return true
     },
   },
@@ -279,7 +272,7 @@ export const PASSIVES: Record<string, Passive> = {
   // ── Krona: The Shared Clock ──
   // Every card anyone plays ticks st.wlClock. The card that makes it strike resolves in full, then that player can play no more cards this
   // turn (turn.wlLocked; they still buy, use abilities, cycle and end the turn) and the clock starts again.
-  // A turn in which the player played nothing resets it, so stopping at 11 for ever cannot hold the table.
+  // A turn in which the player played nothing resets it, so stopping one short for ever cannot hold the table.
   krona: {
     chips: st => [{ text: `CLOCK ${st.wlClock ?? 0}/${rules().kronaClock}`, warn: (st.wlClock ?? 0) >= rules().kronaClock - 1 }],
     onPlay: (st, pid) => {
@@ -372,6 +365,7 @@ export const passiveChips = (st: DcState): PassiveChip[] => active(st)?.chips?.(
 
 export const passiveTurnStart = (st: DcState, pid: string) => { active(st)?.onTurnStart?.(st, pid) }
 export const passivePlayed = (st: DcState, pid: string, inst: string) => { active(st)?.onPlay?.(st, pid, inst) }
+export const passiveResolve = (st: DcState, pid: string, inst: string): boolean => active(st)?.resolve?.(st, pid, inst) ?? false
 /** Krona's clock struck this turn: no more cards can be played (everything else is as usual). */
 export const wolLocked = (st: DcState): boolean => !!st.wol && !!st.turn?.wlLocked
 

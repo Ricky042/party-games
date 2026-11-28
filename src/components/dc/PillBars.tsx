@@ -15,7 +15,9 @@ import type { WlCorps } from './wlLook'
 import { color, font } from './tokens'
 
 export type TapKind = 'any' | 'once' | 'destroy' | 'pile' | 'used'
-export interface TapPillData { key: string; inst: string; name: string; fx: string; kind: TapKind; ability: string; ready: boolean }
+export interface TapPillData { key: string; inst: string; name: string; fx: string; kind: TapKind; ability: string; ready: boolean
+  /** War of Light: the Super-Villain's passive, pressed like a card's ability: its note's words and the tray's button */
+  passive?: { sub: string; text: string; hint: string; press: string } }
 export interface OnPillData { key: string; inst: string; name: string; fx: string; icon: 'type' | 'haunt' | 'pile'; type: CardType; kind: 'plain' | 'haunt' | 'lit' }
 /** Your commander's place (W3): waiting (`can`: your Power covers the call), in play (active: once, passive: on),
  *  or spent this turn; `ko` times knocked out (the red +2 badge); `need`: Power short of the call. */

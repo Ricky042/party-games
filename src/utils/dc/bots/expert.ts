@@ -803,8 +803,8 @@ export function expertFor(name: string, set: BotSet, model: ExpertModel | undefi
       }
       const play = nextPlay(st, pid, set, legal, answer, view, cap, bw, (hooks.answerParams?.(view) ?? ap)?.millEdge ?? DEFAULT_ANSWER_PARAMS.millEdge, model?.human?.odds ?? 0)
       if (play) return play
-      // a Super-Villain's passive ability (Atrocitus passes a Weakness, the Butcher feeds): moves.ts offers them only when worth making
-      const passive = legal.find(m => m.kind === 'ability' && (m.key === 'pv:plague' || m.key === 'pv:feed'))
+      // a Super-Villain's passive ability (the Butcher feeds): moves.ts offers it only when worth making
+      const passive = legal.find(m => m.kind === 'ability' && m.key === 'pv:feed')
       if (passive) return passive
       // the Anti-Monitor: Power the seat would not spend goes to him (the rest of this turn's buying is decided first)
       const strike = legal.find(m => m.kind === 'ability' && m.key === 'pv:strike')

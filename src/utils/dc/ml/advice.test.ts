@@ -28,7 +28,7 @@ function rooms(turns: number, asked: number) {
   return { turn, ask }
 }
 
-const { turn, ask } = rooms(40, 60)
+const { turn, ask } = rooms(40, 150)
 const net = new Net(randomWeights(5))
 
 /** The same room as far as `me` can tell: everything it can't know dealt another way. */

@@ -6,7 +6,7 @@ import { applyMove, legalMoves } from '../bots/moves'
 import { RANDOM } from '../bots/random'
 import { passiveAnswer, passiveMove, withPassiveRules, type PassiveRules } from './rules'
 
-const ALL: PassiveRules = { plague: true, feed: true, dodge: true }
+const ALL: PassiveRules = { feed: true, dodge: true }
 const weakness = 'weakness#w'
 
 /** A War of Light game on p0's turn against `top`, p0 holding `hand`. */
@@ -31,17 +31,6 @@ function table(top: string, hand: string[]): DcState {
 }
 const move = (st: DcState, r: PassiveRules = ALL) => passiveMove(st, 'p0', legalMoves(st, 'p0'), r)
 
-describe('War of Light ML passive rules: Atrocitus', () => {
-  it('passes a Weakness before playing anything', () => {
-    const st = table('wlSvAtrocitus#0', ['punch#a', weakness])
-    expect(move(st)).toMatchObject({ kind: 'ability', key: 'pv:plague' })
-    expect(move(st, { feed: true })).toBeNull()
-  })
-  it('does nothing without a Weakness', () => {
-    expect(move(table('wlSvAtrocitus#0', ['punch#a']))).toBeNull()
-  })
-})
-
 describe('War of Light ML passive rules: the Butcher', () => {
   it('feeds him the Weakness before a Vulnerability', () => {
     let st = table('wlSvButcher#0', ['punch#a', 'vulnerability#v', weakness])
@@ -65,7 +54,7 @@ describe('War of Light ML passive rules: the Butcher', () => {
     const pr = promptOf(st, 'p0')!.prompt
     expect(passiveAnswer(st, 'p0', pr, ALL)).toBeNull()
     expect(passiveAnswer(st, 'p0', pr, { feed: 'punch' })).toEqual({ cards: ['punch#a'] })
-    expect(passiveAnswer(st, 'p0', pr, { plague: true })).toBeNull()
+    expect(passiveAnswer(st, 'p0', pr, { dodge: true })).toBeNull()
   })
 })
 

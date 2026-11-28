@@ -147,33 +147,34 @@ describe('The Butcher: Feed the Beast', () => {
 })
 
 describe('Atrocitus: Blood Plague', () => {
-  it('passes a Weakness to the player on your left for +2 Power, any number of times', () => {
+  it('playing a Weakness gives +2 Power and passes it to the player on your left, each time', () => {
     let st = withHand(table(ATROCITUS, 3, 0), 'p0', ['weakness#a', 'weakness#b', 'punch#c'])
     const before = st
-    expect(keyOf(st, 'pv:plague')!.ready).toBe(true)
-    expect(keyOf(st, 'pv:plague')!.label).toMatch(/Blood Plague/)
-    // two Weakness cards are the same card: no question
-    st = use(st, 'pv:plague')
+    st = playCard(st, 'p0', 'weakness#a')!
     expect(st.pending).toBeUndefined()
     expect(st.players.p1.discard).toEqual(['weakness#a'])
     expect(st.players.p0.hand).toEqual(['weakness#b', 'punch#c'])
+    expect(st.turn!.played).toEqual([])
     expect(st.turn!.power).toBe(WL_RULES.plaguePower)
+    expect(st.log.find(e => e.kind === 'play')!.power).toBe(WL_RULES.plaguePower)
     expect(st.log.some(e => e.kind === 'pass' && e.by === 'p0' && e.to === 'p1')).toBe(true)
     // a foe's pile changed: it cannot be taken back
     expect(undoable(before, st, 'p0')).toBe(false)
-    // a second one
-    st = use(st, 'pv:plague')
+    // no button for it: playing the card is all there is
+    expect(dcAbilities(st, 'p0').some(a => a.key.startsWith('pv:'))).toBe(false)
+    st = playCard(st, 'p0', 'weakness#b')!
     expect(st.players.p1.discard).toEqual(['weakness#a', 'weakness#b'])
     expect(st.turn!.power).toBe(2 * WL_RULES.plaguePower)
-    expect(keyOf(st, 'pv:plague')!.ready).toBe(false)
   })
-  it('needs a Weakness in hand, and skips a seat voted out', () => {
-    expect(keyOf(withHand(table(ATROCITUS), 'p0', ['punch#a']), 'pv:plague')!.ready).toBe(false)
+  it('skips a seat voted out, and ends with him', () => {
     const st = withHand(table(ATROCITUS, 3, 0), 'p0', ['weakness#a'])
     st.kicked = ['p1']
-    const after = use(st, 'pv:plague')
+    const after = playCard(st, 'p0', 'weakness#a')!
     expect(after.players.p2.discard).toEqual(['weakness#a'])
     expect(after.players.p1.discard).toEqual([])
+    const other = playCard(withHand(table(BUTCHER, 3, 0), 'p0', ['weakness#a']), 'p0', 'weakness#a')!
+    expect(other.turn!.played).toEqual(['weakness#a'])
+    expect(other.turn!.power).toBe(0)
   })
 })
 
@@ -568,9 +569,9 @@ describe('Krona: The Shared Clock', () => {
     st = playCard(st, 'p1', 'punch#p1k0')!
     expect(st.wlClock).toBe(3)
   })
-  it('the 12th card resolves, then no more cards this turn (buying, abilities and cycling stay), the clock starts again', () => {
+  it('the 24th card resolves, then no more cards this turn (buying, abilities and cycling stay), the clock starts again', () => {
     let st = lineUpOf(table(KRONA, 3, 0))
-    st.wlClock = 11
+    st.wlClock = WL_RULES.kronaClock - 1
     st.players.p0.hand = ['punch#a', 'punch#b']
     st = playCard(st, 'p0', 'punch#a')!
     expect(st.turn!.power).toBe(1)
@@ -591,7 +592,7 @@ describe('Krona: The Shared Clock', () => {
   })
   it('a turn in which nothing was played resets the clock; one with plays keeps it', () => {
     const idle = table(KRONA, 3, 0)
-    idle.wlClock = 11
+    idle.wlClock = WL_RULES.kronaClock - 1
     expect(endTurn(idle, 'p0')!.wlClock).toBeUndefined()
     const busy = table(KRONA, 3, 0)
     busy.wlClock = 5
@@ -616,12 +617,12 @@ describe('Krona: The Shared Clock', () => {
     expect(back.passive!.clock).toBe(7)
     expect(startDc({ ...st, phase: 'ended' }, 3)!.wlClock).toBeUndefined()
   })
-  it('chips: the clock, amber at 11', () => {
+  it('chips: the clock, amber one short', () => {
     const st = table(KRONA)
-    st.wlClock = 11
-    expect(passiveChips(st)).toEqual([{ text: 'CLOCK 11/12', warn: true }])
+    st.wlClock = WL_RULES.kronaClock - 1
+    expect(passiveChips(st)).toEqual([{ text: 'CLOCK 23/24', warn: true }])
     st.wlClock = 3
-    expect(passiveChips(st)).toEqual([{ text: 'CLOCK 3/12', warn: false }])
+    expect(passiveChips(st)).toEqual([{ text: 'CLOCK 3/24', warn: false }])
   })
 })
 

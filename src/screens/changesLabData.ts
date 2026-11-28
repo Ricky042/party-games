@@ -39,6 +39,33 @@ export interface CommitChanges {
 
 export const COMMIT_CHANGES: CommitChanges[] = [
   {
+    decision: 489, date: '2026-11-28',
+    subject: 'War of Light: Krona at 24, just play the Weakness, and tap the passive',
+    changes: [
+      {
+        title: 'The Butcher and the Anti-Monitor can be pressed (#490)',
+        was: 'Feed the Beast and the strike on the Anti-Monitor had no button anywhere on a War of Light screen: nobody could use them.',
+        what: 'On your turn the passive is the first pill in TAP, like an Ongoing card: tap it, read what it does, and press the button in the tray. His own card, opened from the rack, has the same button, so you can strike him with any Power.',
+        tries: [
+          { label: 'Feed the Butcher', lab: 'dc', entry: 'wl-pv-tap-butcher', look: 'TAP starts with FEED HIM. Tap it, press FEED HIM · +3, pick a card.' },
+          { label: 'Strike the Anti-Monitor', lab: 'dc', entry: 'wl-pv-tap-antimonitor', look: 'TAP starts with STRIKE HIM 30 health. Tap it, press STRIKE HIM, pick how much.' },
+        ],
+      },
+      {
+        title: 'Atrocitus: playing a Weakness is the passive',
+        was: 'Under Atrocitus you had to press the Blood Plague button and pick a card; playing the Weakness did nothing.',
+        what: 'Play a Weakness like any card: +2 Power, and it goes to the discard pile of the player on your left. The card in your hand is footed +2 → their name, and its full view says PLAY IT · +2 and who gets it. The button is gone.',
+        tries: [{ label: 'Play a Weakness', lab: 'dc', entry: 'wl-pvd-atrocitus', look: 'Both Weaknesses read +2 → SAM. One plays itself: +2 Power and it goes to Sam. Tap the other: PLAY IT · +2 and the note under it.' }],
+      },
+      {
+        title: 'Krona strikes at 24',
+        was: 'The 12th card played stopped its player, which happened in about 4 Krona turns in 10.',
+        what: 'The 24th card strikes.',
+        tries: [{ label: 'The clock strikes', lab: 'dc', entry: 'wl-pv-krona', look: 'The chip reads CLOCK 23/24 in red. Your next card strikes and your hand locks.' }],
+      },
+    ],
+  },
+  {
     decision: 487, hash: 'f2cd570', date: '2026-11-28',
     subject: 'War of Light: a clearer look for Super-Villain passives (lab draft)',
     changes: [
@@ -148,7 +175,7 @@ export const COMMIT_CHANGES: CommitChanges[] = [
         tries: [
           { label: 'Nekron: the open graves', lab: 'dc', entry: 'wl-pv-nekron', look: 'You buy a card out of Sam’s Crypt: the log names the Crypt and he gets 1 VP. Open a Crypt tab and tap a card: BUY FOR, greyed when you can’t pay.' },
           { label: 'Parallax: possession', lab: 'dc', entry: 'wl-pv-parallax', look: 'You end your turn and Sam is possessed: Parallax’s tile reads POSSESSED · SAM, and the Power of his first card goes to you, paid on your next turn.' },
-          { label: 'Krona: the clock strikes', lab: 'dc', entry: 'wl-pv-krona', look: 'The chip reads CLOCK 11/12 in red. Your next card strikes: a red line on your hand, the hand dimmed, PLAY ALL off. You can still buy, cycle and end the turn.' },
+          { label: 'Krona: the clock strikes', lab: 'dc', entry: 'wl-pv-krona', look: 'The chip reads CLOCK 23/24 in red (it struck at 12 then). Your next card strikes: a red line on your hand, the hand dimmed, PLAY ALL off. You can still buy, cycle and end the turn.' },
         ],
       },
       {

@@ -143,8 +143,10 @@ refill, so nothing is active in between. Nekron is face up from setup. The regis
 `claimSwept`, `onLeave`, `step`) that core and base call without naming anyone; ability keys start `pv:`, steps are `_wl` steps
 named `pv:...` carrying `data.pv`. Numbers are `WL_PASSIVE_RULES`, merged into `WL_RULES` (a sim patch can change them).
 Built: **The Butcher, Feed the Beast** (once a turn, destroy a card in your hand for +3 Power; he costs +1 each time anyone does,
-`st.wlFed`), **Atrocitus, Blood Plague** (any number of times, pass a Weakness from your hand to the discard pile of the player
-on your left, skipping voted-out seats, for +2 Power; a foe's pile changed, so it can't be undone), **Superboy-Prime, Tantrum**
+`st.wlFed`), **Atrocitus, Blood Plague** (playing a Weakness is the whole of it, #489: +2 Power and it goes to the discard pile of the
+player on your left, skipping voted-out seats; a foe's pile changed, so it can't be undone. No button: the hook is
+`resolve`, asked when a played card resolves; the Weakness in your hand is footed +2 → NAME and its full view says who
+gets it), **Superboy-Prime, Tantrum**
 (end a turn having made more than 10 Power, spent included: destroy the dearest card you bought or gained that turn still in
 your discard pile; never a Victory Point or a Super-Villain; ties the first), **Agent Orange, The Hoard** (cards swept or cycled
 out of the Line-Up go to `st.wlHoard`, counted in the card total; he costs +1 per 2 hoarded; beaten: the beater takes 2 into their
@@ -153,7 +155,7 @@ Anti-Monitor, Raid Boss** (30 health: his price is 30 less the Power struck into
 `pv:strike` ability spends 1, 2, 3, 5, 8 or "all" of your Power, never the last point of health; damage stays in
 `st.wlDamage`; beaten: every OTHER player tied for the most damage among the others gets 4 VP in `wlPassVp`, added in
 `scoresOf`). Nekron, Parallax and Krona are slice 2 (below). Relic and Volthoom are slice 3 (below). Watchers see `passive` and seat `passVp` on the board.
-Bots: `legalMoves` offers a passive ability only when worth it (Butcher with a Weakness or a starter in hand, Atrocitus always,
+Bots: `legalMoves` offers a passive ability only when worth it (Butcher with a Weakness or a starter in hand,
 Anti-Monitor with a played-out hand that can buy nothing else, always "all"). Tests: `wolPassives.test.ts`.
 
 #### Slice 2 (decision 471): Nekron, Parallax, Krona
@@ -169,12 +171,12 @@ New generic hooks: `buysCrypt`, `onTurnStart`, `onPlay`, `chips` (the tile's sma
   turn, even after Parallax is beaten. Only that card's own Power moves: what the cards it played made stays (each nested play's
   `after` op reports its total to its parent's, `after.nested`). A card making no Power spends the possession, and beating
   Parallax ends a possession not yet spent. Log note `possessed` / `siphon` / `bank`.
-- **Krona, The Shared Clock**: `st.wlClock` counts every card played by anyone (plays only, not commander calls). The 12th
+- **Krona, The Shared Clock**: `st.wlClock` counts every card played by anyone (plays only, not commander calls). The 24th
   resolves in full, then that player can play no more cards for the rest of the turn (`turn.wlLocked`, read by the base
   `canPlay` and by `wolAbilities`: no Undying plays and no ability that begins by playing a card); they can still buy, use their
   other abilities, cycle and end the turn themselves (nothing ends it for them). Beating Krona lifts the lock. The clock then
-  restarts at 0. A turn with no card played resets it at the clean-up (anti-stall). The tile shows a CLOCK n/12 chip (red at
-  11), also on the watcher view and in the spectate `passive` entry. Log note `clock`.
+  restarts at 0. A turn with no card played resets it at the clean-up (anti-stall). The tile shows a CLOCK n/24 chip (red at
+  23; it struck at 12 until #489), also on the watcher view and in the spectate `passive` entry. Log note `clock`.
 Tests: `wolPassives.test.ts` (40 forced-passive games each, crypt buys included); lab scenarios `wl-pv-nekron`, `wl-pv-parallax`, `wl-pv-krona`.
 
 #### Slice 3 (decision 472): Relic, Volthoom
@@ -209,6 +211,9 @@ forced-passive games each); lab scenarios `wl-pv-relic`, `wl-pv-volthoom`. Bots 
 #### Screens (decision 473)
 
 - **The tile's chips** are one line each, laid over the top of the Super-Villain tile so a dimmed tile doesn't fade them.
+- **The passives you press (#490):** the Butcher's and the Anti-Monitor's are the first TAP pill on your turn (`barsOf`,
+  `passivePill`): its note says what it does, the tray presses it. His card opened from the rack (or the pill's READ THE
+  CARD) has the same button when you can't or needn't buy him; DEFEAT wins when you can pay his price.
 - **Krona's lock:** on your hand the deck line becomes a red KRONA: NO MORE CARDS THIS TURN, the hand is dimmed and PLAY ALL
   is off. A card read in full shows the same words on a dead button, Undying cards read locked and the rail's UNDYING
   count is 0.

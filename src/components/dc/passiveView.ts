@@ -87,7 +87,7 @@ export function passiveBanner(st: DcState, me: string): PassiveBanner | null {
       const k = (st.players[me]?.hand ?? []).filter(isWeakness).length
       const left = wolLeftSeat(st, me)
       return { ...base, count: { text: String(k), label: 'WEAKNESS' },
-        line: left ? `Pass a Weakness to ${nameOf(st, left)} for +${WL_RULES.plaguePower} Power, any time` : `Pass a Weakness left for +${WL_RULES.plaguePower} Power` }
+        line: left ? `Play a Weakness: +${WL_RULES.plaguePower} Power, and ${nameOf(st, left)} gets it` : `Play a Weakness for +${WL_RULES.plaguePower} Power` }
     }
     case 'superboyPrime': {
       const over = WL_RULES.tantrumOver
@@ -129,7 +129,7 @@ export function passiveBanner(st: DcState, me: string): PassiveBanner | null {
     }
     case 'krona': {
       const max = WL_RULES.kronaClock
-      if (t?.wlLocked) return { ...base, count: { text: '12', label: 'LOCKED', warn: true }, line: `${turnWho} struck ${max}: no more cards this turn` }
+      if (t?.wlLocked) return { ...base, count: { text: String(max), label: 'LOCKED', warn: true }, line: `${turnWho} struck ${max}: no more cards this turn` }
       const c = st.wlClock ?? 0
       return { ...base, count: { text: `${c}/${max}`, label: 'CLOCK', warn: c >= max - 1 },
         line: c >= max - 1 ? `Next card strikes ${max} · its player stops playing` : `${c} of ${max} played · the ${max}th stops its player` }
@@ -253,7 +253,7 @@ export function passiveIntro(svId: string): { pv: string; title: string; passive
   const body: Record<string, string> = {
     nekron: `Buy any card out of any player’s Crypt, for its cost, into your discard pile. Its owner gets ${R.graveVp} VP.`,
     butcher: `Once a turn, destroy a card from your hand for +${R.feedPower} Power. Each feeding makes him cost 1 more.`,
-    atrocitus: `As often as you like, pass a Weakness from your hand to the player on your left for +${R.plaguePower} Power.`,
+    atrocitus: `Play a Weakness for +${R.plaguePower} Power: it goes to the player on your left.`,
     superboyPrime: `Make more than ${R.tantrumOver} Power in a turn and the dearest card you gained that turn is destroyed.`,
     agentOrange: `Cards swept from the Line-Up go to his hoard: he costs 1 more per ${R.hoardPer}. Beat him and take ${R.hoardTake}.`,
     antiMonitor: `He has ${R.amHealth} health: Power you strike him with comes off his price for good. Top helpers get ${R.amAssistVp} VP.`,

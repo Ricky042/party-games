@@ -34,7 +34,7 @@ export interface CardFaceData {
   /** extra words on the type line */
   tags?: string;
   /** a strip across the foot of a tile in the hand: ready to Transform, or a Weakness you can return */
-  foot?: { text: string; tone: 'mystic' | 'muted' | 'gold' };
+  foot?: { text: string; tone: 'mystic' | 'muted' | 'gold' | 'passive' };
   /** Blackest Night: its owner's Threshold line when it isn't 7 (THRESHOLD 5), and on (gold, ✓) on your own hand's
    *  tiles while your Threshold is on */
   threshold?: { line?: number; on?: boolean; /** it has just come on: the tag turns gold after this many ms (SPEC §5) */ flash?: number };

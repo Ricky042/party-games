@@ -26,7 +26,7 @@ import {
 import type { PromptIn } from './core'
 import { bnBump, bnMem, bnSurveil, startDraft } from './bn'
 import type { DcAbility } from './jld'
-import { WL_PASSIVE_RULES, wolDark, wolLocked, wolStolenFrom, passiveAbilities, passiveActivate, passiveClaimSwept, passiveLeave, passiveStep, wolPassiveRulesFrom, wolTurnStart } from './wolPassives'
+import { WL_PASSIVE_RULES, wolDark, wolLocked, wolStolenFrom, passiveAbilities, passiveActivate, passiveClaimSwept, passiveLeave, passiveResolve, passiveStep, wolPassiveRulesFrom, wolTurnStart } from './wolPassives'
 
 type Ctx = { last?: number; lastCost?: number }
 
@@ -896,6 +896,8 @@ export function wolStep(st: DcState, cont: DcCont, answers?: Record<string, DcAn
   const by = cont.by
   const d = cont.data ?? {}
   const card = wlCardOrNull(cont.card)
+  // a played card the Super-Villain's passive takes over (Atrocitus: a Weakness)
+  if (cont.step === 'play' && passiveResolve(st, by, (d.inst as string) ?? '')) return true
   if (card && cont.step === 'play') { runOps(st, by, (d.inst as string) ?? `${card.id}#0`, arr<WlOp>(card.wl?.fx)); return true }
   if (card && cont.step === 'fa') { runFoe(st, '', `${card.id}#0`, dataList(cont, 'hits'), arr<WlFoeOp>(card.wl?.fa)); return true }
   if (cont.step === 'wlHit') {

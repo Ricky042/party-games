@@ -53,7 +53,9 @@ export function coverWidth(reserved: number, words = 170): number {
 
 export interface TableCard { key: string; card: CardFaceData; powerTag?: number; fresh?: boolean
   /** it left play: a dashed slot (Justice League Dark: Sealed, destroyed, on the circle; Blackest Night: to a Crypt) */
-  gone?: boolean }
+  gone?: boolean
+  /** War of Light, Atrocitus: whose pile it was passed to, written in the slot */
+  passedTo?: string }
 
 /** How far each played card is turned and dropped, by its place on the table. */
 const TOSS_ANGLE = [-7, 5, -3, 8, -6, 3, 9, -4, 6, -9, 2, -5]
@@ -92,7 +94,8 @@ function TableBand({ cards, power, compact, watching, note, bought, medal, mill 
             transform: `rotate(${TOSS_ANGLE[i % TOSS_ANGLE.length]}deg)` }}>
           {c.gone
             // it left the table (Blackest Night: to a Crypt): a dashed place, as on Justice League Dark's circle
-            ? <div aria-label={c.card.name + ', gone to the Crypt'} style={{ width: w, height: ch, boxSizing: 'border-box', border: '2px dashed rgba(246,238,219,.45)', borderRadius: 4 }} />
+            ? <div aria-label={c.card.name + (c.passedTo ? ', passed to ' + c.passedTo : ', gone to the Crypt')} style={{ width: w, height: ch, boxSizing: 'border-box', border: '2px dashed rgba(246,238,219,.45)', borderRadius: 4,
+              display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', overflow: 'hidden', textAlign: 'center', fontFamily: font.display, fontSize: 13, letterSpacing: '.04em', lineHeight: 1.15, color: color.mutedOnInk }}>{c.passedTo ? <><span>TO</span><span style={{ maxWidth: '100%', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{c.passedTo.toUpperCase()}</span></> : null}</div>
             : <div>
               <CardFace card={c.card} variant="mini" powerTag={c.powerTag} style={{ width: w, height: ch }} />
             </div>}

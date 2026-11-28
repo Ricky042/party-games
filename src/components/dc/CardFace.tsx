@@ -136,12 +136,15 @@ const tagsOf = (card: CardFaceData) => (card.transforms ? ' · ✦ Transforms' :
 /** The strip across the foot of a tile: ready to Transform (mystic), or a Weakness you can return. */
 function FootStrip({ foot }: { foot: NonNullable<CardFaceData['foot']> }) {
   const mystic = foot.tone === 'mystic';
-  // Blackest Night: a When-discarded card chosen to be discarded says what it will do before you confirm (gold)
-  const gold = foot.tone === 'gold';
+  // Blackest Night: a When-discarded card chosen to be discarded says what it will do before you confirm (gold);
+  // War of Light: a card the Super-Villain's passive changes says what playing it does (the same, without the mark)
+  const gold = foot.tone === 'gold' || foot.tone === 'passive';
   return (
-    <div style={{ flex: 'none', height: 23, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 4, background: mystic ? night.mysticDeep : gold ? color.gold : color.muted,
+    // (on a tile too short for its picture, the passive's strip takes all the room under the name)
+    <div className={foot.tone === 'passive' ? '[@container_(max-height:84px)]:!h-auto [@container_(max-height:84px)]:!flex-1 [@container_(max-height:84px)]:!border-t-0' : undefined}
+      style={{ flex: 'none', height: 23, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 4, background: mystic ? night.mysticDeep : gold ? color.gold : color.muted,
       color: mystic ? color.white : gold ? color.ink : color.card, borderTop: '2px solid ' + color.ink, fontFamily: gold ? font.display : font.body, fontWeight: gold ? 400 : 700, fontSize: gold ? 13 : 11,
-      letterSpacing: '.04em', whiteSpace: 'nowrap', overflow: 'hidden' }}>{mystic ? <TransformReadyMark size={13} /> : gold ? <WhenDiscardedMark size={12} /> : null}{foot.text}</div>
+      letterSpacing: '.04em', whiteSpace: 'nowrap', overflow: 'hidden' }}>{mystic ? <TransformReadyMark size={13} /> : foot.tone === 'gold' ? <WhenDiscardedMark size={12} /> : null}<span style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', padding: '0 3px' }}>{foot.text}</span></div>
   );
 }
 
@@ -387,7 +390,7 @@ export function CardFace(p: CardFaceProps) {
             ? <div style={{ flex: 1, minWidth: 0, padding: '5px 7px 3px', fontFamily: font.display, lineHeight: 1.05, letterSpacing: '.02em', color: barInk, ...oneLine(card.name, '100cqw - 16px', 27, 12) }}>{card.name}</div>
             : <div style={{ flex: 1, minWidth: 0, display: 'flex', alignItems: 'center', padding: '3px 6px 2px', fontFamily: font.display, fontSize: 'clamp(' + size.tileName + 'px, 13cqh, 27px)', lineHeight: 1, letterSpacing: '.02em', color: barInk, ...clamp(2) }}>{card.name}</div>}
         </div>
-        <div style={{ flex: 1, minHeight: 0, display: 'flex' }}>
+        <div className={card.foot?.tone === 'passive' ? '[@container_(max-height:84px)]:!hidden' : undefined} style={{ flex: 1, minHeight: 0, display: 'flex' }}>
           <div style={{ position: 'relative', height: '100%', aspectRatio: '1 / 1', minWidth: 54, maxWidth: '45%', flex: 'none', borderRight: '2px solid ' + L.edge }}>
             <CardArt cardId={card.id} type={card.type} iconSize={48} fit style={{ position: 'absolute', inset: 0 }} />
             {back ? <Keyline /> : null}

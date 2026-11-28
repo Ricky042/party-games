@@ -15,7 +15,7 @@
 //   thin[:dredge=2,target=8,vp=1,res=1,def=1,aim=1,n=12,vponly=1,as=<label>]  the thin-deck bot (policies/thin.ts), sim only
 //   oracle             the search oracle (policies/search.ts), sim only
 //   master[:as=<label>]  the app's Master level under another name
-//   net:<weights.bin>[,sample=1,t=<temp>,think=1,rules=<plague+feed+punch+dodge>,as=<label>]  the ML net (docs/ml.md);
+//   net:<weights.bin>[,sample=1,t=<temp>,think=1,rules=<feed+punch+dodge>,as=<label>]  the ML net (docs/ml.md);
 //     think: with the play-order search (ml/search.ts); rules: with the passive rules (ml/rules.ts)
 // and every name the CLI already knew (random, greedy, heuristic, planner, hard, expert, a plan kind).
 import { existsSync, readFileSync } from 'node:fs'
@@ -182,7 +182,7 @@ function netBotOf(rest: string): Bot {
   const bot = o.think === '1' ? thinkingBot(loadNet(path), { name }) : netBot(loadNet(path), { name, sample: o.sample === '1', temperature: o.t ? Number(o.t) : 1 })
   if (!o.rules) return bot
   const r = new Set(o.rules.split('+'))
-  return withPassiveRules(bot, { plague: r.has('plague'), feed: r.has('punch') ? 'punch' : r.has('feed'), dodge: r.has('dodge') })
+  return withPassiveRules(bot, { feed: r.has('punch') ? 'punch' : r.has('feed'), dodge: r.has('dodge') })
 }
 
 /** an x spec's whole-game plan commitment (pcx), or null */

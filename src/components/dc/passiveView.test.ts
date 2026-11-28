@@ -48,12 +48,12 @@ describe('passiveBanner', () => {
   it('Krona counts the clock, warns at 11, and says who is locked', () => {
     const st = table('wlSvKrona#0')
     st.wlClock = 7
-    expect(passiveBanner(st, 'p0')).toMatchObject({ count: { text: `7/${WL_RULES.kronaClock}`, label: 'CLOCK', warn: false }, line: `7 of 12 played · the 12th stops its player` })
-    st.wlClock = 11
+    expect(passiveBanner(st, 'p0')).toMatchObject({ count: { text: `7/${WL_RULES.kronaClock}`, label: 'CLOCK', warn: false }, line: `7 of 24 played · the 24th stops its player` })
+    st.wlClock = WL_RULES.kronaClock - 1
     expect(passiveBanner(st, 'p0')!.count!.warn).toBe(true)
     st.turn!.wlLocked = true
-    expect(passiveBanner(st, 'p1')).toMatchObject({ count: { label: 'LOCKED' }, line: 'Ann struck 12: no more cards this turn' })
-    expect(passiveBanner(st, 'p0')!.line).toBe('You struck 12: no more cards this turn')
+    expect(passiveBanner(st, 'p1')).toMatchObject({ count: { label: 'LOCKED' }, line: 'Ann struck 24: no more cards this turn' })
+    expect(passiveBanner(st, 'p0')!.line).toBe('You struck 24: no more cards this turn')
   })
 
   it('the Anti-Monitor shows his health and what you struck', () => {
@@ -102,9 +102,9 @@ describe('passiveBanner', () => {
   it('Atrocitus names the player on your left and skips a kicked seat', () => {
     const st = table('wlSvAtrocitus#0')
     st.players.p0.hand = ['weakness#1', 'weakness#2']
-    expect(passiveBanner(st, 'p0')).toMatchObject({ count: { text: '2' }, line: 'Pass a Weakness to Ben for +2 Power, any time' })
+    expect(passiveBanner(st, 'p0')).toMatchObject({ count: { text: '2' }, line: 'Play a Weakness: +2 Power, and Ben gets it' })
     st.kicked = ['p1']
-    expect(passiveBanner(st, 'p0')!.line).toBe('Pass a Weakness to Cat for +2 Power, any time')
+    expect(passiveBanner(st, 'p0')!.line).toBe('Play a Weakness: +2 Power, and Cat gets it')
   })
 
   it('Volthoom: whose commander you use', () => {

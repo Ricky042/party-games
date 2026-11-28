@@ -67,7 +67,7 @@ import { dcCard } from '../data/dcCards'
 import {
   answerDc, answerForAway, kickNeed, voteKick, attackOn, baseId, hauntWent, wolCallCost, wolCommanderInst, buyCard, canAct, undoTo, undoable, UNDO_MAX, cardOf, dcPatch, endTurn, foesOf, nextPlayAll, passAway, playCard, promptOf, riddlerGain,
   settleDc, superVillainCost, trackSettler, dcAbilities, activateDcAbility, transformReady, transformSource, vpIn, vpOf, waitingOn, WL_RULES, wolSvExtra,
-  priceOf, passiveChips, passiveCryptPrice, wolPassive, draftOf, draftPool, playsNth, hasRise, risesFree, threshold, thresholdLine, wolPileTypeList, wolDeliriumLess, wolMillCount, wolTithe, wolWorksFromPile, wolCanCycle, wolCycle, WL_CYCLE_COST, WL_SWEEP, wolUndyingPlayable, wolUndyingCards, wolUndyingLeft, wolLocked,
+  priceOf, passiveChips, passiveCryptPrice, wolPassive, draftOf, draftPool, playsNth, hasRise, risesFree, threshold, thresholdLine, wolPileTypeList, wolDeliriumLess, wolMillCount, wolTithe, wolWorksFromPile, wolCanCycle, wolCycle, WL_CYCLE_COST, WL_SWEEP, wolUndyingPlayable, wolUndyingCards, wolUndyingLeft, wolLocked, wolPlagueTo, wolAmHealth,
   hintsOn,
 } from '../utils/dcLogic'
 import { revisedIn, setRevisedView } from '../data/dcBnRevised'
@@ -959,14 +959,29 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
   const jld = gs.set === 'jld'
   /** your own hand's tiles: Blackest Night's Threshold tags go gold while yours is on, and show your line when it isn't 7 */
   const thTagged = thFlash ? p.hand.filter(c => /Threshold —/.test(cardOf(c).text)) : []
+  /** War of Light, Atrocitus on top: a Weakness in your hand says what playing it does, and who gets it */
+  const plagueFoot = (inst: string) => {
+    const to = wolPlagueTo(gs, me, inst)
+    return to ? { foot: { text: `+${WL_RULES.plaguePower} → ${(gs.players[to]?.name ?? '').toUpperCase()}`, tone: 'passive' as const } } : {}
+  }
   const myHandFace = (inst: string) => ((gs.bn || gs.wol) ? { ...faceOf(inst), threshold: { on: threshold(gs, me), line: gs.wol ? 7 : thresholdLine(gs, me),
     ...(thTagged.includes(inst) ? { flash: 600 + 60 * thTagged.indexOf(inst) } : {}) },
     // War of Light: Mill and Delirium met on your own hand during your turn (README_ROUND_W.md W2)
-    ...(gs.wol && myTurn ? { wlMet: { mill: wolMillCount(gs), delirium: wolPileTypeList(gs, me).length + wolDeliriumLess(gs, me), tithe: wolTithe(gs, me) } } : {}) } : faceOf(inst))
+    ...(gs.wol && myTurn ? { wlMet: { mill: wolMillCount(gs), delirium: wolPileTypeList(gs, me).length + wolDeliriumLess(gs, me), tithe: wolTithe(gs, me) } } : {}),
+    ...plagueFoot(inst) } : faceOf(inst))
+
+  /** the card asking, as a prompt shows it: the Anti-Monitor at what he costs now, as on the rack */
+  const askFace = (inst: string) => {
+    const price = wolPassive(gs) === 'antiMonitor' && baseId(inst) === 'wlSvAntiMonitor' ? superVillainCost(gs) : null
+    return price === null ? faceOf(inst, false) : { ...faceOf(inst, false), cost: price }
+  }
 
   // War of Light: Mill's chip on the table, only you, on your turn; gold when a Mill in your hand is met (W7)
   const millN = gs.wol && myTurn ? wolMillCount(gs) : 0
   const millChip = gs.wol && myTurn ? { n: millN, on: p.hand.some(c => { const m = /Mill (\d) —/.exec(cardOf(c).text); return !!m && millN >= Number(m[1]) }) } : null
+
+  // War of Light, Atrocitus: the Weaknesses passed on this turn, each to whom (their place on the table says so)
+  const passedNow = new Map(gs.wol ? gs.log.filter(e => e.n > lastN(gs, x => x.kind === 'turn') && e.kind === 'pass' && e.by === t.pid && e.card && e.to).map(e => [e.card!, gs.players[e.to!]?.name ?? '']) : [])
 
   // ── Pieces every view uses ──
   const played: TableCard[] = t.playedInsts.filter(inst => cardOf(inst).type !== 'location' && !cardOf(inst).ongoing
@@ -977,6 +992,7 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
     ...(jld && !t.played.includes(inst) && !t.borrowed.some(b => b.inst === inst) && (gs.players[t.pid]?.scorePile.includes(inst) || gs.destroyed.includes(inst)) ? { gone: true } : {}),
     // Blackest Night: a card that went to a Crypt from the table (risen, then destroyed; played from a Crypt and back)
     ...((gs.bn || gs.wol) && !t.played.includes(inst) && Object.values(gs.players).some(pl => pl.crypt?.includes(inst)) ? { gone: true, goneWord: 'Into the Crypt' } : {}),
+    ...(!t.played.includes(inst) && passedNow.has(inst) ? { gone: true, passedTo: passedNow.get(inst) } : {}),
   }))
   // Justice League Dark's rack: the stacks row (also under Seal mode), and how far Surges have grown the Line-Up
   const rackStacks = () => ({
@@ -1116,11 +1132,8 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
         {myTurn ? dcAbilities(gs, me).map(a => <AbilityChip key={a.key} a={a} onUse={key => { motion.finish(); void save(s => activateDcAbility(s, me, key)) }} />) : null}
       </>} />
   )
-  const bnUses = (gs.bn || gs.wol) && myTurn ? dcAbilities(gs, me).filter(a => !a.key.startsWith('rise:') && !a.key.startsWith('undying:')) : []
-  const myChips = jld ? chipsOf(false) : (gs.bn || gs.wol) && bnUses.length ? (
-    <LocationChips locations={locations} onOpen={openLocation} label={['IN FRONT', 'OF YOU']}
-      before={bnUses.map(a => <AbilityChip key={a.key} a={a} onUse={key => { motion.finish(); void save(s => activateDcAbility(s, me, key)) }} />)} />
-  ) : undefined
+  // (the base set, Blackest Night and War of Light show their buttons on the TAP and ON pill bars: barsOf)
+  const myChips = jld ? chipsOf(false) : undefined
   const medalFill = (pid: string) => {
     const top = Math.max(0, ...gs.seatOrder.map(id => vpOf(gs.players[id].scorePile)))
     return top > 0 ? Math.max(0, vpOf(gs.players[pid].scorePile)) / top : 0
@@ -1435,7 +1448,7 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
       {readInst ? (
         // READ: the card in full over the choice; Back returns to it with your picks kept
         <div style={{ position: 'fixed', inset: 0, zIndex: 48 }}>
-          <CardView card={faceOf(readInst, false)} power={t?.power ?? 0} onBack={() => setReading(null)}
+          <CardView card={askFace(readInst)} power={t?.power ?? 0} onBack={() => setReading(null)}
             where={reading === 'source' ? 'THE CARD ASKING' : (cards.find(c => c.key === readInst)?.pile ?? '').toUpperCase()}
             // a Super-Villain asking on its First Appearance (Krona): read that, not just its card text (the user, 2026-11-08)
             {...(reading === 'source' && prompt.by === '' && cardOf(readInst).firstAppearance ? { footer: (
@@ -1451,7 +1464,7 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
         const need = prompt.verb === 'DREDGE' ? 'A Dredge takes the top cards of this deck into your Crypt; which ones is not known. ' : ''
         return <DeckPeek cards={[...m.values()].sort((a, b) => a.card.cost - b.card.cost)} total={gs.players[me].deck.length} note={need + 'In no order.'} onBack={() => setDeckPeek(false)} />
       })() : null}
-      {answering(<ChoiceView compact={compact} {...(spoilsQ ? { showAsk: true } : {})} onRead={setReading} onLook={() => { setReading(null); setPeek(true) }} {...(gs.wol && prompt.verb === 'DREDGE' ? { onDeck: () => setDeckPeek(true) } : {})} onUndo={undoAsk} source={faceOf(askingCardOf(prompt), false)} ask={prompt.text} verb={act.verb} stamp={act.stamp}
+      {answering(<ChoiceView compact={compact} {...(spoilsQ ? { showAsk: true } : {})} onRead={setReading} onLook={() => { setReading(null); setPeek(true) }} {...(gs.wol && prompt.verb === 'DREDGE' ? { onDeck: () => setDeckPeek(true) } : {})} onUndo={undoAsk} source={askFace(askingCardOf(prompt))} ask={prompt.text} verb={act.verb} stamp={act.stamp}
         min={prompt.min} max={prompt.max} counts={prompt.counts} cards={cards} selected={selected} tab={tab} onTab={setChoiceTab}
         onToggle={key => motion.finish() ?? setSelected(s => s.includes(key) ? s.filter(k => k !== key) : s.length >= (prompt.counts ? Math.max(...prompt.counts) : prompt.max) ? (prompt.max === 1 ? [key] : s) : [...s, key])}
         onConfirm={() => answer(selected)}
@@ -1523,17 +1536,22 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
     const price = isSv ? superVillainCost(gs) ?? cost : cost
     const buy = (b: Parameters<typeof buyCard>[2]) => ({ label: `${isSv ? 'DEFEAT' : 'BUY'} FOR ${price}`, onPress: () => { motion.finish(); setZoom(null); void save(s => buyCard(s, me, b)) } })
     const affordable = can && price <= t.power
-    const pw = faceOf(c).power
+    // War of Light, Atrocitus on top: who a Weakness played from the hand goes to
+    const plagueTo = inHand ? wolPlagueTo(gs, me, c) : undefined
+    const pw = plagueTo ? WL_RULES.plaguePower : faceOf(c).power
     const isWeak = jld && baseId(c) === 'weaknessJld'
     // War of Light, Krona's clock struck: no more cards this turn
     const clockLocked = inHand && myTurn && wolLocked(gs)
     const playable = inHand && can && !clockLocked && (!isWeak || p.hand.length >= 3)
+    // War of Light: the Butcher fed, or the Anti-Monitor struck, from his own card too
+    const pvUse = isSv && gs.wol && can ? dcAbilities(gs, me).find(a => a.key.startsWith('pv:') && a.ready) : undefined
     const action = clockLocked ? { label: KRONA_LOCK, disabled: true, onPress: () => {} }
       : playable ? { label: isWeak ? 'RETURN IT · DISCARD 2' : `PLAY IT${pw ? ' · +' + pw : ''}`, onPress: () => { motion.finish(); motion.keepFrom(A.cover, A.hand(c)); setZoom(null); void save(s => playCard(s, me, c)) } }
       : inLine && affordable ? buy({ from: 'lineUp', inst: c })
       : cryptOwner && cryptPrice !== null && can && cryptPrice <= t.power ? { label: `BUY FOR ${cryptPrice}`, onPress: () => { motion.finish(); setZoom(null); void save(s => buyCard(s, me, { from: 'crypt', owner: cryptOwner, inst: c })) } }
       : isKick && affordable && gs.kicks.length ? buy({ from: 'kick' })
       : isSv && affordable ? buy({ from: 'superVillain' })
+      : pvUse ? { label: pvUse.key === 'pv:strike' ? 'STRIKE HIM WITH POWER' : `FEED HIM · +${WL_RULES.feedPower} POWER`, onPress: () => { motion.finish(); setZoom(null); void save(s => activateDcAbility(s, me, pvUse.key)) } }
       // Nekron's Open Graves, short of Power: the button is there, greyed
       : cryptOwner && cryptPrice !== null && can ? { label: `BUY FOR ${cryptPrice}`, disabled: true, onPress: () => {} }
       : null
@@ -1548,7 +1566,9 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
     const behind = extra ? andList(extra.fewest.map(id => (id === me ? 'you' : gs.players[id]?.name ?? ''))) : ''
     const surchargeNote = extra?.n ? `+${extra.n} Power on this price: ${t.pid === me ? 'you have' : gs.players[t.pid]?.name + ' has'} beaten ${extra.beat} Super-Villain${extra.beat === 1 ? '' : 's'}, ${behind} only ${extra.least}.` : ''
     const graveNote = cryptOwner && cryptPrice !== null ? `Nekron: buy it for ${cryptPrice} into your discard pile.${cryptOwner !== me ? ` ${gs.players[cryptOwner]?.name} gets ${WL_RULES.graveVp} VP.` : ''}${cryptPrice > t.power ? ` You need ${cryptPrice - t.power} more Power.` : ''}` : ''
-    const note = jld ? zoomNote(gs, me, c, isSv) : [graveNote, surchargeNote, fa ? `First Appearance (already happened): ${attackText(baseId(c), true)}` : ''].filter(Boolean).join('\n')
+    const strikeNote = isSv && wolPassive(gs) === 'antiMonitor' ? `Raid Boss: spend any Power to strike him. It comes off his price for good. ${wolAmHealth(gs)} health left.` : ''
+    const plagueNote = plagueTo ? `Atrocitus: play it for +${WL_RULES.plaguePower} Power. It goes to ${gs.players[plagueTo]?.name ?? 'the next player'}’s discard pile.` : ''
+    const note = jld ? zoomNote(gs, me, c, isSv) : [plagueNote, strikeNote, graveNote, surchargeNote, fa ? `First Appearance (already happened): ${attackText(baseId(c), true)}` : ''].filter(Boolean).join('\n')
     return withHint('turn', { on: 'zoom', zoom, slot: gs.lineUp.indexOf(c) },
       <CardView card={isSv ? { ...faceOf(c, false), cost: price } : faceOf(c, false)} where={where} power={myTurn ? t.power : 0} onBack={closeZoom} action={action}
         footer={note ? <div style={{ whiteSpace: 'pre-line', fontFamily: font.body, fontWeight: 600, fontSize: 13, lineHeight: 1.25, color: cardOf(c).transformed ? color.mutedOnInk : color.muted }}>{note}</div> : undefined} />,
@@ -1777,11 +1797,12 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
       const x = barData.tap.find(q => q.key === pillSel.key)
       if (x) {
         const c = cardOf(x.inst)
-        pillNote = <PillNote anchor={'tap:' + x.key} head={x.name} sub={<><TypeMark type={c.type} size={11} />{typeLabel[c.type]} · {x.kind === 'pile' ? 'in your discard pile' : 'Ongoing'}</>}
-          tag={<HowTag kind={x.kind} />} text={noteText(faceOf(x.inst, false).text)} hint={x.kind === 'used' ? 'Used this turn · or read the card' : 'Use it from the tray · or read the card'} onClose={() => setPillSel(null)} />
+        pillNote = <PillNote anchor={'tap:' + x.key} head={x.name} sub={x.passive ? x.passive.sub : <><TypeMark type={c.type} size={11} />{typeLabel[c.type]} · {x.kind === 'pile' ? 'in your discard pile' : 'Ongoing'}</>}
+          tag={<HowTag kind={x.kind} />} text={x.passive?.text ?? noteText(faceOf(x.inst, false).text)} hint={x.passive?.hint ?? (x.kind === 'used' ? 'Used this turn · or read the card' : 'Use it from the tray · or read the card')} onClose={() => setPillSel(null)} />
         pillTray = <>{notNow}{x.kind !== 'used' && x.ready
-          ? <PrimaryButton anchor="trayAct" onPress={() => pressIt(x.ability)}>{pressLabel(x.name, x.fx)}</PrimaryButton>
-          : <PrimaryButton onPress={() => readIt(x.inst)}>READ THE CARD</PrimaryButton>}</>
+          ? <PrimaryButton anchor="trayAct" onPress={() => pressIt(x.ability)}>{x.passive?.press ?? pressLabel(x.name, x.fx)}</PrimaryButton>
+          // a Super-Villain read from here opens as he does on the rack, with what you can do to him
+          : <PrimaryButton onPress={() => { if (!x.passive) { readIt(x.inst); return } setPillSel(null); setZoom({ inst: x.inst, from: 'superVillain' }) }}>READ THE CARD</PrimaryButton>}</>
       }
     } else if (barData && pillSel?.kind === 'on') {
       const x = barData.on.find(q => q.key === pillSel.key)

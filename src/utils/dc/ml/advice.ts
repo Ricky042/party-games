@@ -50,7 +50,7 @@ export { momentKey, redactFor }
 
 const nameOf = (inst: string) => { try { return cardOf(inst).name } catch { return inst } }
 
-const PASSIVE_NAMES: Record<string, string> = { 'pv:feed': 'Feed the Beast', 'pv:strike': 'Strike the Anti-Monitor', 'pv:plague': 'Blood Plague' }
+const PASSIVE_NAMES: Record<string, string> = { 'pv:feed': 'Feed the Beast', 'pv:strike': 'Strike the Anti-Monitor' }
 
 export function moveLabel(st: DcState, pid: string, m: Move): string {
   switch (m.kind) {

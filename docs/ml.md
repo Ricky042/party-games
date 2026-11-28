@@ -330,6 +330,9 @@ gitignored):
 
 - The champion alone makes about 9 Power a turn there. The search changes about 10 to 12 moves a game. The runs were
   stopped early, being clearly above even.
+- **Again after #488** (the search no longer sees hidden cards), `c004` thinking against `c004`: 5 players 28.5% ± 7.8
+  over 130 games (even 20%), so still above even and perhaps weaker than before. Partial: 18 chunks timed out on a busy
+  machine (only 10 games of 4 players finished), so treat it as rough.
 
 **Speed:**
 
@@ -402,7 +405,7 @@ the play-order search.
 | Passive | What it did |
 | --- | --- |
 | The Butcher, Feed the Beast | Never used by the plain net (0 of 2,933 turns it could); thinking 33% |
-| Atrocitus, Blood Plague | Never used (0 of 1,167); thinking 25% |
+| Atrocitus, Blood Plague (then a button) | Never used (0 of 1,167); thinking 25% |
 | Parallax, possessed with a Weakness or Vulnerability | Led with it 1 time in 79 |
 | Krona's clock | Never ended a turn holding a card; no better first card at 11 |
 | The Anti-Monitor, strike | Used 47% of the time it was offered |
@@ -411,15 +414,20 @@ the play-order search.
 The cause: the net plays its Weaknesses and starters before it looks at the passive, so the choice is gone.
 
 **Rules** (`src/utils/dc/ml/rules.ts`, tests in `rules.test.ts`), asked for by the user ("do 1 and 2 please"), **off in
-the app** until their yes: in the simulator only, `net:<weights>,rules=plague+feed+dodge` (`punch` for `feed` also
-feeds a Punch).
+the app** until their yes: in the simulator only, `net:<weights>,rules=feed+dodge` (`punch` for `feed` also feeds a
+Punch).
 
-- `plague`: always pass a Weakness left when Blood Plague is offered.
 - `feed`: feed the Butcher a Weakness, else a Vulnerability.
 - `dodge`: possessed by Parallax, play a Weakness or Vulnerability first.
 - No Krona rule: it would mean choosing when to stop, which has no plain answer.
 - The rules wrap the bot from outside: the thinking search's playouts don't follow them. If they go into the app, the
   playouts should too.
+- **Win rate** (one `c004` seat with the rules against `c004`, the same deals, 4,000 games each at 4 and 5 players, under
+  the rules before #489): pooled Elo against plain: plain -4 [-13, 5], `plague+feed+dodge` +2 [-7, 11],
+  `plague+punch+dodge` +3 [-6, 13]. No measurable difference. The single-rule runs were not finished.
+- **Since #489** Atrocitus needs no rule (playing a Weakness passes it, and the champions play theirs early anyway), and
+  Krona strikes at 24: the net is told the clock on the scale of 12 it learned on (`netBot.ts` `publicOf`). Champions up
+  to `c006` were trained before both changes.
 
 ## Next steps
 

@@ -1344,11 +1344,11 @@ export const SCENARIOS: LabScenario[] = [
   },
   {
     id: 'wl-pv-krona', title: '110 · War of Light: Krona on top, the shared clock', me: 'p0',
-    note: '#471. Krona is on top and the clock reads CLOCK 11/12 in amber on his tile. You play the card that strikes 12: it resolves and the news says CLOCK STRUCK: you can play no more cards this turn, but you can still buy, use abilities, cycle and end the turn yourself (nothing ends it for you). The clock starts again at 0.',
+    note: '#471. Krona is on top and the clock reads CLOCK 23/24 in amber on his tile. You play the card that strikes 24: it resolves and the news says CLOCK STRUCK: you can play no more cards this turn, but you can still buy, use abilities, cycle and end the turn yourself (nothing ends it for you). The clock starts again at 0.',
     build: () => {
       const s = power(wlTable(), 6)
       s.superVillains = ['wlSvKrona#0', 'wlSvNekron#0', 'wlSvParallax#0', 'wlSvRelic#0']
-      s.wlClock = 11
+      s.wlClock = 23
       P(s, 'p0').hand = [...WL_PLAIN_HAND]
       return s
     },
@@ -1454,14 +1454,14 @@ export const SCENARIOS: LabScenario[] = [
   },
   {
     id: 'wl-pvd-atrocitus', title: '119 · Passive draft: Atrocitus, blood plague', me: 'p0',
-    note: 'Passive draft (2026-11-28, lab only; untick Passive draft for the old chips). Two Weaknesses in your hand: the banner says Pass a Weakness to Sam for +2 Power, with 2 WEAKNESS. You pass one (a single Weakness goes without asking): BLOOD PLAGUE, and the count drops to 1.',
+    note: 'Passive draft (2026-11-28, lab only; untick Passive draft for the old chips). Two Weaknesses in your hand, each footed +2 → SAM: the banner says Play a Weakness: +2 Power, and Sam gets it, with 2 WEAKNESS. You play one: BLOOD PLAGUE, +2 Power, it goes to Sam’s discard pile and the count drops to 1.',
     build: () => {
       const s = power(wlTable(), 0)
       s.superVillains = ['wlSvAtrocitus#0', 'wlSvNekron#0', 'wlSvParallax#0', 'wlSvKrona#0']
       P(s, 'p0').hand = ['weakness#70', 'weakness#71', 'punch#50', 'punch#51', 'punch#52']
       return s
     },
-    steps: [{ wait: 1400, run: s => activateDcAbility(s, 'p0', 'pv:plague') }],
+    steps: [play('p0', 'weakness#70', 1400)],
   },
   {
     id: 'wl-pvd-superboy', title: '120 · Passive draft: Superboy-Prime, tantrum', me: 'p0', view: 'rack',
@@ -1512,11 +1512,11 @@ export const SCENARIOS: LabScenario[] = [
   },
   {
     id: 'wl-pvd-krona', title: '124 · Passive draft: Krona, the shared clock', me: 'p0',
-    note: 'Passive draft (2026-11-28, lab only; untick Passive draft for the old chips). The clock is at 10. You play a card: 11/12, red. You play another: THE CLOCK STRIKES 12! and the banner reads LOCKED.',
+    note: 'Passive draft (2026-11-28, lab only; untick Passive draft for the old chips). The clock is at 22. You play a card: 23/24, red. You play another: THE CLOCK STRIKES 24! and the banner reads LOCKED.',
     build: () => {
       const s = power(wlTable(), 6)
       s.superVillains = ['wlSvKrona#0', 'wlSvNekron#0', 'wlSvParallax#0', 'wlSvRelic#0']
-      s.wlClock = 10
+      s.wlClock = 22
       P(s, 'p0').hand = [...WL_PLAIN_HAND]
       return s
     },
@@ -1574,12 +1574,36 @@ export const SCENARIOS: LabScenario[] = [
     build: () => {
       const s = power(wlTable(), 3)
       s.superVillains = ['wlSvKrona#0', 'wlSvNekron#0', 'wlSvParallax#0', 'wlSvRelic#0']
-      s.wlClock = 10
+      s.wlClock = 22
       s.champHints = true
       P(s, 'p0').hand = ['wlRedOath#51', 'punch#50', 'punch#51', 'vulnerability#50', 'wlCarol#51']
       return s
     },
     steps: [play('p0', 'punch#50', 1600)],
+  },
+  // ── The passives you press (the user, 2026-11-28: "same with like how do i do the butcher, id want something like being
+  // able to tap on the passive bar like its an ongoing card"; "i'm not able to attack the anti monitor") ──
+  {
+    id: 'wl-pv-tap-butcher', title: '131 · War of Light: press the Butcher’s passive', me: 'p0',
+    note: '#490. The Butcher is on top: TAP starts with FEED HIM +3 Power. Tap it: his note, and FEED HIM · +3 in the tray; pick a card to destroy. The pill then reads USED ✓. His tile on the rack opens with the same button.',
+    build: () => {
+      const s = power(wlTable(), 2)
+      s.superVillains = ['wlSvButcher#0', 'wlSvNekron#0', 'wlSvParallax#0', 'wlSvKrona#0']
+      P(s, 'p0').hand = [...WL_PLAIN_HAND]
+      return s
+    },
+    steps: [],
+  },
+  {
+    id: 'wl-pv-tap-antimonitor', title: '132 · War of Light: strike the Anti-Monitor', me: 'p0',
+    note: '#490. The Anti-Monitor is on top and you have 4 Power, far short of his price. TAP starts with STRIKE HIM 30 health: tap it, STRIKE HIM, pick how much. Or open him on the rack: STRIKE HIM WITH POWER.',
+    build: () => {
+      const s = power(wlTable(), 4)
+      s.superVillains = ['wlSvAntiMonitor#0', 'wlSvNekron#0', 'wlSvParallax#0', 'wlSvKrona#0']
+      P(s, 'p0').hand = [...WL_PLAIN_HAND]
+      return s
+    },
+    steps: [],
   },
 ]
 

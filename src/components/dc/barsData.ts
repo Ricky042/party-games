@@ -1,9 +1,11 @@
 // What the TAP and ON bars and the commander's place show (PillBars.tsx), from the game: no rules here, only which
-// cards go where. TAP: an in-play card with something to press (an Ongoing card's ability, The Unburied in your pile);
+// cards go where. TAP: an in-play card with something to press (an Ongoing card's ability, The Unburied in your pile), and
+// War of Light's Super-Villain passive when it's one you press (the Butcher, the Anti-Monitor: they come first);
 // ON: an in-play card that just works, a Haunt in your Crypt (Blackest Night), a card that works from your pile (War
 // of Light's Sapphire Crystal). A War of Light commander has its own place, never a pill.
 import type { DcState } from '../../types/dc'
-import { abilityUsed, baseId, cardOf, dcAbilities, wolCallCost, wolCommanderInst, wolStolenFrom, hauntWent } from '../../utils/dcLogic'
+import { WL_RULES, abilityUsed, baseId, cardOf, dcAbilities, wolAmHealth, wolCallCost, wolCommanderInst, wolStolenFrom, hauntWent } from '../../utils/dcLogic'
+import type { DcAbility } from '../../utils/dc/jld'
 import { wlCardOrNull, wlInfo } from '../../data/dcWolCards'
 import type { CmdPlaceData, OnPillData, TapKind, TapPillData } from './PillBars'
 import { CMD_SHORT, pillWords } from './pills'
@@ -23,6 +25,26 @@ function tapKind(id: string): TapKind | null {
 
 const HAUNT = /Haunt —/
 
+/** The passive's pill: what it says on the bar, in its note and on the tray's button. */
+function passivePill(gs: DcState, me: string, a: DcAbility): TapPillData | null {
+  const base = { key: a.key, inst: a.source, ability: a.key, ready: a.ready }
+  if (a.key === 'pv:feed') {
+    const used = !!gs.turn?.mem?.['pv:feed']
+    return { ...base, name: 'FEED HIM', fx: `+${WL_RULES.feedPower} Power`, kind: used ? 'used' : 'once', passive: {
+      sub: 'The Butcher’s passive', press: `FEED HIM · +${WL_RULES.feedPower}`,
+      text: `Once on your turn: destroy a card from your hand for +${WL_RULES.feedPower} Power. He costs 1 more each time anyone does.`,
+      hint: used ? 'Used this turn · or read the card' : gs.players[me]?.hand.length ? 'Feed him from the tray, then pick the card' : 'No card in your hand to feed him' } }
+  }
+  if (a.key === 'pv:strike') {
+    const left = wolAmHealth(gs)
+    return { ...base, name: 'STRIKE HIM', fx: `${left} health`, kind: 'any', passive: {
+      sub: 'The Anti-Monitor’s passive', press: 'STRIKE HIM',
+      text: `Spend any Power to strike him: it comes off his price for good. ${left} health left.`,
+      hint: a.ready ? 'Strike from the tray, then pick how much' : 'Play cards to make Power, then strike' } }
+  }
+  return null
+}
+
 export function barsOf(gs: DcState, me: string, myTurn: boolean, power: number): { tap: TapPillData[]; on: OnPillData[]; cmd: CmdPlaceData | null } {
   const p = gs.players[me]
   if (!p) return { tap: [], on: [], cmd: null }
@@ -30,6 +52,10 @@ export function barsOf(gs: DcState, me: string, myTurn: boolean, power: number):
   const cmdInst = gs.wol ? wolCommanderInst(gs, me) : undefined
   const tap: TapPillData[] = []
   const on: OnPillData[] = []
+  for (const a of abilities) {
+    const pill = a.key.startsWith('pv:') ? passivePill(gs, me, a) : null
+    if (pill) tap.push(pill)
+  }
   for (const inst of p.locations) {
     if (inst === cmdInst) continue
     const id = baseId(inst)
