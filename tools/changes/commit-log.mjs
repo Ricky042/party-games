@@ -1,6 +1,8 @@
 // Writes src/screens/commitLog.generated.ts: every commit on this branch, with its message cut into points and the files it
-// touched grouped by folder. The changes lab's "Every commit" view reads it. Run `npm run changes:log` after committing, then
-// commit the result as "Changes lab: log" (commits that touch only the generated file are left out, so that never recurses).
+// touched grouped by folder. The changes lab's "Every commit" view reads it. Run `npm run changes:log -- --commit` after
+// committing: it commits the result under the subject of the change it logs, "<that subject> · changes lab", so the last
+// commit of a push (the one Vercel names its deploy after) says what the push added (the user, 2026-11-29: not a row of
+// "Changes lab: log"). Commits that touch only the generated file are left out, so that never recurses.
 // With no git history (a shallow clone) it leaves the committed file alone.
 import { execFileSync } from 'node:child_process'
 import { writeFileSync, existsSync } from 'node:fs'
@@ -67,3 +69,17 @@ export interface LoggedCommit { h: string; d: string; t: string; p: string[]; n:
 export const COMMIT_LOG: LoggedCommit[] = ${body}
 `)
 console.log(`commit-log: ${commits.length} commits`)
+
+// --commit: stage the log and commit it, named after the newest change it logs
+if (process.argv.includes('--commit')) {
+  const changed = execFileSync('git', ['status', '--porcelain', '--', OUT], { encoding: 'utf8' }).trim()
+  const top = commits[0]
+  if (!changed) console.log('commit-log: nothing new to commit')
+  else if (!top) console.log('commit-log: no change to name the log after, left uncommitted')
+  else {
+    const subject = execFileSync('git', ['log', '-1', '--format=%s', top.h], { encoding: 'utf8' }).trim()
+    execFileSync('git', ['add', '--', OUT])
+    execFileSync('git', ['commit', '-q', '-m', `${subject} · changes lab`, '-m', `The changes lab's log, up to ${top.h}.`, '--', OUT], { stdio: 'inherit' })
+    console.log(`commit-log: committed as "${subject} · changes lab"`)
+  }
+}

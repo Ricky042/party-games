@@ -72,8 +72,9 @@ game needs its lab to take `initial`, `seat` and `guide`. A test checks every tr
 
 **Every commit is logged** (the user's ruling, 2026-11-25): the lab's "Every commit" view lists all of them with the message cut
 into points and the folders touched, whether or not there is anything to try. It reads `commitLog.generated.ts`, written by
-`npm run changes:log` (`tools/changes/commit-log.mjs`; never edit it by hand). After each commit, run it and commit the result as
-"Changes lab: log" before pushing; commits that touch only that file are left out, so it never chases itself. A commit with something
+`npm run changes:log` (`tools/changes/commit-log.mjs`; never edit it by hand). After each commit, run `npm run changes:log -- --commit` before
+pushing: it commits the result as "<the change's subject> · changes lab" (Vercel names a deploy after a push's last commit, so
+it says what the push added; the user, 2026-11-29); commits that touch only that file are left out, so it never chases itself. A commit with something
 to see also still gets a hand-written entry in `changesLabData.ts` (its `hash` links the two views).
 
 ## The Claude Code setup (#311)
