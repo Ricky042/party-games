@@ -39,7 +39,7 @@ export interface CommitChanges {
 
 export const COMMIT_CHANGES: CommitChanges[] = [
   {
-    decision: 487, hash: '', date: '2026-11-28',
+    decision: 487, hash: 'f2cd570', date: '2026-11-28',
     subject: 'War of Light: a clearer look for Super-Villain passives (lab draft)',
     changes: [
       {
