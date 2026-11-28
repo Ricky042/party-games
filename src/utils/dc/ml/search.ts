@@ -1,9 +1,10 @@
 // War of Light ML bot (docs/ml.md, "Thinking about play order"): the net, thinking about the order it plays its own turn
 // in. Every decision is still the net's, but before a move that isn't forced it tries the likely first moves (the net's
 // own, its next best plays and its likeliest buy) in a number of guessed worlds, lets the net finish the turn in each,
-// and takes another move only when that is clearly better. A guess reshuffles everything the seat can't know (its deck
-// under any top it saw go there, the main deck, the hidden Super-Villains, each foe's hand and deck together) and the
-// dice, so the search knows what is left in its deck but never the real order.
+// and takes another move only when that is clearly better. A guess starts from the room with everything the seat can't
+// know in a fixed order (moment.ts, redactFor: its deck under any top it saw go there, the main deck, which hidden
+// Super-Villains are in the game, each foe's hand and deck together) and shuffles that, with its own dice: the search
+// knows what is left in its deck, and nothing it works out can depend on the real order.
 import { canAct, defaultAnswer, promptOf, settleDc, waitingOn } from '../../dcLogic'
 import type { DcState } from '../../../types/dc'
 import { knownTopOf } from '../core'
@@ -12,6 +13,7 @@ import { mix, mulberry32, type Rng } from '../bots/rng'
 import type { Bot, Move } from '../bots/types'
 import { viewOf } from '../bots/view'
 import { decision } from './encode'
+import { redactFor } from './moment'
 import type { Net } from './net'
 import { moveItems, netBot, publicOf } from './netBot'
 
@@ -35,7 +37,8 @@ export interface SearchOptions {
 export function guessWorld(st: DcState, pid: string, d: number): DcState {
   const rng = mulberry32(mix(st.logCount, st.seatOrder.indexOf(pid) + 1, 40009 + d))
   const shuffle = <T,>(xs: T[]) => { for (let i = xs.length - 1; i > 0; i--) { const j = Math.floor(rng() * (i + 1)); [xs[i], xs[j]] = [xs[j], xs[i]] } return xs }
-  const players = { ...st.players }
+  const blank = redactFor(st, pid, mix(st.logCount, 52363, d))
+  const players = { ...blank.players }
   for (const id of st.seatOrder) {
     const p = players[id]
     if (id === pid) {
@@ -48,8 +51,8 @@ export function guessWorld(st: DcState, pid: string, d: number): DcState {
   }
   // the Super-Villains under the face-up one (all of them while the top is face down)
   const from = st.svFaceUp ? 1 : 0
-  const superVillains = [...st.superVillains.slice(0, from), ...shuffle(st.superVillains.slice(from))]
-  return { ...st, seed: mix(st.logCount, 52361, d), mainDeck: shuffle([...st.mainDeck]), superVillains, players }
+  const superVillains = [...blank.superVillains.slice(0, from), ...shuffle(blank.superVillains.slice(from))]
+  return { ...blank, seed: mix(st.logCount, 52361, d), mainDeck: shuffle([...blank.mainDeck]), superVillains, players }
 }
 
 /** The net's guess at `pid`'s share of the game from here. */

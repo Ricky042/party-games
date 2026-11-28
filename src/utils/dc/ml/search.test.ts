@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
+import { WL_SUPER_VILLAINS } from '../../../data/dcWolCards'
 import { runGame } from '../../../sim/dc/runGame'
 import type { DcState } from '../../../types/dc'
-import { clone, knownTopOf } from '../core'
+import { baseId, clone, knownTopOf } from '../core'
 import { legalMoves } from '../bots/moves'
 import { RANDOM } from '../bots/random'
 import { mulberry32 } from '../bots/rng'
@@ -44,7 +45,8 @@ describe('War of Light ML search: a guessed world', () => {
         expect(sorted([...g.players[id].hand, ...g.players[id].deck])).toEqual(sorted([...st.players[id].hand, ...st.players[id].deck]))
       }
       expect(sorted(g.mainDeck)).toEqual(sorted(st.mainDeck))
-      expect(sorted(g.superVillains)).toEqual(sorted(st.superVillains))
+      expect(g.superVillains.length).toBe(st.superVillains.length)
+      expect(new Set(g.superVillains.map(baseId)).size).toBe(g.superVillains.length)
       if (st.svFaceUp) expect(g.superVillains[0]).toBe(st.superVillains[0])
     }
   })
@@ -54,6 +56,31 @@ describe('War of Light ML search: a guessed world', () => {
     const orders = new Set([0, 1, 2, 3].map(d => guessWorld(st, me, d).mainDeck.join()))
     expect(orders.size).toBe(4)
     expect(orders.has(st.mainDeck.join())).toBe(false)
+  })
+  it('is the same whatever the cards it cannot know really are', () => {
+    for (const st of sample) {
+      const me = st.turn!.pid
+      const other = clone(st)
+      other.seed += 1
+      other.mainDeck.reverse()
+      for (const id of other.seatOrder) {
+        const p = other.players[id]
+        if (id === me) {
+          const k = knownTopOf(st, me).length
+          p.deck = [...p.deck.slice(0, k), ...p.deck.slice(k).reverse()]
+        } else {
+          const pool = [...p.hand, ...p.deck].reverse()
+          p.hand = pool.slice(0, p.hand.length)
+          p.deck = pool.slice(p.hand.length)
+        }
+      }
+      // other Super-Villains under the top one, from those nobody has: which are in the game is hidden too
+      const from = st.svFaceUp ? 1 : 0
+      const there = JSON.stringify(st)
+      const spare = WL_SUPER_VILLAINS.filter(c => !there.includes(`${c.id}#`)).map(c => `${c.id}#0`)
+      other.superVillains = [...st.superVillains.slice(0, from), ...[...spare, ...st.superVillains.slice(from).reverse()].slice(0, st.superVillains.length - from)]
+      expect(guessWorld(other, me, 2)).toEqual(guessWorld(st, me, 2))
+    }
   })
 })
 

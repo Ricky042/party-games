@@ -15,7 +15,8 @@
 //   thin[:dredge=2,target=8,vp=1,res=1,def=1,aim=1,n=12,vponly=1,as=<label>]  the thin-deck bot (policies/thin.ts), sim only
 //   oracle             the search oracle (policies/search.ts), sim only
 //   master[:as=<label>]  the app's Master level under another name
-//   net:<weights.bin>[,sample=1,t=<temp>,as=<label>]  the ML net (docs/ml.md)
+//   net:<weights.bin>[,sample=1,t=<temp>,think=1,rules=<plague+feed+punch+dodge>,as=<label>]  the ML net (docs/ml.md);
+//     think: with the play-order search (ml/search.ts); rules: with the passive rules (ml/rules.ts)
 // and every name the CLI already knew (random, greedy, heuristic, planner, hard, expert, a plan kind).
 import { existsSync, readFileSync } from 'node:fs'
 import { GREEDY } from '../../utils/dc/bots/greedy'
@@ -39,6 +40,8 @@ import { oracleFor } from './policies/search'
 import { thinFor } from './policies/thin'
 import { Net, weightsFrom } from '../../utils/dc/ml/net'
 import { netBot } from '../../utils/dc/ml/netBot'
+import { withPassiveRules } from '../../utils/dc/ml/rules'
+import { thinkingBot } from '../../utils/dc/ml/search'
 
 /** A buy decision an exploring bot made at random: what it chose among what, and where the game stood. `y` (its win
  *  share) is filled in when the game ends. */
@@ -68,7 +71,7 @@ export function botOf(spec: string, set: BotSet): Bot {
   if (head === 'expert') return botFor('expert', set)
   // master[:as=<label>]: the app's Master level (War of Light's league champion), under another name if wanted
   if (head === 'master') { const as = rest.startsWith('as=') ? rest.slice(3) : 'master'; return { ...botFor('master', set), name: as } }
-  // net:<weights file>[,sample=1,t=<temperature>,as=<label>]: the ML net (docs/ml.md)
+  // the ML net (netBotOf, below)
   if (head === 'net') return netBotOf(rest)
   if (head === 'hard-v0') return plannerFor(rest.startsWith('as=') ? rest.slice(3) : 'hard-v0', undefined, clampWeights(frozen.weights))
   if (head === 'oracle') return oracleFor(spec, set, rest)
@@ -175,7 +178,11 @@ function netBotOf(rest: string): Bot {
   const [path, ...kvs] = rest.split(',')
   const o: Record<string, string> = {}
   for (const kv of kvs) { const i = kv.indexOf('='); o[kv.slice(0, i)] = kv.slice(i + 1) }
-  return netBot(loadNet(path), { name: o.as ?? 'net', sample: o.sample === '1', temperature: o.t ? Number(o.t) : 1 })
+  const name = o.as ?? 'net'
+  const bot = o.think === '1' ? thinkingBot(loadNet(path), { name }) : netBot(loadNet(path), { name, sample: o.sample === '1', temperature: o.t ? Number(o.t) : 1 })
+  if (!o.rules) return bot
+  const r = new Set(o.rules.split('+'))
+  return withPassiveRules(bot, { plague: r.has('plague'), feed: r.has('punch') ? 'punch' : r.has('feed'), dodge: r.has('dodge') })
 }
 
 /** an x spec's whole-game plan commitment (pcx), or null */

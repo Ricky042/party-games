@@ -46,7 +46,7 @@ the DC Deck-Building Game (#192). Spyfall, Two Rooms, Wingspan Pocket (Pokémon-
 - (c) Later: `FIREBASE_SERVICE_ACCOUNT` secret for the weekly export and closing `rateLimits`.
 - (d) The You sheet is built (decision 324). To see everyone's games, set `admins/<your uid>` to true in the Firebase console (Realtime Database). Still to design and build: the end-of-game recap, Two Rooms winner, reconnect toast (docs/briefs/profile-stats.md lists the questions).
 - (e) #113: the default thresholds, and the War of Light stall (`docs/sim.md`).
-- (g) Champion hints (#484): try them in a real room (speed, warmth), and say whether the Champion bot's own search may be changed to see only what its seat can (a small leak, `docs/ml.md`).
+- (g) Champion hints (#484): try them in a real room (speed, warmth).
 
 ## Blocked on design
 
@@ -60,7 +60,7 @@ Issues #99 Infamy (rules `docs/games/infamy.md`, brief `docs/briefs/infamy.md`);
 
 ## Next
 
-- **War of Light ML bot (`docs/ml.md`, #474 to #483):** run `ppo2` is going from `ppo1`'s champion `c010`, with 4 and 5 players weighted most (`sim-out/ml/ppo2`, no time limit, a `STOP` file ends it). Next: the user plays the "Champion" bot in the app (`c004`; speed on a real phone untried); the dev server (port 5173) plays the newest, and a newer one ships only with a new yes. The rest of thinking ahead and a bigger network are left for now.
+- **War of Light ML bot (`docs/ml.md`, #474 to #483):** run `ppo2` is going from `ppo1`'s champion `c010`, with 4 and 5 players weighted most (`sim-out/ml/ppo2`, no time limit, a `STOP` file ends it). Next: the user plays the "Champion" bot in the app (`c004`; speed on a real phone untried); the dev server (port 5173) plays the newest, and a newer one ships only with a new yes. The rest of thinking ahead and a bigger network are left for now. Rules for the passives it handles badly (#488, sim only) wait on a win-rate test and the user's yes.
 - **Audio and the rest, in order (user, 2026-11-22; `docs/audio.md`):** per-game sound packs (DC done, #414, awaiting a listen; Heat done, #434, awaiting a listen; then Harmonies/Wingspan (Tend done, #432, awaiting a listen), then Middle-earth (Duel done, #412, #413, awaiting a listen), then the social games), ambience, generalised talk (needs `firebase deploy --only database`), per-game emotes and chat, then the What's new sheet, the tutorial engine, then bots (only where a bot can really play). Infamy stays on hold until after all of these.
 - **Fable goal (user, 2026-11-13):** 50% of this week's usage on Fable before the reset expires 2026-11-17 18:59 GMT+11: send big building to Fable agents. Next Fable-sized work, in order: **Elo leaderboards** (built and verified, #433, awaiting the first live two-phone game through `api/board`; spectating is built, #328; its per-game boards, step 6, come later) (both in `docs/spectate-leaderboards-plan.md`, with the user's rulings at the end: Elo per game, always on, watching on by default, open rooms watchable after they start; the service account key is undecided), the #96 tutorial engine, the #113 per-set runs for base and War of Light.
 - **Simulations (#113):** steps 1 to 6 done (greedy, heuristic, `--report`, in-browser run in the app lab); step 7 (per-set runs into docs) waits for the user; conclusions only for base and War of Light.

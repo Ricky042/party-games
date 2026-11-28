@@ -306,11 +306,13 @@ shuffles". Measured first, then built ("sure sounds good"). Built for the dev se
   and its likeliest buy in 12 guessed worlds, lets the net finish the turn in each, and switches only when clearly better
   (paired mean gain above 0.004 and above 1.5 standard errors). It aims at win chance, not Power. The net still judges
   buying.
-- A guessed world reshuffles what the seat can't know: its own deck under any known top, the main deck, the
-  Super-Villains under the face-up one, each foe's hand and deck together, and the dice.
-- It is not airtight (found 2026-11-28, not changed): each shuffle starts from the real order, so a different hidden
-  order gives different guesses, and it keeps the real set of Super-Villains in the stack, though in War of Light which
-  ones are in the game is hidden. A small leak; the hints avoid it (see "Champion hints").
+- A guessed world reshuffles what the seat can't know: its own deck under any known top, the main deck, which
+  Super-Villains are under the face-up one, each foe's hand and deck together, and the dice. It starts from the redacted
+  room the hints use (`redactFor`, `moment.ts`), so nothing it works out can depend on the real hidden cards (#488; until
+  then each shuffle started from the real order and kept the real Super-Villains in the stack). A test changes the hidden
+  cards and checks the guesses don't move.
+- One simplification: the whole main deck is shuffled, though the cards swept off the Line-Up are known to be at its
+  bottom, so a guessed refill can bring one back early. It matters little, and only late in a game.
 - While a human has not yet answered one of a bot's attacks, the bot's moves are the plain net's. So are its answers.
 
 **In the app:** `search.worker.ts` runs it off the main thread with a 1.5 s budget and at least 6 worlds.
@@ -389,16 +391,41 @@ live. What a player sees is in `docs/games/dc-war-of-light.md`, "Champion hints"
   (`weights.ts`), so the dev server's hints use the newest champion.
 - **On the screen** (`useChampionHints.ts`): asks 150 ms after a moment settles, keeps the last 16 answers (an Undo shows
   its advice at once), and tries again 30 s after a failure.
-- **Follow-up, needs the user's yes:** the live Champion bot's own guesses (`guessWorld`, `search.ts`) shuffle the hidden
-  zones from their real order and know which Super-Villains are in the stack, a small information leak. Redacting first,
-  as the hints do, would close it.
 - Not verified: speed and warmth on a real phone, a real multiplayer room.
+
+## Passive blind spots and rules (2026-11-28, decision 488)
+
+How the champions handle the Super-Villains' passives, measured on `c004` against itself, 1,440 games at 4 and 5
+players (`c006` the same; tools in `sim-out/ml/tools/`, gitignored). "Thinking" is 160 of the same turns replayed with
+the play-order search.
+
+| Passive | What it did |
+| --- | --- |
+| The Butcher, Feed the Beast | Never used by the plain net (0 of 2,933 turns it could); thinking 33% |
+| Atrocitus, Blood Plague | Never used (0 of 1,167); thinking 25% |
+| Parallax, possessed with a Weakness or Vulnerability | Led with it 1 time in 79 |
+| Krona's clock | Never ended a turn holding a card; no better first card at 11 |
+| The Anti-Monitor, strike | Used 47% of the time it was offered |
+| Nekron, Crypt buys | 27% of the turns it could afford one, nearly all from foes' Crypts |
+
+The cause: the net plays its Weaknesses and starters before it looks at the passive, so the choice is gone.
+
+**Rules** (`src/utils/dc/ml/rules.ts`, tests in `rules.test.ts`), asked for by the user ("do 1 and 2 please"), **off in
+the app** until their yes: in the simulator only, `net:<weights>,rules=plague+feed+dodge` (`punch` for `feed` also
+feeds a Punch).
+
+- `plague`: always pass a Weakness left when Blood Plague is offered.
+- `feed`: feed the Butcher a Weakness, else a Vulnerability.
+- `dodge`: possessed by Parallax, play a Weakness or Vulnerability first.
+- No Krona rule: it would mean choosing when to stop, which has no plain answer.
+- The rules wrap the bot from outside: the thinking search's playouts don't follow them. If they go into the app, the
+  playouts should too.
 
 ## Next steps
 
 1. The user plays the champion on their phone, in the app (`c004`) or the newest on the dev server, thinking included
    (its speed on a real phone is untried), and tries the hints in a real room (#484). Read new champions on the
-   yardstick above. If the user says yes, close `guessWorld`'s leak ("Champion hints").
+   yardstick above. The passive rules wait for their win-rate test and the user's yes.
 2. Done: play order within a turn (#482, "Thinking about play order").
 3. Left for now (the user, 2026-11-28: "sure please add those changes then i'll play against them. leave thinking ahead
    and bigger network for now."): the rest of stage e (search) and a bigger network.

@@ -11,9 +11,9 @@ export const HINT_RETRY_MS = 30_000
 const sorted = (xs: readonly string[]) => [...xs].sort()
 
 /** The face-down Super-Villains as far as anyone can tell. War of Light leaves some of its Super-Villains out of the
- *  game and nobody knows which, so which are in the stack is hidden too: that many are dealt, by public dice, from every
- *  one not seen (not face up, not already somebody's, not destroyed). */
-function faceDown(st: DcState, from: number): string[] {
+ *  game and nobody knows which, so which are in the stack is hidden too: that many are dealt, by public dice (`deal`),
+ *  from every one not seen (not face up, not already somebody's, not destroyed). */
+function faceDown(st: DcState, from: number, deal: number): string[] {
   const hidden = st.superVillains.slice(from)
   if (!st.wol) return sorted(hidden)
   const seen = new Set([
@@ -26,15 +26,15 @@ function faceDown(st: DcState, from: number): string[] {
   ].map(baseId))
   const pool = sorted(WL_SUPER_VILLAINS.map(c => c.id).filter(id => !seen.has(id)))
   if (pool.length < hidden.length) return sorted(hidden)
-  const rng = mulberry32(mix(st.logCount, 52363))
+  const rng = mulberry32(deal)
   for (let i = pool.length - 1; i > 0; i--) { const j = Math.floor(rng() * (i + 1)); [pool[i], pool[j]] = [pool[j], pool[i]] }
   return sorted(pool.slice(0, hidden.length).map(id => `${id}#0`))
 }
 
 /** The room with every pile `pid` can't know in a fixed order, so nothing worked out from it can depend on the real one:
  *  its own deck under any top it saw go there, each foe's hand and deck dealt again from the two together, the main
- *  deck, the face-down Super-Villains (which of them are in the game too), and the dice. */
-export function redactFor(st: DcState, pid: string): DcState {
+ *  deck, the face-down Super-Villains (which of them are in the game too, picked by `deal`), and the dice. */
+export function redactFor(st: DcState, pid: string, deal = mix(st.logCount, 52363)): DcState {
   const players = { ...st.players }
   for (const id of st.seatOrder) {
     const p = players[id]
@@ -51,7 +51,7 @@ export function redactFor(st: DcState, pid: string): DcState {
   const from = st.svFaceUp ? 1 : 0
   return {
     ...st, seed: mix(st.logCount, 52361), mainDeck: sorted(st.mainDeck), players,
-    superVillains: [...st.superVillains.slice(0, from), ...faceDown(st, from)],
+    superVillains: [...st.superVillains.slice(0, from), ...faceDown(st, from, deal)],
   }
 }
 
