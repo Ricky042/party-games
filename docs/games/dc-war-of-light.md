@@ -382,6 +382,8 @@ How it is worked out is in `docs/ml.md`, "Champion hints".
 - Helper: version 7, news "Champion hints", tip `wol-hints`.
 - Lab situations 113 to 116 (`/#/dc-lab`): `wl-hints` (your turn), `wl-hints-rack` (the Line-Up), `wl-hints-ask` (a
   question), `wl-hints-defend` (attacked).
+- **A hand that doesn't fit** under the strip (#486; many cards, or a very short screen) scrolls, with an "n MORE" tag
+  at its foot while cards are below.
 - **Not in this version:** hints while watching or on the commander draft, Surveil's order question, an eval graph, why
   a move is advised, the search for question answers, other DC sets.
 - **Not verified:** a real phone, a real multiplayer room, how warm the phone gets.

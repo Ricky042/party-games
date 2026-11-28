@@ -39,7 +39,19 @@ export interface CommitChanges {
 
 export const COMMIT_CHANGES: CommitChanges[] = [
   {
-    decision: 484, hash: '', date: '2026-11-28',
+    decision: 486, hash: '', date: '2026-11-28',
+    subject: 'DC: a hand that doesn’t fit scrolls',
+    changes: [
+      {
+        title: 'The hand no longer lies over the buttons',
+        was: 'On your turn, when the cards didn’t fit (seven or more on a small phone, or the Champion hint strip taking its room), the last row was drawn over the hint strip, Play all and the rack button.',
+        what: 'The hand scrolls instead, with an “n MORE ▾” tag at its foot while cards are below; tapping it scrolls down. Where everything fits, nothing moves. The swipe was not tried on a real phone.',
+        tries: [{ label: 'On your turn', lab: 'dc', entry: 'wl-hints', look: 'On a short screen: 1 MORE ▾ under the hand; tap it or swipe up for the fifth card. On a tall one: no tag.' }],
+      },
+    ],
+  },
+  {
+    decision: 484, hash: '81b24fc', date: '2026-11-28',
     subject: 'War of Light: Champion hints',
     changes: [
       {
