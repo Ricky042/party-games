@@ -5,7 +5,6 @@ import { color, font, ground, night, onGround, rays, space } from './tokens'
 import { useDcNight } from './night'
 import { haptic } from '../../audio/haptics'
 import type { HapticId } from '../../audio/types'
-import { useStatusBarColor } from '../../design/statusBar'
 
 /** Every DC screen: one vertical flex column, 12 px sides, the notch + 10 at the top (clear of the status bar's blur), the bottom bar at the foot. */
 export function DcFrame({ children, on = 'newsprint', style, className, topBand = true }: {
@@ -17,9 +16,6 @@ export function DcFrame({ children, on = 'newsprint', style, className, topBand 
   // the night edition: the newsprint ground becomes ink, and what's drawn on it turns light (README §1)
   const nightGround = dark && on === 'newsprint'
   const bg = on === 'none' ? {} : nightGround ? { ...ground.ink, background: night.ground } : ground[on]
-  // the phone's status bar in this screen's ground, so the top runs on seamless (a header that runs up there gives the
-  // night band's colour; a takeover's rays leave the bar as it was)
-  useStatusBarColor(on === 'none' ? null : !topBand && dark ? night.band : nightGround ? night.ground : on === 'ink' ? color.ink : color.newsprint)
   const vars = dark ? { '--dc-ground-muted': color.mutedOnInk, '--dc-ground-dash': 'rgba(143,211,208,.55)', '--dc-bar': night.bar } as React.CSSProperties : {}
   return (
     <div className={className} style={{ ...vars,
