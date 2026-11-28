@@ -30,7 +30,9 @@ export function guardSafeTop() {
   if (typeof window === 'undefined' || typeof document === 'undefined') return
   const iPhone = /iPhone/.test(navigator.userAgent)
   const standalone = (navigator as Navigator & { standalone?: boolean }).standalone === true
-  if (!iPhone || !standalone) return
+  // only the see-through status bar puts the page under the clock (index.html now uses "default", 2026-11-29)
+  const seeThrough = document.querySelector('meta[name="apple-mobile-web-app-status-bar-style"]')?.getAttribute('content') === 'black-translucent'
+  if (!iPhone || !standalone || !seeThrough) return
   const html = document.documentElement
   const check = () => {
     // a preview or the iPhone 14 simulation sets the insets itself

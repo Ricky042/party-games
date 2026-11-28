@@ -15,7 +15,10 @@
     </script>
     <meta name="theme-color" content="#2E2924" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
-    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <!-- "default": the page stays below the status bar, which iOS paints in theme-color (each screen can set it,
+         src/design/statusBar.ts). The see-through "black-translucent" made iOS shade light screens dark under its
+         white clock (2026-11-29). -->
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
     <meta name="apple-mobile-web-app-title" content="BotC" />
     <title>Party Games</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
