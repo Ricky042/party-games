@@ -431,13 +431,13 @@ export function setDcOptions(st: DcState, set: DcSet, length?: DcLength): DcStat
   const s: DcState = clone(st)
   if (set === 'jld') { s.set = 'jld'; s.length = length ?? s.length ?? 'standard' }
   else { delete s.set; delete s.length }
-  if (set !== 'base') { delete s.bn; delete s.wol; delete s.draft; delete s.bnPrinted }
+  if (set !== 'base') { delete s.bn; delete s.wol; delete s.draft; delete s.bnPrinted; delete s.champHints }
   return s
 }
 
-/** The base set's own options (the host's choice): Blackest Night shuffled in (which always drafts), and the hero
- *  draft. Null outside the base set's lobby. */
-export function setDcBaseOptions(st: DcState, o: { bn?: boolean; wol?: boolean; draft?: boolean; printed?: boolean }): DcState | null {
+/** The base set's own options (the host's choice): Blackest Night shuffled in (which always drafts), the hero
+ *  draft, and War of Light's Champion hints. Null outside the base set's lobby. */
+export function setDcBaseOptions(st: DcState, o: { bn?: boolean; wol?: boolean; draft?: boolean; printed?: boolean; hints?: boolean }): DcState | null {
   if (st.phase !== 'lobby' || st.set) return null
   const s: DcState = clone(st)
   // War of Light is played alone, so it and Blackest Night are one or the other: adding one takes the other out
@@ -455,8 +455,15 @@ export function setDcBaseOptions(st: DcState, o: { bn?: boolean; wol?: boolean; 
   else delete s.bnPrinted
   if (draft) s.draft = true
   else delete s.draft
+  // kept while War of Light is out, so turning the set back on brings the hints back
+  const hints = o.hints ?? !!s.champHints
+  if (hints) s.champHints = true
+  else delete s.champHints
   return s
 }
+
+/** Whether the room shows the Champion's advice: the host's switch, in War of Light (the only set the net knows). */
+export const hintsOn = (st: DcState) => !!st.champHints && !!st.wol && !st.bn && !st.set
 
 /** Back to the lobby with the same seats and set (Play again). */
 export function dcToLobby(st: DcState): DcState {
@@ -474,6 +481,7 @@ export function dcToLobby(st: DcState): DcState {
   if (st.wol) s.wol = true
   if (st.bnPrinted) s.bnPrinted = true
   if (st.draft) s.draft = true
+  if (st.champHints) s.champHints = true
   return s
 }
 
@@ -1241,6 +1249,7 @@ export function normalizeDc(raw: unknown): DcState {
       ...(Object.keys(rec(g.wlLastPower)).length ? { wlLastPower: { ...rec<number>(g.wlLastPower) } } : {}) } : {}),
     ...(!g.set && g.bnPrinted ? { bnPrinted: true as const } : {}),
     ...(!g.set && g.draft ? { draft: true as const } : {}),
+    ...(!g.set && g.champHints ? { champHints: true as const } : {}),
     ...(turn ? { turn } : {}),
     ...(pending ? { pending } : {}),
     ...(g.bg ? { bg: { queue: arr<DcOp>(g.bg.queue).map(op => (op.k === 'attack' ? { ...op, targets: arr<string>(op.targets) } : op)), ...(trackPending ? { pending: trackPending } : {}) } } : {}),

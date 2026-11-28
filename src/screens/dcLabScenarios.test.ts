@@ -6,7 +6,9 @@ import { SCENARIOS as BASE } from './dcLabScenarios'
 import { JLD_SCENARIOS } from './dcJldLabScenarios'
 
 const SCENARIOS = [...BASE, ...JLD_SCENARIOS]
-import { answerDc, defaultAnswer } from '../utils/dcLogic'
+import { answerDc, defaultAnswer, promptOf } from '../utils/dcLogic'
+import { adviseAnswer, adviseTurn, redactFor } from '../utils/dc/ml/advice'
+import { Net, randomWeights } from '../utils/dc/ml/net'
 
 function othersAnswer(st: DcState, me: string): DcState {
   let s = st
@@ -21,6 +23,17 @@ function othersAnswer(st: DcState, me: string): DcState {
 }
 
 describe('DC motion lab situations', () => {
+  it('the Champion hint situations hold only cards the net knows, before and after their steps', () => {
+    const net = new Net(randomWeights(1))
+    for (const sc of SCENARIOS.filter(s => s.id.startsWith('wl-hints'))) {
+      let st = sc.build()
+      for (const step of [null, ...sc.steps]) {
+        if (step) st = step.run(othersAnswer(st, sc.me))!
+        const advice = promptOf(st, sc.me) ? adviseAnswer(net, redactFor(st, sc.me), sc.me, []) : st.turn?.pid === sc.me ? adviseTurn(net, redactFor(st, sc.me), sc.me) : null
+        if (promptOf(st, sc.me) || st.turn?.pid === sc.me) expect(advice, sc.id).not.toBeNull()
+      }
+    }
+  })
   for (const sc of SCENARIOS) {
     it(sc.title, () => {
       let st = sc.build()

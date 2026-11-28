@@ -55,7 +55,7 @@ export function DcLobbyScreen({ game }: { game: GameHook }) {
     if (next) await updateRoomPaths(dcPatch(gs, next))
   }
   // the base set's: Blackest Night shuffled in (always drafted), and the hero draft
-  async function chooseBase(o: { bn?: boolean; wol?: boolean; draft?: boolean; printed?: boolean }) {
+  async function chooseBase(o: { bn?: boolean; wol?: boolean; draft?: boolean; printed?: boolean; hints?: boolean }) {
     if (!gs || !dcAmHost) return
     const next = setDcBaseOptions(gs, o)
     if (next) await updateRoomPaths(dcPatch(gs, next))
@@ -102,7 +102,7 @@ export function DcLobbyScreen({ game }: { game: GameHook }) {
   // Round B 10a–10b2, Round W W9a–b). Justice League Dark keeps the lobby below.
   if (!jld) {
     const listed = listing?.state === 'on'
-    const g = { bn: !!gs.bn, wol: !!gs.wol, printed: !!gs.bnPrinted, draft: !!gs.draft, listed: !!listing && listing.state !== 'off' }
+    const g = { bn: !!gs.bn, wol: !!gs.wol, printed: !!gs.bnPrinted, draft: !!gs.draft, listed: !!listing && listing.state !== 'off', hints: !!gs.champHints }
     const openLine = !listing ? '' : listing.state === 'on' ? 'Listed · anyone can join' : listing.state === 'off' ? 'Not listed' : CHIP_TEXT[listing.state]
     return (
       <DcFrame>
@@ -114,6 +114,7 @@ export function DcLobbyScreen({ game }: { game: GameHook }) {
             onGame={toJld => { if (toJld) { setSetupOpen(false); void choose('jld') } }}
             onBn={() => void chooseBase({ bn: !gs.bn })} onWol={() => void chooseBase({ wol: !gs.wol })}
             onPrinted={printed => void chooseBase({ printed })} onDraft={() => void chooseBase({ draft: !gs.draft })}
+            onHints={() => void chooseBase({ hints: !gs.champHints })}
             {...(listing?.isHost ? { onListed: listing.toggle } : {})} />
         ) : null}
         <BottomBar>

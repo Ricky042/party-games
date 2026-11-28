@@ -39,7 +39,25 @@ export interface CommitChanges {
 
 export const COMMIT_CHANGES: CommitChanges[] = [
   {
-    decision: 483, hash: '', date: '2026-11-28',
+    decision: 484, hash: '', date: '2026-11-28',
+    subject: 'War of Light: Champion hints',
+    changes: [
+      {
+        title: 'The Champion bot’s advice on your own turn',
+        was: 'The Champion bot could only be played against. A player couldn’t see what it would do in their place.',
+        what: 'The host can switch CHAMPION HINTS on in a War of Light lobby. Each phone then shows, for its own cards only, a strip above the bottom bar: your win chance as the Champion guesses it and its top three choices, with a blue ring on the first. It covers plays, buys, calls, ending the turn, card picks and defending. A percent is how much it favours a move; BEST means it switched to that move after trying the turn out. ▾ folds the strip, and a phone under 740 high starts folded. On short phones, short card rows drop their type line. Not tried on a real phone or in a real room.',
+        tries: [
+          { label: 'The switch', lab: 'dc', entry: 'wl-lobby', look: 'Tap CHANGE ›: under THE TABLE, CHAMPION HINTS. Switch it on and tap DONE: THE GAME card has a CHAMPION HINTS tag.' },
+          { label: 'On your turn', lab: 'dc', entry: 'wl-hints', look: 'Champion warming up…, then WIN CHANCE (the white tick is an even share) and three moves, the first ringed in blue. Do what is ringed: the strip and ring follow. Open the Line-Up: the ring moves with the page. ▾ folds it to one line.' },
+          { label: 'On the Line-Up', lab: 'dc', entry: 'wl-hints-rack', look: 'With 7 Power and no cards to play, it says what to buy, whether to call your commander or to end the turn. The first is ringed (a commander call rings the way back to your hand).' },
+          { label: 'A card’s question', lab: 'dc', entry: 'wl-hints-ask', look: 'Blood Rage asks what to devour: three answers, the first ringed. Pick the ringed card: the ring moves to confirming.' },
+          { label: 'Being attacked', lab: 'dc', entry: 'wl-hints-defend', look: 'Tap Run. Under Terror Wave the strip says whether to defend with the Red Lantern Oath or take it. Take it: it advises the discard.' },
+        ],
+      },
+    ],
+  },
+  {
+    decision: 483, hash: 'b6228bb', date: '2026-11-28',
     subject: 'War of Light: the Champion bot in the app (champion 4)',
     changes: [
       {

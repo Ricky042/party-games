@@ -47,3 +47,9 @@
 ::-webkit-scrollbar-track { background: transparent; }
 ::-webkit-scrollbar-thumb { background: rgba(243,240,231,.18); border-radius: 3px; }
 ::-webkit-scrollbar-thumb:hover { background: rgba(243,240,231,.3); }
+
+/* DC Line-Up rows on a short phone (a row is a size container, CardFace "row"): too short for three lines, it drops the
+   type line rather than cutting them all (the Champion hint's strip takes that room, #484). */
+@container (max-height: 59px) {
+  .dc-row-meta { display: none !important; }
+}

@@ -10,7 +10,7 @@ import { activateWolAbility, wolAbilities } from './dc/wol'
 export {
   DC_MAX_PLAYERS, DC_MIN_PLAYERS, HAND_SIZE, LINE_UP_SIZE, UNDO_MAX,
   answerDc, answerForAway, voteKick, kickNeed, baseId, buildDcBot, buildDcPlayer, buildInitialDcState, buyCard, canAct, cardOf, dcPatch, dcToLobby,
-  answerNext, attackOn, defaultAnswer, endTurn, foesOf, liveLog, nextPlayAll, nextToPlay, normalizeDc, ownedCards, passAway, playAll, playCard, playerSummary, priceOf, promptOf, scoresOf,
+  answerNext, attackOn, defaultAnswer, endTurn, foesOf, hintsOn, liveLog, nextPlayAll, nextToPlay, normalizeDc, ownedCards, passAway, playAll, playCard, playerSummary, priceOf, promptOf, scoresOf,
   setDcBaseOptions, setDcOptions, settleDc, startDc, startDcRandomOrder, superVillainCost, trackSettler, undoTo, undoable, vpGroups, vpIn, vpOf, waitingOn, zonesHash, zonesSig,
 } from './dc/core'
 export type { DcBuy, VpGroup } from './dc/core'

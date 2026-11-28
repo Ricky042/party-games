@@ -37,7 +37,7 @@ export function KnockSheet({ title, rule, foes, onTop, onPick, onRead }: {
   const row = (key: string, card: CardFaceData, cmd: boolean) => {
     const on = sel === key
     return (
-      <div key={key} style={{ height: narrow ? 86 : 66, flex: 'none', display: 'flex' }}>
+      <div key={key} data-hint={'hand:' + key} style={{ height: narrow ? 86 : 66, flex: 'none', display: 'flex' }}>
         <CardFace card={card} variant="row" wrap={narrow} onPress={() => onRead(key)} style={{ flex: 1, borderTopRightRadius: 0, borderBottomRightRadius: 0 }} />
         <button data-sfx={on ? 'unselect' : 'select'} onClick={() => setSel(on ? null : key)} aria-pressed={on} style={{ width: 76, flex: 'none', cursor: 'pointer', border: '2px solid ' + color.ink, borderLeft: '2px dashed ' + color.ink, borderRadius: '0 6px 6px 0',
           boxShadow: '2px 2px 0 ' + color.ink, background: on ? color.gold : cmd ? color.alarm : color.card, color: on ? color.ink : cmd ? color.white : color.ink,
@@ -57,7 +57,7 @@ export function KnockSheet({ title, rule, foes, onTop, onPick, onRead }: {
           {foes.map(f => {
             const n = f.cards.length + (f.commander ? 1 : 0)
             const on = f.pid === foe?.pid
-            return <button key={f.pid} data-sfx="tab" role="tab" aria-selected={on} onClick={() => setTab(f.pid)} style={{ flex: 1, minWidth: 0, height: 40, cursor: 'pointer', borderRadius: 6, border: '2px solid ' + color.ink,
+            return <button key={f.pid} data-sfx="tab" data-hint={on ? undefined : 'choicetab:' + f.pid} role="tab" aria-selected={on} onClick={() => setTab(f.pid)} style={{ flex: 1, minWidth: 0, height: 40, cursor: 'pointer', borderRadius: 6, border: '2px solid ' + color.ink,
               background: on ? color.ink : color.card, color: on ? color.card : color.ink, fontFamily: font.display, fontSize: 16, letterSpacing: '.03em', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{f.name.toUpperCase()} · {n}</button>
           })}
         </div>

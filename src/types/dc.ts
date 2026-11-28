@@ -413,6 +413,9 @@ export interface DcState {
   wlDark?: string[]
   /** the base set: heroes drafted before the first turn instead of dealt (the first to pick plays last) */
   draft?: true
+  /** War of Light, the host's lobby switch: each player's phone shows the Champion's advice for their own seat (#484);
+   *  kept while War of Light is off, read through hintsOn */
+  champHints?: true
 
   /** the engine's random number state: every phone resolving the same state gets the same result */
   seed: number

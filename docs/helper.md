@@ -27,7 +27,7 @@ localStorage only, per phone: `pg-helper-<game>` = `{offer, seen[], version, pla
 
 ## Rule
 
-A player-noticeable change to Tend, DC or War of Light bumps that game's content version in `src/helper/content/<game>.ts` and adds a news item (fits the `patch-notes` skill). War of Light is at version 5 (#471, #472: the Super-Villains' passives; #468 was trophy or weapon) with baseline 1: nobody had played since before the whole-set rework (#310, where Dredge, Devour, Resurrect, Tithe and Evolve came in), so its news lists what came after that, newest first, cut off at 12 items (the oldest drop off). Its keyword tips fire from the keywords on cards in your hand or discard pile (`kw_<word>` flags in `dcHelperCtx`); the Black Lantern tip once any side has flipped. Tend's tips follow `docs/games/tend.md` (3 to 4 lines each).
+A player-noticeable change to Tend, DC or War of Light bumps that game's content version in `src/helper/content/<game>.ts` and adds a news item (fits the `patch-notes` skill). War of Light is at version 7 (#484: Champion hints; 6 the Champion bot; #471, #472 the Super-Villains' passives; #468 trophy or weapon) with baseline 1: nobody had played since before the whole-set rework (#310, where Dredge, Devour, Resurrect, Tithe and Evolve came in), so its news lists what came after that, newest first, cut off at 12 items (the oldest drop off). Its keyword tips fire from the keywords on cards in your hand or discard pile (`kw_<word>` flags in `dcHelperCtx`); the Black Lantern tip once any side has flipped. Tend's tips follow `docs/games/tend.md` (3 to 4 lines each).
 
 ## Known gaps
 

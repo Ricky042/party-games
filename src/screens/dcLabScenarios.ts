@@ -1377,6 +1377,53 @@ export const SCENARIOS: LabScenario[] = [
     },
     steps: [],
   },
+  {
+    id: 'wl-hints', title: '113 · War of Light: Champion hints on your turn', me: 'p0',
+    note: '#484. The host’s CHAMPION HINTS switch: above the bottom bar, the Champion bot’s guess at your share of the win (the white tick is an even share) and its top three moves, and a blue ring on the first. Play a card or tap through to the Line-Up: the strip follows, and the ring moves with the page. ▾ folds it to one line. The first one waits while the Champion warms up.',
+    build: () => {
+      const s = wlTable()
+      s.champHints = true
+      P(s, 'p0').locations = ['wlBookOfParallax#50']
+      P(s, 'p0').hand = ['wlCarol#51', 'wlBloodRage#50', 'wlBleez#50', 'punch#80', 'vulnerability#80']
+      P(s, 'p0').discard = ['punch#81', 'wlKryb#50']
+      return s
+    },
+    steps: [],
+  },
+  {
+    id: 'wl-hints-rack', title: '114 · War of Light: Champion hints on the Line-Up', me: 'p0', view: 'rack',
+    note: '#484. Seven Power to spend and no cards to play: the Champion says what to buy, whether to call your commander or to end the turn, with the first ringed.',
+    build: () => {
+      const s = power(wlTable(), 7)
+      s.champHints = true
+      P(s, 'p0').hand = []
+      return s
+    },
+    steps: [],
+  },
+  {
+    id: 'wl-hints-ask', title: '115 · War of Light: Champion hints on a question', me: 'p0',
+    note: '#484. Blood Rage asks what to devour: the strip lists the Champion’s top three answers and rings the first. Pick a card and the advice is for what is left to pick.',
+    build: () => {
+      const s = wlTable()
+      s.champHints = true
+      P(s, 'p0').hand = ['wlBloodRage#50', 'wlBleez#50', 'wlCarol#51', 'vulnerability#80', 'punch#80']
+      return now(s, x => playCard(x, 'p0', 'wlBloodRage#50'))
+    },
+    steps: [],
+  },
+  {
+    id: 'wl-hints-defend', title: '116 · War of Light: Champion hints when you’re attacked', me: 'p0',
+    note: '#484. Sam plays Terror Wave: the strip says whether the Champion would defend with the Red Lantern Oath or take it. Then, if taken, what it would discard.',
+    build: () => {
+      const s = wlTable('p1')
+      s.champHints = true
+      P(s, 'p1').hand = ['wlTerrorWave#51']
+      P(s, 'p0').hand = ['wlRedOath#51', 'punch#50', 'punch#51', 'vulnerability#50', 'wlCarol#51']
+      return s
+    },
+    steps: [play('p1', 'wlTerrorWave#51', 600)],
+  },
 ]
 
 /** Frames 5a, 5b: Crypts round the table (one empty), and the card that plays from them in your hand. */

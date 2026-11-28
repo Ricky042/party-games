@@ -19,6 +19,8 @@ export interface DcHelperInput {
   surcharge?: boolean
   /** War of Light: the Super-Villain on top's passive (its id), for the tip that explains it */
   passive?: string
+  /** War of Light: the room has the Champion's hints on */
+  hints?: boolean
 }
 
 /** What the DC screen tells the Helper. Phases: play (a game running) or none. */
@@ -35,6 +37,7 @@ export function dcHelperCtx(i: DcHelperInput): HelperCtx {
       crypt: i.crypt > 0,
       black: !!i.black,
       surcharge: !!i.surcharge,
+      hints: !!i.hints,
       ...(i.passive ? { ['pv_' + i.passive]: true } : {}),
       ...Object.fromEntries((i.keywords ?? []).map(k => ['kw_' + k, true])),
     },

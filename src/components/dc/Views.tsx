@@ -501,7 +501,7 @@ export function AttackView(p: {
             {p.others ? <div style={{ flex: 'none', minHeight: 30, margin: '0 -12px', padding: '6px 12px', background: 'rgba(43,33,25,.88)', color: color.card, fontFamily: font.body, fontWeight: 700, fontSize: 12.5 }}>{p.others}</div> : null}
             <div className={inn('dc-anim dc-rise dc-ease-out')} style={{ flex: 'none', ...mo({ '--d': '200ms', '--t': '400ms', '--y': '60px' }) }}>
               <BottomBar>
-                <TakeItButton onPress={p.onTake}>TAKE IT{p.takeIt ? ' · ' + p.takeIt : ''}</TakeItButton>
+                <TakeItButton anchor="takeIt" onPress={p.onTake}>TAKE IT{p.takeIt ? ' · ' + p.takeIt : ''}</TakeItButton>
               </BottomBar>
             </div>
           </DcFrame>
@@ -575,7 +575,7 @@ export function DeckPeek({ cards, total, note, onBack }: { cards: { key: string;
 }
 
 /** An answer to an option question (Round A 7b): a radio, the word, what it does, a mark (■ ▼ ✕); gold when picked. */
-function OptionRow({ label, on, compact, onPress }: { label: string; on: boolean; compact: boolean; onPress: () => void }) {
+function OptionRow({ id, label, on, compact, onPress }: { id: string; label: string; on: boolean; compact: boolean; onPress: () => void }) {
   const l = label.toLowerCase()
   // War of Light's beaten Super-Villain: trophy or weapon
   const spoil = /^trophy ·/.test(l) ? 'trophy' : /^weapon ·/.test(l) ? 'weapon' : ''
@@ -583,7 +583,7 @@ function OptionRow({ label, on, compact, onPress }: { label: string; on: boolean
     : /destroy/.test(l) ? 'Out of the game for good' : /discard/.test(l) ? 'Into your discard pile' : /top|leave/.test(l) ? 'You draw it next' : /hand|draw/.test(l) ? 'Into your hand' : ''
   const mark = spoil === 'trophy' ? '★' : spoil === 'weapon' ? '▲' : /destroy/.test(l) ? '✕' : /discard/.test(l) ? '▼' : /top|leave/.test(l) ? '■' : ''
   return (
-    <button data-sfx="select" onClick={onPress} aria-pressed={on} style={{ minHeight: compact ? 56 : 64, display: 'flex', alignItems: 'center', gap: 12, padding: '6px 14px 6px 12px', textAlign: 'left', cursor: 'pointer',
+    <button data-sfx="select" data-hint={'option:' + id} onClick={onPress} aria-pressed={on} style={{ minHeight: compact ? 56 : 64, display: 'flex', alignItems: 'center', gap: 12, padding: '6px 14px 6px 12px', textAlign: 'left', cursor: 'pointer',
       background: on ? color.gold : color.card, color: color.ink, border: '2.5px solid ' + color.ink, borderRadius: radius.tile, boxShadow: '3px 3px 0 ' + color.ink }}>
       <span style={{ width: 26, height: 26, flex: 'none', borderRadius: '50%', border: '2.5px solid ' + color.ink, background: on ? color.ink : color.white, color: color.gold, display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: font.body, fontWeight: 700, fontSize: 15 }}>{on ? '✓' : ''}</span>
       <span style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 2 }}>
@@ -690,7 +690,7 @@ export function ChoiceView(p: {
               {p.cards.length !== 1 || p.showAsk ? <div style={{ position: 'relative', flex: 'none', fontFamily: font.body, fontWeight: 700, fontSize: p.showAsk ? (p.compact ? 13 : 14.5) : 16, lineHeight: 1.3, textAlign: 'center', color: color.card, padding: p.showAsk ? '2px 6px 0' : '0 86px 0 6px' }}>{p.ask}</div> : null}
             </div>
             <div style={{ flex: 'none', display: 'flex', flexDirection: 'column', gap: 8 }}>
-              {p.options.map(o => <OptionRow key={o.id} label={o.label} on={chosen === o.id} compact={p.compact} onPress={() => setChosen(o.id)} />)}
+              {p.options.map(o => <OptionRow key={o.id} id={o.id} label={o.label} on={chosen === o.id} compact={p.compact} onPress={() => setChosen(o.id)} />)}
             </div>
           </>
         ) : (
@@ -721,8 +721,8 @@ export function ChoiceView(p: {
           </BottomBar>
         ) : (
           <BottomBar>
-            {p.onSkip ? <SecondaryButton sfx="skip" onPress={p.onSkip}>{p.options || top ? 'Skip' : p.verb.charAt(0) + p.verb.slice(1).toLowerCase() + ' none'}</SecondaryButton> : null}
-            {p.options ? null : valid && (n > 0 || !p.onSkip) ? <PrimaryButton sfx="confirm" onPress={p.onConfirm}>{go}</PrimaryButton> : <WaitingButton>{waiting}</WaitingButton>}
+            {p.onSkip ? <SecondaryButton sfx="skip" anchor="skip" onPress={p.onSkip}>{p.options || top ? 'Skip' : p.verb.charAt(0) + p.verb.slice(1).toLowerCase() + ' none'}</SecondaryButton> : null}
+            {p.options ? null : valid && (n > 0 || !p.onSkip) ? <PrimaryButton sfx="confirm" anchor="confirm" onPress={p.onConfirm}>{go}</PrimaryButton> : <WaitingButton>{waiting}</WaitingButton>}
           </BottomBar>
         )}
       </DcFrame>

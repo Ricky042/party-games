@@ -64,6 +64,28 @@ export function moveItems(st: DcState, pid: string, legal: readonly Move[], v = 
   return uniqItems(legal.map(m => ({ opt: moveOpt(m, v, pub, m.kind === 'buy' ? priceOf(st, m.buy) : null), it: m })))
 }
 
+/** One decision of a prompt's answer: an option's id, or the next card to pick (null: stop here). */
+export type AnswerItem = { option: string } | { card: string | null }
+
+/** How many cards a prompt can take, and whether `n` of them is an allowed answer. */
+export const pickLimits = (pr: DcPrompt) => ({
+  ok: (n: number) => (pr.counts ? pr.counts.includes(n) : n >= pr.min && n <= pr.max),
+  max: pr.counts ? Math.max(...pr.counts) : pr.max,
+})
+
+/** The choices open after `picked`: the options, or the cards that may still be added, and STOP once the count allows.
+ *  Empty when nothing more can be picked. */
+export function answerStep(pr: DcPrompt, picked: readonly string[], v: View, pub: Public): Item<AnswerItem>[] {
+  if (pr.kind === 'option') return (pr.options ?? []).map(x => ({ opt: optionOpt(x.id), it: { option: x.id } }))
+  const key = (c: string) => (pr.distinct === 'name' ? cardOf(c).name : cardOf(c).type)
+  const { ok, max } = pickLimits(pr)
+  const left = pr.cards.filter(c => !picked.includes(c) && !(pr.distinct && picked.some(p => key(p) === key(c))))
+  if (picked.length >= max || !left.length) return []
+  const items: Item<AnswerItem>[] = left.map(c => ({ opt: pickOpt(c, v, pub), it: { card: c } }))
+  if (ok(picked.length)) items.push({ opt: stopOpt(), it: { card: null } })
+  return items
+}
+
 /** Answer a prompt one decision at a time with `choose` (the ask says what has been picked so far). When the picks
  *  can't reach an allowed count, a random answer is made instead and `gaveUp` hears how many decisions that voids. */
 export function walkAnswer(st: DcState, pid: string, pr: DcPrompt, rng: Rng, choose: Chooser, gaveUp?: (asked: number) => void): DcAnswer {
@@ -76,26 +98,22 @@ export function walkAnswer(st: DcState, pid: string, pr: DcPrompt, rng: Rng, cho
     asked += 1
     return u[choose(pid, ask, () => decision(v, pub, ask, u.map(x => x.opt)), u, rng)].it
   }
+  // a chooser is handed the plain choice: an option's id, a card, or null to stop (the teacher compares these)
+  const plain = (items: Item<AnswerItem>[]): Item<string | null>[] => items.map(x => ({ opt: x.opt, it: 'option' in x.it ? x.it.option : x.it.card }))
   if (pr.kind === 'option') {
-    const opts = pr.options ?? []
-    if (!opts.length) return { cards: [], none: true }
-    return { cards: [], option: pick({ kind: 'answer', prompt: pr, picked: [] }, opts.map(x => ({ opt: optionOpt(x.id), it: x.id }))) }
+    const items = plain(answerStep(pr, [], v, pub))
+    if (!items.length) return { cards: [], none: true }
+    return { cards: [], option: pick({ kind: 'answer', prompt: pr, picked: [] }, items)! }
   }
   const picked: string[] = []
-  const key = (c: string) => (pr.distinct === 'name' ? cardOf(c).name : cardOf(c).type)
-  const counts = pr.counts
-  const okCount = (n: number) => (counts ? counts.includes(n) : n >= pr.min && n <= pr.max)
-  const maxCount = counts ? Math.max(...counts) : pr.max
   for (;;) {
-    const left = pr.cards.filter(c => !picked.includes(c) && !(pr.distinct && picked.some(p => key(p) === key(c))))
-    if (picked.length >= maxCount || !left.length) break
-    const items: Item<string | null>[] = left.map(c => ({ opt: pickOpt(c, v, pub), it: c }))
-    if (okCount(picked.length)) items.push({ opt: stopOpt(), it: null })
+    const items = plain(answerStep(pr, picked, v, pub))
+    if (!items.length) break
     const c = pick({ kind: 'answer', prompt: pr, picked: [...picked] }, items)
     if (c === null) break
     picked.push(c)
   }
-  if (!okCount(picked.length) && counts) { if (asked) gaveUp?.(asked); return randomAnswer(pr, rng) }
+  if (!pickLimits(pr).ok(picked.length) && pr.counts) { if (asked) gaveUp?.(asked); return randomAnswer(pr, rng) }
   return picked.length ? { cards: picked } : { cards: [], none: true }
 }
 

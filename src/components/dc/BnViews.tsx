@@ -228,7 +228,7 @@ export function DiscardSheet(p: {
               {works.map(c => {
                 const t = p.takes?.[c.key]
                 return (
-                  <div key={c.key} style={{ height: rowH, flex: 'none', display: 'flex' }}>
+                  <div key={c.key} data-hint={'pile:' + c.key} style={{ height: rowH, flex: 'none', display: 'flex' }}>
                     <CardFace card={c.card} variant="row" onPress={() => p.onRead(c.key)} style={{ flex: 1, ...(t ? { borderTopRightRadius: 0, borderBottomRightRadius: 0 } : {}) }} onStrip={!t} />
                     {t ? <button data-sfx="press" onClick={t.ready ? t.onPress : undefined} disabled={!t.ready} style={{ width: 62, flex: 'none', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 2, cursor: t.ready ? 'pointer' : 'default',
                       background: t.ready ? color.gold : '#ddd2bb', color: color.ink, border: '2px solid ' + color.ink, borderLeft: '2px dashed ' + color.ink, borderRadius: '0 6px 6px 0', boxShadow: '2px 2px 0 ' + color.ink, opacity: t.ready ? 1 : 0.6 }}>
@@ -242,7 +242,7 @@ export function DiscardSheet(p: {
             {rise.length && p.undying ? <>
               {label(`UNDYING · ${rise.length}`, p.undying.locked ?? (p.undying.left === Infinity ? 'Play any of them this turn' : p.undying.left > 0 ? `Play ${p.undying.left === 1 ? 'one' : p.undying.left} this turn, as if from your hand` : 'Played this turn · again next turn'))}
               {rise.map(c => (
-                <div key={c.key} style={{ height: rowH, flex: 'none', display: 'flex' }}>
+                <div key={c.key} data-hint={'pile:' + c.key} style={{ height: rowH, flex: 'none', display: 'flex' }}>
                   <CardFace card={c.card} variant="row" onPress={() => p.onRead(c.key)} style={{ flex: 1 }}
                     {...(p.canRise ? { rise: { ready: !p.undying!.locked && p.undying!.left > 0, onPress: () => p.onRise(c.key), word: 'PLAY', note: 'free', off: p.undying!.locked ? 'locked' : 'used' } } : {})} />
                 </div>
@@ -277,7 +277,7 @@ export function DiscardSheet(p: {
           </div>
           <BottomBar>
             {p.onUndo ? <SecondaryButton sfx="undo" onPress={p.onUndo}>↶</SecondaryButton> : null}
-            <button data-sfx="sheetClose" onClick={p.onClose} style={{ flex: 1, minWidth: 0, height: 52, border: '2.5px solid ' + color.card, background: color.card, borderRadius: radius.button,
+            <button data-sfx="sheetClose" data-hint="pileClose" onClick={p.onClose} style={{ flex: 1, minWidth: 0, height: 52, border: '2.5px solid ' + color.card, background: color.card, borderRadius: radius.button,
               fontFamily: font.display, fontSize: 22, letterSpacing: '.05em', color: color.ink, cursor: 'pointer' }}>BACK TO YOUR HAND</button>
           </BottomBar>
         </DcFrame>
@@ -343,7 +343,9 @@ function SurveilCard(p: { card: CardFaceData; n: number; h: number; left: boolea
   onRead: () => void
   /** SPEC §5: opening, its place in the deal (it comes off the deck turning face up, its disc pops); leaving, its
    *  place in the slide back into the deck */
-  deal?: number; leave?: number }) {
+  deal?: number; leave?: number
+  /** data-hint name (hintAnchors.ts) */
+  hint?: string }) {
   const arrow = (on: boolean, earlier: boolean, go: () => void) => (
     <button type="button" data-sfx="select" disabled={!on} onClick={go} aria-label={earlier ? 'Move earlier' : 'Move later'} style={{ flex: 1, height: 44, border: '2px solid ' + (on ? color.ink : '#b9ad9a'), borderRadius: 5, background: color.card,
       color: on ? color.ink : '#b9ad9a', boxShadow: on ? '2px 2px 0 ' + color.ink : 'none', fontFamily: font.body, fontWeight: 700, fontSize: 17, cursor: on ? 'pointer' : 'default' }}>{earlier ? '◀' : '▶'}</button>
@@ -353,7 +355,7 @@ function SurveilCard(p: { card: CardFaceData; n: number; h: number; left: boolea
     ? { className: 'dc-anim dc-sink dc-ease-in', style: { ['--d' as string]: '300ms', ['--t' as string]: p.leave * 80 + 'ms', ['--y' as string]: '-90px' } }
     : deal ? { className: 'dc-anim dc-flip-b dc-ease-out', style: { ['--d' as string]: '360ms', ['--t' as string]: p.deal! * 110 + 'ms' } } : { className: undefined, style: {} }
   return (
-    <div className={motion.className} style={{ position: 'relative', minWidth: 0, display: 'flex', flexDirection: 'column', gap: 6, ...motion.style } as React.CSSProperties}>
+    <div data-hint={p.hint} className={motion.className} style={{ position: 'relative', minWidth: 0, display: 'flex', flexDirection: 'column', gap: 6, ...motion.style } as React.CSSProperties}>
       {/* the order disc pops as it's dealt, and again when its number changes */}
       <span key={p.n} aria-hidden className="dc-anim dc-pop dc-ease-snap" style={{ position: 'absolute', top: -12, left: -8, zIndex: 4, width: 38, height: 38, borderRadius: '50%', background: color.gold, border: '2.5px solid ' + color.ink,
         boxShadow: '2px 2px 0 ' + color.ink, display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: font.display, fontSize: 24, lineHeight: 1, color: color.ink,
@@ -448,7 +450,7 @@ export function SurveilView(p: {
         <div style={{ flex: 'none', display: 'grid', gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))`, gap: 12, paddingTop: 8 }}>
           {p.top.map((k, i) => (
             <div key={k} data-flip={k} style={{ minWidth: 0, position: 'relative', zIndex: 2, perspective: 700 }}>
-              <SurveilCard card={byKey(k)} n={i + 1} h={cardH} arrows={p.n > 1} left={i > 0} right={i < p.top.length - 1}
+              <SurveilCard hint={'hand:' + k} card={byKey(k)} n={i + 1} h={cardH} arrows={p.n > 1} left={i > 0} right={i < p.top.length - 1}
                 {...(dealing ? { deal: i } : {})} {...(leaving ? { leave: i } : {})}
                 onTap={() => move(k)} onRead={() => p.onRead(k)} onLeft={() => swap(i, i - 1)} onRight={() => swap(i, i + 1)} />
             </div>
@@ -486,7 +488,7 @@ export function SurveilView(p: {
           <div aria-hidden style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: 8, background: 'repeating-linear-gradient(90deg,#3d3127 0 10px,#2b2119 10px 20px)' }} />
         </div>
         <BottomBar>
-          <PrimaryButton sfx="confirm" onPress={done}>DONE · {p.top.length} ON TOP, {p.binned.length} DISCARDED</PrimaryButton>
+          <PrimaryButton sfx="confirm" anchor="confirm" onPress={done}>DONE · {p.top.length} ON TOP, {p.binned.length} DISCARDED</PrimaryButton>
         </BottomBar>
       </DcFrame>
     </div>
@@ -624,7 +626,7 @@ export function CryptPickerView(p: {
                     {empty ? <span style={{ fontFamily: font.body, fontWeight: 600, fontSize: 12 }}>Nothing here yet</span> : st.cards.map(c => {
                       const ok = p.can(c.key), on = p.selected.includes(c.key)
                       return (
-                        <div key={c.key} data-sfx={ok ? (on ? 'unselect' : 'select') : 'error'} role={ok ? 'button' : undefined} aria-pressed={ok ? on : undefined} aria-label={c.card.name + (ok ? '' : ': ' + p.why)} onClick={ok ? () => p.onToggle(c.key) : undefined}
+                        <div key={c.key} data-hint={'hand:' + c.key} data-sfx={ok ? (on ? 'unselect' : 'select') : 'error'} role={ok ? 'button' : undefined} aria-pressed={ok ? on : undefined} aria-label={c.card.name + (ok ? '' : ': ' + p.why)} onClick={ok ? () => p.onToggle(c.key) : undefined}
                           style={{ position: 'relative', flex: 'none', cursor: ok ? 'pointer' : 'default', opacity: ok ? 1 : 0.45, borderRadius: radius.mini, boxShadow: on ? '0 0 0 3px ' + color.gold : undefined, transform: on ? 'translateY(-3px)' : undefined }}>
                           <CardFace card={c.card} variant="mini" riseBand={false} nameSize={8} style={{ width: cw, height: ch }} />
                         </div>
@@ -670,7 +672,7 @@ export function CryptPickerView(p: {
                       const ok = p.can(c.key)
                       const on = p.selected.includes(c.key)
                       return (
-                        <div key={c.key} data-sfx={ok ? (on ? 'unselect' : 'select') : 'error'} role={ok ? 'button' : undefined} aria-pressed={ok ? on : undefined} aria-label={c.card.name + (ok ? '' : ': ' + p.why)} onClick={ok ? () => p.onToggle(c.key) : undefined}
+                        <div key={c.key} data-hint={'hand:' + c.key} data-sfx={ok ? (on ? 'unselect' : 'select') : 'error'} role={ok ? 'button' : undefined} aria-pressed={ok ? on : undefined} aria-label={c.card.name + (ok ? '' : ': ' + p.why)} onClick={ok ? () => p.onToggle(c.key) : undefined}
                           style={{ position: 'relative', transform: on ? 'translateY(-12px)' : `rotate(${rot(i, s.cards.length)}deg)`,
                             transition: 'transform 240ms cubic-bezier(.2,.9,.3,1.25), opacity 150ms linear', zIndex: on ? 3 : 1, cursor: ok ? 'pointer' : 'default',
                             opacity: !ok ? 0.45 : !on && chosen.length ? 0.6 : 1, borderRadius: radius.mini }}>
@@ -698,7 +700,7 @@ export function CryptPickerView(p: {
           {stacked ? null : <div aria-hidden style={{ position: 'absolute', left: -12, right: -12, bottom: -6, height: 10, background: 'radial-gradient(rgba(246,238,219,.18) 1px, transparent 1.4px) 0 0/5px 5px, #1b140f', borderTop: '2px solid #000' }} />}
         </div>
         <BottomBar>
-          {chosen.length ? <PrimaryButton sfx="confirm" onPress={playNow}>{go}</PrimaryButton> : p.onSkip ? <SecondaryButton sfx="skip" onPress={p.onSkip}>{p.waiting}</SecondaryButton> : <WaitingButton>{p.waiting}</WaitingButton>}
+          {chosen.length ? <PrimaryButton sfx="confirm" anchor="confirm" onPress={playNow}>{go}</PrimaryButton> : p.onSkip ? <SecondaryButton sfx="skip" anchor="skip" onPress={p.onSkip}>{p.waiting}</SecondaryButton> : <WaitingButton>{p.waiting}</WaitingButton>}
         </BottomBar>
       </DcFrame>
     </div>
@@ -813,7 +815,7 @@ export function HauntsSheet(p: { haunts: { key: string; card: CardFaceData; went
             </div>
           </div>
           <BottomBar>
-            <button data-sfx="sheetClose" onClick={p.onClose} style={{ flex: 1, minWidth: 0, height: 52, border: '2.5px solid ' + color.card, background: color.card, borderRadius: radius.button, fontFamily: font.display, fontSize: 22, letterSpacing: '.05em', color: color.ink, cursor: 'pointer' }}>BACK TO YOUR HAND</button>
+            <button data-sfx="sheetClose" data-hint="pileClose" onClick={p.onClose} style={{ flex: 1, minWidth: 0, height: 52, border: '2.5px solid ' + color.card, background: color.card, borderRadius: radius.button, fontFamily: font.display, fontSize: 22, letterSpacing: '.05em', color: color.ink, cursor: 'pointer' }}>BACK TO YOUR HAND</button>
           </BottomBar>
         </DcFrame>
       </div>

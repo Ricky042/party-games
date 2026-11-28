@@ -444,7 +444,7 @@ export function CardFace(p: CardFaceProps) {
             ...(back ? oneLine(card.name, '100cqw - 190px', 27, 13) : {}) }}>{card.name}</div>}
           <div style={{ fontFamily: font.body, fontWeight: 700, fontSize: 'clamp(12.5px, 14cqh, 16px)', lineHeight: 1.15, ...(p.wrap ? clamp(2) : { whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }) }}>{keywordTags((stays ? withStays(card.text) : card.text).split('\n').join('  ·  '), card.threshold, card.wlMet)}</div>
           {readOnly ? null : (
-            <div style={{ display: 'flex', alignItems: 'center', gap: 4, fontFamily: font.body, fontWeight: 600, fontSize: size.meta, lineHeight: 1, color: back ? color.mutedOnInk : L.meta, whiteSpace: 'nowrap', overflow: 'hidden' }}>
+            <div className="dc-row-meta" style={{ display: 'flex', alignItems: 'center', gap: 4, fontFamily: font.body, fontWeight: 600, fontSize: size.meta, lineHeight: 1, color: back ? color.mutedOnInk : L.meta, whiteSpace: 'nowrap', overflow: 'hidden' }}>
               {card.surged ? <span style={{ background: night.mysticDeep, color: color.white, padding: '2px 5px 1px', borderRadius: 3, fontWeight: 700, fontSize: 9.5, letterSpacing: '.07em', flex: 'none' }}>SURGED</span> : null}
               <TypeMark type={card.type} />{L.tf ? 'Transformed · ' : ''}{typeLabel[card.type] || 'No type'} · {card.vp} VP{tagsOf(card)}{hasSides(card) ? ' · ' : ''}<Sides card={card} ink={back ? color.mutedOnInk : L.meta} />
               {co?.name ? <span style={{ fontWeight: 700, color: back ? color.card : color.ink }}>· {co.name}</span> : null}

@@ -1,13 +1,19 @@
-import React from 'react';
+import React, { useContext } from 'react';
 import { color, font, onGround, radius } from './tokens';
 import { Shimmer } from './motion/pieces';
 import { useDcNight } from './night';
 import { viewW } from '../../design/simulate';
+import { HintSlot } from './hintSlot';
 
 /** Ink bar: padding 10 / 12 / 40 (the bottom is the home indicator + 6), 102 tall. Replaces the design-system ActionTray. */
 export function BottomBar({ children }: { children: React.ReactNode }) {
+  // War of Light's Champion hint rides on top of the bar, on the screens that give it one
+  const hint = useContext(HintSlot);
   return (
-    <div style={{ flex: 'none', margin: '0 -12px', padding: '10px 12px calc(var(--pg-safe-bottom, env(safe-area-inset-bottom, 0px)) + 6px)', background: onGround.bar, display: 'flex', gap: 8, alignItems: 'center' }}>{children}</div>
+    <div style={hint ? { flex: 'none', margin: '0 -12px', display: 'flex', flexDirection: 'column' } : { display: 'contents' }}>
+      {hint}
+      <div style={{ flex: 'none', margin: hint ? 0 : '0 -12px', padding: '10px 12px calc(var(--pg-safe-bottom, env(safe-area-inset-bottom, 0px)) + 6px)', background: onGround.bar, display: 'flex', gap: 8, alignItems: 'center' }}>{children}</div>
+    </div>
   );
 }
 
@@ -47,9 +53,11 @@ export function WaitingButton({ children }: { children: React.ReactNode }) {
 }
 
 /** Take it on the attack screen: card-coloured on ink. */
-export function TakeItButton({ children, onPress, sfx = 'press' }: { children: React.ReactNode; onPress?: () => void; sfx?: string }) {
+export function TakeItButton({ children, onPress, sfx = 'press', anchor }: { children: React.ReactNode; onPress?: () => void; sfx?: string
+  /** data-hint name (hintAnchors.ts) */
+  anchor?: string }) {
   return (
-    <button onClick={onPress} data-sfx={sfx} style={{ flex: 1, height: 52, border: '2.5px solid ' + color.ink, background: color.card, borderRadius: radius.button,
+    <button onClick={onPress} data-sfx={sfx} data-hint={anchor} style={{ flex: 1, height: 52, border: '2.5px solid ' + color.ink, background: color.card, borderRadius: radius.button,
       fontFamily: font.display, fontSize: 23, letterSpacing: '.05em', color: color.ink, cursor: 'pointer' }}>{children}</button>
   );
 }

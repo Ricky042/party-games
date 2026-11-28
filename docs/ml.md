@@ -10,7 +10,7 @@ accepted); DAgger skipped. The cloned net is run `bc3`. Stage (c), the PPO leagu
 08:30 with champion `c010`, and the second run `ppo2` started from it about 08:32 with no time limit (champion `c004`
 at 11:27). `c004` is in the live app as War of Light's "Champion" bot (#483); the dev server plays the newest champion
 (see "Playing the champion"). It also thinks about the order it plays its turn in (see "Thinking about play order").
-Next: below, "Next steps".
+The same net can advise players on their own turn (#484, see "Champion hints"). Next: below, "Next steps".
 
 **Master is not the target** (the user, 2026-11-27): "we might be putting too much weight on how good master was, like
 it was okay, it was just good compared to a poor bot in expert. I would win 80% of games against master quite easily i
@@ -39,7 +39,8 @@ to 5 player games".
 - **Network** (~0.8M parameters): a card MLP whose table is computed once per weight load, per-zone sums plus globals into a
   256-wide context, an option scorer, and a value head with one win share per seat (works for 2 to 5 players). ReLU and
   LayerNorm only, ties to the lowest index, search budgets in nodes, so every phone agrees. The play-order search is the
-  exception: it stops on time, and only the host's phone runs it.
+  exception: it stops on time. For the Champion bot only the host's phone runs it; for the hints (#484) each player's
+  phone runs it for its own advice.
 - **Inference is pure TypeScript, in-process,** in the same file the phone runs. The Python trainer (PyTorch on the
   RTX 3080) only trains and publishes weights; nothing crosses TS↔Python per decision. Actors write columnar shards.
 - **Installs stay on A:** venv `A:\claude-work\ml-venv`, uv cache `A:\claude-work\uv-cache`, CPython 3.12 from
@@ -301,9 +302,11 @@ shuffles". Measured first, then built ("sure sounds good"). Built for the dev se
   and its likeliest buy in 12 guessed worlds, lets the net finish the turn in each, and switches only when clearly better
   (paired mean gain above 0.004 and above 1.5 standard errors). It aims at win chance, not Power. The net still judges
   buying.
-- A guessed world reshuffles everything the seat can't know, never keeping the real order: its own deck under any known
-  top, the main deck, the Super-Villains under the face-up one, each foe's hand and deck together, and the dice. So it
-  can't exploit an opponent's hand.
+- A guessed world reshuffles what the seat can't know: its own deck under any known top, the main deck, the
+  Super-Villains under the face-up one, each foe's hand and deck together, and the dice.
+- It is not airtight (found 2026-11-28, not changed): each shuffle starts from the real order, so a different hidden
+  order gives different guesses, and it keeps the real set of Super-Villains in the stack, though in War of Light which
+  ones are in the game is hidden. A small leak; the hints avoid it (see "Champion hints").
 - While a human has not yet answered one of a bot's attacks, the bot's moves are the plain net's. So are its answers.
 
 **In the app:** `search.worker.ts` runs it off the main thread with a 1.5 s budget and at least 6 worlds.
@@ -341,9 +344,9 @@ gitignored):
 - The user's yes (2026-11-28: "okay when the next champ comes out can we put that on main too?") covered `ppo2`'s
   `c004`. A later champion needs a new yes.
 - **In the app:** the shipped weights are `src/data/ml/wolChampion.bin` (3.1 MB, float32; `.gitattributes` marks `*.bin`
-  binary) and `wolChampion.json` (which champion it is). `src/utils/dc/ml/champion.ts` fetches the file (a
-  content-hashed asset) only when a room has a champion bot. The service worker keeps it after the first fetch
-  (`pg-ml-v1`, CacheFirst) and doesn't precache it.
+  binary) and `wolChampion.json` (which champion it is). `src/utils/dc/ml/weights.ts` fetches the file (a
+  content-hashed asset), once a page load, only when a room has a champion bot or has the hints on (#484). The service
+  worker keeps it after the first fetch (`pg-ml-v1`, CacheFirst) and doesn't precache it.
 - **The download never holds the table** (`readyChampion`): other bots don't wait for it, and a champion's turn waits
   for it once, up to 4 s. Until the weights are in, `botFor` (`drive.ts`) plays Master for that seat; once they are, the
   champion takes over. A download is given up on after 180 s, and after a failure it isn't asked for again for 30 s.
@@ -358,10 +361,40 @@ gitignored):
 - A card patch changes the card features the net reads. The shipped champion keeps playing, but it was trained on the
   old cards.
 
+## Champion hints (2026-11-28, decision 484)
+
+The user: "can we add a feature in the like lobby that we can turn on or off which shows champion bot recommended
+actions or something like as an overlay while you play your turn? kind of like how a chess bot does it". Their rulings:
+the host's switch for everyone, the top 3 and a win chance with the first glowing, on turns and choices, straight to
+live. What a player sees is in `docs/games/dc-war-of-light.md`, "Champion hints".
+
+- **Advice** (`src/utils/dc/ml/advice.ts`, tests in `advice.test.ts`): `adviseTurn` ranks the turn's moves by the net's
+  odds and reads the seat's win share from the value head; `adviseAnswer` does the same for a question, given the cards
+  picked so far, through the walker's own steps (`answerStep`, `netBot.ts`).
+- **Redaction** (`redactFor`, `moment.ts`): before the net or the search sees the room, everything this phone's player
+  can't know is replaced. Its own deck under any known top and the main deck are sorted; each foe's hand and deck are
+  pooled, sorted and dealt again; the random seed is replaced; the face-down Super-Villains are dealt by public dice from
+  every War of Light Super-Villain not seen anywhere, because which ones are in the game is hidden. The page redacts
+  before it posts to the worker. Tests check that two rooms differing only in hidden cards give the same advice.
+- **Its own worker** (`hints.worker.ts`, `hintsClient.ts`), so a hint never delays a champion bot's move. It answers
+  only the newest question. A turn move is answered twice: the net's first look at once, then again after the
+  play-order search (the bot's, 1.5 s budget), skipped for an only move or while someone is still to answer. A move the
+  search switches to goes first, keeping the first look's odds (the screen says BEST). Question answers are the net's
+  alone.
+- **Lazy:** the worker, the net and the weights load only in a room with the hints on. The weights are the champion's
+  (`weights.ts`), so the dev server's hints use the newest champion.
+- **On the screen** (`useChampionHints.ts`): asks 150 ms after a moment settles, keeps the last 16 answers (an Undo shows
+  its advice at once), and tries again 30 s after a failure.
+- **Follow-up, needs the user's yes:** the live Champion bot's own guesses (`guessWorld`, `search.ts`) shuffle the hidden
+  zones from their real order and know which Super-Villains are in the stack, a small information leak. Redacting first,
+  as the hints do, would close it.
+- Not verified: speed and warmth on a real phone, a real multiplayer room.
+
 ## Next steps
 
 1. The user plays the champion on their phone, in the app (`c004`) or the newest on the dev server, thinking included
-   (its speed on a real phone is untried). Read new champions on the yardstick above.
+   (its speed on a real phone is untried), and tries the hints in a real room (#484). Read new champions on the
+   yardstick above. If the user says yes, close `guessWorld`'s leak ("Champion hints").
 2. Done: play order within a turn (#482, "Thinking about play order").
 3. Left for now (the user, 2026-11-28: "sure please add those changes then i'll play against them. leave thinking ahead
    and bigger network for now."): the rest of stage e (search) and a bigger network.

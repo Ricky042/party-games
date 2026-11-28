@@ -10,6 +10,7 @@ export const color = {
   card: 'var(--dc-card, #f6eedb)',
   white: '#ffffff',
   gold: '#f4cd4b', // oklch(.86 .15 92)
+  hint: '#35c2ff', // the Champion hint's strip and the ring on what it would do: nothing else on the table is this blue
   alarm: '#d02d27', // oklch(.56 .2 28)
   alarmDark: '#c51f1c', // oklch(.53 .2 28)
   stamp: '#b30006', // oklch(.48 .2 28)

@@ -354,6 +354,38 @@ It's never a card of the deck: it scores nothing and doesn't count as destroyed 
 Easy, Medium, Hard, Expert, then two that only this set has: Master and, above it, Champion (#483), the self-play net.
 What each does is in `docs/games/dc.md`, "Bots"; the Champion's weights and how a newer one ships are in `docs/ml.md`.
 
+## Champion hints (#484, 2026-11-28)
+
+The user asked for the Champion bot's recommended moves as an overlay on your own turn, "like how a chess bot does it".
+How it is worked out is in `docs/ml.md`, "Champion hints".
+
+- **The switch:** CHAMPION HINTS in the lobby's setup sheet, under THE TABLE, for War of Light only (the one set the net
+  knows). The host turns it on for the whole room, and THE GAME card shows a CHAMPION HINTS tag. It is kept through
+  Play again, and while War of Light is switched off. No switch once the game has started, and no per-seat choice.
+- **Who sees what:** each player sees advice for their own seat on their own phone, worked out from only what they can
+  see. It never presses anything.
+- **When:** your turn (plays, buys, commander calls and abilities, cycling, ending the turn) and the questions you
+  answer (card picks, options, defending when attacked).
+- **The strip** (`ChampionHint.tsx`), on top of the bottom bar: your WIN CHANCE as the net guesses it, with a white tick
+  at an even share, and its top three choices. A blue ring marks where to tap for the first one, and follows you between
+  the hand, the Line-Up, a card in full and your discard pile.
+- A percent is how much the net favours a choice. On a turn move, BEST replaces the first one's percent when the
+  play-order search switched to it after trying the turn out (··· while it is still trying). ONLY MOVE when there is one
+  thing to do.
+- In a question, the advice is for what is left to pick. Once the pick is full the list stays, and the ring moves to
+  the confirm button only if every card picked is one it would pick, in any order. Otherwise the ring stays on the
+  better card, and where it would stop sooner the ring is on the cards to take back.
+- ▾ folds the strip to one line, remembered per phone. A phone under 740 high starts folded.
+- Short card rows (59 high or less inside) drop their type line to make room (`src/index.css`).
+- It also says Champion warming up…, Waiting for the others… and Hints unavailable right now (it tries again after
+  30 s). Nothing is asked while Play All runs.
+- Helper: version 7, news "Champion hints", tip `wol-hints`.
+- Lab situations 113 to 116 (`/#/dc-lab`): `wl-hints` (your turn), `wl-hints-rack` (the Line-Up), `wl-hints-ask` (a
+  question), `wl-hints-defend` (attacked).
+- **Not in this version:** hints while watching or on the commander draft, Surveil's order question, an eval graph, why
+  a move is advised, the search for question answers, other DC sets.
+- **Not verified:** a real phone, a real multiplayer room, how warm the phone gets.
+
 ## The code
 
 - The log: a keyword going off writes `keyword` (`note` devour, resurrect, dredge, undying, tide, delirium, tithe or evolve; for Devour `count` 1 when the card eaten cost enough), for the sound and the motion (#442); the motion also ghosts the keyword's printed word over that player's discard pile for 0.9 s (`keywordBeat`, #443; lab situation `wl-keywords`).
@@ -434,7 +466,7 @@ richer, not the card.
 
 ## The Helper (#382)
 
-War of Light shares the DC Helper (`docs/helper.md`); content is `src/helper/content/wol.ts`, version 5 (4: news and tips for Nekron, Parallax and Krona; 5: Relic and Volthoom; each tip shows while that Super-Villain is on top, by its `pv_<id>` flag). Version 3 was trophy or weapon and the surcharge (#468, the `surcharge` flag). News also covers Cycle the Line-Up and the knock-out tax now +1; at most the newest 12 items are shown. The Black Lanterns and Undying tips were dropped: no state yet to trigger them. A player-noticeable War of Light change bumps the version.
+War of Light shares the DC Helper (`docs/helper.md`); content is `src/helper/content/wol.ts`, version 7 (4: news and tips for Nekron, Parallax and Krona; 5: Relic and Volthoom; each tip shows while that Super-Villain is on top, by its `pv_<id>` flag; 6: news of the Champion bot; 7: Champion hints, #484, whose tip shows on your turn when the room has them on, the `hints` flag). Version 3 was trophy or weapon and the surcharge (#468, the `surcharge` flag). News also covers Cycle the Line-Up and the knock-out tax now +1; at most the newest 12 items are shown. The Black Lanterns and Undying tips were dropped: no state yet to trigger them. A player-noticeable War of Light change bumps the version.
 
 ## Open
 

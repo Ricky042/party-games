@@ -51,6 +51,9 @@ appear as text only; no characters, logos or published art.
 - **The lobby's seats (the players-first lobby, #481):** their disc and words size by the phone's height, and from 800
   high a seat grows to 124 (86 below that). The open seat's lines are never cut: beside + ADD BOT its title shrinks to
   the width and the two ways in take a line each.
+- **Champion hints (#484, War of Light only):** with War of Light added, the setup sheet has a CHAMPION HINTS row under
+  THE TABLE (`champHints` on the room, read through `hintsOn`). Each phone then shows the Champion bot's advice for its
+  own seat on top of the bottom bar (`docs/games/dc-war-of-light.md`, "Champion hints").
 - **Atrocitus:** his First Appearance logs `tuck` for each card it puts under a hero, his defeat `untuck` for each going
   back on top of a deck; your card flies there with a tag, and the cards under your hero show as chips on the hand and
   watching screens and as a tab in Your cards.

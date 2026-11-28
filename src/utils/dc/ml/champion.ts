@@ -1,22 +1,19 @@
-// The War of Light Champion level (docs/ml.md, decisions 480 and 483): the self-play net. The app plays the shipped one
-// (src/data/ml/, tools/ml/ship-champion.mjs); the dev server plays the training run's newest instead (vite.config.ts).
+// The War of Light Champion level (docs/ml.md, decisions 480 and 483): the self-play net (weights.ts says which).
 // Its turn moves are thought out in a worker (search.worker.ts): readyChampion asks for the next one, and botStep takes
 // it. Answers, and any move the worker didn't give in time, are the net's own. Only a room with a champion loads this.
-import shipped from '../../../data/ml/wolChampion.bin?url'
 import type { DcState } from '../../../types/dc'
 import { botToAct, setChampion } from '../bots/drive'
 import type { Move } from '../bots/types'
 import { Net, weightsFrom } from './net'
 import { netBot } from './netBot'
 import type { ThinkIn, ThinkOut } from './search.worker'
+import { championWeights } from './weights'
 
 /** Past this the net's own move is played. */
 const GIVE_UP_MS = 10_000
 /** A champion's seat waits this long for the weights, once; after that Master moves for it while they keep coming. */
 const WAIT_MS = 4_000
-/** A download is only given up as dead after this long (a slow phone gets there in the end)... */
-const LOAD_MS = 180_000
-/** ...and after a failed one this long passes before it is asked for again. */
+/** After a failed download this long passes before it is asked for again. */
 const RETRY_MS = 30_000
 
 let loading: Promise<void> | null = null
@@ -56,32 +53,10 @@ function startWorker(weights: ArrayBuffer): Worker | null {
   }
 }
 
-async function get(url: string): Promise<{ body: ArrayBuffer; headers: Headers }> {
-  const stop = new AbortController()
-  const timer = setTimeout(() => stop.abort(), LOAD_MS)
-  try {
-    const r = await fetch(url, { signal: stop.signal })
-    if (!r.ok) throw new Error(`no champion weights (${r.status})`)
-    // the body is under the same time limit
-    return { body: await r.arrayBuffer(), headers: r.headers }
-  } finally { clearTimeout(timer) }
-}
-
-/** The weights to play: on the dev server the newest champion of the training run, if there is one; else the shipped. */
-async function fetchWeights(): Promise<{ weights: ArrayBuffer; name: string }> {
-  if (import.meta.env.DEV) {
-    try {
-      const r = await get('/__ml/champion')
-      return { weights: r.body, name: r.headers.get('x-champion') ?? 'newest' }
-    } catch { /* no run here: the shipped one */ }
-  }
-  return { weights: (await get(shipped)).body, name: 'shipped' }
-}
-
 /** Fetch the weights and seat the net as the 'champion' level, once a page load (reload for a newer champion). */
 export function loadChampion(): Promise<void> {
   loading ??= (async () => {
-    const { weights, name } = await fetchWeights()
+    const { weights, name } = await championWeights()
     const net = new Net(weightsFrom(new Float32Array(weights)))
     console.info('War of Light champion bot:', name)
     worker = startWorker(weights)

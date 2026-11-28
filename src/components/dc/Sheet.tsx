@@ -54,7 +54,7 @@ export function Tabs({ tabs, active, onTab }: { tabs: SheetTab[]; active?: strin
       {tabs.map((t, i) => {
         const on = t.id === active;
         return (
-          <button key={t.id} role="tab" data-sfx="tab" aria-selected={on} onClick={() => onTab?.(t.id)}
+          <button key={t.id} role="tab" data-sfx="tab" data-hint={on ? undefined : 'choicetab:' + t.id} aria-selected={on} onClick={() => onTab?.(t.id)}
             style={{ flex: '1 0 auto', whiteSpace: 'nowrap', padding: '0 10px', height: 40, border: 0, borderLeft: i ? '2px solid ' + color.ink : 0, background: on ? (dark ? night.mysticDeep : color.ink) : (dark ? color.mutedOnInk : color.card), color: on ? (dark ? color.white : color.card) : color.ink,
               fontFamily: font.display, fontSize: 17, letterSpacing: '.05em', cursor: 'pointer' }}>
             {(on ? '▶ ' : '') + t.label.toUpperCase() + (t.count !== undefined ? ' · ' + t.count : '')}

@@ -13,13 +13,15 @@ import { DC_BASE_TIPS } from './dc'
  * Version 3 is trophy or weapon, and the leader paying more (#468).
  * Version 4 is the Super-Villains' passives that came with Nekron, Parallax and Krona (decision 471).
  * Version 5 is Relic's and Volthoom's passives (decision 472).
+ * Version 7 is the Champion hints (decision 484).
  */
 export const WOL_HELP: HelperContent = {
   game: 'wol',
   title: 'War of Light',
-  version: 6,
+  version: 7,
   baseline: 1,
   news: [
+    { version: 7, title: 'Champion hints', text: 'The host can switch them on in the lobby: your phone shows the Champion bot’s top three moves and its guess at your chance to win.', tipId: 'wol-hints' },
     { version: 6, title: 'A Champion bot', text: 'A new level above Master: it learned by playing itself, and thinks about the order it plays its cards. Tap a bot’s level to pick it.' },
     { version: 5, title: 'Relic: Draining the Spectrum', text: 'He costs 2 less per colour you played this turn. The colours a player plays go dark for the next player: no colour keywords.', tipId: 'wol-relic' },
     { version: 5, title: 'Volthoom: Stolen Rings', text: 'Each player uses the commander of the player on their left, as long as Volthoom is on top.', tipId: 'wol-volthoom' },
@@ -40,6 +42,7 @@ export const WOL_HELP: HelperContent = {
   ],
   tips: [
     ...DC_BASE_TIPS,
+    { id: 'wol-hints', title: 'Champion hints', text: 'The Champion bot’s guess, from only what you can see. A percent is how much it favours a move; BEST: picked after trying the turn out. The blue ring marks it. ▾ folds.', since: 7, when: c => c.myTurn && c.flags.hints === true },
     { id: 'wol-spoils', title: 'Trophy or weapon', text: 'Beat a Super-Villain and choose. A Trophy is worth its full VP and stays in front of you. A Weapon goes into your deck and is worth 1 VP.', since: 3, when: c => c.myTurn, aim: [dc('superVillain')] },
     { id: 'wol-surcharge', title: 'The leader pays more', text: 'Your next Super-Villain costs 1 more for each you have beaten beyond whoever has beaten the fewest. The gold +N under its price shows it.', since: 3, when: c => c.myTurn && c.flags.surcharge === true, aim: [dc('superVillain')] },
     { id: 'wol-nekron', title: 'The Open Graves', text: 'While Nekron is on top, tap any Crypt card (yours or a foe’s) and buy it for its cost, into your own discard pile. A foe whose Crypt you raid gets 1 VP.', since: 4, when: c => c.myTurn && c.flags.pv_nekron === true, aim: [dc('superVillain')] },

@@ -11,6 +11,7 @@ import type { useGame } from '../hooks/useGame'
 import type { DcAnswer, DcPrompt, DcState } from '../types/dc'
 import type { HeroId } from '../components/dc/types'
 import type { LineUpProps } from '../components/dc/LineUp'
+import type { HintPage } from '../components/dc/hintAnchors'
 import { ConfirmRoomExit } from '../components/shared'
 import { useIsAway } from '../design/roomCodeContext'
 import { viewH, viewW } from '../design/simulate'
@@ -22,6 +23,9 @@ import { heroCue } from '../audio/derive/dcCues'
 import { fadeScene } from '../audio/engine'
 import { DcNight } from '../components/dc/night'
 import { LocationChips } from '../components/dc/LocationChips'
+import { ChampionHint, HintRing } from '../components/dc/ChampionHint'
+import { HintSlot } from '../components/dc/hintSlot'
+import { useChampionHints, type HintState } from '../components/dc/useChampionHints'
 import { PrimaryButton, SecondaryButton, WaitingButton } from '../components/dc/BottomBar'
 import { AnswerBand, AttackAnswers, Thumb } from '../components/dc/RoundA'
 import { KnockSheet } from '../components/dc/KnockSheet'
@@ -62,6 +66,7 @@ import {
   answerDc, answerForAway, kickNeed, voteKick, attackOn, baseId, hauntWent, wolCallCost, wolCommanderInst, buyCard, canAct, undoTo, undoable, UNDO_MAX, cardOf, dcPatch, endTurn, foesOf, nextPlayAll, passAway, playCard, promptOf, riddlerGain,
   settleDc, superVillainCost, trackSettler, dcAbilities, activateDcAbility, transformReady, transformSource, vpIn, vpOf, waitingOn, WL_RULES, wolSvExtra,
   priceOf, passiveChips, passiveCryptPrice, wolPassive, draftOf, draftPool, playsNth, hasRise, risesFree, threshold, thresholdLine, wolPileTypeList, wolDeliriumLess, wolMillCount, wolTithe, wolWorksFromPile, wolCanCycle, wolCycle, WL_CYCLE_COST, WL_SWEEP, wolUndyingPlayable, wolUndyingCards, wolUndyingLeft, wolLocked,
+  hintsOn,
 } from '../utils/dcLogic'
 import { revisedIn, setRevisedView } from '../data/dcBnRevised'
 
@@ -93,7 +98,9 @@ const lastN = (st: DcState, pred: (e: DcState['log'][number]) => boolean) => [..
  */
 /** The motion lab (/#/dc-lab) starts a situation on the rack, or with reduced motion; the game never passes these.
  *  `monitor: false`: no motion monitor (Claude Design's previews of the real screen). */
-export interface DcLabOptions { view?: 'hand' | 'rack'; reduced?: boolean; monitor?: false }
+export interface DcLabOptions { view?: 'hand' | 'rack'; reduced?: boolean; monitor?: false
+  /** a Champion hint as given, with no net behind it */
+  hints?: HintState }
 
 export function DcGameScreen({ game, lab, onSettled }: { game: GameHook; lab?: DcLabOptions
   /** the tutorial (/#/tutorials/dc) waits for this: no beat playing */
@@ -146,6 +153,7 @@ export function DcGameScreen({ game, lab, onSettled }: { game: GameHook; lab?: D
     black: Object.keys(gs?.wlEvolve ?? {}).length > 0,
     surcharge: !!gs?.wol && !!gs.players[me] && wolSvExtra(gs, me).n > 0,
     passive: gs?.wol ? wolPassive(gs) : undefined,
+    hints: !!gs && hintsOn(gs),
     keywords: gs?.wol && myP ? [...new Set([...myP.hand, ...myP.discard].flatMap(c => cardOf(c).text.toLowerCase().match(/\b(devour|resurrect|dredge|tithe|madness|undying|mill|delirium)\b/g) ?? []))] : [],
   })
   const helper = useHelper(gs?.wol ? WOL_HELP : DC_HELP, helperCtx, {
@@ -161,9 +169,9 @@ export function DcGameScreen({ game, lab, onSettled }: { game: GameHook; lab?: D
         {/* React's own timing of the screen's redraw, for the monitor (reported by development builds only) */}
         {watch ? (
           <Profiler id="dc" onRender={(_id, _phase, ms) => monitor.rendered(ms)}>
-            <DcGameBody game={game} motion={motion.api} initialView={lab?.view} takeover={takeover} picks={picks} blocks={blocks} onLog={openLog} onCovered={setCovered} />
+            <DcGameBody game={game} motion={motion.api} initialView={lab?.view} hintFixed={lab?.hints} takeover={takeover} picks={picks} blocks={blocks} onLog={openLog} onCovered={setCovered} />
           </Profiler>
-        ) : <DcGameBody game={game} motion={motion.api} initialView={lab?.view} takeover={takeover} picks={picks} blocks={blocks} onLog={openLog} onCovered={setCovered} />}
+        ) : <DcGameBody game={game} motion={motion.api} initialView={lab?.view} hintFixed={lab?.hints} takeover={takeover} picks={picks} blocks={blocks} onLog={openLog} onCovered={setCovered} />}
         {/* Blackest Night's flips: inside the motion root, whose animations they use */}
         {(gs?.bn || gs?.wol) ? <BnFlips gs={gs} me={me} wait={shownUp} onUp={setFlipUp} /> : null}
       </MotionRoot>
@@ -379,7 +387,8 @@ function whenClear(on: boolean, set: (v: boolean) => void, takeover: React.Mutab
 
 /** The screen itself; DcGameScreen wraps it in the motion layer (components/dc/motion). */
 /** Memoised: it re-renders when the room (`game`) or its own state changes, not when a beat starts or ends. */
-const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand', takeover, picks, blocks, onLog, onCovered }: { game: GameHook; blocks: React.MutableRefObject<{ attack: string; defense: string; by: string }[]>; motion: DcMotionApi; initialView?: 'hand' | 'rack'
+const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand', hintFixed, takeover, picks, blocks, onLog, onCovered }: { game: GameHook; blocks: React.MutableRefObject<{ attack: string; defense: string; by: string }[]>; motion: DcMotionApi; initialView?: 'hand' | 'rack'
+  hintFixed?: HintState
   /** a sheet covers the game (the menu, your hero, piles, a player): table talk's layer hides under it */
   onCovered?: (covered: boolean) => void
   takeover: React.MutableRefObject<boolean>; picks: React.MutableRefObject<Set<string>>; onLog: (open: boolean) => void }) {
@@ -790,6 +799,12 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
   }, [playingAll, me])
   useEffect(() => { setPlayingAll(false) }, [gs?.turn?.pid])
 
+  // War of Light's Champion hint (decision 484), when the room has them on. `picked` is what's picked so far in an open
+  // question: Surveil keeps its own
+  const hint = useChampionHints(gs, me, mine && surv && surv.id === mine.pending.id ? surv.binned : selected, playingAll, hintFixed)
+  // the strip an attack was answered under, kept for the takeover's exit
+  const defendHint = useRef<HintState | null>(null)
+
   const seats = useMemo(() => (gs ? seatsOf(gs, me, isAway) : []), [gs, me, isAway])
 
   // ── Justice League Dark ──
@@ -1060,7 +1075,11 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
       {turnBanner && !jld ? <YourTurnBanner key={turnBanner} /> : null}
       {/* After BLOCK or TAKE IT the takeover plays its exit over the screen beneath (it was drawn alone, and the screen
           went blank under it as it drained) */}
-      {attackExit.exiting ? <AttackView {...attackExit.exiting.props} exit={attackExit.exiting.kind} blockedKey={attackExit.exiting.detail} /> : null}
+      {attackExit.exiting ? (
+        <HintSlot.Provider value={defendHint.current ? <ChampionHint state={defendHint.current} /> : null}>
+          <AttackView {...attackExit.exiting.props} exit={attackExit.exiting.kind} blockedKey={attackExit.exiting.detail} />
+        </HintSlot.Provider>
+      ) : null}
       {peek && prompt ? <BackToCall name={faceOf(askingCardOf(prompt)).name} card={askingCardOf(prompt)}
         line={[faceOf(askingCardOf(prompt)).name, prompt.kind === 'choose' && prompt.verb ? prompt.verb.toLowerCase() + ' ' + prompt.max : '', prompt.kind === 'choose' ? selected.length + ' picked' : ''].filter(Boolean).join(' · ')}
         onPress={() => { setZoom(null); setSheet(null); setPeek(false) }} /> : null}
@@ -1102,6 +1121,19 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
     setZoom(null)
   }
   const toastEl = toast ? <SealToast key={toast.n} title={toast.title} line={toast.line} onDone={() => closeToast(toast.n)} /> : null
+
+  // The Champion hint rides on the bottom bar of the screens with something to decide, and rings its first choice there.
+  // A screen that can have it is always wrapped, hint or not, so it is never remounted when one comes or goes
+  const withHint = (kind: HintState['kind'], page: HintPage, el: React.ReactNode, show = true) => {
+    const h = show && hint?.kind === kind ? hint : null
+    return (
+      <HintSlot.Provider value={h ? <ChampionHint state={h} /> : null}>
+        {el}
+        {h ? <HintRing state={h} page={page} /> : null}
+      </HintSlot.Provider>
+    )
+  }
+  const answering = (el: React.ReactNode, show = true, tab?: (inst: string) => string | undefined) => withHint('answer', { on: 'answer', ...(tab ? { tab } : {}) }, el, show)
 
   // ── 1c · Heroes dealt, once, at the start ──
   if (!dealtSeen && p.hero) {
@@ -1150,10 +1182,11 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
       defenses: prompt.cards.map(c => ({ key: c, card: faceOf(c), line: defenseLine(c, attackName) })),
       others: othersLine(gs, me, isAway), takeIt: takeItLine(prompt.cardId, fa, gs), onTake: () => {},
     }
-    return (
+    defendHint.current = hint?.kind === 'answer' ? hint : null
+    return answering(
       <AttackView {...attackProps} onLook={() => { setZoom(null); setPeek(true) }}
         onBlock={key => { blocks.current.push({ attack: prompt.cardId, defense: key, by: prompt.by }); closedAttacks.current.add(attackN(prompt.cardId, prompt.by)); attackExit.start(attackProps, 'blocked', EXIT.blocked, key); void answerMe({ cards: [key] }) }}
-        onTake={() => { closedAttacks.current.add(attackN(prompt.cardId, prompt.by)); attackExit.start(attackProps, 'taken', EXIT.taken); void answerMe({ cards: [] }) }} />
+        onTake={() => { closedAttacks.current.add(attackN(prompt.cardId, prompt.by)); attackExit.start(attackProps, 'taken', EXIT.taken); void answerMe({ cards: [] }) }} />,
     )
   }
   // No Defense, and the others are still deciding: it's on its way to you too, so you see it with them, now
@@ -1165,8 +1198,9 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
       caption: `${playerLabel(gs, incoming.by)} played ${name} on you.`, defenses: [], others: othersLine(gs, me, isAway),
       takeIt: takeItLine(incoming.cardId, false, gs), onTake: () => {},
     }
-    return <AttackView {...props} onLook={() => { setZoom(null); setLookAway('i:' + incomingId) }}
-      onTake={() => { closedAttacks.current.add(attackN(incoming.cardId, incoming.by)); attackExit.start(props, 'taken', EXIT.taken); setAckAttack(incomingId) }} />
+    defendHint.current = null
+    return answering(<AttackView {...props} onLook={() => { setZoom(null); setLookAway('i:' + incomingId) }}
+      onTake={() => { closedAttacks.current.add(attackN(incoming.cardId, incoming.by)); attackExit.start(props, 'taken', EXIT.taken); setAckAttack(incomingId) }} />, false)
   }
   if (hitOpen && lookAway !== 'h:' + hitOpen.hit.n) {
     const { hit, attack, card } = hitOpen
@@ -1176,7 +1210,8 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
       takeIt: takeItLine(card, false, gs), onTake: () => {},
     }
     takeover.current = true
-    return <AttackView {...hitProps} onLook={() => { setZoom(null); setLookAway('h:' + hit.n) }} onTake={() => { attackExit.start(hitProps, 'taken', EXIT.taken); setAckHit(hit.n) }} />
+    defendHint.current = null
+    return answering(<AttackView {...hitProps} onLook={() => { setZoom(null); setLookAway('h:' + hit.n) }} onTake={() => { attackExit.start(hitProps, 'taken', EXIT.taken); setAckHit(hit.n) }} />, false)
   }
 
   // ── Which screen, and how you get to it (Justice League Dark): read while rendering, as the old screen is still drawn.
@@ -1300,7 +1335,7 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
           <CardView card={faceOf(readInst, false)} power={t?.power ?? 0} onBack={() => setReading(null)} where={reading === 'source' ? 'THE CARD ASKING' : 'THE TOP OF YOUR DECK'} />
         </div>
       ) : null}
-      <SurveilView key={survQ.id} {...(gs.wol ? { noGauge: true } : {})} source={faceOf(src, false)} n={prompt.cards.length} cards={prompt.cards.map(c => ({ key: c, card: faceOf(c) }))} top={st0.top} binned={st0.binned}
+      {answering(<SurveilView key={survQ.id} {...(gs.wol ? { noGauge: true } : {})} source={faceOf(src, false)} n={prompt.cards.length} cards={prompt.cards.map(c => ({ key: c, card: faceOf(c) }))} top={st0.top} binned={st0.binned}
         pile={p.discard.length} line={thresholdLine(gs, me)} per={payers.length} payLabel={payers.join(' + ').toUpperCase() || undefined}
         onMove={move} onSwap={swap} onRead={setReading} onLook={() => { setReading(null); setPeek(true) }}
         onDone={() => {
@@ -1313,7 +1348,7 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
             const q = a.pending?.prompts[me]
             return q && !a.pending?.answers[me] && a.pending?.cont.card === '_bn' && a.pending.cont.step === 'surveilled' ? answerDc(a, me, { cards: order }) ?? a : a
           })
-        }} />
+        }} />)}
       </>
     )
   }
@@ -1338,7 +1373,7 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
       const where = reading === 'source' ? 'THE CARD ASKING' : readStone!.you ? 'YOUR CRYPT' : readStone!.name.toUpperCase() + '’S CRYPT'
       return <div style={{ position: 'fixed', inset: 0, zIndex: 48 }}><CardView card={faceOf(reading === 'source' ? src : reading!, false)} power={t?.power ?? 0} onBack={() => setReading(null)} where={where} /></div>
     }
-    return (
+    return answering(
       // keyed by the question: its `leaving` (set by RESURRECT / PLAY) must not carry into a second Crypt question that
       // arrives in the same write (Resurrect twice): the button did nothing and a tapped card sank away (#348)
       <CryptPickerView key={cryptQ.id} onReadCard={setReading} onLook={() => { setReading(null); setPeek(true) }} onUndo={undoAsk} source={faceOf(src, false)} max={prompt.max} stones={stones} can={key => prompt.cards.includes(key)}
@@ -1346,7 +1381,7 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
         why={wlRes ? 'CAN’T' : kid ? 'NOT A HERO' : res ? 'NO RISE' : 'LOCATION'}
         waiting={wlRes ? 'TAKE NOTHING' : kid ? 'Pick a Hero to play' : res ? 'Pick a Rise card to play' : 'Pick a card to play'}
         {...(wlRes ? { verb: 'RESURRECT', onSkip: () => void answerMe({ cards: [] }) } : {})}
-        selected={selected} onToggle={toggle} onRead={() => setReading('source')} onPlay={() => void answerMe({ cards: selected })} />
+        selected={selected} onToggle={toggle} onRead={() => setReading('source')} onPlay={() => void answerMe({ cards: selected })} />,
     )
   }
 
@@ -1378,7 +1413,7 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
       return (
         <>
           {readInst ? <CardView card={faceOf(readInst, false)} where="IN PLAY" power={0} onBack={() => setReading(null)} /> : null}
-          <KnockSheet title={dcCard(baseId(source)).name} rule={prompt.text.replace(/^[^:]+:\s*/, '').replace(/^./, ch => ch.toUpperCase())} foes={foes} onTop={prompt.verb === 'ON TOP'} onPick={key => answer([key])} onRead={setReading} />
+          {answering(<KnockSheet title={dcCard(baseId(source)).name} rule={prompt.text.replace(/^[^:]+:\s*/, '').replace(/^./, ch => ch.toUpperCase())} foes={foes} onTop={prompt.verb === 'ON TOP'} onPick={key => answer([key])} onRead={setReading} />, true, inst => gs.seatOrder.find(pid => pid !== me && gs.players[pid].locations.includes(inst)))}
         </>
       )
     }
@@ -1403,13 +1438,14 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
         const need = prompt.verb === 'DREDGE' ? 'A Dredge takes the top cards of this deck into your Crypt; which ones is not known. ' : ''
         return <DeckPeek cards={[...m.values()].sort((a, b) => a.card.cost - b.card.cost)} total={gs.players[me].deck.length} note={need + 'In no order.'} onBack={() => setDeckPeek(false)} />
       })() : null}
-      <ChoiceView compact={compact} {...(spoilsQ ? { showAsk: true } : {})} onRead={setReading} onLook={() => { setReading(null); setPeek(true) }} {...(gs.wol && prompt.verb === 'DREDGE' ? { onDeck: () => setDeckPeek(true) } : {})} onUndo={undoAsk} source={faceOf(askingCardOf(prompt), false)} ask={prompt.text} verb={act.verb} stamp={act.stamp}
+      {answering(<ChoiceView compact={compact} {...(spoilsQ ? { showAsk: true } : {})} onRead={setReading} onLook={() => { setReading(null); setPeek(true) }} {...(gs.wol && prompt.verb === 'DREDGE' ? { onDeck: () => setDeckPeek(true) } : {})} onUndo={undoAsk} source={faceOf(askingCardOf(prompt), false)} ask={prompt.text} verb={act.verb} stamp={act.stamp}
         min={prompt.min} max={prompt.max} counts={prompt.counts} cards={cards} selected={selected} tab={tab} onTab={setChoiceTab}
         onToggle={key => motion.finish() ?? setSelected(s => s.includes(key) ? s.filter(k => k !== key) : s.length >= (prompt.counts ? Math.max(...prompt.counts) : prompt.max) ? (prompt.max === 1 ? [key] : s) : [...s, key])}
         onConfirm={() => answer(selected)}
         onSkip={prompt.kind === 'choose' && (prompt.min === 0 || prompt.counts?.includes(0)) ? () => answer([]) : undefined}
         options={prompt.kind === 'option' ? prompt.options : undefined} onOption={id => answer([], id)}
-        ordered={prompt.kind === 'choose' && !!prompt.ordered} deckCosts={gs.players[me].deck.map(c => cardOf(c).cost)} />
+        ordered={prompt.kind === 'choose' && !!prompt.ordered} deckCosts={gs.players[me].deck.map(c => cardOf(c).cost)} />, true,
+        piles.length > 1 ? inst => cards.find(c => c.key === inst)?.pile : undefined)}
       </>
     )
   }
@@ -1476,9 +1512,9 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
     const surchargeNote = extra?.n ? `+${extra.n} Power on this price: ${t.pid === me ? 'you have' : gs.players[t.pid]?.name + ' has'} beaten ${extra.beat} Super-Villain${extra.beat === 1 ? '' : 's'}, ${behind} only ${extra.least}.` : ''
     const graveNote = cryptOwner && cryptPrice !== null ? `Nekron: buy it for ${cryptPrice} into your discard pile.${cryptOwner !== me ? ` ${gs.players[cryptOwner]?.name} gets ${WL_RULES.graveVp} VP.` : ''}${cryptPrice > t.power ? ` You need ${cryptPrice - t.power} more Power.` : ''}` : ''
     const note = jld ? zoomNote(gs, me, c, isSv) : [graveNote, surchargeNote, fa ? `First Appearance (already happened): ${attackText(baseId(c), true)}` : ''].filter(Boolean).join('\n')
-    return (
+    return withHint('turn', { on: 'zoom', zoom, slot: gs.lineUp.indexOf(c) },
       <CardView card={isSv ? { ...faceOf(c, false), cost: price } : faceOf(c, false)} where={where} power={myTurn ? t.power : 0} onBack={closeZoom} action={action}
-        footer={note ? <div style={{ whiteSpace: 'pre-line', fontFamily: font.body, fontWeight: 600, fontSize: 13, lineHeight: 1.25, color: cardOf(c).transformed ? color.mutedOnInk : color.muted }}>{note}</div> : undefined} />
+        footer={note ? <div style={{ whiteSpace: 'pre-line', fontFamily: font.body, fontWeight: 600, fontSize: 13, lineHeight: 1.25, color: cardOf(c).transformed ? color.mutedOnInk : color.muted }}>{note}</div> : undefined} />,
     )
   }
 
@@ -1707,7 +1743,7 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
         pillNote = <PillNote anchor={'tap:' + x.key} head={x.name} sub={<><TypeMark type={c.type} size={11} />{typeLabel[c.type]} · {x.kind === 'pile' ? 'in your discard pile' : 'Ongoing'}</>}
           tag={<HowTag kind={x.kind} />} text={noteText(faceOf(x.inst, false).text)} hint={x.kind === 'used' ? 'Used this turn · or read the card' : 'Use it from the tray · or read the card'} onClose={() => setPillSel(null)} />
         pillTray = <>{notNow}{x.kind !== 'used' && x.ready
-          ? <PrimaryButton onPress={() => pressIt(x.ability)}>{pressLabel(x.name, x.fx)}</PrimaryButton>
+          ? <PrimaryButton anchor="trayAct" onPress={() => pressIt(x.ability)}>{pressLabel(x.name, x.fx)}</PrimaryButton>
           : <PrimaryButton onPress={() => readIt(x.inst)}>READ THE CARD</PrimaryButton>}</>
       }
     } else if (barData && pillSel?.kind === 'on') {
@@ -1731,8 +1767,8 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
         onClose={() => setPillSel(null)} />
       const short = CMD_SHORT[id] ?? [name.toUpperCase(), '']
       pillTray = <>{notNow}{m.state === 'wait'
-        ? (m.can ? <PrimaryButton onPress={() => pressIt('call:' + m.inst)}>CALL {obj.toUpperCase()} · {m.cost} POWER</PrimaryButton> : <WaitingButton>{m.need} more Power to call</WaitingButton>)
-        : m.state === 'once' && myTurn ? <PrimaryButton onPress={() => pressIt('use:' + m.inst)}>{pressLabel(short[0], short[1])}</PrimaryButton>
+        ? (m.can ? <PrimaryButton anchor="trayAct" onPress={() => pressIt('call:' + m.inst)}>CALL {obj.toUpperCase()} · {m.cost} POWER</PrimaryButton> : <WaitingButton>{m.need} more Power to call</WaitingButton>)
+        : m.state === 'once' && myTurn ? <PrimaryButton anchor="trayAct" onPress={() => pressIt('use:' + m.inst)}>{pressLabel(short[0], short[1])}</PrimaryButton>
           : <PrimaryButton onPress={() => readIt(m.inst)}>READ THE CARD</PrimaryButton>}</>
     }
     const barsEl = barData ? (
@@ -1771,7 +1807,11 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
     const handWithNote = pillNote ? <>{handEl}{pillNote}</> : handEl
     // The page you're turning to slides over the one you're leaving, which stays drawn underneath (taps off) until it's
     // covered. The wrapper is always there, so ending the slide doesn't remount the page.
-    return (
+    // the hint's ring goes where the page on screen makes that move
+    const openPill = pillSel?.kind === 'cmd' ? 'cmd' : pillSel?.kind === 'tap' ? barData?.tap.find(q => q.key === pillSel.key)?.ability : undefined
+    const hintPage: HintPage = pileOpen ? { on: 'pile' } : view === 'rack' ? { on: 'rack' }
+      : { on: 'hand', pill: ability => barData?.tap.find(q => q.ability === ability)?.key, ...(openPill ? { open: openPill } : {}) }
+    return withHint('turn', hintPage,
       <>
         {under && under !== view ? (
           <div key="under" aria-hidden style={{ position: 'fixed', inset: 0, zIndex: 0, pointerEvents: 'none' }}>{under === 'rack' ? rackEl : handEl}</div>
@@ -1795,7 +1835,7 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
             haunts={(p.crypt ?? []).filter(c => /Haunt —/.test(cardOf(c).text)).map(c => ({ key: c, card: faceOf(c), went: hauntWent(gs, c) }))}
             rest={(p.crypt ?? []).filter(c => !/Haunt —/.test(cardOf(c).text)).map(c => ({ key: c, card: faceOf(c) }))} />
         ) : null}
-      </>
+      </>,
     )
   }
 

@@ -18,11 +18,11 @@ the DC Deck-Building Game (#192). Spyfall, Two Rooms, Wingspan Pocket (Pokémon-
 
 ## Most recent work
 
+- **2026-11-28:** War of Light Champion hints (#484): a host's lobby switch shows each player the Champion's win chance and top 3 moves for their own seat. Not tried on a real phone or in a real room.
 - **2026-11-28:** War of Light ML bot (#480, #482, #483): the second self-play run's champion `c004` is in the live app as the "Champion" bot level above Master, thinking about its play order. Not played on a phone yet.
 - **2026-11-27:** War of Light: all ten Super-Villain passives are in (#470 to #473, `docs/games/dc-war-of-light.md`, lab situations 108 to 112 show the last five), as are trophy or weapon and the leader paying more (#468, 102 to 107). Numbers are the user's, not sim tuned; the bots barely use the passives. Not played on a phone.
 - **2026-11-23:** Heat sound (#434, `docs/audio.md`): race-day pack of 71 cues on a recorded bank (drums, brass, guitar, crowd) with synthesized engines and tyres, a trackside song (a guitar-and-drums racing instrumental that follows the race, #437; cheers are voices, #436), a Sound sheet in the race Menu. Not heard on a phone; the crowd plays on the host and solo test, guests opt in (the default is open to the user).
 - **2026-11-23:** Elo leaderboards verified by code and tests (#433, `docs/spectate-leaderboards-plan.md`): Wingspan, Tend and Heat added to the rated list (only Two Rooms is unrated); a rating status line on each Your games card. Not seen live yet.
-- **2026-11-22:** Tend sound (#432, `docs/audio.md`): about 80 cues, seven handpan songs (five rotate as the valley ambience on the host's phone), a Sound sheet and a lab SOUND panel. Not heard in the game yet; Aria and Mumi licences pending the user.
 
 ## Roadmap: make it a real app (#320; free plan, friends and the odd stranger)
 
@@ -46,6 +46,7 @@ the DC Deck-Building Game (#192). Spyfall, Two Rooms, Wingspan Pocket (Pokémon-
 - (c) Later: `FIREBASE_SERVICE_ACCOUNT` secret for the weekly export and closing `rateLimits`.
 - (d) The You sheet is built (decision 324). To see everyone's games, set `admins/<your uid>` to true in the Firebase console (Realtime Database). Still to design and build: the end-of-game recap, Two Rooms winner, reconnect toast (docs/briefs/profile-stats.md lists the questions).
 - (e) #113: the default thresholds, and the War of Light stall (`docs/sim.md`).
+- (g) Champion hints (#484): try them in a real room (speed, warmth), and say whether the Champion bot's own search may be changed to see only what its seat can (a small leak, `docs/ml.md`).
 
 ## Blocked on design
 
