@@ -3,9 +3,9 @@ import type { DcPlayer } from '../../../types/dc'
 
 export type BotLevel = NonNullable<DcPlayer['bot']>
 export const BOT_LEVELS: BotLevel[] = ['easy', 'medium', 'hard', 'expert', 'master']
-/** The levels a room's lobby offers: Master is War of Light's own (the simulator league's best, 2026-11-24). `lan` (the
- *  dev server only, decision 480) adds Champion, the newest self-play net, for War of Light. */
-export const levelsFor = (wol: boolean, lan = false): BotLevel[] => {
-  if (!wol) return BOT_LEVELS.filter(l => l !== 'master')
-  return lan ? [...BOT_LEVELS, 'champion'] : BOT_LEVELS
-}
+/** The levels a room's lobby offers. Master (the simulator league's best, 2026-11-24) and Champion (the self-play net,
+ *  #483) are War of Light's own. */
+export const levelsFor = (wol: boolean): BotLevel[] => (wol ? [...BOT_LEVELS, 'champion'] : BOT_LEVELS.filter(l => l !== 'master'))
+/** The level a seat shows in this lobby: one the set doesn't offer (War of Light turned off since) reads, and plays, as
+ *  Expert. The seat keeps its own, so turning the set back on brings it back. */
+export const levelIn = (level: BotLevel, wol: boolean): BotLevel => (levelsFor(wol).includes(level) ? level : 'expert')

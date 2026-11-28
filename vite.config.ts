@@ -23,8 +23,8 @@ function noteOf(message: string) {
 }
 const buildNote = noteOf(process.env.VERCEL_GIT_COMMIT_MESSAGE ?? git('git log -1 --format=%B', ''))
 
-// Dev server only (decision 480): the newest War of Light self-play champion's weights, to play it on the LAN. The newest
-// run that has one wins; nothing of this is in a build.
+// Dev server only (decision 480): the newest War of Light self-play champion's weights, to play it on the LAN before it
+// ships (a build plays src/data/ml/). The newest run that has one wins.
 const champion = (): Plugin => ({
   name: 'pg-champion',
   apply: 'serve',
@@ -85,6 +85,12 @@ export default defineConfig({
           {
             urlPattern: /^https:\/\/.*\.firebaseio\.com\/.*/i,
             handler: 'NetworkOnly'
+          },
+          {
+            // the War of Light champion's weights (content-hashed name): fetched by the first room that seats it
+            urlPattern: ({ url }) => url.pathname.startsWith('/assets/') && url.pathname.endsWith('.bin'),
+            handler: 'CacheFirst',
+            options: { cacheName: 'pg-ml-v1', expiration: { maxEntries: 2 }, cacheableResponse: { statuses: [200] } }
           },
           {
             urlPattern: ({ url }) => url.pathname.startsWith('/audio/'),

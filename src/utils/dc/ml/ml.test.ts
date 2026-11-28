@@ -3,7 +3,7 @@ import { runGame } from '../../../sim/dc/runGame'
 import { WL_HEROES } from '../../../data/dcWolCards'
 import type { DcState } from '../../../types/dc'
 import { botFor, setChampion } from '../bots/drive'
-import { levelsFor } from '../bots/levels'
+import { levelIn, levelsFor } from '../bots/levels'
 import { RANDOM } from '../bots/random'
 import { mulberry32 } from '../bots/rng'
 import type { Bot } from '../bots/types'
@@ -144,10 +144,13 @@ describe('War of Light ML net bot', () => {
       expect(r.issues.filter(i => i.kind !== 'moveCap' as string).map(i => `${i.kind}: ${i.message.slice(0, 200)}`)).toEqual([])
     }
   }, 120_000)
-  it('is offered as Champion only to a War of Light lobby on the dev server', () => {
-    expect(levelsFor(true, true)).toContain('champion')
-    expect(levelsFor(true)).not.toContain('champion')
-    expect(levelsFor(false, true)).not.toContain('champion')
+  it('is offered as Champion only to a War of Light lobby', () => {
+    expect(levelsFor(true)).toContain('champion')
+    expect(levelsFor(false)).not.toContain('champion')
+    expect(levelIn('champion', true)).toBe('champion')
+    expect(levelIn('champion', false)).toBe('expert')
+    expect(levelIn('master', false)).toBe('expert')
+    expect(levelIn('hard', false)).toBe('hard')
     expect(botFor('champion', 'wol').name).toBe('master')
     setChampion(netBot(new Net(randomWeights(3)), { name: 'champion' }))
     expect(botFor('champion', 'wol').name).toBe('champion')

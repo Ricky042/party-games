@@ -39,6 +39,18 @@ export interface CommitChanges {
 
 export const COMMIT_CHANGES: CommitChanges[] = [
   {
+    decision: 483, hash: '', date: '2026-11-28',
+    subject: 'War of Light: the Champion bot in the app (champion 4)',
+    changes: [
+      {
+        title: 'Champion, a bot level above Master',
+        was: 'The strongest bot in the live app was Master. The self-play bot could only be played on the dev server.',
+        what: 'War of Light lobbies now offer Champion after Master: it learned by playing itself, and thinks about the order it plays its cards. Its weights (3.1 MB) download the first time a room seats one; if they can’t be had, it plays as Master until they can. What’s new has an item, A Champion bot. Not tried on a real phone.',
+        tries: [{ label: 'The lobby', lab: 'dc', entry: 'wl-lobby', look: 'Tap + ADD BOT, then its level chip until it reads CHAMPION: it comes after Master. At 375 × 667 the word fits the chip.' }],
+      },
+    ],
+  },
+  {
     decision: 481, hash: '29fbc71', date: '2026-11-28',
     subject: 'DC: fixes from the in-app test',
     changes: [

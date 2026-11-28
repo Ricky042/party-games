@@ -524,12 +524,11 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
     const turnBot = !!gs.turn && !!gs.players[gs.turn.pid]?.bot && canAct(gs, gs.turn.pid)
     if (!asked && !turnBot) return
     let off = false
-    // the dev server's self-play net (decision 480): its weights are fetched, and its move thought out, before its seat
-    // acts. Started now, so the thinking runs during the pause
-    const champion = import.meta.env.DEV && gs.seatOrder.some(id => gs.players[id]?.bot === 'champion')
-      ? import('../utils/dc/ml/champion').then(c => c.readyChampion(gs))
+    // the Champion level (#483): its weights are fetched, and its move thought out, before its seat acts. Started now,
+    // so the thinking runs during the pause. If they can't be had, Master moves for it and the next move asks again
+    const champion = gs.wol && gs.seatOrder.some(id => gs.players[id]?.bot === 'champion')
+      ? import('../utils/dc/ml/champion').then(c => c.readyChampion(gs)).catch((e: unknown) => console.warn('champion not ready', e))
       : null
-    champion?.catch(() => {})
     const t = setTimeout(async () => {
       let drive: typeof import('../utils/dc/bots/drive')
       try {

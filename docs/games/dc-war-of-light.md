@@ -349,6 +349,11 @@ It's never a card of the deck: it scores nothing and doesn't count as destroyed 
 - Surveil puts back on top only cards still in the deck (#283: an Attack milling them while the answer was awaited left
   them in two places).
 
+## Bot levels
+
+Easy, Medium, Hard, Expert, then two that only this set has: Master and, above it, Champion (#483), the self-play net.
+What each does is in `docs/games/dc.md`, "Bots"; the Champion's weights and how a newer one ships are in `docs/ml.md`.
+
 ## The code
 
 - The log: a keyword going off writes `keyword` (`note` devour, resurrect, dredge, undying, tide, delirium, tithe or evolve; for Devour `count` 1 when the card eaten cost enough), for the sound and the motion (#442); the motion also ghosts the keyword's printed word over that player's discard pile for 0.9 s (`keywordBeat`, #443; lab situation `wl-keywords`).

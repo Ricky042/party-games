@@ -17,9 +17,10 @@ import { DC_BASE_TIPS } from './dc'
 export const WOL_HELP: HelperContent = {
   game: 'wol',
   title: 'War of Light',
-  version: 5,
+  version: 6,
   baseline: 1,
   news: [
+    { version: 6, title: 'A Champion bot', text: 'A new level above Master: it learned by playing itself, and thinks about the order it plays its cards. Tap a bot’s level to pick it.' },
     { version: 5, title: 'Relic: Draining the Spectrum', text: 'He costs 2 less per colour you played this turn. The colours a player plays go dark for the next player: no colour keywords.', tipId: 'wol-relic' },
     { version: 5, title: 'Volthoom: Stolen Rings', text: 'Each player uses the commander of the player on their left, as long as Volthoom is on top.', tipId: 'wol-volthoom' },
     { version: 4, title: 'Nekron: the Open Graves', text: 'While he is on top, anyone may buy a card out of any Crypt for its cost. A foe’s Crypt pays them 1 VP.', tipId: 'wol-nekron' },

@@ -7,9 +7,10 @@ teacher and rough check). Plan by an Opus Plan agent, 2026-11-27.
 
 **Status (2026-11-28):** step 0 and stages (a), (d) and (b) done, gates passed (stage a's speed gate missed and
 accepted); DAgger skipped. The cloned net is run `bc3`. Stage (c), the PPO league: the first long run `ppo1` ended at
-08:30 with champion `c010`, and the second run `ppo2` started from it about 08:32 with no time limit (champion `c003`
-at 10:52). The newest champion can be played on the dev server as the "Champion" bot (see "Playing the champion"), where
-it now also thinks about the order it plays its turn in (see "Thinking about play order"). Next: below, "Next steps".
+08:30 with champion `c010`, and the second run `ppo2` started from it about 08:32 with no time limit (champion `c004`
+at 11:27). `c004` is in the live app as War of Light's "Champion" bot (#483); the dev server plays the newest champion
+(see "Playing the champion"). It also thinks about the order it plays its turn in (see "Thinking about play order").
+Next: below, "Next steps".
 
 **Master is not the target** (the user, 2026-11-27): "we might be putting too much weight on how good master was, like
 it was okay, it was just good compared to a poor bot in expert. I would win 80% of games against master quite easily i
@@ -39,7 +40,7 @@ to 5 player games".
   256-wide context, an option scorer, and a value head with one win share per seat (works for 2 to 5 players). ReLU and
   LayerNorm only, ties to the lowest index, search budgets in nodes, so every phone agrees. The play-order search is the
   exception: it stops on time, and only the host's phone runs it.
-- **Inference is pure TypeScript, in-process,** in the same file the phone would run. The Python trainer (PyTorch on the
+- **Inference is pure TypeScript, in-process,** in the same file the phone runs. The Python trainer (PyTorch on the
   RTX 3080) only trains and publishes weights; nothing crosses TS↔Python per decision. Actors write columnar shards.
 - **Installs stay on A:** venv `A:\claude-work\ml-venv`, uv cache `A:\claude-work\uv-cache`, CPython 3.12 from
   `A:\claude-work\python`. Runs live in `sim-out/ml/<run>/` (`STOP`, `status.json`, `progress.md`, weights, snapshots).
@@ -55,11 +56,11 @@ to 5 player games".
 | b | Behaviour cloning from Master (DAgger skipped) | ≥ 85% move agreement; ≥ 30% 3p win share vs two Masters | done (85.3%; 32.3%) |
 | c | PPO self-play league (mostly itself and its snapshots, KL to the cloned net early) | each champion passes the champion rule; then clearly past Master, and the user plays it | built; `ppo1` done, `ppo2` running; 2–5 days |
 | e | Search at play time (determinised PUCT, value-head leaves) | ≥ +30 Elo over the net alone, ≤ 100 ms a decision | only play order built (#482); the rest 2–3 days |
-| f | Weights export, `nn:` sim bot, lab | 2p–5p eval passes; ≤ 5 ms a forward pass at phone speed | 1 day |
+| f | Weights export, `nn:` sim bot, lab | 2p–5p eval passes; ≤ 5 ms a forward pass at phone speed | export and the app level done (#483); phone speed untried |
 | g | Patch workflow: card and rules hashes in each model's manifest, warm-start retrain script | a stale model is flagged | ½ day; 4–12 h per patch |
 
-**Playing it:** a way for the user to play it over the home network (built, see "Playing the champion"). **Into the app
-only with the user's yes** (decision 362): then an opt-in level, weights fetched from `public/`, no new npm dependency.
+**Playing it:** over the home network and in the app (both built, see "Playing the champion"). **A champion goes into
+the app only with the user's yes** (decision 362): an opt-in level, weights fetched when needed, no new npm dependency.
 
 **If throughput disappoints:** the net decides only the strategic choices (buys, calls, cycles, answers) and Master's turn
 search orders the plays (about 3× faster); train 3–4 players first; a narrower net.
@@ -275,12 +276,15 @@ Start from the cloned net `bc3`, the learner against Hard only, 23 iterations. T
 | `c001` (09:11) | .945 | .913 | .826 | .740 | +470 | +34 [+10, +58], 1,000 games |
 | `c002` (09:51) | .970 | .913 | .853 | .739 | +497 | +28 [+8, +49], 1,400 games |
 | `c003` (10:52) | .975 | .917 | .810 | .750 | +487 | +46 [+15, +76], 600 games |
+| `c004` (11:27, iteration 125) | .980 | .913 | .818 | .743 | +493 | +14 [0, +28], 3,000 games |
 
 - `c002` against the old league's vp `c006` (1,000 games each, one champion seat, vp `c006` elsewhere): 4p .746, 5p
   .612, pooled +349 Elo [+332, +365]. `ppo2`'s start read .701, .567 and +313. This is the plain net, thinking nothing
   ahead.
 - `c003` reads the same against vp `c006`: 4p .748, 5p .616, pooled +351 Elo [+334, +368]. Its gain over `c002` shows
   only head to head.
+- `c004`, the one in the app, is about equal to `c003` head to head. Against vp `c006` (1,000 games each): 4p .748, 5p
+  .629, pooled +356 Elo [+340, +373].
 - The gap may flatter the champion: vp `c006` learned its values before all the Super-Villain passives were in (#473),
   and `ppo2` meets it in 2.5% of seats.
 - Run that eval with a current bundle (`sim-out/ml/ppo2/bundle/ml.mjs`, or rebuild): the old `sim-out/bundle/ml.mjs`
@@ -289,7 +293,7 @@ Start from the cloned net `bc3`, the learner against Hard only, 23 iterations. T
 ## Thinking about play order (2026-11-28, decision 482)
 
 The user: "for your own turn sure, that would be helpful because you know what's in your deck and when you would trigger
-shuffles". Measured first, then built ("sure sounds good"). Dev server only; a production build has none of it.
+shuffles". Measured first, then built ("sure sounds good"). Built for the dev server; in the app since #483.
 
 **What it does** (`src/utils/dc/ml/search.ts`, tests in `search.test.ts`):
 
@@ -329,23 +333,37 @@ gitignored):
   with the 0.45 s pause: median 0.62 s, worst 1.8 s.
 - On a slow processor the 6-world minimum is why it runs past the budget. Not tried on a real phone.
 
-## Playing the champion (2026-11-28, decision 480)
+## Playing the champion (2026-11-28, decisions 480 and 483)
 
-- A "Champion" bot level, on the dev server only and for War of Light only. Open the app over the home network (the LAN
-  dev server, port 5173), add a bot and tap its level chip to Champion. The host's phone runs the bots, so the host must
-  be on the dev server.
-- The `pg-champion` plugin in `vite.config.ts` serves `/__ml/champion`: the newest `ppo2` champion, else `ppo1`'s (the
-  run names are listed there). `src/utils/dc/ml/champion.ts` loads it; `levelsFor(wol, lan)` offers the level;
-  `DcGameScreen.tsx` waits for the weights and the thought-out move (see "Thinking about play order"). A newer champion
-  is picked up when the page is reloaded.
-- `botFor` (`drive.ts`) plays Master if the net isn't loaded. A production build has no loader (checked), so the live app
-  offers nothing new.
+- A "Champion" bot level above Master, for War of Light only (`levelsFor(wol)`, `bots/levels.ts`), in the live app too.
+  Master stays. The host adds a bot and taps its level chip to Champion; the host's phone runs it. Not tried on a real
+  phone.
+- The user's yes (2026-11-28: "okay when the next champ comes out can we put that on main too?") covered `ppo2`'s
+  `c004`. A later champion needs a new yes.
+- **In the app:** the shipped weights are `src/data/ml/wolChampion.bin` (3.1 MB, float32; `.gitattributes` marks `*.bin`
+  binary) and `wolChampion.json` (which champion it is). `src/utils/dc/ml/champion.ts` fetches the file (a
+  content-hashed asset) only when a room has a champion bot. The service worker keeps it after the first fetch
+  (`pg-ml-v1`, CacheFirst) and doesn't precache it.
+- **The download never holds the table** (`readyChampion`): other bots don't wait for it, and a champion's turn waits
+  for it once, up to 4 s. Until the weights are in, `botFor` (`drive.ts`) plays Master for that seat; once they are, the
+  champion takes over. A download is given up on after 180 s, and after a failure it isn't asked for again for 30 s.
+  Then `DcGameScreen.tsx` waits only for the thought-out move (see "Thinking about play order").
+- A room with War of Light turned off since a champion (or Master) was seated shows that seat as Expert and plays it so
+  (`levelIn`, `bots/levels.ts`); the seat keeps its level for when the set is back on.
+- **On the dev server** (port 5173; the host must be on it): the `pg-champion` plugin in `vite.config.ts` serves
+  `/__ml/champion`, the newest `ppo2` champion, else `ppo1`'s (the run names are listed there). With neither, the
+  shipped one plays. A newer champion is picked up when the page is reloaded.
+- **Shipping a newer one** (with the user's yes): `node tools/ml/ship-champion.mjs <run> <champion>`, then commit both
+  files. `champion.test.ts` fails if they no longer fit the code (feature version, parameter count).
+- A card patch changes the card features the net reads. The shipped champion keeps playing, but it was trained on the
+  old cards.
 
 ## Next steps
 
-1. The user plays the champion on their phone, thinking included (its speed on a real phone is untried). Read new
-   champions on the yardstick above.
+1. The user plays the champion on their phone, in the app (`c004`) or the newest on the dev server, thinking included
+   (its speed on a real phone is untried). Read new champions on the yardstick above.
 2. Done: play order within a turn (#482, "Thinking about play order").
 3. Left for now (the user, 2026-11-28: "sure please add those changes then i'll play against them. leave thinking ahead
    and bigger network for now."): the rest of stage e (search) and a bigger network.
-4. Later: stages f (export and the app, only with the user's yes) and g (patch workflow).
+4. Later: what's left of stage f (the speed check on a phone) and stage g (patch workflow). A newer champion goes into
+   the app only with a new yes.

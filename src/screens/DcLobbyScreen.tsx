@@ -13,7 +13,7 @@ import { CHIP_TEXT, useListing } from '../components/openRooms/Listing'
 import { LanternRingMark } from '../components/dc/bnMarks'
 import { viewH } from '../design/simulate'
 import { PlayersFirstLobby, SetupSheet, type BotControls } from '../components/dc/DcLobbyPass'
-import { levelsFor } from '../utils/dc/bots/levels'
+import { levelIn, levelsFor } from '../utils/dc/bots/levels'
 const BOT_NAMES = ['Alfred', 'Oracle', 'Robin', 'Cyborg', 'Zatanna', 'Vixen', 'Starfire', 'Raven']
 import { BN_REVISED } from '../data/dcBnRevised'
 
@@ -91,8 +91,8 @@ export function DcLobbyScreen({ game }: { game: GameHook }) {
       void updateRoomPaths({ [`players/${id}`]: buildDcBot(id, name, 'medium', seats.length), seatOrder: [...seats, id] })
     },
     onLevel: id => {
-      const levels = levelsFor(!!gs.wol, import.meta.env.DEV)
-      const at = levels.indexOf(gs.players[id]?.bot ?? 'medium')
+      const levels = levelsFor(!!gs.wol)
+      const at = levels.indexOf(levelIn(gs.players[id]?.bot ?? 'medium', !!gs.wol))
       void updateRoomPaths({ [`players/${id}/bot`]: levels[(at + 1) % levels.length] })
     },
     onRemove: id => { void updateRoomPaths({ [`players/${id}`]: null, seatOrder: seats.filter(x => x !== id) }) },
@@ -107,7 +107,7 @@ export function DcLobbyScreen({ game }: { game: GameHook }) {
     return (
       <DcFrame>
         <PlayersFirstLobby code={gs.roomCode} max={max} g={g} host={dcAmHost} listed={listed} onChange={() => setSetupOpen(true)} bots={botControls}
-          seats={seats.map(id => ({ id, name: gs.players[id].name, you: id === myPlayerId, host: !!gs.players[id].isHost, via: !!gs.players[id].viaList, away: gs.players[id].connected === false && !gs.players[id].bot, ...(gs.players[id].bot ? { bot: gs.players[id].bot } : {}) }))} />
+          seats={seats.map(id => ({ id, name: gs.players[id].name, you: id === myPlayerId, host: !!gs.players[id].isHost, via: !!gs.players[id].viaList, away: gs.players[id].connected === false && !gs.players[id].bot, ...(gs.players[id].bot ? { bot: levelIn(gs.players[id].bot!, !!gs.wol) } : {}) }))} />
         {error ? <div role="alert" style={{ flex: 'none', fontFamily: font.body, fontWeight: 700, fontSize: 13, color: color.stamp }}>{error}</div> : null}
         {setupOpen && dcAmHost ? (
           <SetupSheet g={g} jld={false} revisedCount={Object.keys(BN_REVISED).length} wlStats={WL_SET_STATS} openLine={openLine} onClose={() => setSetupOpen(false)}
@@ -220,7 +220,7 @@ export function DcLobbyScreen({ game }: { game: GameHook }) {
               </div>
               {p.bot && dcAmHost ? (
                 <>
-                  <button type="button" data-sfx="press" aria-label={`${p.name}: change level, now ${p.bot}`} onClick={() => botControls.onLevel(id)} style={{ flex: 'none', minHeight: 30, padding: '0 5px', cursor: 'pointer', border: '1.5px solid ' + color.ink, background: color.gold, color: color.ink, fontFamily: font.body, fontWeight: 800, fontSize: 9 }}>{p.bot.toUpperCase()} ›</button>
+                  <button type="button" data-sfx="press" aria-label={`${p.name}: change level, now ${levelIn(p.bot, !!gs.wol)}`} onClick={() => botControls.onLevel(id)} style={{ flex: 'none', minHeight: 30, padding: '0 5px', cursor: 'pointer', border: '1.5px solid ' + color.ink, background: color.gold, color: color.ink, fontFamily: font.body, fontWeight: 800, fontSize: 9 }}>{levelIn(p.bot, !!gs.wol).toUpperCase()} ›</button>
                   <button type="button" data-sfx="leave" aria-label={`Remove ${p.name}`} onClick={() => botControls.onRemove(id)} style={{ flex: 'none', minHeight: 30, minWidth: 28, cursor: 'pointer', border: '1.5px solid ' + color.ink, background: color.white, color: color.ink, fontFamily: font.body, fontWeight: 800, fontSize: 11 }}>✕</button>
                 </>
               ) : p.bot ? <div style={{ flex: 'none', border: '1.5px solid ' + color.ink, fontFamily: font.body, fontWeight: 700, fontSize: 9, padding: '2px 3px' }}>BOT</div> : p.isHost || p.viaList || away ? (

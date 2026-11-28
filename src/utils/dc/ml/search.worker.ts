@@ -1,5 +1,5 @@
-// Dev server only (docs/ml.md): the champion's thinking (search.ts), off the main thread, so the host's screen keeps
-// moving while it does. First message: the weights. After that: a room and a seat in, that seat's move out.
+// The champion's thinking (search.ts; docs/ml.md), off the main thread, so the host's screen keeps moving while it
+// does. First message: the weights. After that: a room and a seat in, that seat's move out.
 import type { DcState } from '../../../types/dc'
 import { legalMoves } from '../bots/moves'
 import { mulberry32 } from '../bots/rng'

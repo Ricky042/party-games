@@ -23,14 +23,14 @@ export function botSetOf(st: DcState): BotSet {
   return st.bn ? 'bn' : 'base'
 }
 
-/** The self-play net, once the dev server's weights are in (ml/champion.ts); never set in a build. */
+/** The self-play net, once its weights are in (ml/champion.ts). */
 let champion: Bot | null = null
 export const setChampion = (bot: Bot) => { champion = bot }
 
 /** easy: greedy buys with sensible answers; medium: the planner; hard: the planner with the tuned weights for the set;
  *  expert: the turn search and the learned buy values (War of Light; Hard's play on the other sets); master: the same search with
  *  the simulator league's best values and answers (War of Light only; the Expert elsewhere); champion: the self-play net
- *  (dev server, War of Light; Master until it has loaded, and in a build). */
+ *  (War of Light; Master until its weights have loaded). */
 export function botFor(level: BotLevel, set: BotSet): Bot {
   if (level === 'champion') return (set === 'wol' ? champion : null) ?? botFor('master', set)
   if (level === 'easy') return { name: 'easy', move: GREEDY.move, answer: PLANNER.answer }
