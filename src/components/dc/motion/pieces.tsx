@@ -365,10 +365,21 @@ export function DiscFlip({ box, hero, faceDown, delay = 0 }: { box: Box; hero?: 
 }
 
 /** The back half of a Line-Up refill: a card back on the slot turning away (the real row turns in after it). */
-export function RefillFlip({ box, delay = 0, dur = 140 }: { box: Box; delay?: number; dur?: number }) {
+export function RefillFlip({ box, delay = 0, dur = 140, onEnd }: { box: Box; delay?: number; dur?: number
+  /** the back has turned away (at once when reduced motion draws no turn): a dealt card's tile turns in on this, on
+   *  the back's own clock, so a slow phone can't turn the card in before or under its back */
+  onEnd?: () => void }) {
+  const turn = useRef<HTMLDivElement>(null)
+  const end = useRef(onEnd)
+  end.current = onEnd
+  useLayoutEffect(() => {
+    const el = turn.current
+    if (el && end.current && getComputedStyle(el).animationName === 'none') end.current()
+  }, [])
   return (
     <div style={{ ...place(box), perspective: 700, zIndex: 2 }}>
-      <div className={anim('flip-a', dur, delay, 'in', true)} style={{ width: '100%', height: '100%', ...timing(dur, delay) }}><CardBack style={{ borderRadius: radius.tile }} /></div>
+      <div ref={turn} className={anim('flip-a', dur, delay, 'in', true)} onAnimationEnd={e => { if (e.target === e.currentTarget) end.current?.() }}
+        style={{ width: '100%', height: '100%', ...timing(dur, delay) }}><CardBack style={{ borderRadius: radius.tile }} /></div>
     </div>
   )
 }

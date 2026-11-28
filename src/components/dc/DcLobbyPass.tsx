@@ -187,7 +187,7 @@ export function SetupSheet({ g, jld, revisedCount, wlStats, openLine, onClose, o
     <div style={{ position: 'fixed', left: 0, right: 0, top: 0, bottom: 'calc(var(--pg-safe-bottom, env(safe-area-inset-bottom, 0px)) + 68px)', zIndex: 40 }}>
       {/* the dimming stops above the tray, where DONE stays live */}
       <div data-sfx="sheetClose" onClick={onClose} style={{ position: 'absolute', inset: 0, background: 'rgba(43,33,25,.55)' }} />
-      <div className="dc-anim dc-rise dc-ease-out" style={{ position: 'absolute', left: 0, right: 0, top: 'calc(var(--pg-safe-top, env(safe-area-inset-top, 0px)) + ' + (tight ? 40 : 96) + 'px)',
+      <div className="dc-anim dc-rise dc-ease-out" style={{ position: 'absolute', left: 0, right: 0, top: 'calc(var(--dc-safe-top, var(--pg-safe-top, env(safe-area-inset-top, 0px))) + ' + (tight ? 40 : 96) + 'px)',
         bottom: 0, background: color.card, border: '2.5px solid ' + color.ink, borderBottom: 0, borderRadius: '12px 12px 0 0', boxShadow: '0 -3px 0 ' + color.ink,
         padding: '12px 12px 10px', display: 'flex', flexDirection: 'column', gap: tight ? 6 : 10, overflowY: 'auto', color: color.ink }}>
         <div style={{ flex: 'none', height: 30, display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>

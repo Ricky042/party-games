@@ -813,6 +813,15 @@ function drawBeat(b: Beat, e: DcMotionEntry, dealt: Set<string>) {
 /** Your hand tiles flying in from your deck, one after another (turn start, or cards drawn). */
 /** How much faster cards drawn during Play All are dealt in (the user's call, #237). */
 const QUICK_DEAL = 0.6
+/** How long a dealt card's back may draw late before its card turns in without it (ms at 1×). Within the Glint after
+ *  it, so it doesn't lengthen the deal. */
+const DEAL_SLACK = 360
+
+/** `run`, once however many times it's called. */
+export function once(run: () => void) {
+  let done = false
+  return () => { if (done) return; done = true; run() }
+}
 
 export function dealIn(b: Beat, keys: string[], t0: number, dealt: Set<string>) {
   const c = b.c
@@ -835,8 +844,13 @@ export function dealIn(b: Beat, keys: string[], t0: number, dealt: Set<string>) 
     b.hide(name)
     b.sfx(t, 'deal', { pitch: Math.min(2 * (i - 1), 10) })
     b.ghost(t, DEAL + 20, () => <FlyingCard from={from} to={at()} dur={DEAL} lift={70} r0={24} />)
-    b.ghost(t + DEAL, FLIP + 20, () => <RefillFlip box={at()} dur={FLIP} />)
-    b.at(t + DEAL + FLIP, () => { release(c.root, name); kick(c.root, name, 'flip-b', FLIP + 40, 0, 'out') })
+    // The card turns in once its back has turned away: on the back's own animation end, not on a timer of its own. On
+    // a busy phone the ghost layer draws late while a timer doesn't, and the card turned in before its back had gone,
+    // or under it, the back then turning over it: a card flipping more than once (the user, 2026-11-28). The step at
+    // the back's end is for when it never draws (a skip, no motion): whichever comes first turns the card, once.
+    const turnIn = once(() => { release(c.root, name); kick(c.root, name, 'flip-b', FLIP + 40, 0, 'out') })
+    b.ghost(t + DEAL, FLIP + DEAL_SLACK, () => <RefillFlip box={at()} dur={FLIP} onEnd={turnIn} />)
+    b.at(t + DEAL + FLIP + DEAL_SLACK, turnIn)
     c.dealtAt?.set(key, b.t0 + t + DEAL + FLIP * 2)
     b.ghost(t + DEAL + FLIP * 2 + 40, 460, () => <Glint box={at()} />)
   }

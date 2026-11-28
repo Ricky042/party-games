@@ -268,6 +268,40 @@ describe('DC motion: the deal follows the card', () => {
       if (!hadWindow) delete g.window
     }
   })
+
+  // "the draw a card animation is janky it like flips multiple times" (the user, 2026-11-28): the card turns in once,
+  // when its back has turned away, or by the fallback if the back never says so, however both of those come
+  it('a drawn card turns in once, whether the back reports its turn, the fallback fires, or both', () => {
+    const g = globalThis as { window?: unknown }
+    const hadWindow = 'window' in g
+    if (!hadWindow) g.window = {}
+    try {
+      const noop = () => {}
+      let flips = 0
+      const root = { offsetLeft: 0, offsetTop: 0, offsetParent: null, offsetWidth: 375, offsetHeight: 812, querySelector: (sel: string) => (sel.includes('hand:kidFlash#0') ? tile : null) }
+      const tile = { offsetLeft: 12, offsetTop: 550, offsetWidth: 172, offsetHeight: 118, offsetParent: root, parentElement: root,
+        style: { visibility: '', setProperty: noop },
+        classList: { add: (...c: string[]) => { if (c.includes('dc-flip-b')) flips++ }, remove: noop, [Symbol.iterator]: function* () {} } }
+      const added: ReactNode[] = []
+      const c: PlanCtx = {
+        root: root as unknown as HTMLElement, prev: screen(), now: screen([handTile('kidFlash#0', 2)]), me: 'p0', seats: ['p0', 'p1', 'p2'],
+        face: inst => faceOf(inst), isWeakness: () => false, lineUpBefore: [], lineUpNow: [], handBefore: [], handNow: ['kidFlash#0'], turnBefore: 'p0',
+        ghosts: { add: n => { added.push(n); return added.length }, remove: () => {} },
+      }
+      const p = planBatch([{ n: 1, kind: 'draw', by: 'p0', count: 1 } as DcMotionEntry], c)
+      let flip: ReactNode = null
+      for (const s of [...p.steps].sort((a, b) => a.at - b.at)) {
+        s.run()
+        flip = flip || added.find(n => isValidElement(n) && (n.type as { name?: string }).name === 'RefillFlip') || null
+        // the back reports its turn (twice, as a remount might) before the fallback's step comes round
+        if (isValidElement(flip) && flips === 0) { const end = (flip.props as { onEnd?: () => void }).onEnd; end?.(); end?.() }
+      }
+      expect(isValidElement(flip)).toBe(true)
+      expect(flips).toBe(1)
+    } finally {
+      if (!hadWindow) delete g.window
+    }
+  })
 })
 
 describe('DC motion: the sounds each beat plays (names from audio/derive/dcCues.ts)', () => {

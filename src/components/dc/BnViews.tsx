@@ -767,7 +767,7 @@ export function RoseBand(p: { back: CardFaceData; title: string; line: string; o
     return () => window.clearTimeout(t)
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
   return (
-    <div ref={el} role="status" style={{ position: 'fixed', left: 0, right: 0, top: 'calc(var(--pg-safe-top, env(safe-area-inset-top, 0px)) + 55px)', zIndex: 58,
+    <div ref={el} role="status" style={{ position: 'fixed', left: 0, right: 0, top: 'calc(var(--dc-safe-top, var(--pg-safe-top, env(safe-area-inset-top, 0px))) + 55px)', zIndex: 58,
       display: 'flex', alignItems: 'center', gap: 10, padding: '8px max(12px, env(safe-area-inset-right, 0px)) 8px max(12px, env(safe-area-inset-left, 0px))', background: color.lantern, color: color.white,
       borderTop: '2.5px solid ' + color.ink, borderBottom: '2.5px solid ' + color.ink }}>
       <div className="dc-anim dc-flip-b dc-ease-out" style={{ flex: 'none', ['--d' as string]: '280ms', ['--t' as string]: '420ms' } as React.CSSProperties}>

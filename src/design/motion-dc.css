@@ -11,7 +11,12 @@
    Every keyframe is followed by its prefers-reduced-motion fallback:
      arrive -> 150ms fade in · leave -> 150ms fade out · emphasis -> none · decoration -> hidden. */
 
-:root { --dc-speed: 1; }
+:root {
+  --dc-speed: 1;
+  /* the DC screens' top: the notch inset and 8px more, clear of the status bar's glass blur, which runs past the inset (the
+     user, 2026-11-28: "some stuff is still slightly sitting under the frosted glass"). Every DC safe-top read takes this. */
+  --dc-safe-top: calc(var(--pg-safe-top, env(safe-area-inset-top, 0px)) + 8px);
+}
 
 .dc-anim {
   animation-duration: calc(var(--d, 200ms) * var(--dc-speed));

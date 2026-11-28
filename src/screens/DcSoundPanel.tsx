@@ -82,7 +82,7 @@ export function DcSoundPanel({ round }: { round: number }) {
     )
   }
   return (
-    <div data-sfx-ignore="" style={{ position: 'fixed', left: 8, right: 8, top: 'calc(var(--pg-safe-top, env(safe-area-inset-top, 0px)) + 96px)', bottom: 'calc(var(--pg-safe-bottom, env(safe-area-inset-bottom, 0px)) + 84px)',
+    <div data-sfx-ignore="" style={{ position: 'fixed', left: 8, right: 8, top: 'calc(var(--dc-safe-top, var(--pg-safe-top, env(safe-area-inset-top, 0px))) + 96px)', bottom: 'calc(var(--pg-safe-bottom, env(safe-area-inset-bottom, 0px)) + 84px)',
       zIndex: 96, display: 'flex', flexDirection: 'column', background: 'rgba(246,238,219,.98)', color: INK, border: `2px solid ${INK}`, borderRadius: 12, boxShadow: '0 6px 24px rgba(0,0,0,.4)', fontFamily: 'system-ui, sans-serif' }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '6px 8px 6px 12px', flex: 'none' }}>
         <b style={{ flex: 1, fontSize: 13, letterSpacing: '.1em' }}>SOUND</b>

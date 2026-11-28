@@ -5,7 +5,7 @@ import type React from 'react'
 import { useContext, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useWatch } from '../../design/roomCodeContext'
 import { watchLabel } from '../WatchChip'
-import { IN, OUT, play } from './bnMotion'
+import { IN, OUT, play, speedAt } from './bnMotion'
 import { measureEl } from './motion/anchors'
 import type { CardFaceData, CardType, HeroId } from './types'
 import type { Seat } from './PlayerStrip'
@@ -143,7 +143,7 @@ function FrostStrip() {
 /** The Super-Villain-defeated banner for everyone else (§6): villain colour, under the strip, 1.6 s. */
 export function DefeatedBanner({ text }: { text: string }) {
   return (
-    <div className="dc-anim dc-rise dc-ease-out" style={{ position: 'absolute', left: 0, right: 0, top: 'calc(var(--pg-safe-top, env(safe-area-inset-top, 0px)) + 53px)', zIndex: 30,
+    <div className="dc-anim dc-rise dc-ease-out" style={{ position: 'absolute', left: 0, right: 0, top: 'calc(var(--dc-safe-top, var(--pg-safe-top, env(safe-area-inset-top, 0px))) + 53px)', zIndex: 30,
       background: color.villainBanner, color: color.white, borderTop: '2.5px solid ' + color.ink, borderBottom: '2.5px solid ' + color.ink, padding: '8px 12px',
       fontFamily: font.display, fontSize: 22, letterSpacing: '.04em', textAlign: 'center', ...mo({ '--d': '240ms', '--y': '-30px' }) }}>{text}</div>
   )
@@ -384,7 +384,7 @@ export function RackView(p: {
 // ── S3 · Someone else's turn ────────────────────────────────────────────────────────────────────────────────────
 
 export function WatchView(p: {
-  seats: Seat[]; onSeat: (id: string) => void; note?: string; name: string; heroLine: string; away: boolean
+  seats: Seat[]; onSeat: (id: string) => void; note?: string; name: string; away: boolean
   passive?: React.ReactNode
   power: number; played: TableCard[]; bought: CardFaceData | null; live: string; lineUp: LineUpProps
   youHero: string; handCount: number; onHand: () => void; onSkip?: () => void; banner?: React.ReactNode; onHero: () => void
@@ -405,11 +405,10 @@ export function WatchView(p: {
       <PlayerStrip seats={p.seats} note={p.note} onSeatPress={p.onSeat} onLog={p.onLog} />
       {p.passive}
       {p.chipRow}
-      {short && !p.away ? null : <div style={{ flex: 'none', display: 'flex', flexDirection: 'column', justifyContent: 'center', minHeight: 54 }}>
+      {/* their hero's (or commander's) text under the title went for room (the user, 2026-11-28): their seat opens it */}
+      {short && !p.away ? null : <div style={{ flex: 'none', display: 'flex', flexDirection: 'column', justifyContent: 'center', minHeight: p.away ? 54 : 38 }}>
         <div style={{ fontFamily: font.display, fontSize: 32, letterSpacing: '.04em', lineHeight: 1 }}>▶ {p.name.toUpperCase()}’S TURN{p.away ? ' · AWAY' : ''}</div>
-        <div style={{ fontFamily: font.body, fontWeight: 600, fontSize: 12.5, color: onGround.muted, lineHeight: 1.2 }}>
-          {p.away ? `${p.name}’s phone is closed.` : p.heroLine}
-        </div>
+        {p.away ? <div style={{ fontFamily: font.body, fontWeight: 600, fontSize: 12.5, color: onGround.muted, lineHeight: 1.2 }}>{p.name}’s phone is closed.</div> : null}
       </div>}
       <Ribbon name={p.name} power={p.power} played={p.played} live={p.live} latest={p.latest} onRibbon={p.onRibbon} bought={p.bought} />
       <UnderHero cards={p.underHero} onOpen={p.onUnder} />
@@ -565,7 +564,7 @@ export function ChoicePills({ onLook, onUndo, onDeck, dark }: { onLook?: () => v
  *  in no order. Back returns to the choice with your picks kept. */
 export function DeckPeek({ cards, total, note, onBack }: { cards: { key: string; card: CardFaceData; count: number }[]; total: number; note?: string; onBack: () => void }) {
   return (
-    <div data-dc="page" style={{ position: 'fixed', inset: 0, zIndex: 48, display: 'flex', flexDirection: 'column', gap: 8, padding: 'calc(var(--pg-safe-top, env(safe-area-inset-top, 0px)) + 10px) 12px calc(var(--pg-safe-bottom, env(safe-area-inset-bottom, 0px)) + 10px)', background: color.card, color: color.ink }}>
+    <div data-dc="page" style={{ position: 'fixed', inset: 0, zIndex: 48, display: 'flex', flexDirection: 'column', gap: 8, padding: 'calc(var(--dc-safe-top, var(--pg-safe-top, env(safe-area-inset-top, 0px))) + 10px) 12px calc(var(--pg-safe-bottom, env(safe-area-inset-bottom, 0px)) + 10px)', background: color.card, color: color.ink }}>
       <div style={{ flex: 'none', display: 'flex', alignItems: 'baseline', gap: 10 }}>
         <span style={{ fontFamily: font.display, fontSize: 26, letterSpacing: '.03em', lineHeight: 1 }}>YOUR DECK</span>
         <span style={{ fontFamily: font.body, fontWeight: 700, fontSize: 14 }}>{total} card{total === 1 ? '' : 's'}</span>
@@ -1350,29 +1349,35 @@ export function DraftView(p: {
   const cover = useRef<HTMLDivElement>(null)
   const tapped = useRef(false)
   const [picking, setPicking] = useState(false)
+  // Your pick has gone into your panel: the cover stays empty until you tap a hero to read. (It used to come back in
+  // place as the hero you now have, before its flight had even ended, and the screen's default hero showed in between:
+  // "it flies to me and teleports back", the user, 2026-11-28.)
+  const [gone, setGone] = useState(false)
+  const reading = gone ? null : sel
   useLayoutEffect(() => {
-    if (!tapped.current || !cover.current || !sel) return
+    if (!tapped.current || !cover.current || !reading) return
     tapped.current = false
-    const from = document.querySelector(`[data-rack="${sel.id}"]`)?.getBoundingClientRect()
+    const from = document.querySelector(`[data-rack="${reading.id}"]`)?.getBoundingClientRect()
     const to = cover.current.getBoundingClientRect()
     if (!from || !to.width) return
     const dx = from.left + from.width / 2 - (to.left + to.width / 2), dy = from.top + from.height / 2 - (to.top + to.height / 2)
     play(cover.current, [{ translate: `${dx}px ${dy}px`, scale: String(from.width / to.width), opacity: 0.6 }, { translate: '0px 0px', scale: '1', opacity: 1 }], { d: 220, ease: OUT, fade: 'in' })
-  }, [sel?.id]) // eslint-disable-line react-hooks/exhaustive-deps
-  const select = (id: string) => { if (picking) return; if (id !== p.selected) tapped.current = true; p.onSelect(id) }
+  }, [reading?.id]) // eslint-disable-line react-hooks/exhaustive-deps
+  const select = (id: string) => { if (picking) return; if (gone || id !== p.selected) tapped.current = true; setGone(false); p.onSelect(id) }
   const pick = () => {
     if (picking) return
     setPicking(true)
     const el = cover.current, panel = document.querySelector('[data-panel="you"]')?.getBoundingClientRect()
+    // PICKED! slams, then the cover shrinks into your panel (200 in, 360 long, at the game's pace) and stays there
+    // until it's taken away: the pick is sent as it lands
+    const k = speedAt(el)
     if (el && panel) {
       const r = el.getBoundingClientRect()
       const dx = panel.left + panel.width / 2 - (r.left + r.width / 2), dy = panel.top + panel.height / 2 - (r.top + r.height / 2)
-      const a = play(el, [{ translate: '0px 0px', scale: '1', opacity: 1 }, { translate: `${dx}px ${dy}px`, scale: String(Math.max(0.08, panel.width / r.width)), opacity: 0.4 }], { d: 360, t: 200, ease: IN, fade: 'out' })
-      if (a) a.effect?.updateTiming({ fill: 'forwards' })
-      // the cover that follows is the hero you now have: it comes back in place
-      window.setTimeout(() => { a?.cancel(); play(el, [{ opacity: 0 }, { opacity: 1 }], { d: 220, fade: 'in' }) }, 600)
+      const a = play(el, [{ translate: '0px 0px', scale: '1', opacity: 1 }, { translate: `${dx}px ${dy}px`, scale: String(Math.max(0.08, panel.width / r.width)), opacity: 0 }], { d: 360, t: 200, ease: IN, fade: 'out' })
+      a?.effect?.updateTiming({ fill: 'forwards' })
     }
-    window.setTimeout(() => { setPicking(false); p.onPick() }, 580)
+    window.setTimeout(() => { setPicking(false); setGone(true); p.onPick() }, Math.round((200 + 360) * k) + 20)
   }
   return (
     <div style={{ position: 'fixed', inset: 0, zIndex: 49, overflow: 'hidden', background: color.ink }}>
@@ -1394,8 +1399,8 @@ export function DraftView(p: {
         </div>
         {/* the hero you're reading (flex: gives way first, its art before its words) */}
         <div aria-live="polite" style={{ flex: '1 1 0', minHeight: 0, display: 'flex', justifyContent: 'center' }}>
-          {sel ? <div key={sel.id} ref={cover} style={{ position: 'relative', display: 'flex', maxWidth: '100%', height: '100%' }}>
-            <DraftCover h={sel} width={tight ? 260 : 300} />
+          {reading ? <div key={reading.id} ref={cover} style={{ position: 'relative', display: 'flex', maxWidth: '100%', height: '100%' }}>
+            <DraftCover h={reading} width={tight ? 260 : 300} />
             {picking ? <div style={{ position: 'absolute', left: 0, right: 0, top: '34%', textAlign: 'center', zIndex: 3 }}>
               <Shout size={tight ? 46 : 58} className="dc-anim dc-slam dc-ease-snap" style={mo({ '--d': '200ms', '--k': 2.2, '--ra': '-10deg', '--rb': '-6deg' })}>PICKED!</Shout></div> : null}
           </div> : null}
@@ -1426,7 +1431,7 @@ export function DraftView(p: {
             </div>
           ) : null}
           {p.myPick
-            ? (sel && !sel.takenBy ? <PrimaryButton sfx="confirm" onPress={pick}>PICK {sel.name.toUpperCase()}</PrimaryButton> : <WaitingButton>TAP A HERO TO PICK</WaitingButton>)
+            ? (reading && !reading.takenBy ? <PrimaryButton sfx="confirm" onPress={pick}>PICK {reading.name.toUpperCase()}</PrimaryButton> : <WaitingButton>TAP A HERO TO PICK</WaitingButton>)
             : <WaitingButton>{p.waiting}</WaitingButton>}
         </BottomBar>
       </DcFrame>

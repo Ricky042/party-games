@@ -48,14 +48,14 @@ function readTable(root: HTMLElement | null, ids: string[], last: React.MutableR
     return last.current
   }
   if (last.current) return { ...last.current, live: false }
-  const top = safeTop() + 5
+  const top = safeTop() + 10 // the frame's top padding (Frame.tsx)
   return { w, h, stripBottom: top + 36, live: false, seats: Object.fromEntries(ids.map((id, i) => [id, { cx: 12 + (i + 0.5) * (w - 24) / ids.length, cy: top + 18, r: 15 }])) }
 }
 let safeTopPx: number | null = null
 function safeTop() {
   if (safeTopPx !== null) return safeTopPx
   const probe = document.createElement('div')
-  probe.style.cssText = 'position:fixed;top:0;height:var(--pg-safe-top, env(safe-area-inset-top, 0px));visibility:hidden'
+  probe.style.cssText = 'position:fixed;top:0;height:var(--dc-safe-top, var(--pg-safe-top, env(safe-area-inset-top, 0px)));visibility:hidden'
   document.body.appendChild(probe)
   safeTopPx = probe.getBoundingClientRect().height
   probe.remove()

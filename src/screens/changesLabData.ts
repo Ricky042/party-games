@@ -39,7 +39,31 @@ export interface CommitChanges {
 
 export const COMMIT_CHANGES: CommitChanges[] = [
   {
-    decision: 489, date: '2026-11-28',
+    decision: 491, date: '2026-11-28',
+    subject: 'DC: lower top, one draw flip, a draft pick that stays, a plainer watch screen',
+    changes: [
+      {
+        title: 'A hero pick no longer flies back',
+        was: 'Picking a hero in the draft flew it to you, then it faded back into the centre before the fly ended.',
+        what: 'The pick flies at the game’s pace, fades out and stays gone; the centre stays empty until you tap another rack hero.',
+        tries: [{ label: 'Pick a hero', lab: 'dc', entry: 'wl-draft', look: 'Tap a rack hero: it flies once and the centre stays empty.' }],
+      },
+      {
+        title: 'Drawing a card flips once',
+        was: 'On a slow phone the drawn card seemed to flip several times. Not reproduced in Chromium; the cause is inferred.',
+        what: 'The turn-in waits for the card back’s flip to end, with a backup timer.',
+        tries: [{ label: 'Draw', lab: 'dc', entry: 'wl-draw', look: 'One flip, then the card turns in.' }],
+      },
+      {
+        title: 'More room at the top, and on the watch screen',
+        was: 'Some things sat under the iOS status bar’s frosted glass; the watch screen had a hero line under SAM’S TURN.',
+        what: 'DC screens start at the notch + 8 (--dc-safe-top). The hero line is gone from the watch screen.',
+        tries: [{ label: 'Top gap', lab: 'dc', entry: 'wl-draft', look: 'Nothing under the strip’s glass; watch a turn and see the shorter title.' }],
+      },
+    ],
+  },
+  {
+    decision: 489, hash: '4b7c752', date: '2026-11-28',
     subject: 'War of Light: Krona at 24, just play the Weakness, and tap the passive',
     changes: [
       {

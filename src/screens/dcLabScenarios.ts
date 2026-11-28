@@ -1581,6 +1581,18 @@ export const SCENARIOS: LabScenario[] = [
     },
     steps: [play('p0', 'punch#50', 1600)],
   },
+  // ── Draws (the user, 2026-11-28: "the draw a card animation is janky, it flips multiple times"): each new card turns
+  // face up once, in its own place, whether drawn mid-turn or dealt as your next hand ──
+  {
+    id: 'wl-draw', title: '130 · War of Light: a draw mid-turn, then your next hand', me: 'p0',
+    note: 'You play Kid Flash: one card back flies in from your deck, turns away, and the card turns in once. Then you end your turn; the others end theirs, and on your turn the new hand is in place (it was dealt at the end of your turn).',
+    build: () => {
+      const s = wlTable()
+      P(s, 'p0').hand = ['kidFlash#50', 'punch#50', 'punch#51']
+      return s
+    },
+    steps: [play('p0', 'kidFlash#50', 600), end('p0', 2400), end('p1', 1600), end('p2', 1600), end('p3', 1600)],
+  },
   // ── The passives you press (the user, 2026-11-28: "same with like how do i do the butcher, id want something like being
   // able to tap on the passive bar like its an ongoing card"; "i'm not able to attack the anti monitor") ──
   {

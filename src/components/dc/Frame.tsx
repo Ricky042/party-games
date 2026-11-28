@@ -18,7 +18,7 @@ export function DcFrame({ children, on = 'newsprint', style, className }: {
   return (
     <div className={className} style={{ ...vars,
       position: 'relative', height: 'var(--pg-app-h, 100dvh)', overflow: 'hidden', boxSizing: 'border-box',
-      paddingTop: 'calc(var(--pg-safe-top, env(safe-area-inset-top, 0px)) + 10px)', paddingLeft: space.edge, paddingRight: space.edge,
+      paddingTop: 'calc(var(--dc-safe-top, var(--pg-safe-top, env(safe-area-inset-top, 0px))) + 10px)', paddingLeft: space.edge, paddingRight: space.edge,
       display: 'flex', flexDirection: 'column', gap: space.block, color: on === 'ink' || nightGround ? color.card : color.ink, ...bg, ...style,
     }}>
       {children}

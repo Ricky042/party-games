@@ -124,7 +124,7 @@ export function FinalCount({ rows, winners, me, dark, tieBreak, room, onWinner, 
 
   return (
     <div role="dialog" aria-label="The final count" data-sfx="skip" onClick={finish} style={{ position: 'fixed', inset: 0, zIndex: 60, overflow: 'hidden', background: ground, color: color.card, cursor: 'pointer', boxSizing: 'border-box',
-      padding: 'calc(var(--pg-safe-top, env(safe-area-inset-top, 0px)) + 14px) 12px 0', display: 'flex', flexDirection: 'column' }}>
+      padding: 'calc(var(--dc-safe-top, var(--pg-safe-top, env(safe-area-inset-top, 0px))) + 14px) 12px 0', display: 'flex', flexDirection: 'column' }}>
       <div aria-hidden className="dc-anim dc-fade-in" style={{ position: 'absolute', inset: 0, background: '#0b0806', opacity: 0.55, ...mo({ '--d': '500ms' }) }} />
       {isWin ? <div aria-hidden className="dc-anim dc-fade-in" style={{ position: 'absolute', inset: 0, opacity: 0.5, ...mo({ '--d': '260ms' }) }}><RaysLayer a={ground} b={edge} /></div> : null}
 

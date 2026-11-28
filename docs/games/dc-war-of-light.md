@@ -238,7 +238,8 @@ the tile's chips.
   replaces the chips while the draft is on.
 - **Moment band** (`PassiveMomentBand`): when a passive hits someone, a band shows for about 3 seconds or until tapped.
 - **Intro card** (`PassiveIntroCard`): when a new Super-Villain is revealed, or at the start of a Nekron game; closes on a
-  tap or after 6 seconds.
+  tap or after 6 seconds. It sits flush under the strip (+55, was +61). The moments don't run during the hero draft; they
+  mount once it is over, so a Nekron start intro comes at the real start (#491).
 - A queue (`PassiveMoments`) holds 4 at most, 8 seconds each, waits for a clear screen, and holds the news and shown cards
   behind it.
 - Lab situations 117 to 129 (`wl-pvd-*`). `wolPassives.ts` gained `wolLeftSeat`, `wolRightSeat` and `wolTantrumPick`

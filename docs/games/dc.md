@@ -35,6 +35,9 @@ appear as text only; no characters, logos or published art.
 - **Components** (`src/components/dc/`): the design's (`tokens`, `art`, `marks`, `CardArt`, `CardFace`, `Hand`,
   `LineUp`, `LocationChips`, `PlayerStrip`, `Sheet`, `BottomBar`), used as given; ours: `Frame.tsx` (the screen
   frame, rays, display words), `Views.tsx` (each screen as a plain view), `view.ts` (engine → faces and wording).
+- **Top of the screen (#491):** every DC screen starts at `--dc-safe-top` (notch + 8, `motion-dc.css`), not `--pg-safe-top`; see `docs/design-system.md`.
+- **Watching (#491):** `WatchView` no longer shows the hero or commander line under "▶ SAM'S TURN" (the `heroLine` prop is gone); the title block is 38 px (54 while away, with "Sam's phone is closed."). The seat still opens the hero.
+- **Draw and draft motion (#491):** in `dealIn` (`motion/beats.tsx`) the drawn card's turn-in waits for `RefillFlip`'s `onEnd` (a `once()` guard, backup timer `DEAL_SLACK` 360 ms), so a slow phone doesn't show several flips (test in `beats.test.ts`, lab `wl-draw`). A draft pick (`DraftView`) flies at the game's pace, fades out and holds; the centre stays empty until you tap another rack hero; the pick is sent when the fly ends (lab `wl-draft`).
 - **Screens:** `DcLobbyScreen` (S1), `DcGameScreen` (1c heroes dealt, S2 hand and rack, S3 watching, S4 attack, S5
   choice, S6 card / piles / player, S7 Super-Villain revealed), `DcEndScreen` (S8). The same screens play Justice
   League Dark, in a night edition with its own parts (`JldViews.tsx`): `docs/games/dc-jld.md`, "Screens as built".

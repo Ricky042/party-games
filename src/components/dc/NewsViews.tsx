@@ -148,9 +148,9 @@ export function LogSheet({ turns, onClose, chat, disc, heroOf }: { turns: LogTur
   return (
     <div style={{ position: 'fixed', inset: 0, zIndex: 63 }}>
       {/* with table talk the strip stays above the scrim, so a sender is always seen (final_A/dc-chat §8) */}
-      <div aria-hidden data-sfx="sheetClose" onClick={onClose} style={{ position: 'absolute', inset: 0, ...(chat ? { top: 'calc(var(--pg-safe-top, env(safe-area-inset-top, 0px)) + 46px)' } : {}), background: chat ? 'rgba(11,8,6,.35)' : 'rgba(0,0,0,.45)' }} />
+      <div aria-hidden data-sfx="sheetClose" onClick={onClose} style={{ position: 'absolute', inset: 0, ...(chat ? { top: 'calc(var(--dc-safe-top, var(--pg-safe-top, env(safe-area-inset-top, 0px))) + 46px)' } : {}), background: chat ? 'rgba(11,8,6,.35)' : 'rgba(0,0,0,.45)' }} />
       <div role="dialog" aria-label={chat?.tab === 'chat' ? 'Chat' : 'What has happened'} className="dc-anim dc-rise dc-ease-out"
-        style={{ position: 'absolute', left: 0, right: 0, bottom: 0, top: 'calc(var(--pg-safe-top, env(safe-area-inset-top, 0px)) + ' + (chat ? 54 : 47) + 'px)', background: t.band, color: ink,
+        style={{ position: 'absolute', left: 0, right: 0, bottom: 0, top: 'calc(var(--dc-safe-top, var(--pg-safe-top, env(safe-area-inset-top, 0px))) + ' + (chat ? 54 : 47) + 'px)', background: t.band, color: ink,
           borderTop: '2.5px solid ' + t.edge, borderRadius: '14px 14px 0 0', display: 'flex', flexDirection: 'column', ...(chat ? { boxShadow: '0 -6px 0 rgba(0,0,0,' + (t.dark ? '.35' : '.2') + ')' } : {}), ...mo({ '--d': '220ms', '--y': '60px' }) }}>
         {chat ? (
           <>
@@ -279,7 +279,7 @@ export function NotAScratch({ item, heroOf, me, onDone }: { item: HappenedItem; 
   return (
     <div role="alertdialog" aria-label="Not a scratch" data-dc-news="" style={{ position: 'fixed', inset: 0, zIndex: 58 }}>
       <DcFrame style={{ height: '100%', gap: tight ? 8 : 12, paddingTop: 0 }}>
-        <div style={{ flex: '1 1 0', minHeight: 0, position: 'relative', overflow: 'hidden', margin: '0 -12px', background: color.ink, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: tight ? 8 : 14, padding: 'calc(var(--pg-safe-top, env(safe-area-inset-top, 0px)) + 12px) 12px 12px' }}>
+        <div style={{ flex: '1 1 0', minHeight: 0, position: 'relative', overflow: 'hidden', margin: '0 -12px', background: color.ink, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: tight ? 8 : 14, padding: 'calc(var(--dc-safe-top, var(--pg-safe-top, env(safe-area-inset-top, 0px))) + 12px) 12px 12px' }}>
           <RaysLayer a="#2b2119" b="#3a2e24" />
           <div style={{ position: 'relative', textAlign: 'center' }}>
             <Shout size={tight ? 40 : 50} className="dc-anim dc-slam dc-ease-snap" style={{ color: '#9fd0f5', ...mo({ '--d': '260ms', '--t': '120ms', '--k': 1.8, '--ra': '-6deg', '--rb': '-1deg' }) }}>NOT A SCRATCH!</Shout>
@@ -342,7 +342,7 @@ export function TurnRecap({ recap, hero, onDone, ms = 7000 }: { recap: TurnRecap
     ...recap.cards.map(c => ({ inst: c.inst, tag: tag(c.how) })),
     ...(recap.weakness ? [{ inst: recap.weakness, tag: ['▼ GAVE ' + recap.gave.length, 'loss'] as ResultTag }] : []),
   ]
-  const safeTop = 'var(--pg-safe-top, env(safe-area-inset-top, 0px))'
+  const safeTop = 'var(--dc-safe-top, var(--pg-safe-top, env(safe-area-inset-top, 0px)))'
   return (
     <div style={{ position: 'fixed', inset: 0, zIndex: 42, pointerEvents: 'none' }}>
       {/* above the sheet: a tap closes it, or puts a card being read back */}
@@ -448,7 +448,7 @@ export function ShownScreen({ source, sourceBy, firstAppearance, cards, me, name
     const rule = firstAppearance ? (dcCard(baseId(source)).firstAppearance ?? '') : ''
     return frame(
       <>
-        <div style={{ flex: 'none', position: 'relative', overflow: 'hidden', margin: '0 -12px', minHeight: tight ? 92 : 112, background: color.ink, color: color.card, padding: 'calc(var(--pg-safe-top, env(safe-area-inset-top, 0px)) + 12px) 12px 12px', display: 'flex', gap: 12, alignItems: 'center' }}>
+        <div style={{ flex: 'none', position: 'relative', overflow: 'hidden', margin: '0 -12px', minHeight: tight ? 92 : 112, background: color.ink, color: color.card, padding: 'calc(var(--dc-safe-top, var(--pg-safe-top, env(safe-area-inset-top, 0px))) + 12px) 12px 12px', display: 'flex', gap: 12, alignItems: 'center' }}>
           <RaysLayer a="#2b2119" b="#3a2e24" />
           <Thumb card={src} w={tight ? 52 : 62} h={tight ? 74 : 88} style={{ position: 'relative', transform: 'rotate(-5deg)', boxShadow: '4px 4px 0 #000' }} />
           <div style={{ position: 'relative', flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 6 }}>
@@ -494,7 +494,7 @@ export function ShownScreen({ source, sourceBy, firstAppearance, cards, me, name
   const ch = Math.round(cw * 1.45)
   return frame(
     <>
-      <div style={{ flex: '1 1 0', minHeight: 0, position: 'relative', overflow: 'hidden', margin: '0 -12px', background: color.ink, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 12, padding: 'calc(var(--pg-safe-top, env(safe-area-inset-top, 0px)) + 12px) 12px 12px' }}>
+      <div style={{ flex: '1 1 0', minHeight: 0, position: 'relative', overflow: 'hidden', margin: '0 -12px', background: color.ink, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 12, padding: 'calc(var(--dc-safe-top, var(--pg-safe-top, env(safe-area-inset-top, 0px))) + 12px) 12px 12px' }}>
         <RaysLayer a="#2b2119" b="#3a2e24" />
         <div style={{ position: 'relative', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 4, textAlign: 'center' }}>
           <Shout size={tight ? 38 : 44}>{n > 1 ? 'TOP CARDS!' : 'TOP CARD!'}</Shout>

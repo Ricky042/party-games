@@ -965,7 +965,7 @@ export function SpellSheet(p: { name: string; played: CircleCard[]; power: numbe
     <div style={{ position: 'fixed', inset: 0, zIndex: 44 }}>
       <div aria-hidden data-sfx="sheetClose" onClick={close} style={{ position: 'absolute', inset: 0, background: 'rgba(0,0,0,.35)' }} />
       <div ref={panel} role="dialog" aria-label={p.name + '’s ' + word.toLowerCase()} onTouchStart={onStart} onTouchEnd={onEnd}
-        style={{ position: 'absolute', left: 0, right: 0, bottom: 0, top: 'calc(var(--pg-safe-top, env(safe-area-inset-top, 0px)) + 54px)', background: dark ? night.band : color.ink, color: color.card,
+        style={{ position: 'absolute', left: 0, right: 0, bottom: 0, top: 'calc(var(--dc-safe-top, var(--pg-safe-top, env(safe-area-inset-top, 0px))) + 54px)', background: dark ? night.band : color.ink, color: color.card,
           borderTop: '2.5px solid ' + (dark ? night.mystic : color.gold), borderRadius: '14px 14px 0 0', boxShadow: '0 -6px 0 rgba(0,0,0,.35)', display: 'flex', flexDirection: 'column' }}>
         <button data-chrome data-sfx="sheetClose" onClick={close} aria-label="Close" style={{ flex: 'none', height: 22, padding: 0, background: 'transparent', border: 0, display: 'flex', justifyContent: 'center', alignItems: 'flex-start', paddingTop: 8, cursor: 'pointer' }}>
           <i style={{ width: 40, height: 5, borderRadius: 3, background: color.muted, display: 'block' }} />

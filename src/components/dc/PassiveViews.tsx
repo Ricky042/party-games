@@ -92,7 +92,7 @@ export function PassiveMomentBand({ m, onDone }: { m: PassiveMoment; onDone: () 
   const g = ground(m.corps)
   return (
     <div ref={el} role="status" data-dc-pvmoment="" onClick={() => done.current()}
-      style={{ position: 'fixed', left: 0, right: 0, top: 'calc(var(--pg-safe-top, env(safe-area-inset-top, 0px)) + 55px)', zIndex: 58, cursor: 'pointer',
+      style={{ position: 'fixed', left: 0, right: 0, top: 'calc(var(--dc-safe-top, var(--pg-safe-top, env(safe-area-inset-top, 0px))) + 55px)', zIndex: 58, cursor: 'pointer',
         display: 'flex', alignItems: 'center', gap: 10, padding: '8px max(12px, env(safe-area-inset-right, 0px)) 8px max(12px, env(safe-area-inset-left, 0px))',
         background: g.bg, color: g.ink, borderTop: '2.5px solid ' + color.ink, borderBottom: '2.5px solid ' + color.ink, boxShadow: '0 5px 0 rgba(0,0,0,.35)' }}>
       <div className="dc-anim dc-flip-b dc-ease-out" style={{ flex: 'none', ['--d' as string]: '280ms', ['--t' as string]: '300ms' } as React.CSSProperties}><Face sv={m.sv} size={44} /></div>
@@ -116,7 +116,7 @@ export function PassiveIntroCard({ sv, onDone }: { sv: string; onDone: () => voi
   const g = ground((cardOf(sv).wl?.colour ?? 'black') as WlCorps)
   return (
     <div role="status" data-dc-pvintro="" onClick={() => done.current()} className="dc-anim dc-rise dc-ease-out"
-      style={{ position: 'fixed', left: 10, right: 10, top: 'calc(var(--pg-safe-top, env(safe-area-inset-top, 0px)) + 61px)', zIndex: 58, cursor: 'pointer',
+      style={{ position: 'fixed', left: 10, right: 10, top: 'calc(var(--dc-safe-top, var(--pg-safe-top, env(safe-area-inset-top, 0px))) + 55px)', zIndex: 58, cursor: 'pointer',
         background: color.card, color: color.ink, border: '2.5px solid ' + color.ink, borderRadius: radius.cover, boxShadow: '4px 4px 0 ' + color.ink, overflow: 'hidden',
         ['--d' as string]: '260ms', ['--y' as string]: '-20px' } as React.CSSProperties}>
       <div style={{ background: g.bg, color: g.ink, padding: '7px 12px 6px', borderBottom: '2.5px solid ' + color.ink }}>
