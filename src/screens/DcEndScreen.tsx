@@ -129,12 +129,12 @@ export function DcEndScreen({ game }: { game: GameHook }) {
 
   return (
     <DcNight.Provider value={jld}>
-    <DcFrame>
+    <DcFrame topBand={!jld}>
       {jld ? (
         <>
           {/* README 10: the night band from the top, how it ended, who won (a tie says so), the rays disc */}
-          <div style={{ flex: 'none', position: 'relative', overflow: 'hidden', margin: 'calc(-5px - var(--dc-safe-top, var(--pg-safe-top, env(safe-area-inset-top, 0px)))) -12px 0',
-            padding: 'calc(14px + var(--dc-safe-top, var(--pg-safe-top, env(safe-area-inset-top, 0px)))) 12px 14px', minHeight: 150, background: night.band, borderBottom: '2px solid ' + night.mystic, color: color.card }}>
+          <div style={{ flex: 'none', position: 'relative', overflow: 'hidden', margin: 'calc(-10px - var(--dc-safe-top, var(--pg-safe-top, env(safe-area-inset-top, 0px)))) -12px 0',
+            padding: 'calc(19px + var(--dc-safe-top, var(--pg-safe-top, env(safe-area-inset-top, 0px)))) 12px 14px', minHeight: 150, background: night.band, borderBottom: '2px solid ' + night.mystic, color: color.card }}>
             <div aria-hidden style={{ position: 'absolute', right: -40, top: 'calc(var(--dc-safe-top, var(--pg-safe-top, env(safe-area-inset-top, 0px))) - 10px)', width: 220, height: 220, borderRadius: '50%', overflow: 'hidden' }}>
               <RaysLayer a={night.ground} b="#173b3f" />
             </div>

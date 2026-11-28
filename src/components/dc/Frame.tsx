@@ -7,8 +7,10 @@ import { haptic } from '../../audio/haptics'
 import type { HapticId } from '../../audio/types'
 
 /** Every DC screen: one vertical flex column, 12 px sides, the notch + 10 at the top (clear of the status bar's blur), the bottom bar at the foot. */
-export function DcFrame({ children, on = 'newsprint', style, className }: {
+export function DcFrame({ children, on = 'newsprint', style, className, topBand = true }: {
   children: React.ReactNode; on?: 'newsprint' | 'ink' | 'none'; style?: React.CSSProperties; className?: string
+  /** the solid band behind the status bar; off for a screen whose own header runs up under it */
+  topBand?: boolean
 }) {
   const dark = useDcNight()
   // the night edition: the newsprint ground becomes ink, and what's drawn on it turns light (README §1)
@@ -21,6 +23,11 @@ export function DcFrame({ children, on = 'newsprint', style, className }: {
       paddingTop: 'calc(var(--dc-safe-top, var(--pg-safe-top, env(safe-area-inset-top, 0px))) + 10px)', paddingLeft: space.edge, paddingRight: space.edge,
       display: 'flex', flexDirection: 'column', gap: space.block, color: on === 'ink' || nightGround ? color.card : color.ink, ...bg, ...style,
     }}>
+      {/* Behind the clock and the island: the page's own paper, dots and all, on the same grid as the page (it starts at the
+          same corner), down to just above the strip: nothing of the screen runs under the glass, and the top reads as one with the page (the user,
+          2026-11-29: "that solid bar look in that top section ... seamless") */}
+      {topBand && on !== 'none' ? <div aria-hidden style={{ position: 'absolute', left: 0, right: 0, top: 0, zIndex: 1, pointerEvents: 'none',
+        height: 'calc(var(--dc-safe-top, var(--pg-safe-top, env(safe-area-inset-top, 0px))) + 8px)', ...bg }} /> : null}
       {children}
     </div>
   )

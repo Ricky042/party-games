@@ -30,7 +30,7 @@ const champion = (): Plugin => ({
   apply: 'serve',
   configureServer(server) {
     server.middlewares.use('/__ml/champion', (_req, res) => {
-      for (const run of ['ppo2', 'ppo1']) {
+      for (const run of ['ppo3', 'ppo2', 'ppo1']) {
         try {
           const { name } = JSON.parse(readFileSync(`sim-out/ml/${run}/best.json`, 'utf8')) as { name: string }
           const weights = readFileSync(`sim-out/ml/${run}/champions/${name}/weights.bin`)

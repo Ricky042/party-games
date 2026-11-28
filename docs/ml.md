@@ -295,6 +295,17 @@ Start from the cloned net `bc3`, the learner against Hard only, 23 iterations. T
 - Run that eval with a current bundle (`sim-out/ml/ppo2/bundle/ml.mjs`, or rebuild): the old `sim-out/bundle/ml.mjs`
   refuses today's weights.
 
+## The third run `ppo3` (2026-11-29, decision 493)
+
+- The user: "okay yes please adjust to the new rules please and begin training". Started 00:27 from `ppo2`'s `c006`, on the
+  rules of #489 and #490 (bundle of `efec8d41`), with no time limit and a copy of `ppo2`'s `league.json`. A `STOP` file
+  in `sim-out/ml/ppo3` ends it; resume from `ml/` with `python -m wolml.league --run ppo3` (take the `STOP` file away
+  first).
+- **A rules change means a new run.** A run bundles the code once, at its start, so resuming an old run plays the old
+  rules. Start the next one with `--init` the newest champion's weights.
+- Its `c000` is `c006` playing the new rules: +517 Elo against the live Master over 1,400 games (4p .855, 5p .765). On
+  the old rules it read +515.
+
 ## Thinking about play order (2026-11-28, decision 482)
 
 The user: "for your own turn sure, that would be helpful because you know what's in your deck and when you would trigger
@@ -363,8 +374,8 @@ gitignored):
 - A room with War of Light turned off since a champion (or Master) was seated shows that seat as Expert and plays it so
   (`levelIn`, `bots/levels.ts`); the seat keeps its level for when the set is back on.
 - **On the dev server** (port 5173; the host must be on it): the `pg-champion` plugin in `vite.config.ts` serves
-  `/__ml/champion`, the newest `ppo2` champion, else `ppo1`'s (the run names are listed there). With neither, the
-  shipped one plays. A newer champion is picked up when the page is reloaded.
+  `/__ml/champion`, the newest `ppo3` champion, else `ppo2`'s, else `ppo1`'s (the run names are listed there). With
+  none, the shipped one plays. A newer champion is picked up when the page is reloaded.
 - **Shipping a newer one** (with the user's yes): `node tools/ml/ship-champion.mjs <run> <champion>`, then commit both
   files. `champion.test.ts` fails if they no longer fit the code (feature version, parameter count).
 - A card patch changes the card features the net reads. The shipped champion keeps playing, but it was trained on the
@@ -433,7 +444,7 @@ Punch).
 
 1. The user plays the champion on their phone, in the app (`c004`) or the newest on the dev server, thinking included
    (its speed on a real phone is untried), and tries the hints in a real room (#484). Read new champions on the
-   yardstick above. The passive rules wait for their win-rate test and the user's yes.
+   yardstick above. The passive rules (#488) stay sim only.
 2. Done: play order within a turn (#482, "Thinking about play order").
 3. Left for now (the user, 2026-11-28: "sure please add those changes then i'll play against them. leave thinking ahead
    and bigger network for now."): the rest of stage e (search) and a bigger network.

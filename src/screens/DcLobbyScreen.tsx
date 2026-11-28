@@ -140,10 +140,10 @@ export function DcLobbyScreen({ game }: { game: GameHook }) {
   const added = (gs.bn ? 1 : 0) + (gs.wol ? 1 : 0)
   return (
     <DcNight.Provider value={jld}>
-    <DcFrame>
+    <DcFrame topBand={!jld}>
       {/* Masthead: the price box and the title; JLD's night band carries its name under the title */}
       <div style={{ flex: 'none', display: 'flex', alignItems: 'center', gap: 10, minHeight: 43,
-        ...(jld ? { margin: 'calc(-5px - var(--dc-safe-top, var(--pg-safe-top, env(safe-area-inset-top, 0px)))) -12px 0', padding: 'calc(5px + var(--dc-safe-top, var(--pg-safe-top, env(safe-area-inset-top, 0px)))) 12px 8px',
+        ...(jld ? { margin: 'calc(-10px - var(--dc-safe-top, var(--pg-safe-top, env(safe-area-inset-top, 0px)))) -12px 0', padding: 'calc(10px + var(--dc-safe-top, var(--pg-safe-top, env(safe-area-inset-top, 0px)))) 12px 8px',
           background: night.band, borderBottom: '2px solid ' + night.mystic, color: color.card } : {}) }}>
         <div style={{ color: color.ink, flex: 'none', background: color.white, border: '2px solid ' + color.ink, padding: '3px 6px', textAlign: 'center', lineHeight: 1 }}>
           <div style={{ fontFamily: font.display, fontSize: 18 }}>2–{max}</div>
