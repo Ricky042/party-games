@@ -226,11 +226,12 @@ forced-passive games each); lab scenarios `wl-pv-relic`, `wl-pv-volthoom`. Bots 
   "Super-Villain bonus".
 
 
-##### Passive draft (lab only, decision 487)
+##### The passive look (decisions 487, 497)
 
-A new look for the passives, shown only in the DC motion lab (the "Passive draft" checkbox, on by default; `?pvdraft=0`
-turns it off; the `PassiveDraft` context in `passiveDraft.ts`). The live game, the situations and the tutorial still show
-the tile's chips.
+The passives' banner, moment band and intro card. Built as a lab draft (#487), live everywhere since #497: the
+`PassiveDraft` context (`passiveDraft.ts`) is on unless `DcLabOptions.pvDraft` is false, which only the DC motion lab's
+"Passive draft" box (or `?pvdraft=0`) sets, to compare with the tile's old chips. The news lines that repeat a moment
+("Colours go dark", "CLOCK STRUCK") stay for now.
 
 - **Banner** (`PassiveBannerBar`, wording in `passiveView.ts`): under the player strip in the hand, rack and watch views.
   Corps-coloured, with the villain's face, "NAME · PASSIVE NAME", one line on what it does to you now, and a count box that

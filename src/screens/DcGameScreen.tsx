@@ -103,7 +103,7 @@ const lastN = (st: DcState, pred: (e: DcState['log'][number]) => boolean) => [..
 export interface DcLabOptions { view?: 'hand' | 'rack'; reduced?: boolean; monitor?: false
   /** a Champion hint as given, with no net behind it */
   hints?: HintState
-  /** War of Light: the passive draft (banner, moments, introductions) in place of the tile's chips (the user, 2026-11-28) */
+  /** War of Light: the passive look (banner, moments, introductions; live since 2026-11-29); false brings back the tile's chips (the motion lab's box) */
   pvDraft?: boolean }
 
 export function DcGameScreen({ game, lab, onSettled }: { game: GameHook; lab?: DcLabOptions
@@ -168,7 +168,7 @@ export function DcGameScreen({ game, lab, onSettled }: { game: GameHook; lab?: D
   })
   return (
     <DcNight.Provider value={gs?.set === 'jld'}>
-    <PassiveDraft.Provider value={!!lab?.pvDraft}>
+    <PassiveDraft.Provider value={lab?.pvDraft ?? true}>
     <DcHelperContext.Provider value={helper}>
     <TalkSettingsContext.Provider value={talk.enabled ? talk.settings : null}>
     <StripTalkContext.Provider value={talk.enabled ? talk.strip : null}>
@@ -181,7 +181,7 @@ export function DcGameScreen({ game, lab, onSettled }: { game: GameHook; lab?: D
         ) : <DcGameBody game={game} motion={motion.api} initialView={lab?.view} hintFixed={lab?.hints} takeover={takeover} picks={picks} blocks={blocks} onLog={openLog} onCovered={setCovered} />}
         {/* Blackest Night's flips: inside the motion root, whose animations they use */}
         {(gs?.bn || gs?.wol) ? <BnFlips gs={gs} me={me} wait={shownUp || momentUp} onUp={setFlipUp} /> : null}
-        {lab?.pvDraft && gs?.wol && !gs.draft ? <PassiveMoments gs={gs} me={me} wait={shownUp || flipUp} takeover={takeover} motionLeft={motion.api.timeLeft} onUp={setMomentUp} /> : null}
+        {(lab?.pvDraft ?? true) && gs?.wol && !gs.draft ? <PassiveMoments gs={gs} me={me} wait={shownUp || flipUp} takeover={takeover} motionLeft={motion.api.timeLeft} onUp={setMomentUp} /> : null}
       </MotionRoot>
       {gs ? <TableNews gs={gs} me={me} takeover={takeover} picks={picks} blocks={blocks} motionLeft={motion.api.timeLeft} hold={shownUp || flipUp || momentUp} /> : null}
       {gs ? <TableShown gs={gs} me={me} takeover={takeover} motionLeft={motion.api.timeLeft} onUp={setShownUp} behind={flipUp || momentUp} /> : null}
