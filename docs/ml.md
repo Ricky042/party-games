@@ -278,6 +278,8 @@ Start from the cloned net `bc3`, the learner against Hard only, 23 iterations. T
 | `c002` (09:51) | .970 | .913 | .853 | .739 | +497 | +28 [+8, +49], 1,400 games |
 | `c003` (10:52) | .975 | .917 | .810 | .750 | +487 | +46 [+15, +76], 600 games |
 | `c004` (11:27, iteration 125) | .980 | .913 | .818 | .743 | +493 | +14 [0, +28], 3,000 games |
+| `c005` (12:59, iteration 200) | .970 | .893 | .830 | .728 | +475 | +15 [+1, +29], 3,000 games |
+| `c006` (15:19, iteration 325) | .980 | .937 | .837 | .749 | +515 | +22 [+7, +36], 2,600 games |
 
 - `c002` against the old league's vp `c006` (1,000 games each, one champion seat, vp `c006` elsewhere): 4p .746, 5p
   .612, pooled +349 Elo [+332, +365]. `ppo2`'s start read .701, .567 and +313. This is the plain net, thinking nothing
@@ -286,6 +288,8 @@ Start from the cloned net `bc3`, the learner against Hard only, 23 iterations. T
   only head to head.
 - `c004`, the one in the app, is about equal to `c003` head to head. Against vp `c006` (1,000 games each): 4p .748, 5p
   .629, pooled +356 Elo [+340, +373].
+- `c006` beats `c004` by +28 Elo [-4, +61] over 600 games, so level is not ruled out. Against vp `c006` (1,000 games
+  each): 4p .754, 5p .646, pooled +366 Elo [+349, +382]. It plays much as `c004` does.
 - The gap may flatter the champion: vp `c006` learned its values before all the Super-Villain passives were in (#473),
   and `ppo2` meets it in 2.5% of seats.
 - Run that eval with a current bundle (`sim-out/ml/ppo2/bundle/ml.mjs`, or rebuild): the old `sim-out/bundle/ml.mjs`
