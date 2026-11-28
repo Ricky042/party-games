@@ -39,7 +39,19 @@ export interface CommitChanges {
 
 export const COMMIT_CHANGES: CommitChanges[] = [
   {
-    decision: 486, hash: '', date: '2026-11-28',
+    decision: 487, hash: '', date: '2026-11-28',
+    subject: 'War of Light: a clearer look for Super-Villain passives (lab draft)',
+    changes: [
+      {
+        title: 'A banner, moments and an intro for each passive',
+        was: 'The Super-Villain passives showed only as small chips on the tile. The user said they were mid and hard to read.',
+        what: 'A draft, in the DC motion lab only (the live game, the situations and the tutorial are unchanged). A banner under the player strip names the villain and passive, says in one line what it does to you now, and has a count box that slams when it changes and turns red when close (Relic shows dots, Volthoom a commander mark; tap it for the card). When a passive hits someone, a band appears for about 3 seconds. A new Super-Villain gets an intro card. The lab has a Passive draft checkbox, on by default; ?pvdraft=0 turns it off.',
+        tries: [{ label: 'Krona’s clock', lab: 'dc', entry: 'wl-pvd-krona', look: 'The banner under the strip shows the shared clock count; when it strikes, a band says so. Situations 117 to 129 (wl-pvd-*) show the other villains, two intros and the 375 by 667 check.' }],
+      },
+    ],
+  },
+  {
+    decision: 486, hash: '9781f06', date: '2026-11-28',
     subject: 'DC: a hand that doesn’t fit scrolls',
     changes: [
       {

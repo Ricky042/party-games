@@ -38,6 +38,8 @@ export function DcMotionLabView({ jld, initial, guide, notes, shot }: { jld: boo
   const [st, setSt] = useState<DcState>(() => sc.build())
   const [me, setMe] = useState(sc.me)
   const [reduced, setReduced] = useState(false)
+  // the passive draft (2026-11-28): on unless ?pvdraft=0, so the old chips can be compared
+  const [pvDraft, setPvDraft] = useState(() => !/[?&]pvdraft=0/.test(window.location.hash))
   const [auto, setAuto] = useState(true)
   const [open, setOpen] = useState(!shot)
   const [round, setRound] = useState(0)
@@ -117,7 +119,7 @@ export function DcMotionLabView({ jld, initial, guide, notes, shot }: { jld: boo
           </ListingContext.Provider>
         : st.phase === 'ended'
         ? <DcEndScreen key={`${round}-${me}`} game={game} />
-        : <DcGameScreen key={`${round}-${me}`} game={game} lab={{ view: sc.view, reduced, monitor: false }} />}
+        : <DcGameScreen key={`${round}-${me}`} game={game} lab={{ view: sc.view, reduced, monitor: false, pvDraft }} />}
 
       {open ? (
         <div data-sfx-ignore="" style={{ position: 'fixed', left: 8, right: 8, bottom: 'calc(var(--pg-safe-bottom, env(safe-area-inset-bottom, 0px)) + 8px)', zIndex: 95,
@@ -148,6 +150,7 @@ export function DcMotionLabView({ jld, initial, guide, notes, shot }: { jld: boo
           <div style={{ display: 'flex', gap: 14, fontSize: 13 }}>
             <label><input type="checkbox" checked={reduced} onChange={e => setReduced(e.target.checked)} /> Reduced motion</label>
             <label><input type="checkbox" checked={auto} onChange={e => setAuto(e.target.checked)} /> Others answer</label>
+            <label><input type="checkbox" checked={pvDraft} onChange={e => setPvDraft(e.target.checked)} /> Passive draft</label>
           </div>
           <div style={{ fontSize: 12, opacity: 0.75 }}>Local only: nothing is saved. Run plays the steps; you can also play by hand. Hide the panel to see the whole screen.</div>
         </div>

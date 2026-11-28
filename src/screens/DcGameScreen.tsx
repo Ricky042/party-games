@@ -60,6 +60,9 @@ import { HowTag, PillBars, PillNote } from '../components/dc/PillBars'
 import { barsOf } from '../components/dc/barsData'
 import { CMD_SHORT, CMD_WORDS } from '../components/dc/pills'
 import { CORPS } from '../components/dc/wlLook'
+import { PassiveDraft, usePassiveDraft } from '../components/dc/passiveDraft'
+import { PassiveBannerBar, PassiveMoments } from '../components/dc/PassiveViews'
+import { passiveBanner } from '../components/dc/passiveView'
 import { dcCard } from '../data/dcCards'
 import {
   answerDc, answerForAway, kickNeed, voteKick, attackOn, baseId, hauntWent, wolCallCost, wolCommanderInst, buyCard, canAct, undoTo, undoable, UNDO_MAX, cardOf, dcPatch, endTurn, foesOf, nextPlayAll, passAway, playCard, promptOf, riddlerGain,
@@ -99,7 +102,9 @@ const lastN = (st: DcState, pred: (e: DcState['log'][number]) => boolean) => [..
  *  `monitor: false`: no motion monitor (Claude Design's previews of the real screen). */
 export interface DcLabOptions { view?: 'hand' | 'rack'; reduced?: boolean; monitor?: false
   /** a Champion hint as given, with no net behind it */
-  hints?: HintState }
+  hints?: HintState
+  /** War of Light: the passive draft (banner, moments, introductions) in place of the tile's chips (the user, 2026-11-28) */
+  pvDraft?: boolean }
 
 export function DcGameScreen({ game, lab, onSettled }: { game: GameHook; lab?: DcLabOptions
   /** the tutorial (/#/tutorials/dc) waits for this: no beat playing */
@@ -132,6 +137,8 @@ export function DcGameScreen({ game, lab, onSettled }: { game: GameHook; lab?: D
   const [shownUp, setShownUp] = useState(false)
   // a Black Lantern flip is on screen: the news and shown cards take their turn after it (one screen at a time)
   const [flipUp, setFlipUp] = useState(false)
+  // the passive draft: a passive's moment or introduction is up (the news and shown cards wait behind it)
+  const [momentUp, setMomentUp] = useState(false)
   // Table talk (final_A/dc-chat): emotes and bubbles over the game, CHAT in the LOG sheet, the picker on a hold of YOU.
   // The LOG sheet opens on CHAT if anything is unread, else on the tab used last.
   const [logTab, setLogTab] = useState<'log' | 'chat'>('log')
@@ -161,6 +168,7 @@ export function DcGameScreen({ game, lab, onSettled }: { game: GameHook; lab?: D
   })
   return (
     <DcNight.Provider value={gs?.set === 'jld'}>
+    <PassiveDraft.Provider value={!!lab?.pvDraft}>
     <DcHelperContext.Provider value={helper}>
     <TalkSettingsContext.Provider value={talk.enabled ? talk.settings : null}>
     <StripTalkContext.Provider value={talk.enabled ? talk.strip : null}>
@@ -172,10 +180,11 @@ export function DcGameScreen({ game, lab, onSettled }: { game: GameHook; lab?: D
           </Profiler>
         ) : <DcGameBody game={game} motion={motion.api} initialView={lab?.view} hintFixed={lab?.hints} takeover={takeover} picks={picks} blocks={blocks} onLog={openLog} onCovered={setCovered} />}
         {/* Blackest Night's flips: inside the motion root, whose animations they use */}
-        {(gs?.bn || gs?.wol) ? <BnFlips gs={gs} me={me} wait={shownUp} onUp={setFlipUp} /> : null}
+        {(gs?.bn || gs?.wol) ? <BnFlips gs={gs} me={me} wait={shownUp || momentUp} onUp={setFlipUp} /> : null}
+        {lab?.pvDraft && gs?.wol ? <PassiveMoments gs={gs} me={me} wait={shownUp || flipUp} takeover={takeover} motionLeft={motion.api.timeLeft} onUp={setMomentUp} /> : null}
       </MotionRoot>
-      {gs ? <TableNews gs={gs} me={me} takeover={takeover} picks={picks} blocks={blocks} motionLeft={motion.api.timeLeft} hold={shownUp || flipUp} /> : null}
-      {gs ? <TableShown gs={gs} me={me} takeover={takeover} motionLeft={motion.api.timeLeft} onUp={setShownUp} behind={flipUp} /> : null}
+      {gs ? <TableNews gs={gs} me={me} takeover={takeover} picks={picks} blocks={blocks} motionLeft={motion.api.timeLeft} hold={shownUp || flipUp || momentUp} /> : null}
+      {gs ? <TableShown gs={gs} me={me} takeover={takeover} motionLeft={motion.api.timeLeft} onUp={setShownUp} behind={flipUp || momentUp} /> : null}
       {/* not over the hero draft: it has no seats for the bubbles and the tip to point at */}
       {gs && gs.turn && talk.enabled ? <TalkLayer talk={talk} players={players} seatOrder={gs.seatOrder} me={me} covered={covered} /> : null}
       {talk.enabled && talk.picker.open ? <EmotePicker hero={myHero} heroName={heroName(myHero ?? '')} coolLeft={talk.picker.coolLeft} onSend={talk.picker.send} onClose={talk.picker.close}
@@ -187,6 +196,7 @@ export function DcGameScreen({ game, lab, onSettled }: { game: GameHook; lab?: D
     </TalkSettingsContext.Provider>
     <HelperLayer helper={helper} skin={DC_HELPER_SKIN} learnLink={gs?.wol ? undefined : "#/tutorials/dc"} />
     </DcHelperContext.Provider>
+    </PassiveDraft.Provider>
     </DcNight.Provider>
   )
 }
@@ -393,6 +403,7 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
   takeover: React.MutableRefObject<boolean>; picks: React.MutableRefObject<Set<string>>; onLog: (open: boolean) => void }) {
   const { dcGameState: gs, myPlayerId: me, dcAmHost, updateRoomPaths, leaveGame } = game
   const isAway = useIsAway()
+  const pvDraft = usePassiveDraft()
   const gsRef = useRef(gs)
   gsRef.current = gs
 
@@ -805,6 +816,9 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
   const defendHint = useRef<HintState | null>(null)
 
   const seats = useMemo(() => (gs ? seatsOf(gs, me, isAway) : []), [gs, me, isAway])
+  // War of Light, the passive draft (lab only): the banner under the strip, in place of the tile's chips; a tap reads him in full
+  const pvInfo = pvDraft && gs?.wol ? passiveBanner(gs, me) : null
+  const pvBar = pvInfo ? <PassiveBannerBar b={pvInfo} onOpen={() => { motion.finish(); setZoom({ inst: pvInfo.sv, from: 'superVillain' }) }} /> : undefined
 
   // ── Justice League Dark ──
   const [charPick, setCharPick] = useState<string | null>(null)
@@ -1011,7 +1025,7 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
       superVillain: top ? {
         count: gs.superVillains.length, cost: svCost ?? cardOf(top).cost, faceDown: !gs.svFaceUp,
         ...(gs.svFaceUp ? { card: { ...faceOf(top), cost: svCost ?? cardOf(top).cost } } : {}),
-        ...(gs.wol ? { weaponVp: WL_RULES.weaponVp, surcharge: wolSvExtra(gs, t.pid).n, chips: passiveChips(gs) } : {}),
+        ...(gs.wol ? { weaponVp: WL_RULES.weaponVp, surcharge: wolSvExtra(gs, t.pid).n, chips: pvDraft ? [] : passiveChips(gs) } : {}),
         affordable: mine && svCost !== null && svCost <= t.power, need: (svCost ?? 0) - t.power,
       } : null,
       weaknessCount: gs.weaknesses.length, mainDeckCount: gs.mainDeck.length,
@@ -1302,7 +1316,7 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
     }
     return (
       <div data-dc="page" style={{ position: 'relative' }}>
-        <RackView seats={seats} onSeat={onSeat} handCount={p.hand.length} power={t.power} onHand={() => {}} toast={toastEl}
+        <RackView seats={seats} onSeat={onSeat} handCount={p.hand.length} power={t.power} onHand={() => {}} toast={toastEl} passive={pvBar}
           lineUp={{ ...lineUp(false), seal: { eligible, picked: picks.map(c => gs.lineUp.indexOf(c)), onToggle: toggle } }} bought={[]} frozen={false} banner={banner}
           onHero={() => setHeroOpen(true)} onEndTurn={() => {}} sealBar={sealBar}
           stacks={rackStacks()} surged={surgedCount} medal={myMedal} />
@@ -1722,7 +1736,7 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
     if (atkWait) lastAtk.current = atkWait
     const atkBand = atkWait ?? answered
     const rackEl = (
-      <RackView seats={seats} onSeat={onSeat} handCount={p.hand.length} power={t.power} onHand={() => turnPage('hand')} toast={toastEl} onLog={() => onLog(true)}
+      <RackView seats={seats} onSeat={onSeat} handCount={p.hand.length} power={t.power} onHand={() => turnPage('hand')} toast={toastEl} onLog={() => onLog(true)} passive={pvBar}
         endWait={gs.bg ? (atkWait ? `End turn waits for ${atkWait.rows.filter(r => r.choosing).map(r => r.name).join(' and ')}` : waitNames.length === 1 ? `WAITING ON ${waitNames[0].toUpperCase()}` : `WAITING ON ${waitNames.length || ''}`.trim()) : undefined}
         {...(atkBand ? { answerBand: <AnswerBand attack={faceOf(atkBand.card + '#0')} rows={atkBand.rows} /> } : {})}
         stacks={jld ? rackStacks() : undefined}
@@ -1791,7 +1805,7 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
       for (let i = 0; i < 8; i++) { const r = nextPlayAll(st2, me); if (!r || r.asks) break; const nx = playCard(st2, me, r.card); if (!nx) break; st2 = nx; if (p.hand.includes(r.card)) playAllN++ }
     }
     const handEl = (
-      <HandView seats={seats} onSeat={onSeat} played={played} power={t.power} note={note} compact={compact} onLog={() => onLog(true)}
+      <HandView seats={seats} onSeat={onSeat} played={played} power={t.power} note={note} compact={compact} onLog={() => onLog(true)} passive={pvBar}
         {...(millChip ? { mill: millChip } : {})}
         {...(barData ? { bars: barsEl ?? null } : {})}
         {...(myTurn && wolLocked(gs) ? { locked: KRONA_LOCK } : {})}
@@ -1886,7 +1900,7 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
   }
   return (
     <div data-dc="page" style={{ position: 'relative' }}>
-    <WatchView seats={seats} onSeat={onSeat} note={next === me ? 'You’re next' : undefined} name={wp?.name ?? ''} onLog={() => onLog(true)}
+    <WatchView seats={seats} onSeat={onSeat} note={next === me ? 'You’re next' : undefined} name={wp?.name ?? ''} onLog={() => onLog(true)} passive={pvBar}
       onRibbon={() => { motion.finish(); setSpellOpen(true) }} latest={ending ? undefined : [...played].reverse().find(c => !c.gone)?.card}
       heroLine={wp?.hero ? `${heroName(wp.hero)} · ${heroText(wp.hero)}` : ''}
       away={turnAway}

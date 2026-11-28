@@ -88,6 +88,20 @@ const isWeakness = (c: string) => cardOf(c).type === 'weakness'
 const total = (damage?: Record<string, number>) => Object.values(damage ?? {}).reduce((t, n) => t + (n || 0), 0)
 /** The seat on pid's left still in the game. */
 const leftSeat = (st: DcState, pid: string) => foesOf(st, pid).find(id => st.players[id] && !st.kicked?.includes(id))
+/** The seat on pid's left still in the game (Atrocitus passes there; Volthoom's ring takes its commander). */
+export const wolLeftSeat = (st: DcState, pid: string) => leftSeat(st, pid)
+/** The seat on pid's right still in the game (Parallax pays it). */
+export const wolRightSeat = (st: DcState, pid: string) => rightSeat(st, pid)
+/** Superboy-Prime: the card a tantrum would destroy now, the dearest bought or gained this turn, never a Victory Point or
+ *  a Super-Villain; ties: the first. Undefined with nothing gained. */
+export function wolTantrumPick(st: DcState): string | undefined {
+  let worst: string | undefined
+  for (const c of st.turn?.gained ?? []) {
+    if (baseId(c) === WL_VP.id || cardOf(c).superVillain) continue
+    if (!worst || cardOf(c).cost > cardOf(worst).cost) worst = c
+  }
+  return worst
+}
 /** The Anti-Monitor's health left: the strikes' damage comes off it. */
 export const wolAmHealth = (st: DcState) => Math.max(0, rules().amHealth - total(st.wlDamage))
 
@@ -154,13 +168,8 @@ export const PASSIVES: Record<string, Passive> = {
       const t = turnOf(st)
       if (t.power + (t.spent ?? 0) <= rules().tantrumOver) return
       const p = P(st, pid)
-      // the dearest card bought or gained this turn, never a Victory Point or a Super-Villain; ties: the first. It goes
-      // from wherever it is (put on top of the deck, played); nothing if it has left your cards.
-      let worst: string | undefined
-      for (const c of t.gained) {
-        if (baseId(c) === WL_VP.id || cardOf(c).superVillain) continue
-        if (!worst || cardOf(c).cost > cardOf(worst).cost) worst = c
-      }
+      // it goes from wherever it is (put on top of the deck, played); nothing if it has left your cards.
+      const worst = wolTantrumPick(st)
       if (!worst) return
       const from = remove(p.discard, worst) ? 'discard' : remove(p.hand, worst) ? 'hand' : remove(p.deck, worst) ? 'deck' : remove(p.locations, worst) ? 'locations' : null
       if (!from) return

@@ -1424,6 +1424,163 @@ export const SCENARIOS: LabScenario[] = [
     },
     steps: [play('p1', 'wlTerrorWave#51', 600)],
   },
+  // ── The passive draft (the user, 2026-11-28: "the visuals of the passives were kind of mid"): a banner under the strip,
+  //    a band when a passive hits someone, a card introducing a villain's passive ──
+  {
+    id: 'wl-pvd-nekron', title: '117 · Passive draft: Nekron, the open graves', me: 'p0', view: 'rack',
+    note: 'Passive draft (2026-11-28, lab only; untick Passive draft for the old chips). The banner under the strip reads NEKRON · THE OPEN GRAVES with 4 IN CRYPTS. You buy Saint Walker out of Sam’s Crypt: OUT OF THE GRAVE drops in, and the count goes to 3. Tap the banner to read Nekron in full.',
+    build: () => {
+      const s = power(wlTable(), 8)
+      P(s, 'p0').hand = [...WL_PLAIN_HAND]
+      P(s, 'p0').crypt = ['wlCarol#61']
+      P(s, 'p1').crypt = ['wlSaintWalker#62', 'wlRedRing#62']
+      P(s, 'p2').crypt = ['wlLazarusPit#63']
+      s.log.push({ n: ++s.logCount, kind: 'play', by: 'p0', card: 'punch#49' })
+      return s
+    },
+    steps: [{ wait: 1400, run: s => buyCard(s, 'p0', { from: 'crypt', owner: 'p1', inst: 'wlSaintWalker#62' }) }],
+  },
+  {
+    id: 'wl-pvd-butcher', title: '118 · Passive draft: The Butcher, feed the beast', me: 'p0',
+    note: 'Passive draft (2026-11-28, lab only; untick Passive draft for the old chips). The Butcher has been fed once (FED +1). You feed him your Vulnerability: THE BUTCHER FEEDS, +3, and the banner reads Fed 2× · he costs +2.',
+    build: () => {
+      const s = power(wlTable(), 2)
+      s.superVillains = ['wlSvButcher#0', 'wlSvNekron#0', 'wlSvParallax#0', 'wlSvKrona#0']
+      s.wlFed = 1
+      P(s, 'p0').hand = [...WL_PLAIN_HAND]
+      return s
+    },
+    steps: [{ wait: 1400, run: s => activateDcAbility(s, 'p0', 'pv:feed') }, answer('p0', ['vulnerability#50'], 1600)],
+  },
+  {
+    id: 'wl-pvd-atrocitus', title: '119 · Passive draft: Atrocitus, blood plague', me: 'p0',
+    note: 'Passive draft (2026-11-28, lab only; untick Passive draft for the old chips). Two Weaknesses in your hand: the banner says Pass a Weakness to Sam for +2 Power, with 2 WEAKNESS. You pass one (a single Weakness goes without asking): BLOOD PLAGUE, and the count drops to 1.',
+    build: () => {
+      const s = power(wlTable(), 0)
+      s.superVillains = ['wlSvAtrocitus#0', 'wlSvNekron#0', 'wlSvParallax#0', 'wlSvKrona#0']
+      P(s, 'p0').hand = ['weakness#70', 'weakness#71', 'punch#50', 'punch#51', 'punch#52']
+      return s
+    },
+    steps: [{ wait: 1400, run: s => activateDcAbility(s, 'p0', 'pv:plague') }],
+  },
+  {
+    id: 'wl-pvd-superboy', title: '120 · Passive draft: Superboy-Prime, tantrum', me: 'p0', view: 'rack',
+    note: 'Passive draft (2026-11-28, lab only; untick Passive draft for the old chips). 12 Power: the banner’s MADE box is red at 12/10. Buy Carol Ferris: it says Carol Ferris is destroyed at your turn’s end. End the turn: TANTRUM!',
+    build: () => {
+      const s = power(wlTable(), 12)
+      s.superVillains = ['wlSvSuperboyPrime#0', 'wlSvNekron#0', 'wlSvParallax#0', 'wlSvKrona#0']
+      P(s, 'p0').hand = [...WL_PLAIN_HAND]
+      return s
+    },
+    steps: [buyLine('p0', 'wlCarol#50', 1600), end('p0', 2600)],
+  },
+  {
+    id: 'wl-pvd-agent-orange', title: '121 · Passive draft: Agent Orange, the hoard', me: 'p0',
+    note: 'Passive draft (2026-11-28, lab only; untick Passive draft for the old chips). Five cards in the hoard: Hoard 5 · he costs +2. Sam beats him and takes two (Others answer): SAM TAKES THE HOARD names them.',
+    build: () => {
+      const s = power(wlTable('p1'), 30)
+      s.superVillains = ['wlSvAgentOrange#0', 'wlSvNekron#0', 'wlSvParallax#0', 'wlSvKrona#0']
+      s.wlHoard = ['wlScarecrow#70', 'wlSaintWalker#70', 'wlRedRing#70', 'wlLazarusPit#70', 'wlCarol#70']
+      P(s, 'p0').hand = [...WL_PLAIN_HAND]
+      return s
+    },
+    steps: [{ wait: 1600, run: s => buyCard(s, 'p1', { from: 'superVillain' }) }],
+  },
+  {
+    id: 'wl-pvd-antimonitor', title: '122 · Passive draft: The Anti-Monitor, raid boss', me: 'p0',
+    note: 'Passive draft (2026-11-28, lab only; untick Passive draft for the old chips). 18 of 30 health, you have struck 6. You play a Punch, then strike for 5: STRIKE! −5, and the banner reads Health 13 / 30 · you’ve struck 11.',
+    build: () => {
+      const s = power(wlTable(), 8)
+      s.superVillains = ['wlSvAntiMonitor#0', 'wlSvNekron#0', 'wlSvParallax#0', 'wlSvKrona#0']
+      s.wlDamage = { p0: 6, p1: 6 }
+      P(s, 'p0').hand = [...WL_PLAIN_HAND]
+      return s
+    },
+    steps: [play('p0', 'punch#50', 1200), { wait: 1400, run: s => activateDcAbility(s, 'p0', 'pv:strike') }, answer('p0', [], 1400, '5')],
+  },
+  {
+    id: 'wl-pvd-parallax', title: '123 · Passive draft: Parallax, possession', me: 'p0',
+    note: 'Passive draft (2026-11-28, lab only; untick Passive draft for the old chips). Sam made the most last turn. You end your turn: SAM IS POSSESSED! and the banner says so. His first card’s Power comes to you (+1 POWER TO YOU), and the banner then shows your bank.',
+    build: () => {
+      const s = wlTable('p0')
+      s.superVillains = ['wlSvParallax#0', 'wlSvNekron#0', 'wlSvKrona#0', 'wlSvRelic#0']
+      s.wlLastPower = { p0: 2, p1: 7, p2: 4, p3: 3 }
+      P(s, 'p1').hand = ['punch#51', 'punch#52', 'punch#53']
+      return s
+    },
+    steps: [end('p0', 1200), play('p1', 'punch#51', 3400), play('p1', 'punch#52', 3400)],
+  },
+  {
+    id: 'wl-pvd-krona', title: '124 · Passive draft: Krona, the shared clock', me: 'p0',
+    note: 'Passive draft (2026-11-28, lab only; untick Passive draft for the old chips). The clock is at 10. You play a card: 11/12, red. You play another: THE CLOCK STRIKES 12! and the banner reads LOCKED.',
+    build: () => {
+      const s = power(wlTable(), 6)
+      s.superVillains = ['wlSvKrona#0', 'wlSvNekron#0', 'wlSvParallax#0', 'wlSvRelic#0']
+      s.wlClock = 10
+      P(s, 'p0').hand = [...WL_PLAIN_HAND]
+      return s
+    },
+    steps: [play('p0', 'punch#50', 1400), play('p0', 'punch#51', 1600)],
+  },
+  {
+    id: 'wl-pvd-relic', title: '125 · Passive draft: Relic, draining the spectrum', me: 'p0',
+    note: 'Passive draft (2026-11-28, lab only; untick Passive draft for the old chips). Play the yellow card, then the red one: −2 then −4 OFF NOW. End the turn: COLOURS GO DARK with a yellow and a red square; the banner then says Dark: Yellow, Red · keywords off for Sam.',
+    build: () => {
+      const s = power(wlTable(), 4)
+      s.superVillains = ['wlSvRelic#0', 'wlSvNekron#0', 'wlSvParallax#0', 'wlSvKrona#0']
+      P(s, 'p0').hand = ['wlAmonSur#51', 'wlRedRing#51', ...WL_PLAIN_HAND.slice(0, 2)]
+      P(s, 'p1').hand = [...WL_PLAIN_HAND]
+      return s
+    },
+    steps: [play('p0', 'wlAmonSur#51', 1400), play('p0', 'wlRedRing#51', 1400), end('p0', 1400)],
+  },
+  {
+    id: 'wl-pvd-volthoom', title: '126 · Passive draft: Volthoom, stolen rings', me: 'p0',
+    note: 'Passive draft (2026-11-28, lab only; untick Passive draft for the old chips). The banner says whose commander you use and who uses yours, with the commander mark. Switch seats to see each player’s ring.',
+    build: () => {
+      const s = power(wlTable(), 8)
+      s.superVillains = ['wlSvVolthoom#0', 'wlSvNekron#0', 'wlSvParallax#0', 'wlSvKrona#0']
+      P(s, 'p0').hand = [...WL_PLAIN_HAND]
+      return s
+    },
+    steps: [],
+  },
+  {
+    id: 'wl-pvd-intro', title: '127 · Passive draft: a new Super-Villain’s passive', me: 'p0',
+    note: 'Passive draft (2026-11-28, lab only; untick Passive draft for the old chips). Sam ends his turn and Krona is turned over: after NEW SUPER-VILLAIN, a card explains his passive under the strip. It closes with a tap, or after 6 seconds.',
+    build: () => {
+      const s = wlTable('p1')
+      s.superVillains = ['wlSvKrona#0', 'wlSvNekron#0', 'wlSvParallax#0', 'wlSvRelic#0']
+      s.svFaceUp = false
+      P(s, 'p0').hand = [...WL_PLAIN_HAND]
+      P(s, 'p1').hand = [...WL_PLAIN_HAND]
+      return s
+    },
+    steps: [end('p1', 900)],
+  },
+  {
+    id: 'wl-pvd-intro-nekron', title: '128 · Passive draft: Nekron at the start of the game', me: 'p0',
+    note: 'Passive draft (2026-11-28, lab only; untick Passive draft for the old chips). A game just begun: Nekron’s card explains the open graves at once, and closes itself after 6 seconds.',
+    build: () => {
+      const s = wlTable()
+      P(s, 'p0').hand = [...WL_PLAIN_HAND]
+      return s
+    },
+    steps: [],
+  },
+  {
+    id: 'wl-pvd-tight', title: '129 · Passive draft: the banner with Champion hints, at 11', me: 'p0',
+    note: 'Passive draft (2026-11-28, lab only; untick Passive draft for the old chips). The 375 × 667 check: the banner, the hint strip and the bottom bar together, with five cards in hand. Play one: the clock strikes on the next.',
+    build: () => {
+      const s = power(wlTable(), 3)
+      s.superVillains = ['wlSvKrona#0', 'wlSvNekron#0', 'wlSvParallax#0', 'wlSvRelic#0']
+      s.wlClock = 10
+      s.champHints = true
+      P(s, 'p0').hand = ['wlRedOath#51', 'punch#50', 'punch#51', 'vulnerability#50', 'wlCarol#51']
+      return s
+    },
+    steps: [play('p0', 'punch#50', 1600)],
+  },
 ]
 
 /** Frames 5a, 5b: Crypts round the table (one empty), and the card that plays from them in your hand. */

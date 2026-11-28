@@ -67,6 +67,7 @@ Issues #99 Infamy (rules `docs/games/infamy.md`, brief `docs/briefs/infamy.md`);
 - **Tutorials (#96):** plan in `docs/tutorials.md`; first step is the `TutorialHost` refactor with LOTR and DC ported.
 - **Heat:** listen to the sound on a phone (#434) and say whether guests should get the crowd by default; a "Heat Sound Room" artifact for ratings comes next.
 - **Tend:** listen to the sound on a phone (#432) and answer the Aria/Mumi licence question; play a whole season on two phones (lobby to results); check objectives and season scoring against the cards; the unconfirmed readings (die faces, `x:` token scopes, objectives per season) in `docs/games/tend.md`.
+- **War of Light passive draft (#487):** a new banner, moment band and intro card are in the DC lab only (`/#/dc-lab?s=wl-pvd-krona`); waiting for the user's verdict on going live, and on dropping the news lines that repeat the moments.
 - **War of Light:** the user checks the passives on their phone; Oaths are still to discuss; the card artifact
   (`tools/wol`) is not rebuilt with the passives; the bots are to be rebuilt.
 - **Play on phones:** War of Light (Dredge's question above all), Blackest Night, Justice League Dark at 375 × 667,

@@ -187,6 +187,8 @@ function UnderHero({ cards, onOpen }: { cards: HandCard[]; onOpen: (key: string)
 
 export function HandView(p: {
   seats: Seat[]; onSeat: (id: string) => void; played: TableCard[]; power: number; note?: string; compact: boolean
+  /** War of Light, the passive draft: the banner under the strip (PassiveViews.tsx) */
+  passive?: React.ReactNode
   /** War of Light: Mill's chip on the table (W7) */
   mill?: { n: number; on: boolean }
   hand: HandCard[]; onCard: (key: string) => void; deck: number; discard: number; onRack: () => void
@@ -230,6 +232,7 @@ export function HandView(p: {
   return (
     <DcFrame>
       <PlayerStrip seats={p.seats} onSeatPress={p.onSeat} onHeroPress={p.onHero} onLog={p.onLog} />
+      {p.passive}
       {p.frozen ? <FrostStrip /> : null}
       {p.bars !== undefined ? null : p.chipRow ?? <LocationChips locations={p.locations} onOpen={p.onLocation} />}
       <UnderHero cards={p.underHero} onOpen={p.onUnder} />
@@ -281,6 +284,7 @@ function BarStack({ top, sub, display }: { top: string; sub: string; display?: b
 
 export function RackView(p: {
   seats: Seat[]; onSeat: (id: string) => void; handCount: number; power: number; onHand: () => void
+  passive?: React.ReactNode
   lineUp: LineUpProps; bought: CardFaceData[]; onEndTurn: () => void; riddler?: { canPay: boolean; onPay: () => void }
   /** War of Light: once a turn, pay to send the whole Line-Up to the bottom of the main deck and refill it */
   cycle?: { canPay: boolean; used: boolean; cost: number; onPay: () => void }
@@ -307,6 +311,7 @@ export function RackView(p: {
     return (
       <DcFrame>
         <PlayerStrip seats={p.seats} onSeatPress={p.onSeat} onHeroPress={p.onHero} onLog={p.onLog} />
+        {p.passive}
         <StacksRow {...p.stacks} />
         {/* round 3 §2: the LINE-UP line (the Weakness and main-deck piles, your score pile) and the Line-Up as a grid */}
         <LineUpLine count={n} surged={p.surged}>
@@ -328,6 +333,7 @@ export function RackView(p: {
   return (
     <DcFrame>
       <PlayerStrip seats={p.seats} onSeatPress={p.onSeat} onHeroPress={p.onHero} onLog={p.onLog} />
+      {p.passive}
       {p.answerBand}
       {p.frozen ? <FrostStrip /> : null}
       {p.chipRow}
@@ -376,6 +382,7 @@ export function RackView(p: {
 
 export function WatchView(p: {
   seats: Seat[]; onSeat: (id: string) => void; note?: string; name: string; heroLine: string; away: boolean
+  passive?: React.ReactNode
   power: number; played: TableCard[]; bought: CardFaceData | null; live: string; lineUp: LineUpProps
   youHero: string; handCount: number; onHand: () => void; onSkip?: () => void; banner?: React.ReactNode; onHero: () => void
   /** cards under your hero (Atrocitus) */
@@ -393,6 +400,7 @@ export function WatchView(p: {
   return (
     <DcFrame>
       <PlayerStrip seats={p.seats} note={p.note} onSeatPress={p.onSeat} onLog={p.onLog} />
+      {p.passive}
       {p.chipRow}
       {short && !p.away ? null : <div style={{ flex: 'none', display: 'flex', flexDirection: 'column', justifyContent: 'center', minHeight: 54 }}>
         <div style={{ fontFamily: font.display, fontSize: 32, letterSpacing: '.04em', lineHeight: 1 }}>▶ {p.name.toUpperCase()}’S TURN{p.away ? ' · AWAY' : ''}</div>

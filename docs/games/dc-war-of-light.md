@@ -220,6 +220,26 @@ forced-passive games each); lab scenarios `wl-pv-relic`, `wl-pv-volthoom`. Bots 
 - A Super-Villain read in full names its VP and its Corps on two lines. The end count's passive VP group is
   "Super-Villain bonus".
 
+
+##### Passive draft (lab only, decision 487)
+
+A new look for the passives, shown only in the DC motion lab (the "Passive draft" checkbox, on by default; `?pvdraft=0`
+turns it off; the `PassiveDraft` context in `passiveDraft.ts`). The live game, the situations and the tutorial still show
+the tile's chips.
+
+- **Banner** (`PassiveBannerBar`, wording in `passiveView.ts`): under the player strip in the hand, rack and watch views.
+  Corps-coloured, with the villain's face, "NAME · PASSIVE NAME", one line on what it does to you now, and a count box that
+  slams on a change and turns red when close (Relic shows dots, Volthoom a commander mark). Tap it for the card. It
+  replaces the chips while the draft is on.
+- **Moment band** (`PassiveMomentBand`): when a passive hits someone, a band shows for about 3 seconds or until tapped.
+- **Intro card** (`PassiveIntroCard`): when a new Super-Villain is revealed, or at the start of a Nekron game; closes on a
+  tap or after 6 seconds.
+- A queue (`PassiveMoments`) holds 4 at most, 8 seconds each, waits for a clear screen, and holds the news and shown cards
+  behind it.
+- Lab situations 117 to 129 (`wl-pvd-*`). `wolPassives.ts` gained `wolLeftSeat`, `wolRightSeat` and `wolTantrumPick`
+  (Superboy-Prime's turn-end uses it; no change in play). Tests: `passiveView.test.ts`.
+- Open: when it goes live, whether to drop the news lines that repeat the moments ("Colours go dark", "CLOCK STRUCK").
+
 ### Balance read (2026-11-27, Master model, 1,500 games, 2 to 5 players, no engine issues or stalls)
 
 | | Surcharge on (as built) | Surcharge off |
