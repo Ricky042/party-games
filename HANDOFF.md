@@ -18,7 +18,7 @@ the DC Deck-Building Game (#192). Spyfall, Two Rooms, Wingspan Pocket (Pokémon-
 
 ## Most recent work
 
-- **2026-11-28:** War of Light ML bot (#480, #482): the first self-play run ended at champion `c010`, a second run is at its champion `c002`, and the champion is playable on the dev server, now thinking about its play order. Not played on a phone yet.
+- **2026-11-28:** War of Light ML bot (#480, #482): the first self-play run ended at champion `c010`, a second run is at its champion `c003`, and the champion is playable on the dev server, now thinking about its play order. Not played on a phone yet.
 - **2026-11-27:** War of Light: all ten Super-Villain passives are in (#470 to #473, `docs/games/dc-war-of-light.md`, lab situations 108 to 112 show the last five), as are trophy or weapon and the leader paying more (#468, 102 to 107). Numbers are the user's, not sim tuned; the bots barely use the passives. Not played on a phone.
 - **2026-11-23:** Heat sound (#434, `docs/audio.md`): race-day pack of 71 cues on a recorded bank (drums, brass, guitar, crowd) with synthesized engines and tyres, a trackside song (a guitar-and-drums racing instrumental that follows the race, #437; cheers are voices, #436), a Sound sheet in the race Menu. Not heard on a phone; the crowd plays on the host and solo test, guests opt in (the default is open to the user).
 - **2026-11-23:** Elo leaderboards verified by code and tests (#433, `docs/spectate-leaderboards-plan.md`): Wingspan, Tend and Heat added to the rated list (only Two Rooms is unrated); a rating status line on each Your games card. Not seen live yet.

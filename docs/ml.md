@@ -7,8 +7,8 @@ teacher and rough check). Plan by an Opus Plan agent, 2026-11-27.
 
 **Status (2026-11-28):** step 0 and stages (a), (d) and (b) done, gates passed (stage a's speed gate missed and
 accepted); DAgger skipped. The cloned net is run `bc3`. Stage (c), the PPO league: the first long run `ppo1` ended at
-08:30 with champion `c010`, and the second run `ppo2` started from it about 08:32 with no time limit (champion `c002`
-at 09:51). The newest champion can be played on the dev server as the "Champion" bot (see "Playing the champion"), where
+08:30 with champion `c010`, and the second run `ppo2` started from it about 08:32 with no time limit (champion `c003`
+at 10:52). The newest champion can be played on the dev server as the "Champion" bot (see "Playing the champion"), where
 it now also thinks about the order it plays its turn in (see "Thinking about play order"). Next: below, "Next steps".
 
 **Master is not the target** (the user, 2026-11-27): "we might be putting too much weight on how good master was, like
@@ -274,10 +274,13 @@ Start from the cloned net `bc3`, the learner against Hard only, 23 iterations. T
 | `c000`, `ppo1`'s `c010` | .930 | .922 | .813 | .693 | +450 | |
 | `c001` (09:11) | .945 | .913 | .826 | .740 | +470 | +34 [+10, +58], 1,000 games |
 | `c002` (09:51) | .970 | .913 | .853 | .739 | +497 | +28 [+8, +49], 1,400 games |
+| `c003` (10:52) | .975 | .917 | .810 | .750 | +487 | +46 [+15, +76], 600 games |
 
 - `c002` against the old league's vp `c006` (1,000 games each, one champion seat, vp `c006` elsewhere): 4p .746, 5p
   .612, pooled +349 Elo [+332, +365]. `ppo2`'s start read .701, .567 and +313. This is the plain net, thinking nothing
   ahead.
+- `c003` reads the same against vp `c006`: 4p .748, 5p .616, pooled +351 Elo [+334, +368]. Its gain over `c002` shows
+  only head to head.
 - The gap may flatter the champion: vp `c006` learned its values before all the Super-Villain passives were in (#473),
   and `ppo2` meets it in 2.5% of seats.
 - Run that eval with a current bundle (`sim-out/ml/ppo2/bundle/ml.mjs`, or rebuild): the old `sim-out/bundle/ml.mjs`
