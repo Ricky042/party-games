@@ -2,17 +2,39 @@
 it when this process's handle on it closes (so killing the league kills the actors and all their forked workers).
 A run also has to keep its speed with nobody at the keyboard: this process and its children are held at normal priority
 (a scheduled task starts below normal, which children inherit), and the children opt out of power throttling.
-Never os.kill(pid, 0) to ask whether a process lives: on Windows that ends it."""
+Never os.kill(pid, 0) to ask whether a process lives: on Windows that ends it.
+Also the locks that keep two leagues from running at once; the system lets go of them when their process ends."""
 from __future__ import annotations
 
 import subprocess
 import sys
+import tempfile
+from pathlib import Path
 
 NORMAL = 0x00000020  # NORMAL_PRIORITY_CLASS
 POWER_THROTTLING = 4  # PROCESS_INFORMATION_CLASS: ProcessPowerThrottling
 EXECUTION_SPEED = 0x1
 
+# one league a machine, whatever its root: a named mutex all sessions see (start-run.ps1 asks for it by this name)
+MACHINE_LOCK = "Global\\WolLeague"
+ALREADY_EXISTS = 183
+ACCESS_DENIED = 5
+
 _job = None
+
+
+class Held(RuntimeError):
+    """Another league has the lock."""
+
+
+class Lock:
+    def __init__(self, release):
+        self._release = release
+
+    def release(self):
+        if self._release:
+            self._release()
+            self._release = None
 
 
 def _kernel32():
@@ -30,6 +52,9 @@ def _kernel32():
     k32.CreateJobObjectW.argtypes = [ctypes.c_void_p, wintypes.LPCWSTR]
     k32.SetInformationJobObject.argtypes = [wintypes.HANDLE, ctypes.c_int, ctypes.c_void_p, wintypes.DWORD]
     k32.AssignProcessToJobObject.argtypes = [wintypes.HANDLE, wintypes.HANDLE]
+    k32.CreateMutexW.restype = wintypes.HANDLE
+    k32.CreateMutexW.argtypes = [ctypes.c_void_p, wintypes.BOOL, wintypes.LPCWSTR]
+    k32.CloseHandle.argtypes = [wintypes.HANDLE]
     return k32
 
 
@@ -106,3 +131,56 @@ def spawn(args: list[str], **kw) -> subprocess.Popen:
             raise ctypes.WinError(err)
         full_speed(int(p._handle))
     return p
+
+
+def _file_lock(path: Path, why: str) -> Lock:
+    """An exclusive lock on one byte of `path` (made if need be)."""
+    f = open(path, "a+b")
+    try:
+        f.seek(0)
+        if sys.platform == "win32":
+            import msvcrt
+            msvcrt.locking(f.fileno(), msvcrt.LK_NBLCK, 1)
+        else:
+            import fcntl
+            fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except OSError:
+        f.close()
+        raise Held(why) from None
+
+    def release():
+        if sys.platform == "win32":
+            import msvcrt
+            f.seek(0)
+            msvcrt.locking(f.fileno(), msvcrt.LK_UNLCK, 1)
+        f.close()
+
+    return Lock(release)
+
+
+def machine_lock(name: str | None = None) -> Lock:
+    """The one league of this machine (`name`: another lock, for the checks). Raises Held. On Windows the mutex is never
+    waited on: it is taken by being the one who made it, and it is gone when its process is."""
+    name = name or MACHINE_LOCK
+    why = "another league is running on this machine: pause it first (tools\\ml\\pause.cmd)"
+    if sys.platform != "win32":
+        return _file_lock(Path(tempfile.gettempdir()) / (name.replace("\\", "-") + ".lock"), why)
+    import ctypes
+
+    k32 = _kernel32()
+    ctypes.set_last_error(0)
+    handle = k32.CreateMutexW(None, False, name)
+    err = ctypes.get_last_error()
+    if not handle:
+        if err == ACCESS_DENIED:  # another user's
+            raise Held(why)
+        raise ctypes.WinError(err)
+    if err == ALREADY_EXISTS:
+        k32.CloseHandle(handle)
+        raise Held(why)
+    return Lock(lambda: k32.CloseHandle(handle))
+
+
+def folder_lock(folder: Path) -> Lock:
+    """The one league of this run's folder, however the folder is reached (<folder>/league.lock). Raises Held."""
+    return _file_lock(folder / "league.lock", f"another league is running in {folder}")

@@ -2,10 +2,18 @@
 older copies to fall back on, thinning of old snapshots and rotation of long logs. Needs neither torch nor a GPU."""
 from __future__ import annotations
 
+import io
+import json
 import os
+import pickle
 import shutil
+import struct
 import time
+import zipfile
 from pathlib import Path
+
+# what torch says, in a RuntimeError, about a file whose contents are wrong
+DAMAGE = ("pytorchstreamreader", "inline_container", "hasrecord", "magic number", "corrupt", "unexpected eof", "zip archive", "central directory")
 
 
 def write_atomic(path: Path, data: bytes | str):
@@ -16,13 +24,22 @@ def write_atomic(path: Path, data: bytes | str):
         f.write(data.encode() if isinstance(data, str) else data)
         f.flush()
         os.fsync(f.fileno())  # on the disk before it takes the old file's name
+    replace(tmp, path)
+
+
+def replace(old: Path, new: Path):
     for attempt in range(20):
         try:
-            os.replace(tmp, path)
+            os.replace(old, new)
             return
         except PermissionError:  # someone has it open for a moment (Windows)
             time.sleep(0.25)
-    os.replace(tmp, path)
+    os.replace(old, new)
+
+
+def copy_atomic(src: Path, dst: Path):
+    """A copy that is whole or not there."""
+    write_atomic(dst, Path(src).read_bytes())
 
 
 def save_ckpt(run: Path, k: int, blob: bytes, every: int = 50, keep: int = 4):
@@ -35,19 +52,53 @@ def save_ckpt(run: Path, k: int, blob: bytes, every: int = 50, keep: int = 4):
             old.unlink(missing_ok=True)
 
 
-def load_ckpt(run: Path, load, log=print):
-    """(what `load(path)` read, that path) from ckpt/latest.pt, else from the newest backup that opens. None when the run
-    has no checkpoint at all; raises when it has some and none opens (starting again from nothing would lose the run)."""
+def damaged(e: BaseException) -> bool:
+    """Whether `e`, raised while parsing a checkpoint already read into memory, says the file's contents are wrong (and
+    not that the machine couldn't do it just now)."""
+    if isinstance(e, (OSError, MemoryError)):
+        return False
+    if isinstance(e, RuntimeError):
+        said = str(e).lower()
+        return "memory" not in said and "alloc" not in said and any(s in said for s in DAMAGE)
+    return isinstance(e, (pickle.UnpicklingError, zipfile.BadZipFile, struct.error, EOFError, ValueError, KeyError, IndexError))
+
+
+def read_ckpt(path: Path, load, log, tries: int, wait: float):
+    """`load` of the file's bytes, tried a few times: a locked file or short memory usually passes."""
+    for attempt in range(1, tries + 1):
+        try:
+            return load(io.BytesIO(path.read_bytes()))
+        except Exception as e:
+            if attempt == tries:
+                raise
+            log(f"checkpoint {path.name}, try {attempt}: {type(e).__name__}: {str(e)[:200]}")
+            time.sleep(wait * attempt)
+
+
+def load_ckpt(run: Path, load, log=print, tries: int = 5, wait: float = 2.0):
+    """(what `load(file)` read, that file's path) from ckpt/latest.pt, else from the newest backup that is whole. Only a
+    damaged file is passed over (and, once an older one has opened, renamed to <name>.bad-<time>, never written over);
+    any other error that stays after `tries` is raised, with nothing changed. None when the run has no checkpoint at
+    all; raises when it has some and all are damaged (starting again from nothing would lose the run)."""
     d = run / "ckpt"
     paths = [p for p in [d / "latest.pt", *sorted(d.glob("i*.pt"), reverse=True)] if p.exists()]
-    errors = []
+    errors, bad = [], []
     for p in paths:
         try:
-            got = load(p)
+            got = read_ckpt(p, load, log, tries, wait)
         except Exception as e:
+            if not damaged(e):
+                log(f"checkpoint {p.name} can't be read ({type(e).__name__}), which doesn't say it is damaged: nothing changed")
+                raise
             errors.append(f"{p.name}: {type(e).__name__}: {str(e)[:200]}")
+            bad.append(p)
             log(f"checkpoint {errors[-1]}")
             continue
+        stamp = time.strftime("%Y%m%d-%H%M%S")
+        for b in bad:
+            aside = b.with_name(f"{b.name}.bad-{stamp}")
+            replace(b, aside)
+            log(f"damaged checkpoint kept as {aside.name}")
         if p.name != "latest.pt":
             log(f"falling back to the older checkpoint {p.name}")
         return got, p
@@ -56,10 +107,42 @@ def load_ckpt(run: Path, load, log=print):
     return None
 
 
+def rewind_metrics(run: Path, k: int) -> dict:
+    """After falling back to the checkpoint of iteration `k`: the rows of metrics.jsonl for iterations k and later (their
+    training is lost) move to metrics.lost.jsonl. Returns the run's totals as the rows that stay add up (nothing, with
+    no metrics.jsonl to go by)."""
+    path = run / "metrics.jsonl"
+    if not path.exists():
+        return {}
+    totals = {"decisions": 0, "games": 0, "seconds": 0.0}
+    kept: dict[int, tuple[str, dict]] = {}
+    lost: list[str] = []
+    for line in path.read_text(encoding="utf-8", errors="replace").splitlines():
+        try:
+            row = json.loads(line)
+            i = int(row["iteration"])
+        except (ValueError, KeyError, TypeError):  # a line cut short
+            lost.append(line)
+            continue
+        if i >= k:
+            lost.append(line)
+        else:
+            kept[i] = (line, row)
+    if lost:
+        with open(run / "metrics.lost.jsonl", "a", encoding="utf-8") as f:
+            f.write("".join(line + "\n" for line in lost))
+    write_atomic(path, "".join(line + "\n" for line, _ in kept.values()))
+    for _, row in kept.values():
+        for key in totals:
+            totals[key] += row.get(key, 0)
+    return totals
+
+
 def rewind(run: Path, k: int) -> list[str]:
     """After falling back to the checkpoint of iteration `k`: forget what the run wrote after it (weights, games,
     tests and checkpoints of later iterations), which would otherwise be taken for finished work, or outlive the new
-    files in the clean-up (it keeps the highest numbers). Snapshots stay: they are real earlier selves. Champions stay."""
+    files in the clean-up (it keeps the highest numbers). Snapshots stay: they are real earlier selves. Champions stay:
+    each passed its tests, and the newest is still the one to beat."""
     gone: list[Path] = []
     for folder, pattern, number in (("learner", "i*.bin", lambda p: p.stem[1:]), ("ckpt", "i*.pt", lambda p: p.stem[1:]),
                                     ("iter", "*", lambda p: p.name.split(".")[0]), ("eval", "*", lambda p: p.name)):

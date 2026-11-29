@@ -9,17 +9,19 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 from pathlib import Path
 from types import SimpleNamespace
 
 import numpy as np
 import torch
 
+from . import procs
 from .league import CODE, DEFAULTS, SPEED_FIRST, League, Paused, merged, meta_changes, sha, speed_check
 from .model import Meta, WolNet
 from .ppo import PpoConfig, gae, log_odds, losses, normalise, optimisers, prepare, train
 from .practice import practice_row, practice_tasks
-from .saves import load_ckpt, rewind, rotate_log, save_ckpt, thin_snaps, write_atomic
+from .saves import copy_atomic, damaged, load_ckpt, rewind, rewind_metrics, rotate_log, save_ckpt, thin_snaps, write_atomic
 from .shards import PER_DECISION, PER_OPTION, PER_TOKEN, Data, segment_log_softmax
 from .surgery import surgery
 
@@ -29,39 +31,102 @@ def check_write_atomic(tmp: Path):
     write_atomic(p, "one")
     write_atomic(p, b"two")
     assert p.read_bytes() == b"two"
-    assert [x.name for x in p.parent.iterdir()] == ["b.json"], "a .tmp was left behind"
+    copy_atomic(p, p.parent / "c" / "d.bin")
+    assert (p.parent / "c" / "d.bin").read_bytes() == b"two"
+    assert sorted(x.name for x in p.parent.rglob("*")) == ["b.json", "c", "d.bin"], "a .tmp was left behind"
     print("write_atomic: ok")
 
 
 def check_checkpoints(tmp: Path):
     run = tmp / "run"
     said: list[str] = []
-    load = lambda p: torch.load(p, map_location="cpu", weights_only=True)
-    assert load_ckpt(run, load, said.append) is None, "a run with no checkpoint"
+    load = lambda file: torch.load(file, map_location="cpu", weights_only=True)
+    opened = lambda: load_ckpt(run, load, said.append, wait=0)
+    assert opened() is None, "a run with no checkpoint"
     for k in range(1, 301):
         if k % 10 == 0 or k == 273:
             buf = io.BytesIO()
             torch.save({"iteration": k, "x": torch.arange(1000.0)}, buf)
             save_ckpt(run, k, buf.getvalue(), 50, 4)
-    names = sorted(p.name for p in (run / "ckpt").iterdir())
-    assert names == ["i00150.pt", "i00200.pt", "i00250.pt", "i00300.pt", "latest.pt"], names
-    got, path = load_ckpt(run, load, said.append)
+    d = run / "ckpt"
+    names = lambda: sorted(p.name for p in d.iterdir())
+    assert names() == ["i00150.pt", "i00200.pt", "i00250.pt", "i00300.pt", "latest.pt"], names()
+    got, path = opened()
     assert path.name == "latest.pt" and got["iteration"] == 300 and not said
-    (run / "ckpt" / "latest.pt").write_bytes((run / "ckpt" / "latest.pt").read_bytes()[:500])  # cut short
-    got, path = load_ckpt(run, load, said.append)
+
+    # what the machine can't do just now is tried again, and if it lasts is raised with every file as it was
+    for error in (PermissionError("held by a scanner"), MemoryError(), OSError(23, "read error"),
+                  RuntimeError("[enforce fail at alloc_cpu.cpp:1] data. DefaultCPUAllocator: not enough memory: you tried to allocate 8 bytes."),
+                  RuntimeError("PytorchStreamReader failed reading file data/0: memory allocation failed"), RuntimeError("something else")):
+        left = [2]  # fails twice, then opens
+
+        def flaky(file):
+            if left[0]:
+                left[0] -= 1
+                raise error
+            return load(file)
+
+        assert load_ckpt(run, flaky, said.append, wait=0)[1].name == "latest.pt", error
+        calls = []
+
+        def broken(file):
+            calls.append(1)
+            raise error
+
+        before = {p.name: p.read_bytes() for p in d.iterdir()}
+        try:
+            load_ckpt(run, broken, said.append, tries=4, wait=0)
+            raise AssertionError(f"fell back on {error!r}")
+        except type(error) as e:
+            assert e is error
+        assert len(calls) == 4 and {p.name: p.read_bytes() for p in d.iterdir()} == before, (error, calls)
+
+    # damage: the next one back is used, and the damaged file is kept under another name
+    cut = (d / "latest.pt").read_bytes()[:500]
+    (d / "latest.pt").write_bytes(cut)
+    said.clear()
+    got, path = opened()
     assert path.name == "i00300.pt" and got["iteration"] == 300 and any("i00300" in s for s in said), (path, said)
-    (run / "ckpt" / "i00300.pt").write_bytes(b"")
-    got, path = load_ckpt(run, load, said.append)
+    aside = sorted(d.glob("latest.pt.bad-*"))
+    assert len(aside) == 1 and aside[0].read_bytes() == cut and not (d / "latest.pt").exists(), names()
+    save_ckpt(run, 301, b"new", 50, 4)  # the next save leaves it alone
+    assert aside[0].read_bytes() == cut
+    (d / "latest.pt").unlink()
+    (d / "i00300.pt").write_bytes(b"")
+    got, path = opened()
     assert path.name == "i00250.pt" and got["iteration"] == 250
-    (run / "ckpt" / "latest.pt").unlink()  # gone altogether: the backups still count
-    assert load_ckpt(run, load, said.append)[1].name == "i00250.pt"
-    for p in (run / "ckpt").iterdir():
+    assert len(list(d.glob("i00300.pt.bad-*"))) == 1
+    assert opened()[1].name == "i00250.pt", "latest.pt gone altogether: the backups still count"
+    for p in d.glob("*.pt"):
         p.write_bytes(b"junk")
+    before = names()
     try:
-        load_ckpt(run, load, said.append)
+        opened()
         raise AssertionError("a run whose checkpoints are all broken would start again from nothing")
     except RuntimeError:
         pass
+    assert names() == before, "with nothing to fall back on, nothing is renamed"
+
+    # the errors torch really raises for files cut short, blanked or scribbled on are all taken for damage
+    buf = io.BytesIO()
+    torch.save({"iteration": 1, **{f"w{i}": torch.randn(40, 30) for i in range(8)}}, buf)
+    good = buf.getvalue()
+    rng = np.random.default_rng(5)
+    bad = [good[:n] for n in (0, 1, 4, 100, len(good) // 2, len(good) - 1, len(good) - 100)] + [b"junk", bytes(len(good))]
+    for _ in range(600):
+        b = bytearray(good)
+        at = int(rng.integers(len(good) - 3000, len(good))) if rng.random() < 0.5 else int(rng.integers(len(good)))
+        n = len(b[at:at + int(rng.integers(1, 200))])
+        b[at:at + n] = bytes(n) if rng.random() < 0.5 else rng.bytes(n)
+        bad.append(bytes(b))
+    seen = set()
+    for b in bad:
+        try:
+            load(io.BytesIO(b))
+        except Exception as e:
+            assert damaged(e), f"{type(e).__name__}: {e}"
+            seen.add(type(e).__name__)
+    assert {"RuntimeError", "EOFError"} <= seen, seen
     print("checkpoints: ok")
 
 
@@ -77,6 +142,117 @@ def check_rewind(tmp: Path):
     assert left == sorted(["learner/i00050.bin", "ckpt/latest.pt", "ckpt/i00050.pt", "iter/00049/status.json", "iter/00049.plan.json",
                            "eval/00050/verdict.json", "eval/c000/master.json", "snap/i00070.bin", "champions/c001/weights.bin"]), (left, gone)
     print("rewind: ok")
+
+
+def check_fall_back(tmp: Path):
+    """After a fall back nothing from the lost iterations counts, and no test is passed over."""
+    run = tmp / "fell"
+    league = League.__new__(League)
+    league.root, league.dir, league.iteration = tmp, run, 50
+    league.net = SimpleNamespace(flat=lambda: np.arange(4, dtype=np.float32))
+    league.state = {"decisions": 999, "games": 99, "seconds": 9.0, "entropy0": 0.4, "turns0": 50, "stalling": 2, "alarms": []}
+    write_atomic(run / "league.json", "{}")
+    rows = [{"iteration": i, "decisions": 100 + i, "games": 10, "seconds": 2} for i in range(75)]
+    rows.insert(40, {"iteration": 40, "decisions": 1, "games": 1, "seconds": 1})  # an iteration written twice: the last counts
+    write_atomic(run / "metrics.jsonl", "".join(json.dumps(r) + "\n" for r in rows) + '{"iteration": 75, "deci')
+    write_atomic(run / "learner" / "i00050.bin", "other weights")
+    write_atomic(run / "champions" / "c001" / "weights.bin", "champion")
+    write_atomic(run / "best.json", json.dumps({"name": "c001", "number": 1, "iteration": 75, "master": {"elo": 0}, "cells": []}))
+    league.fall_back()
+    kept = [json.loads(s) for s in (run / "metrics.jsonl").read_text().splitlines()]
+    assert [r["iteration"] for r in kept] == list(range(50)) and kept[40]["decisions"] == 140
+    lost = (run / "metrics.lost.jsonl").read_text().splitlines()
+    assert len(lost) == 26 and lost[-1].startswith('{"iteration": 75')
+    want = {"decisions": sum(100 + i for i in range(50)), "games": 500, "seconds": 100}
+    state = json.loads((run / "state.json").read_text())
+    assert {k: state[k] for k in want} == want and state["stalling"] == 0 and state["entropy0"] == 0.4, state
+    assert rewind_metrics(run, 50) == want, "again: the same"
+    assert league.weights_path(50).read_bytes() == np.arange(4, dtype=np.float32).tobytes()
+    said = (run / "progress.md").read_text()
+    assert "back at iteration 50" in said and "c001 is from iteration 75" in said
+    assert rewind_metrics(tmp / "no-run", 5) == {}, "with no rows to go by, the totals stay"
+
+    # the run comes to the lost champion's iteration again, with other weights: they are tested
+    tests: list[str] = []
+
+    def refused(out: Path, *_a, **_k):
+        tests.append(out.name)
+        return {"pooled": {"elo": -50, "eloLo": -80, "eloHi": -20, "games": 100}, "sprt": {"verdict": "reject"}, "issues": 0}
+
+    league.run_eval = refused
+    league.iteration = 75
+    write_atomic(league.weights_path(75), "retrained")
+    league.evaluate()
+    verdict = json.loads((run / "eval" / "00075" / "verdict.json").read_text())
+    assert tests == ["h2h.json"] and not verdict["pass"], (tests, verdict)
+    # killed between the crowning and its verdict: the champion's own weights, nothing to test again
+    shutil.rmtree(run / "eval")
+    write_atomic(league.weights_path(75), "champion")
+    league.evaluate()
+    verdict = json.loads((run / "eval" / "00075" / "verdict.json").read_text())
+    assert tests == ["h2h.json"] and verdict["pass"], (tests, verdict)
+    print("fall back: ok")
+
+
+def check_locks(tmp: Path):
+    """One league a machine and one a folder, let go when the process ends however it ends."""
+    name = f"Global\\WolLeagueCheck{os.getpid()}"
+    folder = tmp / "locked"
+    folder.mkdir()
+    for take in (lambda: procs.machine_lock(name), lambda: procs.folder_lock(folder)):
+        mine = take()
+        try:
+            take()
+            raise AssertionError("taken twice")
+        except procs.Held:
+            pass
+        mine.release()
+        take().release()
+    # held by another process, which is then killed
+    code = ("import sys, time; from pathlib import Path; from wolml import procs; "
+            "a = procs.machine_lock(sys.argv[1]); b = procs.folder_lock(Path(sys.argv[2])); print('held', flush=True); time.sleep(60)")
+    other = subprocess.Popen([sys.executable, "-c", code, name, str(folder)], cwd=CODE / "ml", stdout=subprocess.PIPE, text=True)
+    try:
+        assert other.stdout.readline().strip() == "held"
+        for take in (lambda: procs.machine_lock(name), lambda: procs.folder_lock(folder)):
+            try:
+                take()
+                raise AssertionError("two processes hold it")
+            except procs.Held:
+                pass
+    finally:
+        other.kill()
+        other.wait()
+        other.stdout.close()
+    # (the venv's python.exe is a launcher; the interpreter under it goes a moment after it, long before its sleep ends)
+    for attempt in range(100):
+        try:
+            procs.machine_lock(name).release()
+            procs.folder_lock(folder).release()
+            break
+        except procs.Held:
+            assert attempt < 99, "still held ten seconds after the process was killed"
+            time.sleep(0.1)
+
+    # a league that can't have both starts nothing and writes nothing
+    was, procs.MACHINE_LOCK = procs.MACHINE_LOCK, name
+    try:
+        args = SimpleNamespace(root=str(tmp / "lr"), run="r", config=None)
+        run = tmp / "lr" / "sim-out" / "ml" / "r"
+        run.mkdir(parents=True)
+        for take, left in ((lambda: procs.machine_lock(), []), (lambda: procs.folder_lock(run), ["league.lock"])):
+            other_league = take()
+            try:
+                League(args)
+                raise AssertionError("a second league started")
+            except procs.Held:
+                pass
+            assert sorted(p.name for p in run.iterdir()) == left
+            other_league.release()
+        procs.machine_lock().release()  # the refused league let go of the machine's
+    finally:
+        procs.MACHINE_LOCK = was
+    print("locks: ok")
 
 
 def check_thinning(tmp: Path):
@@ -487,6 +663,8 @@ def main():
         check_write_atomic(tmp)
         check_checkpoints(tmp)
         check_rewind(tmp)
+        check_fall_back(tmp)
+        check_locks(tmp)
         check_thinning(tmp)
         check_rotate(tmp)
         check_merged()

@@ -5,7 +5,8 @@ and crowns champions, and carries on where it was after being killed.
   python -m wolml.league --run ppo1 --init ../sim-out/ml/dagger1/net/weights.bin [--anchor <weights.bin>]
          [--root <dir>] [--config <settings.json>] [--letter F] [--hours 10] [--max-iters N]
          [--bundle <ml.mjs>] [--rebundle]
-A run meant to be left alone is started with tools/ml/start-run.ps1, and paused with tools/ml/pause.cmd.
+A run meant to be left alone is started with tools/ml/start-run.ps1, and paused with tools/ml/pause.cmd. One league
+runs at a time on a machine (procs.py's locks).
 
 One iteration: this process writes a plan (who sits in each game), runs the actors in Node (src/sim/dc/ml/cli.ts,
 bundled once from the committed code; --rebundle takes the committed code again), then trains on their shards
@@ -38,8 +39,8 @@ import torch
 from .model import Meta, WolNet, load_cards
 from .ppo import PpoConfig, optimisers, train
 from .practice import practice_row, practice_tasks
-from .procs import normal_priority, spawn
-from .saves import load_ckpt, rewind, rotate_log, save_ckpt, thin_snaps, write_atomic
+from .procs import Held, folder_lock, machine_lock, normal_priority, spawn
+from .saves import copy_atomic, load_ckpt, rewind, rewind_metrics, rotate_log, save_ckpt, thin_snaps, write_atomic
 from .shards import Data
 
 CODE = Path(__file__).resolve().parents[2]  # this repo: git, node_modules and esbuild
@@ -137,6 +138,13 @@ class League:
         self.run_name = a.run
         self.dir = self.root / "sim-out" / "ml" / a.run
         self.dir.mkdir(parents=True, exist_ok=True)
+        # held until this process ends, and taken before anything in the folder is read or written
+        machine = machine_lock()
+        try:
+            self.locks = [machine, folder_lock(self.dir)]
+        except Held:
+            machine.release()
+            raise
         self.dev = "cuda" if torch.cuda.is_available() else "cpu"
         # PyTorch keeps what it has allocated, and batches of ever-changing sizes grow that cache until it fills the card;
         # Windows then pages it to system memory and a step takes minutes. A step needs about 1.2 GB, so the cache is held
@@ -159,7 +167,7 @@ class League:
         if not resumed:
             assert a.init, "a new run needs --init <weights.bin>"
             for src, name in ((a.init, "init.bin"), (a.anchor or a.init, "anchor.bin")):
-                shutil.copyfile(Path(src).resolve(), self.dir / name)
+                copy_atomic(Path(src).resolve(), self.dir / name)
             self.state = {"init": str(a.init), "anchor": str(a.anchor or a.init), "commit": self.git("rev-parse", "HEAD"), "ml_dirty": self.git("status", "--porcelain", "ml/"),
                           "card_hash": None, "decisions": 0, "games": 0, "seconds": 0.0, "decisions_per_seat": 200.0, "entropy0": None, "turns0": None, "alarms": []}
         if a.letter:
@@ -181,7 +189,7 @@ class League:
         cfg = self.config()
         self.opt, self.value_opt = optimisers(self.net, PpoConfig(**cfg["ppo"]))
         self.iteration = 0
-        found = load_ckpt(self.dir, lambda p: torch.load(p, map_location="cpu", weights_only=True), self.log)
+        found = load_ckpt(self.dir, lambda file: torch.load(file, map_location="cpu", weights_only=True), self.log)
         if found:
             c, path = found
             self.net.load_state_dict(c["net"])
@@ -189,14 +197,29 @@ class League:
             self.value_opt.load_state_dict(c["value_opt"])
             self.iteration = c["iteration"]
             if path.name != "latest.pt":
-                gone = rewind(self.dir, self.iteration)
-                self.log(f"back at iteration {self.iteration}; {len(gone)} later files removed")
+                self.fall_back()
         else:
             first = self.dir / "snap" / "i00000.bin"
             first.parent.mkdir(parents=True, exist_ok=True)
-            shutil.copyfile(self.dir / "init.bin", first)
+            copy_atomic(self.dir / "init.bin", first)
         if not self.weights_path(self.iteration).exists():
             self.export(self.weights_path(self.iteration))
+
+    def fall_back(self):
+        """The checkpoint loaded is an older one: the run goes back to it, so that nothing from the lost iterations counts
+        as done. Their files go, their metrics rows move aside and the totals are those of the rows that stay."""
+        k = self.iteration
+        gone = rewind(self.dir, k)
+        self.state.update(rewind_metrics(self.dir, k))
+        self.state["stalling"] = 0
+        if k <= self.config()["warmup"]:  # these are read from the first iteration after the warm-up
+            self.state["entropy0"] = self.state["turns0"] = None
+        self.export(self.weights_path(k))
+        self.save_state()
+        self.log(f"back at iteration {k}; {len(gone)} later files removed")
+        best = self.champion()
+        if best.get("iteration", 0) > k:
+            self.log(f"champion {best['name']} is from iteration {best['iteration']}, after this one: it stays the one to beat")
 
     # ── files ──
     def config(self) -> dict:
@@ -386,7 +409,7 @@ class League:
         self.iteration = k + 1
         self.export(self.weights_path(self.iteration))
         if self.iteration % cfg["snapshot_every"] == 0:
-            shutil.copyfile(self.weights_path(self.iteration), self.dir / "snap" / f"i{self.iteration:05d}.bin")
+            copy_atomic(self.weights_path(self.iteration), self.dir / "snap" / f"i{self.iteration:05d}.bin")
             thin_snaps(self.dir / "snap", self.iteration, cfg["saves"]["snap_recent"], cfg["saves"]["snap_old_every"])
         self.checkpoint()
         seconds = time.time() - t
@@ -474,7 +497,7 @@ class League:
         name = f"c{number:03d}"
         d = self.dir / "champions" / name
         d.mkdir(parents=True, exist_ok=True)
-        shutil.copyfile(weights, d / "weights.bin")
+        copy_atomic(weights, d / "weights.bin")
         before = self.champion()
         args = ["style", "--rows", self.rel(folder / "rows.jsonl"), "--cand", "cand", "--vs", "master", "--out", self.rel(d)]
         if before:
@@ -520,12 +543,14 @@ class League:
         folder.mkdir(parents=True, exist_ok=True)
         cand = folder / "cand.bin"
         if not cand.exists():
-            shutil.copyfile(self.weights_path(k), cand)
+            copy_atomic(self.weights_path(k), cand)
         best = self.champion()
-        if best["number"] and best["iteration"] == k:  # killed between the crowning and its verdict
+        champ = self.dir / "champions" / best["name"] / "weights.bin"
+        # killed between the crowning and its verdict: the champion's very weights, not only its iteration's number (after
+        # a fall back the run passes that number again with other weights, which have their own tests to pass)
+        if best["number"] and best["iteration"] == k and sha(champ) == sha(cand):
             write_atomic(folder / "verdict.json", json.dumps({"iteration": k, "champion": best["name"], "pass": True, "reasons": []}, indent=1))
             return
-        champ = self.dir / "champions" / best["name"] / "weights.bin"
         self.status("evaluating", what=f"iteration {k}")
         verdict = {"iteration": k, "champion": best["name"], "pass": False, "reasons": []}
         me = f"net:{self.rel(cand)},as=cand"

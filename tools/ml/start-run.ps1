@@ -45,6 +45,12 @@ foreach ($d in $others) {
   $alive = Get-LeaguePid $d
   if ($alive) { throw "a league is already running (process $alive, $d): pause it first" }
 }
+# one started from anywhere else on this machine (its lock, wolml\procs.py): said now, before the pointers below change
+$held = $null
+if ([Threading.Mutex]::TryOpenExisting('Global\WolLeague', [ref]$held)) {
+  $held.Dispose()
+  throw 'a league is already running on this machine: pause it first (tools\ml\pause.cmd in its folder)'
+}
 
 # the Python and cache variables of ml\env.sh
 foreach ($line in Get-Content (Join-Path $ml 'env.sh')) {

@@ -348,11 +348,19 @@ Start from the cloned net `bc3`, the learner against Hard only, 23 iterations. T
 - **Start or resume** only with `tools/ml/start-run.ps1 -Root <dir> -Run <name>` (`-Letter F -Init <weights.bin>
   [-Config <json>]` for a new run, `-Resume [-Rebundle]` for an old one). It runs hidden at normal priority, logs to
   `league.log` and `league.err`, writes `pid.txt` and `sim-out/ml/current.json`, and refuses a second league.
+- **One league at a time**, however it is started: `League` holds a machine-wide lock (the mutex `Global\WolLeague`) and
+  one on the run's folder (`league.lock`), both gone when its process ends (decision 515). A smoke run can't run beside
+  a real one. A league started from older code holds neither.
 - **Pause** with `tools\ml\pause.cmd` (ends after the iteration or test part under way), `tools\ml\pause.cmd now`
   (kills the league and its workers), `tools\ml\resume.cmd` to carry on; `-Root <dir>` for a run started from another
   folder. The pause is the file `sim-out/ml/PAUSE` (any run under that root) and the run's `STOP`.
-- **A damaged checkpoint** falls back to the newest backup (`ckpt/i<n>.pt`, every 50 iterations, 4 kept) and removes
-  the later files of the run; champions and snapshots stay. Files are written whole or not at all (`saves.py`).
+- **A damaged checkpoint** falls back to the newest backup (`ckpt/i<n>.pt`, every 50 iterations, 4 kept). Only an
+  unpickling, zip or format error counts: any other (locked file, short memory) is tried 5 times and then ends the run
+  with nothing changed. The damaged file is kept as `<name>.bad-<time>`.
+- **Going back** removes the later weights, games and tests, moves the lost rows of `metrics.jsonl` to
+  `metrics.lost.jsonl` and re-adds the totals from the rows that stay. Champions and snapshots stay: a champion from a
+  lost iteration is still the one to beat, and a test is skipped only when the champion's weights are the candidate's.
+- Files are written whole or not at all (`saves.py`).
 - **Space:** snapshots older than 300 iterations thin to one in 100; logs rotate at 50 MB; a test's candidate weights
   are deleted unless crowned. Settings: `saves` in `league.json`.
 - `--rebundle` takes the committed code again on resume. It refuses if the network's shape, the feature version or the
