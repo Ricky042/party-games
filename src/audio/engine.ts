@@ -110,6 +110,17 @@ function applyVolumes() {
   const s = getAudioSettings()
   if (master) master.gain.value = s.muted ? 0 : s.sfx
   if (ambBus) ambBus.gain.value = s.muted ? 0 : s.ambience
+  syncBeds()
+}
+
+/** A slider at 0 is off, not just quiet: nothing is drawn or scheduled for that part. */
+export function soundOff(): boolean {
+  const s = getAudioSettings()
+  return s.muted || s.sfx <= 0
+}
+export function ambienceOff(): boolean {
+  const s = getAudioSettings()
+  return s.muted || s.ambience <= 0
 }
 
 /** Listen for the taps that let sound play. Safe to call many times. */
@@ -146,9 +157,9 @@ export function onCue(fn: (e: CueEvent) => void) {
   return () => { heard.delete(fn) }
 }
 
-/** Whether a cue would make a sound right now (the context is running, not muted, page visible). */
+/** Whether a cue would make a sound right now (the context is running, not muted, volume above 0, page visible). */
 export function canPlay(): boolean {
-  return !!ctx && ctx.state === 'running' && !document.hidden && !getAudioSettings().muted
+  return !!ctx && ctx.state === 'running' && !document.hidden && !soundOff()
 }
 
 /** Play `cue` from `packId`. Only a game with no pack of its own falls back to the shared pack. Returns true if it made a sound. */
@@ -164,6 +175,9 @@ export function playCue(packId: string, cue: string, opts: CueOpts = {}): boolea
   const h = owner.haptic?.[cue] ?? owner.haptic?.[cue.split('@')[0]]
   if (h && !document.hidden) haptic(h)
   if (!ctx || !master || !canPlay()) { tell(false); return false }
+  // a category slider at 0 is off: nothing is drawn, and the cue takes no voice
+  const mix = getAudioSettings()[owner.categories?.[cue] ?? 'play']
+  if (mix <= 0) { tell(false); return false }
 
   const now = performance.now()
   const key = `${owner.id}:${cue}`
@@ -173,8 +187,6 @@ export function playCue(packId: string, cue: string, opts: CueOpts = {}): boolea
   if (voices.length >= MAX_VOICES) { tell(false); return false }
   voices.push(now + 500)
 
-  const mix = getAudioSettings()[owner.categories?.[cue] ?? 'play']
-  if (mix <= 0) { tell(false); return false }
   const trim = (owner.trim?.[cue] ?? 1) * mix
   const scene = !!owner.scenes?.includes(cue) && !!sceneBus && !!sceneSend
   if (scene) { sceneBus!.gain.cancelScheduledValues(ctx.currentTime); sceneBus!.gain.setValueAtTime(1, ctx.currentTime); sceneSend!.gain.cancelScheduledValues(ctx.currentTime); sceneSend!.gain.setValueAtTime(1, ctx.currentTime) }
@@ -193,12 +205,13 @@ export function fadeScene(sec = 0.4) {
 }
 
 const beds = new Map<string, () => void>()
+/** Beds a screen has asked for. A bed only runs while the ambience is on: at 0 (or muted) it is stopped, so it schedules
+ *  nothing, and it starts again from the top when the slider comes back up. */
+const wanted = new Map<string, { packId: string; name: string }>()
 
-/** Start a looping bed (once); it plays on the ambience volume until `stopAmbience`. */
-export function startAmbience(packId: string, name: string): boolean {
-  const key = `${packId}:${name}`
+function runBed(key: string, packId: string, name: string): boolean {
   const fn = packs.get(packId)?.ambience?.[name]
-  if (!fn || beds.has(key) || !ctx || !ambBus || ctx.state !== 'running') return false
+  if (!fn || beds.has(key) || !ctx || !ambBus || ctx.state !== 'running' || ambienceOff()) return false
   try {
     const stop = fn(new Synth(ctx, ambBus, 1, 0, room ?? undefined, packs.get(packId)?.space ?? 0.25))
     beds.set(key, stop)
@@ -206,16 +219,41 @@ export function startAmbience(packId: string, name: string): boolean {
   } catch { return false }
 }
 
-export function stopAmbience(packId: string, name: string) {
-  const key = `${packId}:${name}`
+function haltBed(key: string) {
   const stop = beds.get(key)
   if (!stop) return
   beds.delete(key)
   try { stop() } catch { /* already stopped */ }
 }
 
-/** Whether a bed is playing right now. */
+/** Stop every bed while the ambience is off; start the wanted ones again once it is back on. */
+function syncBeds() {
+  if (ambienceOff()) { for (const key of [...beds.keys()]) haltBed(key); return }
+  for (const [key, b] of wanted) runBed(key, b.packId, b.name)
+}
+
+/** Start a looping bed (once); it plays on the ambience volume until `stopAmbience`. With the ambience at 0 (or muted)
+ *  it waits, silent and unscheduled, and starts when the slider comes up. */
+export function startAmbience(packId: string, name: string): boolean {
+  const key = `${packId}:${name}`
+  if (!packs.get(packId)?.ambience?.[name]) return false
+  wanted.set(key, { packId, name })
+  return runBed(key, packId, name)
+}
+
+export function stopAmbience(packId: string, name: string) {
+  const key = `${packId}:${name}`
+  wanted.delete(key)
+  haltBed(key)
+}
+
+/** Whether a bed is on (asked for; it makes no sound while the ambience is at 0). */
 export function ambienceOn(packId: string, name: string) {
+  return wanted.has(`${packId}:${name}`)
+}
+
+/** Whether a bed is actually running (drawing sound) right now. */
+export function ambienceRunning(packId: string, name: string) {
   return beds.has(`${packId}:${name}`)
 }
 
@@ -242,12 +280,14 @@ export function resetEngineForTest() {
   lastPlayed.clear()
   voices.length = 0
   beds.clear()
+  wanted.clear()
   heard.clear()
   ctxWaiters.length = 0
 }
 
 /** Test hook: put a stand-in context in, so cues can run without a browser. */
-export function setEngineForTest(fake: AudioContext, out: GainNode) {
+export function setEngineForTest(fake: AudioContext, out: GainNode, amb?: GainNode) {
   ctx = fake
   master = out
+  if (amb) { ambBus = amb; subscribeAudioSettings(applyVolumes) }
 }

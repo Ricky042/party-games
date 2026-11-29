@@ -1,4 +1,5 @@
-// Sound and haptics settings rows: mute, sound volume, ambience volume, haptics, and a test button. Used in the You
+// Sound and haptics settings rows: mute, sound volume, ambience volume, haptics, and a test button. A slider at 0 is off
+// (a crossed speaker, "Off"). Used in the You
 // sheet and in each game's menu (a game passes its own skin so the rows wear that game's look).
 
 import type { CSSProperties } from 'react'
@@ -65,20 +66,47 @@ function Row({ title, note, children, skin }: { title: string; note?: string; ch
   )
 }
 
-function Slider({ value, onChange, label, skin, disabled }: { value: number; onChange: (v: number) => void; label: string; skin: SoundSkin; disabled?: boolean }) {
+/** A speaker: waves while it plays, a cross when that part is off (its slider at 0, or all sound off). */
+function Speaker({ off, color }: { off: boolean; color: string }) {
   return (
-    <input
-      type="range"
-      min={0}
-      max={100}
-      value={Math.round(value * 100)}
-      aria-label={label}
-      disabled={disabled}
-      onChange={e => onChange(Number(e.target.value) / 100)}
-      style={{ width: 120, height: 44, margin: 0, accentColor: skin.on, opacity: disabled ? 0.4 : 1 }}
-    />
+    <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true" style={{ flex: 'none' }}>
+      <path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z" fill={color} />
+      {off ? (
+        <path d="M15.5 9.5l5 5M20.5 9.5l-5 5" stroke={color} strokeWidth="1.9" strokeLinecap="round" fill="none" />
+      ) : (
+        <>
+          <path d="M15.2 9.2a4 4 0 0 1 0 5.6" stroke={color} strokeWidth="1.9" strokeLinecap="round" fill="none" />
+          <path d="M17.8 6.8a7.4 7.4 0 0 1 0 10.4" stroke={color} strokeWidth="1.9" strokeLinecap="round" fill="none" />
+        </>
+      )}
+    </svg>
   )
 }
+
+/** A volume slider. All the way down is off: the engine draws and schedules nothing for that part. */
+function Slider({ value, onChange, label, skin, disabled }: { value: number; onChange: (v: number) => void; label: string; skin: SoundSkin; disabled?: boolean }) {
+  const pct = Math.round(value * 100)
+  const off = disabled || pct <= 0
+  return (
+    <div style={{ display: 'flex', alignItems: 'center', gap: 6, flex: 'none', opacity: disabled ? 0.4 : 1 }}>
+      <Speaker off={off} color={off ? skin.muted : skin.text} />
+      <input
+        type="range"
+        min={0}
+        max={100}
+        value={pct}
+        aria-label={label}
+        aria-valuetext={pct <= 0 ? 'Off' : pct + '%'}
+        disabled={disabled}
+        onChange={e => onChange(Number(e.target.value) / 100)}
+        style={{ width: 120, height: 44, margin: 0, accentColor: skin.on }}
+      />
+    </div>
+  )
+}
+
+/** A row's note: "Off" once its slider is all the way down. */
+const noteFor = (v: number, note?: string) => (Math.round(v * 100) <= 0 ? 'Off' : note)
 
 export type MixRow = { id: 'ui' | 'play' | 'score'; title: string; note?: string }
 
@@ -89,14 +117,14 @@ export function SoundSettingsRows({ skin = homeSkin, game = 'shared', mix, ambie
       <Row title="Sound" note={s.muted ? 'Off' : 'Sound effects and music'} skin={skin}>
         <Switch on={!s.muted} onChange={on => { setAudioSettings({ muted: !on }); if (on) setTimeout(() => cue(game, 'toggle'), 30) }} label="Sound" skin={skin} />
       </Row>
-      <Row title="Volume" skin={skin}>
+      <Row title="Volume" note={s.muted ? undefined : noteFor(s.sfx)} skin={skin}>
         <Slider value={s.sfx} disabled={s.muted} onChange={v => setAudioSettings({ sfx: v })} label="Sound volume" skin={skin} />
       </Row>
-      <Row title="Ambience" note={ambienceNote ?? (mix ? 'The river and night air' : 'Background loops in board games')} skin={skin}>
+      <Row title="Ambience" note={noteFor(s.ambience, ambienceNote ?? (mix ? 'The river and night air' : 'Background loops in board games'))} skin={skin}>
         <Slider value={s.ambience} disabled={s.muted} onChange={v => setAudioSettings({ ambience: v })} label="Ambience volume" skin={skin} />
       </Row>
       {mix?.map(m => (
-        <Row key={m.id} title={m.title} note={m.note} skin={skin}>
+        <Row key={m.id} title={m.title} note={noteFor(s[m.id], m.note)} skin={skin}>
           <Slider value={s[m.id]} disabled={s.muted} onChange={v => setAudioSettings({ [m.id]: v })} label={m.title + ' volume'} skin={skin} />
         </Row>
       ))}

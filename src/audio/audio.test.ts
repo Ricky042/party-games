@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { parseSettings, getAudioSettings, setAudioSettings, resetAudioSettingsForTest } from './settings'
 import { HAPTIC_PATTERNS, patternFor, haptic } from './haptics'
-import { claimOwnPack, playCue, registerPack, resetEngineForTest, setEngineForTest } from './engine'
+import { ambienceOff, ambienceOn, ambienceRunning, canPlay, claimOwnPack, playCue, registerPack, resetEngineForTest, setEngineForTest, soundOff, startAmbience, stopAmbience } from './engine'
 import { DEFAULT_AUDIO_SETTINGS } from './types'
 import { sharedPack } from './packs/shared'
 
@@ -111,5 +111,81 @@ describe('engine', () => {
     expect(playCue('mine', 'own')).toBe(true)
     claimOwnPack('later')
     expect(playCue('later', 'win')).toBe(false)
+  })
+})
+
+describe('a slider at 0 is off', () => {
+  beforeEach(() => {
+    vi.stubGlobal('document', { hidden: false })
+    vi.stubGlobal('localStorage', { getItem: () => null, setItem: () => {} })
+    resetAudioSettingsForTest()
+    resetEngineForTest()
+    registerPack(sharedPack)
+  })
+  afterEach(() => { vi.unstubAllGlobals() })
+
+  it('sound volume at 0 draws no cue at all', () => {
+    const ctx = fakeContext()
+    setEngineForTest(ctx as unknown as AudioContext, ctx.createGain() as unknown as GainNode)
+    setAudioSettings({ sfx: 0 })
+    expect(soundOff()).toBe(true)
+    expect(canPlay()).toBe(false)
+    expect(playCue('shared', 'yourTurn')).toBe(false)
+    expect(ctx.createOscillator).not.toHaveBeenCalled()
+    setAudioSettings({ sfx: 0.01 })
+    expect(playCue('shared', 'yourTurn')).toBe(true)
+  })
+
+  it('a category at 0 draws nothing and takes no voice', () => {
+    const ctx = fakeContext()
+    setEngineForTest(ctx as unknown as AudioContext, ctx.createGain() as unknown as GainNode)
+    const drawn = vi.fn()
+    registerPack({ id: 'mix', cues: Object.fromEntries(Array.from({ length: 12 }, (_, i) => [`c${i}`, drawn])), categories: Object.fromEntries(Array.from({ length: 12 }, (_, i) => [`c${i}`, 'ui' as const])) })
+    setAudioSettings({ ui: 0 })
+    for (let i = 0; i < 12; i++) expect(playCue('mix', `c${i}`)).toBe(false)
+    expect(drawn).not.toHaveBeenCalled()
+    // the muted cues held no voices, so the cap still lets ten through once the slider is up
+    setAudioSettings({ ui: 1 })
+    expect(playCue('mix', 'c0')).toBe(true)
+  })
+
+  it('ambience at 0 stops the bed, and the slider coming up starts it again', () => {
+    const ctx = fakeContext()
+    const stop = vi.fn()
+    const bed = vi.fn(() => stop)
+    registerPack({ id: 'amb', cues: {}, ambience: { loop: bed } })
+    setEngineForTest(ctx as unknown as AudioContext, ctx.createGain() as unknown as GainNode, ctx.createGain() as unknown as GainNode)
+    expect(startAmbience('amb', 'loop')).toBe(true)
+    expect(ambienceRunning('amb', 'loop')).toBe(true)
+    setAudioSettings({ ambience: 0 })
+    expect(stop).toHaveBeenCalledTimes(1)
+    expect(ambienceRunning('amb', 'loop')).toBe(false)
+    expect(ambienceOn('amb', 'loop')).toBe(true)
+    setAudioSettings({ ambience: 0.5 })
+    expect(bed).toHaveBeenCalledTimes(2)
+    expect(ambienceRunning('amb', 'loop')).toBe(true)
+  })
+
+  it('a bed asked for at 0 waits unscheduled; a stopped one never comes back', () => {
+    const ctx = fakeContext()
+    const bed = vi.fn(() => () => {})
+    registerPack({ id: 'amb', cues: {}, ambience: { loop: bed } })
+    setEngineForTest(ctx as unknown as AudioContext, ctx.createGain() as unknown as GainNode, ctx.createGain() as unknown as GainNode)
+    setAudioSettings({ ambience: 0 })
+    expect(ambienceOff()).toBe(true)
+    expect(startAmbience('amb', 'loop')).toBe(false)
+    expect(bed).not.toHaveBeenCalled()
+    setAudioSettings({ muted: true, ambience: 1 })
+    expect(bed).not.toHaveBeenCalled()
+    setAudioSettings({ muted: false })
+    expect(bed).toHaveBeenCalledTimes(1)
+    stopAmbience('amb', 'loop')
+    setAudioSettings({ ambience: 0 })
+    setAudioSettings({ ambience: 1 })
+    expect(bed).toHaveBeenCalledTimes(1)
+  })
+
+  it('a 0 volume is kept as 0 when stored', () => {
+    expect(parseSettings(JSON.stringify({ sfx: 0, ambience: 0, ui: 0 }))).toMatchObject({ sfx: 0, ambience: 0, ui: 0 })
   })
 })
