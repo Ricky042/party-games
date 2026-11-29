@@ -5,7 +5,9 @@ import { describe, expect, it } from 'vitest'
 import { botOf } from '../bots'
 import { runGame } from '../runGame'
 import { Net, PARAMS, SHAPES, randomWeights } from '../../../utils/dc/ml/net'
-import { netChooser, walkAnswer, type Step } from '../../../utils/dc/ml/netBot'
+import { netBot, netChooser, walkAnswer, type Step } from '../../../utils/dc/ml/netBot'
+import { CARD_IDS, KIND } from '../../../utils/dc/ml/encode'
+import { dcCard } from '../../../data/dcCards'
 import type { DcState } from '../../../types/dc'
 import { mulberry32 } from '../../../utils/dc/bots/rng'
 import type { Row } from '../pool'
@@ -127,6 +129,41 @@ describe('War of Light ML league actors', () => {
       w.unrecord(voided)
       w.endGame(st.seatOrder, () => 0.5)
       expect(readShard(w.flush()!).head.n).toBe(2)
+    } finally { rmSync(dir, { recursive: true, force: true }) }
+  }, 60_000)
+})
+
+describe('War of Light ML who chose, and the nudges', () => {
+  it('the shards keep who chose each decision and what was added to each option', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'wls-'))
+    try {
+      const steps: Step[] = []
+      runGame({ set: 'wol', players: 2, seed: 4, game: 0, bots: netBot(new Net(randomWeights(1)), { record: s => steps.push(s) }), roundTripEvery: 0, keepLog: false, moveCap: 30 })
+      const [a, b] = steps
+      const w = new ShardWriter(join(dir, 't'))
+      const nudge = Float64Array.from(b.d.options, (_, i) => i / 4)
+      w.add(a.d, 0, -1, 'p1')
+      w.add(b.d, 1, -2, 'p1', 1, nudge)
+      w.add(a.d, 0, -1, 'p1', 2)
+      w.endGame(['p1', 'p2'], () => 0.5)
+      const { head, col } = readShard(w.flush()!)
+      expect(head.n).toBe(3)
+      expect(col('src')).toEqual([0, 1, 2])
+      expect(col('optBias')).toEqual([...a.d.options.map(() => 0), ...nudge, ...a.d.options.map(() => 0)])
+    } finally { rmSync(dir, { recursive: true, force: true }) }
+  }, 60_000)
+  it("a plan's style nudges the learner's buys, and only the nudged decisions carry it", () => {
+    const dir = mkdtempSync(join(tmpdir(), 'wls-'))
+    try {
+      const row = playActors({ ml: 'actors', set: 'wol', mode: 'self', players: 2, seed: 8, from: 0, to: 1, bots: ['learner', 'hard'], lineup: ['learner', 'hard'], netSeed: 4, moveCap: 600, style: 'colour:red', out: join(dir, 't') })
+      const { head, col } = readShard(row.files[0])
+      const bias = col('optBias'), kind = col('optKind')
+      expect(head.n).toBe(row.decisions)
+      expect(bias.some(x => x > 0)).toBe(true)
+      const buys: number[] = [KIND.buyLineUp, KIND.buySv, KIND.buyKick, KIND.buyCryptOwn, KIND.buyCryptFoe]
+      const c1 = col('optC1')
+      bias.forEach((x, i) => expect(x).toBe(buys.includes(kind[i]) && dcCard(CARD_IDS[c1[i]]).wl?.colour === 'red' ? 1.5 : 0))
+      expect(new Set(col('src'))).toEqual(new Set([0]))
     } finally { rmSync(dir, { recursive: true, force: true }) }
   }, 60_000)
 })

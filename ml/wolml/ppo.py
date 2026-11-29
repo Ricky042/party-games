@@ -8,7 +8,13 @@ the seat's turns to the next. They are scaled to mean 0, spread 1 within each pl
 
 The ratio is taken against the odds the acting weights give in PyTorch (so it is exactly 1 at the start); the odds the
 TypeScript actors recorded only check that the right weights played. A KL term holds the policy near an anchor net (the
-cloned one) early on."""
+cloned one) early on.
+
+The policy is the net's score plus the option's recorded nudge (optBias: a rival's style). Who chose (src) decides what
+a decision teaches: 0, the net's own sample, the PPO term as above. 1, a practice forcer: the same term with its
+advantage (either sign) times forced_weight, and no earlier decision of the seat is credited through it. 2, look-ahead:
+no PPO term, only search_weight times the cross-entropy towards the move it chose. Entropy, the anchor term and the
+value targets cover every decision; the advantages' scale and the KL and clip figures come from the sampled ones."""
 from __future__ import annotations
 
 from dataclasses import asdict, dataclass
@@ -36,16 +42,20 @@ class PpoConfig:
     kl_stop: float = 0.015
     lam_turn: float = 0.85
     lam_step: float = 1.0
+    forced_weight: float = 0.5
+    search_weight: float = 0.1
 
     def dict(self):
         return asdict(self)
 
 
-def gae(v: np.ndarray, ret: np.ndarray, group: np.ndarray, turn: np.ndarray, lam_turn: float, lam_step: float) -> np.ndarray:
+def gae(v: np.ndarray, ret: np.ndarray, group: np.ndarray, turn: np.ndarray, lam_turn: float, lam_step: float, src: np.ndarray | None = None) -> np.ndarray:
     """Advantages. `group`: which sequence each row belongs to (rows of one sequence are in order, not necessarily
-    together); `ret`: each row's sequence's final return; the only reward is that return, at the end."""
+    together); `ret`: each row's sequence's final return; the only reward is that return, at the end. `src`: nothing
+    flows back from a forced row (1) to the one before it, which keeps its own one-step difference."""
     order = np.argsort(group, kind="stable")
     g, vv, t, r = group[order].tolist(), v[order].tolist(), turn[order].tolist(), ret[order].tolist()
+    forced = (src[order] == 1).tolist() if src is not None else [False] * len(g)
     out = np.zeros(len(order), dtype=np.float32)
     adv = [0.0] * len(g)
     last = 0.0
@@ -53,31 +63,36 @@ def gae(v: np.ndarray, ret: np.ndarray, group: np.ndarray, turn: np.ndarray, lam
         if i == len(g) - 1 or g[i + 1] != g[i]:
             last = r[i] - vv[i]
         else:
-            lam = lam_step if t[i + 1] == t[i] else lam_turn
+            lam = 0.0 if forced[i + 1] else lam_step if t[i + 1] == t[i] else lam_turn
             last = (vv[i + 1] - vv[i]) + lam * last
         adv[i] = last
     out[order] = adv
     return out
 
 
-def normalise(adv: np.ndarray, players: np.ndarray) -> np.ndarray:
-    """Mean 0 and spread 1 within each player count (a 5-player share varies less than a 2-player one)."""
+def normalise(adv: np.ndarray, players: np.ndarray, ref: np.ndarray | None = None) -> np.ndarray:
+    """Mean 0 and spread 1 within each player count (a 5-player share varies less than a 2-player one). The mean and
+    spread are those of the rows `ref` marks (all of them if it marks fewer than two of a count)."""
     out = adv.copy()
     for n in np.unique(players):
         m = players == n
-        out[m] = (adv[m] - adv[m].mean()) / (adv[m].std() + 1e-6)
+        r = m if ref is None else m & ref
+        if r.sum() < 2:
+            r = m
+        out[m] = (adv[m] - adv[r].mean()) / (adv[r].std() + 1e-6)
     return out
 
 
 @torch.no_grad()
 def log_odds(net: WolNet, data: Data, dev, chunk: int = 4096):
-    """Every option's log odds [options] and every decision's value for its own seat [n], under `net`."""
+    """Every option's log odds [options] (its nudge included) and every decision's value for its own seat [n], under
+    `net`."""
     lp = np.zeros(len(data.cols["optKind"]), dtype=np.float32)
     v0 = np.zeros(data.n, dtype=np.float32)
     chunks = (np.arange(i, min(i + chunk, data.n)) for i in range(0, data.n, chunk))
     for idx, (b, *_) in prefetch(data, chunks, dev):
         logits, v = net(b)
-        lp[data.opt_index(idx)] = segment_log_softmax(logits, b.opt_b, len(idx)).cpu().numpy()
+        lp[data.opt_index(idx)] = segment_log_softmax(logits + b.opt_bias, b.opt_b, len(idx)).cpu().numpy()
         v0[idx] = torch.softmax(v, dim=1)[:, 0].cpu().numpy()
     return lp, v0
 
@@ -94,14 +109,17 @@ def check_logp(data: Data, old_lp: np.ndarray) -> dict:
 
 def prepare(net: WolNet, anchor: WolNet, data: Data, cfg: PpoConfig, dev, check: bool = True) -> dict:
     """Everything fixed over an iteration's epochs: old log odds, anchor log odds, advantages, the checks' numbers."""
-    assert int(data.cols["nOpt"].min()) >= 2, "a forced decision was recorded"
+    assert int(data.cols["nOpt"].min()) >= 2, "a decision with only one option was recorded"
     net.eval()
     old_lp, v0 = log_odds(net, data, dev)
     anchor_lp, _ = log_odds(anchor, data, dev)
     logp_err = check_logp(data, old_lp) if check else None
     ret = data.cols["value"][:, 0].astype(np.float32)
     group = data.game_keys() * 8 + data.cols["seat"].astype(np.int64)
-    adv = gae(v0, ret, group, data.cols["turn"].astype(np.int64), cfg.lam_turn, cfg.lam_step)
+    src = data.cols["src"]
+    adv = gae(v0, ret, group, data.cols["turn"].astype(np.int64), cfg.lam_turn, cfg.lam_step, src)
+    sampled = src == 0
+    adv_std = float(adv[sampled].std()) if sampled.any() else 0.0
     players = data.cols["players"]
     # how good the value head is on games it has never seen (these), per count
     value = {}
@@ -111,19 +129,30 @@ def prepare(net: WolNet, anchor: WolNet, data: Data, cfg: PpoConfig, dev, check:
         value[int(n)] = {"explained": round(1 - float((ret[m] - v0[m]).var()) / var, 4) if var > 0 else 0.0,
                          "mean_v": round(float(v0[m].mean()), 4), "mean_return": round(float(ret[m].mean()), 4)}
     net.train()
-    return {"old_lp": old_lp, "anchor_lp": anchor_lp, "adv": normalise(adv, players), "adv_std": float(adv.std()), "value": value, "logp_error": logp_err}
+    adv = normalise(adv, players, sampled)
+    adv[src == 1] *= cfg.forced_weight
+    return {"old_lp": old_lp, "anchor_lp": anchor_lp, "adv": adv, "adv_std": adv_std, "value": value, "logp_error": logp_err}
 
 
-def losses(net: WolNet, batch: tuple, old_lp: torch.Tensor, anchor_lp: torch.Tensor, adv: torch.Tensor, cfg: PpoConfig, beta: float):
-    """The PPO loss of one batch (old_lp and anchor_lp per option, adv per decision) and what to watch."""
+def losses(net: WolNet, batch: tuple, old_lp: torch.Tensor, anchor_lp: torch.Tensor, adv: torch.Tensor, cfg: PpoConfig, beta: float, src: torch.Tensor | None = None):
+    """The PPO loss of one batch (old_lp and anchor_lp per option, adv per decision, forced ones already weighted) and
+    what to watch. `src` [decisions]: who chose each; None: the net sampled them all."""
     b, label, nopt, value, _ = batch
     n = len(label)
     dev = label.device
     logits, v = net(b)
+    logits = logits + b.opt_bias
     lp_all = segment_log_softmax(logits, b.opt_b, n)
     diff = lp_all[label] - old_lp[label]
+    if src is not None:
+        # a look-ahead move may be one the net found all but impossible: its ratio is never taken (it could overflow)
+        searched = src == 2
+        diff = torch.where(searched, torch.zeros_like(diff), diff)
     ratio = torch.exp(diff)
-    pg = -torch.minimum(ratio * adv, torch.clamp(ratio, 1 - cfg.eps, 1 + cfg.eps) * adv).mean()
+    gain = torch.minimum(ratio * adv, torch.clamp(ratio, 1 - cfg.eps, 1 + cfg.eps) * adv)
+    if src is not None:
+        gain = torch.where(searched, cfg.search_weight * lp_all[label], gain)
+    pg = -gain.mean()
     per = lambda x: torch.zeros(n, device=dev, dtype=x.dtype).index_add(0, b.opt_b, x)
     ent = -per(torch.exp(lp_all) * lp_all).mean()
     # KL(anchor ‖ policy): the policy may not drop what the anchor would do
@@ -135,7 +164,12 @@ def losses(net: WolNet, batch: tuple, old_lp: torch.Tensor, anchor_lp: torch.Ten
         first = torch.cat([torch.zeros(1, dtype=torch.long, device=dev), torch.cumsum(nopt, 0)[:-1]])
         anchor_best = segment_argmax(anchor_lp, b.opt_b, n, first)
         best = segment_argmax(logits, b.opt_b, n, first)
-        stats = torch.stack([pg, val, ent, kl_anchor, (ratio - 1 - diff).mean(), ((ratio - 1).abs() > cfg.eps).float().mean(), ratio.max(), (best == anchor_best).float().mean()])
+        # how far the policy has moved is read off the sampled decisions only (a forced move's odds say nothing of it)
+        own = slice(None) if src is None else src == 0
+        approx, clipped, rr = (ratio - 1 - diff)[own], ((ratio - 1).abs() > cfg.eps).float()[own], ratio[own]
+        if not len(rr):
+            approx, clipped, rr = (torch.zeros(1, device=dev),) * 3
+        stats = torch.stack([pg, val, ent, kl_anchor, approx.mean(), clipped.mean(), rr.max(), (best == anchor_best).float().mean()])
     return loss, val, stats
 
 
@@ -157,6 +191,8 @@ def train(net: WolNet, anchor: WolNet, opt, value_opt, data: Data, cfg: PpoConfi
     for g in value_opt.param_groups:
         g["lr"] = cfg.value_lr
     rng = np.random.default_rng(seed)
+    src = data.cols["src"]
+    mixed = bool((src != 0).any())
     order = np.arange(data.n)
     nb = max(1, data.n // cfg.minibatch)
     size = data.n // nb
@@ -169,7 +205,7 @@ def train(net: WolNet, anchor: WolNet, opt, value_opt, data: Data, cfg: PpoConfi
         for k, (idx, batch) in enumerate(prefetch(data, batches, dev)):
             at = data.opt_index(idx)
             to = lambda x: torch.from_numpy(x).to(dev)
-            loss, val, stats = losses(net, batch, to(fixed["old_lp"][at]), to(fixed["anchor_lp"][at]), to(fixed["adv"][idx]), cfg, beta)
+            loss, val, stats = losses(net, batch, to(fixed["old_lp"][at]), to(fixed["anchor_lp"][at]), to(fixed["adv"][idx]), cfg, beta, to(src[idx]) if mixed else None)
             if ep == 0 and k == 0:
                 first = dict(zip(STATS, stats.tolist()))
             net.zero_grad(set_to_none=True)
@@ -183,4 +219,5 @@ def train(net: WolNet, anchor: WolNet, opt, value_opt, data: Data, cfg: PpoConfi
             break
     return {"decisions": int(data.n), "batches": nb, "epochs": len(epochs), "value_only": value_only, "beta": beta,
             "first_batch": first, "mean": epochs[-1], "adv_std": fixed["adv_std"], "value": fixed["value"], "logp_error": fixed["logp_error"],
-            "stalled_share": float((data.cols["end"] == 1).mean())}
+            "stalled_share": float((data.cols["end"] == 1).mean()),
+            "forced_share": float((src == 1).mean()), "search_share": float((src == 2).mean())}

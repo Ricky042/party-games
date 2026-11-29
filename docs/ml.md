@@ -379,6 +379,23 @@ Start from the cloned net `bc3`, the learner against Hard only, 23 iterations. T
   without being measured again, since play is the same. `ship-champion.mjs <run> <champion> --weights <patched.bin>`.
 - `ml.test.ts` also pins three games as the version 3 code played them; it skips itself once the cards or rules change.
 
+## Who chose, and styles (2026-11-30, decision 513)
+
+- Shards carry `src` per decision (0 the net's own sample or the teacher, 1 a practice forcer, 2 look-ahead) and
+  `optBias` per option (what was added to its score). Older shards read as zeros.
+- **PPO** (`ppo.py`, settings under `ppo`): the policy is the net's score plus `optBias`. `src` 1: the usual term with
+  the **signed** advantage times `forced_weight` (0.5), so a forced move that loses becomes less likely; GAE carries
+  nothing back from it to the seat's earlier decisions. `src` 2: no PPO term, `search_weight` (0.1) times cross-entropy
+  towards the move chosen. Entropy, the anchor term and the value targets cover every decision; advantages are scaled by
+  the `src` 0 rows, and `approx_kl`, `clip_frac` and `ratio_max` read those alone. With only `src` 0 rows the numbers
+  are the earlier ones to the bit.
+- A forced move is recorded with the net's odds of it at temperature 1, so `check_logp` still covers every row. A
+  decision with one option is never asked, forced or recorded.
+- **Styles** (`utils/dc/ml/styles.ts`): `mill`, `rush`, `colour:<colour>` or named cards add `beta` (1.5) to the
+  fitting buy options. `style` in a plan (the learner's), or `net:<weights>,style=...` in the sim (`@file.json` too).
+  Nothing in the app uses one, and no reward changes.
+- Checks: `test_league.py` (toy net), `test_ppo.py` (real games, plain and styled).
+
 ## Thinking about play order (2026-11-28, decision 482)
 
 The user: "for your own turn sure, that would be helpful because you know what's in your deck and when you would trigger

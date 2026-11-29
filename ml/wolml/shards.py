@@ -15,11 +15,12 @@ import torch
 from .model import Batch
 
 DT = {"f4": "<f4", "u1": "u1", "u2": "<u2", "u4": "<u4"}
-PER_DECISION = ["glob", "players", "nTok", "nOpt", "label", "logp", "value", "game", "seat", "turn", "end"]
-# columns older shards don't have, and so read as zeros: end (1: the game stalled)
-LATER = {"end": {"dtype": "u1", "shape": [0]}}
+PER_DECISION = ["glob", "players", "nTok", "nOpt", "label", "logp", "value", "game", "seat", "turn", "end", "src"]
+# columns older shards don't have, and so read as zeros: end (1: the game stalled), src (who chose: 0 the net's own
+# sample, 1 a practice forcer, 2 look-ahead), optBias (what was added to the option's score)
+LATER = {"end": {"dtype": "u1", "shape": [0]}, "src": {"dtype": "u1", "shape": [0]}, "optBias": {"dtype": "f4", "shape": [0]}}
 PER_TOKEN = ["tokZ", "tokC"]
-PER_OPTION = ["optKind", "optC1", "optC2", "optNum"]
+PER_OPTION = ["optKind", "optC1", "optC2", "optNum", "optBias"]
 
 
 def read_head(path: Path) -> dict:
@@ -117,7 +118,8 @@ class Data:
         L = lambda x: torch.from_numpy(np.ascontiguousarray(x).astype(np.int64))
         F = lambda x: torch.from_numpy(np.ascontiguousarray(x, dtype=np.float32))
         batch = Batch(F(c["glob"][idx]), L(c["players"][idx]), L(np.repeat(b, nt)), L(c["tokZ"][tsel]), L(c["tokC"][tsel]),
-                      L(np.repeat(b, no)), L(c["optKind"][osel]), L(c["optC1"][osel]), L(c["optC2"][osel]), F(c["optNum"][osel]))
+                      L(np.repeat(b, no)), L(c["optKind"][osel]), L(c["optC1"][osel]), L(c["optC2"][osel]), F(c["optNum"][osel]),
+                      F(c["optBias"][osel]))
         label = L(ostart + c["label"][idx])
         return batch.to(dev), label.to(dev), L(no).to(dev), F(c["value"][idx]).to(dev), F(c["logp"][idx]).to(dev)
 

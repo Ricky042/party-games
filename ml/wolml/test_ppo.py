@@ -43,13 +43,14 @@ def run_node(bundle, *args):
     assert r.returncode == 0, r.stdout[-2000:] + r.stderr[-3000:]
 
 
-def play(bundle: Path, weights: Path, out: Path) -> Data:
-    """A few self-play games as a league iteration plays them."""
+def play(bundle: Path, weights: Path, out: Path, style: str | None = None) -> Data:
+    """A few self-play games as a league iteration plays them; with `style`, as a rival's step does."""
     rel = lambda p: Path(p).resolve().relative_to(REPO).as_posix()
     tasks = [{"players": 2, "from": 0, "to": 2, "lineup": ["learner", "learner"]},
              {"players": 3, "from": 0, "to": 2, "lineup": ["learner", "hard", "learner"]},
              {"players": 4, "from": 0, "to": 1, "lineup": ["learner", f"net:{rel(weights)},sample=1,as=s00000", "hard", "learner"]}]
-    plan = {"iter": 0, "seed": 5, "weights": rel(weights), "temp": 1, "moveCap": 1500, "out": rel(out), "tasks": tasks}
+    plan = {"iter": 0, "seed": 5, "weights": rel(weights), "temp": 1, "moveCap": 1500, "out": rel(out), "tasks": tasks,
+            **({"style": style} if style else {})}
     (out.parent / "plan.json").write_text(json.dumps(plan))
     run_node(bundle, "actors", "--plan", rel(out.parent / "plan.json"), "--workers", "3")
     status = json.loads((out / "status.json").read_text())
@@ -58,7 +59,9 @@ def play(bundle: Path, weights: Path, out: Path) -> Data:
     lines = (out / "games.jsonl").read_text().splitlines()
     assert len(lines) == 5, lines
     data = Data.load(sorted((out / "traj").glob("*.wls")))
-    print(f"self-play: {data.n} decisions from {status['games']} games, {status['issues']}")
+    print(f"self-play{f' ({style})' if style else ''}: {data.n} decisions from {status['games']} games, {status['issues']}")
+    assert not data.cols["src"].any(), "no one forces a move in these games"
+    assert bool(data.cols["optBias"].any()) == bool(style), "nudges are recorded when there is a style, only then"
     return data
 
 
@@ -94,6 +97,7 @@ def check_net(data: Data, run: Path, weights: Path):
     clipped = [p.grad.clone() for p in net.parameters() if p.grad is not None]
     net.zero_grad()
     logits, _ = net(b)
+    logits = logits + b.opt_bias
     (-(adv * segment_log_softmax(logits, b.opt_b, len(idx))[label]).mean()).backward()
     plain = [p.grad.clone() for p in net.parameters() if p.grad is not None]
     # the value head takes no part in either (its weight is 0): compare the policy's gradients
@@ -145,6 +149,10 @@ def main():
             net.flat().tofile(weights)
         data = play(Path(a.bundle).resolve(), weights, out)
         check_net(data, out, weights)
+        styled = tmp / "styled" / "games"
+        styled.parent.mkdir()
+        data = play(Path(a.bundle).resolve(), weights, styled, "mill")
+        check_net(data, styled, weights)
         print("all PPO checks passed")
     finally:
         shutil.rmtree(tmp, ignore_errors=True)

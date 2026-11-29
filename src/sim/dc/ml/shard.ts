@@ -6,14 +6,17 @@
 // u16 (the option taken, or the teacher's), logp f32 (the acting policy's log odds of it; 0 for a teacher's label),
 // value [n,SEATS] f32 (each seat's final win share, me first then clockwise; 0 past the game's seats), game u32 (the
 // shard's own game number), seat u8, turn u16, end u8 (0: the game ended; 1: it stalled, every share 0). Per context
-// card: tokZ u8, tokC u16. Per option: optKind u8, optC1 u16, optC2 u16, optNum [o,K] f32. A decision's cards and
-// options follow the ones before it, and a seat's decisions are in the order they were made.
+// card: tokZ u8, tokC u16. Per option: optKind u8, optC1 u16, optC2 u16, optNum [o,K] f32, optBias f32 (what was added
+// to the option's score when it was chosen, netBot's `bias`; 0 as a rule). Per decision also src u8: who chose (0 the
+// net's own sample or the teacher, 1 a practice forcer, 2 look-ahead). A decision's cards and options follow the ones
+// before it, and a seat's decisions are in the order they were made.
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { dirname } from 'node:path'
 import { FEATURE_VERSION } from '../../../utils/dc/ml/features'
 import { G, K, SEATS, type Decision } from '../../../utils/dc/ml/encode'
+import type { Src } from '../../../utils/dc/ml/netBot'
 
-interface Pending { d: Decision; label: number; logp: number; pid: string }
+interface Pending { d: Decision; label: number; logp: number; pid: string; src: Src; bias?: Float64Array }
 
 type Arr = Float32Array | Uint8Array | Uint16Array | Uint32Array
 const DT = (a: Arr) => (a instanceof Float32Array ? 'f4' : a instanceof Uint8Array ? 'u1' : a instanceof Uint16Array ? 'u2' : 'u4')
@@ -28,8 +31,8 @@ export class ShardWriter {
   /** `prefix`: the file name's start (e.g. sim-out/ml/run/traj/w03); `every`: decisions to a file */
   constructor(private prefix: string, private every = 200_000, private meta: Record<string, unknown> = {}) {}
 
-  add(d: Decision, label: number, logp: number, pid: string) {
-    this.game.push({ d, label, logp, pid })
+  add(d: Decision, label: number, logp: number, pid: string, src: Src = 0, bias?: Float64Array) {
+    this.game.push({ d, label, logp, pid, src, bias })
   }
 
   /** The last `n` decisions added weren't what was played (netBot's `unrecord`). */
@@ -63,9 +66,9 @@ export class ShardWriter {
     for (const r of rows) { t += r.d.cards.length; o += r.d.options.length }
     const glob = new Float32Array(n * G), players = new Uint8Array(n), nTok = new Uint16Array(n), nOpt = new Uint16Array(n)
     const label = new Uint16Array(n), logp = new Float32Array(n), value = new Float32Array(n * SEATS)
-    const game = new Uint32Array(n), seat = new Uint8Array(n), turn = new Uint16Array(n), end = new Uint8Array(n)
+    const game = new Uint32Array(n), seat = new Uint8Array(n), turn = new Uint16Array(n), end = new Uint8Array(n), src = new Uint8Array(n)
     const tokZ = new Uint8Array(t), tokC = new Uint16Array(t)
-    const optKind = new Uint8Array(o), optC1 = new Uint16Array(o), optC2 = new Uint16Array(o), optNum = new Float32Array(o * K)
+    const optKind = new Uint8Array(o), optC1 = new Uint16Array(o), optC2 = new Uint16Array(o), optNum = new Float32Array(o * K), optBias = new Float32Array(o)
     let ti = 0, oi = 0
     rows.forEach((r, i) => {
       glob.set(r.d.glob, i * G)
@@ -75,14 +78,15 @@ export class ShardWriter {
       label[i] = r.label
       logp[i] = r.logp
       value.set(r.value, i * SEATS)
-      game[i] = r.g; seat[i] = r.seat; turn[i] = r.turn; end[i] = r.end
+      game[i] = r.g; seat[i] = r.seat; turn[i] = r.turn; end[i] = r.end; src[i] = r.src
+      if (r.bias) optBias.set(r.bias, oi)
       tokZ.set(r.d.zones, ti); tokC.set(r.d.cards, ti); ti += r.d.cards.length
       for (const op of r.d.options) { optKind[oi] = op.kind; optC1[oi] = op.c1; optC2[oi] = op.c2; optNum.set(op.num, oi * K); oi += 1 }
     })
     const cols: [string, Arr, number[]][] = [
       ['glob', glob, [n, G]], ['players', players, [n]], ['nTok', nTok, [n]], ['nOpt', nOpt, [n]], ['label', label, [n]],
-      ['logp', logp, [n]], ['value', value, [n, SEATS]], ['game', game, [n]], ['seat', seat, [n]], ['turn', turn, [n]], ['end', end, [n]],
-      ['tokZ', tokZ, [t]], ['tokC', tokC, [t]], ['optKind', optKind, [o]], ['optC1', optC1, [o]], ['optC2', optC2, [o]], ['optNum', optNum, [o, K]],
+      ['logp', logp, [n]], ['value', value, [n, SEATS]], ['game', game, [n]], ['seat', seat, [n]], ['turn', turn, [n]], ['end', end, [n]], ['src', src, [n]],
+      ['tokZ', tokZ, [t]], ['tokC', tokC, [t]], ['optKind', optKind, [o]], ['optC1', optC1, [o]], ['optC2', optC2, [o]], ['optNum', optNum, [o, K]], ['optBias', optBias, [o]],
     ]
     let at = 0
     const layout = cols.map(([name, a, shape]) => { const c = { name, dtype: DT(a), shape, offset: at, bytes: a.byteLength }; at += Math.ceil(a.byteLength / 16) * 16; return c })

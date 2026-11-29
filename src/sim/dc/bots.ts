@@ -15,8 +15,9 @@
 //   thin[:dredge=2,target=8,vp=1,res=1,def=1,aim=1,n=12,vponly=1,as=<label>]  the thin-deck bot (policies/thin.ts), sim only
 //   oracle             the search oracle (policies/search.ts), sim only
 //   master[:as=<label>]  the app's Master level under another name
-//   net:<weights.bin>[,sample=1,t=<temp>,think=1,rules=<feed+punch+dodge+plague+hold>,as=<label>]  the ML net (docs/ml.md);
-//     think: with the play-order search (ml/search.ts); rules: with the passive rules (ml/rules.ts)
+//   net:<weights.bin>[,sample=1,t=<temp>,think=1,rules=<feed+punch+dodge+plague+hold>,style=<style>,as=<label>]  the ML
+//     net (docs/ml.md); think: with the play-order search (ml/search.ts); rules: with the passive rules (ml/rules.ts);
+//     style: its buys nudged (ml/styles.ts): mill, rush, colour:<colour>, or @<file.json> holding a style (not with think)
 // and every name the CLI already knew (random, greedy, heuristic, planner, hard, expert, a plan kind).
 import { existsSync, readFileSync } from 'node:fs'
 import { GREEDY } from '../../utils/dc/bots/greedy'
@@ -42,6 +43,7 @@ import { Net, weightsFrom } from '../../utils/dc/ml/net'
 import { netBot } from '../../utils/dc/ml/netBot'
 import { sightFor, withPassiveRules } from '../../utils/dc/ml/rules'
 import { thinkingBot } from '../../utils/dc/ml/search'
+import { biasOf, styleOfSpec } from '../../utils/dc/ml/styles'
 
 /** A buy decision an exploring bot made at random: what it chose among what, and where the game stood. `y` (its win
  *  share) is filled in when the game ends. */
@@ -181,9 +183,11 @@ function netBotOf(rest: string): Bot {
   const name = o.as ?? 'net'
   const r = o.rules ? new Set(o.rules.split('+')) : null
   const rules = r ? { feed: r.has('punch') ? 'punch' as const : r.has('feed'), dodge: r.has('dodge'), plague: r.has('plague'), hold: r.has('hold') } : undefined
+  const style = o.style ? styleOfSpec(o.style.startsWith('@') ? JSON.parse(readFileSync(o.style.slice(1), 'utf8')) : o.style) : null
+  if (style && o.think === '1') throw new Error('net: a thinking bot has no style')
   // a thinking bot follows them in the turns it tries out too
   if (o.think === '1') return thinkingBot(loadNet(path), { name, ...(rules ? { rules } : {}) })
-  const bot = netBot(loadNet(path), { name, sample: o.sample === '1', temperature: o.t ? Number(o.t) : 1, see: sightFor(rules || undefined) })
+  const bot = netBot(loadNet(path), { name, sample: o.sample === '1', temperature: o.t ? Number(o.t) : 1, see: sightFor(rules || undefined), ...(style ? { bias: biasOf(style) } : {}) })
   return rules ? withPassiveRules(bot, rules) : bot
 }
 

@@ -20,7 +20,7 @@ def main(run: Path, weights: Path) -> int:
     b = type(b)(*(t.double() if t.is_floating_point() else t for t in (getattr(b, f) for f in b.__dataclass_fields__)))
     with torch.no_grad():
         logits, _ = net(b)
-        lp = segment_log_softmax(logits, b.opt_b, len(idx))[label]
+        lp = segment_log_softmax(logits + b.opt_bias, b.opt_b, len(idx))[label]
     want = logp.double()
     err = (lp - want).abs()
     ok_v = bool(torch.allclose(value.sum(1), torch.ones(len(idx), dtype=value.dtype), atol=1e-5))

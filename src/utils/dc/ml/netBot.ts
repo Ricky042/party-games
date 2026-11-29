@@ -15,7 +15,22 @@ import { wolAmHealth } from '../wolPassives'
 import { decision, moveOpt, optionOpt, optKey, pickOpt, stopOpt, type Ask, type Decision, type Opt, type Public } from './encode'
 import { softmax, type Net } from './net'
 
-export interface Step { pid: string; d: Decision; chosen: number; logp: number }
+/** Who chose a recorded decision: 0 the net, sampling its own odds; 1 a practice forcer; 2 look-ahead. The trainer
+ *  learns from each differently (ml/wolml/ppo.py). */
+export type Src = 0 | 1 | 2
+
+/** One decision as recorded. `logp`: the acting net's log odds of `chosen` (its bias included), at temperature 1 for a
+ *  forced one. `src` absent: 0. `bias`: what was added to each option's score, absent when nothing was. */
+export interface Step { pid: string; d: Decision; chosen: number; logp: number; src?: Src; bias?: Float64Array }
+
+/** Makes some turn moves in the net's place (a practice game). */
+export interface Forcer {
+  /** what its moves are recorded as */
+  src: 1 | 2
+  /** the index in `items` of the move to make, or null: the net's own choice. `scores`: the net's score of each item.
+   *  Called only with a real choice (two items or more). */
+  move?(st: DcState, pid: string, items: readonly Item<Move>[], rng: Rng, scores: ArrayLike<number>): number | null
+}
 
 export interface NetBotOptions {
   name?: string
@@ -29,6 +44,10 @@ export interface NetBotOptions {
   unrecord?: (n: number) => void
   /** the room as the net is shown it for a turn move (rules.ts, held junk); the room itself by default */
   see?: Sight
+  /** a nudge added to each option's score before sampling or picking (styles.ts); null: none for this decision */
+  bias?: (d: Decision) => Float64Array | null
+  /** turn moves made in the net's place */
+  forcer?: Forcer
 }
 
 export type Sight = (st: DcState, pid: string) => DcState
@@ -59,8 +78,12 @@ export function publicOf(st: DcState, pid: string): Public {
 }
 
 export interface Item<T> { opt: Opt; it: T }
-/** Picks one of `items` (at least two, lookalikes already merged) for the decision `mk()` builds (built only if wanted). */
-export type Chooser = <T>(pid: string, ask: Ask, mk: () => Decision, items: Item<T>[], rng: Rng) => number
+/** A forcer's say in one decision, handed to the chooser: `pick` hears the options' scores. */
+export interface Forced { src: 1 | 2; pick: (scores: ArrayLike<number>) => number | null }
+
+/** Picks one of `items` (at least two, lookalikes already merged) for the decision `mk()` builds (built only if wanted).
+ *  `forced` is netChooser's to heed; the teacher is never given one. */
+export type Chooser = <T>(pid: string, ask: Ask, mk: () => Decision, items: Item<T>[], rng: Rng, forced?: Forced) => number
 
 /** Options with lookalikes merged (two copies of a card in hand are one option): the first of each. */
 export function uniqItems<T>(items: Item<T>[]): Item<T>[] {
@@ -131,9 +154,19 @@ export function walkAnswer(st: DcState, pid: string, pr: DcPrompt, rng: Rng, cho
 /** The net's pick: the best option, or one drawn from its odds. */
 export function netChooser(net: Net, o: NetBotOptions = {}): Chooser {
   const temp = o.temperature ?? 1
-  return (pid, _ask, mk, _items, rng) => {
+  return (pid, _ask, mk, _items, rng, forced) => {
     const d = mk()
-    const logits = net.logits(d)
+    const bias = o.bias?.(d) ?? null
+    const own = net.logits(d)
+    const logits = bias ? own.map((x, i) => x + bias[i]) : own
+    const nudged = bias ? { bias } : {}
+    const taken = forced ? forced.pick(logits) : null
+    if (forced && taken !== null) {
+      if (!(taken >= 0 && taken < logits.length)) throw new Error(`ml: forced option ${taken} of ${logits.length}`)
+      // its odds as the net had them (temperature 1), however the net would have sampled
+      o.record?.({ pid, d, chosen: taken, logp: Math.log(Math.max(softmax(logits)[taken], 1e-12)), src: forced.src, ...nudged })
+      return taken
+    }
     let chosen = 0
     let logp = 0
     if (o.sample) {
@@ -146,13 +179,13 @@ export function netChooser(net: Net, o: NetBotOptions = {}): Chooser {
       for (let i = 1; i < logits.length; i++) if (logits[i] > logits[chosen]) chosen = i
       logp = Math.log(Math.max(softmax(logits)[chosen], 1e-12))
     }
-    o.record?.({ pid, d, chosen, logp })
+    o.record?.({ pid, d, chosen, logp, ...nudged })
     return chosen
   }
 }
 
 /** A Bot that makes every decision with `choose`. */
-export function walker(name: string, choose: Chooser, gaveUp?: (asked: number) => void, see?: Sight): Bot {
+export function walker(name: string, choose: Chooser, gaveUp?: (asked: number) => void, see?: Sight, forcer?: Forcer): Bot {
   return {
     name,
     plan(st: DcState, pid: string, legal: readonly Move[], rng: Rng): Move | null {
@@ -163,7 +196,9 @@ export function walker(name: string, choose: Chooser, gaveUp?: (asked: number) =
       const items = moveItems(shown, pid, legal, v, pub)
       if (items.length === 1) return items[0].it
       const ask: Ask = { kind: 'move' }
-      return items[choose(pid, ask, () => decision(v, pub, ask, items.map(x => x.opt)), items, rng)].it
+      // the forcer sees the room as it is, and chooses among the moves the net is offered
+      const forced: Forced | undefined = forcer?.move ? { src: forcer.src, pick: scores => forcer.move!(st, pid, items, rng, scores) } : undefined
+      return items[choose(pid, ask, () => decision(v, pub, ask, items.map(x => x.opt)), items, rng, forced)].it
     },
     answerAt: (st, pid, pr, rng) => walkAnswer(st, pid, pr, rng, choose, gaveUp),
     // only if a caller has no room state (never in the simulator)
@@ -173,5 +208,5 @@ export function walker(name: string, choose: Chooser, gaveUp?: (asked: number) =
 }
 
 export function netBot(net: Net, o: NetBotOptions = {}): Bot {
-  return walker(o.name ?? 'net', netChooser(net, o), o.unrecord, o.see)
+  return walker(o.name ?? 'net', netChooser(net, o), o.unrecord, o.see, o.forcer)
 }

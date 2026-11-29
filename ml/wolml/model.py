@@ -47,6 +47,7 @@ class Batch:
     opt_c1: torch.Tensor    # [O] long
     opt_c2: torch.Tensor    # [O] long
     opt_num: torch.Tensor   # [O, K] float
+    opt_bias: torch.Tensor  # [O] float: added to the option's score by the trainer (a style's nudge), never by the net
 
     def to(self, dev) -> "Batch":
         return Batch(*(getattr(self, f).to(dev) for f in self.__dataclass_fields__))
@@ -127,4 +128,4 @@ def batch_from_json(rows: list[dict], K: int) -> Batch:
             ob.append(i); ok.append(o["kind"]); o1.append(o["c1"]); o2.append(o["c2"]); on.append(o["num"])
     L = lambda x: torch.tensor(x, dtype=torch.long)
     return Batch(torch.tensor(glob, dtype=torch.float32), L(players), L(tb), L(tz), L(tc), L(ob), L(ok), L(o1), L(o2),
-                 torch.tensor(on, dtype=torch.float32).reshape(-1, K))
+                 torch.tensor(on, dtype=torch.float32).reshape(-1, K), torch.zeros(len(ok), dtype=torch.float32))

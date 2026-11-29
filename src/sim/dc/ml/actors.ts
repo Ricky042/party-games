@@ -10,6 +10,7 @@ import { botOf, loadNet } from '../bots'
 import { runGame, type EndReason, type IssueKind } from '../runGame'
 import { Net, randomWeights } from '../../../utils/dc/ml/net'
 import { netBot, netChooser, type Step } from '../../../utils/dc/ml/netBot'
+import { biasOf, styleOfSpec, type StyleSpec } from '../../../utils/dc/ml/styles'
 import { ShardWriter } from './shard'
 import { teacherBot, type TeacherStats } from './teacher'
 
@@ -34,6 +35,8 @@ export interface ActorTask {
   /** self mode: one bot a seat, 'learner' or a sim name (bots.ts), taking turns at the seats game by game; none: the
    *  learner at every seat */
   lineup?: string[]
+  /** self mode: the learner's buys are nudged towards a style (a rival's step) */
+  style?: StyleSpec
   /** shard file prefix (a folder and a name start); none: play only, write nothing (the refusal gate) */
   out?: string
   moveCap?: number
@@ -80,11 +83,11 @@ export function playActors(t: ActorTask): ActorRow {
   const t0 = Date.now()
   const writer = t.out ? new ShardWriter(`${t.out}-${t.seed}-${t.players}p-${t.from}`, Infinity, { mode: t.mode, players: t.players, seed: t.seed, from: t.from, ...t.meta }) : null
   const row: ActorRow = { games: 0, decisions: 0, share: 0, learnerSeats: 0, turns: 0, moves: 0, ms: 0, issues: {}, files: [], lines: [], fallbacks: 0, gaveUp: 0 }
-  const record = (s: Step) => { row.decisions += 1; writer?.add(s.d, s.chosen, s.logp, s.pid) }
+  const record = (s: Step) => { row.decisions += 1; writer?.add(s.d, s.chosen, s.logp, s.pid, s.src, s.bias) }
   const unrecord = (n: number) => { row.decisions -= n; row.gaveUp += 1; writer?.unrecord(n) }
   const stats: TeacherStats = { labelled: 0, dropped: 0, studentActs: 0 }
   const learner = t.mode === 'self'
-    ? netBot(netOf(t), { name: 'learner', sample: true, temperature: t.temperature ?? 1, record, unrecord })
+    ? netBot(netOf(t), { name: 'learner', sample: true, temperature: t.temperature ?? 1, record, unrecord, ...(t.style ? { bias: biasOf(styleOfSpec(t.style)) } : {}) })
     : teacherBot(botOf('master', 'wol'), { name: 'learner', record, stats, ...(t.mode === 'dagger' ? { student: netChooser(netOf(t)), beta: t.beta ?? 0.5 } : {}) })
   if (t.lineup && (t.mode !== 'self' || t.lineup.length !== t.players)) throw new Error(`actors: a lineup is one bot a seat, in self mode (${t.mode}, ${t.players}p, ${t.lineup.join(' ')})`)
   const bots = t.lineup ? t.lineup.map(s => (s === 'learner' ? learner : botOf(s, 'wol'))) : learner

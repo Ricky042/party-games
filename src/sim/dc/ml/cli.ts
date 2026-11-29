@@ -20,6 +20,7 @@ import { chunks, playTask, runPool, type Row, type Task } from '../pool'
 import { playActors, type ActorMode, type ActorRow, type ActorTask } from './actors'
 import { pooled, render, sprtCells, summarize, type EvalCell, type Sprt } from './evalStats'
 import { styleMd, styleOf, type Style } from './style'
+import type { StyleSpec } from '../../../utils/dc/ml/styles'
 import { writeMeta } from './dump'
 
 const argv = process.argv.slice(2)
@@ -42,8 +43,9 @@ if (flag('worker')) {
   run().catch(e => { console.error(e); process.exit(1) })
 }
 
-/** A plan (the league's, ml/wolml/league.py): one iteration's games, who sits in each, and where they go. */
-interface Plan { iter: number; seed: number; weights: string; temp?: number; moveCap?: number; out: string; tasks: { players: number; from: number; to: number; lineup: string[] }[] }
+/** A plan (the league's, ml/wolml/league.py): one iteration's games, who sits in each, and where they go. `style`: the
+ *  learner's, in every game (a rival's step). */
+interface Plan { iter: number; seed: number; weights: string; temp?: number; moveCap?: number; style?: StyleSpec; out: string; tasks: { players: number; from: number; to: number; lineup: string[] }[] }
 
 // (a function, not a const: the command runs from above, before a const down here would exist)
 function sha(b: Buffer | string) { return createHash('sha256').update(b).digest('hex').slice(0, 16) }
@@ -57,7 +59,7 @@ async function actors() {
     const temperature = p.temp ?? 1
     mkdirSync(join(p.out, 'traj'), { recursive: true })
     const tasks: ActorTask[] = p.tasks.map(t => ({ ml: 'actors', set: 'wol', mode: 'self', seed: p.seed, bots: t.lineup, players: t.players, from: t.from, to: t.to, lineup: t.lineup,
-      weights: p.weights, temperature, moveCap: p.moveCap ?? 5000, out: join(p.out, 'traj', 'self'), meta: { iter: p.iter, weightsSha, temp: temperature, sample: true } }))
+      weights: p.weights, temperature, ...(p.style ? { style: p.style } : {}), moveCap: p.moveCap ?? 5000, out: join(p.out, 'traj', 'self'), meta: { iter: p.iter, weightsSha, temp: temperature, sample: true } }))
     await runActors(tasks, p.out, 'self', workers, { iter: p.iter, planSha: sha(text), weightsSha }, join(p.out, 'games.jsonl'))
     return
   }

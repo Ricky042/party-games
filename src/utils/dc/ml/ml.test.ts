@@ -3,7 +3,7 @@ import { readdirSync, readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { runGame } from '../../../sim/dc/runGame'
 import shipped from '../../../data/ml/wolChampion.json'
-import { PUNCH } from '../../../data/dcCards'
+import { PUNCH, dcCard } from '../../../data/dcCards'
 import { WL_COMMANDERS, WL_HEROES, WL_MAIN_DECK } from '../../../data/dcWolCards'
 import type { DcState } from '../../../types/dc'
 import { botFor, setChampion } from '../bots/drive'
@@ -13,10 +13,11 @@ import { mulberry32 } from '../bots/rng'
 import type { Bot } from '../bots/types'
 import { viewOf } from '../bots/view'
 import { clone } from '../core'
-import { CARD_DIM, FEATURE_VERSION, cardFeatures, commanderKeys, suits } from './features'
-import { CARD_IDS, G, K, V3_GLOBALS, V3_NUMS, decision, cardIndex, moveOpt, optionOpt, optKey, pickOpt, type Decision } from './encode'
-import { H, HO, Net, randomWeights, weightsFrom } from './net'
-import { netBot, netChooser, publicOf, walker } from './netBot'
+import { CARD_DIM, FEATURE_VERSION, cardFeatures, cardKeywords, commanderKeys, suits } from './features'
+import { CARD_IDS, G, K, KIND, V3_GLOBALS, V3_NUMS, decision, cardIndex, moveOpt, optionOpt, optKey, pickOpt, type Decision, type Opt } from './encode'
+import { H, HO, Net, randomWeights, softmax, weightsFrom } from './net'
+import { netBot, netChooser, publicOf, walker, type Step } from './netBot'
+import { biasOf, styleBias, styleOfSpec } from './styles'
 
 /** Rooms from a few random games, every so often. */
 function rooms(n: number): DcState[] {
@@ -303,4 +304,80 @@ describe('War of Light ML feature version 4', () => {
     // starters and the commander don't count: one card of the two others suits
     expect(decision(v, pub, { kind: 'move' }, []).glob[V3_GLOBALS + 2]).toBe(0.5)
   })
+})
+
+describe('War of Light ML styles and forced moves', () => {
+  const buy = (id: string, kind: number = KIND.buyLineUp): Opt => ({ ...optionOpt('x'), kind, c1: cardIndex(id) })
+  const ids = CARD_IDS.slice(1)
+  const miller = ids.find(id => cardKeywords(id).has('Mill'))!
+  const delirious = ids.find(id => cardKeywords(id).has('Delirium'))!
+  const plain = ids.find(id => !cardKeywords(id).has('Mill') && !cardKeywords(id).has('Delirium') && dcCard(id).wl?.colour === 'red')!
+  const green = ids.find(id => dcCard(id).wl?.colour === 'green')!
+
+  it('a style nudges the buys that fit it, and nothing else', () => {
+    const on = (spec: Parameters<typeof styleOfSpec>[0], o: Opt) => styleBias(styleOfSpec(spec), o)
+    expect([on('mill', buy(miller)), on('mill', buy(delirious)), on('mill', buy(plain))]).toEqual([1.5, 1.5, 0])
+    expect(on('mill', buy(miller, KIND.play))).toBe(0)
+    expect([on('colour:red', buy(plain)), on('colour:red', buy(green)), on('colour:red', buy(plain, KIND.end))]).toEqual([1.5, 0, 0])
+    expect([on('rush', buy(plain, KIND.buySv)), on('rush', buy(plain)), on('rush', buy(plain, KIND.end))]).toEqual([1.5, 0, 0])
+    expect([on({ kind: 'cards', cards: [green], beta: 2 }, buy(green, KIND.buyCryptFoe)), on({ kind: 'cards', cards: [green] }, buy(plain))]).toEqual([2, 0])
+    for (const wrong of ['stall', 'colour:purple', 'colour', 'cards']) expect(() => styleOfSpec(wrong)).toThrow()
+    expect(() => styleOfSpec({ kind: 'rush', beta: Number.NaN })).toThrow()
+    const d = { options: [buy(plain), buy(plain, KIND.buySv)] } as unknown as Decision
+    expect(Array.from(biasOf(styleOfSpec('rush'))(d)!)).toEqual([0, 1.5])
+    expect(biasOf(styleOfSpec('colour:green'))(d)).toBeNull()
+  })
+
+  const st = rooms(1)[0]
+  const me = st.seatOrder[0]
+  const d = decision(viewOf(st, me, 'wol'), publicOf(st, me), { kind: 'move' }, [optionOpt('a'), optionOpt('b'), optionOpt('c')])
+  const net = new Net(randomWeights(3))
+  const items = d.options.map((opt, i) => ({ opt, it: i }))
+
+  it('a forced choice is recorded as such, with the odds the net gave it at temperature 1', () => {
+    const steps: Step[] = []
+    const nudge = Float64Array.of(0, 0, 2)
+    const choose = netChooser(net, { sample: true, temperature: 3, record: s => steps.push(s), bias: () => nudge })
+    let heard: number[] = []
+    const rng = () => { throw new Error('a forced choice draws nothing') }
+    expect(choose(me, { kind: 'move' }, () => d, items, rng, { src: 1, pick: s => { heard = Array.from(s); return 1 } })).toBe(1)
+    const biased = net.logits(d).map((x, i) => x + nudge[i])
+    expect(heard).toEqual(Array.from(biased))
+    expect([steps[0].src, steps[0].chosen]).toEqual([1, 1])
+    expect(steps[0].logp).toBeCloseTo(Math.log(softmax(biased)[1]), 12)
+    expect(steps[0].bias).toBe(nudge)
+    // declined: the net's own choice, from its nudged odds, unmarked
+    const own = choose(me, { kind: 'move' }, () => d, items, () => 0.999999, { src: 1, pick: () => null })
+    expect([own, steps[1].src]).toEqual([2, undefined])
+    expect(steps[1].logp).toBeCloseTo(Math.log(softmax(biased.map(x => x / 3))[2]), 12)
+    expect(() => choose(me, { kind: 'move' }, () => d, items, rng, { src: 1, pick: () => 3 })).toThrow()
+  })
+
+  const record = (extra: Parameters<typeof netBot>[1]) => {
+    const steps: Step[] = []
+    const r = runGame({ set: 'wol', players: 3, seed: 9, game: 0, bots: netBot(net, { sample: true, record: s => steps.push(s), ...extra }), roundTripEvery: 0, keepLog: false, answerFirst: 0, moveCap: 400 })
+    return { r, steps }
+  }
+  it('a forcer that never steps in and a nudge that never applies change nothing', () => {
+    const a = record({}), b = record({ bias: () => null, forcer: { src: 1, move: () => null } })
+    expect([b.r.moves, b.r.winners]).toEqual([a.r.moves, a.r.winners])
+    expect(b.steps.map(s => [s.chosen, s.logp, s.src, s.bias])).toEqual(a.steps.map(s => [s.chosen, s.logp, undefined, undefined]))
+  }, 60_000)
+  it('a forcer sees only real choices among turn moves, and what it picks is played', () => {
+    let took = 0
+    // one time in five, the last move offered
+    const { r, steps } = record({ forcer: { src: 1, move: (_st, _pid, offered, rng, scores) => {
+      expect(offered.length).toBeGreaterThan(1)
+      expect(scores.length).toBe(offered.length)
+      if (rng() >= 0.2) return null
+      took += 1
+      return offered.length - 1
+    } } })
+    expect(r.issues.filter(i => i.kind !== 'moveCap' && i.kind !== 'noBuy')).toEqual([])
+    const forced = steps.filter(s => s.src === 1)
+    expect(forced.length).toBe(took)
+    expect(took).toBeGreaterThan(5)
+    expect(steps.length).toBeGreaterThan(took)
+    for (const s of forced) expect(s.chosen).toBe(s.d.options.length - 1)
+  }, 60_000)
 })
