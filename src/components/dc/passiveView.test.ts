@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import type { DcLogEntry, DcState } from '../../types/dc'
 import { answerNext, buildDcPlayer, buildInitialDcState, setDcBaseOptions, startDc, WL_RULES } from '../../utils/dcLogic'
 import { wolTantrumPick } from '../../utils/dc/wolPassives'
-import { PASSIVE_NAME, passiveBanner, passiveIntro, passiveMoment, passiveMoments } from './passiveView'
+import { amDamageLine, PASSIVE_NAME, passiveBanner, passiveIntro, passiveMoment, passiveMoments } from './passiveView'
 
 const ALL = ['wlSvNekron#0', 'wlSvButcher#0', 'wlSvAtrocitus#0', 'wlSvSuperboyPrime#0', 'wlSvAgentOrange#0', 'wlSvAntiMonitor#0', 'wlSvParallax#0', 'wlSvKrona#0', 'wlSvRelic#0', 'wlSvVolthoom#0']
 
@@ -61,6 +61,16 @@ describe('passiveBanner', () => {
     st.wlDamage = { p0: 6, p1: 6 }
     expect(passiveBanner(st, 'p0')).toMatchObject({ count: { text: '18/30' }, line: 'Health 18 / 30 · you’ve struck 6' })
     expect(passiveBanner(st, 'p2')!.line).toBe('Health 18 / 30 · strike him with your Power')
+  })
+
+  it('the Anti-Monitor: who has struck him for how much, most first', () => {
+    const st = table('wlSvAntiMonitor#0')
+    expect(amDamageLine(st, 'p0')).toBe('Damage dealt: no one has struck him yet.')
+    st.wlDamage = { p0: 4, p1: 6, p2: 4 }
+    expect(amDamageLine(st, 'p0')).toBe('Damage dealt: Ben 6 · You 4 · Cat 4')
+    expect(amDamageLine(st, 'p2')).toBe('Damage dealt: Ben 6 · Ann 4 · You 4')
+    st.kicked = ['p1']
+    expect(amDamageLine(st, 'p0')).toBe('Damage dealt: You 4 · Cat 4')
   })
 
   it('Agent Orange: his surcharge is a floor of the hoard over 2', () => {

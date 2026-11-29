@@ -64,6 +64,16 @@ const who = (st: DcState, me: string, id: string | undefined) => (id === me ? 'Y
 const whose = (st: DcState, me: string, id: string | undefined) => (id === me ? 'your' : nameOf(st, id) + '’s')
 const isWeakness = (c: string) => cardOf(c).type === 'weakness'
 
+/** The Anti-Monitor's Raid Boss: who has struck him for how much, most first (seat order breaks ties), for his card's
+ *  detail view (the user, 2026-11-30: "i need a way to see who has dealt how much damage to him"). */
+export function amDamageLine(st: DcState, me: string): string {
+  const d = st.wlDamage ?? {}
+  const ids = st.seatOrder.filter(id => st.players[id] && !st.kicked?.includes(id) && (d[id] ?? 0) > 0)
+  if (!ids.length) return 'Damage dealt: no one has struck him yet.'
+  const rows = [...ids].sort((a, b) => d[b] - d[a] || st.seatOrder.indexOf(a) - st.seatOrder.indexOf(b))
+  return 'Damage dealt: ' + rows.map(id => `${who(st, me, id)} ${d[id]}`).join(' · ')
+}
+
 /** The banner while a passive is active; null when none is (not War of Light, face down, none left). */
 export function passiveBanner(st: DcState, me: string): PassiveBanner | null {
   const pv = wolPassive(st)

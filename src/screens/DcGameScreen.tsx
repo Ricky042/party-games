@@ -63,7 +63,7 @@ import { CMD_SHORT, CMD_WORDS } from '../components/dc/pills'
 import { CORPS } from '../components/dc/wlLook'
 import { PassiveDraft, usePassiveDraft } from '../components/dc/passiveDraft'
 import { PassiveBannerBar, PassiveMoments } from '../components/dc/PassiveViews'
-import { passiveBanner } from '../components/dc/passiveView'
+import { amDamageLine, passiveBanner } from '../components/dc/passiveView'
 import { dcCard } from '../data/dcCards'
 import {
   answerDc, answerForAway, kickNeed, voteKick, attackOn, baseId, hauntWent, wolCallCost, wolCommanderInst, buyCard, canAct, undoTo, undoable, UNDO_MAX, cardOf, dcPatch, endTurn, foesOf, nextPlayAll, passAway, playCard, promptOf, riddlerGain,
@@ -1046,6 +1046,8 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
         ...(gs.svFaceUp ? { card: { ...faceOf(top), cost: svCost ?? cardOf(top).cost } } : {}),
         ...(gs.wol ? { weaponVp: WL_RULES.weaponVp, surcharge: wolSvExtra(gs, t.pid).n, chips: pvDraft ? [] : passiveChips(gs) } : {}),
         affordable: mine && svCost !== null && svCost <= t.power, need: (svCost ?? 0) - t.power,
+        // War of Light, the Anti-Monitor's Raid Boss: short of his price he can still be struck, so he isn't greyed
+        ...(mine && gs.wol && gs.svFaceUp && dcAbilities(gs, me).some(a => a.key === 'pv:strike' && a.ready) ? { strike: true } : {}),
       } : null,
       weaknessCount: gs.weaknesses.length, mainDeckCount: gs.mainDeck.length,
       ...(gs.wol ? { kickCard: { id: 'wlVp', name: '1 VP', text: 'Not in deck', empty: 'No VP left to buy' } } : {}),
@@ -1569,7 +1571,7 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
     const behind = extra ? andList(extra.fewest.map(id => (id === me ? 'you' : gs.players[id]?.name ?? ''))) : ''
     const surchargeNote = extra?.n ? `+${extra.n} Power on this price: ${t.pid === me ? 'you have' : gs.players[t.pid]?.name + ' has'} beaten ${extra.beat} Super-Villain${extra.beat === 1 ? '' : 's'}, ${behind} only ${extra.least}.` : ''
     const graveNote = cryptOwner && cryptPrice !== null ? `Nekron: buy it for ${cryptPrice} into your discard pile.${cryptOwner !== me ? ` ${gs.players[cryptOwner]?.name} gets ${WL_RULES.graveVp} VP.` : ''}${cryptPrice > t.power ? ` You need ${cryptPrice - t.power} more Power.` : ''}` : ''
-    const strikeNote = isSv && wolPassive(gs) === 'antiMonitor' ? `Raid Boss: spend any Power to strike him. It comes off his price for good. ${wolAmHealth(gs)} health left.` : ''
+    const strikeNote = isSv && wolPassive(gs) === 'antiMonitor' ? `Raid Boss: spend any Power to strike him. It comes off his price for good. ${wolAmHealth(gs)} health left.\n${amDamageLine(gs, me)}` : ''
     const plagueNote = plagueTo ? `Atrocitus: play it for +${WL_RULES.plaguePower} Power. It goes to ${gs.players[plagueTo]?.name ?? 'the next player'}’s discard pile.` : ''
     const note = jld ? zoomNote(gs, me, c, isSv) : [plagueNote, strikeNote, graveNote, surchargeNote, fa ? `First Appearance (already happened): ${attackText(baseId(c), true)}` : ''].filter(Boolean).join('\n')
     return withHint('turn', { on: 'zoom', zoom, slot: gs.lineUp.indexOf(c) },

@@ -28,7 +28,9 @@ export interface LineUpProps {
     /** War of Light: what the price includes because the player on turn has beaten the most */
     surcharge?: number
     /** War of Light: what the Super-Villain's passive is counting (Krona's CLOCK 7/12, a POSSESSED seat) */
-    chips?: { text: string; warn?: boolean }[] }) | null;
+    chips?: { text: string; warn?: boolean }[]
+    /** War of Light, the Anti-Monitor: short of his price but he can be struck; not greyed, STRIKE in place of NEEDED */
+    strike?: boolean }) | null;
   /** Justice League Dark: the Mystic Ritual stack in the Kick's place (its name, picture, line and empty note) */
   kickCard?: { id: string; name: string; text: string; empty: string };
   /** Justice League Dark: the Transformation Zone, opened to read (never bought) */
@@ -100,7 +102,7 @@ export function LineUp(p: LineUpProps) {
           <div style={{ position: 'relative', minWidth: 0 }}>
           <div role="button" data-sfx="cardOpen" data-dc="superVillain" aria-label={sv.faceDown || !sv.card ? 'Next Super-Villain, face down' : sv.card.name + ', Super-Villain, cost ' + sv.card.cost}
             onClick={() => (sv.card && !sv.faceDown ? p.onOpen?.('superVillain') : undefined)}
-            style={{ height: 66, background: color.ink, color: color.card, border: '2px solid ' + color.ink, borderRadius: radius.tile, boxShadow: shadow.stack, display: 'flex', alignItems: 'stretch', overflow: 'hidden', opacity: !p.readOnly && !sv.affordable && (sv.need ?? 0) > 0 ? 0.6 : 1 }}>
+            style={{ height: 66, background: color.ink, color: color.card, border: '2px solid ' + color.ink, borderRadius: radius.tile, boxShadow: shadow.stack, display: 'flex', alignItems: 'stretch', overflow: 'hidden', opacity: !p.readOnly && !sv.affordable && !sv.strike && (sv.need ?? 0) > 0 ? 0.6 : 1 }}>
             <div style={{ width: 32, flex: 'none', background: color.white, color: color.ink, borderRight: '2px solid ' + color.ink, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 2, fontFamily: font.display, fontSize: 23, lineHeight: 1 }}>{sv.faceDown || !sv.card ? '?' : sv.card.cost}
               {sv.surcharge && sv.card && !sv.faceDown ? <span aria-label={'Includes ' + sv.surcharge + ' extra'} style={{ background: color.gold, border: '1.5px solid ' + color.ink, borderRadius: 3, padding: '1px 3px 0', fontSize: 12, lineHeight: 1 }}>+{sv.surcharge}</span> : null}
             </div>
@@ -113,6 +115,8 @@ export function LineUp(p: LineUpProps) {
             </div>
             {!p.readOnly && sv.card && !sv.faceDown ? (sv.affordable
               ? <div role="button" data-sfx="press" aria-label={'Defeat ' + sv.card.name} onClick={ev => { ev.stopPropagation(); p.onBuy?.('superVillain'); }} style={{ width: 42, flex: 'none', background: color.gold, color: color.ink, borderLeft: '2px solid ' + color.ink, display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: font.display, fontSize: 15, cursor: 'pointer', position: 'relative', overflow: 'hidden' }}>BUY<Shimmer /></div>
+              : sv.strike
+              ? <div role="button" data-sfx="press" data-dc="svStrike" aria-label={'Strike ' + sv.card.name} onClick={ev => { ev.stopPropagation(); p.onOpen?.('superVillain'); }} style={{ width: 46, flex: 'none', background: color.gold, color: color.ink, borderLeft: '2px solid ' + color.ink, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 2, textAlign: 'center', cursor: 'pointer' }}><div style={{ fontFamily: font.display, fontSize: 13, lineHeight: 1 }}>STRIKE</div><div style={{ fontFamily: font.body, fontWeight: 700, fontSize: 10, lineHeight: 1 }}>+{sv.need} to beat</div></div>
               : <div style={{ width: 46, flex: 'none', borderLeft: '2px dashed ' + color.card, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 2, textAlign: 'center' }}><div style={{ fontFamily: font.display, fontSize: 16, lineHeight: 1 }}>+{sv.need}</div><div style={{ fontFamily: font.body, fontWeight: 700, fontSize: 10.5, lineHeight: 1 }}>NEEDED</div></div>) : null}
           </div>
           {/* what his passive is counting: one line over the tile (so a dimmed tile doesn't fade it), from after the price to before BUY / NEEDED */}

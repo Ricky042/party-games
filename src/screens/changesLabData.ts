@@ -39,7 +39,19 @@ export interface CommitChanges {
 
 export const COMMIT_CHANGES: CommitChanges[] = [
   {
-    decision: 508, date: '2026-11-29',
+    decision: 510, date: '2026-11-30',
+    subject: 'War of Light: the Anti-Monitor shows who hurt him',
+    changes: [
+      {
+        title: 'Damage dealt, and no grey while you can strike',
+        was: 'You couldn’t see who had struck the Anti-Monitor or for how much, and on the Line-Up he was greyed out even when you could still hit him.',
+        what: 'His card ends with “Damage dealt: Ben 7 · You 3”, most first. On the rack, while the strike is ready for you, his tile isn’t greyed: it shows a gold STRIKE and “+N to beat”, and tapping it opens his card. On other phones, or when you can’t act, he is still greyed. Not seen on a phone.',
+        tries: [{ label: 'Tap the Anti-Monitor', lab: 'dc', entry: 'wl-pv-tap-antimonitor', look: 'His tile on the rack is bright with a gold STRIKE; his card’s footer lists the two seats that have hurt him, most damage first.' }],
+      },
+    ],
+  },
+  {
+    decision: 508, hash: '3941a17', date: '2026-11-29',
     subject: 'War of Light: the app’s Champion is now E0',
     changes: [
       {

@@ -214,6 +214,11 @@ forced-passive games each); lab scenarios `wl-pv-relic`, `wl-pv-volthoom`. Bots 
 - **The passives you press (#490):** the Butcher's and the Anti-Monitor's are the first TAP pill on your turn (`barsOf`,
   `passivePill`): its note says what it does, the tray presses it. His card opened from the rack (or the pill's READ THE
   CARD) has the same button when you can't or needn't buy him; DEFEAT wins when you can pay his price.
+- **The Anti-Monitor on the rack (#510):** while the Raid Boss strike is ready for you (a ready `pv:strike` in `dcAbilities`,
+  passed as `strike: true`), his tile is not greyed: the right slot shows a gold STRIKE and "+N to beat" in place of the dashed
+  "+N NEEDED", and tapping it opens his card (action STRIKE HIM WITH POWER). On other phones, or when you can't act, he is greyed.
+  His card's footer ends with "Damage dealt: Ben 7 · You 3" (`amDamageLine` in `passiveView.ts`, from `st.wlDamage`: most first,
+  seat order breaks ties, kicked players left out; "no one has struck him yet" when empty). Lab situation 132 (`wl-pv-tap-antimonitor`).
 - **Krona's lock:** on your hand the deck line becomes a red KRONA: NO MORE CARDS THIS TURN, the hand is dimmed and PLAY ALL
   is off. A card read in full shows the same words on a dead button, Undying cards read locked and the rail's UNDYING
   count is 0.

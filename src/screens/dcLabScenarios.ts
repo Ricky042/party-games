@@ -1608,10 +1608,11 @@ export const SCENARIOS: LabScenario[] = [
   },
   {
     id: 'wl-pv-tap-antimonitor', title: '132 · War of Light: strike the Anti-Monitor', me: 'p0',
-    note: '#490. The Anti-Monitor is on top and you have 4 Power, far short of his price. TAP starts with STRIKE HIM 30 health: tap it, STRIKE HIM, pick how much. Or open him on the rack: STRIKE HIM WITH POWER.',
+    note: '#490. The Anti-Monitor is on top and you have 4 Power, far short of his price. TAP starts with STRIKE HIM 30 health: tap it, STRIKE HIM, pick how much. Or open him on the rack: STRIKE HIM WITH POWER. Since 2026-11-30 his rack tile is not greyed while he can be struck (STRIKE in place of NEEDED), and his card lists the damage each player has dealt him.',
     build: () => {
       const s = power(wlTable(), 4)
       s.superVillains = ['wlSvAntiMonitor#0', 'wlSvNekron#0', 'wlSvParallax#0', 'wlSvKrona#0']
+      s.wlDamage = { p1: 7, p2: 3 }
       P(s, 'p0').hand = [...WL_PLAIN_HAND]
       return s
     },
