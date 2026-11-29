@@ -1,9 +1,9 @@
 {
-  "run": "ppo2",
-  "name": "c004",
-  "iteration": 125,
+  "run": "ppo4",
+  "name": "c000",
+  "iteration": 0,
   "featureVersion": 3,
-  "cardHash": "4836ba02701961d2",
-  "weightsSha": "ba12aef57fed2c24",
-  "masterElo": 493
+  "cardHash": "7501b734d07d8fe8",
+  "weightsSha": "c29d3489e2f6bdbb",
+  "masterElo": 543
 }

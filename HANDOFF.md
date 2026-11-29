@@ -18,12 +18,11 @@ the DC Deck-Building Game (#192). Spyfall, Two Rooms, Wingspan Pocket (Pokémon-
 
 ## Most recent work
 
+- **2026-11-29:** War of Light: the app's "Champion" bot and hints are now E0, `ppo4`'s `c000` (#508), thinking about play order as before; training is stopped. Not seen on a phone.
 - **2026-11-29:** War of Light Champion habits (#504, fixed in #506): the app's Champion and its hints keep Weaknesses and Vulnerabilities in hand and use the Atrocitus, Parallax and Butcher passives by plain rules. As first shipped they lost wins; fixed, no clear difference from the plain champion (2 and 3 players, no look-ahead). Not seen on a phone.
-- **2026-11-29:** War of Light equal turns and the Entity's Champion at cost 5 (#505): the last round plays out so every seat has the same turns; lab situation 134. Not simmed (the user's call), not played on a phone; the draft hint table needs `node tools/ml/draft-table.mjs` re-run.
+- **2026-11-29:** War of Light equal turns and the Entity's Champion at cost 5 (#505): the last round plays out so every seat has the same turns; lab situation 134. Not simmed (the user's call), not played on a phone.
 - **2026-11-28:** DC top inset guard and the commander in full view (#485): not yet checked on the user's phone.
 - **2026-11-28:** War of Light Champion hints (#484): a host's lobby switch shows each player the Champion's win chance and top 3 moves for their own seat. Not tried on a real phone or in a real room.
-- **2026-11-28:** War of Light ML bot (#480, #482, #483): the second self-play run's champion `c004` is in the live app as the "Champion" bot level above Master, thinking about its play order. Not played on a phone yet.
-
 ## Roadmap: make it a real app (#320; free plan, friends and the odd stranger)
 
 - **Phase 0 (foundations):** lazy screens, error screen, join links, CI: done. Sign-in client, hardened rules,
@@ -60,7 +59,7 @@ Issues #99 Infamy (rules `docs/games/infamy.md`, brief `docs/briefs/infamy.md`);
 
 ## Next
 
-- **War of Light ML bot (`docs/ml.md`, #474 to #483, #493, #504, #506, #507):** run `ppo4` is training on equal turns (#505) from `ppo3`'s `c003` (`sim-out/ml/ppo4`, no time limit, a `STOP` file ends it; a rules change needs a new run). `ppo3`'s `c002` is +58 Elo [47, 69] over the app's `c004` (4,500 games, without equal turns) and not shipped: the user said keep training. Next: the user plays the "Champion" bot in the app (speed on a real phone untried); the dev server (port 5173) plays the newest. The rest of thinking ahead and a bigger network are left for now.
+- **War of Light ML bot (`docs/ml.md`, #474 to #483, #493, #504, #506 to #508):** the app plays E0 (`ppo4`'s `c000`). `ppo4` is stopped at iteration 83 with no later champion; a rules change needs a new run. Next, being planned and not built (user: "make all the additions", "begin training again"): rival learners, practice games, a harder champion test, a habit checklist, a caretaker, a fixed yardstick, learning from the user's games, a discovery report, safe saves and a pause switch, look-ahead teaching, new network inputs. Also: the user plays the "Champion" bot (speed on a real phone untried).
 - **Audio and the rest, in order (user, 2026-11-22; `docs/audio.md`):** per-game sound packs (DC done, #414, awaiting a listen; Heat done, #434, awaiting a listen; then Harmonies/Wingspan (Tend done, #432, awaiting a listen), then Middle-earth (Duel done, #412, #413, awaiting a listen), then the social games), ambience, generalised talk (needs `firebase deploy --only database`), per-game emotes and chat, then the What's new sheet, the tutorial engine, then bots (only where a bot can really play). Infamy stays on hold until after all of these.
 - **Fable goal (user, 2026-11-13):** 50% of this week's usage on Fable before the reset expires 2026-11-17 18:59 GMT+11: send big building to Fable agents. Next Fable-sized work, in order: **Elo leaderboards** (built and verified, #433, awaiting the first live two-phone game through `api/board`; spectating is built, #328; its per-game boards, step 6, come later) (both in `docs/spectate-leaderboards-plan.md`, with the user's rulings at the end: Elo per game, always on, watching on by default, open rooms watchable after they start; the service account key is undecided), the #96 tutorial engine, the #113 per-set runs for base and War of Light.
 - **Simulations (#113):** steps 1 to 6 done (greedy, heuristic, `--report`, in-browser run in the app lab); step 7 (per-set runs into docs) waits for the user; conclusions only for base and War of Light.

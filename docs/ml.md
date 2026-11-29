@@ -7,11 +7,11 @@ teacher and rough check). Plan by an Opus Plan agent, 2026-11-27.
 
 **Status (2026-11-29):** step 0 and stages (a), (d) and (b) done, gates passed (stage a's speed gate missed and
 accepted); DAgger skipped. The cloned net is run `bc3`. Stage (c), the PPO league: `ppo1`, `ppo2` and `ppo3` came first,
-and `ppo4`, on equal turns (#505), is training now. `ppo2`'s `c004` is in the live app as War of
-Light's "Champion" bot (#483); the dev server plays the newest champion (see "Playing the champion"). It thinks about
-the order it plays its turn in (see "Thinking about play order") and follows a few plain rules on top of the net (see
-"Passive blind spots and rules"). The same net can advise players on their own turn (#484, see "Champion hints"). Next:
-below, "Next steps".
+then `ppo4`, on equal turns (#505), stopped at iteration 83 on 2026-11-29. No run is training. `ppo4`'s `c000`, "E0" to
+the user, is in the live app as War of Light's "Champion" bot (#483, #508); the dev server plays the newest champion
+(see "Playing the champion"). It thinks about the order it plays its turn in (see "Thinking about play order") and
+follows a few plain rules on top of the net (see "Passive blind spots and rules"). The same net advises players on their
+own turn (#484, see "Champion hints"). Next: below, "Next steps".
 
 **Master is not the target** (the user, 2026-11-27): "we might be putting too much weight on how good master was, like
 it was okay, it was just good compared to a poor bot in expert. I would win 80% of games against master quite easily i
@@ -56,7 +56,7 @@ to 5 player games".
 | a | Env, features, encoder, TS net, actors, shards, Python env | hidden-info test; 10k random-net games with no refusals; TS vs PyTorch within 1e-4; ≥ 50 games/s with the net | done (28 games/s, accepted) |
 | d | Eval harness (before b) | Master vs Master reads 0 ± CI | done |
 | b | Behaviour cloning from Master (DAgger skipped) | ≥ 85% move agreement; ≥ 30% 3p win share vs two Masters | done (85.3%; 32.3%) |
-| c | PPO self-play league (mostly itself and its snapshots, KL to the cloned net early) | each champion passes the champion rule; then clearly past Master, and the user plays it | built; `ppo1` to `ppo3` run, `ppo4` running; 2–5 days |
+| c | PPO self-play league (mostly itself and its snapshots, KL to the cloned net early) | each champion passes the champion rule; then clearly past Master, and the user plays it | built; `ppo1` to `ppo4` run, none running now; 2–5 days |
 | e | Search at play time (determinised PUCT, value-head leaves) | ≥ +30 Elo over the net alone, ≤ 100 ms a decision | only play order built (#482); the rest 2–3 days |
 | f | Weights export, `nn:` sim bot, lab | 2p–5p eval passes; ≤ 5 ms a forward pass at phone speed | export and the app level done (#483); phone speed untried |
 | g | Patch workflow: card and rules hashes in each model's manifest, warm-start retrain script | a stale model is flagged | ½ day; 4–12 h per patch |
@@ -289,7 +289,7 @@ Start from the cloned net `bc3`, the learner against Hard only, 23 iterations. T
   ahead.
 - `c003` reads the same against vp `c006`: 4p .748, 5p .616, pooled +351 Elo [+334, +368]. Its gain over `c002` shows
   only head to head.
-- `c004`, the one in the app, is about equal to `c003` head to head. Against vp `c006` (1,000 games each): 4p .748, 5p
+- `c004`, in the app until #508, is about equal to `c003` head to head. Against vp `c006` (1,000 games each): 4p .748, 5p
   .629, pooled +356 Elo [+340, +373].
 - `c006` beats `c004` by +28 Elo [-4, +61] over 600 games, so level is not ruled out. Against vp `c006` (1,000 games
   each): 4p .754, 5p .646, pooled +366 Elo [+349, +382]. It plays much as `c004` does.
@@ -312,23 +312,32 @@ Start from the cloned net `bc3`, the learner against Hard only, 23 iterations. T
 - Champions: `c001` (+522 against the live Master; +30 [+6, +54] over `c000`, 1,000 games) and `c002` (iteration
   325; +537; +57 [+20, +95] over `c001`, 400 games) and `c003` (iteration 575; +524; +28 [+8, +49] over `c002`, 1,400
   games). Reports in `sim-out/ml/ppo3/champions/`.
-- `c002` beats the app's `c004` by +58 Elo [+47, +69] over 4,500 games at 2 to 5 players. It is not in the app: the
-  user, 2026-11-29: "no don't add to live just keep training please".
+- `c002` beats `c004` (then in the app) by +58 Elo [+47, +69] over 4,500 games at 2 to 5 players. It did not go into the
+  app: the user, 2026-11-29: "no don't add to live just keep training please".
 
 ## The fourth run `ppo4` (2026-11-29, decision 507)
 
 - The user: "please switch to the new rules please". Started 21:49 from `ppo3`'s `c003`, on equal turns and the Entity's
   Champion at 5 (#505; bundle of `17205813`), with no time limit and a copy of `ppo3`'s `league.json`. A `STOP` file in
   `sim-out/ml/ppo4` ends it; resume from `ml/` with `python -m wolml.league --run ppo4` (take the `STOP` file away first).
+- Stopped on the evening of 2026-11-29 at iteration 83, at the user's request ("stop the current training"). No champion
+  beyond `c000`: the tests at iterations 25, 50 and 75 were refused (head to head -0, +6 and +8 Elo, lower bounds -23,
+  -18 and -6).
 - Start a run detached with PowerShell's `Start-Process -WindowStyle Hidden` (`cmd.exe /c` the command, `pid.txt` holds
   its id), never `Win32_Process.Create`: started that way, Windows keeps the game workers on the 4 efficiency cores
   (about 3 of 20 threads, iterations four times as long).
 - Its `c000` is `ppo3`'s `c003` playing the new rules: +543 Elo against the live Master over 1,400 games.
   Readings from earlier runs were made without equal turns, so they don't compare exactly.
-- To the user its champions are **E0, E1, …** (E for equal turns): they said its numbers sounded behind the app's `c004`.
-  Files and logs keep `c000`, `c001`.
+- To the user its champions are **E0, E1, …** (E for equal turns): they said its numbers sounded behind `c004`, then
+  in the app. Files and logs keep `c000`, `c001`.
+- **E0 is in the app** (#508), in place of `ppo2`'s `c004`. Its weights are `ppo3`'s `c003`, so none of its training
+  was on equal turns. Under the rules before equal turns (#505) they beat `c004` head to head by +63 Elo [+53, +74]
+  (win share 63% at 2 players, 42% at 3, 30% at 4, 27% at 5). On equal turns they read +543 [+411, +675] Elo against
+  the live Master over 1,400 games; they were not measured head to head against `c004` there. Same network size, so the
+  same speed. Not seen on a phone.
 - The net has no input saying the last round has started (`wlFinal`, `wlFirst`), only the Super-Villains left, the
-  main deck's size and the turn count. Adding one changes its inputs, so it is the user's call.
+  main deck's size and the turn count. Adding one changes its inputs; new inputs are part of the next training setup
+  ("Next steps").
 
 ## Thinking about play order (2026-11-28, decision 482)
 
@@ -387,8 +396,9 @@ gitignored):
   phone.
 - Whichever net plays (shipped, or the dev server's newest), it follows the plain rules first (`HABITS`, see "Passive
   blind spots and rules"; #504). Master, standing in while the weights download, doesn't.
-- The user's yes (2026-11-28: "okay when the next champ comes out can we put that on main too?") covered `ppo2`'s
-  `c004`. A later champion needs a new yes.
+- The app plays `ppo4`'s `c000` (E0), for the Champion bot and the hints alike: one weights file serves both. The user's
+  yes (2026-11-29: "update our live like bot recommendations to our best bot", #508) covered it. An earlier yes
+  (2026-11-28, #483) covered `ppo2`'s `c004`. A later champion needs a new yes.
 - **In the app:** the shipped weights are `src/data/ml/wolChampion.bin` (3.1 MB, float32; `.gitattributes` marks `*.bin`
   binary) and `wolChampion.json` (which champion it is). `src/utils/dc/ml/weights.ts` fetches the file (a
   content-hashed asset), once a page load, only when a room has a champion bot or has the hints on (#484). The service
@@ -402,8 +412,9 @@ gitignored):
 - **On the dev server** (port 5173; the host must be on it): the `pg-champion` plugin in `vite.config.ts` serves
   `/__ml/champion`, the newest `ppo4` champion, else that of `ppo3`, `ppo2` or `ppo1` (the run names are listed there). With
   none, the shipped one plays. A newer champion is picked up when the page is reloaded.
-- **Shipping a newer one** (with the user's yes): `node tools/ml/ship-champion.mjs <run> <champion>`, then commit both
-  files. `champion.test.ts` fails if they no longer fit the code (feature version, parameter count).
+- **Shipping a newer one** (with the user's yes): `node tools/ml/ship-champion.mjs <run> <champion>`, re-measure the
+  draft hints' table with `node tools/ml/draft-table.mjs` (`wolDraft.json`, #501), then commit all three files.
+  `champion.test.ts` fails if the weights no longer fit the code (feature version, parameter count).
 - A card patch changes the card features the net reads. The shipped champion keeps playing, but it was trained on the
   old cards.
 
@@ -522,11 +533,13 @@ Since #489 Krona strikes at 24: the net is told the clock on the scale of 12 it 
 
 ## Next steps
 
-1. The user plays the champion on their phone, in the app (`c004`) or the newest on the dev server, thinking included
-   (its speed on a real phone is untried), and tries the hints in a real room (#484). `ppo4` keeps training; `ppo3`'s `c002` and
-   `c003` stay out of the app (the user's choice). Read new champions on the yardstick above.
-2. Done: play order within a turn (#482, "Thinking about play order").
-3. Left for now (the user, 2026-11-28: "sure please add those changes then i'll play against them. leave thinking ahead
-   and bigger network for now."): the rest of stage e (search) and a bigger network.
+1. A new training setup, then training again (the user, 2026-11-29: "make all the additions", "begin training again").
+   Being planned, not built: rival learners, practice games, a harder champion test, a habit checklist, a caretaker, a
+   fixed yardstick, learning from the user's games, a discovery report, safe saves and a pause switch, look-ahead
+   teaching and new network inputs. This ends the "leave thinking ahead for now" of 2026-11-28 as far as look-ahead
+   teaching goes; a bigger network was not asked for.
+2. The user plays the champion on their phone, in the app (E0), thinking included (its speed on a real phone is
+   untried), and tries the hints in a real room (#484).
+3. Done: play order within a turn (#482, "Thinking about play order").
 4. Later: what's left of stage f (the speed check on a phone) and stage g (patch workflow). A newer champion goes into
    the app only with a new yes.

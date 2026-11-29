@@ -39,6 +39,22 @@ export interface CommitChanges {
 
 export const COMMIT_CHANGES: CommitChanges[] = [
   {
+    decision: 508, date: '2026-11-29',
+    subject: 'War of Light: the app’s Champion is now E0',
+    changes: [
+      {
+        title: 'A newer Champion, in the bot and the hints',
+        was: 'The app’s Champion bot and its hints used an older champion, trained before Krona moved to 24 and the other passive changes.',
+        what: 'Both now use E0, which has trained longer, those changes included. Under the rules before equal turns it beat the old one by +63 Elo; the two weren’t measured against each other on equal turns. The commander win rates in the draft are measured again with it. Same speed. Not seen on a phone.',
+        tries: [
+          { label: 'On your turn', lab: 'dc', entry: 'wl-hints', look: 'WIN CHANCE and three moves as before. The percents, and which move is ringed, may differ from what the old Champion said.' },
+          { label: 'In the draft', lab: 'dc', entry: 'wl-draft-hints', look: 'Each free commander shows how often the Champion wins with it, the best in blue. The numbers are E0’s.' },
+        ],
+        links: [{ label: 'A game against the Champion', href: '#/', look: 'Make a DC room with War of Light and add a Champion bot: it is E0.' }],
+      },
+    ],
+  },
+  {
     decision: 506, hash: '6d2c56c', date: '2026-11-29',
     subject: 'War of Light: the Champion decides as if its held junk were played',
     changes: [
