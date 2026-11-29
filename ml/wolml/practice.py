@@ -1,0 +1,57 @@
+"""Practice games in a league iteration (docs/ml.md "Practice games"): some of the plan's tasks are given a practice
+setting, which the actors act on (src/sim/dc/ml/practice.ts). Needs neither torch nor a GPU."""
+from __future__ import annotations
+
+import numpy as np
+
+# the kinds the actors can play. Any other kind in the mix (look-ahead, not built yet) and `user` while there is no
+# lesson are played as commander practice
+KINDS = ("commander", "passive", "opening", "user")
+
+
+def practice_tasks(rng: np.random.Generator, tasks: list[dict], cfg: dict, k: int, lists: dict, lessons: list = ()) -> list[dict]:
+    """`tasks` with about `share` of them made practice, each of those cut into tasks of `games_per_task` games (the same
+    games at the same tables, so the mix of player counts is kept). Commanders, Super-Villains and lessons rotate from
+    iteration `k` on. `lists`: the run's meta.json (heroes, commanderHeroes, situations); one written before practice
+    games has none, and nothing changes. `lessons`: [{"hero": id, "cards": [card ids to buy]}]."""
+    mix = {name: w for name, w in cfg["kinds"].items() if w > 0}
+    if cfg["share"] <= 0 or not mix or "heroes" not in lists:
+        return list(tasks)
+    # rounded up or down by chance, so a small share of few tasks still comes up that often
+    count = min(len(tasks), int(cfg["share"] * len(tasks) + rng.random()))
+    chosen = set(rng.choice(len(tasks), size=count, replace=False).tolist())
+    names = list(mix)
+    odds = np.array([mix[n] for n in names], dtype=float)
+    odds /= odds.sum()
+    commanders, situations = lists["commanderHeroes"], lists["situations"]
+    out: list[dict] = []
+    t = 0
+    for i, task in enumerate(tasks):
+        if i not in chosen:
+            out.append(task)
+            continue
+        for at in range(task["from"], task["to"], cfg["games_per_task"]):
+            kind = str(rng.choice(names, p=odds))
+            if kind not in KINDS or (kind == "user" and not lessons):
+                kind = "commander"
+            practice = {"kind": kind, "p": cfg["p"][kind]}
+            if kind == "commander":
+                # (7 is coprime with the number of commanders, so each iteration starts somewhere else and all come round)
+                practice["hero"] = commanders[(k * 7 + t) % len(commanders)]
+            elif kind == "passive":
+                practice["sv"] = situations[(k + t) % len(situations)]
+            elif kind == "opening":
+                practice["turns"] = cfg["opening_turns"]
+            else:
+                lesson = lessons[(k + t) % len(lessons)]
+                practice.update(hero=lesson["hero"], cards=lesson["cards"])
+            out.append({**task, "from": at, "to": min(at + cfg["games_per_task"], task["to"]), "practice": practice})
+            t += 1
+    return out
+
+
+def practice_row(played: dict) -> dict:
+    """An iteration's practice games for metrics.jsonl, from the actors' status: by kind, the games, their share of all
+    games and the practice seat's win share."""
+    return {kind: {"games": v["games"], "share": round(v["games"] / max(1, played["games"]), 4), "win": round(v["share"] / max(1, v["games"]), 4)}
+            for kind, v in played.get("practice", {}).items()}

@@ -5,12 +5,14 @@
 //           can't hide a lost game from the learner.
 //   bc      Master at every seat, each decision labelled with Master's option: behaviour cloning (stage b)
 //   dagger  the net acts on a share of the decisions (1 − beta) and Master labels them all (stage b's second half)
+// A self-mode task may be practice (practice.ts): lineup[0] is the practice seat, with its deal and forced moves.
 // A game with an engine error, or with a learner's answer refused (what was played isn't what was recorded), is dropped.
 import { botOf, loadNet } from '../bots'
 import { runGame, type EndReason, type IssueKind } from '../runGame'
 import { Net, randomWeights } from '../../../utils/dc/ml/net'
 import { netBot, netChooser, type Step } from '../../../utils/dc/ml/netBot'
 import { biasOf, styleOfSpec, type StyleSpec } from '../../../utils/dc/ml/styles'
+import { heroSeat, practiceForcer, practiceStart, type Practice, type PracticeKind } from './practice'
 import { ShardWriter } from './shard'
 import { teacherBot, type TeacherStats } from './teacher'
 
@@ -37,6 +39,8 @@ export interface ActorTask {
   lineup?: string[]
   /** self mode: the learner's buys are nudged towards a style (a rival's step) */
   style?: StyleSpec
+  /** self mode: every game is practice, the seat of lineup[0] (a learner) the practice seat */
+  practice?: Practice
   /** shard file prefix (a folder and a name start); none: play only, write nothing (the refusal gate) */
   out?: string
   moveCap?: number
@@ -44,8 +48,9 @@ export interface ActorTask {
   meta?: Record<string, unknown>
 }
 
-/** One game as it went: the bots by seat and each seat's win share. */
-export interface GameLine { n: number; g: number; b: string[]; w: number[]; end: EndReason; turns: number }
+/** One game as it went: the bots by seat and each seat's win share. `p`: a practice game's kind, its practice seat
+ *  heroSeat(n, g). */
+export interface GameLine { n: number; g: number; b: string[]; w: number[]; end: EndReason; turns: number; p?: PracticeKind }
 
 export interface ActorRow {
   games: number
@@ -86,18 +91,24 @@ export function playActors(t: ActorTask): ActorRow {
   const record = (s: Step) => { row.decisions += 1; writer?.add(s.d, s.chosen, s.logp, s.pid, s.src, s.bias) }
   const unrecord = (n: number) => { row.decisions -= n; row.gaveUp += 1; writer?.unrecord(n) }
   const stats: TeacherStats = { labelled: 0, dropped: 0, studentActs: 0 }
+  const own = () => ({ name: 'learner', sample: true, temperature: t.temperature ?? 1, record, unrecord, ...(t.style ? { bias: biasOf(styleOfSpec(t.style)) } : {}) })
   const learner = t.mode === 'self'
-    ? netBot(netOf(t), { name: 'learner', sample: true, temperature: t.temperature ?? 1, record, unrecord, ...(t.style ? { bias: biasOf(styleOfSpec(t.style)) } : {}) })
+    ? netBot(netOf(t), own())
     : teacherBot(botOf('master', 'wol'), { name: 'learner', record, stats, ...(t.mode === 'dagger' ? { student: netChooser(netOf(t)), beta: t.beta ?? 0.5 } : {}) })
   if (t.lineup && (t.mode !== 'self' || t.lineup.length !== t.players)) throw new Error(`actors: a lineup is one bot a seat, in self mode (${t.mode}, ${t.players}p, ${t.lineup.join(' ')})`)
   const bots = t.lineup ? t.lineup.map(s => (s === 'learner' ? learner : botOf(s, 'wol'))) : learner
   if (Array.isArray(bots) && bots.some(b => b !== learner && b.name === 'learner')) throw new Error('actors: only the learner may be called learner (use as=)')
+  const practice = t.practice
+  if (practice && t.lineup?.[0] !== 'learner') throw new Error('actors: a practice game has the learner first in its lineup')
   for (let g = t.from; g < t.to; g++) {
+    // the practice seat is the learner with a forcer of its own, new each game (a lesson's buys are used up)
+    const table = practice && Array.isArray(bots) ? [netBot(netOf(t), { ...own(), forcer: practiceForcer(practice) }), ...bots.slice(1)] : bots
     // answerFirst 0: a planned move is always the one made, so what the learner recorded is what it did
-    const rec = runGame({ set: 'wol', players: t.players, seed: t.seed, game: g, bots, setup: { draft: false }, roundTripEvery: 0, keepLog: false, answerFirst: 0, moveCap: t.moveCap ?? 12000 })
+    const rec = runGame({ set: 'wol', players: t.players, seed: t.seed, game: g, bots: table, setup: { draft: false }, roundTripEvery: 0, keepLog: false, answerFirst: 0, moveCap: t.moveCap ?? 12000,
+      ...(practice ? { prepare: practiceStart(practice, heroSeat(t.players, g)) } : {}) })
     row.games += 1; row.turns += rec.turns; row.moves += rec.moves
     const share = (pid: string) => (rec.winners.includes(pid) ? 1 / rec.winners.length : 0)
-    row.lines.push({ n: t.players, g, b: rec.policies, w: rec.seats.map(share), end: rec.endReason, turns: rec.turns })
+    row.lines.push({ n: t.players, g, b: rec.policies, w: rec.seats.map(share), end: rec.endReason, turns: rec.turns, ...(practice ? { p: practice.kind } : {}) })
     const kind = rec.issues[0]?.kind
     if (kind) {
       row.issues[kind] = (row.issues[kind] ?? 0) + 1

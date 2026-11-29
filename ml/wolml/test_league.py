@@ -18,6 +18,7 @@ import torch
 from .league import CODE, DEFAULTS, SPEED_FIRST, League, Paused, merged, meta_changes, sha, speed_check
 from .model import Meta, WolNet
 from .ppo import PpoConfig, gae, log_odds, losses, normalise, optimisers, prepare, train
+from .practice import practice_row, practice_tasks
 from .saves import load_ckpt, rewind, rotate_log, save_ckpt, thin_snaps, write_atomic
 from .shards import PER_DECISION, PER_OPTION, PER_TOKEN, Data, segment_log_softmax
 from .surgery import surgery
@@ -437,6 +438,47 @@ def write_shard(path: Path, data: Data, drop: tuple = ()):
     path.write_bytes(b"WLS1" + len(head).to_bytes(4, "little") + head + bytes(body))
 
 
+def check_practice(tmp: Path):
+    lists = {"heroes": [f"h{i}" for i in range(12)], "commanderHeroes": [f"h{i}" for i in range(11)], "situations": ["butcher", "atrocitus", "krona", "parallax", "antiMonitor"]}
+    tasks = [{"players": n, "from": t * 10, "to": (t + 1) * 10, "lineup": ["learner"] * n} for n in (2, 3, 4, 5) for t in range(10)]
+    cfg = DEFAULTS["practice"]
+    games = lambda ts: sorted((t["players"], g) for t in ts for g in range(t["from"], t["to"]))
+    run = lambda k=0, over={}, seed=1, ls=lists, lessons=(): practice_tasks(np.random.default_rng(seed), tasks, {**cfg, **over}, k, ls, list(lessons))
+    assert run(over={"share": 0}) == tasks and run(ls={"featureVersion": 4}) == tasks, "no share, or a bundle older than practice"
+    got = run(over={"share": 0.25})
+    made = [t for t in got if "practice" in t]
+    assert games(got) == games(tasks), "the same games at the same tables"
+    assert len(made) == 20 and all(t["to"] - t["from"] == 5 for t in made) and tasks[0] == {"players": 2, "from": 0, "to": 10, "lineup": ["learner"] * 2}, "10 of 40 tasks, halved"
+    seen = [t["practice"] for k in range(40) for t in run(k, {"share": 1}, seed=k) if "practice" in t]
+    kinds = {p["kind"] for p in seen}
+    assert kinds == {"commander", "passive", "opening"}, "look-ahead and lessons there are none of are commander practice"
+    assert {p["hero"] for p in seen if p["kind"] == "commander"} == set(lists["commanderHeroes"])
+    assert {p["sv"] for p in seen if p["kind"] == "passive"} == set(lists["situations"])
+    assert all(p["p"] == cfg["p"][p["kind"]] and (p.get("turns") == 2) == (p["kind"] == "opening") for p in seen)
+    lesson = {"hero": "h11", "cards": ["a", "b"]}
+    only = run(over={"share": 1, "kinds": {"user": 1}}, lessons=[lesson])
+    assert all(t["practice"] == {"kind": "user", "p": cfg["p"]["user"], **lesson} for t in only)
+    # a small share of a few tasks still comes up, about that often
+    few = sum(sum("practice" in t for t in practice_tasks(np.random.default_rng(s), tasks[:3], {**cfg, "share": 0.1}, 0, lists)) for s in range(2000)) / 2 / 2000
+    assert 0.27 < few < 0.33, few
+    # the league's plan: the same line-ups as without practice, the same every time it is asked
+    league = League.__new__(League)
+    league.root = league.dir = tmp / "planner"
+    league.meta_dir = league.dir / "meta"
+    league.state = {"decisions_per_seat": 200.0}
+    write_atomic(league.meta_dir / "meta.json", json.dumps(lists))
+    write_atomic(league.dir / "snap" / "i00000.bin", b"x")
+    with_p, without = league.plan(3, DEFAULTS), league.plan(3, merged(DEFAULTS, {"practice": {"share": 0}}))
+    assert with_p == league.plan(3, DEFAULTS) and games(with_p["tasks"]) == games(without["tasks"])
+    by = {(t["players"], t["from"]): t["lineup"] for t in without["tasks"]}
+    assert all(t["lineup"] == by[(t["players"], t["from"] // 10 * 10)] for t in with_p["tasks"])
+    share = sum(t["to"] - t["from"] for t in with_p["tasks"] if "practice" in t) / len(games(with_p["tasks"]))
+    assert 0.08 < share < 0.12, share
+    assert practice_row({"games": 200, "practice": {"passive": {"games": 10, "share": 4}}}) == {"passive": {"games": 10, "share": 0.05, "win": 0.4}}
+    assert practice_row({"games": 200}) == {}
+    print("practice tasks: ok")
+
+
 def main():
     base = CODE / "sim-out" / "ml"
     base.mkdir(parents=True, exist_ok=True)
@@ -457,6 +499,7 @@ def main():
         check_ppo_forced()
         check_ppo_search()
         check_ppo_bias(tmp)
+        check_practice(tmp)
         check_priority()
         print("all league checks passed")
     finally:

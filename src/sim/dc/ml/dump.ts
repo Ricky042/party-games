@@ -5,14 +5,18 @@
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { runGame } from '../runGame'
-import { CARD_DIM, FEATURE_VERSION, cardFeatures } from '../../../utils/dc/ml/features'
+import { CARD_DIM, FEATURE_VERSION, cardFeatures, commanderKeys } from '../../../utils/dc/ml/features'
+import { WL_HEROES } from '../../../data/dcWolCards'
+import { SITUATIONS } from './practice'
 import { CARD_IDS, G, K, NK, SEATS, Z } from '../../../utils/dc/ml/encode'
 import { Net, PARAMS, SHAPES, randomWeights, weightsFrom } from '../../../utils/dc/ml/net'
 import { netBot, type Step } from '../../../utils/dc/ml/netBot'
 
 export function writeMeta(dir: string) {
   mkdirSync(dir, { recursive: true })
-  writeFileSync(join(dir, 'meta.json'), JSON.stringify({ featureVersion: FEATURE_VERSION, G, K, NK, Z, SEATS, CARD_DIM, nCards: CARD_IDS.length, cardIds: CARD_IDS, shapes: SHAPES, params: PARAMS }, null, 1))
+  // the lists the league's practice games rotate through (ml/wolml/practice.py); the net doesn't read them
+  const lists = { heroes: WL_HEROES.map(h => h.id), commanderHeroes: WL_HEROES.filter(h => commanderKeys(h.cmd).length).map(h => h.id), situations: Object.keys(SITUATIONS) }
+  writeFileSync(join(dir, 'meta.json'), JSON.stringify({ featureVersion: FEATURE_VERSION, G, K, NK, Z, SEATS, CARD_DIM, nCards: CARD_IDS.length, cardIds: CARD_IDS, shapes: SHAPES, params: PARAMS, ...lists }, null, 1))
   const feats = new Float32Array(CARD_IDS.length * CARD_DIM)
   for (let i = 1; i < CARD_IDS.length; i++) feats.set(cardFeatures(CARD_IDS[i]), i * CARD_DIM)
   writeFileSync(join(dir, 'cards.bin'), Buffer.from(feats.buffer))

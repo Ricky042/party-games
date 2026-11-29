@@ -396,6 +396,29 @@ Start from the cloned net `bc3`, the learner against Hard only, 23 iterations. T
   Nothing in the app uses one, and no reward changes.
 - Checks: `test_league.py` (toy net), `test_ppo.py` (real games, plain and styled).
 
+## Practice games (2026-11-30, decision 514)
+
+Games that put the learner where it rarely goes by itself (`sim/dc/ml/practice.ts`, `ml/wolml/practice.py`). In each, one
+seat (`lineup[0]`, a learner) is the practice seat; some of its turn moves are made for it and recorded as `src` 1, so
+they are weighed by how they turned out. Nothing is rewarded.
+
+- **Which games**: `practice.share` (0.10) of the plan's tasks, cut into tasks of `games_per_task` (5) games, each with a
+  kind drawn from `kinds`; commanders, Super-Villains and lessons rotate by iteration. `share` 0 turns it off.
+- **commander**: the seat is dealt a chosen commander (one whose text names cards; swapped, never duplicated) and, with
+  chance `p` (0.4), buys the net's best card that suits it.
+- **passive**: Butcher, Atrocitus, Krona, Parallax or Anti-Monitor follows Nekron (Nekron is every game's first, so he
+  is not a choice). The seat plays the plain rules of "Passive blind spots" (feed, dodge, plague) with chance 0.5; Krona
+  and Anti-Monitor have no rule, so those games are exposure only.
+- **opening**: in its first `opening_turns` (2) turns it buys a random affordable card with chance 0.7.
+- **user**: each card of a lesson (`{"hero","cards"}`) bought once, with chance 0.6. There are no lessons yet, and
+  `search` (look-ahead) is not built: both are played as commander practice.
+- A buy is forced only once the net is done playing (its top move is a buy or ending the turn).
+- **Logs**: `games.jsonl` lines carry `p`; `metrics.jsonl` rows `practice` {kind: games, share, win}; the practice seat
+  is counted apart from `learner`.
+- Forced moves are few (about 0.2% of decisions even with half the tasks practice; commander practice most, about 7 a
+  game).
+- A run whose bundle is older than this plays none and says so in its log; `--rebundle` turns them on.
+
 ## Thinking about play order (2026-11-28, decision 482)
 
 The user: "for your own turn sure, that would be helpful because you know what's in your deck and when you would trigger
@@ -592,8 +615,8 @@ Since #489 Krona strikes at 24: the net is told the clock on the scale of 12 it 
 ## Next steps
 
 1. A new training setup, then training again (the user, 2026-11-29: "make all the additions", "begin training again").
-   Built: safe saves and a pause switch (#511), new network inputs (#512). Not built yet: rival learners, practice
-   games, a harder champion test, a habit checklist, a caretaker, a fixed yardstick, learning from the user's games, a
+   Built: safe saves and a pause switch (#511), new network inputs (#512), forced moves and styles (#513), practice
+   games (#514). Not built yet: rival learners, a harder champion test, a habit checklist, a caretaker, a fixed yardstick, learning from the user's games, a
    discovery report and look-ahead teaching. This ends the "leave thinking ahead for now" of 2026-11-28 as far as look-ahead
    teaching goes; a bigger network was not asked for.
 2. The user plays the champion on their phone, in the app (E0), thinking included (its speed on a real phone is

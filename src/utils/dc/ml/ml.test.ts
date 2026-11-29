@@ -173,7 +173,7 @@ describe('War of Light ML net bot', () => {
 /** The three games below as the version 3 code played them (taken before version 4's inputs went in), and the cards and
  *  rules they were played on: once those change the games do too, and the check against them no longer says anything. */
 const V3_GOLDEN = { sha: '5c942a378b12cd21', decisions: 1586 }
-const V3_ENGINE = '829368d72108cb6a'
+const V3_ENGINE = '4200970fdaee016c'
 const GAMES = [[2, 31], [3, 32], [5, 33]] as const
 const play = (bots: Bot, players: number, seed: number) => runGame({ set: 'wol', players, seed, game: 0, bots, roundTripEvery: 0, keepLog: false, answerFirst: 0, moveCap: 600 })
 

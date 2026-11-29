@@ -132,6 +132,8 @@ export interface RunOptions {
   keepEnd?: boolean
   /** keep the whole log (default true; the pool turns it off) */
   keepLog?: boolean
+  /** the room as dealt (heroes named included) made into the one the game starts from (a practice game); not with `from` */
+  prepare?: (st: DcState) => DcState
   /** carry on from this room instead of dealing (the search oracle's rollouts); with `maxTurns`, stop after that many more turns */
   from?: DcState
   maxTurns?: number
@@ -293,6 +295,7 @@ export function runGame(o: RunOptions): GameRecord {
   let st = o.from ?? startDc(lobby, seed) as DcState
   // heroes named for the seats (a measurement of one hero, or a hero against the field): dealt before the first move
   if (!o.from && o.setup?.heroes) seats.forEach((pid, i) => { const h = o.setup!.heroes![i]; if (h) st.players[pid].hero = h })
+  if (!o.from && o.prepare) st = o.prepare(st)
   const firstSeat = Math.max(0, seats.indexOf(st.turn?.pid ?? seats[0]))
   const startTurn = st.turnCount ?? 0
   const tr = !!o.trace

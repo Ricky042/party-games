@@ -43,12 +43,16 @@ def run_node(bundle, *args):
     assert r.returncode == 0, r.stdout[-2000:] + r.stderr[-3000:]
 
 
-def play(bundle: Path, weights: Path, out: Path, style: str | None = None) -> Data:
-    """A few self-play games as a league iteration plays them; with `style`, as a rival's step does."""
+def play(bundle: Path, weights: Path, out: Path, style: str | None = None, practice: bool = False) -> Data:
+    """A few self-play games as a league iteration plays them; with `style`, as a rival's step does; with `practice`,
+    each task a practice one, its forced moves taken every time."""
     rel = lambda p: Path(p).resolve().relative_to(REPO).as_posix()
     tasks = [{"players": 2, "from": 0, "to": 2, "lineup": ["learner", "learner"]},
              {"players": 3, "from": 0, "to": 2, "lineup": ["learner", "hard", "learner"]},
              {"players": 4, "from": 0, "to": 1, "lineup": ["learner", f"net:{rel(weights)},sample=1,as=s00000", "hard", "learner"]}]
+    if practice:
+        for t, p in zip(tasks, ({"kind": "commander", "hero": "wlhBlackHand"}, {"kind": "passive", "sv": "butcher"}, {"kind": "opening", "turns": 2})):
+            t["practice"] = {**p, "p": 1.0}
     plan = {"iter": 0, "seed": 5, "weights": rel(weights), "temp": 1, "moveCap": 1500, "out": rel(out), "tasks": tasks,
             **({"style": style} if style else {})}
     (out.parent / "plan.json").write_text(json.dumps(plan))
@@ -60,7 +64,11 @@ def play(bundle: Path, weights: Path, out: Path, style: str | None = None) -> Da
     assert len(lines) == 5, lines
     data = Data.load(sorted((out / "traj").glob("*.wls")))
     print(f"self-play{f' ({style})' if style else ''}: {data.n} decisions from {status['games']} games, {status['issues']}")
-    assert not data.cols["src"].any(), "no one forces a move in these games"
+    forced = int((data.cols["src"] == 1).sum())
+    assert set(data.cols["src"].tolist()) == ({0, 1} if practice else {0}), "moves are forced in practice games only"
+    if practice:
+        assert sorted(status["practice"]) == ["commander", "opening", "passive"] and status["byBot"]["practice"]["seats"] == 5, status
+        print(f"practice: {forced} forced moves")
     assert bool(data.cols["optBias"].any()) == bool(style), "nudges are recorded when there is a style, only then"
     return data
 
@@ -118,6 +126,7 @@ def check_net(data: Data, run: Path, weights: Path):
     assert sorted(moved) == sorted(VALUE_PARAMS), f"the warm-up moved {moved}"
     m = train(net, anchor, opt, vopt, data, cfg, 0.05, dev, check=False)
     assert np.isfinite(list(m["mean"].values())).all() and m["mean"]["approx_kl"] < 0.5, m["mean"]
+    assert (m["forced_share"] > 0) == bool(data.cols["src"].any()) and m["search_share"] == 0
     print(f"an iteration: KL {m['mean']['approx_kl']:.4f}, entropy {m['mean']['entropy']:.3f}, value explains {m['value']}")
 
 
@@ -153,6 +162,10 @@ def main():
         styled.parent.mkdir()
         data = play(Path(a.bundle).resolve(), weights, styled, "mill")
         check_net(data, styled, weights)
+        practice = tmp / "practice" / "games"
+        practice.parent.mkdir()
+        data = play(Path(a.bundle).resolve(), weights, practice, practice=True)
+        check_net(data, practice, weights)
         print("all PPO checks passed")
     finally:
         shutil.rmtree(tmp, ignore_errors=True)

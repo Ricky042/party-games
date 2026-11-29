@@ -1,0 +1,195 @@
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { describe, expect, it } from 'vitest'
+import { WL_COMMANDERS, WL_HEROES, WL_SUPER_VILLAINS } from '../../../data/dcWolCards'
+import type { DcState } from '../../../types/dc'
+import { RANDOM } from '../../../utils/dc/bots/random'
+import type { Move } from '../../../utils/dc/bots/types'
+import { baseId, clone } from '../../../utils/dc/core'
+import { CARD_IDS, V3_NUMS, cardIndex, optionOpt, type Opt } from '../../../utils/dc/ml/encode'
+import { commanderKeys } from '../../../utils/dc/ml/features'
+import type { Item } from '../../../utils/dc/ml/netBot'
+import { passiveMove } from '../../../utils/dc/ml/rules'
+import { wolPassive } from '../../../utils/dc/wolPassives'
+import { runGame } from '../runGame'
+import { playActors } from './actors'
+import { writeMeta } from './dump'
+import { SITUATIONS, heroSeat, practiceForcer, practiceStart, type Practice, type Situation } from './practice'
+
+/** A dealt room: the first state a game shows. */
+function room(players: number, seed = 1, prepare?: (st: DcState) => DcState): DcState {
+  let first: DcState | null = null
+  runGame({ set: 'wol', players, seed, game: 0, bots: RANDOM, setup: { draft: false }, roundTripEvery: 0, keepLog: false, moveCap: 1, prepare, onState: st => { first ??= clone(st) } })
+  return first!
+}
+
+describe('War of Light practice games: the deal', () => {
+  it('the practice seat is where the runner seats the first bot, with the commander asked for and no commander twice', () => {
+    const wanted = WL_HEROES[2].id
+    for (let n = 2; n <= 5; n++) for (let g = 0; g < 10; g++) {
+      const bots = Array.from({ length: n }, (_, i) => ({ ...RANDOM, name: `b${i}` }))
+      const rec = runGame({ set: 'wol', players: n, seed: 6, game: g, bots, setup: { draft: false }, roundTripEvery: 0, keepLog: false, moveCap: 1, prepare: practiceStart({ kind: 'commander', p: 1, hero: wanted }, heroSeat(n, g)) })
+      expect(rec.policies[heroSeat(n, g)], `${n}p game ${g}`).toBe('b0')
+      expect(rec.heroes[heroSeat(n, g)]).toBe(wanted)
+      expect(new Set(rec.heroes).size).toBe(n)
+    }
+  }, 60_000)
+
+  it('a seat that held the commander gets the practice seat\'s own', () => {
+    const dealt = room(3)
+    const [a, b] = dealt.seatOrder
+    const st = practiceStart({ kind: 'commander', p: 1, hero: dealt.players[b].hero }, 0)(dealt)
+    expect([st.players[a].hero, st.players[b].hero]).toEqual([dealt.players[b].hero, dealt.players[a].hero])
+    expect(dealt.players[a].hero).not.toBe(st.players[a].hero)
+  })
+
+  it('a situation comes right after Nekron, who stays on top', () => {
+    const ids = WL_SUPER_VILLAINS.map(c => c.id)
+    for (const [kind, id] of Object.entries(SITUATIONS)) {
+      expect(ids).toContain(id)
+      for (let seed = 1; seed <= 12; seed++) {
+        const dealt = room(2, seed)
+        const st = practiceStart({ kind: 'passive', p: 1, sv: kind as Situation }, 0)(dealt)
+        const pile = st.superVillains.map(c => baseId(c))
+        expect(pile.slice(0, 2)).toEqual(['wlSvNekron', id])
+        expect(pile.length).toBe(dealt.superVillains.length)
+        expect(new Set(pile).size).toBe(pile.length)
+        // once Nekron is beaten and the next turned up, its passive is the one in force
+        st.superVillains.shift()
+        st.svFaceUp = true
+        expect(wolPassive(st)).toBe(kind)
+      }
+    }
+    expect(() => practiceStart({ kind: 'passive', p: 1, sv: 'nekron' as Situation }, 0)(room(2))).toThrow()
+  }, 60_000)
+
+  it('games of every situation play out cleanly', () => {
+    for (const sv of Object.keys(SITUATIONS) as Situation[]) {
+      let met = 0
+      for (let g = 0; g < 5; g++) {
+        const rec = runGame({ set: 'wol', players: 2 + (g % 4), seed: 21, game: g, bots: RANDOM, setup: { draft: false }, roundTripEvery: 5, keepLog: false,
+          prepare: practiceStart({ kind: 'passive', p: 1, sv }, 0), onState: st => { if (wolPassive(st) === sv) met += 1 } })
+        expect(rec.issues.map(i => `${sv} ${g}: ${i.kind} ${i.message}`)).toEqual([])
+      }
+      expect(met, sv).toBeGreaterThan(0)
+    }
+  }, 120_000)
+
+  it('meta.json lists what practice rotates through', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'meta-'))
+    try {
+      writeMeta(dir)
+      const m = JSON.parse(readFileSync(join(dir, 'meta.json'), 'utf8'))
+      expect(m.heroes).toEqual(WL_HEROES.map(h => h.id))
+      expect(m.situations).toEqual(Object.keys(SITUATIONS))
+      // every commander but those that reward no keyword (Wonder Woman)
+      expect(m.commanderHeroes).toEqual(WL_HEROES.filter(h => commanderKeys(h.cmd).length).map(h => h.id))
+      expect(m.commanderHeroes.length).toBeGreaterThanOrEqual(WL_COMMANDERS.length - 2)
+      expect(m.commanderHeroes).not.toContain('wlhWonderWoman')
+    } finally { rmSync(dir, { recursive: true, force: true }) }
+  })
+})
+
+describe('War of Light practice games: the forced moves', () => {
+  const st = room(2)
+  const pid = st.turn!.pid
+  const cards = CARD_IDS.slice(1, 6)
+  const buyOf = (card: string, suitsIt = 0): Item<Move> => {
+    const opt: Opt = { ...optionOpt('x'), c1: cardIndex(card), num: new Float32Array(12) }
+    opt.num[V3_NUMS] = suitsIt
+    return { opt, it: { kind: 'buy', pid, buy: { from: 'lineUp', inst: st.lineUp[0] } } }
+  }
+  const play: Item<Move> = { opt: optionOpt('p'), it: { kind: 'play', pid, inst: st.players[pid].hand[0] } }
+  const end: Item<Move> = { opt: optionOpt('e'), it: { kind: 'end', pid } }
+  const items = [play, buyOf(cards[0]), buyOf(cards[1], 1), buyOf(cards[2], 1), end]
+  /** The end of the plays (ending the turn rated highest), and the middle of them. */
+  const done = [0, 1, 2, 3, 9], playing = [9, 1, 2, 3, 0]
+  const never = () => { throw new Error('nothing to force: nothing drawn') }
+  const move = (p: Practice, scores: number[], rng = () => 0, offered = items, state = st) => practiceForcer(p).move!(state, pid, offered, rng, scores)
+
+  it('commander: the highest rated buy that suits it, once the net has done playing, with chance p', () => {
+    const p: Practice = { kind: 'commander', p: 0.4 }
+    expect(practiceForcer(p).src).toBe(1)
+    expect(move(p, done)).toBe(3)
+    expect(move(p, [0, 9, 2, 1, 3])).toBe(2)
+    expect(move(p, done, () => 0.4)).toBeNull()
+    expect(move(p, playing, never)).toBeNull()
+    expect(move(p, done, never, [play, buyOf(cards[0]), end])).toBeNull()
+  })
+
+  it('opening: any buy, evenly, in the first turns only', () => {
+    const p: Practice = { kind: 'opening', p: 0.7, turns: 2 }
+    const draws = (a: number, b: number) => { const xs = [a, b]; return () => xs.shift()! }
+    expect([move(p, done, draws(0, 0)), move(p, done, draws(0, 0.5)), move(p, done, draws(0, 0.99))]).toEqual([1, 2, 3])
+    expect(move(p, done, () => 0.7)).toBeNull()
+    expect(move(p, playing, never)).toBeNull()
+    const at = (turnCount: number) => move(p, done, () => 0, items, { ...st, turnCount })
+    expect([at(1), at(4), at(5)]).toEqual([1, 1, null])
+  })
+
+  it('user: each card of the lesson once for each time it is listed', () => {
+    const f = practiceForcer({ kind: 'user', p: 1, cards: [cards[0], cards[2], cards[0]] })
+    const take = (offered = items) => f.move!(st, pid, offered, () => 0, done.slice(0, offered.length))
+    expect([take(), take(), take(), take()]).toEqual([3, 1, 1, null])
+    expect(move({ kind: 'user', p: 0.6, cards: [cards[0]] }, done, () => 0.6)).toBeNull()
+  })
+
+  it('passive: the move the passive rules would make, wherever the plays stand', () => {
+    const butcher = practiceStart({ kind: 'passive', p: 1, sv: 'butcher' }, 0)(st)
+    butcher.superVillains.shift()
+    butcher.svFaceUp = true
+    const feed: Item<Move> = { opt: optionOpt('f'), it: { kind: 'ability', pid, key: 'pv:feed' } }
+    const offered = [play, feed, end]
+    expect(passiveMove(butcher, pid, offered.map(x => x.it), { feed: 'punch' })).toBe(feed.it)
+    expect(move({ kind: 'passive', p: 0.5 }, [9, 0, 0], () => 0.4, offered, butcher)).toBe(1)
+    expect(move({ kind: 'passive', p: 0.5 }, [9, 0, 0], () => 0.5, offered, butcher)).toBeNull()
+    // no rule applies: nothing forced, nothing drawn
+    expect(move({ kind: 'passive', p: 0.5 }, done, never)).toBeNull()
+  })
+
+})
+
+/** A shard's column. */
+function column(path: string, name: string): number[] {
+  const raw = readFileSync(path)
+  const hlen = raw.readUInt32LE(4)
+  const c = JSON.parse(raw.subarray(8, 8 + hlen).toString()).cols.find((x: { name: string }) => x.name === name)
+  const buf = raw.buffer.slice(raw.byteOffset + 8 + hlen + c.offset, raw.byteOffset + 8 + hlen + c.offset + c.bytes)
+  return Array.from(c.dtype === 'f4' ? new Float32Array(buf) : c.dtype === 'u2' ? new Uint16Array(buf) : c.dtype === 'u4' ? new Uint32Array(buf) : new Uint8Array(buf))
+}
+
+describe('War of Light practice games: the actors', () => {
+  it('only the practice seat has forced moves, and each is a buy that suits its commander', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'wls-'))
+    try {
+      const hero = WL_HEROES.find(h => h.id === 'wlhBlackHand')!.id
+      const row = playActors({ ml: 'actors', set: 'wol', mode: 'self', players: 3, seed: 12, from: 0, to: 4, bots: [], lineup: ['learner', 'learner', 'hard'], netSeed: 4, moveCap: 1500,
+        practice: { kind: 'commander', p: 1, hero }, out: join(dir, 't') })
+      expect(row.lines.map(l => l.p)).toEqual(Array(4).fill('commander'))
+      expect(row.issues.answerRefused ?? 0).toBe(0)
+      const file = row.files[0]
+      const src = column(file, 'src'), seat = column(file, 'seat'), game = column(file, 'game'), label = column(file, 'label'), nOpt = column(file, 'nOpt')
+      const num = column(file, 'optNum'), K = num.length / nOpt.reduce((a, b) => a + b, 0)
+      let o = 0, forced = 0
+      src.forEach((s, i) => {
+        if (s) {
+          forced += 1
+          expect(s).toBe(1)
+          expect(num[(o + label[i]) * K + V3_NUMS]).toBe(1)
+        }
+        o += nOpt[i]
+      })
+      expect(forced).toBeGreaterThan(0)
+      // one seat a game has them: the practice seat, which moves round the table
+      const seats = new Map<number, Set<number>>()
+      src.forEach((s, i) => { if (s) (seats.get(game[i]) ?? seats.set(game[i], new Set()).get(game[i])!).add(seat[i]) })
+      for (const x of seats.values()) expect(x.size).toBe(1)
+      expect(new Set([...seats.values()].map(x => [...x][0])).size).toBeGreaterThan(1)
+    } finally { rmSync(dir, { recursive: true, force: true }) }
+  }, 120_000)
+
+  it('a practice task needs the learner first', () => {
+    expect(() => playActors({ ml: 'actors', set: 'wol', mode: 'self', players: 2, seed: 1, from: 0, to: 1, bots: [], lineup: ['hard', 'learner'], netSeed: 1, practice: { kind: 'opening', p: 1 } })).toThrow(/practice/)
+  })
+})

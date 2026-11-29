@@ -1,0 +1,102 @@
+// War of Light ML bot (docs/ml.md, "Practice games"): games that put the learner somewhere it rarely goes by itself. One
+// seat (lineup[0]) is the practice seat: it may be dealt a chosen commander, the game may bring a chosen Super-Villain
+// next, and some of its turn moves are made for it. Those are recorded as forced (src 1), which the trainer weighs by
+// how they turned out (ml/wolml/ppo.py): a forced move that loses is learned against. Nothing here rewards anything.
+import type { DcState } from '../../../types/dc'
+import type { Move } from '../../../utils/dc/bots/types'
+import { baseId, clone } from '../../../utils/dc/core'
+import { CARD_IDS, V3_NUMS } from '../../../utils/dc/ml/encode'
+import type { Forcer, Item } from '../../../utils/dc/ml/netBot'
+import { passiveMove, type PassiveRules } from '../../../utils/dc/ml/rules'
+
+export type PracticeKind = 'commander' | 'passive' | 'opening' | 'user'
+
+/** The Super-Villains a game can be told to bring next: those whose passive asks something of the player. Nekron is every
+ *  game's first, so he needs no practice and can't be placed. */
+export const SITUATIONS = {
+  butcher: 'wlSvButcher', atrocitus: 'wlSvAtrocitus', krona: 'wlSvKrona', parallax: 'wlSvParallax', antiMonitor: 'wlSvAntiMonitor',
+} as const
+export type Situation = keyof typeof SITUATIONS
+
+export type Practice = {
+  kind: PracticeKind
+  /** the chance a forced move is taken, each time one could be */
+  p: number
+  /** the practice seat's commander (the seat dealt it, if any, gets the practice seat's own) */
+  hero?: string
+  /** the Super-Villain who follows Nekron */
+  sv?: Situation
+  /** opening: the seat's first this many turns */
+  turns?: number
+  /** user: the cards to buy, each once for each time it is listed */
+  cards?: string[]
+}
+
+/** The seat (from 0) that lineup[0] takes in game `g` of an `n`-seat table: the runner turns the bots round the seats,
+ *  game by game (runGame). */
+export const heroSeat = (n: number, g: number) => (n - (g % n)) % n
+
+/** runGame's `prepare` for a practice game: the dealt room with the practice seat's commander and the Super-Villain
+ *  after Nekron as asked. */
+export function practiceStart(p: Practice, seat: number): (st: DcState) => DcState {
+  return dealt => {
+    const st = clone(dealt)
+    if (p.hero) {
+      const mine = st.players[st.seatOrder[seat]]
+      const holder = st.seatOrder.map(id => st.players[id]).find(x => x.hero === p.hero)
+      if (holder) holder.hero = mine.hero
+      mine.hero = p.hero
+    }
+    if (p.sv) {
+      const id = SITUATIONS[p.sv]
+      if (!id) throw new Error(`practice: no such situation ${p.sv}`)
+      // Nekron stays on top, face up: the one asked for comes next, from further down the pile or in place of another
+      const pile = st.superVillains
+      const at = pile.findIndex(c => baseId(c) === id)
+      if (at > 1) [pile[1], pile[at]] = [pile[at], pile[1]]
+      else if (at < 0) pile[1] = `${id}#0`
+    }
+    return st
+  }
+}
+
+/** What the passive practice plays for the seat (ml/rules.ts). Which card the Butcher gets is still the net's answer. */
+const PASSIVE: PassiveRules = { feed: 'punch', dodge: true, plague: true }
+
+/** The net has come to the end of its plays: what it rates highest is buying or ending the turn. A buy forced before
+ *  that would cut the turn's Power short. */
+function spending(items: readonly Item<Move>[], scores: ArrayLike<number>): boolean {
+  let best = 0
+  for (let i = 1; i < items.length; i++) if (scores[i] > scores[best]) best = i
+  const kind = items[best].it.kind
+  return kind === 'buy' || kind === 'end'
+}
+
+const buysWhere = (items: readonly Item<Move>[], which: (x: Item<Move>) => boolean) =>
+  items.flatMap((x, i) => (x.it.kind === 'buy' && which(x) ? [i] : []))
+const top = (at: readonly number[], scores: ArrayLike<number>) => at.reduce((a, b) => (scores[b] > scores[a] ? b : a))
+
+/** The practice seat's forcer, for one game. */
+export function practiceForcer(p: Practice): Forcer {
+  const wanted = [...(p.cards ?? [])]
+  return {
+    src: 1,
+    move(st, pid, items, rng, scores) {
+      if (p.kind === 'passive') {
+        const m = passiveMove(st, pid, items.map(x => x.it), PASSIVE)
+        return m && rng() < p.p ? items.findIndex(x => x.it === m) : null
+      }
+      if (p.kind === 'opening' && (st.turnCount ?? 0) > (p.turns ?? 2) * st.seatOrder.length) return null
+      if (!spending(items, scores)) return null
+      const card = (x: Item<Move>) => CARD_IDS[x.opt.c1]
+      const at = p.kind === 'commander' ? buysWhere(items, x => x.opt.num[V3_NUMS] === 1)
+        : p.kind === 'user' ? buysWhere(items, x => wanted.includes(card(x)))
+          : buysWhere(items, () => true)
+      if (!at.length || rng() >= p.p) return null
+      if (p.kind === 'opening') return at[Math.floor(rng() * at.length)]
+      const i = top(at, scores)
+      if (p.kind === 'user') wanted.splice(wanted.indexOf(card(items[i])), 1)
+      return i
+    },
+  }
+}

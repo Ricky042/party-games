@@ -5,7 +5,8 @@
 //     writes sim-out/ml/<run>/traj/*.wls, status.json and progress.md; a file named STOP in the run's folder ends it
 //     after the chunks being played
 //   node sim-out/bundle/ml.mjs actors --plan <plan.json> [--workers 18]
-//     one league iteration: self-play with the plan's line-ups, into the plan's folder (and games.jsonl, a line a game)
+//     one league iteration: self-play with the plan's line-ups, into the plan's folder (and games.jsonl, a line a game).
+//     A task may be practice (practice.ts): status.json counts its seat in byBot as 'practice' and each kind in `practice`
 //   node sim-out/bundle/ml.mjs eval --cand <bot> [--vs master] [--players 2,3,4] [--games 300,600,300] [--workers 18]
 //        [--seed 9001] [--out <file.json>] [--detail 2] [--rows <rows.jsonl>] [--sprt 30 [--max-games 3000]]
 //     the candidate at one seat a game (each seat in turn), the rest the opponent; prints the share, edge and Elo per
@@ -18,6 +19,7 @@ import { dirname, join } from 'node:path'
 import { botOf } from '../bots'
 import { chunks, playTask, runPool, type Row, type Task } from '../pool'
 import { playActors, type ActorMode, type ActorRow, type ActorTask } from './actors'
+import { heroSeat, type Practice } from './practice'
 import { pooled, render, sprtCells, summarize, type EvalCell, type Sprt } from './evalStats'
 import { styleMd, styleOf, type Style } from './style'
 import type { StyleSpec } from '../../../utils/dc/ml/styles'
@@ -45,7 +47,7 @@ if (flag('worker')) {
 
 /** A plan (the league's, ml/wolml/league.py): one iteration's games, who sits in each, and where they go. `style`: the
  *  learner's, in every game (a rival's step). */
-interface Plan { iter: number; seed: number; weights: string; temp?: number; moveCap?: number; style?: StyleSpec; out: string; tasks: { players: number; from: number; to: number; lineup: string[] }[] }
+interface Plan { iter: number; seed: number; weights: string; temp?: number; moveCap?: number; style?: StyleSpec; out: string; tasks: { players: number; from: number; to: number; lineup: string[]; practice?: Practice }[] }
 
 // (a function, not a const: the command runs from above, before a const down here would exist)
 function sha(b: Buffer | string) { return createHash('sha256').update(b).digest('hex').slice(0, 16) }
@@ -59,7 +61,7 @@ async function actors() {
     const temperature = p.temp ?? 1
     mkdirSync(join(p.out, 'traj'), { recursive: true })
     const tasks: ActorTask[] = p.tasks.map(t => ({ ml: 'actors', set: 'wol', mode: 'self', seed: p.seed, bots: t.lineup, players: t.players, from: t.from, to: t.to, lineup: t.lineup,
-      weights: p.weights, temperature, ...(p.style ? { style: p.style } : {}), moveCap: p.moveCap ?? 5000, out: join(p.out, 'traj', 'self'), meta: { iter: p.iter, weightsSha, temp: temperature, sample: true } }))
+      weights: p.weights, temperature, ...(p.style ? { style: p.style } : {}), ...(t.practice ? { practice: t.practice } : {}), moveCap: p.moveCap ?? 5000, out: join(p.out, 'traj', 'self'), meta: { iter: p.iter, weightsSha, temp: temperature, sample: true } }))
     await runActors(tasks, p.out, 'self', workers, { iter: p.iter, planSha: sha(text), weightsSha }, join(p.out, 'games.jsonl'))
     return
   }
@@ -86,7 +88,9 @@ async function runActors(tasks: ActorTask[], dir: string, mode: ActorMode, worke
   writeMeta(dir)
   const total = { games: 0, decisions: 0, turns: 0, moves: 0, files: [] as string[], issues: {} as ActorRow['issues'], firstIssue: undefined as string | undefined,
     fallbacks: 0, gaveUp: 0, errors: 0, firstError: undefined as string | undefined,
-    byPlayers: {} as Record<number, { games: number; share: number; seats: number }>, byBot: {} as Record<string, { seats: number; share: number }> }
+    byPlayers: {} as Record<number, { games: number; share: number; seats: number }>, byBot: {} as Record<string, { seats: number; share: number }>,
+    // practice games by kind, with the practice seat's win shares summed
+    practice: {} as Record<string, { games: number; share: number }> }
   const labels = { labelled: 0, dropped: 0, studentActs: 0 }
   const t0 = Date.now()
   const status = (state: string) => {
@@ -94,7 +98,7 @@ async function runActors(tasks: ActorTask[], dir: string, mode: ActorMode, worke
     const st = { state, ...extra, mode, games: total.games, of: tasks.reduce((a, t) => a + t.to - t.from, 0), tasks: tasks.length, decisions: total.decisions, files: total.files.length,
       gamesPerSec: +(total.games / s).toFixed(2), decisionsPerSec: Math.round(total.decisions / s), turnsPerGame: +(total.turns / Math.max(1, total.games)).toFixed(1),
       issues: total.issues, firstIssue: total.firstIssue, fallbacks: total.fallbacks, gaveUp: total.gaveUp, errors: total.errors, firstError: total.firstError,
-      teacher: mode === 'self' ? undefined : labels, byPlayers: total.byPlayers, byBot: total.byBot, seconds: Math.round(s) }
+      teacher: mode === 'self' ? undefined : labels, byPlayers: total.byPlayers, byBot: total.byBot, practice: total.practice, seconds: Math.round(s) }
     writeFileSync(join(dir, 'status.json'), JSON.stringify(st, null, 1))
     return st
   }
@@ -115,7 +119,12 @@ async function runActors(tasks: ActorTask[], dir: string, mode: ActorMode, worke
         if (r.teacher) { labels.labelled += r.teacher.labelled; labels.dropped += r.teacher.dropped; labels.studentActs += r.teacher.studentActs }
         const bp = (total.byPlayers[t.players] ??= { games: 0, share: 0, seats: 0 })
         bp.games += r.games; bp.share += r.share; bp.seats += r.learnerSeats
-        for (const line of r.lines) line.b.forEach((b, i) => { const x = (total.byBot[b] ??= { seats: 0, share: 0 }); x.seats += 1; x.share += line.w[i] })
+        for (const line of r.lines) {
+          // the practice seat is counted apart, so 'learner' stays the learner playing as it likes
+          const mine = line.p ? heroSeat(line.n, line.g) : -1
+          line.b.forEach((b, i) => { const x = (total.byBot[i === mine ? 'practice' : b] ??= { seats: 0, share: 0 }); x.seats += 1; x.share += line.w[i] })
+          if (line.p) { const y = (total.practice[line.p] ??= { games: 0, share: 0 }); y.games += 1; y.share += line.w[mine] }
+        }
         if (jsonl && r.lines.length) appendFileSync(jsonl, r.lines.map(l => JSON.stringify(l)).join('\n') + '\n')
       },
     }).catch(e => { total.errors += 1; total.firstError ??= (e instanceof Error ? e.message : String(e)).slice(0, 600) })
