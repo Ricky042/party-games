@@ -24,7 +24,18 @@
     <link href="https://fonts.googleapis.com/css2?family=Bodoni+Moda:ital,opsz,wght@0,6..96,500..800;1,6..96,500..800&family=Recursive:wght,CASL,MONO@300..900,0..1,0..1&family=Cinzel:wght@600;700&family=Forum&family=Figtree:wght@300..900&family=Bangers&family=Barlow+Condensed:ital,wght@0,600;0,700;0,800;1,700;1,800&family=Archivo+Narrow:wght@500;600;700&family=Libre+Caslon+Display&family=Work+Sans:wght@400..800&family=Chakra+Petch:wght@400;500;600;700&family=Pixelify+Sans:wght@400..700&family=Silkscreen:wght@400;700&family=Bricolage+Grotesque:wght@600;800&display=swap" rel="stylesheet">
   </head>
   <body>
-    <div id="root"></div>
+    <!-- iOS 27 shades the top of a home-screen app dark. It stops while a painted, full-width box sits at the top, but only
+         one that moves there after launch, and only while it stays (r/PWA, decision 502). This one sits under the app. -->
+    <div id="top-edge" aria-hidden="true" style="position: fixed; top: 5px; left: 0; right: 0; height: 30px; z-index: 0; pointer-events: none;
+      background: linear-gradient(to right, #2E2924 8px, transparent 8px, transparent calc(100% - 8px), #2E2924 calc(100% - 8px))"></div>
+    <script>
+      if (matchMedia('(display-mode: standalone)').matches || navigator.standalone) {
+        requestAnimationFrame(function () { requestAnimationFrame(function () { document.getElementById('top-edge').style.top = '4px' }) })
+      } else {
+        document.getElementById('top-edge').remove()
+      }
+    </script>
+    <div id="root" style="position: relative; z-index: 0"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>
