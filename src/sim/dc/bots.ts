@@ -15,7 +15,7 @@
 //   thin[:dredge=2,target=8,vp=1,res=1,def=1,aim=1,n=12,vponly=1,as=<label>]  the thin-deck bot (policies/thin.ts), sim only
 //   oracle             the search oracle (policies/search.ts), sim only
 //   master[:as=<label>]  the app's Master level under another name
-//   net:<weights.bin>[,sample=1,t=<temp>,think=1,rules=<feed+punch+dodge>,as=<label>]  the ML net (docs/ml.md);
+//   net:<weights.bin>[,sample=1,t=<temp>,think=1,rules=<feed+punch+dodge+plague+hold>,as=<label>]  the ML net (docs/ml.md);
 //     think: with the play-order search (ml/search.ts); rules: with the passive rules (ml/rules.ts)
 // and every name the CLI already knew (random, greedy, heuristic, planner, hard, expert, a plan kind).
 import { existsSync, readFileSync } from 'node:fs'
@@ -179,10 +179,12 @@ function netBotOf(rest: string): Bot {
   const o: Record<string, string> = {}
   for (const kv of kvs) { const i = kv.indexOf('='); o[kv.slice(0, i)] = kv.slice(i + 1) }
   const name = o.as ?? 'net'
-  const bot = o.think === '1' ? thinkingBot(loadNet(path), { name }) : netBot(loadNet(path), { name, sample: o.sample === '1', temperature: o.t ? Number(o.t) : 1 })
-  if (!o.rules) return bot
-  const r = new Set(o.rules.split('+'))
-  return withPassiveRules(bot, { feed: r.has('punch') ? 'punch' : r.has('feed'), dodge: r.has('dodge') })
+  const r = o.rules ? new Set(o.rules.split('+')) : null
+  const rules = r ? { feed: r.has('punch') ? 'punch' as const : r.has('feed'), dodge: r.has('dodge'), plague: r.has('plague'), hold: r.has('hold') } : undefined
+  // a thinking bot follows them in the turns it tries out too
+  if (o.think === '1') return thinkingBot(loadNet(path), { name, ...(rules ? { rules } : {}) })
+  const bot = netBot(loadNet(path), { name, sample: o.sample === '1', temperature: o.t ? Number(o.t) : 1 })
+  return rules ? withPassiveRules(bot, rules) : bot
 }
 
 /** an x spec's whole-game plan commitment (pcx), or null */

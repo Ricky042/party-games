@@ -381,6 +381,17 @@ It's never a card of the deck: it scores nothing and doesn't count as destroyed 
 Easy, Medium, Hard, Expert, then two that only this set has: Master and, above it, Champion (#483), the self-play net.
 What each does is in `docs/games/dc.md`, "Bots"; the Champion's weights and how a newer one ships are in `docs/ml.md`.
 
+**The Champion's habits (#504):** on top of the net, the Champion bot and the hints follow a few plain rules
+(`docs/ml.md`, "Passive blind spots and rules").
+
+- A Weakness or a Vulnerability stays in hand. It goes to the discard pile at the end of the turn anyway, and in hand it
+  can still be fed, destroyed or discarded. Under Krona it doesn't move the clock.
+- Atrocitus Unbound on top: a Weakness is played.
+- Possessed by Parallax: a Weakness or Vulnerability is played first.
+- The Butcher on top: he is fed as soon as possible, a Weakness, else a Vulnerability, else a Punch.
+
+Play All doesn't follow them: it still plays Weaknesses and Vulnerabilities.
+
 ## Champion hints (#484, 2026-11-28)
 
 The user asked for the Champion bot's recommended moves as an overlay on your own turn, "like how a chess bot does it".
@@ -396,9 +407,10 @@ How it is worked out is in `docs/ml.md`, "Champion hints".
 - **The strip** (`ChampionHint.tsx`), on top of the bottom bar: your WIN CHANCE as the net guesses it, with a white tick
   at an even share, and its top three choices. A blue ring marks where to tap for the first one, and follows you between
   the hand, the Line-Up, a card in full and your discard pile.
-- A percent is how much the net favours a choice. On a turn move, BEST replaces the first one's percent when the
-  play-order search switched to it after trying the turn out (··· while it is still trying). ONLY MOVE when there is one
-  thing to do.
+- A percent is how much the net favours a choice. BEST replaces the first one's percent when the play-order search
+  switched to it after trying the turn out (··· while it is still trying), or when one of the Champion's habits puts it
+  first (#504, also in the question of what to feed the Butcher). ONLY MOVE when there is one thing to do.
+- The hints never advise playing a Weakness or Vulnerability the habits would keep in hand.
 - In a question, the advice is for what is left to pick. Once the pick is full the list stays, and the ring moves to
   the confirm button only if every card picked is one it would pick, in any order. Otherwise the ring stays on the
   better card, and where it would stop sooner the ring is on the cards to take back.
@@ -412,8 +424,8 @@ How it is worked out is in `docs/ml.md`, "Champion hints".
   question), `wl-hints-defend` (attacked).
 - **A hand that doesn't fit** under the strip (#486; many cards, or a very short screen) scrolls, with an "n MORE" tag
   at its foot while cards are below.
-- **Not in this version:** hints while watching or on the commander draft, Surveil's order question, an eval graph, why
-  a move is advised, the search for question answers, other DC sets.
+- **Not in this version:** hints while watching, Surveil's order question, an eval graph, why a move is advised, the
+  search for question answers, other DC sets.
 - **Not verified:** a real phone, a real multiplayer room, how warm the phone gets.
 
 ## The code

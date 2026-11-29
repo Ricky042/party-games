@@ -80,9 +80,9 @@ export function ChampionHint({ state }: { state: HintState }) {
   const first = rows[0]
   const tag = a?.forced ? 'ONLY MOVE' : null
   // after trying the turn out it prefers another than its first look did: that look's percentages would argue with it
-  const best = a?.thought === 'switched'
+  const best = a?.thought === 'switched' || !!a?.ruled
   const chance = a ? percent(a.win) : '–'
-  const label = `Champion hint. ${a ? `Win chance ${chance}. ` : ''}${say ?? rows.map((r, i) => `${i + 1}: ${rowText(r)}, ${best && !i ? 'best after looking ahead' : percent(r.p)}`).join('. ')}`
+  const label = `Champion hint. ${a ? `Win chance ${chance}. ` : ''}${say ?? rows.map((r, i) => `${i + 1}: ${rowText(r)}, ${best && !i ? (a?.ruled ? 'best' : 'best after looking ahead') : percent(r.p)}`).join('. ')}`
 
   const line = (r: AdviceRow, i: number, h: number) => (
     <span key={i + r.label} style={{ display: 'flex', alignItems: 'center', gap: 6, height: h, minWidth: 0, color: i ? color.mutedOnInk : color.card }}>

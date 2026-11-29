@@ -10,6 +10,7 @@ import { decision, moveOpt, optKey, type Ask, type Decision } from './encode'
 import { momentKey, redactFor } from './moment'
 import { softmax, type Net } from './net'
 import { answerStep, moveItems, pickLimits, publicOf, uniqItems } from './netBot'
+import { HABITS, heldBack, passiveAnswer, passiveMove } from './rules'
 
 export type HintMove = { kind: 'move'; move: Move } | { kind: 'pick'; card: string } | { kind: 'stop' } | { kind: 'option'; id: string }
 
@@ -40,6 +41,8 @@ export interface Advice {
   rows: AdviceRow[]
   /** there is only one thing to do */
   forced?: true
+  /** the first row is a plain rule's (rules.ts), not the net's own odds */
+  ruled?: true
   /** a turn move, thinking about play order (search.ts): still at it, or done and agreeing or not with the first look */
   thought?: 'pending' | 'agrees' | 'switched'
 }
@@ -108,20 +111,28 @@ function read(net: Net, st: DcState, d: Decision) {
 }
 
 /** Advice on `pid`'s turn, or null when they can't act. `thought` is the move the play-order search settled on: it goes
- *  first, keeping the odds the net's first look gave it. */
+ *  first, keeping the odds the net's first look gave it. A rule's move (rules.ts) goes before either, and a move the
+ *  rules hold back is never advised. */
 export function adviseTurn(net: Net, st: DcState, pid: string, thought?: Move | null): Advice | null {
-  const legal = legalMoves(st, pid)
+  const every = legalMoves(st, pid)
+  if (!every.length) return null
+  const rule = passiveMove(st, pid, every, HABITS)
+  const kept = heldBack(every, HABITS)
+  const legal = rule && !kept.includes(rule) ? [rule, ...kept] : kept
+  // only held cards could be played, and the turn can't end yet: nothing to advise
   if (!legal.length) return null
   const v = viewOf(st, pid, 'wol')
   const pub = publicOf(st, pid)
   const items = moveItems(st, pid, legal, v, pub)
+  const only = moveItems(st, pid, every, v, pub).length < 2
   const keyOf = (m: Move) => optKey(moveOpt(m, v, pub, m.kind === 'buy' ? priceOf(st, m.buy) : null))
   const { p, win } = read(net, st, decision(v, pub, { kind: 'move' }, items.map(x => x.opt)))
   const all = legal.map(m => ({ key: keyOf(m), m }))
   const ranked = items.map((x, i) => ({ x, p: items.length < 2 ? 1 : p[i], key: optKey(x.opt) })).sort((a, b) => b.p - a.p)
   let switched = false
-  if (thought) {
-    const at = ranked.findIndex(r => r.key === keyOf(thought))
+  const lead = rule ?? thought
+  if (lead) {
+    const at = ranked.findIndex(r => r.key === keyOf(lead))
     if (at > 0) { ranked.unshift(...ranked.splice(at, 1)); switched = true }
   }
   const rows = ranked.slice(0, ROWS).map(r => ({
@@ -132,8 +143,9 @@ export function adviseTurn(net: Net, st: DcState, pid: string, thought?: Move | 
   }))
   return {
     win, even: 1 / st.seatOrder.length, rows,
-    ...(items.length < 2 ? { forced: true as const } : {}),
-    ...(thought ? { thought: switched ? 'switched' as const : 'agrees' as const } : {}),
+    ...(only ? { forced: true as const } : {}),
+    ...(rule && !only ? { ruled: true as const } : {}),
+    ...(thought && !rule ? { thought: switched ? 'switched' as const : 'agrees' as const } : {}),
   }
 }
 
@@ -164,7 +176,8 @@ export function adviseAnswer(net: Net, st: DcState, pid: string, picked: readonl
   const had: string[] = []
   for (const c of picked) if (answerStep(pr, had, v, pub).some(i => 'card' in i.it && i.it.card === c)) had.push(c)
   const even = 1 / st.seatOrder.length
-  const decide = (from: readonly string[], items: ReturnType<typeof answerStep>) => {
+  const rule = passiveAnswer(st, pid, pr, HABITS)?.cards?.[0]
+  const decide =(from: readonly string[], items: ReturnType<typeof answerStep>) => {
     const u = uniqItems(items)
     const ask: Ask = { kind: 'answer', prompt: pr, picked: [...from] }
     return { u, ...read(net, st, decision(v, pub, ask, u.map(x => x.opt))) }
@@ -179,6 +192,10 @@ export function adviseAnswer(net: Net, st: DcState, pid: string, picked: readonl
     if (!items.length) return null
     const { u, p, win } = decide(from, items)
     const ranked = u.map((x, i) => ({ x, p: u.length < 2 ? 1 : p[i] })).sort((a, b) => b.p - a.p)
+    // the rule's card goes first, with the others like it
+    const likeRule = rule === undefined ? undefined : items.find(i => 'card' in i.it && i.it.card === rule)
+    const at = likeRule ? ranked.findIndex(r => optKey(r.x.opt) === optKey(likeRule.opt)) : -1
+    if (at > 0) ranked.unshift(...ranked.splice(at, 1))
     const rows: AdviceRow[] = ranked.slice(0, ROWS).map(({ x, p: odds }) => {
       const it = x.it
       if ('option' in it) {
@@ -213,7 +230,7 @@ export function adviseAnswer(net: Net, st: DcState, pid: string, picked: readonl
       }
       if (then.length) rows[0].then = then
     }
-    return { win, even, rows, ...(u.length < 2 ? { forced: true as const } : {}) }
+    return { win, even, rows, ...(u.length < 2 ? { forced: true as const } : at >= 0 ? { ruled: true as const } : {}) }
   }
 
   const full = !answerStep(pr, had, v, pub).length

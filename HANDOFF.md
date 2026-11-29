@@ -5,7 +5,7 @@ open rulings, what to play-test) is in `docs/games/`; the history is in `docs/de
 Keep this file to one page: replace a line when it changes, remove it when it's done, and keep only the last five
 "Most recent work" lines.
 
-Last updated 2026-11-28.
+Last updated 2026-11-29.
 
 ## The games
 
@@ -18,11 +18,11 @@ the DC Deck-Building Game (#192). Spyfall, Two Rooms, Wingspan Pocket (Pokémon-
 
 ## Most recent work
 
+- **2026-11-29:** War of Light Champion habits (#504): the app's Champion and its hints keep Weaknesses and Vulnerabilities in hand and use the Atrocitus, Parallax and Butcher passives by plain rules. Not played on a phone.
 - **2026-11-28:** DC top inset guard and the commander in full view (#485): not yet checked on the user's phone.
 - **2026-11-28:** War of Light Champion hints (#484): a host's lobby switch shows each player the Champion's win chance and top 3 moves for their own seat. Not tried on a real phone or in a real room.
 - **2026-11-28:** War of Light ML bot (#480, #482, #483): the second self-play run's champion `c004` is in the live app as the "Champion" bot level above Master, thinking about its play order. Not played on a phone yet.
 - **2026-11-27:** War of Light: all ten Super-Villain passives are in (#470 to #473, `docs/games/dc-war-of-light.md`, lab situations 108 to 112 show the last five), as are trophy or weapon and the leader paying more (#468, 102 to 107). Numbers are the user's, not sim tuned; the bots barely use the passives. Not played on a phone.
-- **2026-11-23:** Heat sound (#434, `docs/audio.md`): race-day pack of 71 cues on a recorded bank (drums, brass, guitar, crowd) with synthesized engines and tyres, a trackside song (a guitar-and-drums racing instrumental that follows the race, #437; cheers are voices, #436), a Sound sheet in the race Menu. Not heard on a phone; the crowd plays on the host and solo test, guests opt in (the default is open to the user).
 
 ## Roadmap: make it a real app (#320; free plan, friends and the odd stranger)
 
@@ -60,7 +60,7 @@ Issues #99 Infamy (rules `docs/games/infamy.md`, brief `docs/briefs/infamy.md`);
 
 ## Next
 
-- **War of Light ML bot (`docs/ml.md`, #474 to #483, #493):** run `ppo3` is training on the rules of #489 from `ppo2`'s `c006` (`sim-out/ml/ppo3`, no time limit, a `STOP` file ends it; a rules change needs a new run). Next: the user plays the "Champion" bot in the app (`c004`; speed on a real phone untried); the dev server (port 5173) plays the newest, and a newer one ships only with a new yes. The rest of thinking ahead and a bigger network are left for now. Rules for the passives it handles badly (#488, sim only) made no measurable difference over 8,000 games and stay out of the app; the passives are likely to change (#489).
+- **War of Light ML bot (`docs/ml.md`, #474 to #483, #493, #504):** run `ppo3` is training on the rules of #489 from `ppo2`'s `c006` (`sim-out/ml/ppo3`, no time limit, a `STOP` file ends it; a rules change needs a new run). Newest champion `c002` is +58 Elo [47, 69] over the app's `c004` (4,500 games) and not shipped: the user said keep training. Next: read the habits' measurement on `c004` (`sim-out/ml/tools/champ/habits.sh`); the user plays the "Champion" bot in the app (speed on a real phone untried); the dev server (port 5173) plays the newest. The rest of thinking ahead and a bigger network are left for now.
 - **Audio and the rest, in order (user, 2026-11-22; `docs/audio.md`):** per-game sound packs (DC done, #414, awaiting a listen; Heat done, #434, awaiting a listen; then Harmonies/Wingspan (Tend done, #432, awaiting a listen), then Middle-earth (Duel done, #412, #413, awaiting a listen), then the social games), ambience, generalised talk (needs `firebase deploy --only database`), per-game emotes and chat, then the What's new sheet, the tutorial engine, then bots (only where a bot can really play). Infamy stays on hold until after all of these.
 - **Fable goal (user, 2026-11-13):** 50% of this week's usage on Fable before the reset expires 2026-11-17 18:59 GMT+11: send big building to Fable agents. Next Fable-sized work, in order: **Elo leaderboards** (built and verified, #433, awaiting the first live two-phone game through `api/board`; spectating is built, #328; its per-game boards, step 6, come later) (both in `docs/spectate-leaderboards-plan.md`, with the user's rulings at the end: Elo per game, always on, watching on by default, open rooms watchable after they start; the service account key is undecided), the #96 tutorial engine, the #113 per-set runs for base and War of Light.
 - **Simulations (#113):** steps 1 to 6 done (greedy, heuristic, `--report`, in-browser run in the app lab); step 7 (per-set runs into docs) waits for the user; conclusions only for base and War of Light.

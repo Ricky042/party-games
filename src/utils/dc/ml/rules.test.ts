@@ -3,8 +3,12 @@ import { runGame } from '../../../sim/dc/runGame'
 import type { DcState } from '../../../types/dc'
 import { answerDc, answerNext, buildDcPlayer, buildInitialDcState, playCard, promptOf, setDcBaseOptions, startDc } from '../../dcLogic'
 import { applyMove, legalMoves } from '../bots/moves'
-import { RANDOM } from '../bots/random'
-import { passiveAnswer, passiveMove, withPassiveRules, type PassiveRules } from './rules'
+import { netBot } from './netBot'
+import { adviseAnswer, adviseTurn } from './advice'
+import { Net, randomWeights } from './net'
+import { HABITS, heldBack, passiveAnswer, passiveMove, withPassiveRules, type PassiveRules } from './rules'
+import { thinkingBot } from './search'
+import { mulberry32 } from '../bots/rng'
 
 const ALL: PassiveRules = { feed: true, dodge: true }
 const weakness = 'weakness#w'
@@ -75,9 +79,46 @@ describe('War of Light ML passive rules: Parallax', () => {
   })
 })
 
+describe('War of Light ML passive rules: junk', () => {
+  const plays = (st: DcState) => heldBack(legalMoves(st, 'p0'), HABITS).flatMap(m => (m.kind === 'play' ? [m.inst] : []))
+  it('holds a Weakness and a Vulnerability, and leaves everything else', () => {
+    const st = table('wlSvKrona#0', ['punch#a', 'vulnerability#v', weakness])
+    expect(plays(st)).toEqual(['punch#a'])
+    expect(heldBack(legalMoves(st, 'p0'), HABITS).some(m => m.kind === 'end')).toBe(true)
+    expect(move(st, HABITS)).toBeNull()
+  })
+  it('plays the Weakness under Atrocitus, never the Vulnerability', () => {
+    const st = table('wlSvAtrocitus#0', ['vulnerability#v', weakness])
+    expect(move(st, HABITS)).toMatchObject({ kind: 'play', inst: weakness })
+    expect(move(table('wlSvAtrocitus#0', ['vulnerability#v']), HABITS)).toBeNull()
+  })
+  it('still leads with junk when possessed', () => {
+    const st = table('wlSvParallax#0', ['punch#a', 'vulnerability#v'])
+    st.turn!.wlRedirect = 'p2'
+    expect(move(st, HABITS)).toMatchObject({ kind: 'play', inst: 'vulnerability#v' })
+  })
+  it('keeps the thinking bot to them', () => {
+    const bot = thinkingBot(new Net(randomWeights(3)), { rules: HABITS, worlds: 2 })
+    const st = table('wlSvKrona#0', ['vulnerability#v', weakness])
+    expect(bot.plan!(st, 'p0', legalMoves(st, 'p0'), mulberry32(1))).not.toMatchObject({ kind: 'play' })
+  })
+  it('never advises holding junk be played, and puts the rule first', () => {
+    const net = new Net(randomWeights(5))
+    const held = adviseTurn(net, table('wlSvKrona#0', ['punch#a', 'vulnerability#v', weakness]), 'p0')!
+    expect(held.rows.flatMap(r => r.spots)).not.toContainEqual({ at: 'hand', inst: weakness })
+    expect(held.ruled).toBeUndefined()
+    let st = table('wlSvButcher#0', ['punch#a', weakness])
+    const fed = adviseTurn(net, st, 'p0')!
+    expect(fed).toMatchObject({ ruled: true, rows: [{ label: 'Feed the Beast' }, ...fed.rows.slice(1)] })
+    st = applyMove(st, move(st, HABITS)!)!
+    expect(adviseAnswer(net, st, 'p0', [])!.rows[0].spots).toContainEqual({ at: 'pick', inst: weakness })
+  })
+})
+
 describe('War of Light ML passive rules: games', () => {
   it('runs clean games with every rule on', () => {
-    const bots = [0, 1, 2, 3].map(() => withPassiveRules(RANDOM, { ...ALL, feed: 'punch' }))
+    const net = new Net(randomWeights(7))
+    const bots = [0, 1, 2, 3].map(() => withPassiveRules(netBot(net), HABITS))
     for (let g = 0; g < 6; g++) {
       const rec = runGame({ set: 'wol', players: 4, seed: 41, game: g, bots, roundTripEvery: 0, keepLog: false, moveCap: 1500 })
       expect(rec.issues.filter(i => i.kind !== 'moveCap')).toEqual([])

@@ -5,6 +5,7 @@ import { legalMoves } from '../bots/moves'
 import { mulberry32 } from '../bots/rng'
 import type { Bot, Move } from '../bots/types'
 import { Net, weightsFrom } from './net'
+import { HABITS } from './rules'
 import { thinkingBot } from './search'
 
 export type ThinkIn = { weights: ArrayBuffer } | { id: number; st: DcState; pid: string }
@@ -17,7 +18,7 @@ let bot: Bot | null = null
 
 self.onmessage = (e: MessageEvent<ThinkIn>) => {
   const m = e.data
-  if ('weights' in m) { bot = thinkingBot(new Net(weightsFrom(new Float32Array(m.weights))), { name: 'champion', budgetMs: BUDGET_MS }); return }
+  if ('weights' in m) { bot = thinkingBot(new Net(weightsFrom(new Float32Array(m.weights))), { name: 'champion', budgetMs: BUDGET_MS, rules: HABITS }); return }
   let move: Move | null = null
   try {
     const legal = legalMoves(m.st, m.pid)

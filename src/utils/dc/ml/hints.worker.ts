@@ -9,6 +9,7 @@ import { mulberry32 } from '../bots/rng'
 import type { Bot } from '../bots/types'
 import { adviseAnswer, adviseTurn, type Advice } from './advice'
 import { Net, weightsFrom } from './net'
+import { HABITS } from './rules'
 import { thinkingBot } from './search'
 
 export interface HintQuestion { key: string; st: DcState; pid: string; picked: string[] }
@@ -41,7 +42,7 @@ function run() {
     if (promptOf(q.st, q.pid)) { send(q.key, adviseAnswer(net, q.st, q.pid, q.picked)); return }
     const first = adviseTurn(net, q.st, q.pid)
     // the search only orders a turn nothing else is waiting on
-    const think = !!first && !first.forced && !waitingOn(q.st).length
+    const think = !!first && !first.forced && !first.ruled && !waitingOn(q.st).length
     send(q.key, first && think ? { ...first, thought: 'pending' } : first)
     if (!think) return
     // a newer question that came in meanwhile goes first
@@ -60,7 +61,7 @@ self.onmessage = (e: MessageEvent<HintIn>) => {
   const m = e.data
   if ('weights' in m) {
     net = new Net(weightsFrom(new Float32Array(m.weights)))
-    bot = thinkingBot(net, { name: 'hints', budgetMs: BUDGET_MS })
+    bot = thinkingBot(net, { name: 'hints', budgetMs: BUDGET_MS, rules: HABITS })
   } else next = m
   schedule()
 }

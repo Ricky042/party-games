@@ -39,7 +39,29 @@ export interface CommitChanges {
 
 export const COMMIT_CHANGES: CommitChanges[] = [
   {
-    decision: 491, date: '2026-11-28',
+    decision: 504, date: '2026-11-29',
+    subject: 'War of Light: the Champion keeps its junk and feeds the Butcher',
+    changes: [
+      {
+        title: 'Weaknesses and Vulnerabilities stay in hand',
+        was: 'The Champion bot and its hints played Weaknesses and Vulnerabilities early, so there was nothing left to feed, destroy or discard, and Krona’s clock moved for nothing.',
+        what: 'They stay in hand. A Weakness is still played under Atrocitus, and either is played first when Parallax has you. Play All is as before: it still plays them.',
+        tries: [
+          { label: 'On your turn', lab: 'dc', entry: 'wl-hints', look: 'Do what is ringed until the hints say to end the turn: none of the three moves ever plays the Vulnerability.' },
+          { label: 'Under Krona', lab: 'dc', entry: 'wl-pvd-tight', look: 'The hints never advise playing the Vulnerability, so it doesn’t move the clock.' },
+        ],
+      },
+      {
+        title: 'The Butcher is fed at once',
+        was: 'The Champion bot almost never used Feed the Beast: it had already played the cards it could have fed him.',
+        what: 'With the Butcher on top it feeds him as soon as it can: a Weakness, else a Vulnerability, else a Punch. The hints put that first, marked BEST, then ring the same card in his question.',
+        tries: [],
+        links: [{ label: 'A game against the Champion', href: '#/', look: 'Make a DC room with War of Light, hints on, and add a Champion bot. When the Butcher is on top, the first hint is Feed the Beast; his question rings the Weakness first.' }],
+      },
+    ],
+  },
+  {
+    decision: 491, hash: 'da9f4a6', date: '2026-11-28',
     subject: 'DC: lower top, one draw flip, a draft pick that stays, a plainer watch screen',
     changes: [
       {

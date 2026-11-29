@@ -16,9 +16,12 @@ import { decision } from './encode'
 import { redactFor } from './moment'
 import type { Net } from './net'
 import { moveItems, netBot, publicOf } from './netBot'
+import { withPassiveRules, type PassiveRules } from './rules'
 
 export interface SearchOptions {
   name?: string
+  /** rules followed by the bot and in the turns it tries out (the app); none by default */
+  rules?: PassiveRules
   /** guessed worlds a choice is tried in */
   worlds?: number
   /** the net's next best plays tried beside its own move */
@@ -104,13 +107,14 @@ function finishTurn(net: Net, bot: Bot, st: DcState, pid: string, rng: Rng): num
 const isPlay = (m: Move) => m.kind === 'play' || m.kind === 'cycle' || (m.kind === 'ability' && !m.key.startsWith('call:'))
 
 export function thinkingBot(net: Net, o: SearchOptions = {}): Bot {
-  const base = netBot(net, { name: o.name ?? 'thinking' })
+  const plain = netBot(net, { name: o.name ?? 'thinking' })
+  const base = o.rules ? withPassiveRules(plain, o.rules) : plain
   const worlds = o.worlds ?? 12
   const top = o.top ?? 4
   const margin = o.margin ?? 0.004
   const z = o.z ?? 1.5
   const minWorlds = o.minWorlds ?? 6
-  return {
+  const thinker: Bot = {
     ...base,
     plan(st, pid, legal, rng) {
       const own = base.plan!(st, pid, legal, rng)
@@ -149,4 +153,6 @@ export function thinkingBot(net: Net, o: SearchOptions = {}): Bot {
       return tried[best]
     },
   }
+  // the rules go outside too: they come before any thinking
+  return o.rules ? withPassiveRules(thinker, o.rules) : thinker
 }

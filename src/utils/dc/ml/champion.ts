@@ -6,6 +6,7 @@ import { botToAct, setChampion } from '../bots/drive'
 import type { Move } from '../bots/types'
 import { Net, weightsFrom } from './net'
 import { netBot } from './netBot'
+import { HABITS, withPassiveRules } from './rules'
 import type { ThinkIn, ThinkOut } from './search.worker'
 import { championWeights } from './weights'
 
@@ -61,14 +62,14 @@ export function loadChampion(): Promise<void> {
     console.info('War of Light champion bot:', name)
     worker = startWorker(weights)
     const plain = netBot(net, { name: 'champion' })
-    setChampion({
+    setChampion(withPassiveRules({
       ...plain,
       plan(st, pid, legal, rng) {
         const move = planned.get(keyOf(st, pid))
         const same = move && legal.find(x => JSON.stringify(x) === JSON.stringify(move))
         return same ?? plain.plan!(st, pid, legal, rng)
       },
-    })
+    }, HABITS))
     loaded = true
   })().catch((e: unknown) => {
     loading = null

@@ -5,12 +5,13 @@ changes are in, but card numbers will still be patched, so the bot is built to s
 (`climb`/`lineages` in `docs/sim.md`, which tune heuristic weights); this reuses the sim (`runGame`, `pool.ts`, Master as
 teacher and rough check). Plan by an Opus Plan agent, 2026-11-27.
 
-**Status (2026-11-28):** step 0 and stages (a), (d) and (b) done, gates passed (stage a's speed gate missed and
-accepted); DAgger skipped. The cloned net is run `bc3`. Stage (c), the PPO league: the first long run `ppo1` ended at
-08:30 with champion `c010`, and the second run `ppo2` started from it about 08:32 with no time limit (champion `c004`
-at 11:27). `c004` is in the live app as War of Light's "Champion" bot (#483); the dev server plays the newest champion
-(see "Playing the champion"). It also thinks about the order it plays its turn in (see "Thinking about play order").
-The same net can advise players on their own turn (#484, see "Champion hints"). Next: below, "Next steps".
+**Status (2026-11-29):** step 0 and stages (a), (d) and (b) done, gates passed (stage a's speed gate missed and
+accepted); DAgger skipped. The cloned net is run `bc3`. Stage (c), the PPO league: `ppo1` and `ppo2` came first, and
+`ppo3`, on the new rules, is training now (newest champion `c002`). `ppo2`'s `c004` is in the live app as War of
+Light's "Champion" bot (#483); the dev server plays the newest champion (see "Playing the champion"). It thinks about
+the order it plays its turn in (see "Thinking about play order") and follows a few plain rules on top of the net (see
+"Passive blind spots and rules"). The same net can advise players on their own turn (#484, see "Champion hints"). Next:
+below, "Next steps".
 
 **Master is not the target** (the user, 2026-11-27): "we might be putting too much weight on how good master was, like
 it was okay, it was just good compared to a poor bot in expert. I would win 80% of games against master quite easily i
@@ -55,7 +56,7 @@ to 5 player games".
 | a | Env, features, encoder, TS net, actors, shards, Python env | hidden-info test; 10k random-net games with no refusals; TS vs PyTorch within 1e-4; ≥ 50 games/s with the net | done (28 games/s, accepted) |
 | d | Eval harness (before b) | Master vs Master reads 0 ± CI | done |
 | b | Behaviour cloning from Master (DAgger skipped) | ≥ 85% move agreement; ≥ 30% 3p win share vs two Masters | done (85.3%; 32.3%) |
-| c | PPO self-play league (mostly itself and its snapshots, KL to the cloned net early) | each champion passes the champion rule; then clearly past Master, and the user plays it | built; `ppo1` done, `ppo2` running; 2–5 days |
+| c | PPO self-play league (mostly itself and its snapshots, KL to the cloned net early) | each champion passes the champion rule; then clearly past Master, and the user plays it | built; `ppo1` and `ppo2` run, `ppo3` running; 2–5 days |
 | e | Search at play time (determinised PUCT, value-head leaves) | ≥ +30 Elo over the net alone, ≤ 100 ms a decision | only play order built (#482); the rest 2–3 days |
 | f | Weights export, `nn:` sim bot, lab | 2p–5p eval passes; ≤ 5 ms a forward pass at phone speed | export and the app level done (#483); phone speed untried |
 | g | Patch workflow: card and rules hashes in each model's manifest, warm-start retrain script | a stale model is flagged | ½ day; 4–12 h per patch |
@@ -120,7 +121,9 @@ players: random bot 4,900 → 9,300 moves/s, Hard 3,100 → 5,000 moves/s. Maste
 - **Teacher** (`teacher.ts`): Master through the same walker the net uses (`walker`, `walkAnswer`, `moveItems` in
   `netBot.ts`), so a label is exactly the net's decision. A teacher game is Master's game move for move (test); 0 decisions
   dropped so far.
-- **Sim bot names** (`src/sim/dc/bots.ts`): `master[:as=X]` and `net:<weights.bin>[,sample=1,t=1,as=X]`.
+- **Sim bot names** (`src/sim/dc/bots.ts`): `master[:as=X]` and
+  `net:<weights.bin>[,sample=1,t=1,think=1,rules=<feed|punch>+dodge+plague+hold,as=X]` (`think`: the play-order search;
+  `rules`: see "Passive blind spots and rules").
 - **Eval** (`evalStats.ts`, pure and tested): `node sim-out/bundle/ml.mjs eval --cand <bot> [--vs master] [--players 2,3,4]
   [--games 300,600,300] [--workers 18] [--seed 9001] [--out f.json] [--detail 2] [--rows rows.jsonl]
   [--sprt 30 [--max-games 3000]]`: the candidate at one seat a game (rotating), the rest the field; per count share,
@@ -305,6 +308,10 @@ Start from the cloned net `bc3`, the learner against Hard only, 23 iterations. T
   rules. Start the next one with `--init` the newest champion's weights.
 - Its `c000` is `c006` playing the new rules: +517 Elo against the live Master over 1,400 games (4p .855, 5p .765). On
   the old rules it read +515.
+- Champions so far: `c001` (+522 against the live Master; +30 [+6, +54] over `c000`, 1,000 games) and `c002` (iteration
+  325; +537; +57 [+20, +95] over `c001`, 400 games). Reports in `sim-out/ml/ppo3/champions/`.
+- `c002` beats the app's `c004` by +58 Elo [+47, +69] over 4,500 games at 2 to 5 players. It is not in the app: the
+  user, 2026-11-29: "no don't add to live just keep training please".
 
 ## Thinking about play order (2026-11-28, decision 482)
 
@@ -361,6 +368,8 @@ gitignored):
 - A "Champion" bot level above Master, for War of Light only (`levelsFor(wol)`, `bots/levels.ts`), in the live app too.
   Master stays. The host adds a bot and taps its level chip to Champion; the host's phone runs it. Not tried on a real
   phone.
+- Whichever net plays (shipped, or the dev server's newest), it follows the plain rules first (`HABITS`, see "Passive
+  blind spots and rules"; #504). Master, standing in while the weights download, doesn't.
 - The user's yes (2026-11-28: "okay when the next champ comes out can we put that on main too?") covered `ppo2`'s
   `c004`. A later champion needs a new yes.
 - **In the app:** the shipped weights are `src/data/ml/wolChampion.bin` (3.1 MB, float32; `.gitattributes` marks `*.bin`
@@ -398,16 +407,19 @@ live. What a player sees is in `docs/games/dc-war-of-light.md`, "Champion hints"
   before it posts to the worker. Tests check that two rooms differing only in hidden cards give the same advice.
 - **Its own worker** (`hints.worker.ts`, `hintsClient.ts`), so a hint never delays a champion bot's move. It answers
   only the newest question. A turn move is answered twice: the net's first look at once, then again after the
-  play-order search (the bot's, 1.5 s budget), skipped for an only move or while someone is still to answer. A move the
-  search switches to goes first, keeping the first look's odds (the screen says BEST). Question answers are the net's
-  alone.
+  play-order search (the bot's, 1.5 s budget), skipped for an only move, a rule's move, or while someone is still to
+  answer. A move the search switches to goes first, keeping the first look's odds (the screen says BEST). Question
+  answers get no search.
+- **The plain rules** (`HABITS`, #504): a Weakness or Vulnerability the rules hold is never advised. A rule's move or
+  card goes first, keeping the net's odds (`ruled`; the screen says BEST). In a question the only rule is which card to
+  feed the Butcher. When only held cards could be played and the turn can't end yet, there is no advice.
 - **Lazy:** the worker, the net and the weights load only in a room with the hints on. The weights are the champion's
   (`weights.ts`), so the dev server's hints use the newest champion.
 - **On the screen** (`useChampionHints.ts`): asks 150 ms after a moment settles, keeps the last 16 answers (an Undo shows
   its advice at once), and tries again 30 s after a failure.
 - Not verified: speed and warmth on a real phone, a real multiplayer room.
 
-## Passive blind spots and rules (2026-11-28, decision 488)
+## Passive blind spots and rules (2026-11-28, decision 488; in the app since 2026-11-29, #504)
 
 How the champions handle the Super-Villains' passives, measured on `c004` against itself, 1,440 games at 4 and 5
 players (`c006` the same; tools in `sim-out/ml/tools/`, gitignored). "Thinking" is 160 of the same turns replayed with
@@ -424,27 +436,47 @@ the play-order search.
 
 The cause: the net plays its Weaknesses and starters before it looks at the passive, so the choice is gone.
 
-**Rules** (`src/utils/dc/ml/rules.ts`, tests in `rules.test.ts`), asked for by the user ("do 1 and 2 please"), **off in
-the app** until their yes: in the simulator only, `net:<weights>,rules=feed+dodge` (`punch` for `feed` also feeds a
-Punch).
+**Rules** (`src/utils/dc/ml/rules.ts`, tests in `rules.test.ts`): asked for by the user on 2026-11-28 ("do 1 and 2
+please"), and put in the app on 2026-11-29 ("i want to add the like playing junk last and the butcher thinking and
+stuff", "okay so on live can the like habits go in?"). The app's set is `HABITS`, all four:
 
-- `feed`: feed the Butcher a Weakness, else a Vulnerability.
+- `hold`: a Weakness or Vulnerability stays in hand. Played or not it goes to the discard pile at the end of the turn,
+  and in hand it can still be fed, destroyed or discarded. Under Krona it doesn't move the clock either.
+- `plague`: with Atrocitus on top, a Weakness is played.
 - `dodge`: possessed by Parallax, play a Weakness or Vulnerability first.
-- No Krona rule: it would mean choosing when to stop, which has no plain answer.
-- The rules wrap the bot from outside: the thinking search's playouts don't follow them. If they go into the app, the
-  playouts should too.
-- **Win rate** (one `c004` seat with the rules against `c004`, the same deals, 4,000 games each at 4 and 5 players, under
+- `punch`: feed the Butcher as soon as possible: a Weakness, else a Vulnerability, else a Punch. `feed` is the same
+  without the Punch.
+- A rule's move comes first; otherwise the net chooses from the moves the rules leave it. There is still no rule for
+  when to stop on Krona's clock.
+
+**Where they apply:**
+
+- The app's Champion bot (`champion.ts`, `search.worker.ts`; the dev server's too) and the Champion hints (`advice.ts`,
+  `hints.worker.ts`). The play-order search follows them in the turns it tries out as well.
+- Not in training: `netBot` and `thinkingBot` follow none unless asked, and a run's bundle is fixed at its start.
+- Not in Play All, which in War of Light still plays Weaknesses and Vulnerabilities.
+- In the simulator: `net:<weights>,rules=<feed|punch>+dodge+plague+hold` (with `think=1` the playouts follow them too).
+
+**Win rate:**
+
+- 2026-11-28 (one `c004` seat with the rules against `c004`, the same deals, 4,000 games each at 4 and 5 players, under
   the rules before #489): pooled Elo against plain: plain -4 [-13, 5], `plague+feed+dodge` +2 [-7, 11],
   `plague+punch+dodge` +3 [-6, 13]. No measurable difference. The single-rule runs were not finished.
-- **Since #489** Atrocitus needs no rule (playing a Weakness passes it, and the champions play theirs early anyway), and
-  Krona strikes at 24: the net is told the clock on the scale of 12 it learned on (`netBot.ts` `publicOf`). Champions up
-  to `c006` were trained before both changes.
+- 2026-11-29, feeding the Butcher (`ppo3` `c001`, plain net, one seat with the rule, 5,000 games a rule at 2 to 5
+  players, each game paired with the same deal without it; `sim-out/ml/tools/champ/feed.sh`). Weaknesses and
+  Vulnerabilities: 16% of games played out differently, +0.7 ± 1.0% of a fair share (about +2 Elo, within chance). With
+  Punches too: 29% of games, +1.7 ± 1.5 (about +5 Elo), +2.4 VP in the changed games.
+- The full set on the app's champion is being measured (`sim-out/ml/tools/champ/habits.sh`, gitignored).
+
+Since #489 Krona strikes at 24: the net is told the clock on the scale of 12 it learned on (`netBot.ts` `publicOf`).
+`ppo2`'s champions (up to `c006`) were trained before #489.
 
 ## Next steps
 
 1. The user plays the champion on their phone, in the app (`c004`) or the newest on the dev server, thinking included
-   (its speed on a real phone is untried), and tries the hints in a real room (#484). Read new champions on the
-   yardstick above. The passive rules (#488) stay sim only.
+   (its speed on a real phone is untried), and tries the hints in a real room (#484). `ppo3` keeps training; `c002` stays
+   out of the app (the user's choice). Read new champions on the yardstick above. Read the full rule set's measurement
+   when it ends.
 2. Done: play order within a turn (#482, "Thinking about play order").
 3. Left for now (the user, 2026-11-28: "sure please add those changes then i'll play against them. leave thinking ahead
    and bigger network for now."): the rest of stage e (search) and a bigger network.
