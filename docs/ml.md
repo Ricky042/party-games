@@ -554,6 +554,17 @@ left running it is on the base interpreter's `pythonw.exe` (the environment's ow
   time. `NOW.md` says "You against the bot: N games, you won X" (any human at the table counts as you).
 - `league.json` `tapes`: `{"enabled": true, "path": "sim-out/ml/tapes/tapes.json", "user_rival": true}`.
 
+## The fifth run `ppo5` (2026-11-30, decision 524)
+
+- Started 05:09 from F0 (`ppo4`'s `c000` with the new inputs blanked; byte for byte the app's champion), letter F,
+  settings `ml/wolml/configs/ppo5.json`, from the training worktree `A:\claude-work\wol-train`; output in
+  `sim-out/ml/ppo5` of the main checkout. No time limit. Pause and resume: `tools/ml/pause.cmd`, `resume.cmd`.
+- The caretaker runs as a hidden loop, which a reboot ends. Its scheduled task and the `wolTapes` rules deploy wait
+  for the user's yes.
+- F0: +543 Elo against Master; yardstick +138 [+112, +165] over 800 games. Habit checklist (400 games, the net with
+  no rules): Butcher fed on 0% of the turns it could, Atrocitus's Weaknesses played 48%, Krona struck 98%, buying
+  for its commander 0.99×.
+
 ## Thinking about play order (2026-11-28, decision 482)
 
 The user: "for your own turn sure, that would be helpful because you know what's in your deck and when you would trigger
@@ -754,7 +765,7 @@ Since #489 Krona strikes at 24: the net is told the clock on the scale of 12 it 
    games (#514), a field test, a fixed yardstick and a habit checklist (#516), rival learners and discovery reports
    (#517), a caretaker and shake-up (#519), learning from the user's games (#520; its database rule needs a deploy) and
    look-ahead as teacher (#521, which ends the "leave thinking ahead for now" of 2026-11-28 that far; a bigger network
-   was not asked for). All built; the run itself is not started. Its settings: `ml/wolml/configs/ppo5.json`.
+   was not asked for). All built, and the run is going: "The fifth run `ppo5`" above.
 2. The user plays the champion on their phone, in the app (E0), thinking included (its speed on a real phone is
    untried), and tries the hints in a real room (#484).
 3. Done: play order within a turn (#482, "Thinking about play order").
