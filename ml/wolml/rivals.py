@@ -137,9 +137,12 @@ def style_name(style: dict | None) -> str:
     return f"{style['kind']}:{extra}" if extra else style["kind"]
 
 
-def next_style(count: int, colours_born: int, r: dict, taken: set[str]) -> tuple[dict, int, int]:
-    """The style of the next style rival born, and the two counts afterwards. Styles come in turn (a colour is the next
-    colour), passing over one another rival holds now."""
+def next_style(count: int, colours_born: int, r: dict, taken: set[str], lesson: list[str] = ()) -> tuple[dict, int, int]:
+    """The style of the next style rival born, and the two counts afterwards. `lesson` (cards from the user's games,
+    tapes.py) comes first while no rival holds cards, and takes nobody's turn. Otherwise styles come in turn (a colour is
+    the next colour), passing over one another rival holds now."""
+    if lesson and not any(name.startswith("cards:") for name in taken):
+        return {"kind": "cards", "cards": list(lesson), "beta": r["beta"]}, count, colours_born
     styles = r["styles"]
     for _ in range(len(styles)):
         kind = styles[count % len(styles)]
@@ -340,8 +343,14 @@ class Rivals:
             source = league.weights_path(k)
             born_from = f"learner i{k:05d}"
             taken = {style_name(o["style"]) for s, o in self.live(r).items() if s != slot and o["style"]}
+            # the user's cards make a rival once: again only when the games say other cards
+            cards = league.lesson_cards(league.config())
+            if sorted(cards) == league.state.get("user_cards"):
+                cards = []
             style, league.state["style_births"], league.state["colour_births"] = next_style(
-                league.state.get("style_births", 0), league.state.get("colour_births", 0), r, taken)
+                league.state.get("style_births", 0), league.state.get("colour_births", 0), r, taken, cards)
+            if style["kind"] == "cards":
+                league.state["user_cards"] = sorted(style["cards"])
         d = self.folder(slot)
         shutil.rmtree(d, ignore_errors=True)  # what a birth cut short, or a slot's other kind, left
         if (d / "ckpt").exists():  # the new rival would take up the old one's weights

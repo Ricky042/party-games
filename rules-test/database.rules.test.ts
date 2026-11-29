@@ -189,6 +189,27 @@ describe('errors (crash reports)', () => {
   })
 })
 
+describe('wolTapes (War of Light games against the Champion, for the trainer)', () => {
+  const tape = (over: object = {}) => ({ v: 1, at: serverTimestamp(), t: '{"v":1}', ...over })
+  it('a signed-in phone can add one; only a developer reads them, and nobody changes them', async () => {
+    await assertSucceeds(push(ref(as('alice'), 'wolTapes'), tape()))
+    await assertFails(get(ref(as('alice'), 'wolTapes')))
+    await assertFails(push(ref(anon(), 'wolTapes'), tape()))
+    await seed('wolTapes/t1', { v: 1, at: Date.now(), t: '{}' })
+    await seed('admins/dev', true)
+    await assertSucceeds(get(ref(as('dev'), 'wolTapes')))
+    await assertFails(set(ref(as('alice'), 'wolTapes/t1'), tape()))
+    await assertFails(remove(ref(as('alice'), 'wolTapes/t1')))
+  })
+  it('refuses long text, odd keys, another version and a made-up time', async () => {
+    const db = as('alice')
+    await assertFails(push(ref(db, 'wolTapes'), tape({ t: 'x'.repeat(20001) })))
+    await assertFails(push(ref(db, 'wolTapes'), tape({ v: 2 })))
+    await assertFails(push(ref(db, 'wolTapes'), tape({ at: 5 })))
+    await assertFails(push(ref(db, 'wolTapes'), tape({ name: 'Ann' })))
+  })
+})
+
 describe('developers (admins/<uid>)', () => {
   const id = `${CODE}-abc123`
   it('a developer reads everyone\'s history; a player still reads only their own', async () => {

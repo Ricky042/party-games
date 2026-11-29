@@ -30,9 +30,13 @@ async function fetchWeights(): Promise<ChampionWeights> {
 }
 
 let loading: Promise<ChampionWeights> | null = null
+let got = ''
 
 /** The weights (reload the page for a newer champion). A failed download is asked for again by the next caller. */
 export function championWeights(): Promise<ChampionWeights> {
-  loading ??= fetchWeights().catch((e: unknown) => { loading = null; throw e })
+  loading ??= fetchWeights().then(w => { got = w.name; return w }, (e: unknown) => { loading = null; throw e })
   return loading
 }
+
+/** Which weights this page has ('': none yet). Never asks for them. */
+export const championName = (): string => got

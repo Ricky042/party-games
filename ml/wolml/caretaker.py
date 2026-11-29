@@ -31,6 +31,7 @@ import time
 import traceback
 from pathlib import Path
 
+from . import tapes
 from .procs import Held, file_lock, machine_held
 from .saves import read_jsonl, rotate_log, write_atomic
 from .source import CODE, NO_WINDOW, SHAPE_KEYS, command, esbuild, read_json, sha, unpack
@@ -749,9 +750,33 @@ class Caretaker:
         for old in to_prune([p.name for p in to.iterdir() if p.is_dir()], self.cfg["backup_keep"]):
             shutil.rmtree(to / old, ignore_errors=True)
 
+    def fetch_tapes(self) -> str | None:
+        """The tapes brought down (tools/ml/fetch-tapes.mjs, which only reads the database); why not, when it failed."""
+        r = command(["node", str(CODE / "tools" / "ml" / "fetch-tapes.mjs"), "--root", str(self.root)], CODE, timeout=300)
+        return None if r.returncode == 0 else r.stderr.strip()[-300:]
+
+    def tapes_of(self, name: str) -> dict:
+        """The run's league.json "tapes" table over the defaults."""
+        return {**tapes.DEFAULTS, **self.json_of(self.sim / name / "league.json").get("tapes", {})}
+
     def daily(self, name: str):
         today = time.strftime("%Y-%m-%d")
         run = self.sim / name
+        # once a day, whether or not it works: a CLI that isn't signed in is not asked every ten minutes
+        if self.cfg["fetch_tapes"] and self.tapes_of(name)["enabled"] and self.state.get("last_tapes") != today:
+            if self.dry:
+                self.log("would fetch the day's tapes (tools/ml/fetch-tapes.mjs)")
+            else:
+                self.state["last_tapes"] = today
+                self.save()
+                try:
+                    failed = self.fetch_tapes()
+                except (OSError, subprocess.SubprocessError) as e:
+                    failed = str(e)[:300]
+                if failed:
+                    self.notice("tapes", f"fetching the tapes failed: {failed}")
+                else:
+                    self.clear("tapes")
         if self.state.get("last_backup") != f"{name} {today}" and (run / "state.json").exists():
             try:
                 self.backup(name)
@@ -782,6 +807,9 @@ class Caretaker:
             habits = read_jsonl(run / "habits.jsonl")
             if habits:
                 out.append(f"- Habits ({habits[-1].get('label', habits[-1]['name'])}{', before: ' + habits[-2].get('label', habits[-2]['name']) if len(habits) > 1 else ''}): {habit_line(habits[-2:])} (habits-trend.md)")
+            learnt = self.tapes_of(name)
+            if learnt["enabled"] and (self.root / learnt["path"]).exists():
+                out.append(f"- {tapes.score_line(tapes.load(self.root / learnt['path']))}")
             for d in own.get("discoveries", [])[-3:]:
                 out.append(f"- Discovery at iteration {d['iteration']}: {d['slot']} ({d['style']}), {d['elo']:+d} Elo, {d['best_moves']:+d} with best moves ({d['file']})")
             if own.get("shakes"):

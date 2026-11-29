@@ -35,6 +35,7 @@ from pathlib import Path
 import numpy as np
 import torch
 
+from . import tapes
 from .agent import Agent
 from .gates import field_refusal, paired
 from .model import Meta, load_cards
@@ -108,6 +109,8 @@ DEFAULTS = {
     # practice games is practice_boost times for boost_iters iterations. With the lr_halve_after-th since a champion (and
     # every lr_halve_after more) the learning rates are halved, lr never under lr_min. A champion ends all of it
     "shake": {"enabled": True, "after_evals": 12, "practice_boost": 2, "boost_iters": 100, "lr_halve_after": 2, "lr_min": 1.25e-5},
+    # learning from the user's games against the Champion (tapes.py; the caretaker fetches them)
+    "tapes": tapes.DEFAULTS,
 }
 
 
@@ -435,12 +438,26 @@ class League(Agent):
                     lineup.append(kind)
                 tasks.append({"players": n, "from": t * size, "to": (t + 1) * size, "lineup": lineup})
         practice = boosted(cfg["practice"], cfg["shake"], self.shakes_since(self.champion()), k)
-        tasks = practice_tasks(rng, tasks, practice, k, read_json(self.meta_dir / "meta.json"))
+        lists = read_json(self.meta_dir / "meta.json")
+        tasks = practice_tasks(rng, tasks, practice, k, lists, tapes.lessons(self.tapes(cfg), lists.get("heroes", [])))
         # round the counts, so a run cut short has every count
         tasks.sort(key=lambda t: (t["from"], t["players"]))
         return {"iter": k, "seed": 420_000 + k, "weights": self.rel(self.weights_path(k)), "temp": 1, "moveCap": cfg["move_cap"], "out": self.rel(self.dir / "iter" / f"{k:05d}"),
                 # which rival each slot is, so its games count for no other (the actors don't read it)
                 **({"rivals": {slot: rid for slot, (_, _, rid) in rivals.items()}} if rivals else {}), "tasks": tasks}
+
+    def tapes(self, cfg: dict) -> list[dict]:
+        """The games against the Champion this run learns from (tapes.py)."""
+        t = cfg["tapes"]
+        return tapes.load(self.root / t["path"]) if t["enabled"] else []
+
+    def lesson_cards(self, cfg: dict) -> list[str]:
+        """The cards a style rival born now would take from the user's games: against the newest champion's checklist that
+        has been counted."""
+        if not cfg["tapes"]["user_rival"]:
+            return []
+        done = sorted(self.dir.glob("champions/c*/habits.json"))
+        return tapes.style_cards(self.tapes(cfg), read_json(done[-1])["sums"]) if done else []
 
     def act(self, k: int, cfg: dict) -> tuple[Path, dict]:
         out = self.dir / "iter" / f"{k:05d}"

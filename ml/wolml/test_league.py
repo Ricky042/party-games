@@ -16,7 +16,7 @@ from types import SimpleNamespace
 import numpy as np
 import torch
 
-from . import caretaker, procs, reports
+from . import caretaker, procs, reports, tapes
 from .gates import field_refusal, paired
 from .league import CODE, DEFAULTS, SPEED_FIRST, League, Paused, boosted, lr_scale, merged, missing_model, meta_changes, refused_streak, sha, speed_check
 from .model import Meta, WolNet
@@ -1362,6 +1362,10 @@ class Pretend(caretaker.Caretaker):
     def must_git(self, *args: str) -> str:
         return self.world["head"]
 
+    def fetch_tapes(self) -> str | None:  # never the real one: no test asks the database anything
+        self.world["fetched"] = self.world.get("fetched", 0) + 1
+        return self.world.get("tape_error")
+
 
 def check_caretaker_calls(tmp: Path):
     root = tmp / "care"
@@ -1381,6 +1385,22 @@ def check_caretaker_calls(tmp: Path):
 
     c = call()
     assert not world["started"] and "ppo5 (letter F), iteration 10" in (sim / "NOW.md").read_text() and "Paused: no" in (sim / "NOW.md").read_text()
+    # the day's tapes: asked for once a day, even when it fails, and the score goes on the page
+    settings_file = sim / "caretaker.json"
+    quiet = settings_file.read_text()
+    write_atomic(settings_file, json.dumps({**json.loads(quiet), "fetch_tapes": True}))
+    world["tape_error"] = "not signed in"
+    call()
+    call()
+    assert world["fetched"] == 1 and "fetching the tapes failed: not signed in" in (sim / "NOW.md").read_text() and "against the bot" not in (sim / "NOW.md").read_text()
+    write_atomic(root / tapes.DEFAULTS["path"], json.dumps({"a": tape_row(1, 3, 9)}))
+    noted = json.loads((sim / "caretaker-state.json").read_text())
+    del noted["last_tapes"], world["tape_error"]
+    write_atomic(sim / "caretaker-state.json", json.dumps(noted))
+    call()
+    page = (sim / "NOW.md").read_text()
+    assert world["fetched"] == 2 and "fetching the tapes" not in page and "You against the bot: 1 games, you won 1" in page, page
+    write_atomic(settings_file, quiet)
     assert list((root / "backups" / "ppo5").glob("*/state.json")), "the daily backup"
     # dead without anyone asking: started again, three times at most
     for n in range(1, 4):
@@ -1476,6 +1496,64 @@ def check_caretaker_calls(tmp: Path):
     print("caretaker calls: ok")
 
 
+def tape_row(at: float, champion: int, human: int, **over) -> dict:
+    """A fetched row: a two-player game as the app sends one (src/utils/dc/ml/tape.ts)."""
+    buys = [[1, "a"], [2, "a"], [3, "b"], [4, "vp"], [5, "b"], [6, "b"], [8, "bad id"], [9, "a"], [10, "sv"]]
+    seat = lambda k, hero, vp, bought: {"k": k, "hero": hero, "w": False, "vp": vp, "called": -1, "buys": bought, "fed": 0, "own": {}}
+    tape = {"v": 1, "n": 2, "build": "abc", "champ": "shipped", "partial": False, "turns": 20, "seats": [seat("c", "h1", champion, [[1, "z"]]), seat("h", "h2", human, buys)]}
+    return {"v": 1, "at": at, "t": json.dumps({**tape, **over})}
+
+
+def check_tapes(tmp: Path):
+    root = tmp / "learner-root"
+    file = root / tapes.DEFAULTS["path"]
+    assert tapes.load(file) == [], "no file yet"
+    kicked = json.loads(tape_row(0, 1, 9)["t"])["seats"]
+    kicked[1]["x"] = True
+    rows = {"won": tape_row(2, 30, 41), "lost": tape_row(1, 30, 30), "partial": tape_row(3, 1, 9, partial=True), "no net": tape_row(4, 1, 9, champ=""),
+            "kicked": tape_row(5, 1, 9, seats=kicked), "junk": {"v": 1, "at": 6, "t": "{"}, "odd": tape_row(7, 1, 9, seats=[{"k": "c"}]), "number": {"v": 1, "at": 8, "t": 3},
+            "deep": {"v": 1, "at": 9, "t": "[" * 50_000}, "endless": tape_row(10, 1, 9, seats=[{**kicked[0], "vp": float("inf")}, kicked[1]]), "no time": {"v": 1, "t": "{}"}}
+    # fetched from an export instead of the database: merged by id, and a tape already there stays
+    export = tmp / "export.json"
+    fetch = lambda got: (write_atomic(export, json.dumps(got)), subprocess.run(["node", str(CODE / "tools" / "ml" / "fetch-tapes.mjs"), "--root", str(root), "--from", str(export)],
+                                                                                 capture_output=True, text=True, check=True).stdout)[1]
+    assert f"{len(rows) - 1} new" in fetch({k: v for k, v in rows.items() if k != "number"})
+    assert "0 new, 10 in all" in fetch({"won": tape_row(2, 99, 0)}) and "0 new" in fetch(None)
+    got = tapes.load(file)
+    assert [[s["vp"] for s in t["seats"]] for t in got] == [[30, 30], [30, 41]], got
+    assert tapes.score_line(got) == "You against the bot: 2 games, you won 1"
+    assert tapes.lessons(got, ["h2"]) == [{"hero": "h2", "cards": ["a", "a", "b", "b", "b"]}], "the winner's early buys, Kicks and bad ids left out"
+    assert tapes.lessons(got, ["h1"]) == [], "a hero the run doesn't know"
+    rare = {"buy.a": 1, "buy.b": 1, "buy.z": 98, "seats": 10}
+    assert tapes.style_cards(got, rare) == ["a", "b"]
+    assert tapes.style_cards(got, {"buy.a": 50, "buy.b": 1, "buy.z": 49}) == [], "only one card stands out"
+    assert tapes.style_cards(got, {"seats": 10}) == [] and tapes.style_cards([], rare) == [], "an older checklist; no games"
+    write_atomic(tmp / "broken.json", "[1, 2")
+    assert tapes.load(tmp / "broken.json") == []
+
+    # the league: lessons for practice, cards for a style rival, once for the same cards
+    league = rival_league(tmp, "learner-root", {})
+    cfg = league.config()
+    assert league.lesson_cards(cfg) == [], "no champion's checklist yet"
+    write_atomic(league.dir / "champions" / "c001" / "habits.json", json.dumps({"sums": rare}))
+    assert league.lesson_cards(cfg) == ["a", "b"] and league.lesson_cards(merged(cfg, {"tapes": {"user_rival": False}})) == []
+    assert league.tapes(merged(cfg, {"tapes": {"enabled": False}})) == [] and len(league.tapes(cfg)) == 2
+    lists = {"heroes": ["h1", "h2"], "commanderHeroes": ["h1"], "situations": ["butcher"]}
+    write_atomic(league.meta_dir / "meta.json", json.dumps(lists))
+    plan = league.plan(100, merged(cfg, {"decisions": 200_000, "practice": {"share": 1, "kinds": {"user": 1}}}))
+    assert {(t["practice"]["kind"], t["practice"]["hero"]) for t in plan["tasks"]} == {("user", "h2")}
+    r = settings(cfg)
+    style, count, colours = next_style(1, 0, r, set(), ["a", "b"])
+    assert style == {"kind": "cards", "cards": ["a", "b"], "beta": r["beta"]} and (count, colours) == (1, 0), "no style's turn is taken"
+    assert next_style(0, 0, r, {"cards:q,r"}, ["a", "b"])[0]["kind"] == "mill"
+    league.rivals.birth("ra", "style", r, 100)
+    league.rivals.birth("rb", "style", r, 100)
+    assert [style_name(league.rivals.record(s)["style"]) for s in ("ra", "rb")] == ["cards:a,b", "mill"] and league.state["user_cards"] == ["a", "b"]
+    league.rivals.birth("ra", "style", r, 100)
+    assert style_name(league.rivals.record("ra")["style"]) == "colour:yellow", "the same cards make no second rival"
+    print("tapes: ok")
+
+
 def main():
     base = CODE / "sim-out" / "ml"
     base.mkdir(parents=True, exist_ok=True)
@@ -1507,6 +1585,7 @@ def main():
         check_rivals(tmp)
         check_rival_records(tmp)
         check_shake(tmp)
+        check_tapes(tmp)
         check_caretaker_decisions(tmp)
         check_caretaker_calls(tmp)
         check_priority()

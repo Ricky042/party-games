@@ -21,6 +21,7 @@ import { TendRoomAudio }          from './components/tend/TendAudio'
 import { HeatRoomAudio }          from './screens/heat/HeatAudio'
 import { DcAudio }                from './components/dc/DcAudio'
 import { dcBed, dcFlavour }        from './audio/derive/dcCues'
+import { WolTapeRecorder }         from './components/dc/WolTape'
 import { HomeScreen }               from './screens/HomeScreen'
 import { LobbyScreen }              from './screens/LobbyScreen'
 import { RoleRevealScreen }         from './screens/RoleRevealScreen'
@@ -264,6 +265,8 @@ function AppRoutes({ game, executing, watchCode, onWatch }: { game: GameHook; ex
         <SoloSwitcher game={game} />
         <DcAudio bed={dcBed(dcGameState)} flavour={dcFlavour(dcGameState)} />
         <div style={soloOffset}>{dcScreen}</div>
+        {/* War of Light against the Champion: the host's phone keeps a tape for the trainer (draws nothing) */}
+        <WolTapeRecorder game={game} />
       </>
     )
   }

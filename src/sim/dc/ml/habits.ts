@@ -151,6 +151,8 @@ export function tallySeats(sums: Sums, seats: readonly SeatEnded[]) {
     add('spoils.trophy', s.spoils.filter(([, w]) => !w).length)
     add('weakness.end', s.weaknesses)
     const cards = s.buys.map(b => b[1]).filter(id => id !== 'vp' && id !== 'sv' && id !== '?')
+    // by card, to set the user's buying against (ml/wolml/tapes.py)
+    for (const id of cards) add(`buy.${id}`)
     // each commander's cards, bought by the seat that has it and by the seats that don't
     for (const [hero, cmd] of commanderOfHero) {
       const who = hero === s.hero ? 'own' : 'other'

@@ -425,8 +425,8 @@ they are weighed by how they turned out. Nothing is rewarded.
   is not a choice). The seat plays the plain rules of "Passive blind spots" (feed, dodge, plague) with chance 0.5; Krona
   and Anti-Monitor have no rule, so those games are exposure only.
 - **opening**: in its first `opening_turns` (2) turns it buys a random affordable card with chance 0.7.
-- **user**: each card of a lesson (`{"hero","cards"}`) bought once, with chance 0.6. There are no lessons yet, and
-  `search` (look-ahead) is not built: both are played as commander practice.
+- **user**: each card of a lesson (`{"hero","cards"}`, from the user's games, below) bought once, with chance 0.6.
+  While there is no lesson, and for `search` (look-ahead, not built), commander practice is played instead.
 - A buy is forced only once the net is done playing (its top move is a buy or ending the turn).
 - **Logs**: `games.jsonl` lines carry `p`; `metrics.jsonl` rows `practice` {kind: games, share, win}; the practice seat
   is counted apart from `learner`.
@@ -520,6 +520,23 @@ left running it is on the base interpreter's `pythonw.exe` (the environment's ow
   <dir>` (logon and every 10 minutes, normal priority; `-Show` prints it, `-Unregister` removes it). Registering is the
   user's call. Not yet seen: whether a league the task starts outlives the task's 30-minute limit (it asks to leave the
   task's process group): check after its first restart.
+
+## Learning from the user's games (2026-11-30, decision 520)
+
+- **The tape** (`utils/dc/ml/tape.ts`, `components/dc/WolTape.tsx`): in a War of Light room with a Champion and a human,
+  the host's phone reads the log as the game goes and, at the end, adds `{v, at, t}` to `wolTapes`: per seat in turn
+  order, human or bot, hero, buys by own turn, the turn the commander was called, cards fed to the Butcher, cards owned,
+  score, won, voted out. No names, uids, seat ids or room code; `build` and which weights played. Never in solo test
+  mode, a lab or a tutorial. A reload or a host change mid-game marks it `partial`. Nothing on screen; a refused write
+  (the rule not deployed: one Firebase console warning a game) is dropped.
+- **Fetching**: `node tools/ml/fetch-tapes.mjs --root <dir>` reads `/wolTapes` with the signed-in Firebase CLI and merges
+  it into `<dir>/sim-out/ml/tapes/tapes.json`; the caretaker runs it once a day (`caretaker.json` `fetch_tapes`).
+- **Reading** (`ml/wolml/tapes.py`): whole games only, newest 200; anybody can write one, so each is checked. A game a
+  human won (more points than every Champion) is a **lesson**: hero and buys of the first 8 turns, for `user` practice.
+  Cards such winners buy at least 3 times and at twice the champion's share of buys (`habits.json` `buy.<card>`, counted
+  from this version on), two or more of them: the next style rival born is `cards` with those, once per such set, one at a
+  time. `NOW.md` says "You against the bot: N games, you won X" (any human at the table counts as you).
+- `league.json` `tapes`: `{"enabled": true, "path": "sim-out/ml/tapes/tapes.json", "user_rival": true}`.
 
 ## Thinking about play order (2026-11-28, decision 482)
 
@@ -719,7 +736,8 @@ Since #489 Krona strikes at 24: the net is told the clock on the scale of 12 it 
 1. A new training setup, then training again (the user, 2026-11-29: "make all the additions", "begin training again").
    Built: safe saves and a pause switch (#511), new network inputs (#512), forced moves and styles (#513), practice
    games (#514), a field test, a fixed yardstick and a habit checklist (#516), rival learners and discovery reports
-   (#517), a caretaker and shake-up (#519). Not built yet: learning from the user's games and look-ahead teaching. This
+   (#517), a caretaker and shake-up (#519), learning from the user's games (#520; its database rule needs a deploy).
+   Not built yet: look-ahead teaching. This
    ends the "leave thinking ahead for now" of 2026-11-28 as far as look-ahead teaching goes; a bigger network was not
    asked for.
 2. The user plays the champion on their phone, in the app (E0), thinking included (its speed on a real phone is
