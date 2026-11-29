@@ -39,7 +39,20 @@ export interface CommitChanges {
 
 export const COMMIT_CHANGES: CommitChanges[] = [
   {
-    decision: 505, date: '2026-11-29',
+    decision: 506, date: '2026-11-29',
+    subject: 'War of Light: the Champion decides as if its held junk were played',
+    changes: [
+      {
+        title: 'Holding junk no longer throws the Champion off',
+        was: 'Since it began keeping Weaknesses and Vulnerabilities in hand, the Champion won less: it bought less and made less Power, and a held card stopped it striking the Anti-Monitor.',
+        what: 'The cards still stay in hand, but it judges its turn as if they had been played, and can strike with only them left. The hints’ percents and WIN CHANCE do the same. In games without look-ahead at 2 and 3 players: no clear difference from the plain Champion.',
+        tries: [{ label: 'On your turn', lab: 'dc', entry: 'wl-hints', look: 'Do what is ringed until the hints say to end the turn: the Vulnerability is still never advised. Nothing on the screen itself has changed.' }],
+        links: [{ label: 'A game against the Champion', href: '#/', look: 'Make a DC room with War of Light and add a Champion bot. It still holds its Weaknesses and Vulnerabilities, and with the Anti-Monitor on top it can strike him while holding them.' }],
+      },
+    ],
+  },
+  {
+    decision: 505, hash: 'b6a9a9d', date: '2026-11-29',
     subject: 'War of Light: equal turns, and the Entity’s Champion costs 5',
     changes: [
       {

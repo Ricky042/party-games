@@ -3,10 +3,10 @@ import { runGame } from '../../../sim/dc/runGame'
 import type { DcState } from '../../../types/dc'
 import { answerDc, answerNext, buildDcPlayer, buildInitialDcState, playCard, promptOf, setDcBaseOptions, startDc } from '../../dcLogic'
 import { applyMove, legalMoves } from '../bots/moves'
-import { netBot } from './netBot'
+import { netBot, type Step } from './netBot'
 import { adviseAnswer, adviseTurn } from './advice'
 import { Net, randomWeights } from './net'
-import { HABITS, heldBack, passiveAnswer, passiveMove, withPassiveRules, type PassiveRules } from './rules'
+import { HABITS, asPlayed, heldBack, passiveAnswer, passiveMove, withPassiveRules, type PassiveRules } from './rules'
 import { thinkingBot } from './search'
 import { mulberry32 } from '../bots/rng'
 
@@ -80,11 +80,11 @@ describe('War of Light ML passive rules: Parallax', () => {
 })
 
 describe('War of Light ML passive rules: junk', () => {
-  const plays = (st: DcState) => heldBack(legalMoves(st, 'p0'), HABITS).flatMap(m => (m.kind === 'play' ? [m.inst] : []))
+  const plays = (st: DcState) => heldBack(st, 'p0', legalMoves(st, 'p0'), HABITS).flatMap(m => (m.kind === 'play' ? [m.inst] : []))
   it('holds a Weakness and a Vulnerability, and leaves everything else', () => {
     const st = table('wlSvKrona#0', ['punch#a', 'vulnerability#v', weakness])
     expect(plays(st)).toEqual(['punch#a'])
-    expect(heldBack(legalMoves(st, 'p0'), HABITS).some(m => m.kind === 'end')).toBe(true)
+    expect(heldBack(st, 'p0', legalMoves(st, 'p0'), HABITS).some(m => m.kind === 'end')).toBe(true)
     expect(move(st, HABITS)).toBeNull()
   })
   it('plays the Weakness under Atrocitus, never the Vulnerability', () => {
@@ -112,6 +112,49 @@ describe('War of Light ML passive rules: junk', () => {
     expect(fed).toMatchObject({ ruled: true, rows: [{ label: 'Feed the Beast' }, ...fed.rows.slice(1)] })
     st = applyMove(st, move(st, HABITS)!)!
     expect(adviseAnswer(net, st, 'p0', [])!.rows[0].spots).toContainEqual({ at: 'pick', inst: weakness })
+  })
+})
+
+describe('War of Light ML passive rules: what held junk must not change', () => {
+  it('shows the net the held cards as played, leaving the room alone', () => {
+    const st = table('wlSvKrona#0', ['punch#a', 'vulnerability#v', weakness])
+    const shown = asPlayed(st, 'p0')
+    expect(shown.players.p0.hand).toEqual(['punch#a'])
+    expect(shown.turn!.played).toEqual([...st.turn!.played, 'vulnerability#v', weakness])
+    expect(st.players.p0.hand).toHaveLength(3)
+    expect(asPlayed(st, 'p1')).toBe(st)
+  })
+  it('has the net decide as it would with them played', () => {
+    const st = table('wlSvKrona#0', ['punch#a', 'vulnerability#v'])
+    st.turn!.power = 5
+    const legal = heldBack(st, 'p0', legalMoves(st, 'p0'), HABITS)
+    const seen = (room: DcState, see?: typeof asPlayed) => {
+      const steps: Step[] = []
+      netBot(new Net(randomWeights(3)), { see, record: s => steps.push(s) }).plan!(room, 'p0', legal, mulberry32(1))
+      return steps[0].d
+    }
+    expect(seen(st, asPlayed)).toEqual(seen(asPlayed(st, 'p0')))
+    expect(seen(st, asPlayed)).not.toEqual(seen(st))
+  })
+  it('still strikes the Anti-Monitor with nothing but junk in hand', () => {
+    const strikes = (hand: string[], r: PassiveRules = HABITS) => {
+      const st = table('wlSvAntiMonitor#0', hand)
+      st.turn!.power = 5
+      return { st, moves: heldBack(st, 'p0', legalMoves(st, 'p0'), r).filter(m => m.kind === 'ability' && m.key === 'pv:strike') }
+    }
+    const { st, moves } = strikes(['vulnerability#v', weakness])
+    expect(moves).toHaveLength(1)
+    expect(applyMove(st, moves[0])).not.toBeNull()
+    expect(strikes(['punch#a', weakness]).moves).toEqual([])
+    expect(strikes(['vulnerability#v'], { feed: true }).moves).toEqual([])
+    // the app's Champion plays through the wrapper: a thought-out strike is among the moves its bot is handed
+    let handed: readonly { kind: string }[] = []
+    const spy = { ...netBot(new Net(randomWeights(5))), plan: (_s: DcState, _p: string, legal: readonly { kind: string }[]) => { handed = legal; return null } }
+    withPassiveRules(spy, HABITS).plan!(st, 'p0', legalMoves(st, 'p0'), mulberry32(1))
+    expect(handed).toContainEqual(moves[0])
+    // (1 Power buys little, so the strike is among the three shown)
+    st.turn!.power = 1
+    expect(adviseTurn(new Net(randomWeights(5)), st, 'p0')!.rows.map(r => r.label)).toContain('Strike the Anti-Monitor')
   })
 })
 

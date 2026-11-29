@@ -10,7 +10,7 @@ import { decision, moveOpt, optKey, type Ask, type Decision } from './encode'
 import { momentKey, redactFor } from './moment'
 import { softmax, type Net } from './net'
 import { answerStep, moveItems, pickLimits, publicOf, uniqItems } from './netBot'
-import { HABITS, heldBack, passiveAnswer, passiveMove } from './rules'
+import { HABITS, asPlayed, heldBack, passiveAnswer, passiveMove } from './rules'
 
 export type HintMove = { kind: 'move'; move: Move } | { kind: 'pick'; card: string } | { kind: 'stop' } | { kind: 'option'; id: string }
 
@@ -117,16 +117,20 @@ export function adviseTurn(net: Net, st: DcState, pid: string, thought?: Move | 
   const every = legalMoves(st, pid)
   if (!every.length) return null
   const rule = passiveMove(st, pid, every, HABITS)
-  const kept = heldBack(every, HABITS)
-  const legal = rule && !kept.includes(rule) ? [rule, ...kept] : kept
+  const kept = heldBack(st, pid, every, HABITS)
+  const heldRule = !!rule && !kept.includes(rule)
+  const legal = heldRule ? [rule, ...kept] : kept
   // only held cards could be played, and the turn can't end yet: nothing to advise
   if (!legal.length) return null
-  const v = viewOf(st, pid, 'wol')
-  const pub = publicOf(st, pid)
+  // the net sees held junk as played, unless a rule is about to play one of those cards
+  const shown = heldRule ? st : asPlayed(st, pid)
+  const v = viewOf(shown, pid, 'wol')
+  const pub = publicOf(shown, pid)
   const items = moveItems(st, pid, legal, v, pub)
-  const only = moveItems(st, pid, every, v, pub).length < 2
+  // everything that could be done: the room's moves, and the strike held junk would have blocked
+  const only = moveItems(st, pid, [...every, ...kept.filter(m => !every.includes(m))], v, pub).length < 2
   const keyOf = (m: Move) => optKey(moveOpt(m, v, pub, m.kind === 'buy' ? priceOf(st, m.buy) : null))
-  const { p, win } = read(net, st, decision(v, pub, { kind: 'move' }, items.map(x => x.opt)))
+  const { p, win } = read(net, shown, decision(v, pub, { kind: 'move' }, items.map(x => x.opt)))
   const all = legal.map(m => ({ key: keyOf(m), m }))
   const ranked = items.map((x, i) => ({ x, p: items.length < 2 ? 1 : p[i], key: optKey(x.opt) })).sort((a, b) => b.p - a.p)
   let switched = false

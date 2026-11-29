@@ -407,6 +407,9 @@ What each does is in `docs/games/dc.md`, "Bots"; the Champion's weights and how 
 - Possessed by Parallax: a Weakness or Vulnerability is played first.
 - The Butcher on top: he is fed as soon as possible, a Weakness, else a Vulnerability, else a Punch.
 
+On its turn the net judges the table as if the held cards had been played, since it plays worse with junk left in hand
+(#506). They stay in hand, and the Anti-Monitor can still be struck when they are all that is left.
+
 Play All doesn't follow them: it still plays Weaknesses and Vulnerabilities.
 
 ## Champion hints (#484, 2026-11-28)
@@ -427,7 +430,8 @@ How it is worked out is in `docs/ml.md`, "Champion hints".
 - A percent is how much the net favours a choice. BEST replaces the first one's percent when the play-order search
   switched to it after trying the turn out (··· while it is still trying), or when one of the Champion's habits puts it
   first (#504, also in the question of what to feed the Butcher). ONLY MOVE when there is one thing to do.
-- The hints never advise playing a Weakness or Vulnerability the habits would keep in hand.
+- The hints never advise playing a Weakness or Vulnerability the habits would keep in hand. On your turn the percents
+  and WIN CHANCE are worked out as if those cards had been played (#506).
 - In a question, the advice is for what is left to pick. Once the pick is full the list stays, and the ring moves to
   the confirm button only if every card picked is one it would pick, in any order. Otherwise the ring stays on the
   better card, and where it would stop sooner the ring is on the cards to take back.

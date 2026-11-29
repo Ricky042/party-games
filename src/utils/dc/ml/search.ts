@@ -15,8 +15,8 @@ import { viewOf } from '../bots/view'
 import { decision } from './encode'
 import { redactFor } from './moment'
 import type { Net } from './net'
-import { moveItems, netBot, publicOf } from './netBot'
-import { withPassiveRules, type PassiveRules } from './rules'
+import { moveItems, netBot, publicOf, type Sight } from './netBot'
+import { sightFor, withPassiveRules, type PassiveRules } from './rules'
 
 export interface SearchOptions {
   name?: string
@@ -59,26 +59,27 @@ export function guessWorld(st: DcState, pid: string, d: number): DcState {
 }
 
 /** The net's guess at `pid`'s share of the game from here. */
-function valueAt(net: Net, st: DcState, pid: string): number {
-  const v = viewOf(st, pid, 'wol')
-  const pub = publicOf(st, pid)
-  const d = decision(v, pub, { kind: 'move' }, moveItems(st, pid, legalMoves(st, pid), v, pub).map(x => x.opt))
+function valueAt(net: Net, st: DcState, pid: string, see?: Sight): number {
+  const shown = see ? see(st, pid) : st
+  const v = viewOf(shown, pid, 'wol')
+  const pub = publicOf(shown, pid)
+  const d = decision(v, pub, { kind: 'move' }, moveItems(shown, pid, legalMoves(shown, pid), v, pub).map(x => x.opt))
   return net.value(net.context(d), st.seatOrder.length)[0]
 }
 
 /** What a finished turn is worth: the real share if the game is over (or ends with the turn), else the net's guess. */
-function worthAt(net: Net, st: DcState, pid: string): number {
+function worthAt(net: Net, st: DcState, pid: string, see?: Sight): number {
   const share = (s: DcState) => ((s.winners ?? []).includes(pid) ? 1 / s.winners!.length : 0)
   if (st.phase !== 'playing') return share(st)
   if (st.turn?.pid === pid && canAct(st, pid)) {
     const ended = applyMove(st, { kind: 'end', pid })
     if (ended && ended.phase === 'ended') return share(ended)
   }
-  return valueAt(net, st, pid)
+  return valueAt(net, st, pid, see)
 }
 
 /** `bot` finishes `pid`'s turn from `st` (the foes' answers too), stopping where it would end it. */
-function finishTurn(net: Net, bot: Bot, st: DcState, pid: string, rng: Rng): number {
+function finishTurn(net: Net, bot: Bot, st: DcState, pid: string, rng: Rng, see?: Sight): number {
   for (let i = 0; i < 250; i++) {
     if (st.phase !== 'playing' || st.turn?.pid !== pid) break
     const waiting = waitingOn(st)
@@ -100,14 +101,15 @@ function finishTurn(net: Net, bot: Bot, st: DcState, pid: string, rng: Rng): num
     if (!next) break
     st = next
   }
-  return worthAt(net, st, pid)
+  return worthAt(net, st, pid, see)
 }
 
 /** A move that is part of playing the hand (calling a commander isn't). */
 const isPlay = (m: Move) => m.kind === 'play' || m.kind === 'cycle' || (m.kind === 'ability' && !m.key.startsWith('call:'))
 
 export function thinkingBot(net: Net, o: SearchOptions = {}): Bot {
-  const plain = netBot(net, { name: o.name ?? 'thinking' })
+  const see = sightFor(o.rules)
+  const plain = netBot(net, { name: o.name ?? 'thinking', see })
   const base = o.rules ? withPassiveRules(plain, o.rules) : plain
   const worlds = o.worlds ?? 12
   const top = o.top ?? 4
@@ -119,9 +121,10 @@ export function thinkingBot(net: Net, o: SearchOptions = {}): Bot {
     plan(st, pid, legal, rng) {
       const own = base.plan!(st, pid, legal, rng)
       if (!own || own === 'wait' || legal.length < 2 || waitingOn(st).length) return own
-      const v = viewOf(st, pid, 'wol')
-      const pub = publicOf(st, pid)
-      const items = moveItems(st, pid, legal, v, pub)
+      const shown = see ? see(st, pid) : st
+      const v = viewOf(shown, pid, 'wol')
+      const pub = publicOf(shown, pid)
+      const items = moveItems(shown, pid, legal, v, pub)
       if (items.length < 2) return own
       const logits = net.logits(decision(v, pub, { kind: 'move' }, items.map(x => x.opt)))
       const ranked = items.map((x, i) => ({ m: x.it, l: logits[i] })).sort((a, b) => b.l - a.l).map(x => x.m)
@@ -138,7 +141,7 @@ export function thinkingBot(net: Net, o: SearchOptions = {}): Bot {
         const g = guessWorld(st, pid, d)
         tried.forEach((m, i) => {
           const next = applyMove(g, m)
-          score[i].push(next ? finishTurn(net, base, next, pid, mulberry32(mix(d, st.logCount, 5))) : -1e6)
+          score[i].push(next ? finishTurn(net, base, next, pid, mulberry32(mix(d, st.logCount, 5)), see) : -1e6)
         })
       }
       let best = 0

@@ -412,7 +412,8 @@ live. What a player sees is in `docs/games/dc-war-of-light.md`, "Champion hints"
   answers get no search.
 - **The plain rules** (`HABITS`, #504): a Weakness or Vulnerability the rules hold is never advised. A rule's move or
   card goes first, keeping the net's odds (`ruled`; the screen says BEST). In a question the only rule is which card to
-  feed the Butcher. When only held cards could be played and the turn can't end yet, there is no advice.
+  feed the Butcher. When only held cards could be played and the turn can't end yet, there is no advice. The odds and the
+  win guess for a turn move are read with held cards shown as played (#506).
 - **Lazy:** the worker, the net and the weights load only in a room with the hints on. The weights are the champion's
   (`weights.ts`), so the dev server's hints use the newest champion.
 - **On the screen** (`useChampionHints.ts`): asks 150 ms after a moment settles, keeps the last 16 answers (an Undo shows
@@ -436,6 +437,9 @@ the play-order search.
 
 The cause: the net plays its Weaknesses and starters before it looks at the passive, so the choice is gone.
 
+Left to itself it hadn't learned this by 2026-11-29: the plain champions `c000` to `c002` fed the Butcher 0% of the turns
+they could (33% to 46% with look-ahead, which training doesn't use).
+
 **Rules** (`src/utils/dc/ml/rules.ts`, tests in `rules.test.ts`): asked for by the user on 2026-11-28 ("do 1 and 2
 please"), and put in the app on 2026-11-29 ("i want to add the like playing junk last and the butcher thinking and
 stuff", "okay so on live can the like habits go in?"). The app's set is `HABITS`, all four:
@@ -448,6 +452,19 @@ stuff", "okay so on live can the like habits go in?"). The app's set is `HABITS`
   without the Punch.
 - A rule's move comes first; otherwise the net chooses from the moves the rules leave it. There is still no rule for
   when to stop on Krona's clock.
+
+**What `hold` needs besides** (#506; without both, holding cost wins, see "Win rate"):
+
+- The net judges a room with junk left in hand badly (over whole games: fewer purchases and less Power a turn). So on
+  its turn it is shown the held cards as played (`asPlayed`; `sightFor` gives netBot its `see`): for turn moves, the
+  play-order search's ranking and end-of-turn value, and the hints' odds and win guess (not when a rule is about to
+  play one of those cards). The real room is unchanged, and question answers see the real hand.
+- The bots' move list offers the Anti-Monitor strike only with an empty hand (`passiveWorth`, `bots/moves.ts`), so held
+  junk blocked it. `heldBack` offers it again when only held cards are left.
+- Anything else that makes a bot keep a card needs both: the net shown a state it knows, and a check for moves that wait
+  for an empty hand.
+- Left as is: Rise's pay step can still offer a held card that the net's view shows as played, so the net may
+  undervalue paying with it.
 
 **Where they apply:**
 
@@ -466,7 +483,22 @@ stuff", "okay so on live can the like habits go in?"). The app's set is `HABITS`
   players, each game paired with the same deal without it; `sim-out/ml/tools/champ/feed.sh`). Weaknesses and
   Vulnerabilities: 16% of games played out differently, +0.7 ± 1.0% of a fair share (about +2 Elo, within chance). With
   Punches too: 29% of games, +1.7 ± 1.5 (about +5 Elo), +2.4 VP in the changed games.
-- The full set on the app's champion is being measured (`sim-out/ml/tools/champ/habits.sh`, gitignored).
+- 2026-11-29, the full set as it first went live, without the two fixes above (#504; one `c004` seat with all four
+  against plain `c004`, no look-ahead, the same deals; `sim-out/ml/tools/champ/habits.sh`, gitignored). It lost wins,
+  with no broken games; 5 players were not run:
+
+| Players | Games | With the habits | Plain |
+| --- | --- | --- | --- |
+| 2 | 1,000 | 41.3% | 49.6% |
+| 3 | 1,000 | 28.8% | 35.0% |
+| 4 | 1,460 | 22.8% | 25.1% |
+
+- 2026-11-29, with the fixes (#506; 500 games each at 2 and 3 players, against the plain champion on the same deals; win
+  score as a % of a fair share). The old habits scored 83 (−19.5 ± 9.6 against plain), the fixed ones 100 (−2.1 ± 8.9,
+  no clear difference). Power a turn: 15.44 fixed, 15.45 plain, 14.37 old. The committed code matched the tested version
+  result for result in all 1,000 games.
+- The Butcher feed, the Parallax dodge and the Atrocitus play, one at a time, 500 games each: no harm seen.
+- Not shown to make the bot stronger. Not measured with look-ahead, which the live bot uses.
 
 Since #489 Krona strikes at 24: the net is told the clock on the scale of 12 it learned on (`netBot.ts` `publicOf`).
 `ppo2`'s champions (up to `c006`) were trained before #489.
@@ -475,8 +507,7 @@ Since #489 Krona strikes at 24: the net is told the clock on the scale of 12 it 
 
 1. The user plays the champion on their phone, in the app (`c004`) or the newest on the dev server, thinking included
    (its speed on a real phone is untried), and tries the hints in a real room (#484). `ppo3` keeps training; `c002` stays
-   out of the app (the user's choice). Read new champions on the yardstick above. Read the full rule set's measurement
-   when it ends.
+   out of the app (the user's choice). Read new champions on the yardstick above.
 2. Done: play order within a turn (#482, "Thinking about play order").
 3. Left for now (the user, 2026-11-28: "sure please add those changes then i'll play against them. leave thinking ahead
    and bigger network for now."): the rest of stage e (search) and a bigger network.

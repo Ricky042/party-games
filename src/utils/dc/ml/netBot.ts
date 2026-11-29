@@ -27,7 +27,11 @@ export interface NetBotOptions {
   record?: (s: Step) => void
   /** the last `n` recorded decisions weren't what was played after all (an answer given up on): forget them */
   unrecord?: (n: number) => void
+  /** the room as the net is shown it for a turn move (rules.ts, held junk); the room itself by default */
+  see?: Sight
 }
+
+export type Sight = (st: DcState, pid: string) => DcState
 
 /** The public facts the encoder reads beside the seat's View, for the seat `pid`: nothing a player couldn't see. */
 export function publicOf(st: DcState, pid: string): Public {
@@ -142,14 +146,15 @@ export function netChooser(net: Net, o: NetBotOptions = {}): Chooser {
 }
 
 /** A Bot that makes every decision with `choose`. */
-export function walker(name: string, choose: Chooser, gaveUp?: (asked: number) => void): Bot {
+export function walker(name: string, choose: Chooser, gaveUp?: (asked: number) => void, see?: Sight): Bot {
   return {
     name,
     plan(st: DcState, pid: string, legal: readonly Move[], rng: Rng): Move | null {
       if (legal.length === 1) return legal[0]
-      const v = viewOf(st, pid, 'wol')
-      const pub = publicOf(st, pid)
-      const items = moveItems(st, pid, legal, v, pub)
+      const shown = see ? see(st, pid) : st
+      const v = viewOf(shown, pid, 'wol')
+      const pub = publicOf(shown, pid)
+      const items = moveItems(shown, pid, legal, v, pub)
       if (items.length === 1) return items[0].it
       const ask: Ask = { kind: 'move' }
       return items[choose(pid, ask, () => decision(v, pub, ask, items.map(x => x.opt)), items, rng)].it
@@ -162,5 +167,5 @@ export function walker(name: string, choose: Chooser, gaveUp?: (asked: number) =
 }
 
 export function netBot(net: Net, o: NetBotOptions = {}): Bot {
-  return walker(o.name ?? 'net', netChooser(net, o), o.unrecord)
+  return walker(o.name ?? 'net', netChooser(net, o), o.unrecord, o.see)
 }

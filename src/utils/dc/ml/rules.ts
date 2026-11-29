@@ -4,6 +4,7 @@
 // never does. A rule that applies is the move; anything else is the bot's own choice, from the moves the rules leave it.
 import type { DcAnswer, DcPrompt, DcState } from '../../../types/dc'
 import { PUNCH, VULNERABILITY } from '../../../data/dcCards'
+import { dcAbilities } from '../../dcLogic'
 import { baseId, cardOf } from '../core'
 import type { Bot, Move } from '../bots/types'
 import { wolPassive } from '../wolPassives'
@@ -16,7 +17,9 @@ export interface PassiveRules {
   /** Atrocitus: a Weakness is played, for its Power and to be rid of it */
   plague?: boolean
   /** otherwise a Weakness or a Vulnerability stays in hand: played or not it goes to the discard pile at the end of the
-   *  turn, and in hand it can still be fed, destroyed or discarded (under Krona it doesn't move the clock either) */
+   *  turn, and in hand it can still be fed, destroyed or discarded (under Krona it doesn't move the clock either). The
+   *  net is shown the held cards as played (`asPlayed`) and still offered the Anti-Monitor strike they would block:
+   *  without both, holding them cost about a fifth of its wins */
   hold?: boolean
 }
 
@@ -46,10 +49,32 @@ export function passiveMove(st: DcState, pid: string, legal: readonly Move[], r:
   return null
 }
 
+/** The room as the net is shown it on `pid`'s turn while junk is held: the held cards as played. It learned with its hand
+ *  played out and judges one left over badly. Only for the net to look at: in the real room they stay in hand. */
+export function asPlayed(st: DcState, pid: string): DcState {
+  const t = st.turn
+  const p = st.players[pid]
+  if (!t || t.pid !== pid || !p.hand.some(isDud)) return st
+  return {
+    ...st,
+    players: { ...st.players, [pid]: { ...p, hand: p.hand.filter(c => !isDud(c)) } },
+    turn: { ...t, played: [...t.played, ...p.hand.filter(isDud)] },
+  }
+}
+
+/** What the net chooses its turn moves by under these rules (netBot's `see`). */
+export const sightFor = (r: PassiveRules | undefined) => (r?.hold ? asPlayed : undefined)
+
 /** The moves the rules leave to the bot's own choice: none when only held cards could be played and the turn can't end
- *  yet (an Attack is still being answered). */
-export function heldBack(legal: readonly Move[], r: PassiveRules): readonly Move[] {
-  return r.hold ? legal.filter(m => !(m.kind === 'play' && isDud(m.inst))) : legal
+ *  yet (an Attack is still being answered). With nothing but held cards in hand the Anti-Monitor can be struck as with a
+ *  played-out hand, which the bots' move list otherwise waits for (bots/moves.ts). */
+export function heldBack(st: DcState, pid: string, legal: readonly Move[], r: PassiveRules): readonly Move[] {
+  if (!r.hold) return legal
+  const kept = legal.filter(m => !(m.kind === 'play' && isDud(m.inst)))
+  const hand = st.players[pid].hand
+  const listed = kept.some(m => m.kind === 'ability' && m.key === 'pv:strike')
+  if (listed || !legal.length || !hand.length || !hand.every(isDud)) return kept
+  return dcAbilities(st, pid).some(a => a.key === 'pv:strike' && a.ready) ? [...kept, { kind: 'ability', pid, key: 'pv:strike' }] : kept
 }
 
 /** The answer a rule gives to `pid`'s question (which card to feed the Butcher); null when none applies. */
@@ -67,7 +92,7 @@ export function withPassiveRules(bot: Bot, r: PassiveRules): Bot {
     plan: (st, pid, legal, rng) => {
       const rule = passiveMove(st, pid, legal, r)
       if (rule) return rule
-      const kept = heldBack(legal, r)
+      const kept = heldBack(st, pid, legal, r)
       if (kept.length || !legal.length) return bot.plan?.(st, pid, kept, rng) ?? null
       return 'wait'
     },

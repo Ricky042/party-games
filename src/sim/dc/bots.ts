@@ -40,7 +40,7 @@ import { oracleFor } from './policies/search'
 import { thinFor } from './policies/thin'
 import { Net, weightsFrom } from '../../utils/dc/ml/net'
 import { netBot } from '../../utils/dc/ml/netBot'
-import { withPassiveRules } from '../../utils/dc/ml/rules'
+import { sightFor, withPassiveRules } from '../../utils/dc/ml/rules'
 import { thinkingBot } from '../../utils/dc/ml/search'
 
 /** A buy decision an exploring bot made at random: what it chose among what, and where the game stood. `y` (its win
@@ -183,7 +183,7 @@ function netBotOf(rest: string): Bot {
   const rules = r ? { feed: r.has('punch') ? 'punch' as const : r.has('feed'), dodge: r.has('dodge'), plague: r.has('plague'), hold: r.has('hold') } : undefined
   // a thinking bot follows them in the turns it tries out too
   if (o.think === '1') return thinkingBot(loadNet(path), { name, ...(rules ? { rules } : {}) })
-  const bot = netBot(loadNet(path), { name, sample: o.sample === '1', temperature: o.t ? Number(o.t) : 1 })
+  const bot = netBot(loadNet(path), { name, sample: o.sample === '1', temperature: o.t ? Number(o.t) : 1, see: sightFor(rules || undefined) })
   return rules ? withPassiveRules(bot, rules) : bot
 }
 
