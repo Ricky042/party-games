@@ -170,7 +170,7 @@ players: random bot 4,900 → 9,300 moves/s, Hard 3,100 → 5,000 moves/s. Maste
   ../sim-out/ml/bc3/net/weights.bin --hours 10 [--anchor w.bin] [--max-iters N] [--bundle ml.mjs]`. Commit first: it
   bundles `HEAD` unless `--bundle` is given.
 - One iteration: write a plan (who sits in each game), play it with the Node actors, train on the shards, write the next
-  weights. Settings in `sim-out/ml/<run>/league.json`, read again every iteration. The same command resumes a killed run;
+  weights. The next iteration's games are played while this one's are learned from ("Playing ahead", #527). Settings in `sim-out/ml/<run>/league.json`, read again every iteration. The same command resumes a killed run;
   a `STOP` file ends it between iterations. Child processes die with the league (`procs.py`).
   Today a run is started, paused and resumed with `tools/ml` (see "Leaving a run").
 - Defaults: 300,000 decisions an iteration; games at 2, 3, 4 and 5 players 15%, 20%, 40% and 25% (`ppo1` used 25, 35,
@@ -180,7 +180,8 @@ players: random bot 4,900 → 9,300 moves/s, Hard 3,100 → 5,000 moves/s. Maste
   the value head; the pull towards the anchor (the starting net) eases from 0.05 to 0.005 by iteration 150; a snapshot
   every 10 iterations, a test every 25.
 - Learning (`ppo.py`): the only reward is the seat's win share at the end; advantages (GAE) run unbroken through a turn
-  and decay from one of the seat's turns to the next. The recorded odds are checked against the weights'.
+  and decay from one of the seat's turns to the next. The recorded odds are checked against those of the weights that
+  played.
 - Graphics memory: the league holds PyTorch to 0.6 of the card (`GPU_SHARE`) and empties its cache after each
   iteration. Without that the cache grew until it filled the RTX 3080 (10 GB), Windows paged it to system memory and
   training froze (iteration 162 of `ppo1`). A step needs about 1.2 GB; training time per iteration is unchanged (about
@@ -627,8 +628,8 @@ a run already has stays, and the new ones are off until `ml/wolml/configs/engine
 
 ## Speed: one pool and faster maths (2026-11-30, decision 526)
 
-The user: "please do 1 2 and 3 to improve our speed". These are the first and third. Neither changes what is played or
-learned: the same shard names and bytes.
+The user: "please do 1 2 and 3 to improve our speed". These are the first and third (the second is "Playing ahead"
+below). Neither changes what is played or learned: the same shard names and bytes.
 
 - **One pool** (`runActors` in `cli.ts`). A plan used to be played in rounds of 3 tasks a worker, each round with new
   workers and each waiting for its slowest task. Now one pool takes the tasks in the plan's order, a worker taking the
@@ -656,6 +657,50 @@ learned: the same shard names and bytes.
 - **A running league** takes the pool and the maths with a new bundle (pause, bring its code up to date, `start-run.ps1
   -Resume -Rebundle`); the order needs the new Python and a bundle that writes `costs`.
 - Checks: `net.test.ts`, `test_league.py`, `test_ppo.py`.
+
+## Playing ahead (2026-11-30, decision 527)
+
+The second speed-up (the first and third are above): while iteration k's games are learned from, iteration k+1's are
+already being played. A steady iteration should then take about the longer of acting and learning, not both.
+
+- **Switch**: `"overlap": {"enabled": true}` in `league.json`. On by default, so a run whose file has no such key has it.
+  Read every iteration: `{"overlap": {"enabled": false}}` (by hand or with `wolml.patch`) switches it off from the next
+  one, with no restart. Off, the calls, the maths, the rows and the log line are as before.
+- **One iteration** (`iterate` in `league.py`): take k's games if they are there, else play them now; read them; write
+  plan k+1, whose weights are `learner/i<k>.bin`, and start its actors; learn, export, snapshot; wait for the actors;
+  then the row, checkpoint and clean-up as before. So tests, reports, rival steps and `--rebundle` never run beside
+  main-learner games.
+- **One update behind.** k+1's games are played by weights one update older than those that learn from them. These also
+  arrive an iteration later than before: the newest snapshot among the opponents, a rival step's new weights, a
+  shake-up's practice boost (and a champion's end of it) and any change to `league.json`. The test schedule, report
+  sizes, seeds and draws are as before, and tests, rival steps and reports use fresh weights.
+- **Learning** (`ppo.py`, decoupled PPO, Hilton et al.): the clip, `kl_stop` and the values stay the learner's own. The
+  actors' recorded odds are checked against the weights that played (still the guard against wrong weights), and each
+  sampled decision's PPO term is multiplied by the learner's odds of the move over the player's, at most
+  `ppo.is_clip` (2). Forced and look-ahead moves weigh 1; entropy, the anchor term and the value loss are unchanged.
+  With no weights behind (switched off, or games played now) nothing differs.
+- **Order**: plan k+1 is written after k's games are in, so it goes by k's finished `costs`: as fresh as before.
+- **Pause and STOP**: seen when learning starts, no games are played ahead. Seen while they are waited for, a `STOP`
+  goes into `iter/<k+1>`: the actors finish the tasks in hand, and a stopped run of games is played again. A pause that
+  comes during learning lets the actors play until learning ends; games complete by then are kept.
+- **Failures**: actors that fail, don't end `done`, have too many failed tasks (the same 2%) or can't start raise an
+  alarm, and that iteration plays its own games. An error in learning ends the actors with the run.
+- **Resume**: complete games played ahead are used (after a kill, both iterations'); incomplete ones are played again.
+  `--rebundle` deletes the plans, a fall back removes the later folders, and switching off plays them again.
+- **A settings change in a pause** (`wolml.patch`) doesn't touch games already complete: the first iteration after the
+  resume may still learn from games planned with the old settings. A rebundle replays them.
+- **Space and memory**: one more games folder at the peak (`keep_iters` counts finished iterations only), at least 2
+  weights kept, and the actors and the learner are in memory together.
+- **Recorded**: a row from an iteration with games played beside it has `overlap: true` and `wait_s`; one that learned
+  from games played ahead has `behaviour_kl` (the player's log odds less the learner's, over sampled moves) and
+  `is_clipped` (the share held at the limit). While on, `act_s` is the actors' own seconds and `seconds` the wall time,
+  so they no longer add up with the learning time. Log: `(acting A s, learning L s beside it, waited W s)`.
+- The last iteration of `--max-iters` or `--hours` plays ahead too; the next resume uses those games.
+- **To check on a live run** (not measured yet): seconds an iteration fall by about the learning time; `behaviour_kl`
+  near 0.005 and `is_clipped` near 0; `first_batch` KL and clip stay near 0 as before (they are against the learner's
+  own weights); `epochs` stays 3; entropy, KL and value-explained trend as before. Acting speed shares the machine with
+  the learner: if it drops more than about 5%, give the actors fewer workers (not built) or switch off.
+- Checks: `test_league.py`, `test_ppo.py`.
 
 ## Thinking about play order (2026-11-28, decision 482)
 

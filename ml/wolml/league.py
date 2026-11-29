@@ -10,7 +10,9 @@ runs at a time on a machine (procs.py's locks).
 
 One iteration: this process writes a plan (who sits in each game), runs the actors in Node (src/sim/dc/ml/cli.ts,
 bundled once from the committed code; --rebundle takes the committed code again), then trains on their shards
-(ppo.py) and writes the next weights. Everything is in <root>/sim-out/ml/<run>/ (--root; by default this repo); Node
+(ppo.py) and writes the next weights. While it trains, the next iteration's games are already being played by the
+weights that played this one's (league.json "overlap"; docs/ml.md "Playing ahead"); they are waited for before the
+iteration ends. Everything is in <root>/sim-out/ml/<run>/ (--root; by default this repo); Node
 runs in <root> and the paths it is given are relative to it:
   league.json      the settings, read again every iteration (--config: what a new run's start as, over the defaults)
   ckpt/latest.pt   the truth to resume from (weights, optimisers, iteration); i<k>.pt older copies to fall back on
@@ -29,7 +31,7 @@ import os
 import shutil
 import subprocess
 import time
-from dataclasses import replace
+from dataclasses import dataclass, replace
 from pathlib import Path
 
 import numpy as np
@@ -51,7 +53,8 @@ from .source import CODE, META_KEYS, meta_changes, read_json, sha, unpack  # noq
 
 GPU_SHARE = 0.6
 # the settings that are tables of their own: a run's league.json fills them in, one level deep
-TABLES = ("eval", "ppo", "practice", "rivals", "yardstick", "habits", "saves", "shake", "tapes")
+TABLES = ("eval", "ppo", "practice", "rivals", "yardstick", "habits", "saves", "shake", "tapes", "overlap")
+AHEAD_POLL = 0.2  # seconds between looks while the games played ahead are waited for
 SPEED_FIRST = 20  # the iterations whose median acting speed the later ones are held to
 SPEED_FLOOR = 0.5
 ALARMS_KEPT = 200
@@ -80,6 +83,9 @@ DEFAULTS = {
     "eval_every": 25,
     "keep_iters": 2,
     "keep_weights": 5,
+    # the next iteration's games are played while this one's are learned from, by weights one update behind the learner's
+    # (ppo.py allows for it). Read every iteration, so a run is switched without being restarted
+    "overlap": {"enabled": True},
     "ppo": {},
     # practice games (practice.py): the share of the tasks made practice and played in tasks of games_per_task; each
     # one's kind drawn by `kinds`; `p`: the chance a forced move is taken, each time one could be; opening practice forces
@@ -175,6 +181,40 @@ def boosted(practice: dict, s: dict, shakes: list[int], k: int) -> dict:
     if not s["enabled"] or not shakes or k >= shakes[-1] + s["boost_iters"]:
         return practice
     return {**practice, "share": min(1.0, practice["share"] * s["practice_boost"])}
+
+
+def too_many(status: dict, tasks: int) -> bool:
+    """Whether more of the actors' chunks failed than an iteration may go on with."""
+    return status["errors"] > max(1, 0.02 * tasks)
+
+
+class NodeRun:
+    """A command of the bundle under way (League.node_start)."""
+
+    def __init__(self, process: subprocess.Popen, what: str, log: Path):
+        self.process, self.what, self.log = process, what, log
+
+    def running(self) -> bool:
+        return self.process.poll() is None
+
+    def wait(self):
+        """Waited for to its end; raises if it failed."""
+        code = self.process.wait()
+        if code:
+            raise RuntimeError(f"node {self.what} ended {code}; see {self.log}")
+
+    def kill(self):
+        if self.running():
+            self.process.kill()
+            self.process.wait()
+
+
+@dataclass
+class Ahead:
+    """The games being played ahead: which iteration's, how many tasks its plan has, and the actors."""
+    iteration: int
+    tasks: int
+    node: NodeRun
 
 
 class League(Agent):
@@ -380,14 +420,16 @@ class League(Agent):
         self.save_state()
         self.log(f"rebundled: code {was[:8]} -> {self.state['commit'][:8]}")
 
-    def node(self, args: list[str], log: Path):
+    def node_start(self, args: list[str], log: Path) -> NodeRun:
+        """The bundle started on `args`, its output added to `log`, and not waited for."""
         log.parent.mkdir(parents=True, exist_ok=True)
         rotate_log(log, self.config()["saves"]["log_mb"])
-        with open(log, "ab") as f:
+        with open(log, "ab") as f:  # (the child holds the file by itself once it is started)
             p = spawn(["node", str(self.bundle), *args], cwd=self.root, stdout=f, stderr=subprocess.STDOUT)
-            code = p.wait()
-        if code:
-            raise RuntimeError(f"node {' '.join(args[:3])} ended {code}; see {log}")
+        return NodeRun(p, " ".join(args[:3]), log)
+
+    def node(self, args: list[str], log: Path):
+        self.node_start(args, log).wait()
 
     def actors_meta(self, meta_dir: Path | None = None):
         """meta.json and cards.bin from the bundle: an empty plan writes them and plays nothing."""
@@ -412,7 +454,8 @@ class League(Agent):
                 self.log(f"no seats for {kind}: no file {gone}")
         return mix
 
-    def plan(self, k: int, cfg: dict) -> dict:
+    def plan(self, k: int, cfg: dict, weights: Path | None = None) -> dict:
+        """Iteration `k`'s games. `weights`: who plays them (its own, unless it is played ahead)."""
         rng = np.random.default_rng([k, 90210])
         counts = {int(n): w for n, w in cfg["players"].items() if w > 0}
         total = sum(counts.values())
@@ -446,7 +489,7 @@ class League(Agent):
         lists = read_json(self.meta_dir / "meta.json")
         tasks = practice_tasks(rng, tasks, practice, k, lists, tapes.lessons(self.tapes(cfg), lists.get("heroes", [])))
         tasks = longest_first(tasks, costs_of(self.dir / "iter" / f"{k - 1:05d}" / "status.json"))
-        return {"iter": k, "seed": 420_000 + k, "weights": self.rel(self.weights_path(k)), "temp": 1, "moveCap": cfg["move_cap"], "out": self.rel(self.dir / "iter" / f"{k:05d}"),
+        return {"iter": k, "seed": 420_000 + k, "weights": self.rel(weights or self.weights_path(k)), "temp": 1, "moveCap": cfg["move_cap"], "out": self.rel(self.dir / "iter" / f"{k:05d}"),
                 # which rival each slot is, so its games count for no other (the actors don't read it)
                 **({"rivals": {slot: rid for slot, (_, _, rid) in rivals.items()}} if rivals else {}), "tasks": tasks}
 
@@ -463,27 +506,103 @@ class League(Agent):
         done = sorted(self.dir.glob("champions/c*/habits.json"))
         return tapes.style_cards(self.tapes(cfg), read_json(done[-1])["sums"]) if done else []
 
-    def act(self, k: int, cfg: dict) -> tuple[Path, dict]:
-        out = self.dir / "iter" / f"{k:05d}"
-        return out, self.play(out, self.dir / "iter" / f"{k:05d}.plan.json", self.weights_path(k), lambda: self.plan(k, cfg), cfg)
+    def games(self, k: int) -> tuple[Path, Path]:
+        """Iteration `k`'s games: their folder and their plan."""
+        return self.dir / "iter" / f"{k:05d}", self.dir / "iter" / f"{k:05d}.plan.json"
 
-    def play(self, out: Path, plan_path: Path, weights: Path, make_plan, cfg: dict) -> dict:
+    def actor_args(self, plan_path: Path, cfg: dict) -> list[str]:
+        return ["actors", "--plan", self.rel(plan_path), "--workers", str(cfg["workers"])]
+
+    def act(self, k: int, cfg: dict) -> tuple[Path, dict]:
+        out, plan_path = self.games(k)
+        # games played ahead, by the weights before these, count while the overlap is on
+        behind = self.weights_path(k - 1) if cfg["overlap"]["enabled"] and k > 0 else None
+        return out, self.play(out, plan_path, self.weights_path(k), lambda: self.plan(k, cfg), cfg, behind)
+
+    def reusable(self, plan_path: Path, status: Path, weights: Path, behind: Path | None = None) -> dict | None:
+        """The status of games already played in full for the plan that is there, by `weights` (a run killed while
+        training uses them again); None when there are none. `behind`: the weights one update older, whose games, played
+        ahead, count as well, unless too many of their chunks failed."""
+        if not (plan_path.exists() and status.exists()):
+            return None
+        s = read_json(status)
+        if s.get("state") != "done" or s.get("planSha") != sha(plan_path):
+            return None
+        if s.get("weightsSha") == sha(weights):
+            return s
+        if behind is None or not behind.is_file():
+            return None
+        plan = read_json(plan_path)
+        ahead = plan.get("weights") == self.rel(behind) and s.get("weightsSha") == sha(behind)
+        return s if ahead and not too_many(s, len(plan["tasks"])) else None
+
+    def play(self, out: Path, plan_path: Path, weights: Path, make_plan, cfg: dict, behind: Path | None = None) -> dict:
         """The actors' games for one step of one learner (the main one's, or a rival's), into `out`: their status."""
         status = out / "status.json"
-        # games already played for this very plan (a run killed while training) are used again
-        if plan_path.exists() and status.exists():
-            s = read_json(status)
-            if s.get("state") == "done" and s.get("planSha") == sha(plan_path) and s.get("weightsSha") == sha(weights):
-                return s
+        done = self.reusable(plan_path, status, weights, behind)
+        if done:
+            return done
         shutil.rmtree(out, ignore_errors=True)
         plan = make_plan()
         write_atomic(plan_path, json.dumps(plan))
-        self.node(["actors", "--plan", self.rel(plan_path), "--workers", str(cfg["workers"])], self.dir / "node.log")
+        self.node(self.actor_args(plan_path, cfg), self.dir / "node.log")
         s = read_json(status)
         assert s["state"] == "done", f"actors ended {s['state']}"
-        if s["errors"] > max(1, 0.02 * len(plan["tasks"])):
+        if too_many(s, len(plan["tasks"])):
             raise RuntimeError(f"{s['errors']} of {len(plan['tasks'])} chunks failed: {s.get('firstError')}")
         return s
+
+    # ── playing ahead ──
+    def ending(self) -> bool:
+        """A pause or the run's STOP is asked for: the run ends at the top of its loop."""
+        return (self.root / "sim-out" / "ml" / "PAUSE").exists() or (self.dir / "STOP").exists()
+
+    def play_ahead(self, k: int, cfg: dict) -> Ahead | None:
+        """Iteration k + 1's games, started now to be played while iteration `k` is learned from, by the weights that
+        play now (k's, one update behind the learner by the time it learns from them). Their order goes by what iteration
+        k's games took, whose status.json is final, as k has been played. None when none are started: the overlap is off,
+        the run is ending, they are there already (a kill after they were played), or they couldn't be started (an alarm;
+        their own iteration then plays them)."""
+        if not cfg["overlap"]["enabled"] or self.ending():
+            return None
+        out, plan_path = self.games(k + 1)
+        weights = self.weights_path(k)
+        try:
+            done = self.reusable(plan_path, out / "status.json", weights)
+            if done and not too_many(done, len(read_json(plan_path)["tasks"])):
+                return None
+            shutil.rmtree(out, ignore_errors=True)
+            plan = self.plan(k + 1, cfg, weights)
+            write_atomic(plan_path, json.dumps(plan))
+            return Ahead(k + 1, len(plan["tasks"]), self.node_start(self.actor_args(plan_path, cfg), self.dir / "node.log"))
+        except Exception as ex:
+            self.alarm(f"the games of iteration {k + 1} couldn't be started ahead ({type(ex).__name__}: {str(ex)[:300]})", k)
+            return None
+
+    def wait_ahead(self, ahead: Ahead) -> float:
+        """The games played ahead waited for, so that all that follows finds the run as quiet as it always was: the
+        seconds waited. A pause or STOP meanwhile is passed on to the actors, who end after the chunks they have, and
+        games so cut short are played again later. Games that fail are an alarm, and their iteration plays them again."""
+        t = time.time()
+        out, _ = self.games(ahead.iteration)
+        asked = False
+        while ahead.node.running():
+            if not asked and self.ending():
+                write_atomic(out / "STOP", "the league is ending\n")
+                asked = True
+            time.sleep(AHEAD_POLL)
+        try:
+            ahead.node.wait()
+            s = read_json(out / "status.json")
+            if s["state"] != "done":
+                if not (asked and s["state"] == "stopped"):
+                    raise RuntimeError(f"actors ended {s['state']}")
+            elif too_many(s, ahead.tasks):
+                raise RuntimeError(f"{s['errors']} of {ahead.tasks} chunks failed: {s.get('firstError')}")
+        except Exception as ex:
+            self.alarm(f"the games played ahead for iteration {ahead.iteration} failed ({type(ex).__name__}: {str(ex)[:300]}): they will be played again", ahead.iteration - 1)
+            (out / "status.json").unlink(missing_ok=True)  # never taken for games that are done
+        return time.time() - t
 
     def beta(self, k: int, cfg: dict) -> float:
         a, b, at = cfg["beta_anchor"]
@@ -497,39 +616,60 @@ class League(Agent):
         out, played = self.act(k, cfg)
         acted = time.time() - t
         assert sha(out / "cards.bin") == self.state["card_hash"], "other card features than the run's"
-        assert played["weightsSha"] == sha(self.weights_path(k)), "the actors played other weights"
-        planned = read_json(self.dir / "iter" / f"{k:05d}.plan.json").get("rivals")
+        plan = read_json(self.games(k)[1])
+        # games played ahead were played by the weights before the learner's own
+        fresh = played["weightsSha"] == sha(self.weights_path(k))
+        behind = None if fresh else self.weights_path(k - 1)
+        assert fresh or (cfg["overlap"]["enabled"] and plan["weights"] == self.rel(behind) and played["weightsSha"] == sha(behind)), "the actors played other weights"
+        planned = plan.get("rivals")
         paths = sorted((out / "traj").glob("*.wls"))
         data = Data.load(paths)
-        ppo = PpoConfig(**cfg["ppo"])
-        scale = self.state["lr_scale"] = lr_scale(len(self.shakes_since(self.champion())), cfg["shake"], ppo.lr)
-        ppo = replace(ppo, lr=ppo.lr * scale, value_lr=ppo.value_lr * scale)
-        warm = k < cfg["warmup"]
-        m = train(self.net, self.anchor, self.opt, self.value_opt, data, ppo, self.beta(k, cfg), self.dev, value_only=warm, seed=k)
-        if self.dev == "cuda":
-            torch.cuda.empty_cache()
         learner_seats = sum(v["seats"] for v in played["byPlayers"].values())
-        mine = played["byBot"].get("learner", {"seats": 0, "share": 0})
-        stall = (played["issues"].get("moveCap", 0) + played["issues"].get("noBuy", 0)) / max(1, played["games"])
-        broke = sum(v for i, v in played["issues"].items() if i not in ("moveCap", "noBuy")) / max(1, played["games"])
-        self.iteration = k + 1
-        self.export(self.weights_path(self.iteration))
-        if self.iteration % cfg["snapshot_every"] == 0:
-            copy_atomic(self.weights_path(self.iteration), self.dir / "snap" / f"i{self.iteration:05d}.bin")
+        self.state["decisions_per_seat"] = max(20.0, data.n / max(1, learner_seats))  # the next plan goes by it
+        ahead = self.play_ahead(k, cfg)
+        waited = 0.0
+        try:
+            ppo = PpoConfig(**cfg["ppo"])
+            scale = self.state["lr_scale"] = lr_scale(len(self.shakes_since(self.champion())), cfg["shake"], ppo.lr)
+            ppo = replace(ppo, lr=ppo.lr * scale, value_lr=ppo.value_lr * scale)
+            warm = k < cfg["warmup"]
+            m = train(self.net, self.anchor, self.opt, self.value_opt, data, ppo, self.beta(k, cfg), self.dev, value_only=warm, seed=k,
+                      behaviour=None if behind is None else self.load_net(behind))
+            if self.dev == "cuda":
+                torch.cuda.empty_cache()
+            mine = played["byBot"].get("learner", {"seats": 0, "share": 0})
+            stall = (played["issues"].get("moveCap", 0) + played["issues"].get("noBuy", 0)) / max(1, played["games"])
+            broke = sum(v for i, v in played["issues"].items() if i not in ("moveCap", "noBuy")) / max(1, played["games"])
+            self.iteration = k + 1
+            self.export(self.weights_path(self.iteration))
+            snapshot = self.iteration % cfg["snapshot_every"] == 0
+            if snapshot:
+                copy_atomic(self.weights_path(self.iteration), self.dir / "snap" / f"i{self.iteration:05d}.bin")
+            if ahead:
+                waited = self.wait_ahead(ahead)
+        except BaseException:
+            if ahead:  # the run ends with this error, and the games played ahead with it
+                ahead.node.kill()
+            raise
+        if snapshot:  # (only now: a snapshot thinned away may sit in the games that were being played ahead)
             thin_snaps(self.dir / "snap", self.iteration, cfg["saves"]["snap_recent"], cfg["saves"]["snap_old_every"])
         seconds = time.time() - t
         met = self.rivals.elos(planned, out / "games.jsonl") if planned else {}
-        row = {"iteration": k, "time": time.strftime("%Y-%m-%d %H:%M:%S"), "act_s": round(acted), "seconds": round(seconds), "games": played["games"], "turns": played["turnsPerGame"],
+        # the actors' own seconds: games played ahead took them beside the iteration before
+        act_s = played.get("seconds", round(acted)) if cfg["overlap"]["enabled"] else round(acted)
+        row = {"iteration": k, "time": time.strftime("%Y-%m-%d %H:%M:%S"), "act_s": act_s, "seconds": round(seconds), "games": played["games"], "turns": played["turnsPerGame"],
+               **({"overlap": True, "wait_s": round(waited)} if ahead else {}),
                "stall_rate": round(stall, 4), "error_rate": round(broke, 4), "errors": played["errors"], "fallbacks": played["fallbacks"], "speed": played.get("decisionsPerSec"),
                "learner_share": round(mine["share"] / max(1, mine["seats"]), 4),
                "against": {b: round(v["share"] / max(1, v["seats"]), 4) for b, v in played["byBot"].items() if b != "practice" and not b.startswith("s0")},
                "practice": practice_row(played), **({"utilisation": played["utilisation"]} if "utilisation" in played else {}),
                **({"rivals": met} if met else {}), **({"lr_scale": scale} if scale < 1 else {}), **m}
         self.finish(row)
-        self.state["decisions_per_seat"] = max(20.0, data.n / max(1, learner_seats))
         mm = m["mean"]
         ev = " ".join(f"{n}p {v['explained']:.2f}" for n, v in m["value"].items())
-        self.log(f"i{k}: {data.n} decisions, {played['games']} games ({acted:.0f} s + {seconds - acted:.0f} s){' [value only]' if warm else ''}; entropy {mm['entropy']:.3f}, "
+        spent = (f"acting {act_s} s, learning {seconds - acted - waited:.0f} s beside it, waited {waited:.0f} s" if ahead
+                 else f"{act_s} s + {seconds - acted:.0f} s")
+        self.log(f"i{k}: {data.n} decisions, {played['games']} games ({spent}){' [value only]' if warm else ''}; entropy {mm['entropy']:.3f}, "
                  f"KL {mm['approx_kl']:.4f}, clip {mm['clip_frac']:.3f}, KL to anchor {mm['kl_anchor']:.3f}; value explains {ev}; stalls {100 * stall:.1f}%")
         self.watch(row, cfg, warm)
         self.save_state()
@@ -567,11 +707,14 @@ class League(Agent):
             alarm(f"the value head explains under 0.1 at {low} players")
 
     def clean(self, cfg: dict):
-        iters = sorted(p for p in (self.dir / "iter").iterdir() if p.is_dir())
+        # the games kept are of iterations done: a later folder holds those played ahead
+        iters = sorted(p for p in (self.dir / "iter").iterdir() if p.is_dir() and not (p.name.isdigit() and int(p.name) >= self.iteration))
         for p in iters[: -cfg["keep_iters"]]:
             shutil.rmtree(p, ignore_errors=True)
             p.with_name(p.name + ".plan.json").unlink(missing_ok=True)
-        for p in sorted((self.dir / "learner").glob("i*.bin"))[: -cfg["keep_weights"]]:
+        # (games played ahead are learned from beside the weights before the newest, which must stay)
+        keep = max(2, cfg["keep_weights"]) if cfg["overlap"]["enabled"] else cfg["keep_weights"]
+        for p in sorted((self.dir / "learner").glob("i*.bin"))[: -keep]:
             p.unlink(missing_ok=True)
 
     # ── the tests and the champion ──

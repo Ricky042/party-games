@@ -18,11 +18,11 @@ the DC Deck-Building Game (#192). Spyfall, Two Rooms, Wingspan Pocket (Pokémon-
 
 ## Most recent work
 
+- **2026-11-30:** War of Light training speed (#527): the next games are played while it learns (`overlap`, on by default). A running league takes it with `-Rebundle`; not yet tried on a real run (`docs/ml.md` "Playing ahead" says what to watch).
 - **2026-11-30:** War of Light training speed (#526): one continuous worker pool and the net's maths in WebAssembly (same results; the app is unchanged). A running league takes it with `-Rebundle`; whole-iteration time not measured yet.
 - **2026-11-30:** War of Light training (#525): engines for the style rivals, up to four of them taking turns, engine practice, `wolml.patch` and `wolml.engines`. Built; off until `engines.json` is put on a run.
 - **2026-11-29:** War of Light: the app's "Champion" bot and hints are now E0, `ppo4`'s `c000` (#508), thinking about play order as before. Not seen on a phone.
 - **2026-11-29:** War of Light Champion habits (#504, fixed in #506): the app's Champion and its hints keep Weaknesses and Vulnerabilities in hand and use the Atrocitus, Parallax and Butcher passives by plain rules. As first shipped they lost wins; fixed, no clear difference from the plain champion (2 and 3 players, no look-ahead). Not seen on a phone.
-- **2026-11-29:** War of Light equal turns and the Entity's Champion at cost 5 (#505): the last round plays out so every seat has the same turns; lab situation 134. Not simmed (the user's call), not played on a phone.
 
 ## Roadmap: make it a real app (#320; free plan, friends and the odd stranger)
 

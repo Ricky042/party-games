@@ -17,9 +17,10 @@ import numpy as np
 import torch
 
 from . import caretaker, procs, reports, tapes
+from . import league as looping
 from .engines import summary as engines_summary
 from .gates import field_refusal, paired
-from .league import CODE, DEFAULTS, SPEED_FIRST, League, Paused, boosted, lr_scale, merged, missing_model, meta_changes, refused_streak, sha, speed_check
+from .league import CODE, DEFAULTS, SPEED_FIRST, League, NodeRun, Paused, boosted, lr_scale, merged, missing_model, meta_changes, refused_streak, sha, speed_check
 from .model import Meta, WolNet
 from .order import costs_of, longest_first
 from .patch import apply as apply_patch
@@ -351,8 +352,9 @@ def check_merged():
     assert got["practice"] == {"share": 0.1, "kinds": {"a": 5}}, "one level deep: a mix inside a table is replaced whole"
     assert got["saves"] == {"keep": 1} and got["decisions"] == 20
     assert base["eval"]["h2h_elo"] == 30, "the base is left as it was"
-    for table in ("eval", "ppo", "practice", "rivals", "yardstick", "habits", "saves", "shake", "tapes"):
+    for table in ("eval", "ppo", "practice", "rivals", "yardstick", "habits", "saves", "shake", "tapes", "overlap"):
         assert merged({table: {"a": 1, "b": 2}}, {table: {"b": 3}})[table] == {"a": 1, "b": 3}, table
+    assert merged(DEFAULTS, {"decisions": 5})["overlap"] == {"enabled": True}, "a league.json written before the overlap has it on"
     smoke = merged(DEFAULTS, json.loads((CODE / "ml/wolml/configs/smoke.json").read_text(encoding="utf-8")))
     assert smoke["saves"]["snap_recent"] == 300 and smoke["saves"]["ckpt_every"] == 2 and "x:" not in json.dumps(smoke["seats"])
     print("merged: ok")
@@ -657,6 +659,62 @@ def check_ppo_bias(tmp: Path):
     print("ppo: nudges are part of the policy, and old shards still load: ok")
 
 
+def check_ppo_lagged():
+    """Games played by weights behind the learner's: each sampled decision weighs the learner's odds of the move over the
+    player's, at most is_clip; forced and searched ones weigh 1, as ever."""
+    net, behind = toy_net(), toy_net()
+    with torch.no_grad():
+        behind.wo += torch.linspace(-1, 1, behind.wo.numel())  # (a toy net's odds move with its last layer)
+    rows = [row(i % 2, i % 3, float(i % 4 < 2), src=(0, 0, 0, 1, 2)[i % 5], game=i) for i in range(30)]
+    data = toy_data(rows, behind)
+    try:
+        prepare(net, net, data, PpoConfig(), "cpu")
+        raise AssertionError("games the learner's own weights didn't play passed without the player's")
+    except RuntimeError:
+        pass
+    label = data.opt0[:-1] + data.cols["label"].astype(np.int64)
+    prox, theirs = log_odds(net, data, "cpu")[0][label], log_odds(behind, data, "cpu")[0][label]
+    sampled = data.cols["src"] == 0
+    ratio = np.exp(prox - theirs)
+    assert ratio[sampled].max() > 1.05 > 0.95 > ratio[sampled].min(), "the two nets differ"
+    for clip in (2.0, 1.05):
+        got = prepare(net, net, data, PpoConfig(is_clip=clip), "cpu", behaviour=behind)
+        assert np.allclose(got["isw"][sampled], np.minimum(ratio[sampled], clip), rtol=1e-5) and (got["isw"][~sampled] == 1).all(), got["isw"]
+        assert np.isclose(got["behaviour_kl"], (theirs - prox)[sampled].mean(), rtol=1e-4) and got["is_clipped"] == (ratio[sampled] > clip).mean(), got
+        assert np.array_equal(got["old_lp"], log_odds(net, data, "cpu")[0]), "the clip is held against the learner's own odds"
+    # the loss: the weight times the clipped term, and nothing else touched
+    cfg = PpoConfig(ent=0.0, value=0.0)
+    idx = np.arange(data.n)
+    batch = data.batch(idx)
+    b, at = batch[0], batch[1]
+    old = torch.from_numpy(log_odds(net, data, "cpu")[0].copy())
+    adv = torch.linspace(-1, 1, data.n)
+    src = torch.from_numpy(data.cols["src"])
+    isw = torch.from_numpy(got["isw"])
+    loss = losses(net, batch, old, old, adv, cfg, 0.0, src, isw)[0]
+    with torch.no_grad():
+        lp = segment_log_softmax(net(b)[0] + b.opt_bias, b.opt_b, data.n)[at]
+        r = torch.exp(lp - old[at])
+        gain = isw * torch.minimum(r * adv, torch.clamp(r, 0.8, 1.2) * adv)
+        gain = torch.where(src == 2, cfg.search_weight * lp, gain)
+        assert torch.allclose(loss, -gain.mean()), (loss, -gain.mean())
+    for who in (None, src):
+        plain, ones = (losses(net, batch, old, old, adv, cfg, 0.05, who, w) for w in (None, torch.ones(data.n)))
+        assert all(torch.equal(x, y) for x, y in zip(plain, ones)), "a weight of 1 is today's loss"
+    # a net learning from its own games with itself given as the player's: the same iteration
+    mine = toy_data(rows, net)
+    runs = []
+    for given in (False, True):
+        a, anchor = toy_net(), toy_net()
+        c = PpoConfig(minibatch=1024, epochs=3, lr=3e-3, kl_stop=1e9)
+        opt, vopt = optimisers(a, c)
+        m = train(a, anchor, opt, vopt, mine, c, 0.05, "cpu", behaviour=toy_net() if given else None)
+        runs.append((a.flat(), m))
+    (one, m1), (two, m2) = runs
+    assert np.array_equal(one, two) and m2.pop("behaviour_kl") == 0 and m2.pop("is_clipped") == 0 and m1 == m2, (m1, m2)
+    print("ppo: games played behind the learner are weighed by how much likelier it makes each move: ok")
+
+
 def write_shard(path: Path, data: Data, drop: tuple = ()):
     """`data` as src/sim/dc/ml/shard.ts writes it (the columns the trainer reads)."""
     cols, body = [], bytearray()
@@ -783,6 +841,252 @@ def check_order(tmp: Path):
     after = planned()
     assert after[0]["players"] == 5 and sorted(before, key=key) == sorted(after, key=key)
     print("task order: ok")
+
+
+# ── playing ahead: iterate() with stand-in actors that play the plan's games with the toy net it names ──
+
+class Actors:
+    """What League.node_start gives back, for actors that play nothing real. `how` is the way they end: None (done),
+    "exit" (the process fails), "failed" or "stopped" (that state), "errors" (done, with too many chunks failed).
+    `while_playing` is called while the league waits for them; they stop, as the real ones do, on a STOP in their folder."""
+
+    def __init__(self, league: League, args: list[str], events: list, how: str | None, while_playing=None):
+        assert args[0] == "actors" and args[1] == "--plan" and args[3] == "--workers", args
+        self.league, self.events, self.how, self.while_playing = league, events, how, while_playing
+        self.plan_path = league.root / args[2]
+        self.plan = json.loads(self.plan_path.read_text())
+        self.out = league.root / self.plan["out"]
+        self.polls = 0
+        events.append(("start", self.plan["iter"], Path(self.plan["weights"]).stem))
+
+    def running(self) -> bool:
+        self.polls += 1
+        if self.polls == 1 and self.while_playing:
+            self.while_playing()
+        return self.polls < 3 and not (self.out / "STOP").exists()
+
+    def wait(self):
+        self.events.append(("wait", self.plan["iter"]))
+        net = toy_net()
+        net.load_flat(np.fromfile(self.league.root / self.plan["weights"], dtype="<f4"))
+        rng = np.random.default_rng(self.plan["iter"])
+        rows = [row(int(rng.integers(2)), int(rng.integers(3)), float(rng.integers(2)), game=i // 4, turn=i % 4) for i in range(200)]
+        write_shard(self.out / "traj" / "a.wls", toy_data(rows, net))
+        write_atomic(self.out / "cards.bin", "cards")
+        state = "stopped" if (self.out / "STOP").exists() or self.how == "stopped" else "failed" if self.how == "failed" else "done"
+        costs = {f"plain/{n}p": 10_000 if n == 5 else 1 for n in (2, 3, 4, 5)}
+        write_atomic(self.out / "status.json", json.dumps({
+            "state": state, "planSha": sha(self.plan_path), "weightsSha": sha(self.league.root / self.plan["weights"]), "games": 50, "turnsPerGame": 40,
+            "errors": 99 if self.how == "errors" else 0, "issues": {}, "fallbacks": 0, "decisionsPerSec": 1000, "seconds": 7, "costs": costs,
+            "byPlayers": {"2": {"games": 50, "share": 25.0, "seats": 1}}, "byBot": {"learner": {"seats": 100, "share": 50.0}}}))
+        if self.how == "exit":
+            raise RuntimeError("node actors ended 1")
+
+    def kill(self):
+        self.events.append(("kill", self.plan["iter"]))
+
+
+def ahead_league(tmp: Path, name: str, **over) -> tuple[League, list, dict]:
+    """A league that can iterate on the CPU, at iteration 100: it, what its actors and trainer did, and how the actors
+    of an iteration yet to start are to behave (`next_[k]`: (how, while_playing))."""
+    league = rival_league(tmp, name, {})
+    write_atomic(league.dir / "meta" / "cards.bin", "cards")
+    write_atomic(league.dir / "league.json", json.dumps({"rivals": {"enabled": False}, "seats": {"learner": 1, "snapshot": 1}, "ppo": {"minibatch": 64, "lr": 3e-3},
+                                                         "decisions": 100_000, "warmup": 0, "snapshot_every": 1000, **over}))
+    league.state.update({"decisions_per_seat": 200.0, "card_hash": sha(league.dir / "meta" / "cards.bin"), "decisions": 0, "games": 0, "seconds": 0.0,
+                         "entropy0": None, "turns0": None, "commit": "0" * 40})
+    league.net, league.anchor = toy_net(5), toy_net(5)
+    league.opt, league.value_opt = optimisers(league.net, PpoConfig(**league.config()["ppo"]))
+    events: list = []
+    next_: dict = {}
+
+    def node_start(args, log):
+        k = json.loads((league.root / args[2]).read_text())["iter"]
+        how, while_playing = next_.pop(k, (None, None))
+        if how == "unstartable":
+            raise OSError("no node")
+        return Actors(league, args, events, how, while_playing)
+
+    league.node_start = node_start
+    return league, events, next_
+
+
+def check_overlap(tmp: Path):
+    real = looping.train
+    now: dict = {}
+
+    def watched(*a, behaviour=None, **kw):
+        learner = now["league"].dir / "learner"
+        name = None if behaviour is None else next(p.stem for p in sorted(learner.glob("i*.bin")) if p.read_bytes() == behaviour.flat().tobytes())
+        now["events"].append(("train", name))
+        if now["boom"]:
+            raise now["boom"]
+        return real(*a, behaviour=behaviour, **kw)
+
+    def made(name: str, **over):
+        league, events, next_ = ahead_league(tmp, name, **over)
+        now.update(league=league, events=events, boom=None)
+        return league, events, next_
+
+    def one(league: League, events: list) -> list:
+        events.clear()
+        league.iterate()
+        return list(events)
+
+    rows = lambda league: read_jsonl(league.dir / "metrics.jsonl")
+    plan = lambda league, k: json.loads(league.games(k)[1].read_text())
+    # (a toy net's value head explains nothing, which has an alarm of its own)
+    alarms = lambda league: [a for a in league.state["alarms"] if "value head" not in a]
+    folders = lambda league: sorted(p.name for p in (league.dir / "iter").iterdir())
+    settings_of = lambda league: json.loads((league.dir / "league.json").read_text())
+    change = lambda league, **over: write_atomic(league.dir / "league.json", json.dumps({**settings_of(league), **over}))
+    # an iteration that plays its own games afresh, by its own weights, before anything else
+    own = lambda k: [("start", k, f"i{k:05d}"), ("wait", k)]
+    looping.train = watched
+    try:
+        # on: the next games start before learning, by the weights that play now, and are played once
+        league, events, _ = made("ahead-on")
+        got = one(league, events)
+        assert got == [*own(100), ("start", 101, "i00100"), ("train", None), ("wait", 101)], got
+        assert plan(league, 101)["weights"].endswith("learner/i00100.bin") and plan(league, 101)["iter"] == 101
+        fives = [t["players"] == 5 for t in plan(league, 101)["tasks"]]
+        assert any(fives) and fives == sorted(fives, reverse=True), "ordered by what iteration 100's games took"
+        got = one(league, events)
+        assert got == [("start", 102, "i00101"), ("train", "i00100"), ("wait", 102)], got
+        first, second = rows(league)
+        assert first["overlap"] is True and first["wait_s"] >= 0 and first["act_s"] == 7 and "behaviour_kl" not in first, first
+        assert second["overlap"] is True and second["behaviour_kl"] != 0 and 0 <= second["is_clipped"] <= 1, second
+        assert second["first_batch"]["approx_kl"] < 1e-5, "the clip is held against the learner's own weights"
+        said = (league.dir / "progress.md").read_text(encoding="utf-8")
+        assert said.count("(acting 7 s, learning ") == 2 and "beside it, waited " in said, said
+        assert not alarms(league), alarms(league)
+        assert json.loads((league.dir / "state.json").read_text())["decisions_per_seat"] == 200.0
+        # only finished iterations are counted when the old games are cleared away
+        got = one(league, events)
+        assert got == [("start", 103, "i00102"), ("train", "i00101"), ("wait", 103)], got
+        assert folders(league) == ["00101", "00101.plan.json", "00102", "00102.plan.json", "00103", "00103.plan.json"], folders(league)
+        # the weights the next learning is held against stay, however few are kept
+        change(league, keep_weights=1)
+        one(league, events)
+        assert sorted(p.stem for p in (league.dir / "learner").glob("i*.bin")) == ["i00103", "i00104"]
+        assert ("train", "i00103") in one(league, events), events
+
+        # off: exactly the calls and the row there always were
+        league, events, _ = made("ahead-off", overlap={"enabled": False})
+        for k in (100, 101):
+            got = one(league, events)
+            assert got == [*own(k), ("train", None)], got
+        assert all(not {"overlap", "wait_s", "behaviour_kl", "is_clipped"} & set(r) for r in rows(league)), rows(league)
+        said = (league.dir / "progress.md").read_text(encoding="utf-8")
+        assert "beside it" not in said and " s + " in said and folders(league) == ["00100", "00100.plan.json", "00101", "00101.plan.json"]
+
+        # switched off with games already played ahead: played again, by the learner's own weights
+        league, events, _ = made("ahead-switched")
+        one(league, events)
+        change(league, overlap={"enabled": False})
+        got = one(league, events)
+        assert got == [*own(101), ("train", None)], got
+
+        # a pause or the run's STOP while they are waited for: passed on, no alarm, and they are played again afterwards
+        for flag in ("PAUSE", "STOP"):
+            league, events, next_ = made(f"ahead-{flag}")
+            file = league.root / "sim-out" / "ml" / "PAUSE" if flag == "PAUSE" else league.dir / "STOP"
+            next_[101] = (None, lambda: write_atomic(file, "x"))
+            assert one(league, events)[-1] == ("wait", 101)
+            assert (league.games(101)[0] / "STOP").exists(), flag
+            assert json.loads((league.games(101)[0] / "status.json").read_text())["state"] == "stopped" and not alarms(league), alarms(league)
+            file.unlink()
+            got = one(league, events)
+            assert got == [*own(101), ("start", 102, "i00101"), ("train", None), ("wait", 102)], got
+            assert not (league.games(101)[0] / "STOP").exists()
+            # asked for before learning starts: none are played ahead
+            write_atomic(file, "x")
+            got = one(league, events)
+            assert got == [("train", "i00101")] and "overlap" not in rows(league)[-1], got
+
+        # games played ahead that fail, however they do: an alarm, and their iteration plays them itself
+        for how in ("exit", "failed", "stopped", "errors", "unstartable"):
+            league, events, next_ = made(f"ahead-{how}")
+            next_[101] = (how, None)
+            league.iterate()
+            said = alarms(league)
+            assert league.iteration == 101 and len(said) == 1 and said[0].startswith("i100: ") and "iteration 101" in said[0], (how, said)
+            assert not (league.games(101)[0] / "status.json").exists(), how
+            got = one(league, events)
+            assert got[:2] == own(101) and ("train", None) in got, (how, got)
+
+        # games played ahead whose chunks mostly failed, left by a kill: not taken
+        league, events, _ = made("ahead-bad")
+        one(league, events)
+        status = league.games(101)[0] / "status.json"
+        write_atomic(status, json.dumps({**json.loads(status.read_text()), "errors": 99}))
+        got = one(league, events)
+        assert got[:2] == own(101), got
+
+        # learning fails: the games being played end with the run
+        league, events, _ = made("ahead-boom")
+        now["boom"] = KeyboardInterrupt()
+        try:
+            league.iterate()
+            raise AssertionError("the error was swallowed")
+        except KeyboardInterrupt:
+            pass
+        assert events[-2:] == [("train", None), ("kill", 101)] and league.iteration == 100, events
+
+        # killed after the games ahead were played: both iterations' games are there on resume, neither is played again
+        league, events, _ = made("ahead-killed")
+        finish = league.finish
+
+        def killed(_row):
+            raise KeyboardInterrupt
+
+        league.finish = killed
+        try:
+            league.iterate()
+            raise AssertionError("no kill")
+        except KeyboardInterrupt:
+            pass
+        league.finish, league.iteration = finish, 100
+        league.net.load_flat(np.fromfile(league.weights_path(100), dtype="<f4"))  # as the checkpoint would give it back
+        got = one(league, events)
+        assert got == [("train", None)], got
+        got = one(league, events)
+        assert got == [("start", 102, "i00101"), ("train", "i00100"), ("wait", 102)], got
+
+        # new code (rebundle): games played ahead by the old code are played again
+        league, events, _ = made("ahead-rebundle")
+        one(league, events)
+        write_atomic(league.dir / "bundle" / "ml.mjs", "old")
+        league.build_bundle = lambda out: write_atomic(out, "new") or out
+        league.actors_meta = lambda d: [write_atomic(d / n, (league.meta_dir / n).read_bytes()) for n in ("meta.json", "cards.bin")]
+        league.git = lambda *a: "1" * 40
+        league.rebundle()
+        assert not league.games(101)[1].exists()
+        got = one(league, events)
+        assert got[:2] == own(101) and ("train", None) in got, got
+
+        # a fall back takes the games played ahead with the rest of what came later
+        league, events, _ = made("ahead-back")
+        one(league, events)
+        league.iteration = 100
+        league.fall_back()
+        assert folders(league) == ["00100", "00100.plan.json"], folders(league)
+    finally:
+        looping.train = real
+
+    # the handle itself, on real processes
+    start = lambda code, name: NodeRun(procs.spawn([sys.executable, "-c", code]), name, tmp / "n.log")
+    sleeper = start("import time; time.sleep(30)", "sleeper")
+    assert sleeper.running()
+    sleeper.kill()
+    assert not sleeper.running()
+    try:
+        start("raise SystemExit(3)", "failer").wait()
+        raise AssertionError("a failed command passed")
+    except RuntimeError as ex:
+        assert "failer ended 3" in str(ex), ex
+    start("pass", "fine").wait()
+    print("playing ahead: ok")
 
 
 def check_gates():
@@ -1883,8 +2187,10 @@ def main():
         check_ppo_forced()
         check_ppo_search()
         check_ppo_bias(tmp)
+        check_ppo_lagged()
         check_practice(tmp)
         check_order(tmp)
+        check_overlap(tmp)
         check_gates()
         check_field_test(tmp)
         check_reports(tmp)

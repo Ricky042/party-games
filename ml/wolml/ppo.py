@@ -6,9 +6,14 @@ baseline is the value head's share for the acting seat. Advantages are GAE that 
 values inside a turn are noisy, and how many picks a turn takes depends on card text) and decays by λ_turn from one of
 the seat's turns to the next. They are scaled to mean 0, spread 1 within each player count.
 
-The ratio is taken against the odds the acting weights give in PyTorch (so it is exactly 1 at the start); the odds the
-TypeScript actors recorded only check that the right weights played. A KL term holds the policy near an anchor net (the
-cloned one) early on.
+The ratio is taken against the odds the learner's weights give in PyTorch before the update (the proximal policy, so it
+is exactly 1 at the start); the odds the TypeScript actors recorded only check that the right weights played. A KL term
+holds the policy near an anchor net (the cloned one) early on.
+
+Games played ahead, beside the update before (docs/ml.md "Playing ahead"), were played by weights one update behind: the
+behaviour net, given as `behaviour`. The recorded odds are then checked against its odds, and each sampled decision's PPO
+term is multiplied by how much likelier the proximal policy makes the move than the behaviour one did, at most is_clip
+(decoupled PPO, Hilton et al.). The clip, kl_stop and the values stay the learner's own. Without it, nothing differs.
 
 The policy is the net's score plus the option's recorded nudge (optBias: a rival's style). Who chose (src) decides what
 a decision teaches: 0, the net's own sample, the PPO term as above. 1, a practice forcer: the same term with its
@@ -44,6 +49,7 @@ class PpoConfig:
     lam_step: float = 1.0
     forced_weight: float = 0.5
     search_weight: float = 0.1
+    is_clip: float = 2.0  # the most a move played by weights behind the learner's can weigh (its importance weight)
 
     def dict(self):
         return asdict(self)
@@ -107,13 +113,38 @@ def check_logp(data: Data, old_lp: np.ndarray) -> dict:
     return out
 
 
-def prepare(net: WolNet, anchor: WolNet, data: Data, cfg: PpoConfig, dev, check: bool = True) -> dict:
-    """Everything fixed over an iteration's epochs: old log odds, anchor log odds, advantages, the checks' numbers."""
+def importance(data: Data, old_lp: np.ndarray, behav_lp: np.ndarray, clip: float) -> tuple[np.ndarray, dict]:
+    """Each decision's weight when `behav_lp`'s weights played it and `old_lp`'s learn from it: for a move the net
+    sampled, its odds under the learner's over its odds under the player's, at most `clip`; 1 for a forced or searched
+    one, weighted as ever. And what to watch, over the sampled ones: `behaviour_kl`, the mean of the player's log odds
+    less the learner's (how far apart the two are), and `is_clipped`, the share the limit held."""
+    label = data.opt0[:-1] + data.cols["label"].astype(np.int64)
+    sampled = data.cols["src"] == 0
+    gap = (old_lp[label].astype(np.float64) - behav_lp[label])[sampled]
+    ratio = np.exp(np.minimum(gap, 50.0))  # (far over any limit, and short of overflowing)
+    isw = np.ones(data.n, dtype=np.float32)
+    isw[sampled] = np.minimum(ratio, clip)
+    any_sampled = bool(sampled.any())
+    return isw, {"behaviour_kl": float(-gap.mean()) if any_sampled else 0.0, "is_clipped": float((ratio > clip).mean()) if any_sampled else 0.0}
+
+
+def prepare(net: WolNet, anchor: WolNet, data: Data, cfg: PpoConfig, dev, check: bool = True, behaviour: WolNet | None = None) -> dict:
+    """Everything fixed over an iteration's epochs: old log odds, anchor log odds, advantages, the checks' numbers.
+    `behaviour`: the weights that played, when they aren't `net`'s: the recorded odds are checked against theirs, and
+    each decision gets its importance weight (`isw`)."""
     assert int(data.cols["nOpt"].min()) >= 2, "a decision with only one option was recorded"
     net.eval()
     old_lp, v0 = log_odds(net, data, dev)
     anchor_lp, _ = log_odds(anchor, data, dev)
-    logp_err = check_logp(data, old_lp) if check else None
+    behav_lp = old_lp
+    if behaviour is not None:
+        behaviour.eval()
+        behav_lp, _ = log_odds(behaviour, data, dev)
+    logp_err = check_logp(data, behav_lp) if check else None
+    lagged = {}
+    if behaviour is not None:
+        isw, watched = importance(data, old_lp, behav_lp, cfg.is_clip)
+        lagged = {"isw": isw, **watched}
     ret = data.cols["value"][:, 0].astype(np.float32)
     group = data.game_keys() * 8 + data.cols["seat"].astype(np.int64)
     src = data.cols["src"]
@@ -131,12 +162,14 @@ def prepare(net: WolNet, anchor: WolNet, data: Data, cfg: PpoConfig, dev, check:
     net.train()
     adv = normalise(adv, players, sampled)
     adv[src == 1] *= cfg.forced_weight
-    return {"old_lp": old_lp, "anchor_lp": anchor_lp, "adv": adv, "adv_std": adv_std, "value": value, "logp_error": logp_err}
+    return {"old_lp": old_lp, "anchor_lp": anchor_lp, "adv": adv, "adv_std": adv_std, "value": value, "logp_error": logp_err, **lagged}
 
 
-def losses(net: WolNet, batch: tuple, old_lp: torch.Tensor, anchor_lp: torch.Tensor, adv: torch.Tensor, cfg: PpoConfig, beta: float, src: torch.Tensor | None = None):
+def losses(net: WolNet, batch: tuple, old_lp: torch.Tensor, anchor_lp: torch.Tensor, adv: torch.Tensor, cfg: PpoConfig, beta: float, src: torch.Tensor | None = None,
+           isw: torch.Tensor | None = None):
     """The PPO loss of one batch (old_lp and anchor_lp per option, adv per decision, forced ones already weighted) and
-    what to watch. `src` [decisions]: who chose each; None: the net sampled them all."""
+    what to watch. `src` [decisions]: who chose each; None: the net sampled them all. `isw` [decisions]: each one's
+    importance weight, when other weights than old_lp's played (prepare); None: they are all 1."""
     b, label, nopt, value, _ = batch
     n = len(label)
     dev = label.device
@@ -150,6 +183,8 @@ def losses(net: WolNet, batch: tuple, old_lp: torch.Tensor, anchor_lp: torch.Ten
         diff = torch.where(searched, torch.zeros_like(diff), diff)
     ratio = torch.exp(diff)
     gain = torch.minimum(ratio * adv, torch.clamp(ratio, 1 - cfg.eps, 1 + cfg.eps) * adv)
+    if isw is not None:
+        gain = isw * gain
     if src is not None:
         gain = torch.where(searched, cfg.search_weight * lp_all[label], gain)
     pg = -gain.mean()
@@ -183,9 +218,12 @@ def optimisers(net: WolNet, cfg: PpoConfig):
     return policy, value
 
 
-def train(net: WolNet, anchor: WolNet, opt, value_opt, data: Data, cfg: PpoConfig, beta: float, dev, value_only: bool = False, seed: int = 0, check: bool = True) -> dict:
-    """One iteration. `value_only`: only the value head learns (the warm-up on the first iterations' games)."""
-    fixed = prepare(net, anchor, data, cfg, dev, check)
+def train(net: WolNet, anchor: WolNet, opt, value_opt, data: Data, cfg: PpoConfig, beta: float, dev, value_only: bool = False, seed: int = 0, check: bool = True,
+          behaviour: WolNet | None = None) -> dict:
+    """One iteration. `value_only`: only the value head learns (the warm-up on the first iterations' games). `behaviour`:
+    the weights that played these games, when they aren't `net`'s (prepare)."""
+    fixed = prepare(net, anchor, data, cfg, dev, check, behaviour)
+    lagged = "isw" in fixed
     for g in opt.param_groups:
         g["lr"] = cfg.lr
     for g in value_opt.param_groups:
@@ -205,7 +243,8 @@ def train(net: WolNet, anchor: WolNet, opt, value_opt, data: Data, cfg: PpoConfi
         for k, (idx, batch) in enumerate(prefetch(data, batches, dev)):
             at = data.opt_index(idx)
             to = lambda x: torch.from_numpy(x).to(dev)
-            loss, val, stats = losses(net, batch, to(fixed["old_lp"][at]), to(fixed["anchor_lp"][at]), to(fixed["adv"][idx]), cfg, beta, to(src[idx]) if mixed else None)
+            loss, val, stats = losses(net, batch, to(fixed["old_lp"][at]), to(fixed["anchor_lp"][at]), to(fixed["adv"][idx]), cfg, beta, to(src[idx]) if mixed else None,
+                                      to(fixed["isw"][idx]) if lagged else None)
             if ep == 0 and k == 0:
                 first = dict(zip(STATS, stats.tolist()))
             net.zero_grad(set_to_none=True)
@@ -220,4 +259,5 @@ def train(net: WolNet, anchor: WolNet, opt, value_opt, data: Data, cfg: PpoConfi
     return {"decisions": int(data.n), "batches": nb, "epochs": len(epochs), "value_only": value_only, "beta": beta,
             "first_batch": first, "mean": epochs[-1], "adv_std": fixed["adv_std"], "value": fixed["value"], "logp_error": fixed["logp_error"],
             "stalled_share": float((data.cols["end"] == 1).mean()),
-            "forced_share": float((src == 1).mean()), "search_share": float((src == 2).mean())}
+            "forced_share": float((src == 1).mean()), "search_share": float((src == 2).mean()),
+            **({"behaviour_kl": fixed["behaviour_kl"], "is_clipped": fixed["is_clipped"]} if lagged else {})}
