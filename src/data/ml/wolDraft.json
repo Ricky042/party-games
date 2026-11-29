@@ -1,0 +1,71 @@
+{
+  "run": "ppo2",
+  "name": "c004",
+  "weightsSha": "ba12aef57fed2c24",
+  "cardHash": "4836ba02701961d2",
+  "seatsPerCell": 2000,
+  "games": {
+    "2": 12000,
+    "3": 8000,
+    "4": 6000,
+    "5": 4800
+  },
+  "rates": {
+    "2": {
+      "wlhAquaman": 0.452,
+      "wlhAtom": 0.572,
+      "wlhBlackHand": 0.456,
+      "wlhBlackRacer": 0.487,
+      "wlhDeadEarth": 0.522,
+      "wlhHawkman": 0.464,
+      "wlhKyle": 0.539,
+      "wlhMera": 0.451,
+      "wlhPsychoPirate": 0.452,
+      "wlhSinestro": 0.541,
+      "wlhStarSapphire": 0.625,
+      "wlhWonderWoman": 0.447
+    },
+    "3": {
+      "wlhAquaman": 0.292,
+      "wlhAtom": 0.369,
+      "wlhBlackHand": 0.29,
+      "wlhBlackRacer": 0.302,
+      "wlhDeadEarth": 0.381,
+      "wlhHawkman": 0.323,
+      "wlhKyle": 0.357,
+      "wlhMera": 0.29,
+      "wlhPsychoPirate": 0.293,
+      "wlhSinestro": 0.358,
+      "wlhStarSapphire": 0.452,
+      "wlhWonderWoman": 0.295
+    },
+    "4": {
+      "wlhAquaman": 0.221,
+      "wlhAtom": 0.289,
+      "wlhBlackHand": 0.213,
+      "wlhBlackRacer": 0.218,
+      "wlhDeadEarth": 0.311,
+      "wlhHawkman": 0.235,
+      "wlhKyle": 0.286,
+      "wlhMera": 0.229,
+      "wlhPsychoPirate": 0.224,
+      "wlhSinestro": 0.234,
+      "wlhStarSapphire": 0.331,
+      "wlhWonderWoman": 0.21
+    },
+    "5": {
+      "wlhAquaman": 0.178,
+      "wlhAtom": 0.212,
+      "wlhBlackHand": 0.178,
+      "wlhBlackRacer": 0.168,
+      "wlhDeadEarth": 0.295,
+      "wlhHawkman": 0.185,
+      "wlhKyle": 0.206,
+      "wlhMera": 0.182,
+      "wlhPsychoPirate": 0.184,
+      "wlhSinestro": 0.17,
+      "wlhStarSapphire": 0.276,
+      "wlhWonderWoman": 0.168
+    }
+  }
+}

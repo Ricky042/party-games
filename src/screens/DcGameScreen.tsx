@@ -25,6 +25,7 @@ import { DcNight } from '../components/dc/night'
 import { LocationChips } from '../components/dc/LocationChips'
 import { ChampionHint, HintRing } from '../components/dc/ChampionHint'
 import { HintSlot } from '../components/dc/hintSlot'
+import { draftAdvice } from '../utils/dc/ml/draftAdvice'
 import { useChampionHints, type HintState } from '../components/dc/useChampionHints'
 import { PrimaryButton, SecondaryButton, WaitingButton } from '../components/dc/BottomBar'
 import { AnswerBand, AttackAnswers, Thumb } from '../components/dc/RoundA'
@@ -939,8 +940,10 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
     const mineHero = p0?.hero ? heroName(p0.hero) : ''
     // the cover always shows a hero: the one tapped, else your own, else the first still on the rack
     const shownHero = charPick || p0?.hero || heroes.find(h => !h.takenBy)?.id || null
+    // War of Light's Champion hints, on your pick: how often the champion wins with each commander at this table size
+    const odds = myPick && hintsOn(gs) ? draftAdvice(n, pool.filter(id => !takenBy[id])) : null
     return (
-      <DraftView seats={seats} order={order} heroes={heroes} selected={shownHero} onSelect={setCharPick} myPick={myPick} note={note}
+      <DraftView seats={seats} order={order} heroes={heroes} selected={shownHero} onSelect={setCharPick} myPick={myPick} note={note} odds={odds ?? undefined}
         youPlay={at < 0 ? undefined : nth(n - at)}
         waiting={d.picking && isAway(d.picking) ? `${picker} is away · waiting` : `${picker} is picking${mineHero ? ' · you have ' + mineHero : ''}`}
         onPick={() => { const h = charPick || shownHero; if (h && !takenBy[h]) { setCharPick(null); void save(s => answerDc(s, me, { cards: [], option: h })) } }} />

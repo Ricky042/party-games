@@ -1617,6 +1617,23 @@ export const SCENARIOS: LabScenario[] = [
     },
     steps: [],
   },
+  {
+    id: 'wl-draft-hints', title: '133 · War of Light: Champion hints in the draft', me: 'p0',
+    note: 'With CHAMPION HINTS on, your pick in the hero draft shows how often the Champion wins with each commander still free: on its card in the rack, and on the one you’re reading. The best is blue and ringed.',
+    build: () => {
+      const lobby = buildInitialDcState('LAB', 'p0', 'You')
+      for (const [id, name] of SEATS.slice(1)) {
+        lobby.players[id] = buildDcPlayer(id, name, false, lobby.seatOrder.length)
+        lobby.seatOrder.push(id)
+      }
+      // the first of the draft's picks is yours
+      for (let seed = 4242; ; seed++) {
+        const s = startDc(setDcBaseOptions(lobby, { wol: true, hints: true }) as DcState, seed) as DcState
+        if (s.pending?.prompts.p0) return s
+      }
+    },
+    steps: [],
+  },
 ]
 
 /** Frames 5a, 5b: Crypts round the table (one empty), and the card that plays from them in your hand. */

@@ -13,6 +13,8 @@ import type { HandCard } from './Hand'
 import type { LineUpProps } from './LineUp'
 import { CardFace } from './CardFace'
 import { faceOf } from './view'
+import { percent } from './ChampionHint'
+import type { DraftAdvice } from '../../utils/dc/ml/draftAdvice'
 import { CryptMark, LanternRingMark, MadnessMark } from './bnMarks'
 import { MillMark } from './wlMarks'
 import { WL_TAG } from './wlLook'
@@ -1290,17 +1292,22 @@ function PickPanel({ n, place }: { n: number; place: DraftPlace }) {
 }
 
 /** A hero on the rack (64 × 96): art and name, the ring on an expansion's hero; chosen: lifted with a gold ring; taken:
- *  greyed with the picker's name stamped. */
-function RackHero({ h, on, tilt, onPress, stamp, w = 64 }: { h: DraftHero; on: boolean; tilt: number; onPress: () => void; stamp?: boolean; w?: number }) {
+ *  greyed with the picker's name stamped. With Champion hints, how often the champion wins with it, the best in blue. */
+function RackHero({ h, on, tilt, onPress, stamp, w = 64, odds, best }: { h: DraftHero; on: boolean; tilt: number; onPress: () => void; stamp?: boolean; w?: number; odds?: number; best?: boolean }) {
   return (
-    <button type="button" data-sfx="select" data-rack={h.id} onClick={onPress} aria-pressed={on} aria-label={h.name + (h.takenBy ? ', taken by ' + h.takenBy : '') + '. ' + h.text}
+    <button type="button" data-sfx="select" data-rack={h.id} onClick={onPress} aria-pressed={on}
+      aria-label={h.name + (h.takenBy ? ', taken by ' + h.takenBy : '') + (odds === undefined ? '' : `, the champion wins ${percent(odds)} with it${best ? ', the best here' : ''}`) + '. ' + h.text}
       style={{ width: w, height: Math.round(w * 1.5), flex: 'none', padding: 0, position: 'relative', display: 'flex', flexDirection: 'column', textAlign: 'left', cursor: 'pointer',
         background: color.card, color: color.ink, border: (on ? 3 : 2) + 'px solid ' + color.ink, borderRadius: 4,
         boxShadow: on ? '0 0 0 3px ' + color.gold + ', 3px 3px 0 3px #000' : '2px 2px 0 #000', transform: on ? 'translateY(-12px)' : `rotate(${tilt}deg)`,
-        transition: 'transform 160ms cubic-bezier(.2,.9,.3,1.25)', filter: h.takenBy && !on ? 'grayscale(.85) brightness(.75)' : undefined }}>
+        transition: 'transform 160ms cubic-bezier(.2,.9,.3,1.25)', filter: h.takenBy && !on ? 'grayscale(.85) brightness(.75)' : undefined,
+        ...(best ? { outline: '3px solid ' + color.hint, outlineOffset: -3 } : {}) }}>
       {h.bn ? <span style={{ position: 'absolute', top: 3, left: 3, zIndex: 2, background: color.white, border: '1.5px solid ' + color.ink, borderRadius: 2, padding: 1, display: 'flex' }}><LanternRingMark size={10} /></span> : null}
       <div style={{ position: 'relative', alignSelf: 'stretch', flex: 1, minHeight: 0, borderBottom: '2px solid ' + color.ink, overflow: 'hidden' }}>
         <CardArt cardId={h.id} type="hero" iconSize={30} dot={3} art={heroArt[h.id as HeroId]} fit style={{ position: 'absolute', inset: 0 }} />
+        {/* at the foot of the art: the heads are at the top */}
+        {odds === undefined ? null : <span aria-hidden style={{ position: 'absolute', bottom: 0, right: 0, zIndex: 2, background: best ? color.hint : color.ink, color: best ? color.ink : color.hint,
+          borderRadius: '4px 0 0 0', padding: '2px 4px 1px 5px', fontFamily: font.display, fontSize: 14, letterSpacing: '.03em', lineHeight: 1 }}>{percent(odds)}</span>}
       </div>
       <div style={{ alignSelf: 'stretch', minHeight: 26, display: 'flex', alignItems: 'center', padding: '3px 3px 4px', fontFamily: font.display, fontSize: 11.5, lineHeight: 0.95, letterSpacing: '.02em' }}>{h.name.toUpperCase()}</div>
       {h.takenBy ? (
@@ -1312,13 +1319,16 @@ function RackHero({ h, on, tilt, onPress, stamp, w = 64 }: { h: DraftHero; on: b
 }
 
 /** The hero you're reading, full size: header (HERO, its set), art (flex), name, ability (never cut). */
-function DraftCover({ h, width }: { h: DraftHero; width: number }) {
+function DraftCover({ h, width, odds }: { h: DraftHero; width: number; odds?: number }) {
   return (
     <div style={{ width, maxWidth: '100%', height: '100%', background: color.card, color: color.ink, border: '3px solid ' + color.ink, borderRadius: 8, boxShadow: '6px 6px 0 #000',
       display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
       <div style={{ flex: 'none', height: 40, display: 'flex', alignItems: 'center', gap: 8, borderBottom: '3px solid ' + color.ink, padding: '0 10px', fontFamily: font.body, fontWeight: 700, fontSize: 13, color: color.muted }}>
         <TypeMark type="hero" size={20} /><span>HERO</span>
-        <span style={{ marginLeft: 'auto', display: 'flex', alignItems: 'center', gap: 4, fontSize: 11, letterSpacing: '.08em' }}>{h.bn ? <><LanternRingMark size={12} />BLACKEST NIGHT</> : h.wl ? 'WAR OF LIGHT' : 'BASE SET'}</span>
+        {/* with Champion hints, its figure takes the set's name's place */}
+        {odds === undefined
+          ? <span style={{ marginLeft: 'auto', display: 'flex', alignItems: 'center', gap: 4, fontSize: 11, letterSpacing: '.08em' }}>{h.bn ? <><LanternRingMark size={12} />BLACKEST NIGHT</> : h.wl ? 'WAR OF LIGHT' : 'BASE SET'}</span>
+          : <span style={{ marginLeft: 'auto', background: color.hint, color: color.ink, border: '2px solid ' + color.ink, borderRadius: 4, padding: '3px 7px 1px', fontFamily: font.display, fontSize: 17, letterSpacing: '.04em', lineHeight: 1, whiteSpace: 'nowrap' }}>CHAMPION WINS {percent(odds)}</span>}
       </div>
       <div style={{ position: 'relative', flex: '1 1 0', minHeight: 40, borderBottom: '3px solid ' + color.ink, overflow: 'hidden' }}>
         <CardArt cardId={h.id} type="hero" iconSize={90} dot={5} art={heroArt[h.id as HeroId]} showSfx fit style={{ position: 'absolute', inset: 0 }} />
@@ -1332,6 +1342,8 @@ function DraftCover({ h, width }: { h: DraftHero; width: number }) {
 export function DraftView(p: {
   seats: Seat[]; order: DraftPlace[]; heroes: DraftHero[]; selected: string | null; onSelect: (id: string) => void
   myPick: boolean; onPick: () => void; note: string; waiting: string; youPlay?: string
+  /** Champion hints, on your pick (draftAdvice.ts) */
+  odds?: DraftAdvice
 }) {
   const tight = viewH() < 740
   const sel = p.heroes.find(h => h.id === p.selected) ?? null
@@ -1400,7 +1412,8 @@ export function DraftView(p: {
         {/* the hero you're reading (flex: gives way first, its art before its words) */}
         <div aria-live="polite" style={{ flex: '1 1 0', minHeight: 0, display: 'flex', justifyContent: 'center' }}>
           {reading ? <div key={reading.id} ref={cover} style={{ position: 'relative', display: 'flex', maxWidth: '100%', height: '100%' }}>
-            <DraftCover h={reading} width={tight ? 260 : 300} />
+            {/* a short phone takes the card nearly across the screen: fewer lines, so the ability is never cut */}
+            <DraftCover h={reading} width={tight ? Math.min(330, viewW() - 36) : 300} odds={p.odds?.odds[reading.id]} />
             {picking ? <div style={{ position: 'absolute', left: 0, right: 0, top: '34%', textAlign: 'center', zIndex: 3 }}>
               <Shout size={tight ? 46 : 58} className="dc-anim dc-slam dc-ease-snap" style={mo({ '--d': '200ms', '--k': 2.2, '--ra': '-10deg', '--rb': '-6deg' })}>PICKED!</Shout></div> : null}
           </div> : null}
@@ -1415,13 +1428,14 @@ export function DraftView(p: {
               {p.selected === h.id ? null : <span aria-hidden style={{ position: 'absolute', left: '50%', top: -10, zIndex: 4, width: 14, height: 12, marginLeft: -7, background: '#c9bba3', border: '2px solid ' + color.ink, borderRadius: 2 }} />}
               <div className="dc-anim dc-flip-b dc-ease-out" style={mo({ '--d': '320ms', '--t': `${90 * i}ms` })}>
                 <RackHero h={h} on={p.selected === h.id} tilt={tilts[i % tilts.length]} onPress={() => select(h.id)} stamp={!takenAtStart.current.has(h.id)}
+                  odds={p.odds?.odds[h.id]} best={p.odds?.best === h.id}
                   w={Math.min(72, Math.floor((viewW() - 16 - 6 * (p.heroes.length - 1)) / p.heroes.length))} />
               </div>
             </div>
           ))}
         </div>
         <div style={{ flex: 'none', textAlign: 'center', fontFamily: font.body, fontWeight: 700, fontSize: 12, color: color.mutedOnInk, marginTop: -4 }}>
-          {p.myPick ? 'Tap a hero to read it · first to pick plays last' : `Tap any hero to read it · ${p.waiting}`}
+          {p.odds ? <>How often the Champion wins with each · even share {percent(p.odds.even)}</> : p.myPick ? 'Tap a hero to read it · first to pick plays last' : `Tap any hero to read it · ${p.waiting}`}
         </div>
         <BottomBar>
           {p.youPlay ? (
