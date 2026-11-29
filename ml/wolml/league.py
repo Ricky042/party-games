@@ -24,14 +24,12 @@ Nothing is written to src/ or public/: a champion reaches the app only with the 
 from __future__ import annotations
 
 import argparse
-import hashlib
-import io
 import json
 import os
 import shutil
 import subprocess
-import tarfile
 import time
+from dataclasses import replace
 from pathlib import Path
 
 import numpy as np
@@ -47,13 +45,11 @@ from .reports import Reports
 from .rivals import DEFAULTS as RIVALS, Rivals
 from .saves import Paused, copy_atomic, rewind, rewind_metrics, rewind_yardstick, rotate_log, thin_snaps, write_atomic
 from .shards import Data
+from .source import CODE, META_KEYS, meta_changes, read_json, sha, unpack  # noqa: F401 (some are asked for here)
 
-CODE = Path(__file__).resolve().parents[2]  # this repo: git, node_modules and esbuild
 GPU_SHARE = 0.6
 # the settings that are tables of their own: a run's league.json fills them in, one level deep
 TABLES = ("eval", "ppo", "practice", "rivals", "yardstick", "habits", "saves", "shake", "tapes")
-# what the actors' meta.json must still say for a run to take newer code
-META_KEYS = ("featureVersion", "G", "K", "NK", "Z", "SEATS", "CARD_DIM", "nCards", "cardIds", "shapes", "params")
 SPEED_FIRST = 20  # the iterations whose median acting speed the later ones are held to
 SPEED_FLOOR = 0.5
 ALARMS_KEPT = 200
@@ -108,15 +104,11 @@ DEFAULTS = {
     "habits": {"enabled": True, "players": "4,5", "games": "200,200", "seed": 4401},
     # the rival learners (rivals.py)
     "rivals": RIVALS,
+    # a shake-up, when after_evals tests in a row have refused the learner: every rival is born again and the share of
+    # practice games is practice_boost times for boost_iters iterations. With the lr_halve_after-th since a champion (and
+    # every lr_halve_after more) the learning rates are halved, lr never under lr_min. A champion ends all of it
+    "shake": {"enabled": True, "after_evals": 12, "practice_boost": 2, "boost_iters": 100, "lr_halve_after": 2, "lr_min": 1.25e-5},
 }
-
-
-def sha(path: Path) -> str:
-    return hashlib.sha256(path.read_bytes()).hexdigest()[:16]
-
-
-def read_json(path: Path):
-    return json.loads(path.read_text(encoding="utf-8"))
 
 
 def missing_model(root: Path, spec: str) -> str | None:
@@ -136,15 +128,6 @@ def merged(base: dict, over: dict) -> dict:
     return out
 
 
-def meta_changes(old: Path, new: Path, card_hash: str) -> list[str]:
-    """What the meta folder `new` says differently from a run's own (`old`, and the run's card features' hash)."""
-    was, now = read_json(old / "meta.json"), read_json(new / "meta.json")
-    out = [k for k in META_KEYS if was.get(k) != now.get(k)]
-    if sha(new / "cards.bin") != card_hash:
-        out.append("cards.bin")
-    return out
-
-
 def speed_check(state: dict, speed: float) -> str | None:
     """An alarm when acting has slowed to under half the median of the run's first iterations (kept in `state`)."""
     if "speed_ref" not in state:
@@ -157,6 +140,33 @@ def speed_check(state: dict, speed: float) -> str | None:
     if speed < SPEED_FLOOR * state["speed_ref"]:
         return f"speed: acting at {speed:.0f} decisions/s, under half of the run's first {state['speed_ref']:.0f}"
     return None
+
+
+def refused_streak(evals: Path, after: int, upto: int) -> int:
+    """How many tests in a row refused the learner: those of iterations `after` + 1 to `upto`, counted newest first."""
+    done = sorted(((int(p.parent.name), p) for p in evals.glob("*/verdict.json") if p.parent.name.isdigit()), reverse=True)
+    streak = 0
+    for k, path in done:
+        if k > upto:
+            continue
+        if k <= after or read_json(path)["pass"]:
+            break
+        streak += 1
+    return streak
+
+
+def lr_scale(shakes: int, s: dict, lr: float) -> float:
+    """What the learning rates are multiplied by after `shakes` shake-ups without a champion (`s`: the shake settings,
+    `lr`: the run's own): halved for every lr_halve_after of them, never taking lr under lr_min."""
+    halvings = shakes // s["lr_halve_after"] if s["enabled"] and s["lr_halve_after"] > 0 else 0
+    return max(0.5 ** halvings, min(1.0, s["lr_min"] / lr)) if halvings else 1.0
+
+
+def boosted(practice: dict, s: dict, shakes: list[int], k: int) -> dict:
+    """The practice settings of iteration `k`: more practice games for a while after the last of `shakes` (iterations)."""
+    if not s["enabled"] or not shakes or k >= shakes[-1] + s["boost_iters"]:
+        return practice
+    return {**practice, "share": min(1.0, practice["share"] * s["practice_boost"])}
 
 
 class League(Agent):
@@ -241,6 +251,8 @@ class League(Agent):
         if rewind_yardstick(self.dir, k):
             self.reports.yardstick_md()
         self.state["stalling"] = 0
+        if "shakes" in self.state:
+            self.state["shakes"] = [i for i in self.state["shakes"] if i <= k]
         if k <= self.config()["warmup"]:  # these are read from the first iteration after the warm-up
             self.state["entropy0"] = self.state["turns0"] = None
         self.export(self.weights_path(k))
@@ -324,10 +336,7 @@ class League(Agent):
         if out.exists():
             return out
         code = CODE / "sim-out" / "ml-code" / self.run_name
-        shutil.rmtree(code, ignore_errors=True)
-        tar = subprocess.run(["git", "archive", "--format=tar", "HEAD", "src"], cwd=CODE, capture_output=True, check=True).stdout
-        with tarfile.open(fileobj=io.BytesIO(tar)) as t:
-            t.extractall(code, filter="data")
+        unpack("HEAD", code)
         building = out.with_name("building-" + out.name)  # a half-built bundle must never carry the real name
         subprocess.run(["node", "node_modules/esbuild/bin/esbuild", (code / "src/sim/dc/ml/cli.ts").relative_to(CODE).as_posix(), "--bundle", "--platform=node", "--format=esm",
                         f"--outfile={building.as_posix()}", "--log-level=warning"], cwd=CODE, check=True)
@@ -425,7 +434,8 @@ class League(Agent):
                         kind = rivals[str(rng.choice(slots, p=odds))][1]
                     lineup.append(kind)
                 tasks.append({"players": n, "from": t * size, "to": (t + 1) * size, "lineup": lineup})
-        tasks = practice_tasks(rng, tasks, cfg["practice"], k, read_json(self.meta_dir / "meta.json"))
+        practice = boosted(cfg["practice"], cfg["shake"], self.shakes_since(self.champion()), k)
+        tasks = practice_tasks(rng, tasks, practice, k, read_json(self.meta_dir / "meta.json"))
         # round the counts, so a run cut short has every count
         tasks.sort(key=lambda t: (t["from"], t["players"]))
         return {"iter": k, "seed": 420_000 + k, "weights": self.rel(self.weights_path(k)), "temp": 1, "moveCap": cfg["move_cap"], "out": self.rel(self.dir / "iter" / f"{k:05d}"),
@@ -471,6 +481,8 @@ class League(Agent):
         paths = sorted((out / "traj").glob("*.wls"))
         data = Data.load(paths)
         ppo = PpoConfig(**cfg["ppo"])
+        scale = self.state["lr_scale"] = lr_scale(len(self.shakes_since(self.champion())), cfg["shake"], ppo.lr)
+        ppo = replace(ppo, lr=ppo.lr * scale, value_lr=ppo.value_lr * scale)
         warm = k < cfg["warmup"]
         m = train(self.net, self.anchor, self.opt, self.value_opt, data, ppo, self.beta(k, cfg), self.dev, value_only=warm, seed=k)
         if self.dev == "cuda":
@@ -490,7 +502,7 @@ class League(Agent):
                "stall_rate": round(stall, 4), "error_rate": round(broke, 4), "errors": played["errors"], "fallbacks": played["fallbacks"], "speed": played.get("decisionsPerSec"),
                "learner_share": round(mine["share"] / max(1, mine["seats"]), 4),
                "against": {b: round(v["share"] / max(1, v["seats"]), 4) for b, v in played["byBot"].items() if b != "practice" and not b.startswith("s0")},
-               "practice": practice_row(played), **({"rivals": met} if met else {}), **m}
+               "practice": practice_row(played), **({"rivals": met} if met else {}), **({"lr_scale": scale} if scale < 1 else {}), **m}
         self.finish(row)
         self.state["decisions_per_seat"] = max(20.0, data.n / max(1, learner_seats))
         mm = m["mean"]
@@ -726,6 +738,30 @@ class League(Agent):
             cand.unlink(missing_ok=True)
         self.clean_field(folder)
 
+    # ── a shake-up ──
+    def shakes_since(self, best: dict) -> list[int]:
+        """The iterations of the shake-ups since the champion `best` was crowned."""
+        return [i for i in self.state.get("shakes", []) if i > best.get("iteration", 0)]
+
+    def shake_up(self, cfg: dict):
+        """After a test: too many refusals in a row shake the run up (DEFAULTS "shake"). It is counted before anything
+        is done, so one is never made twice."""
+        s = cfg["shake"]
+        if not s["enabled"] or s["after_evals"] <= 0:
+            return
+        k = self.iteration
+        best = self.champion()
+        shakes = self.shakes_since(best)
+        streak = refused_streak(self.dir / "eval", max([best.get("iteration", 0), *shakes]), k)
+        if streak < s["after_evals"]:
+            return
+        self.state["shakes"] = [*self.state.get("shakes", []), k]
+        scale = self.state["lr_scale"] = lr_scale(len(shakes) + 1, s, PpoConfig(**cfg["ppo"]).lr)
+        self.save_state()
+        self.log(f"shake-up at i{k}: {streak} tests in a row refused; every rival born again, practice x{s['practice_boost']:g} for {s['boost_iters']} iterations"
+                 + (f", learning rates x{scale:g}" if scale < 1 else ""))
+        self.rivals.shake(cfg, k)
+
     # ── the loop ──
     def run(self, hours: float | None, max_iters: int | None):
         done = 0
@@ -741,6 +777,7 @@ class League(Agent):
                 cfg = self.config()
                 if self.iteration and self.iteration % cfg["eval_every"] == 0:
                     self.evaluate()
+                    self.shake_up(cfg)
                 self.reports.run(cfg)
                 self.rivals.run(cfg)
                 if (hours is not None and time.time() - t0 >= hours * 3600) or (max_iters is not None and done >= max_iters):

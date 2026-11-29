@@ -301,6 +301,22 @@ class Rivals:
         if r["every"] > 0 and k > 0 and k % r["every"] == 0 and self.league.state.get("rival_step") != k:
             self.step(cfg, r, k)
 
+    def shake(self, cfg: dict, k: int):
+        """Every rival born again at once (the league's shake-up)."""
+        try:
+            r = settings(cfg)
+            if not r["enabled"]:
+                return
+            for slot in r["slots"]:
+                rec = self.record(slot)
+                if rec:
+                    self.guard(f"the shake-up of rival {slot} ({rec['id']})", lambda: self.retire(rec, "a shake-up: no champion for too long", r, k))
+        except Paused:
+            raise
+        except Exception as ex:
+            self.league.alarm(f"the rivals weren't shaken up ({type(ex).__name__}: {str(ex)[:300]})")
+            self.league.save_state()
+
     def guard(self, what: str, do):
         """`do`, once: one that fails is an alarm, and isn't tried again until a restart."""
         if what in self.failed:

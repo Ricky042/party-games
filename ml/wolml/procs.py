@@ -184,3 +184,33 @@ def machine_lock(name: str | None = None) -> Lock:
 def folder_lock(folder: Path) -> Lock:
     """The one league of this run's folder, however the folder is reached (<folder>/league.lock). Raises Held."""
     return _file_lock(folder / "league.lock", f"another league is running in {folder}")
+
+
+def machine_held(name: str | None = None) -> bool:
+    """Whether someone holds the machine's lock now, asked without taking it (taking it, even for a moment, could turn
+    away a league that is starting)."""
+    name = name or MACHINE_LOCK
+    if sys.platform != "win32":
+        try:
+            machine_lock(name).release()
+            return False
+        except Held:
+            return True
+    import ctypes
+    from ctypes import wintypes
+
+    k32 = _kernel32()
+    k32.OpenMutexW.restype = wintypes.HANDLE
+    k32.OpenMutexW.argtypes = [wintypes.DWORD, wintypes.BOOL, wintypes.LPCWSTR]
+    ctypes.set_last_error(0)
+    handle = k32.OpenMutexW(0x00100000, False, name)  # SYNCHRONIZE: the least there is to ask for
+    if handle:
+        k32.CloseHandle(handle)
+        return True
+    return ctypes.get_last_error() == ACCESS_DENIED  # there, and another user's
+
+
+def file_lock(path: Path, why: str) -> Lock:
+    """An exclusive lock on a file, let go by the system when its process ends. Raises Held."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    return _file_lock(path, why)

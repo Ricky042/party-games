@@ -488,6 +488,39 @@ play it wouldn't find by playing itself. `agent.py` is the part both share: a ne
 - A failed step, report, birth or retirement is an alarm; the run carries on. A resume rebuilds each rival's Elo
   history from `metrics.jsonl`; a rival's record follows its own checkpoint.
 
+## The caretaker and the shake-up (2026-11-30, decision 519)
+
+**Shake-up** (`shake` in `league.json`, `league.py`): after `after_evals` (12) tests in a row have refused the learner,
+every rival is born again and the practice share is doubled for 100 iterations. From the second shake-up without a
+champion (and every second one after) `lr` and `value_lr` are halved, `lr` never under 1.25e-5 (`lr_scale` in the
+metrics row). The streak is counted from `eval/*/verdict.json`; a champion ends it all.
+
+**Caretaker** (`ml/wolml/caretaker.py --root <dir> --once|--loop`, from the training worktree's `ml/`). Plain Python:
+left running it is on the base interpreter's `pythonw.exe` (the environment's own one opens a console).
+
+- `PAUSE`: it writes `NOW.md` and does nothing else. A `STOP` it didn't write, or a run that finished its hours: left
+  alone.
+- Run down otherwise: `start-run.ps1 -Resume`, at most 3 times in 6 hours, then "needs you" until the run is seen alive
+  again. Running but nothing written for 30 minutes, at two looks with the PC awake between: killed and started. A speed
+  alarm: one restart per run. Another league on the machine: nothing.
+- **New code** (every 6 hours, `git fetch`): only in a detached, clean, linked worktree whose `node_modules` is its own,
+  moving forward. Nothing in `ml/`, `tools/ml/`, the lockfile or the actors' bundle changed: nothing. Rules the same (the
+  minified bundle of `sim/dc/ml/rulesEntry.ts` at both commits): `STOP`, check out, resume with `--rebundle`. Rules or
+  cards changed, the net's shape and inputs not: a new run (`ppo5` to `ppo6`, the next letter) from the champion, with a
+  copy of `league.json` and a yardstick field of the new `c000` plus the old field. Shape or feature version changed:
+  nothing, "needs you". The new Python must import first, and the run is backed up (`before-switch`). New code that
+  doesn't finish an iteration in 3 tries: the old commit again, the old run resumed, that commit not tried again.
+- **Daily**: a backup to `A:\claude-work\ml-backup\<run>\<date>\` (3 days): champions, settings, state, checkpoint,
+  rivals, yardstick and habits, the newest 5 snapshots. Restoring one: copy it back as the run's folder and resume with
+  `--rebundle`.
+- Writes `sim-out/ml/NOW.md`, `caretaker.log`, `caretaker-state.json`; settings `caretaker.json` (made with the
+  defaults; `follow_main`, `fetch_tapes` switch those off).
+- `--dry-run` says what it would do; with `--fake tools|rules|version`, as if main had changed so.
+- **Starting it**: a hidden loop (lost at a reboot), or the scheduled task `tools\ml\caretaker-task.ps1 -Register -Root
+  <dir>` (logon and every 10 minutes, normal priority; `-Show` prints it, `-Unregister` removes it). Registering is the
+  user's call. Not yet seen: whether a league the task starts outlives the task's 30-minute limit (it asks to leave the
+  task's process group): check after its first restart.
+
 ## Thinking about play order (2026-11-28, decision 482)
 
 The user: "for your own turn sure, that would be helpful because you know what's in your deck and when you would trigger
@@ -686,8 +719,9 @@ Since #489 Krona strikes at 24: the net is told the clock on the scale of 12 it 
 1. A new training setup, then training again (the user, 2026-11-29: "make all the additions", "begin training again").
    Built: safe saves and a pause switch (#511), new network inputs (#512), forced moves and styles (#513), practice
    games (#514), a field test, a fixed yardstick and a habit checklist (#516), rival learners and discovery reports
-   (#517). Not built yet: a caretaker, learning from the user's games and look-ahead teaching. This ends the "leave
-   thinking ahead for now" of 2026-11-28 as far as look-ahead teaching goes; a bigger network was not asked for.
+   (#517), a caretaker and shake-up (#519). Not built yet: learning from the user's games and look-ahead teaching. This
+   ends the "leave thinking ahead for now" of 2026-11-28 as far as look-ahead teaching goes; a bigger network was not
+   asked for.
 2. The user plays the champion on their phone, in the app (E0), thinking included (its speed on a real phone is
    untried), and tries the hints in a real room (#484).
 3. Done: play order within a turn (#482, "Thinking about play order").

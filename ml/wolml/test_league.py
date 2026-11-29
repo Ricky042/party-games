@@ -16,9 +16,9 @@ from types import SimpleNamespace
 import numpy as np
 import torch
 
-from . import procs, reports
+from . import caretaker, procs, reports
 from .gates import field_refusal, paired
-from .league import CODE, DEFAULTS, SPEED_FIRST, League, Paused, merged, missing_model, meta_changes, sha, speed_check
+from .league import CODE, DEFAULTS, SPEED_FIRST, League, Paused, boosted, lr_scale, merged, missing_model, meta_changes, refused_streak, sha, speed_check
 from .model import Meta, WolNet
 from .ppo import PpoConfig, gae, log_odds, losses, normalise, optimisers, prepare, train
 from .practice import practice_row, practice_tasks
@@ -1215,6 +1215,267 @@ def check_rival_records(tmp: Path):
     print("rival records and discoveries: ok")
 
 
+def check_shake(tmp: Path):
+    s = DEFAULTS["shake"]
+    # the rates: halved with every second shake-up without a champion, lr never under 1.25e-5, never raised
+    assert [lr_scale(n, s, 5e-5) for n in range(7)] == [1, 1, 0.5, 0.5, 0.25, 0.25, 0.25]
+    assert lr_scale(40, s, 5e-5) == 0.25 and lr_scale(40, s, 1e-5) == 1.0 and lr_scale(4, {**s, "enabled": False}, 5e-5) == 1.0
+    p = DEFAULTS["practice"]
+    assert boosted(p, s, [], 500) == p and boosted(p, s, [300], 399)["share"] == 0.2 and boosted(p, s, [100, 300], 400) == p
+    assert boosted({**p, "share": 0.7}, s, [300], 300)["share"] == 1.0 and boosted(p, {**s, "enabled": False}, [300], 300) == p
+
+    league = rival_league(tmp, "shake", {"every": 1000, "decisions": 4000})
+    cfg = merged(league.config(), {"shake": {"after_evals": 3}})
+    verdict = lambda k, passed=False: write_atomic(league.dir / "eval" / f"{k:05d}" / "verdict.json", json.dumps({"iteration": k, "pass": passed, "reasons": []}))
+    write_atomic(league.dir / "eval" / "c000" / "master.json", "{}")
+    verdict(25), verdict(50, True), verdict(75), verdict(100)
+    streak = lambda after, upto: refused_streak(league.dir / "eval", after, upto)
+    assert streak(50, 100) == 2 and streak(0, 100) == 2 and streak(75, 100) == 1 and streak(50, 75) == 1 and streak(100, 100) == 0
+    league.rivals.run(cfg)
+    born = {slot: league.rivals.record(slot)["born_iter"] for slot in ("rx", "ra", "rb")}
+    assert born == {"rx": 100, "ra": 100, "rb": 100}
+    league.iteration = 100
+    league.shake_up(cfg)
+    assert "shakes" not in league.state, "two refusals are not three"
+    verdict(125)
+    league.iteration = 125
+    write_atomic(league.weights_path(125), toy_net(9).flat().tobytes())
+    league.shake_up(cfg)
+    born = {slot: league.rivals.record(slot)["born_iter"] for slot in ("rx", "ra", "rb")}
+    assert league.state["shakes"] == [125] and born == {"rx": 125, "ra": 125, "rb": 125} and league.state["lr_scale"] == 1.0, (league.state, born)
+    assert len(list((league.dir / "rivals" / "retired").glob("*.json"))) == 3
+    league.shake_up(cfg)  # taken up again after a kill: not a second time
+    assert league.state["shakes"] == [125]
+    for k in (150, 175, 200):
+        verdict(k)
+    league.iteration = 200
+    write_atomic(league.weights_path(200), toy_net(9).flat().tobytes())
+    league.shake_up(cfg)
+    assert league.state["shakes"] == [125, 200] and league.state["lr_scale"] == 0.5, league.state
+    assert league.shakes_since(league.champion()) == [125, 200]
+    # a champion ends it: the shake-ups before it count no longer
+    assert league.shakes_since({"iteration": 225}) == []
+    off = merged(cfg, {"shake": {"enabled": False}})
+    for k in (225, 250, 275):
+        verdict(k)
+    league.iteration = 275
+    league.shake_up(off)
+    assert league.state["shakes"] == [125, 200]
+    print("shake-up: ok")
+
+
+def check_caretaker_decisions(tmp: Path):
+    cfg = caretaker.DEFAULTS
+    now = 1_000_000.0
+    seen = lambda **kw: {"alive": False, "foreign": False, "stop": None, "status": "running", "resumable": True, **kw}
+    ask = lambda restarts=[], gave_up=False, **kw: caretaker.supervise(seen(**kw), restarts, gave_up, cfg, now)[0]
+    assert ask(alive=True) == "alive" and ask(alive=None) == "wait" and ask(foreign=True) == "wait"
+    assert ask() == "restart" and ask(status="failed") == "restart" and ask(status="paused") == "restart" and ask(status=None) == "restart"
+    assert ask(stop="pause.cmd\n") == "user" and ask(stop="") == "user" and ask(stop="mine") == "user" and ask(status="done") == "user"
+    assert ask(stop="caretaker: x\n") == "restart"
+    assert ask(resumable=False) == "needs_you" and ask(gave_up=True) == "needs_you"
+    # at most three restarts in six hours; older ones no longer count
+    assert ask([now - 100, now - 200]) == "restart" and ask([now - 100, now - 200, now - 300]) == "needs_you"
+    assert ask([now - 100, now - 200, now - 7 * 3600]) == "restart"
+
+    t = 10_000.0
+    kill, noted = caretaker.hung_step(None, t - 60, t, t - 600, 30)
+    assert not kill and noted is None, "written a minute ago"
+    kill, noted = caretaker.hung_step(None, t - 3600, t, t - 600, 30)
+    assert not kill and noted == {"at": t, "newest": t - 3600}, "silent: noted first"
+    assert caretaker.hung_step(noted, t - 3600, t + 600, t, 30) == (True, noted), "still so ten minutes on"
+    assert caretaker.hung_step(noted, t - 3600, t + 60, t, 30)[0] is False, "too soon"
+    assert caretaker.hung_step(noted, t + 100, t + 2400, t + 1800, 30) == (False, {"at": t + 2400, "newest": t + 100}), "it wrote since: from the start"
+    woke = caretaker.hung_step(noted, t - 3600, t + 8 * 3600, t, 30)
+    assert woke == (False, {"at": t + 8 * 3600, "newest": t - 3600}), "the PC slept: look again"
+    assert caretaker.hung_step(noted, t - 3600, t + 600, None, 30)[0] is False
+
+    assert caretaker.slow_now(["i40: speed: acting at 3"], 42) and not caretaker.slow_now(["i40: speed: acting at 3"], 60)
+    assert not caretaker.slow_now(["i42: entropy low"], 42) and not caretaker.slow_now(["i80: speed: x"], 42) and not caretaker.slow_now([], 1)
+
+    meta = {"featureVersion": 4, "G": 144, "shapes": [["W1", [1, 2]]], "params": 2, "nCards": 3, "cardIds": ["", "a", "b"]}
+    decide = lambda **kw: caretaker.follow_decision(**{"relevant": False, "rules_old": "r", "rules_new": "r", "old_meta": meta, "new_meta": meta, "old_cards": "c", "new_cards": "c", **kw})[0]
+    assert decide() == "nothing" and decide(relevant=True) == "rebundle"
+    assert decide(rules_new="s") == "new_run" and decide(new_cards="d") == "new_run"
+    assert decide(new_meta={**meta, "cardIds": ["", "a", "z"]}) == "new_run"
+    for changed in ({"featureVersion": 5}, {"G": 150}, {"shapes": []}, {"params": 3}):
+        assert decide(new_meta={**meta, **changed}, rules_new="s") == "needs_you", changed
+    assert decide(new_meta=None) == "needs_you" and decide(rules_new=None) == "needs_you" and decide(rules_old=None) == "needs_you"
+
+    assert caretaker.next_run("ppo5", lambda n: False) == "ppo6" and caretaker.next_run("ppo9", lambda n: n == "ppo10") == "ppo11"
+    assert caretaker.next_run("smoke", lambda n: False) == "smoke2"
+    assert [caretaker.next_letter(x) for x in ("E", "F", "Z", "AZ", "")] == ["F", "G", "AA", "BA", ""]
+    old = {"decisions": 5, "yardstick": {"field_init": ["c000"], "every": 200}}
+    yard = {"field": ["net:sim-out/ml/ppo5/yardstick/c000.bin,as=c000", "net:sim-out/ml/ppo5/yardstick/e0.bin,as=e0", "x:m=sim-out/ml/ppo5/yardstick/vp6.json,as=vp6"]}
+    got = caretaker.new_config(old, yard, "ppo5")
+    assert got["yardstick"] == {"every": 200, "field_init": ["c000", "net:sim-out/ml/ppo5/yardstick/c000.bin,as=ppo5-c000", yard["field"][1], yard["field"][2]]}, got
+    assert got["decisions"] == 5 and old["yardstick"]["field_init"] == ["c000"], "the old settings are left as they were"
+    assert caretaker.new_config(old, None, "ppo5")["yardstick"]["field_init"] == ["c000", "net:sim-out/ml/ppo5/champions/c000/weights.bin,as=ppo5-c000"]
+
+    days = ["2026-01-03", "before-switch", "2026-01-01", "2026-01-04", "2026-01-02", "2026-01-05.part"]
+    assert caretaker.to_prune(days, 3) == ["2026-01-01"] and caretaker.to_prune(days[:2], 3) == []
+
+    run = tmp / "kept"
+    keep = ["best.json", "league.json", "state.json", "ckpt/latest.pt", "init.bin", "champions/c001/weights.bin", "rivals/rx/rival.json", "rivals/rx/ckpt/latest.pt",
+            "rivals/ra/style.json", "yardstick.jsonl", "habits-trend.md", *[f"snap/i{k:05d}.bin" for k in range(30, 80, 10)], "learner/i00071.bin"]
+    left = ["ckpt/i00050.pt", "snap/i00010.bin", "snap/i00020.bin", "learner/i00070.bin", "iter/00001/status.json", "bundle/ml.mjs", "node.log",
+            "champions/c001/style.log", "rivals/rx/iter/status.json"]
+    for f in keep + left:
+        write_atomic(run / f, "x")
+    assert sorted(p.relative_to(run).as_posix() for p in caretaker.backup_files(run)) == sorted(keep)
+    print("caretaker decisions: ok")
+
+
+class Pretend(caretaker.Caretaker):
+    """A caretaker whose processes and git are made up: `world` says which runs are alive and takes what it is asked."""
+
+    def __init__(self, root: Path, world: dict, dry: bool = False):
+        super().__init__(root, dry)
+        self.world = world
+
+    def observe(self, name: str) -> dict:
+        status = self.json_of(self.sim / name / "status.json")
+        alive = name in self.world["alive"]
+        return {"alive": alive, "pid": 7 if alive else None, "foreign": not alive and self.held(), "stop": self.text(self.sim / name / "STOP"),
+                "status": status.get("state"), "iteration": status.get("iteration", 0), "updated": status.get("updated"), "resumable": (self.sim / name / "state.json").exists()}
+
+    def held(self) -> bool:
+        return bool(self.world["alive"])
+
+    def start(self, worktree: Path, name: str, args: list[str]) -> bool:
+        self.world["started"].append((name, args))
+        if self.world["dies"]:
+            return True
+        self.world["alive"].add(name)
+        return True
+
+    def kill(self, pid: int):
+        self.world["killed"].append(pid)
+        self.world["alive"].clear()
+
+    def unfit(self, worktree: str, to: str | None) -> list[str]:
+        return []
+
+    def checkout(self, to: str):
+        self.world["head"] = to
+
+    def must_git(self, *args: str) -> str:
+        return self.world["head"]
+
+
+def check_caretaker_calls(tmp: Path):
+    root = tmp / "care"
+    sim = root / "sim-out" / "ml"
+    run = sim / "ppo5"
+    world = {"alive": {"ppo5"}, "started": [], "killed": [], "dies": False, "head": "old"}
+    status = lambda k, state="running", at="2999-01-01 00:00:00", name="ppo5": write_atomic(sim / name / "status.json", json.dumps({"state": state, "iteration": k, "updated": at}))
+    write_atomic(sim / "caretaker.json", json.dumps({"follow_main": False, "backup_dir": str(root / "backups"), "fetch_tapes": False}))
+    write_atomic(sim / "current.json", json.dumps({"run": "ppo5", "letter": "F", "worktree": str(CODE), "root": str(root)}))
+    write_atomic(run / "state.json", json.dumps({"commit": "old", "letter": "F", "alarms": [], "card_hash": "c"}))
+    status(10)
+
+    def call(dry=False) -> Pretend:
+        c = Pretend(root, world, dry)
+        c.once()
+        return c
+
+    c = call()
+    assert not world["started"] and "ppo5 (letter F), iteration 10" in (sim / "NOW.md").read_text() and "Paused: no" in (sim / "NOW.md").read_text()
+    assert list((root / "backups" / "ppo5").glob("*/state.json")), "the daily backup"
+    # dead without anyone asking: started again, three times at most
+    for n in range(1, 4):
+        world["alive"].clear()
+        call()
+        assert world["started"][-1] == ("ppo5", ["-Resume"]) and len(world["started"]) == n
+    world["alive"].clear()
+    c = call()
+    assert len(world["started"]) == 3 and c.state["gave_up"] and "needs you" in (sim / "NOW.md").read_text()
+    world["alive"].add("ppo5")
+    assert "gave_up" not in call().state and "needs you" not in (sim / "NOW.md").read_text()
+    # somebody's STOP, or a pause: nothing is done
+    world.update(alive=set(), started=[])
+    write_atomic(sim / "caretaker-state.json", json.dumps({"run": "ppo5"}))
+    write_atomic(run / "STOP", "pause.cmd\n")
+    call()
+    write_atomic(sim / "PAUSE", "x")
+    (run / "STOP").unlink()
+    c = call()
+    assert not world["started"] and "Paused: yes" in (sim / "NOW.md").read_text()
+    (sim / "PAUSE").unlink()
+    # a STOP of its own with nothing under way is taken away
+    write_atomic(run / "STOP", "caretaker: left over\n")
+    call()
+    assert world["started"] == [("ppo5", ["-Resume"])] and not (run / "STOP").exists()
+
+    # a dry run says what it would do and writes nothing
+    world.update(alive=set(), started=[])
+    before = {p: p.read_bytes() for p in sim.rglob("*") if p.is_file()}
+    call(dry=True)
+    assert not world["started"] and before == {p: p.read_bytes() for p in sim.rglob("*") if p.is_file()}
+
+    # silent twice over: killed and started again
+    world.update(alive={"ppo5"}, started=[])
+    write_atomic(sim / "caretaker-state.json", json.dumps({"run": "ppo5"}))
+    long_ago = time.time() - 7200
+    for p in run.rglob("*"):
+        os.utime(p, (long_ago, long_ago))
+    call()
+    assert not world["killed"] and world["alive"]
+    noted = json.loads((sim / "caretaker-state.json").read_text())
+    noted["hung"]["at"] -= 600
+    write_atomic(sim / "caretaker-state.json", json.dumps(noted))
+    call()
+    assert world["killed"] == [7] and world["started"] == [("ppo5", ["-Resume"])], world
+
+    # slow: asked to stop, started again, watched until an iteration is done; only once
+    world.update(alive={"ppo5"}, started=[], killed=[])
+    status(30)
+    write_atomic(run / "state.json", json.dumps({"commit": "old", "letter": "F", "alarms": ["i29: speed: acting at 3"]}))
+    c = call()
+    assert c.state["switch"]["step"] == "stopping" and (run / "STOP").read_text().startswith("caretaker")
+    assert call().state["switch"]["step"] == "stopping" and not world["started"], "it ends by itself"
+    world["alive"].clear()
+    c = call()
+    assert c.state["switch"]["step"] == "watching" and world["started"] == [("ppo5", ["-Resume"])] and not (run / "STOP").exists()
+    assert call().state["switch"]["step"] == "watching"
+    status(31)
+    assert "switch" not in call().state
+    c = call()
+    assert "switch" not in c.state and "slow again" in c.state["notices"]["speed"]["text"]
+
+    # new code the run doesn't get going with: tried three times, then the old code and run again
+    world.update(alive=set(), started=[], dies=True, head="old")
+    switch = {"kind": "rebundle", "why": "tools", "old_run": "ppo5", "run": "ppo5", "from": "old", "to": "new", "letter": "F", "step": "stopping", "tries": 0}
+    write_atomic(sim / "caretaker-state.json", json.dumps({"run": "ppo5", "switch": switch}))
+    write_atomic(run / "STOP", "caretaker: taking new code\n")
+    status(40, "stopped")
+    for _ in range(12):
+        c = call()
+        if "switch" not in c.state or c.state["switch"]["step"] == "back":
+            break
+    assert c.state["switch"]["step"] == "back" and [a for _, a in world["started"]] == [["-Resume", "-Rebundle"]] * 3 and world["head"] == "new", world
+    world["dies"] = False
+    c = call()
+    assert "switch" not in c.state and world["head"] == "old" and c.state["bad_commit"] == "new" and "didn't get going" in c.state["notices"]["main"]["text"], c.state
+
+    # new rules: a new run is started with its letter, champion and settings, then resumed if it has to be
+    world.update(alive=set(), started=[], dies=True, head="old")
+    switch = {"kind": "new_run", "why": "rules", "old_run": "ppo5", "run": "ppo6", "from": "old", "to": "new", "letter": "G", "init": "champ.bin", "config": "six.json", "step": "stopping", "tries": 0}
+    write_atomic(sim / "caretaker-state.json", json.dumps({"run": "ppo5", "switch": switch}))
+    status(40, "stopped")
+    call()
+    assert world["started"] == [("ppo6", ["-Letter", "G", "-Init", "champ.bin", "-Config", "six.json"])], world
+    write_atomic(sim / "ppo6" / "state.json", "{}")
+    call()  # found dead
+    call()
+    assert world["started"][-1] == ("ppo6", ["-Resume"]), world
+    # somebody stops it while the change is under way: the change is dropped, the STOP stays
+    write_atomic(sim / "ppo6" / "STOP", "pause.cmd\n")
+    n = len(world["started"])
+    assert "switch" not in call().state and len(world["started"]) == n and (sim / "ppo6" / "STOP").exists()
+    print("caretaker calls: ok")
+
+
 def main():
     base = CODE / "sim-out" / "ml"
     base.mkdir(parents=True, exist_ok=True)
@@ -1245,6 +1506,9 @@ def main():
         check_rival_decisions()
         check_rivals(tmp)
         check_rival_records(tmp)
+        check_shake(tmp)
+        check_caretaker_decisions(tmp)
+        check_caretaker_calls(tmp)
         check_priority()
         print("all league checks passed")
     finally:
