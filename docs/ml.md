@@ -653,7 +653,8 @@ below). Neither changes what is played or learned: the same shard names and byte
   caches warm): 227 µs plain, 132 µs TypeScript blocks, 46 µs WebAssembly (4.9×; 5.2× on a second go). One worker,
   same seeded games: all-net self-play 3.1× (12 games, median of 3 rounds); the live line-ups, hand-written seats played
   by Master, 2.2× and 1.4× (42 games, 2 rounds); single games in a new process only about 1.2×. The old code's shards and
-  game lines matched the new byte for byte (15 games). A whole iteration of a real run is not measured yet.
+  game lines matched the new byte for byte (15 games). On `ppo5` (iterations 161 to 193, with checks running beside
+  some of them): acting 49 to about 42 seconds against iterations 0 to 99, an iteration 67 to 60, workers busy 94%.
 - **A running league** takes the pool and the maths with a new bundle (pause, bring its code up to date, `start-run.ps1
   -Resume -Rebundle`); the order needs the new Python and a bundle that writes `costs`.
 - Checks: `net.test.ts`, `test_league.py`, `test_ppo.py`.
@@ -696,10 +697,14 @@ already being played. A steady iteration should then take about the longer of ac
   `is_clipped` (the share held at the limit). While on, `act_s` is the actors' own seconds and `seconds` the wall time,
   so they no longer add up with the learning time. Log: `(acting A s, learning L s beside it, waited W s)`.
 - The last iteration of `--max-iters` or `--hours` plays ahead too; the next resume uses those games.
-- **To check on a live run** (not measured yet): seconds an iteration fall by about the learning time; `behaviour_kl`
-  near 0.005 and `is_clipped` near 0; `first_batch` KL and clip stay near 0 as before (they are against the learner's
-  own weights); `epochs` stays 3; entropy, KL and value-explained trend as before. Acting speed shares the machine with
-  the learner: if it drops more than about 5%, give the actors fewer workers (not built) or switch off.
+- **Measured on `ppo5`** (medians; iterations 195 to 206 against 161 to 193): 60 to 44.5 seconds an iteration, acting
+  42 to 43, waiting 19; `behaviour_kl` 0.0054, `is_clipped` 0.0006, `epochs` 3, KL, clip and entropy as before, no
+  failed tasks. Iterations 0 to 99, before any speed work, took 67. By the clock, with tests and rival steps (not
+  overlapped, and more frequent since the engines), about 48 iterations an hour against 41: a short window.
+- **To watch**: `behaviour_kl` near 0.005 and `is_clipped` near 0; `first_batch` KL and clip stay near 0 as before
+  (they are against the learner's own weights); `epochs` stays 3; entropy, KL and value-explained trend as before.
+  Acting speed shares the machine with the learner: if it drops more than about 5%, give the actors fewer workers (not
+  built) or switch off.
 - Checks: `test_league.py`, `test_ppo.py`.
 
 ## Thinking about play order (2026-11-28, decision 482)
