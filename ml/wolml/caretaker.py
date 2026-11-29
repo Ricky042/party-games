@@ -44,6 +44,8 @@ ENTRY = "src/sim/dc/ml/rulesEntry.ts"
 ACTORS = "src/sim/dc/ml/cli.ts"
 # what a run takes from the code: a commit that changes none of it (the app, the docs) is no reason to restart
 TRAINING_PATHS = ("ml", "tools/ml", "package-lock.json")
+# after a commit the run didn't get going with, main is only looked at again once one of these has changed since it
+FIX_PATHS = (*TRAINING_PATHS, "src/sim/dc", "src/utils/dc", "src/data/dcWolCards.ts")
 HUNG_AGAIN = 8 * 60  # a run found silent is looked at again at least this much later before it is killed
 AWAKE = 25 * 60  # two looks further apart than this say nothing about the time between (the PC may have slept)
 START_TRIES = 3
@@ -101,6 +103,11 @@ def slow_now(alarms: list[str], iteration: int, within: int = 3) -> bool:
         if found and 0 <= iteration - int(found[1]) <= within:
             return True
     return False
+
+
+def still_bad(holds_bad: bool, changed_since: str) -> bool:
+    """Whether main is left alone: it still holds the commit that failed, with nothing that could mend it changed."""
+    return holds_bad and not changed_since.strip()
 
 
 def follow_decision(relevant: bool, rules_old: str | None, rules_new: str | None, old_meta: dict, new_meta: dict | None, old_cards: str, new_cards: str | None) -> tuple[str, str]:
@@ -425,6 +432,23 @@ class Caretaker:
             self.log(str(e)[:400])
             return None
 
+    def rules_hash(self, code: Path) -> str | None:
+        """How War of Light plays at an unpacked commit: rulesEntry.ts bundled and run, which prints a fingerprint of
+        seeded games. None when it can't be had."""
+        out = code / "rules.mjs"
+        try:
+            if not (code / ENTRY).is_file():
+                return None
+            esbuild(code, ENTRY, out)
+            r = command(["node", str(out), "--fingerprint"], code, timeout=600)
+            found = r.stdout.strip()
+            if r.returncode == 0 and re.fullmatch(r"[0-9a-f]{16}", found):
+                return found
+            self.log(f"no rules fingerprint: {r.stderr.strip()[-400:]}")
+        except (RuntimeError, OSError, subprocess.TimeoutExpired) as e:
+            self.log(str(e)[:400])
+        return None
+
     def new_meta(self, code: Path, run: Path) -> tuple[dict | None, str | None]:
         """meta.json and the card features' hash as the new code's actors write them (an empty plan plays nothing)."""
         out = self.sim / "caretaker-meta"
@@ -453,7 +477,7 @@ class Caretaker:
         relevant = bool(self.must_git("diff", "--name-only", was, to, "--", *TRAINING_PATHS)) or self.bundle_hash(old, ACTORS) != self.bundle_hash(new, ACTORS)
         meta, cards = self.new_meta(new, run)
         old_meta = self.json_of(run / "meta" / "meta.json")
-        return {"relevant": relevant, "rules_old": self.bundle_hash(old, ENTRY), "rules_new": self.bundle_hash(new, ENTRY), "old_meta": old_meta, "new_meta": meta,
+        return {"relevant": relevant, "rules_old": self.rules_hash(old), "rules_new": self.rules_hash(new), "old_meta": old_meta, "new_meta": meta,
                 "old_cards": self.json_of(run / "state.json").get("card_hash"), "new_cards": cards}
 
     def preflight(self) -> str | None:
@@ -488,7 +512,10 @@ class Caretaker:
                     self.log(f"git fetch failed: {out[-200:]}")
                     return
             to = self.must_git("rev-parse", "origin/main")
-            if not was or to == was or to == self.state.get("bad_commit"):
+            if not was or to == was:
+                return
+            bad = self.state.get("bad_commit")
+            if bad and still_bad(self.git("merge-base", "--is-ancestor", bad, to)[0] == 0, self.git("diff", "--name-only", bad, to, "--", *FIX_PATHS)[1]):
                 return
             unfit = self.unfit(cur["worktree"], to)
             if unfit:

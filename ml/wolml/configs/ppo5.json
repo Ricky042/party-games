@@ -10,6 +10,7 @@
  },
  "beta_anchor": [0.005, 0.005, 150],
  "ppo": {"lr": 5e-05, "value_lr": 0.00015},
+ "practice": {"share": 0.2, "p": {"commander": 0.4, "passive": 0.9, "opening": 0.7, "user": 0.6}},
  "yardstick": {"field_init": [
   "c000",
   "net:sim-out/ml/surgery/ppo2-c004-v4.bin,as=ppo2c4",

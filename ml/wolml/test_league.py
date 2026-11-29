@@ -1019,6 +1019,7 @@ def check_rival_decisions():
     # the run being started (configs/ppo5.json): a rival seat, a whole seat mix, and a yardstick of distinct players
     ppo5 = merged(DEFAULTS, json.loads((Path(__file__).parent / "configs" / "ppo5.json").read_text(encoding="utf-8")))
     assert settings(ppo5)["enabled"] and abs(sum(ppo5["seats"].values()) - 1) < 1e-9 and ppo5["seats"]["rival"] == 0.18
+    assert ppo5["practice"]["share"] == 0.2 and ppo5["practice"]["kinds"] == DEFAULTS["practice"]["kinds"] and set(ppo5["practice"]["p"]) == set(DEFAULTS["practice"]["p"])
     names = [e.split(",as=")[-1] for e in ppo5["yardstick"]["field_init"]]
     assert names == ["c000", "ppo2c4", "ppo3c2", "vp6", "attack5"] and ppo5["yardstick"]["every"] == DEFAULTS["yardstick"]["every"], names
     print("rival decisions: ok")
@@ -1396,6 +1397,7 @@ def check_caretaker_decisions(tmp: Path):
     assert caretaker.next_run("ppo5", lambda n: False) == "ppo6" and caretaker.next_run("ppo9", lambda n: n == "ppo10") == "ppo11"
     assert caretaker.next_run("smoke", lambda n: False) == "smoke2"
     assert [caretaker.next_letter(x) for x in ("E", "F", "Z", "AZ", "")] == ["F", "G", "AA", "BA", ""]
+    assert caretaker.still_bad(True, "") and not caretaker.still_bad(True, "ml/wolml/league.py") and not caretaker.still_bad(False, "")
     old = {"decisions": 5, "yardstick": {"field_init": ["c000"], "every": 200}}
     yard = {"field": ["net:sim-out/ml/ppo5/yardstick/c000.bin,as=c000", "net:sim-out/ml/ppo5/yardstick/e0.bin,as=e0", "x:m=sim-out/ml/ppo5/yardstick/vp6.json,as=vp6"]}
     got = caretaker.new_config(old, yard, "ppo5")

@@ -417,7 +417,7 @@ Games that put the learner where it rarely goes by itself (`sim/dc/ml/practice.t
 seat (`lineup[0]`, a learner) is the practice seat; some of its turn moves are made for it and recorded as `src` 1, so
 they are weighed by how they turned out. Nothing is rewarded.
 
-- **Which games**: `practice.share` (0.10) of the plan's tasks, cut into tasks of `games_per_task` (5) games, each with a
+- **Which games**: `practice.share` (0.10; `ppo5` 0.2, passive forced 9 times in 10, #523) of the plan's tasks, cut into tasks of `games_per_task` (5) games, each with a
   kind drawn from `kinds`; commanders, Super-Villains and lessons rotate by iteration. `share` 0 turns it off.
 - **commander**: the seat is dealt a chosen commander (one whose text names cards; swapped, never duplicated) and, with
   chance `p` (0.4), buys the net's best card that suits it.
@@ -518,12 +518,14 @@ left running it is on the base interpreter's `pythonw.exe` (the environment's ow
   again. Running but nothing written for 30 minutes, at two looks with the PC awake between: killed and started. A speed
   alarm: one restart per run. Another league on the machine: nothing.
 - **New code** (every 6 hours, `git fetch`): only in a detached, clean, linked worktree whose `node_modules` is its own,
-  moving forward. Nothing in `ml/`, `tools/ml/`, the lockfile or the actors' bundle changed: nothing. Rules the same (the
-  minified bundle of `sim/dc/ml/rulesEntry.ts` at both commits): `STOP`, check out, resume with `--rebundle`. Rules or
-  cards changed, the net's shape and inputs not: a new run (`ppo5` to `ppo6`, the next letter) from the champion, with a
+  moving forward. Nothing in `ml/`, `tools/ml/`, the lockfile or the actors' bundle changed: nothing. Rules the same
+  (`sim/dc/ml/rulesEntry.ts`, run at both commits, prints a fingerprint of 80 seeded War of Light games, so other DC sets
+  and card wording don't count; a rule those games never reach passes unseen): `STOP`, check out, resume with
+  `--rebundle`. War of Light rules or cards changed, the net's shape and inputs not: a new run (`ppo5` to `ppo6`, the next letter) from the champion, with a
   copy of `league.json` and a yardstick field of the new `c000` plus the old field. Shape or feature version changed:
   nothing, "needs you". The new Python must import first, and the run is backed up (`before-switch`). New code that
-  doesn't finish an iteration in 3 tries: the old commit again, the old run resumed, that commit not tried again.
+  doesn't finish an iteration in 3 tries: the old commit again, the old run resumed. Main is then left alone until something that could mend it changes after that
+  commit (#523).
 - **Daily**: a backup to `A:\claude-work\ml-backup\<run>\<date>\` (3 days): champions, settings, state, checkpoint,
   rivals, yardstick and habits, the newest 5 snapshots. Restoring one: copy it back as the run's folder and resume with
   `--rebundle`.
