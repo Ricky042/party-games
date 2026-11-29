@@ -45,7 +45,7 @@ def run_node(bundle, *args):
 
 def play(bundle: Path, weights: Path, out: Path, style: str | None = None, practice: bool = False) -> Data:
     """A few self-play games as a league iteration plays them; with `style`, as a rival's step does; with `practice`,
-    each task a practice one, its forced moves taken every time."""
+    each task a practice one, its forced moves taken every time, and one more of look-ahead."""
     rel = lambda p: Path(p).resolve().relative_to(REPO).as_posix()
     tasks = [{"players": 2, "from": 0, "to": 2, "lineup": ["learner", "learner"]},
              {"players": 3, "from": 0, "to": 2, "lineup": ["learner", "hard", "learner"]},
@@ -53,6 +53,7 @@ def play(bundle: Path, weights: Path, out: Path, style: str | None = None, pract
     if practice:
         for t, p in zip(tasks, ({"kind": "commander", "hero": "wlhBlackHand"}, {"kind": "passive", "sv": "butcher"}, {"kind": "opening", "turns": 2})):
             t["practice"] = {**p, "p": 1.0}
+        tasks.append({"players": 2, "from": 2, "to": 3, "lineup": ["learner", "learner"], "practice": {"kind": "search", "p": 1.0, "worlds": 2, "top": 2}})
     plan = {"iter": 0, "seed": 5, "weights": rel(weights), "temp": 1, "moveCap": 1500, "out": rel(out), "tasks": tasks,
             **({"style": style} if style else {})}
     (out.parent / "plan.json").write_text(json.dumps(plan))
@@ -61,14 +62,14 @@ def play(bundle: Path, weights: Path, out: Path, style: str | None = None, pract
     assert status["state"] == "done" and status["errors"] == 0, status
     assert status["weightsSha"] == sha(weights)
     lines = (out / "games.jsonl").read_text().splitlines()
-    assert len(lines) == 5, lines
+    assert len(lines) == (6 if practice else 5), lines
     data = Data.load(sorted((out / "traj").glob("*.wls")))
     print(f"self-play{f' ({style})' if style else ''}: {data.n} decisions from {status['games']} games, {status['issues']}")
     forced = int((data.cols["src"] == 1).sum())
-    assert set(data.cols["src"].tolist()) == ({0, 1} if practice else {0}), "moves are forced in practice games only"
+    assert set(data.cols["src"].tolist()) == ({0, 1, 2} if practice else {0}), "moves are forced or thought out in practice games only"
     if practice:
-        assert sorted(status["practice"]) == ["commander", "opening", "passive"] and status["byBot"]["practice"]["seats"] == 5, status
-        print(f"practice: {forced} forced moves")
+        assert sorted(status["practice"]) == ["commander", "opening", "passive", "search"] and status["byBot"]["practice"]["seats"] == 6, status
+        print(f"practice: {forced} forced moves, {int((data.cols['src'] == 2).sum())} by look-ahead")
     assert bool(data.cols["optBias"].any()) == bool(style), "nudges are recorded when there is a style, only then"
     return data
 
@@ -126,7 +127,7 @@ def check_net(data: Data, run: Path, weights: Path):
     assert sorted(moved) == sorted(VALUE_PARAMS), f"the warm-up moved {moved}"
     m = train(net, anchor, opt, vopt, data, cfg, 0.05, dev, check=False)
     assert np.isfinite(list(m["mean"].values())).all() and m["mean"]["approx_kl"] < 0.5, m["mean"]
-    assert (m["forced_share"] > 0) == bool(data.cols["src"].any()) and m["search_share"] == 0
+    assert (m["forced_share"] > 0) == bool((data.cols["src"] == 1).any()) and (m["search_share"] > 0) == bool((data.cols["src"] == 2).any())
     print(f"an iteration: KL {m['mean']['approx_kl']:.4f}, entropy {m['mean']['entropy']:.3f}, value explains {m['value']}")
 
 

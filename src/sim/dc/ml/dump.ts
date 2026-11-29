@@ -15,7 +15,7 @@ import { netBot, type Step } from '../../../utils/dc/ml/netBot'
 export function writeMeta(dir: string) {
   mkdirSync(dir, { recursive: true })
   // the lists the league's practice games rotate through (ml/wolml/practice.py); the net doesn't read them
-  const lists = { heroes: WL_HEROES.map(h => h.id), commanderHeroes: WL_HEROES.filter(h => commanderKeys(h.cmd).length).map(h => h.id), situations: Object.keys(SITUATIONS) }
+  const lists = { heroes: WL_HEROES.map(h => h.id), commanderHeroes: WL_HEROES.filter(h => commanderKeys(h.cmd).length).map(h => h.id), situations: Object.keys(SITUATIONS), lookAhead: true }
   writeFileSync(join(dir, 'meta.json'), JSON.stringify({ featureVersion: FEATURE_VERSION, G, K, NK, Z, SEATS, CARD_DIM, nCards: CARD_IDS.length, cardIds: CARD_IDS, shapes: SHAPES, params: PARAMS, ...lists }, null, 1))
   const feats = new Float32Array(CARD_IDS.length * CARD_DIM)
   for (let i = 1; i < CARD_IDS.length; i++) feats.set(cardFeatures(CARD_IDS[i]), i * CARD_DIM)

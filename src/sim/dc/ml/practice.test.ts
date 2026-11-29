@@ -7,9 +7,10 @@ import type { DcState } from '../../../types/dc'
 import { RANDOM } from '../../../utils/dc/bots/random'
 import type { Move } from '../../../utils/dc/bots/types'
 import { baseId, clone } from '../../../utils/dc/core'
-import { CARD_IDS, V3_NUMS, cardIndex, optionOpt, type Opt } from '../../../utils/dc/ml/encode'
+import { CARD_IDS, KIND, V3_NUMS, cardIndex, optionOpt, type Opt } from '../../../utils/dc/ml/encode'
 import { commanderKeys } from '../../../utils/dc/ml/features'
-import type { Item } from '../../../utils/dc/ml/netBot'
+import { Net, randomWeights } from '../../../utils/dc/ml/net'
+import { moveItems, type Item } from '../../../utils/dc/ml/netBot'
 import { passiveMove } from '../../../utils/dc/ml/rules'
 import { wolPassive } from '../../../utils/dc/wolPassives'
 import { runGame } from '../runGame'
@@ -87,6 +88,7 @@ describe('War of Light practice games: the deal', () => {
       expect(m.commanderHeroes).toEqual(WL_HEROES.filter(h => commanderKeys(h.cmd).length).map(h => h.id))
       expect(m.commanderHeroes.length).toBeGreaterThanOrEqual(WL_COMMANDERS.length - 2)
       expect(m.commanderHeroes).not.toContain('wlhWonderWoman')
+      expect(m.lookAhead).toBe(true)
     } finally { rmSync(dir, { recursive: true, force: true }) }
   })
 })
@@ -148,7 +150,24 @@ describe('War of Light practice games: the forced moves', () => {
     expect(move({ kind: 'passive', p: 0.5 }, done, never)).toBeNull()
   })
 
+  it('search: marked as look-ahead, one draw a turn, and nothing when there is nothing to try', () => {
+    expect(() => practiceForcer({ kind: 'search', p: 1 })).toThrow(/net/)
+    const net = new Net(randomWeights(3))
+    const off = practiceForcer({ kind: 'search', p: 0.3 }, net)
+    expect(off.src).toBe(2)
+    let draws = 0
+    const rng = () => { draws += 1; return 0.5 }
+    const ask = (state: DcState) => off.move!(state, pid, items, rng, done)
+    expect([ask(st), ask(st), ask({ ...st, turnCount: 7 })]).toEqual([null, null, null])
+    expect(draws).toBe(2)
+    // a turn it thinks about, with only a buy and the end to choose between: the net's own choice
+    const buys = moveItems(st, pid, [{ kind: 'buy', pid, buy: { from: 'kick' } }, { kind: 'end', pid }])
+    expect(buys.length).toBe(2)
+    expect(practiceForcer({ kind: 'search', p: 1, worlds: 2 }, net).move!(st, pid, buys, () => 0, [1, 0])).toBeNull()
+  })
 })
+
+const turnMove = (k: number) => k <= KIND.end || (k >= 13 && k <= 22)
 
 /** A shard's column. */
 function column(path: string, name: string): number[] {
@@ -186,6 +205,45 @@ describe('War of Light practice games: the actors', () => {
       src.forEach((s, i) => { if (s) (seats.get(game[i]) ?? seats.set(game[i], new Set()).get(game[i])!).add(seat[i]) })
       for (const x of seats.values()) expect(x.size).toBe(1)
       expect(new Set([...seats.values()].map(x => [...x][0])).size).toBeGreaterThan(1)
+    } finally { rmSync(dir, { recursive: true, force: true }) }
+  }, 120_000)
+
+  it('look-ahead records its moves as src 2, only for turn moves of the practice seat', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'wls-'))
+    try {
+      const play = (name: string) => playActors({ ml: 'actors', set: 'wol', mode: 'self', players: 3, seed: 12, from: 0, to: 2, bots: [], lineup: ['learner', 'learner', 'hard'], netSeed: 4, moveCap: 600,
+        practice: { kind: 'search', p: 0.5, worlds: 2, top: 2, most: 3 }, out: join(dir, name) })
+      const row = play('a')
+      expect(row.lines.map(l => l.p)).toEqual(['search', 'search'])
+      expect(row.issues.answerRefused ?? 0).toBe(0)
+      const file = row.files[0]
+      const src = column(file, 'src'), seat = column(file, 'seat'), game = column(file, 'game'), turn = column(file, 'turn'), label = column(file, 'label'), nOpt = column(file, 'nOpt'), kind = column(file, 'optKind')
+      const perTurn = new Map<string, number>()
+      let o = 0, answers = 0, ownMoves = 0
+      const seats = new Map<number, Set<number>>()
+      src.forEach((s, i) => {
+        const offered = kind.slice(o, o + nOpt[i])
+        // a turn move is a play, a buy, an ability (13 to 22) or the end; anything else offered is an answer's choice
+        const answer = offered.some(k => !turnMove(k))
+        if (answer) answers += 1
+        if (s) {
+          expect(s).toBe(2)
+          expect(answer).toBe(false)
+          perTurn.set(`${game[i]}:${turn[i]}`, (perTurn.get(`${game[i]}:${turn[i]}`) ?? 0) + 1)
+          ;(seats.get(game[i]) ?? seats.set(game[i], new Set()).get(game[i])!).add(seat[i])
+        } else if (!answer) ownMoves += 1
+        o += nOpt[i]
+      })
+      // no more of a turn than asked
+      expect(Math.max(...perTurn.values())).toBe(3)
+      // one seat a game, in both games
+      expect(seats.size).toBe(2)
+      for (const x of seats.values()) expect(x.size).toBe(1)
+      // there were answers, and turn moves left to the net
+      expect(answers).toBeGreaterThan(0)
+      expect(ownMoves).toBeGreaterThan(0)
+      // the same seed plays the same games
+      expect(column(play('b').files[0], 'label')).toEqual(label)
     } finally { rmSync(dir, { recursive: true, force: true }) }
   }, 120_000)
 

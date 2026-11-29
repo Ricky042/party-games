@@ -82,10 +82,13 @@ DEFAULTS = {
     "ppo": {},
     # practice games (practice.py): the share of the tasks made practice and played in tasks of games_per_task; each
     # one's kind drawn by `kinds`; `p`: the chance a forced move is taken, each time one could be; opening practice forces
-    # in the seat's first opening_turns turns. share 0: none
+    # in the seat's first opening_turns turns; `search` (look-ahead): each turn of the practice seat is thought out with
+    # chance turn_p (its first per_turn choices), in `worlds` guessed worlds over the net's move and its `top` next
+    # plays; a look-ahead game takes many times as long, so it is a task of its own. share 0: none
     "practice": {"share": 0.10, "games_per_task": 5,
                  "kinds": {"commander": 0.3, "passive": 0.3, "opening": 0.2, "user": 0.1, "search": 0.1},
-                 "p": {"commander": 0.4, "passive": 0.5, "opening": 0.7, "user": 0.6}, "opening_turns": 2},
+                 "p": {"commander": 0.4, "passive": 0.5, "opening": 0.7, "user": 0.6}, "opening_turns": 2,
+                 "search": {"worlds": 6, "top": 3, "turn_p": 0.3, "per_turn": 8, "games_per_task": 1}},
     # a spare checkpoint every ckpt_every iterations (ckpt_keep of them); every snapshot of the last snap_recent
     # iterations and one per snap_old_every before that; a log over log_mb is renamed to <name>.1
     "saves": {"ckpt_every": 50, "ckpt_keep": 4, "snap_recent": 300, "snap_old_every": 100, "log_mb": 50},
@@ -440,8 +443,9 @@ class League(Agent):
         practice = boosted(cfg["practice"], cfg["shake"], self.shakes_since(self.champion()), k)
         lists = read_json(self.meta_dir / "meta.json")
         tasks = practice_tasks(rng, tasks, practice, k, lists, tapes.lessons(self.tapes(cfg), lists.get("heroes", [])))
-        # round the counts, so a run cut short has every count
-        tasks.sort(key=lambda t: (t["from"], t["players"]))
+        # look-ahead games first (they are far slower, and the others fill in behind them), then round the counts, so a
+        # run cut short has every count
+        tasks.sort(key=lambda t: (t.get("practice", {}).get("kind") != "search", t["from"], t["players"]))
         return {"iter": k, "seed": 420_000 + k, "weights": self.rel(self.weights_path(k)), "temp": 1, "moveCap": cfg["move_cap"], "out": self.rel(self.dir / "iter" / f"{k:05d}"),
                 # which rival each slot is, so its games count for no other (the actors don't read it)
                 **({"rivals": {slot: rid for slot, (_, _, rid) in rivals.items()}} if rivals else {}), "tasks": tasks}

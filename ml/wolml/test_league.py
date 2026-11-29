@@ -678,10 +678,20 @@ def check_practice(tmp: Path):
     assert len(made) == 20 and all(t["to"] - t["from"] == 5 for t in made) and tasks[0] == {"players": 2, "from": 0, "to": 10, "lineup": ["learner"] * 2}, "10 of 40 tasks, halved"
     seen = [t["practice"] for k in range(40) for t in run(k, {"share": 1}, seed=k) if "practice" in t]
     kinds = {p["kind"] for p in seen}
-    assert kinds == {"commander", "passive", "opening"}, "look-ahead and lessons there are none of are commander practice"
+    assert kinds == {"commander", "passive", "opening"}, "lessons there are none of, and look-ahead under a bundle older than it, are commander practice"
     assert {p["hero"] for p in seen if p["kind"] == "commander"} == set(lists["commanderHeroes"])
     assert {p["sv"] for p in seen if p["kind"] == "passive"} == set(lists["situations"])
     assert all(p["p"] == cfg["p"][p["kind"]] and (p.get("turns") == 2) == (p["kind"] == "opening") for p in seen)
+    # look-ahead: its own settings, in smaller tasks, the same games at the same tables
+    ahead = {**lists, "lookAhead": True}
+    looked = [run(k, {"share": 1, "kinds": {"search": 1, "passive": 1}}, seed=k, ls=ahead) for k in range(5)]
+    assert all(games(ts) == games(tasks) for ts in looked)
+    mine = [t for ts in looked for t in ts if t["practice"]["kind"] == "search"]
+    assert mine and all(t["practice"] == {"kind": "search", "p": 0.3, "worlds": 6, "top": 3, "most": 8} and t["to"] - t["from"] == 1 for t in mine)
+    assert all(t["to"] - t["from"] == 5 for ts in looked for t in ts if t["practice"]["kind"] == "passive")
+    # the kinds still share the games as their weights say, however small look-ahead's tasks are
+    played = {kind: sum(t["to"] - t["from"] for ts in looked for t in ts if t["practice"]["kind"] == kind) for kind in ("search", "passive")}
+    assert len(mine) == played["search"] and 0.35 < played["search"] / sum(played.values()) < 0.65, played
     lesson = {"hero": "h11", "cards": ["a", "b"]}
     only = run(over={"share": 1, "kinds": {"user": 1}}, lessons=[lesson])
     assert all(t["practice"] == {"kind": "user", "p": cfg["p"]["user"], **lesson} for t in only)
@@ -702,6 +712,13 @@ def check_practice(tmp: Path):
     assert all(t["lineup"] == by[(t["players"], t["from"] // 10 * 10)] for t in with_p["tasks"])
     share = sum(t["to"] - t["from"] for t in with_p["tasks"] if "practice" in t) / len(games(with_p["tasks"]))
     assert 0.08 < share < 0.12, share
+    # look-ahead tasks lead the plan; the rest still go round the counts
+    write_atomic(league.meta_dir / "meta.json", json.dumps(ahead))
+    planned = league.plan(3, merged(DEFAULTS, {"practice": {"share": 0.5, "kinds": {"search": 1, "opening": 1}}}))["tasks"]
+    first = [t.get("practice", {}).get("kind") == "search" for t in planned]
+    assert any(first) and first == sorted(first, reverse=True) and games(planned) == games(without["tasks"])
+    rest = [(t["from"], t["players"]) for t, s in zip(planned, first) if not s]
+    assert rest == sorted(rest)
     assert practice_row({"games": 200, "practice": {"passive": {"games": 10, "share": 4}}}) == {"passive": {"games": 10, "share": 0.05, "win": 0.4}}
     assert practice_row({"games": 200}) == {}
     print("practice tasks: ok")

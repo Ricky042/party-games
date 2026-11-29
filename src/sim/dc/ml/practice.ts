@@ -1,15 +1,20 @@
 // War of Light ML bot (docs/ml.md, "Practice games"): games that put the learner somewhere it rarely goes by itself. One
 // seat (lineup[0]) is the practice seat: it may be dealt a chosen commander, the game may bring a chosen Super-Villain
 // next, and some of its turn moves are made for it. Those are recorded as forced (src 1), which the trainer weighs by
-// how they turned out (ml/wolml/ppo.py): a forced move that loses is learned against. Nothing here rewards anything.
+// how they turned out (ml/wolml/ppo.py): a forced move that loses is learned against. In look-ahead practice the moves
+// are the net's own, thought out in guessed worlds (search.ts) and recorded as src 2: what the trainer moves the policy
+// towards. Nothing here rewards anything.
+import { waitingOn } from '../../../utils/dcLogic'
 import type { DcState } from '../../../types/dc'
 import type { Move } from '../../../utils/dc/bots/types'
 import { baseId, clone } from '../../../utils/dc/core'
 import { CARD_IDS, V3_NUMS } from '../../../utils/dc/ml/encode'
+import type { Net } from '../../../utils/dc/ml/net'
 import type { Forcer, Item } from '../../../utils/dc/ml/netBot'
 import { passiveMove, type PassiveRules } from '../../../utils/dc/ml/rules'
+import { thinkingBot } from '../../../utils/dc/ml/search'
 
-export type PracticeKind = 'commander' | 'passive' | 'opening' | 'user'
+export type PracticeKind = 'commander' | 'passive' | 'opening' | 'user' | 'search'
 
 /** The Super-Villains a game can be told to bring next: those whose passive asks something of the player. Nekron is every
  *  game's first, so he needs no practice and can't be placed. */
@@ -20,7 +25,7 @@ export type Situation = keyof typeof SITUATIONS
 
 export type Practice = {
   kind: PracticeKind
-  /** the chance a forced move is taken, each time one could be */
+  /** the chance a forced move is taken, each time one could be; search: the chance a turn is thought out */
   p: number
   /** the practice seat's commander (the seat dealt it, if any, gets the practice seat's own) */
   hero?: string
@@ -30,6 +35,11 @@ export type Practice = {
   turns?: number
   /** user: the cards to buy, each once for each time it is listed */
   cards?: string[]
+  /** search: the guessed worlds a choice is tried in, and the next best plays tried beside the net's own move */
+  worlds?: number
+  top?: number
+  /** search: at most this many choices of a turn are thought out (a long turn costs far more the more it has left) */
+  most?: number
 }
 
 /** The seat (from 0) that lineup[0] takes in game `g` of an `n`-seat table: the runner turns the bots round the seats,
@@ -76,8 +86,37 @@ const buysWhere = (items: readonly Item<Move>[], which: (x: Item<Move>) => boole
   items.flatMap((x, i) => (x.it.kind === 'buy' && which(x) ? [i] : []))
 const top = (at: readonly number[], scores: ArrayLike<number>) => at.reduce((a, b) => (scores[b] > scores[a] ? b : a))
 
-/** The practice seat's forcer, for one game. */
-export function practiceForcer(p: Practice): Forcer {
+/** Look-ahead: each turn, with chance p, the choices of the turn that can be tried out in guessed worlds are (the first
+ *  `most` of them), by the practice seat's own net, and the move found is the one made. Where there is nothing to try
+ *  (answers, no play left to order) the net samples as ever. */
+function searchForcer(p: Practice, net: Net): Forcer {
+  let searched = false
+  const thinker = thinkingBot(net, { worlds: p.worlds ?? 6, top: p.top ?? 3, onSearched: () => { searched = true } })
+  const most = p.most ?? Infinity
+  let turn = -1
+  let left = 0
+  return {
+    src: 2,
+    move(st, pid, items, rng) {
+      if (st.turn?.pid !== pid || waitingOn(st).length) return null
+      if ((st.turnCount ?? 0) !== turn) { turn = st.turnCount ?? 0; left = rng() < p.p ? most : 0 }
+      if (left <= 0) return null
+      searched = false
+      const m = thinker.plan!(st, pid, items.map(x => x.it), rng)
+      if (!searched) return null
+      left -= 1
+      const i = items.findIndex(x => x.it === m)
+      return i < 0 ? null : i
+    },
+  }
+}
+
+/** The practice seat's forcer, for one game. `net`: the seat's own, which look-ahead thinks with. */
+export function practiceForcer(p: Practice, net?: Net): Forcer {
+  if (p.kind === 'search') {
+    if (!net) throw new Error('practice: look-ahead needs the net')
+    return searchForcer(p, net)
+  }
   const wanted = [...(p.cards ?? [])]
   return {
     src: 1,

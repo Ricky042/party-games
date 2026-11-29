@@ -102,7 +102,7 @@ export function playActors(t: ActorTask): ActorRow {
   if (practice && t.lineup?.[0] !== 'learner') throw new Error('actors: a practice game has the learner first in its lineup')
   for (let g = t.from; g < t.to; g++) {
     // the practice seat is the learner with a forcer of its own, new each game (a lesson's buys are used up)
-    const table = practice && Array.isArray(bots) ? [netBot(netOf(t), { ...own(), forcer: practiceForcer(practice) }), ...bots.slice(1)] : bots
+    const table = practice && Array.isArray(bots) ? [netBot(netOf(t), { ...own(), forcer: practiceForcer(practice, netOf(t)) }), ...bots.slice(1)] : bots
     // answerFirst 0: a planned move is always the one made, so what the learner recorded is what it did
     const rec = runGame({ set: 'wol', players: t.players, seed: t.seed, game: g, bots: table, setup: { draft: false }, roundTripEvery: 0, keepLog: false, answerFirst: 0, moveCap: t.moveCap ?? 12000,
       ...(practice ? { prepare: practiceStart(practice, heroSeat(t.players, g)) } : {}) })

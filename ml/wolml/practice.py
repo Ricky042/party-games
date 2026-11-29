@@ -4,16 +4,17 @@ from __future__ import annotations
 
 import numpy as np
 
-# the kinds the actors can play. Any other kind in the mix (look-ahead, not built yet) and `user` while there is no
-# lesson are played as commander practice
-KINDS = ("commander", "passive", "opening", "user")
+# the kinds the actors can play. Any other kind in the mix, `user` while there is no lesson and `search` (look-ahead)
+# under a bundle older than it are played as commander practice
+KINDS = ("commander", "passive", "opening", "user", "search")
 
 
 def practice_tasks(rng: np.random.Generator, tasks: list[dict], cfg: dict, k: int, lists: dict, lessons: list = ()) -> list[dict]:
-    """`tasks` with about `share` of them made practice, each of those cut into tasks of `games_per_task` games (the same
-    games at the same tables, so the mix of player counts is kept). Commanders, Super-Villains and lessons rotate from
-    iteration `k` on. `lists`: the run's meta.json (heroes, commanderHeroes, situations); one written before practice
-    games has none, and nothing changes. `lessons`: [{"hero": id, "cards": [card ids to buy]}]."""
+    """`tasks` with about `share` of them made practice, each of those cut into tasks of `games_per_task` games with a
+    kind each; look-ahead, which is many times slower, is cut again into tasks of search.games_per_task (the same games
+    at the same tables, so the mix of player counts is kept). Commanders, Super-Villains and lessons rotate from
+    iteration `k` on. `lists`: the run's meta.json (heroes, commanderHeroes, situations, lookAhead); one written before
+    practice games has none, and nothing changes. `lessons`: [{"hero": id, "cards": [card ids to buy]}]."""
     mix = {name: w for name, w in cfg["kinds"].items() if w > 0}
     if cfg["share"] <= 0 or not mix or "heroes" not in lists:
         return list(tasks)
@@ -31,10 +32,17 @@ def practice_tasks(rng: np.random.Generator, tasks: list[dict], cfg: dict, k: in
             out.append(task)
             continue
         for at in range(task["from"], task["to"], cfg["games_per_task"]):
+            end = min(at + cfg["games_per_task"], task["to"])
             kind = str(rng.choice(names, p=odds))
-            if kind not in KINDS or (kind == "user" and not lessons):
+            if kind not in KINDS or (kind == "user" and not lessons) or (kind == "search" and not lists.get("lookAhead")):
                 kind = "commander"
-            practice = {"kind": kind, "p": cfg["p"][kind]}
+            size = end - at
+            if kind == "search":
+                s = cfg["search"]
+                size = s["games_per_task"]
+                practice = {"kind": kind, "p": s["turn_p"], "worlds": s["worlds"], "top": s["top"], "most": s["per_turn"]}
+            else:
+                practice = {"kind": kind, "p": cfg["p"][kind]}
             if kind == "commander":
                 # (7 is coprime with the number of commanders, so each iteration starts somewhere else and all come round)
                 practice["hero"] = commanders[(k * 7 + t) % len(commanders)]
@@ -42,10 +50,10 @@ def practice_tasks(rng: np.random.Generator, tasks: list[dict], cfg: dict, k: in
                 practice["sv"] = situations[(k + t) % len(situations)]
             elif kind == "opening":
                 practice["turns"] = cfg["opening_turns"]
-            else:
+            elif kind == "user":
                 lesson = lessons[(k + t) % len(lessons)]
                 practice.update(hero=lesson["hero"], cards=lesson["cards"])
-            out.append({**task, "from": at, "to": min(at + cfg["games_per_task"], task["to"]), "practice": practice})
+            out += [{**task, "from": g, "to": min(g + size, end), "practice": practice} for g in range(at, end, size)]
             t += 1
     return out
 

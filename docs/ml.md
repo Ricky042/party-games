@@ -426,7 +426,16 @@ they are weighed by how they turned out. Nothing is rewarded.
   and Anti-Monitor have no rule, so those games are exposure only.
 - **opening**: in its first `opening_turns` (2) turns it buys a random affordable card with chance 0.7.
 - **user**: each card of a lesson (`{"hero","cards"}`, from the user's games, below) bought once, with chance 0.6.
-  While there is no lesson, and for `search` (look-ahead, not built), commander practice is played instead.
+  While there is no lesson, commander practice is played instead.
+- **search** (look-ahead as teacher, 2026-11-30, decision 521): on each turn, with chance `turn_p` (0.3), the practice
+  seat's choices are thought out as the app's play-order search does it ("Thinking about play order"; the same net, 6
+  guessed worlds, its move and 3 next plays), the first `per_turn` (8) of them. Each is recorded as `src` 2, found the
+  net's own move or not; answers, and turns with no play left to order, stay `src` 0. These tasks are one game each and
+  lead the plan (`practice.search`). A bundle older than it plays commander practice instead.
+- **Its cost**, one iteration of 630 games on 18 workers: 40 s acting without, 44 s with 6 look-ahead games, 49 s with
+  10 (about 5 a 520-game iteration are expected: some +10%, not the planned 3%). In tasks of 3 games with no cap the
+  same 6 games took 75 s. `kinds.search` or `turn_p` lowers it. It teaches little so far: 0.1 to 0.2% of decisions, at
+  `search_weight` 0.1.
 - A buy is forced only once the net is done playing (its top move is a buy or ending the turn).
 - **Logs**: `games.jsonl` lines carry `p`; `metrics.jsonl` rows `practice` {kind: games, share, win}; the practice seat
   is counted apart from `learner`.
@@ -736,10 +745,9 @@ Since #489 Krona strikes at 24: the net is told the clock on the scale of 12 it 
 1. A new training setup, then training again (the user, 2026-11-29: "make all the additions", "begin training again").
    Built: safe saves and a pause switch (#511), new network inputs (#512), forced moves and styles (#513), practice
    games (#514), a field test, a fixed yardstick and a habit checklist (#516), rival learners and discovery reports
-   (#517), a caretaker and shake-up (#519), learning from the user's games (#520; its database rule needs a deploy).
-   Not built yet: look-ahead teaching. This
-   ends the "leave thinking ahead for now" of 2026-11-28 as far as look-ahead teaching goes; a bigger network was not
-   asked for.
+   (#517), a caretaker and shake-up (#519), learning from the user's games (#520; its database rule needs a deploy) and
+   look-ahead as teacher (#521, which ends the "leave thinking ahead for now" of 2026-11-28 that far; a bigger network
+   was not asked for). All built; the run itself is not started.
 2. The user plays the champion on their phone, in the app (E0), thinking included (its speed on a real phone is
    untried), and tries the hints in a real room (#484).
 3. Done: play order within a turn (#482, "Thinking about play order").

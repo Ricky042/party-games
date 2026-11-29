@@ -34,6 +34,8 @@ export interface SearchOptions {
   minWorlds?: number
   /** every time it moves otherwise than the net would */
   onSwitch?: (from: Move, to: Move, gain: number) => void
+  /** every time a choice was tried in guessed worlds (not when it only took the net's move) */
+  onSearched?: () => void
 }
 
 /** A world `pid` could be in: every card it can't know dealt again. */
@@ -144,6 +146,7 @@ export function thinkingBot(net: Net, o: SearchOptions = {}): Bot {
           score[i].push(next ? finishTurn(net, base, next, pid, mulberry32(mix(d, st.logCount, 5)), see) : -1e6)
         })
       }
+      o.onSearched?.()
       let best = 0
       let bestGain = 0
       for (let i = 1; i < tried.length; i++) {
