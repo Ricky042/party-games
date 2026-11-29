@@ -37,27 +37,40 @@ DEFAULTS = {
     # who sits beside a style rival in its own games: the main learner (sampled), its snapshots, the champion
     "opponents": {"main": 0.6, "snapshot": 0.3, "champ": 0.1},
     "ckpt_every": 10, "ckpt_keep": 2, "keep_weights": 3, "keep_retired": 30, "max_fails": 3,
-    # an exploiter still under exploiter_elo against the champion after exploiter_steps is born again; a style rival
-    # averaging under style_elo against the learner once style_min_age iterations old, or at style_max_age
-    "stale": {"exploiter_steps": 40, "exploiter_window": 10, "exploiter_elo": 10,
+    # the exploiter against the champion, best moves on both sides, every `every` of its steps (0: never): what it is
+    # judged by, as in its own games it samples against best moves and reads far below
+    "probe": {"every": 5, "players": "2,3,4,5", "games": "10,20,70,60", "seed": 41017},
+    # an exploiter averaging under exploiter_elo over its last exploiter_window tests (of whichever champion: an older
+    # one was no stronger), once exploiter_steps old, is born again; a style rival averaging under style_elo against the
+    # learner once style_min_age iterations old, or at style_max_age
+    "stale": {"exploiter_steps": 40, "exploiter_window": 3, "exploiter_elo": 10,
               "style_window": 50, "style_elo": -200, "style_min_age": 100, "style_max_age": 1500},
     # a report when a style rival averages over style_elo against the learner for style_window iterations, or the
-    # exploiter over exploiter_elo against the champion for exploiter_window steps; again at every further `again`
-    "discover": {"style_elo": 25, "style_window": 50, "exploiter_elo": 50, "exploiter_window": 10, "again": 50,
+    # exploiter over exploiter_elo in its last exploiter_window tests of the champion as it is now (champions can come
+    # faster than the tests, so one is enough: the report plays its own games); again at every further `again`
+    "discover": {"style_elo": 25, "style_window": 50, "exploiter_elo": 50, "exploiter_window": 1, "again": 50,
                  "players": "4,5", "games": "150,150", "seed": 31013},
 }
-NESTED = ("slots", "ppo", "opponents", "stale", "discover")
+NESTED = ("slots", "ppo", "opponents", "probe", "stale", "discover")
 HISTORY = 200
 SEED = 900_000
 
 
+def unseated(cfg: dict) -> bool:
+    """Rivals are asked for, but the run's seat mix has no `rival` seat (a league.json from before them)."""
+    return bool(cfg.get("rivals", {}).get("enabled", True)) and "seats" in cfg and cfg["seats"].get("rival", 0) <= 0
+
+
 def settings(cfg: dict) -> dict:
-    """The run's rivals table over the defaults, its inner tables filled in too (`slots` is replaced whole)."""
+    """The run's rivals table over the defaults, its inner tables filled in too (`slots` is replaced whole). Off while
+    the seat mix has no place for them: the learner would never meet them."""
     over = cfg.get("rivals", {})
     out = {**DEFAULTS, **over}
     for key in NESTED:
         if key != "slots":
             out[key] = {**DEFAULTS[key], **over.get(key, {})}
+    if unseated(cfg):
+        out["enabled"] = False
     return out
 
 
@@ -91,12 +104,19 @@ def recent(rec: dict, k: int, window: int) -> list[float]:
     return [e for i, e, _ in rec["elo_hist"] if k - window <= i < k]
 
 
+def probed(rec: dict, window: int, champ: str | None = None) -> list[float]:
+    """The exploiter's Elo in its last `window` tests, or the last `window` against the champion whose weights are
+    `champ`; none while it has had fewer than that."""
+    mine = [h[3] for h in rec.get("probe_hist", []) if champ is None or h[2] == champ]
+    return mine[-window:] if window > 0 and len(mine) >= window else []
+
+
 def stale(rec: dict, k: int, s: dict, max_fails: int = 3) -> str | None:
     """Why this rival should be born again at iteration `k`, or None."""
     if rec.get("fails", 0) >= max_fails:
         return f"its step failed {rec['fails']} times running"
     if rec["kind"] == "exploiter":
-        last = [h[3] for h in rec["champ_hist"][-s["exploiter_window"]:]]
+        last = probed(rec, s["exploiter_window"])
         if rec["steps"] >= s["exploiter_steps"] and last and mean(last) < s["exploiter_elo"]:
             return f"{mean(last):+.0f} Elo against the champion after {rec['steps']} steps"
         return None
@@ -109,21 +129,24 @@ def stale(rec: dict, k: int, s: dict, max_fails: int = 3) -> str | None:
     return None
 
 
-def discovery(rec: dict, k: int, d: dict) -> tuple[float, float] | None:
+def discovery(rec: dict, k: int, d: dict, champ: str | None = None) -> tuple[float, float] | None:
     """(its mean Elo, the level that reaches) when this rival has something to report at iteration `k`: over the first
-    level, or a further `again` over the level last reported (`found`)."""
+    level, or a further `again` over the level last reported (`found`). An exploiter's level is against one champion
+    (`champ`, its weights): a new one starts it afresh."""
+    found = rec.get("found")
     if rec["kind"] == "exploiter":
-        last = [h[3] for h in rec["champ_hist"][-d["exploiter_window"]:]]
-        if len(last) < d["exploiter_window"]:
+        last = probed(rec, d["exploiter_window"], champ)
+        if not last:
             return None
         first = d["exploiter_elo"]
+        if rec.get("found_against") != champ:
+            found = None
     else:
         last = recent(rec, k, d["style_window"])
         if k - rec["born_iter"] < d["style_window"] or len(last) < d["style_window"] / 2:
             return None
         first = d["style_elo"]
     m = mean(last)
-    found = rec.get("found")
     need = first if found is None else found + d["again"]
     if m <= need:
         return None
@@ -178,6 +201,13 @@ class Rivals:
 
     def weights(self, rec: dict) -> Path:
         return self.folder(rec["slot"]) / "learner" / f"i{rec['steps']:05d}.bin"
+
+    def champion_weights(self) -> Path:
+        return self.league.dir / "champions" / self.league.champion()["name"] / "weights.bin"
+
+    def against(self, rec: dict) -> str | None:
+        """Which champion an exploiter's tests and reports must be against to count now."""
+        return self.league.sha(self.champion_weights()) if rec["kind"] == "exploiter" else None
 
     def live(self, r: dict) -> dict[str, dict]:
         """The rivals born and able to play, by slot, in the settings' order."""
@@ -287,6 +317,13 @@ class Rivals:
             self.league.save_state()
 
     def tend(self, cfg: dict, r: dict, k: int):
+        if unseated(cfg):
+            if not self.league.state.get("rivals_unseated"):  # said once, until the seats are mended
+                self.league.state["rivals_unseated"] = True
+                self.league.alarm("rivals are off: league.json's seats have no `rival` kind, so the learner would never meet them")
+                self.league.save_state()
+            return
+        self.league.state.pop("rivals_unseated", None)
         if not r["enabled"] or k < cfg["warmup"]:
             return
         for slot, s in r["slots"].items():
@@ -294,7 +331,10 @@ class Rivals:
             if not rec or rec["kind"] != s["kind"]:
                 self.guard(f"the birth of rival {slot}", lambda: self.birth(slot, s["kind"], r, k))
         for slot, rec in self.live(r).items():
-            if discovery(rec, k, r["discover"]):
+            if self.probe_due(rec, r):
+                self.guard(f"the test of rival {slot} ({rec['id']}) against the champion at step {rec['steps']}", lambda: self.probe(rec, r, k))
+        for slot, rec in self.live(r).items():
+            if discovery(rec, k, r["discover"], self.against(rec)):
                 self.guard(f"the discovery report of {slot} ({rec['id']})", lambda: self.report(rec, r, k))
         for slot in r["slots"]:
             rec = self.record(slot)
@@ -361,7 +401,7 @@ class Rivals:
             write_atomic(d / "style.json", json.dumps(style))
         # last: a rival is born when its record is there
         self.write({"slot": slot, "kind": kind, "id": f"{k:05d}-{league.sha(d / 'anchor.bin')[:8]}", "style": style, "born_iter": k, "born_from": born_from,
-                    "steps": 0, "decisions": 0, "fails": 0, "found": None, "elo_hist": [], "champ_hist": []})
+                    "steps": 0, "decisions": 0, "fails": 0, "found": None, "elo_hist": [], "champ_hist": [], "probe_hist": []})
         league.save_state()
         league.log(f"rival {slot} born: {kind}{f', {style_name(style)}' if style else ''}, from {born_from}")
 
@@ -424,6 +464,7 @@ class Rivals:
         if steps == rec["steps"]:
             return
         rec["champ_hist"] = [h for h in rec["champ_hist"] if h[0] <= steps]
+        rec["probe_hist"] = [h for h in rec.get("probe_hist", []) if h[0] <= steps]
         got = extra.get("champ")
         if got and got[0] == steps and not any(h[0] == steps for h in rec["champ_hist"]):
             rec["champ_hist"].append(got)
@@ -517,12 +558,42 @@ class Rivals:
         return {"iter": k, "seed": SEED + k, "weights": league.rel(self.weights(rec)), "temp": 1, "moveCap": cfg["move_cap"], "out": league.rel(out),
                 **({"style": rec["style"]} if rec["style"] else {}), "tasks": tasks}
 
+    # ── the exploiter's test ──
+    def probe_due(self, rec: dict, r: dict) -> bool:
+        every = r["probe"]["every"]
+        return rec["kind"] == "exploiter" and every > 0 and rec["steps"] > 0 and rec["steps"] % every == 0 \
+            and not any(h[0] == rec["steps"] for h in rec.get("probe_hist", []))
+
+    def probe(self, rec: dict, r: dict, k: int):
+        """A few games of the exploiter against the champion, best moves on both sides, into its record's `probe_hist`:
+        [its step, the iteration, the champion's weights, Elo, games]."""
+        league, slot, p = self.league, rec["slot"], r["probe"]
+        league.check_pause()
+        league.status("running", what=f"rival {slot} against the champion")
+        work = self.folder(slot) / "probe"
+        shutil.rmtree(work, ignore_errors=True)  # a result left by a test cut short would be read as this one's
+        try:
+            best = league.champion()
+            copy_atomic(self.weights(rec), work / "rival.bin")
+            copy_atomic(self.champion_weights(), work / "champ.bin")
+            result = league.run_eval(work / "result.json", f"net:{league.rel(work / 'rival.bin')},as={slot}", f"net:{league.rel(work / 'champ.bin')},as=champ",
+                                     p["players"], p["games"], seed=p["seed"] + rec["steps"])
+            against = league.sha(work / "champ.bin")
+        finally:
+            shutil.rmtree(work, ignore_errors=True)
+        elo, games = round(result["pooled"]["elo"], 1), result["pooled"]["games"]
+        rec = self.record(slot)
+        rec["probe_hist"] = (rec.get("probe_hist", []) + [[rec["steps"], k, against, elo, games]])[-HISTORY:]
+        self.write(rec)
+        league.log(f"rival {slot} at step {rec['steps']}: {elo:+.0f} Elo against the champion {league.label(best['name'], best['number'])} ({games} games, best moves)")
+
     # ── the discovery report ──
     def report(self, rec: dict, r: dict, k: int):
         """Games of a rival that does well, best moves, and what its seats did that the others didn't:
         discoveries/i<k>-<slot>.md."""
         league, slot = self.league, rec["slot"]
-        got = discovery(rec, k, r["discover"])
+        champ = self.against(rec)
+        got = discovery(rec, k, r["discover"], champ)
         if not got:
             return
         reading, level = got
@@ -545,12 +616,15 @@ class Rivals:
                                      d["players"], d["games"], ["--detail", "2", "--rows", league.rel(rows)], seed=d["seed"])
             body = work / "body.md"
             league.node(["discover", "--rows", league.rel(rows), "--cand", slot, "--vs", name, "--md", league.rel(body)], folder / "discover.log")
-            over = (f"{d['exploiter_window']} steps against the champion" if exploiter else f"{d['style_window']} iterations against the learner")
+            n = d["exploiter_window"]
+            tests = "test against the champion" if n == 1 else f"{n} tests against the champion"
+            over = tests if exploiter else f"{d['style_window']} iterations against the learner"
+            how = "best moves on both sides" if exploiter else "sampling as it learns"
             what = "the exploiter" if exploiter else f"a style rival ({style_name(rec['style'])})"
             file = folder / f"i{k:05d}-{slot}.md"
             write_atomic(file, "\n".join([
                 f"# Discovery: {slot}, {what}, at iteration {k}", "",
-                f"Born at iteration {rec['born_iter']} from {rec['born_from']}, {rec['steps']} steps. **{reading:+.0f} Elo** over its last {over}, sampling as it learns.", "",
+                f"Born at iteration {rec['born_iter']} from {rec['born_from']}, {rec['steps']} steps. **{reading:+.0f} Elo** over its last {over}, {how}.", "",
                 f"## {result['pooled']['games']} games, best moves, against {called}", "",
                 f"**{result['pooled']['elo']:+.0f} Elo** [{result['pooled']['eloLo']:+.0f}, {result['pooled']['eloHi']:+.0f}], {result['issues']} games with a problem.", "",
                 result["table"], "", body.read_text(encoding="utf-8").rstrip(), ""]))
@@ -564,5 +638,7 @@ class Rivals:
         # the rival's record last: `found` marks the report as filed
         rec = self.record(slot)
         rec["found"] = level
+        if champ:
+            rec["found_against"] = champ
         self.write(rec)
         league.log(f"DISCOVERY {slot} ({style_name(rec['style'])}): {reading:+.0f} Elo over its last {over}, {result['pooled']['elo']:+.0f} with best moves (discoveries/{file.name})")

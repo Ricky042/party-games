@@ -111,7 +111,8 @@ export class HabitWatch {
     if (t.sv === 'atrocitus') { this.add('atrocitus.weakCards', t.weakSeen.size); this.add('atrocitus.passed', t.weakPassed.size) }
     if (t.sv === 'krona') {
       if (t.clock0 + t.hand0.length >= WL_RULES.kronaClock) { this.add('krona.reach'); if (t.locked) this.add('krona.reachLocked') }
-      if (!t.locked && t.clock >= WL_RULES.kronaClock - 1) { this.add('krona.edge'); if (t.hand > 0) this.add('krona.edgeHeld') }
+      // (a turn that played nothing doesn't count: Krona resets the clock after it)
+      if (!t.locked && t.led !== undefined && t.clock >= WL_RULES.kronaClock - 1) { this.add('krona.edge'); if (t.hand > 0) this.add('krona.edgeHeld') }
     }
     if (t.possessed && t.led !== undefined) {
       this.add('parallax.turns')

@@ -22,8 +22,8 @@ def paired(a: list, b: list) -> dict:
 
 
 def field_refusal(r: dict, mean_floor: float, lo_floor: float) -> str | None:
-    """Why `paired`'s reading refuses a candidate, or None. The mean is the test: with a few hundred games the interval
-    is about ±0.17 fair shares, so the lower bound's floor only stops a test that came out far noisier than that."""
+    """Why `paired`'s reading refuses a candidate, or None. Both floors count: over 1200 games the interval is about
+    ±0.12 fair shares, so a candidate must read about level or better, and one well worse seldom passes."""
     if r["pairs"] < 2:
         return f"the field test paired only {r['pairs']} games"
     if r["mean"] <= mean_floor or r["lo"] <= lo_floor:

@@ -60,11 +60,15 @@ describe('War of Light habits: the watcher', () => {
     r.see()
     r.st.wlClock = 18
     r.turn('b', ['punch#5', 'punch#6'])
+    r.log('play', 'b', { card: 'punch#5' })
     r.st.wlClock = 23
     r.st.players.b.hand = ['punch#6']
     r.see()
-    r.turn('a', [])
-    expect(r.sums).toMatchObject({ 'krona.reach': 1, 'krona.reachLocked': 1, 'krona.edge': 1, 'krona.edgeHeld': 1 })
+    // one short as it began, nothing played: the clock is reset, so nothing was held back
+    r.turn('a', ['punch#7'])
+    r.see()
+    r.turn('b', [])
+    expect(r.sums).toMatchObject({ 'krona.reach': 2, 'krona.reachLocked': 1, 'krona.edge': 1, 'krona.edgeHeld': 1 })
   })
 
   it('Parallax: what a possessed player leads with', () => {

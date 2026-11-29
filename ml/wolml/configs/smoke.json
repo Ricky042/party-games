@@ -9,5 +9,5 @@
  "eval": {"h2h_max": 200, "h2h": ["2,3,4,5", "10,10,10,10"], "master_games": "10,10,10,10", "hof": ["2,3,4,5", "10,10,10,10"], "field": {"games": "10,10,10,10", "others": []}},
  "yardstick": {"field_init": ["c000"], "games": "10,10,10,10", "every": 2},
  "habits": {"games": "10,10"},
- "rivals": {"every": 1, "decisions": 8000, "discover": {"style_window": 1, "exploiter_window": 1, "games": "10,10"}}
+ "rivals": {"every": 1, "decisions": 8000, "probe": {"every": 1, "games": "10,10,10,10"}, "discover": {"style_window": 1, "exploiter_window": 1, "games": "10,10"}}
 }

@@ -446,12 +446,13 @@ they are weighed by how they turned out. Nothing is rewarded.
 ## The field test, the yardstick and habits (2026-11-30, decision 516)
 
 - **The field test** (`eval.field`; `cli.ts eval --field "<bot>|<bot>" --per`, `gates.py`): the candidate and the
-  champion each take one seat on the same 600 deals (60, 100, 260, 180 at 2-5 players) against the same opponents, drawn
+  champion each take one seat on the same 1,200 deals (120, 200, 520, 360 at 2-5 players) against the same opponents, drawn
   per 10-game chunk from the champion, the one before, `c000` (each weights once), `others` (the old hand-written
   league's `vp6` and `attack5`) and the live rivals, copied into the test's folder as they are then. The difference is paired game by game, in fair shares (a fair seat takes 1).
-  - Passes when the mean is above `mean_floor` (−0.005) and the 95% interval's lower end above `lo_floor` (−0.2). A game's
-    difference spreads about 2.1, so 600 games read ±0.17: the mean is the test, and a floor near 0 would refuse nearly
-    everything. A candidate no better than the champion passes about half the time.
+  - Passes when the mean is above `mean_floor` (−0.005) and the 95% interval's lower end above `lo_floor` (−0.12). A game's
+    difference spreads about 2.1, so 1,200 games read about ±0.12 and the lower end bites: a candidate must read about
+    level or better. One no better than the champion passes about half the time, one 0.10 fair shares worse
+    about 1 time in 20 (decision 522; at 600 games and −0.2 it was 1 in 7, and the lower end never decided anything).
   - The field is written to `eval/<k>/field.json`, so a test taken up again meets the same one. An `x:m=<file>` bot whose
     file isn't under the root is left out with a log line (it would play without its model, unsaid). A field test that
     can't be run refuses the candidate, with an alarm.
@@ -486,15 +487,19 @@ play it wouldn't find by playing itself. `agent.py` is the part both share: a ne
   the value head only). A style rival's table: the main learner 60%, snapshots 30%, the champion 10%.
 - **In the main games** they take the `rival` seats (rx 8, ra 5, rb 5 of 18), sampling. Each iteration's metrics row
   has a rival's Elo against the learner at the tables both sat at (`rivals`; practice games left out).
-- **Retired and born again** (`rivals/retired/`, 30 kept): the exploiter under +10 Elo against the champion (last 10
-  steps) after 40 steps; a style rival averaging under −200 against the learner over 50 iterations once 100 old, or at
-  1,500; any rival whose step failed 3 times running.
+- **The exploiter's test** (`rivals.probe`, decision 522): every 5th of its steps, 160 games against the champion with
+  best moves on both sides (`probe_hist` in its record). Its own games can't judge it: it samples there against best
+  moves and reads far below.
+- **Retired and born again** (`rivals/retired/`, 30 kept): the exploiter averaging under +10 Elo over its last 3 tests
+  (of whichever champion: an older one was no stronger) after 40 steps; a style rival averaging under −200 against the
+  learner over 50 iterations once 100 old, or at 1,500; any rival whose step failed 3 times running.
+- **No `rival` seat** in `seats` (a `league.json` from before them): rivals are off, with one alarm saying so.
 - **Discovery reports** (`discoveries/i<k>-<slot>.md`, also `status.json` and a `DISCOVERY` log line): when a style
-  rival averages over +25 Elo against the learner for 50 iterations, or the exploiter over +50 against the champion for
-  10 steps, and again each further 50. 300 games with best moves at 4 and 5 players, then how it plays beside the other
+  rival averages over +25 Elo against the learner for 50 iterations, or the exploiter reads over +50 in a test against
+  the champion as it is now, and again each further 50 (an exploiter's level starts afresh with a new champion). 300 games with best moves at 4 and 5 players, then how it plays beside the other
   side, the keywords and colours it buys, its commanders, cards and pairs by lift (`cli.ts discover --md`). An early
   warning, not a verdict.
-- A failed step, report, birth or retirement is an alarm; the run carries on. A resume rebuilds each rival's Elo
+- A failed step, test, report, birth or retirement is an alarm; the run carries on. A resume rebuilds each rival's Elo
   history from `metrics.jsonl`; a rival's record follows its own checkpoint.
 
 ## The caretaker and the shake-up (2026-11-30, decision 519)
@@ -747,7 +752,7 @@ Since #489 Krona strikes at 24: the net is told the clock on the scale of 12 it 
    games (#514), a field test, a fixed yardstick and a habit checklist (#516), rival learners and discovery reports
    (#517), a caretaker and shake-up (#519), learning from the user's games (#520; its database rule needs a deploy) and
    look-ahead as teacher (#521, which ends the "leave thinking ahead for now" of 2026-11-28 that far; a bigger network
-   was not asked for). All built; the run itself is not started.
+   was not asked for). All built; the run itself is not started. Its settings: `ml/wolml/configs/ppo5.json`.
 2. The user plays the champion on their phone, in the app (E0), thinking included (its speed on a real phone is
    untried), and tries the hints in a real room (#484).
 3. Done: play order within a turn (#482, "Thinking about play order").

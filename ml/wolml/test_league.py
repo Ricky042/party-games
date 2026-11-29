@@ -23,7 +23,7 @@ from .model import Meta, WolNet
 from .ppo import PpoConfig, gae, log_odds, losses, normalise, optimisers, prepare, train
 from .practice import practice_row, practice_tasks
 from .reports import Reports
-from .rivals import DEFAULTS as RIVALS, Rivals, discovery, elo_between, next_style, settings, stale, style_name
+from .rivals import DEFAULTS as RIVALS, Rivals, discovery, elo_between, next_style, settings, stale, style_name, unseated
 from .saves import copy_atomic, damaged, load_ckpt, read_jsonl, rewind, rewind_metrics, rewind_yardstick, rotate_log, save_ckpt, thin_snaps, write_atomic
 from .shards import PER_DECISION, PER_OPTION, PER_TOKEN, Data, segment_log_softmax
 from .surgery import surgery
@@ -972,11 +972,17 @@ def check_rival_decisions():
     shut_out = elo_between([game(["rx", "learner"], [0, 1])] * 400, "rx", "learner")
     assert shut_out == (-800.0, 400), shut_out
     s, d = RIVALS["stale"], RIVALS["discover"]
-    champ = lambda elos: [[i + 1, 3 * i, "c001", e, 100] for i, e in enumerate(elos)]
-    rx = lambda steps, elos, **more: {"kind": "exploiter", "steps": steps, "born_iter": 0, "fails": 0, "found": None, "champ_hist": champ(elos), "elo_hist": [], **more}
-    assert stale(rx(39, [-100] * 39), 500, s) is None, "not before its 40 steps"
-    assert "after 40 steps" in stale(rx(40, [200] * 30 + [5] * 10), 500, s), "the last 10 count"
-    assert stale(rx(40, [-200] * 30 + [11] * 10), 500, s) is None
+    # an exploiter is judged by its tests against the champion ([step, iteration, champion, Elo, games]), not by its own
+    # games, where it samples against best moves
+    probes = lambda elos, who="new": [[5 * (i + 1), 30 * i, who, e, 160] for i, e in enumerate(elos)]
+    own = [[i, i, "c001", -300, 100] for i in range(1, 41)]
+    rx = lambda steps, elos, **more: {"kind": "exploiter", "steps": steps, "born_iter": 0, "fails": 0, "found": None, "champ_hist": own, "probe_hist": probes(elos),
+                                      "elo_hist": [], **more}
+    assert stale(rx(39, [-100] * 7), 500, s) is None, "not before its 40 steps"
+    assert "after 40 steps" in stale(rx(40, [200] * 5 + [5] * 3), 500, s), "the last 3 tests count"
+    assert stale(rx(40, [-200] * 5 + [11] * 3), 500, s) is None
+    assert stale(rx(40, [-100] * 2), 500, s) is None, "too few tests to say"
+    assert stale(rx(40, [], probe_hist=probes([-100, -100], "old") + probes([-100])), 500, s), "older champions were no stronger"
     assert "failed 3 times" in stale(rx(1, [], fails=3), 500, s) and stale(rx(1, [], fails=2), 500, s) is None
     hist = lambda born, k, elo: [[i, elo, 50] for i in range(born, k)]
     st = lambda born, k, elo, **more: {"kind": "style", "steps": 5, "born_iter": born, "fails": 0, "found": None, "champ_hist": [], "elo_hist": hist(born, k, elo), **more}
@@ -990,9 +996,13 @@ def check_rival_decisions():
     assert discovery(st(100, 150, 30), 150, d) == (30, 25)
     assert discovery(st(100, 150, 180), 150, d) == (180, 175), "the level reached, not only the first"
     assert discovery(st(100, 150, 70, found=25), 150, d) is None and discovery(st(100, 150, 80, found=25), 150, d) == (80, 75)
-    assert discovery(rx(9, [90] * 9), 500, d) is None and discovery(rx(10, [50] * 10), 500, d) is None
-    assert discovery(rx(12, [-300, -300] + [60] * 10), 500, d) == (60, 50)
-    assert discovery(rx(12, [101] * 12, found=50), 500, d) == (101, 100) and discovery(rx(12, [99] * 12, found=50), 500, d) is None
+    assert discovery(rx(5, []), 500, d, "new") is None and discovery(rx(5, [50]), 500, d, "new") is None
+    assert discovery(rx(10, [-300, 60]), 500, d, "new") == (60, 50)
+    assert discovery(rx(10, [90]), 500, d, "newer") is None, "nothing yet against this champion"
+    again = lambda e, **more: discovery(rx(15, [e], found=50, **more), 500, d, "new")
+    assert again(101, found_against="new") == (101, 100) and again(99, found_against="new") is None
+    assert again(60, found_against="old") == (60, 50), "a new champion: the level starts afresh"
+    assert discovery(rx(10, [40, 80]), 500, {**d, "exploiter_window": 2}, "new") == (60, 50)
     r = settings({"rivals": {"stale": {"exploiter_steps": 2}, "ppo": {"lr": 3e-5}}})
     assert r["stale"]["exploiter_steps"] == 2 and r["stale"]["style_elo"] == -200 and r["ppo"] == {"lr": 3e-5} and r["decisions"] == RIVALS["decisions"]
     # styles come in turn, colours rotate, one another rival holds is passed over
@@ -1002,6 +1012,15 @@ def check_rival_decisions():
         born.append(style_name(style))
     assert born == ["mill", "colour:yellow", "rush", "mill", "colour:black", "rush", "mill"], born
     assert style_name(next_style(0, 0, r, {"mill"})[0]) == "colour:yellow" and style_name(next_style(2, 0, r, {"rush"})[0]) == "mill"
+    # no seat for rivals (a league.json from before them): off
+    assert not settings({"seats": {"learner": 0.6, "snapshot": 0.4}})["enabled"] and not settings({"seats": {"learner": 1, "rival": 0}})["enabled"]
+    assert settings({"seats": {"rival": 0.2}})["enabled"] and settings({})["enabled"]
+    assert unseated({"seats": {"learner": 1}}) and not unseated({"seats": {"learner": 1}, "rivals": {"enabled": False}})
+    # the run being started (configs/ppo5.json): a rival seat, a whole seat mix, and a yardstick of distinct players
+    ppo5 = merged(DEFAULTS, json.loads((Path(__file__).parent / "configs" / "ppo5.json").read_text(encoding="utf-8")))
+    assert settings(ppo5)["enabled"] and abs(sum(ppo5["seats"].values()) - 1) < 1e-9 and ppo5["seats"]["rival"] == 0.18
+    names = [e.split(",as=")[-1] for e in ppo5["yardstick"]["field_init"]]
+    assert names == ["c000", "ppo2c4", "ppo3c2", "vp6", "attack5"] and ppo5["yardstick"]["every"] == DEFAULTS["yardstick"]["every"], names
     print("rival decisions: ok")
 
 
@@ -1026,6 +1045,13 @@ def check_rivals(tmp: Path):
     cfg = league.config()
     files = lambda: {p.relative_to(league.dir).as_posix(): p.read_bytes() for d in ("learner", "champions", "snap") for p in (league.dir / d).rglob("*") if p.is_file()}
     main_files = files()
+    unseated_cfg = merged(cfg, {"seats": {**cfg["seats"], "rival": 0}})
+    before = len(league.state["alarms"])
+    league.rivals.run(unseated_cfg)
+    league.rivals.run(unseated_cfg)
+    said = league.state["alarms"][before:]
+    assert len(said) == 1 and "no `rival` kind" in said[0] and not (league.dir / "rivals").exists(), said
+    assert league.rivals.seats(unseated_cfg) == {}
     league.rivals.run(merged(cfg, {"warmup": 200}))
     assert not (league.dir / "rivals").exists(), "no rivals while the run warms up"
     league.rivals.run(cfg)
@@ -1159,7 +1185,7 @@ def check_rivals(tmp: Path):
 
 def check_rival_records(tmp: Path):
     """Their readings against the learner follow metrics.jsonl through a kill or a fall back; discoveries are written."""
-    league = rival_league(tmp, "records", {"every": 0, "discover": {"style_window": 2, "exploiter_window": 2}})
+    league = rival_league(tmp, "records", {"every": 0, "discover": {"style_window": 2}})
     cfg = league.config()
     league.rivals.run(cfg)
     ids = {s: league.rivals.record(s)["id"] for s in ("rx", "ra", "rb")}
@@ -1220,15 +1246,63 @@ def check_rival_records(tmp: Path):
     assert "discovery report of ra" in league.state["alarms"][-1] and not (league.dir / "discoveries" / "work").exists()
     league.rivals.run(cfg)
     assert len(league.state["alarms"]) == n and league.rivals.record("ra")["found"] is None
-    # the exploiter is reported against the champion
+    # the exploiter is tested against the champion every 5 steps, and that is what reports it
     rx = league.rivals.record("rx")
-    write_atomic(league.rivals.folder("rx") / "rival.json", json.dumps({**rx, "champ_hist": [[1, 100, "c001", 60, 9], [2, 101, "c001", 70, 9]]}))
+    champ_file = league.dir / "champions" / "c001" / "weights.bin"
+    copy_atomic(league.rivals.weights(rx), league.rivals.folder("rx") / "learner" / "i00005.bin")
+    write_atomic(league.rivals.folder("rx") / "rival.json", json.dumps({**rx, "steps": 5, "champ_hist": [[5, 100, "c001", -300, 9]]}))
     asked: list = []
-    league.run_eval = lambda out, cand, vs, *a, **k: asked.append((cand, vs)) or {"pooled": {"games": 300, "elo": 1, "eloLo": 0, "eloHi": 2}, "issues": 0, "table": "t"}
+    reading = {"elo": 64.2}
+
+    def tested(out: Path, cand, vs, players, games_, extra=(), seed=None):
+        asked.append((out.parent.name, cand, vs, players, games_, seed))
+        return {"pooled": {"games": 160, "elo": reading["elo"], "eloLo": 0, "eloHi": 120}, "issues": 0, "table": "t"}
+
+    league.run_eval = tested
     league.node = lambda args, log: write_atomic(league.root / args[args.index("--md") + 1], "body")
     league.rivals.run(cfg)
-    assert asked == [("net:sim-out/ml/r/discoveries/work/rival.bin,as=rx", "net:sim-out/ml/r/discoveries/work/other.bin,as=champ")], asked
-    assert "the exploiter" in (league.dir / "discoveries" / "i00102-rx.md").read_text() and league.rivals.record("rx")["found"] == 50
+    probe, told = asked[0], asked[1]
+    assert probe == ("probe", "net:sim-out/ml/r/rivals/rx/probe/rival.bin,as=rx", "net:sim-out/ml/r/rivals/rx/probe/champ.bin,as=champ", "2,3,4,5", "10,20,70,60", 41022), probe
+    assert told[1:3] == ("net:sim-out/ml/r/discoveries/work/rival.bin,as=rx", "net:sim-out/ml/r/discoveries/work/other.bin,as=champ") and len(asked) == 2, asked
+    got = league.rivals.record("rx")
+    assert got["probe_hist"] == [[5, 102, sha(champ_file), 64.2, 160]] and got["found"] == 50 and got["found_against"] == sha(champ_file), got
+    assert not (league.rivals.folder("rx") / "probe").exists()
+    md = (league.dir / "discoveries" / "i00102-rx.md").read_text()
+    assert "the exploiter" in md and "over its last test against the champion, best moves on both sides" in md, md
+    league.rivals.run(cfg)
+    assert len(asked) == 2, "tested once a step, reported once a level"
+    # a new champion: not tested again at the same step, and nothing to report until it is
+    write_atomic(champ_file, toy_net(11).flat().tobytes())
+    league.rivals.run(cfg)
+    assert len(asked) == 2
+    copy_atomic(league.rivals.weights(got), league.rivals.folder("rx") / "learner" / "i00010.bin")
+    write_atomic(league.rivals.folder("rx") / "rival.json", json.dumps({**got, "steps": 10}))
+    reading["elo"] = 55
+    league.rivals.run(cfg)
+    got = league.rivals.record("rx")
+    assert len(asked) == 4 and got["probe_hist"][-1][2:4] == [sha(champ_file), 55] and got["found"] == 50 and got["found_against"] == sha(champ_file), got
+    # a test that fails is an alarm and the run goes on; a pause comes through
+    copy_atomic(league.rivals.weights(got), league.rivals.folder("rx") / "learner" / "i00015.bin")
+    write_atomic(league.rivals.folder("rx") / "rival.json", json.dumps({**got, "steps": 15}))
+    league.run_eval = failing
+    league.rivals.run(cfg)
+    assert "against the champion at step 15 failed" in league.state["alarms"][-1] and not (league.rivals.folder("rx") / "probe").exists()
+    assert len(league.rivals.record("rx")["probe_hist"]) == 2
+    league.rivals.failed.clear()
+
+    def paused(*a, **k):
+        raise Paused
+
+    league.run_eval = paused
+    try:
+        league.rivals.run(cfg)
+        raise AssertionError("a pause was swallowed")
+    except Paused:
+        pass
+    # a fall back to an earlier step forgets the later tests
+    rec = league.rivals.record("rx")
+    league.rivals.sync(rec, 7, {})
+    assert [h[0] for h in rec["probe_hist"]] == [5], rec["probe_hist"]
     print("rival records and discoveries: ok")
 
 

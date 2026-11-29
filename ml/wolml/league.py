@@ -101,7 +101,7 @@ DEFAULTS = {
              # candidate and champion on the same deals against the same several opponents (the champion, the one before,
              # c000, the rivals and `others`): the candidate passes when its mean share a game, in fair shares, is not under
              # the champion's by mean_floor, nor the interval's lower end under lo_floor (gates.py)
-             "field": {"enabled": True, "players": "2,3,4,5", "games": "60,100,260,180", "mean_floor": -0.005, "lo_floor": -0.2, "others": [OLD_VP, OLD_ATTACK]}},
+             "field": {"enabled": True, "players": "2,3,4,5", "games": "120,200,520,360", "mean_floor": -0.005, "lo_floor": -0.12, "others": [OLD_VP, OLD_ATTACK]}},
     # a fixed field and deals for the run's whole life (reports.py): champions, and the learner every `every` iterations
     "yardstick": {"enabled": True, "field_init": ["c000", OLD_VP, OLD_ATTACK], "players": "2,3,4,5", "games": "100,150,300,250", "seed": 777001, "every": 200},
     # each champion's checklist over its own self-play (reports.py)

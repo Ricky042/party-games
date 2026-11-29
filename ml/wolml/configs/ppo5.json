@@ -1,0 +1,20 @@
+{
+ "seats": {
+  "learner": 0.40,
+  "snapshot": 0.34,
+  "rival": 0.18,
+  "x:m=sim-out/league/lineages/vp/champions/c006.json,as=vp6": 0.02,
+  "x:m=sim-out/league/lineages/attack/champions/c005.json,as=attack5": 0.02,
+  "x:m=sim-out/league/lineages/dredge/champions/c010.json,as=dredge10": 0.02,
+  "x:m=sim-out/league/lineages/yellow/champions/c007.json,as=yellow7": 0.02
+ },
+ "beta_anchor": [0.005, 0.005, 150],
+ "ppo": {"lr": 5e-05, "value_lr": 0.00015},
+ "yardstick": {"field_init": [
+  "c000",
+  "net:sim-out/ml/surgery/ppo2-c004-v4.bin,as=ppo2c4",
+  "net:sim-out/ml/surgery/ppo3-c002-v4.bin,as=ppo3c2",
+  "x:m=sim-out/league/lineages/vp/champions/c006.json,as=vp6",
+  "x:m=sim-out/league/lineages/attack/champions/c005.json,as=attack5"
+ ]}
+}
