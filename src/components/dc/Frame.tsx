@@ -26,7 +26,9 @@ export function DcFrame({ children, on = 'newsprint', style, className, topBand 
       {/* Behind the clock and the island: the page's own paper, dots and all, on the same grid as the page (it starts at the
           same corner), down to just above the strip: nothing of the screen runs under the glass, and the top reads as one with the page (the user,
           2026-11-29: "that solid bar look in that top section ... seamless") */}
-      {topBand && on !== 'none' ? <div aria-hidden style={{ position: 'absolute', left: 0, right: 0, top: 0, zIndex: 1, pointerEvents: 'none',
+      {/* fixed, with a solid background-colour, over the screen's content (below sheets and takeovers): iOS 27 treats a
+          fixed solid header at the top as the bar's colour instead of shading it dark (the user's find, 2026-11-29) */}
+      {topBand && on !== 'none' ? <div aria-hidden data-dc-topband="" style={{ position: 'fixed', left: 0, right: 0, top: 0, zIndex: 40, pointerEvents: 'none',
         height: 'calc(var(--dc-safe-top, var(--pg-safe-top, env(safe-area-inset-top, 0px))) + 8px)', ...bg }} /> : null}
       {children}
     </div>
