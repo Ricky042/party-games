@@ -6,8 +6,8 @@ changes are in, but card numbers will still be patched, so the bot is built to s
 teacher and rough check). Plan by an Opus Plan agent, 2026-11-27.
 
 **Status (2026-11-29):** step 0 and stages (a), (d) and (b) done, gates passed (stage a's speed gate missed and
-accepted); DAgger skipped. The cloned net is run `bc3`. Stage (c), the PPO league: `ppo1` and `ppo2` came first, and
-`ppo3`, on the new rules, is training now (newest champion `c002`). `ppo2`'s `c004` is in the live app as War of
+accepted); DAgger skipped. The cloned net is run `bc3`. Stage (c), the PPO league: `ppo1`, `ppo2` and `ppo3` came first,
+and `ppo4`, on equal turns (#505), is training now. `ppo2`'s `c004` is in the live app as War of
 Light's "Champion" bot (#483); the dev server plays the newest champion (see "Playing the champion"). It thinks about
 the order it plays its turn in (see "Thinking about play order") and follows a few plain rules on top of the net (see
 "Passive blind spots and rules"). The same net can advise players on their own turn (#484, see "Champion hints"). Next:
@@ -56,7 +56,7 @@ to 5 player games".
 | a | Env, features, encoder, TS net, actors, shards, Python env | hidden-info test; 10k random-net games with no refusals; TS vs PyTorch within 1e-4; ≥ 50 games/s with the net | done (28 games/s, accepted) |
 | d | Eval harness (before b) | Master vs Master reads 0 ± CI | done |
 | b | Behaviour cloning from Master (DAgger skipped) | ≥ 85% move agreement; ≥ 30% 3p win share vs two Masters | done (85.3%; 32.3%) |
-| c | PPO self-play league (mostly itself and its snapshots, KL to the cloned net early) | each champion passes the champion rule; then clearly past Master, and the user plays it | built; `ppo1` and `ppo2` run, `ppo3` running; 2–5 days |
+| c | PPO self-play league (mostly itself and its snapshots, KL to the cloned net early) | each champion passes the champion rule; then clearly past Master, and the user plays it | built; `ppo1` to `ppo3` run, `ppo4` running; 2–5 days |
 | e | Search at play time (determinised PUCT, value-head leaves) | ≥ +30 Elo over the net alone, ≤ 100 ms a decision | only play order built (#482); the rest 2–3 days |
 | f | Weights export, `nn:` sim bot, lab | 2p–5p eval passes; ≤ 5 ms a forward pass at phone speed | export and the app level done (#483); phone speed untried |
 | g | Patch workflow: card and rules hashes in each model's manifest, warm-start retrain script | a stale model is flagged | ½ day; 4–12 h per patch |
@@ -308,10 +308,27 @@ Start from the cloned net `bc3`, the learner against Hard only, 23 iterations. T
   rules. Start the next one with `--init` the newest champion's weights.
 - Its `c000` is `c006` playing the new rules: +517 Elo against the live Master over 1,400 games (4p .855, 5p .765). On
   the old rules it read +515.
-- Champions so far: `c001` (+522 against the live Master; +30 [+6, +54] over `c000`, 1,000 games) and `c002` (iteration
-  325; +537; +57 [+20, +95] over `c001`, 400 games). Reports in `sim-out/ml/ppo3/champions/`.
+- Stopped at 21:48 on 2026-11-29, iteration 590, for equal turns (#505).
+- Champions: `c001` (+522 against the live Master; +30 [+6, +54] over `c000`, 1,000 games) and `c002` (iteration
+  325; +537; +57 [+20, +95] over `c001`, 400 games) and `c003` (iteration 575; +524; +28 [+8, +49] over `c002`, 1,400
+  games). Reports in `sim-out/ml/ppo3/champions/`.
 - `c002` beats the app's `c004` by +58 Elo [+47, +69] over 4,500 games at 2 to 5 players. It is not in the app: the
   user, 2026-11-29: "no don't add to live just keep training please".
+
+## The fourth run `ppo4` (2026-11-29, decision 507)
+
+- The user: "please switch to the new rules please". Started 21:49 from `ppo3`'s `c003`, on equal turns and the Entity's
+  Champion at 5 (#505; bundle of `17205813`), with no time limit and a copy of `ppo3`'s `league.json`. A `STOP` file in
+  `sim-out/ml/ppo4` ends it; resume from `ml/` with `python -m wolml.league --run ppo4` (take the `STOP` file away first).
+- Start a run detached with PowerShell's `Start-Process -WindowStyle Hidden` (`cmd.exe /c` the command, `pid.txt` holds
+  its id), never `Win32_Process.Create`: started that way, Windows keeps the game workers on the 4 efficiency cores
+  (about 3 of 20 threads, iterations four times as long).
+- Its `c000` is `ppo3`'s `c003` playing the new rules: +543 Elo against the live Master over 1,400 games.
+  Readings from earlier runs were made without equal turns, so they don't compare exactly.
+- To the user its champions are **E0, E1, …** (E for equal turns): they said its numbers sounded behind the app's `c004`.
+  Files and logs keep `c000`, `c001`.
+- The net has no input saying the last round has started (`wlFinal`, `wlFirst`), only the Super-Villains left, the
+  main deck's size and the turn count. Adding one changes its inputs, so it is the user's call.
 
 ## Thinking about play order (2026-11-28, decision 482)
 
@@ -383,7 +400,7 @@ gitignored):
 - A room with War of Light turned off since a champion (or Master) was seated shows that seat as Expert and plays it so
   (`levelIn`, `bots/levels.ts`); the seat keeps its level for when the set is back on.
 - **On the dev server** (port 5173; the host must be on it): the `pg-champion` plugin in `vite.config.ts` serves
-  `/__ml/champion`, the newest `ppo3` champion, else `ppo2`'s, else `ppo1`'s (the run names are listed there). With
+  `/__ml/champion`, the newest `ppo4` champion, else that of `ppo3`, `ppo2` or `ppo1` (the run names are listed there). With
   none, the shipped one plays. A newer champion is picked up when the page is reloaded.
 - **Shipping a newer one** (with the user's yes): `node tools/ml/ship-champion.mjs <run> <champion>`, then commit both
   files. `champion.test.ts` fails if they no longer fit the code (feature version, parameter count).
@@ -506,8 +523,8 @@ Since #489 Krona strikes at 24: the net is told the clock on the scale of 12 it 
 ## Next steps
 
 1. The user plays the champion on their phone, in the app (`c004`) or the newest on the dev server, thinking included
-   (its speed on a real phone is untried), and tries the hints in a real room (#484). `ppo3` keeps training; `c002` stays
-   out of the app (the user's choice). Read new champions on the yardstick above.
+   (its speed on a real phone is untried), and tries the hints in a real room (#484). `ppo4` keeps training; `ppo3`'s `c002` and
+   `c003` stay out of the app (the user's choice). Read new champions on the yardstick above.
 2. Done: play order within a turn (#482, "Thinking about play order").
 3. Left for now (the user, 2026-11-28: "sure please add those changes then i'll play against them. leave thinking ahead
    and bigger network for now."): the rest of stage e (search) and a bigger network.
