@@ -34,6 +34,25 @@
   </head>
   <body>
     <div class="remove-blur" aria-hidden="true"></div>
+    <script>
+      // The guide's third fix (decision 500): in an iPhone home-screen app, a near-clear panel slides across once after
+      // load and is parked off-screen, left in place; the shade did not come back in the author's test.
+      window.addEventListener('load', function () {
+        var standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true
+        if (!standalone || !/iPhone|iPad|iPod/.test(navigator.userAgent)) return
+        var cover = document.createElement('div'), panel = document.createElement('div')
+        var base = 'position:fixed;pointer-events:none;background:rgba(255,255,255,0.01);'
+        cover.setAttribute('aria-hidden', 'true'); panel.setAttribute('aria-hidden', 'true')
+        cover.style.cssText = base + 'display:none;inset:0;z-index:2147483646;'
+        panel.style.cssText = base + 'top:0;right:0;bottom:0;width:90%;z-index:2147483647;transform:translateX(110%);transition:transform .3s;'
+        document.body.append(cover, panel)
+        void panel.offsetWidth
+        requestAnimationFrame(function () {
+          cover.style.display = 'block'; panel.style.transform = 'translateX(0%)'
+          setTimeout(function () { cover.style.display = 'none'; panel.style.transform = 'translateX(110%)' }, 500)
+        })
+      })
+    </script>
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
