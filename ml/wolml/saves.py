@@ -125,9 +125,9 @@ def load_ckpt(run: Path, load, log=print, tries: int = 5, wait: float = 2.0):
 
 
 def rewind_metrics(run: Path, k: int) -> dict:
-    """After falling back to the checkpoint of iteration `k`: the rows of metrics.jsonl for iterations k and later (their
-    training is lost) move to metrics.lost.jsonl. Returns the run's totals as the rows that stay add up (nothing, with
-    no metrics.jsonl to go by)."""
+    """On taking a run up at the checkpoint of iteration `k` (an older one after a fall back, or the latest after a kill):
+    the rows of metrics.jsonl for iterations k and later (their training isn't in it) move to metrics.lost.jsonl.
+    Returns the run's totals as the rows that stay add up (nothing, with no metrics.jsonl to go by)."""
     path = run / "metrics.jsonl"
     if not path.exists():
         return {}
@@ -157,12 +157,12 @@ def rewind_metrics(run: Path, k: int) -> dict:
 
 def rewind(run: Path, k: int) -> list[str]:
     """After falling back to the checkpoint of iteration `k`: forget what the run wrote after it (weights, games,
-    tests and checkpoints of later iterations), which would otherwise be taken for finished work, or outlive the new
-    files in the clean-up (it keeps the highest numbers). Snapshots stay: they are real earlier selves. Champions stay:
-    each passed its tests, and the newest is still the one to beat."""
+    tests, snapshots and checkpoints of later iterations), which would otherwise be taken for finished work, outlive
+    the new files in the clean-up (it keeps the highest numbers), or, a snapshot, be sat down as the learner's recent
+    past. Champions stay: each passed its tests, and the newest is still the one to beat."""
     gone: list[Path] = []
     for folder, pattern, number in (("learner", "i*.bin", lambda p: p.stem[1:]), ("ckpt", "i*.pt", lambda p: p.stem[1:]),
-                                    ("iter", "*", lambda p: p.name.split(".")[0]), ("eval", "*", lambda p: p.name)):
+                                    ("iter", "*", lambda p: p.name.split(".")[0]), ("eval", "*", lambda p: p.name), ("snap", "i*.bin", lambda p: p.stem[1:])):
         d = run / folder
         for p in sorted(d.glob(pattern)) if d.exists() else []:
             n = number(p)

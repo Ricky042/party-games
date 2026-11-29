@@ -16,7 +16,7 @@ from types import SimpleNamespace
 import numpy as np
 import torch
 
-from . import procs
+from . import procs, reports
 from .gates import field_refusal, paired
 from .league import CODE, DEFAULTS, SPEED_FIRST, League, Paused, merged, missing_model, meta_changes, sha, speed_check
 from .model import Meta, WolNet
@@ -137,13 +137,13 @@ def check_rewind(tmp: Path):
     run = tmp / "back"
     files = ["learner/i00050.bin", "learner/i00071.bin", "ckpt/latest.pt", "ckpt/i00050.pt", "ckpt/i00100.pt",
              "iter/00049/status.json", "iter/00049.plan.json", "iter/00070/status.json", "iter/00070.plan.json",
-             "eval/00050/verdict.json", "eval/00075/verdict.json", "eval/c000/master.json", "snap/i00070.bin", "champions/c001/weights.bin"]
+             "eval/00050/verdict.json", "eval/00075/verdict.json", "eval/c000/master.json", "snap/i00040.bin", "snap/i00050.bin", "snap/i00070.bin", "champions/c001/weights.bin"]
     for f in files:
         write_atomic(run / f, "x")
     gone = rewind(run, 50)
     left = sorted(p.relative_to(run).as_posix() for p in run.rglob("*") if p.is_file())
     assert left == sorted(["learner/i00050.bin", "ckpt/latest.pt", "ckpt/i00050.pt", "iter/00049/status.json", "iter/00049.plan.json",
-                           "eval/00050/verdict.json", "eval/c000/master.json", "snap/i00070.bin", "champions/c001/weights.bin"]), (left, gone)
+                           "eval/00050/verdict.json", "eval/c000/master.json", "snap/i00040.bin", "snap/i00050.bin", "champions/c001/weights.bin"]), (left, gone)
     print("rewind: ok")
 
 
@@ -195,6 +195,54 @@ def check_fall_back(tmp: Path):
     verdict = json.loads((run / "eval" / "00075" / "verdict.json").read_text())
     assert tests == ["h2h.json"] and verdict["pass"], (tests, verdict)
     print("fall back: ok")
+
+
+def check_finish(tmp: Path):
+    """A kill anywhere in the end of an iteration loses neither its row nor its totals, nor counts them twice."""
+    run = tmp / "finish"
+    league = League.__new__(League)
+    league.root, league.dir, league.iteration = tmp, run, 0
+    write_atomic(run / "league.json", "{}")
+    league.state = {"decisions": 0, "games": 0, "seconds": 0.0, "alarms": []}
+    row = lambda i: {"iteration": i, "decisions": 100 + i, "games": 10, "seconds": 2}
+    rows = lambda: [r["iteration"] for r in read_jsonl(run / "metrics.jsonl")]
+    total = lambda n: {"decisions": sum(100 + i for i in range(n)), "games": 10 * n, "seconds": 2 * n}
+    totals = lambda: {k: league.state[k] for k in ("decisions", "games", "seconds")}
+    league.tally()
+    assert totals() == total(0) and not (run / "metrics.jsonl").exists()
+    on_disk: list = []
+    league.checkpoint = lambda: on_disk.append(rows())
+    for i in range(3):
+        league.finish(row(i))
+    assert on_disk == [[0], [0, 1], [0, 1, 2]] and totals() == total(3), (on_disk, totals())
+
+    def killed():
+        raise KeyboardInterrupt
+
+    # killed before the checkpoint: the iteration is to be done again, and its row goes
+    league.checkpoint = killed
+    try:
+        league.finish(row(3))
+        raise AssertionError("no kill")
+    except KeyboardInterrupt:
+        pass
+    assert rows() == [0, 1, 2, 3] and totals() == total(3)
+    league.iteration = 3
+    league.tally()
+    assert rows() == [0, 1, 2] and totals() == total(3)
+    assert [r["iteration"] for r in read_jsonl(run / "metrics.lost.jsonl")] == [3]
+    # killed after the checkpoint, before the totals were saved: they are added up again
+    write_atomic(run / "metrics.jsonl", "".join(json.dumps(row(i)) + "\n" for i in range(4)))
+    league.iteration = 4
+    league.tally()
+    assert rows() == [0, 1, 2, 3] and totals() == total(4)
+    assert {k: json.loads((run / "state.json").read_text())[k] for k in total(4)} == total(4)
+    # a row half written
+    with open(run / "metrics.jsonl", "a", encoding="utf-8") as f:
+        f.write('{"iteration": 4, "deci')
+    league.tally()
+    assert rows() == [0, 1, 2, 3] and (run / "metrics.jsonl").read_text().endswith("}\n") and totals() == total(4)
+    print("the end of an iteration: ok")
 
 
 def check_locks(tmp: Path):
@@ -826,6 +874,35 @@ def check_reports(tmp: Path):
     league.reports.yardstick_md()
     assert [r["name"] for r in read_jsonl(league.dir / "yardstick.jsonl")] == ["c000", "c001", "i00100"]
     assert "i00200" not in (league.dir / "yardstick.md").read_text() and "i00200" in (league.dir / "yardstick.lost.jsonl").read_text()
+    # a page a kill left behind its rows is written again
+    page = (league.dir / "yardstick.md").read_text()
+    write_atomic(league.dir / "yardstick.md", "stale")
+    league.reports.refresh()
+    assert (league.dir / "yardstick.md").read_text() == page
+    # a champion's report has its section before its row is filed, so a kill between the two loses neither
+    other = toy_league(tmp, "order")
+    other.run_eval = run_eval
+    other.node = lambda args, log: write_atomic(other.root / args[args.index("--out") + 1], "[]")
+    ocfg = merged(DEFAULTS, {"yardstick": {"field_init": ["c000"]}})
+    section = other.dir / "champions" / "c000" / "report.md"
+    real = reports.write_atomic
+
+    def killed(path: Path, data):
+        if path.name == "yardstick.jsonl":
+            raise KeyboardInterrupt
+        real(path, data)
+
+    reports.write_atomic = killed
+    try:
+        other.reports.measure(ocfg, "champion", "c000", 0, other.dir / "champions" / "c000" / "weights.bin", 0)
+        raise AssertionError("no kill")
+    except KeyboardInterrupt:
+        pass
+    finally:
+        reports.write_atomic = real
+    assert "## Yardstick" in section.read_text() and not (other.dir / "yardstick.jsonl").exists()
+    other.reports.measure(ocfg, "champion", "c000", 0, other.dir / "champions" / "c000" / "weights.bin", 0)
+    assert section.read_text().count("## Yardstick") == 1 and len(read_jsonl(other.dir / "yardstick.jsonl")) == 1
     # one that fails is an alarm, leaves nothing behind and isn't tried again; the others still run; a pause comes through
     league.iteration = 300
     write_atomic(league.weights_path(300), "newer")
@@ -1147,6 +1224,7 @@ def main():
         check_checkpoints(tmp)
         check_rewind(tmp)
         check_fall_back(tmp)
+        check_finish(tmp)
         check_locks(tmp)
         check_thinning(tmp)
         check_rotate(tmp)

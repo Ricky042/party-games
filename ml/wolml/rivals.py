@@ -531,11 +531,13 @@ class Rivals:
                 result["table"], "", body.read_text(encoding="utf-8").rstrip(), ""]))
         finally:
             shutil.rmtree(work, ignore_errors=True)
+        listed = [x for x in league.state.get("discoveries", []) if x["file"] != f"discoveries/{file.name}"]
+        listed.append({"iteration": k, "slot": slot, "style": style_name(rec["style"]), "elo": round(reading),
+                       "best_moves": round(result["pooled"]["elo"]), "file": f"discoveries/{file.name}", "time": time.strftime("%Y-%m-%d %H:%M")})
+        league.state["discoveries"] = listed[-20:]
+        league.save_state()
+        # the rival's record last: `found` marks the report as filed
         rec = self.record(slot)
         rec["found"] = level
         self.write(rec)
-        league.state.setdefault("discoveries", []).append({"iteration": k, "slot": slot, "style": style_name(rec["style"]), "elo": round(reading),
-                                                           "best_moves": round(result["pooled"]["elo"]), "file": f"discoveries/{file.name}", "time": time.strftime("%Y-%m-%d %H:%M")})
-        del league.state["discoveries"][:-20]
-        league.save_state()
         league.log(f"DISCOVERY {slot} ({style_name(rec['style'])}): {reading:+.0f} Elo over its last {over}, {result['pooled']['elo']:+.0f} with best moves (discoveries/{file.name})")

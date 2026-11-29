@@ -164,6 +164,10 @@ class Reports:
                 raise
         row = {"who": who, "name": name, **({"number": number} if number is not None else {}), "iteration": iteration, "weightsSha": digest,
                "time": time.strftime("%Y-%m-%d %H:%M:%S"), **got}
+        if who == "champion":
+            add_section(league.dir / "champions" / name / "report.md", "Yardstick",
+                        f"**{row['elo']:+.0f} Elo** [{row['eloLo']:+.0f}, {row['eloHi']:+.0f}] against the run's fixed field ({', '.join(y['names'])}), {row['games']} games on the deals every row of yardstick.md is played on.")
+        # the row after the report's section: it marks the measurement as filed
         rows = [r for r in rows if (r.get("who"), r.get("name")) != (who, name)] + [row]
         write_atomic(league.dir / "yardstick.jsonl", "".join(json.dumps(r) + "\n" for r in rows))
         self.yardstick_md()
@@ -171,9 +175,13 @@ class Reports:
         shutil.rmtree(runs, ignore_errors=True)
         shown = f"{self.shown(row)}: {row['elo']:+.0f} Elo [{row['eloLo']:+.0f}, {row['eloHi']:+.0f}]"
         league.log(f"yardstick {shown} over {row['games']} games")
-        if who == "champion":
-            add_section(league.dir / "champions" / name / "report.md", "Yardstick",
-                        f"**{row['elo']:+.0f} Elo** [{row['eloLo']:+.0f}, {row['eloHi']:+.0f}] against the run's fixed field ({', '.join(y['names'])}), {row['games']} games on the deals every row of yardstick.md is played on.")
+
+    def refresh(self):
+        """On taking a run up: yardstick.md as its rows say (a kill can come between a row and the page)."""
+        try:
+            self.yardstick_md()
+        except Exception as e:
+            self.league.alarm(f"yardstick.md wasn't written again ({type(e).__name__}: {str(e)[:200]})")
 
     def shown(self, row: dict) -> str:
         return self.league.label(row["name"], row["number"]) if row["who"] == "champion" else f"learner {row['name']}"

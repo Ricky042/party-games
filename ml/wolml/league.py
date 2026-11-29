@@ -225,7 +225,10 @@ class League(Agent):
             copy_atomic(self.dir / "init.bin", first)
         elif found.name != "latest.pt":
             self.fall_back()
+        # what a kill left half done: the rows and totals first, which the rivals' histories are read from
+        self.tally()
         self.rivals.repair(self.iteration)
+        self.reports.refresh()
         if not self.weights_path(self.iteration).exists():
             self.export(self.weights_path(self.iteration))
 
@@ -246,6 +249,25 @@ class League(Agent):
         best = self.champion()
         if best.get("iteration", 0) > k:
             self.log(f"champion {best['name']} is from iteration {best['iteration']}, after this one: it stays the one to beat")
+
+    def finish(self, row: dict):
+        """An iteration's work made to count: its row of metrics.jsonl, then its checkpoint, then the totals. In that
+        order a kill leaves nothing `tally` can't put right: a row without its checkpoint is taken away, and totals
+        behind the rows are added up again."""
+        with open(self.dir / "metrics.jsonl", "a", encoding="utf-8") as f:
+            f.write(json.dumps(row) + "\n")
+            f.flush()
+            os.fsync(f.fileno())  # on the disk before the checkpoint that counts on it
+        self.checkpoint()
+        for key in ("decisions", "games", "seconds"):
+            self.state[key] += row[key]
+
+    def tally(self):
+        """On taking a run up: metrics.jsonl made to match the checkpoint, and the totals made what its rows add up to."""
+        totals = rewind_metrics(self.dir, self.iteration)
+        if totals:
+            self.state.update(totals)
+            self.save_state()
 
     # ── files ──
     def config(self) -> dict:
@@ -462,21 +484,15 @@ class League(Agent):
         if self.iteration % cfg["snapshot_every"] == 0:
             copy_atomic(self.weights_path(self.iteration), self.dir / "snap" / f"i{self.iteration:05d}.bin")
             thin_snaps(self.dir / "snap", self.iteration, cfg["saves"]["snap_recent"], cfg["saves"]["snap_old_every"])
-        self.checkpoint()
         seconds = time.time() - t
-        st = self.state
-        st["decisions"] += data.n
-        st["games"] += played["games"]
-        st["seconds"] += seconds
-        st["decisions_per_seat"] = max(20.0, data.n / max(1, learner_seats))
         met = self.rivals.elos(planned, out / "games.jsonl") if planned else {}
         row = {"iteration": k, "time": time.strftime("%Y-%m-%d %H:%M:%S"), "act_s": round(acted), "seconds": round(seconds), "games": played["games"], "turns": played["turnsPerGame"],
                "stall_rate": round(stall, 4), "error_rate": round(broke, 4), "errors": played["errors"], "fallbacks": played["fallbacks"], "speed": played.get("decisionsPerSec"),
                "learner_share": round(mine["share"] / max(1, mine["seats"]), 4),
                "against": {b: round(v["share"] / max(1, v["seats"]), 4) for b, v in played["byBot"].items() if b != "practice" and not b.startswith("s0")},
                "practice": practice_row(played), **({"rivals": met} if met else {}), **m}
-        with open(self.dir / "metrics.jsonl", "a", encoding="utf-8") as f:
-            f.write(json.dumps(row) + "\n")
+        self.finish(row)
+        self.state["decisions_per_seat"] = max(20.0, data.n / max(1, learner_seats))
         mm = m["mean"]
         ev = " ".join(f"{n}p {v['explained']:.2f}" for n, v in m["value"].items())
         self.log(f"i{k}: {data.n} decisions, {played['games']} games ({acted:.0f} s + {seconds - acted:.0f} s){' [value only]' if warm else ''}; entropy {mm['entropy']:.3f}, "

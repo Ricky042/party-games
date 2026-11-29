@@ -361,9 +361,12 @@ Start from the cloned net `bc3`, the learner against Hard only, 23 iterations. T
 - **A damaged checkpoint** falls back to the newest backup (`ckpt/i<n>.pt`, every 50 iterations, 4 kept). Only an
   unpickling, zip or format error counts: any other (locked file, short memory) is tried 5 times and then ends the run
   with nothing changed. The damaged file is kept as `<name>.bad-<time>`.
-- **Going back** removes the later weights, games and tests, moves the lost rows of `metrics.jsonl` to
-  `metrics.lost.jsonl` and re-adds the totals from the rows that stay. Champions and snapshots stay: a champion from a
-  lost iteration is still the one to beat, and a test is skipped only when the champion's weights are the candidate's.
+- **Going back** removes the later weights, snapshots, games and tests, moves the lost rows of `metrics.jsonl` to
+  `metrics.lost.jsonl` and re-adds the totals from the rows that stay. Champions stay: a champion from a lost iteration
+  is still the one to beat, and a test is skipped only when the champion's weights are the candidate's.
+- **After a kill** (#518): an iteration writes its metrics row, then its checkpoint, then the totals, and every resume
+  moves aside a row that has no checkpoint and adds the totals up from the rows. Each report writes what it files
+  (a yardstick or habits row, a rival's record) last; `yardstick.md` is written again on resume.
 - Files are written whole or not at all (`saves.py`).
 - **Space:** snapshots older than 300 iterations thin to one in 100; logs rotate at 50 MB; a test's candidate weights
   are deleted unless crowned. Settings: `saves` in `league.json`.
