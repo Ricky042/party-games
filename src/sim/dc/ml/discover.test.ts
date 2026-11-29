@@ -6,7 +6,7 @@ import { CARD_IDS } from '../../../utils/dc/ml/encode'
 import { cardKeywords } from '../../../utils/dc/ml/features'
 import type { Row, SeatRow } from '../pool'
 import type { SeatStats } from '../runGame'
-import { buyShares, cardLifts, colourOf, commanderLifts, discoveryMd, keywordsOf, pairLifts } from './discover'
+import { buyShares, cardLifts, colourOf, commanderLifts, discoveryMd, engineOf, keywordsOf, pairLifts } from './discover'
 
 /** A two-player game: what each seat owned, the first seat winning. */
 const game = (g: number, a: string[], b: string[], more: Partial<Row> = {}): Row => ({
@@ -55,9 +55,18 @@ describe('War of Light discoveries: a rival beside the seats at its table', () =
     expect(buyShares(rows, () => false, () => false, keywordsOf)).toEqual([])
   })
 
-  it('writes the report: play, keywords, colours, commanders, cards and pairs', () => {
+  it('and what share are each engine\'s own, its partners aside', () => {
+    const engines = buyShares(rows, s => s.b === 'ra', s => s.b === 'main', engineOf)
+    expect(engines.find(e => e.key === 'mill')).toEqual({ key: 'mill', mine: 2 / 3, theirs: 0 })
+    // Mill feeds undying, which does not make a Mill card one of undying's own
+    const feeder = CARD_IDS.find(id => id && cardKeywords(id).has('Mill') && !cardKeywords(id).has('Undying') && !cardKeywords(id).has('PilePlay'))!
+    expect(engineOf(feeder)).toContain('mill')
+    expect(engineOf(feeder)).not.toContain('undying')
+  })
+
+  it('writes the report: play, keywords, colours, engines, commanders, cards and pairs', () => {
     const md = discoveryMd(rows, 'ra', 'main', 5)
-    for (const title of ['## How it plays, beside main', '### Keywords', '### Colours', '### Commanders', '### Cards', '### Pairs of cards']) expect(md).toContain(title)
+    for (const title of ['## How it plays, beside main', '### Keywords', '### Colours', '### Engines', '### Commanders', '### Cards', '### Pairs of cards']) expect(md).toContain(title)
     expect(md).toContain('| Mill | 67% | 0% |')
     expect(md).toContain(`| ${cardOf(hero.cmd).name} | +0.00 | 12 |`)
     expect(md).toContain(`${cardOf(mill).name}`)

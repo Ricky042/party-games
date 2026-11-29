@@ -372,6 +372,10 @@ Start from the cloned net `bc3`, the learner against Hard only, 23 iterations. T
   are deleted unless crowned. Settings: `saves` in `league.json`.
 - `--rebundle` takes the committed code again on resume. It refuses if the network's shape, the feature version or the
   cards differ.
+- **Changing a run's settings** (#525): from `ml/`, `python -m wolml.patch --run-dir <root>/sim-out/ml/<run> --patch
+  <json> [--dry-run]` merges the json into `league.json` table by table (a list or a value is replaced, nothing is
+  removed), prints each change and keeps `league.json.before-<patch>-<time>`; applied twice it changes nothing. A result
+  the league couldn't read is refused. The file is read every iteration: pause first when the change needs new code.
 - `--config <json>` starts a new run's `league.json` over the defaults (a table such as `eval` merges one level deep, a
   mix is replaced whole); `--letter F` names its champions F0, F1. The smoke config is `ml/wolml/configs/smoke.json`
   (a few minutes, `--max-iters 3`).
@@ -407,7 +411,8 @@ Start from the cloned net `bc3`, the learner against Hard only, 23 iterations. T
 - A forced move is recorded with the net's odds of it at temperature 1, so `check_logp` still covers every row. A
   decision with one option is never asked, forced or recorded.
 - **Styles** (`utils/dc/ml/styles.ts`): `mill`, `rush`, `colour:<colour>` or named cards add `beta` (1.5) to the
-  fitting buy options. `style` in a plan (the learner's), or `net:<weights>,style=...` in the sim (`@file.json` too).
+  fitting buy options; `engine:<name>` adds `beta` to the engine's own cards and half of it to the cards that feed it
+  (#525, below). `style` in a plan (the learner's), or `net:<weights>,style=...` in the sim (`@file.json` too).
   Nothing in the app uses one, and no reward changes.
 - Checks: `test_league.py` (toy net), `test_ppo.py` (real games, plain and styled).
 
@@ -427,6 +432,11 @@ they are weighed by how they turned out. Nothing is rewarded.
 - **opening**: in its first `opening_turns` (2) turns it buys a random affordable card with chance 0.7.
 - **user**: each card of a lesson (`{"hero","cards"}`, from the user's games, below) bought once, with chance 0.6.
   While there is no lesson, commander practice is played instead.
+- **engine** (#525; off until `kinds.engine` is set): in its first `engine_turns` (6) turns, with chance `p` (0.5), the
+  seat buys for one engine (below), the one it rates highest with the engine's nudge on top; the seat keeps the commander
+  it was dealt and the engines come in turn. Forced (`src` 1), never a recorded nudge: the net has no input saying a game
+  is practice, so a bias in the learner's own games would teach it to want those cards less without one. A bundle older
+  than it plays commander practice instead.
 - **search** (look-ahead as teacher, 2026-11-30, decision 521): on each turn, with chance `turn_p` (0.3), the practice
   seat's choices are thought out as the app's play-order search does it ("Thinking about play order"; the same net, 6
   guessed worlds, its move and 3 next plays), the first `per_turn` (8) of them. Each is recorded as `src` 2, found the
@@ -437,8 +447,9 @@ they are weighed by how they turned out. Nothing is rewarded.
   same 6 games took 75 s. `kinds.search` or `turn_p` lowers it. It teaches little so far: 0.1 to 0.2% of decisions, at
   `search_weight` 0.1.
 - A buy is forced only once the net is done playing (its top move is a buy or ending the turn).
-- **Logs**: `games.jsonl` lines carry `p`; `metrics.jsonl` rows `practice` {kind: games, share, win}; the practice seat
-  is counted apart from `learner`.
+- **Logs**: `games.jsonl` lines carry `p` (and `e`, the engine); `metrics.jsonl` rows `practice` {kind: games, share,
+  win, fair}, engine practice under `engine:<name>`; `fair` is the practice seat's win in fair shares (a fair seat takes
+  1), which pools the player counts. The practice seat is counted apart from `learner`.
 - Forced moves are few (about 0.2% of decisions even with half the tasks practice; commander practice most, about 7 a
   game).
 - A run whose bundle is older than this plays none and says so in its log; `--rebundle` turns them on.
@@ -476,15 +487,17 @@ they are weighed by how they turned out. Nothing is rewarded.
 Smaller learners beside the main one (`ml/wolml/rivals.py`; settings `rivals` in `league.json`), so it keeps meeting
 play it wouldn't find by playing itself. `agent.py` is the part both share: a net, its anchor, optimisers, checkpoints.
 
-- **Who**: `rx`, the exploiter, born from the champion and playing only the champion's best moves; `ra` and `rb`, style
-  rivals born from the main learner, their buys nudged (`beta` 1.5) towards the next style in turn (mill, a colour,
-  rush), never one another rival holds. Born once the main run is past its warm-up.
+- **Who**: `rx`, the exploiter, born from the champion and playing only the champion's best moves; `ra` and `rb` (and
+  any further slot in `slots`), style rivals born from the main learner, their buys nudged (`beta` 1.5) towards the next
+  style in turn (`styles`; by default mill, a colour, rush; `engine:<name>` for an engine), never one another rival
+  holds. Born once the main run is past its warm-up.
 - **Their own things**: `rivals/<slot>/` holds `rival.json`, `anchor.bin` (the birth weights), `style.json`, `ckpt/`
   (2 kept), `learner/` (3 weights) and `iter/` (one step's games). A step reads and writes nothing of the main
   learner's, and rival games never enter its training.
-- **Steps**: after every 3rd main iteration one rival (rx half the time, ra and rb a quarter each) plays about 150,000
-  decisions of its own, its seat the only one learned from, and trains (`lr` 1e-4, anchor pull 0.02; its first step
-  the value head only). A style rival's table: the main learner 60%, snapshots 30%, the champion 10%.
+- **Steps**: after every `every` (3) main iterations one rival (by weight: rx half the time, ra and rb a quarter each)
+  plays about 150,000 decisions of its own, its seat the only one learned from, and trains (`lr` 1e-4, anchor pull
+  0.02; its first step the value head only). A style rival's table: the main learner 60%, snapshots 30%, the champion
+  10%.
 - **In the main games** they take the `rival` seats (rx 8, ra 5, rb 5 of 18), sampling. Each iteration's metrics row
   has a rival's Elo against the learner at the tables both sat at (`rivals`; practice games left out).
 - **The exploiter's test** (`rivals.probe`, decision 522): every 5th of its steps, 160 games against the champion with
@@ -493,11 +506,14 @@ play it wouldn't find by playing itself. `agent.py` is the part both share: a ne
 - **Retired and born again** (`rivals/retired/`, 30 kept): the exploiter averaging under +10 Elo over its last 3 tests
   (of whichever champion: an older one was no stronger) after 40 steps; a style rival averaging under −200 against the
   learner over 50 iterations once 100 old, or at 1,500; any rival whose step failed 3 times running.
+- **Turns** (#525): a style rival whose style `styles` no longer lists is retired at once, and every
+  `stale.style_rotate` iterations (0, the default: never) the oldest style rival that is `style_min_age` old makes way
+  for the next style. A rival made of the user's cards is outside both.
 - **No `rival` seat** in `seats` (a `league.json` from before them): rivals are off, with one alarm saying so.
 - **Discovery reports** (`discoveries/i<k>-<slot>.md`, also `status.json` and a `DISCOVERY` log line): when a style
   rival averages over +25 Elo against the learner for 50 iterations, or the exploiter reads over +50 in a test against
   the champion as it is now, and again each further 50 (an exploiter's level starts afresh with a new champion). 300 games with best moves at 4 and 5 players, then how it plays beside the other
-  side, the keywords and colours it buys, its commanders, cards and pairs by lift (`cli.ts discover --md`). An early
+  side, the keywords, colours and engines it buys, its commanders, cards and pairs by lift (`cli.ts discover --md`). An early
   warning, not a verdict.
 - A failed step, test, report, birth or retirement is an alarm; the run carries on. A resume rebuilds each rival's Elo
   history from `metrics.jsonl`; a rival's record follows its own checkpoint.
@@ -564,6 +580,47 @@ left running it is on the base interpreter's `pythonw.exe` (the environment's ow
 - F0: +543 Elo against Master; yardstick +138 [+112, +165] over 800 games. Habit checklist (400 games, the net with
   no rules): Butcher fed on 0% of the turns it could, Atrocitus's Weaknesses played 48%, Krona struck 98%, buying
   for its commander 0.99×.
+
+## Engines, more rivals and engine practice (2026-11-30, decision 525)
+
+So the run keeps meeting, and trying, the decks built around a keyword. The code changes nothing by itself: every setting
+a run already has stays, and the new ones are off until `ml/wolml/configs/engines.json` is put on the run.
+
+- **Engines** (`ENGINES` in `styles.ts`, built on `cardKeywords`; `features.ts` and the net's inputs are untouched). A
+  card with a core keyword counts 1, one with only a partner keyword 0.5; the larger counts, never the sum. They share
+  many partners, so the core is what tells them apart.
+
+| Engine | Core | Partners |
+| --- | --- | --- |
+| madness | Madness, Discard | Mill, Delirium |
+| mill | Mill | Discard, Madness |
+| delirium | Delirium, Destroy | Devour, Dredge, Mill |
+| undying | Undying, PilePlay | Mill |
+| devour | Devour, Destroy | Dredge, Tithe, Delirium |
+| dredge | Dredge, Tithe | Destroy, Devour, Delirium |
+| resurrect | Resurrect | Destroy, Devour, Dredge |
+
+- **The patch** (`configs/engines.json`, with `wolml.patch`): five rival slots (`rx` and `ra` to `rd`, each a fifth of
+  the steps; of the 18% rival seats rx gets 4 in 18 and each style rival 3.5), a step every 2nd iteration (about 8% fewer
+  main iterations an hour), the styles dredge, rush, madness, devour, undying, resurrect, mill and delirium in turn (no
+  colour), `style_rotate` 125 (each lasts about 500 iterations, a full round of the eight about 1,000), and engine
+  practice: `kinds.engine` 0.2, which makes it a sixth of practice (commander and passive 25% each, opening 17%, user and
+  search 8% each).
+- **On a run that had mill and a colour**, those two are retired at the next iteration and born again as engines; the
+  exploiter carries on. The field test then has up to five rivals beside the champions, `vp6` and `attack5`, four of
+  them style rivals: a candidate is judged more on how it does against these decks.
+- **What to expect**: 500 iterations are about 50 steps for a style rival, so it stays much like the learner it was born
+  from, with a lean: mostly it shows the learner engine decks. Nothing carries over to its next turn. Engine practice is
+  about 3% of tasks, a small and slow lesson.
+- **Reading it**: `python -m wolml.engines --run-dir <dir>` (read-only) gives per engine the rival turns, steps, Elo
+  against the learner and the champion, reports, and practice games with their `fair` win beside commander and opening
+  practice.
+- **Taking it back**: pause, copy the `league.json.before-engines-…` file back and resume; the engine rivals in `ra` and
+  `rb` are then no longer listed and are born again as before, and `rc` and `rd` are ignored. Before ever going back to
+  code without engines, which can't read an engine style, put the settings back and let an iteration retire them.
+- **Smoke** (`configs/smoke-engines.json`, on top of `engines.json`, on a short smoke run): a rival step every
+  iteration, rotation every 2nd, and engine practice as heavy as all the other kinds together.
+- Checks: `ml.test.ts`, `practice.test.ts`, `discover.test.ts`, `test_league.py`, `test_ppo.py`.
 
 ## Thinking about play order (2026-11-28, decision 482)
 

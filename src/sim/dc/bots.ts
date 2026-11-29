@@ -17,7 +17,8 @@
 //   master[:as=<label>]  the app's Master level under another name
 //   net:<weights.bin>[,sample=1,t=<temp>,think=1,rules=<feed+punch+dodge+plague+hold>,style=<style>,as=<label>]  the ML
 //     net (docs/ml.md); think: with the play-order search (ml/search.ts); rules: with the passive rules (ml/rules.ts);
-//     style: its buys nudged (ml/styles.ts): mill, rush, colour:<colour>, or @<file.json> holding a style (not with think)
+//     style: its buys nudged (ml/styles.ts): mill, rush, colour:<colour>, engine:<name>, or @<file.json> holding a style
+//     (not with think)
 // and every name the CLI already knew (random, greedy, heuristic, planner, hard, expert, a plan kind).
 import { existsSync, readFileSync } from 'node:fs'
 import { GREEDY } from '../../utils/dc/bots/greedy'

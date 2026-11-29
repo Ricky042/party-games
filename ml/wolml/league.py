@@ -82,12 +82,13 @@ DEFAULTS = {
     "ppo": {},
     # practice games (practice.py): the share of the tasks made practice and played in tasks of games_per_task; each
     # one's kind drawn by `kinds`; `p`: the chance a forced move is taken, each time one could be; opening practice forces
-    # in the seat's first opening_turns turns; `search` (look-ahead): each turn of the practice seat is thought out with
-    # chance turn_p (its first per_turn choices), in `worlds` guessed worlds over the net's move and its `top` next
-    # plays; a look-ahead game takes many times as long, so it is a task of its own. share 0: none
+    # in the seat's first opening_turns turns, engine practice (buys for one engine, the engines in turn) in its first
+    # engine_turns; `search` (look-ahead): each turn of the practice seat is thought out with chance turn_p (its first
+    # per_turn choices), in `worlds` guessed worlds over the net's move and its `top` next plays; a look-ahead game takes
+    # many times as long, so it is a task of its own. share 0: none
     "practice": {"share": 0.10, "games_per_task": 5,
                  "kinds": {"commander": 0.3, "passive": 0.3, "opening": 0.2, "user": 0.1, "search": 0.1},
-                 "p": {"commander": 0.4, "passive": 0.5, "opening": 0.7, "user": 0.6}, "opening_turns": 2,
+                 "p": {"commander": 0.4, "passive": 0.5, "opening": 0.7, "user": 0.6, "engine": 0.5}, "opening_turns": 2, "engine_turns": 6,
                  "search": {"worlds": 6, "top": 3, "turn_p": 0.3, "per_turn": 8, "games_per_task": 1}},
     # a spare checkpoint every ckpt_every iterations (ckpt_keep of them); every snapshot of the last snap_recent
     # iterations and one per snap_old_every before that; a log over log_mb is renamed to <name>.1

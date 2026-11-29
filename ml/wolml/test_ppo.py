@@ -45,7 +45,7 @@ def run_node(bundle, *args):
 
 def play(bundle: Path, weights: Path, out: Path, style: str | None = None, practice: bool = False) -> Data:
     """A few self-play games as a league iteration plays them; with `style`, as a rival's step does; with `practice`,
-    each task a practice one, its forced moves taken every time, and one more of look-ahead."""
+    each task a practice one, its forced moves taken every time, and two more: look-ahead and engine practice."""
     rel = lambda p: Path(p).resolve().relative_to(REPO).as_posix()
     tasks = [{"players": 2, "from": 0, "to": 2, "lineup": ["learner", "learner"]},
              {"players": 3, "from": 0, "to": 2, "lineup": ["learner", "hard", "learner"]},
@@ -54,6 +54,9 @@ def play(bundle: Path, weights: Path, out: Path, style: str | None = None, pract
         for t, p in zip(tasks, ({"kind": "commander", "hero": "wlhBlackHand"}, {"kind": "passive", "sv": "butcher"}, {"kind": "opening", "turns": 2})):
             t["practice"] = {**p, "p": 1.0}
         tasks.append({"players": 2, "from": 2, "to": 3, "lineup": ["learner", "learner"], "practice": {"kind": "search", "p": 1.0, "worlds": 2, "top": 2}})
+        # (60 turns, not the run's 6: a fresh net mostly ends a turn with cards left to play, so it is seldom done)
+        tasks.append({"players": 2, "from": 3, "to": 4, "lineup": ["learner", "learner"],
+                      "practice": {"kind": "engine", "engine": "madness", "p": 1.0, "turns": 60}})
     plan = {"iter": 0, "seed": 5, "weights": rel(weights), "temp": 1, "moveCap": 1500, "out": rel(out), "tasks": tasks,
             **({"style": style} if style else {})}
     (out.parent / "plan.json").write_text(json.dumps(plan))
@@ -62,13 +65,15 @@ def play(bundle: Path, weights: Path, out: Path, style: str | None = None, pract
     assert status["state"] == "done" and status["errors"] == 0, status
     assert status["weightsSha"] == sha(weights)
     lines = (out / "games.jsonl").read_text().splitlines()
-    assert len(lines) == (6 if practice else 5), lines
+    assert len(lines) == (7 if practice else 5), lines
     data = Data.load(sorted((out / "traj").glob("*.wls")))
     print(f"self-play{f' ({style})' if style else ''}: {data.n} decisions from {status['games']} games, {status['issues']}")
     forced = int((data.cols["src"] == 1).sum())
     assert set(data.cols["src"].tolist()) == ({0, 1, 2} if practice else {0}), "moves are forced or thought out in practice games only"
     if practice:
-        assert sorted(status["practice"]) == ["commander", "opening", "passive", "search"] and status["byBot"]["practice"]["seats"] == 6, status
+        assert sorted(status["practice"]) == ["commander", "engine:madness", "opening", "passive", "search"] and status["byBot"]["practice"]["seats"] == 7, status
+        engine = Data.load(sorted((out / "traj").glob("self-5-2p-3-*.wls")))
+        assert (engine.cols["src"] == 1).any() and not engine.cols["optBias"].any(), "engine practice forces its buys, and records no nudge"
         print(f"practice: {forced} forced moves, {int((data.cols['src'] == 2).sum())} by look-ahead")
     assert bool(data.cols["optBias"].any()) == bool(style), "nudges are recorded when there is a style, only then"
     return data
@@ -163,6 +168,12 @@ def main():
         styled.parent.mkdir()
         data = play(Path(a.bundle).resolve(), weights, styled, "mill")
         check_net(data, styled, weights)
+        leaning = tmp / "engine" / "games"
+        leaning.parent.mkdir()
+        data = play(Path(a.bundle).resolve(), weights, leaning, "engine:madness")
+        nudges = sorted(set(data.cols["optBias"].tolist()))
+        assert nudges == [0.0, 0.75, 1.5], f"the whole nudge on an engine's own cards, half on its partners': {nudges}"
+        check_net(data, leaning, weights)
         practice = tmp / "practice" / "games"
         practice.parent.mkdir()
         data = play(Path(a.bundle).resolve(), weights, practice, practice=True)

@@ -12,6 +12,7 @@ import { commanderKeys } from '../../../utils/dc/ml/features'
 import { Net, randomWeights } from '../../../utils/dc/ml/net'
 import { moveItems, type Item } from '../../../utils/dc/ml/netBot'
 import { passiveMove } from '../../../utils/dc/ml/rules'
+import { ENGINES, engineWeight } from '../../../utils/dc/ml/styles'
 import { wolPassive } from '../../../utils/dc/wolPassives'
 import { runGame } from '../runGame'
 import { playActors } from './actors'
@@ -89,6 +90,7 @@ describe('War of Light practice games: the deal', () => {
       expect(m.commanderHeroes.length).toBeGreaterThanOrEqual(WL_COMMANDERS.length - 2)
       expect(m.commanderHeroes).not.toContain('wlhWonderWoman')
       expect(m.lookAhead).toBe(true)
+      expect(m.engines).toEqual(Object.keys(ENGINES))
     } finally { rmSync(dir, { recursive: true, force: true }) }
   })
 })
@@ -135,6 +137,28 @@ describe('War of Light practice games: the forced moves', () => {
     const take = (offered = items) => f.move!(st, pid, offered, () => 0, done.slice(0, offered.length))
     expect([take(), take(), take(), take()]).toEqual([3, 1, 1, null])
     expect(move({ kind: 'user', p: 0.6, cards: [cards[0]] }, done, () => 0.6)).toBeNull()
+  })
+
+  it('engine: once the net has done playing, with chance p, the buy it rates highest with the engine\'s nudge on top', () => {
+    const weighing = (w: number) => CARD_IDS.find(id => id && engineWeight('madness', id) === w)!
+    // items 1, 2, 3: a card that is nothing to the engine, one that feeds it, one of its own
+    const offered = [play, buyOf(weighing(0)), buyOf(weighing(0.5)), buyOf(weighing(1)), end]
+    const p: Practice = { kind: 'engine', p: 0.5, engine: 'madness', turns: 6 }
+    const pick = (scores: number[], rng = () => 0) => move(p, scores, rng, offered)
+    expect(practiceForcer(p).src).toBe(1)
+    // own: score + 1.5; a feeder: score + 0.75; nothing else is ever bought, however highly rated
+    expect([pick(done), pick([0, 9, 3.6, 3, 9.5]), pick([0, 9, 3.8, 3, 9.5])]).toEqual([3, 3, 2])
+    expect(pick(done, () => 0.5)).toBeNull()
+    expect(move({ ...p, p: 0 }, done, () => 0, offered)).toBeNull()
+    expect(move(p, playing, never, offered)).toBeNull()
+    expect(move(p, done, never, [play, buyOf(weighing(0)), end])).toBeNull()
+    // the first `turns` turns of each seat (two here), 6 when it isn't said
+    const at = (turnCount: number, q: Practice = p) => move(q, done, () => 0, offered, { ...st, turnCount })
+    expect([at(1), at(12), at(13)]).toEqual([3, 3, null])
+    expect([at(4, { ...p, turns: 2 }), at(5, { ...p, turns: 2 })]).toEqual([3, null])
+    expect([at(12, { ...p, turns: undefined }), at(13, { ...p, turns: undefined })]).toEqual([3, null])
+    expect(() => practiceForcer({ kind: 'engine', p: 1 })).toThrow(/engine/)
+    expect(() => practiceForcer({ kind: 'engine', p: 1, engine: 'nope' as 'mill' })).toThrow(/engine/)
   })
 
   it('passive: the move the passive rules would make, wherever the plays stand', () => {
@@ -205,6 +229,39 @@ describe('War of Light practice games: the actors', () => {
       src.forEach((s, i) => { if (s) (seats.get(game[i]) ?? seats.set(game[i], new Set()).get(game[i])!).add(seat[i]) })
       for (const x of seats.values()) expect(x.size).toBe(1)
       expect(new Set([...seats.values()].map(x => [...x][0])).size).toBeGreaterThan(1)
+    } finally { rmSync(dir, { recursive: true, force: true }) }
+  }, 120_000)
+
+  it('engine practice forces only the practice seat, into buys the engine has a use for, and says which engine', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'wls-'))
+    try {
+      // 40 turns a seat, not the run's 6: a random net mostly ends a turn with cards left to play, so it is seldom done
+      const row = playActors({ ml: 'actors', set: 'wol', mode: 'self', players: 3, seed: 12, from: 0, to: 4, bots: [], lineup: ['learner', 'learner', 'hard'], netSeed: 4, moveCap: 1500,
+        practice: { kind: 'engine', p: 1, engine: 'madness', turns: 40 }, out: join(dir, 't') })
+      expect(row.lines.map(l => [l.p, l.e])).toEqual(Array(4).fill(['engine', 'madness']))
+      expect(row.issues.answerRefused ?? 0).toBe(0)
+      const file = row.files[0]
+      const src = column(file, 'src'), seat = column(file, 'seat'), game = column(file, 'game'), turn = column(file, 'turn'), label = column(file, 'label'), nOpt = column(file, 'nOpt')
+      const kind = column(file, 'optKind'), card = column(file, 'optC1'), bias = column(file, 'optBias')
+      const buys: number[] = [KIND.buyLineUp, KIND.buySv, KIND.buyKick, KIND.buyCryptOwn, KIND.buyCryptFoe]
+      const seats = new Map<number, Set<number>>()
+      let o = 0, forced = 0
+      src.forEach((s, i) => {
+        if (s) {
+          forced += 1
+          expect(s).toBe(1)
+          expect(buys).toContain(kind[o + label[i]])
+          expect(engineWeight('madness', CARD_IDS[card[o + label[i]]])).toBeGreaterThan(0)
+          expect(turn[i]).toBeLessThanOrEqual(40 * 3)
+          ;(seats.get(game[i]) ?? seats.set(game[i], new Set()).get(game[i])!).add(seat[i])
+        }
+        o += nOpt[i]
+      })
+      expect(forced).toBeGreaterThan(0)
+      for (const x of seats.values()) expect(x.size).toBe(1)
+      expect(new Set([...seats.values()].map(x => [...x][0])).size).toBeGreaterThan(1)
+      // forced, never nudged: nothing of the engine is in what the net's odds are recorded with
+      expect(bias.some(x => x !== 0)).toBe(false)
     } finally { rmSync(dir, { recursive: true, force: true }) }
   }, 120_000)
 

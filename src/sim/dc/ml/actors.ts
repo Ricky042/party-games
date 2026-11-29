@@ -49,8 +49,8 @@ export interface ActorTask {
 }
 
 /** One game as it went: the bots by seat and each seat's win share. `p`: a practice game's kind, its practice seat
- *  heroSeat(n, g). */
-export interface GameLine { n: number; g: number; b: string[]; w: number[]; end: EndReason; turns: number; p?: PracticeKind }
+ *  heroSeat(n, g). `e`: the engine of an engine practice game. */
+export interface GameLine { n: number; g: number; b: string[]; w: number[]; end: EndReason; turns: number; p?: PracticeKind; e?: string }
 
 export interface ActorRow {
   games: number
@@ -108,7 +108,8 @@ export function playActors(t: ActorTask): ActorRow {
       ...(practice ? { prepare: practiceStart(practice, heroSeat(t.players, g)) } : {}) })
     row.games += 1; row.turns += rec.turns; row.moves += rec.moves
     const share = (pid: string) => (rec.winners.includes(pid) ? 1 / rec.winners.length : 0)
-    row.lines.push({ n: t.players, g, b: rec.policies, w: rec.seats.map(share), end: rec.endReason, turns: rec.turns, ...(practice ? { p: practice.kind } : {}) })
+    row.lines.push({ n: t.players, g, b: rec.policies, w: rec.seats.map(share), end: rec.endReason, turns: rec.turns,
+      ...(practice ? { p: practice.kind, ...(practice.kind === 'engine' ? { e: practice.engine } : {}) } : {}) })
     const kind = rec.issues[0]?.kind
     if (kind) {
       row.issues[kind] = (row.issues[kind] ?? 0) + 1

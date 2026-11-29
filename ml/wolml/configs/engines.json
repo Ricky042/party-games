@@ -1,0 +1,7 @@
+{"rivals": {"every": 2,
+  "slots": {"rx": {"kind": "exploiter", "weight": 0.2, "seat": 0.04},
+            "ra": {"kind": "style", "weight": 0.2, "seat": 0.035}, "rb": {"kind": "style", "weight": 0.2, "seat": 0.035},
+            "rc": {"kind": "style", "weight": 0.2, "seat": 0.035}, "rd": {"kind": "style", "weight": 0.2, "seat": 0.035}},
+  "styles": ["engine:dredge", "rush", "engine:madness", "engine:devour", "engine:undying", "engine:resurrect", "engine:mill", "engine:delirium"],
+  "stale": {"style_rotate": 125}},
+ "practice": {"kinds": {"engine": 0.2}, "p": {"engine": 0.5}, "engine_turns": 6}}

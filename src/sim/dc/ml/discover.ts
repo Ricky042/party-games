@@ -6,6 +6,7 @@ import { dcCard } from '../../../data/dcCards'
 import { WL_HEROES } from '../../../data/dcWolCards'
 import { cardOf } from '../../../utils/dcLogic'
 import { cardKeywords } from '../../../utils/dc/ml/features'
+import { ENGINES, engineWeight, type EngineName } from '../../../utils/dc/ml/styles'
 import type { Row, SeatRow } from '../pool'
 import { styleMd, styleOf } from './style'
 
@@ -102,6 +103,8 @@ export const colourOf = (id: string): string[] => {
   const colour = dcCard(id).wl?.colour
   return colour ? [colour] : []
 }
+/** The engines a card is one of the own cards of (its partners aside, which nearly half the cards are). */
+export const engineOf = (id: string): string[] => (Object.keys(ENGINES) as EngineName[]).filter(e => engineWeight(e, id) === 1)
 
 const nameOf = (id: string) => { try { return cardOf(id).name } catch { return id } }
 const commanderName = (hero: string) => { const h = WL_HEROES.find(x => x.id === hero); return h ? nameOf(h.cmd) : hero }
@@ -124,6 +127,7 @@ export function discoveryMd(rows: readonly Row[], cand: string, vs: string, minS
     `## How it plays, beside ${vs}`, '', styleMd(styleOf(rows, cand), styleOf(rows, vs), vs), '',
     ...shares('Keywords: share of the cards bought that have each', buyShares(rows, mine, theirs, keywordsOf)),
     ...shares('Colours: share of the cards bought', buyShares(rows, mine, theirs, colourOf)),
+    ...shares('Engines: share of the cards bought that are each engine\'s own', buyShares(rows, mine, theirs, engineOf)),
     `A lift is how ${cand}'s seats that had it did beside all its seats, in fair shares of a win (0.10: a tenth of a fair seat's chance more). A seat that is winning buys more and better.`, '',
     ...lifts('Commanders', commanderLifts(rows, mine), commanderName, 10),
     ...lifts('Cards', cardLifts(rows, mine, minSeats), nameOf, minSeats),

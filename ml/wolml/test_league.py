@@ -17,16 +17,20 @@ import numpy as np
 import torch
 
 from . import caretaker, procs, reports, tapes
+from .engines import summary as engines_summary
 from .gates import field_refusal, paired
 from .league import CODE, DEFAULTS, SPEED_FIRST, League, Paused, boosted, lr_scale, merged, missing_model, meta_changes, refused_streak, sha, speed_check
 from .model import Meta, WolNet
+from .patch import apply as apply_patch
 from .ppo import PpoConfig, gae, log_odds, losses, normalise, optimisers, prepare, train
 from .practice import practice_row, practice_tasks
 from .reports import Reports
-from .rivals import DEFAULTS as RIVALS, Rivals, discovery, elo_between, next_style, settings, stale, style_name, unseated
+from .rivals import DEFAULTS as RIVALS, Rivals, discovery, elo_between, next_style, offered, settings, stale, style_name, unseated
 from .saves import copy_atomic, damaged, load_ckpt, read_jsonl, rewind, rewind_metrics, rewind_yardstick, rotate_log, save_ckpt, thin_snaps, write_atomic
 from .shards import PER_DECISION, PER_OPTION, PER_TOKEN, Data, segment_log_softmax
 from .surgery import surgery
+
+CONFIGS = Path(__file__).parent / "configs"
 
 
 def check_write_atomic(tmp: Path):
@@ -721,6 +725,16 @@ def check_practice(tmp: Path):
     assert rest == sorted(rest)
     assert practice_row({"games": 200, "practice": {"passive": {"games": 10, "share": 4}}}) == {"passive": {"games": 10, "share": 0.05, "win": 0.4}}
     assert practice_row({"games": 200}) == {}
+    # engine practice: the engines in turn, with its own p and turns; commander practice under a bundle that lists none
+    engines = {**lists, "engines": ["madness", "mill", "dredge"]}
+    mine = {"share": 1, "kinds": {"engine": 1}}
+    made = [t["practice"] for t in run(1, mine, ls=engines)]
+    assert [p["engine"] for p in made[:4]] == ["mill", "dredge", "madness", "mill"], made[:4]
+    assert all(p == {"kind": "engine", "p": 0.5, "engine": p["engine"], "turns": 6} for p in made)
+    assert games(run(1, mine, ls=engines)) == games(tasks) and {t["practice"]["kind"] for t in run(1, mine)} == {"commander"}
+    # the win in fair shares too, from a bundle that counts it
+    row = practice_row({"games": 200, "practice": {"engine:mill": {"games": 10, "share": 4, "fair": 12.5}}})
+    assert row == {"engine:mill": {"games": 10, "share": 0.05, "win": 0.4, "fair": 1.25}}, row
     print("practice tasks: ok")
 
 
@@ -1012,6 +1026,24 @@ def check_rival_decisions():
         born.append(style_name(style))
     assert born == ["mill", "colour:yellow", "rush", "mill", "colour:black", "rush", "mill"], born
     assert style_name(next_style(0, 0, r, {"mill"})[0]) == "colour:yellow" and style_name(next_style(2, 0, r, {"rush"})[0]) == "mill"
+    # engines are listed as engine:<name>, come in turn the same way and are passed over while held
+    e = settings({"rivals": {"styles": ["engine:dredge", "rush", "engine:madness"]}})
+    born, count = [], 0
+    for _ in range(4):
+        style, count, _ = next_style(count, 0, e, set())
+        born.append(style_name(style))
+    assert born == ["engine:dredge", "rush", "engine:madness", "engine:dredge"], born
+    assert next_style(0, 0, e, {"engine:dredge", "rush"}) == ({"kind": "engine", "engine": "madness", "beta": 1.5}, 3, 0)
+    assert next_style(0, 0, e, {"mill", "colour:yellow"})[0] == {"kind": "engine", "engine": "dredge", "beta": 1.5}
+    # a rival whose style the run no longer lists goes at once; one made of the user's cards is never in the list
+    for style, before, after in (({"kind": "mill"}, True, False), ({"kind": "colour", "colour": "yellow"}, True, False), ({"kind": "rush"}, True, True),
+                                 ({"kind": "engine", "engine": "madness"}, False, True), ({"kind": "engine", "engine": "mill"}, False, False),
+                                 ({"kind": "cards", "cards": ["a"]}, True, True)):
+        assert (offered(style, r["styles"]), offered(style, e["styles"])) == (before, after), style
+        why = stale(st(100, 110, 0, style=style), 110, s, styles=e["styles"])
+        assert why == (None if after else "its style is no longer offered"), (style, why)
+        assert stale(st(100, 110, 0, style=style), 110, s) is None, "no list to judge by"
+    assert stale(rx(1, [], style=None), 500, s, styles=[]) is None, "the exploiter has no style"
     # no seat for rivals (a league.json from before them): off
     assert not settings({"seats": {"learner": 0.6, "snapshot": 0.4}})["enabled"] and not settings({"seats": {"learner": 1, "rival": 0}})["enabled"]
     assert settings({"seats": {"rival": 0.2}})["enabled"] and settings({})["enabled"]
@@ -1019,7 +1051,16 @@ def check_rival_decisions():
     # the run being started (configs/ppo5.json): a rival seat, a whole seat mix, and a yardstick of distinct players
     ppo5 = merged(DEFAULTS, json.loads((Path(__file__).parent / "configs" / "ppo5.json").read_text(encoding="utf-8")))
     assert settings(ppo5)["enabled"] and abs(sum(ppo5["seats"].values()) - 1) < 1e-9 and ppo5["seats"]["rival"] == 0.18
-    assert ppo5["practice"]["share"] == 0.2 and ppo5["practice"]["kinds"] == DEFAULTS["practice"]["kinds"] and set(ppo5["practice"]["p"]) == set(DEFAULTS["practice"]["p"])
+    assert ppo5["practice"]["share"] == 0.2 and ppo5["practice"]["kinds"] == DEFAULTS["practice"]["kinds"] and set(ppo5["practice"]["p"]) == set(DEFAULTS["practice"]["p"]) - {"engine"}
+    # the engines' code changes nothing for ppo5 until configs/engines.json is applied: no rotation, the old rivals and
+    # styles, no engine practice. As configs/ppo5.json starts it, and as a league.json written before the new keys has it
+    older = json.loads(json.dumps(ppo5))
+    del older["rivals"]["stale"]["style_rotate"], older["practice"]["engine_turns"]
+    for got in (ppo5, merged(DEFAULTS, older)):
+        r5 = settings(got)
+        assert r5["stale"]["style_rotate"] == 0 and r5["styles"] == ["mill", "colour", "rush"] and r5["every"] == 3
+        assert [(x, r5["slots"][x]["weight"], r5["slots"][x]["seat"]) for x in r5["slots"]] == [("rx", 0.5, 0.08), ("ra", 0.25, 0.05), ("rb", 0.25, 0.05)]
+        assert got["practice"]["kinds"] == {"commander": 0.3, "passive": 0.3, "opening": 0.2, "user": 0.1, "search": 0.1}
     names = [e.split(",as=")[-1] for e in ppo5["yardstick"]["field_init"]]
     assert names == ["c000", "ppo2c4", "ppo3c2", "vp6", "attack5"] and ppo5["yardstick"]["every"] == DEFAULTS["yardstick"]["every"], names
     print("rival decisions: ok")
@@ -1182,6 +1223,131 @@ def check_rivals(tmp: Path):
     league.rivals.run(merged(cfg, {"rivals": {"stale": 4}}))
     assert "the rivals were passed over" in league.state["alarms"][-1]
     print("rivals: births, seats, steps apart from the main learner, kills, failures and retirement: ok")
+
+
+def check_engine_rivals(tmp: Path):
+    """configs/engines.json put on a run with the three rivals of before: the unlisted styles go, engines are born in
+    five slots, and from then on the oldest style rival makes way for the next style."""
+    league = rival_league(tmp, "engines", {"every": 0})
+
+    def at(k: int) -> dict:
+        league.iteration = k
+        write_atomic(league.weights_path(k), toy_net(5).flat().tobytes())
+        league.rivals.run(league.config())
+        assert not league.state["alarms"], league.state["alarms"]
+        return {s: (style_name(x["style"]), x["born_iter"]) for s, x in league.rivals.live(settings(league.config())).items()}
+
+    def tune(**over):  # the run's rivals table, changed by hand
+        got = json.loads((league.dir / "league.json").read_text())
+        got["rivals"].update(over)
+        write_atomic(league.dir / "league.json", json.dumps(got))
+
+    old = at(100)
+    assert old == {"rx": ("no style", 100), "ra": ("mill", 100), "rb": ("colour:yellow", 100)}, old
+    assert at(104) == old, "the new code alone retires nobody"
+    exploiter = league.rivals.record("rx")["id"]
+    apply_patch(league.dir, CONFIGS / "engines.json", say=lambda line: None)
+    tune(every=0)  # no steps here
+    got = at(105)
+    assert got == {"rx": ("no style", 100), "ra": ("engine:undying", 105), "rb": ("engine:resurrect", 105),
+                   "rc": ("engine:madness", 105), "rd": ("engine:devour", 105)}, got
+    assert league.rivals.record("rx")["id"] == exploiter
+    assert json.loads((league.rivals.folder("rc") / "style.json").read_text()) == {"kind": "engine", "engine": "madness", "beta": 1.5}
+    said = (league.dir / "progress.md").read_text()
+    assert "rival ra retired (mill): its style is no longer offered" in said and "rival rb retired (colour:yellow): its style is no longer offered" in said, said
+    seats = league.rivals.seats(league.config())
+    assert list(seats) == ["rx", "ra", "rb", "rc", "rd"] and abs(sum(x[0] for x in seats.values()) - 0.18) < 1e-9, seats
+    specs = league.field_specs(league.dir / "eval" / "00105", league.dir / "champions" / "c001" / "weights.bin", league.champion(), {"others": []})
+    assert [x.split(",as=")[1] for x in specs] == ["champ", "prev", "ra", "rb", "rc", "rd"], specs
+
+    # rotation: one every 125 iterations, the oldest that is old enough, of those born together the first slot
+    assert at(125) == got and "rival_rotated" not in league.state, "none has had long enough"
+    got = at(250)
+    assert got["ra"] == ("engine:mill", 250) and [born for _, born in got.values()] == [100, 250, 105, 105, 105], got
+    assert at(250) == got and league.state["rival_rotated"] == 250, "once an iteration"
+    assert "rival ra retired (engine:undying): its turn is over after 145 iterations" in (league.dir / "progress.md").read_text()
+    for k, slot, name in ((375, "rb", "engine:delirium"), (500, "rc", "engine:dredge"), (625, "rd", "rush")):
+        now = at(k)
+        assert now[slot] == (name, k), (k, now)
+    league.rivals.repair(625)
+    assert league.state["rival_rotated"] == 625
+    league.rivals.repair(624)
+    assert "rival_rotated" not in league.state, "a run taken up before it rotates again"
+    before = at(626)
+    tune(stale={"style_rotate": 0})
+    assert at(750) == before, "0: never"
+    # one made of the user's cards is never rotated out, however old
+    tune(stale={"style_rotate": 125})
+    league.rivals.write({**league.rivals.record("ra"), "style": {"kind": "cards", "cards": ["a"], "beta": 1.5}, "born_iter": 100})
+    got = at(875)
+    assert got["ra"] == ("cards:a", 100) and got["rb"][1] == 875 and [got[x] for x in ("rc", "rd")] == [before[x] for x in ("rc", "rd")], got
+    print("engine rivals: the switch, five slots, seats, the field and rotation: ok")
+
+
+def check_patch(tmp: Path):
+    """patch.py on a league.json as ppo5's was written: whole tables, from before the engines' keys."""
+    run = tmp / "patched"
+    full = json.loads(json.dumps(merged(DEFAULTS, json.loads((CONFIGS / "ppo5.json").read_text(encoding="utf-8")))))
+    del full["rivals"]["stale"]["style_rotate"], full["practice"]["engine_turns"]
+    full["rivals"]["stale"]["style_elo"] = -150  # a setting of the run's own
+    write_atomic(run / "league.json", json.dumps(full))
+    before = (run / "league.json").read_bytes()
+    said: list[str] = []
+    found = apply_patch(run, CONFIGS / "engines.json", dry_run=True, say=said.append)
+    assert "rivals.every: 3 -> 2" in found and "practice.kinds.engine: (absent) -> 0.2" in found and said[-1] == "dry run: nothing written", said
+    assert (run / "league.json").read_bytes() == before and [p.name for p in run.iterdir()] == ["league.json"]
+    assert apply_patch(run, CONFIGS / "engines.json", say=said.append) == found
+    got = json.loads((run / "league.json").read_text())
+    r = settings(merged(DEFAULTS, got))
+    assert r["every"] == 2 and list(r["slots"]) == ["rx", "ra", "rb", "rc", "rd"] and abs(sum(x["seat"] for x in r["slots"].values()) - 0.18) < 1e-9, r["slots"]
+    assert got["rivals"]["stale"] == {**RIVALS["stale"], "style_elo": -150, "style_rotate": 125}, got["rivals"]["stale"]
+    assert got["practice"]["kinds"] == {**full["practice"]["kinds"], "engine": 0.2} and len(got["practice"]["kinds"]) == 6
+    assert got["practice"]["p"] == {**full["practice"]["p"], "engine": 0.5} and got["practice"]["engine_turns"] == 6 and got["practice"]["share"] == 0.2
+    assert {key for key in got if got[key] != full.get(key)} == {"rivals", "practice"} and set(got) == set(full)
+    backups = list(run.glob("league.json.before-engines-*"))
+    assert len(backups) == 1 and backups[0].read_bytes() == before, backups
+    # applied again: nothing to change, nothing written
+    write_atomic(run / "status.json", json.dumps({"state": "running"}))
+    after = (run / "league.json").read_bytes()
+    said.clear()
+    assert apply_patch(run, CONFIGS / "engines.json", say=said.append) == [] and said[0] == "nothing to change" and "the run is going" in said[1], said
+    assert (run / "league.json").read_bytes() == after and len(list(run.glob("league.json.before-*"))) == 1
+    # one the league couldn't read is refused, and nothing is written
+    write_atomic(tmp / "unreadable.json", json.dumps({"rivals": {"stale": 4}}))
+    try:
+        apply_patch(run, tmp / "unreadable.json", say=said.append)
+        raise AssertionError("a table replaced by a number")
+    except TypeError:
+        pass
+    assert (run / "league.json").read_bytes() == after and len(list(run.glob("league.json.before-*"))) == 1
+    # the smoke run's patch, on top
+    apply_patch(run, CONFIGS / "smoke-engines.json", say=said.append)
+    smoke = merged(DEFAULTS, json.loads((run / "league.json").read_text()))
+    r = settings(smoke)
+    assert r["every"] == 1 and r["stale"]["style_rotate"] == 2 and r["stale"]["style_min_age"] == 1 and r["stale"]["style_elo"] == -150, r
+    assert smoke["practice"]["kinds"]["engine"] == 1 and len(smoke["practice"]["kinds"]) == 6
+    print("patching a run's settings: ok")
+
+
+def check_engines_summary(tmp: Path):
+    run = tmp / "summary"
+    assert "| none yet |" in engines_summary(run), "a run that has written nothing"
+    write_atomic(run / "meta" / "meta.json", json.dumps({"engines": ["madness", "mill"]}))
+    rec = lambda slot, born, steps, champ: {"slot": slot, "id": str(born), "born_iter": born, "steps": steps, "champ_hist": champ,
+                                            "style": {"kind": "engine", "engine": "madness", "beta": 1.5}}
+    write_atomic(run / "rivals" / "retired" / "ra-10.json", json.dumps(rec("ra", 10, 40, [[40, 60, "c001", -50, 100]])))
+    write_atomic(run / "rivals" / "rc" / "rival.json", json.dumps(rec("rc", 70, 5, [[5, 90, "c001", 12, 100]])))
+    rows = [{"iteration": 11, "rivals": {"ra": {"id": "10", "elo": -40}}, "practice": {"engine:madness": {"games": 10, "fair": 1.0}, "commander": {"games": 20, "fair": 0.9}}},
+            {"iteration": 71, "rivals": {"ra": {"id": "10", "elo": -20}, "rc": {"id": "70", "elo": 30}}, "practice": {"engine:madness": {"games": 30, "fair": 0.6}}}]
+    write_atomic(run / "metrics.jsonl", "".join(json.dumps(x) + "\n" for x in rows))
+    write_atomic(run / "discoveries" / "i00071-rc.md", "# a style rival (engine:madness)\n")
+    files = lambda: {p.relative_to(run).as_posix(): p.read_bytes() for p in run.rglob("*") if p.is_file()}
+    held = files()
+    text = engines_summary(run)
+    assert "| madness | 2 | 45 | -30, +30 | +12 | 1 | 40 | 0.70 |" in text and "| mill | 0 | 0 | - | - | 0 | 0 | - |" in text, text
+    assert "- commander: 20 games, win (fair) 0.90" in text and "- opening: 0 games, win (fair) -" in text, text
+    assert files() == held
+    print("engines summary: ok")
 
 
 def check_rival_records(tmp: Path):
@@ -1676,6 +1842,9 @@ def main():
         check_reports(tmp)
         check_rival_decisions()
         check_rivals(tmp)
+        check_engine_rivals(tmp)
+        check_patch(tmp)
+        check_engines_summary(tmp)
         check_rival_records(tmp)
         check_shake(tmp)
         check_tapes(tmp)

@@ -13,11 +13,11 @@ import { mulberry32 } from '../bots/rng'
 import type { Bot } from '../bots/types'
 import { viewOf } from '../bots/view'
 import { clone } from '../core'
-import { CARD_DIM, FEATURE_VERSION, cardFeatures, cardKeywords, commanderKeys, suits } from './features'
+import { CARD_DIM, FEATURE_VERSION, cardFeatures, cardKeywords, commanderKeys, suits, type Kw } from './features'
 import { CARD_IDS, G, K, KIND, V3_GLOBALS, V3_NUMS, decision, cardIndex, moveOpt, optionOpt, optKey, pickOpt, type Decision, type Opt } from './encode'
 import { H, HO, Net, randomWeights, softmax, weightsFrom } from './net'
 import { netBot, netChooser, publicOf, walker, type Step } from './netBot'
-import { biasOf, styleBias, styleOfSpec } from './styles'
+import { ENGINES, biasOf, engineWeight, styleBias, styleOfSpec, type EngineName } from './styles'
 
 /** Rooms from a few random games, every so often. */
 function rooms(n: number): DcState[] {
@@ -326,6 +326,30 @@ describe('War of Light ML styles and forced moves', () => {
     const d = { options: [buy(plain), buy(plain, KIND.buySv)] } as unknown as Decision
     expect(Array.from(biasOf(styleOfSpec('rush'))(d)!)).toEqual([0, 1.5])
     expect(biasOf(styleOfSpec('colour:green'))(d)).toBeNull()
+  })
+
+  it('an engine nudges its own cards by the whole beta and the cards that feed it by half', () => {
+    expect(styleOfSpec('engine:madness')).toEqual({ kind: 'engine', engine: 'madness', beta: 1.5 })
+    expect(styleOfSpec({ kind: 'engine', engine: 'mill', beta: 2 })).toEqual({ kind: 'engine', engine: 'mill', beta: 2 })
+    for (const wrong of ['engine', 'engine:nope', 'engine:toString']) expect(() => styleOfSpec(wrong)).toThrow(/engine/)
+    expect(() => styleOfSpec({ kind: 'engine' })).toThrow(/engine/)
+    // madness: its own cards Madness or Discard, fed by Mill and Delirium
+    const has = (id: string, ...kws: Kw[]) => kws.some(k => cardKeywords(id).has(k))
+    const own = (id: string) => has(id, 'Madness', 'Discard'), feeds = (id: string) => has(id, 'Mill', 'Delirium')
+    const cards = [ids.find(id => own(id) && !feeds(id))!, ids.find(id => !own(id) && feeds(id))!, ids.find(id => own(id) && feeds(id))!, ids.find(id => !own(id) && !feeds(id))!]
+    const on = (id: string, kind?: number, beta?: number) => styleBias(styleOfSpec({ kind: 'engine', engine: 'madness', beta }), buy(id, kind))
+    expect(cards.map(id => on(id))).toEqual([1.5, 0.75, 1.5, 0])
+    expect(cards.map(id => on(id, KIND.buyCryptOwn, 2))).toEqual([2, 1, 2, 0])
+    expect([on(cards[0], KIND.play), on(cards[0], KIND.end), engineWeight('madness', '')]).toEqual([0, 0, 0])
+    // every engine has cards of its own in the main deck
+    for (const e of Object.keys(ENGINES) as EngineName[]) expect(WL_MAIN_DECK.filter(c => engineWeight(e, c.id) === 1).length, e).toBeGreaterThanOrEqual(10)
+  })
+
+  it('every style the engine patches hand out parses', () => {
+    const listed = ['engines.json', 'smoke-engines.json'].flatMap(file => (JSON.parse(readFileSync(`ml/wolml/configs/${file}`, 'utf8')).rivals.styles ?? []) as string[])
+    expect(listed.length).toBe(8)
+    for (const spec of listed) expect(() => styleOfSpec(spec), spec).not.toThrow()
+    expect(listed.filter(s => s.startsWith('engine:')).sort()).toEqual(Object.keys(ENGINES).map(e => `engine:${e}`).sort())
   })
 
   const st = rooms(1)[0]

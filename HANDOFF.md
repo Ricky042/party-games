@@ -18,11 +18,12 @@ the DC Deck-Building Game (#192). Spyfall, Two Rooms, Wingspan Pocket (Pokémon-
 
 ## Most recent work
 
+- **2026-11-30:** War of Light training (#525): engines for the style rivals, up to four of them taking turns, engine practice, `wolml.patch` and `wolml.engines`. Built; off until `engines.json` is put on a run.
 - **2026-11-29:** War of Light: the app's "Champion" bot and hints are now E0, `ppo4`'s `c000` (#508), thinking about play order as before. Not seen on a phone.
 - **2026-11-29:** War of Light Champion habits (#504, fixed in #506): the app's Champion and its hints keep Weaknesses and Vulnerabilities in hand and use the Atrocitus, Parallax and Butcher passives by plain rules. As first shipped they lost wins; fixed, no clear difference from the plain champion (2 and 3 players, no look-ahead). Not seen on a phone.
 - **2026-11-29:** War of Light equal turns and the Entity's Champion at cost 5 (#505): the last round plays out so every seat has the same turns; lab situation 134. Not simmed (the user's call), not played on a phone.
 - **2026-11-28:** DC top inset guard and the commander in full view (#485): not yet checked on the user's phone.
-- **2026-11-28:** War of Light Champion hints (#484): a host's lobby switch shows each player the Champion's win chance and top 3 moves for their own seat. Not tried on a real phone or in a real room.
+
 ## Roadmap: make it a real app (#320; free plan, friends and the odd stranger)
 
 - **Phase 0 (foundations):** lazy screens, error screen, join links, CI: done. Sign-in client, hardened rules,
@@ -59,7 +60,7 @@ Issues #99 Infamy (rules `docs/games/infamy.md`, brief `docs/briefs/infamy.md`);
 
 ## Next
 
-- **War of Light ML bot (`docs/ml.md`, #474 to #483, #493, #504, #506 to #508):** the app plays E0 (`ppo4`'s `c000`). `ppo4` is stopped. **Run `ppo5`** (champions F0, F1…) has trained since 2026-11-30 on the new setup (#511 to #524), no time limit; how it stands is in `sim-out/ml/NOW.md`; a new champion goes into the app only with the user's yes. Waiting on the user: the caretaker's scheduled task (restarts after a reboot) and the `wolTapes` rules deploy (`A:\claude-work\wol-plan\start.md`, part 7). Also: the user plays the "Champion" bot (speed on a real phone untried).
+- **War of Light ML bot (`docs/ml.md`, #474 to #483, #493, #504, #506 to #508):** the app plays E0 (`ppo4`'s `c000`). `ppo4` is stopped. **Run `ppo5`** (champions F0, F1…) has trained since 2026-11-30 on the new setup (#511 to #524), no time limit; the engines patch (#525, `docs/ml.md`) is built and not yet put on it; how it stands is in `sim-out/ml/NOW.md`; a new champion goes into the app only with the user's yes. Waiting on the user: the caretaker's scheduled task (restarts after a reboot) and the `wolTapes` rules deploy (`A:\claude-work\wol-plan\start.md`, part 7). Also: the user plays the "Champion" bot (speed on a real phone untried).
 - **Audio and the rest, in order (user, 2026-11-22; `docs/audio.md`):** per-game sound packs (DC done, #414, awaiting a listen; Heat done, #434, awaiting a listen; then Harmonies/Wingspan (Tend done, #432, awaiting a listen), then Middle-earth (Duel done, #412, #413, awaiting a listen), then the social games), ambience, generalised talk (needs `firebase deploy --only database`), per-game emotes and chat, then the What's new sheet, the tutorial engine, then bots (only where a bot can really play). Infamy stays on hold until after all of these.
 - **Fable goal (user, 2026-11-13):** 50% of this week's usage on Fable before the reset expires 2026-11-17 18:59 GMT+11: send big building to Fable agents. Next Fable-sized work, in order: **Elo leaderboards** (built and verified, #433, awaiting the first live two-phone game through `api/board`; spectating is built, #328; its per-game boards, step 6, come later) (both in `docs/spectate-leaderboards-plan.md`, with the user's rulings at the end: Elo per game, always on, watching on by default, open rooms watchable after they start; the service account key is undecided), the #96 tutorial engine, the #113 per-set runs for base and War of Light.
 - **Simulations (#113):** steps 1 to 6 done (greedy, heuristic, `--report`, in-browser run in the app lab); step 7 (per-set runs into docs) waits for the user; conclusions only for base and War of Light.

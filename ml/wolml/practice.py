@@ -4,17 +4,17 @@ from __future__ import annotations
 
 import numpy as np
 
-# the kinds the actors can play. Any other kind in the mix, `user` while there is no lesson and `search` (look-ahead)
-# under a bundle older than it are played as commander practice
-KINDS = ("commander", "passive", "opening", "user", "search")
+# the kinds the actors can play. Any other kind in the mix, `user` while there is no lesson, and `search` (look-ahead)
+# or `engine` under a bundle older than it, are played as commander practice
+KINDS = ("commander", "passive", "opening", "user", "search", "engine")
 
 
 def practice_tasks(rng: np.random.Generator, tasks: list[dict], cfg: dict, k: int, lists: dict, lessons: list = ()) -> list[dict]:
     """`tasks` with about `share` of them made practice, each of those cut into tasks of `games_per_task` games with a
     kind each; look-ahead, which is many times slower, is cut again into tasks of search.games_per_task (the same games
-    at the same tables, so the mix of player counts is kept). Commanders, Super-Villains and lessons rotate from
-    iteration `k` on. `lists`: the run's meta.json (heroes, commanderHeroes, situations, lookAhead); one written before
-    practice games has none, and nothing changes. `lessons`: [{"hero": id, "cards": [card ids to buy]}]."""
+    at the same tables, so the mix of player counts is kept). Commanders, Super-Villains, lessons and engines rotate from
+    iteration `k` on. `lists`: the run's meta.json (heroes, commanderHeroes, situations, engines, lookAhead); one written
+    before practice games has none, and nothing changes. `lessons`: [{"hero": id, "cards": [card ids to buy]}]."""
     mix = {name: w for name, w in cfg["kinds"].items() if w > 0}
     if cfg["share"] <= 0 or not mix or "heroes" not in lists:
         return list(tasks)
@@ -34,7 +34,8 @@ def practice_tasks(rng: np.random.Generator, tasks: list[dict], cfg: dict, k: in
         for at in range(task["from"], task["to"], cfg["games_per_task"]):
             end = min(at + cfg["games_per_task"], task["to"])
             kind = str(rng.choice(names, p=odds))
-            if kind not in KINDS or (kind == "user" and not lessons) or (kind == "search" and not lists.get("lookAhead")):
+            if kind not in KINDS or (kind == "user" and not lessons) or (kind == "search" and not lists.get("lookAhead")) \
+                    or (kind == "engine" and not lists.get("engines")):
                 kind = "commander"
             size = end - at
             if kind == "search":
@@ -53,13 +54,17 @@ def practice_tasks(rng: np.random.Generator, tasks: list[dict], cfg: dict, k: in
             elif kind == "user":
                 lesson = lessons[(k + t) % len(lessons)]
                 practice.update(hero=lesson["hero"], cards=lesson["cards"])
+            elif kind == "engine":
+                practice.update(engine=lists["engines"][(k + t) % len(lists["engines"])], turns=cfg["engine_turns"])
             out += [{**task, "from": g, "to": min(g + size, end), "practice": practice} for g in range(at, end, size)]
             t += 1
     return out
 
 
 def practice_row(played: dict) -> dict:
-    """An iteration's practice games for metrics.jsonl, from the actors' status: by kind, the games, their share of all
-    games and the practice seat's win share."""
-    return {kind: {"games": v["games"], "share": round(v["games"] / max(1, played["games"]), 4), "win": round(v["share"] / max(1, v["games"]), 4)}
+    """An iteration's practice games for metrics.jsonl, from the actors' status: by kind (engine practice as
+    engine:<name>), the games, their share of all games and the practice seat's win share, and (from a bundle that counts
+    it) `fair`, the same in fair shares (a fair seat takes 1), which pools the player counts."""
+    return {kind: {"games": v["games"], "share": round(v["games"] / max(1, played["games"]), 4), "win": round(v["share"] / max(1, v["games"]), 4),
+                   **({"fair": round(v["fair"] / max(1, v["games"]), 4)} if "fair" in v else {})}
             for kind, v in played.get("practice", {}).items()}

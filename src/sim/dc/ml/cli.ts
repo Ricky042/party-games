@@ -7,6 +7,7 @@
 //   node sim-out/bundle/ml.mjs actors --plan <plan.json> [--workers 18]
 //     one league iteration: self-play with the plan's line-ups, into the plan's folder (and games.jsonl, a line a game).
 //     A task may be practice (practice.ts): status.json counts its seat in byBot as 'practice' and each kind in `practice`
+//     (engine practice as engine:<name>)
 //   node sim-out/bundle/ml.mjs eval --cand <bot> [--vs master | --field "<bot>|<bot>|..."] [--players 2,3,4]
 //        [--games 300,600,300] [--workers 18] [--seed 9001] [--out <file.json>] [--detail 2] [--rows <rows.jsonl>]
 //        [--per] [--sprt 30 [--max-games 3000]]
@@ -106,8 +107,9 @@ async function runActors(tasks: ActorTask[], dir: string, mode: ActorMode, worke
   const total = { games: 0, decisions: 0, turns: 0, moves: 0, files: [] as string[], issues: {} as ActorRow['issues'], firstIssue: undefined as string | undefined,
     fallbacks: 0, gaveUp: 0, errors: 0, firstError: undefined as string | undefined,
     byPlayers: {} as Record<number, { games: number; share: number; seats: number }>, byBot: {} as Record<string, { seats: number; share: number }>,
-    // practice games by kind, with the practice seat's win shares summed
-    practice: {} as Record<string, { games: number; share: number }> }
+    // practice games by kind (engine practice by engine too), with the practice seat's win shares summed, and the same in
+    // fair shares (times the seats at its table), which pools the player counts
+    practice: {} as Record<string, { games: number; share: number; fair: number }> }
   const labels = { labelled: 0, dropped: 0, studentActs: 0 }
   const t0 = Date.now()
   const status = (state: string) => {
@@ -140,7 +142,10 @@ async function runActors(tasks: ActorTask[], dir: string, mode: ActorMode, worke
           // the practice seat is counted apart, so 'learner' stays the learner playing as it likes
           const mine = line.p ? heroSeat(line.n, line.g) : -1
           line.b.forEach((b, i) => { const x = (total.byBot[i === mine ? 'practice' : b] ??= { seats: 0, share: 0 }); x.seats += 1; x.share += line.w[i] })
-          if (line.p) { const y = (total.practice[line.p] ??= { games: 0, share: 0 }); y.games += 1; y.share += line.w[mine] }
+          if (line.p) {
+            const y = (total.practice[line.e ? `${line.p}:${line.e}` : line.p] ??= { games: 0, share: 0, fair: 0 })
+            y.games += 1; y.share += line.w[mine]; y.fair += line.w[mine] * line.n
+          }
         }
         if (jsonl && r.lines.length) appendFileSync(jsonl, r.lines.map(l => JSON.stringify(l)).join('\n') + '\n')
       },

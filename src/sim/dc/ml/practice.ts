@@ -13,8 +13,9 @@ import type { Net } from '../../../utils/dc/ml/net'
 import type { Forcer, Item } from '../../../utils/dc/ml/netBot'
 import { passiveMove, type PassiveRules } from '../../../utils/dc/ml/rules'
 import { thinkingBot } from '../../../utils/dc/ml/search'
+import { STYLE_BETA, engineWeight, isEngine, type EngineName } from '../../../utils/dc/ml/styles'
 
-export type PracticeKind = 'commander' | 'passive' | 'opening' | 'user' | 'search'
+export type PracticeKind = 'commander' | 'passive' | 'opening' | 'user' | 'search' | 'engine'
 
 /** The Super-Villains a game can be told to bring next: those whose passive asks something of the player. Nekron is every
  *  game's first, so he needs no practice and can't be placed. */
@@ -31,8 +32,10 @@ export type Practice = {
   hero?: string
   /** the Super-Villain who follows Nekron */
   sv?: Situation
-  /** opening: the seat's first this many turns */
+  /** opening and engine: the seat's first this many turns */
   turns?: number
+  /** engine: whose cards are bought (styles.ts ENGINES) */
+  engine?: EngineName
   /** user: the cards to buy, each once for each time it is listed */
   cards?: string[]
   /** search: the guessed worlds a choice is tried in, and the next best plays tried beside the net's own move */
@@ -117,6 +120,7 @@ export function practiceForcer(p: Practice, net?: Net): Forcer {
     if (!net) throw new Error('practice: look-ahead needs the net')
     return searchForcer(p, net)
   }
+  if (p.kind === 'engine' && !isEngine(p.engine ?? '')) throw new Error(`practice: no such engine ${p.engine}`)
   const wanted = [...(p.cards ?? [])]
   return {
     src: 1,
@@ -125,14 +129,18 @@ export function practiceForcer(p: Practice, net?: Net): Forcer {
         const m = passiveMove(st, pid, items.map(x => x.it), PASSIVE)
         return m && rng() < p.p ? items.findIndex(x => x.it === m) : null
       }
-      if (p.kind === 'opening' && (st.turnCount ?? 0) > (p.turns ?? 2) * st.seatOrder.length) return null
+      if ((p.kind === 'opening' || p.kind === 'engine') && (st.turnCount ?? 0) > (p.turns ?? (p.kind === 'engine' ? 6 : 2)) * st.seatOrder.length) return null
       if (!spending(items, scores)) return null
       const card = (x: Item<Move>) => CARD_IDS[x.opt.c1]
+      const fit = (x: Item<Move>) => engineWeight(p.engine!, card(x))
       const at = p.kind === 'commander' ? buysWhere(items, x => x.opt.num[V3_NUMS] === 1)
         : p.kind === 'user' ? buysWhere(items, x => wanted.includes(card(x)))
-          : buysWhere(items, () => true)
+          : p.kind === 'engine' ? buysWhere(items, x => fit(x) > 0)
+            : buysWhere(items, () => true)
       if (!at.length || rng() >= p.p) return null
       if (p.kind === 'opening') return at[Math.floor(rng() * at.length)]
+      // the net's own rating with the style's nudge on top (an engine's own cards ahead of its partners)
+      if (p.kind === 'engine') return top(at, items.map((x, i) => scores[i] + STYLE_BETA * fit(x)))
       const i = top(at, scores)
       if (p.kind === 'user') wanted.splice(wanted.indexOf(card(items[i])), 1)
       return i

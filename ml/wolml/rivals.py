@@ -2,7 +2,8 @@
 
   rx       the exploiter: born from the champion, plays only the champion, to find what it does badly
   ra, rb   style rivals: born from the main learner, their buys nudged towards a style (mill, a colour, the
-           Super-Villain), so the learner keeps meeting ways of playing it wouldn't try itself
+           Super-Villain, an engine), so the learner keeps meeting ways of playing it wouldn't try itself. The slots
+           are the settings' `slots`: a run can have more of them
 
 Each is an Agent (agent.py) in rivals/<slot>/, with rival.json beside it. After every `every` main iterations one of
 them takes a step: its own games (its seat the only one learned from, in its own folder), its own optimisers, its own
@@ -30,7 +31,8 @@ DEFAULTS = {
     "slots": {"rx": {"kind": "exploiter", "weight": 0.5, "seat": 0.08},
               "ra": {"kind": "style", "weight": 0.25, "seat": 0.05},
               "rb": {"kind": "style", "weight": 0.25, "seat": 0.05}},
-    # style rivals take these in turn (colour: the next of `colours`), nudged by beta on a buy that fits
+    # style rivals take these in turn (colour: the next of `colours`; engine:<name>: src/utils/dc/ml/styles.ts ENGINES),
+    # nudged by beta on a buy that fits
     "styles": ["mill", "colour", "rush"], "colours": ["yellow", "black", "red", "white", "blue", "violet"], "beta": 1.5,
     # on top of the run's own ppo settings
     "ppo": {"lr": 1e-4}, "beta_anchor": 0.02,
@@ -42,9 +44,11 @@ DEFAULTS = {
     "probe": {"every": 5, "players": "2,3,4,5", "games": "10,20,70,60", "seed": 41017},
     # an exploiter averaging under exploiter_elo over its last exploiter_window tests (of whichever champion: an older
     # one was no stronger), once exploiter_steps old, is born again; a style rival averaging under style_elo against the
-    # learner once style_min_age iterations old, or at style_max_age
+    # learner once style_min_age iterations old, or at style_max_age, or at once when `styles` no longer offers its
+    # style. Every style_rotate iterations (0: never) the oldest style rival that is style_min_age old gives its slot to
+    # the next style. A rival of the user's cards is not in `styles`: it counts as offered and is never rotated out
     "stale": {"exploiter_steps": 40, "exploiter_window": 3, "exploiter_elo": 10,
-              "style_window": 50, "style_elo": -200, "style_min_age": 100, "style_max_age": 1500},
+              "style_window": 50, "style_elo": -200, "style_min_age": 100, "style_max_age": 1500, "style_rotate": 0},
     # a report when a style rival averages over style_elo against the learner for style_window iterations, or the
     # exploiter over exploiter_elo in its last exploiter_window tests of the champion as it is now (champions can come
     # faster than the tests, so one is enough: the report plays its own games); again at every further `again`
@@ -111,8 +115,17 @@ def probed(rec: dict, window: int, champ: str | None = None) -> list[float]:
     return mine[-window:] if window > 0 and len(mine) >= window else []
 
 
-def stale(rec: dict, k: int, s: dict, max_fails: int = 3) -> str | None:
-    """Why this rival should be born again at iteration `k`, or None."""
+def offered(style: dict, styles: list[str]) -> bool:
+    """Whether the run still hands this style out (`styles`: its settings' list)."""
+    if style["kind"] == "cards":  # from the user's games, not from the list
+        return True
+    if style["kind"] == "colour":  # listed once for every colour
+        return "colour" in styles
+    return style_name(style) in styles
+
+
+def stale(rec: dict, k: int, s: dict, max_fails: int = 3, styles: list[str] | None = None) -> str | None:
+    """Why this rival should be born again at iteration `k`, or None. `styles`: those the run offers now (None: any)."""
     if rec.get("fails", 0) >= max_fails:
         return f"its step failed {rec['fails']} times running"
     if rec["kind"] == "exploiter":
@@ -120,6 +133,8 @@ def stale(rec: dict, k: int, s: dict, max_fails: int = 3) -> str | None:
         if rec["steps"] >= s["exploiter_steps"] and last and mean(last) < s["exploiter_elo"]:
             return f"{mean(last):+.0f} Elo against the champion after {rec['steps']} steps"
         return None
+    if styles is not None and rec.get("style") and not offered(rec["style"], styles):
+        return "its style is no longer offered"
     age = k - rec["born_iter"]
     if age >= s["style_max_age"]:
         return f"{age} iterations old"
@@ -156,28 +171,29 @@ def discovery(rec: dict, k: int, d: dict, champ: str | None = None) -> tuple[flo
 def style_name(style: dict | None) -> str:
     if not style:
         return "no style"
-    extra = style.get("colour") or ",".join(style.get("cards", []))
+    extra = style.get("colour") or style.get("engine") or ",".join(style.get("cards", []))
     return f"{style['kind']}:{extra}" if extra else style["kind"]
 
 
 def next_style(count: int, colours_born: int, r: dict, taken: set[str], lesson: list[str] = ()) -> tuple[dict, int, int]:
     """The style of the next style rival born, and the two counts afterwards. `lesson` (cards from the user's games,
     tapes.py) comes first while no rival holds cards, and takes nobody's turn. Otherwise styles come in turn (a colour is
-    the next colour), passing over one another rival holds now."""
+    the next colour, engine:<name> that engine), passing over one another rival holds now."""
     if lesson and not any(name.startswith("cards:") for name in taken):
         return {"kind": "cards", "cards": list(lesson), "beta": r["beta"]}, count, colours_born
     styles = r["styles"]
     for _ in range(len(styles)):
-        kind = styles[count % len(styles)]
+        kind, _, arg = styles[count % len(styles)].partition(":")
+        style = {"kind": kind, **({"engine": arg} if kind == "engine" else {}), "beta": r["beta"]}
         count += 1
         if kind == "colour":
             colour = r["colours"][colours_born % len(r["colours"])]
             if f"colour:{colour}" in taken:
                 continue
             return {"kind": kind, "colour": colour, "beta": r["beta"]}, count, colours_born + 1
-        if kind not in taken:
+        if style_name(style) not in taken:
             break
-    return {"kind": kind, "beta": r["beta"]}, count, colours_born
+    return style, count, colours_born
 
 
 class Rivals:
@@ -289,8 +305,9 @@ class Rivals:
         weights, steps and games against the champion are theirs, and stay."""
         try:
             st = self.league.state
-            if st.get("rival_step", 0) > k:
-                del st["rival_step"]
+            for key in ("rival_step", "rival_rotated"):
+                if st.get(key, 0) > k:
+                    del st[key]
             folder = self.league.dir / "rivals"
             recs = [r for r in (self.record(p.name) for p in sorted(folder.iterdir()) if p.name != "retired") if r] if folder.exists() else []
             if not recs:
@@ -338,11 +355,28 @@ class Rivals:
                 self.guard(f"the discovery report of {slot} ({rec['id']})", lambda: self.report(rec, r, k))
         for slot in r["slots"]:
             rec = self.record(slot)
-            why = rec and stale(rec, k, r["stale"], r["max_fails"])
+            why = rec and stale(rec, k, r["stale"], r["max_fails"], r["styles"])
             if why:
                 self.guard(f"the retirement of rival {slot} ({rec['id']})", lambda: self.retire(rec, why, r, k))
+        self.rotate(r, k)
         if r["every"] > 0 and k > 0 and k % r["every"] == 0 and self.league.state.get("rival_step") != k:
             self.step(cfg, r, k)
+
+    def rotate(self, r: dict, k: int):
+        """Every style_rotate iterations the oldest style rival (of those born together, the first slot) is retired, so
+        that the next style gets its turn. Only one old enough to have been judged, never one of the user's cards."""
+        every = r["stale"]["style_rotate"]
+        if every <= 0 or k % every or self.league.state.get("rival_rotated") == k:
+            return
+        due = [rec for rec in self.live(r).values()
+               if rec["kind"] == "style" and rec["style"]["kind"] != "cards" and k - rec["born_iter"] >= r["stale"]["style_min_age"]]
+        if not due:
+            return
+        rec = min(due, key=lambda x: x["born_iter"])
+        # marked before it is done (the birth saves the state), so a run taken up at this iteration retires no second one
+        self.league.state["rival_rotated"] = k
+        why = f"its turn is over after {k - rec['born_iter']} iterations"
+        self.guard(f"the rotation of rival {rec['slot']} ({rec['id']})", lambda: self.retire(rec, why, r, k))
 
     def shake(self, cfg: dict, k: int):
         """Every rival born again at once (the league's shake-up)."""
