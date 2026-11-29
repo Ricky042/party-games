@@ -643,8 +643,26 @@ export function wolPlayed(st: DcState, pid: string, inst: string) {
 /** The start of pid's turn. */
 export function wolBegan(st: DcState, pid: string) {
   if (!st.wol || !st.players[pid]) return
+  // only the game's real first turn: a room already under way when this shipped keeps none, and ends as it did
+  if (!st.wlFirst && st.turnCount === 1) st.wlFirst = pid
   wolTurnStart(st, pid)
   fire(st, pid, 'turnStart')
+}
+
+/** Equal turns (the user, 2026-11-29): the game has reached its end after pid's turn (the last Super-Villain beaten, or
+ *  the main deck can't refill the Line-Up). True when the round is complete (the next player took the first turn), so
+ *  the game ends now; otherwise the last round starts (once, with news) and the seats still to go each take a turn. */
+export function wolGameOver(st: DcState, pid: string): boolean {
+  const next = foesOf(st, pid)[0]
+  if (!st.wlFirst || !st.seatOrder.includes(st.wlFirst) || !next || next === st.wlFirst) return true
+  if (!st.wlFinal) {
+    st.wlFinal = true
+    // the turns still to go: everyone after pid up to the seat before the first
+    const n = st.seatOrder.length
+    const left = (st.seatOrder.indexOf(st.wlFirst) - st.seatOrder.indexOf(pid) - 1 + n) % n
+    log(st, 'keyword', pid, undefined, undefined, { note: 'final', count: left })
+  }
+  return false
 }
 
 /** The Defenses that do something once used: queued, one defender after another, before the hit (base.ts). */
@@ -699,8 +717,8 @@ export function wolSvExtra(st: DcState, pid: string): { n: number; beat: number;
 }
 
 /** pid beat a Super-Villain: it waits among their trophies while they choose. A trophy stays there; a weapon goes to
- *  their discard pile, worth `weaponVp` from then on. The last one asks nothing: the game ends at this turn's refill,
- *  so a weapon could never be drawn. */
+ *  their discard pile, worth `weaponVp` from then on. The last one asks nothing: whoever beat him takes no
+ *  more turns (the round plays out to the seat before the first player), so a weapon could never be drawn. */
 export function wolDefeated(st: DcState, pid: string, sv: string) {
   // his passive ends here, before the trophy-or-weapon question (the hoard, the raid's assist)
   passiveLeave(st, pid, sv)

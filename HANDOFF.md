@@ -18,11 +18,11 @@ the DC Deck-Building Game (#192). Spyfall, Two Rooms, Wingspan Pocket (Pokémon-
 
 ## Most recent work
 
+- **2026-11-29:** War of Light equal turns and the Entity's Champion at cost 5 (#505): the last round plays out so every seat has the same turns; lab situation 134. Not simmed (the user's call), not played on a phone; the draft hint table needs `node tools/ml/draft-table.mjs` re-run.
 - **2026-11-29:** War of Light Champion habits (#504): the app's Champion and its hints keep Weaknesses and Vulnerabilities in hand and use the Atrocitus, Parallax and Butcher passives by plain rules. Not played on a phone.
 - **2026-11-28:** DC top inset guard and the commander in full view (#485): not yet checked on the user's phone.
 - **2026-11-28:** War of Light Champion hints (#484): a host's lobby switch shows each player the Champion's win chance and top 3 moves for their own seat. Not tried on a real phone or in a real room.
 - **2026-11-28:** War of Light ML bot (#480, #482, #483): the second self-play run's champion `c004` is in the live app as the "Champion" bot level above Master, thinking about its play order. Not played on a phone yet.
-- **2026-11-27:** War of Light: all ten Super-Villain passives are in (#470 to #473, `docs/games/dc-war-of-light.md`, lab situations 108 to 112 show the last five), as are trophy or weapon and the leader paying more (#468, 102 to 107). Numbers are the user's, not sim tuned; the bots barely use the passives. Not played on a phone.
 
 ## Roadmap: make it a real app (#320; free plan, friends and the odd stranger)
 

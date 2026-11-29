@@ -264,6 +264,23 @@ The passives' banner, moment band and intro card. Built as a lab draft (#487), l
 - **Reading:** the surcharge adds about half a round and narrows the seat gap, but big-Power turns went up. The bots'
   weapon thresholds are untuned, so the weapon rates (Nekron nearly always) say little about a human table.
 
+## Equal turns (#505, 2026-11-29)
+
+The user's ruling ("let's implement equal turns"). The balance read had seat 0 at 1.24 lift and the last seat at 0.76: later
+seats got fewer turns before the Super-Villains ran out. Now, when the end is reached (the last Super-Villain beaten, or the
+main deck can't refill the Line-Up), the round plays out: the game ends after the seat before whoever took the first turn.
+
+- `st.wlFirst` is set on the game's first turn (turnCount 1, in `wolBegan`). `wolGameOver(st, pid)` in `wol.ts` decides; the
+  first call that doesn't end the game sets `st.wlFinal` and logs a keyword note `final` with `count` = turns still to go.
+- In the last round an empty main deck doesn't end it, and the next Super-Villain is still turned over (with its First
+  Appearance) if one is left. The last Super-Villain stays a trophy without asking.
+- A room already under way without `wlFirst` ends as before. The base set and JLD are unchanged.
+- **Screens:** a news line "LAST ROUND: ... (N more to go)", and a passive moment band LAST ROUND with the count
+  (`passiveMoment` in `passiveView.ts`, pv `final`, shown with the face of the last Super-Villain beaten). Lab situation 134
+  `wl-last-round` on `/#/dc-lab`. Helper version 9, two news items. Not sim-tested (the user declined: "i don't want to sim it").
+- The Entity's Champion's call now costs 5, not 4 (she was the strongest commander, lift 1.65 in the 2026-11-27 read; also
+  a ruling, not simmed).
+
 ## The colours
 
 Six main colours, each with its keyword; no colour is tied to another, but some flow together better (the user: "some
@@ -354,7 +371,7 @@ It's never a card of the deck: it scores nothing and doesn't count as destroyed 
 | Black | Black Hand | 6 | passive, engine | play any number of Undying cards from your pile each turn |
 | Red | The Black Racer | 4 | passive, simple | the first card of yours destroyed each turn: draw a card |
 | Red | Mera, Red Lantern | 6 | passive, engine | your Devour effects happen if the card cost 2 less (`devourLess`) |
-| White | The Entity's Champion | 4 | active, simple | once a turn: Resurrect 3 |
+| White | The Entity's Champion | 5 | active, simple | once a turn: Resurrect 3 |
 | White | Kyle Rayner | 6 | passive, engine | each Resurrect: +1 Power and a card (twice a turn) |
 | Blue | The Atom | 3 | passive, simple | your first card each turn also mills two |
 | Blue | Aquaman | 6 | passive, engine | your Mill counts two more cards (`tidePlus`) |
@@ -418,7 +435,7 @@ How it is worked out is in `docs/ml.md`, "Champion hints".
 - Short card rows (59 high or less inside) drop their type line to make room (`src/index.css`).
 - It also says Champion warming up…, Waiting for the others… and Hints unavailable right now (it tries again after
   30 s). Nothing is asked while Play All runs.
-- **In the commander draft (#501):** on your pick, each commander still free shows how often the app's champion wins with it at this table size, at the foot of its art in the rack and as CHAMPION WINS on the one you're reading. The best is blue and ringed; the line under the rack gives an even share. The net never drafted, so these are measured, not guessed: `src/data/ml/wolDraft.json`, made by `node tools/ml/draft-table.mjs` (re-run after shipping a champion or patching cards), read by `src/utils/dc/ml/draftAdvice.ts`. Lab situation 133 `wl-draft-hints`.
+- **In the commander draft (#501):** on your pick, each commander still free shows how often the app's champion wins with it at this table size, at the foot of its art in the rack and as CHAMPION WINS on the one you're reading. The best is blue and ringed; the line under the rack gives an even share. The net never drafted, so these are measured, not guessed: `src/data/ml/wolDraft.json`, made by `node tools/ml/draft-table.mjs` (re-run after shipping a champion or patching cards), read by `src/utils/dc/ml/draftAdvice.ts`. Lab situation 133 `wl-draft-hints`. The table is stale for The Entity's Champion (cost 5, #505) until `node tools/ml/draft-table.mjs` is re-run.
 - Helper: version 7, news "Champion hints", tip `wol-hints`.
 - Lab situations 113 to 116 (`/#/dc-lab`): `wl-hints` (your turn), `wl-hints-rack` (the Line-Up), `wl-hints-ask` (a
   question), `wl-hints-defend` (attacked).

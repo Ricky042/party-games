@@ -415,7 +415,7 @@ export const WL_COMMANDERS: DcCard[] = [
   cmd('wlcBlackHand', 'Black Hand', 'black', 6, 'Ongoing: You may play any number of cards with Undying from your discard pile each turn.', { undyingPlus: 'all', role: ['payoff'] }),
   cmd('wlcBlackRacer', 'The Black Racer', 'red', 4, 'Ongoing: The first time a card of yours is destroyed during each of your turns, draw a card.', { on: [{ when: 'destroyed', ops: [DRAW(1)] }], role: ['payoff'] }),
   cmd('wlcMera', 'Mera, Red Lantern', 'red', 6, 'Ongoing: Your Devour effects happen if the card cost 2 less than they say.', { devourLess: 2, role: ['payoff'] }),
-  cmd('wlcChampion', 'The Entity\'s Champion', 'white', 4, 'Ongoing: Once each turn, you may Resurrect 3.', {
+  cmd('wlcChampion', 'The Entity\'s Champion', 'white', 5, 'Ongoing: Once each turn, you may Resurrect 3.', {
     use: { cost: { k: 'none' }, ops: [RES(3)], label: 'The Entity\'s Champion: Resurrect 3' }, role: ['enabler'] }),
   cmd('wlcKyle', 'Kyle Rayner', 'white', 6, 'Ongoing: Each time you Resurrect a card, +1 Power and draw a card (up to twice a turn).', { on: [{ when: 'resurrect', ops: [P(1), DRAW(1)], limit: 2 }], role: ['payoff'] }),
   cmd('wlcAtom', 'The Atom', 'blue', 3, 'Ongoing: The first card you play each turn also puts the top two cards of your deck into your discard pile.', { on: [{ when: 'firstPlay', ops: [MILL(2)] }], role: ['enabler'] }),

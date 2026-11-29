@@ -22,8 +22,8 @@ describe('plan options on the expert', () => {
 })
 
 const sha = (rows: ReturnType<typeof playTask>) => createHash('sha1').update(JSON.stringify(rows.map(r => ({ ...r, s: r.s.map(({ b: _b, bt: _bt, tr: _tr, ...s }) => s), ...(r.d ? { d: r.d.map(({ p: _p, g: _g, ...d }) => d) } : {}) })))).digest('hex')
-const GOLDEN: Record<string, string> = { 'shipped:4': 'ab47af8321bf2f8a917e5d0d85c7d4ca1f2ba0b5', 'shipped:5': 'ec0d5a2342a0cbfb9c03a809b1496a619865e97d', 'master:4': 'e6b01fe9e9e8f8cd1b9111439e763460ed3f5172', 'master:5': 'ed1dcecd54fe19b707ed4a2e7052a4de968819f0' }
-describe("golden play (play changes only on purpose: re-set for Krona at 24 and Atrocitus, decision 489)", () => {
+const GOLDEN: Record<string, string> = { 'shipped:4': '4a0cbe6a8c50bb68242b90e08f09ef282818824b', 'shipped:5': '76a827f6925748ba3b6a388b7d0e099d61851729', 'master:4': 'a0464044bc65f354c38c82ed536eae37c4197585', 'master:5': '2c5bd06f1cc9a746af337b96bc719510bd50bb28' }
+describe("golden play (play changes only on purpose: re-set for equal turns and the Champion at 5, decision 505)", () => {
   for (const [name, spec] of [['shipped', 'x:m=shipped,n=6,as=A'], ['master', 'x:m=src/utils/dc/bots/tuned/wolMaster.json,n=6,as=A']] as const) {
     for (const players of [4, 5]) {
       it(`${name} at ${players} players`, () => {

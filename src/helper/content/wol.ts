@@ -19,9 +19,11 @@ import { DC_BASE_TIPS } from './dc'
 export const WOL_HELP: HelperContent = {
   game: 'wol',
   title: 'War of Light',
-  version: 8,
+  version: 9,
   baseline: 1,
   news: [
+    { version: 9, title: 'Equal turns', text: 'When the last Super-Villain falls, the round plays out: everyone ends with as many turns as whoever went first.' },
+    { version: 9, title: 'The Entity’s Champion costs 5', text: 'Calling her now costs 5 Power, not 4.' },
     { version: 8, title: 'Atrocitus: just play it', text: 'While he is on top, play a Weakness like any card: +2 Power, and it goes to the player on your left.', tipId: 'wol-atrocitus' },
     { version: 8, title: 'Krona’s clock is longer', text: 'It now strikes on the 24th card, not the 12th.', tipId: 'wol-krona' },
     { version: 7, title: 'Champion hints', text: 'The host can switch them on in the lobby: your phone shows the Champion bot’s top three moves and its guess at your chance to win.', tipId: 'wol-hints' },

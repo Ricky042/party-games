@@ -410,6 +410,8 @@ export function startDc(st: DcState, seed: number = Math.floor(Math.random() * 2
   delete s.wlClock
   delete s.wlLastPower
   delete s.wlDark
+  delete s.wlFirst
+  delete s.wlFinal
   s.svFaceUp = true
   s.phase = 'playing'
   s.queue = []
@@ -1245,6 +1247,8 @@ export function normalizeDc(raw: unknown): DcState {
       ...(Object.keys(rec(g.wlDamage)).length ? { wlDamage: { ...rec<number>(g.wlDamage) } } : {}),
       ...(g.wlFed ? { wlFed: g.wlFed } : {}),
       ...(g.wlClock ? { wlClock: g.wlClock } : {}),
+      ...(typeof g.wlFirst === 'string' && g.wlFirst ? { wlFirst: g.wlFirst } : {}),
+      ...(g.wlFinal ? { wlFinal: true as const } : {}),
       ...(arr<string>(g.wlDark).length ? { wlDark: arr<string>(g.wlDark) } : {}),
       ...(Object.keys(rec(g.wlLastPower)).length ? { wlLastPower: { ...rec<number>(g.wlLastPower) } } : {}) } : {}),
     ...(!g.set && g.bnPrinted ? { bnPrinted: true as const } : {}),

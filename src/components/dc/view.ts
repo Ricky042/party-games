@@ -320,6 +320,7 @@ function logLineOf(st: DcState, e: DcState['log'][number]): string {
       if (e.note === 'possessed') return `${who} is possessed: their first card's Power goes to ${to}.`
       if (e.note === 'siphon') return `${who}'s ${card} made ${e.power ?? 0} Power: it goes to ${to}.`
       if (e.note === 'bank') return `${who} was paid ${e.power ?? 0} Power banked by Parallax.`
+      if (e.note === 'final') return `LAST ROUND: the game ends once everyone has had as many turns (${e.count ?? 0} more to go).`
       if (e.note?.startsWith('dark:')) return `Colours go dark: ${e.note.slice(5).split(',').map(c => c.toUpperCase()).join(', ')}. Their keywords are off for the next player's turn.`
       if (e.note === 'clock') return `CLOCK STRUCK: ${who}'s card was the ${WL_RULES.kronaClock}th. They can play no more cards this turn.`
       return `${card} · ${(e.note ?? '').replace(/^./, m => m.toUpperCase())}.`

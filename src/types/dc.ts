@@ -411,6 +411,10 @@ export interface DcState {
   wlLastPower?: Record<string, number>
   /** War of Light, Relic's Draining the Spectrum: the colours the last player played; dark for the player now on turn */
   wlDark?: string[]
+  /** War of Light: who took the game's first turn (equal turns: the last round ends on the seat before them) */
+  wlFirst?: string
+  /** War of Light: the game's end was reached; the round plays out so everyone has had as many turns */
+  wlFinal?: true
   /** the base set: heroes drafted before the first turn instead of dealt (the first to pick plays last) */
   draft?: true
   /** War of Light, the host's lobby switch: each player's phone shows the Champion's advice for their own seat (#484);

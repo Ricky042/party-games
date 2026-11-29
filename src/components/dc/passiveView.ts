@@ -165,6 +165,13 @@ export function passiveMoment(st: DcState, e: DcLogEntry, me: string, pv = wolPa
     if (e.note === 'siphon') return at('parallax', { shout: `+${n} POWER TO ${who(st, me, e.to).toUpperCase()}`, big: '+' + n,
       line: `Parallax took the ${n} Power of ${whose(st, me, e.by)} ${e.card ? cardOf(e.card).name : 'card'}. ${e.to === me ? 'You get' : nameOf(st, e.to) + ' gets'} it next turn.` })
     if (e.note === 'bank') return at('parallax', { shout: e.by === me ? `YOU ARE PAID ${n}` : `${P.toUpperCase()} IS PAID ${n}`, big: '+' + n, line: 'The Power Parallax banked arrives: +' + n + ' this turn.' })
+    if (e.note === 'final') {
+      // equal turns: the last Super-Villain beaten (or the main deck run dry), the round plays out
+      const last = [...st.log].reverse().find(x => x.kind === 'defeat' && x.card)?.card ?? 'wlSvNekron#0'
+      const left = e.count ?? 0
+      return { key: 'log:' + e.n, pv: 'final', sv: last, corps: corpsOf(last), shout: 'LAST ROUND', big: String(left),
+        line: `Everyone gets as many turns: ${left} more ${left === 1 ? 'turn' : 'turns'}, then the game ends.` }
+    }
     if (e.note === 'clock') return at('krona', { shout: `THE CLOCK STRIKES ${WL_RULES.kronaClock}!`, big: String(WL_RULES.kronaClock),
       line: `Krona: ${e.by === me ? 'you' : P} can play no more cards this turn. The clock starts again.` })
     if (e.note?.startsWith('dark:')) {

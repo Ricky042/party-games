@@ -95,6 +95,7 @@ describe('trophy or weapon', () => {
   it('the last Super-Villain is a trophy without asking, and the game ends with that turn', () => {
     const one = table()
     one.superVillains = ['wlSvKrona#0']
+    one.wlFirst = 'p1' // p0 is the last seat of the round (equal turns)
     let st = beat(one)
     expect(st.pending).toBeFalsy()
     expect(st.players.p0.wlTrophies).toEqual(['wlSvKrona#0'])
@@ -115,6 +116,7 @@ describe('trophy or weapon', () => {
     expect(score(st, 'p0').vp).toBe(score(st, 'p1').vp)
     st.superVillains = []
     st.svFaceUp = false
+    st.wlFirst = 'p1'
     let end = endTurn(st, 'p0')!
     for (let i = 0; i < 6 && end.pending; i++) end = answerNext(end, () => ({ cards: [] }))!
     expect(end.phase).toBe('ended')

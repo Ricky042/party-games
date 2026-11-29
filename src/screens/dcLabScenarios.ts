@@ -1634,6 +1634,18 @@ export const SCENARIOS: LabScenario[] = [
     },
     steps: [],
   },
+  {
+    id: 'wl-last-round', title: '134 · War of Light: the last round (equal turns)', me: 'p1',
+    note: 'Seen from Sam. You went first, so the round ends on Kit. Jo beats Krona, the last Super-Villain, and ends the turn: a LAST ROUND band says 1 more turn (Kit\'s), then the game ends.',
+    build: () => {
+      const s = power(wlTable('p2'), 12)
+      s.superVillains = ['wlSvKrona#0']
+      s.wlFirst = 'p0'
+      P(s, 'p2').hand = [...WL_PLAIN_HAND]
+      return s
+    },
+    steps: [{ wait: 1400, run: s => buyCard(s, 'p2', { from: 'superVillain' }) }, end('p2', 1400)],
+  },
 ]
 
 /** Frames 5a, 5b: Crypts round the table (one empty), and the card that plays from them in your hand. */

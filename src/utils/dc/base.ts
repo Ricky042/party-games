@@ -15,7 +15,7 @@ import { BN_DEFENSES, BN_SIMPLE, bnBegan, bnBump, bnBuried, bnDestroyed, bnDisca
 import { revisedPlayed, revisedPrice, revisedStep } from './bnRevised'
 import { revisedIn } from '../../data/dcBnRevised'
 import { passiveCryptPrice, passivePlayed, passiveSvBase, wolLocked, wolTurnEnded } from './wolPassives'
-import { wolBegan, wolBuried, wolDefeated, wolSvExtra, wolDefends, wolDestroyed, wolDiscarded, wolDredgeAsk, wolDredgeTake, wolGained, wolPlayed, wolReturnBorrowed, wolSetup, wolStep, wolSweep, wolLineUpOrder } from './wol'
+import { wolBegan, wolBuried, wolDefeated, wolGameOver, wolSvExtra, wolDefends, wolDestroyed, wolDiscarded, wolDredgeAsk, wolDredgeTake, wolGained, wolPlayed, wolReturnBorrowed, wolSetup, wolStep, wolSweep, wolLineUpOrder } from './wol'
 import { wlInfo } from '../../data/dcWolCards'
 import type { DcBuy } from './core'
 
@@ -770,11 +770,16 @@ function turnStep(st: DcState, cont: DcCont, answers?: Record<string, DcAnswer>)
       return turnStep(st, { card: '_turn', step: 'refill', by: pid })
     case 'refill': {
       wolSweep(st)
-      if (!refillLineUp(st)) return endGame(st)
+      const filled = refillLineUp(st)
+      // War of Light plays the round out (equal turns): the game ends on the seat before whoever went first
+      const over = () => !st.wol || wolGameOver(st, pid)
+      const next = () => void st.queue.unshift({ k: 'cont', cont: { card: '_turn', step: 'next', by: pid } })
+      // in the last round an empty main deck no longer matters; the next Super-Villain is still turned over below
+      if (st.wlFinal ? over() : !filled && over()) return endGame(st)
       wolLineUpOrder(st)
       if (!st.svFaceUp) {
         const top = st.superVillains[0]
-        if (!top) return endGame(st)
+        if (!top) return over() ? endGame(st) : next()
         st.svFaceUp = true
         log(st, 'reveal', '', top)
         st.queue.unshift({ k: 'cont', cont: { card: '_turn', step: 'next', by: pid } })

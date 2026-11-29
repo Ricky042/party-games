@@ -39,7 +39,26 @@ export interface CommitChanges {
 
 export const COMMIT_CHANGES: CommitChanges[] = [
   {
-    decision: 504, date: '2026-11-29',
+    decision: 505, date: '2026-11-29',
+    subject: 'War of Light: equal turns, and the Entity’s Champion costs 5',
+    changes: [
+      {
+        title: 'The last round plays out',
+        was: 'The game ended the moment the last Super-Villain fell or the deck ran dry, so the seat that went first had more turns than the last seat.',
+        what: 'The round finishes: the game ends after the seat before whoever went first. A news line and a LAST ROUND band show how many turns are left.',
+        tries: [{ label: 'The last round', lab: 'dc', entry: 'wl-last-round', look: 'The LAST ROUND band with the count of turns to go, and the news line “LAST ROUND … (N more to go)”.' }],
+      },
+      {
+        title: 'The Entity’s Champion costs 5',
+        was: 'She was the strongest commander (lift 1.65).',
+        what: 'Her call costs 5, not 4. Not simmed.',
+        tries: [],
+        links: [{ label: 'Commander draft', href: '#/', look: 'In a War of Light draft her tile reads 5.' }],
+      },
+    ],
+  },
+  {
+    decision: 504, hash: '12d888b', date: '2026-11-29',
     subject: 'War of Light: the Champion keeps its junk and feeds the Butcher',
     changes: [
       {
