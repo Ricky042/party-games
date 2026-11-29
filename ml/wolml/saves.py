@@ -16,6 +16,23 @@ from pathlib import Path
 DAMAGE = ("pytorchstreamreader", "inline_container", "hasrecord", "magic number", "corrupt", "unexpected eof", "zip archive", "central directory")
 
 
+class Paused(Exception):
+    """The PAUSE file was found: the run ends cleanly, to be resumed."""
+
+
+def read_jsonl(path: Path) -> list[dict]:
+    """The rows of a .jsonl file, a line cut short left out; none when there's no file."""
+    if not path.exists():
+        return []
+    rows = []
+    for line in path.read_text(encoding="utf-8", errors="replace").splitlines():
+        try:
+            rows.append(json.loads(line))
+        except ValueError:
+            continue
+    return rows
+
+
 def write_atomic(path: Path, data: bytes | str):
     """The file holds the old contents or the new, never half of either, even if the power goes."""
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -157,6 +174,20 @@ def rewind(run: Path, k: int) -> list[str]:
         else:
             p.unlink(missing_ok=True)
     return [p.relative_to(run).as_posix() for p in gone]
+
+
+def rewind_yardstick(run: Path, k: int) -> int:
+    """After falling back to the checkpoint of iteration `k`: the learner's yardstick rows of later iterations measured
+    weights the run no longer has behind it, and move to yardstick.lost.jsonl. Champions' rows stay with their champions,
+    and the learner's row of k itself measured exactly the weights gone back to."""
+    path = run / "yardstick.jsonl"
+    rows = read_jsonl(path)
+    lost = [r for r in rows if r.get("who") == "learner" and r.get("iteration", 0) > k]
+    if lost:
+        with open(run / "yardstick.lost.jsonl", "a", encoding="utf-8") as f:
+            f.write("".join(json.dumps(r) + "\n" for r in lost))
+        write_atomic(path, "".join(json.dumps(r) + "\n" for r in rows if r not in lost))
+    return len(lost)
 
 
 def thin_snaps(snap_dir: Path, now: int, recent: int = 300, old_every: int = 100) -> list[Path]:

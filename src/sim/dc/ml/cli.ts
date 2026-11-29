@@ -7,10 +7,20 @@
 //   node sim-out/bundle/ml.mjs actors --plan <plan.json> [--workers 18]
 //     one league iteration: self-play with the plan's line-ups, into the plan's folder (and games.jsonl, a line a game).
 //     A task may be practice (practice.ts): status.json counts its seat in byBot as 'practice' and each kind in `practice`
-//   node sim-out/bundle/ml.mjs eval --cand <bot> [--vs master] [--players 2,3,4] [--games 300,600,300] [--workers 18]
-//        [--seed 9001] [--out <file.json>] [--detail 2] [--rows <rows.jsonl>] [--sprt 30 [--max-games 3000]]
+//   node sim-out/bundle/ml.mjs eval --cand <bot> [--vs master | --field "<bot>|<bot>|..."] [--players 2,3,4]
+//        [--games 300,600,300] [--workers 18] [--seed 9001] [--out <file.json>] [--detail 2] [--rows <rows.jsonl>]
+//        [--per] [--sprt 30 [--max-games 3000]]
 //     the candidate at one seat a game (each seat in turn), the rest the opponent; prints the share, edge and Elo per
-//     count and pooled; --sprt plays batches until the sequential test of that many Elo decides
+//     count and pooled; --sprt plays batches until the sequential test of that many Elo decides. --field: the other
+//     seats are drawn from several bots a 10-game chunk at a time (field.ts), the same for the same --seed; --per: the
+//     json also lists [players, game, the candidate's share] for every game, to pair two runs on the same deals
+//   node sim-out/bundle/ml.mjs habits --cand <bot> [--players 4,5] [--games 200,200] [--seed 4401] [--workers 18]
+//        --out <dir> [--prev <habits.json>] [--base <habits.json>]
+//   node sim-out/bundle/ml.mjs habits --trend <habits.jsonl> --out <habits-trend.md>
+//     the habit checklist (habits.ts) over self-play games of one bot: habits.json and habits.md, beside the champion
+//     before (--prev) and the starting net (--base) when given
+//   node sim-out/bundle/ml.mjs discover --rows <rows.jsonl> --cand <name> --out <lifts.json> [--min 40]
+//     the cards the candidate's seats did best and worst with, from an eval's rows (--detail 2)
 //   node sim-out/bundle/ml.mjs style --rows <rows.jsonl> --cand <name> [--vs master] [--prev <style.json>] --out <dir>
 //     how the candidate played in an eval run with --detail 2 (style.json and style.md)
 import { createHash } from 'node:crypto'
@@ -19,6 +29,11 @@ import { dirname, join } from 'node:path'
 import { botOf } from '../bots'
 import { chunks, playTask, runPool, type Row, type Task } from '../pool'
 import { playActors, type ActorMode, type ActorRow, type ActorTask } from './actors'
+import { FIELD_CHUNK, drawField, missingModel } from './field'
+import { addSums, habitsMd, habitsTrendMd, type Habits } from './habits'
+import { playHabits, type HabitsTask } from './habitsRun'
+import { cardLifts } from './discover'
+import { cardOf } from '../../../utils/dcLogic'
 import { heroSeat, type Practice } from './practice'
 import { pooled, render, sprtCells, summarize, type EvalCell, type Sprt } from './evalStats'
 import { styleMd, styleOf, type Style } from './style'
@@ -31,17 +46,18 @@ const flag = (k: string) => argv.includes(`--${k}`)
 const nums = (s: string) => s.split(',').filter(Boolean).map(Number)
 
 if (flag('worker')) {
-  process.on('message', (t: Task | ActorTask | 'bye') => {
+  process.on('message', (t: Task | ActorTask | HabitsTask | 'bye') => {
     if (t === 'bye') process.exit(0)
     try {
-      const rows = (t as ActorTask).ml === 'actors' ? [playActors(t as ActorTask)] : playTask(t as Task)
+      const ml = (t as ActorTask | HabitsTask).ml
+      const rows = ml === 'actors' ? [playActors(t as ActorTask)] : ml === 'habits' ? [playHabits(t as unknown as HabitsTask)] : playTask(t as Task)
       process.send!({ id: t.id, rows })
     } catch (e) { process.send!({ id: t.id, rows: [], error: e instanceof Error ? `${e.message}\n${e.stack}` : String(e) }) }
   })
 } else {
   const cmd = argv[0]
-  const run = cmd === 'actors' ? actors : cmd === 'eval' ? evaluate : cmd === 'style' ? style : null
-  if (!run) { console.error('ml: actors | eval | style'); process.exit(2) }
+  const run = cmd === 'actors' ? actors : cmd === 'eval' ? evaluate : cmd === 'habits' ? habits : cmd === 'discover' ? discover : cmd === 'style' ? style : null
+  if (!run) { console.error('ml: actors | eval | habits | discover | style'); process.exit(2) }
   run().catch(e => { console.error(e); process.exit(1) })
 }
 
@@ -149,15 +165,28 @@ async function evaluate() {
   const sprt = argv.includes('--sprt') ? Number(arg('sprt', '30')) : null
   const maxGames = Number(arg('max-games', '3000'))
   const rowsOut = argv.includes('--rows') ? arg('rows', '') : ''
+  // --field: several opponents in place of one, '|' between them
+  const field = argv.includes('--field') ? arg('field', '').split('|').filter(Boolean) : null
+  const others = field ?? [vs]
+  for (const spec of [cand, ...others]) {
+    const gone = missingModel(spec, existsSync)
+    if (gone) throw new Error(`eval: no model file ${gone} for ${spec}`)
+  }
   const candName = botOf(cand, 'wol').name
-  const vsName = botOf(vs, 'wol').name
-  if (candName === vsName) throw new Error(`eval: the candidate and the field are both called ${candName} (use as=)`)
+  const names = others.map(s => botOf(s, 'wol').name)
+  if (names.includes(candName)) throw new Error(`eval: the candidate and an opponent are both called ${candName} (use as=)`)
+  if (new Set(names).size !== names.length) throw new Error(`eval: two bots of the field share a name (use as=): ${names.join(', ')}`)
+  const vsName = field ? 'the field' : names[0]
   const base = (n: number) => ({ set: 'wol' as const, seed, bots: [cand, ...Array(n - 1).fill(vs) as string[]], ...(detail ? { detail } : {}) })
+  // a field's opponents are drawn for each chunk of games
+  const dealt = (tasks: Task[]) => (field ? tasks.map(t => ({ ...t, bots: [cand, ...drawField(field, seed, t.players, t.from / FIELD_CHUNK)] })) : tasks)
+  const per: [number, number, number][] = []
+  const wantPer = flag('per')
   const shares = new Map<number, number[]>()
   const issues: string[] = []
   const t0 = Date.now()
   if (rowsOut) { mkdirSync(dirname(rowsOut), { recursive: true }); writeFileSync(rowsOut, '') }
-  const play = (tasks: Task[]) => runPool(tasks, {
+  const play = (tasks: Task[]) => runPool(dealt(tasks), {
     workers,
     ...(rowsOut ? { jsonl: rowsOut } : {}),
     onRows: (_t, rows) => {
@@ -165,13 +194,14 @@ async function evaluate() {
         if (r.issue) { issues.push(r.issue); continue }
         const s = r.s.filter(x => x.b === candName).reduce((a, x) => a + x.w, 0)
         ;(shares.get(r.n) ?? shares.set(r.n, []).get(r.n)!).push(s)
+        if (wantPer) per.push([r.n, r.g, s])
       }
     },
     onProgress: (d, t) => { if (d % 100 === 0 || d === t) process.stdout.write(`\r${d}/${t} games`) },
   })
   let test: Sprt | null = null
   if (sprt === null) {
-    await play(counts.flatMap((n, i) => chunks(base(n), [n], gl[i] ?? gl[gl.length - 1], 10)))
+    await play(counts.flatMap((n, i) => chunks(base(n), [n], gl[i] ?? gl[gl.length - 1], FIELD_CHUNK)))
   } else {
     // batches of about 200 games in the proportions of --games
     const weight = counts.map((_, i) => gl[i] ?? gl[gl.length - 1])
@@ -179,7 +209,7 @@ async function evaluate() {
     const batch = weight.map(w => Math.max(10, Math.round((200 * w) / sum / 10) * 10))
     const from = counts.map(() => 0)
     for (let played = 0; played < maxGames;) {
-      await play(counts.flatMap((n, i) => chunks(base(n), [n], batch[i], 10, from[i])))
+      await play(counts.flatMap((n, i) => chunks(base(n), [n], batch[i], FIELD_CHUNK, from[i])))
       counts.forEach((_, i) => { from[i] += batch[i] })
       played += batch.reduce((a, b) => a + b, 0)
       test = sprtCells(shares, sprt)
@@ -198,14 +228,69 @@ async function evaluate() {
   if (out) {
     mkdirSync(dirname(out), { recursive: true })
     // whole or not at all: the league takes a file that is there as a finished test
-    writeFileSync(`${out}.tmp`, JSON.stringify({ cand, vs, seed, cells, pooled: all, ...(test ? { sprt: test } : {}), table: text, issues: issues.length, firstIssue: issues[0], seconds: (Date.now() - t0) / 1000 }, null, 1))
+    writeFileSync(`${out}.tmp`, JSON.stringify({ cand, ...(field ? { field } : { vs }), seed, cells, pooled: all, ...(test ? { sprt: test } : {}), table: text, issues: issues.length, firstIssue: issues[0], seconds: (Date.now() - t0) / 1000,
+      // in order, whichever worker finished first
+      ...(wantPer ? { per: per.sort((a, b) => a[0] - b[0] || a[1] - b[1]) } : {}) }, null, wantPer ? 0 : 1))
     renameSync(`${out}.tmp`, out)
   }
 }
 
+/** The habit checklist over self-play games of one bot, into --out. */
+async function habits() {
+  if (argv.includes('--trend')) {
+    const rows = readFileSync(arg('trend', ''), 'utf8').split('\n').filter(l => l.trim()).map(l => JSON.parse(l) as Habits & { label: string })
+    writeFileSync(arg('out', 'habits-trend.md'), habitsTrendMd(rows) + '\n')
+    return
+  }
+  const cand = arg('cand', '')
+  if (!cand) throw new Error('habits: --cand <bot>')
+  const counts = nums(arg('players', '4,5'))
+  const gl = nums(arg('games', '200,200'))
+  const seed = Number(arg('seed', '4401'))
+  const workers = Number(arg('workers', '18'))
+  const dir = arg('out', '')
+  if (!dir) throw new Error('habits: --out <dir>')
+  const total: Habits = { games: 0, errors: 0, sums: {} }
+  const tasks = counts.flatMap((n, i) => chunks({ set: 'wol', seed, bots: [cand] }, [n], gl[i] ?? gl[gl.length - 1], 10))
+    .map(t => ({ ...t, ml: 'habits' }))
+  await runPool(tasks as unknown as Task[], {
+    workers,
+    onRows: (_t, rows) => {
+      for (const h of rows as unknown as Habits[]) {
+        total.games += h.games; total.errors += h.errors; total.firstIssue ??= h.firstIssue
+        addSums(total.sums, h.sums)
+      }
+    },
+  })
+  const read = (key: string) => { const p = argv.includes(`--${key}`) ? arg(key, '') : ''; return p && existsSync(p) ? JSON.parse(readFileSync(p, 'utf8')) as Habits : undefined }
+  const md = habitsMd(total, read('prev'), read('base'))
+  mkdirSync(dir, { recursive: true })
+  writeFileSync(join(dir, 'habits.md'), md + '\n')
+  // the last file written, and whole or not at all: the league takes it as the checklist being done
+  writeFileSync(join(dir, 'habits.json.tmp'), JSON.stringify(total, null, 1))
+  renameSync(join(dir, 'habits.json.tmp'), join(dir, 'habits.json'))
+  console.log(md)
+}
+
+/** The candidate's card lifts from an eval's rows, into --out. */
+async function discover() {
+  const rows = readRows(arg('rows', ''))
+  const cand = arg('cand', 'cand')
+  const out = arg('out', '')
+  if (!out) throw new Error('discover: --out <lifts.json>')
+  const lifts = cardLifts(rows, s => s.b === cand, Number(arg('min', '40'))).map(l => ({ ...l, name: cardOf(l.id).name }))
+  mkdirSync(dirname(out), { recursive: true })
+  writeFileSync(`${out}.tmp`, JSON.stringify(lifts))
+  renameSync(`${out}.tmp`, out)
+  console.log(`${lifts.length} cards from ${rows.length} games`)
+}
+
+// (a function: see sha above)
+function readRows(path: string): Row[] { return readFileSync(path, 'utf8').split('\n').filter(Boolean).map(l => JSON.parse(l) as Row) }
+
 /** --rows <eval rows.jsonl> --cand <name> --vs <name> [--prev <style.json>] --out <dir>: how the candidate plays. */
 async function style() {
-  const rows = readFileSync(arg('rows', ''), 'utf8').split('\n').filter(Boolean).map(l => JSON.parse(l) as Row)
+  const rows = readRows(arg('rows', ''))
   const vs = arg('vs', 'master')
   const cand = styleOf(rows, arg('cand', 'cand')), field = styleOf(rows, vs)
   const prevPath = argv.includes('--prev') ? arg('prev', '') : ''

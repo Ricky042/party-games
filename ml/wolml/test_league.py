@@ -17,11 +17,13 @@ import numpy as np
 import torch
 
 from . import procs
-from .league import CODE, DEFAULTS, SPEED_FIRST, League, Paused, merged, meta_changes, sha, speed_check
+from .gates import field_refusal, paired
+from .league import CODE, DEFAULTS, SPEED_FIRST, League, Paused, merged, missing_model, meta_changes, sha, speed_check
 from .model import Meta, WolNet
 from .ppo import PpoConfig, gae, log_odds, losses, normalise, optimisers, prepare, train
 from .practice import practice_row, practice_tasks
-from .saves import copy_atomic, damaged, load_ckpt, rewind, rewind_metrics, rotate_log, save_ckpt, thin_snaps, write_atomic
+from .reports import Reports
+from .saves import copy_atomic, damaged, load_ckpt, read_jsonl, rewind, rewind_metrics, rewind_yardstick, rotate_log, save_ckpt, thin_snaps, write_atomic
 from .shards import PER_DECISION, PER_OPTION, PER_TOKEN, Data, segment_log_softmax
 from .surgery import surgery
 
@@ -655,6 +657,212 @@ def check_practice(tmp: Path):
     print("practice tasks: ok")
 
 
+def check_gates():
+    a = [[2, 0, 1.0], [2, 1, 0.0], [4, 0, 0.5], [4, 1, 0.0], [5, 9, 1.0]]
+    b = [[4, 1, 0.0], [2, 0, 0.0], [4, 0, 0.25], [2, 1, 0.0]]
+    r = paired(a, b)
+    # in fair shares: +2, 0, +1, 0; the game only one side finished is left out
+    assert r["pairs"] == 4 and abs(r["mean"] - 0.75) < 1e-9, r
+    sd = float(np.std([2, 0, 1, 0], ddof=1))
+    assert abs(r["sd"] - sd) < 1e-9 and abs((r["hi"] - r["lo"]) / 2 - 1.96 * sd / 2) < 1e-9
+    assert r["cells"] == {"2": {"pairs": 2, "mean": 1.0}, "4": {"pairs": 2, "mean": 0.5}}
+    same = paired(a, a)
+    assert same["pairs"] == 5 and same["mean"] == 0 and same["lo"] == 0
+    assert field_refusal(same, -0.005, -0.2) is None, "no worse passes"
+    reading = lambda mean, half, n=600: {"pairs": n, "mean": mean, "lo": mean - half, "hi": mean + half}
+    assert field_refusal(reading(0.0, 0.17), -0.005, -0.2) is None
+    assert "against the field" in field_refusal(reading(-0.01, 0.17), -0.005, -0.2)
+    assert field_refusal(reading(0.05, 0.3), -0.005, -0.2), "far noisier than a full test"
+    assert "only 1" in field_refusal(reading(1, 0, 1), -0.005, -0.2)
+    assert paired([], [])["pairs"] == 0
+    print("paired field test: ok")
+
+
+def toy_league(tmp: Path, name: str) -> League:
+    """A league as far as its tests and reports need one: a run folder under its root, champions c000 and c001."""
+    league = League.__new__(League)
+    league.root = tmp / name
+    league.dir = league.root / "sim-out" / "ml" / "r"
+    league.iteration = 100
+    league.meta = SimpleNamespace(feature_version=4)
+    league.state = {"alarms": [], "letter": "F"}
+    league.reports = Reports(league)
+    league.said = []
+    league.status = lambda *a, **k: None
+    write_atomic(league.dir / "league.json", "{}")
+    for number, name in enumerate(("c000", "c001")):
+        d = league.dir / "champions" / name
+        write_atomic(d / "weights.bin", f"weights of {name}")
+        write_atomic(d / "manifest.json", json.dumps({"iteration": 50 * number, "featureVersion": 4}))
+        write_atomic(d / "report.md", f"# {name}\n")
+    write_atomic(league.dir / "best.json", json.dumps({"name": "c001", "number": 1, "iteration": 50, "master": {"elo": 0}, "peak": 0, "cells": []}))
+    write_atomic(league.weights_path(100), "the learner")
+    for model in ("vp.json", "attack.json"):
+        write_atomic(league.root / "models" / model, model)
+    return league
+
+
+OLD = ["x:m=models/vp.json,as=vp6", "x:m=models/attack.json,as=attack5"]
+
+
+def check_field_test(tmp: Path):
+    """Head to head, then the field, then Master: who is asked, and what refuses."""
+    assert missing_model(tmp, "x:m=nowhere.json,as=a") == "nowhere.json"
+    assert missing_model(tmp, "x:m=shipped") is None and missing_model(tmp, "net:nowhere.bin") is None
+    league = toy_league(tmp, "field")
+    eval_cfg = {"field": {"others": [*OLD, "x:m=models/gone.json,as=gone"]}}
+    write_atomic(league.dir / "league.json", json.dumps({"eval": eval_cfg}))
+    asked: list = []
+    gain = {"cand": 0.5}
+    broken = {"how": None}
+
+    def run_eval(out: Path, cand, vs, players, games, extra=(), seed=None):
+        asked.append((out.name, vs, tuple(extra), seed))
+        if broken["how"] and out.name.startswith("field-"):
+            raise broken["how"]
+        share = gain["cand"] if out.name == "field-cand.json" else 0.5
+        return {"pooled": {"elo": 40, "eloLo": 10, "eloHi": 70, "games": 600}, "sprt": {"verdict": "accept"}, "issues": 0, "table": "t",
+                "cells": [], "per": [[2, g, share] for g in range(600)]}
+
+    crowned: list = []
+    league.run_eval = run_eval
+    league.master_eval = lambda *a: asked.append(("master.json",)) or {"pooled": {"elo": 0, "games": 100}, "cells": [], "issues": 0}
+    league.crown = lambda number, weights, folder, m, lines: crowned.append((number, "\n".join(lines)))
+
+    def test(k: int) -> dict:
+        asked.clear()
+        league.iteration = k
+        write_atomic(league.weights_path(k), f"learner {k}")
+        league.evaluate()
+        return json.loads((league.dir / "eval" / f"{k:05d}" / "verdict.json").read_text())
+
+    v = test(100)
+    assert [a[0] for a in asked] == ["h2h.json", "field-cand.json", "field-champ.json", "master.json"], asked
+    assert v["pass"] and crowned[0][0] == 2 and v["field"]["pairs"] == 600 and "## Against the field" in crowned[0][1], v
+    field = asked[1][1]
+    # c000 is both the champion before and the starting net: once
+    assert [s.split(",as=")[1] for s in field] == ["champ", "prev", "vp6", "attack5"] and asked[2][1] == field, field
+    assert asked[1][3] == asked[2][3] == 500_100 and asked[1][2] == ("--per",), "the same deals"
+    assert "field test without x:m=models/gone.json" in (league.dir / "progress.md").read_text()
+    assert league.field_specs(league.dir / "eval" / "00100", tmp / "other.bin", {"number": 7}, {"others": []}) == field, "written once"
+    gain["cand"] = 0.4
+    v = test(125)
+    assert not v["pass"] and "against the field" in v["reasons"][0] and [a[0] for a in asked][-1] == "field-champ.json", (v, asked)
+    broken["how"] = RuntimeError("node ended 1")
+    v = test(150)
+    assert not v["pass"] and "the field test failed" in v["reasons"][0] and league.state["alarms"][-1].startswith("i150: the field test failed"), v
+    broken["how"] = Paused()
+    try:
+        test(175)
+        raise AssertionError("a pause was taken for a failed test")
+    except Paused:
+        assert not (league.dir / "eval" / "00175" / "verdict.json").exists()
+    broken["how"] = None
+    write_atomic(league.dir / "league.json", json.dumps({"eval": {"field": {"enabled": False}}}))
+    assert test(200)["pass"] and [a[0] for a in asked] == ["h2h.json", "master.json"], asked
+    print("field test in the league: ok")
+
+
+def check_reports(tmp: Path):
+    league = toy_league(tmp, "reports")
+    write_atomic(league.dir / "league.json", json.dumps({"yardstick": {"field_init": ["c000", *OLD], "every": 100}}))
+    ran: list[str] = []
+
+    def run_eval(out: Path, cand, vs, players, games, extra=(), seed=None):
+        ran.append(f"eval {cand.split(',')[0].rsplit('/', 1)[1]} seed {seed} field {len(vs)}")
+        result = {"pooled": {"games": 800, "elo": len(ran), "eloLo": -9, "eloHi": 9}, "cells": [{"players": 2, "games": 800, "elo": 1.0, "share": 0.5}], "issues": 0}
+        write_atomic(out, json.dumps(result))
+        return result
+
+    def node(args: list[str], log: Path):
+        ran.append(args[0])
+        opt = {args[i]: args[i + 1] for i in range(1, len(args) - 1) if args[i].startswith("--")}
+        out = league.root / opt["--out"]
+        if args[0] == "discover":
+            write_atomic(out, json.dumps([{"id": f"c{i}", "name": f"Card {i}", "seats": 50, "lift": 0.3 - i / 100} for i in range(40)]))
+        elif "--trend" in opt:
+            write_atomic(out, "trend")
+        else:
+            ran[-1] = f"habits {opt['--cand'].split('/')[-2]} {'prev ' if '--prev' in opt else ''}{'base' if '--base' in opt else ''}".strip()
+            write_atomic(out / "habits.md", "| a table |\n")
+            write_atomic(out / "habits.json", json.dumps({"games": 400, "errors": 0, "sums": {}}))
+
+    league.run_eval, league.node = run_eval, node
+    cfg = league.config()
+    league.reports.run(cfg)
+    played = "eval cand.bin seed 777001 field 3"
+    # the first champion's checklist stands beside the one before it, which is c000: one column
+    assert ran == [played, "discover", "habits c000", "habits", played, "discover", "habits c001 prev", "habits", played, "discover"], ran
+    rows = read_jsonl(league.dir / "yardstick.jsonl")
+    assert [(r["who"], r["name"]) for r in rows] == [("champion", "c000"), ("champion", "c001"), ("learner", "i00100")], rows
+    assert not (league.dir / "yardstick" / "runs").exists(), "the games are dropped once counted"
+    made = json.loads((league.dir / "yardstick.json").read_text())
+    assert made["names"] == ["c000", "vp6", "attack5"] and all("sim-out/ml/r/yardstick/" in s for s in made["field"]), made
+    assert (league.dir / "yardstick" / "vp6.json").read_text() == "vp.json" and (league.dir / "yardstick" / "c000.bin").read_text() == "weights of c000"
+    md = (league.dir / "yardstick.md").read_text()
+    assert "| F1 (c001) | 50 |" in md and "| learner i00100 | 100 |" in md and "## Cards (F1 (c001))" in md and "Card 0" in md and "Card 39" in md, md
+    report = (league.dir / "champions" / "c001" / "report.md").read_text()
+    assert report.count("## Yardstick") == 1 and report.count("## Habits") == 1 and "| a table |" in report
+    assert [r["label"] for r in read_jsonl(league.dir / "habits.jsonl")] == ["F0 (c000)", "F1 (c001)"] and (league.dir / "habits-trend.md").read_text() == "trend"
+    assert not (league.dir / "habits-trend.tmp.jsonl").exists()
+    before = list(ran)
+    league.reports.run(cfg)
+    assert ran == before, "nothing is due twice"
+    # killed after a checklist was written and before it was filed: filed, not played again
+    write_atomic(league.dir / "habits.jsonl", "")
+    league.reports.run(cfg)
+    assert ran[len(before):] == ["habits", "habits"] and (league.dir / "champions" / "c001" / "report.md").read_text() == report, ran[len(before):]
+    # weights measured before are not played again
+    league.iteration = 200
+    write_atomic(league.weights_path(200), "weights of c001")
+    ran.clear()
+    league.reports.run(cfg)
+    assert ran == [] and read_jsonl(league.dir / "yardstick.jsonl")[-1]["name"] == "i00200", ran
+    # falling back takes the later learner rows away, champions' and the row of the iteration itself stay
+    assert rewind_yardstick(league.dir, 100) == 1
+    league.reports.yardstick_md()
+    assert [r["name"] for r in read_jsonl(league.dir / "yardstick.jsonl")] == ["c000", "c001", "i00100"]
+    assert "i00200" not in (league.dir / "yardstick.md").read_text() and "i00200" in (league.dir / "yardstick.lost.jsonl").read_text()
+    # one that fails is an alarm, leaves nothing behind and isn't tried again; the others still run; a pause comes through
+    league.iteration = 300
+    write_atomic(league.weights_path(300), "newer")
+
+    def failing(out: Path, *a, **k):
+        write_atomic(out.parent / "rows.jsonl", "half")
+        raise RuntimeError("node ended 1")
+
+    league.run_eval = failing
+    league.reports.run(cfg)
+    assert "yardstick i00300 failed" in league.state["alarms"][-1] and not list((league.dir / "yardstick" / "runs").glob("*"))
+    n = len(league.state["alarms"])
+    league.reports.run(cfg)
+    assert len(league.state["alarms"]) == n
+    league.reports = Reports(league)
+
+    def paused(*a, **k):
+        raise Paused
+
+    league.run_eval = paused
+    try:
+        league.reports.run(cfg)
+        raise AssertionError("a pause was swallowed")
+    except Paused:
+        pass
+    # a field that can't be had whole is no field: an old net unpatched, or a file gone
+    for name, entries, want in (("v3", ["net:old/weights.bin,as=old"], "feature version 3"), ("gone", ["x:m=models/gone.json,as=g"], "no model file"),
+                                ("same", ["c000", "c000"], "two of the field")):
+        other = toy_league(tmp, name)
+        write_atomic(other.root / "old" / "weights.bin", "v3")
+        write_atomic(other.root / "old" / "manifest.json", json.dumps({"featureVersion": 3}))
+        try:
+            other.reports.yardstick_field(merged(DEFAULTS, {"yardstick": {"field_init": entries}}))
+            raise AssertionError(name)
+        except (ValueError, FileNotFoundError) as e:
+            assert want in str(e), e
+        assert not (other.dir / "yardstick.json").exists()
+    print("yardstick and habits reports: ok")
+
+
 def main():
     base = CODE / "sim-out" / "ml"
     base.mkdir(parents=True, exist_ok=True)
@@ -678,6 +886,9 @@ def main():
         check_ppo_search()
         check_ppo_bias(tmp)
         check_practice(tmp)
+        check_gates()
+        check_field_test(tmp)
+        check_reports(tmp)
         check_priority()
         print("all league checks passed")
     finally:

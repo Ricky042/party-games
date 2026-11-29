@@ -189,7 +189,8 @@ players: random bot 4,900 → 9,300 moves/s, Hard 3,100 → 5,000 moves/s. Maste
     champion) refuses it.
   - Master (2 to 5 players) only catches a collapse: no more than 100 Elo under the champion, 120 under the best any
     champion read, or 150 at one player count.
-  - Not clearly behind `c000` and the champion before (Elo lower bound above −20).
+  - Not worse than the champion against a field ("The field test", #516), run after the head to head and before
+    Master. The old-champion tests (`c000` and the one before, lower bound above −20) are off (`eval.hof_enabled`).
   - The deals change with the iteration, and a restart can't crown twice.
 - Each champion gets `champions/cNNN/` with weights, `report.md` (with how it plays) and `style.json`.
 - The run stops if more than 0.5% of games break, or more than 2% stall three iterations running; falling entropy,
@@ -427,6 +428,33 @@ they are weighed by how they turned out. Nothing is rewarded.
   game).
 - A run whose bundle is older than this plays none and says so in its log; `--rebundle` turns them on.
 
+## The field test, the yardstick and habits (2026-11-30, decision 516)
+
+- **The field test** (`eval.field`; `cli.ts eval --field "<bot>|<bot>" --per`, `gates.py`): the candidate and the
+  champion each take one seat on the same 600 deals (60, 100, 260, 180 at 2-5 players) against the same opponents, drawn
+  per 10-game chunk from the champion, the one before, `c000` (each weights once) and `others` (the old hand-written
+  league's `vp6` and `attack5`). The difference is paired game by game, in fair shares (a fair seat takes 1).
+  - Passes when the mean is above `mean_floor` (−0.005) and the 95% interval's lower end above `lo_floor` (−0.2). A game's
+    difference spreads about 2.1, so 600 games read ±0.17: the mean is the test, and a floor near 0 would refuse nearly
+    everything. A candidate no better than the champion passes about half the time.
+  - The field is written to `eval/<k>/field.json`, so a test taken up again meets the same one. An `x:m=<file>` bot whose
+    file isn't under the root is left out with a log line (it would play without its model, unsaid). A field test that
+    can't be run refuses the candidate, with an alarm.
+- **Yardstick** (`yardstick`, `reports.py`): one field and one set of deals (seed 777001; 100, 150, 300, 250 games) for
+  the run's whole life, made once into `yardstick.json` from `field_init` with its weights and models copied into
+  `yardstick/`. A missing file or a version 3 net stops it being made (patch old nets first). Every champion (`c000` at
+  the start) and the learner every `every` (200) iterations: `yardstick.jsonl`, `yardstick.md` (an Elo a row, and the
+  champion's best and worst cards by `discover.ts cardLifts`: an early warning, not a verdict). The games are deleted once
+  counted. Falling back moves later learner rows to `yardstick.lost.jsonl`.
+- **Habits** (`habits`; `cli.ts habits`, `habits.ts`): 400 games of the champion against itself (200 at 4 and at 5
+  players, best moves, no look-ahead): the Butcher fed, Atrocitus's Weaknesses played on, Krona struck and held back,
+  Parallax's safe leads, Anti-Monitor strikes, Nekron's Crypt buys, buying for the commander (lift per commander),
+  commander calls, Power unspent on the last turn, trophies, Weaknesses. `champions/cNNN/habits.{json,md}`, a table in
+  `report.md`, `habits.jsonl` and `habits-trend.md`.
+- The reports run between iterations. One that fails is an alarm and is tried again after a restart; none stops the run.
+  A pause ends them like a test.
+- The report's title carries the run's letter: `# F1 (c001): iteration 200`.
+
 ## Thinking about play order (2026-11-28, decision 482)
 
 The user: "for your own turn sure, that would be helpful because you know what's in your deck and when you would trigger
@@ -624,8 +652,8 @@ Since #489 Krona strikes at 24: the net is told the clock on the scale of 12 it 
 
 1. A new training setup, then training again (the user, 2026-11-29: "make all the additions", "begin training again").
    Built: safe saves and a pause switch (#511), new network inputs (#512), forced moves and styles (#513), practice
-   games (#514). Not built yet: rival learners, a harder champion test, a habit checklist, a caretaker, a fixed yardstick, learning from the user's games, a
-   discovery report and look-ahead teaching. This ends the "leave thinking ahead for now" of 2026-11-28 as far as look-ahead
+   games (#514), a field test, a fixed yardstick and a habit checklist (#516). Not built yet: rival learners, a
+   caretaker, learning from the user's games, a discovery report and look-ahead teaching. This ends the "leave thinking ahead for now" of 2026-11-28 as far as look-ahead
    teaching goes; a bigger network was not asked for.
 2. The user plays the champion on their phone, in the app (E0), thinking included (its speed on a real phone is
    untried), and tries the hints in a real room (#484).
