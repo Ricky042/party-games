@@ -23,6 +23,7 @@ from .model import Meta, WolNet
 from .ppo import PpoConfig, gae, log_odds, losses, normalise, optimisers, prepare, train
 from .practice import practice_row, practice_tasks
 from .reports import Reports
+from .rivals import DEFAULTS as RIVALS, Rivals, discovery, elo_between, next_style, settings, stale, style_name
 from .saves import copy_atomic, damaged, load_ckpt, read_jsonl, rewind, rewind_metrics, rewind_yardstick, rotate_log, save_ckpt, thin_snaps, write_atomic
 from .shards import PER_DECISION, PER_OPTION, PER_TOKEN, Data, segment_log_softmax
 from .surgery import surgery
@@ -642,6 +643,7 @@ def check_practice(tmp: Path):
     # the league's plan: the same line-ups as without practice, the same every time it is asked
     league = League.__new__(League)
     league.root = league.dir = tmp / "planner"
+    league.rivals, league.warned = Rivals(league), set()
     league.meta_dir = league.dir / "meta"
     league.state = {"decisions_per_seat": 200.0}
     write_atomic(league.meta_dir / "meta.json", json.dumps(lists))
@@ -687,6 +689,7 @@ def toy_league(tmp: Path, name: str) -> League:
     league.meta = SimpleNamespace(feature_version=4)
     league.state = {"alarms": [], "letter": "F"}
     league.reports = Reports(league)
+    league.rivals, league.warned = Rivals(league), set()
     league.said = []
     league.status = lambda *a, **k: None
     write_atomic(league.dir / "league.json", "{}")
@@ -863,6 +866,278 @@ def check_reports(tmp: Path):
     print("yardstick and habits reports: ok")
 
 
+def check_rival_decisions():
+    """Who is retired, who is reported, and how the games are counted, from made-up numbers."""
+    game = lambda b, w, **more: {"n": len(b), "g": 0, "b": b, "w": w, **more}
+    lines = [game(["learner", "rx", "s1"], [1, 0, 0]), game(["rx", "learner"], [1, 0]), game(["rx", "learner", "rx"], [0, 0, 1]),
+             game(["learner", "s1"], [1, 0]), game(["rx", "learner"], [1, 0], p="passive")]
+    # rx: 2 of 4 seats' games won, the learner 1 of 3; the game without rx and the practice game don't count
+    elo, games = elo_between(lines, "rx", "learner")
+    assert games == 3 and elo == round(400 * np.log10((2 / 4) / (1 / 3)), 1), (elo, games)
+    assert elo_between(lines, "ra", "learner") is None
+    shut_out = elo_between([game(["rx", "learner"], [0, 1])] * 400, "rx", "learner")
+    assert shut_out == (-800.0, 400), shut_out
+    s, d = RIVALS["stale"], RIVALS["discover"]
+    champ = lambda elos: [[i + 1, 3 * i, "c001", e, 100] for i, e in enumerate(elos)]
+    rx = lambda steps, elos, **more: {"kind": "exploiter", "steps": steps, "born_iter": 0, "fails": 0, "found": None, "champ_hist": champ(elos), "elo_hist": [], **more}
+    assert stale(rx(39, [-100] * 39), 500, s) is None, "not before its 40 steps"
+    assert "after 40 steps" in stale(rx(40, [200] * 30 + [5] * 10), 500, s), "the last 10 count"
+    assert stale(rx(40, [-200] * 30 + [11] * 10), 500, s) is None
+    assert "failed 3 times" in stale(rx(1, [], fails=3), 500, s) and stale(rx(1, [], fails=2), 500, s) is None
+    hist = lambda born, k, elo: [[i, elo, 50] for i in range(born, k)]
+    st = lambda born, k, elo, **more: {"kind": "style", "steps": 5, "born_iter": born, "fails": 0, "found": None, "champ_hist": [], "elo_hist": hist(born, k, elo), **more}
+    assert stale(st(100, 199, -400), 199, s) is None, "99 iterations old"
+    assert "against the learner over the last 50" in stale(st(100, 200, -201), 200, s)
+    assert stale(st(100, 200, -199), 200, s) is None
+    assert stale(st(100, 400, -400, elo_hist=hist(100, 320, -400)), 400, s) is None, "too little read of late (not in the games)"
+    assert "1500 iterations old" in stale(st(100, 1600, 100), 1600, s) and stale(st(101, 1600, 100), 1600, s) is None
+    assert discovery(st(100, 149, 90), 149, d) is None, "younger than the window"
+    assert discovery(st(100, 150, 25), 150, d) is None
+    assert discovery(st(100, 150, 30), 150, d) == (30, 25)
+    assert discovery(st(100, 150, 180), 150, d) == (180, 175), "the level reached, not only the first"
+    assert discovery(st(100, 150, 70, found=25), 150, d) is None and discovery(st(100, 150, 80, found=25), 150, d) == (80, 75)
+    assert discovery(rx(9, [90] * 9), 500, d) is None and discovery(rx(10, [50] * 10), 500, d) is None
+    assert discovery(rx(12, [-300, -300] + [60] * 10), 500, d) == (60, 50)
+    assert discovery(rx(12, [101] * 12, found=50), 500, d) == (101, 100) and discovery(rx(12, [99] * 12, found=50), 500, d) is None
+    r = settings({"rivals": {"stale": {"exploiter_steps": 2}, "ppo": {"lr": 3e-5}}})
+    assert r["stale"]["exploiter_steps"] == 2 and r["stale"]["style_elo"] == -200 and r["ppo"] == {"lr": 3e-5} and r["decisions"] == RIVALS["decisions"]
+    # styles come in turn, colours rotate, one another rival holds is passed over
+    born, count, colours = [], 0, 0
+    for _ in range(7):
+        style, count, colours = next_style(count, colours, r, set())
+        born.append(style_name(style))
+    assert born == ["mill", "colour:yellow", "rush", "mill", "colour:black", "rush", "mill"], born
+    assert style_name(next_style(0, 0, r, {"mill"})[0]) == "colour:yellow" and style_name(next_style(2, 0, r, {"rush"})[0]) == "mill"
+    print("rival decisions: ok")
+
+
+def rival_league(tmp: Path, name: str, rivals: dict) -> League:
+    """A toy league whose champion and learner are real (toy) nets, for births and steps on the CPU."""
+    league = toy_league(tmp, name)
+    net = toy_net(5)
+    league.meta, league.cards, league.dev = net.meta, net.cards, "cpu"
+    league.meta_dir = league.dir / "meta"
+    write_atomic(league.meta_dir / "meta.json", "{}")
+    write_atomic(league.dir / "champions" / "c001" / "weights.bin", toy_net(6).flat().tobytes())
+    write_atomic(league.dir / "champions" / "c000" / "weights.bin", toy_net(7).flat().tobytes())
+    write_atomic(league.weights_path(100), toy_net(5).flat().tobytes())
+    write_atomic(league.dir / "snap" / "i00090.bin", toy_net(8).flat().tobytes())
+    write_atomic(league.dir / "league.json", json.dumps({"rivals": rivals, "ppo": {"minibatch": 64}, "games_per_task": 10}))
+    league.state.update({"decisions_per_seat": 200.0, "card_hash": None})
+    return league
+
+
+def check_rivals(tmp: Path):
+    league = rival_league(tmp, "rivals", {"every": 1000, "decisions": 4000})
+    cfg = league.config()
+    files = lambda: {p.relative_to(league.dir).as_posix(): p.read_bytes() for d in ("learner", "champions", "snap") for p in (league.dir / d).rglob("*") if p.is_file()}
+    main_files = files()
+    league.rivals.run(merged(cfg, {"warmup": 200}))
+    assert not (league.dir / "rivals").exists(), "no rivals while the run warms up"
+    league.rivals.run(cfg)
+    recs = {s: league.rivals.record(s) for s in ("rx", "ra", "rb")}
+    assert [(r["kind"], style_name(r["style"]), r["born_iter"], r["steps"]) for r in recs.values()] == [
+        ("exploiter", "no style", 100, 0), ("style", "mill", 100, 0), ("style", "colour:yellow", 100, 0)], recs
+    champion = (league.dir / "champions" / "c001" / "weights.bin").read_bytes()
+    assert league.rivals.weights(recs["rx"]).read_bytes() == champion and recs["rx"]["born_from"] == "F1 (c001)"
+    assert (league.rivals.folder("ra") / "anchor.bin").read_bytes() == league.weights_path(100).read_bytes()
+    seats = league.rivals.seats(cfg)
+    assert seats["rx"] == (0.08, "net:sim-out/ml/r/rivals/rx/learner/i00000.bin,sample=1,as=rx", recs["rx"]["id"]), seats["rx"]
+    assert seats["ra"][1] == "net:sim-out/ml/r/rivals/ra/learner/i00000.bin,sample=1,style=@sim-out/ml/r/rivals/ra/style.json,as=ra", seats["ra"]
+    # the main plan seats them, and says which each slot is; with none, or switched off, the share goes to the rest
+    plan = league.plan(100, merged(cfg, {"decisions": 200_000}))
+    seated = [spec for t in plan["tasks"] for spec in t["lineup"][1:]]
+    share = sum(",as=r" in s for s in seated) / len(seated)
+    assert 0.15 < share < 0.28 and plan["rivals"] == {s: recs[s]["id"] for s in recs}, (share, plan.get("rivals"))
+    assert not any(s.startswith("x:") for s in seated) and "no seats for x:m=" in (league.dir / "progress.md").read_text()
+    off = league.plan(100, merged(cfg, {"rivals": {"enabled": False}}))
+    assert "rivals" not in off and not any("rivals/" in s for t in off["tasks"] for s in t["lineup"])
+    # a field test meets frozen copies; the new exploiter is the champion again, so it isn't there twice
+    folder = league.dir / "eval" / "00100"
+    f = {"others": []}
+    specs = league.field_specs(folder, league.dir / "champions" / "c001" / "weights.bin", league.champion(), f)
+    assert [s.split(",as=")[1] for s in specs] == ["champ", "prev", "ra", "rb"], specs
+    assert specs[2] == "net:sim-out/ml/r/eval/00100/field-ra.bin,style=@sim-out/ml/r/eval/00100/field-ra.style.json,as=ra", specs[2]
+    league.clean_field(folder)
+    assert sorted(p.name for p in folder.iterdir()) == ["field.json"]
+
+    # a step: the rival's own games and training, nothing of the main learner's
+    plans: list = []
+    broken: dict = {"how": None}
+
+    def play(out: Path, plan_path: Path, weights: Path, make_plan, _cfg):
+        if broken["how"]:
+            write_atomic(out / "traj" / "half.wls", "half")
+            raise broken["how"]
+        plan = make_plan()
+        plans.append(plan)
+        net = toy_net()
+        net.load_flat(np.fromfile(weights, dtype="<f4"))
+        rng = np.random.default_rng(len(plans))
+        rows = [row(int(rng.integers(2)), int(rng.integers(3)), float(rng.integers(2)), game=i // 4, turn=i % 4) for i in range(200)]
+        write_shard(out / "traj" / "a.wls", toy_data(rows, net))
+        write_atomic(out / "cards.bin", "cards")
+        league.state["card_hash"] = sha(out / "cards.bin")
+        write_atomic(out / "games.jsonl", "".join(json.dumps({"n": 2, "g": g, "b": ["learner", "champ"], "w": [int(g < 12), int(g >= 12)]}) + "\n" for g in range(20)))
+        return {"issues": {}, "games": 20}
+
+    league.play = play
+    r = settings(cfg)
+    main_net = toy_net(9)
+    league.net = main_net
+    held = main_net.flat().tobytes()
+    weights = lambda slot: league.rivals.weights(league.rivals.record(slot)).read_bytes()
+    born = weights("rx")
+    league.rivals.train_one(league.rivals.record("rx"), cfg, r, 102)
+    rec = league.rivals.record("rx")
+    assert rec["steps"] == 1 and rec["decisions"] == 200 and rec["champ_hist"] == [[1, 102, "c001", round(400 * np.log10(12 / 8), 1), 20]], rec
+    plan = plans[-1]
+    assert "style" not in plan and plan["weights"].endswith("rivals/rx/learner/i00000.bin") and plan["out"].endswith("rivals/rx/iter/00000")
+    assert all(t["lineup"][0] == "learner" and all(s == "net:sim-out/ml/r/champions/c001/weights.bin,as=champ" for s in t["lineup"][1:]) for t in plan["tasks"])
+    first = weights("rx")
+    assert first != born, "the first step trains the value head"
+    league.rivals.train_one(rec, cfg, r, 103)
+    assert league.rivals.record("rx")["steps"] == 2 and weights("rx") != first
+    assert main_net.flat().tobytes() == held and files() == {**main_files, **{k: v for k, v in files().items() if k not in main_files}}
+    assert files() == main_files, "the main learner's files are as they were"
+    assert (league.rivals.folder("rx") / "anchor.bin").read_bytes() == champion and (league.rivals.folder("rx") / "ckpt" / "latest.pt").exists()
+    league.rivals.train_one(league.rivals.record("ra"), cfg, r, 104)
+    plan = plans[-1]
+    others = {s.split(",as=")[1] for t in plan["tasks"] for s in t["lineup"][1:]}
+    assert plan["style"] == {"kind": "mill", "beta": 1.5} and others == {"main", "s00090", "champ"}, others
+    # killed between the checkpoint and the record: the checkpoint is the truth, and the step isn't taken twice
+    after = league.rivals.record("rx")
+    write_atomic(league.rivals.folder("rx") / "rival.json", json.dumps({**after, "steps": 1, "champ_hist": after["champ_hist"][:1], "decisions": 200}))
+    n = len(plans)
+    league.rivals.train_one(league.rivals.record("rx"), cfg, r, 103)
+    got = league.rivals.record("rx")
+    assert len(plans) == n and got["steps"] == 2 and got["champ_hist"] == after["champ_hist"] and got["decisions"] == 400, got
+    # a damaged checkpoint falls back to an older one, record and weights with it
+    for k in range(110, 120):
+        league.rivals.train_one(league.rivals.record("rx"), cfg, r, k)
+    d = league.rivals.folder("rx")
+    assert sorted(p.name for p in (d / "learner").iterdir()) == ["i00010.bin", "i00011.bin", "i00012.bin"]
+    assert [p.name for p in (d / "iter").iterdir() if p.is_dir()] == ["00011"] and len(list((d / "iter").glob("*.plan.json"))) <= 1
+    (d / "ckpt" / "latest.pt").write_bytes(b"junk")
+    league.rivals.train_one(league.rivals.record("rx"), cfg, r, 130)
+    got = league.rivals.record("rx")
+    assert got["steps"] == 11 and [h[0] for h in got["champ_hist"]] == list(range(1, 12)), (got["steps"], got["champ_hist"])
+    assert sorted(p.name for p in (d / "learner").iterdir())[-1] == "i00011.bin"
+
+    # a step that fails is an alarm, three and the rival is born again; a pause comes through
+    cfg = merged(cfg, {"rivals": {**cfg["rivals"], "every": 5, "slots": {"rx": RIVALS["slots"]["rx"]}}})
+    r = settings(cfg)
+    broken["how"] = RuntimeError("node ended 1")
+    old = league.rivals.record("rx")
+    for k in (135, 140, 145):
+        league.iteration = k
+        write_atomic(league.weights_path(k), toy_net(5).flat().tobytes())
+        league.rivals.run(cfg)
+        if k < 145:  # asked again at the same iteration: no second step
+            league.rivals.run(cfg)
+        assert league.state["rival_step"] == k and "rival rx's step failed" in league.state["alarms"][-1], league.state["alarms"][-1:]
+    assert league.rivals.record("rx")["fails"] == 3 and not (d / "iter").exists() and league.rivals.record("rx")["steps"] == 11
+    broken["how"] = None
+    league.iteration = 146
+    write_atomic(league.weights_path(146), toy_net(5).flat().tobytes())
+    league.rivals.run(cfg)
+    new = league.rivals.record("rx")
+    assert new["id"] != old["id"] and new["steps"] == 0 and new["born_iter"] == 146 and not (d / "ckpt").exists(), new
+    retired = league.dir / "rivals" / "retired"
+    assert (retired / f"rx-{old['id']}.bin").exists() and "failed 3 times" in (retired / f"rx-{old['id']}.json").read_text()
+    broken["how"] = Paused()
+    league.iteration = 150
+    write_atomic(league.weights_path(150), toy_net(5).flat().tobytes())
+    try:
+        league.rivals.run(cfg)
+        raise AssertionError("a pause was swallowed")
+    except Paused:
+        assert league.state["rival_step"] != 150 and league.rivals.record("rx")["fails"] == 0
+    # retired rivals don't pile up
+    for k in range(151, 156):
+        league.rivals.retire(league.rivals.record("rx"), "a test", {**r, "keep_retired": 3}, k)
+    assert len(list(retired.glob("*.json"))) == 3 and len(list(retired.glob("*.bin"))) == 3
+    # a broken setting is an alarm, never the end of the run
+    league.rivals.run(merged(cfg, {"rivals": {"stale": 4}}))
+    assert "the rivals were passed over" in league.state["alarms"][-1]
+    print("rivals: births, seats, steps apart from the main learner, kills, failures and retirement: ok")
+
+
+def check_rival_records(tmp: Path):
+    """Their readings against the learner follow metrics.jsonl through a kill or a fall back; discoveries are written."""
+    league = rival_league(tmp, "records", {"every": 0, "discover": {"style_window": 2, "exploiter_window": 2}})
+    cfg = league.config()
+    league.rivals.run(cfg)
+    ids = {s: league.rivals.record(s)["id"] for s in ("rx", "ra", "rb")}
+    games = league.dir / "iter" / "games.jsonl"
+    write_atomic(games, "".join(json.dumps({"n": 2, "g": g, "b": ["learner", "ra"], "w": [int(g < 4), int(g >= 4)]}) + "\n" for g in range(10)))
+    got = league.rivals.elos(ids, games)
+    assert got == {"ra": {"id": ids["ra"], "elo": round(400 * np.log10(6 / 4), 1), "games": 10}}, got
+    rows = [{"iteration": k, "rivals": {"ra": {"id": ids["ra"], "elo": 40 + k - 100, "games": 10}, "rb": {"id": "another", "elo": 9, "games": 1}}} for k in range(100, 104)]
+    for row_ in rows + [rows[-1]]:
+        league.rivals.note(row_)
+    ra = league.rivals.record("ra")
+    assert ra["elo_hist"] == [[k, 40 + k - 100, 10] for k in range(100, 104)] and league.rivals.record("rb")["elo_hist"] == []
+    # taken up at 102 (a fall back moved the later rows aside): what the rows say, nothing born later, the step forgotten
+    write_atomic(league.dir / "metrics.jsonl", "".join(json.dumps(r) + "\n" for r in rows[:2]))
+    write_atomic(league.rivals.folder("ra") / "rival.json", json.dumps({**ra, "elo_hist": ra["elo_hist"][3:], "born_iter": 105}))
+    league.state["rival_step"] = 104
+    league.rivals.repair(102)
+    got = league.rivals.record("ra")
+    assert got["elo_hist"] == [[100, 40, 10], [101, 41, 10]] and got["born_iter"] == 102 and "rival_step" not in league.state, got
+    assert league.rivals.record("rb")["born_iter"] == 100
+    # a style rival over the line for two iterations: a report, once
+    write_atomic(league.rivals.folder("ra") / "rival.json", json.dumps({**got, "born_iter": 100}))
+    league.iteration = 102
+    write_atomic(league.weights_path(102), toy_net(5).flat().tobytes())
+    ran: list = []
+
+    def run_eval(out: Path, cand, vs, players, games_, extra=(), seed=None):
+        ran.append((cand, vs, players, games_, seed))
+        write_atomic(out.parent / "rows.jsonl", "rows")
+        return {"pooled": {"games": 300, "elo": 55, "eloLo": 20, "eloHi": 90}, "issues": 0, "table": "| eval table |"}
+
+    def node(args: list[str], log: Path):
+        opt = {args[i]: args[i + 1] for i in range(1, len(args) - 1) if args[i].startswith("--")}
+        assert args[0] == "discover" and opt["--cand"] == "ra" and opt["--vs"] == "main"
+        write_atomic(league.root / opt["--md"], "## How it plays\n\nbody\n")
+
+    league.run_eval, league.node = run_eval, node
+    league.rivals.run(cfg)
+    assert len(ran) == 1 and ran[0][0] == "net:sim-out/ml/r/discoveries/work/rival.bin,style=@sim-out/ml/r/rivals/ra/style.json,as=ra", ran
+    assert ran[0][1].endswith("work/other.bin,as=main") and ran[0][2:] == ("4,5", "150,150", 31013)
+    md = (league.dir / "discoveries" / "i00102-ra.md").read_text()
+    assert "a style rival (mill)" in md and "**+40 Elo**" in md and "| eval table |" in md and "body" in md and "against the learner (iteration 102)" in md, md
+    assert league.rivals.record("ra")["found"] == 25 and league.state["discoveries"][-1]["file"] == "discoveries/i00102-ra.md"
+    assert not (league.dir / "discoveries" / "work").exists() and "DISCOVERY ra (mill)" in (league.dir / "progress.md").read_text()
+    league.rivals.run(cfg)
+    assert len(ran) == 1, "not again until it is 50 further"
+    # a report that fails is an alarm, leaves no games behind and isn't tried again before a restart
+    rec = league.rivals.record("ra")
+    write_atomic(league.rivals.folder("ra") / "rival.json", json.dumps({**rec, "found": None}))
+
+    def failing(out: Path, *a, **k):
+        write_atomic(out.parent / "rows.jsonl", "half")
+        raise RuntimeError("node ended 1")
+
+    league.run_eval = failing
+    league.rivals.run(cfg)
+    n = len(league.state["alarms"])
+    assert "discovery report of ra" in league.state["alarms"][-1] and not (league.dir / "discoveries" / "work").exists()
+    league.rivals.run(cfg)
+    assert len(league.state["alarms"]) == n and league.rivals.record("ra")["found"] is None
+    # the exploiter is reported against the champion
+    rx = league.rivals.record("rx")
+    write_atomic(league.rivals.folder("rx") / "rival.json", json.dumps({**rx, "champ_hist": [[1, 100, "c001", 60, 9], [2, 101, "c001", 70, 9]]}))
+    asked: list = []
+    league.run_eval = lambda out, cand, vs, *a, **k: asked.append((cand, vs)) or {"pooled": {"games": 300, "elo": 1, "eloLo": 0, "eloHi": 2}, "issues": 0, "table": "t"}
+    league.node = lambda args, log: write_atomic(league.root / args[args.index("--md") + 1], "body")
+    league.rivals.run(cfg)
+    assert asked == [("net:sim-out/ml/r/discoveries/work/rival.bin,as=rx", "net:sim-out/ml/r/discoveries/work/other.bin,as=champ")], asked
+    assert "the exploiter" in (league.dir / "discoveries" / "i00102-rx.md").read_text() and league.rivals.record("rx")["found"] == 50
+    print("rival records and discoveries: ok")
+
+
 def main():
     base = CODE / "sim-out" / "ml"
     base.mkdir(parents=True, exist_ok=True)
@@ -889,6 +1164,9 @@ def main():
         check_gates()
         check_field_test(tmp)
         check_reports(tmp)
+        check_rival_decisions()
+        check_rivals(tmp)
+        check_rival_records(tmp)
         check_priority()
         print("all league checks passed")
     finally:

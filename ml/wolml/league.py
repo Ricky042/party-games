@@ -15,6 +15,7 @@ runs in <root> and the paths it is given are relative to it:
   league.json      the settings, read again every iteration (--config: what a new run's start as, over the defaults)
   ckpt/latest.pt   the truth to resume from (weights, optimisers, iteration); i<k>.pt older copies to fall back on
   learner/ snap/   the last few weights; one snapshot every snapshot_every iterations, thinned as they age
+  rivals/          the rival learners (rivals.py), each in a folder of its own; discoveries/ what they turned up
   iter/<k>/        the last iterations' games      eval/<k>/    the tests of iteration k
   champions/cNNN/  weights, report.md, style.json  best.json    the champion now
   metrics.jsonl progress.md status.json            a file named STOP here ends the run between iterations
@@ -36,13 +37,15 @@ from pathlib import Path
 import numpy as np
 import torch
 
+from .agent import Agent
 from .gates import field_refusal, paired
-from .model import Meta, WolNet, load_cards
-from .ppo import PpoConfig, optimisers, train
+from .model import Meta, load_cards
+from .ppo import PpoConfig, train
 from .practice import practice_row, practice_tasks
 from .procs import Held, folder_lock, machine_lock, normal_priority, spawn
 from .reports import Reports
-from .saves import Paused, copy_atomic, load_ckpt, rewind, rewind_metrics, rewind_yardstick, rotate_log, save_ckpt, thin_snaps, write_atomic
+from .rivals import DEFAULTS as RIVALS, Rivals
+from .saves import Paused, copy_atomic, rewind, rewind_metrics, rewind_yardstick, rotate_log, thin_snaps, write_atomic
 from .shards import Data
 
 CODE = Path(__file__).resolve().parents[2]  # this repo: git, node_modules and esbuild
@@ -55,9 +58,11 @@ SPEED_FIRST = 20  # the iterations whose median acting speed the later ones are 
 SPEED_FLOOR = 0.5
 ALARMS_KEPT = 200
 
-# two of the hand-written league's champions (docs/sim.md): gitignored files, found under the run's root
+# four of the hand-written league's champions (docs/sim.md): gitignored files, found under the run's root
 OLD_VP = "x:m=sim-out/league/lineages/vp/champions/c006.json,as=vp6"
 OLD_ATTACK = "x:m=sim-out/league/lineages/attack/champions/c005.json,as=attack5"
+OLD_DREDGE = "x:m=sim-out/league/lineages/dredge/champions/c010.json,as=dredge10"
+OLD_YELLOW = "x:m=sim-out/league/lineages/yellow/champions/c007.json,as=yellow7"
 
 DEFAULTS = {
     "decisions": 300_000,
@@ -65,9 +70,9 @@ DEFAULTS = {
     # every count is played, 4 and 5 players most: the user mostly plays one of them with bots (decision 480)
     "players": {"2": 0.15, "3": 0.20, "4": 0.40, "5": 0.25},
     # who sits beside the learner (the first seat is always the learner)
-    # Master is far under the user's level (they reckon on beating it 4 games in 5), so the learner mostly meets itself
-    # and its past selves; the hand-written bots are a little variety
-    "seats": {"learner": 0.45, "snapshot": 0.45, "master": 0.05, "hard": 0.05},
+    # mostly itself and its past selves, about one seat in six a rival (rivals.py), and a little of the old hand-written
+    # league. A kind whose model file isn't under the root, and `rival` while there is none, is left out of the mix
+    "seats": {"learner": 0.40, "snapshot": 0.34, "rival": 0.18, OLD_VP: 0.02, OLD_ATTACK: 0.02, OLD_DREDGE: 0.02, OLD_YELLOW: 0.02},
     "games_per_task": 10,
     "move_cap": 5000,
     "warmup": 3,
@@ -101,6 +106,8 @@ DEFAULTS = {
     "yardstick": {"enabled": True, "field_init": ["c000", OLD_VP, OLD_ATTACK], "players": "2,3,4,5", "games": "100,150,300,250", "seed": 777001, "every": 200},
     # each champion's checklist over its own self-play (reports.py)
     "habits": {"enabled": True, "players": "4,5", "games": "200,200", "seed": 4401},
+    # the rival learners (rivals.py)
+    "rivals": RIVALS,
 }
 
 
@@ -152,7 +159,9 @@ def speed_check(state: dict, speed: float) -> str | None:
     return None
 
 
-class League:
+class League(Agent):
+    """The run: the main learner (an Agent whose folder is the run's own) and everything around it."""
+
     def __init__(self, a):
         self.root = Path(a.root).resolve() if a.root else CODE
         self.run_name = a.run
@@ -173,6 +182,9 @@ class League:
             torch.cuda.set_per_process_memory_fraction(GPU_SHARE)
         self.t0 = time.time()
         self.reports = Reports(self)
+        self.rivals = Rivals(self)
+        self.warned: set[str] = set()  # seat kinds left out, said once
+        self.iteration, self.extra = 0, {}
         if not (self.dir / "league.json").exists():
             first = merged(DEFAULTS, read_json(Path(a.config))) if a.config else DEFAULTS
             write_atomic(self.dir / "league.json", json.dumps(first, indent=1))
@@ -205,24 +217,15 @@ class League:
         if self.config()["practice"]["share"] > 0 and "heroes" not in read_json(self.meta_dir / "meta.json"):
             self.log("no practice games: the run's bundle is older than them (--rebundle takes the committed code)")
         self.cards = load_cards(self.meta_dir, self.meta)
-        self.net = self.load_net(self.dir / "init.bin")
-        self.anchor = self.load_net(self.dir / "anchor.bin")
-        cfg = self.config()
-        self.opt, self.value_opt = optimisers(self.net, PpoConfig(**cfg["ppo"]))
-        self.iteration = 0
-        found = load_ckpt(self.dir, lambda file: torch.load(file, map_location="cpu", weights_only=True), self.log)
-        if found:
-            c, path = found
-            self.net.load_state_dict(c["net"])
-            self.opt.load_state_dict(c["opt"])
-            self.value_opt.load_state_dict(c["value_opt"])
-            self.iteration = c["iteration"]
-            if path.name != "latest.pt":
-                self.fall_back()
-        else:
+        self.start(self.dir / "init.bin", self.dir / "anchor.bin", PpoConfig(**self.config()["ppo"]))
+        found = self.resume(self.log)
+        if found is None:
             first = self.dir / "snap" / "i00000.bin"
             first.parent.mkdir(parents=True, exist_ok=True)
             copy_atomic(self.dir / "init.bin", first)
+        elif found.name != "latest.pt":
+            self.fall_back()
+        self.rivals.repair(self.iteration)
         if not self.weights_path(self.iteration).exists():
             self.export(self.weights_path(self.iteration))
 
@@ -255,22 +258,8 @@ class League:
         """A path as the Node side takes it: from the run's root, forward slashes (bot names can't hold commas)."""
         return Path(os.path.relpath(p, self.root)).as_posix()
 
-    def load_net(self, path: Path) -> WolNet:
-        net = WolNet(self.meta, self.cards)
-        net.load_flat(np.fromfile(path, dtype="<f4"))
-        return net.to(self.dev)
-
-    def weights_path(self, k: int) -> Path:
-        return self.dir / "learner" / f"i{k:05d}.bin"
-
-    def export(self, path: Path):
-        write_atomic(path, self.net.flat().tobytes())
-
     def checkpoint(self):
-        buf = io.BytesIO()
-        torch.save({"net": self.net.state_dict(), "opt": self.opt.state_dict(), "value_opt": self.value_opt.state_dict(), "iteration": self.iteration}, buf)
-        s = self.config()["saves"]
-        save_ckpt(self.dir, self.iteration, buf.getvalue(), s["ckpt_every"], s["ckpt_keep"])
+        super().checkpoint(self.config()["saves"])
 
     def label(self, name: str, number: int) -> str:
         """A champion as it is called: with the run's letter, F1 (c001)."""
@@ -297,8 +286,9 @@ class League:
             f.write(f"- {stamp} {line}\n")
 
     def status(self, state: str, **extra):
+        found = {"discoveries": self.state["discoveries"][-5:]} if self.state.get("discoveries") else {}
         write_atomic(self.dir / "status.json", json.dumps({"state": state, "iteration": self.iteration, "decisions": self.state["decisions"], "games": self.state["games"],
-                                                           "hours": round(self.state["seconds"] / 3600, 2), "champion": self.champion().get("name"), "alarms": self.state["alarms"][-5:],
+                                                           "hours": round(self.state["seconds"] / 3600, 2), "champion": self.champion().get("name"), "alarms": self.state["alarms"][-5:], **found,
                                                            "updated": time.strftime("%Y-%m-%d %H:%M:%S"), **extra}, indent=1))
 
     # ── Node ──
@@ -344,6 +334,8 @@ class League:
         shutil.rmtree(fresh, ignore_errors=True)
         for plan in (self.dir / "iter").glob("*.plan.json"):  # games waiting to be trained on were the old code's
             plan.unlink()
+        for games in (self.dir / "rivals").glob("*/iter"):
+            shutil.rmtree(games, ignore_errors=True)
         was = self.state["commit"]
         self.state["commit"], self.state["ml_dirty"] = self.git("rev-parse", "HEAD"), self.git("status", "--porcelain", "ml/")
         self.save_state()
@@ -367,13 +359,32 @@ class League:
         self.node(["actors", "--plan", self.rel(plan), "--workers", "1"], meta_dir / "node.log")
 
     # ── one iteration ──
+    def seat_mix(self, cfg: dict, rivals: dict) -> dict:
+        """The seat kinds that can sit down now, with their weights."""
+        mix = {}
+        for kind, w in cfg["seats"].items():
+            if w <= 0 or (kind == "rival" and not rivals):
+                continue
+            gone = missing_model(self.root, kind)
+            if gone is None:
+                mix[kind] = w
+            elif kind not in self.warned:
+                self.warned.add(kind)
+                self.log(f"no seats for {kind}: no file {gone}")
+        return mix
+
     def plan(self, k: int, cfg: dict) -> dict:
         rng = np.random.default_rng([k, 90210])
         counts = {int(n): w for n, w in cfg["players"].items() if w > 0}
         total = sum(counts.values())
-        kinds, probs = zip(*[(s, w) for s, w in cfg["seats"].items() if w > 0])
-        probs = np.array(probs) / sum(probs)
-        learner_share = cfg["seats"].get("learner", 0) / sum(cfg["seats"].values())
+        rivals = self.rivals.seats(cfg)
+        mix = self.seat_mix(cfg, rivals)
+        kinds = list(mix)
+        probs = np.array(list(mix.values())) / sum(mix.values())
+        learner_share = mix.get("learner", 0) / sum(mix.values())
+        if rivals:
+            slots = list(rivals)
+            odds = np.array([rivals[s][0] for s in slots]) / sum(rivals[s][0] for s in slots)
         seats = sum(w / total * (1 + (n - 1) * learner_share) for n, w in counts.items())
         games = cfg["decisions"] / (seats * self.state["decisions_per_seat"])
         snaps = sorted((self.dir / "snap").glob("i*.bin"))
@@ -388,31 +399,38 @@ class League:
                         pool = snaps[-5:] if rng.random() < 0.5 else snaps
                         s = pool[rng.integers(len(pool))]
                         kind = f"net:{self.rel(s)},sample=1,as=s{s.stem[1:]}"
+                    elif kind == "rival":
+                        kind = rivals[str(rng.choice(slots, p=odds))][1]
                     lineup.append(kind)
                 tasks.append({"players": n, "from": t * size, "to": (t + 1) * size, "lineup": lineup})
         tasks = practice_tasks(rng, tasks, cfg["practice"], k, read_json(self.meta_dir / "meta.json"))
         # round the counts, so a run cut short has every count
         tasks.sort(key=lambda t: (t["from"], t["players"]))
-        return {"iter": k, "seed": 420_000 + k, "weights": self.rel(self.weights_path(k)), "temp": 1, "moveCap": cfg["move_cap"], "out": self.rel(self.dir / "iter" / f"{k:05d}"), "tasks": tasks}
+        return {"iter": k, "seed": 420_000 + k, "weights": self.rel(self.weights_path(k)), "temp": 1, "moveCap": cfg["move_cap"], "out": self.rel(self.dir / "iter" / f"{k:05d}"),
+                # which rival each slot is, so its games count for no other (the actors don't read it)
+                **({"rivals": {slot: rid for slot, (_, _, rid) in rivals.items()}} if rivals else {}), "tasks": tasks}
 
     def act(self, k: int, cfg: dict) -> tuple[Path, dict]:
         out = self.dir / "iter" / f"{k:05d}"
-        plan_path = self.dir / "iter" / f"{k:05d}.plan.json"
+        return out, self.play(out, self.dir / "iter" / f"{k:05d}.plan.json", self.weights_path(k), lambda: self.plan(k, cfg), cfg)
+
+    def play(self, out: Path, plan_path: Path, weights: Path, make_plan, cfg: dict) -> dict:
+        """The actors' games for one step of one learner (the main one's, or a rival's), into `out`: their status."""
         status = out / "status.json"
         # games already played for this very plan (a run killed while training) are used again
         if plan_path.exists() and status.exists():
             s = read_json(status)
-            if s.get("state") == "done" and s.get("planSha") == sha(plan_path) and s.get("weightsSha") == sha(self.weights_path(k)):
-                return out, s
+            if s.get("state") == "done" and s.get("planSha") == sha(plan_path) and s.get("weightsSha") == sha(weights):
+                return s
         shutil.rmtree(out, ignore_errors=True)
-        plan = self.plan(k, cfg)
+        plan = make_plan()
         write_atomic(plan_path, json.dumps(plan))
         self.node(["actors", "--plan", self.rel(plan_path), "--workers", str(cfg["workers"])], self.dir / "node.log")
         s = read_json(status)
         assert s["state"] == "done", f"actors ended {s['state']}"
         if s["errors"] > max(1, 0.02 * len(plan["tasks"])):
             raise RuntimeError(f"{s['errors']} of {len(plan['tasks'])} chunks failed: {s.get('firstError')}")
-        return out, s
+        return s
 
     def beta(self, k: int, cfg: dict) -> float:
         a, b, at = cfg["beta_anchor"]
@@ -427,6 +445,7 @@ class League:
         acted = time.time() - t
         assert sha(out / "cards.bin") == self.state["card_hash"], "other card features than the run's"
         assert played["weightsSha"] == sha(self.weights_path(k)), "the actors played other weights"
+        planned = read_json(self.dir / "iter" / f"{k:05d}.plan.json").get("rivals")
         paths = sorted((out / "traj").glob("*.wls"))
         data = Data.load(paths)
         ppo = PpoConfig(**cfg["ppo"])
@@ -450,11 +469,12 @@ class League:
         st["games"] += played["games"]
         st["seconds"] += seconds
         st["decisions_per_seat"] = max(20.0, data.n / max(1, learner_seats))
+        met = self.rivals.elos(planned, out / "games.jsonl") if planned else {}
         row = {"iteration": k, "time": time.strftime("%Y-%m-%d %H:%M:%S"), "act_s": round(acted), "seconds": round(seconds), "games": played["games"], "turns": played["turnsPerGame"],
                "stall_rate": round(stall, 4), "error_rate": round(broke, 4), "errors": played["errors"], "fallbacks": played["fallbacks"], "speed": played.get("decisionsPerSec"),
                "learner_share": round(mine["share"] / max(1, mine["seats"]), 4),
                "against": {b: round(v["share"] / max(1, v["seats"]), 4) for b, v in played["byBot"].items() if b != "practice" and not b.startswith("s0")},
-               "practice": practice_row(played), **m}
+               "practice": practice_row(played), **({"rivals": met} if met else {}), **m}
         with open(self.dir / "metrics.jsonl", "a", encoding="utf-8") as f:
             f.write(json.dumps(row) + "\n")
         mm = m["mean"]
@@ -463,6 +483,7 @@ class League:
                  f"KL {mm['approx_kl']:.4f}, clip {mm['clip_frac']:.3f}, KL to anchor {mm['kl_anchor']:.3f}; value explains {ev}; stalls {100 * stall:.1f}%")
         self.watch(row, cfg, warm)
         self.save_state()
+        self.rivals.note(row)
         self.status("running", last=row)
         self.clean(cfg)
 
@@ -521,16 +542,22 @@ class League:
 
     def field_specs(self, folder: Path, champ: Path, best: dict, f: dict) -> list[str]:
         """The field of one test, written once (eval/<k>/field.json) so a test taken up again meets the same one: the
-        champion, the one before it and c000 (each weights once), then the others whose files are there."""
+        champion, the one before it and c000 (each weights once), frozen copies of the live rivals, then the others
+        whose files are there."""
         path = folder / "field.json"
         if path.exists():
             return read_json(path)["specs"]
         champions = self.dir / "champions"
         specs, seen = [], set()
         for name, weights in (("champ", champ), ("prev", champions / f"c{max(0, best['number'] - 1):03d}" / "weights.bin"), ("c000", champions / "c000" / "weights.bin")):
-            if weights.exists() and sha(weights) not in seen:
-                seen.add(sha(weights))
+            if weights.exists() and (sha(weights), "no style") not in seen:
+                seen.add((sha(weights), "no style"))
                 specs.append(f"net:{self.rel(weights)},as={name}")
+        folder.mkdir(parents=True, exist_ok=True)
+        for key, spec in self.rivals.frozen(self.config(), folder):  # (a new rival that is still the champion is not twice)
+            if key not in seen:
+                seen.add(key)
+                specs.append(spec)
         for spec in f["others"]:
             gone = missing_model(self.root, spec)
             if gone:
@@ -547,6 +574,12 @@ class League:
         runs = [self.run_eval(folder / f"field-{who}.json", f"net:{self.rel(weights)},as=cand", specs, f["players"], f["games"], ["--per"], seed=500_000 + self.iteration)
                 for who, weights in (("cand", cand), ("champ", champ))]
         return runs[0], runs[1], paired(runs[0]["per"], runs[1]["per"])
+
+    def clean_field(self, folder: Path):
+        """The rivals' frozen copies, once their test has its verdict."""
+        for pattern in ("field-*.bin", "field-*.style.json"):
+            for p in folder.glob(pattern):
+                p.unlink(missing_ok=True)
 
     def master_eval(self, weights: Path, folder: Path, cfg: dict) -> dict:
         e = cfg["eval"]
@@ -602,7 +635,7 @@ class League:
         k = self.iteration
         folder = self.dir / "eval" / f"{k:05d}"
         if (folder / "verdict.json").exists():
-            return
+            return self.clean_field(folder)
         folder.mkdir(parents=True, exist_ok=True)
         cand = folder / "cand.bin"
         if not cand.exists():
@@ -613,7 +646,7 @@ class League:
         # a fall back the run passes that number again with other weights, which have their own tests to pass)
         if best["number"] and best["iteration"] == k and sha(champ) == sha(cand):
             write_atomic(folder / "verdict.json", json.dumps({"iteration": k, "champion": best["name"], "pass": True, "reasons": []}, indent=1))
-            return
+            return self.clean_field(folder)
         self.status("evaluating", what=f"iteration {k}")
         verdict = {"iteration": k, "champion": best["name"], "pass": False, "reasons": []}
         me = f"net:{self.rel(cand)},as=cand"
@@ -675,6 +708,7 @@ class League:
         (folder / "rows.jsonl").unlink(missing_ok=True)
         if not verdict["pass"]:
             cand.unlink(missing_ok=True)
+        self.clean_field(folder)
 
     # ── the loop ──
     def run(self, hours: float | None, max_iters: int | None):
@@ -692,6 +726,7 @@ class League:
                 if self.iteration and self.iteration % cfg["eval_every"] == 0:
                     self.evaluate()
                 self.reports.run(cfg)
+                self.rivals.run(cfg)
                 if (hours is not None and time.time() - t0 >= hours * 3600) or (max_iters is not None and done >= max_iters):
                     self.log("time is up" if hours is not None else f"{done} iterations done")
                     return self.status("done")

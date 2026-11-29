@@ -171,8 +171,11 @@ players: random bot 4,900 → 9,300 moves/s, Hard 3,100 → 5,000 moves/s. Maste
   a `STOP` file ends it between iterations. Child processes die with the league (`procs.py`).
   Today a run is started, paused and resumed with `tools/ml` (see "Leaving a run").
 - Defaults: 300,000 decisions an iteration; games at 2, 3, 4 and 5 players 15%, 20%, 40% and 25% (`ppo1` used 25, 35,
-  25 and 15); the first seat is the learner, the others learner 45%, snapshots 45%, Master 5%, Hard 5%; 3 warm-up iterations train only the value head; the pull towards the anchor (the
-  starting net) eases from 0.05 to 0.005 by iteration 150; a snapshot every 10 iterations, a test every 25.
+  25 and 15); the first seat is the learner, the others learner 40%, snapshots 34%, the rivals 18% ("Rivals", #517) and
+  the old hand-written league's `vp6`, `attack5`, `dredge10` and `yellow7` 2% each (Master and Hard no longer sit by
+  default; a bot whose model file isn't under the root gets no seats, with a log line); 3 warm-up iterations train only
+  the value head; the pull towards the anchor (the starting net) eases from 0.05 to 0.005 by iteration 150; a snapshot
+  every 10 iterations, a test every 25.
 - Learning (`ppo.py`): the only reward is the seat's win share at the end; advantages (GAE) run unbroken through a turn
   and decay from one of the seat's turns to the next. The recorded odds are checked against the weights'.
 - Graphics memory: the league holds PyTorch to 0.6 of the card (`GPU_SHARE`) and empties its cache after each
@@ -432,8 +435,8 @@ they are weighed by how they turned out. Nothing is rewarded.
 
 - **The field test** (`eval.field`; `cli.ts eval --field "<bot>|<bot>" --per`, `gates.py`): the candidate and the
   champion each take one seat on the same 600 deals (60, 100, 260, 180 at 2-5 players) against the same opponents, drawn
-  per 10-game chunk from the champion, the one before, `c000` (each weights once) and `others` (the old hand-written
-  league's `vp6` and `attack5`). The difference is paired game by game, in fair shares (a fair seat takes 1).
+  per 10-game chunk from the champion, the one before, `c000` (each weights once), `others` (the old hand-written
+  league's `vp6` and `attack5`) and the live rivals, copied into the test's folder as they are then. The difference is paired game by game, in fair shares (a fair seat takes 1).
   - Passes when the mean is above `mean_floor` (−0.005) and the 95% interval's lower end above `lo_floor` (−0.2). A game's
     difference spreads about 2.1, so 600 games read ±0.17: the mean is the test, and a floor near 0 would refuse nearly
     everything. A candidate no better than the champion passes about half the time.
@@ -454,6 +457,33 @@ they are weighed by how they turned out. Nothing is rewarded.
 - The reports run between iterations. One that fails is an alarm and is tried again after a restart; none stops the run.
   A pause ends them like a test.
 - The report's title carries the run's letter: `# F1 (c001): iteration 200`.
+
+## Rivals (2026-11-30, decision 517)
+
+Smaller learners beside the main one (`ml/wolml/rivals.py`; settings `rivals` in `league.json`), so it keeps meeting
+play it wouldn't find by playing itself. `agent.py` is the part both share: a net, its anchor, optimisers, checkpoints.
+
+- **Who**: `rx`, the exploiter, born from the champion and playing only the champion's best moves; `ra` and `rb`, style
+  rivals born from the main learner, their buys nudged (`beta` 1.5) towards the next style in turn (mill, a colour,
+  rush), never one another rival holds. Born once the main run is past its warm-up.
+- **Their own things**: `rivals/<slot>/` holds `rival.json`, `anchor.bin` (the birth weights), `style.json`, `ckpt/`
+  (2 kept), `learner/` (3 weights) and `iter/` (one step's games). A step reads and writes nothing of the main
+  learner's, and rival games never enter its training.
+- **Steps**: after every 3rd main iteration one rival (rx half the time, ra and rb a quarter each) plays about 150,000
+  decisions of its own, its seat the only one learned from, and trains (`lr` 1e-4, anchor pull 0.02; its first step
+  the value head only). A style rival's table: the main learner 60%, snapshots 30%, the champion 10%.
+- **In the main games** they take the `rival` seats (rx 8, ra 5, rb 5 of 18), sampling. Each iteration's metrics row
+  has a rival's Elo against the learner at the tables both sat at (`rivals`; practice games left out).
+- **Retired and born again** (`rivals/retired/`, 30 kept): the exploiter under +10 Elo against the champion (last 10
+  steps) after 40 steps; a style rival averaging under −200 against the learner over 50 iterations once 100 old, or at
+  1,500; any rival whose step failed 3 times running.
+- **Discovery reports** (`discoveries/i<k>-<slot>.md`, also `status.json` and a `DISCOVERY` log line): when a style
+  rival averages over +25 Elo against the learner for 50 iterations, or the exploiter over +50 against the champion for
+  10 steps, and again each further 50. 300 games with best moves at 4 and 5 players, then how it plays beside the other
+  side, the keywords and colours it buys, its commanders, cards and pairs by lift (`cli.ts discover --md`). An early
+  warning, not a verdict.
+- A failed step, report, birth or retirement is an alarm; the run carries on. A resume rebuilds each rival's Elo
+  history from `metrics.jsonl`; a rival's record follows its own checkpoint.
 
 ## Thinking about play order (2026-11-28, decision 482)
 
@@ -652,9 +682,9 @@ Since #489 Krona strikes at 24: the net is told the clock on the scale of 12 it 
 
 1. A new training setup, then training again (the user, 2026-11-29: "make all the additions", "begin training again").
    Built: safe saves and a pause switch (#511), new network inputs (#512), forced moves and styles (#513), practice
-   games (#514), a field test, a fixed yardstick and a habit checklist (#516). Not built yet: rival learners, a
-   caretaker, learning from the user's games, a discovery report and look-ahead teaching. This ends the "leave thinking ahead for now" of 2026-11-28 as far as look-ahead
-   teaching goes; a bigger network was not asked for.
+   games (#514), a field test, a fixed yardstick and a habit checklist (#516), rival learners and discovery reports
+   (#517). Not built yet: a caretaker, learning from the user's games and look-ahead teaching. This ends the "leave
+   thinking ahead for now" of 2026-11-28 as far as look-ahead teaching goes; a bigger network was not asked for.
 2. The user plays the champion on their phone, in the app (E0), thinking included (its speed on a real phone is
    untried), and tries the hints in a real room (#484).
 3. Done: play order within a turn (#482, "Thinking about play order").

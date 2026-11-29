@@ -19,8 +19,9 @@
 //   node sim-out/bundle/ml.mjs habits --trend <habits.jsonl> --out <habits-trend.md>
 //     the habit checklist (habits.ts) over self-play games of one bot: habits.json and habits.md, beside the champion
 //     before (--prev) and the starting net (--base) when given
-//   node sim-out/bundle/ml.mjs discover --rows <rows.jsonl> --cand <name> --out <lifts.json> [--min 40]
-//     the cards the candidate's seats did best and worst with, from an eval's rows (--detail 2)
+//   node sim-out/bundle/ml.mjs discover --rows <rows.jsonl> --cand <name> [--min 40] (--out <lifts.json> | --vs <name> --md <file.md>)
+//     from an eval's rows (--detail 2): --out, the cards the candidate's seats did best and worst with; --md, a
+//     discovery report's body (discover.ts): how it plays beside --vs, what it buys more of, its commanders, cards, pairs
 //   node sim-out/bundle/ml.mjs style --rows <rows.jsonl> --cand <name> [--vs master] [--prev <style.json>] --out <dir>
 //     how the candidate played in an eval run with --detail 2 (style.json and style.md)
 import { createHash } from 'node:crypto'
@@ -32,7 +33,7 @@ import { playActors, type ActorMode, type ActorRow, type ActorTask } from './act
 import { FIELD_CHUNK, drawField, missingModel } from './field'
 import { addSums, habitsMd, habitsTrendMd, type Habits } from './habits'
 import { playHabits, type HabitsTask } from './habitsRun'
-import { cardLifts } from './discover'
+import { cardLifts, discoveryMd } from './discover'
 import { cardOf } from '../../../utils/dcLogic'
 import { heroSeat, type Practice } from './practice'
 import { pooled, render, sprtCells, summarize, type EvalCell, type Sprt } from './evalStats'
@@ -272,13 +273,20 @@ async function habits() {
   console.log(md)
 }
 
-/** The candidate's card lifts from an eval's rows, into --out. */
+/** The candidate's card lifts from an eval's rows into --out, or a discovery report's body into --md. */
 async function discover() {
   const rows = readRows(arg('rows', ''))
   const cand = arg('cand', 'cand')
+  const min = Number(arg('min', '40'))
+  if (argv.includes('--md')) {
+    const md = arg('md', '')
+    mkdirSync(dirname(md), { recursive: true })
+    writeFileSync(md, discoveryMd(rows, cand, arg('vs', 'master'), min) + '\n')
+    return
+  }
   const out = arg('out', '')
-  if (!out) throw new Error('discover: --out <lifts.json>')
-  const lifts = cardLifts(rows, s => s.b === cand, Number(arg('min', '40'))).map(l => ({ ...l, name: cardOf(l.id).name }))
+  if (!out) throw new Error('discover: --out <lifts.json> or --md <file.md>')
+  const lifts = cardLifts(rows, s => s.b === cand, min).map(l => ({ ...l, name: cardOf(l.id).name }))
   mkdirSync(dirname(out), { recursive: true })
   writeFileSync(`${out}.tmp`, JSON.stringify(lifts))
   renameSync(`${out}.tmp`, out)
