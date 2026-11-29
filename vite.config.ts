@@ -24,7 +24,9 @@ function noteOf(message: string) {
 const buildNote = noteOf(process.env.VERCEL_GIT_COMMIT_MESSAGE ?? git('git log -1 --format=%B', ''))
 
 // Dev server only (decision 480): the newest War of Light self-play champion's weights, to play it on the LAN before it
-// ships (a build plays src/data/ml/). Newest: the training run (sim-out/ml/ppo<n>) whose best.json was written last.
+// ships (a build plays src/data/ml/). Newest: the training run (sim-out/ml/ppo<n>) whose best.json was written last. A
+// champion of another feature version than the shipped one is passed over: this code can't play it.
+const featureVersion = (manifest: string) => (JSON.parse(readFileSync(manifest, 'utf8')) as { featureVersion: number }).featureVersion
 function championRuns(): string[] {
   let names: string[] = []
   try { names = readdirSync('sim-out/ml').filter(n => /^ppo\d+$/.test(n)) } catch { return [] }
@@ -41,6 +43,7 @@ const champion = (): Plugin => ({
       for (const run of championRuns()) {
         try {
           const { name } = JSON.parse(readFileSync(`sim-out/ml/${run}/best.json`, 'utf8')) as { name: string }
+          if (featureVersion(`sim-out/ml/${run}/champions/${name}/manifest.json`) !== featureVersion('src/data/ml/wolChampion.json')) continue
           const weights = readFileSync(`sim-out/ml/${run}/champions/${name}/weights.bin`)
           res.setHeader('content-type', 'application/octet-stream')
           res.setHeader('cache-control', 'no-store')

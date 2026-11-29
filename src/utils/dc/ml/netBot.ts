@@ -36,6 +36,11 @@ export type Sight = (st: DcState, pid: string) => DcState
 /** The public facts the encoder reads beside the seat's View, for the seat `pid`: nothing a player couldn't see. */
 export function publicOf(st: DcState, pid: string): Public {
   const t = st.turn
+  // equal turns: the seats that still play after this turn, up to the one before whoever went first
+  const n = st.seatOrder.length
+  const at = (id: string) => st.seatOrder.indexOf(id)
+  const seatsLeft = t && st.wlFirst && at(st.wlFirst) >= 0 ? (at(st.wlFirst) - at(t.pid) - 1 + n) % n : 0
+  const mine = t ? (at(pid) - at(t.pid) + n) % n : 0
   return {
     players: st.seatOrder.length, turnCount: st.turnCount ?? 0, turnPid: t?.pid ?? null,
     made: t ? t.power + (t.spent ?? 0) : 0, played: t?.played ?? [], svPrice: priceOf(st, { from: 'superVillain' }),
@@ -49,6 +54,7 @@ export function publicOf(st: DcState, pid: string): Public {
       return [id, { damage: st.wlDamage?.[id] ?? 0, lastPower: st.wlLastPower?.[id] ?? 0, bank: p.wlBank ?? 0, tax: p.cmdTax ?? 0, beaten: p.wlBeat ?? 0 }]
     })),
     commander: wolCommanderInst(st, pid) || null, callCost: wolCallCost(st, pid),
+    final: !!st.wlFinal, moreTurn: !!st.wlFinal && mine >= 1 && mine <= seatsLeft, seatsLeft,
   }
 }
 

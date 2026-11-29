@@ -1,6 +1,10 @@
+import { createHash } from 'node:crypto'
+import { readdirSync, readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { runGame } from '../../../sim/dc/runGame'
-import { WL_HEROES } from '../../../data/dcWolCards'
+import shipped from '../../../data/ml/wolChampion.json'
+import { PUNCH } from '../../../data/dcCards'
+import { WL_COMMANDERS, WL_HEROES, WL_MAIN_DECK } from '../../../data/dcWolCards'
 import type { DcState } from '../../../types/dc'
 import { botFor, setChampion } from '../bots/drive'
 import { levelIn, levelsFor } from '../bots/levels'
@@ -9,10 +13,10 @@ import { mulberry32 } from '../bots/rng'
 import type { Bot } from '../bots/types'
 import { viewOf } from '../bots/view'
 import { clone } from '../core'
-import { CARD_DIM, cardFeatures } from './features'
-import { CARD_IDS, decision, cardIndex, optionOpt, optKey, pickOpt } from './encode'
-import { Net, randomWeights } from './net'
-import { netBot, publicOf } from './netBot'
+import { CARD_DIM, FEATURE_VERSION, cardFeatures, commanderKeys, suits } from './features'
+import { CARD_IDS, G, K, V3_GLOBALS, V3_NUMS, decision, cardIndex, moveOpt, optionOpt, optKey, pickOpt, type Decision } from './encode'
+import { H, HO, Net, randomWeights, weightsFrom } from './net'
+import { netBot, netChooser, publicOf, walker } from './netBot'
 
 /** Rooms from a few random games, every so often. */
 function rooms(n: number): DcState[] {
@@ -162,4 +166,141 @@ describe('War of Light ML net bot', () => {
     const b = play()
     expect([b.moves, b.winners, b.scores]).toEqual([a.moves, a.winners, a.scores])
   }, 60_000)
+})
+
+// Version 4 added inputs and changed nothing else: with them taken out, it says what version 3 said.
+/** The three games below as the version 3 code played them (taken before version 4's inputs went in), and the cards and
+ *  rules they were played on: once those change the games do too, and the check against them no longer says anything. */
+const V3_GOLDEN = { sha: '5c942a378b12cd21', decisions: 1586 }
+const V3_ENGINE = '829368d72108cb6a'
+const GAMES = [[2, 31], [3, 32], [5, 33]] as const
+const play = (bots: Bot, players: number, seed: number) => runGame({ set: 'wol', players, seed, game: 0, bots, roundTripEvery: 0, keepLog: false, answerFirst: 0, moveCap: 600 })
+
+/** A decision as version 3 saw it: the inputs version 4 added, zeroed. */
+const asV3 = (d: Decision): Decision => ({
+  ...d,
+  glob: d.glob.map((x, i) => (i < V3_GLOBALS ? x : 0)),
+  options: d.options.map(o => ({ ...o, num: o.num.map((x, i) => (i < V3_NUMS ? x : 0)) })),
+})
+
+/** A fresh net blind to version 4's inputs: their weights zeroed, as ml/wolml/surgery.py leaves a version 3 net. */
+function blind(seed: number) {
+  const w = randomWeights(seed)
+  for (let r = 0; r < H; r++) w.Wg.fill(0, r * G + V3_GLOBALS, (r + 1) * G)
+  for (let r = 0; r < HO; r++) w.Bn.fill(0, r * K + V3_NUMS, (r + 1) * K)
+  return w
+}
+
+/** Every decision of three seeded games by that net's best-move bot, as version 3 saw them, and how they ended. */
+function v3Trace() {
+  const h = createHash('sha256')
+  const bytes = (a: Float32Array | Uint8Array | Uint16Array) => h.update(new Uint8Array(a.buffer, a.byteOffset, a.byteLength))
+  let decisions = 0
+  const bot = netBot(new Net(blind(7)), {
+    record: s => {
+      decisions += 1
+      const d = asV3(s.d)
+      bytes(d.glob); bytes(d.zones); bytes(d.cards)
+      for (const o of d.options) { h.update(`${o.kind},${o.c1},${o.c2};`); bytes(o.num) }
+      h.update(`>${s.chosen}|`)
+    },
+  })
+  for (const [players, seed] of GAMES) {
+    const r = play(bot, players, seed)
+    h.update(JSON.stringify([r.moves, r.winners, r.scores]))
+  }
+  return { sha: h.digest('hex').slice(0, 16), decisions }
+}
+
+/** What those games are played on: the cards, the rules and the runner (not the net's own code). */
+function engineSha(): string {
+  const files = [
+    ...readdirSync('src/data').filter(f => f.startsWith('dc')).map(f => `src/data/${f}`),
+    'src/utils/dcLogic.ts',
+    ...(readdirSync('src/utils/dc', { recursive: true }) as string[]).map(f => `src/utils/dc/${f.replace(/\\/g, '/')}`).filter(f => !f.startsWith('src/utils/dc/ml/')),
+    ...['runGame', 'moves', 'rng', 'setups', 'view', 'types'].map(f => `src/sim/dc/${f}.ts`),
+  ].filter(f => f.endsWith('.ts') && !f.endsWith('.test.ts')).sort()
+  const h = createHash('sha256')
+  for (const f of files) h.update(f).update(readFileSync(f, 'utf8').replace(/\r\n/g, '\n'))
+  return h.digest('hex').slice(0, 16)
+}
+
+describe('War of Light ML feature version 4', () => {
+  it.runIf(FEATURE_VERSION === 4 && engineSha() === V3_ENGINE)('with its new inputs taken out, says and plays what version 3 did', () => {
+    expect(v3Trace()).toEqual(V3_GOLDEN)
+  }, 120_000)
+
+  // while the app ships a version 3 net brought over by ml/wolml/surgery.py (a net trained on version 4 uses the inputs)
+  it.runIf('surgery' in shipped)('the shipped version 3 champion pays the new inputs no attention: the same numbers, the same game', () => {
+    const b = new Uint8Array(readFileSync('src/data/ml/wolChampion.bin'))
+    const net = new Net(weightsFrom(new Float32Array(b.buffer)))
+    const blindfold = walker('v3', netChooser({ logits: (d: Decision) => net.logits(asV3(d)) } as unknown as Net))
+    let decisions = 0
+    let fed = 0
+    let differ = 0
+    const same = (a: Float64Array, c: Float64Array) => a.length === c.length && a.every((x, i) => x === c[i])
+    for (const [players, seed] of GAMES) {
+      const seen = netBot(net, {
+        record: s => {
+          const old = asV3(s.d)
+          const [now, was] = [net.context(s.d), net.context(old)]
+          decisions += 1
+          if (s.d.glob.some((x, i) => x !== old.glob[i]) || s.d.options.some((o, i) => o.num.some((x, j) => x !== old.options[i].num[j]))) fed += 1
+          if (!same(net.logits(s.d, now), net.logits(old, was)) || !same(net.value(now, players), net.value(was, players))) differ += 1
+        },
+      })
+      const a = play(seen, players, seed)
+      const c = play(blindfold, players, seed)
+      expect([a.moves, a.winners, a.scores]).toEqual([c.moves, c.winners, c.scores])
+    }
+    expect(decisions).toBeGreaterThan(300)
+    expect(fed).toBeGreaterThan(decisions / 2)
+    expect(differ).toBe(0)
+  }, 120_000)
+
+  it('says when the last round has started, who still gets a turn, and how many do', () => {
+    let room: DcState | null = null
+    runGame({ set: 'wol', players: 4, seed: 11, game: 0, bots: RANDOM, roundTripEvery: 0, keepLog: false, moveCap: 80, onState: s => { if (!room && s.phase === 'playing' && s.turn) room = clone(s) } })
+    const st = room as unknown as DcState
+    const at = st.seatOrder.indexOf(st.turn!.pid)
+    const [turn, next, first] = [0, 1, 2].map(i => st.seatOrder[(at + i) % 4])
+    st.wlFirst = first
+    delete st.wlFinal
+    const four = (pid: string) => Array.from(decision(viewOf(st, pid, 'wol'), publicOf(st, pid), { kind: 'move' }, []).glob.slice(V3_GLOBALS, V3_GLOBALS + 4))
+    const withoutFit = (g: number[]) => [g[0], g[1], g[3]]
+    expect(withoutFit(four(next))).toEqual([0, 0, 0.25])
+    st.wlFinal = true
+    expect(withoutFit(four(next))).toEqual([1, 1, 0.25])
+    expect(withoutFit(four(turn))).toEqual([1, 0, 0.25])
+    expect(withoutFit(four(first))).toEqual([1, 0, 0.25])
+  })
+
+  it('knows what each commander rewards', () => {
+    expect(Object.fromEntries(WL_COMMANDERS.map(c => [c.id, [...commanderKeys(c.id)]]))).toEqual({
+      wlcPsychoPirate: ['Madness', 'Discard'], wlcSinestro: ['Madness'], wlcHawkman: ['Undying', 'Dredge', 'PilePlay'], wlcBlackHand: ['Undying', 'PilePlay'],
+      wlcBlackRacer: ['Devour', 'Destroy'], wlcMera: ['Devour'], wlcChampion: ['Resurrect'], wlcKyle: ['Resurrect'], wlcAtom: ['Mill', 'Delirium'],
+      wlcAquaman: ['Mill', 'Delirium'], wlcStarSapphire: ['Madness', 'Discard'], wlcWonderWoman: [],
+    })
+    for (const c of WL_COMMANDERS) {
+      const fit = WL_MAIN_DECK.filter(x => suits(x.id, c.id)).length
+      expect(fit > 0, c.id).toBe(c.id !== 'wlcWonderWoman')
+      expect(fit, c.id).toBeLessThan(WL_MAIN_DECK.length / 2)
+    }
+  })
+
+  it('marks a card that suits the commander, and says how much of the deck does', () => {
+    const st = rooms(1)[0]
+    const me = st.turn!.pid
+    const mad = WL_MAIN_DECK.find(c => c.wl?.madness)!.id
+    const not = WL_MAIN_DECK.find(c => !suits(c.id, 'wlcSinestro'))!.id
+    const v = { ...viewOf(st, me, 'wol'), owned: [mad, not, PUNCH.id, 'wlcSinestro'] }
+    const pub = { ...publicOf(st, me), commander: 'wlcSinestro' }
+    expect(pickOpt(mad, v, pub).num[V3_NUMS]).toBe(1)
+    expect(pickOpt(not, v, pub).num[V3_NUMS]).toBe(0)
+    expect(moveOpt({ kind: 'play', pid: me, inst: mad }, v, pub, null).num[V3_NUMS]).toBe(1)
+    expect(moveOpt({ kind: 'buy', pid: me, buy: { from: 'lineUp', inst: mad } }, v, pub, 3).num[V3_NUMS]).toBe(1)
+    expect(pickOpt(mad, v, { ...pub, commander: null }).num[V3_NUMS]).toBe(0)
+    // starters and the commander don't count: one card of the two others suits
+    expect(decision(v, pub, { kind: 'move' }, []).glob[V3_GLOBALS + 2]).toBe(0.5)
+  })
 })

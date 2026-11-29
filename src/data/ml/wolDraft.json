@@ -1,7 +1,7 @@
 {
   "run": "ppo4",
   "name": "c000",
-  "weightsSha": "c29d3489e2f6bdbb",
+  "weightsSha": "1107ffd58126a27f",
   "cardHash": "7501b734d07d8fe8",
   "seatsPerCell": 2000,
   "games": {

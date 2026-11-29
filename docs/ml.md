@@ -336,9 +336,8 @@ Start from the cloned net `bc3`, the learner against Hard only, 23 iterations. T
   (win share 63% at 2 players, 42% at 3, 30% at 4, 27% at 5). On equal turns they read +543 [+411, +675] Elo against
   the live Master over 1,400 games; they were not measured head to head against `c004` there. Same network size, so the
   same speed. Not seen on a phone.
-- The net has no input saying the last round has started (`wlFinal`, `wlFirst`), only the Super-Villains left, the
-  main deck's size and the turn count. Adding one changes its inputs; new inputs are part of the next training setup
-  ("Next steps").
+- `ppo4`'s net had no input saying the last round has started (`wlFinal`, `wlFirst`), only the Super-Villains left,
+  the main deck's size and the turn count. Feature version 4 adds it (below, #512); no net has trained on it yet.
 
 ## Leaving a run (2026-11-30, decision 511)
 
@@ -362,6 +361,23 @@ Start from the cloned net `bc3`, the learner against Hard only, 23 iterations. T
   mix is replaced whole); `--letter F` names its champions F0, F1. The smoke config is `ml/wolml/configs/smoke.json`
   (a few minutes, `--max-iters 3`).
 - Check: `python -m wolml.test_league` from `ml/` (no GPU needed).
+
+## Feature version 4: the last round and the commander (2026-11-30, decision 512)
+
+- New inputs, in places version 3 always left at zero. Globals from 136 (`V3_GLOBALS`): the last round has started
+  (`wlFinal`); this seat still gets a turn after the one being played (never true for the turn's own seat); the share of
+  its cards, starters and commanders aside, that suit the commander it calls; seats still to play after this turn, over
+  4 (before the last round too). Option number 10 (`V3_NUMS`): the card played, bought or picked suits that commander.
+- "Suits" is read from the data (`features.ts`): `cardKeywords` (a card's own effects, not what it does to foes)
+  meets `commanderKeys` (from the commander's trigger, passive or ability). Wonder Woman rewards card types, so nothing
+  suits her.
+- **Weight surgery:** `python -m wolml.surgery --in <v3.bin> --out <v4.bin> --meta <dir>` zeroes `Wg[:,136:]` and
+  `Bn[:,10:]`, which held their starting values, and nothing else. The net then plays as before (`ml.test.ts`: the same
+  logits and win shares as with the new inputs blanked, and the same games). Every version 3 net used with this code
+  (a run's `--init`, anything it plays against) must go through it first.
+- The app's E0 is patched this way (`wolChampion.json` says `surgery`); `wolDraft.json` carries the new `weightsSha`
+  without being measured again, since play is the same. `ship-champion.mjs <run> <champion> --weights <patched.bin>`.
+- `ml.test.ts` also pins three games as the version 3 code played them; it skips itself once the cards or rules change.
 
 ## Thinking about play order (2026-11-28, decision 482)
 
@@ -434,8 +450,9 @@ gitignored):
 - A room with War of Light turned off since a champion (or Master) was seated shows that seat as Expert and plays it so
   (`levelIn`, `bots/levels.ts`); the seat keeps its level for when the set is back on.
 - **On the dev server** (port 5173; the host must be on it): the `pg-champion` plugin in `vite.config.ts` serves
-  `/__ml/champion`, the champion of the `sim-out/ml/ppo<n>` run whose `best.json` was written last (#511). With none,
-  the shipped one plays. A newer champion is picked up when the page is reloaded.
+  `/__ml/champion`, the champion of the `sim-out/ml/ppo<n>` run whose `best.json` was written last (#511), passing
+  over any of another feature version than the shipped one (#512). With none, the shipped one plays. A newer champion is
+  picked up when the page is reloaded.
 - **Shipping a newer one** (with the user's yes): `node tools/ml/ship-champion.mjs <run> <champion>`, re-measure the
   draft hints' table with `node tools/ml/draft-table.mjs` (`wolDraft.json`, #501), then commit all three files.
   `champion.test.ts` fails if the weights no longer fit the code (feature version, parameter count).
@@ -558,9 +575,9 @@ Since #489 Krona strikes at 24: the net is told the clock on the scale of 12 it 
 ## Next steps
 
 1. A new training setup, then training again (the user, 2026-11-29: "make all the additions", "begin training again").
-   Being planned, not built: rival learners, practice games, a harder champion test, a habit checklist, a caretaker, a
-   fixed yardstick, learning from the user's games, a discovery report, safe saves and a pause switch, look-ahead
-   teaching and new network inputs. This ends the "leave thinking ahead for now" of 2026-11-28 as far as look-ahead
+   Built: safe saves and a pause switch (#511), new network inputs (#512). Not built yet: rival learners, practice
+   games, a harder champion test, a habit checklist, a caretaker, a fixed yardstick, learning from the user's games, a
+   discovery report and look-ahead teaching. This ends the "leave thinking ahead for now" of 2026-11-28 as far as look-ahead
    teaching goes; a bigger network was not asked for.
 2. The user plays the champion on their phone, in the app (E0), thinking included (its speed on a real phone is
    untried), and tries the hints in a real room (#484).

@@ -6,10 +6,14 @@ import { PUNCH, VULNERABILITY, WEAKNESS, dcCard } from '../../../data/dcCards'
 import { WL_BACKS, WL_COMMANDERS, WL_HEROES, WL_MAIN_DECK, WL_SUPER_VILLAINS, WL_VP } from '../../../data/dcWolCards'
 import type { DcPrompt } from '../../../types/dc'
 import type { View } from '../bots/types'
-import { COLOURS, fnv } from './features'
+import { COLOURS, fnv, suits } from './features'
 
 export const G = 144
 export const K = 12
+/** Where the inputs added by feature version 4 begin, among the globals and among an option's numbers: a version 3 net
+ *  never saw anything there (ml/wolml/surgery.py zeroes those weights). */
+export const V3_GLOBALS = 136
+export const V3_NUMS = 10
 export const NK = 32
 export const SEATS = 5
 /** me: hand, deck (unknown order), deck top I know, discard, crypt, locations, played, the commander I call;
@@ -76,9 +80,28 @@ export interface Public {
   /** the commander this seat calls (Volthoom: the left seat's), and what calling it costs now */
   commander: string | null
   callCost: number | null
+  /** equal turns: the last round has started; this seat still gets a turn after the one being played; and how many
+   *  seats do (whether or not the last round has started) */
+  final: boolean
+  moreTurn: boolean
+  seatsLeft: number
 }
 
 export type Ask = { kind: 'move' } | { kind: 'answer'; prompt: DcPrompt; picked: readonly string[] }
+
+/** The share of the cards I own, starters and commanders aside, that suit the commander I call. */
+function deckFit(v: View, pub: Public): number {
+  if (!pub.commander) return 0
+  let n = 0
+  let fit = 0
+  for (const c of v.owned) {
+    const id = CARD_IDS[cardIndex(c)]
+    if (id.startsWith('wlc') || dcCard(id).type === 'starter') continue
+    n += 1
+    fit += suits(id, pub.commander)
+  }
+  return n ? fit / n : 0
+}
 
 /** The passives' counters and the turn's, from `g` on; returns where they end. */
 function table(glob: Float32Array, g: number, v: View, pub: Public): number {
@@ -191,6 +214,11 @@ function context(v: View, pub: Public, ask: Ask): { glob: Float32Array; zones: n
   if (pub.turnPid && pub.turnPid !== v.me) put(ZONE.theirPlayed, pub.played)
 
   g = table(glob, g + 2, v, pub)
+  // feature version 4, from V3_GLOBALS on
+  glob[g++] = pub.final ? 1 : 0
+  glob[g++] = pub.moreTurn ? 1 : 0
+  glob[g++] = deckFit(v, pub)
+  glob[g++] = pub.seatsLeft / 4
   if (g > G) throw new Error(`ml: ${g} globals, room for ${G}`)
   return { glob, zones, cards }
 }
@@ -260,22 +288,30 @@ function marked(o: Opt, card: string | null | undefined, pub: Public): Opt {
   return o
 }
 
+/** Whether the option's card suits the commander this seat calls. */
+function suited(o: Opt, card: string | null | undefined, pub: Public): Opt {
+  const i = card ? cardIndexOr0(card) : 0
+  if (i && pub.commander) o.num[V3_NUMS] = suits(CARD_IDS[i], pub.commander)
+  return o
+}
+
 /** A turn move as an option. `price`: what a buy costs now (public), else null. */
 export function moveOpt(m: import('../bots/types').Move, v: View, pub: Public, price: number | null): Opt {
   if (m.kind === 'ability' && m.key.startsWith('call:')) price = pub.callCost
   const after = price === null ? v.power : v.power - price
   const n = [price === null ? 0 : price / 10, after / 10]
+  const card = (o: Opt, c: string | null | undefined) => suited(marked(o, c, pub), c, pub)
   switch (m.kind) {
-    case 'play': return marked(opt(KIND.play, m.inst, null, n), m.inst, pub)
+    case 'play': return card(opt(KIND.play, m.inst, null, n), m.inst)
     case 'buy': {
       const b = m.buy
-      if (b.from === 'lineUp') return marked(opt(KIND.buyLineUp, b.inst ?? null, null, n), b.inst, pub)
-      if (b.from === 'superVillain') return opt(KIND.buySv, v.superVillain, null, n)
-      if (b.from === 'kick') return opt(KIND.buyKick, WL_VP.id, null, n)
+      if (b.from === 'lineUp') return card(opt(KIND.buyLineUp, b.inst ?? null, null, n), b.inst)
+      if (b.from === 'superVillain') return suited(opt(KIND.buySv, v.superVillain, null, n), v.superVillain, pub)
+      if (b.from === 'kick') return suited(opt(KIND.buyKick, WL_VP.id, null, n), WL_VP.id, pub)
       if (b.from === 'crypt') {
-        if (b.owner === v.me) return marked(opt(KIND.buyCryptOwn, b.inst ?? null, null, n), b.inst, pub)
+        if (b.owner === v.me) return card(opt(KIND.buyCryptOwn, b.inst ?? null, null, n), b.inst)
         const after = seatsAfter(v, b.owner)
-        return marked(opt(KIND.buyCryptFoe, b.inst ?? null, commanderAt(v, after), [...n, 0, 0, 0, 0, 0, after / 4]), b.inst, pub)
+        return card(opt(KIND.buyCryptFoe, b.inst ?? null, commanderAt(v, after), [...n, 0, 0, 0, 0, 0, after / 4]), b.inst)
       }
       return opt(KIND.buyLineUp, null, null, n)
     }
@@ -290,7 +326,7 @@ export function moveOpt(m: import('../bots/types').Move, v: View, pub: Public, p
 /** A card to pick, with where it lies and, for a foe's, their commander: two copies in two places are two choices. */
 export function pickOpt(card: string, v: View, pub: Public): Opt {
   const { after, at } = placeOf(v, card)
-  return marked(opt(KIND.pick, card, after ? commanderAt(v, after) : null, [0, 0, 0, 0, ...at, after / 4]), card, pub)
+  return suited(marked(opt(KIND.pick, card, after ? commanderAt(v, after) : null, [0, 0, 0, 0, ...at, after / 4]), card, pub), card, pub)
 }
 export const stopOpt = () => opt(KIND.stop, null, null, [0, 0, 1])
 export function optionOpt(id: string): Opt {

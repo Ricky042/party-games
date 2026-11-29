@@ -12,10 +12,12 @@ import tempfile
 from pathlib import Path
 from types import SimpleNamespace
 
+import numpy as np
 import torch
 
 from .league import CODE, DEFAULTS, SPEED_FIRST, League, Paused, merged, meta_changes, sha, speed_check
 from .saves import load_ckpt, rewind, rotate_log, save_ckpt, thin_snaps, write_atomic
+from .surgery import surgery
 
 
 def check_write_atomic(tmp: Path):
@@ -178,6 +180,29 @@ def check_speed():
     print("speed alarm: ok")
 
 
+def check_surgery():
+    """Only the columns of version 4's inputs are zeroed: Wg from global 136 on, Bn from option number 10 on."""
+    shapes = [["W1", [3, 5]], ["Wg", [4, 144]], ["bg", [4]], ["Bn", [3, 12]], ["wob", [1]]]
+    flat = np.arange(1, 15 + 576 + 4 + 36 + 1 + 1, dtype="<f4")
+    was = flat.copy()
+    out = surgery(flat, shapes)
+    assert np.array_equal(flat, was), "the input is left as it was"
+    wg = np.zeros(flat.size, bool)
+    wg[15:15 + 576] = (np.arange(576) % 144) >= 136
+    bn = np.zeros(flat.size, bool)
+    bn[595:595 + 36] = (np.arange(36) % 12) >= 10
+    gone = wg | bn
+    assert int(gone.sum()) == 4 * 8 + 3 * 2
+    assert np.array_equal(out == 0, gone) and np.array_equal(out[~gone], was[~gone])
+    for wrong in (flat[:-1], flat):
+        try:
+            surgery(wrong, shapes if wrong.size < flat.size else [["W1", [int(flat.size)]]])
+            raise AssertionError("a net that doesn't fit was operated on")
+        except ValueError:
+            pass
+    print("surgery: ok")
+
+
 def check_priority():
     if sys.platform != "win32":
         return print("priority: skipped (Windows only)")
@@ -218,6 +243,7 @@ def main():
         check_root(tmp)
         check_meta(tmp)
         check_speed()
+        check_surgery()
         check_priority()
         print("all league checks passed")
     finally:
