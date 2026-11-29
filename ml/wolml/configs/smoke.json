@@ -1,0 +1,10 @@
+{
+ "decisions": 20000,
+ "workers": 8,
+ "warmup": 1,
+ "seats": {"learner": 0.45, "snapshot": 0.35, "master": 0.1, "hard": 0.1},
+ "snapshot_every": 1,
+ "eval_every": 2,
+ "saves": {"ckpt_every": 2, "ckpt_keep": 2},
+ "eval": {"h2h_max": 200, "h2h": ["2,3,4,5", "10,10,10,10"], "master_games": "10,10,10,10", "hof": ["2,3,4,5", "10,10,10,10"]}
+}

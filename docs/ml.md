@@ -169,6 +169,7 @@ players: random bot 4,900 → 9,300 moves/s, Hard 3,100 → 5,000 moves/s. Maste
 - One iteration: write a plan (who sits in each game), play it with the Node actors, train on the shards, write the next
   weights. Settings in `sim-out/ml/<run>/league.json`, read again every iteration. The same command resumes a killed run;
   a `STOP` file ends it between iterations. Child processes die with the league (`procs.py`).
+  Today a run is started, paused and resumed with `tools/ml` (see "Leaving a run").
 - Defaults: 300,000 decisions an iteration; games at 2, 3, 4 and 5 players 15%, 20%, 40% and 25% (`ppo1` used 25, 35,
   25 and 15); the first seat is the learner, the others learner 45%, snapshots 45%, Master 5%, Hard 5%; 3 warm-up iterations train only the value head; the pull towards the anchor (the
   starting net) eases from 0.05 to 0.005 by iteration 150; a snapshot every 10 iterations, a test every 25.
@@ -339,6 +340,29 @@ Start from the cloned net `bc3`, the learner against Hard only, 23 iterations. T
   main deck's size and the turn count. Adding one changes its inputs; new inputs are part of the next training setup
   ("Next steps").
 
+## Leaving a run (2026-11-30, decision 511)
+
+- **Code and run are apart.** A league bundles the code committed in the repo it is started from into
+  `<root>/sim-out/ml/<run>/bundle/ml.mjs` (built under another name and moved into place;
+  the unpacked code is in that repo's `sim-out/ml-code/<run>/`). `--root <dir>` says where `sim-out/ml/<run>` lives and
+  where Node runs (default: the repo), so a worktree's code can train into another checkout's `sim-out`.
+- **Start or resume** only with `tools/ml/start-run.ps1 -Root <dir> -Run <name>` (`-Letter F -Init <weights.bin>
+  [-Config <json>]` for a new run, `-Resume [-Rebundle]` for an old one). It runs hidden at normal priority, logs to
+  `league.log` and `league.err`, writes `pid.txt` and `sim-out/ml/current.json`, and refuses a second league.
+- **Pause** with `tools\ml\pause.cmd` (ends after the iteration or test part under way), `tools\ml\pause.cmd now`
+  (kills the league and its workers), `tools\ml\resume.cmd` to carry on; `-Root <dir>` for a run started from another
+  folder. The pause is the file `sim-out/ml/PAUSE` (any run under that root) and the run's `STOP`.
+- **A damaged checkpoint** falls back to the newest backup (`ckpt/i<n>.pt`, every 50 iterations, 4 kept) and removes
+  the later files of the run; champions and snapshots stay. Files are written whole or not at all (`saves.py`).
+- **Space:** snapshots older than 300 iterations thin to one in 100; logs rotate at 50 MB; a test's candidate weights
+  are deleted unless crowned. Settings: `saves` in `league.json`.
+- `--rebundle` takes the committed code again on resume. It refuses if the network's shape, the feature version or the
+  cards differ.
+- `--config <json>` starts a new run's `league.json` over the defaults (a table such as `eval` merges one level deep, a
+  mix is replaced whole); `--letter F` names its champions F0, F1. The smoke config is `ml/wolml/configs/smoke.json`
+  (a few minutes, `--max-iters 3`).
+- Check: `python -m wolml.test_league` from `ml/` (no GPU needed).
+
 ## Thinking about play order (2026-11-28, decision 482)
 
 The user: "for your own turn sure, that would be helpful because you know what's in your deck and when you would trigger
@@ -410,8 +434,8 @@ gitignored):
 - A room with War of Light turned off since a champion (or Master) was seated shows that seat as Expert and plays it so
   (`levelIn`, `bots/levels.ts`); the seat keeps its level for when the set is back on.
 - **On the dev server** (port 5173; the host must be on it): the `pg-champion` plugin in `vite.config.ts` serves
-  `/__ml/champion`, the newest `ppo4` champion, else that of `ppo3`, `ppo2` or `ppo1` (the run names are listed there). With
-  none, the shipped one plays. A newer champion is picked up when the page is reloaded.
+  `/__ml/champion`, the champion of the `sim-out/ml/ppo<n>` run whose `best.json` was written last (#511). With none,
+  the shipped one plays. A newer champion is picked up when the page is reloaded.
 - **Shipping a newer one** (with the user's yes): `node tools/ml/ship-champion.mjs <run> <champion>`, re-measure the
   draft hints' table with `node tools/ml/draft-table.mjs` (`wolDraft.json`, #501), then commit all three files.
   `champion.test.ts` fails if the weights no longer fit the code (feature version, parameter count).

@@ -2,7 +2,7 @@ import { defineConfig, type Plugin } from 'vite'
 import react from '@vitejs/plugin-react'
 import { VitePWA } from 'vite-plugin-pwa'
 import { execSync } from 'child_process'
-import { readFileSync } from 'fs'
+import { readdirSync, readFileSync, statSync } from 'fs'
 
 function git(cmd: string, fallback: string) {
   try { return execSync(cmd, { encoding: 'utf8' }).trim() } catch { return fallback }
@@ -24,13 +24,21 @@ function noteOf(message: string) {
 const buildNote = noteOf(process.env.VERCEL_GIT_COMMIT_MESSAGE ?? git('git log -1 --format=%B', ''))
 
 // Dev server only (decision 480): the newest War of Light self-play champion's weights, to play it on the LAN before it
-// ships (a build plays src/data/ml/). The newest run that has one wins.
+// ships (a build plays src/data/ml/). Newest: the training run (sim-out/ml/ppo<n>) whose best.json was written last.
+function championRuns(): string[] {
+  let names: string[] = []
+  try { names = readdirSync('sim-out/ml').filter(n => /^ppo\d+$/.test(n)) } catch { return [] }
+  return names
+    .flatMap(run => { try { return [{ run, at: statSync(`sim-out/ml/${run}/best.json`).mtimeMs }] } catch { return [] } })
+    .sort((a, b) => b.at - a.at)
+    .map(x => x.run)
+}
 const champion = (): Plugin => ({
   name: 'pg-champion',
   apply: 'serve',
   configureServer(server) {
     server.middlewares.use('/__ml/champion', (_req, res) => {
-      for (const run of ['ppo4', 'ppo3', 'ppo2', 'ppo1']) {
+      for (const run of championRuns()) {
         try {
           const { name } = JSON.parse(readFileSync(`sim-out/ml/${run}/best.json`, 'utf8')) as { name: string }
           const weights = readFileSync(`sim-out/ml/${run}/champions/${name}/weights.bin`)
@@ -39,7 +47,7 @@ const champion = (): Plugin => ({
           res.setHeader('x-champion', `${run} ${name}`)
           res.end(weights)
           return
-        } catch { /* no champion in that run yet */ }
+        } catch { /* its champion can't be read just now */ }
       }
       res.statusCode = 404
       res.end()

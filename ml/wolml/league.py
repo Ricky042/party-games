@@ -3,17 +3,21 @@ and crowns champions, and carries on where it was after being killed.
 
   from ml/ after `. ./env.sh`:
   python -m wolml.league --run ppo1 --init ../sim-out/ml/dagger1/net/weights.bin [--anchor <weights.bin>]
-         [--hours 10] [--max-iters N] [--bundle <ml.mjs>]
+         [--root <dir>] [--config <settings.json>] [--letter F] [--hours 10] [--max-iters N]
+         [--bundle <ml.mjs>] [--rebundle]
+A run meant to be left alone is started with tools/ml/start-run.ps1, and paused with tools/ml/pause.cmd.
 
 One iteration: this process writes a plan (who sits in each game), runs the actors in Node (src/sim/dc/ml/cli.ts,
-bundled once from the committed code), then trains on their shards (ppo.py) and writes the next weights. Everything
-is in sim-out/ml/<run>/:
-  league.json      the settings, read again every iteration
-  ckpt/latest.pt   the truth to resume from (weights, optimisers, iteration)
-  learner/ snap/   the last few weights; one snapshot every snapshot_every iterations, kept for ever
+bundled once from the committed code; --rebundle takes the committed code again), then trains on their shards
+(ppo.py) and writes the next weights. Everything is in <root>/sim-out/ml/<run>/ (--root; by default this repo); Node
+runs in <root> and the paths it is given are relative to it:
+  league.json      the settings, read again every iteration (--config: what a new run's start as, over the defaults)
+  ckpt/latest.pt   the truth to resume from (weights, optimisers, iteration); i<k>.pt older copies to fall back on
+  learner/ snap/   the last few weights; one snapshot every snapshot_every iterations, thinned as they age
   iter/<k>/        the last iterations' games      eval/<k>/    the tests of iteration k
   champions/cNNN/  weights, report.md, style.json  best.json    the champion now
   metrics.jsonl progress.md status.json            a file named STOP here ends the run between iterations
+A file <root>/sim-out/ml/PAUSE pauses the run (it exits 0) between iterations or between the parts of a test.
 Nothing is written to src/ or public/: a champion reaches the app only with the user's yes (decision 362)."""
 from __future__ import annotations
 
@@ -33,11 +37,19 @@ import torch
 
 from .model import Meta, WolNet, load_cards
 from .ppo import PpoConfig, optimisers, train
-from .procs import spawn
+from .procs import normal_priority, spawn
+from .saves import load_ckpt, rewind, rotate_log, save_ckpt, thin_snaps, write_atomic
 from .shards import Data
 
-REPO = Path(__file__).resolve().parents[2]
+CODE = Path(__file__).resolve().parents[2]  # this repo: git, node_modules and esbuild
 GPU_SHARE = 0.6
+# the settings that are tables of their own: a run's league.json fills them in, one level deep
+TABLES = ("eval", "ppo", "practice", "rivals", "yardstick", "habits", "saves", "shake", "tapes")
+# what the actors' meta.json must still say for a run to take newer code
+META_KEYS = ("featureVersion", "G", "K", "NK", "Z", "SEATS", "CARD_DIM", "nCards", "cardIds", "shapes", "params")
+SPEED_FIRST = 20  # the iterations whose median acting speed the later ones are held to
+SPEED_FLOOR = 0.5
+ALARMS_KEPT = 200
 
 DEFAULTS = {
     "decisions": 300_000,
@@ -58,6 +70,9 @@ DEFAULTS = {
     "keep_iters": 2,
     "keep_weights": 5,
     "ppo": {},
+    # a spare checkpoint every ckpt_every iterations (ckpt_keep of them); every snapshot of the last snap_recent
+    # iterations and one per snap_old_every before that; a log over log_mb is renamed to <name>.1
+    "saves": {"ckpt_every": 50, "ckpt_keep": 4, "snap_recent": 300, "snap_old_every": 100, "log_mb": 50},
     # h2h (a batch) and hof (old champions): player counts, and games at each
     "eval": {"h2h_elo": 30, "h2h_max": 3000, "h2h": ["2,3,4,5", "30,40,80,50"], "master_players": "2,3,4,5", "master_games": "200,300,500,400", "hof": ["2,3,4,5", "75,125,250,150"],
              # beating the champion is what crowns; Master only catches a collapse (loose slacks)
@@ -69,34 +84,51 @@ def sha(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()[:16]
 
 
-def write_atomic(path: Path, data: bytes | str):
-    path.parent.mkdir(parents=True, exist_ok=True)
-    tmp = path.with_name(path.name + ".tmp")
-    tmp.write_bytes(data.encode() if isinstance(data, str) else data)
-    for attempt in range(20):
-        try:
-            os.replace(tmp, path)
-            return
-        except PermissionError:  # someone has it open for a moment (Windows)
-            time.sleep(0.25)
-    os.replace(tmp, path)
-
-
 def read_json(path: Path):
     return json.loads(path.read_text(encoding="utf-8"))
 
 
 def merged(base: dict, over: dict) -> dict:
+    """`over` on top of `base`. A table (TABLES) is filled in one level deep; anything nested inside one, and a mix
+    (players, seats), is replaced whole."""
     out = dict(base)
     for k, v in over.items():
-        # a mix (players, seats) is replaced whole; other tables are filled in
-        out[k] = merged(base[k], v) if k in ("eval", "ppo") and isinstance(v, dict) else v
+        out[k] = {**base[k], **v} if k in TABLES and isinstance(v, dict) and isinstance(base.get(k), dict) else v
     return out
+
+
+def meta_changes(old: Path, new: Path, card_hash: str) -> list[str]:
+    """What the meta folder `new` says differently from a run's own (`old`, and the run's card features' hash)."""
+    was, now = read_json(old / "meta.json"), read_json(new / "meta.json")
+    out = [k for k in META_KEYS if was.get(k) != now.get(k)]
+    if sha(new / "cards.bin") != card_hash:
+        out.append("cards.bin")
+    return out
+
+
+def speed_check(state: dict, speed: float) -> str | None:
+    """An alarm when acting has slowed to under half the median of the run's first iterations (kept in `state`)."""
+    if "speed_ref" not in state:
+        first = state.setdefault("speed_first", [])
+        first.append(speed)
+        if len(first) >= SPEED_FIRST:
+            state["speed_ref"] = float(np.median(first))
+            del state["speed_first"]
+        return None
+    if speed < SPEED_FLOOR * state["speed_ref"]:
+        return f"speed: acting at {speed:.0f} decisions/s, under half of the run's first {state['speed_ref']:.0f}"
+    return None
+
+
+class Paused(Exception):
+    """The PAUSE file was found: the run ends cleanly, to be resumed."""
 
 
 class League:
     def __init__(self, a):
-        self.dir = REPO / "sim-out" / "ml" / a.run
+        self.root = Path(a.root).resolve() if a.root else CODE
+        self.run_name = a.run
+        self.dir = self.root / "sim-out" / "ml" / a.run
         self.dir.mkdir(parents=True, exist_ok=True)
         self.dev = "cuda" if torch.cuda.is_available() else "cpu"
         # PyTorch keeps what it has allocated, and batches of ever-changing sizes grow that cache until it fills the card;
@@ -106,18 +138,25 @@ class League:
             torch.cuda.set_per_process_memory_fraction(GPU_SHARE)
         self.t0 = time.time()
         if not (self.dir / "league.json").exists():
-            write_atomic(self.dir / "league.json", json.dumps(DEFAULTS, indent=1))
-        self.bundle = Path(a.bundle).resolve() if a.bundle else self.build_bundle()
+            first = merged(DEFAULTS, read_json(Path(a.config))) if a.config else DEFAULTS
+            write_atomic(self.dir / "league.json", json.dumps(first, indent=1))
+        elif a.config:
+            self.log("--config ignored: the run has its league.json")
         state = self.dir / "state.json"
-        if state.exists():
+        resumed = state.exists()
+        if resumed:
             self.state = read_json(state)
-        else:
+            if a.rebundle and not a.bundle:
+                self.rebundle()
+        self.bundle = Path(a.bundle).resolve() if a.bundle else self.build_bundle()
+        if not resumed:
             assert a.init, "a new run needs --init <weights.bin>"
             for src, name in ((a.init, "init.bin"), (a.anchor or a.init, "anchor.bin")):
                 shutil.copyfile(Path(src).resolve(), self.dir / name)
-            git = lambda *c: subprocess.run(["git", *c], cwd=REPO, capture_output=True, text=True).stdout.strip()
-            self.state = {"init": str(a.init), "anchor": str(a.anchor or a.init), "commit": git("rev-parse", "HEAD"), "ml_dirty": git("status", "--porcelain", "ml/"),
+            self.state = {"init": str(a.init), "anchor": str(a.anchor or a.init), "commit": self.git("rev-parse", "HEAD"), "ml_dirty": self.git("status", "--porcelain", "ml/"),
                           "card_hash": None, "decisions": 0, "games": 0, "seconds": 0.0, "decisions_per_seat": 200.0, "entropy0": None, "turns0": None, "alarms": []}
+        if a.letter:
+            self.state["letter"] = a.letter
         # the card features the net reads, as this bundle writes them
         self.meta_dir = self.dir / "meta"
         if not (self.meta_dir / "meta.json").exists():
@@ -133,13 +172,16 @@ class League:
         cfg = self.config()
         self.opt, self.value_opt = optimisers(self.net, PpoConfig(**cfg["ppo"]))
         self.iteration = 0
-        ck = self.dir / "ckpt" / "latest.pt"
-        if ck.exists():
-            c = torch.load(ck, map_location=self.dev, weights_only=True)
+        found = load_ckpt(self.dir, lambda p: torch.load(p, map_location="cpu", weights_only=True), self.log)
+        if found:
+            c, path = found
             self.net.load_state_dict(c["net"])
             self.opt.load_state_dict(c["opt"])
             self.value_opt.load_state_dict(c["value_opt"])
             self.iteration = c["iteration"]
+            if path.name != "latest.pt":
+                gone = rewind(self.dir, self.iteration)
+                self.log(f"back at iteration {self.iteration}; {len(gone)} later files removed")
         else:
             first = self.dir / "snap" / "i00000.bin"
             first.parent.mkdir(parents=True, exist_ok=True)
@@ -155,8 +197,8 @@ class League:
         write_atomic(self.dir / "state.json", json.dumps(self.state, indent=1))
 
     def rel(self, p: Path) -> str:
-        """A path as the Node side takes it: from the repo, forward slashes (bot names can't hold commas)."""
-        return Path(os.path.relpath(p, REPO)).as_posix()
+        """A path as the Node side takes it: from the run's root, forward slashes (bot names can't hold commas)."""
+        return Path(os.path.relpath(p, self.root)).as_posix()
 
     def load_net(self, path: Path) -> WolNet:
         net = WolNet(self.meta, self.cards)
@@ -172,7 +214,17 @@ class League:
     def checkpoint(self):
         buf = io.BytesIO()
         torch.save({"net": self.net.state_dict(), "opt": self.opt.state_dict(), "value_opt": self.value_opt.state_dict(), "iteration": self.iteration}, buf)
-        write_atomic(self.dir / "ckpt" / "latest.pt", buf.getvalue())
+        s = self.config()["saves"]
+        save_ckpt(self.dir, self.iteration, buf.getvalue(), s["ckpt_every"], s["ckpt_keep"])
+
+    def label(self, name: str, number: int) -> str:
+        """A champion as it is called: with the run's letter, F1 (c001)."""
+        letter = self.state.get("letter")
+        return f"{letter}{number} ({name})" if letter else name
+
+    def check_pause(self):
+        if (self.root / "sim-out" / "ml" / "PAUSE").exists():
+            raise Paused
 
     def log(self, line: str):
         stamp = time.strftime("%Y-%m-%d %H:%M")
@@ -186,33 +238,69 @@ class League:
                                                            "updated": time.strftime("%Y-%m-%d %H:%M:%S"), **extra}, indent=1))
 
     # ── Node ──
-    def build_bundle(self) -> Path:
-        """The actors and the eval, bundled from the committed code (never the working tree), once a run."""
-        out = self.dir / "bundle" / "ml.mjs"
+    def git(self, *args: str) -> str:
+        return subprocess.run(["git", *args], cwd=CODE, capture_output=True, text=True).stdout.strip()
+
+    def build_bundle(self, out: Path | None = None) -> Path:
+        """The actors and the eval, bundled from the committed code (never the working tree), once a run. The code is
+        unpacked inside this repo, so esbuild finds this repo's node_modules wherever the run's folder is."""
+        out = out or self.dir / "bundle" / "ml.mjs"
         if out.exists():
             return out
-        code = self.dir / "code"
-        tar = subprocess.run(["git", "archive", "--format=tar", "HEAD", "src"], cwd=REPO, capture_output=True, check=True).stdout
+        code = CODE / "sim-out" / "ml-code" / self.run_name
+        shutil.rmtree(code, ignore_errors=True)
+        tar = subprocess.run(["git", "archive", "--format=tar", "HEAD", "src"], cwd=CODE, capture_output=True, check=True).stdout
         with tarfile.open(fileobj=io.BytesIO(tar)) as t:
             t.extractall(code, filter="data")
-        subprocess.run(["node", "node_modules/esbuild/bin/esbuild", self.rel(code / "src/sim/dc/ml/cli.ts"), "--bundle", "--platform=node", "--format=esm",
-                        f"--outfile={self.rel(out)}", "--log-level=warning"], cwd=REPO, check=True)
+        building = out.with_name("building-" + out.name)  # a half-built bundle must never carry the real name
+        subprocess.run(["node", "node_modules/esbuild/bin/esbuild", (code / "src/sim/dc/ml/cli.ts").relative_to(CODE).as_posix(), "--bundle", "--platform=node", "--format=esm",
+                        f"--outfile={building.as_posix()}", "--log-level=warning"], cwd=CODE, check=True)
+        os.replace(building, out)
         return out
+
+    def rebundle(self):
+        """The run takes the code committed now, if the net still reads the same cards the same way; otherwise nothing
+        changes and it refuses (a new run with --init <champion> is what it needs)."""
+        bundle = self.dir / "bundle" / "ml.mjs"
+        new = bundle.with_name("next.mjs")
+        meta, fresh = self.dir / "meta", self.dir / "meta-next"
+        new.unlink(missing_ok=True)
+        shutil.rmtree(fresh, ignore_errors=True)
+        self.bundle = self.build_bundle(new)
+        self.actors_meta(fresh)
+        changed = meta_changes(meta, fresh, self.state["card_hash"])
+        if changed:
+            new.unlink(missing_ok=True)
+            why = f"rebundle refused: the new code's {', '.join(changed)} differ; start a new run with --init <champion>"
+            self.log(why)
+            raise RuntimeError(why)
+        os.replace(new, bundle)
+        for name in ("meta.json", "cards.bin"):
+            write_atomic(meta / name, (fresh / name).read_bytes())
+        shutil.rmtree(fresh, ignore_errors=True)
+        for plan in (self.dir / "iter").glob("*.plan.json"):  # games waiting to be trained on were the old code's
+            plan.unlink()
+        was = self.state["commit"]
+        self.state["commit"], self.state["ml_dirty"] = self.git("rev-parse", "HEAD"), self.git("status", "--porcelain", "ml/")
+        self.save_state()
+        self.log(f"rebundled: code {was[:8]} -> {self.state['commit'][:8]}")
 
     def node(self, args: list[str], log: Path):
         log.parent.mkdir(parents=True, exist_ok=True)
+        rotate_log(log, self.config()["saves"]["log_mb"])
         with open(log, "ab") as f:
-            p = spawn(["node", str(self.bundle), *args], cwd=REPO, stdout=f, stderr=subprocess.STDOUT)
+            p = spawn(["node", str(self.bundle), *args], cwd=self.root, stdout=f, stderr=subprocess.STDOUT)
             code = p.wait()
         if code:
             raise RuntimeError(f"node {' '.join(args[:3])} ended {code}; see {log}")
 
-    def actors_meta(self):
+    def actors_meta(self, meta_dir: Path | None = None):
         """meta.json and cards.bin from the bundle: an empty plan writes them and plays nothing."""
+        meta_dir = meta_dir or self.meta_dir
         w = self.dir / "init.bin"
-        plan = self.meta_dir / "plan.json"
-        write_atomic(plan, json.dumps({"iter": -1, "seed": 0, "weights": self.rel(w), "out": self.rel(self.meta_dir), "tasks": []}))
-        self.node(["actors", "--plan", self.rel(plan), "--workers", "1"], self.meta_dir / "node.log")
+        plan = meta_dir / "plan.json"
+        write_atomic(plan, json.dumps({"iter": -1, "seed": 0, "weights": self.rel(w), "out": self.rel(meta_dir), "tasks": []}))
+        self.node(["actors", "--plan", self.rel(plan), "--workers", "1"], meta_dir / "node.log")
 
     # ── one iteration ──
     def plan(self, k: int, cfg: dict) -> dict:
@@ -289,6 +377,7 @@ class League:
         self.export(self.weights_path(self.iteration))
         if self.iteration % cfg["snapshot_every"] == 0:
             shutil.copyfile(self.weights_path(self.iteration), self.dir / "snap" / f"i{self.iteration:05d}.bin")
+            thin_snaps(self.dir / "snap", self.iteration, cfg["saves"]["snap_recent"], cfg["saves"]["snap_old_every"])
         self.checkpoint()
         seconds = time.time() - t
         st = self.state
@@ -297,7 +386,7 @@ class League:
         st["seconds"] += seconds
         st["decisions_per_seat"] = max(20.0, data.n / max(1, learner_seats))
         row = {"iteration": k, "time": time.strftime("%Y-%m-%d %H:%M:%S"), "act_s": round(acted), "seconds": round(seconds), "games": played["games"], "turns": played["turnsPerGame"],
-               "stall_rate": round(stall, 4), "error_rate": round(broke, 4), "errors": played["errors"], "fallbacks": played["fallbacks"],
+               "stall_rate": round(stall, 4), "error_rate": round(broke, 4), "errors": played["errors"], "fallbacks": played["fallbacks"], "speed": played.get("decisionsPerSec"),
                "learner_share": round(mine["share"] / max(1, mine["seats"]), 4),
                "against": {b: round(v["share"] / max(1, v["seats"]), 4) for b, v in played["byBot"].items() if not b.startswith("s0")}, **m}
         with open(self.dir / "metrics.jsonl", "a", encoding="utf-8") as f:
@@ -314,7 +403,11 @@ class League:
     def watch(self, row: dict, cfg: dict, warm: bool):
         """Alarms are written down; broken games or lasting stalls stop the run."""
         st = self.state
-        alarm = lambda s: (st["alarms"].append(f"i{row['iteration']}: {s}"), self.log(f"ALARM i{row['iteration']}: {s}"))
+        def alarm(s: str):
+            st["alarms"].append(f"i{row['iteration']}: {s}")
+            del st["alarms"][:-ALARMS_KEPT]
+            self.log(f"ALARM i{row['iteration']}: {s}")
+
         if row["error_rate"] > 0.005:
             raise RuntimeError(f"{100 * row['error_rate']:.2f}% of games broke")
         if row["fallbacks"] > 0.001 * row["games"] + 1:
@@ -322,6 +415,9 @@ class League:
         st["stalling"] = st.get("stalling", 0) + 1 if row["stall_rate"] > 0.02 else 0
         if st["stalling"] >= 3:
             raise RuntimeError("more than 2% of games stalled three iterations running")
+        slow = speed_check(st, row["speed"]) if row.get("speed") else None
+        if slow:
+            alarm(slow)
         if warm:
             return
         if st["entropy0"] is None:
@@ -350,6 +446,7 @@ class League:
 
     def run_eval(self, out: Path, cand: str, vs: str, players: str, games: str, extra: list[str] = []) -> dict:
         if not out.exists():
+            self.check_pause()
             cfg = self.config()
             # other deals at every iteration, so candidates aren't picked over and over on the same games
             self.node(["eval", "--cand", cand, "--vs", vs, "--players", players, "--games", games, "--seed", str(9001 + self.iteration),
@@ -386,8 +483,9 @@ class League:
         report += ["", *lines, "", "## How it plays", "", (d / "style.md").read_text(encoding="utf-8")]
         write_atomic(d / "report.md", "\n".join(report) + "\n")
         peak = max(master["pooled"]["elo"], before.get("peak", master["pooled"]["elo"]))
-        write_atomic(self.dir / "best.json", json.dumps({"name": name, "number": number, "iteration": self.iteration, "master": master["pooled"], "cells": master["cells"], "peak": peak}, indent=1))
-        self.log(f"champion {name}: {master['pooled']['elo']:+.0f} Elo against Master (report: {self.rel(d / 'report.md')})")
+        letter = {"letter": self.state["letter"]} if self.state.get("letter") else {}
+        write_atomic(self.dir / "best.json", json.dumps({"name": name, "number": number, **letter, "iteration": self.iteration, "master": master["pooled"], "cells": master["cells"], "peak": peak}, indent=1))
+        self.log(f"champion {self.label(name, number)}: {master['pooled']['elo']:+.0f} Elo against Master (report: {self.rel(d / 'report.md')})")
 
     def first_champion(self):
         """c000 is the starting net, measured against Master: what every later champion is compared with."""
@@ -456,8 +554,10 @@ class League:
         if not verdict["pass"]:
             self.log(f"i{k} is not champion: {'; '.join(verdict['reasons'])}")
         write_atomic(folder / "verdict.json", json.dumps(verdict, indent=1))
-        # the games' rows are big and the report is written
+        # the games' rows are big and the report is written; a refused candidate's weights aren't needed again
         (folder / "rows.jsonl").unlink(missing_ok=True)
+        if not verdict["pass"]:
+            cand.unlink(missing_ok=True)
 
     # ── the loop ──
     def run(self, hours: float | None, max_iters: int | None):
@@ -467,6 +567,7 @@ class League:
         try:
             self.first_champion()
             while True:
+                self.check_pause()
                 if (self.dir / "STOP").exists():
                     self.log("STOP found")
                     return self.status("stopped")
@@ -478,6 +579,9 @@ class League:
                     return self.status("done")
                 self.iterate()
                 done += 1
+        except Paused:
+            self.log(f"PAUSE found: paused at iteration {self.iteration}")
+            return self.status("paused")
         except BaseException as e:
             self.log(f"ended: {type(e).__name__}: {e}")
             self.status("failed", error=f"{type(e).__name__}: {e}")
@@ -492,7 +596,12 @@ def main():
     ap.add_argument("--hours", type=float)
     ap.add_argument("--max-iters", type=int)
     ap.add_argument("--bundle")
+    ap.add_argument("--root", help="where sim-out/ml/<run> is and Node runs (default: this repo)")
+    ap.add_argument("--config", help="a json of settings a new run's league.json starts with, over the defaults")
+    ap.add_argument("--letter", help="what the run's champions are called to the user: F gives F0, F1")
+    ap.add_argument("--rebundle", action="store_true", help="on resume, bundle the code committed now")
     a = ap.parse_args()
+    normal_priority()
     League(a).run(a.hours, a.max_iters)
 
 

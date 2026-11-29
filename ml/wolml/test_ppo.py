@@ -13,7 +13,7 @@ from pathlib import Path
 import numpy as np
 import torch
 
-from .league import REPO, sha
+from .league import CODE as REPO, sha
 from .model import Meta, WolNet, load_cards
 from .ppo import VALUE_PARAMS, PpoConfig, check_logp, gae, losses, normalise, optimisers, prepare, train
 from .shards import Data, segment_log_softmax
