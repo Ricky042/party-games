@@ -21,6 +21,7 @@ from .engines import summary as engines_summary
 from .gates import field_refusal, paired
 from .league import CODE, DEFAULTS, SPEED_FIRST, League, Paused, boosted, lr_scale, merged, missing_model, meta_changes, refused_streak, sha, speed_check
 from .model import Meta, WolNet
+from .order import costs_of, longest_first
 from .patch import apply as apply_patch
 from .ppo import PpoConfig, gae, log_odds, losses, normalise, optimisers, prepare, train
 from .practice import practice_row, practice_tasks
@@ -736,6 +737,52 @@ def check_practice(tmp: Path):
     row = practice_row({"games": 200, "practice": {"engine:mill": {"games": 10, "share": 4, "fair": 12.5}}})
     assert row == {"engine:mill": {"games": 10, "share": 0.05, "win": 0.4, "fair": 1.25}}, row
     print("practice tasks: ok")
+
+
+def check_order(tmp: Path):
+    """What the actors' workers are handed first (order.py), with the last step's costs and without."""
+    task = lambda n, at, size=10, kind=None: {"players": n, "from": at, "to": at + size, "lineup": ["learner"] * n, **({"practice": {"kind": kind}} if kind else {})}
+    tasks = [task(5, 10, 5, "engine"), task(2, 10), task(2, 20, 1, "search"), task(5, 0), task(3, 0, 5, "opening"), task(2, 0), task(4, 0, 1, "search")]
+    names = lambda ts: [(t.get("practice", {}).get("kind", "plain"), t["players"], t["from"]) for t in ts]
+    ahead = [("search", 4, 0), ("search", 2, 20)]
+    # none: round the counts, as it always was
+    assert names(longest_first(tasks, {})) == [*ahead, ("plain", 2, 0), ("opening", 3, 0), ("plain", 5, 0), ("plain", 2, 10), ("engine", 5, 10)]
+    # longest first by games × what one took; engine practice, not seen, as a plain game at its table
+    costs = {"plain/2p": 100, "plain/5p": 400, "opening/3p": 1000, "search/2p": 90_000, "search/4p": 1}
+    assert names(longest_first(tasks, costs)) == [*ahead, ("opening", 3, 0), ("plain", 5, 0), ("engine", 5, 10), ("plain", 2, 0), ("plain", 2, 10)]
+    # a table size not seen at all: the average game
+    assert names(longest_first([task(2, 0), task(3, 0), task(5, 0)], {"plain/2p": 100, "plain/5p": 500})) == [("plain", 5, 0), ("plain", 3, 0), ("plain", 2, 0)]
+    assert sorted(names(tasks)) == sorted(names(longest_first(tasks, costs))) and tasks[0] == task(5, 10, 5, "engine"), "the tasks themselves are left alone"
+    status = tmp / "order" / "status.json"
+    assert costs_of(status) == {}
+    for text in ('{"state": "do', '{"state": "done"}', "[]", '{"costs": null}'):
+        write_atomic(status, text)
+        assert costs_of(status) == {}, text
+    write_atomic(status, json.dumps({"state": "done", "costs": costs}))
+    assert costs_of(status) == costs
+
+    # the league's plan goes by the iteration before it, and holds the same tasks either way
+    league = rival_league(tmp, "ordered", {"every": 1000, "decisions": 4000})
+    cfg = merged(league.config(), {"decisions": 100_000, "practice": {"share": 0}})
+    before = league.plan(100, cfg)["tasks"]
+    assert [(t["from"], t["players"]) for t in before] == sorted((t["from"], t["players"]) for t in before)
+    slow = {f"plain/{n}p": ms for n, ms in ((2, 1), (3, 1), (4, 1), (5, 10_000))}
+    write_atomic(league.dir / "iter" / "00099" / "status.json", json.dumps({"state": "done", "costs": slow}))
+    after = league.plan(100, cfg)["tasks"]
+    key = lambda t: (t["players"], t["from"])
+    assert sorted(before, key=key) == sorted(after, key=key)
+    fives = sum(t["players"] == 5 for t in after)
+    assert fives and [t["players"] for t in after[:fives]] == [5] * fives, [t["players"] for t in after]
+    # a rival's step goes by its own step before
+    rec = {"slot": "ra", "kind": "style", "style": None, "steps": 3}
+    out = league.rivals.folder("ra") / "iter" / "00003"
+    planned = lambda: league.rivals.plan(rec, cfg, settings(cfg), 100, out)["tasks"]
+    before = planned()
+    assert [(t["from"], t["players"]) for t in before] == sorted((t["from"], t["players"]) for t in before)
+    write_atomic(out.with_name("00002") / "status.json", json.dumps({"state": "done", "costs": slow}))
+    after = planned()
+    assert after[0]["players"] == 5 and sorted(before, key=key) == sorted(after, key=key)
+    print("task order: ok")
 
 
 def check_gates():
@@ -1837,6 +1884,7 @@ def main():
         check_ppo_search()
         check_ppo_bias(tmp)
         check_practice(tmp)
+        check_order(tmp)
         check_gates()
         check_field_test(tmp)
         check_reports(tmp)

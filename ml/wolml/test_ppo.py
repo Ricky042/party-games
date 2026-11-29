@@ -5,9 +5,11 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import shutil
 import subprocess
 import tempfile
+import time
 from pathlib import Path
 
 import numpy as np
@@ -38,8 +40,9 @@ def check_gae():
     print("gae: ok")
 
 
-def run_node(bundle, *args):
-    r = subprocess.run(["node", str(bundle), *args], cwd=REPO, capture_output=True, text=True)
+def run_node(bundle, *args, engine: str | None = None):
+    env = {**os.environ, **({"WOL_NET_ENGINE": engine} if engine else {})}
+    r = subprocess.run(["node", str(bundle), *args], cwd=REPO, capture_output=True, text=True, env=env)
     assert r.returncode == 0, r.stdout[-2000:] + r.stderr[-3000:]
 
 
@@ -77,6 +80,74 @@ def play(bundle: Path, weights: Path, out: Path, style: str | None = None, pract
         print(f"practice: {forced} forced moves, {int((data.cols['src'] == 2).sum())} by look-ahead")
     assert bool(data.cols["optBias"].any()) == bool(style), "nudges are recorded when there is a style, only then"
     return data
+
+
+def check_pool(bundle: Path, weights: Path, tmp: Path):
+    """The actors' one pool of workers: every task's shard, the same bytes however many workers there are and whichever
+    maths the net runs on, failed tasks counted one by one, and a STOP file after which no task is handed out."""
+    rel = lambda p: Path(p).resolve().relative_to(REPO).as_posix()
+    task = lambda n, at, games=2, **more: {"players": n, "from": at, "to": at + games, "lineup": ["learner"] * n, **more}
+    six = [task(2, 0), task(3, 0), task(4, 0), task(2, 2), task(3, 2), task(5, 0, practice={"kind": "opening", "turns": 2, "p": 1.0})]
+
+    def planned(name: str, tasks: list[dict]) -> tuple[Path, Path]:
+        out = tmp / name / "games"
+        out.mkdir(parents=True)
+        plan = out.parent / "plan.json"
+        plan.write_text(json.dumps({"iter": 0, "seed": 5, "weights": rel(weights), "temp": 1, "moveCap": 600, "out": rel(out), "tasks": tasks}))
+        return out, plan
+
+    status = lambda out: json.loads((out / "status.json").read_text())
+    shards = lambda out: {p.name: p.read_bytes() for p in sorted((out / "traj").glob("*.wls"))}
+
+    def played(name: str, tasks: list[dict], workers: int, engine: str | None = None) -> Path:
+        out, plan = planned(name, tasks)
+        run_node(bundle, "actors", "--plan", rel(plan), "--workers", str(workers), engine=engine)
+        return out
+
+    out = played("pool", six, 2, "auto")
+    s = status(out)
+    assert s["state"] == "done" and s["errors"] == 0 and s["games"] == s["of"] == 12 and s["tasks"] == 6, s
+    got = shards(out)
+    assert sorted(got) == sorted(f"self-5-{t['players']}p-{t['from']}-0000.wls" for t in six), sorted(got)
+    assert 0 < s["utilisation"] <= 1.01 and s["busySec"] >= 0, s
+    assert sorted(s["costs"]) == ["opening/5p", "plain/2p", "plain/3p", "plain/4p"] and all(v > 0 for v in s["costs"].values()), s["costs"]
+    lines = sorted((out / "games.jsonl").read_text().splitlines())
+    for name, workers, engine in (("alone", 1, "plain"), ("crowd", 6, "ts")):
+        other = played(name, six, workers, engine)
+        assert shards(other) == got, f"{workers} workers on the {engine} maths wrote other shards"
+        assert sorted((other / "games.jsonl").read_text().splitlines()) == lines
+    print("one pool: every shard, the same bytes on 1, 2 and 6 workers and on all three maths: ok")
+
+    bad = lambda at: {"players": 2, "from": at, "to": at + 1, "lineup": ["learner", "no-such-bot"]}
+    out = played("broken", [bad(10), task(2, 0), bad(11), task(2, 2)], 2)
+    s = status(out)
+    assert s["state"] == "done" and s["errors"] == 2 and "no-such-bot" in s["firstError"] and s["games"] == 4, s
+
+    out, plan = planned("stopped", six)
+    (out / "STOP").write_text("test")
+    run_node(bundle, "actors", "--plan", rel(plan), "--workers", "2")
+    s = status(out)
+    assert s["state"] == "stopped" and s["games"] == 0 and s["errors"] == 0 and not shards(out) and not (out / "games.jsonl").exists(), s
+
+    # put there while one worker plays: what it has is finished, and nothing more goes out
+    many = [task(4, at, 4) for at in range(0, 40, 4)]
+    out, plan = planned("stopping", many)
+    p = subprocess.Popen(["node", str(bundle), "actors", "--plan", rel(plan), "--workers", "1"], cwd=REPO, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+    try:
+        until = time.time() + 120
+        while not list((out / "traj").glob("*.wls")):
+            assert p.poll() is None and time.time() < until, "no shard came"
+            time.sleep(0.01)
+        (out / "STOP").write_text("test")
+        said, _ = p.communicate(timeout=120)
+    finally:
+        if p.poll() is None:
+            p.kill()
+    assert p.returncode == 0 and "STOP found" in said, said[-2000:]
+    s = status(out)
+    done = len(shards(out))
+    assert s["state"] == "stopped" and 1 <= done <= 3 and s["games"] == 4 * done == 4 * s["files"], (done, s)
+    print(f"a STOP file: none at the start, {done} of {len(many)} tasks when put there while playing: ok")
 
 
 def check_net(data: Data, run: Path, weights: Path):
@@ -162,6 +233,7 @@ def main():
             net = WolNet(meta, load_cards(meta_dir, meta))
             net.init_fresh(3)
             net.flat().tofile(weights)
+        check_pool(Path(a.bundle).resolve(), weights, tmp)
         data = play(Path(a.bundle).resolve(), weights, out)
         check_net(data, out, weights)
         styled = tmp / "styled" / "games"

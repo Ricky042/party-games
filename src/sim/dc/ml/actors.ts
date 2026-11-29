@@ -7,9 +7,9 @@
 //   dagger  the net acts on a share of the decisions (1 − beta) and Master labels them all (stage b's second half)
 // A self-mode task may be practice (practice.ts): lineup[0] is the practice seat, with its deal and forced moves.
 // A game with an engine error, or with a learner's answer refused (what was played isn't what was recorded), is dropped.
-import { botOf, loadNet } from '../bots'
+import { botOf, loadNet, netFrom } from '../bots'
 import { runGame, type EndReason, type IssueKind } from '../runGame'
-import { Net, randomWeights } from '../../../utils/dc/ml/net'
+import { randomWeights, type Net } from '../../../utils/dc/ml/net'
 import { netBot, netChooser, type Step } from '../../../utils/dc/ml/netBot'
 import { biasOf, styleOfSpec, type StyleSpec } from '../../../utils/dc/ml/styles'
 import { heroSeat, practiceForcer, practiceStart, type Practice, type PracticeKind } from './practice'
@@ -79,7 +79,7 @@ function netOf(t: ActorTask): Net {
   if (t.weights) return loadNet(t.weights)
   const key = `seed:${t.netSeed ?? 1}`
   let n = netCache.get(key)
-  if (!n) { n = new Net(randomWeights(t.netSeed ?? 1)); netCache.set(key, n) }
+  if (!n) { n = netFrom(randomWeights(t.netSeed ?? 1)); netCache.set(key, n) }
   return n
 }
 

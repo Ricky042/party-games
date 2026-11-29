@@ -42,8 +42,9 @@ to 5 player games".
   LayerNorm only, ties to the lowest index, search budgets in nodes, so every phone agrees. The play-order search is the
   exception: it stops on time. For the Champion bot only the host's phone runs it; for the hints (#484) each player's
   phone runs it for its own advice.
-- **Inference is pure TypeScript, in-process,** in the same file the phone runs. The Python trainer (PyTorch on the
-  RTX 3080) only trains and publishes weights; nothing crosses TS↔Python per decision. Actors write columnar shards.
+- **Inference is in-process, from TypeScript.** The phone runs `net.ts`; training and eval run the same sums faster,
+  to the same bits ("Speed"). The Python trainer (PyTorch on the RTX 3080) only trains and publishes weights; nothing
+  crosses TS↔Python per decision. Actors write columnar shards.
 - **Installs stay on A:** venv `A:\claude-work\ml-venv`, uv cache `A:\claude-work\uv-cache`, CPython 3.12 from
   `A:\claude-work\python`. Runs live in `sim-out/ml/<run>/` (`STOP`, `status.json`, `progress.md`, weights, snapshots).
   The league bundles committed code only (`git archive HEAD src`) unless given `--bundle`.
@@ -85,7 +86,8 @@ players: random bot 4,900 → 9,300 moves/s, Hard 3,100 → 5,000 moves/s. Maste
   (price, Power after, STOP, where a picked card lies and whose it is, Evolve counters, dark colour). An option id that is
   a card or hero is that card. `CARD_IDS` is the fixed card order the shards store; a hero maps to its commander's card.
   Cards are sorted in each decision, so a hidden order can't change a sum.
-- `net.ts`: 779,590 weights (`SHAPES` is the contract with `ml/wolml/model.py`); per-card work cached.
+- `net.ts`: 779,590 weights (`SHAPES` is the contract with `ml/wolml/model.py`); per-card work cached. Training and
+  eval run it through `fastNet.ts` ("Speed").
 - `netBot.ts`: the net as a `Bot`; `sample` for training, else the best option. Run with `answerFirst: 0`, so a
   move `plan` returns is always the one made.
 - Tests (`ml.test.ts`): every card's features; the hidden-information check (a redeal the seat can't tell from the real one
@@ -108,8 +110,9 @@ players: random bot 4,900 → 9,300 moves/s, Hard 3,100 → 5,000 moves/s. Maste
   --players 2,3,4 --workers 18 [--weights <file> | --net-seed 1] [--beta 0.5] [--temp 1] [--no-write] [--seed S]
   [--chunk 10]`. `self`: the net at every seat sampling its odds; `bc`: Master at every seat, each decision labelled;
   `dagger`: the net acts on 1 − beta of the decisions, Master labels all. `--games` is per player count. Writes
-  `sim-out/ml/<run>/` (`meta.json`, `cards.bin`, `traj/*.wls`, `status.json`, `progress.md`); a `STOP` file there ends it
-  between rounds. Runs don't resume: rerun with a new `--seed` and `--run` and train on both folders. All games use
+  `sim-out/ml/<run>/` (`meta.json`, `cards.bin`, `traj/*.wls`, `status.json`, `progress.md`); a `STOP` file there stops
+  new chunks going out, and the run ends when those being played do. Runs don't resume: rerun with a new `--seed` and
+  `--run` and train on both folders. All games use
   `answerFirst: 0` and dealt heroes (no draft). `actors --plan <plan.json>` plays one league iteration: self-play with
   a line-up per task (`learner` or a sim bot name per seat).
 - **Shards** (`shard.ts`, read by `ml/wolml/shards.py`): one `.wls` file per chunk, "WLS1" + JSON header + 16-byte-aligned
@@ -621,6 +624,38 @@ a run already has stays, and the new ones are off until `ml/wolml/configs/engine
 - **Smoke** (`configs/smoke-engines.json`, on top of `engines.json`, on a short smoke run): a rival step every
   iteration, rotation every 2nd, and engine practice as heavy as all the other kinds together.
 - Checks: `ml.test.ts`, `practice.test.ts`, `discover.test.ts`, `test_league.py`, `test_ppo.py`.
+
+## Speed: one pool and faster maths (2026-11-30, decision 526)
+
+The user: "please do 1 2 and 3 to improve our speed". These are the first and third. Neither changes what is played or
+learned: the same shard names and bytes.
+
+- **One pool** (`runActors` in `cli.ts`). A plan used to be played in rounds of 3 tasks a worker, each round with new
+  workers and each waiting for its slowest task. Now one pool takes the tasks in the plan's order, a worker taking the
+  next as soon as it is free. A `STOP` file in the games folder stops new tasks going out. Failed tasks are still
+  counted one by one (the league's 2% limit goes by that).
+- **What it records**: `status.json` is written at most every 5 s (and each quarter and at the end), now with `busySec`,
+  `utilisation` (time the workers spent playing, of the time they had; reads low until the run is done) and `costs`
+  (milliseconds a game, by practice kind and player count). `metrics.jsonl` rows carry `utilisation`.
+- **Order** (`ml/wolml/order.py`): look-ahead games first, then the longest first by what games took in the step before
+  (the last iteration's, or the rival's own last step); with no record of that, round the counts as before.
+- **Faster maths** (`fastNet.ts`, `kernel.ts`): `FastNet` does `net.ts`'s heavy sums in WebAssembly SIMD (f64x2, the
+  module's bytes written in `kernel.ts`), or in TypeScript in blocks where that won't run. The numbers are the same to
+  the bit: every output is summed in `net.ts`'s order, the numbers worked side by side are different outputs, and
+  nothing is fused or rounded to fewer bits.
+- **Who uses it**: every command of `cli.ts` (`setNetMaker` in `bots.ts`). `WOL_NET_ENGINE=plain` turns it off, `ts`
+  takes the TypeScript blocks, unset or `auto` the best there is, anything else is refused. `dump.ts` (parity) and the
+  app stay on `net.ts`; the app doesn't bundle the kernel.
+- **Rule**: a change to the forward pass in `net.ts` is made in `fastNet.ts` and `kernel.ts` too. Never reorder a sum or
+  use f32x4 or a fused multiply-add there. `net.test.ts` compares all three with `Object.is`.
+- **Measured** with `ppo5` training on the same machine, so the game timings are noisy. One decision (`ppo5`'s `c001`,
+  caches warm): 227 µs plain, 132 µs TypeScript blocks, 46 µs WebAssembly (4.9×; 5.2× on a second go). One worker,
+  same seeded games: all-net self-play 3.1× (12 games, median of 3 rounds); the live line-ups, hand-written seats played
+  by Master, 2.2× and 1.4× (42 games, 2 rounds); single games in a new process only about 1.2×. The old code's shards and
+  game lines matched the new byte for byte (15 games). A whole iteration of a real run is not measured yet.
+- **A running league** takes the pool and the maths with a new bundle (pause, bring its code up to date, `start-run.ps1
+  -Resume -Rebundle`); the order needs the new Python and a bundle that writes `costs`.
+- Checks: `net.test.ts`, `test_league.py`, `test_ppo.py`.
 
 ## Thinking about play order (2026-11-28, decision 482)
 

@@ -2,8 +2,8 @@
 //   npx esbuild src/sim/dc/ml/cli.ts --bundle --platform=node --format=esm --outfile=sim-out/bundle/ml.mjs --log-level=warning
 //   node sim-out/bundle/ml.mjs actors --run <name> --mode self|bc|dagger [--games 1000] [--players 2,3,4] [--workers 18]
 //        [--weights <file> | --net-seed 1] [--beta 0.5] [--temp 1] [--no-write] [--seed 1] [--chunk 10]
-//     writes sim-out/ml/<run>/traj/*.wls, status.json and progress.md; a file named STOP in the run's folder ends it
-//     after the chunks being played
+//     writes sim-out/ml/<run>/traj/*.wls, status.json and progress.md; one pool of workers takes the chunks in order,
+//     and a file named STOP in the run's folder ends it after those being played
 //   node sim-out/bundle/ml.mjs actors --plan <plan.json> [--workers 18]
 //     one league iteration: self-play with the plan's line-ups, into the plan's folder (and games.jsonl, a line a game).
 //     A task may be practice (practice.ts): status.json counts its seat in byBot as 'practice' and each kind in `practice`
@@ -25,10 +25,12 @@
 //     discovery report's body (discover.ts): how it plays beside --vs, what it buys more of, its commanders, cards, pairs
 //   node sim-out/bundle/ml.mjs style --rows <rows.jsonl> --cand <name> [--vs master] [--prev <style.json>] --out <dir>
 //     how the candidate played in an eval run with --detail 2 (style.json and style.md)
+// Every command here plays its nets on the faster maths, the same numbers (utils/dc/ml/fastNet.ts). The environment
+// variable WOL_NET_ENGINE=plain turns that off (ts: its TypeScript kernel in place of WebAssembly).
 import { createHash } from 'node:crypto'
 import { appendFileSync, existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
-import { botOf } from '../bots'
+import { botOf, setNetMaker } from '../bots'
 import { chunks, playTask, runPool, type Row, type Task } from '../pool'
 import { playActors, type ActorMode, type ActorRow, type ActorTask } from './actors'
 import { FIELD_CHUNK, drawField, missingModel } from './field'
@@ -40,12 +42,17 @@ import { heroSeat, type Practice } from './practice'
 import { pooled, render, sprtCells, summarize, type EvalCell, type Sprt } from './evalStats'
 import { styleMd, styleOf, type Style } from './style'
 import type { StyleSpec } from '../../../utils/dc/ml/styles'
+import { engineOf, netWith } from '../../../utils/dc/ml/fastNet'
 import { writeMeta } from './dump'
 
 const argv = process.argv.slice(2)
 const arg = (k: string, d: string) => { const i = argv.indexOf(`--${k}`); return i >= 0 && argv[i + 1] !== undefined ? argv[i + 1] : d }
 const flag = (k: string) => argv.includes(`--${k}`)
 const nums = (s: string) => s.split(',').filter(Boolean).map(Number)
+
+// before any net is made, here and in each worker (they run this file too)
+const engine = engineOf(process.env.WOL_NET_ENGINE)
+setNetMaker(w => netWith(w, engine))
 
 if (flag('worker')) {
   process.on('message', (t: Task | ActorTask | HabitsTask | 'bye') => {
@@ -111,26 +118,54 @@ async function runActors(tasks: ActorTask[], dir: string, mode: ActorMode, worke
     // fair shares (times the seats at its table), which pools the player counts
     practice: {} as Record<string, { games: number; share: number; fair: number }> }
   const labels = { labelled: 0, dropped: 0, studentActs: 0 }
+  const of = tasks.reduce((a, t) => a + t.to - t.from, 0)
+  // the time workers spent playing, and what the games of each kind and player count took (the league orders the next
+  // iteration's tasks by it: ml/wolml/order.py)
+  let busy = 0
+  const costs: Record<string, { games: number; ms: number }> = {}
   const t0 = Date.now()
+  let written = t0
   const status = (state: string) => {
     const s = (Date.now() - t0) / 1000
-    const st = { state, ...extra, mode, games: total.games, of: tasks.reduce((a, t) => a + t.to - t.from, 0), tasks: tasks.length, decisions: total.decisions, files: total.files.length,
+    const st = { state, ...extra, mode, games: total.games, of, tasks: tasks.length, decisions: total.decisions, files: total.files.length,
       gamesPerSec: +(total.games / s).toFixed(2), decisionsPerSec: Math.round(total.decisions / s), turnsPerGame: +(total.turns / Math.max(1, total.games)).toFixed(1),
       issues: total.issues, firstIssue: total.firstIssue, fallbacks: total.fallbacks, gaveUp: total.gaveUp, errors: total.errors, firstError: total.firstError,
-      teacher: mode === 'self' ? undefined : labels, byPlayers: total.byPlayers, byBot: total.byBot, practice: total.practice, seconds: Math.round(s) }
-    writeFileSync(join(dir, 'status.json'), JSON.stringify(st, null, 1))
+      teacher: mode === 'self' ? undefined : labels, byPlayers: total.byPlayers, byBot: total.byBot, practice: total.practice, seconds: Math.round(s),
+      // (chunks still being played aren't counted yet, so `utilisation` reads low until the run is done)
+      busySec: Math.round(busy / 1000), utilisation: +(busy / 1000 / (workers * Math.max(0.001, s))).toFixed(3),
+      costs: Object.fromEntries(Object.entries(costs).map(([k, c]) => [k, Math.round(c.ms / Math.max(1, c.games))])) }
+    // written whole or not at all: a cut-off status.json would stop the league resuming. Windows refuses the rename
+    // while something is reading the file, so then it is written in place
+    const file = join(dir, 'status.json'), text = JSON.stringify(st, null, 1)
+    writeFileSync(`${file}.tmp`, text)
+    try { renameSync(`${file}.tmp`, file) } catch { writeFileSync(file, text) }
+    written = Date.now()
     return st
   }
-  // in rounds, so a STOP file ends the run between them
-  const round = workers * 3
-  for (let at = 0; at < tasks.length; at += round) {
-    if (existsSync(join(dir, 'STOP'))) { status('stopped'); console.log('STOP found'); return }
-    // a chunk that fails is counted and the rest play on: the caller decides how many errors are too many
-    await runPool(tasks.slice(at, at + round) as unknown as Task[], {
+  let stopped = false
+  const stop = () => (stopped ||= existsSync(join(dir, 'STOP')))
+  // a line about every quarter of the games
+  let mark = of / 4
+  // a chunk that fails is counted and the rest play on: the caller decides how many errors are too many
+  const failed = (message: string) => { total.errors += 1; total.firstError ??= message.slice(0, 600) }
+  // one pool for every chunk: a worker takes the next as soon as it is free
+  if (tasks.length) {
+    await runPool(tasks as unknown as Task[], {
       workers,
+      stop,
+      onError: failed,
+      onProgress: done => {
+        if (done < mark) return
+        while (mark <= done) mark += of / 4
+        const st = status('running')
+        console.log(`${st.games}/${st.of} games, ${st.gamesPerSec}/s, ${st.decisionsPerSec} decisions/s, ${st.turnsPerGame} turns a game, busy ${st.utilisation}, issues ${JSON.stringify(st.issues)}${st.errors ? `, ${st.errors} errors` : ''}`)
+      },
       onRows: (t, rows) => {
         const r = rows[0] as unknown as ActorRow | undefined
         if (!r) return
+        busy += r.ms
+        const cost = (costs[`${(t as unknown as ActorTask).practice?.kind ?? 'plain'}/${t.players}p`] ??= { games: 0, ms: 0 })
+        cost.games += r.games; cost.ms += r.ms
         total.games += r.games; total.decisions += r.decisions; total.turns += r.turns; total.moves += r.moves; total.files.push(...r.files)
         total.fallbacks += r.fallbacks; total.gaveUp += r.gaveUp
         for (const [k, v] of Object.entries(r.issues)) total.issues[k as keyof typeof total.issues] = (total.issues[k as keyof typeof total.issues] ?? 0) + (v ?? 0)
@@ -148,11 +183,12 @@ async function runActors(tasks: ActorTask[], dir: string, mode: ActorMode, worke
           }
         }
         if (jsonl && r.lines.length) appendFileSync(jsonl, r.lines.map(l => JSON.stringify(l)).join('\n') + '\n')
+        if (Date.now() - written >= 5000) status('running')
       },
-    }).catch(e => { total.errors += 1; total.firstError ??= (e instanceof Error ? e.message : String(e)).slice(0, 600) })
-    const st = status('running')
-    console.log(`${st.games}/${st.of} games, ${st.gamesPerSec}/s, ${st.decisionsPerSec} decisions/s, ${st.turnsPerGame} turns a game, issues ${JSON.stringify(st.issues)}${st.errors ? `, ${st.errors} errors` : ''}`)
+      // (the pool's own rejection only says again what onError has counted)
+    }).catch(e => { if (!total.errors) failed(e instanceof Error ? e.message : String(e)) })
   }
+  if (stopped) { status('stopped'); console.log('STOP found'); return }
   const st = status('done')
   appendFileSync(join(dir, 'progress.md'), `- ${new Date().toISOString().slice(0, 16)} actors ${mode}: ${st.games} games, ${st.decisions} decisions, ${st.files} shards, ${st.gamesPerSec} games/s, issues ${JSON.stringify(st.issues)}${st.errors ? `, ${st.errors} errors` : ''}\n`)
   console.log(JSON.stringify(st, null, 1))

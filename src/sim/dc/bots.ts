@@ -40,7 +40,7 @@ import { HEURISTIC } from './policies/heuristic'
 import { RANDOM } from './policies/random'
 import { oracleFor } from './policies/search'
 import { thinFor } from './policies/thin'
-import { Net, weightsFrom } from '../../utils/dc/ml/net'
+import { Net, weightsFrom, type Weights } from '../../utils/dc/ml/net'
 import { netBot } from '../../utils/dc/ml/netBot'
 import { sightFor, withPassiveRules } from '../../utils/dc/ml/rules'
 import { thinkingBot } from '../../utils/dc/ml/search'
@@ -167,12 +167,17 @@ export function botOf(spec: string, set: BotSet): Bot {
 }
 
 const nets = new Map<string, Net>()
+let make = (w: Weights): Net => new Net(w)
+/** How this process makes its nets, Net by default: the training and eval command line takes the faster one with the same
+ *  numbers (ml/cli.ts). Handed in from there, so that nothing else loads it. */
+export function setNetMaker(maker: (w: Weights) => Net) { make = maker; nets.clear() }
+export function netFrom(w: Weights): Net { return make(w) }
 /** A weights file (flat float32, net.ts's order) as a net, loaded once a process. */
 export function loadNet(path: string): Net {
   let n = nets.get(path)
   if (!n) {
     const b = readFileSync(path)
-    n = new Net(weightsFrom(new Float32Array(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength))))
+    n = netFrom(weightsFrom(new Float32Array(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength))))
     nets.set(path, n)
   }
   return n

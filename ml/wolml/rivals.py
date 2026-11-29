@@ -21,6 +21,7 @@ from pathlib import Path
 
 import numpy as np
 
+from .order import costs_of, longest_first
 from .saves import Paused, copy_atomic, read_jsonl, write_atomic
 
 DEFAULTS = {
@@ -588,7 +589,8 @@ class Rivals:
         size = cfg["games_per_task"]
         tasks = [{"players": n, "from": t * size, "to": (t + 1) * size, "lineup": ["learner", *[other() for _ in range(n - 1)]]}
                  for n, w in counts.items() for t in range(max(1, round(games * w / total / size)))]
-        tasks.sort(key=lambda t: (t["from"], t["players"]))
+        # longest first, by what the games of this rival's last step took
+        tasks = longest_first(tasks, costs_of(out.with_name(f"{rec['steps'] - 1:05d}") / "status.json"))
         return {"iter": k, "seed": SEED + k, "weights": league.rel(self.weights(rec)), "temp": 1, "moveCap": cfg["move_cap"], "out": league.rel(out),
                 **({"style": rec["style"]} if rec["style"] else {}), "tasks": tasks}
 

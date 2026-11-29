@@ -194,6 +194,10 @@ export interface PoolOptions {
   onProgress?: (done: number, total: number) => void
   /** a chunk that takes longer than this many ms is given up on, its worker killed and replaced (default 15 minutes) */
   taskTimeout?: number
+  /** asked before each chunk is handed out: once true no more go out, and the run ends when those being played do */
+  stop?: () => boolean
+  /** each thing that went wrong, as it does (a failed or timed-out chunk, a worker gone) */
+  onError?: (message: string) => void
 }
 
 /** Play every task, `workers` at a time. Errors are thrown at the end (the rest still plays). */
@@ -204,6 +208,7 @@ export function runPool(tasks: Task[], o: PoolOptions = {}): Promise<void> {
   const total = tasks.reduce((s, t) => s + (t.to - t.from), 0)
   let next = 0, done = 0, live = 0
   const errors: string[] = []
+  const fail = (message: string) => { errors.push(message); o.onError?.(message) }
   return new Promise((resolve, reject) => {
     const kids = new Set<ChildProcess>()
     const timers = new Map<ChildProcess, ReturnType<typeof setTimeout>>()
@@ -216,12 +221,12 @@ export function runPool(tasks: Task[], o: PoolOptions = {}): Promise<void> {
       if (errors.length) reject(new Error(`${errors.length} error(s): ${errors.slice(0, 3).join('\n')}`)); else resolve()
     }
     const give = (k: ChildProcess) => {
-      if (next >= tasks.length) { if (live === 0) finish(); return }
+      if (next >= tasks.length || o.stop?.()) { if (live === 0) finish(); return }
       live += 1
       const t = tasks[next++]
       timers.set(k, setTimeout(() => {
         // stuck: give the chunk up, replace the worker
-        errors.push(`chunk timed out: ${t.players}p games ${t.from}-${t.to} seed ${t.seed} bots ${t.bots.join(' ')}`)
+        fail(`chunk timed out: ${t.players}p games ${t.from}-${t.to} seed ${t.seed} bots ${t.bots.join(' ')}`)
         kids.delete(k); timers.delete(k)
         k.removeAllListeners(); k.kill()
         live -= 1; done += t.to - t.from
@@ -236,9 +241,9 @@ export function runPool(tasks: Task[], o: PoolOptions = {}): Promise<void> {
         live -= 1
         clearTimeout(timers.get(k)); timers.delete(k)
         const t = tasks[m.id]
-        if (m.error) errors.push(m.error)
+        if (m.error) fail(m.error)
         if (o.jsonl && m.rows.length) appendFileSync(o.jsonl, m.rows.map(r => JSON.stringify(r)).join('\n') + '\n')
-        try { o.onRows?.(t, m.rows) } catch (e) { errors.push(String(e)) }
+        try { o.onRows?.(t, m.rows) } catch (e) { fail(String(e)) }
         done += t.to - t.from
         o.onProgress?.(done, total)
         give(k)
@@ -246,12 +251,13 @@ export function runPool(tasks: Task[], o: PoolOptions = {}): Promise<void> {
       k.on('exit', code => {
         if (!kids.has(k) || over) return
         kids.delete(k); clearTimeout(timers.get(k)); timers.delete(k)
-        errors.push(`worker exited ${code}`); live = Math.max(0, live - 1)
-        if (next < tasks.length) spawn(); else if (live === 0) finish()
+        fail(`worker exited ${code}`); live = Math.max(0, live - 1)
+        if (next < tasks.length && !o.stop?.()) spawn(); else if (live === 0) finish()
       })
       give(k)
     }
-    for (let i = 0; i < n; i++) spawn()
+    if (o.stop?.()) { finish(); return }
+    for (let i = 0; i < n && !over; i++) spawn()
   })
 }
 

@@ -9,6 +9,8 @@
 //
 // Everything that depends on a card alone (e[c], Wz[z]·e[c], B1·e[c], B2·e[c]) is worked out once per card and kept.
 // Only ReLU, sums and LayerNorm (Math.sqrt is exact), in a fixed order: every phone gets the same numbers.
+// Net below is what the app plays on and the reference: training and eval run a faster one with the same numbers
+// (fastNet.ts, net.test.ts), so a change to the forward pass here is made there too.
 import { CARD_DIM, cardFeatures } from './features'
 import { CARD_IDS, G, K, NK, SEATS, Z, type Decision } from './encode'
 
@@ -55,7 +57,7 @@ export function randomWeights(seed: number): Weights {
   return weightsFrom(flat)
 }
 
-function matvec(W: Float32Array, rows: number, cols: number, x: ArrayLike<number>, out: Float64Array, offset = 0) {
+export function matvec(W: Float32Array, rows: number, cols: number, x: ArrayLike<number>, out: Float64Array, offset = 0) {
   for (let r = 0; r < rows; r++) {
     let s = 0
     const base = offset + r * cols
@@ -72,8 +74,8 @@ export class Net {
   private b2e: (Float64Array | undefined)[] = []
 
   /** Wg and Bn transposed: their inputs are mostly zeros, so only the columns that aren't are added */
-  private WgT: Float64Array
-  private BnT: Float64Array
+  protected WgT: Float64Array
+  protected BnT: Float64Array
 
   constructor(w: Weights) {
     this.w = w
@@ -105,7 +107,7 @@ export class Net {
     return p
   }
 
-  private cardOpt(which: 1 | 2, ci: number): Float64Array {
+  protected cardOpt(which: 1 | 2, ci: number): Float64Array {
     const cache = which === 1 ? this.b1e : this.b2e
     let p = cache[ci]
     if (!p) { p = new Float64Array(HO); if (ci !== 0) matvec(which === 1 ? this.w.B1 : this.w.B2, HO, E, this.embed(ci), p); cache[ci] = p }

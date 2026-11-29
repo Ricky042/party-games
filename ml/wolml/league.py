@@ -39,6 +39,7 @@ from . import tapes
 from .agent import Agent
 from .gates import field_refusal, paired
 from .model import Meta, load_cards
+from .order import costs_of, longest_first
 from .ppo import PpoConfig, train
 from .practice import practice_row, practice_tasks
 from .procs import Held, folder_lock, machine_lock, normal_priority, spawn
@@ -444,9 +445,7 @@ class League(Agent):
         practice = boosted(cfg["practice"], cfg["shake"], self.shakes_since(self.champion()), k)
         lists = read_json(self.meta_dir / "meta.json")
         tasks = practice_tasks(rng, tasks, practice, k, lists, tapes.lessons(self.tapes(cfg), lists.get("heroes", [])))
-        # look-ahead games first (they are far slower, and the others fill in behind them), then round the counts, so a
-        # run cut short has every count
-        tasks.sort(key=lambda t: (t.get("practice", {}).get("kind") != "search", t["from"], t["players"]))
+        tasks = longest_first(tasks, costs_of(self.dir / "iter" / f"{k - 1:05d}" / "status.json"))
         return {"iter": k, "seed": 420_000 + k, "weights": self.rel(self.weights_path(k)), "temp": 1, "moveCap": cfg["move_cap"], "out": self.rel(self.dir / "iter" / f"{k:05d}"),
                 # which rival each slot is, so its games count for no other (the actors don't read it)
                 **({"rivals": {slot: rid for slot, (_, _, rid) in rivals.items()}} if rivals else {}), "tasks": tasks}
@@ -524,7 +523,8 @@ class League(Agent):
                "stall_rate": round(stall, 4), "error_rate": round(broke, 4), "errors": played["errors"], "fallbacks": played["fallbacks"], "speed": played.get("decisionsPerSec"),
                "learner_share": round(mine["share"] / max(1, mine["seats"]), 4),
                "against": {b: round(v["share"] / max(1, v["seats"]), 4) for b, v in played["byBot"].items() if b != "practice" and not b.startswith("s0")},
-               "practice": practice_row(played), **({"rivals": met} if met else {}), **({"lr_scale": scale} if scale < 1 else {}), **m}
+               "practice": practice_row(played), **({"utilisation": played["utilisation"]} if "utilisation" in played else {}),
+               **({"rivals": met} if met else {}), **({"lr_scale": scale} if scale < 1 else {}), **m}
         self.finish(row)
         self.state["decisions_per_seat"] = max(20.0, data.n / max(1, learner_seats))
         mm = m["mean"]
