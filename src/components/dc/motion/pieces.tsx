@@ -323,6 +323,26 @@ export function TurnBackCard({ from, to, big, tile, dur }: { from: Box; to: Box;
   )
 }
 
+/** A card milled off the top of your deck: it lifts off the deck face down, turns over on the way so you read what
+ *  went, and lands face up on your discard pile (drawn at `to`, arriving from `from`). */
+export function MillCard({ card, from, to, dur = 520, delay = 0 }: { card: CardFaceData; from: Box; to: Box; dur?: number; delay?: number }) {
+  // dc-arc covers most of its travel in the first third, so the turn runs in that stretch and it sinks from 40%
+  const first = Math.round(dur * 0.15), second = Math.round(dur * 0.15), sink = Math.round(dur * 0.4)
+  // once landed it sinks into the pile (fades), so it never sits over the pile's own text
+  return (
+    <div className={anim('fade-out', 140, delay + sink, 'in', true)} style={{ position: 'absolute', inset: 0, zIndex: 3, pointerEvents: 'none', ...timing(140, delay + sink) }}>
+    <div className={anim('arc', dur, delay, 'out')} style={{ ...place(to), zIndex: 3, willChange: 'transform, opacity', ...timing(dur, delay, { ...travelIn(from, to), '--o0': 1, '--lift': '56px', '--kz': 1.35, '--r0': '-8deg' }) }}>
+      <div style={{ position: 'absolute', inset: 0, perspective: 700 }}>
+        <div className={anim('flip-a', first, delay, 'in', true)} style={{ position: 'absolute', inset: 0, willChange: 'transform', ...timing(first, delay) }}><CardBack /></div>
+        <div className={anim('flip-b', second, delay + first, 'out')} style={{ position: 'absolute', inset: 0, willChange: 'transform', ...timing(second, delay + first) }}>
+          <CardFace card={card} variant="mini" style={{ width: '100%', height: '100%', maxHeight: 'none', minHeight: 0 }} />
+        </div>
+      </div>
+    </div>
+    </div>
+  )
+}
+
 /** A copy of the screen you were on, as the next one comes in: under it (nothing to do), or sliding off it (`leave`),
  *  or fading (`fade`). */
 export function ScreenCopy({ el, how, dur }: { el: HTMLElement; how?: 'leave' | 'fade'; dur: number }) {

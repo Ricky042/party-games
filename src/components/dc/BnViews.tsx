@@ -756,14 +756,16 @@ export function RoseBand(p: { back: CardFaceData; title: string; line: string; o
   useEffect(() => {
     const e = el.current
     const reduced = !!e?.closest('[data-dc-reduced]') || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
-    // drops −30 → 0 (240 Out, at 300), holds 2.4 s, slides up (200 In); reduced: fades in and out
+    // drops −30 → 0 (240 Out, at 300), holds 2.4 s, then lifts 30 and fades (260 In) where it sat; reduced: fades in
+    // and out. It used to slide up its whole height, which read as a jump up behind the phone's island (the user,
+    // 2026-11-30)
     if (e) {
       e.animate(reduced ? [{ opacity: 0 }, { opacity: 1 }] : [{ transform: 'translateY(-30px)', opacity: 0 }, { transform: 'none', opacity: 1 }],
         { duration: reduced ? 150 : 240, delay: 300, easing: 'cubic-bezier(.2,.8,.2,1)', fill: 'both' })
-      e.animate(reduced ? [{ opacity: 1 }, { opacity: 0 }] : [{ transform: 'none' }, { transform: 'translateY(-110%)' }],
-        { duration: reduced ? 150 : 200, delay: 2940, easing: 'cubic-bezier(.5,0,.8,.4)', fill: 'forwards' })
+      e.animate(reduced ? [{ opacity: 1 }, { opacity: 0 }] : [{ transform: 'none', opacity: 1 }, { transform: 'translateY(-30px)', opacity: 0 }],
+        { duration: reduced ? 150 : 260, delay: 2940, easing: 'cubic-bezier(.5,0,.8,.4)', fill: 'forwards' })
     }
-    const t = window.setTimeout(p.onDone, 3150)
+    const t = window.setTimeout(p.onDone, 3240)
     return () => window.clearTimeout(t)
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
   return (

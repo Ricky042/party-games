@@ -8,7 +8,7 @@ import type { Box, Snapshot } from './anchors'
 import { A, centre, findEl, findPrefix, hold, kick, kickEl, measure, release, stillCopy } from './anchors'
 import { powerGate, sealGate } from './powerGate'
 import type { Step } from './sequencer'
-import { Beacon, Bolt, BonusTag, CardBack, Coins, Comet, Copy, Cracks, Shatter, DiscFlip, FloatTag, FlyingCard, Glint, GlyphFlight, HeldCard, LineBurst, Motes, PillBody, RaysBurst, RefillFlip, RewardRead, Ring, ScreenCopy, Sfx, Sigil, Stamp, TurnBackCard, Streak, TornCard, TravelTag, TurnBanner, Veil, WhiteFlash, ZipLine, boxAt } from './pieces'
+import { Beacon, Bolt, BonusTag, CardBack, Coins, Comet, Copy, Cracks, Shatter, DiscFlip, FloatTag, FlyingCard, Glint, GlyphFlight, HeldCard, LineBurst, MillCard, Motes, PillBody, RaysBurst, RefillFlip, RewardRead, Ring, ScreenCopy, Sfx, Sigil, Stamp, TurnBackCard, Streak, TornCard, TravelTag, TurnBanner, Veil, WhiteFlash, ZipLine, boxAt } from './pieces'
 import { color as tokenColor, night as nightTone } from '../tokens'
 import { whenDiscarded } from '../BnViews'
 import { T, ms } from './timing'
@@ -1177,6 +1177,9 @@ function riseBeat(b: Beat, e: DcMotionEntry, risenAt: Map<string, Box>) {
 
 function leaveHand(b: Beat, e: DcMotionEntry) {
   const c = b.c, inst = e.card!
+  // Milled off the top of a deck: it lifts off the deck, turns over on the way and lands on the pile. It used to
+  // appear face up wherever the last card had been read and fly from there (the user, 2026-11-30: "just bad").
+  if (e.kind === 'discard' && e.from === 'deck') return millBeat(b, e)
   // a card a choice showed you in full (the top of your deck): that card, from there
   const shown = c.prev.get('shown:' + inst)
   const from = c.prev.get(A.hand(inst)) ?? shown ?? c.prev.get(A.cover)
@@ -1203,6 +1206,27 @@ function leaveHand(b: Beat, e: DcMotionEntry) {
   const wd = e.kind === 'discard' && e.by === c.me ? whenDiscarded(inst.split('#')[0]) : undefined
   if (wd) { b.ghost(300, 900, <FloatTag text={wd} at={top(to)} />); return 820 }
   return 460
+}
+
+/** A card milled off the top of a deck. Yours: from your deck to your pile, turning over in flight, the pile slamming
+ *  as it lands (Madness's slam follows on its own beat). Someone else's: their seat pops. */
+function millBeat(b: Beat, e: DcMotionEntry) {
+  const c = b.c, inst = e.card!
+  const deck = e.by === c.me ? c.prev.get(A.deck) ?? c.now.get(A.deck) : undefined
+  const pile = e.by === c.me ? c.now.get(A.discard) : undefined
+  b.sfx(0, 'discard')
+  if (!deck || !pile) {
+    if (e.by !== c.me && seatOf(c, e.by)) b.kick(0, A.seat(e.by), 'pop', 200, 'snap')
+    return 200
+  }
+  // card-shaped, whatever shape the deck and pile anchors are (on the hand screen they're thin count strips)
+  const W = 56, H = 80
+  const land = boxAt(centre(pile), W, H)
+  const DUR = 520
+  b.ghost(0, DUR + 180, <MillCard card={c.face(inst)} from={boxAt(centre(deck), W, H)} to={land} dur={DUR} />)
+  b.kick(0, A.deck, 'pop', 160, 'snap', { '--kp': 0.92 })
+  b.kick(Math.round(DUR * 0.35), A.discard, 'slam', 200, 'snap', { '--k': 1.25, '--ra': '0deg', '--rb': '0deg' })
+  return Math.round(DUR * 0.7)
 }
 
 // ── The pass's beats (final_A/dc-pass MOTION_ROUNDS_AB.md 11, 14, 15; MOTION_ROUND_W.md W7, W11) ──

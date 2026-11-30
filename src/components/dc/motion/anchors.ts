@@ -96,7 +96,25 @@ export function kickEl(e: HTMLElement | null | undefined, kf: string, d: number,
   if (fwd) e.classList.add('dc-fwd')
   e.style.setProperty('--d', d + 'ms'); e.style.setProperty('--t', t + 'ms')
   for (const k in vars) e.style.setProperty(k, String(vars[k]))
+  // Once it has played, take the motion off again (it rests where it ends anyway). Left on, a CSS animation starts over
+  // whenever its element is moved in the page: a drawn card kept its turn-in, and every time the hand re-ordered under
+  // it (a card played, Play All) React moved its tile and it turned in again, flipping several times (the user,
+  // 2026-11-30). A forwards motion keeps its end state, so it stays.
+  if (fwd || typeof e.addEventListener !== 'function') return
+  const id = (KICKS.get(e) ?? 0) + 1
+  KICKS.set(e, id)
+  const done = (ev: AnimationEvent) => {
+    if (ev.target !== e) return
+    e.removeEventListener('animationend', done)
+    e.removeEventListener('animationcancel', done)
+    if (KICKS.get(e) !== id) return
+    ;[...e.classList].filter(c => c.startsWith('dc-') && c !== 'dc-shimmer' && c !== 'dc-spin-loop').forEach(c => e.classList.remove(c))
+  }
+  e.addEventListener('animationend', done)
+  e.addEventListener('animationcancel', done)
 }
+/** Which kick an element is on, so an earlier kick's clean-up never takes off a later one. */
+const KICKS = new WeakMap<HTMLElement, number>()
 export const kick = (root: HTMLElement | null, name: string, kf: string, d: number, t = 0, ease: Ease = 'out', vars: Vars = {}, fwd = false) =>
   kickEl(findEl(root, name), kf, d, t, ease, vars, fwd)
 

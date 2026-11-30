@@ -72,6 +72,12 @@ describe('DC motion: every event plans a beat', () => {
     const p = plan([{ kind: 'draw', count: 1 }], { now: screen([handTile('kidFlash#0', 0)]), handNow: ['kidFlash#0'] })
     expect(p.pieces).toEqual(expect.arrayContaining(['FlyingCard', 'RefillFlip']))
   })
+  it('a milled card lifts off your deck and turns over on its way to your pile, not from where the last card was read', () => {
+    const p = plan([{ kind: 'discard', card: 'robin#0', from: 'deck' }], { prev: screen([['cover', box(100, 200, 170, 240)]]) })
+    expect(p.pieces).toEqual(['MillCard'])
+    const theirs = plan([{ kind: 'discard', card: 'robin#0', from: 'deck', by: 'p1' }])
+    expect(theirs.pieces).toEqual([])
+  })
   it('play (watching): from the player\'s token', () => {
     const p = plan([{ kind: 'play', by: 'p1', card: 'kick#0', power: 2 }], { now: screen([['table:kick#0@0', box(12, 170, 58, 92)]]) })
     expect(p.pieces).toContain('FlyingCard')
