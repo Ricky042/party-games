@@ -645,6 +645,11 @@ if (DATA.proposed) {
 }
 if (DATA.ideas) {
   document.getElementById('idLede').textContent = DATA.ideas.lede
+  if (!DATA.proposed) {
+    document.getElementById('tabBtnIdeas').textContent = 'Ideas'
+    document.querySelector('#tabIdeas h1').textContent = DATA.ideas.title
+    document.querySelector('#tabIdeas .label').textContent = 'Ideas, not in the game'
+  }
   document.getElementById('idSections').append(...DATA.ideas.sections.map(s => el('section', {}, [
     el('h2', { text: s.title }), s.blurb ? el('p', { text: s.blurb }) : null,
     ...s.groups.map(g => el('div', { style: 'display:flex;flex-direction:column;gap:12px;margin-top:18px' }, [

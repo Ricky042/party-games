@@ -15,6 +15,7 @@ let OLD
 try { OLD = await s.ssrLoadModule('/src/data/__wolHead.ts') } finally { unlinkSync('src/data/__wolHead.ts') }
 const RW = await import('./rework.mjs')
 const ID = await import('./ideas.mjs')
+const SV = await import('./svIdeas.mjs')
 const SHOW_REWORK = false
 const SHOW_IDEAS = false
 const PR = await import('./proposed.mjs')
@@ -157,7 +158,8 @@ function proposed() {
     }))
     if (items.length) groups.push({ title: (WL_COLOURS[col]?.name ?? 'Super-Villains') + ' · ' + items.length, items })
   }
-  return { title: PR.PROPOSED_TITLE, lede: PR.PROPOSED_LEDE, rules: PR.RULES, groups }
+  // nothing differs from the live set: no Proposed section (its rules list is the 2026-11-25 pass, live since)
+  return groups.length ? { title: PR.PROPOSED_TITLE, lede: PR.PROPOSED_LEDE, rules: PR.RULES, groups } : null
 }
 const data = {
   colours: WL_COLOURS,
@@ -173,7 +175,8 @@ const data = {
   // the Ideas tab: proposals not in the game (tools/wol/ideas.mjs)
   // (hidden since 2026-11-24, the user: pass { title: ID.IDEAS_TITLE, lede: ID.IDEAS_LEDE, sections: ID.IDEAS } to show it)
   proposed: proposed(),
-  ideas: SHOW_IDEAS ? { title: ID.IDEAS_TITLE, lede: ID.IDEAS_LEDE, sections: ID.IDEAS } : null,
+  // the Super-Villain pass ideas (tools/wol/svIdeas.mjs, 2026-11-30) show on their own
+  ideas: SHOW_IDEAS ? { title: ID.IDEAS_TITLE, lede: ID.IDEAS_LEDE, sections: ID.IDEAS } : { title: SV.SV_IDEAS_TITLE, lede: SV.SV_IDEAS_LEDE, sections: SV.SV_IDEAS },
   themes: THEMES,
   // the latest patch, at the top of the set (replace it with each patch; the history is in docs/decisions.md)
   patch: {
