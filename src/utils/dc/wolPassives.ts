@@ -28,8 +28,8 @@ export const WL_PASSIVE_RULES = {
   hoardTake: 2,
   /** The Anti-Monitor: his health for each player in the game, in Power; his price is that less the damage dealt */
   amHealthPer: 11,
-  /** Parallax: the share of the Power a player made in a turn that goes to the player who made the least */
-  parallaxShare: 0.2,
+  /** Parallax: every parallaxEvery-th Power a player makes goes to the player who made the least */
+  parallaxEvery: 5,
   /** The Anti-Monitor: VP for each other player tied for the most damage when he falls */
   amAssistVp: 4,
   /** Nekron: VP to a foe for each card bought out of their Crypt */
@@ -65,6 +65,8 @@ export interface Passive {
   step?: (st: DcState, cont: DcCont, answers?: Record<string, DcAnswer>) => boolean
   /** any player may buy a card out of any Crypt (a `DcBuy` from 'crypt'); a foe's Crypt pays its owner `graveVp` */
   buysCrypt?: true
+  /** Parallax: every 5th Power made is taken as it is made (wolTithe) */
+  tithe?: true
   /** the start of pid's turn (their bank is already paid) */
   onTurnStart?: (st: DcState, pid: string) => void
   /** pid played `inst` (any play: hand, Undying, Crypt, replays; not a commander call), before its effect */
@@ -280,19 +282,12 @@ export const PASSIVES: Record<string, Passive> = {
   nekron: { buysCrypt: true },
 
   // ── Parallax: The Fear Tithe ──
-  // At the end of each turn a fifth (parallaxShare) of the Power the player made (st.wlLastPower, just written) goes to the
-  // player who made the least on their last turn (wolShareTo), banked in wlBank and paid at the start of their next turn
-  // (the user, 2026-12-01; it replaced Possession, which took a possessed player's first card's Power).
+  // Every 5th Power (parallaxEvery) a player makes is taken off them as it is made (wolTithe, after each action) and goes to
+  // the player who made the least on their last turn (wolShareTo), banked in wlBank and paid at the start of their next turn
+  // (the user, 2026-12-01: first a fifth sent at the end of the turn, which cost the maker nothing; it replaced Possession).
   parallax: {
-    chips: st => { const to = st.turn ? wolShareTo(st, st.turn.pid) : undefined; return to ? [{ text: `SHARE → ${st.players[to]?.name ?? ''}`.trim() }] : [] },
-    onTurnEnd: (st, pid) => {
-      const made = st.wlLastPower?.[pid] ?? 0
-      const n = Math.floor(made * rules().parallaxShare)
-      const to = wolShareTo(st, pid)
-      if (n < 1 || !to) return
-      P(st, to).wlBank = (P(st, to).wlBank ?? 0) + n
-      log(st, 'keyword', pid, undefined, to, { note: 'share', power: n })
-    },
+    chips: st => { const to = st.turn ? wolShareTo(st, st.turn.pid) : undefined; return to ? [{ text: `TITHE → ${st.players[to]?.name ?? ''}`.trim() }] : [] },
+    tithe: true,
   },
 
   // ── Krona: The Shared Clock ──
@@ -420,11 +415,29 @@ export function wolRedirect(st: DcState, pid: string, to: string, n: number, car
   log(st, 'keyword', pid, card, to, { note: 'siphon', power: n })
 }
 
+/** The Power pid has made this turn: what they have and spent, with the tithe taken, less what was paid from the bank. */
+export const wolMade = (t: NonNullable<DcState['turn']>) => t.power + (t.spent ?? 0) + (t.wlTithe ?? 0) - (t.wlGot ?? 0)
+/** Parallax on top: the Power still owed of every 5th made this turn is taken off the turn's player now and banked for
+ *  the player who made the least (called after every action, and before the turn's end is counted). */
+export function wolTithe(st: DcState) {
+  const t = st.turn
+  if (!st.wol || !t || st.phase !== 'playing' || !active(st)?.tithe) return
+  const to = wolShareTo(st, t.pid)
+  const owed = Math.floor(wolMade(t) / rules().parallaxEvery) - (t.wlTithe ?? 0)
+  const n = Math.min(owed, t.power)
+  if (!to || n < 1) return
+  t.power -= n
+  t.wlTithe = (t.wlTithe ?? 0) + n
+  P(st, to).wlBank = (P(st, to).wlBank ?? 0) + n
+  log(st, 'keyword', t.pid, undefined, to, { note: 'share', power: n })
+}
+
 /** The start of pid's turn: banked Power is paid (even once Parallax is gone), then the passive on top starts. */
 export function wolTurnStart(st: DcState, pid: string) {
   const bank = st.players[pid]?.wlBank ?? 0
   if (bank > 0 && ownTurn(st, pid)) {
     turnOf(st).power += bank
+    turnOf(st).wlGot = (turnOf(st).wlGot ?? 0) + bank
     log(st, 'keyword', pid, undefined, undefined, { note: 'bank', power: bank })
   }
   if (st.players[pid]) delete st.players[pid].wlBank
@@ -433,8 +446,9 @@ export function wolTurnStart(st: DcState, pid: string) {
 
 /** The end of pid's turn: what they made is remembered for Possession, then the passive on top ends its turn. */
 export function wolTurnEnded(st: DcState, pid: string) {
+  wolTithe(st)
   const t = turnOf(st)
-  st.wlLastPower = { ...(st.wlLastPower ?? {}), [pid]: t.power + (t.spent ?? 0) }
+  st.wlLastPower = { ...(st.wlLastPower ?? {}), [pid]: wolMade(t) }
   passiveTurnEnd(st, pid)
 }
 

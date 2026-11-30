@@ -268,6 +268,9 @@ export interface DcTurn {
   wlRedirect?: string
   /** War of Light, Krona's Shared Clock struck on this turn: no more cards can be played this turn (buying, abilities and cycling stay open) */
   wlLocked?: true
+  /** War of Light, Parallax's Fear Tithe: Power taken off this turn so far (every 5th made), and banked Power paid this turn (not made, so not tithed) */
+  wlTithe?: number
+  wlGot?: number
 }
 
 /** One thing that happened, for the other players' view and for motion (§6 of the handoff). */

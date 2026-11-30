@@ -1331,8 +1331,8 @@ export const SCENARIOS: LabScenario[] = [
     steps: [{ wait: 800, run: s => buyCard(s, 'p0', { from: 'crypt', owner: 'p1', inst: 'wlSaintWalker#62' }) }],
   },
   {
-    id: 'wl-pv-parallax', title: '109 · War of Light: Parallax on top, a fifth of the Power', me: 'p0',
-    note: '#529 (it was possession, #471). Parallax is on top; it is Sam’s turn and he has 12 Power. You made the least last turn (2), so his tile reads SHARE → you. He ends his turn: a fifth of his 12, 2 Power, is banked for you and paid at the start of your next turn; the news and the log say so.',
+    id: 'wl-pv-parallax', title: '109 · War of Light: Parallax on top, the Fear Tithe', me: 'p0',
+    note: '#530 (it was possession, #471, then a fifth at the end of the turn, #529). Parallax is on top; it is Sam’s turn and he has 12 Power. You made the least last turn (2), so his tile reads TITHE → you. He ends his turn: the 2 still owed of every 5th Power is taken and banked for you, paid at the start of your next turn; the news and the log say so.',
     build: () => {
       const s = power(wlTable('p1'), 12)
       s.superVillains = ['wlSvParallax#0', 'wlSvNekron#0', 'wlSvKrona#0', 'wlSvRelic#0']
@@ -1500,8 +1500,8 @@ export const SCENARIOS: LabScenario[] = [
     steps: [play('p0', 'punch#50', 1200), { wait: 1400, run: s => activateDcAbility(s, 'p0', 'pv:strike') }, answer('p0', [], 1400, '5')],
   },
   {
-    id: 'wl-pvd-parallax', title: '123 · Passive draft: Parallax, a fifth of the Power', me: 'p0',
-    note: '#529. Sam has 12 Power and you made the least last turn: the banner reads 20% of Sam’s Power this turn goes to you. He ends his turn: +2 POWER TO YOU, and the banner then shows your bank.',
+    id: 'wl-pvd-parallax', title: '123 · Passive draft: Parallax, the Fear Tithe', me: 'p0',
+    note: '#530. Sam has 12 Power and you made the least last turn: the banner reads Every 5th Power Sam makes goes to you (1 in 5 · TITHE). He ends his turn: +2 POWER TO YOU, and the banner then shows your bank.',
     build: () => {
       const s = power(wlTable('p1'), 12)
       s.superVillains = ['wlSvParallax#0', 'wlSvNekron#0', 'wlSvKrona#0', 'wlSvRelic#0']

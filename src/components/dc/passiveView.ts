@@ -124,11 +124,11 @@ export function passiveBanner(st: DcState, me: string): PassiveBanner | null {
       if (mine > 0) return { ...base, count: { text: '+' + mine, label: 'BANK' }, line: `${mine} Power banked for you · paid at your turn’s start` }
       const banked = st.seatOrder.find(id => (st.players[id]?.wlBank ?? 0) > 0)
       if (banked) return { ...base, line: `${nameOf(st, banked)} has ${st.players[banked].wlBank} Power banked from Parallax` }
-      const pct = Math.round(WL_RULES.parallaxShare * 100)
+      const every = WL_RULES.parallaxEvery
       const to = t ? wolShareTo(st, t.pid) : undefined
-      if (t && to) return { ...base, count: { text: pct + '%', label: 'SHARE' },
-        line: `${pct}% of ${t.pid === me ? 'your' : turnWho + '’s'} Power this turn goes to ${to === me ? 'you' : nameOf(st, to)}` }
-      return { ...base, line: `${pct}% of each turn’s Power goes to whoever made the least` }
+      if (t && to) return { ...base, count: { text: '1 in ' + every, label: 'TITHE' },
+        line: `Every ${every}th Power ${t.pid === me ? 'you make' : turnWho + ' makes'} goes to ${to === me ? 'you' : nameOf(st, to)}` }
+      return { ...base, line: `Every ${every}th Power made goes to whoever made the least` }
     }
     case 'krona': {
       const max = WL_RULES.kronaClock
@@ -166,7 +166,7 @@ export function passiveMoment(st: DcState, e: DcLogEntry, me: string, pv = wolPa
     const n = e.power ?? 0
     if (e.note === 'possessed') return at('parallax', { shout: e.by === me ? 'YOU ARE POSSESSED!' : `${P.toUpperCase()} IS POSSESSED!`, line: `Parallax: ${whose(st, me, e.by)} first card this turn sends its Power to ${who(st, me, e.to).replace(/^You$/, 'you')}.` })
     if (e.note === 'share') return at('parallax', { shout: `+${n} POWER TO ${who(st, me, e.to).toUpperCase()}`, big: '+' + n,
-      line: `Parallax sends a fifth of ${whose(st, me, e.by)} Power this turn, ${n}. ${e.to === me ? 'You get' : nameOf(st, e.to) + ' gets'} it next turn.` })
+      line: `Parallax takes ${n} of ${whose(st, me, e.by)} Power. ${e.to === me ? 'You get' : nameOf(st, e.to) + ' gets'} it next turn.` })
     if (e.note === 'stolen') return at('agentOrange', { shout: e.by === me ? 'AGENT ORANGE STEALS FROM YOU' : `AGENT ORANGE ROBS ${P.toUpperCase()}`,
       line: `${e.card ? cardOf(e.card).name : 'A card'} goes from ${whose(st, me, e.by)} hand under him. Beat him to take it back.` })
     if (e.note === 'siphon') return at('parallax', { shout: `+${n} POWER TO ${who(st, me, e.to).toUpperCase()}`, big: '+' + n,
@@ -271,7 +271,7 @@ export function passiveIntro(svId: string): { pv: string; title: string; passive
     superboyPrime: `Make more than ${R.tantrumOver} Power in a turn and the dearest card you gained that turn is destroyed.`,
     agentOrange: `He stole a card from every hand, and while he’s out the Line-Up has ${R.hoardLineUp} cards. Beat him and take ${R.hoardTake} of the stolen cards; the rest go home.`,
     antiMonitor: `He has ${R.amHealthPer} health per player: Power you strike him with comes off his price for good. Top helpers get ${R.amAssistVp} VP.`,
-    parallax: `At the end of each turn, ${Math.round(R.parallaxShare * 100)}% of the Power made goes to whoever made the least on their last turn.`,
+    parallax: `Every ${R.parallaxEvery}th Power a player makes is taken off them and goes to whoever made the least on their last turn.`,
     krona: `Every card anyone plays ticks the clock. Whoever plays the ${R.kronaClock}th can play no more cards that turn.`,
     relic: `He costs ${R.relicOff} less per colour you play. Colours you play go dark for the next player: no colour keywords.`,
     volthoom: 'Everyone uses the commander of the player on their left instead of their own.',

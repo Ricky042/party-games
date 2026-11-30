@@ -527,7 +527,30 @@ describe('Parallax: The Fear Tithe', () => {
     st.turn!.spent = 2
     expect(endTurn(st, 'p0')!.wlLastPower!.p0).toBe(9)
   })
-  it('a fifth of the Power made (rounded down) goes to whoever made the least, paid at the start of their next turn', () => {
+  it('every 5th Power is taken off the maker as it is made, before it can be spent', () => {
+    let st = table(PARALLAX, 3, 0)
+    st.wlLastPower = { p1: 3, p2: 1 }
+    st.players.p0.hand = Array.from({ length: 6 }, (_, i) => `punch#t${i}`)
+    for (let i = 0; i < 4; i++) st = playCard(st, 'p0', `punch#t${i}`)!
+    expect([st.turn!.power, st.players.p2.wlBank]).toEqual([4, undefined])
+    st = playCard(st, 'p0', 'punch#t4')!
+    expect([st.turn!.power, st.players.p2.wlBank, st.turn!.wlTithe]).toEqual([4, 1, 1])
+    expect(st.log.filter(e => e.note === 'share').map(e => [e.by, e.to, e.power])).toEqual([['p0', 'p2', 1]])
+    st = playCard(st, 'p0', 'punch#t5')!
+    expect([st.turn!.power, st.players.p2.wlBank]).toEqual([5, 1])
+    // what was made, the tithe included, is what is remembered
+    expect(endTurn(st, 'p0')!.wlLastPower!.p0).toBe(6)
+  })
+  it('banked Power paid at the start of a turn is not tithed again', () => {
+    let st = made(0, { p1: 0, p2: 9 })
+    st.players.p2.wlBank = 7
+    st = endTurn(st, 'p1')!
+    expect(st.turn!.pid).toBe('p2')
+    expect(st.turn!.power).toBe(7)
+    expect(st.turn!.wlTithe).toBeUndefined()
+    expect(endTurn(st, 'p2')!.wlLastPower!.p2).toBe(0)
+  })
+  it('what is still owed at the clean-up is taken then (14 made: 2), paid at the start of the lowest player’s next turn', () => {
     let st = made(14, { p1: 3, p2: 1 })
     expect(st.players.p2.wlBank).toBe(2)
     expect(st.players.p1.wlBank).toBeUndefined()

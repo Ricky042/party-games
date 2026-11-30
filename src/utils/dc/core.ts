@@ -21,7 +21,7 @@ import { dcCard } from '../../data/dcCards'
 import { BASE_RULES } from './base'
 import { JLD_RULES } from './jld'
 import { WL_RULES, wlWhy, wlWorth, wolLineUpOpen, wolNextIn } from './wol'
-import { wolCryptBuy, wolRedirect } from './wolPassives'
+import { wolCryptBuy, wolRedirect, wolTithe } from './wolPassives'
 
 export const DC_MIN_PLAYERS = 2
 export const DC_MAX_PLAYERS = 5
@@ -675,6 +675,8 @@ export function run(st: DcState) {
   }
   // the main track is idle: an attack waiting on the other track can start
   if (!threadDepth && !st.pending && !st.queue.length && st.phase === 'playing' && st.bg && !st.bg.pending) onThread(st, () => {})
+  // War of Light, Parallax on top: the tithe on the Power just made comes off now, before it can be spent
+  if (st.wol) wolTithe(st)
 }
 
 function runOp(st: DcState, op: DcOp) {

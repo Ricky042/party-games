@@ -84,8 +84,8 @@ describe('passiveBanner', () => {
   it('Parallax: banked, or where this turn’s share goes', () => {
     const st = table('wlSvParallax#0', 4)
     st.wlLastPower = { p1: 9, p2: 2, p3: 5 }
-    expect(passiveBanner(st, 'p0')).toMatchObject({ count: { text: '20%', label: 'SHARE' }, line: '20% of your Power this turn goes to Cat' })
-    expect(passiveBanner(st, 'p2')!.line).toBe('20% of Ann’s Power this turn goes to you')
+    expect(passiveBanner(st, 'p0')).toMatchObject({ count: { text: '1 in 5', label: 'TITHE' }, line: 'Every 5th Power you make goes to Cat' })
+    expect(passiveBanner(st, 'p2')!.line).toBe('Every 5th Power Ann makes goes to you')
     st.players.p2.wlBank = 3
     expect(passiveBanner(st, 'p0')!.line).toBe('Cat has 3 Power banked from Parallax')
     expect(passiveBanner(st, 'p2')).toMatchObject({ count: { text: '+3', label: 'BANK' } })
@@ -95,7 +95,7 @@ describe('passiveBanner', () => {
     const st = structuredClone(prev)
     st.logCount++
     st.log.push({ n: st.logCount, kind: 'keyword', by: 'p0', to: 'p2', note: 'share', power: 2 } as DcLogEntry)
-    expect(passiveMoments(prev, st, prev.logCount, 'p2')[0]).toMatchObject({ shout: '+2 POWER TO YOU', line: 'Parallax sends a fifth of Ann’s Power this turn, 2. You get it next turn.' })
+    expect(passiveMoments(prev, st, prev.logCount, 'p2')[0]).toMatchObject({ shout: '+2 POWER TO YOU', line: 'Parallax takes 2 of Ann’s Power. You get it next turn.' })
   })
 
   it('Relic: the colours gone dark and for whom', () => {

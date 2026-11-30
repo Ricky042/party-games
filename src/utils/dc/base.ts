@@ -14,7 +14,7 @@ import { BN_MAIN_DECK, BN_SUPER_VILLAINS } from '../../data/dcBnCards'
 import { BN_DEFENSES, BN_SIMPLE, bnBegan, bnBump, bnBuried, bnDestroyed, bnDiscarded, bnMem, bnPlayed, bnStays, bnStep, startDraft } from './bn'
 import { revisedPlayed, revisedPrice, revisedStep } from './bnRevised'
 import { revisedIn } from '../../data/dcBnRevised'
-import { passiveCryptPrice, passivePlayed, passiveSvBase, wolLocked, wolTurnEnded } from './wolPassives'
+import { passiveCryptPrice, passivePlayed, passiveSvBase, wolLocked, wolMade, wolTithe, wolTurnEnded } from './wolPassives'
 import { wolBegan, wolBuried, wolDefeated, wolGameOver, wolSvExtra, wolDefends, wolDestroyed, wolDiscarded, wolDredgeAsk, wolDredgeTake, wolGained, wolPlayed, wolReturnBorrowed, wolSetup, wolStep, wolSweep, wolLineUpOrder } from './wol'
 import { wlInfo } from '../../data/dcWolCards'
 import type { DcBuy } from './core'
@@ -749,7 +749,9 @@ function turnStep(st: DcState, cont: DcCont, answers?: Record<string, DcAnswer>)
       }
       t.borrowed = []
       // the Power made this turn, for the recap (Round A 3): what's left and what was spent
-      log(st, 'cleanup', pid, undefined, undefined, { power: t.power + (t.spent ?? 0) })
+      // (War of Light: Parallax's last tithe first, and the Power made counts it but not banked Power paid in)
+      if (st.wol) wolTithe(st)
+      log(st, 'cleanup', pid, undefined, undefined, { power: st.wol ? wolMade(t) : t.power + (t.spent ?? 0) })
       // War of Light: a foe's cards Resurrected this turn go back to their Crypt, played or not
       wolReturnBorrowed(st, pid)
       // a Super-Villain's passive at the end of the turn (Superboy-Prime's Tantrum), before the cards go to the discard pile
