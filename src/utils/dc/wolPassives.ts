@@ -22,12 +22,14 @@ export const WL_PASSIVE_RULES = {
   plaguePower: 2,
   /** Superboy-Prime: more Power than this made in a turn and the dearest card gained is destroyed */
   tantrumOver: 10,
-  /** Agent Orange: he costs 1 more for each this many cards in the hoard */
-  hoardPer: 2,
-  /** Agent Orange: the cards from the hoard the player who beats him takes */
+  /** Agent Orange: the Line-Up's slots while he is on top (the 5th isn't refilled) */
+  hoardLineUp: 4,
+  /** Agent Orange: the cards from under him the player who beats him takes (the rest go back to their owners) */
   hoardTake: 2,
-  /** The Anti-Monitor: his health, in Power; his price is this less the damage dealt */
-  amHealth: 30,
+  /** The Anti-Monitor: his health for each player in the game, in Power; his price is that less the damage dealt */
+  amHealthPer: 11,
+  /** Parallax: the share of the Power a player made in a turn that goes to the player who made the least */
+  parallaxShare: 0.2,
   /** The Anti-Monitor: VP for each other player tied for the most damage when he falls */
   amAssistVp: 4,
   /** Nekron: VP to a foe for each card bought out of their Crypt */
@@ -55,6 +57,8 @@ export interface Passive {
   onTurnEnd?: (st: DcState, pid: string) => void
   /** a card swept from the Line-Up: true when the passive keeps it */
   claimSwept?: (st: DcState, inst: string) => boolean
+  /** the Line-Up's slots that refill while he is on top (5 when unset) */
+  lineUp?: number
   /** `sv` was beaten by `by`: before the trophy-or-weapon question */
   onLeave?: (st: DcState, by: string, sv: string) => void
   /** a step this passive asked for; true when it was its own */
@@ -107,8 +111,22 @@ export function wolTantrumPick(st: DcState): string | undefined {
   }
   return worst
 }
-/** The Anti-Monitor's health left: the strikes' damage comes off it. */
-export const wolAmHealth = (st: DcState) => Math.max(0, rules().amHealth - total(st.wlDamage))
+/** The Anti-Monitor's full health: amHealthPer for each player still in the game. */
+export const wolAmMax = (st: DcState) => rules().amHealthPer * Math.max(1, st.seatOrder.filter(id => st.players[id] && !st.kicked?.includes(id)).length)
+/** The Anti-Monitor's health left: the strikes' damage comes off it. Never below 1 while damage is all there is: a player
+ *  voted out lowers his full health, and that alone must not make him free (strikes never take the last point either). */
+export const wolAmHealth = (st: DcState) => Math.max(total(st.wlDamage) ? 1 : 0, wolAmMax(st) - total(st.wlDamage))
+/** Parallax: the seat that gets a share of pid's Power, the one (not pid) who made the least on their last turn (none yet
+ *  counts 0); ties go to the first of them on pid's left. */
+export function wolShareTo(st: DcState, pid: string): string | undefined {
+  const lp = st.wlLastPower ?? {}
+  let to: string | undefined
+  for (const id of foesOf(st, pid)) {
+    if (!st.players[id] || st.kicked?.includes(id)) continue
+    if (to === undefined || (lp[id] ?? 0) < (lp[to] ?? 0)) to = id
+  }
+  return to
+}
 
 const choose = (st: DcState, sv: string, pid: string, cards: string[], n: number, text: string, verb: string, step: string, data: Record<string, unknown>) =>
   ask(st, sv, pid, { [pid]: { kind: 'choose', min: Math.min(n, cards.length), max: Math.min(n, cards.length), cards, text, verb } }, { card: '_wl', step, by: pid, data })
@@ -174,17 +192,20 @@ export const PASSIVES: Record<string, Passive> = {
   },
 
   // ── Agent Orange: The Hoard ──
+  // His First Appearance steals a random card from each hand and puts it under him (st.wlHoard, its owners in st.wlHoardFrom
+  // at the same places, wol.ts 'hoardStolen'). While he is on top the Line-Up has hoardLineUp slots. The player who beats him
+  // chooses hoardTake of the cards under him; the rest go back to their owners' discard piles (the user, 2026-12-01).
   agentOrange: {
-    svBase: st => cardOf(st.superVillains[0]).cost + Math.floor((st.wlHoard ?? []).length / Math.max(1, rules().hoardPer)),
-    claimSwept: (st, inst) => { st.wlHoard = [...(st.wlHoard ?? []), inst]; return true },
+    lineUp: 4,
     onLeave: (st, by) => {
       const hoard = st.wlHoard ?? []
-      if (!hoard.length) { delete st.wlHoard; return }
+      if (!hoard.length) { delete st.wlHoard; delete st.wlHoardFrom; return }
       const take = rules().hoardTake
       if (hoard.length <= take) {
         P(st, by).discard.push(...hoard)
         for (const c of hoard) log(st, 'take', by, c, undefined, { note: 'hoard' })
         delete st.wlHoard
+        delete st.wlHoardFrom
         return
       }
       // the rest waits (still counted as the hoard) until the beater has chosen, after the spoils question
@@ -196,15 +217,23 @@ export const PASSIVES: Record<string, Passive> = {
       const hoard = st.wlHoard ?? []
       if (cont.step === 'pv:ao') {
         if (!hoard.length) return true
-        choose(st, 'wlSvAgentOrange', by, [...hoard], rules().hoardTake, `Agent Orange's hoard: take ${rules().hoardTake} of these cards into your discard pile. The rest go to the bottom of the main deck.`, 'TAKE', 'pv:ao:take', { pv: 'agentOrange' })
+        choose(st, 'wlSvAgentOrange', by, [...hoard], rules().hoardTake, `Agent Orange's hoard: take ${rules().hoardTake} of these cards into your discard pile. The rest go back to their owners' discard piles.`, 'TAKE', 'pv:ao:take', { pv: 'agentOrange' })
         return true
       }
       const want = rules().hoardTake
       const mine = picked(cont, answers, by).filter(c => hoard.includes(c)).slice(0, want)
       for (const c of hoard) if (mine.length < want && !mine.includes(c)) mine.push(c)
-      for (const c of mine) { remove(hoard, c); P(st, by).discard.push(c); log(st, 'take', by, c, undefined, { note: 'hoard' }) }
-      st.mainDeck.push(...hoard)
+      const from = st.wlHoardFrom ?? []
+      const owner = (c: string) => from[(st.wlHoard ?? []).indexOf(c)]
+      const back = hoard.filter(c => !mine.includes(c)).map(c => [c, owner(c)] as const)
+      for (const c of mine) { P(st, by).discard.push(c); log(st, 'take', by, c, undefined, { note: 'hoard' }) }
+      // the rest home again; a card with no owner left (a seat voted out) goes to the bottom of the main deck
+      for (const [c, o] of back) {
+        if (o && st.players[o] && !st.kicked?.includes(o)) { P(st, o).discard.push(c); log(st, 'take', o, c, undefined, { note: 'hoardBack' }) }
+        else st.mainDeck.push(c)
+      }
       delete st.wlHoard
+      delete st.wlHoardFrom
       return true
     },
   },
@@ -250,22 +279,19 @@ export const PASSIVES: Record<string, Passive> = {
   // ── Nekron: The Open Graves ──
   nekron: { buysCrypt: true },
 
-  // ── Parallax: Possession ──
-  // At the start of a turn the one player with the single highest Power made last turn (st.wlLastPower, written at every
-  // clean-up) is possessed: the first card they play sends its Power to the player on their right (turn.wlRedirect; base.ts
-  // marks that card's 'after' op, core.ts moves the Power), banked in wlBank and paid at the start of that player's next turn.
+  // ── Parallax: The Fear Tithe ──
+  // At the end of each turn a fifth (parallaxShare) of the Power the player made (st.wlLastPower, just written) goes to the
+  // player who made the least on their last turn (wolShareTo), banked in wlBank and paid at the start of their next turn
+  // (the user, 2026-12-01; it replaced Possession, which took a possessed player's first card's Power).
   parallax: {
-    chips: st => (st.turn?.wlRedirect ? [{ text: `POSSESSED · ${st.players[st.turn.pid]?.name ?? ''}`.trim() }] : []),
-    onLeave: st => { if (st.turn) delete st.turn.wlRedirect },
-    onTurnStart: (st, pid) => {
-      const lp = st.wlLastPower ?? {}
-      const ids = st.seatOrder.filter(id => st.players[id] && !st.kicked?.includes(id))
-      const best = Math.max(0, ...ids.map(id => lp[id] ?? 0))
-      if (best < 1 || (lp[pid] ?? 0) !== best || ids.some(id => id !== pid && (lp[id] ?? 0) === best)) return
-      const to = rightSeat(st, pid)
-      if (!to) return
-      turnOf(st).wlRedirect = to
-      log(st, 'keyword', pid, undefined, to, { note: 'possessed', power: best })
+    chips: st => { const to = st.turn ? wolShareTo(st, st.turn.pid) : undefined; return to ? [{ text: `SHARE → ${st.players[to]?.name ?? ''}`.trim() }] : [] },
+    onTurnEnd: (st, pid) => {
+      const made = st.wlLastPower?.[pid] ?? 0
+      const n = Math.floor(made * rules().parallaxShare)
+      const to = wolShareTo(st, pid)
+      if (n < 1 || !to) return
+      P(st, to).wlBank = (P(st, to).wlBank ?? 0) + n
+      log(st, 'keyword', pid, undefined, to, { note: 'share', power: n })
     },
   },
 
@@ -357,6 +383,8 @@ export const passiveAbilities = (st: DcState, pid: string): DcAbility[] => activ
 export const passiveActivate = (st: DcState, pid: string, key: string): boolean => active(st)?.activate?.(st, pid, key) ?? false
 export const passiveTurnEnd = (st: DcState, pid: string) => { active(st)?.onTurnEnd?.(st, pid) }
 export const passiveClaimSwept = (st: DcState, inst: string): boolean => active(st)?.claimSwept?.(st, inst) ?? false
+/** The Line-Up's slots that refill now (Agent Orange on top: hoardLineUp); undefined: all of them. */
+export const passiveLineUp = (st: DcState): number | undefined => (active(st)?.lineUp !== undefined ? rules().hoardLineUp : undefined)
 /** A Super-Villain was beaten (call it first, before the trophy-or-weapon question). The passive is found by the card, not by the table. */
 export const passiveLeave = (st: DcState, by: string, sv: string) => { passiveOfCard(sv)?.onLeave?.(st, by, sv) }
 /** Small chips for the Super-Villain's tile: what the passive on top is counting (Krona's clock, Parallax's possessed seat). */

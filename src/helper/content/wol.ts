@@ -15,13 +15,18 @@ import { DC_BASE_TIPS } from './dc'
  * Version 5 is Relic's and Volthoom's passives (decision 472).
  * Version 7 is the Champion hints (decision 484).
  * Version 8 is Krona’s clock at 24 and Atrocitus acting on a Weakness played (decision 489).
+ * Version 10 is the Super-Villain pass: +4 cost and +1 VP, Parallax's share, Agent Orange's theft (decision 529).
  */
 export const WOL_HELP: HelperContent = {
   game: 'wol',
   title: 'War of Light',
-  version: 9,
+  version: 10,
   baseline: 1,
   news: [
+    { version: 10, title: 'Super-Villains are bigger', text: 'Each costs 4 more and is worth 1 more VP. Relic costs 22; the Anti-Monitor has 11 health per player.' },
+    { version: 10, title: 'Parallax: a fifth of your Power', text: 'While he is on top, a fifth of the Power you make each turn goes to whoever made the least on their last turn.', tipId: 'wol-parallax' },
+    { version: 10, title: 'Agent Orange steals', text: 'He takes a random card from each hand when he appears, and the Line-Up has 4 cards while he is out. Beat him to take 2 of them.', tipId: 'wol-orange' },
+    { version: 10, title: 'Atrocitus: two Weaknesses', text: 'When he appears, each player gains two Weaknesses.' },
     { version: 9, title: 'Equal turns', text: 'When the last Super-Villain falls, the round plays out: everyone ends with as many turns as whoever went first.' },
     { version: 9, title: 'The Entity’s Champion costs 5', text: 'Calling her now costs 5 Power, not 4.' },
     { version: 8, title: 'Atrocitus: just play it', text: 'While he is on top, play a Weakness like any card: +2 Power, and it goes to the player on your left.', tipId: 'wol-atrocitus' },
@@ -51,7 +56,8 @@ export const WOL_HELP: HelperContent = {
     { id: 'wol-spoils', title: 'Trophy or weapon', text: 'Beat a Super-Villain and choose. A Trophy is worth its full VP and stays in front of you. A Weapon goes into your deck and is worth 1 VP.', since: 3, when: c => c.myTurn, aim: [dc('superVillain')] },
     { id: 'wol-surcharge', title: 'The leader pays more', text: 'Your next Super-Villain costs 1 more for each you have beaten beyond whoever has beaten the fewest. The gold +N under its price shows it.', since: 3, when: c => c.myTurn && c.flags.surcharge === true, aim: [dc('superVillain')] },
     { id: 'wol-nekron', title: 'The Open Graves', text: 'While Nekron is on top, tap any Crypt card (yours or a foe’s) and buy it for its cost, into your own discard pile. A foe whose Crypt you raid gets 1 VP.', since: 4, when: c => c.myTurn && c.flags.pv_nekron === true, aim: [dc('superVillain')] },
-    { id: 'wol-parallax', title: 'Possession', text: 'While Parallax is on top, whoever alone made the most Power last turn is possessed: the first card they play sends its Power to the player on their right, paid next turn.', since: 4, when: c => c.flags.pv_parallax === true, aim: [dc('superVillain')] },
+    { id: 'wol-parallax', title: 'A fifth of your Power', text: 'While Parallax is on top, at the end of each turn a fifth of the Power made (rounded down) goes to the player who made the least on their last turn, paid at the start of their next turn.', since: 10, when: c => c.flags.pv_parallax === true, aim: [dc('superVillain')] },
+    { id: 'wol-orange', title: 'The Hoard', text: 'Agent Orange stole a card from every hand. While he is on top the Line-Up has 4 cards. Beat him and choose 2 of the stolen cards; the rest go back to their owners’ discard piles.', since: 10, when: c => c.flags.pv_agentOrange === true, aim: [dc('superVillain')] },
     { id: 'wol-atrocitus', title: 'Blood Plague', text: 'While Atrocitus is on top, play a Weakness from your hand like any card: you get 2 Power and it goes to the discard pile of the player on your left.', since: 8, when: c => c.flags.pv_atrocitus === true, aim: [dc('superVillain')] },
     { id: 'wol-krona', title: 'The Shared Clock', text: 'While Krona is on top, every card anyone plays ticks the clock on his tile. The 24th card resolves, then its player can play no more cards that turn. A turn with no card played resets it.', since: 4, when: c => c.flags.pv_krona === true, aim: [dc('superVillain')] },
     { id: 'wol-relic', title: 'Draining the Spectrum', text: 'While Relic is on top he costs 2 less per colour you played this turn. Those colours go dark for the next player: their cards give Power and plain text, no colour keywords.', since: 5, when: c => c.flags.pv_relic === true, aim: [dc('superVillain')] },

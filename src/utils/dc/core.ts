@@ -20,7 +20,7 @@ import type {
 import { dcCard } from '../../data/dcCards'
 import { BASE_RULES } from './base'
 import { JLD_RULES } from './jld'
-import { WL_RULES, wlWhy, wlWorth, wolNextIn } from './wol'
+import { WL_RULES, wlWhy, wlWorth, wolLineUpOpen, wolNextIn } from './wol'
 import { wolCryptBuy, wolRedirect } from './wolPassives'
 
 export const DC_MIN_PLAYERS = 2
@@ -349,8 +349,10 @@ export function refillLineUp(st: DcState): boolean {
   while (st.lineUp.length < LINE_UP_SIZE) st.lineUp.push('')
   const slots: number[] = []
   let full = true
+  // War of Light: Agent Orange on top leaves the last slot empty (a card already there stays until it goes)
+  const open = st.wol ? wolLineUpOpen(st) : LINE_UP_SIZE
   for (let i = 0; i < st.lineUp.length; i++) {
-    if (st.lineUp[i]) continue
+    if (st.lineUp[i] || (i >= open && i < LINE_UP_SIZE)) continue
     const next = st.wol ? wolNextIn(st) : st.mainDeck.shift()
     if (!next) { full = false; break }
     st.lineUp[i] = next
@@ -405,6 +407,7 @@ export function startDc(st: DcState, seed: number = Math.floor(Math.random() * 2
   s.lineUp = []
   s.destroyed = []
   delete s.wlHoard
+  delete s.wlHoardFrom
   delete s.wlDamage
   delete s.wlFed
   delete s.wlClock
@@ -622,7 +625,9 @@ const isWeakness = (inst: string) => cardOf(inst).type === 'weakness'
 export function scoresOf(st: DcState): DcScore[] {
   return st.seatOrder.map(pid => {
     const p = P(st, pid)
-    const cards = ownedCards(p)
+    // War of Light: a card still under Agent Orange when the game ends is its owner's (decision 529)
+    const stolen = (st.wlHoard ?? []).filter((_, i) => st.wlHoardFrom?.[i] === pid)
+    const cards = stolen.length ? [...ownedCards(p), ...stolen] : ownedCards(p)
     const pile = p.scorePile
     return {
       pid, vp: vpIn(st, cards) + (p.wlPassVp ?? 0),
@@ -1244,6 +1249,7 @@ export function normalizeDc(raw: unknown): DcState {
     ...(!g.set && g.wol && !g.bn ? { wol: true as const, wlOrder: arr<string>(g.wlOrder), wlEvolve: { ...rec<number>(g.wlEvolve) }, wlWeapons: arr<string>(g.wlWeapons),
       // the Super-Villains' passives (wolPassives.ts): only what's in use is written
       ...(arr<string>(g.wlHoard).length ? { wlHoard: arr<string>(g.wlHoard) } : {}),
+      ...(arr<string>(g.wlHoardFrom).length ? { wlHoardFrom: arr<string>(g.wlHoardFrom) } : {}),
       ...(Object.keys(rec(g.wlDamage)).length ? { wlDamage: { ...rec<number>(g.wlDamage) } } : {}),
       ...(g.wlFed ? { wlFed: g.wlFed } : {}),
       ...(g.wlClock ? { wlClock: g.wlClock } : {}),

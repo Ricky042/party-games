@@ -98,6 +98,10 @@ An Attack that destroys a foe's Ongoing card or Location (or puts one on top of 
   whose colour isn't in the Line-Up twice already; the cards passed over go to the bottom. If every card left would
   break it, the top card comes in anyway.
 
+## Super-Villain costs and VP (#529, 2026-12-01)
+
+All ten cost 4 more and give 1 more VP (printed cost / VP): Nekron 12/5, Agent Orange 13/5, The Butcher 14/6, Relic 22/6, Atrocitus 14/6, Parallax 15/7, Krona 15/7, Superboy-Prime 15/7, Volthoom 16/7, Anti-Monitor 17/8 (his price is his health left). Atrocitus's First Appearance now gives each player two Weaknesses (was: destroy a random card in hand). Helper what's-new is version 10 (tips `wol-parallax`, new `wol-orange`). The bots and the ML nets were trained on the old rules.
+
 ## Trophy or weapon, and the leader pays more (#468, 2026-11-27)
 
 The user's ruling ("trophy or weapon with weapon giving only 1vp and relative surcharge"). Super-Villains were the
@@ -148,10 +152,8 @@ player on your left, skipping voted-out seats; a foe's pile changed, so it can't
 `resolve`, asked when a played card resolves; the Weakness in your hand is footed +2 → NAME and its full view says who
 gets it), **Superboy-Prime, Tantrum**
 (end a turn having made more than 10 Power, spent included: destroy the dearest card you bought or gained that turn still in
-your discard pile; never a Victory Point or a Super-Villain; ties the first), **Agent Orange, The Hoard** (cards swept or cycled
-out of the Line-Up go to `st.wlHoard`, counted in the card total; he costs +1 per 2 hoarded; beaten: the beater takes 2 into their
-discard pile, asked after the spoils question when more than 2, and the rest go to the bottom of the main deck), **The
-Anti-Monitor, Raid Boss** (30 health: his price is 30 less the Power struck into him, plus the surcharge, never below 0; the
+your discard pile; never a Victory Point or a Super-Villain; ties the first), **Agent Orange, The Hoard** (#529: his First Appearance steals a random card from each player's hand and puts it under him, `st.wlHoard`, owners in parallel `st.wlHoardFrom` since Firebase keys can't hold '#'; while he is on top the Line-Up has 4 cards, the 5th slot isn't refilled, rule `hoardLineUp`; swept cards no longer go under him and there is no hoard surcharge; whoever beats him chooses 2 of the cards under him, all if 2 or fewer, asked after the spoils question; the rest go back to their owners' discard piles, to the bottom of the main deck if the owner was voted out), **The
+Anti-Monitor, Raid Boss** (#529: 11 health for each player still in the game, 33 at 3, 44 at 4, rule `amHealthPer`, was a flat 30; his price is 30 less the Power struck into him, plus the surcharge, never below 0; the
 `pv:strike` ability spends 1, 2, 3, 5, 8 or "all" of your Power, never the last point of health; damage stays in
 `st.wlDamage`; beaten: every OTHER player tied for the most damage among the others gets 4 VP in `wlPassVp`, added in
 `scoresOf`). Nekron, Parallax and Krona are slice 2 (below). Relic and Volthoom are slice 3 (below). Watchers see `passive` and seat `passVp` on the board.
@@ -165,7 +167,8 @@ New generic hooks: `buysCrypt`, `onTurnStart`, `onPlay`, `chips` (the tile's sma
   discard pile (`DcBuy {from:'crypt'; owner; inst}`, undoable like other buys, logged as a buy naming the Crypt). The foe whose
   Crypt it left gets 1 VP in `wlPassVp`; your own Crypt gives none. Evolve counters and weapon marks stay. Never a Super-Villain.
   The card is read in full from the Crypt tab (BUY FOR). Bots: crypt buys are legal moves, the Expert does not choose them.
-- **Parallax, Possession**: `st.wlLastPower[pid]` (Power made plus spent) is set at the clean-up. At the start of a turn the
+- **Parallax, The Fear Tithe (#529, replaces Possession)**: at the end of each turn, floor(20%) of the Power that player made (`parallaxShare` 0.2) goes to the foe who made the least on their last turn (no turn yet counts 0; ties go to the first on the left). It is banked in `players[id].wlBank` and paid at the start of that player's next turn. The old `wlRedirect` plumbing is left dormant; the next entry is the old Possession, kept for that code.
+- *Old Parallax, Possession*: `st.wlLastPower[pid]` (Power made plus spent) is set at the clean-up. At the start of a turn the
   single highest last turn (a tie means nobody; at least 1) is possessed: `turn.wlRedirect` names the seat on their right and
   the first card they play sends its Power there, banked in `players[id].wlBank` and paid at the start of that player's next
   turn, even after Parallax is beaten. Only that card's own Power moves: what the cards it played made stays (each nested play's

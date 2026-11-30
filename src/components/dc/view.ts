@@ -305,7 +305,9 @@ function logLineOf(st: DcState, e: DcState['log'][number]): string {
     case 'salvage': return `${who} salvaged ${card}: ${e.count ?? 0} scrapped.`
     case 'cycle': return `${who} cycled ${card}.`
     // `to` is the foe the card came from (a player id, never a card: #347)
-    case 'take': return `${who} ${e.from === 'crypt' ? 'Resurrected' : 'took'} ${card} from ${e.to && e.to !== e.by ? (st.players[e.to]?.name ?? 'a foe') + '’s' : 'their'} ${e.from === 'crypt' ? 'Crypt' : e.from === 'scorePile' ? 'score pile' : e.from === 'played' || e.from === 'locations' ? 'cards in play' : e.from === 'deck' ? 'deck' : 'discard pile'}.`
+    case 'take': if (e.note === 'hoard') return `${who} took ${card} from under Agent Orange.`
+      if (e.note === 'hoardBack') return `${card} went back from under Agent Orange to ${who}'s discard pile.`
+      return `${who} ${e.from === 'crypt' ? 'Resurrected' : 'took'} ${card} from ${e.to && e.to !== e.by ? (st.players[e.to]?.name ?? 'a foe') + '’s' : 'their'} ${e.from === 'crypt' ? 'Crypt' : e.from === 'scorePile' ? 'score pile' : e.from === 'played' || e.from === 'locations' ? 'cards in play' : e.from === 'deck' ? 'deck' : 'discard pile'}.`
     // a card out of a hand is private: the log doesn't name it
     case 'bottom': return e.to === 'mainDeck' ? `${who} put ${card} from their score pile on the bottom of the main deck.` : `${who} put ${e.from === 'hand' ? 'a card from their hand' : card} on the bottom of their deck.`
     case 'shuffleIn': return `${who} shuffled ${card} from their discard pile into their deck.`
@@ -318,6 +320,8 @@ function logLineOf(st: DcState, e: DcState['log'][number]): string {
     case 'keyword': {
       const to = st.players[e.to ?? '']?.name ?? 'the next player'
       if (e.note === 'possessed') return `${who} is possessed: their first card's Power goes to ${to}.`
+      if (e.note === 'share') return `Parallax: ${e.power ?? 0} of ${who}'s Power goes to ${to}, paid at the start of their next turn.`
+      if (e.note === 'stolen') return `Agent Orange stole ${card || 'a card'} from ${who}'s hand.`
       if (e.note === 'siphon') return `${who}'s ${card} made ${e.power ?? 0} Power: it goes to ${to}.`
       if (e.note === 'bank') return `${who} was paid ${e.power ?? 0} Power banked by Parallax.`
       if (e.note === 'final') return `LAST ROUND: the game ends once everyone has had as many turns (${e.count ?? 0} more to go).`
@@ -552,7 +556,7 @@ function happenedTag(e: DcState['log'][number], me: string): ResultTag {
     // War of Light W5b: a commander isn't destroyed, it's knocked out (back beside you, calling it costs 2 more)
     case 'destroy': return e.card && wlCommander(baseId(e.card)) ? ['◀ KNOCKED OUT', 'loss'] : ['✕ DESTROYED', 'loss']
     case 'gain': return e.from === 'weakness' ? ['▼ WEAKNESS', 'loss'] : ['▲ GAINED', 'gain']
-    case 'take': return e.by !== me ? ['✕ TAKEN', 'loss'] : isDredge(e) ? ['▲ DREDGED', 'gain'] : e.from === 'crypt' ? ['▲ RESURRECTED', 'gain'] : ['▲ TO HAND', 'gain']
+    case 'take': return e.by !== me ? ['✕ TAKEN', 'loss'] : e.note === 'hoardBack' ? ['▲ BACK', 'gain'] : e.note === 'hoard' ? ['▲ GAINED', 'gain'] : isDredge(e) ? ['▲ DREDGED', 'gain'] : e.from === 'crypt' ? ['▲ RESURRECTED', 'gain'] : ['▲ TO HAND', 'gain']
     case 'buy': return ['✕ TAKEN', 'loss']
     case 'cycle': return ['↻ CYCLED', 'n']
     case 'surveil': return ['■ SURVEILLED', 'n']
@@ -566,6 +570,7 @@ function happenedTag(e: DcState['log'][number], me: string): ResultTag {
     case 'freeze': return ['❄ FROZEN', 'n']
     case 'surge': return ['▶ TO THE LINE-UP', 'n']
     case 'hit': return ['▲ COSTS 2 MORE', 'loss']
+    case 'keyword': return e.note === 'stolen' ? ['✕ STOLEN', 'loss'] : ['■ CHANGED', 'n']
     case 'play': return ['▶ PLAYED', 'n']
     case 'bottom': return e.to === 'mainDeck' ? ['✕ LOST', 'loss'] : ['■ UNDER DECK', 'n']
     case 'shuffleIn': return ['↻ SHUFFLED IN', 'n']
@@ -589,7 +594,9 @@ function happenedLine(st: DcState, e: DcState['log'][number], me: string): strin
       case 'topdeck': return `${card} went on top of your deck.`
       case 'seal': return `${card} went into your score pile.`
       case 'destroy': return e.source ? `${card}, from the top of your deck, was destroyed to pay for Dredge.` : `${card} was destroyed.`
-      case 'take': return isDredge(e) ? `You dredged ${card} back into your hand.` : e.from === 'crypt' ? `You Resurrected ${card} from ${e.to && e.to !== me ? (st.players[e.to]?.name ?? 'a foe') + '’s' : 'your'} Crypt.` : `${card} came back into your hand from ${takenFrom(e.from)}.`
+      case 'take': if (e.note === 'hoardBack') return `${card} came back from under Agent Orange to your discard pile.`
+        if (e.note === 'hoard') return `You took ${card} from under Agent Orange.`
+        return isDredge(e) ? `You dredged ${card} back into your hand.` : e.from === 'crypt' ? `You Resurrected ${card} from ${e.to && e.to !== me ? (st.players[e.to]?.name ?? 'a foe') + '’s' : 'your'} Crypt.` : `${card} came back into your hand from ${takenFrom(e.from)}.`
       // moves that were said nowhere (the user, 2026-11-14): Doctor Mist, Zatanna Zatara, Lord Satanus, Doctor Destiny
       case 'bottom': return e.to === 'mainDeck' ? `${card} left your score pile for the bottom of the main deck.` : `${card} went from your ${PILE_WORD[e.from ?? ''] ?? 'cards'} to the bottom of your deck.`
       case 'shuffleIn': return `${card} was shuffled from your discard pile into your deck.`
@@ -603,6 +610,7 @@ function happenedLine(st: DcState, e: DcState['log'][number], me: string): strin
       case 'pass': return e.to ? `${card} went to ${st.players[e.to]?.name ?? ''}’s discard pile.` : `${card} went from your hand into the Line-Up.`
       // Madness: the discard that played itself (it was said nowhere on your screen)
       case 'madness': return `${card} was discarded, and its Madness played it.`
+      case 'keyword': return e.note === 'stolen' ? `Agent Orange stole ${card || 'a card'} from your hand. Beat him to win it back.` : null
       case 'surge': return e.from === 'discard' ? `${card} went from your discard pile into the Line-Up.` : null
       // Volthoom's First Appearance: nothing of yours moves and nothing else is logged, so the hit says it
       case 'hit': {

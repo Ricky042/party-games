@@ -11,7 +11,7 @@ import { randomAnswer, randomMove } from '../bots/random'
 import type { Rng } from '../bots/rng'
 import type { Bot, Move, View } from '../bots/types'
 import { viewOf } from '../bots/view'
-import { wolAmHealth } from '../wolPassives'
+import { wolAmHealth, wolAmMax } from '../wolPassives'
 import { decision, moveOpt, optionOpt, optKey, pickOpt, stopOpt, type Ask, type Decision, type Opt, type Public } from './encode'
 import { softmax, type Net } from './net'
 
@@ -66,7 +66,8 @@ export function publicOf(st: DcState, pid: string): Public {
     discarded: t?.mem?.discHand ?? 0, pilePlays: t?.mem?.pilePlay ?? 0,
     // how near Krona's strike is, on the scale the champions learned it on (it struck at 12 then)
     clock: (st.wlClock ?? 0) * (12 / WL_RULES.kronaClock), locked: !!t?.wlLocked, dark: st.wlDark ?? [], redirect: t?.wlRedirect ?? null,
-    fed: st.wlFed ?? 0, hoard: st.wlHoard?.length ?? 0, amHealth: wolPassive(st) === 'antiMonitor' ? wolAmHealth(st) : 0,
+    fed: st.wlFed ?? 0, hoard: st.wlHoard?.length ?? 0, // the health left as a share of 30, the full health the nets learned on (it is 11 a player now, decision 529)
+    amHealth: wolPassive(st) === 'antiMonitor' ? (wolAmHealth(st) * 30) / wolAmMax(st) : 0,
     evolve: st.wlEvolve ?? {},
     seats: Object.fromEntries(st.seatOrder.map(id => {
       const p = st.players[id]

@@ -26,7 +26,7 @@ import {
 import type { PromptIn } from './core'
 import { bnBump, bnMem, bnSurveil, startDraft } from './bn'
 import type { DcAbility } from './jld'
-import { WL_PASSIVE_RULES, wolDark, wolLocked, wolStolenFrom, passiveAbilities, passiveActivate, passiveClaimSwept, passiveLeave, passiveResolve, passiveStep, wolPassiveRulesFrom, wolTurnStart } from './wolPassives'
+import { WL_PASSIVE_RULES, wolDark, wolLocked, wolStolenFrom, passiveAbilities, passiveActivate, passiveClaimSwept, passiveLeave, passiveLineUp, passiveResolve, passiveStep, wolPassiveRulesFrom, wolTurnStart } from './wolPassives'
 
 type Ctx = { last?: number; lastCost?: number }
 
@@ -359,6 +359,16 @@ function runFoe(st: DcState, by: string, src: string, hits: string[], ops: WlFoe
       // commanders can't be destroyed (the user, 2026-11-23): Relic's First Appearance now weighs on a commander in play
       case 'weaknessIfCommander':
         for (const f of hits) if (P(st, f).locations.some(isCommander)) gainWeakness(st, f)
+        break
+      // Agent Orange's First Appearance: a random card from each hand goes under him; who it came from is kept beside it
+      case 'hoardSteal':
+        for (const f of hits) {
+          const c = random(st, P(st, f).hand)
+          if (!c || !remove(P(st, f).hand, c)) continue
+          st.wlHoard = [...(st.wlHoard ?? []), c]
+          st.wlHoardFrom = [...(st.wlHoardFrom ?? []), f]
+          log(st, 'keyword', f, c, undefined, { note: 'stolen' })
+        }
         break
       case 'taxUp': for (const f of hits) P(st, f).cmdTax = (P(st, f).cmdTax ?? 0) + 2; break
       case 'destroyTopIfCost':
@@ -744,6 +754,8 @@ export function wolDefeated(st: DcState, pid: string, sv: string) {
  *  main deck, every turn, whatever was bought (the user, 2026-11-08: expensive cards sat there all game; two since
  *  2026-11-10, to see more cards a game). */
 export const WL_SWEEP = 2
+/** The Line-Up's slots that refill now: all five, or fewer while a passive says so (Agent Orange: 4). */
+export const wolLineUpOpen = (st: DcState): number => passiveLineUp(st) ?? LINE_UP_SIZE
 export function wolSweep(st: DcState) {
   if (!st.wol) return
   for (let n = 0; n < WL_RULES.sweep && st.mainDeck.length; n++) {

@@ -35,7 +35,7 @@ describe('TAP bar: the Super-Villain passives you press', () => {
   })
   it('the Anti-Monitor: strike with any Power, short of his price', () => {
     const st = table('wlSvAntiMonitor#0')
-    expect(pills(st)[0]).toMatchObject({ ability: 'pv:strike', ready: false, fx: '30 health' })
+    expect(pills(st)[0]).toMatchObject({ ability: 'pv:strike', ready: false, fx: '33 health' })
     st.turn!.power = 1
     expect(pills(st)[0].ready).toBe(true)
     expect(activateDcAbility(st, 'p0', 'pv:strike')).not.toBeNull()

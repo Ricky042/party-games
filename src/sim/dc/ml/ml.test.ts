@@ -49,7 +49,7 @@ describe('War of Light ML shards', () => {
   it('a shard\'s columns hold every decision, card and option the actor made', () => {
     const dir = mkdtempSync(join(tmpdir(), 'wls-'))
     try {
-      const row = playActors({ ml: 'actors', set: 'wol', mode: 'self', players: 2, seed: 2, from: 0, to: 2, bots: [], netSeed: 4, out: join(dir, 't') })
+      const row = playActors({ ml: 'actors', set: 'wol', mode: 'self', players: 2, seed: 2, from: 0, to: 2, bots: [], netSeed: 4, moveCap: 40000, out: join(dir, 't') })
       expect(row.issues).toEqual({})
       const files = readdirSync(dir)
       expect(files.length).toBe(1)

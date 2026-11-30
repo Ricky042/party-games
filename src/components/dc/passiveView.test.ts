@@ -59,8 +59,8 @@ describe('passiveBanner', () => {
   it('the Anti-Monitor shows his health and what you struck', () => {
     const st = table('wlSvAntiMonitor#0')
     st.wlDamage = { p0: 6, p1: 6 }
-    expect(passiveBanner(st, 'p0')).toMatchObject({ count: { text: '18/30' }, line: 'Health 18 / 30 · you’ve struck 6' })
-    expect(passiveBanner(st, 'p2')!.line).toBe('Health 18 / 30 · strike him with your Power')
+    expect(passiveBanner(st, 'p0')).toMatchObject({ count: { text: '21/33' }, line: 'Health 21 / 33 · you’ve struck 6' })
+    expect(passiveBanner(st, 'p2')!.line).toBe('Health 21 / 33 · strike him with your Power')
   })
 
   it('the Anti-Monitor: who has struck him for how much, most first', () => {
@@ -73,25 +73,29 @@ describe('passiveBanner', () => {
     expect(amDamageLine(st, 'p0')).toBe('Damage dealt: You 4 · Cat 4')
   })
 
-  it('Agent Orange: his surcharge is a floor of the hoard over 2', () => {
+  it('Agent Orange: the Line-Up of 4, the cards under him, and what beating him wins', () => {
     const st = table('wlSvAgentOrange#0')
-    st.wlHoard = ['punch#a', 'punch#b', 'punch#c', 'punch#d', 'punch#e']
-    expect(passiveBanner(st, 'p0')).toMatchObject({ count: { text: '5' }, line: 'Hoard 5 · he costs +2 · beat him, take 2' })
+    st.wlHoard = ['punch#a', 'punch#b', 'punch#c']
+    expect(passiveBanner(st, 'p0')).toMatchObject({ count: { text: '3', label: 'UNDER HIM' }, line: 'Line-Up of 4 · 3 stolen under him · beat him, take 2' })
+    st.wlHoard = ['punch#a']
+    expect(passiveBanner(st, 'p0')!.line).toBe('Line-Up of 4 · 1 stolen under him · beat him, take 1')
   })
 
-  it('Parallax: possessed, banked, top last turn, or nobody', () => {
+  it('Parallax: banked, or where this turn’s share goes', () => {
     const st = table('wlSvParallax#0', 4)
-    expect(passiveBanner(st, 'p0')!.line).toBe('Make the most Power, alone, and you’re possessed')
-    st.wlLastPower = { p0: 5, p1: 9, p2: 9 }
-    expect(passiveBanner(st, 'p0')!.line).toBe('Make the most Power, alone, and you’re possessed')
-    st.wlLastPower = { p0: 5, p1: 9 }
-    expect(passiveBanner(st, 'p0')!.line).toBe('Top last turn: Ben, 9 · alone on top is possessed')
+    st.wlLastPower = { p1: 9, p2: 2, p3: 5 }
+    expect(passiveBanner(st, 'p0')).toMatchObject({ count: { text: '20%', label: 'SHARE' }, line: '20% of your Power this turn goes to Cat' })
+    expect(passiveBanner(st, 'p2')!.line).toBe('20% of Ann’s Power this turn goes to you')
     st.players.p2.wlBank = 3
     expect(passiveBanner(st, 'p0')!.line).toBe('Cat has 3 Power banked from Parallax')
     expect(passiveBanner(st, 'p2')).toMatchObject({ count: { text: '+3', label: 'BANK' } })
-    st.turn!.wlRedirect = 'p3'
-    expect(passiveBanner(st, 'p0')!.line).toBe('You’re possessed: your first card’s Power goes to Dev')
-    expect(passiveBanner(st, 'p3')!.line).toBe('Ann is possessed: first card’s Power to you')
+  })
+  it('Parallax: the share is a moment of its own', () => {
+    const prev = table('wlSvParallax#0')
+    const st = structuredClone(prev)
+    st.logCount++
+    st.log.push({ n: st.logCount, kind: 'keyword', by: 'p0', to: 'p2', note: 'share', power: 2 } as DcLogEntry)
+    expect(passiveMoments(prev, st, prev.logCount, 'p2')[0]).toMatchObject({ shout: '+2 POWER TO YOU', line: 'Parallax sends a fifth of Ann’s Power this turn, 2. You get it next turn.' })
   })
 
   it('Relic: the colours gone dark and for whom', () => {
@@ -180,7 +184,7 @@ describe('passiveMoments', () => {
     a.wlDamage = { p0: 3 }
     const b = structuredClone(a)
     b.wlDamage = { p0: 8 }
-    expect(passiveMoments(a, b, a.logCount, 'p1')[0]).toMatchObject({ shout: 'STRIKE! −5', line: 'Ann struck the Anti-Monitor for 5. 22 of 30 health left.' })
+    expect(passiveMoments(a, b, a.logCount, 'p1')[0]).toMatchObject({ shout: 'STRIKE! −5', line: 'Ann struck the Anti-Monitor for 5. 25 of 33 health left.' })
     // a fall (damage cleared) or an undo is no strike
     expect(passiveMoments(b, a, a.logCount, 'p1')).toEqual([])
   })
@@ -192,7 +196,7 @@ describe('passiveMoments', () => {
     for (const c of ['punch#a', 'punch#b']) { st.logCount++; st.log.push({ n: st.logCount, kind: 'take', by: 'p1', card: c, note: 'hoard' } as DcLogEntry) }
     const ms = passiveMoments(prev, st, prev.logCount, 'p0')
     expect(ms).toHaveLength(1)
-    expect(ms[0]).toMatchObject({ shout: 'BEN TAKES THE HOARD', line: 'Out of Agent Orange’s hoard: Punch and Punch. The rest go under the main deck.' })
+    expect(ms[0]).toMatchObject({ shout: 'BEN TAKES THE HOARD', line: 'Out of Agent Orange’s hoard: Punch and Punch. The rest go back to their owners.' })
     expect(passiveMoments(prev, st, st.logCount, 'p0')).toEqual([])
   })
 })

@@ -776,13 +776,34 @@ describe('War of Light: Ongoing cards, Attacks, Defenses, Super-Villains', () =>
     const st = table(2, {})
     expect(normalizeDc(JSON.parse(JSON.stringify(st)))!.wlOrder).toEqual(st.wlOrder)
   })
-  it('a First Appearance: Agent Orange gives everyone a Weakness', () => {
-    let st = table(2, {})
+  it('a First Appearance: Agent Orange steals a random card from each hand and puts it under him', () => {
+    let st = table(2, { p1: ['vulnerability#a', 'punch#a'] })
     st.superVillains = ['wlSvAgentOrange#0', ...st.superVillains.filter(c => c !== 'wlSvAgentOrange#0')]
+    st.svFaceUp = false
+    const from = st.logCount
+    st = endTurn(st, 'p0')!
+    for (let i = 0; i < 4 && waitingOn(st).length; i++) st = answerNext(st, () => ({ cards: [] }))!
+    expect(st.wlHoard).toHaveLength(2)
+    expect([...st.wlHoardFrom!].sort()).toEqual(['p0', 'p1'])
+    for (const [i, c] of st.wlHoard!.entries()) {
+      const from = st.wlHoardFrom![i]
+      expect(ownedCards(st.players[from])).not.toContain(c)
+      expect(st.log.some(e => e.kind === 'keyword' && e.note === 'stolen' && e.by === from)).toBe(true)
+    }
+    for (const id of st.seatOrder) expect(st.players[id].discard.some(c => c.startsWith('weakness'))).toBe(false)
+    expect(st.players.p1.hand).toHaveLength(1)
+    // p1's news says which card went
+    const news = happenedTo(st, 'p1', from, new Set()).filter(x => x.tag?.[0] === '✕ STOLEN')
+    expect(news).toHaveLength(1)
+    expect(news[0].line).toMatch(/^Agent Orange stole (Vulnerability|Punch) from your hand/)
+  })
+  it('a First Appearance: Atrocitus gives everyone two Weaknesses', () => {
+    let st = table(2, {})
+    st.superVillains = ['wlSvAtrocitus#0', ...st.superVillains.filter(c => c !== 'wlSvAtrocitus#0')]
     st.svFaceUp = false
     st = endTurn(st, 'p0')!
     for (let i = 0; i < 4 && waitingOn(st).length; i++) st = answerNext(st, () => ({ cards: [] }))!
-    for (const id of st.seatOrder) expect(st.players[id].discard.some(c => c.startsWith('weakness'))).toBe(true)
+    for (const id of st.seatOrder) expect(ownedCards(st.players[id]).filter(c => c.startsWith('weakness'))).toHaveLength(2)
   })
   it('Volthoom appears: no card of yours moves and nothing else is logged, yet it is news of its own, never NOT A SCRATCH!', () => {
     let st = table(2, {}, { p1: WL_HEROES[0].id })

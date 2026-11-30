@@ -401,6 +401,8 @@ export interface DcState {
   wlWeapons?: string[]
   /** War of Light, Agent Orange's The Hoard: cards swept from the Line-Up while he is on top; part of the card total */
   wlHoard?: string[]
+  /** War of Light, Agent Orange: who each card under him was stolen from, at the same places as wlHoard */
+  wlHoardFrom?: string[]
   /** War of Light, The Anti-Monitor's Raid Boss: the Power each seat has put into him; stays across turns */
   wlDamage?: Record<string, number>
   /** War of Light, The Butcher's Feed the Beast: the cards fed to him; each makes him cost 1 more */

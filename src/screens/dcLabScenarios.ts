@@ -1242,7 +1242,7 @@ export const SCENARIOS: LabScenario[] = [
   {
     id: 'wl-last-villain', title: '106 · War of Light: the last Super-Villain is a trophy, no question', me: 'p0', view: 'rack',
     note: '#468. The last Super-Villain asks nothing: it goes in front of you as a trophy at full VP (a weapon could never be drawn), and ending your turn ends the game.',
-    build: () => { const s = power(wlTable(), 14); P(s, 'p0').hand = [...WL_PLAIN_HAND]; s.superVillains = ['wlSvKrona#0']; return s },
+    build: () => { const s = power(wlTable(), 18); P(s, 'p0').hand = [...WL_PLAIN_HAND]; s.superVillains = ['wlSvKrona#0']; return s },
     steps: [{ wait: 600, run: s => buyCard(s, 'p0', { from: 'superVillain' }) }, end('p0', 3000)],
   },
   {
@@ -1331,16 +1331,15 @@ export const SCENARIOS: LabScenario[] = [
     steps: [{ wait: 800, run: s => buyCard(s, 'p0', { from: 'crypt', owner: 'p1', inst: 'wlSaintWalker#62' }) }],
   },
   {
-    id: 'wl-pv-parallax', title: '109 · War of Light: Parallax on top, possession', me: 'p0',
-    note: '#471. Parallax is on top and Sam made the most Power last turn (7, nobody tied). You end your turn: Sam is POSSESSED, and the news says so. His first card’s Power goes to you, on his right, and arrives at the start of your next turn. While it is Sam’s turn, Parallax’s tile reads POSSESSED · SAM, and the watcher view names the possessed seat.',
+    id: 'wl-pv-parallax', title: '109 · War of Light: Parallax on top, a fifth of the Power', me: 'p0',
+    note: '#529 (it was possession, #471). Parallax is on top; it is Sam’s turn and he has 12 Power. You made the least last turn (2), so his tile reads SHARE → you. He ends his turn: a fifth of his 12, 2 Power, is banked for you and paid at the start of your next turn; the news and the log say so.',
     build: () => {
-      const s = wlTable('p0')
+      const s = power(wlTable('p1'), 12)
       s.superVillains = ['wlSvParallax#0', 'wlSvNekron#0', 'wlSvKrona#0', 'wlSvRelic#0']
       s.wlLastPower = { p0: 2, p1: 7, p2: 4, p3: 3 }
-      P(s, 'p1').hand = ['punch#51', 'punch#52', 'punch#53']
       return s
     },
-    steps: [end('p0', 800), play('p1', 'punch#51', 1800), play('p1', 'punch#52', 1200)],
+    steps: [end('p1', 1200)],
   },
   {
     id: 'wl-pv-krona', title: '110 · War of Light: Krona on top, the shared clock', me: 'p0',
@@ -1476,11 +1475,13 @@ export const SCENARIOS: LabScenario[] = [
   },
   {
     id: 'wl-pvd-agent-orange', title: '121 · Passive draft: Agent Orange, the hoard', me: 'p0',
-    note: 'Passive draft (2026-11-28, lab only; untick Passive draft for the old chips). Five cards in the hoard: Hoard 5 · he costs +2. Sam beats him and takes two (Others answer): SAM TAKES THE HOARD names them.',
+    note: '#529. Four cards stolen under him, one from each hand, and the Line-Up has 4: Line-Up of 4 · 4 stolen under him · beat him, take 2. Sam beats him and chooses two (Others answer): SAM TAKES THE HOARD names them, and the other two go back to their owners’ discard piles.',
     build: () => {
       const s = power(wlTable('p1'), 30)
       s.superVillains = ['wlSvAgentOrange#0', 'wlSvNekron#0', 'wlSvParallax#0', 'wlSvKrona#0']
-      s.wlHoard = ['wlScarecrow#70', 'wlSaintWalker#70', 'wlRedRing#70', 'wlLazarusPit#70', 'wlCarol#70']
+      s.wlHoard = ['wlScarecrow#70', 'wlSaintWalker#70', 'wlRedRing#70', 'wlCarol#70']
+      s.wlHoardFrom = ['p0', 'p1', 'p2', 'p3']
+      s.lineUp[4] = ''
       P(s, 'p0').hand = [...WL_PLAIN_HAND]
       return s
     },
@@ -1488,7 +1489,7 @@ export const SCENARIOS: LabScenario[] = [
   },
   {
     id: 'wl-pvd-antimonitor', title: '122 · Passive draft: The Anti-Monitor, raid boss', me: 'p0',
-    note: 'Passive draft (2026-11-28, lab only; untick Passive draft for the old chips). 18 of 30 health, you have struck 6. You play a Punch, then strike for 5: STRIKE! −5, and the banner reads Health 13 / 30 · you’ve struck 11.',
+    note: 'Passive draft (2026-11-28, lab only; untick Passive draft for the old chips). 11 health a player, 44 at four; 32 of 44 left, you have struck 6. You play a Punch, then strike for 5: STRIKE! −5, and the banner reads Health 27 / 44 · you’ve struck 11.',
     build: () => {
       const s = power(wlTable(), 8)
       s.superVillains = ['wlSvAntiMonitor#0', 'wlSvNekron#0', 'wlSvParallax#0', 'wlSvKrona#0']
@@ -1499,16 +1500,15 @@ export const SCENARIOS: LabScenario[] = [
     steps: [play('p0', 'punch#50', 1200), { wait: 1400, run: s => activateDcAbility(s, 'p0', 'pv:strike') }, answer('p0', [], 1400, '5')],
   },
   {
-    id: 'wl-pvd-parallax', title: '123 · Passive draft: Parallax, possession', me: 'p0',
-    note: 'Passive draft (2026-11-28, lab only; untick Passive draft for the old chips). Sam made the most last turn. You end your turn: SAM IS POSSESSED! and the banner says so. His first card’s Power comes to you (+1 POWER TO YOU), and the banner then shows your bank.',
+    id: 'wl-pvd-parallax', title: '123 · Passive draft: Parallax, a fifth of the Power', me: 'p0',
+    note: '#529. Sam has 12 Power and you made the least last turn: the banner reads 20% of Sam’s Power this turn goes to you. He ends his turn: +2 POWER TO YOU, and the banner then shows your bank.',
     build: () => {
-      const s = wlTable('p0')
+      const s = power(wlTable('p1'), 12)
       s.superVillains = ['wlSvParallax#0', 'wlSvNekron#0', 'wlSvKrona#0', 'wlSvRelic#0']
       s.wlLastPower = { p0: 2, p1: 7, p2: 4, p3: 3 }
-      P(s, 'p1').hand = ['punch#51', 'punch#52', 'punch#53']
       return s
     },
-    steps: [end('p0', 1200), play('p1', 'punch#51', 3400), play('p1', 'punch#52', 3400)],
+    steps: [end('p1', 1200)],
   },
   {
     id: 'wl-pvd-krona', title: '124 · Passive draft: Krona, the shared clock', me: 'p0',
@@ -1639,7 +1639,7 @@ export const SCENARIOS: LabScenario[] = [
     id: 'wl-last-round', title: '134 · War of Light: the last round (equal turns)', me: 'p1',
     note: 'Seen from Sam. You went first, so the round ends on Kit. Jo beats Krona, the last Super-Villain, and ends the turn: a LAST ROUND band says 1 more turn (Kit\'s), then the game ends.',
     build: () => {
-      const s = power(wlTable('p2'), 12)
+      const s = power(wlTable('p2'), 16)
       s.superVillains = ['wlSvKrona#0']
       s.wlFirst = 'p0'
       P(s, 'p2').hand = [...WL_PLAIN_HAND]

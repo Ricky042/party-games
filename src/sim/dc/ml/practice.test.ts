@@ -207,7 +207,9 @@ describe('War of Light practice games: the actors', () => {
     const dir = mkdtempSync(join(tmpdir(), 'wls-'))
     try {
       const hero = WL_HEROES.find(h => h.id === 'wlhBlackHand')!.id
-      const row = playActors({ ml: 'actors', set: 'wol', mode: 'self', players: 3, seed: 12, from: 0, to: 4, bots: [], lineup: ['learner', 'learner', 'hard'], netSeed: 4, moveCap: 1500,
+      // a random net seldom rates buying above playing on, so the forced buys come in few games: the seed is one where they
+      // come in two (seed 12 stopped doing so when the Super-Villains changed, 2026-12-01)
+      const row = playActors({ ml: 'actors', set: 'wol', mode: 'self', players: 3, seed: 5, from: 0, to: 4, bots: [], lineup: ['learner', 'learner', 'hard'], netSeed: 4, moveCap: 1500,
         practice: { kind: 'commander', p: 1, hero }, out: join(dir, 't') })
       expect(row.lines.map(l => l.p)).toEqual(Array(4).fill('commander'))
       expect(row.issues.answerRefused ?? 0).toBe(0)

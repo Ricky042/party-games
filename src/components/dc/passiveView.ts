@@ -8,7 +8,7 @@
 import type { DcLogEntry, DcState } from '../../types/dc'
 import { baseId, cardOf } from '../../utils/dc/core'
 import { WL_RULES } from '../../utils/dc/wol'
-import { cardColours, wolAmHealth, wolLeftSeat, wolPassive, wolRightSeat, wolStolenFrom, wolTantrumPick } from '../../utils/dc/wolPassives'
+import { cardColours, wolAmHealth, wolAmMax, wolShareTo, wolLeftSeat, wolPassive, wolRightSeat, wolStolenFrom, wolTantrumPick } from '../../utils/dc/wolPassives'
 import type { WlCorps } from './wlLook'
 
 /** Each passive's name, by its id (wolPassive). */
@@ -110,32 +110,25 @@ export function passiveBanner(st: DcState, me: string): PassiveBanner | null {
     }
     case 'agentOrange': {
       const h = (st.wlHoard ?? []).length
-      const per = Math.max(1, WL_RULES.hoardPer)
-      return { ...base, count: { text: String(h), label: 'HOARD' },
-        line: `Hoard ${h} · he costs +${Math.floor(h / per)} · beat him, take ${WL_RULES.hoardTake}` }
+      return { ...base, count: { text: String(h), label: 'UNDER HIM' },
+        line: `Line-Up of ${WL_RULES.hoardLineUp} · ${h} stolen under him · beat him, take ${Math.min(WL_RULES.hoardTake, h || WL_RULES.hoardTake)}` }
     }
     case 'antiMonitor': {
-      const hp = wolAmHealth(st), max = WL_RULES.amHealth
+      const hp = wolAmHealth(st), max = wolAmMax(st)
       const d = st.wlDamage?.[me] ?? 0
       return { ...base, count: { text: `${hp}/${max}`, label: 'HEALTH', warn: hp <= 5 },
         line: d ? `Health ${hp} / ${max} · you’ve struck ${d}` : `Health ${hp} / ${max} · strike him with your Power` }
     }
     case 'parallax': {
-      if (t?.wlRedirect) {
-        const to = nameOf(st, t.wlRedirect) || 'the next player'
-        return { ...base, count: { text: '!', label: 'POSSESSED', warn: true },
-          line: t.pid === me ? `You’re possessed: your first card’s Power goes to ${to}` : `${turnWho} is possessed: first card’s Power to ${t.wlRedirect === me ? 'you' : to}` }
-      }
       const mine = st.players[me]?.wlBank ?? 0
       if (mine > 0) return { ...base, count: { text: '+' + mine, label: 'BANK' }, line: `${mine} Power banked for you · paid at your turn’s start` }
       const banked = st.seatOrder.find(id => (st.players[id]?.wlBank ?? 0) > 0)
       if (banked) return { ...base, line: `${nameOf(st, banked)} has ${st.players[banked].wlBank} Power banked from Parallax` }
-      const lp = st.wlLastPower ?? {}
-      const ids = st.seatOrder.filter(id => st.players[id] && !st.kicked?.includes(id))
-      const best = Math.max(0, ...ids.map(id => lp[id] ?? 0))
-      const top = ids.filter(id => (lp[id] ?? 0) === best)
-      if (best >= 1 && top.length === 1) return { ...base, count: { text: String(best), label: 'TOP' }, line: `Top last turn: ${who(st, me, top[0])}, ${best} · alone on top is possessed` }
-      return { ...base, line: 'Make the most Power, alone, and you’re possessed' }
+      const pct = Math.round(WL_RULES.parallaxShare * 100)
+      const to = t ? wolShareTo(st, t.pid) : undefined
+      if (t && to) return { ...base, count: { text: pct + '%', label: 'SHARE' },
+        line: `${pct}% of ${t.pid === me ? 'your' : turnWho + '’s'} Power this turn goes to ${to === me ? 'you' : nameOf(st, to)}` }
+      return { ...base, line: `${pct}% of each turn’s Power goes to whoever made the least` }
     }
     case 'krona': {
       const max = WL_RULES.kronaClock
@@ -172,6 +165,10 @@ export function passiveMoment(st: DcState, e: DcLogEntry, me: string, pv = wolPa
   if (e.kind === 'keyword') {
     const n = e.power ?? 0
     if (e.note === 'possessed') return at('parallax', { shout: e.by === me ? 'YOU ARE POSSESSED!' : `${P.toUpperCase()} IS POSSESSED!`, line: `Parallax: ${whose(st, me, e.by)} first card this turn sends its Power to ${who(st, me, e.to).replace(/^You$/, 'you')}.` })
+    if (e.note === 'share') return at('parallax', { shout: `+${n} POWER TO ${who(st, me, e.to).toUpperCase()}`, big: '+' + n,
+      line: `Parallax sends a fifth of ${whose(st, me, e.by)} Power this turn, ${n}. ${e.to === me ? 'You get' : nameOf(st, e.to) + ' gets'} it next turn.` })
+    if (e.note === 'stolen') return at('agentOrange', { shout: e.by === me ? 'AGENT ORANGE STEALS FROM YOU' : `AGENT ORANGE ROBS ${P.toUpperCase()}`,
+      line: `${e.card ? cardOf(e.card).name : 'A card'} goes from ${whose(st, me, e.by)} hand under him. Beat him to take it back.` })
     if (e.note === 'siphon') return at('parallax', { shout: `+${n} POWER TO ${who(st, me, e.to).toUpperCase()}`, big: '+' + n,
       line: `Parallax took the ${n} Power of ${whose(st, me, e.by)} ${e.card ? cardOf(e.card).name : 'card'}. ${e.to === me ? 'You get' : nameOf(st, e.to) + ' gets'} it next turn.` })
     if (e.note === 'bank') return at('parallax', { shout: e.by === me ? `YOU ARE PAID ${n}` : `${P.toUpperCase()} IS PAID ${n}`, big: '+' + n, line: 'The Power Parallax banked arrives: +' + n + ' this turn.' })
@@ -240,7 +237,7 @@ export function passiveMoments(prev: DcState | null, st: DcState, sinceN: number
     const rest = (prev?.wlHoard?.length ?? 0) > mine.length
     out.push({ key: 'log:' + mine[0].n, pv: 'agentOrange', sv, corps: sv ? corpsOf(sv) : 'orange',
       shout: by === me ? 'YOU TAKE THE HOARD' : `${nameOf(st, by).toUpperCase()} TAKES THE HOARD`,
-      line: `Out of Agent Orange’s hoard: ${names.join(' and ')}.${rest ? ' The rest go under the main deck.' : ''}` })
+      line: `Out of Agent Orange’s hoard: ${names.join(' and ')}.${rest ? ' The rest go back to their owners.' : ''}` })
   }
   if (prev && st.turn) {
     const pid = st.turn.pid
@@ -256,7 +253,7 @@ export function passiveMoments(prev: DcState | null, st: DcState, sinceN: number
     if (pv === 'antiMonitor' && now > was) {
       const sv = st.superVillains[0]
       out.push({ key: 'strike:' + pid + ':' + now + ':' + st.logCount, pv, sv, corps: corpsOf(sv), shout: `STRIKE! −${now - was}`, big: '−' + (now - was),
-        line: `${who(st, me, pid)} struck the Anti-Monitor for ${now - was}. ${wolAmHealth(st)} of ${WL_RULES.amHealth} health left.` })
+        line: `${who(st, me, pid)} struck the Anti-Monitor for ${now - was}. ${wolAmHealth(st)} of ${wolAmMax(st)} health left.` })
     }
   }
   return out
@@ -272,9 +269,9 @@ export function passiveIntro(svId: string): { pv: string; title: string; passive
     butcher: `Once a turn, destroy a card from your hand for +${R.feedPower} Power. Each feeding makes him cost 1 more.`,
     atrocitus: `Play a Weakness for +${R.plaguePower} Power: it goes to the player on your left.`,
     superboyPrime: `Make more than ${R.tantrumOver} Power in a turn and the dearest card you gained that turn is destroyed.`,
-    agentOrange: `Cards swept from the Line-Up go to his hoard: he costs 1 more per ${R.hoardPer}. Beat him and take ${R.hoardTake}.`,
-    antiMonitor: `He has ${R.amHealth} health: Power you strike him with comes off his price for good. Top helpers get ${R.amAssistVp} VP.`,
-    parallax: 'Whoever alone made the most Power last turn is possessed: their first card’s Power goes to the player on their right.',
+    agentOrange: `He stole a card from every hand, and while he’s out the Line-Up has ${R.hoardLineUp} cards. Beat him and take ${R.hoardTake} of the stolen cards; the rest go home.`,
+    antiMonitor: `He has ${R.amHealthPer} health per player: Power you strike him with comes off his price for good. Top helpers get ${R.amAssistVp} VP.`,
+    parallax: `At the end of each turn, ${Math.round(R.parallaxShare * 100)}% of the Power made goes to whoever made the least on their last turn.`,
     krona: `Every card anyone plays ticks the clock. Whoever plays the ${R.kronaClock}th can play no more cards that turn.`,
     relic: `He costs ${R.relicOff} less per colour you play. Colours you play go dark for the next player: no colour keywords.`,
     volthoom: 'Everyone uses the commander of the player on their left instead of their own.',
