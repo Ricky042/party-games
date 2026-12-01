@@ -27,8 +27,8 @@ export const K = 16
 export const E = 13
 export const Z = 64
 export const NK = 48
-const MAX_TOK = 1024
-const MAX_OPT = 512
+export const MAX_TOK = 1024
+export const MAX_OPT = 512
 
 // ── The layout ─────────────────────────────────────────────────────────────────────────────────────────────────────
 

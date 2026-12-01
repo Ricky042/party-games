@@ -52,7 +52,7 @@ hoard and stolen-from, trophies, weapons, destroyed); new globals (tithe, wlGot,
 attack thread, `turn.mem`, every `WL_RULES` constant normalised); spare slots (G = 256, K = 16); `coverage.ts` classes
 every state key public | own | hidden | irrelevant with `satisfies Record<keyof ...>`, plus sensitivity tests.
 **Net v5**: card MLP 304 → 256 → 256 → 96, trunk 256 + 2 residual blocks, option head with mean-of-options mixing, value
-and side heads, about 2M parameters. Warm start on rules changes.
+and side heads, about 2M parameters (2.34M as built, S5). Warm start on rules changes.
 
 **Trial** (S11): AZ against PPO from the same blank start, encoder, net and seeds, 12 active machine-hours each in 1 h
 blocks; raw-net head to head, 2000 deals each at 4p and 5p, both directions; pass: AZ − PPO ≥ +30 Elo with the lower
@@ -77,7 +77,7 @@ read-only.
 | S2 | `src/utils/dc/az/search.ts` (Gumbel, paired worlds, π'), brain, walker; M2, M4, M5; gate G1 | done (below) |
 | S3 | speed: log trim, checkEvery, node flags | done (below) |
 | S4 | encoder v5 + coverage | done (below) |
-| S5 | net v5 in TS and PyTorch with parity, then the f32 kernel | |
+| S5 | net v5 in TS and PyTorch with parity, then the f32 kernel | done (below) |
 | S6 | walker / actor / WLS2 shards | |
 | S7 | trainer (az and ppo modes) | |
 | S8 | loop + status + commands | |
@@ -435,4 +435,131 @@ output.
   `redactFor` drops a foe's), and only the log tells the rest. So the encoder pools it with the foe's hidden hand and
   deck, and `guessWorld` deals it anywhere in them. Expressing it needs a public "known top" in the engine or a reading
   of the log; neither is cheap and certain here.
-- Nothing consumes v5 yet: the net (S5) is next.
+
+## S5 as built: net v5 and its kernel (2026-12-01)
+
+Files (sim and training only; the app imports none of them; the v4 files are untouched):
+
+- `src/utils/dc/az/net.ts`: the reference forward pass in plain TypeScript, the weights layout (`SHAPES`: names, shapes,
+  order), `randomWeights(seed)`, `netManifest()` and `azBrain(net)` (the `Brain` that `gumbelSearch`, `searchBot` and the
+  walker take; it keeps the last decision's context). Its header gives the forward pass.
+- `kernel.ts`, `fastNet.ts`: the same net in float32 on a WebAssembly SIMD kernel written as bytes, as v4's is.
+  `azNetWith(weights, 'auto' | 'fma' | 'simd' | 'plain')`.
+- `ml/wolaz/model.py`: the same net in PyTorch, batched by offsets (no padding), reading and writing the same weights
+  file, with the loss helpers for S7. `parity.py`: the comparison.
+- `src/sim/dc/az/model.ts`: a model on disk (below).
+
+### A model on disk
+
+`manifest.json` (encoder version and sizes, `CARD_HASH`, `rulesHash()`, net version, sizes, layout, parameter count, and
+`cardsSha256`), `weights.bin` (float32, little-endian, in the layout's order), `cards.bin` (the card table, so the card
+data keeps one copy).
+
+- `readModel` refuses another encoder or net layout. A different card count or hash, or different rules, is reported in
+  `changed`, not refused: no weight's shape depends on the number of cards.
+- **`warmStart(dir)` must run before a saved model is trained on again** (S7 / S8 call it before Python loads the
+  directory): it writes `cards.bin` and the manifest again from the code, and leaves the weights.
+- Python refuses a `cards.bin` whose SHA-256 is not the manifest's. That catches a half-written or foreign table; an old
+  directory that agrees with itself still loads, which is why the warm start comes first.
+
+### The net
+
+| Part | Parameters |
+| --- | --- |
+| Card MLP 304 → 256 → 256 → 96 | 168,544 |
+| Token layer: 96 → 96 over the card, 13 → 96 over the extras | 10,560 |
+| One 256 × 96 matrix per zone (64) | 1,572,864 |
+| Rest of the trunk: globals, seats, one layer, 2 residual blocks, the norms | 448,000 |
+| Option head (128, then 64) | 101,889 |
+| Value head | 33,541 |
+| Side head | 1,419 |
+| **Total** | **2,336,817** |
+
+The plan said about 2M; the net was not shrunk. Two thirds is the zone matrices.
+
+**A token** is `u = e[card] + relu(U · e[card] + X · x + bu)`, `x` its extras. The relu is needed: tokens are summed by
+zone, and with a linear `u` two cards of a zone could trade any extra (known-top order, which discard is on top, a
+Line-Up age, whom a card was taken from, weapon, picked, mem, evolve, lent) and the net would see the same room.
+`net.test.ts` swaps each of the 13 extras between two cards of a zone in real rooms and requires the context to move
+(the test asks 1e-4; the least seen over a sample of real swaps was 9e-4, and without the relu under 1e-15). A token with
+no extras depends on its card alone, so it caches.
+
+Judgement calls:
+
+- One token layer shared by all zones (not one a zone).
+- The option head also reads the zone and extras of the option's tokens (`Z1`, `Z2`, `T1`, `T2`): the option's numbers
+  don't say where its card is.
+- The side head's "Super-Villains beaten" target is the raw count (VP / 30, turns / 20, beaten / 1: `SIDE_SCALE`).
+- In PyTorch a seat that isn't in the game has the value logit -1e4 (`ABSENT`: its share is exactly 0, and a plain
+  cross-entropy stays finite, in half precision too) and side outputs 0, with no gradient. `value_loss` and `side_loss`
+  leave those seats out; the side loss is each head's mean over the seats present.
+- Initial weights are made in TypeScript only; Python reads them.
+- A fresh net: He starts inside; residual blocks end in zeros; small last layers. On 694 seeded decisions over three
+  seeds, mean policy entropy is at least 0.9998 of uniform, every win share within 0.031 of 1 / players, and the tokens,
+  globals and seats reach the trunk at a similar size (RMS 0.72-0.76, 0.73-0.77, 0.57-0.64).
+
+### Parity and accuracy
+
+- TypeScript against PyTorch, 787 decisions (seeded games at 2-5 players, and made-up ones up to 1024 tokens and 512
+  options), large random weights, largest absolute error in logits / win share / side: CPU float32 1.5e-5 / 1.0e-6 /
+  4.3e-6; CPU float64 2.7e-14 / 2.7e-15 / 1.1e-14; RTX 3080 float32 about 1e-5 / 1e-6 / 5e-6. Limit 1e-4. Every
+  parameter gets a gradient, absent seats are checked, and Python writes the weights file back byte for byte.
+- The Python side runs only when asked (it needs torch): PowerShell `$env:AZ_PARITY='1'; npx vitest run
+  src/sim/dc/az/parity.test.ts`. **Run it after any change to the forward pass, the losses or the model files**: the
+  routine tests don't.
+- Kernel against the reference (both builds, real and longest lists, large random weights), largest absolute error:
+  logits 9.9e-6 (on logits up to about 14), context 5.9e-6, win share 1.6e-6, side 5.5e-6. Limit 1e-3
+  (`fastNet.test.ts`, in the routine tests).
+
+### The kernel
+
+- Cached per net: each card's embedding, its two option products, its part of the token layer and its token with no
+  extras, and each zone matrix times that token: such a token costs one vector add. A token with extras is worked out as
+  it comes and summed with its zone's others, one matrix-vector product per such zone (about 22 tokens in 11 zones a
+  decision, mean). About 22 MB of wasm memory a net, never growing; **new weights need a new net** (60 ms to build, and
+  the caches fill as cards turn up).
+- No reference fallback in float32: without the kernel, `auto` goes `fma` → `simd` → the plain net.
+- **FMA is not worth anything here.** Node 22.14 runs relaxed SIMD's `f32x4.relaxed_madd` with no flag and it does fuse
+  on this CPU, but it is no faster (matrix-vector 33-41 against 32-40 GFLOP/s; context 67 against 64 µs). Both builds
+  are kept. The floor is the matrix-vector products (a 256 × 256 one is about 4 µs at 128-bit width); browsers and
+  phones are untested.
+- The kernel takes up to 512 options (the encoder's own limit). There is no cheaper value-only encode yet.
+
+### Measurements (i7-12700F, one worker, power throttling off; `A:\claude-work\az\bench\s5*.json`)
+
+Per call, 299 seeded states at 4 and 5 players (248 tokens and 7.8 options on average):
+
+| µs | context | logits | value | side |
+| --- | --- | --- | --- | --- |
+| v5 reference (`net.ts`) | 1766 | 335 | 53 | 51 |
+| v5 kernel, fma | 67 | 8.9 | 4.4 | 5.9 |
+| v5 kernel, simd | 64 | 8.5 | 3.8 | 5.0 |
+| v4 E0, for scale | 27 | 16 | 2.8 | |
+
+The token layer added about 17 µs to the kernel's context (it was 48-50 with a linear token). The v5 encoder is 165 µs
+(134 for a leaf with no options) against v4's 127: the encoder, not the net, is most of a decision.
+
+A searched decision, n = 16 (`m2 --brain v5`), mean ms (90th percentile) at 4p / 5p:
+
+| | D = 0 | D = 2 |
+| --- | --- | --- |
+| v5 blank, kernel | 5.6 / 4.8 | **12.9 (18.4) / 12.3 (16.5)** |
+| v4 E0, same positions | 3.7 / 3.4 | 10.9 / 10.5 |
+| v5 blank, reference | | 91.7 / 89.7 (24 positions each) |
+
+**It fits the budget** (about 25 ms at D = 2) with about half to spare. A blank net's turn length hangs on its random
+start (9 decisions left here, E0 11-12), which D = 2 mostly hides; a deeper search would need measuring again on a
+trained net.
+
+Pure-net self-play (`m3 --brain v5`, 4 and 5 players, one 40 s run each, moves drawn from the policy):
+
+| | games/s, 1 / 16 workers | moves/s, 1 / 16 | moves a game | games at the 6000-move cap |
+| --- | --- | --- | --- | --- |
+| v5 blank | 0.56 / 2.18 | 3,243 / 12,873 | about 5,900 | 115 of 119 |
+| v4 E0 | 2.79 / 16.6 | 3,454 / 20,788 | about 1,250 | 0 of 781 |
+
+So the first self-play games are long and nearly all end at the cap, scored by the rules' own scoring.
+
+**For S6:** v5 gains little from 16 workers (4.0 times one worker, v4 6.0 times), and less than with a linear token
+(2.70 games/s at 16). The likely reason, unchecked, is memory: each decision now reads about 11 zone matrices (about
+1 MB). The extras take few values, so caching the products by zone, card and extras is the first thing to try.

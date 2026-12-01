@@ -1,5 +1,6 @@
-// War of Light "az": what the encoder's and the worlds' tests share. Decision points of seeded E0 games, and `rehide`,
-// the same room with everything a seat can't know dealt otherwise. Tests only.
+// War of Light "az": what the encoder's, the worlds' and the net's tests share. Decision points of seeded E0 games,
+// `rehide` (the same room with everything a seat can't know dealt otherwise), and made-up inputs and weights for the
+// net's parity checks. Tests only.
 import { readFileSync } from 'fs'
 import type { DcCont, DcPrompt, DcState } from '../../../types/dc'
 import { runGame } from '../../../sim/dc/runGame'
@@ -11,6 +12,9 @@ import { weightsFrom } from '../ml/net'
 import { netBot } from '../ml/netBot'
 import { trimLog } from '../trimLog'
 import { WL_SUPER_VILLAINS } from '../../../data/dcWolCards'
+import { E, G, K, MAX_OPT, MAX_TOK, NK, S, SEATS, Z, type Enc } from './encode'
+import { NCARDS } from './cards'
+import { SHAPES, randomWeights, type Weights } from './net'
 import { answerChoices, type Point } from './walker'
 import { ruledCards, shownAnswers } from './worlds'
 
@@ -113,4 +117,34 @@ export function rehide(st: DcState, pid: string, seed: number, swapSv = false): 
     ...(st.pending ? { pending: hide(st.pending) } : {}),
     ...(st.bg ? { bg: { ...st.bg, queue: renameLists(st.bg.queue, to), ...(st.bg.pending ? { pending: hide(st.bg.pending) } : {}) } } : {}),
   }
+}
+
+/** A made-up decision with `nTok` tokens and `nOpt` options (the most the encoder gives, unless asked otherwise):
+ *  every input the net reads, at random, the sparse ones mostly zero, some options without a card or a token. */
+export function madeUpEnc(seed: number, nTok = MAX_TOK, nOpt = MAX_OPT): Enc {
+  const r = mulberry32(seed)
+  const sparse = (n: number, share: number) => Float32Array.from({ length: n }, () => (r() < share ? r() * 2 - 1 : 0))
+  const int = (n: number) => Math.floor(r() * n)
+  return {
+    glob: sparse(G, 0.4), seat: sparse(SEATS * S, 0.4),
+    nTok, tokCard: Uint16Array.from({ length: nTok }, () => int(NCARDS)), tokZone: Uint8Array.from({ length: nTok }, () => int(Z)), tokX: sparse(nTok * E, 0.15),
+    nOpt, optKind: Uint8Array.from({ length: nOpt }, () => int(NK)), optCard: Uint16Array.from({ length: nOpt * 2 }, () => (r() < 0.4 ? 0 : int(NCARDS))),
+    optTok: Int16Array.from({ length: nOpt * 2 }, () => (!nTok || r() < 0.4 ? -1 : int(nTok))), optNum: sparse(nOpt * K, 0.3),
+  }
+}
+
+/** A net with something in every weight (a fresh one has zeros in its biases and its blocks), and outputs far from a
+ *  blank net's, as a trained one's are (its last layers `loud` times as large). */
+export function stressWeights(seed: number, loud = 40): Weights {
+  const w = randomWeights(seed)
+  const r = mulberry32(seed * 31 + 1)
+  for (const [name] of SHAPES) {
+    const x = w[name]
+    let sum = 0
+    for (let i = 0; i < x.length; i++) sum += x[i] * x[i]
+    const amp = sum ? Math.sqrt(sum / x.length) : /^R\dQ$/.test(name) ? 0.05 : 0.1
+    for (let i = 0; i < x.length; i++) x[i] += (r() - 0.5) * amp
+    if (name === 'wo' || name === 'V2' || name === 'S2') for (let i = 0; i < x.length; i++) x[i] *= loud
+  }
+  return w
 }

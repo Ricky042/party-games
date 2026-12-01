@@ -17,6 +17,11 @@
 //     with the greedy chooser (must read exactly 0)
 //   node --cpu-prof --cpu-prof-dir=A:/claude-work/az/prof .../bench.mjs prof selfplay|search [--secs 30] [--n 16] [--depth 2]
 //     one process only (opted out of throttling), for a CPU profile of self-play or of searched decisions
+//   node .../bench.mjs s5 [--games 3] [--reps 20] [--weight-seed 1] [--out <file.json>]
+//     net v5 on the same seeded states: one worker's microseconds for the encoder, context, logits, value and side head,
+//     the reference (net.ts) against both builds of the kernel, with the v4 net (E0) beside them
+//   m2 and m3 take [--brain v5] [--weight-seed 1] [--engine auto|fma|simd]: a blank v5 net from that seed instead of E0
+//     (m2's positions still come from E0's games, so the states are the same)
 // Output lives under A:\claude-work\az\ (never sim-out/ml). Nothing here writes to src/.
 import { fork, execFileSync, type ChildProcess } from 'node:child_process'
 import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
@@ -34,8 +39,11 @@ import { weightsFrom, type Net } from '../../../utils/dc/ml/net'
 import { netBot, publicOf } from '../../../utils/dc/ml/netBot'
 import { guessWorld } from '../../../utils/dc/ml/search'
 import { netBrain, type Brain } from '../../../utils/dc/az/brain'
-import { gumbelSearch, playOn, simulate, searchBot } from '../../../utils/dc/az/search'
-import { azWalker, greedyChooser, type Point } from '../../../utils/dc/az/walker'
+import { encode } from '../../../utils/dc/az/encode'
+import { azNetWith, type AzEngine } from '../../../utils/dc/az/fastNet'
+import { azBrain, randomWeights, type AzNet } from '../../../utils/dc/az/net'
+import { gumbelSearch, playOn, simulate, searchBot, softmaxOf } from '../../../utils/dc/az/search'
+import { answerChoices, azWalker, greedyChooser, type Chooser, type Point } from '../../../utils/dc/az/walker'
 import { runGame, type GameRecord } from '../runGame'
 
 const argv = process.argv.slice(2)
@@ -51,6 +59,23 @@ function e0(): Net {
   const b = readFileSync(E0)
   netKept = new FastNet(weightsFrom(new Float32Array(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength))), 'auto')
   return netKept
+}
+
+// --brain v5: net v5, blank, from --weight-seed
+const BRAIN = arg('brain', 'v4')
+const WEIGHT_SEED = Number(arg('weight-seed', '1'))
+const ENGINE = arg('engine', 'auto') as AzEngine
+const v5 = (engine: AzEngine = ENGINE): AzNet => azNetWith(randomWeights(WEIGHT_SEED), engine)
+const benchBrain = (): Brain => (BRAIN === 'v5' ? azBrain(v5()) : netBrain(e0()))
+
+/** Every choice drawn from the brain's odds. */
+const sampleChooser = (brain: Brain): Chooser => (pt, rng) => {
+  const r = brain.read(pt.st, pt.pid, pt.ask, pt.choices)
+  if (r.keep.length === 1) return r.keep[0]
+  const p = softmaxOf(brain.logits(r.enc))
+  let x = rng(), i = 0
+  while (i < p.length - 1 && (x -= p[i]) > 0) i++
+  return r.keep[i]
 }
 
 /** A seat's win share: the winners', or for a stall the rules' own scoring (VP, then Super-Villains beaten). */
@@ -148,12 +173,69 @@ function m1() {
   console.log(`wrote ${out}`)
 }
 
+// ── S5: net v5's forward pass ──
+
+function s5() {
+  if (!flag('no-opt-out')) optOut([process.pid])
+  const games = Number(arg('games', '3')), reps = Number(arg('reps', '20'))
+  // the states M1 measures, every kind of decision: the turn's move, and the first pick of each waiting prompt
+  const pts: Point[] = []
+  for (const players of [4, 5]) for (const { st } of positions(players, games, 3101, 15)) {
+    for (const pid of waitingOn(st)) { const q = promptOf(st, pid); if (q) pts.push({ st, pid, ask: { kind: 'answer', prompt: q.prompt, picked: [] }, choices: answerChoices(q.prompt, []) }) }
+    if (st.turn && canAct(st, st.turn.pid)) pts.push({ st, pid: st.turn.pid, ask: { kind: 'move' }, choices: legalMoves(st, st.turn.pid) })
+  }
+  const reads = pts.map(pt => ({ pt, d: encode(pt.st, pt.pid, pt.ask, pt.choices).enc, players: pt.st.seatOrder.length }))
+  const several = reads.filter(r => r.d.nOpt > 1)
+  const sizes = { points: pts.length, withChoice: several.length, tokens: mean(reads.map(r => r.d.nTok)), maxTokens: Math.max(...reads.map(r => r.d.nTok)), options: mean(several.map(r => r.d.nOpt)), maxOptions: Math.max(...several.map(r => r.d.nOpt)) }
+  const read = timeEach(pts, reps, pt => encode(pt.st, pt.pid, pt.ask, pt.choices))
+  const leafRead = timeEach(pts, reps, pt => encode(pt.st, pt.pid, pt.ask, []))
+  console.log(JSON.stringify({ ...sizes, read, leafRead }))
+  const rows: Record<string, unknown>[] = []
+  for (const engine of ['plain', 'fma', 'simd'] as const) {
+    const t0 = performance.now()
+    const net = v5(engine)
+    const buildMs = performance.now() - t0
+    // the caches filled: every card embedding and card-and-zone sum these states use
+    const t1 = performance.now()
+    for (const r of reads) net.logits(r.d, net.context(r.d))
+    const firstPassMs = performance.now() - t1
+    const n = engine === 'plain' ? 1 : reps
+    const sample = engine === 'plain' ? reads.filter((_, i) => i % 4 === 0) : reads
+    const withCtx = sample.map(r => ({ ...r, ctx: net.context(r.d) }))
+    const choices = withCtx.filter(r => r.d.nOpt > 1)
+    const row = {
+      engine, buildMs, firstPassMs,
+      context: timeEach(sample, n, r => net.context(r.d)),
+      logits: timeEach(choices, n, r => net.logits(r.d, r.ctx)),
+      value: timeEach(withCtx, n, r => net.value(r.ctx, r.players)),
+      side: timeEach(withCtx, n, r => net.sideRaw(r.ctx)),
+    }
+    rows.push(row)
+    console.log(JSON.stringify(row))
+  }
+  const old = e0(), oldBrain = netBrain(old)
+  const olds = pts.map(pt => ({ d: oldBrain.read(pt.st, pt.pid, pt.ask, pt.choices).enc, players: pt.st.seatOrder.length }))
+  const oldCtx = olds.map(r => ({ ...r, ctx: old.context(r.d) }))
+  const v4 = {
+    engine: 'v4 (E0, f64 wasm)',
+    read: timeEach(pts, reps, pt => oldBrain.read(pt.st, pt.pid, pt.ask, pt.choices)),
+    context: timeEach(olds, reps, r => old.context(r.d)),
+    logits: timeEach(oldCtx.filter(r => r.d.options.length > 1), reps, r => old.logits(r.d, r.ctx)),
+    value: timeEach(oldCtx, reps, r => old.value(r.ctx, r.players)),
+  }
+  console.log(JSON.stringify(v4))
+  const file = arg('out', join(ROOT, 'bench/s5.json'))
+  mkdirSync(dirname(file), { recursive: true })
+  writeFileSync(file, JSON.stringify({ at: new Date().toISOString(), cpu: cpus()[0]?.model, sizes, read, leafRead, rows, v4 }, null, 1))
+  console.log(`wrote ${file}`)
+}
+
 // ── M2 and M5 ──
 
 function m2() {
   if (!flag('no-opt-out')) optOut([process.pid])
   const per = Number(arg('positions', '60'))
-  const brain = netBrain(e0())
+  const brain = benchBrain()
   const out: Record<string, unknown>[] = []
   const m5: Record<number, { paired: number[]; unpaired: number[] }> = {}
   for (const players of [4, 5]) {
@@ -220,7 +302,7 @@ function m2() {
 type Job =
   | { kind: 'm3'; secs: number; seed: number }
   | { kind: 'm4'; players: number; seed: number; from: number; to: number; n: number; depth: number; aa: boolean }
-interface M3Out { games: number; turns: number; wall: number; cpu: number; pid: number }
+interface M3Out { games: number; turns: number; moves: number; capped: number; wall: number; cpu: number; pid: number }
 interface M4Line { p: number; g: number; k: number; raw: number; srch: number; ms: number; dec: number; sims: number; refused: number; skipped: number; stall: number; fb: number; turns: number; maxMs: number }
 
 function playM4(j: Extract<Job, { kind: 'm4' }>): M4Line[] {
@@ -250,19 +332,19 @@ const CHECK_EVERY = Number(arg('check-every', '50'))
 const TRIM = !flag('no-trim')
 
 function playM3(j: Extract<Job, { kind: 'm3' }>): M3Out {
-  const bot = netBot(e0(), { name: 'sample', sample: true })
+  const bot = BRAIN === 'v5' ? azWalker('sample', sampleChooser(azBrain(v5()))) : netBot(e0(), { name: 'sample', sample: true })
   const t0 = performance.now(), c0 = process.cpuUsage()
-  let games = 0, turns = 0
+  let games = 0, turns = 0, moves = 0, capped = 0
   while (performance.now() - t0 < j.secs * 1000) {
     const rec = runGame({ set: 'wol', players: games % 2 ? 5 : 4, seed: j.seed, game: games, bots: bot, roundTripEvery: 0, keepLog: false, moveCap: 6000, checkEvery: CHECK_EVERY, trimLog: TRIM })
-    games += 1; turns += rec.turns
+    games += 1; turns += rec.turns; moves += rec.moves; if (rec.endReason === 'stall') capped += 1
   }
   const c = process.cpuUsage(c0)
-  return { games, turns, wall: (performance.now() - t0) / 1000, cpu: (c.user + c.system) / 1e6, pid: process.pid }
+  return { games, turns, moves, capped, wall: (performance.now() - t0) / 1000, cpu: (c.user + c.system) / 1e6, pid: process.pid }
 }
 
 if (flag('worker')) {
-  e0()
+  if (BRAIN !== 'v5') e0()
   process.send!({ ready: process.pid })
   process.on('message', (j: Job | 'bye') => {
     if (j === 'bye') process.exit(0)
@@ -273,7 +355,7 @@ if (flag('worker')) {
 /** Workers, each ready (its net loaded) before the promise resolves. */
 function spawnWorkers(n: number): Promise<ChildProcess[]> {
   return Promise.all([...Array(n)].map(() => new Promise<ChildProcess>((resolve, reject) => {
-    const k = fork(process.argv[1], ['--worker', '--check-every', String(CHECK_EVERY), ...(TRIM ? [] : ['--no-trim'])], { execArgv: process.execArgv })
+    const k = fork(process.argv[1], ['--worker', '--check-every', String(CHECK_EVERY), ...(TRIM ? [] : ['--no-trim']), '--brain', BRAIN, '--weight-seed', String(WEIGHT_SEED), '--engine', ENGINE], { execArgv: process.execArgv })
     k.once('message', () => resolve(k))
     k.once('error', reject)
   })))
@@ -337,6 +419,9 @@ async function m3() {
       gamesPerSec: gps.reduce((a, b) => a + b, 0), gamesPerHour: Math.round(gps.reduce((a, b) => a + b, 0) * 3600),
       perWorker: gps.map(x => Math.round(x * 1000) / 1000), cpuShare: outs.map(o => Math.round((o.cpu / o.wall) * 100) / 100),
       turnsPerSecPerWorker: outs.map(o => Math.round(o.turns / o.wall)),
+      brain: BRAIN, games: outs.reduce((a, o) => a + o.games, 0), capped: outs.reduce((a, o) => a + o.capped, 0),
+      movesPerGame: Math.round(outs.reduce((a, o) => a + o.moves, 0) / Math.max(1, outs.reduce((a, o) => a + o.games, 0))),
+      movesPerSec: Math.round(outs.reduce((a, o) => a + o.moves / o.wall, 0)),
     }
     rows.push(row)
     console.log(JSON.stringify(row))
@@ -462,8 +547,8 @@ async function m4() {
 
 if (!flag('worker')) {
   const cmd = argv[0]
-  const run = cmd === 'm1' ? async () => m1() : cmd === 'm2' ? async () => m2() : cmd === 'm3' ? m3 : cmd === 'm4' ? m4 : cmd === 'prof' ? async () => prof() : null
-  if (!run) { console.error('bench.mjs m1|m2|m3|m4|prof ...'); process.exit(2) }
+  const run = cmd === 's5' ? async () => s5() : cmd === 'm1' ? async () => m1() : cmd === 'm2' ? async () => m2() : cmd === 'm3' ? m3 : cmd === 'm4' ? m4 : cmd === 'prof' ? async () => prof() : null
+  if (!run) { console.error('bench.mjs m1|m2|m3|m4|prof|s5 ...'); process.exit(2) }
   run().then(() => process.exit(0), e => { console.error(e); process.exit(1) })
 }
 
