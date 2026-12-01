@@ -5,7 +5,8 @@
 //     decision, the net's forward pass (WASM) and guessWorld, at 4p and 5p, early / mid / late, from seeded E0 games
 //   node .../bench.mjs m3 [--workers 1,8,12,16,18,20] [--secs 40] [--throttle both|on|off] [--out <file.json>]
 //     games a second of pure-net self-play (E0 sampling at every seat, 4p and 5p in turn) at each worker count, with and
-//     without the Windows power-throttling opt-out on every worker, and each worker's CPU time
+//     without the Windows power-throttling opt-out on every worker, and each worker's CPU time. Actors play with the log
+//     trimmed to the turn and checkState every 50th move; [--no-trim] [--check-every 1] turn those off (m3, prof)
 //   node .../bench.mjs m2 [--positions 60] [--out <file.json>]
 //     cost of one simulation at depth 0 and to the turn's end, decisions left in the turn, ms a searched decision (n=16),
 //     and (M5) the spread of paired against unpaired q̂ differences of the top two options as worlds are added
@@ -14,6 +15,8 @@
 //     E0 with Gumbel search (g = 0) at one seat against raw E0, each deal also played raw (the pair); results.jsonl a
 //     line a deal, resumed from what is there; summary.json and summary.md. --aa: the searching seat is the az walker
 //     with the greedy chooser (must read exactly 0)
+//   node --cpu-prof --cpu-prof-dir=A:/claude-work/az/prof .../bench.mjs prof selfplay|search [--secs 30] [--n 16] [--depth 2]
+//     one process only (opted out of throttling), for a CPU profile of self-play or of searched decisions
 // Output lives under A:\claude-work\az\ (never sim-out/ml). Nothing here writes to src/.
 import { fork, execFileSync, type ChildProcess } from 'node:child_process'
 import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
@@ -101,6 +104,7 @@ function timeEach<T>(xs: T[], reps: number, fn: (x: T) => unknown): number {
 // ── M1 ──
 
 function m1() {
+  if (!flag('no-opt-out')) optOut([process.pid])
   const games = Number(arg('games', '3')), reps = Number(arg('reps', '20'))
   const brain = netBrain(e0())
   const rows: Record<string, unknown>[] = []
@@ -147,6 +151,7 @@ function m1() {
 // ── M2 and M5 ──
 
 function m2() {
+  if (!flag('no-opt-out')) optOut([process.pid])
   const per = Number(arg('positions', '60'))
   const brain = netBrain(e0())
   const out: Record<string, unknown>[] = []
@@ -240,12 +245,16 @@ function playM4(j: Extract<Job, { kind: 'm4' }>): M4Line[] {
   return lines
 }
 
+// the speed settings a pure-net actor plays with (S3); `--check-every 1 --no-trim` is runGame as it was
+const CHECK_EVERY = Number(arg('check-every', '50'))
+const TRIM = !flag('no-trim')
+
 function playM3(j: Extract<Job, { kind: 'm3' }>): M3Out {
   const bot = netBot(e0(), { name: 'sample', sample: true })
   const t0 = performance.now(), c0 = process.cpuUsage()
   let games = 0, turns = 0
   while (performance.now() - t0 < j.secs * 1000) {
-    const rec = runGame({ set: 'wol', players: games % 2 ? 5 : 4, seed: j.seed, game: games, bots: bot, roundTripEvery: 0, keepLog: false, moveCap: 6000 })
+    const rec = runGame({ set: 'wol', players: games % 2 ? 5 : 4, seed: j.seed, game: games, bots: bot, roundTripEvery: 0, keepLog: false, moveCap: 6000, checkEvery: CHECK_EVERY, trimLog: TRIM })
     games += 1; turns += rec.turns
   }
   const c = process.cpuUsage(c0)
@@ -264,7 +273,7 @@ if (flag('worker')) {
 /** Workers, each ready (its net loaded) before the promise resolves. */
 function spawnWorkers(n: number): Promise<ChildProcess[]> {
   return Promise.all([...Array(n)].map(() => new Promise<ChildProcess>((resolve, reject) => {
-    const k = fork(process.argv[1], ['--worker'], { execArgv: process.execArgv })
+    const k = fork(process.argv[1], ['--worker', '--check-every', String(CHECK_EVERY), ...(TRIM ? [] : ['--no-trim'])], { execArgv: process.execArgv })
     k.once('message', () => resolve(k))
     k.once('error', reject)
   })))
@@ -333,6 +342,31 @@ async function m3() {
     console.log(JSON.stringify(row))
     writeFileSync(file, JSON.stringify({ at: new Date().toISOString(), cpu: cpus()[0]?.model, rows }, null, 1))
   }
+}
+
+// ── one process under the profiler ──
+
+/** Work in this process only, so `node --cpu-prof` sees it: self-play (M3's) or searched decisions (M2's, n 16). */
+function prof() {
+  const what = argv[1], secs = Number(arg('secs', '30'))
+  if (!flag('no-opt-out')) optOut([process.pid])
+  const brain = netBrain(e0())
+  if (what === 'selfplay') {
+    console.log(JSON.stringify(playM3({ kind: 'm3', secs, seed: 9300 })))
+    return
+  }
+  if (what !== 'search') throw new Error('prof selfplay|search')
+  const pts: Point[] = []
+  for (const players of [4, 5]) for (const { st } of positions(players, 4, 3202, 15)) {
+    if (!st.turn || !canAct(st, st.turn.pid) || waitingOn(st).length) continue
+    const pt: Point = { st, pid: st.turn.pid, ask: { kind: 'move' }, choices: legalMoves(st, st.turn.pid) }
+    if (brain.read(pt.st, pt.pid, pt.ask, pt.choices).keep.length > 1) pts.push(pt)
+  }
+  const depth = Number(arg('depth', '2')), n = Number(arg('n', '16'))
+  const t0 = performance.now()
+  let done = 0
+  while (performance.now() - t0 < secs * 1000) for (const pt of pts) { gumbelSearch(brain, pt, { n, depth, skipPrior: 2 }); done += 1 }
+  console.log(JSON.stringify({ positions: pts.length, searched: done, msDecision: (performance.now() - t0) / done }))
 }
 
 // ── M4 ──
@@ -428,8 +462,8 @@ async function m4() {
 
 if (!flag('worker')) {
   const cmd = argv[0]
-  const run = cmd === 'm1' ? async () => m1() : cmd === 'm2' ? async () => m2() : cmd === 'm3' ? m3 : cmd === 'm4' ? m4 : null
-  if (!run) { console.error('bench.mjs m1|m2|m3|m4 ...'); process.exit(2) }
+  const run = cmd === 'm1' ? async () => m1() : cmd === 'm2' ? async () => m2() : cmd === 'm3' ? m3 : cmd === 'm4' ? m4 : cmd === 'prof' ? async () => prof() : null
+  if (!run) { console.error('bench.mjs m1|m2|m3|m4|prof ...'); process.exit(2) }
   run().then(() => process.exit(0), e => { console.error(e); process.exit(1) })
 }
 

@@ -106,7 +106,10 @@ const BY_ID = new Map<string, DcCard>([...MAIN_DECK, ...SUPER_VILLAINS, PUNCH, V
 /** Any card of any set, by id: Justice League Dark's ids never repeat the base set's (dcJldCards.ts), Blackest
  *  Night's all start with bn (dcBnCards.ts) and War of Light's with wl (dcWolCards.ts). */
 export function dcCard(id: string): DcCard {
-  const card = BY_ID.get(id) ?? jldCardOrNull(id) ?? bnCardOrNull(id) ?? wlCardOrNull(id)
+  // a War of Light id is asked for on its own first (the sims look a card up millions of times); no other set's id
+  // starts 'wl'
+  const card = (id.startsWith('wl') ? wlCardOrNull(id) : undefined)
+    ?? BY_ID.get(id) ?? jldCardOrNull(id) ?? bnCardOrNull(id) ?? wlCardOrNull(id)
   if (!card) throw new Error('Unknown DC card: ' + id)
   return card
 }

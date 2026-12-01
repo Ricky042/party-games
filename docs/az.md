@@ -75,7 +75,7 @@ read-only.
 | S0 | `vite.config.ts` ignores `**/sim-out/**` only (never `**/ml/**`: app code lives in folders named ml) | done |
 | S1 | `src/sim/dc/az/bench.ts`: M1 microbenchmarks, M3 throughput | done (below) |
 | S2 | `src/utils/dc/az/search.ts` (Gumbel, paired worlds, π'), brain, walker; M2, M4, M5; gate G1 | done (below) |
-| S3 | speed: log trim, checkEvery, node flags | |
+| S3 | speed: log trim, checkEvery, node flags | done (below) |
 | S4 | encoder v5 + coverage | |
 | S5 | net v5 in TS and PyTorch with parity, then the f32 kernel | |
 | S6 | walker / actor / WLS2 shards | |
@@ -212,3 +212,63 @@ share went 0.307 to 0.309 (4p) and stayed 0.248 (5p). A searched decision took 3
   deck under the known top, main deck, hidden Super-Villains, the engine's seed) and other seats' prompts and answers.
   Not re-dealt: card lists inside a prompt's continuation data and the queue. Anything else hidden in the state is for
   S4's `coverage.ts` to find.
+
+## S3 as built: speed (2026-12-01)
+
+No game changes: seeded games hash the same before and after. Self-play is about 21% faster and a searched decision
+about 12% cheaper.
+
+Changes:
+
+- `src/utils/dc/trimLog.ts`: `trimLog` cuts a room's log to the current turn. `logCount` stays (the dice come from it).
+  Nothing in the engine's rules or the v4 encoder reads an older entry, and trimming takes about 40% off a room (15.0
+  to 8.9 KB; a clone 24 to 12 µs). The app's screens do read further back, so it is for simulations only (it sits
+  outside `az/` because the sim harness imports it and the app's dev lab imports the harness).
+- `worlds.ts`: every search world is trimmed. `runGame`: `trimLog` (off by default; the record's log stays whole) and
+  `checkEvery` (checkState every k-th move and on a game's last by the rules, not on a game cut off by a cap or stall;
+  default 1, 0 never). The S6 actor should use both.
+- `src/data/dcCards.ts` (the app's too): `dcCard` looks a `wl` id up in War of Light first (one Map read, not four).
+- `bench.ts`: m1 and m2 now opt their own process out of throttling; m3 plays with the log trimmed and `checkEvery` 50
+  (`--no-trim --check-every 1` for the old way); new `prof selfplay|search` for CPU profiles.
+
+Proof: `golden.test.ts` hashes every state of seeded games (what Firebase is sent and reads back, every Undo on offer)
+for War of Light and the other DC sets at 2-5 players, pure-net games and searched decisions, into `golden.json`,
+recorded on the old code and identical on the new. It runs only when asked, since any rules or card change moves the
+hashes: `AZ_GOLDEN=record npx vitest run src/sim/dc/az/golden.test.ts` on the code as it is, then `AZ_GOLDEN=1` after
+the change. It plays with runGame's defaults, so trimmed self-play (`trimLog`, `checkEvery` 50) is proven by
+`trim.test.ts` instead, which always runs: War of Light games play the same trimmed as whole, the 4 and 5 player
+champion games to their end.
+
+**Self-play (M3: E0 sampling, 4p and 5p, opt-out on, 40 s):**
+
+| workers | games/s before | after | per worker at 16 |
+| --- | --- | --- | --- |
+| 1 | 2.29 | 2.79 (+22%) | |
+| 16 | 13.74, 13.83 | 16.77, 16.69 (+21%; about 60,000 games/h) | 0.86 to 1.05 |
+
+**A searched turn move (M2: one worker, n = 16, mean ms):**
+
+| depth | 4p before | after | 5p before | after |
+| --- | --- | --- | --- | --- |
+| 0 | 4.04 | 3.59 | 3.86 | 3.42 |
+| 2 | 12.06 | 10.74 (p90 15.6) | 11.87 | 10.38 (p90 16.1) |
+
+The "before" here is the S2 code measured again with the process opted out, and D = 2 reads 12 ms, not the 21.7 ms in
+the S2 table: that M2 run was not opted out and was most likely throttled part way. G1's 25 ms budget has more room
+than it showed. The M4 costs (26-34 ms with 16 workers busy) were opted out and were not measured again.
+
+Where the gain comes from (one process, 25 s runs): self-play 2.21 games/s before, 2.34 with the card lookup alone,
+about 2.5 with it and either the log trim or `checkEvery` 50, 2.71 with all three; searched decisions 11.8 ms before,
+10.9 with the log trim, 10.4 with the lookup too.
+
+Tried and dropped:
+
+- Node flags: `--maglev` changed nothing; `--max-semi-space-size=64` gave about 4% on one process and 1% (noise) at 16
+  workers. None is used.
+- `copyJson` rewrites: spread was slower, for-in and slice within noise. Taking strings without a call made a clone
+  4-8% faster, about 0.5% overall: not worth an engine change.
+- An indexed loop in `vpOf` (about 0.2% overall) and a binary insertion sort for the view's `owned` (about 1%, in the
+  app bots' view).
+
+Left for later steps: the v4 encoder is still the biggest cost (S4 replaces it); the view's `vp` (`scoresOf`) was about
+a tenth of both profiles before S3, so encoder v5 should ask for it no more than it needs.

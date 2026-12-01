@@ -5,6 +5,7 @@ import type { DcLogEntry, DcScore, DcState } from '../../types/dc'
 import {
   baseId, canAct, cardOf, defaultAnswer, normalizeDc, ownedCards, promptOf, settleDc, startDc, waitingOn, wolHolds,
 } from '../../utils/dcLogic'
+import { trimLog } from '../../utils/dc/trimLog'
 import { newTracker, type Behaviour } from './behaviour'
 import { applyMove, describeMove, legalMoves } from './moves'
 import { dealSeed, policyRng, type Rng } from './rng'
@@ -120,6 +121,12 @@ export interface RunOptions {
   noBuyTurns?: number
   /** check the Firebase round trip every this many moves (1: every move; 0: never) */
   roundTripEvery?: number
+  /** check the cards and the Power (checkState) every this many moves, and on the move that ends the game by the rules
+   *  (default 1; 0: never) */
+  checkEvery?: number
+  /** cut the room's log to the current turn after reading it (utils/dc/trimLog.ts: faster, the same game; the record's
+   *  log is still whole, but a bot or `onState` that reads st.log sees less) */
+  trimLog?: boolean
   /** while the turn's player could act, the chance a waiting answer goes first (the attack track) */
   answerFirst?: number
   /** called with each new state (debugging, repro tools) */
@@ -271,6 +278,7 @@ export function runGame(o: RunOptions): GameRecord {
   const moveCap = o.moveCap ?? 12000
   const noBuyTurns = o.noBuyTurns ?? 80
   const every = o.roundTripEvery ?? 1
+  const checkEvery = o.checkEvery ?? 1
   const answerFirst = o.answerFirst ?? 0.5
 
   const lobby = lobbyFor(o.set, o.players, o.setup)
@@ -348,6 +356,7 @@ export function runGame(o: RunOptions): GameRecord {
     for (const c of s.lineUp) if (c && lineUpSeen[c] === undefined) lineUpSeen[c] = turn
   }
   take(st)
+  if (o.trimLog) st = trimLog(st)
 
   while (st.phase === 'playing' && !ended) {
     if (o.maxTurns !== undefined && (st.turnCount ?? 0) - startTurn >= o.maxTurns) break
@@ -356,7 +365,7 @@ export function runGame(o: RunOptions): GameRecord {
     // every answer is in but nothing has carried on (an attack answered while the turn's player was busy): the turn's
     // phone settles it, as the screen does
     const settled = waitingOn(st).length ? null : settleDc(st)
-    if (settled) { lastMoves.push('settle'); st = settled; moves += 1; take(st); continue }
+    if (settled) { lastMoves.push('settle'); st = settled; moves += 1; take(st); if (o.trimLog) st = trimLog(st); continue }
     const waiting = waitingOn(st)
     const turnPid = st.turn?.pid
     const turnCan = !!turnPid && canAct(st, turnPid)
@@ -414,13 +423,16 @@ export function runGame(o: RunOptions): GameRecord {
     o.onState?.(st)
     take(st)
 
-    if (count === null && st.turn) count = allCards(st).length
-    const bad = checkState(st, count)
-    if (bad) { fail(bad.kind, bad.message); break }
+    if (checkEvery && count === null && st.turn) count = allCards(st).length
+    if (checkEvery && (moves % checkEvery === 0 || st.phase !== 'playing')) {
+      const bad = checkState(st, count)
+      if (bad) { fail(bad.kind, bad.message); break }
+    }
     if (every && moves % every === 0) {
       const d = roundTripDiff(st)
       if (d) { fail('roundTrip', `not the same through Firebase at ${d}`); break }
     }
+    if (o.trimLog) st = trimLog(st)
   }
 
   track.fromLog(log, botOf0)

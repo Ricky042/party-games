@@ -5,9 +5,10 @@
 import type { DcAnswer, DcPending, DcState } from '../../../types/dc'
 import { rulesOf } from '../core'
 import { guessWorld } from '../ml/search'
+import { trimLog } from '../trimLog'
 
-/** World number `d` of the room as `pid` could see it. */
-export const worldFor = (st: DcState, pid: string, d: number): DcState => hidePrompts(st, guessWorld(st, pid, d), pid)
+/** World number `d` of the room as `pid` could see it, its log cut to the turn (trimLog.ts: cheaper to copy). */
+export const worldFor = (st: DcState, pid: string, d: number): DcState => trimLog(hidePrompts(st, guessWorld(st, pid, d), pid))
 
 /** `world` with nothing of `real`'s hidden cards left in the other seats' prompts and answers. */
 export function hidePrompts(real: DcState, world: DcState, pid: string): DcState {
