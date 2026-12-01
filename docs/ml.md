@@ -5,9 +5,13 @@ changes are in, but card numbers will still be patched, so the bot is built to s
 (`climb`/`lineages` in `docs/sim.md`, which tune heuristic weights); this reuses the sim (`runGame`, `pool.ts`, Master as
 teacher and rough check). Plan by an Opus Plan agent, 2026-11-27.
 
-**Status (2026-11-29):** step 0 and stages (a), (d) and (b) done, gates passed (stage a's speed gate missed and
+**New training is the self-play framework "az" (`docs/az.md`, #531, 2026-12-01).** It starts from random weights and
+takes over from the PPO run `ppo5`, which is paused. This doc stays the record of the PPO runs and of the bot in the app.
+
+**Status (2026-12-01):** step 0 and stages (a), (d) and (b) done, gates passed (stage a's speed gate missed and
 accepted); DAgger skipped. The cloned net is run `bc3`. Stage (c), the PPO league: `ppo1`, `ppo2` and `ppo3` came first,
-then `ppo4`, on equal turns (#505), stopped at iteration 83 on 2026-11-29. No run is training. `ppo4`'s `c000`, "E0" to
+then `ppo4`, on equal turns (#505), stopped at iteration 83 on 2026-11-29, then `ppo5`, paused since 2026-11-30 at
+iteration 570 (it was trained on the old Super-Villains, before #529). No run is training. `ppo4`'s `c000`, "E0" to
 the user, is in the live app as War of Light's "Champion" bot (#483, #508); the dev server plays the newest champion
 (see "Playing the champion"). It thinks about the order it plays its turn in (see "Thinking about play order") and
 follows a few plain rules on top of the net (see "Passive blind spots and rules"). The same net advises players on their
@@ -57,7 +61,7 @@ to 5 player games".
 | a | Env, features, encoder, TS net, actors, shards, Python env | hidden-info test; 10k random-net games with no refusals; TS vs PyTorch within 1e-4; ≥ 50 games/s with the net | done (28 games/s, accepted) |
 | d | Eval harness (before b) | Master vs Master reads 0 ± CI | done |
 | b | Behaviour cloning from Master (DAgger skipped) | ≥ 85% move agreement; ≥ 30% 3p win share vs two Masters | done (85.3%; 32.3%) |
-| c | PPO self-play league (mostly itself and its snapshots, KL to the cloned net early) | each champion passes the champion rule; then clearly past Master, and the user plays it | built; `ppo1` to `ppo4` run, none running now; 2–5 days |
+| c | PPO self-play league (mostly itself and its snapshots, KL to the cloned net early) | each champion passes the champion rule; then clearly past Master, and the user plays it | built; `ppo1` to `ppo5` run, none running now (`ppo5` paused); 2–5 days |
 | e | Search at play time (determinised PUCT, value-head leaves) | ≥ +30 Elo over the net alone, ≤ 100 ms a decision | only play order built (#482); the rest 2–3 days |
 | f | Weights export, `nn:` sim bot, lab | 2p–5p eval passes; ≤ 5 ms a forward pass at phone speed | export and the app level done (#483); phone speed untried |
 | g | Patch workflow: card and rules hashes in each model's manifest, warm-start retrain script | a stale model is flagged | ½ day; 4–12 h per patch |
@@ -579,6 +583,7 @@ left running it is on the base interpreter's `pythonw.exe` (the environment's ow
 - Started 05:09 from F0 (`ppo4`'s `c000` with the new inputs blanked; byte for byte the app's champion), letter F,
   settings `ml/wolml/configs/ppo5.json`, from the training worktree `A:\claude-work\wol-train`; output in
   `sim-out/ml/ppo5` of the main checkout. No time limit. Pause and resume: `tools/ml/pause.cmd`, `resume.cmd`.
+- **Paused** since 2026-11-30 19:43, at iteration 570 (champion F1). New training is `docs/az.md` (#531).
 - The caretaker runs as a hidden loop, which a reboot ends. Its scheduled task and the `wolTapes` rules deploy wait
   for the user's yes.
 - F0: +543 Elo against Master; yardstick +138 [+112, +165] over 800 games. Habit checklist (400 games, the net with
@@ -781,6 +786,8 @@ gitignored):
   `/__ml/champion`, the champion of the `sim-out/ml/ppo<n>` run whose `best.json` was written last (#511), passing
   over any of another feature version than the shipped one (#512). With none, the shipped one plays. A newer champion is
   picked up when the page is reloaded.
+- The dev server does not watch `sim-out` (`server.watch.ignored` in `vite.config.ts`, #531): watched, the training
+  files once grew it to 36 GB and starved the run of memory.
 - **Shipping a newer one** (with the user's yes): `node tools/ml/ship-champion.mjs <run> <champion>`, re-measure the
   draft hints' table with `node tools/ml/draft-table.mjs` (`wolDraft.json`, #501), then commit all three files.
   `champion.test.ts` fails if the weights no longer fit the code (feature version, parameter count).
@@ -902,12 +909,14 @@ Since #489 Krona strikes at 24: the net is told the clock on the scale of 12 it 
 
 ## Next steps
 
+New training work follows `docs/az.md`'s build order. What came before:
+
 1. A new training setup, then training again (the user, 2026-11-29: "make all the additions", "begin training again").
    Built: safe saves and a pause switch (#511), new network inputs (#512), forced moves and styles (#513), practice
    games (#514), a field test, a fixed yardstick and a habit checklist (#516), rival learners and discovery reports
    (#517), a caretaker and shake-up (#519), learning from the user's games (#520; its database rule needs a deploy) and
    look-ahead as teacher (#521, which ends the "leave thinking ahead for now" of 2026-11-28 that far; a bigger network
-   was not asked for). All built, and the run is going: "The fifth run `ppo5`" above.
+   was not asked for). All built and run as `ppo5`, now paused: "The fifth run `ppo5`" above.
 2. The user plays the champion on their phone, in the app (E0), thinking included (its speed on a real phone is
    untried), and tries the hints in a real room (#484).
 3. Done: play order within a turn (#482, "Thinking about play order").

@@ -64,6 +64,9 @@ export default defineConfig({
     __BUILD_DATE__: JSON.stringify(buildDate),
     __BUILD_NOTE__: JSON.stringify(buildNote),
   },
+  // training writes thousands of files under sim-out: watched, they once grew the dev server to 36 GB and starved the
+  // run of memory (the champion plugin reads them on request, so it needs no watch)
+  server: { watch: { ignored: ['**/sim-out/**'] } },
   plugins: [
     react(),
     champion(),
