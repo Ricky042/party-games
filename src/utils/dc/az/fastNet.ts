@@ -1,11 +1,13 @@
 // War of Light "az" (docs/az.md, S5): net v5 on the WebAssembly kernel (kernel.ts), for actors and the search. The same
 // network as net.ts in float32, within rounding (fastNet.test.ts), a few dozen times faster. What depends on a card
 // alone is worked out once and kept: e[c], B1·e[c], B2·e[c], U·e[c] + bu, a token with no extras u[c], and per zone
-// Wz[z]·u[c] (such a token is then one add). A token with extras is worked out as it comes, summed with its zone's
-// others of the kind, and each such zone takes its matrix once. A FastNet is one set of weights (about 22 MB of wasm
-// memory): new weights, a new net. Sim and training only: the app never loads az.
+// Wz[z]·u[c] (such a token is then one add). A zone's tokens with extras are summed and take the zone's matrix once;
+// that product is kept too, by the zone and its tokens' cards and extras in their order (ZONE_SLOTS of them, the
+// newest of a slot staying), so the same few come back without reading the matrix: the same bits either way, since the
+// product is added to the trunk in one piece however it was got. A FastNet is one set of weights (ZONE_SLOTS KB of
+// wasm memory and about 22 MB more): new weights, a new net. Sim and training only: the app never loads az.
 import { NCARDS } from './cards'
-import { E, G, K, MAX_OPT, NK, Z, type Enc } from './encode'
+import { E, G, K, MAX_OPT, MAX_TOK, NK, Z, type Enc } from './encode'
 import { MV_ROWS, kernelOn, pack, type KernelFns, type KernelKind } from './kernel'
 import { AzNet, BLOCKS, EC, H, HO, HO2, HV, SG, type Vec, type Weights } from './net'
 
@@ -15,11 +17,16 @@ export type AzEngine = 'auto' | KernelKind | 'plain'
 const PAGE = 65536
 /** the addresses a card sum is given at once; more are summed in turns */
 const LIST = 1024
+/** zone products kept (a power of two; 1 KB of wasm memory each), and the most tokens a kept one is made of */
+export const ZONE_SLOTS = 4096
+const KEY_TOKENS = 8
+/** a kept product's key: the zone, the token count, then each token's card and its extras' bits */
+const KEY = 2 + KEY_TOKENS * (1 + E)
 if (MAX_OPT > LIST) throw new Error('az: the options overflow the kernel list')
 if ([H, HO, HO2, HV].some(n => n % MV_ROWS) || EC % 16) throw new Error('az: a width the kernel cannot take')
 
 /** Where everything is in the memory, in bytes, each on a cache line of its own. */
-function layout() {
+function layout(zoneSlots: number) {
   let end = 0
   const take = (floats: number) => { const from = end; end += Math.ceil(floats / 16) * 64; return from }
   const at = {
@@ -36,6 +43,8 @@ function layout() {
     u: take(EC), pool: take(Z * EC),
     pre: take(H), hid: take(H), a: take(H), norm: take(H), p: take(H), ctx: take(H), base: take(HO), mean: take(HO),
     shared: take(HO2), g: take(HO2), v: take(HV), opts: take(MAX_OPT * HO), list: take(LIST),
+    // the kept zone products
+    zoneKept: take(zoneSlots * H),
   }
   return { at, bytes: end }
 }
@@ -51,15 +60,30 @@ export class AzFastNet extends AzNet {
   private list: Int32Array
   private at: ReturnType<typeof layout>['at']
   private hasProj = new Uint8Array(Z * NCARDS)
-  /** the zones of this decision with a token that has extras, and which they are */
+  /** the zones of this decision with a token that has extras, which they are, and each one's tokens of that kind in
+   *  their order: its first and last, the count, and from each the next */
   private pooled = new Uint8Array(Z)
   private zones = new Uint8Array(Z)
+  private first = new Int32Array(Z)
+  private last = new Int32Array(Z)
+  private count = new Int32Array(Z)
+  private next = new Int32Array(0)
   private hasEmb = new Uint8Array(NCARDS)
   private hasOpt = new Uint8Array(NCARDS * 2)
+  private zoneSlots: number
+  /** each kept zone product's key (all 0, a token count of none, until one is kept there) */
+  private keys: Uint32Array
+  /** zone products taken from the kept ones, and worked out */
+  zoneHits = 0
+  zoneMisses = 0
 
-  constructor(w: Weights, engine: 'auto' | KernelKind = 'auto') {
+  /** `zoneSlots`: how many zone products are kept (a power of two; 0 none, as the net was before they were) */
+  constructor(w: Weights, engine: 'auto' | KernelKind = 'auto', zoneSlots = ZONE_SLOTS) {
     super(w)
-    const { at, bytes } = layout()
+    if (zoneSlots & (zoneSlots - 1)) throw new Error(`az: ${zoneSlots} zone slots is not a power of two`)
+    this.zoneSlots = zoneSlots
+    this.keys = new Uint32Array(zoneSlots * KEY)
+    const { at, bytes } = layout(zoneSlots)
     const memory = new WebAssembly.Memory({ initial: Math.ceil(bytes / PAGE) })
     let kind: KernelKind = engine === 'simd' ? 'simd' : 'fma'
     let x = kernelOn(kind, memory)
@@ -164,6 +188,63 @@ export class AzFastNet extends AzNet {
     if (relu) this.x.relu(to, H)
   }
 
+  /** The tokens with extras of zone `z` summed into the zone's pool, in their order. */
+  private poolZone(d: Enc, z: number) {
+    const { at, x, next } = this
+    const tokX = d.tokX
+    const pool = at.pool + z * EC * 4
+    this.view(pool, EC).fill(0)
+    for (let i = 0, t = this.first[z]; i < this.count[z]; i++, t = next[t]) {
+      const c = d.tokCard[t]
+      const e = this.card(c)
+      const lin = (at.lin + c * EC * 4) / 4
+      this.f.copyWithin(at.u / 4, lin, lin + EC)
+      for (let k = 0; k < E; k++) { const s = tokX[t * E + k]; if (s !== 0) x.ax(at.u, at.X + k * EC * 4, s, EC) }
+      x.relu(at.u, EC)
+      x.ax(at.u, e, 1, EC)
+      x.ax(pool, at.u, 1, EC)
+    }
+    return pool
+  }
+
+  /** pre += Wz[z] · (zone z's tokens with extras, summed): kept from before when the zone held the same cards with the
+   *  same extras (`bits`: the extras as their bits, null to keep nothing), else worked out, and kept if it isn't made
+   *  of too many. */
+  private addZone(d: Enc, z: number, bits: Uint32Array | null) {
+    const { at, x, next, keys } = this
+    const nt = this.count[z]
+    const Wz = at.Wz + z * H * EC * 4
+    if (!bits || nt > KEY_TOKENS) { x.mv(Wz, H, EC, this.poolZone(d, z), at.pre); return }
+    let h = Math.imul(z + 1, 0x9e3779b1) ^ nt
+    for (let i = 0, t = this.first[z]; i < nt; i++, t = next[t]) {
+      h = Math.imul(h ^ d.tokCard[t], 0x85ebca6b)
+      for (let k = 0; k < E; k++) h = Math.imul(h ^ (h >>> 15) ^ bits[t * E + k], 0x01000193)
+    }
+    h = Math.imul(h ^ (h >>> 16), 0xc2b2ae35)
+    const slot = (h ^ (h >>> 13)) & (this.zoneSlots - 1)
+    const key = slot * KEY
+    const kept = at.zoneKept + slot * H * 4
+    let same = keys[key] === z && keys[key + 1] === nt
+    for (let i = 0, t = this.first[z], j = key + 2; same && i < nt; i++, t = next[t], j += 1 + E) {
+      if (keys[j] !== d.tokCard[t]) same = false
+      for (let k = 0; same && k < E; k++) if (keys[j + 1 + k] !== bits[t * E + k]) same = false
+    }
+    if (same) this.zoneHits++
+    else {
+      this.zoneMisses++
+      const pool = this.poolZone(d, z)
+      this.view(kept, H).fill(0)
+      x.mv(Wz, H, EC, pool, kept)
+      keys[key] = z
+      keys[key + 1] = nt
+      for (let i = 0, t = this.first[z], j = key + 2; i < nt; i++, t = next[t], j += 1 + E) {
+        keys[j] = d.tokCard[t]
+        for (let k = 0; k < E; k++) keys[j + 1 + k] = bits[t * E + k]
+      }
+    }
+    x.ax(at.pre, kept, 1, H)
+  }
+
   /** AzNet.context on the kernel. A copy: a caller may hold it. */
   override context(d: Enc): Vec {
     const { at, x, w, list } = this
@@ -171,7 +252,9 @@ export class AzFastNet extends AzNet {
     for (let c = 0; c < G; c++) { const s = d.glob[c]; if (s !== 0) x.ax(at.pre, at.Wg + c * H * 4, s, H) }
     for (let c = 0; c < SG; c++) { const s = d.seat[c]; if (s !== 0) x.ax(at.pre, at.Ws + c * H * 4, s, H) }
     let n = 0, nz = 0
-    const { pooled, zones } = this
+    const { pooled, zones, first, last, count } = this
+    if (this.next.length < d.nTok) this.next = new Int32Array(Math.max(d.nTok, MAX_TOK))
+    const next = this.next
     pooled.fill(0)
     const tokX = d.tokX
     for (let t = 0; t < d.nTok; t++) {
@@ -184,18 +267,13 @@ export class AzFastNet extends AzNet {
         if (n === LIST) { x.zs(at.pre, at.list, n, H); n = 0 }
         continue
       }
-      const e = this.card(c)
-      const lin = (at.lin + c * EC * 4) / 4
-      this.f.copyWithin(at.u / 4, lin, lin + EC)
-      for (; k < E; k++) { const s = tokX[t * E + k]; if (s !== 0) x.ax(at.u, at.X + k * EC * 4, s, EC) }
-      x.relu(at.u, EC)
-      x.ax(at.u, e, 1, EC)
-      const pool = at.pool + z * EC * 4
-      if (!pooled[z]) { pooled[z] = 1; zones[nz++] = z; this.view(pool, EC).fill(0) }
-      x.ax(pool, at.u, 1, EC)
+      if (!pooled[z]) { pooled[z] = 1; zones[nz++] = z; first[z] = t; count[z] = 1 }
+      else { next[last[z]] = t; count[z]++ }
+      last[z] = t
     }
     if (n) x.zs(at.pre, at.list, n, H)
-    for (let i = 0; i < nz; i++) { const z = zones[i]; x.mv(at.Wz + z * H * EC * 4, H, EC, at.pool + z * EC * 4, at.pre) }
+    const bits = this.zoneSlots && nz ? new Uint32Array(tokX.buffer, tokX.byteOffset, tokX.length) : null
+    for (let i = 0; i < nz; i++) this.addZone(d, zones[i], bits)
     this.norm(at.pre, at.hid, w.lnG0, w.lnB0, true)
     this.view(at.a, H).set(w.b3)
     x.mv(at.W3, H, H, at.hid, at.a)

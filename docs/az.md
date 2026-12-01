@@ -78,7 +78,7 @@ read-only.
 | S3 | speed: log trim, checkEvery, node flags | done (below) |
 | S4 | encoder v5 + coverage | done (below) |
 | S5 | net v5 in TS and PyTorch with parity, then the f32 kernel | done (below) |
-| S6 | walker / actor / WLS2 shards | |
+| S6 | walker / actor / WLS2 shards | done (below) |
 | S7 | trainer (az and ppo modes) | |
 | S8 | loop + status + commands | |
 | S9 | idle control | |
@@ -171,7 +171,8 @@ chooser) reads exactly 0 on every deal; on the same games the unpaired estimate 
 | n 16, D 2, seed 7001 | 2000 / 2000 | 49 [30, 68] | 47 [26, 66] | 48 [34, 62] | 31-34 |
 | **n 16, D 2, seed 7101 (fresh)** | 2000 / 2000 | 40 [19, 59] | 43 [23, 63] | **41 [27, 56]** | 26-29 |
 
-No refused simulation in any run. Stalls: none, except 2 searched 5p games on seed 7101 (scored by the rules' scoring).
+No refused simulation in any run. Stalls: none, except 2 searched 5p games on seed 7101, which counted as a share of 0
+for every seat (`sharesOf` found no scores on a cut-off game; fixed in S6). Under 1 Elo either way.
 
 **Gate G1: passed, narrowly**, at n = 16 and D = 2: +41 Elo [27, 56] on fresh seeds (+48 on the seed D was picked on),
 at 21.7 ms a searched decision on one worker. More simulations did not help at D = 0; looking two decisions past the
@@ -563,3 +564,164 @@ So the first self-play games are long and nearly all end at the cap, scored by t
 **For S6:** v5 gains little from 16 workers (4.0 times one worker, v4 6.0 times), and less than with a linear token
 (2.70 games/s at 16). The likely reason, unchecked, is memory: each decision now reads about 11 zone matrices (about
 1 MB). The extras take few values, so caching the products by zone, card and extras is the first thing to try.
+
+## S6 as built: the self-play actor and its shards (2026-12-01)
+
+Files (sim and training only; the app imports none of them; the v4 files are untouched):
+
+- `src/sim/dc/az/actor.ts`: one game and its training rows. `playGame(brains, options)` over `playRoom(options)`, which
+  plays a room with every choice coming from a function (so a test replays the choices with no net).
+- `src/sim/dc/az/shard.ts` and `ml/wolaz/shards.py`: WLS2, the shard of rows (writer and reader; the Python reader).
+- `src/sim/dc/az/run.ts`: the runner and its worker processes. `runfiles.ts`: what a run keeps straight from one start
+  to the next (game numbers, snapshot names). `throttle.ts`: the power-throttling opt-out, moved out of `bench.ts`,
+  which now uses it. `testrows.ts`: what the tests compare rows by.
+- `actor.test.ts`, `run.test.ts` (it bundles and runs the runner), `shard.test.ts` (its Python half only with
+  `AZ_PARITY=1`).
+- Changed: `fastNet.ts` keeps zone products (below); `encode.ts` counts what it cuts (`Enc.cut`, `encodeCounts`);
+  `search.ts` hands back the root's encoding (`SearchResult.enc`).
+
+### A game
+
+- runGame's rules and order in a loop of its own: settle once every answer is in; a waiting answer goes before the
+  turn's move on a coin; answers step by step through the walker's `finishAnswer`. A seat is asked only for a choice
+  that is used. The commander draft is on, the log trimmed, the invariants checked every 50 moves and at a rules end.
+- Players by game number, a fixed pattern over each 20 games: 2p 1, 3p 1, 4p 9, 5p 9.
+- Each seat is a snapshot with probability 0.2 (drawn on its own); if all came up snapshots, one is made the current
+  net. So snapshots hold slightly under 20% of seats (18% at 2p). Snapshot seats sample their policy and record nothing.
+- A current-net choice with two or more options is searched with probability p (`gumbelSearch`, n 16, depth 2, noise
+  on; the halving's winner is played), else sampled from the policy. Only searched decisions become rows. The search
+  skips a one-option decision and a top prior over 0.97 (those are then drawn from the target it returns).
+- **Caps, 200 turns or 6,000 moves, cut only where a round ends** (equal turns, as `wolGameOver` rules it): once a cap
+  is reached the move that would begin the first seat's next turn isn't kept, and the room before it is scored. So 3
+  players play 201 turns at the cap of 200. The move cap is treated the same; a game that reaches no round's end in
+  1,000 more moves (`MOVE_SLACK`) is cut where it stands.
+- A cut room is scored by `scoredAt`: on a copy, the turn's borrowed cards go back to their owners, then `endGame`
+  (cards in play count, the rules' tie-break). Nothing else of that last turn's end is run (the move that would have run
+  it is the one not kept): no tithe, no Super-Villain's end-of-turn passive, no Line-Up refill.
+- An answer that can't be made or is refused gets a random or default stand-in, and the rows of its steps are dropped. A
+  game that fails (the engine throws, refuses a legal move, breaks an invariant) keeps no rows.
+- Three generators a game, all from (seed, game): the room's flow, the choices (search or not, sampling, noise), the
+  seats. The same seed and nets give the same game and rows.
+
+### A row
+
+The encoding exactly as `encode.ts` made it at the root (a part-made answer is its own decision), and:
+
+| Field | What |
+| --- | --- |
+| `value` [5] | final share of the win, the deciding seat first then clockwise (ties split; absent seats 0) |
+| `side` [11] | final VP / 30 per seat, turns left / 20, Super-Villains beaten per seat (`SIDE_AT`, `SIDE_SCALE`) |
+| `pi`, `prior`, `q`, `visits` | over the encoding's options: the target, the net's odds, q̂ (0 if not visited), visits |
+| `chosen`, `sims`, `rootValue` | the option played, simulations run, the value head before the search |
+| `game`, `at`, `move`, `turn`, `players`, `seat`, `ask`, `capped` | where it was taken (turn 0 is the draft; `ask` 1 is an answer step; `capped` 0 no, 1 moves, 2 turns) |
+
+### WLS2
+
+`"WLS2"`, a u32 header length, a JSON header (format, rows, `netManifest()`: versions, sizes, card and rules hashes; the
+writer's `info`: run, worker, seed, n, depth, the SHA-256 of the weights and of each snapshot used; the column table),
+then the columns, 16-byte aligned, as one zlib stream. `glob`, `seat`, `tokX` and `optNum` are mostly zero and are
+packed bit for bit as a mask and the numbers it names. Written to `.tmp`, flushed and renamed.
+
+`ml/wolaz/shards.py`: `Shard(path)`, `check(header, meta)`, `batches(paths, size, meta, rng)` giving (rows for
+`model.collate`, targets). `check` refuses another net, encoder, size, card count or card hash; different rules alone
+are accepted (the manifest says which). `python -m wolaz.shards <shard...> [--model dir]` prints hashes, and with a
+model the losses.
+
+### Running it
+
+Bundle and run (all options are in `run.ts`'s header):
+
+```sh
+npx esbuild src/sim/dc/az/run.ts --bundle --platform=node --format=esm --outfile=A:/claude-work/az/bundle/actors.mjs --log-level=warning
+node A:/claude-work/az/bundle/actors.mjs --out A:/claude-work/az/runs/<name> --p 0.1 [--model <dir>] [--snapshots <dir,dir>]
+```
+
+- Under `--out`: `shards/`, `status.json` (counts and rates, every 5 s), `games.jsonl`, `errors.jsonl`,
+  `next-game.json`. It refuses a path in `sim-out/`, and to start while a `STOP` file is there.
+- **A start in a directory used before goes on from its game numbers**, so the same seed never plays a game twice.
+  Numbers are taken from `next-game.json` 100 at a time and written before any is dealt, so even a killed run's restart
+  is safe (with a gap in the numbers). A directory with games and no such file is refused (the two S6 runs below are
+  such). `--games` counts this start's games.
+- Snapshots are named after their folders, numbered (`old~2`) when two share a name.
+- `STOP` (or Ctrl+C): each worker finishes its game, writes what it holds and exits.
+- A worker that dies, or spends over `--game-mins` (15) on a game, is counted and replaced (not after 3 deaths with no
+  game between). Its game and unwritten rows are lost: at most `--shard-rows` (4,096) rows or `--flush-secs` (60) of
+  them, plus the game being played (time is checked when a game ends).
+- Time is counted in ticks of at most 2 s, so a suspended run isn't charged for the pause.
+- **The runner doesn't ramp p.** The loop (S8) passes `--p` and restarts it to change it.
+
+### Zone products, kept
+
+S5's question. A zone with at most 8 tokens that carry extras is keyed by zone, count and each token's card and extras'
+bits, and its 256 numbers are kept (direct-mapped, 4,096 slots, 4 MB a net). The product is added to the trunk in one
+piece either way, so the numbers are identical (`fastNet.test.ts`, bit for bit, with 4,096, 2 and 0 slots). 91% of
+lookups hit; the kernel's context went from 79 to 62 µs over a game's decisions. Self-play (`m3 --brain v5`):
+
+| workers | games/s before | after | moves/s before | after |
+| --- | --- | --- | --- | --- |
+| 1 | 0.56 | 0.59 | 3,205 | 3,405 |
+| 16 | 2.18 | 2.60 | about 12,900 | about 15,450 |
+
+Kept: +19% at 16 workers. 1,024, 4,096 and 16,384 slots measure the same there. **It does not cure the scaling**: 0.16
+games/s a worker at 16 against 0.59 alone, so something else (still unchecked, probably the encoder's and the engine's
+memory traffic) limits it.
+
+### First real run
+
+Measured before the caps were moved to a round's end (that changes 3-player games by one turn, and which room is
+scored; not the speed in any way expected to matter, and not measured again).
+
+16 workers, a blank net, p 0.1, n 16, depth 2, seed 602, 182 s (`A:\claude-work\az\runs\s6-p10b`); one worker was
+killed by hand at 100 s and the run stopped by file at 180 s. The vite dev server and the other things already running
+on the PC were left on. An earlier run of the same length (seed 601, before compression) gave the same rates.
+
+| | measured |
+| --- | --- |
+| games an hour | 26,500 (7.35/s; 1,335 games) |
+| searched rows an hour | 1.97 million (99,121; 22 more drawn but skipped) |
+| capped games | **all of them**, every one at the turn cap |
+| bytes a row | 168 (1,887 before the zlib stream) |
+| moves / searched / seconds a game | 747 / 74 / 2.16 (2p 1,011 / 104 / 3.1; 5p 708 / 70 / 2.07) |
+| refused answers or simulations, give-ups, errors | 0 |
+| cut at 1,024 tokens / 512 options | 0 of 4.4 million encodings (rows: at most 262 tokens, 40 options) |
+
+- The killed worker was replaced, with its game and 1,169 unwritten rows lost. `STOP` to exit took 2.3 s; no worker or
+  `.tmp` was left. Python read all 48 shards (97,952 rows; 1024-row batches at about 62,000 rows/s on one process).
+- A short run with `--model` and two `--snapshots` (40 games, 4 workers) played cleanly; 17% of seats were snapshots.
+
+**Against the plan's estimate.** At p 0.25 it said 8,400 games and 1.6 million targets an hour; the same sum at p 0.1
+is about 16,800 games and 1.28 million. Measured is well above, with the searches a game as expected (76). The games
+are why: a blank net's games hit the 200-turn cap after about 750 moves (early turns are short), where the sum assumed
+longer-costing games, and a searched decision takes about 19 ms with 16 workers busy (worked back from the seconds a
+game), not 30. By the same working, p 0.25 would give about 13,000 games and 2.5 million rows an hour (not measured).
+This will move as the net learns: turns and games change length. At 168 bytes a row the 25 GB cap holds about 150
+million rows.
+
+S5's "5,900 moves a game" came from `m3`, which has no turn cap: without it these games run to 600-1,000 turns. So the
+turn cap, not the move cap, is what ends the first games, and **every value target of a blank net's games is the scoring
+of a game cut off at the turn cap**.
+
+### Choices made in S6
+
+- A fixed pattern for the player counts, not a random draw: the mix is exact over any 20 games.
+- zlib on the whole body (about an eleventh of the size, no measured cost in games a second).
+- Python accepts rows made under other rules and refuses another card table.
+- The side target "turns left" counts to the last turn played, however the game ended; in a capped game that is the
+  distance to the cap's round.
+- A decision made in the move that isn't kept (the last turn's end, or an answer to what it set off) is still a row,
+  with that game's targets.
+
+### Required in S7
+
+**Mix rows across many shards before training.** `batches()` shuffles the order of the shards and the rows inside one
+shard, so nearly every batch comes from a single shard: one worker's few thousand rows from some 55 games, with shared
+targets inside each game. The trainer needs a shuffle buffer over many shards (or its own sampling over them).
+
+### Limits and what is unverified
+
+- The runner's test covers a restart's numbering and the snapshot names; crash replacement and `STOP` were checked by
+  hand.
+- Not tried: a suspended run (S9), Ctrl+C, the hung-worker limit, a long run. Atomic writing is tested by its result (a
+  stale `.tmp` is written over, a cut or damaged file is refused), not by killing a writer in mid-write.
+- Memory: each net a worker loads is 26 MB of wasm and more, kept until the worker exits, so many snapshots will cost.
+- Nothing has trained on these rows yet (S7): Python collates them and computes finite losses.

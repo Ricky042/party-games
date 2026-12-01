@@ -109,7 +109,13 @@ export interface Enc {
   optCard: Uint16Array
   optTok: Int16Array
   optNum: Float32Array
+  /** only when this encoding is short: the tokens left out past MAX_TOK, and the choices past MAX_OPT */
+  cut?: { tokens: number; options: number }
 }
+
+/** Every encoding made in this process, and those cut short at MAX_TOK tokens or MAX_OPT choices (the actor reports
+ *  them). */
+export const encodeCounts = { encodes: 0, tokenCut: 0, optionCut: 0 }
 
 // ── Scratch, reused by every call ──────────────────────────────────────────────────────────────────────────────────
 
@@ -129,6 +135,8 @@ const oNum = new Float32Array(MAX_OPT * K)
 const oTok = new Int32Array(MAX_OPT * 2)
 
 let nTok = 0
+/** tokens left out of this call's encoding */
+let tokLost = 0
 // what the extras read, set at the start of each call
 let cur: DcState
 let evolve: Record<string, number> | undefined
@@ -141,7 +149,8 @@ let picked: readonly string[] = []
 let lent: Map<string, { from: number; control: number; returns: number }> | null = null
 
 function tok(zone: number, inst: string | null, card: number, visible: boolean): number {
-  if (nTok >= MAX_TOK || !card) return -1
+  if (!card) return -1
+  if (nTok >= MAX_TOK) { tokLost++; return -1 }
   const t = nTok++
   tCard[t] = card
   tZone[t] = zone
@@ -237,6 +246,7 @@ export function encode(st: DcState, pid: string, ask: Ask, choices: readonly Cho
 
   // what the extras read
   nTok = 0
+  tokLost = 0
   seen.fill(0)
   instTok.clear()
   instOwner.clear()
@@ -617,7 +627,8 @@ export function encode(st: DcState, pid: string, ask: Ask, choices: readonly Cho
     if (c1) oNum[x + NUM.owner] = (instOwner.get(c1) ?? 0) / 5
     return x
   }
-  for (let ci = 0; ci < choices.length && nOpt < MAX_OPT; ci++) {
+  let ci = 0
+  for (; ci < choices.length && nOpt < MAX_OPT; ci++) {
     const c = choices[ci]
     if (isMove(c)) {
       switch (c.kind) {
@@ -698,7 +709,13 @@ export function encode(st: DcState, pid: string, ask: Ask, choices: readonly Cho
   }
   for (let i = 0; i < nTok; i++) tInst[i] = null
   for (let i = 0; i < nOpt * 2; i++) oInst[i] = null
-  return { keep, enc: { glob, seat, nTok, tokCard, tokZone, tokX, nOpt: m, optKind, optCard, optTok, optNum } }
+  const enc: Enc = { glob, seat, nTok, tokCard, tokZone, tokX, nOpt: m, optKind, optCard, optTok, optNum }
+  const choicesLost = choices.length - ci
+  encodeCounts.encodes++
+  if (tokLost) encodeCounts.tokenCut++
+  if (choicesLost) encodeCounts.optionCut++
+  if (tokLost || choicesLost) enc.cut = { tokens: tokLost, options: choicesLost }
+  return { keep, enc }
 }
 
 /** Two options the net is shown alike: the same kind, cards, tokens and numbers. */

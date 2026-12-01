@@ -48,6 +48,8 @@ export interface SearchResult {
   index: number
   /** false: not searched (one option, or the net was sure); `pi` is then the net's own odds */
   searched: boolean
+  /** the decision as the brain read it (what a training row keeps) */
+  enc: unknown
   /** the kept choices (indices into pt.choices), and over them: the net's logits, the target π', visits and q̂ */
   keep: number[]
   logits: Float64Array
@@ -133,7 +135,7 @@ export function gumbelSearch(brain: Brain, pt: Point, o: GumbelOptions = {}, rng
   const visits = new Int32Array(k)
   const q = new Float64Array(k)
   const out = (index: number, searched: boolean, pi: Float64Array, rootValue: number, sims = 0, worlds = 0, refused = 0, inner = 0): SearchResult =>
-    ({ index: root.keep[index], searched, keep: root.keep, logits, pi, visits, q, rootValue, sims, worlds, refused, inner })
+    ({ index: root.keep[index], searched, enc: root.enc, keep: root.keep, logits, pi, visits, q, rootValue, sims, worlds, refused, inner })
   let top = 0
   for (let i = 1; i < k; i++) if (logits[i] > logits[top]) top = i
   if (k === 1 || prior[top] > skip) return out(top, false, prior, NaN)

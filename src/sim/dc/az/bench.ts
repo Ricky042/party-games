@@ -23,13 +23,13 @@
 //   m2 and m3 take [--brain v5] [--weight-seed 1] [--engine auto|fma|simd]: a blank v5 net from that seed instead of E0
 //     (m2's positions still come from E0's games, so the states are the same)
 // Output lives under A:\claude-work\az\ (never sim-out/ml). Nothing here writes to src/.
-import { fork, execFileSync, type ChildProcess } from 'node:child_process'
+import { fork, type ChildProcess } from 'node:child_process'
 import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { cpus } from 'node:os'
 import type { DcState } from '../../../types/dc'
 import { canAct, promptOf, waitingOn } from '../../../utils/dcLogic'
-import { clone } from '../../../utils/dc/core'
+import { clone, scoresOf } from '../../../utils/dc/core'
 import { applyMove, legalMoves } from '../../../utils/dc/bots/moves'
 import { mulberry32 } from '../../../utils/dc/bots/rng'
 import type { Bot, Move } from '../../../utils/dc/bots/types'
@@ -45,6 +45,7 @@ import { azBrain, randomWeights, type AzNet } from '../../../utils/dc/az/net'
 import { gumbelSearch, playOn, simulate, searchBot, softmaxOf } from '../../../utils/dc/az/search'
 import { answerChoices, azWalker, greedyChooser, type Chooser, type Point } from '../../../utils/dc/az/walker'
 import { runGame, type GameRecord } from '../runGame'
+import { optOut } from './throttle'
 
 const argv = process.argv.slice(2)
 const arg = (k: string, d: string) => { const i = argv.indexOf(`--${k}`); return i >= 0 && argv[i + 1] !== undefined ? argv[i + 1] : d }
@@ -78,12 +79,14 @@ const sampleChooser = (brain: Brain): Chooser => (pt, rng) => {
   return r.keep[i]
 }
 
-/** A seat's win share: the winners', or for a stall the rules' own scoring (VP, then Super-Villains beaten). */
-export function sharesOf(rec: GameRecord): number[] {
+/** A seat's win share: the winners', or for a stall the rules' own scoring (VP, then Super-Villains beaten) of the
+ *  room as it stood (`last`: a game cut off has no scores in its record). */
+export function sharesOf(rec: GameRecord, last?: DcState): number[] {
   let win = rec.winners
-  if (!win.length && rec.scores.length) {
-    const best = Math.max(...rec.scores.map(s => s.vp))
-    let top = rec.scores.filter(s => s.vp === best)
+  const scores = rec.scores.length ? rec.scores : last ? scoresOf(last) : []
+  if (!win.length && scores.length) {
+    const best = Math.max(...scores.map(s => s.vp))
+    let top = scores.filter(s => s.vp === best)
     const sv = Math.max(...top.map(s => s.superVillains))
     top = top.filter(s => s.superVillains === sv)
     win = top.map(s => s.pid)
@@ -318,11 +321,12 @@ function playM4(j: Extract<Job, { kind: 'm4' }>): M4Line[] {
       onSearch: (_pt, r, t) => { if (r.searched) { ms += t; dec += 1; sims += r.sims; refused += r.refused; if (t > maxMs) maxMs = t } else skipped += 1 },
     })
     const common = { set: 'wol' as const, players: j.players, seed: j.seed, game: g, roundTripEvery: 0, keepLog: false, moveCap: 6000 }
-    const r0 = runGame({ ...common, bots: raw })
-    const r1 = runGame({ ...common, bots: [raw, bot], botAt: [...Array(j.players).keys()].map(i => (i === k ? 1 : 0)) })
+    let end0: DcState | undefined, end1: DcState | undefined
+    const r0 = runGame({ ...common, bots: raw, onState: s => { end0 = s } })
+    const r1 = runGame({ ...common, bots: [raw, bot], botAt: [...Array(j.players).keys()].map(i => (i === k ? 1 : 0)), onState: s => { end1 = s } })
     const bad = [...r0.issues, ...r1.issues].filter(x => x.kind !== 'moveCap' && x.kind !== 'noBuy')
     if (bad.length) throw new Error(`m4 ${j.players}p game ${g}: ${bad[0].kind} ${bad[0].message}`)
-    lines.push({ p: j.players, g, k, raw: sharesOf(r0)[k], srch: sharesOf(r1)[k], ms: Math.round(ms), dec, sims, refused, skipped, stall: (r0.endReason === 'stall' ? 1 : 0) + (r1.endReason === 'stall' ? 2 : 0), fb: r1.answerFallbacks.filter(p => p === r1.seats[k]).length, turns: r1.turns, maxMs: Math.round(maxMs) })
+    lines.push({ p: j.players, g, k, raw: sharesOf(r0, end0)[k], srch: sharesOf(r1, end1)[k], ms: Math.round(ms), dec, sims, refused, skipped, stall: (r0.endReason === 'stall' ? 1 : 0) + (r1.endReason === 'stall' ? 2 : 0), fb: r1.answerFallbacks.filter(p => p === r1.seats[k]).length, turns: r1.turns, maxMs: Math.round(maxMs) })
   }
   return lines
 }
@@ -364,39 +368,6 @@ const ask = <T,>(k: ChildProcess, j: Job) => new Promise<T>((resolve, reject) =>
   k.once('message', (m: { out?: T; error?: string }) => (m.error ? reject(new Error(m.error)) : resolve(m.out!)))
   k.send(j)
 })
-
-// ── power throttling (Windows): execution speed throttling off for the given processes ──
-
-const THROTTLE_PS = `param([string]$Ids, [int]$Off = 1)
-Add-Type @"
-using System; using System.Runtime.InteropServices;
-public static class AzPT {
-  [StructLayout(LayoutKind.Sequential)] public struct S { public uint Version; public uint ControlMask; public uint StateMask; }
-  [DllImport("kernel32.dll", SetLastError=true)] public static extern IntPtr OpenProcess(uint a, bool i, int pid);
-  [DllImport("kernel32.dll", SetLastError=true)] public static extern bool SetProcessInformation(IntPtr h, int c, ref S s, int n);
-  [DllImport("kernel32.dll")] public static extern bool CloseHandle(IntPtr h);
-}
-"@
-$ok = 0
-foreach ($id in $Ids.Split(',')) {
-  $h = [AzPT]::OpenProcess(0x1200, $false, [int]$id)
-  if ($h -eq [IntPtr]::Zero) { continue }
-  $s = New-Object AzPT+S
-  $s.Version = 1
-  if ($Off -eq 1) { $s.ControlMask = 1; $s.StateMask = 0 } else { $s.ControlMask = 0; $s.StateMask = 0 }
-  if ([AzPT]::SetProcessInformation($h, 4, [ref]$s, 12)) { $ok++ }
-  [void][AzPT]::CloseHandle($h)
-}
-Write-Output $ok
-`
-
-function optOut(pids: number[]): number {
-  const file = join(ROOT, 'tools/throttle.ps1')
-  mkdirSync(dirname(file), { recursive: true })
-  writeFileSync(file, THROTTLE_PS)
-  const out = execFileSync('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', file, '-Ids', pids.join(',')], { encoding: 'utf8' })
-  return Number(out.trim().split(/\s+/).pop())
-}
 
 // ── M3 ──
 

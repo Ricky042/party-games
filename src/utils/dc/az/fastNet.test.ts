@@ -3,7 +3,7 @@
 // players and over the longest lists there can be; and the same bits whatever it was asked before.
 import { describe, expect, it } from 'vitest'
 import { MAX_OPT, MAX_TOK, encode, type Enc } from './encode'
-import { AzFastNet, azNetWith } from './fastNet'
+import { AzFastNet, ZONE_SLOTS, azNetWith } from './fastNet'
 import { kernelBytes } from './kernel'
 import { AzNet, randomWeights } from './net'
 import { madeUpEnc, pointsOf, stressWeights } from './testkit'
@@ -15,6 +15,8 @@ const made = [
   madeUpEnc(1), madeUpEnc(2), madeUpEnc(3, MAX_TOK, 1), madeUpEnc(4, 1, MAX_OPT), madeUpEnc(5, 0, 0), madeUpEnc(6, 0, 7),
   madeUpEnc(7, 1023, 33), madeUpEnc(8, 17, 511),
 ].map((d, i) => ({ d, players: 2 + (i % 4) }))
+
+const bitsOf = (v: ArrayLike<number>) => Array.from(new Uint32Array(Float32Array.from(v).buffer))
 
 const PARTS = ['context', 'logits', 'value', 'side'] as const
 type Says = Record<(typeof PARTS)[number], ArrayLike<number>>
@@ -85,6 +87,26 @@ describe('az net v5: the kernel', () => {
     expect(held).toEqual(was)
     expect(a.logits(some[0].d, held)).toEqual(first[0].logits)
     expect(held).toEqual(was)
+  })
+
+  it('says the same bits with its zone products kept as without, over whole decisions in order and again', () => {
+    const w = stressWeights(5)
+    const sample = [...pointsOf(4, 1), ...pointsOf(2, 2)]
+      .map(pt => encode(pt.st, pt.pid, pt.ask, pt.choices).enc)
+      .filter((_, i) => i % 3 === 0)
+      .concat(made.map(m => m.d))
+    const none = new AzFastNet(w, 'auto', 0)
+    const wanted = sample.map(d => none.context(d))
+    expect(none.zoneHits + none.zoneMisses).toBe(0)
+    // the full table, and one so small that its slots are taken from each other all the time
+    for (const slots of [ZONE_SLOTS, 2]) {
+      const net = new AzFastNet(w, 'auto', slots)
+      for (let pass = 0; pass < 2; pass++) sample.forEach((d, i) => expect(bitsOf(net.context(d))).toEqual(bitsOf(wanted[i])))
+      expect(net.zoneHits).toBeGreaterThan(0)
+      expect(net.zoneMisses).toBeGreaterThan(0)
+      console.log(`az zone products, ${slots} slots: ${net.zoneHits} kept, ${net.zoneMisses} worked out`)
+    }
+    expect(() => new AzFastNet(w, 'auto', 3)).toThrow('power of two')
   })
 
   it('refuses more options than the encoder gives, and cards it does not know', () => {
