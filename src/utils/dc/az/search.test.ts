@@ -114,11 +114,12 @@ describe('az search', () => {
     const st = pointAt(4).st
     const [pid, foe, other] = st.seatOrder
     const held = st.players[foe].hand.slice(0, 2)
+    // asked by another seat (an answer `pid` asked for, it was shown, and keeps: worlds.test.ts)
     const asked: DcState = {
       ...st,
       pending: {
-        id: 1, cont: { card: 'x', step: 'y', by: pid },
-        prompts: { [foe]: { kind: 'choose', cardId: 'punch', by: pid, text: 'Discard a card', cards: held, min: 1, max: 1 } },
+        id: 1, cont: { card: 'x', step: 'y', by: other },
+        prompts: { [foe]: { kind: 'choose', cardId: 'punch', by: other, text: 'Discard a card', cards: held, min: 1, max: 1 } },
         answers: { [foe]: { cards: [held[0]] }, [other]: { cards: [st.players[other].hand[0]] } },
       },
     }

@@ -76,7 +76,7 @@ read-only.
 | S1 | `src/sim/dc/az/bench.ts`: M1 microbenchmarks, M3 throughput | done (below) |
 | S2 | `src/utils/dc/az/search.ts` (Gumbel, paired worlds, π'), brain, walker; M2, M4, M5; gate G1 | done (below) |
 | S3 | speed: log trim, checkEvery, node flags | done (below) |
-| S4 | encoder v5 + coverage | |
+| S4 | encoder v5 + coverage | done (below) |
 | S5 | net v5 in TS and PyTorch with parity, then the f32 kernel | |
 | S6 | walker / actor / WLS2 shards | |
 | S7 | trainer (az and ppo modes) | |
@@ -272,3 +272,167 @@ Tried and dropped:
 
 Left for later steps: the v4 encoder is still the biggest cost (S4 replaces it); the view's `vp` (`scoresOf`) was about
 a tenth of both profiles before S3, so encoder v5 should ask for it no more than it needs.
+
+## S4 as built: encoder v5 and the coverage registry (2026-12-01)
+
+Files, all under `src/utils/dc/az/` (sim and training only; the app imports none of it):
+
+- `cards.ts`: the card table. Every War of Light card (main deck, Black Lantern backs, Super-Villains, commanders) and
+  the starters (punch, vulnerability, weakness, the WL VP token), de-duplicated; a hero maps to its commander's row. A
+  row is `CARD_DIM` = 304 numbers: 64 plain (57 used) and 240 hash buckets.
+  - Plain: the type one-hot, cost, VP (and VP-is-null), copies, colours, attack, defense, ongoing, Super-Villain, Black
+    Lantern back or front, has a `wl` tree, commander, stays in play, Rise, unavoidable, Undying, Dredge, the
+    Devour/Delirium/mill/Undying number keys, the VP kinds, double, `use` and `use.any`, the counts of `on`, `pile`,
+    `fx`, `madness`, `defend` and `fa`, and the Black Lantern back side's cost, VP and Undying.
+  - Buckets: the card's `wl` tree walked into signed FNV buckets at two grains (each full path, and each op with its
+    field) plus the section keys; the back side hashed apart (prefix `bl`). A card with no `wl` tree, each
+    Super-Villain and each commander also gets a bucket from its id. `label` and `role` are left out (prose).
+  - So a card is its data: a changed card moves its row at once, and a new card means something from its first game.
+- `encode.ts`: `encode(st, pid, ask, choices) → { keep, enc }` (the brain's `read`), `encBytes`, `manifest()`.
+- `coverage.ts`: every key of `DcState`, `DcPlayer`, `DcTurn`, `DcPrompt`, `DcAnswer`, `DcPending`, the continuation,
+  `DcThread`, the borrowed entry, every `DcOp` key, `DcCard` and the `wl` tree, classed `public`, `own`, `hidden` or
+  `irrelevant`, each table checked with `satisfies Record<keyof T, Cls>`. A new engine field fails the type-check until
+  it is classed. `encode.test.ts` then changes every public and own key (its `MUT` table must name every one) and
+  checks the encoding moves, and changes the irrelevant ones and checks it doesn't.
+- `testkit.ts` (tests only): the seeded decision points of E0 games at 2-5 players, and `rehide`, which deals again
+  everything a seat can't see.
+
+### The input (v5)
+
+Sizes: `G` 256 globals, `SEATS` 5 × `S` 40 per-seat facts, card tokens (up to 1024) with `E` 13 extras in `Z` 64
+zones, options (up to 512) with `K` 16 numbers and `NK` 48 kinds. Every block has spare slots for later cards and
+rules. `manifest()` gives the version (5), the sizes, the card count, `CARD_HASH` (the table's rows) and `rulesHash()`
+(WL_RULES as they stand); a model is trained against one manifest.
+
+```text
+Enc = {
+  glob    Float32[G]                globals (blocks below)
+  seat    Float32[SEATS × S]        the deciding seat first, then clockwise; empty seats all 0
+  tokCard Uint16[nTok]              a card-table row per token
+  tokZone Uint8[nTok]               its zone
+  tokX    Float32[nTok × E]         its extras
+  optKind Uint8[nOpt]               the option's kind
+  optCard Uint16[nOpt × 2]          up to two cards it names (0 none)
+  optTok  Int16[nOpt × 2]           the tokens they are (the first of a run of lookalikes), or -1
+  optNum  Float32[nOpt × K]         its numbers
+}
+keep: the index of each option shown (lookalikes merged: the same kind, cards, tokens and numbers)
+```
+
+Tokens are sorted by (zone, card, extras), so no hidden order can show through their order.
+
+**Globals (offset/size):** game 0/20 (players, round, the end's clock, draft, Super-Villain stack, main deck and
+Line-Up sizes, open slots, destroyed) · turn 20/44 (Power, the turn's counts and flags, `wlGot`, banked Power, the base
+set's flags too) · `turn.mem` 64/17 · superVillain 81/42 (which one, and his passive's counters: the tithe, tallies,
+Anti-Monitor's health, Krona's clock) · supply 123/7 · prompt 130/56 (the seat's own prompt: kind, min, max, counts,
+asker, verb and prompting card, what is picked so far) · cont.data 186/16 (a hash of `{by, data}` of every pending the
+seat is in, 48 leaves each; `answers`, `logN` and `atk` skipped) · threads 202/25 (the main and bg pendings, the
+queues' lengths and a hash of their ops, 64 leaves) · rules 227/20 (each WL_RULES number over its v5 value,
+`RULE_SCALE`; a new rule fails the type-check until it has one). 247 of 256 used. The named blocks are `LAYOUT`.
+
+**Per seat (38 of 40 used, `SEAT`):** present, kicked, isTurn, first, moreTurn, VP, VP gap to the seat, hand, deck,
+discard, Crypt (size and cost), Delirium types and pile types, Delirium less, locations, cards owned, WL VP, trophies,
+beat, pass VP, banked Power, commander tax, commander KO'd, hero down, commander in play, call cost, damage, last Power,
+known top (the deciding seat's only), Super-Villain extra, draft position, has a hero, waiting, waiting to defend,
+answered, targeted, commander stolen.
+
+**Zones.** Per seat s (0 the deciding seat, 9 each at s × 9): 0 hand (a foe's hand and deck as one pool: the cards are
+hidden, the counts are not), 1 deck under the known top, 2 known top (with its order), 3 discard (the top card
+flagged), 4 Crypt, 5 in play, 6 trophies, 7 the hero's commander card (control flag when in play), 8 played this turn.
+Shared: 45 Line-Up (age rank), 46 main deck (a multiset), 47 destroyed, 48 the Super-Villain on top, 49 the unseen
+Super-Villains (one pool), 50 Agent Orange's hoard (from which seat), 51 borrowed, 52 the seat's prompt's asker card,
+53 shown cards, 54 cards in the seat's prompt it can't otherwise place and the draft pool, 55 and 56 cards in the main
+and bg queues, 57 the asker cards of other seats' prompts, 58 the answers the seat asked for and was shown (each
+foe's first card, from which seat: below).
+
+**Extras (`X`):** evolve (a Black Lantern back's counter), weapon, dark, order, top, inPrompt, picked, gained, mem
+(the turn's memory names this card: its count, up to 3, over 3; visible cards only), from (whom it was stolen from, or
+whose), control, returns, lent (a borrowed instance, marked on every token it has, from `turn.borrowed` and
+`turn.wlBorrowed`).
+
+**Engine keys.** `turn.mem` keys, and any Firebase key, write an instance's `#` as `_` (bn.ts `memKey`: `u:wlOdym_0`,
+`t:wlcAtom_p1:0`). `memInst` reads one back (a card id, `_`, the rest), so the memory marks the card's token and its
+hash names the card as every hash does: a card the seat can place by its id, a commander by its id and its seat from
+the deciding one (`wlcAtom@s2`), a seat as `s<place>`, anything else as `?`. Object keys inside step data and the
+queues go through the same reading (none seen in seeded games carries one, but a key may name a seat).
+
+**What the asker is shown.** The app lays out for the seat that asked (the pending's `cont.by`, while it isn't asked
+itself) each foe's answer as it comes: "Blocked it with X", "Discarded X", "Put X on top" (DcGameScreen's answer band,
+its first card only). The encoder reads that card for the asker (zone 58, `from` its seat) and for no one else;
+`coverage.ts` classes `DcAnswer.cards` as `own` for this. The option an answer picked and any card after the first
+stay hidden.
+
+**Option kinds (`KIND`):** play; buy (Line-Up, Super-Villain, kick, own Crypt, a foe's Crypt, other); Riddler; cycle;
+end; answer move; pick; stop; the option prompts' kinds (card, hero, number, all, trophy, weapon, seat, and 8 hashed
+slots for others); Undying; call; use; the passive's feed, strike and other; Rise and Rise-with-pay; Dredge; 6 hashed
+slots for other abilities. **Numbers (`NUM`):** price, has price, Power after, stop, value, index, pick, evolve,
+weapon, dark, order, owner, pay (3 of 16 spare).
+
+### The worlds fix
+
+`hidePrompts` (worlds.ts) handed a search world another seat's real cards where the seat can't see them: the
+continuation data of a foe's step (a foe's surveil holds the top of its deck as `top` and `rest`), answers given
+without a prompt, and the main and bg queues. It now maps each foe's real hand[j] and deck[j] to the world's hand[j]
+and deck[j] (skipping cards shown in the seat's own prompts) and renames them inside arrays in all those places. Single
+fields such as `data.src` are public and keep their names. On 18 decision points that carry such cards, the old code
+built a different world for a different deal of the hidden cards at 14, the new one at none. `worlds.test.ts` checks
+it; the S2 search tests still pass.
+
+Renaming by place is right for a prompt that lists a whole hidden hand, the top of a deck or public cards, and wrong
+for one whose rule lists part of a hand: a world could offer a card the rule never allows. `ruledCards` rebuilds those
+from the world's own hand by the rule. In War of Light they are a foe's `destroyHighest` (Krona's First Appearance: the
+cards of the highest cost) and an Ongoing ability paid by discarding a card of one type (`use`, `cost.type`; no card
+has a type there yet). A scan of every foe prompt in 16 seeded games at 2-5 players found no other kind; Blackest
+Night's Mount Justice, Iceberg Lounge and Nekron filter the same way but aren't War of Light cards, and would be renamed
+by place (the least wrong fallback: the same number of cards from the same places). `rehide` (testkit.ts) rebuilds
+them the same way, so the rooms it deals are legal.
+
+An answer the seat asked for and was shown (above) now stays in its worlds, not taken back: its card is put in the
+world at the place it held in the real hand (or deck), swapped with whatever the world dealt there, so the piles hold
+the same cards and the answer names a card where it is. Its prompt keeps that card on offer even where the world's hand
+would rule it out (Krona's highest, when the world dealt a costlier card: the least wrong of the choices). Answers to
+anyone else are taken back as before.
+
+### Speed
+
+On the 4,445 decision points of one E0 game at each of 2-5 players: v5 125 µs a decision, v4 128 µs, on the same
+states. `scoresOf` (VP) is about 22 µs of it. The scratch arrays are allocated once; a call allocates only its compact
+output.
+
+### Judgement calls
+
+- **The log is not read.** Everything the rules need of the past is in the turn, `turn.mem` or the players; the log
+  repeats it as prose, and actors and worlds trim it anyway.
+- **What a seat once saw and the engine forgets is not expressed.** A card seen in a foe's hand, then shuffled away, is
+  hidden again, as `guessWorld` treats it. Remembering it would need a memory the net doesn't have.
+- **Prompt text and option labels are not read** (prose); the prompt's kind, verb, card, counts and cards are.
+- **Other seats' prompts:** only the asker's card and that they are waiting; not their min, max or cards.
+- **Order is not encoded** for a discard pile under its top, a Crypt, cards in play, locations, a hand, the main deck
+  (a multiset) or a foe's hand and deck (one pool): no rule reads it. The known top keeps its order.
+- **Line-Up:** each card's age, not its slot.
+- **The unseen Super-Villains** are one pool; the one on top is its own zone.
+- **Hidden cards inside hashes** (cont.data, queues) appear as `?`, and seats as `s<relative seat>`, so the hash is the
+  same for any deal of what is hidden. Base-set card ids inside data are not guarded (War of Light never carries them).
+- **Single data fields keep their names** in worlds (public: `data.src` is the card being played).
+- **The base set's turn flags are encoded anyway**: cheap, and the state classes them public.
+- **Options of an unknown option prompt** (the hashed `optOther` kinds) carry their index, so two never merge.
+- **`role` and `label` are irrelevant**; `seed` is hidden; `pending.answers` is public as who has answered, the
+  answers themselves hidden but for the first card the asker is shown.
+- **Lookalikes merge** only when the two options lead to rooms that are the same with their two cards swapped (the test
+  plays both and compares, ignoring the orders above and reading `topKnown` through `knownTopOf`).
+- **E is 13** (no spare extra): a new extra means v6.
+
+### Known limits and engine notes
+
+- Over 1024 tokens or 512 options, the rest are dropped silently; to watch in S6.
+- `bn.ts` surveil sets the known top from `knownTopOf(st, by).filter(...)`, which stops at a gap, so the seat "forgets"
+  cards it saw and its own prompt can name deck cards its known top doesn't list. An engine bug: reported, not fixed.
+- `topKnown` keeps stale entries after its cards leave the deck; harmless, since everything reads it through
+  `knownTopOf`.
+- **Deck tops everyone saw are hidden again.** A card put on top of a foe's deck in the open (`bounceOngoing`: an
+  Ongoing card or Location from play; `topdeckStarter`: a Punch or Vulnerability from its discard pile) is known to
+  every seat until it is drawn, but the state keeps no public record of it: `topKnown` is the owner's own knowledge (and
+  `redactFor` drops a foe's), and only the log tells the rest. So the encoder pools it with the foe's hidden hand and
+  deck, and `guessWorld` deals it anywhere in them. Expressing it needs a public "known top" in the engine or a reading
+  of the log; neither is cheap and certain here.
+- Nothing consumes v5 yet: the net (S5) is next.
