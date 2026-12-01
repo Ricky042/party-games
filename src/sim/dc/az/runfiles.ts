@@ -35,6 +35,34 @@ export function gameNumbers(out: string): () => number {
   }
 }
 
+/** What the loop (ml/wolaz/loop.py) tells a runner while it runs (run.ts --control), the whole of it each time. */
+export interface Control {
+  /** one more with every change: a file with the rev already taken up is not looked at again */
+  rev: number
+  /** the current net's model directory ('': the blank net from --net-seed) */
+  model: string
+  /** the older models' directories */
+  snapshots: string[]
+  /** the chance a current-net decision is searched */
+  p: number
+  /** how many of the runner's workers play; the rest finish their game, write their rows and wait */
+  workers: number
+}
+
+/** The control file's text, `workers` held to 0..wanted. Throws on anything but a whole, sensible one. */
+export function parseControl(text: string, wanted: number): Control {
+  const c = JSON.parse(text) as Partial<Record<keyof Control, unknown>> | null
+  const bad = (what: string) => new Error(`az run: the control file's ${what}`)
+  if (!c || typeof c !== 'object') throw bad('whole is not an object')
+  const { rev, model, snapshots, p, workers } = c
+  if (typeof rev !== 'number' || !Number.isSafeInteger(rev)) throw bad('rev is not a whole number')
+  if (typeof model !== 'string') throw bad('model is not a path')
+  if (!Array.isArray(snapshots) || !snapshots.every(s => typeof s === 'string' && s !== '')) throw bad('snapshots are not paths')
+  if (typeof p !== 'number' || !(p >= 0 && p <= 1)) throw bad('p is not between 0 and 1')
+  if (typeof workers !== 'number' || !Number.isSafeInteger(workers)) throw bad('workers is not a whole number')
+  return { rev, model, snapshots: snapshots as string[], p, workers: Math.max(0, Math.min(wanted, workers)) }
+}
+
 /** A name for each snapshot's folder, as the seats and the shard headers say it: the folder's own, numbered when two
  *  folders share it. Never empty ('' is the current net's seat). */
 export function snapshotNames(dirs: readonly string[]): string[] {

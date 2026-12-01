@@ -11,23 +11,31 @@
 //     [--move-cap 6000] [--turn-cap 200] (a game that reaches one stops at its round's end, actor.ts; shards say
 //                                them, and a trainer takes only its model's: modeltool.ts takes the same two)
 //     [--game-mins 15] [--engine auto|fma|simd|plain] [--no-opt-out]
+//     [--control <file>]         the loop's (ml/wolaz): the model, the snapshots, p and how many workers play are taken
+//                                from this file (runfiles.ts Control), at the start and again whenever its rev changes;
+//                                --model, --snapshots and --p are then not read
 //
 // Under <out>: shards/<run>-w<worker>-<number>.wls2 (shard.ts), status.json (the counts, written every few seconds),
 // games.jsonl (a line a finished game), errors.jsonl, next-game.json (a start in a directory used before goes on from
 // the game numbers it dealt, so no seed plays a game twice: runfiles.ts). A file named STOP in <out> (or Ctrl+C) stops
 // it: no new games, each worker finishes its game, writes what it holds and exits. A worker that dies or hangs is
 // counted, its game and unwritten rows are lost, and another takes its place (a worker that dies three times without
-// finishing a game isn't replaced). Times are counted in short ticks, so a process that was suspended isn't charged for
+// finishing a game isn't replaced: status.json counts those as lost). Times are counted in short ticks, so a process that was suspended isn't charged for
 // the pause. Workers opt out of Windows power throttling, as bench.ts's do. Never writes to sim-out/. Sim and training
 // only: the app never loads az.
+//
+// With --control, a change of model or snapshots replaces each worker as its game ends (it writes its rows, exits, and
+// a new process takes its place): a net's wasm memory is only given back with the process, so a long run doesn't grow.
+// A worker over the file's count finishes its game, writes its rows and waits; status.json says `held` once every such
+// worker has, so with a count of 0 every row made so far is then in a shard.
 //
 // At the start the runner works out the engine's fingerprint (fingerprint.ts, a few seconds); status.json and every
 // shard's header carry it.
 import { fork, type ChildProcess } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import { appendFileSync, existsSync, mkdirSync, readdirSync, renameSync, rmSync, writeFileSync } from 'node:fs'
+import { appendFileSync, existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { basename, join, resolve } from 'node:path'
-import { gameNumbers, snapshotNames } from './runfiles'
+import { gameNumbers, parseControl, snapshotNames, type Control } from './runfiles'
 import { azBrain, flatOf, netManifest, randomWeights, type Weights } from '../../../utils/dc/az/net'
 import { azNetWith, type AzEngine } from '../../../utils/dc/az/fastNet'
 import type { Brain } from '../../../utils/dc/az/brain'
@@ -63,13 +71,16 @@ interface GameStats {
   rows: number; gaveUp: number; refusedAnswers: number; droppedRows: number
   encodes: number; tokenCuts: number; optionCuts: number; rowCuts: number
   seats: string[]; ms: number; error?: string
+  /** the worker's resident memory after the game, in bytes */
+  rss: number
 }
 
-type ToWorker = { type: 'config'; config: Config; slot: number } | { type: 'job'; game: number; p: number } | { type: 'stop' }
+type ToWorker = { type: 'config'; config: Config; slot: number } | { type: 'job'; game: number; p: number } | { type: 'flush' } | { type: 'stop' }
 type FromWorker =
   | { type: 'ready' }
   | { type: 'game'; stats: GameStats }
   | { type: 'shard'; file: string; rows: number; bytes: number }
+  | { type: 'flushed' }
   | { type: 'bye' }
   | { type: 'fatal'; error: string }
 
@@ -138,8 +149,11 @@ function worker() {
           drawn: g.drawn, searched: g.searched, skipped: g.skipped, sims: g.sims, refusedSims: g.refusedSims,
           rows: g.rows.length, gaveUp: g.gaveUp, refusedAnswers: g.refusedAnswers, droppedRows: g.droppedRows,
           encodes: g.encodes, tokenCuts: g.tokenCuts, optionCuts: g.optionCuts, rowCuts: g.rowCuts,
-          seats: g.seats, ms: Math.round(performance.now() - t0), ...(g.error ? { error: g.error } : {}),
+          seats: g.seats, ms: Math.round(performance.now() - t0), rss: process.memoryUsage.rss(), ...(g.error ? { error: g.error } : {}),
         } })
+      } else if (m.type === 'flush') {
+        flush()
+        send({ type: 'flushed' })
       } else leave()
     } catch (e) {
       send({ type: 'fatal', error: e instanceof Error ? e.stack ?? e.message : String(e) }, () => process.exit(1))
@@ -168,18 +182,22 @@ function runner() {
   if (/[\\/]sim-out([\\/]|$)/i.test(out)) throw new Error('az run: sim-out/ belongs to the old training runs')
   const stopFile = join(out, 'STOP')
   if (existsSync(stopFile)) throw new Error(`az run: ${stopFile} is there; remove it to start`)
-  const p = num('p', NaN)
-  if (!(p >= 0 && p <= 1)) throw new Error('az run: --p <0..1> is needed')
   const record = arg('record', 'searched')
   if (record !== 'searched' && record !== 'all') throw new Error('az run: --record is searched or all')
-  if (record === 'all' && p !== 0) throw new Error('az run: --record all keeps sampled decisions only: it takes --p 0')
   const wanted = Math.max(1, num('workers', 16))
+  const controlArg = arg('control', '')
+  const controlFile = controlArg && resolve(controlArg)
+  const sampledOnly = 'az run: --record all keeps sampled decisions only: it takes --p 0'
+  const first: Control | null = controlFile ? parseControl(readFileSync(controlFile, 'utf8'), wanted) : null
+  let p = first ? first.p : num('p', NaN)
+  if (!(p >= 0 && p <= 1)) throw new Error('az run: --p <0..1> is needed')
+  if (record === 'all' && p !== 0) throw new Error(sampledOnly)
   const games = num('games', 0), minutes = num('minutes', 0), gameMins = num('game-mins', 15)
   const run = new Date().toISOString().replace(/[-:]/g, '').replace(/\..*/, '').replace('T', '-')
-  const model = arg('model', '')
+  const model = first ? first.model : arg('model', '')
   const config: Omit<Config, 'engineHash'> = {
     out, run, model: model && resolve(model), netSeed: num('net-seed', 1),
-    snapshots: arg('snapshots', '').split(',').filter(Boolean).map(d => resolve(d)),
+    snapshots: (first ? first.snapshots : arg('snapshots', '').split(',').filter(Boolean)).map(d => resolve(d)),
     seed: num('seed', Date.now() % 2147483647), n: num('n', 16), depth: num('depth', 2),
     shardRows: num('shard-rows', 4096), flushSecs: num('flush-secs', 60),
     moveCap: num('move-cap', MOVE_CAP), turnCap: num('turn-cap', TURN_CAP), engine: arg('engine', 'auto') as AzEngine, record,
@@ -209,20 +227,43 @@ function runner() {
     rows: 0, rowsWritten: 0, shards: 0, bytes: 0, gaveUp: 0, refusedAnswers: 0, droppedRows: 0,
     encodes: 0, tokenCuts: 0, optionCuts: 0, rowCuts: 0,
     cappedMoves: 0, cappedTurns: 0, errors: 0, crashes: 0, gamesLost: 0,
+    /** workers replaced to take up a new model or snapshots */
+    retired: 0,
   }
   const byPlayers: Record<number, number> = {}
   let active = 0, last = performance.now(), dealt = 0, stopping = false, ended = false
   let state: 'starting' | 'running' | 'stopping' | 'stopped' | 'failed' = 'starting'
   const startedAt = new Date().toISOString()
 
-  interface Slot { k: ChildProcess | null; game: number | null; ticks: number; strikes: number; bye: boolean; why?: string }
-  const slots: Slot[] = Array.from({ length: wanted }, () => ({ k: null, game: null, ticks: 0, strikes: 0, bye: false }))
+  interface Slot {
+    i: number; k: ChildProcess | null; game: number | null; ticks: number; strikes: number; bye: boolean; why?: string
+    /** the generation of model and snapshots its worker was started with */
+    gen: number
+    /** over the control file's count (no game for it), and whether it has written its rows since */
+    parked: boolean; flushed: boolean
+    /** asked to exit so that a new one takes its place */
+    retiring: boolean
+    rss: number
+  }
+  const slots: Slot[] = Array.from({ length: wanted }, (_, i) => ({ i, k: null, game: null, ticks: 0, strikes: 0, bye: false, gen: 0, parked: false, flushed: false, retiring: false, rss: 0 }))
+  // what the control file says now (without one: what the flags said, for good)
+  let limit = first ? first.workers : wanted
+  let rev = first ? first.rev : 0
+  let gen = 0
+  let controlError = '', unread = ''
+  /** every worker over the count has written its rows and waits */
+  const held = () => limit < wanted && slots.slice(limit).every(s => !s.k || (s.parked && s.flushed))
 
   const status = () => {
     const per = (x: number) => (active ? Math.round((x / (active / 1000)) * 1000) / 1000 : 0)
     put(join(out, 'status.json'), JSON.stringify({
       state, run, startedAt, updatedAt: new Date().toISOString(), activeSeconds: Math.round(active / 1000),
-      workers: { wanted, alive: slots.filter(s => s.k).length }, p, config: full,
+      workers: { wanted, alive: slots.filter(s => s.k).length, lost: slots.filter(s => !s.k && s.strikes >= 3).length }, p, config: full,
+      ...(controlFile ? {
+        control: { rev, generation: gen, model: full.model, snapshots: full.snapshots, p, workers: limit, ...(controlError ? { error: controlError } : {}) },
+        held: held(), onModel: slots.filter(s => s.k && s.gen === gen && !s.retiring).length,
+      } : {}),
+      workerList: slots.filter(s => s.k).map(s => ({ slot: s.i, pid: s.k!.pid, gen: s.gen, waiting: s.parked, rss: s.rss })),
       ...total, gamesByPlayers: byPlayers,
       capped: total.cappedMoves + total.cappedTurns, cappedShare: total.games ? (total.cappedMoves + total.cappedTurns) / total.games : 0,
       gamesPerSec: per(total.games), gamesPerHour: Math.round(per(total.games) * 3600),
@@ -245,13 +286,22 @@ function runner() {
     if (stopping) return
     stopping = true
     state = 'stopping'
-    // each worker is told when it next asks for a game: when the one it is playing is done
+    // each worker is told when it next asks for a game: when the one it is playing is done. One that waits asks no more
     console.log(`az run: stopping (${why})`)
+    for (const s of slots) if (s.parked) give(s)
   }
-  const give = (s: Slot) => {
-    if (!s.k) return
+  // a function, not a const: stop() above calls it, and it calls stop()
+  function give(s: Slot) {
+    if (!s.k || s.retiring) return
     if (games && dealt >= games) stop(`${games} games dealt`)
-    if (stopping) { s.game = null; s.k.send({ type: 'stop' } satisfies ToWorker); return }
+    if (stopping) { s.game = null; s.parked = false; s.retiring = true; s.k.send({ type: 'stop' } satisfies ToWorker); return }
+    if (s.i >= limit) {
+      s.game = null
+      if (!s.parked) { s.parked = true; s.flushed = false; s.k.send({ type: 'flush' } satisfies ToWorker) }
+      return
+    }
+    s.parked = false
+    if (s.gen !== gen) { s.game = null; s.retiring = true; s.k.send({ type: 'stop' } satisfies ToWorker); return }
     s.game = deal()
     dealt++
     s.ticks = 0
@@ -264,11 +314,17 @@ function runner() {
     s.game = null
     s.ticks = 0
     s.bye = false
+    s.gen = gen
+    s.parked = false
+    s.flushed = false
+    s.retiring = false
+    s.rss = 0
     delete s.why
     k.on('message', (m: FromWorker) => {
       if (m.type === 'ready') give(s)
       else if (m.type === 'shard') { total.shards++; total.rowsWritten += m.rows; total.bytes += m.bytes }
       else if (m.type === 'bye') s.bye = true
+      else if (m.type === 'flushed') { s.flushed = true; if (held()) status() }
       else if (m.type === 'fatal') { s.why = m.error }
       else {
         const g = m.stats
@@ -280,6 +336,8 @@ function runner() {
         if (g.error) { total.errors++; note({ kind: 'game', game: g.game, players: g.players, error: g.error }); console.error(`az run: game ${g.game}: ${g.error}`) }
         appendFileSync(join(out, 'games.jsonl'), JSON.stringify({ run, ...g, error: g.error?.split('\n')[0] }) + '\n')
         s.strikes = 0
+        s.rss = g.rss
+        s.game = null
         give(s)
       }
     })
@@ -294,7 +352,11 @@ function runner() {
         note({ kind: 'crash', worker: i, game: s.game, code, signal, error: s.why })
         console.error(`az run: worker ${i} died (${s.why ?? signal ?? code})${s.game === null ? '' : ` in game ${s.game}`}`)
         if (!stopping && s.strikes < 3) { start([i]); return }
-        if (s.strikes >= 3) console.error(`az run: worker ${i} is not replaced after ${s.strikes} deaths in a row`)
+        if (s.strikes >= 3) { console.error(`az run: worker ${i} is not replaced after ${s.strikes} deaths in a row`); status() }
+      } else if (s.retiring && !stopping) {
+        total.retired++
+        start([i])
+        return
       }
       finish()
     })
@@ -308,6 +370,41 @@ function runner() {
     }
   }
 
+  /** Take up the control file if it has changed. A model or snapshot that can't be run is refused (status.json says
+   *  so) and the ones in use are kept; p and the count are taken either way. */
+  const obey = () => {
+    if (!controlFile || stopping) return
+    let c: Control
+    try { c = parseControl(readFileSync(controlFile, 'utf8'), wanted) } catch (e) {
+      // not there for a moment, or not whole: the next tick
+      if (String(e) !== unread) { unread = String(e); console.warn(unread) }
+      return
+    }
+    if (c.rev === rev) return
+    rev = c.rev
+    controlError = ''
+    if (record === 'all' && c.p !== 0) controlError = sampledOnly
+    else p = c.p
+    limit = c.workers
+    const next = c.model && resolve(c.model), older = c.snapshots.map(d => resolve(d))
+    if (next !== full.model || older.join('\n') !== full.snapshots.join('\n')) {
+      try {
+        if (next) readModel(next, 'weights.bin', full)
+        for (const d of older) readModel(d)
+        full.model = next
+        full.snapshots = older
+        gen++
+      } catch (e) {
+        controlError = `the model named can't be run, the one in use goes on: ${e instanceof Error ? e.message : String(e)}`
+      }
+    }
+    if (controlError) console.warn(`az run: ${controlError}`)
+    console.log(`az run: control ${rev}: p ${p}, ${limit} workers, generation ${gen}`)
+    // those waiting wake (and one with an old model is replaced); those playing take it up when their game ends
+    for (const s of slots) if (s.parked && s.i < limit) give(s)
+    status()
+  }
+
   let sinceStatus = 0, sinceLine = 0
   const timer = setInterval(() => {
     const now = performance.now()
@@ -318,6 +415,7 @@ function runner() {
     sinceStatus += dt
     sinceLine += dt
     if (existsSync(stopFile)) stop('STOP file')
+    obey()
     if (minutes && active >= minutes * 60_000) stop(`${minutes} minutes`)
     slots.forEach((s, i) => {
       if (!s.k || s.game === null) return

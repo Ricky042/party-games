@@ -41,6 +41,7 @@ from wolml import procs, saves  # read only: whole-or-not writes, checkpoints wi
 
 from . import losses
 from .model import AzNet, Meta, cards_of
+from .plan import Worked
 from .replay import Part, Replay, to_torch, window_target
 from .shards import check, read_columns
 
@@ -444,10 +445,10 @@ class Trainer:
         iterations while enough rows wait (max_iterations). should_stop() is asked between steps; a PPO iteration cut
         off is undone. A checkpoint is saved at the end. Returns what happened (AZ: the line written to metrics.jsonl;
         PPO: {"iterations": [its lines], ...})."""
-        t0 = time.monotonic()
+        worked = Worked()  # `seconds` are of work: a hold in the middle doesn't use up the call's turn
 
         def stop() -> bool:
-            return bool((seconds is not None and time.monotonic() - t0 >= seconds) or (should_stop and should_stop()))
+            return bool((seconds is not None and worked() >= seconds) or (should_stop and should_stop()))
 
         if self.device.type == "cuda":
             torch.cuda.reset_peak_memory_stats()

@@ -11,6 +11,7 @@ import hashlib
 import json
 import shutil
 import sys
+import time
 from pathlib import Path
 
 import numpy as np
@@ -204,6 +205,21 @@ def check_az(d: Path, work: Path, out: dict):
         got = t.train()
         must(got["steps"] == 0 and "window" in got["waiting"] and t.waiting() == 0, f"trained on too little: {got}")
         t.close()
+
+    # `seconds` are of work: a call held still in the middle (7 s here, against 6) is still given its turn
+    t = Trainer(fresh_run(work, "held-still", seen), model=model, mode="az", options=az_options(), device="cpu", log=QUIET)
+    t.ingest()
+    asked = [0]
+
+    def held_once():
+        asked[0] += 1
+        if asked[0] == 3:
+            time.sleep(7)
+        return False
+
+    got = t.train(max_steps=8, seconds=6, should_stop=held_once)
+    must(got["steps"] == 8, f"a hold used up the call's time: {got['steps']} steps of 8")
+    t.close()
 
     # a window still growing: trimming on the way through a backlog ends at the size that trimming once would
     t = Trainer(fresh_run(work, "grow", seen), model=model, mode="az", options=az_options(window_base=n // 5, min_window=100), device="cpu", log=QUIET)

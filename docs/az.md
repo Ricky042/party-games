@@ -80,9 +80,9 @@ read-only.
 | S5 | net v5 in TS and PyTorch with parity, then the f32 kernel | done (below) |
 | S6 | walker / actor / WLS2 shards | done (below) |
 | S7 | trainer (az and ppo modes) | done (below) |
-| S8 | loop + status + commands | |
-| S9 | idle control | |
-| S10 | gates + benchmark | |
+| S8 | loop + status + commands | done (below) |
+| S9 | idle control | done (below) |
+| S10 | gates + benchmark | done (below) |
 | S11 | trial | |
 | S12+ | the long run | |
 
@@ -651,7 +651,7 @@ node A:/claude-work/az/bundle/actors.mjs --out A:/claude-work/az/runs/<name> --p
   game between). Its game and unwritten rows are lost: at most `--shard-rows` (4,096) rows or `--flush-secs` (60) of
   them, plus the game being played (time is checked when a game ends).
 - Time is counted in ticks of at most 2 s, so a suspended run isn't charged for the pause.
-- **The runner doesn't ramp p.** The loop (S8) passes `--p` and restarts it to change it.
+- **The runner doesn't ramp p.** The loop (S8) sets it in the control file (`--control`), no restart.
 
 ### Zone products, kept
 
@@ -973,3 +973,416 @@ the trial: if it climbs back over the trivial answer, the PPO arm's baseline is 
 - The PPO learner's speed beside running actors, mixed precision and the S8 loop are untried.
 - AZ's smoke runs and learning-rate trial were made before the turns scale changed to / 100 and were not repeated.
 - The trainer doesn't check that an option's token numbers lie inside the row's tokens (it trusts the actors' files).
+
+## S8 as built: the loop, its status page and commands (2026-12-02)
+
+`ml/wolaz/`: `cli.py` (the commands), `boot.py` (a small supervisor), `loop.py` (the loop), `plan.py` (settings, state
+and choices; pure), `control.py` (may it run), `learner.py` (the trainer as a process), `builds.py` (what it runs
+from), `status.py` (the page), `machine.py` (the job's processes, memory), `loopchecks.py`; S9 adds `idle.py`,
+`winctl.py` and `logon.py`. `tools/az/az.cmd`. The runner (`run.ts`, `runfiles.ts`) now takes a control file. Test:
+`src/sim/dc/az/loop.test.ts` (the control file's parser always; with `AZ_PARITY=1` `loopchecks.py`: the plan, process
+trees, idle control on a fake input source, the builder on a scratch repository and a short trial with its commands,
+about 7 minutes, on locks of its own).
+
+### Commands
+
+```
+tools\az\az.cmd start [--run <name> --mode az|ppo|trial] [--hours h] [--block-minutes m] [--seed n] [--set key=value ...]
+                      [--new-build]      a trial only: move it to the code as it is now
+tools\az\az.cmd stop | pause | resume | status
+tools\az\az.cmd extend <hours>          then start
+tools\az\az.cmd now <hours>             train even while the computer is in use (0 ends it)
+tools\az\az.cmd autostart on|off|status go on after a restart (a task of this user's; --name for another)
+```
+
+- `start` without `--run` goes on with the current run; a new run needs `--run` and `--mode`. It builds, leaves
+  `boot.py` running hidden (`Start-Process`) and returns when the loop has reported in. It is refused while training is
+  already up, while anyone else holds `Global\WolLeague`, and with under 20 GB free.
+- `stop`: players finish their games, the learner checkpoints, everything ends. `pause`: the same, but the loop stays up
+  (holding both locks) until `resume`. A pause survives a restart. With idle control (S9), both end quickly instead
+  while someone is at the computer or the processes are held.
+- `stop --kill` (said by `stop` when its `--wait`, 600 s, runs out): the loop's process is ended at once, after its
+  command line shows it is this run home's loop with the token in `loop.json`; its job takes the children. Nothing is
+  saved on the way: it goes on from what a kill at any moment leaves (below).
+- The S11 trial: `start --run trial1 --mode trial` (12 h an arm, 1 h blocks); more: `extend 12`, `start`.
+- `--source <dir>` builds from a folder as it lies (code not yet committed), for that start only: it isn't kept, so a
+  restart, a logon and the looks between blocks build from the training worktree, and a run that follows main returns to
+  main at its first look (`--set follow=false` holds it to the folder's build; a trial is pinned anyway). `--home` (or
+  `AZ_HOME`) moves the run home; `<home>\config.json` can name other locks (the checks do).
+
+### The run home (`A:\claude-work\az\`)
+
+```
+STATUS.md, status.json     the page, every 60 s and at each change of what it is doing
+config.json current.json control.json loop.json boot.log, logon.py (autostart), boot-gave-up (the loop kept crashing)
+builds\<id>\               actors.mjs, model.mjs, ml\wolaz, ml\wolml, build.json; current.json, failed.json,
+                           moved.json (what main has done since a trial's build), worktree.json, fetch.log
+runs\<name>\               run.json (settings; read again when it changes), state.json (every 5 s), model0\, logs\
+                           frozen.json (a trial's build)
+  <arm>\                   shards\ archive\ train\ (ckpt, models, metrics.jsonl) milestones\h000.. snapshots\s000..
+                           warm\ control.json status.json games.jsonl errors.jsonl actors.log learner.log
+```
+
+### How it runs
+
+- One process, half-second ticks, never waiting on a child. A block: the nets made or warmed, the learner, then the
+  players; running; finishing (the players end their games and write their rows; AZ makes a last call of at most 120 s,
+  PPO an iteration if the rows are there). Both processes end, so a trial's other arm gets the GPU and RAM.
+- **A new net reaches the players through their control file** (`<arm>\control.json`: rev, model, snapshots, p,
+  workers). Each worker is replaced as its game ends. A new process, because a net's wasm memory (26 MB) is never given
+  back by the one that loaded it; and no game under way is lost, which restarting the runner would. A net the runner
+  can't read is refused and the old one kept (its status and the page say so). `p` changes without replacing anyone.
+- **AZ:** shards taken in every 30 s; a training call every 300 s of play (sooner past 1M rows owed, or for a
+  milestone), cut at 600 s of work (each gap between two steps counts at most 2 s, so a hold in the middle doesn't use
+  up the call), ending in a checkpoint and an export. p goes from 0.1 to 0.25 over the arm's first 2 active hours.
+- **PPO takes turns:** when 900,000 rows wait, the players are held (they finish, write and wait; `ppo_train_workers`,
+  0, go on), the learner makes one iteration, and they move to the new net. Shards are looked for every 3 s. The page
+  raises an alarm when over 25% of an iteration's rows came from an older net.
+- **Older nets:** the blank net starts each arm's pool; every active hour the export of the moment joins it; those over
+  24 active hours old leave; each change of net draws 3 (by seed, arm and the change's number) for the 20% of seats
+  that play them. Memory: about 26 MB a net a worker (some 1.2 GB for 3 across 16 workers); disk: 9.4 MB a net, so at
+  most about 240 MB an arm.
+- **Trial:** both arms start from one blank net (seeded with the run's seed) and the same actor seed, and take turns:
+  whoever has had fewer whole blocks, a tie to AZ. A PPO arm's leftover rows wait for its next block.
+- **Active time** counts only ticks (at most 2 s each) while playing with both processes up, so a held or paused run
+  isn't charged. Starting and finishing are not counted (finishing is kept apart as `finish`).
+- **Players are never quietly missing.** A worker that dies three times is not replaced by the runner, which now says so
+  in its status (`lost`). The loop raises it, counts it as a crash, ends the runner gracefully and starts it again with
+  all its workers; the arm is charged only the share of its players there was, so a trial's arms get equal work.
+- **Speed watch:** players doing under 0.6 of their arm's best decisions and simulations a worker a second (over 2
+  minutes, after 2 minutes of warming up) are opted out of power throttling again, spread over every processor, and said
+  on the page. `slow_share` 0 turns it off.
+- **Milestones:** `<arm>\milestones\hNNN` is the first export at or after active hour NNN (after a block's last
+  training), with `milestone.json` (hours, step, games, build); `h000` is the blank net. All are kept. For S10:
+  `--az-milestones 11=<home>\runs\<name>\az\milestones\h011,12=...`.
+- **Disk:** after each training call the learner deletes the shards no checkpoint needs, keeping about one in 50 in
+  `archive\` (up to 500 MB an arm); the 3 newest exports stay, and any in use. Free space is looked at every 15 s
+  (under 20 GB: stops, needs you) and the run's size every 5 minutes (over 25 GB: the archives go first, then it
+  stops). Logs over 50 MB are rotated at each hour of play (one older copy is kept).
+- **Crashes:** a child that ends by itself is started again, at most 3 times an hour each, then the page says "Needs
+  you" and the loop ends. `boot.py` does the same for the loop and leaves `boot-gave-up`. Silent players (180 s) or
+  learner (900 s, while it has work) are ended and counted. `start` forgets the counts.
+- **Each child is a tree:** it is started suspended, put in the loop's job and in a job of its own inside that, and only
+  then let go. Ending the runner ends its workers with it, whether the loop kills it or it ends by itself.
+- **A kill at any moment:** children are in the loop's job object and end with it. `state.json`, models, milestones and
+  the checkpoint appear whole or not at all. The learner's budget and what it has seen are in its checkpoint, so rows
+  taken after the last one are taken again, once. Lost: games under way, rows not yet written (at most 60 s or 4,096
+  rows a worker) and training since the last checkpoint (at most 600 s).
+- **Machine:** `Global\WolAz` and `Global\WolLeague` held while up; every child is opted out of power throttling by
+  the loop (the runner's own opt-out is off, `--no-opt-out`).
+
+### Builds and rule changes
+
+- The loop never runs from the repository: a build is a folder named by a hash of its files, made aside, checked, and
+  only then named current. The newest 3 are kept.
+- The check: the Python imports; a blank net is made; each arm's net warm starts under the new code; 8 games searched
+  and 8 with every decision recorded, a real training step of each through the learner process, games on both exports;
+  the test `src/utils/dc/az/encode.test.ts`.
+- At start, when the loop begins and between blocks (a one-arm run: each hour, still playing) it fetches `origin main`,
+  takes `origin/main` when main is its ancestor, and builds only if files the build is made from changed there (the
+  bundles' inputs, `ml/wolaz`, `ml/wolml`, `package-lock.json`). `npm ci` runs in the worktree when the lock file
+  changes (a linked `node_modules` is refused).
+- **A trial doesn't follow main.** It is pinned to one build when it first starts (`frozen.json`; pruning keeps it) and
+  runs it to the end, so that no rules change lands on one arm's replay window harder than on the other's. The looks
+  between blocks only note whether main has moved; the page says the rules are frozen and whether main has changed what
+  they are made from. `az start --new-build` moves a trial on purpose. Long runs keep following.
+- A new build: the loop ends with exit code 75, `boot.py` starts the new build's loop, and the learner and the pool are
+  warm started (old-rules rows are dropped). A failed build changes nothing and shows under Alarms; that commit is tried
+  again after 6 hours or at `az start`.
+- **Only a verdict is held against a commit.** A look that was cancelled (a hold, a pause, a stop) records nothing and
+  is made again. A step that timed out or could not run (no memory, a file in use, no network) is recorded without the
+  commit, so the next look tries again. A look over an hour is told to stop.
+- **The builder is never held and git is never cut off.** A hold, pause or stop tells it to stop (`--cancel` file): it
+  kills its own build steps between and within them, but lets a git command finish. The fetch in the user's repository
+  runs outside training's job, is waited for at most 90 s and is never killed. Only a builder that ignores the word for
+  10 minutes is ended.
+- **The training worktree** `A:\claude-work\wol-az` is the builder's alone and it repairs it: a half-made or damaged one
+  is set aside (`wol-az.broken-<time>-<n>`) and made again, a stale `index.lock` or `HEAD.lock` is removed, and the
+  checkout is forced. It refuses to touch a link, the repository itself, another repository's worktree, one it did not
+  make, or one on a branch, and forces no checkout over a folder without its own mark inside (`.az-worktree`; a folder
+  holding nothing but `.git` is a making that was cut off, and is finished).
+- `boot.py` itself stays the version it was at `az start` or at the logon.
+
+### Defaults
+
+`run.json`, from `plan.py`'s `DEFAULTS` (`az start --set key=value`; `learner_options.<az|ppo>.<option>` reaches the
+trainer's): 16 workers, n 16, depth 2, caps 200 turns and 6000 moves, 4,096-row shards flushed every 60 s, 4 learner
+threads, and the intervals above.
+
+### Measured (2026-12-02, RTX 3080, other work on the PC at times)
+
+| what | measured |
+| --- | --- |
+| building and checking, idle | 1 to 2 min (Python 2-6 s, nets 3-6 s, AZ 17-28 s, PPO 12-34 s, the test 33-74 s) |
+| first start from a worktree | `npm ci` 30 s; 3.5 min in all |
+| players take up a new net (4 workers) | 5.3 s; held at 0 workers in 2.0 s, every row written |
+| AZ, 16 workers, 4 min (3 min blocks, an export each 45 s) | 21,000 games an hour; 1,503 games, 102,000 rows, step 368; fresh value error 1.048 (trivial 1.400) |
+| PPO at its real sizes, 6 min | an iteration every 117 s (about 66 s of play, 50 s of learning); lagged share 0, 0.07, 0.13; 40,000 games an hour; fresh value error 0.83 (trivial 1.41) |
+| memory | training 3.8 GB (AZ) and 5.5-6.3 GB (PPO, with 1.25 GB of waiting rows); GPU 1.6 GB (PPO); workers 120-320 MB |
+| worker memory over changes of net | a new process each time: no growth beyond about 25 MB for each older net added |
+| trial, 4 min an arm in 2 min blocks | the arms took turns; a block ends in 3-10 s, the next arm plays 9 s later; 150-175 MB of disk an arm |
+| loop killed in mid training | every process gone within 3 s; resumed at the same step, the 32 shards since taken once more, 3.998 trainings a row (budget 4) |
+| pause, stop (training on the whole time) | 3.5-9 s, 5-12 s |
+| a card change committed while training (one arm) | named after 4.5 min (the check shares the PC with the players), 16 s to end, training under the new rules 28 s later; the old window's rows left |
+| a broken commit | on the status page 24 s later; the old build trained on |
+
+A PPO iteration of 150,000 rows (the trial smoke's) lagged 0.23-0.63: what 16 workers have in hand is too much of so
+small an iteration.
+
+### Limits and what is unverified
+
+- The longest run lasted under 20 minutes: no real hour-long block, no pool beyond 4 older nets, no 600 s checkpoint,
+  no log rotation and no p ramp past its start has been seen.
+- Not exercised: both silence watchdogs, the speed watch on really slow players, running out of disk during a run (the
+  refusal at start and the run's cap were), a changed lock file, a power cut.
+- The real worktree `A:\claude-work\wol-az` has not been made: `start` without `--source` works once the loop is
+  committed on main, and is refused until then. The worktree path and its repairs were tried on scratch repositories.
+- A new net takes about 3.5 s to warm start, each: with 24 older nets a code change costs about 90 s an arm.
+- In a one-arm run the check slows both itself and the players for its minutes. A trial checks between blocks.
+- The check runs one test file; a rules change that breaks something it and the 16 games don't reach is taken up.
+- Milestones are never deleted (9.4 MB an hour an arm).
+- A loop that is paused or waiting still holds `Global\WolLeague`: `stop` it to let the old league run.
+- `wolml.procs.spawn` (frozen) is refused by Windows when a child has already ended, and lets a child's own early
+  children out of the job; `machine.spawn` starts them suspended instead.
+
+## S9 as built: idle control (2026-12-02)
+
+`ml/wolaz/idle.py` (the rules: `Brain`, which knows nothing of Windows; the sensors; the controller), `winctl.py` (the
+Windows calls, through ctypes and `nvidia-smi`, nothing new to install), `logon.py` (what the logon task runs). On
+unless a run says `idle=false`.
+
+### When it trains
+
+| state | processes | moves on when |
+| --- | --- | --- |
+| waiting | none | no key, mouse or controller input, nothing full screen and nothing keeping the screen on for 10 min; other programs under 15% of the GPU and 25% of the CPU over the last minute; 12 GB of memory free |
+| running | training | any input, a full-screen program, the screen kept on, or under 4 GB free for 10 s: held |
+| held | suspended, memory and GPU memory kept | free again (the same 10 min, then the other programs measured): going on. Still held 20 min after the hold began, whatever for: ended. Memory still short after 5 min: ended |
+
+- **What is asked, four times a second:** `GetLastInputInfo` (keys and mouse), XInput (a button, a trigger past 30 of
+  255, a stick past 9000), `SHQueryUserNotificationState` (full screen, full-screen Direct3D, presenting),
+  `CallNtPowerInformation` (some program asks for the screen to stay on: films, video, calls), free memory. While it
+  matters, every 2 s: `nvidia-smi`'s GPU use and `GetSystemTimes` less training's own time. What can't be asked counts
+  as in use.
+- **Holding** is `NtSuspendProcess` on every process in the loop's job but the builder's, from the controller's own
+  thread, so a hold never waits for the loop. It lists the job again until nothing new has appeared (a child started in
+  the same instant), keeps a handle on each, and suspends and resumes each once. If that thread hasn't looked for 5 s,
+  training is held. Going on opts every process out of power throttling again. The loop's watchdogs and time limits
+  count ticks of at most 2 s, so hours held don't look like a silent child or a slow step.
+- **The 20 minutes** (`presence_secs`) count from the start of the hold, whatever keeps it held: someone there, other
+  programs' GPU or CPU use after they left (a long render, a windowed game on a controller that isn't seen), memory.
+  Those programs get the RAM and GPU memory back. A short visit with nothing left running never ends anything: it is
+  held, and goes on 10 min after the last touch. Keep `presence_secs` well above `idle_secs`, or every touch ends it.
+- **Ending** (the hard stop): the players and any tool are killed while still held, so nothing wakes to use the computer;
+  the learner is woken, given 15 s to checkpoint, and ended. **Lost:** the games under way, rows not yet written (at
+  most 60 s or 4,096 rows a worker), a PPO iteration under way, and AZ training since the last checkpoint only if the
+  learner misses its 15 s. A builder or tool step is done again.
+- **Memory:** it goes on from a short-memory hold at 6 GB and starts again only with 12 GB (training itself takes up to
+  about 6.5), so its own use doesn't set it off in a loop. Each time memory ends it, it rests 5, 10, 20 ... up to 60
+  min; 30 min of training forgets them.
+- **`az pause` and `az stop`** come first. With nobody at the computer they are graceful (the games finish). With
+  someone there (as for holding: the last 10 min, so a command typed at this PC counts) or the processes held, they are
+  quick: the end begins held, the players are killed where they stand and the learner gets its 15 s. Someone arriving
+  during a graceful end makes it quick the same way. Held that once, so the learner can save. A pause holds until
+  `az resume`, across restarts. With `idle=false` they are always graceful.
+- **`az now <hours>`** leaves out input, full screen, the screen kept on and other programs' use, not memory. `az now 0`
+  ends it.
+- **Keep-awake:** `SetThreadExecutionState` (system required; the screen may sleep) while it is told to train; cleared
+  on a hold, a pause, a stop, ending and waiting. The loop log notes each change with what had been asked before.
+- **After a restart:** `az autostart on` copies `logon.py` into the run home and registers a task of this user's
+  ("WolAz training": a minute after signing in, only while signed in, no administrator, no time limit, one at a time).
+  `logon.py` starts `boot.py --logon` from the build in use, so the task depends on nothing in the repository. It starts
+  nothing if training was stopped, gave up, can't be read or is already up, clears nothing and builds nothing; the loop
+  it starts waits for the computer to be free like any other. The task runs the plain Python's `pythonw.exe`: the
+  virtual environment's hands over to a console program and a terminal window opened.
+
+### Settings (`run.json`)
+
+`idle` (true), `idle_secs` 600, `load_secs` 60, `gpu_busy_pct` 15, `cpu_busy_pct` 25, `presence_secs` 1200,
+`hard_learner_secs` 15, `ram_floor_gb` 4, `ram_low_secs` 10, `ram_resume_gb` 6, `ram_release_secs` 300, `ram_start_gb`
+12, `keep_awake` (true). `config.json` `fake_sensors`: a file read in place of the computer (the checks).
+
+### Measured (2026-12-02; 16 workers, AZ, RTX 3080; input from a fake source, thresholds of 20-40 s)
+
+| what | measured |
+| --- | --- |
+| input to every thread of all 19 processes held (4 holds, 306-320 threads) | 0.13-0.20 s; no processor cycles used afterwards, no new process; one learner thread waits inside the kernel, where the suspension takes it on the way out |
+| going on (`load_secs` 5) | 4.4 s after the computer looked free; every process opted out of throttling |
+| ending after `presence_secs` 40 | 40.3 s after the hold; all 19 gone 0.56 s later; 3.7 GB of memory freed, GPU memory 2.1 GB to 1.77 (1.75 before the run); resumed at the step it had |
+| `az pause`; `az stop` while held (when both still ended gracefully) | nothing left after 3.8 s; 5.2 s |
+| `az now` with someone there; `az now 0` | players up 9.6 s later; held 0.6 s later |
+| memory read as 3, 5 and 9 GB | held after 3.4 s (`ram_low_secs` 3); stays held; going on 0.2 s later |
+| the real computer, idle (`idle_secs` 30, `load_secs` 10) | training 8 s after the loop started, not set off by its own load; stop 6.9 s |
+| the logon task under a test name, then removed | stopped: started nothing; paused: the loop up and waiting; resumed: players 16 s later; no window at any point |
+
+### What it misses, and what is unverified
+
+- A controller that isn't XInput (unless Steam or Windows shows it as one) is not seen: a game with one, in a window and
+  asking nothing of the screen, is caught only by its GPU or CPU use, and only before training starts. Reading or
+  watching with no input, no full screen and no request to keep the screen on, and listening to music, look free.
+- Once training runs, other programs' GPU and CPU use is not looked at (it can't be told from training's own on the
+  GPU): only input, full screen, the screen kept on and memory hold it.
+- A program that always asks for the screen to stay on (some players, a browser tab left playing) keeps training from
+  starting; the status page says why.
+- Windows' "an app asks not to be disturbed" state is deliberately not counted.
+- If Windows were set to sleep after less than 10 minutes, training would never start (this PC: never sleeps).
+- Not tried: real keys, mouse, controller or full-screen program (nothing was pressed on the desktop; the sensors read
+  an idle computer correctly), a real sign-in or restart (the task was started by hand), a hold lasting hours, the PC
+  put to sleep by hand while training, a hard stop while the learner was in the middle of a long call.
+
+## S10 as built: gates and benchmark (2026-12-02)
+
+`src/sim/dc/az/`: `gateStats.ts` (statistics and verdicts, pure), `match.ts` (one evaluation game), `sides.ts` (who
+can sit, the frozen panel, the gate's seed), `ledger.ts` (the panel's readings), `gate.ts` (the command line),
+`gate.test.ts`, `gateStats.test.ts`. Nothing here crowns, promotes or ships anything. **Where this section's gate and
+trial rules differ from "The plan" above (the floor, the trial's primary reading, `stalled`), these are the rules**
+(changed in review, before any verdict was given).
+
+```sh
+npx esbuild src/sim/dc/az/gate.ts --bundle --platform=node --format=esm --outfile=A:/claude-work/az/bundle/gate.mjs --log-level=warning
+node A:/claude-work/az/bundle/gate.mjs gate  --candidate <model dir> --champion <model dir> --out <dir>
+node A:/claude-work/az/bundle/gate.mjs aa    --model <side> --out <dir>
+node A:/claude-work/az/bundle/gate.mjs aa    --model <net> --design ref [--seeds 20] --out <dir>
+node A:/claude-work/az/bundle/gate.mjs panel --model <side> --out <dir> [--opponents hard,e0] [--anchors]
+node A:/claude-work/az/bundle/gate.mjs trial --az <model dir> --ppo <model dir> --out <dir>
+     [--best-deals 2000] [--search-n 32 --search-deals 200 --search-depth 2]
+node A:/claude-work/az/bundle/gate.mjs trial ... --out <new dir> --extended
+     --az-milestones 18=<dir>,19=<dir>,...,24=<dir> --ppo-milestones 18=<dir>,...    [--slope-opponents hard,medium,e0]
+node A:/claude-work/az/bundle/gate.mjs h2h   --a <side> --b <side> --out <dir> [--design mirror|ref|solo]
+```
+
+- A side is a model directory, `blank:<seed>`, `e0`, `medium`, `hard` or `master`; `--<name>-n` searches at play
+  (g = 0, depth 2), `--<name>-sample` draws from the net's odds (not in `trial`, which sets that itself).
+- Every command: 16 workers opted out of throttling, `--seed`, `--deals`, caps as in training. `<out>` gets
+  `config.json`, `results.jsonl` (a line a game, with the rules hash and engine fingerprint), `summary.json`,
+  `summary.md`, and `verdict.json` (gate, trial). The same command again carries on (more deals may be asked); another
+  side, seed, cap, rule or engine in one directory is refused; `STOP` in `<out>` stops it at the chunks in hand (4
+  deals; 1 for a searched matchup). Exit code 0 whatever the verdict: read `verdict.json`.
+
+### The games and the statistics
+
+- A deal is (seed, player count, number): same cards, the guest at seat `number % players`, the actor's loop, caps and
+  cut-off scoring (`scoredAt`). Medium, Hard and Master plan their own turn as in `runGame`. A table of nets is
+  `playRoom`'s game move for move and a table of bots is `runGame`'s (tested). A sampling seat's dice are the deal's,
+  the seat's and its salt's, whichever side sits there. A deal with a failed game is left out; over 1 failed game in
+  1,000 in a matchup gives no verdict.
+- **Seeds:** each command has its own. The gate's is mixed with the candidate's id (the hash of its weights), so each
+  candidate plays other deals, a gate carried on plays its own, and each candidate takes its own `--out`. The panel's
+  and the trial's are fixed. `--seed` overrides.
+- Elo is `evalStats.ts`'s `eloOf`: one guest seat against `players - 1` equal seats of the table (2p: ordinary Elo;
+  at 4p +30 is a share of .284 against .25, at 5p .229 against .2). It compares those two at those tables; it needn't
+  add up across opponents. Intervals are 95%, normal, by the delta method; counts are pooled by weight with errors
+  summed as independent (.45/.45/.05/.05; the trial .5/.5). A share of nothing or everything is held half a win in
+  and marked "a bound". Made-up games of known strength are found again and covered 92-98% (tested).
+- **Cut-off rates** are recorded for each count and direction (each variant of the design) in the summary and
+  `verdict.json`. Over 25% in any one of them gives `stalled` in the gate and in the trial's primary reading.
+
+| design | games a deal | estimate |
+| --- | --- | --- |
+| solo (panel, slope) | guest | the guest's share against 1/p |
+| ref (gate) | candidate at the seat; champion at every seat | candidate - c x (champion at that seat - 1/p), c = cov/var held in [0, 1] (1 when the two played alike) |
+| mirror (trial, h2h, A/A) | A at B's table; B at A's | (Elo of A's guest - Elo of B's guest) / 2, with the two games' covariance |
+
+- **The gate's pairing is not the plain paired difference**: that is wider than the candidate alone unless the two
+  games correlate over 0.5, and they don't (the saved M4 pairs: 0.23-0.33; E0 sampling in the A/A below: 0.2). At
+  0.3 the plain difference is 18% wider than not pairing (so M4's intervals were), the fitted coefficient about 5%
+  narrower. Both are in the summary. The champion's own games are half the gate's cost for that 5%.
+
+### The champion gate
+
+On 3000/3000/300/300 deals at 4p/5p/2p/3p, `crown` needs all of:
+
+1. the weighted lower bound > 0;
+2. no count under -30: **the lower bound at 4p and 5p, the estimate at 2p and 3p**. At 300 deals a 2p or 3p interval
+   is about +/-38 to 40, so a floor on its lower bound asked the candidate to be shown ahead there: a candidate truly
+   ahead everywhere by 10 / 20 / 30 Elo would have been crowned about 15% / 51% / 74% of the time. With the floor on
+   the estimate: about 52% / 97% / over 99% (and 2% for one exactly level);
+3. at least 30 deals at 4p, and 30 at 5p, whose two games gave the seat different shares;
+4. no direction at any count over 25% cut off.
+
+Otherwise `keep`; `stalled` (4) comes before `crown` or `keep`; `incomplete` or `invalid` before all, with `would` =
+what the rule says on the games there are.
+
+### The trial
+
+- **Primary reading:** mirror, 2,000 deals each at 4p and 5p, **both arms sampling their own policy at temperature 1
+  with common dice** (a seat's dice are the same in both directions). Best moves are not primary because a young,
+  flat policy's argmax loops, and it judges AZ without the value head and search it trains for.
+- **Secondary readings**, both required, which can withhold a verdict and never give one: the arms' best moves (2,000
+  deals a count), and both arms searching at play, n = 32, depth 2 (200 deals a count).
+- `pass`: AZ - PPO >= +30 with the lower bound > 0, and no secondary reading with its upper bound under 0. `fail`: the
+  upper bound under 0 ("PPO clearly ahead"), and no secondary reading with its lower bound over 0. Else
+  `inconclusive` (a withheld pass or fail says why): extend by 12 h, once.
+- `stalled` (the primary reading over the cut-off limit): the first time as inconclusive (extend); again with
+  `--extended` it stays `stalled`, no arm is taken and a person decides. A secondary reading over the cut-off limit
+  never stalls the trial and withholds nothing.
+- With `--extended`, a still-inconclusive head to head goes to the steeper least-squares slope over the milestones of
+  each arm's last 6 h: each milestone **sampling** as in the primary reading, solo at 1,500 deals at 4p and 5p, on the
+  same deals for both arms, against the first of Hard, Medium, E0 that has at least 20 wins' and 20 losses' worth of
+  share at every milestone; none: no arm. A tie goes to PPO. **Medium is the fallback for a young arm** rather than an
+  arm's earliest milestone: it is neither arm's, the same for both, and cheap; a milestone opponent belongs to one arm
+  (or gives each its own scale) and young nets' tables run to the cap. Master is left out by default (hours of play,
+  and it stands between Hard and E0).
+- Too few milestones, a STOP or missing games in the slope: `incomplete`. Over the error limit there: `invalid`.
+  `--min-deals` is for trying the command out.
+
+### The frozen benchmark
+
+- `A:\claude-work\az\panel\frozen\`: copies of `wolChampion.bin` (sha256 starts `1107ffd58126a27f`; a first freeze of
+  other weights is refused), `wolMaster.json` and the tuned `wol.json`, made on first use and read from there. E0 is
+  the v4 net's best choice with none of the app's habits or thinking. Medium is the planner on the code's own weights.
+- The bots' code isn't frozen: each side's name carries a mark, the hash of the first 40 turns of one all-that-bot
+  game at 2-5 players. A change that shows only later goes unseen.
+- A complete panel (every deal, no matchup over the error limit, not stopped) appends a line to `panel\rows.jsonl`
+  (never rewritten, so two finishing at once lose nothing; a model's latest line under a key is its reading). The
+  summary lists only readings with the same rules, cards, engine, seed, caps, deals and bot marks. "Master at 0" is the
+  `vs-master` reading; `--anchors` puts Hard and E0 on that scale.
+
+### Measured (16 workers; files in `A:\claude-work\az\runs\s10\`)
+
+**A/A of the gate's statistic** (`aa-ref-e0`: E0 sampling against itself with other dice, ref design, 20 seeds of 100
+deals at 4p and 5p, 8,000 games, 13-15 games/s, none cut off):
+
+| estimator | intervals holding 0: 4p, 5p, weighted | mean Elo weighted (standard error) | spread of the estimates / what the intervals claim: 4p, 5p, weighted |
+| --- | --- | --- | --- |
+| the gate's | 19, 20, 20 of 20 | -9.4 (4.9) | 33/39, 34/44, 22/30 |
+| plain paired difference | 19, 20, 20 | -9.4 (8.2) | 50/53, 58/62, 37/41 |
+| guest alone | 19, 20, 20 | -9.1 (4.9) | 35/41, 33/45, 22/30 |
+
+Coverage holds (59 of 60 for the gate's), with intervals if anything wide. The mean sits 1.9 standard errors under 0;
+about 3 Elo of it is the Elo curve's own bias at 100 deals (gone at 3,000), the rest read as chance (the paired
+difference agrees with 0). c came to about 0.2 and 24-30 deals in 100 differed.
+
+| run | result |
+| --- | --- |
+| `aa-e0`: mirror A/A, E0, 500 deals at 4p and 5p | same choices: exactly 0 [0, 0]; sampling with dice of each side's own: +8 [-9, +25]; none cut off |
+| `gate-tenth-v2`: S7's PPO 657 against AZ 620, 1,320 games | `incomplete`, and `stalled` on what it has (70-100% cut off in six of eight directions; 0% and 97% at 2p); 27 games/s, 603 moves a game |
+| `trial-s7`: the same two, 48 / 48 / 8 deals | `stalled`: cut off 100% (sampling), 90-100% (best), 88-100% (search) |
+| `time-sampled`, `time-best`: 640 games each | 15.4 and 6.5 games/s; 1,109 and 1,585 moves; 100% and 99% cut off |
+| `time-search-t40`, `time-search`: both seats' nets searching | 59.5 ms a move with the PC quiet (games cut at 40 turns); 115-120 ms while training ran (187 s a whole game) |
+| `time-slope-medium`, `-hard`: PPO 657 sampling, solo | 22.8 games/s, 0-3% cut off; it won no game against either |
+
+- S7's smoke nets (three iterations) run to the turn cap against each other however they choose, so a trial between
+  nets like these is `stalled`. AZ 620 never beats PPO 657 on best choices. Nothing to read into the arms.
+
+| evaluation, nothing else running (extrapolated) | games | time | plan's figure |
+| --- | --- | --- | --- |
+| champion gate | 13,200 | 8 min (600 moves a game) to 15 (1,100) | 3 min |
+| trial: primary reading | 8,000 | 9 min (1,100 moves, all cut off) | 3 min |
+| trial: best-move reading | 8,000 | 12-20 min | |
+| trial: search reading (200 deals) | 800 | about 80 min (1,600 moves); `--search-deals 100` halves it | |
+| **trial, all three** | 16,800 | **about 1.7-1.9 h** on nets that run to the cap; about half that if games end at 700 moves | 3 min |
+| panel | 10,500 | about 55 min, 50 of them Master's 3,500 games | 5 min |
+| panel `--opponents hard,e0` | 7,000 | about 5 min | |
+| `--anchors` (once a rules/engine/bot change) | 7,000 | about 35 min | |
+| trial slope, each opponent tried | 42,000 | about 30 min (Master: about 10 h) | |
+
+### Limits and what is unverified
+
+- No evaluation has run at its full size; the times are scaled up from the runs above.
+- The slope has run through the command only on a few deals (its fit is tested on made-up points); nothing yet writes
+  the hourly milestones in the form it takes (`<hour>=<model dir>`).
+- Search timing is from nets of three iterations; a stronger net's games and searches may differ.
+- Interval coverage on real games rests on 20 readings of 100 deals.
+- Give `gate.ts` model directories that no longer change: a worker refuses weights that differ from the run's.
+- `panel --anchors` recomputes the anchors in every directory it is asked in.
