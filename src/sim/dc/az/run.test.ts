@@ -64,21 +64,54 @@ describe('az run: snapshot names', () => {
 })
 
 describe('az run: the runner', () => {
+  it('records every sampled decision when asked, each game whole in one shard, and not while it searches', async () => {
+    const bundle = join(dir, 'actors-all.mjs')
+    await build({ entryPoints: [resolve('src/sim/dc/az/run.ts')], bundle: true, platform: 'node', format: 'esm', outfile: bundle, logLevel: 'warning' })
+    const out = join(dir, 'run-all')
+    const start = (...args: string[]) => spawnSync(process.execPath, [
+      bundle, '--out', out, '--workers', '1', '--games', '6', '--turn-cap', '8', '--seed', '5', '--no-opt-out', ...args,
+    ], { encoding: 'utf8', timeout: 150_000 })
+    const refused = start('--p', '0.1', '--record', 'all')
+    expect(refused.status).not.toBe(0)
+    expect(refused.stderr).toContain('--p 0')
+    expect(start('--p', '0', '--record', 'some').stderr).toContain('searched or all')
+    // a shard is due after every game or two
+    const r = start('--p', '0', '--record', 'all', '--shard-rows', '100')
+    expect(r.stderr).toBe('')
+    expect(r.status).toBe(0)
+    const games = readFileSync(join(out, 'games.jsonl'), 'utf8').trim().split('\n').map(l => JSON.parse(l) as { game: number; rows: number })
+    const shards = readdirSync(join(out, 'shards')).map(f => readShard(join(out, 'shards', f)))
+    expect(shards.length).toBeGreaterThan(1)
+    expect(shards.every(s => s.header.info.record === 'all' && s.rows.every(row => row.logp !== undefined && row.pi.length === 0))).toBe(true)
+    const seen = shards.flatMap(s => [...new Set(s.rows.map(row => row.game))])
+    expect(new Set(seen).size).toBe(seen.length)
+    for (const g of games) expect(shards.reduce((a, s) => a + s.rows.filter(row => row.game === g.game).length, 0)).toBe(g.rows)
+  }, 300_000)
+
   it('deals new games when it starts again in its directory, and tells apart snapshots whose folders share a name', async () => {
     const bundle = join(dir, 'actors.mjs')
     await build({ entryPoints: [resolve('src/sim/dc/az/run.ts')], bundle: true, platform: 'node', format: 'esm', outfile: bundle, logLevel: 'warning' })
     const models = [join(dir, 'a', 'old'), join(dir, 'b', 'old')]
     models.forEach((m, i) => writeModel(m, randomWeights(6 + i)))
+    // the current net, made here for the run's cap: the runner, bundled, must find the same engine, or it says so
+    const now = join(dir, 'now')
+    writeModel(now, randomWeights(8), { turnCap: 8 })
     const out = join(dir, 'run')
-    const start = () => spawnSync(process.execPath, [
-      bundle, '--out', out, '--p', '0.3', '--n', '4', '--depth', '0', '--workers', '1', '--games', '6', '--turn-cap', '8',
-      '--seed', '5', '--snapshots', models.join(','), '--no-opt-out',
+    const start = (to: string, model: string, games = 6) => spawnSync(process.execPath, [
+      bundle, '--out', to, '--model', model, '--p', '0.3', '--n', '4', '--depth', '0', '--workers', '1', '--games', String(games),
+      '--turn-cap', '8', '--seed', '5', '--snapshots', models.join(','), '--no-opt-out',
     ], { encoding: 'utf8', timeout: 150_000 })
     for (let i = 0; i < 2; i++) {
-      const r = start()
+      const r = start(out, now)
       expect(r.stderr).toBe('')
       expect(r.status).toBe(0)
     }
+    const made = JSON.parse(readFileSync(join(now, 'manifest.json'), 'utf8')) as { engineHash: string }
+    for (const f of readdirSync(join(out, 'shards'))) expect(readShard(join(out, 'shards', f)).header.manifest).toMatchObject({ turnCap: 8, moveCap: 6000, engineHash: made.engineHash })
+    // a model made for the usual cap, in a run with another: said at the start (the run goes on)
+    const warned = start(join(dir, 'run-warned'), models[0], 1)
+    expect(warned.stderr).toContain('differs from this run in: caps.')
+    expect(warned.status).toBe(0)
     const games = readFileSync(join(out, 'games.jsonl'), 'utf8').trim().split('\n').map(l => JSON.parse(l) as { game: number; seats: string[]; error?: string })
     expect(games.map(g => g.error).filter(Boolean)).toEqual([])
     expect(games.map(g => g.game)).toEqual([...[0, 1, 2, 3, 4, 5], ...[0, 1, 2, 3, 4, 5].map(i => NUMBER_BLOCK + i)])

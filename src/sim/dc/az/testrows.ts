@@ -19,4 +19,5 @@ export const rowText = (r: Row) => JSON.stringify({
   inputs: sha([encBytes(r.enc)]), targets: targetsHash(r), game: r.game, at: r.at, move: r.move, turn: r.turn,
   players: r.players, seat: r.seat, ask: r.ask, capped: r.capped, chosen: r.chosen, sims: r.sims,
   rootValue: Math.fround(r.rootValue), cut: r.enc.cut ?? null,
+  ...(r.logp === undefined ? {} : { logp: Math.fround(r.logp) }),
 })

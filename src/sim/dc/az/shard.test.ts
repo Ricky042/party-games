@@ -8,11 +8,11 @@ import { join, resolve } from 'node:path'
 import { afterAll, describe, expect, it } from 'vitest'
 import { E, G, K, MAX_OPT, MAX_TOK, S, SEATS, encBytes } from '../../../utils/dc/az/encode'
 import { azNetWith } from '../../../utils/dc/az/fastNet'
-import { SIDE, azBrain, netManifest, randomWeights } from '../../../utils/dc/az/net'
+import { SIDE, azBrain, randomWeights } from '../../../utils/dc/az/net'
 import { madeUpEnc } from '../../../utils/dc/az/testkit'
 import { mulberry32 } from '../../../utils/dc/bots/rng'
 import { playGame, type Row } from './actor'
-import { writeModel } from './model'
+import { azManifest, writeModel } from './model'
 import { decodeShard, encodeShard, readShard, writeShard } from './shard'
 import { inputsHash, rowText, targetsHash } from './testrows'
 
@@ -45,45 +45,53 @@ function made(seed: number, nTok: number, nOpt: number): Row {
 const played = playGame({ current: azBrain(azNetWith(randomWeights(1))) }, { seed: 31, game: 1, players: 5, p: 0.4, n: 8, depth: 1, turnCap: 60 })
 const rows: Row[] = [...played.rows, made(1, MAX_TOK, 1), made(2, 1, MAX_OPT), made(3, 0, 0), made(4, 17, 5), made(5, 0, 3)]
 
+/** In place of the engine's fingerprint, which these aren't about (it costs half a minute here). */
+const HERE = { engineHash: 'this engine' } as const
+
 describe('az WLS2 shards', () => {
   it('give back every row, byte for byte, with the manifest and the writer\'s notes', () => {
     expect(played.rows.length).toBeGreaterThan(50)
     const file = join(dir, 'a.wls2')
-    const size = writeShard(file, rows, { run: 'test', seed: 31 })
+    const size = writeShard(file, rows, { run: 'test', seed: 31 }, HERE)
     expect(readFileSync(file).length).toBe(size)
     const read = readShard(file)
     expect(read.header.format).toBe('WLS2')
     expect(read.header.rows).toBe(rows.length)
     expect(read.header.info).toEqual({ run: 'test', seed: 31 })
-    expect(read.header.manifest).toEqual(JSON.parse(JSON.stringify(netManifest())))
+    expect(read.header.manifest).toEqual(JSON.parse(JSON.stringify(azManifest(HERE))))
     expect(read.rows.map(r => encBytes(r.enc))).toEqual(rows.map(r => encBytes(r.enc)))
     expect(read.rows.map(rowText)).toEqual(rows.map(rowText))
     // and again from what was read
-    expect(Buffer.from(encodeShard(read.rows, read.header.info)).equals(readFileSync(file))).toBe(true)
+    expect(Buffer.from(encodeShard(read.rows, read.header.info, HERE)).equals(readFileSync(file))).toBe(true)
+  })
+
+  it('say the caps and the engine their rows were made under, and the side targets\' scales', () => {
+    const under = { turnCap: 7, moveCap: 8, engineHash: 'abc' }
+    expect(decodeShard(encodeShard(rows.slice(0, 2), {}, under)).header.manifest).toMatchObject({ ...under, sideScale: { vp: 30, turns: 100, beaten: 1 } })
   })
 
   it('are smaller than their inputs laid out in full', () => {
-    const real = encodeShard(played.rows)
+    const real = encodeShard(played.rows, {}, HERE)
     const dense = played.rows.reduce((a, r) => a + 4 * (G + SEATS * S + r.enc.nTok * E + r.enc.nOpt * K) + r.enc.nTok * 3, 0)
     console.log(`az shard: ${played.rows.length} rows, ${Math.round(real.length / played.rows.length)} bytes a row (dense inputs alone ${Math.round(dense / played.rows.length)})`)
     expect(real.length).toBeLessThan(dense / 3)
   })
 
   it('hold no rows, if there are none', () => {
-    expect(decodeShard(encodeShard([])).rows).toEqual([])
+    expect(decodeShard(encodeShard([], {}, HERE)).rows).toEqual([])
   })
 
   it('appear whole under their name, with nothing left beside them', () => {
     const d = mkdtempSync(join(dir, 'w-'))
     // what a writer killed half way left there before: written over
     writeFileSync(join(d, 'b.wls2.tmp'), 'half a shard')
-    writeShard(join(d, 'b.wls2'), rows.slice(0, 3))
+    writeShard(join(d, 'b.wls2'), rows.slice(0, 3), {}, HERE)
     expect(readdirSync(d)).toEqual(['b.wls2'])
     expect(readShard(join(d, 'b.wls2')).rows).toHaveLength(3)
   })
 
   it('refuse anything but a whole shard', () => {
-    const whole = encodeShard(rows.slice(0, 4))
+    const whole = encodeShard(rows.slice(0, 4), {}, HERE)
     for (const cut of [0, 3, 7, 40, whole.length >> 1, whole.length - 1]) expect(() => decodeShard(whole.subarray(0, cut))).toThrow('WLS2')
     const longer = new Uint8Array(whole.length + 1)
     longer.set(whole)
@@ -97,6 +105,20 @@ describe('az WLS2 shards', () => {
     expect(() => decodeShard(damaged)).toThrow('WLS2')
   })
 
+  it('hold sampled rows too, with the log odds in place of the search\'s targets', () => {
+    const none = new Float32Array(0)
+    const sampled = rows.map((r, i): Row => ({ ...r, sims: 0, pi: none, prior: none, q: none, visits: new Uint16Array(0), logp: -i / 7 }))
+    const bytes = encodeShard(sampled, { record: 'all' }, HERE)
+    const read = decodeShard(bytes)
+    expect(read.header.columns.map(c => c.name)).toContain('logp')
+    expect(read.header.columns.map(c => c.name)).not.toContain('pi')
+    expect(read.rows.map(rowText)).toEqual(sampled.map(rowText))
+    expect(Buffer.from(encodeShard(read.rows, read.header.info, HERE)).equals(Buffer.from(bytes))).toBe(true)
+    expect(() => encodeShard([sampled[0], rows[1]])).toThrow('searched and sampled')
+    expect(() => encodeShard([rows[0], sampled[1]])).toThrow('searched and sampled')
+    expect(() => encodeShard([{ ...sampled[0], logp: -Infinity }])).toThrow('logp')
+  })
+
   it('refuse a row whose lists don\'t fit its encoding', () => {
     expect(() => encodeShard([{ ...rows[0], pi: new Float32Array(1) }])).toThrow('wrong length')
   })
@@ -108,10 +130,10 @@ describe.skipIf(!asked)('az WLS2 shards in Python', () => {
   it('reads the same bytes, row for row, and the model takes its batches', () => {
     expect(existsSync(PYTHON)).toBe(true)
     const model = join(dir, 'model')
-    writeModel(model, randomWeights(1))
+    writeModel(model, randomWeights(1), HERE)
     const files = [join(dir, 'p1.wls2'), join(dir, 'p2.wls2')]
-    writeShard(files[0], rows.slice(0, 40), { run: 'py' })
-    writeShard(files[1], rows.slice(40))
+    writeShard(files[0], rows.slice(0, 40), { run: 'py' }, HERE)
+    writeShard(files[1], rows.slice(40), {}, HERE)
     const r = python(...files.map(f => resolve(f)), '--model', resolve(model), '--batch', '32')
     expect(r.stderr).toBe('')
     expect(r.status).toBe(0)
@@ -132,7 +154,7 @@ describe.skipIf(!asked)('az WLS2 shards in Python', () => {
 
   it('refuses a shard cut short', () => {
     const file = join(dir, 'short.wls2')
-    writeFileSync(file, encodeShard(rows.slice(0, 3)).subarray(0, -50))
+    writeFileSync(file, encodeShard(rows.slice(0, 3), {}, HERE).subarray(0, -50))
     const r = python(resolve(file))
     expect(r.status).not.toBe(0)
     expect(r.stderr).toContain('ValueError')

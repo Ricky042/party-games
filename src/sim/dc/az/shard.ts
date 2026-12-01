@@ -7,10 +7,14 @@
 //                               little-endian; the whole body is then one zlib stream (about a tenth of its size, and
 //                               its checksum tells a damaged file)
 //
-// The header: format, rows, the model manifest the rows were encoded under (netManifest(): versions, sizes, card and
-// rules hashes), `info` from the writer (who wrote it, from which weights, how searched), the columns (name, type, count,
+// The header: format, rows, the manifest the rows were made under (model.ts azManifest(): versions, sizes, card and
+// rules hashes, the side targets' scales, the caps, the engine's fingerprint), `info` from the writer (who wrote it, from which weights, how searched), the columns (name, type, count,
 // offset), the body's length unpacked (`raw`) and in the file (`bytes`). A column holds one number a row, or a flat
 // list over the rows' tokens or options in order (nTok and nOpt say how many each row has).
+//
+// A shard holds one kind of row (actor.ts `record`): searched ones, with the per-option columns pi, prior, q and visits;
+// or sampled ones (for PPO), with none of those and one column more, logp (the log odds of the move made when it was
+// drawn). The columns say which. A writer's games are whole in its shard: a game's rows are never split over two (run.ts).
 //
 // The four float inputs that are mostly zero (glob, seat, tokX, optNum) are packed without loss: for each row of w
 // numbers (a decision's globals or seat facts, a token's extras, an option's numbers) ceil(w / 8) mask bytes, bit i
@@ -22,8 +26,9 @@
 import { closeSync, fsyncSync, openSync, readFileSync, renameSync, writeSync } from 'node:fs'
 import { deflateSync, inflateSync } from 'node:zlib'
 import { E, G, K, S, SEATS } from '../../../utils/dc/az/encode'
-import { SIDE, netManifest, type NetManifest } from '../../../utils/dc/az/net'
+import { SIDE } from '../../../utils/dc/az/net'
 import type { Capped, Row } from './actor'
+import { azManifest, type AzManifest, type Under } from './model'
 
 const MAGIC = 'WLS2'
 export const SHARD_EXT = '.wls2'
@@ -35,7 +40,7 @@ type Column = Uint8Array | Uint16Array | Int16Array | Uint32Array | Float32Array
 export interface ShardHeader {
   format: 'WLS2'
   rows: number
-  manifest: NetManifest
+  manifest: AzManifest
   info: Record<string, unknown>
   columns: { name: string; type: ColumnType; length: number; offset: number }[]
   /** the body's length unpacked, and as it is in the file */
@@ -89,14 +94,18 @@ function join<T extends Column>(Type: { new (n: number): T }, parts: readonly T[
   return out
 }
 
-/** The rows as a shard's bytes. */
-export function encodeShard(rows: readonly Row[], info: Record<string, unknown> = {}): Uint8Array {
+/** The rows as a shard's bytes; `under` is what they were made under (azManifest). */
+export function encodeShard(rows: readonly Row[], info: Record<string, unknown> = {}, under: Partial<Under> = {}): Uint8Array {
+  const sampled = rows[0]?.logp !== undefined
   for (const r of rows) {
+    if ((r.logp !== undefined) !== sampled) throw new Error('WLS2: searched and sampled rows in one shard')
+    if (sampled && !Number.isFinite(r.logp)) throw new Error(`WLS2: a row of game ${r.game} (choice ${r.at}) has a logp that isn't a number`)
+    const per = sampled ? 0 : r.enc.nOpt
     const d = r.enc
     const bad = d.glob.length !== G || d.seat.length !== SEATS * S || d.tokX.length !== d.nTok * E || d.tokCard.length !== d.nTok
       || d.tokZone.length !== d.nTok || d.optKind.length !== d.nOpt || d.optNum.length !== d.nOpt * K || d.optCard.length !== d.nOpt * 2
       || d.optTok.length !== d.nOpt * 2 || r.value.length !== SEATS || r.side.length !== SIDE
-      || r.pi.length !== d.nOpt || r.prior.length !== d.nOpt || r.visits.length !== d.nOpt || r.q.length !== d.nOpt
+      || r.pi.length !== per || r.prior.length !== per || r.visits.length !== per || r.q.length !== per
     if (bad) throw new Error(`WLS2: a row of game ${r.game} (choice ${r.at}) has a list of the wrong length`)
   }
   const per = <T extends Column>(Type: { from(x: number[]): T }, of: (r: Row) => number) => Type.from(rows.map(of))
@@ -131,10 +140,14 @@ export function encodeShard(rows: readonly Row[], info: Record<string, unknown> 
     ['optCard', 'u16', join(Uint16Array, rows.map(r => r.enc.optCard))],
     ['optTok', 'i16', join(Int16Array, rows.map(r => r.enc.optTok))],
     ['optNumMask', 'u8', optNum.mask], ['optNumVal', 'f32', optNum.values],
-    ['pi', 'f32', join(Float32Array, rows.map(r => r.pi))],
-    ['prior', 'f32', join(Float32Array, rows.map(r => r.prior))],
-    ['q', 'f32', join(Float32Array, rows.map(r => r.q))],
-    ['visits', 'u16', join(Uint16Array, rows.map(r => r.visits))],
+    ...(sampled
+      ? [['logp', 'f32', per(Float32Array, r => r.logp!)]] as [string, ColumnType, Column][]
+      : [
+        ['pi', 'f32', join(Float32Array, rows.map(r => r.pi))],
+        ['prior', 'f32', join(Float32Array, rows.map(r => r.prior))],
+        ['q', 'f32', join(Float32Array, rows.map(r => r.q))],
+        ['visits', 'u16', join(Uint16Array, rows.map(r => r.visits))],
+      ] as [string, ColumnType, Column][]),
   ]
   let bytes = 0
   const listed = columns.map(([name, type, data]) => {
@@ -145,7 +158,7 @@ export function encodeShard(rows: readonly Row[], info: Record<string, unknown> 
   const body = new Uint8Array(bytes)
   columns.forEach(([, , data], i) => body.set(new Uint8Array(data.buffer, data.byteOffset, data.byteLength), listed[i].offset))
   const packed = deflateSync(body)
-  const header: ShardHeader = { format: MAGIC, rows: rows.length, manifest: netManifest(), info, columns: listed, raw: bytes, bytes: packed.length }
+  const header: ShardHeader = { format: MAGIC, rows: rows.length, manifest: azManifest(under), info, columns: listed, raw: bytes, bytes: packed.length }
   const text = new TextEncoder().encode(JSON.stringify(header))
   const headerLength = align(8 + text.length) - 8
   const out = new Uint8Array(8 + headerLength + packed.length)
@@ -158,8 +171,8 @@ export function encodeShard(rows: readonly Row[], info: Record<string, unknown> 
 }
 
 /** Write `rows` as the shard `file`, whole or not at all. Returns its size. */
-export function writeShard(file: string, rows: readonly Row[], info: Record<string, unknown> = {}): number {
-  const data = encodeShard(rows, info)
+export function writeShard(file: string, rows: readonly Row[], info: Record<string, unknown> = {}, under: Partial<Under> = {}): number {
+  const data = encodeShard(rows, info, under)
   writeWhole(file, data)
   return data.length
 }
@@ -214,8 +227,10 @@ export function decodeShard(data: Uint8Array): { header: ShardHeader; rows: Row[
   const optNum = unpack(col('optNumMask', 'u8'), col('optNumVal', 'f32'), options, K)
   const tokCard = col('tokCard', 'u16'), tokZone = col('tokZone', 'u8')
   const optKind = col('optKind', 'u8'), optCard = col('optCard', 'u16'), optTok = col('optTok', 'i16')
-  const pi = col('pi', 'f32'), prior = col('prior', 'f32'), q = col('q', 'f32'), visits = col('visits', 'u16')
-  if (tokCard.length !== tokens || optKind.length !== options || pi.length !== options) throw new Error('WLS2: the columns disagree with nTok and nOpt')
+  const logp = header.columns.some(c => c.name === 'logp') ? col('logp', 'f32') : null
+  const pi = logp ? new Float32Array(0) : col('pi', 'f32'), prior = logp ? new Float32Array(0) : col('prior', 'f32')
+  const q = logp ? new Float32Array(0) : col('q', 'f32'), visits = logp ? new Uint16Array(0) : col('visits', 'u16')
+  if (tokCard.length !== tokens || optKind.length !== options || (logp ? logp.length !== n : pi.length !== options)) throw new Error('WLS2: the columns disagree with nTok and nOpt')
   const rows: Row[] = []
   let t = 0, o = 0
   for (let i = 0; i < n; i++) {
@@ -232,6 +247,7 @@ export function decodeShard(data: Uint8Array): { header: ShardHeader; rows: Row[
       capped: capped[i] as Capped, chosen: chosen[i], sims: sims[i], rootValue: rootValue[i],
       value: value.slice(i * SEATS, (i + 1) * SEATS), side: side.slice(i * SIDE, (i + 1) * SIDE),
       pi: pi.slice(o, o + on), prior: prior.slice(o, o + on), q: q.slice(o, o + on), visits: visits.slice(o, o + on),
+      ...(logp ? { logp: logp[i] } : {}),
     })
     t += tn
     o += on

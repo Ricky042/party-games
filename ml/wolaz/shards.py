@@ -4,9 +4,13 @@
     rows = [shard.row(i) for i in ...]   # what model.collate takes
     for rows, targets in batches(paths, 1024, meta, rng): ...
 
-A shard is only ever read whole (a .tmp is never one). Its manifest says what the rows were encoded under; check() refuses
-rows a model can't take: another encoder or net, other sizes, or another card table (a card's number is its row in it). A
-rules change alone leaves the rows readable (the caller may drop them; the manifest says which rules they came from).
+A shard holds searched rows (AZ: the per-option targets pi, prior, q and visits) or sampled ones (PPO: none of those, and
+logp, the log odds of the move made); `sampled` says which.
+
+A shard is only ever read whole (a .tmp is never one). Its manifest says what the rows were made under; check() refuses
+rows a model can't take: another encoder or net, other sizes, another card table (a card's number is its row in it), side
+targets in other scales, or games stopped at other caps (a capped game's targets depend on them). Other rules or another
+engine (rulesHash, engineHash) leave the rows readable; the caller may drop them (the trainer does).
 
     python -m wolaz.shards <shard ...> [--model <dir>] [--batch 64]
 
@@ -33,6 +37,8 @@ PER_ROW = ("game", "at", "move", "turn", "players", "seatAt", "ask", "capped", "
 # the inputs a row is made of, in the order encode.ts's encBytes takes them
 INPUTS = ("glob", "seat", "tokCard", "tokZone", "tokX", "optKind", "optCard", "optTok", "optNum")
 PER_OPTION = ("pi", "prior", "q", "visits")
+# an absent per-option target (a sampled shard's), as the type it would have
+EMPTY = {"pi": "<f4", "prior": "<f4", "q": "<f4", "visits": "<u2"}
 
 
 def unpack(mask: np.ndarray, values: np.ndarray, n: int, w: int) -> np.ndarray:
@@ -49,28 +55,35 @@ def unpack(mask: np.ndarray, values: np.ndarray, n: int, w: int) -> np.ndarray:
     return out.view(np.float32)
 
 
+def read_columns(path: Path | str) -> tuple[dict, dict[str, np.ndarray]]:
+    """A shard's header and its columns as the file stores them (the sparse inputs still packed). Raises ValueError on
+    anything but a whole shard."""
+    data = Path(path).read_bytes()
+    if len(data) < 8 or data[:4] != MAGIC:
+        raise ValueError(f"{path}: not a WLS2 shard")
+    length = int.from_bytes(data[4:8], "little")
+    if len(data) < 8 + length:
+        raise ValueError(f"{path}: cut short in the header")
+    header = json.loads(data[8:8 + length].decode("utf-8"))
+    body = 8 + length
+    if len(data) != body + header["bytes"]:
+        raise ValueError(f"{path}: {len(data)} bytes, not {body + header['bytes']}")
+    try:
+        raw = zlib.decompress(data[body:])
+    except zlib.error as e:
+        raise ValueError(f"{path}: the body is damaged ({e})") from e
+    if len(raw) != header["raw"]:
+        raise ValueError(f"{path}: a body of {len(raw)} bytes, not {header['raw']}")
+    cols = {c["name"]: np.frombuffer(raw, dtype=DTYPES[c["type"]], count=c["length"], offset=c["offset"])
+            for c in header["columns"]}
+    return header, cols
+
+
 class Shard:
     """One shard: `header`, `rows` (how many), the per-row columns in `col`, and every row's inputs and targets."""
 
     def __init__(self, path: Path | str):
-        data = Path(path).read_bytes()
-        if len(data) < 8 or data[:4] != MAGIC:
-            raise ValueError(f"{path}: not a WLS2 shard")
-        length = int.from_bytes(data[4:8], "little")
-        if len(data) < 8 + length:
-            raise ValueError(f"{path}: cut short in the header")
-        self.header = json.loads(data[8:8 + length].decode("utf-8"))
-        body = 8 + length
-        if len(data) != body + self.header["bytes"]:
-            raise ValueError(f"{path}: {len(data)} bytes, not {body + self.header['bytes']}")
-        try:
-            raw = zlib.decompress(data[body:])
-        except zlib.error as e:
-            raise ValueError(f"{path}: the body is damaged ({e})") from e
-        if len(raw) != self.header["raw"]:
-            raise ValueError(f"{path}: a body of {len(raw)} bytes, not {self.header['raw']}")
-        cols = {c["name"]: np.frombuffer(raw, dtype=DTYPES[c["type"]], count=c["length"], offset=c["offset"])
-                for c in self.header["columns"]}
+        self.header, cols = read_columns(path)
         m = self.header["manifest"]
         n = self.rows = self.header["rows"]
         self.col = {k: cols[k] for k in PER_ROW}
@@ -87,8 +100,11 @@ class Shard:
         self.opt_kind = cols["optKind"]
         self.opt_card = cols["optCard"].reshape(options, 2)
         self.opt_tok = cols["optTok"].reshape(options, 2)
-        self.per_option = {k: cols[k] for k in PER_OPTION}
-        if self.tok_card.size != tokens or self.opt_kind.size != options or any(v.size != options for v in self.per_option.values()):
+        self.sampled = "logp" in cols
+        self.logp = cols["logp"] if self.sampled else None
+        self.per_option = {} if self.sampled else {k: cols[k] for k in PER_OPTION}
+        if (self.tok_card.size != tokens or self.opt_kind.size != options or any(v.size != options for v in self.per_option.values())
+                or (self.sampled and self.logp.size != n)):
             raise ValueError(f"{path}: the columns disagree with nTok and nOpt")
 
     def row(self, i: int) -> dict:
@@ -103,21 +119,25 @@ class Shard:
         }
 
     def options(self, name: str, i: int) -> np.ndarray:
-        """Row `i`'s numbers of a per-option target (pi, prior, q, visits)."""
+        """Row `i`'s numbers of a per-option target (pi, prior, q, visits); empty in a sampled shard."""
+        if self.sampled:
+            return np.zeros(0, dtype=EMPTY[name])
         return self.per_option[name][self.opt_at[i]:self.opt_at[i + 1]]
 
 
 def check(header: dict, meta) -> None:
-    """Refuse a shard whose rows the model of `meta` (model.Meta) can't take."""
+    """Refuse a shard whose rows the model of `meta` (model.Meta) can't take. A manifest on either side that doesn't say
+    (made before it was written down) is refused too."""
     m, want = header["manifest"], meta.raw
-    for k in ("net", "encoder", *SIZES, "cards", "cardHash"):
-        if m[k] != want[k]:
-            raise ValueError(f"a shard with {k} {m[k]}, the model has {want[k]}")
+    for k in ("net", "encoder", *SIZES, "cards", "cardHash", "sideScale", "turnCap", "moveCap"):
+        if m.get(k) is None or m.get(k) != want.get(k):
+            raise ValueError(f"a shard with {k} {m.get(k)}, the model has {want.get(k)}")
 
 
 def targets_of(picked: list[tuple[Shard, int]]) -> dict[str, np.ndarray]:
-    """A batch's targets: per decision value [B, SEATS], side [B, SIDE], players, nOpt, chosen, rootValue, capped, turn;
-    and, flat over the batch's options in order (nOpt says whose), pi, prior, q and visits."""
+    """A batch's targets: per decision value [B, SEATS], side [B, SIDE], players, nOpt, chosen, rootValue, capped, turn
+    (and logp for sampled rows); and, flat over the batch's options in order (nOpt says whose), pi, prior, q and visits
+    (empty for sampled rows)."""
     out = {
         "value": np.stack([s.value[i] for s, i in picked]),
         "side": np.stack([s.side[i] for s, i in picked]),
@@ -126,6 +146,8 @@ def targets_of(picked: list[tuple[Shard, int]]) -> dict[str, np.ndarray]:
         out[k] = np.array([s.col[k][i] for s, i in picked])
     for k in PER_OPTION:
         out[k] = np.concatenate([s.options(k, i) for s, i in picked])
+    if all(s.sampled for s, _ in picked):
+        out["logp"] = np.array([s.logp[i] for s, i in picked], dtype=np.float32)
     return out
 
 
@@ -168,6 +190,7 @@ def report(path: Path) -> dict:
             "inputs": _hash([f"{len(r['tokCard'])}/{len(r['optKind'])}".encode(), *kinds]),
             "targets": _hash([s.value[i], s.side[i], *[s.options(k, i) for k in PER_OPTION]]),
             **{k: s.col[k][i].item() for k in PER_ROW},
+            **({"logp": s.logp[i].item()} if s.sampled else {}),
         })
     return {"file": str(path), "rows": s.rows, "info": s.header["info"], "per": rows}
 
@@ -191,15 +214,18 @@ def main(argv=None) -> int:
             b = collate(rows, net.meta)
             with torch.no_grad():
                 logits, value, side = net(b)
-            if logits.numel() != t["pi"].size or not np.array_equal(t["nOpt"], [len(r["optKind"]) for r in rows]):
+            sampled = "logp" in t
+            if (logits.numel() != int(t["nOpt"].sum()) or (not sampled and logits.numel() != t["pi"].size)
+                    or not np.array_equal(t["nOpt"], [len(r["optKind"]) for r in rows])):
                 raise AssertionError("the targets are not lined up with the options")
-            # the policy's cross-entropy against pi, decision by decision
+            # decision by decision: the cross-entropy against pi, or for sampled rows against the move made
             ends = np.cumsum(t["nOpt"])
-            pi = torch.from_numpy(t["pi"].astype(np.float32))
+            pi = None if sampled else torch.from_numpy(t["pi"].astype(np.float32))
             policy = 0.0
             for i, end in enumerate(ends):
                 at = slice(int(end - t["nOpt"][i]), int(end))
-                policy -= float((pi[at] * torch.log_softmax(logits[at], dim=0)).sum())
+                lp = torch.log_softmax(logits[at], dim=0)
+                policy -= float(lp[int(t["chosen"][i])]) if sampled else float((pi[at] * lp).sum())
             players = b.players
             losses = {"policy": policy / len(rows),
                       "value": float(value_loss(value, torch.from_numpy(t["value"].copy()), players)),

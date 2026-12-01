@@ -13,7 +13,7 @@ import { SIDE_AT, azBrain, randomWeights } from '../../../utils/dc/az/net'
 import { gumbelSearch, softmaxOf } from '../../../utils/dc/az/search'
 import { champion, rehide } from '../../../utils/dc/az/testkit'
 import { answerChoices, type Point } from '../../../utils/dc/az/walker'
-import { CAPPED, PLAYER_MIX, dealRoom, playGame, playRoom, playersOf, scoredAt, seatsFor, targetsOf, type Row, type Searched } from './actor'
+import { CAPPED, PLAYER_MIX, dealRoom, logOdds, playGame, playRoom, playersOf, scoredAt, seatsFor, targetsOf, type Row, type Searched } from './actor'
 import { rowText } from './testrows'
 
 const net = azBrain(azNetWith(randomWeights(1)))
@@ -175,6 +175,59 @@ describe('az actor: determinism and replay', () => {
   }, 120_000)
 })
 
+describe('az actor: recording every sampled decision (PPO)', () => {
+  const ALL = { seed: 41, game: 6, players: 4, p: 0, turnCap: 30, keepTape: true } as const
+  const snapshot = { name: 'older', brain: () => other }
+  const both = { current: net, snapshots: [snapshot] }
+  const all = playGame(both, { ...ALL, record: 'all', snapshotShare: 0.5 })
+
+  it('plays the game it would play without recording, and leaves nothing then', () => {
+    const none = playGame(both, { ...ALL, snapshotShare: 0.5 })
+    expect(all.error).toBeUndefined()
+    expect(none.rows).toEqual([])
+    expect(all.tape).toEqual(none.tape)
+    expect([all.searched, all.drawn, all.sims]).toEqual([0, 0, 0])
+  }, 60_000)
+
+  it('keeps a row for every choice among two or more that a current-net seat sampled, and for no other', () => {
+    expect(all.seats).toContain('older')
+    const rows = new Map(all.rows.map(r => [r.at, r]))
+    let due = 0
+    playRoom({ ...ALL, decide: (pt, i) => {
+      const read = net.read(pt.st, pt.pid, pt.ask, pt.choices)
+      const mine = all.seats[pt.st.seatOrder.indexOf(pt.pid)] === ''
+      const r = rows.get(i)
+      expect(!!r).toBe(mine && read.keep.length > 1)
+      if (r) {
+        due++
+        expect(encBytes(r.enc)).toBe(encBytes(read.enc))
+        expect(read.keep[r.chosen]).toBe(all.tape![i])
+        expect(r.logp).toBe(logOdds(net.logits(read.enc), r.chosen))
+        expect(r.rootValue).toBe(net.value(read.enc, r.players)[0])
+      }
+      return { index: all.tape![i] }
+    } })
+    expect(due).toBe(all.rows.length)
+    expect(due).toBeGreaterThan(20)
+    for (const r of all.rows) {
+      expect([r.pi.length, r.prior.length, r.visits.length, r.q.length, r.sims]).toEqual([0, 0, 0, 0, 0])
+      expect(r.logp).toBeLessThanOrEqual(0)
+      expect(Number.isFinite(r.logp)).toBe(true)
+      expect(r.value.reduce((a, b) => a + b, 0)).toBeCloseTo(1, 5)
+    }
+  }, 60_000)
+
+  it('refuses to record sampled decisions in a game that searches', () => {
+    expect(() => playGame(brains, { ...ALL, p: 0.1, record: 'all' })).toThrow('p must be 0')
+  })
+
+  it('has log odds that stay a number however small the odds', () => {
+    expect(logOdds([0, 0], 1)).toBeCloseTo(Math.log(0.5), 12)
+    expect(logOdds([2000, 0, -2000], 2)).toBe(-4000)
+    expect(logOdds([-3000, -3000, -3000], 0)).toBeCloseTo(Math.log(1 / 3), 12)
+  })
+})
+
 describe('az actor: targets', () => {
   const end = (n: number) => {
     const st = dealRoom(n, 1, 0)
@@ -189,7 +242,7 @@ describe('az actor: targets', () => {
     const t = targetsOf(end(4), 2, 21)
     expect([...t.value]).toEqual([0.5, 0.5, 0, 0, 0])
     expect([...t.side.slice(SIDE_AT.vp, SIDE_AT.vp + 5)]).toEqual([12, 15, 6, 9, 0].map(v => Math.fround(v / 30)))
-    expect(t.side[SIDE_AT.turns]).toBe(2)
+    expect(t.side[SIDE_AT.turns]).toBe(Math.fround(40 / 100))
     expect([...t.side.slice(SIDE_AT.beaten, SIDE_AT.beaten + 5)]).toEqual([2, 3, 0, 1, 0])
     // the next seat sees the same game from one place on
     const next = targetsOf(end(4), 3, 61)
@@ -202,7 +255,7 @@ describe('az actor: targets', () => {
     st.winners = [st.seatOrder[1]]
     const t = targetsOf(st, 1, 1)
     expect([...t.value]).toEqual([1, 0, 0, 0, 0])
-    expect([...t.side]).toEqual([9 / 30, 6 / 30, 0, 0, 0, 3, 1, 0, 0, 0, 0].map(Math.fround))
+    expect([...t.side]).toEqual([9 / 30, 6 / 30, 0, 0, 0, 60 / 100, 1, 0, 0, 0, 0].map(Math.fround))
   })
 })
 
@@ -288,7 +341,7 @@ describe('az actor: capped games', () => {
       expect(out.capped).toBe(turnCap ? CAPPED.turns : CAPPED.no)
       const finalTurn = Math.max(...out.rows.map(r => r.turn))
       expect(finalTurn).toBe(out.turns)
-      expect(out.rows.every(r => r.side[SIDE_AT.turns] === Math.fround((out.turns - r.turn) / 20))).toBe(true)
+      expect(out.rows.every(r => r.side[SIDE_AT.turns] === Math.fround((out.turns - r.turn) / 100))).toBe(true)
       expect(out.rows.filter(r => r.turn === finalTurn).every(r => r.side[SIDE_AT.turns] === 0)).toBe(true)
     }
   }, 120_000)

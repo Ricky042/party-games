@@ -14,7 +14,7 @@ import { CARD_DIM, CARD_HASH, CARD_TABLE, NCARDS } from '../../../utils/dc/az/ca
 import { MAX_OPT, MAX_TOK, encode, type Enc } from '../../../utils/dc/az/encode'
 import { AzNet, flatOf, netManifest } from '../../../utils/dc/az/net'
 import { madeUpEnc, pointsOf, stressWeights } from '../../../utils/dc/az/testkit'
-import { readModel, warmStart, writeModel } from './model'
+import { azManifest, readModel, warmStart, writeModel } from './model'
 
 const PYTHON = 'A:/claude-work/ml-venv/Scripts/python.exe'
 const asked = process.env.AZ_PARITY === '1'
@@ -34,12 +34,15 @@ function aCardFewer(dir: string) {
   writeFileSync(join(dir, 'manifest.json'), JSON.stringify({ ...manifestOf(dir), cards: NCARDS - 1, cardHash: '00000000', cardsSha256: sha(join(dir, 'cards.bin')) }))
 }
 
+/** For the tests that aren't about the engine: a name in place of its fingerprint (which costs half a minute here). */
+const HERE = { engineHash: 'this engine' } as const
+
 describe('az net v5: the model files', () => {
   it('writes a model and reads the same numbers back, and refuses another layout\'s', () => {
     const dir = mkdtempSync(join(existsSync('A:/claude-work/az') ? 'A:/claude-work/az' : tmpdir(), 'model-test-'))
     try {
       const w = stressWeights(4)
-      writeModel(dir, w)
+      writeModel(dir, w, HERE)
       const read = readModel(dir)
       expect(read.changed).toEqual([])
       expect(Buffer.from(flatOf(read.weights).buffer).equals(Buffer.from(flatOf(w).buffer))).toBe(true)
@@ -47,6 +50,16 @@ describe('az net v5: the model files', () => {
       const patch = (change: object) => writeFileSync(join(dir, 'manifest.json'), JSON.stringify({ ...netManifest(), ...change }))
       patch({ rulesHash: '00000000', cardHash: '00000000' })
       expect(readModel(dir).changed).toEqual(['cards', 'rules'])
+      // the side scale counts always; the caps and the engine only against what the caller will run with
+      patch({ sideScale: { vp: 30, turns: 20, beaten: 1 } })
+      expect(readModel(dir).changed).toEqual(['scale'])
+      const under = { turnCap: 50, moveCap: 900, engineHash: 'an older engine' }
+      writeModel(dir, w, under)
+      expect(readModel(dir).changed).toEqual([])
+      expect(readModel(dir, 'weights.bin', under).changed).toEqual([])
+      expect(readModel(dir, 'weights.bin', { turnCap: 51 }).changed).toEqual(['caps'])
+      expect(warmStart(dir, 'weights.bin', HERE).changed).toEqual(['engine', 'caps'])
+      expect(readModel(dir, 'weights.bin', azManifest(HERE)).changed).toEqual([])
       patch({ E: 14 })
       expect(() => readModel(dir)).toThrow('this code is net 5')
     } finally {
@@ -69,7 +82,7 @@ function row(net: AzNet, d: Enc, players: number) {
 describe('az net v5: a model and changed cards', () => {
   it('reads a model saved before a card was added, and says the cards changed', () => inDir(dir => {
     const w = stressWeights(4)
-    writeModel(dir, w)
+    writeModel(dir, w, HERE)
     aCardFewer(dir)
     const read = readModel(dir)
     expect(read.changed).toEqual(['cards'])
@@ -77,17 +90,17 @@ describe('az net v5: a model and changed cards', () => {
   }))
 
   it('says in the manifest which cards.bin it goes with', () => inDir(dir => {
-    writeModel(dir, stressWeights(4))
+    writeModel(dir, stressWeights(4), HERE)
     expect(manifestOf(dir).cardsSha256).toBe(sha(join(dir, 'cards.bin')))
   }))
 
   it('a warm start writes the cards and the manifest again from the code, and leaves the weights', () => inDir(dir => {
-    writeModel(dir, stressWeights(4))
+    writeModel(dir, stressWeights(4), HERE)
     const weights = sha(join(dir, 'weights.bin'))
     aCardFewer(dir)
-    expect(warmStart(dir).changed).toEqual(['cards'])
+    expect(warmStart(dir, 'weights.bin', HERE).changed).toEqual(['cards'])
     expect(readFileSync(join(dir, 'cards.bin')).equals(tableBytes())).toBe(true)
-    expect(manifestOf(dir)).toEqual({ ...JSON.parse(JSON.stringify(netManifest())), cardsSha256: sha(join(dir, 'cards.bin')) })
+    expect(manifestOf(dir)).toEqual({ ...JSON.parse(JSON.stringify(azManifest(HERE))), cardsSha256: sha(join(dir, 'cards.bin')) })
     expect(manifestOf(dir).cardHash).toBe(CARD_HASH)
     expect(sha(join(dir, 'weights.bin'))).toBe(weights)
     expect(readModel(dir).changed).toEqual([])
@@ -98,7 +111,7 @@ describe.skipIf(!asked)('az net v5: TypeScript and PyTorch', () => {
   const load = (dir: string) => spawnSync(PYTHON, ['-B', '-c', 'import sys; from pathlib import Path; from wolaz.model import AzNet; AzNet.load(Path(sys.argv[1]))', resolve(dir)], { cwd: resolve('ml'), encoding: 'utf8' })
 
   it('has Python refuse a cards.bin that is not the manifest\'s, until a warm start rewrites both', () => inDir(dir => {
-    writeModel(dir, stressWeights(4))
+    writeModel(dir, stressWeights(4), HERE)
     expect(load(dir).status).toBe(0)
     // another table of the same size: one number changed
     const b = Buffer.from(readFileSync(join(dir, 'cards.bin')))
@@ -112,7 +125,7 @@ describe.skipIf(!asked)('az net v5: TypeScript and PyTorch', () => {
     delete bare.cardsSha256
     writeFileSync(join(dir, 'manifest.json'), JSON.stringify(bare))
     expect(load(dir).status).not.toBe(0)
-    warmStart(dir)
+    warmStart(dir, 'weights.bin', HERE)
     const after = load(dir)
     expect(after.stderr).toBe('')
     expect(after.status).toBe(0)
@@ -123,7 +136,7 @@ describe.skipIf(!asked)('az net v5: TypeScript and PyTorch', () => {
     const dir = 'A:/claude-work/az/parity'
     mkdirSync(dir, { recursive: true })
     const w = stressWeights(8)
-    writeModel(dir, w)
+    writeModel(dir, w, HERE)
     const net = new AzNet(w)
     const real = [2, 3, 4, 5].flatMap(n => pointsOf(n, 1).filter((_, i) => i % 6 === 0)
       .map(pt => ({ d: encode(pt.st, pt.pid, pt.ask, pt.choices).enc, players: n })))

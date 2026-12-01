@@ -1,10 +1,10 @@
 """Net v5 in PyTorch: the same network as src/utils/dc/az/net.ts (parameter names, shapes and order are the contract;
 see that file's header for the forward pass), batched over many decisions for training.
 
-A model directory holds manifest.json (netManifest(): the encoder's sizes, the card and rules hashes, the net's layout,
-and the SHA-256 of cards.bin), weights.bin (little-endian float32, the layout's order) and cards.bin (the card table,
-cards x cardDim float32, as the TypeScript side computes it from the card data). A cards.bin the manifest doesn't name is
-refused: the TypeScript side's warm start (src/sim/dc/az/model.ts) writes both again from the card data as it is.
+A model directory holds manifest.json (model.ts azManifest(): the encoder's sizes, the card and rules hashes, the net's
+layout, the side targets' scales, the game caps, the engine's fingerprint, and the SHA-256 of cards.bin), weights.bin
+(little-endian float32, the layout's order) and cards.bin (the card table, cards x cardDim float32, as the TypeScript
+side computes it from the card data). A cards.bin the manifest doesn't name is refused: the TypeScript side's warm start (src/sim/dc/az/model.ts) writes both again from the card data as it is.
 
 A batch is flat: every decision's tokens in one list and every option in another, each with the decision it belongs to
 (offsets, no padding); an option's tokens are indices into the batch's token list (-1 none).
@@ -29,7 +29,7 @@ ABSENT = -1e4
 
 @dataclass
 class Meta:
-    """What manifest.json says (netManifest in net.ts)."""
+    """What manifest.json says (netManifest in net.ts, and what azManifest in model.ts adds, all in `raw`)."""
     G: int
     SEATS: int
     S: int
@@ -46,7 +46,11 @@ class Meta:
 
     @staticmethod
     def load(d: Path) -> "Meta":
-        m = json.loads((Path(d) / "manifest.json").read_text())
+        return Meta.of(json.loads((Path(d) / "manifest.json").read_text()), d)
+
+    @staticmethod
+    def of(m: dict, d: Path | str = "the manifest") -> "Meta":
+        """The manifest `m` (from `d`, for the errors' sake), refused if it is another net's or encoder's."""
         if m["net"] != NET_VERSION or m["encoder"] != ENCODER_VERSION:
             raise ValueError(f"{d}: net {m['net']}, encoder {m['encoder']}; this is net {NET_VERSION}, encoder {ENCODER_VERSION}")
         n = sum(int(np.prod(shape)) for _, shape in m["layout"])
@@ -57,7 +61,11 @@ class Meta:
 
 
 def load_cards(d: Path, meta: Meta) -> torch.Tensor:
-    data = (Path(d) / "cards.bin").read_bytes()
+    return cards_of((Path(d) / "cards.bin").read_bytes(), meta, d)
+
+
+def cards_of(data: bytes, meta: Meta, d: Path | str = "cards.bin") -> torch.Tensor:
+    """The card table in `data` [cards, cardDim], refused unless it is the one the manifest names."""
     want = meta.raw.get("cardsSha256")
     if len(data) != meta.cards * meta.card_dim * 4 or hashlib.sha256(data).hexdigest() != want:
         raise ValueError(f"{d}: cards.bin is not the card table the manifest names (cardHash {meta.raw.get('cardHash')}); "

@@ -5,8 +5,11 @@
 //   seats      the current net, or (snapshotShare of the draws, one seat always the current net) an older snapshot
 //   decisions  every turn move and answer step with two or more choices. A current-net seat searches it with probability
 //              p (gumbelSearch, Gumbel noise on) and plays the halving's winner; every other decision is sampled from the
-//              seat's policy. Only searched decisions are recorded (the search itself leaves out one-option decisions and
-//              those whose top prior is over 0.97)
+//              seat's policy. What is recorded (record):
+//                'searched' (AZ, the default)  only searched decisions (the search itself leaves out one-option decisions
+//                                              and those whose top prior is over 0.97)
+//                'all' (PPO, p 0)              every decision a current-net seat sampled among two or more options
+//                                              (lookalikes merged), with its log odds and the value head's share there
 //   end        by the rules, or at a cap (turnCap turns, moveCap moves): once a cap is reached the game stops where
 //              its round ends, so every seat has had as many turns (equal turns), and is scored as the rules score
 //              (scoredAt: borrowed cards go home, the cards in play count, the tie-break), never zero. A game that
@@ -44,6 +47,9 @@ export const MOVE_SLACK = 1000
 export const CHECK_EVERY = 50
 export const SNAPSHOT_SHARE = 0.2
 
+/** Which decisions leave a row: the searched ones (AZ), or every one a current-net seat sampled (PPO). */
+export type Recording = 'searched' | 'all'
+
 /** How a game stopped: by the rules, or at a cap (the turns' or the moves'; then scored by scoredAt). */
 export const CAPPED = { no: 0, moves: 1, turns: 2 } as const
 export type Capped = (typeof CAPPED)[keyof typeof CAPPED]
@@ -57,14 +63,18 @@ export interface Searched {
   sims: number
   /** the value head's share for the deciding seat, before the search */
   rootValue: number
-  /** over the encoding's options: the target π', the net's odds, the visits, and q̂ (0 where not visited) */
+  /** over the encoding's options: the target π', the net's odds, the visits, and q̂ (0 where not visited). All four are
+   *  empty on a sampled row */
   pi: Float32Array
   prior: Float32Array
   visits: Uint16Array
   q: Float32Array
+  /** only on a sampled row (record 'all'): the log of the odds the move made had when it was drawn, over the encoding's
+   *  options. Its sims are 0 and its rootValue is the value head's share for the deciding seat there */
+  logp?: number
 }
 
-/** One training row: a searched decision, where it was taken, and how its game came out. */
+/** One training row: a searched (or sampled) decision, where it was taken, and how its game came out. */
 export interface Row extends Searched {
   game: number
   /** which choice of the game it was (its place in the tape), the room's move number, and its turn (0: the draft) */
@@ -80,11 +90,12 @@ export interface Row extends Searched {
   /** each seat's share of the win, the deciding seat first then clockwise (0 where there is no seat) */
   value: Float32Array
   /** the side head's targets in the net's layout and scales (net.ts SIDE_AT, SIDE_SCALE): final VP per seat / 30, the
-   *  turns left / 20, Super-Villains beaten per seat; seat-relative, 0 where there is no seat */
+   *  turns left / 100, Super-Villains beaten per seat; seat-relative, 0 where there is no seat */
   side: Float32Array
 }
 
-/** A choice: the index in the point's choices, and what the search left of it, when it searched. */
+/** A choice: the index in the point's choices, and what is to be recorded of it, if anything: what the search left of
+ *  it, or (with a logp) what the sampling did. */
 export interface Decided { index: number; searched?: Searched }
 
 export interface RoomOptions {
@@ -97,6 +108,8 @@ export interface RoomOptions {
   turnCap?: number
   /** check the cards and the Power every this many moves, and when the rules end the game (0: never) */
   checkEvery?: number
+  /** changes the dealt room before the first move (the engine's fingerprint arranges its games with it) */
+  prepare?: (st: DcState) => void
   /** called with each room the game reaches (tests) */
   onState?: (st: DcState) => void
 }
@@ -167,7 +180,9 @@ export function playRoom(o: RoomOptions): RoomOut {
   const moveSlack = o.moveSlack ?? MOVE_SLACK
   const flow = policyRng(o.seed, o.game)
   const rows: Row[] = []
-  let st = trimLog(dealRoom(o.players, o.seed, o.game))
+  const dealt = dealRoom(o.players, o.seed, o.game)
+  o.prepare?.(dealt)
+  let st = trimLog(dealt)
   let moves = 0, asked = 0, gaveUp = 0, refusedAnswers = 0, droppedRows = 0
   let capped: Capped = CAPPED.no
   let count: number | null = null
@@ -267,6 +282,8 @@ export interface GameOptions extends Omit<RoomOptions, 'players' | 'decide'> {
   /** default: the mix, by game number */
   players?: number
   snapshotShare?: number
+  /** which decisions leave a row (default 'searched'); 'all' is for a game with no search: p must be 0 */
+  record?: Recording
   /** keep every choice made, as indices into each point's choices */
   keepTape?: boolean
 }
@@ -276,7 +293,8 @@ export interface GameOut extends RoomOut {
   players: number
   /** by seat: '' the current net, else the snapshot's name */
   seats: string[]
-  /** current-net choices drawn for a search, searched, and drawn but not searched (one option, or the net was sure) */
+  /** current-net choices drawn for a search, searched, and drawn but not searched (one option, or the net was sure).
+   *  With record 'all' nothing is searched and the rows are the sampled ones */
   drawn: number
   searched: number
   skipped: number
@@ -298,8 +316,22 @@ export function seatsFor(players: number, snapshots: number, share: number, rng:
   return at
 }
 
+const NONE = new Float32Array(0)
+const NO_VISITS = new Uint16Array(0)
+
+/** The log of option `i`'s odds under the logits `l` (from the logits, so it is finite however small the odds). */
+export function logOdds(l: ArrayLike<number>, i: number): number {
+  let m = -Infinity
+  for (let k = 0; k < l.length; k++) if (l[k] > m) m = l[k]
+  let sum = 0
+  for (let k = 0; k < l.length; k++) sum += Math.exp(l[k] - m)
+  return l[i] - m - Math.log(sum)
+}
+
 /** One self-play game. */
 export function playGame(brains: Brains, o: GameOptions): GameOut {
+  const record = o.record ?? 'searched'
+  if (record === 'all' && o.p !== 0) throw new Error(`az: record 'all' keeps sampled decisions only, so p must be 0, not ${o.p}`)
   const players = o.players ?? playersOf(o.game)
   const snapshots = brains.snapshots ?? []
   const seatAt = seatsFor(players, snapshots.length, o.snapshotShare ?? SNAPSHOT_SHARE, mulberry32(mix(o.seed, o.game, 4)))
@@ -309,23 +341,34 @@ export function playGame(brains: Brains, o: GameOptions): GameOut {
   const tape: number[] = []
   const before = { ...encodeCounts }
 
-  /** one of `keep` by the odds `p` */
-  const draw = (keep: number[], p: ArrayLike<number>) => {
+  /** a place in the odds `p`, by chance */
+  const draw = (p: ArrayLike<number>) => {
     let x = dice(), i = 0
-    while (i < keep.length - 1 && (x -= p[i]) > 0) i++
-    return keep[i]
+    while (i < p.length - 1 && (x -= p[i]) > 0) i++
+    return i
   }
-  const sample = (brain: Brain<Enc>, pt: Point) => {
+  /** a move drawn from the brain's odds; `keeping`: with what a sampled row holds of it, when there was a choice */
+  const sample = (brain: Brain<Enc>, pt: Point, keeping = false): Decided => {
     const r = brain.read(pt.st, pt.pid, pt.ask, pt.choices)
-    return r.keep.length === 1 ? r.keep[0] : draw(r.keep, softmaxOf(brain.logits(r.enc)))
+    if (r.keep.length === 1) return { index: r.keep[0] }
+    const logits = brain.logits(r.enc)
+    const i = draw(softmaxOf(logits))
+    if (!keeping) return { index: r.keep[i] }
+    return {
+      index: r.keep[i],
+      searched: {
+        enc: r.enc, chosen: i, sims: 0, rootValue: brain.value(r.enc, players)[0], logp: logOdds(logits, i),
+        pi: NONE, prior: NONE, visits: NO_VISITS, q: NONE,
+      },
+    }
   }
   const decide = (pt: Point): Decided => {
     const snap = seatAt[pt.st.seatOrder.indexOf(pt.pid)]
-    if (snap >= 0) return { index: sample(snapshots[snap].brain(), pt) }
-    if (dice() >= o.p) return { index: sample(brains.current, pt) }
+    if (snap >= 0) return sample(snapshots[snap].brain(), pt)
+    if (dice() >= o.p) return sample(brains.current, pt, record === 'all')
     drawn++
     const r = gumbelSearch(brains.current, pt, { n, depth, gumbel: true }, dice)
-    if (!r.searched) return { index: draw(r.keep, r.pi) }
+    if (!r.searched) return { index: r.keep[draw(r.pi)] }
     searched++
     sims += r.sims
     refusedSims += r.refused

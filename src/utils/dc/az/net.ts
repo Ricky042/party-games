@@ -14,7 +14,7 @@
 //            logit = wo · relu(O · h + Om · m + bo2) + wob
 //   value:   v = relu(V1 · ctx + bv1);  one logit a seat (the deciding seat first, then clockwise) from V2 · v + bv2,
 //            softmax over the seats in the game: each one's win share
-//   side:    S2 · v + bs2: each seat's final VP / 30, turns left / 20, each seat's Super-Villains beaten (in the
+//   side:    S2 · v + bs2: each seat's final VP / 30, turns left / 100, each seat's Super-Villains beaten (in the
 //            targets' units; training only, never in the search's utility)
 //
 // A zone's tokens are summed, so the relu is what keeps each card's extras its own: without it two tokens of a zone
@@ -41,10 +41,10 @@ export const HO2 = 64
 export const HV = 128
 /** the per-seat facts as one row */
 export const SG = SEATS * S
-/** the side outputs: final VP / 30 a seat, turns left / 20, Super-Villains beaten a seat */
+/** the side outputs: final VP / 30 a seat, turns left / 100, Super-Villains beaten a seat */
 export const SIDE = 2 * SEATS + 1
 export const SIDE_AT = { vp: 0, turns: SEATS, beaten: SEATS + 1 } as const
-export const SIDE_SCALE = { vp: 30, turns: 20, beaten: 1 } as const
+export const SIDE_SCALE = { vp: 30, turns: 100, beaten: 1 } as const
 
 /** How a fresh net's parameter starts: a normal draw of this spread, or one number everywhere. */
 type Init = { std: number } | { fill: number }
@@ -126,8 +126,8 @@ export function randomWeights(seed: number): Weights {
 }
 
 /** What a model is trained against and made of: the encoder's version and sizes, the cards' and the rules' hashes (as
- *  the rules stand when asked), the net's sizes, layout and parameter count. The weights file is PARAMS little-endian
- *  float32 in `layout`'s order. */
+ *  the rules stand when asked), the net's sizes, layout and parameter count, and the scales the side targets are in.
+ *  The weights file is PARAMS little-endian float32 in `layout`'s order. */
 export const netManifest = () => ({
   ...manifest(),
   net: NET_VERSION,
@@ -135,6 +135,7 @@ export const netManifest = () => ({
   sizes: { HC, EC, H, BLOCKS, HO, HO2, HV, SIDE },
   layout: SHAPES.map(([n, s]) => [n, [...s]] as [string, number[]]),
   params: PARAMS,
+  sideScale: { ...SIDE_SCALE },
 })
 export type NetManifest = ReturnType<typeof netManifest>
 

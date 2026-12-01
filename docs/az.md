@@ -36,7 +36,7 @@ teacher, from random weights. Read `docs/ml.md` and `docs/sim.md` for the engine
 - Value: a per-seat win-share softmax, the seat first; opponents are modelled by the policy.
 
 **Targets and bootstrapping.** Value = the final share vector on recorded rows. Side heads (never in the utility):
-final VP per seat / 30 (weight 0.1), turns left / 20 (0.05), Super-Villains beaten per seat (0.05). Only searched
+final VP per seat / 30 (weight 0.1), turns left / 100 (0.05), Super-Villains beaten per seat (0.05). Only searched
 decisions are recorded (playout cap randomisation: p ramps 0.1 → 0.25 over the first 2 machine-hours); skip one-option
 decisions and top prior > 0.97. Stalls (cap 6000 moves / 200 turns) are scored by the rules' own scoring (`scoresOf` in
 `core.ts`), not 0. Opponents: 80% the current net, 20% snapshots. Commander draft on in every game. Players: 2p 5%,
@@ -79,7 +79,7 @@ read-only.
 | S4 | encoder v5 + coverage | done (below) |
 | S5 | net v5 in TS and PyTorch with parity, then the f32 kernel | done (below) |
 | S6 | walker / actor / WLS2 shards | done (below) |
-| S7 | trainer (az and ppo modes) | |
+| S7 | trainer (az and ppo modes) | done (below) |
 | S8 | loop + status + commands | |
 | S9 | idle control | |
 | S10 | gates + benchmark | |
@@ -452,12 +452,14 @@ Files (sim and training only; the app imports none of them; the v4 files are unt
 
 ### A model on disk
 
-`manifest.json` (encoder version and sizes, `CARD_HASH`, `rulesHash()`, net version, sizes, layout, parameter count, and
+`manifest.json` (`azManifest()`: encoder version and sizes, `CARD_HASH`, `rulesHash()`, net version, sizes, layout,
+parameter count and the side targets' scales; since S7 the turn and move caps and the engine's fingerprint; and
 `cardsSha256`), `weights.bin` (float32, little-endian, in the layout's order), `cards.bin` (the card table, so the card
 data keeps one copy).
 
-- `readModel` refuses another encoder or net layout. A different card count or hash, or different rules, is reported in
-  `changed`, not refused: no weight's shape depends on the number of cards.
+- `readModel` refuses another encoder or net layout. Everything else that has moved is reported in `changed`, not
+  refused, so a warm start can follow it (no weight's shape depends on the number of cards): `cards`, `rules`, `scale`,
+  and, against what the caller says it will run with, `engine` and `caps`.
 - **`warmStart(dir)` must run before a saved model is trained on again** (S7 / S8 call it before Python loads the
   directory): it writes `cards.bin` and the manifest again from the code, and leaves the weights.
 - Python refuses a `cards.bin` whose SHA-256 is not the manifest's. That catches a half-written or foreign table; an old
@@ -490,7 +492,7 @@ Judgement calls:
 - One token layer shared by all zones (not one a zone).
 - The option head also reads the zone and extras of the option's tokens (`Z1`, `Z2`, `T1`, `T2`): the option's numbers
   don't say where its card is.
-- The side head's "Super-Villains beaten" target is the raw count (VP / 30, turns / 20, beaten / 1: `SIDE_SCALE`).
+- The side head's "Super-Villains beaten" target is the raw count (VP / 30, turns / 100, beaten / 1: `SIDE_SCALE`; turns was / 20 until S7).
 - In PyTorch a seat that isn't in the game has the value logit -1e4 (`ABSENT`: its share is exactly 0, and a plain
   cross-entropy stays finite, in half precision too) and side outputs 0, with no gradient. `value_loss` and `side_loss`
   leave those seats out; the side loss is each head's mean over the seats present.
@@ -610,21 +612,22 @@ The encoding exactly as `encode.ts` made it at the root (a part-made answer is i
 | Field | What |
 | --- | --- |
 | `value` [5] | final share of the win, the deciding seat first then clockwise (ties split; absent seats 0) |
-| `side` [11] | final VP / 30 per seat, turns left / 20, Super-Villains beaten per seat (`SIDE_AT`, `SIDE_SCALE`) |
+| `side` [11] | final VP / 30 per seat, turns left / 100, Super-Villains beaten per seat (`SIDE_AT`, `SIDE_SCALE`) |
 | `pi`, `prior`, `q`, `visits` | over the encoding's options: the target, the net's odds, q̂ (0 if not visited), visits |
 | `chosen`, `sims`, `rootValue` | the option played, simulations run, the value head before the search |
 | `game`, `at`, `move`, `turn`, `players`, `seat`, `ask`, `capped` | where it was taken (turn 0 is the draft; `ask` 1 is an answer step; `capped` 0 no, 1 moves, 2 turns) |
 
 ### WLS2
 
-`"WLS2"`, a u32 header length, a JSON header (format, rows, `netManifest()`: versions, sizes, card and rules hashes; the
+`"WLS2"`, a u32 header length, a JSON header (format, rows, `azManifest()`: versions, sizes, card and rules hashes, side
+scales, caps, the engine's fingerprint; the
 writer's `info`: run, worker, seed, n, depth, the SHA-256 of the weights and of each snapshot used; the column table),
 then the columns, 16-byte aligned, as one zlib stream. `glob`, `seat`, `tokX` and `optNum` are mostly zero and are
 packed bit for bit as a mask and the numbers it names. Written to `.tmp`, flushed and renamed.
 
 `ml/wolaz/shards.py`: `Shard(path)`, `check(header, meta)`, `batches(paths, size, meta, rng)` giving (rows for
-`model.collate`, targets). `check` refuses another net, encoder, size, card count or card hash; different rules alone
-are accepted (the manifest says which). `python -m wolaz.shards <shard...> [--model dir]` prints hashes, and with a
+`model.collate`, targets). `check` refuses another net, encoder, size, card count or card hash, side scale, turn cap or
+move cap, and a manifest that doesn't say; other rules or another engine pass it (the trainer leaves those out). `python -m wolaz.shards <shard...> [--model dir]` prints hashes, and with a
 model the losses.
 
 ### Running it
@@ -705,13 +708,15 @@ of a game cut off at the turn cap**.
 
 - A fixed pattern for the player counts, not a random draw: the mix is exact over any 20 games.
 - zlib on the whole body (about an eleventh of the size, no measured cost in games a second).
-- Python accepts rows made under other rules and refuses another card table.
+- `check` accepts rows made under other rules (or another engine) and refuses another card table.
 - The side target "turns left" counts to the last turn played, however the game ended; in a capped game that is the
   distance to the cap's round.
 - A decision made in the move that isn't kept (the last turn's end, or an answer to what it set off) is still a row,
   with that game's targets.
 
 ### Required in S7
+
+Done: S7's window draws rows evenly from all of it.
 
 **Mix rows across many shards before training.** `batches()` shuffles the order of the shards and the rows inside one
 shard, so nearly every batch comes from a single shard: one worker's few thousand rows from some 55 games, with shared
@@ -725,3 +730,246 @@ targets inside each game. The trainer needs a shuffle buffer over many shards (o
   stale `.tmp` is written over, a cut or damaged file is refused), not by killing a writer in mid-write.
 - Memory: each net a worker loads is 26 MB of wasm and more, kept until the worker exits, so many snapshots will cost.
 - Nothing has trained on these rows yet (S7): Python collates them and computes finite losses.
+
+## S7 as built: the trainer (2026-12-01)
+
+Files (sim and training only; the app imports none of them; the v4 files and `ml/wolml/` are untouched):
+
+- `ml/wolaz/train.py`: `Trainer` (a command and a class), `Config` (every option and its default).
+- `ml/wolaz/replay.py`: the window of rows. `losses.py`: AZ's and PPO's losses and PPO's advantages.
+- `ml/wolaz/checks.py`: the trainer's checks, run by `src/sim/dc/az/train.test.ts` (only with `AZ_PARITY=1`; about
+  90 s; it makes toy shards with the actors, checks them in Python and loads the exported models in TypeScript).
+- `src/sim/dc/az/modeltool.ts`: `fresh` (a model with random weights) and `warm` (`warmStart` as a command).
+- `src/sim/dc/az/fingerprint.ts`: the engine's fingerprint (below), with `fingerprint.test.ts`.
+- Changed: `actor.ts`, `run.ts`, `shard.ts`, `testrows.ts` (`--record all`, sampled rows); `model.ts`, `net.ts` (the
+  manifest, the turns scale); `shards.py` (`read_columns`, sampled shards, the units check); `model.py` (`Meta.of`,
+  `cards_of`).
+
+### Running it
+
+```sh
+npx esbuild src/sim/dc/az/modeltool.ts --bundle --platform=node --format=esm --outfile=A:/claude-work/az/bundle/model.mjs --log-level=warning
+node A:/claude-work/az/bundle/model.mjs fresh --out A:/claude-work/az/runs/<name>/model0 --seed 1
+node A:/claude-work/az/bundle/actors.mjs --out A:/claude-work/az/runs/<name> --p 0.1 --model A:/claude-work/az/runs/<name>/model0
+cd ml    # then, with A:/claude-work/ml-venv/Scripts/python.exe
+python -m wolaz.train --run A:/claude-work/az/runs/<name> --model A:/claude-work/az/runs/<name>/model0 --mode az
+python -m wolaz.train --run A:/claude-work/az/runs/<name>    # every later time
+```
+
+PPO: the actors take `--p 0 --record all`, the trainer `--mode ppo`. A run is one mode.
+
+The trainer's folder is `<run>/train` (`--state`): `ckpt/`, `models/step-<n>/` (each a model directory the actors load
+with `--model`), `metrics.jsonl`, and the folder's lock (one trainer a folder). It refuses `sim-out/`. A call takes up
+the new shards, trains as far as the data allows (`--steps`, `--iterations`, `--seconds` limit it), checkpoints,
+exports and prints one line of JSON.
+
+**After a card, rules, engine, cap or side-scale change**: `model.mjs warm --model <the newest export>` (with
+`--turn-cap` / `--move-cap` if the actors run with other caps than the code's), then the trainer once with `--model` set
+to it. Weights, optimiser and counters stay; the card table and manifest are replaced; rows made under anything else
+leave the window and what the budget still owed for them is forgotten. Shards that don't match the trainer's manifest are
+counted and skipped for good (`other_rules`: rules or engine; `refused`: cards, caps, scale), so warm start before the
+actors go on.
+
+### The engine's fingerprint
+
+`rulesHash` covers only the `WL_RULES` numbers and `CARD_HASH` the card table, so a fix to how a card behaves would pass
+both. `engineFingerprint()` plays 20 seeded War of Light games (2 to 5 players, cut at 100 turns, a seeded random
+chooser, no net) and hashes every room they pass through (without `log`, `text`, `label`, `note` and `verb`), each
+decision's number of choices and pick, and each game's moves, winners and scores: 16 hex characters, `engineHash` in
+`status.json`, shard headers and model manifests. An actor run and `modeltool` work it out once at the start: 2.5 s in a
+bundle (about 25 s inside a loaded vitest, so most tests pass a fixed one). It was the same on repeat runs, in both
+bundles and from a copy of the sources at another path.
+
+- **The chooser is not uniform.** In every other game, and for about 3 decisions in 4 of the rest, it plays a card while
+  it can; otherwise anything but ending the turn. Drawn evenly from everything, the games reached at most 161 of 198
+  cards (80 games of 150 turns, 8.9 s), 96 with 40 games of 80 turns, and no Super-Villain at 80 turns.
+- **Reach**: 196 of 198 cards do something (not `wlVp`, which is never played, nor the Relic's own card), in about
+  25,000 rooms. The nine Super-Villains that don't start a game are put on top in games 0-8 and next in line in games
+  9-17. Rooms (games) with each on top: Nekron 13,495 (17), Volthoom 1,945 (5), Parallax 2,022 (3), Relic 1,516 (3),
+  Atrocitus 1,392 (3), Superboy-Prime 1,293 (2), Butcher 1,275 (4), Krona 1,159 (2), Agent Orange 932 (2), Anti-Monitor
+  203 (2).
+- **Shown on a scratch copy** (the repo's engine untouched): rewording a prompt left it the same; seven behaviour changes
+  each moved it (the Butcher's price, where Agent Orange's hoard goes, who gets the Anti-Monitor's assist, Atrocitus'
+  Power, Superboy-Prime's tie pick, a play-the-top-card effect allowing a Weakness, a capped Power bonus).
+- **Limit: what these games never do goes unseen.** Earlier choosers missed some of the seven, so a fix to a rare branch
+  can still pass. After such a fix, compare the hash `modeltool` prints; if it did not move, the older rows stay in
+  training unless the run is started afresh.
+- It also moves with anything that moves a game: the order of legal moves or of a room's fields, an extra log entry, the
+  setup, `playRoom`. A refactor of that kind costs a warm start and the rows made before it.
+
+### For the S8 loop
+
+`Trainer(run, state=None, model=None, mode=None, options=None, device="auto", log=print)`, then `cycle(max_steps,
+seconds, should_stop, max_iterations)` (= `ingest()`, `train(...)`, `export()`), `waiting()`, `measure()`, `save()`,
+`finished()`, `close()`.
+
+- A start from a checkpoint reads the window's shards again: 4.3 s for 183,000 rows (about a minute for 3M,
+  extrapolated). A checkpoint is 28 MB and saves in 0.1 s.
+- A PPO call does one iteration for each whole 900,000 rows waiting; after a backlog that is often one, because at most
+  1,200,000 wait. Call it in a loop.
+- One PPO iteration, actors and learner taking turns: 54-57 s of self-play (16 workers) and about 50 s of training, so
+  about 2 minutes. Running them side by side was not measured.
+
+### Required in S8
+
+- **The PPO arm's actors must be on the newest export**: restart them on each export (`--model` is read at the start
+  only), and the loop checks `lagged_share`. Taking turns it was 0.07-0.08 (the shards flushed at the stop, which wait
+  for the next iteration); a value far above that means actors on an old export, or a learner that is behind.
+- **Delete finished shards** (what `finished()` lists). Nothing else removes them, and PPO writes about 4-5 GB for each
+  hour of self-play.
+- **Keep only the last N exports** (about 9.4 MB each; PPO makes one an iteration), and any that actors still use as
+  snapshots.
+- **Warm start before actors continue after a rules, card or engine change** (above). Otherwise their rows are skipped
+  for good.
+
+### Defaults
+
+| Option | AZ | PPO | Why |
+| --- | --- | --- | --- |
+| batch | 1024 | 4096 | the plan; `ppo.py` |
+| lr | 6e-4 | 1e-4 | AZ: held-out trial below. PPO: held-out trial below (also `ppo.py`'s) |
+| warmup (steps) | 100 | 0 | 100 held out better than 500 (0.916 against 0.934) |
+| weight_decay | 1e-4 | 1e-5 | the plan; `ppo.py`. Matrices and the policy's last vector only, no gains or biases |
+| clip (gradient norm) | 5.0 | 0.5 | AZ: a safety net (clip 1, 5 and none measured the same: 0.916-0.927). PPO: `ppo.py`; at lr 1e-4 it clipped every step (mean norm 11-17); no other value tried |
+| value, vp, turns, beaten | 1, 0.1, 0.05, 0.05 | 0.5, 0.1, 0.05, 0.05 | the plan; `ppo.py`'s value weight |
+| ratio | 4 | | each new row trained on 4 times |
+| window, window_base, alpha, beta | 3,000,000, 250,000, 0.75, 0.4 | | holds every row to 250,000, then grows ever more slowly (KataGo's rule): 2.2M at 10M rows made, the cap from about 15M |
+| min_window, min_shards | 50,000, 8 | | about 100 s of self-play, so the first hour trains |
+| iteration, pending, epochs | | 900,000, 1,200,000, 1 | the PPO trial below (`ppo.py`: 300,000 and 3 epochs); pending bounds how old a trained row can be, and the rows' RAM |
+| eps, ent, lam_turn, lam_step, kl_stop, is_clip | | 0.2, 0.002, 0.85, 1.0, 0.015, 2.0 | `ppo.py` |
+| memory | 0.6 | 0.6 | share of the GPU PyTorch may take |
+| ckpt_secs, backup_every, keep | 600, 6, 4 | | a checkpoint every 10 minutes and at each call's end; every 6th kept as a copy |
+
+AZ learning-rate trial (made with turns left / 20): 70,000 rows of blank-net games, one pass of the budget, value
+cross-entropy on 158 held-out games (trivial 1.403): 3e-4 0.912, 6e-4 0.916, 1e-3 0.966, 2e-3 1.032. Faster rates
+overfit; 3e-4 and 6e-4 are level at this size and 6e-4 was kept for the longer run's sake (not tested there).
+
+### The window and the budget (AZ)
+
+- Rows are held packed in RAM (masks and the numbers they name), about 1.0-1.2 KB a row against 14 KB laid out: **1.23
+  GB per million rows** measured on real rows (101 MB for 82,170), so about 3.7 GB full (extrapolated). The trainer
+  process was 1.45 GB resident (peak 1.5 GB, 2.9 GB private) with 82,170 rows.
+- A batch is drawn evenly over every row in the window, so it comes from many shards (S6's requirement). It is gathered
+  on a second thread and laid out on the device, bit for bit as `model.collate` would.
+- The oldest rows leave one by one; a shard's file is free once its last row has left and a checkpoint says so. A long
+  backlog is trimmed as it is read.
+- Budget: 4 trained rows for each row taken up, never more than 4 times what the window holds. No training below
+  `min_window` rows in `min_shards` shards.
+- Draws come from (seed, step), so the counters in the checkpoint are the whole random state.
+
+### PPO, the comparison arm
+
+- **Data** (`--record all`, refused unless p is 0): every choice among two or more that a current-net seat sampled
+  leaves a row with `logp` (the log odds of the move made) instead of `pi`, `prior`, `q`, `visits`; `rootValue` is the
+  value head's share there. Snapshot seats record nothing, stand-in answers drop their rows, a game lies whole in one
+  shard. AZ's rows are unchanged byte for byte (8 seeded games compared), and the games played are the same.
+- **Advantages** are made in the trainer from whole games (GAE per seat as `ppo.py`: decay 1 within a turn, 0.85 from one
+  turn to the next; the only reward is the final share; normalised per player count).
+- **The value head** is a softmax over the seats present, the acting seat first. Cross-entropy to the final share vector
+  is least when it says each seat's expected share, so its first number is a proper baseline. A capped game is scored
+  by the rules (shares sum to 1); old PPO gave a stall 0.
+- **The loss** is `ppo.py`'s clipped policy term and entropy bonus, with this net's value and side losses. Left out: the
+  anchor, the value warm-up and its own optimiser, forced and look-ahead rows.
+- **Older weights**: each iteration first works out every row's log odds under its own weights. Rows those weights played
+  (told by the SHA-256 in the shard) must agree with the actor's (max 5e-3, mean 1e-4, else the trainer stops); the
+  others learn at `min(odds now / odds then, 2)`.
+- An iteration that is stopped half way is undone.
+
+### Checkpoints
+
+Weights, optimiser, step, iteration, budget, totals, the window's (or waiting) shard list with each shard's first dead
+rows, the shards seen, the options, the manifest and the card table; written whole or not at all (`wolml.saves`). On the
+CPU a resumed run's weights equal an uninterrupted run's bit for bit, **only with deterministic algorithms or one
+thread**; the GPU is not bit for bit (`index_add`). An older backup may name shards since deleted: their rows are left
+out with a message.
+
+### Metrics
+
+One line of `metrics.jsonl` a call (AZ) or iteration (PPO): losses by head (AZ: mean, first and last 20 steps), policy
+entropy, target entropy, KL to the target and agreement (AZ) or approximate KL, clip fraction and ratios (PPO), gradient
+norm, `fresh` (new rows measured before they are trained on: value cross-entropy and share squared error beside the
+trivial answer of an equal share each, and AZ's KL), rows a second, data wait, window or waiting size, the ratio used,
+shards a batch, lagged share and the actor's log-odds error (PPO), GPU memory.
+
+### GPU
+
+float32 throughout, no mixed precision (the speed was enough, and the absent seats' -1e4 never meets half precision).
+Peak memory: AZ 426 MB (798 MB reserved). PPO 1.6 GB, but PyTorch's cache grows to the 6.1 GB cap (batches of varying
+option counts); it frees it itself, nothing failed, and the cache is emptied after each call.
+
+### Smoke runs (RTX 3080, 16 actor workers, blank start; `A:\claude-work\az\runs\s7-az`, `s7-ppo`)
+
+| | AZ (p 0.1, n 16, depth 2) | PPO (p 0, record all) |
+| --- | --- | --- |
+| rows made | 1.6-1.8 million an hour | 56-59 million an hour (about 16,000 a second) |
+| bytes a row on disk | 170-173 | 72-91 |
+| bytes a row in RAM | 1,230 | 1,120-1,220 |
+| training rows a second, actors stopped | 12,700-13,500 | about 18,000, each row once |
+| with the actors running | 9,700 | not measured |
+| rows a second needed | about 2,200 | about 16,000 |
+| keeps up | **yes**, 4-6 times over | only just, taking turns with the actors; side by side not measured |
+
+PPO's actor log odds against PyTorch on 300,917 real rows: largest gap 4.8e-7, first batch's ratio 1.0000000 (largest
+1.0000002), clip fraction 0. Exported models of both modes loaded in the actors and played with 0 errors.
+
+**The learning signal** (value cross-entropy on games not trained on; the trivial answer in brackets). All these games
+are cut off at the turn cap (200), blank net or not, so the value predicts that scoring.
+
+- AZ (turns left / 20): 0.926 (1.403) after 274 steps with the defaults; the next games, before training on them, 0.877
+  (1.415); a third run's 0.730 (1.423). The policy has hardly moved: a blank net's search targets are close to its own
+  odds.
+
+### PPO's settings (`A:\claude-work\az\runs\s7b`, 2026-12-02)
+
+The first defaults (`ppo.py`'s 300,000 rows and 3 epochs, at lr 3e-4) ended worse than trivial, and their learner
+took 45 s for the rows 16 actors make in about 25 s. Each arm below made three iterations from the same blank export. "Own" arms ran as the loop
+will: self-play on the newest export, one iteration, export. The others trained on another arm's shards (so off-policy
+for them). Value cross-entropy after the third iteration on three sets of 170 games none had trained on (trivial 1.41):
+the blank net's, and the games of the final nets of A and B.
+
+| settings (rows x epochs, lr) | data | blank | A's final | B's final |
+| --- | --- | --- | --- | --- |
+| A: 900k x 1, 3e-4 | own | 2.34 | 2.00 | 1.92 |
+| B: 300k x 3, 3e-4 (the first defaults) | own | 2.82 | 2.35 | 2.12 |
+| 900k x 1, 1e-3 | A's | 2.93 | 2.33 | 2.18 |
+| 900k x 1, 3e-4, `--policy 0` | A's | 2.25 | 1.99 | 1.83 |
+| 900k x 1, 1e-4 | A's | 1.21 | 1.23 | 1.13 |
+| 300k x 3, 3e-4, value loss in the first epoch only | B's | 1.04 | 0.93 | 0.91 |
+| **C: 900k x 1, 1e-4 (the defaults)** | own | **1.08** | **1.09** | **0.98** |
+
+Each iteration's new games, measured before it trained on them:
+
+| | iteration 1 (blank net) | 2 | 3 |
+| --- | --- | --- | --- |
+| A | 1.42 | 0.90 | 1.21 |
+| B | 1.42 | 1.10 | 1.84 |
+| C | 1.42 | 0.94 | 0.90 |
+
+- On 170 new games of each own arm's final net (cross-entropy / share squared error; trivial about 1.41 / 0.19-0.20): A
+  2.00 / 0.205, B 2.12 / 0.187, **C 1.05 / 0.128**.
+- **The policy loss is not the cause**: with it off the value head went the same way. The value head learns the games'
+  results too fast: an iteration holds only 800-1,300 games, and every row of a game has one target. A lower rate kept
+  it under trivial for all three iterations; so did fewer value steps.
+- At lr 1e-4 the policy moved nearly as far an iteration as at 3e-4 (approximate KL 0.001, 0.007, 0.007 for C against
+  0.002, 0.009, 0.008 for A).
+- Clipping at 0.5 fired on every step of C (mean norm 11.8, 16.7, 10.7) and on 94-100% of A's.
+- With turns left / 100 the first batch of a blank net weighs 0.07 for the turns head (loss 1.39) against 0.71 for the
+  value.
+- The value-in-the-first-epoch variant scored a little better still, but on B's data, and its learner takes 45 s for the
+  300,000 rows the actors make in about 25 s. It is not built (it was a temporary option).
+- RAM: a waiting row is 1.2-1.3 KB, so the 1,200,000 pending cap is about 1.6 GB and an iteration holds about 1.2 GB
+  more. The trainer peaked at 4.0 GB resident (3.3 GB private) with a held-out set loaded too; GPU 1.6 GB.
+- Actor and trainer log odds agreed on every current row of every iteration of A and C (826,000-902,000 rows each;
+  largest gap 7.2e-7).
+
+**Before S11**: three iterations only, and no arm's playing strength was measured. Watch `fresh` value cross-entropy in
+the trial: if it climbs back over the trivial answer, the PPO arm's baseline is weak and the comparison tilts to AZ.
+
+### Limits and what is unverified
+
+- Nothing long has run: a training call lasted about two minutes at most, the largest AZ window was 183,000 rows.
+- A kill is tested by an exception inside the process (before, between and after checkpoints, and a damaged newest
+  file), not by killing the process or cutting power.
+- The PPO learner's speed beside running actors, mixed precision and the S8 loop are untried.
+- AZ's smoke runs and learning-rate trial were made before the turns scale changed to / 100 and were not repeated.
+- The trainer doesn't check that an option's token numbers lie inside the row's tokens (it trusts the actors' files).
