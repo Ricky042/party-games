@@ -18,10 +18,10 @@ import numpy as np
 import torch
 
 from . import losses
-from .model import Meta, collate
+from .model import ABSENT, Meta, collate, side_loss, value_loss
 from .replay import Part, Replay, to_torch, window_target
 from .shards import Shard, check, read_columns, targets_of
-from .train import Trainer
+from .train import Config, Trainer, defaults, vp_lead_error
 
 QUIET = lambda _message: None
 
@@ -96,6 +96,55 @@ def check_gae():
     must(np.allclose(adv, [-1, 1, -1, 1], atol=1e-5), f"normalise by player count gives {adv}")
 
 
+def check_value_rows():
+    """The value head's row subset and label smoothing (docs/az.md, "Value-head fix")."""
+    must(defaults("az").value_rows == 1 / 32 and defaults("ppo").value_rows == 1 / 16, "the defaults' shares")
+    must(defaults("az").value_smooth == 0.1 and defaults("ppo").value_smooth == 0.1, "the defaults' smoothing")
+    must(losses.row_keep(50, 1.0, [1, 2, 2]) is None, "a share of 1 keeps every row, the old way")
+    a, b = losses.row_keep(4096, 1 / 32, [1, 7, 2]), losses.row_keep(4096, 1 / 32, [1, 7, 2])
+    must(np.array_equal(a, b), "the same seed and step draw other rows")
+    must(not np.array_equal(a, losses.row_keep(4096, 1 / 32, [1, 8, 2])), "two steps draw the same rows")
+    must(a.dtype == bool and a.shape == (4096,) and abs(a.mean() - 1 / 32) < 0.01, f"the rows kept: {a.mean():.4f} of 1/32")
+    must(all(losses.row_keep(3, 1e-9, [1, s, 2]).sum() == 1 for s in range(20)), "a batch is left with no row")
+    players = torch.tensor([2, 3, 5, 4])
+    target = torch.tensor([[0.7, 0.3, 9.0, 9.0, 9.0], [1.0, 0.0, 0.0, 9.0, 9.0], [0.2, 0.2, 0.2, 0.2, 0.2], [0.0, 1.0, 0.0, 0.0, 9.0]])
+    s = losses.smoothed(target, players, 0.1)
+    there = torch.arange(5)[None, :] < players[:, None]
+    must(s.shape == target.shape and bool((s[~there] == 0).all()), "smoothing left something on an absent seat")
+    must(bool(torch.allclose(s.sum(1), torch.ones(4))), f"smoothed shares do not sum to 1: {s.sum(1)}")
+    must(abs(float(s[1, 0]) - (0.9 + 0.1 / 3)) < 1e-6 and abs(float(s[1, 1]) - 0.1 / 3) < 1e-6, f"smoothed row: {s[1]}")
+    must(bool(torch.equal(losses.smoothed(target, players, 0.0)[~there], torch.zeros(int((~there).sum())))), "no smoothing: absent seats")
+    # the heads: absent seats are masked, a subset counts only its rows, the old way is reachable
+    g = torch.Generator().manual_seed(0)
+    value = torch.randn(4, 5, generator=g).masked_fill(~there, ABSENT).requires_grad_()
+    side = torch.randn(4, 11, generator=g)
+    tt = {"value": target, "side": torch.randn(4, 11, generator=g)}
+    cfg = Config()
+    old = Config(value_rows=1.0, value_smooth=0.0)
+    full, by = losses.heads(value, side, tt, players, old)
+    must(abs(float(by["value"]) - float(value_loss(value, target, players))) < 1e-6, "the old way is not value_loss")
+    keep = np.array([True, False, True, False])
+    for sub in (1, 0):
+        c = Config(side_subset=sub, value_smooth=0.0)
+        _, by = losses.heads(value, side, tt, players, c, keep)
+        must(abs(float(by["value"]) - float(value_loss(value[[0, 2]], target[[0, 2]], players[[0, 2]]))) < 1e-6, "value over the kept rows")
+        want = side_loss(side[[0, 2]] if sub else side, tt["side"][[0, 2]] if sub else tt["side"], players[[0, 2]] if sub else players)
+        must(all(abs(float(by[k]) - float(want[k])) < 1e-6 for k in want), f"side losses with side_subset {sub}")
+    total, by = losses.heads(value, side, tt, players, cfg, keep)
+    total.backward()
+    must(bool(torch.isfinite(total)) and value.grad.shape == (4, 5) and bool((value.grad[~there] == 0).all()), "gradient on absent seats")
+    must(float(value.grad[1].abs().sum()) == 0 and float(value.grad[0].abs().sum()) > 0, "a row left out still teaches the value head")
+    # the VP-lead rule beats a blind guess where the leader wins, and is the blind guess where points say nothing
+    r = np.random.default_rng(3)
+    vp = r.integers(0, 30, (500, 5)).astype(np.float32)
+    won = np.zeros((500, 5), dtype=np.float32)
+    won[np.arange(500), vp[:, :3].argmax(1)] = 1.0
+    ce = vp_lead_error([(vp, won, np.full(500, 3))])
+    must(ce < 0.5 * np.log(3), f"the VP-lead rule on games the leader wins: {ce}")
+    ce0 = vp_lead_error([(np.zeros((10, 5), dtype=np.float32), np.tile([1.0, 0, 0, 0, 0], (10, 1)).astype(np.float32), np.full(10, 2))])
+    must(abs(ce0 - np.log(2)) < 1e-6, f"the VP-lead rule with no points differs from the blind guess: {ce0}")
+
+
 def check_window():
     w = lambda n: window_target(n, 250_000, 0.75, 0.4, 3_000_000)
     must(w(100) == 100 and w(250_000) == 250_000, "the window holds every row up to the base")
@@ -158,7 +207,9 @@ def check_az(d: Path, work: Path, out: dict):
     seen, held = paths[:-2], paths[-2:]
     n = rows_of(seen)
     run = fresh_run(work, "az", seen)
-    t = Trainer(run, model=model, mode="az", options=az_options(), device="cpu", log=QUIET)
+    # (all of a toy batch's 64 rows teach the value head here, the old way: a 1/32 share is 2 rows, too few for 60 steps
+    # to show on the window; the resume checks below run with the defaults)
+    t = Trainer(run, model=model, mode="az", options=az_options(value_rows=1.0, value_smooth=0.0), device="cpu", log=QUIET)
     try:
         again(run)
     except RuntimeError as e:
@@ -564,6 +615,7 @@ def main(d: Path) -> int:
     work.mkdir(parents=True, exist_ok=True)
     out: dict = {}
     check_gae()
+    check_value_rows()
     check_window()
     check_replay(shards_in(d / "az"), d / "az_model", out, "az")
     check_replay(shards_in(d / "ppo"), d / "ppo_model", out, "ppo")

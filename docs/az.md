@@ -857,6 +857,52 @@ overfit; 3e-4 and 6e-4 are level at this size and 6e-4 was kept for the longer r
   `min_window` rows in `min_shards` shards.
 - Draws come from (seed, step), so the counters in the checkpoint are the whole random state.
 
+### Value-head fix (2026-12-02)
+
+**The flaw.** The value head memorised whole games. A game gives 75 to 1,200 rows that share one target, and the net
+learns to recognise the game. On games it had not trained on, the value cross-entropy went worse than a blind guess
+(AZ 2.1-2.3 against blind 1.42; PPO 1.6-1.9 against 1.45) while the trainer's own value loss was about 0.05. A plain
+"whoever leads on points" rule scores about 0.8-0.9 on the same games. Analysis and scripts: `A:\claude-work\az\diag\`
+(`lib.py`, `a1`..`a7_*.py`, logs `a4*`, `a7*`).
+
+**The fix** (`losses.py`: `row_keep`, `smoothed`, `heads`; options in `train.py`'s `Config`):
+
+| Option | AZ | PPO | Meaning |
+| --- | --- | --- | --- |
+| `value_rows` | 1/32 | 1/16 | the share of each batch's rows the value loss counts (1 = all rows, the old way) |
+| `value_smooth` | 0.1 | 0.1 | value target = 0.9 x target + 0.1 x equal share over the seats present (0 = the old way); absent seats stay exactly 0 and masked |
+| `side_subset` | 0 | 0 | 1 = the side heads (VP, turns left, Super-Villains beaten) count the same rows; 0 = all rows |
+
+- **Where the numbers come from.** AZ: `diag/a4*` (1/32 with smoothing 0.1; also tried 1/8, 1/128; value weight, weight
+  decay, dropout, detach and a lower rate did not help). PPO: `diag/a7*` (1/16 with 0.1: held-out 0.876; 1/64 alone:
+  0.880; 1/16 alone 1.07; smoothing 0.2 alone 1.03; base 1.90). 1/16 for PPO is the tested combination; its held-out
+  error rose from 0.80 at a quarter of the pass to 0.88 at the end, so a smaller share (1/64) may be worth a trial.
+- **Which rows.** Drawn per batch from (`seed`, step, 2) for AZ and (`seed`, iteration, epoch, batch, 2) for PPO: the
+  counters in the checkpoint are the whole state, so a resumed run draws the same rows (`check_resume_az` compares it
+  bit for bit with the subset on). At least one row is always kept.
+- **Side heads, tested offline** (new `diag2/t1.py` on the saved AZ shards from the blank net, 1,600 steps, held-out
+  games, error of VP / turns left / Super-Villains beaten): all rows 0.460 / 0.0387 / 0.285; the same subset as the value
+  0.514 / 0.0396 / 0.309; the old code 0.501 / 0.0489 / 0.304. The subset is worse for the side heads, so they keep all
+  rows (`side_subset` 0). Held-out value error in the same runs: 0.812 (side on all rows), 0.814 (side on the subset),
+  old code 2.235; blind 1.424; VP-lead 0.813 (here, one fitted number per player count).
+- **PPO's critic is not broken.** Advantages use the value head's output (`v0`, the softmax's share for the acting seat,
+  worked out before any update), never the loss. What changes is the head: it should now generalise (explained variance
+  on new games), and smoothing pulls its shares 10% towards 1/players, which shrinks the GAE baseline's spread slightly
+  (the advantages are normalised per player count afterwards). Not yet seen over a real PPO run.
+- **Metrics.** `fresh` (new games measured before learning) keeps `value_ce` and `value_ce_trivial` (the blind guess)
+  and gains `value_ce_vplead`: softmax(beta x VP) with the best single beta per player count fitted on those same rows
+  (a weaker rule than the diag's per-phase one, so easier to
+  beat and the alarm rarer; fitted in-sample, one number each). `status.md` shows it. Alarm (`loop.py`): the net's fresh error at or above
+  the VP-lead rule's, with at least 100 games and step 200, on two fresh readings in a row ("behind_vp" in the arm's
+  state); the old "no better than chance" alarm is unchanged.
+- **A restart needs nothing new.** Weights layout, manifest and shards are unchanged. A checkpoint made before this has
+  no such options and takes the new defaults on its next call; they are saved with the checkpoint after that. Old
+  behaviour: `--value-rows 1 --value-smooth 0`.
+- **`checks.py`**: `check_value_rows` (random, reproducible, never empty, masks absent seats, smoothing leaves them 0,
+  shapes, the old way equals `value_loss`, a left-out row gives no value gradient, the VP-lead rule). `check_az`'s
+  first trainer uses `value_rows 1, value_smooth 0`: a toy batch of 64 has 2 rows at 1/32, too few for 60 steps to lower
+  the window's value error.
+
 ### PPO, the comparison arm
 
 - **Data** (`--record all`, refused unless p is 0): every choice among two or more that a current-net seat sampled

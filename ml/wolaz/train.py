@@ -65,6 +65,10 @@ class Config:
     vp: float = 0.1
     turns: float = 0.05
     beaten: float = 0.05
+    # the value head memorises whole games unless only a few of a batch's rows teach it (docs/az.md, "Value-head fix")
+    value_rows: float = 1 / 32  # the share of a batch's rows the value (and side) losses count; 1 = all, the old way
+    value_smooth: float = 0.1   # the value target mixed with an equal share of the seats present; 0 = the old way
+    side_subset: int = 0        # 1: the side heads (vp, turns, beaten) count the same rows as the value; 0: all of them (held out better)
     # AZ: the window and the budget
     ratio: float = 4.0          # times each new row is trained on, on average
     window: int = 3_000_000     # rows at most
@@ -91,7 +95,7 @@ class Config:
     keep: int = 4               # the newest this many of them
 
 
-PPO_DEFAULTS = {"batch": 4096, "lr": 1e-4, "warmup": 0, "weight_decay": 1e-5, "clip": 0.5, "value": 0.5}
+PPO_DEFAULTS = {"batch": 4096, "lr": 1e-4, "warmup": 0, "weight_decay": 1e-5, "clip": 0.5, "value": 0.5, "value_rows": 1 / 16}
 
 
 def defaults(mode: str) -> Config:
@@ -144,6 +148,31 @@ def prefetch(make, count: int, depth: int = 4):
         thread.join()
 
 
+VP_AT = 5  # where a seat's victory points stand among its inputs (scaled by 1/20)
+LEAD_BETAS = np.concatenate([[0.0], np.geomspace(0.003, 3.0, 40)])
+
+
+def vp_lead_error(lead) -> float | None:
+    """The value cross-entropy of a plain rule on the same rows: each seat's share is softmax(beta * its victory points),
+    with the one beta per player count that fits these rows best (one number each, so hardly fitted to them). The bar a
+    value head has to clear to be worth more than the score on the table."""
+    if not lead:
+        return None
+    vp, target, players = (np.concatenate(x) for x in zip(*lead))
+    total = 0.0
+    for p in np.unique(players):
+        m = players == p
+        x, y = vp[m][:, :p].astype(np.float64), target[m][:, :p].astype(np.float64)
+        best = None
+        for b in LEAD_BETAS:
+            z = b * x
+            z = z - z.max(axis=1, keepdims=True)
+            ce = -(y * (z - np.log(np.exp(z).sum(axis=1, keepdims=True)))).sum()
+            best = ce if best is None else min(best, ce)
+        total += best
+    return float(total / len(players))
+
+
 class Measured:
     """How the net does on rows before it has trained on them: the value head against the trivial answer (every seat an
     equal share), and for searched rows the policy's distance from the search's target."""
@@ -152,6 +181,7 @@ class Measured:
         self.rows = 0
         self.sums = None
         self.games: set[tuple[int, int]] = set()
+        self.lead: list[tuple[np.ndarray, np.ndarray, np.ndarray]] = []  # per batch: VP, target, players (for the VP-lead rule)
 
     def add(self, c: dict, batch, t: dict, logits: torch.Tensor, value: torch.Tensor):
         n = len(t["chosen"])
@@ -169,6 +199,9 @@ class Measured:
         self.sums = s if self.sums is None else self.sums + s
         self.rows += n
         self.games.update(zip(c["shard"].tolist(), c["game"].tolist()))
+        seats = value.shape[1]
+        vp = batch.seat.reshape(len(players), seats, -1)[:, :, VP_AT] * 20
+        self.lead.append((vp.float().cpu().numpy(), target.float().cpu().numpy(), batch.players.cpu().numpy()))
 
     def report(self) -> dict | None:
         if not self.rows:
@@ -178,6 +211,7 @@ class Measured:
                "share_mse": s[2], "share_mse_trivial": s[3]}
         if len(s) > 4:
             out["kl"] = s[4]
+        out["value_ce_vplead"] = vp_lead_error(self.lead)
         return out
 
 
@@ -538,7 +572,8 @@ class Trainer:
                 distinct.append(len(counts))
                 biggest.append(counts.max() / c.batch)
                 batch, t = to_torch(got, self.device, self.meta)
-                loss, s = losses.az(self.net, batch, t, c)
+                keep = losses.row_keep(c.batch, c.value_rows, [c.seed, self.step, 2])
+                loss, s = losses.az(self.net, batch, t, c, keep)
                 norms.append(self._step(loss).detach())
                 stats.append(s)
                 self.used += c.batch
@@ -694,7 +729,8 @@ class Trainer:
                         idx = got["index"]
                         batch, t = to_torch(got, self.device, self.meta)
                         to = lambda a: torch.from_numpy(a[idx]).to(self.device)
-                        loss, s = losses.ppo(self.net, batch, t, to(old), to(adv), to(isw), c)
+                        keep = losses.row_keep(len(idx), c.value_rows, [c.seed, self.iteration, ep, len(stats), 2])
+                        loss, s = losses.ppo(self.net, batch, t, to(old), to(adv), to(isw), c, keep)
                         norms.append(self._step(loss).detach())
                         self.used += size
                         stats.append(s)

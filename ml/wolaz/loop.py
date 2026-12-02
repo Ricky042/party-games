@@ -541,6 +541,11 @@ class Loop:
         if line:
             if line.get("fresh"):
                 a["fresh"] = line["fresh"]
+                f = line["fresh"]
+                # a net that scores worse than the plain rule of the VP lead, on new games: counted in a row
+                worse = (f.get("value_ce_vplead") is not None and f["games"] >= 100 and a["step"] >= 200
+                         and f["value_ce"] >= f["value_ce_vplead"])
+                a["behind_vp"] = a.get("behind_vp", 0) + 1 if worse else 0
             if line.get("last") or line.get("mean"):
                 a["losses"] = line.get("last") or line.get("mean")
             if "lagged_share" in line:
@@ -1269,6 +1274,9 @@ class Loop:
             if fresh and a["step"] >= 200 and fresh["games"] >= 100 and fresh["value_ce"] >= fresh["value_ce_trivial"]:
                 out.append(f"{name}: on new games the net guesses winners no better than chance "
                            f"({fresh['value_ce']:.2f} against {fresh['value_ce_trivial']:.2f})")
+            if a.get("behind_vp", 0) >= 2 and fresh:
+                out.append(f"{name}: on new games, twice running, the net guesses winners worse than the plain rule "
+                           f"'whoever leads on points' ({fresh['value_ce']:.2f} against {fresh['value_ce_vplead']:.2f})")
             if name == "az" and a["waiting"] > cfg["backlog_rows"]:
                 out.append(f"az: the learner is behind the players ({a['waiting']:,} rows owed)")
         recent = [r for r in self.restarts if time.time() - r["at"] < 3600]

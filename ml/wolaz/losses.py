@@ -32,10 +32,40 @@ def best_option(x: torch.Tensor, seg: torch.Tensor, n: int) -> torch.Tensor:
     return seg.new_full((n,), len(x)).scatter_reduce(0, seg, where, "amin", include_self=True)
 
 
-def heads(value: torch.Tensor, side: torch.Tensor, t: dict, players: torch.Tensor, cfg) -> tuple[torch.Tensor, dict]:
-    """The value and side losses, weighted and summed, and each by name (unweighted)."""
-    v = value_loss(value, t["value"], players)
-    s = side_loss(side, t["side"], players)
+def row_keep(n: int, share: float, key: list[int]) -> np.ndarray | None:
+    """Which of a batch's `n` rows count towards the value and side losses: each with chance `share`, drawn from `key`
+    (the seed and where the run is: the same after a resume), and never none. None: all of them."""
+    if share >= 1.0:
+        return None
+    rng = np.random.default_rng(key)
+    keep = rng.random(n) < share
+    if not keep.any():
+        keep[rng.integers(0, n)] = True
+    return keep
+
+
+def smoothed(target: torch.Tensor, players: torch.Tensor, smooth: float) -> torch.Tensor:
+    """The value target mixed with an equal share of the seats present: (1 - smooth) * target + smooth / players. A seat
+    that is absent stays exactly 0."""
+    there = torch.arange(target.shape[1], device=target.device)[None, :] < players[:, None]
+    mix = (1 - smooth) * target + smooth / players[:, None].to(target.dtype)
+    return torch.where(there, mix, torch.zeros_like(target))
+
+
+def heads(value: torch.Tensor, side: torch.Tensor, t: dict, players: torch.Tensor, cfg,
+          keep: np.ndarray | None = None) -> tuple[torch.Tensor, dict]:
+    """The value and side losses, weighted and summed, and each by name (unweighted). `keep` [B] (row_keep): only those
+    rows count (a game's rows share one target, and a net that sees them all learns the game: docs/az.md, "Value-head
+    fix"); the side heads too if `cfg.side_subset`. The value target is smoothed by `cfg.value_smooth`."""
+    target = t["value"]
+    ss, pv, ps = t["side"], players, players
+    if keep is not None:
+        k = torch.from_numpy(keep).to(value.device)
+        value, target, pv = value[k], target[k], players[k]
+        if cfg.side_subset:
+            side, ss, ps = side[k], ss[k], players[k]
+    v = value_loss(value, smoothed(target, pv, cfg.value_smooth), pv)
+    s = side_loss(side, ss, ps)
     total = cfg.value * v + cfg.vp * s["vp"] + cfg.turns * s["turns"] + cfg.beaten * s["beaten"]
     return total, {"value": v, **s}
 
@@ -43,7 +73,7 @@ def heads(value: torch.Tensor, side: torch.Tensor, t: dict, players: torch.Tenso
 AZ_STATS = ("loss", "policy", "value", "vp", "turns", "beaten", "entropy", "target_entropy", "kl", "agree")
 
 
-def az(net, batch: Batch, t: dict, cfg) -> tuple[torch.Tensor, torch.Tensor]:
+def az(net, batch: Batch, t: dict, cfg, keep: np.ndarray | None = None) -> tuple[torch.Tensor, torch.Tensor]:
     """AZ's loss of one batch, and the numbers AZ_STATS names: the policy's cross-entropy against the search's target pi
     (over each decision's options), plus the value and side losses."""
     logits, value, side = net(batch)
@@ -51,7 +81,7 @@ def az(net, batch: Batch, t: dict, cfg) -> tuple[torch.Tensor, torch.Tensor]:
     lp = segment_log_softmax(logits, batch.opt_b, n)
     pi = t["pi"]
     policy = -per_decision(pi * lp, batch.opt_b, n).mean()
-    rest, by = heads(value, side, t, batch.players, cfg)
+    rest, by = heads(value, side, t, batch.players, cfg, keep)
     loss = cfg.policy * policy + rest
     with torch.no_grad():
         entropy = -per_decision(torch.exp(lp) * lp, batch.opt_b, n).mean()
@@ -64,7 +94,8 @@ def az(net, batch: Batch, t: dict, cfg) -> tuple[torch.Tensor, torch.Tensor]:
 PPO_STATS = ("loss", "pg", "value", "vp", "turns", "beaten", "entropy", "approx_kl", "clip_frac", "ratio_mean", "ratio_max")
 
 
-def ppo(net, batch: Batch, t: dict, old: torch.Tensor, adv: torch.Tensor, isw: torch.Tensor, cfg) -> tuple[torch.Tensor, torch.Tensor]:
+def ppo(net, batch: Batch, t: dict, old: torch.Tensor, adv: torch.Tensor, isw: torch.Tensor, cfg,
+        keep: np.ndarray | None = None) -> tuple[torch.Tensor, torch.Tensor]:
     """PPO's loss of one batch (as ml/wolml/ppo.py has it, without the anchor, the forced and the search rows), and the
     numbers PPO_STATS names. Per decision: `old` the log odds of the move made under the weights as the iteration began,
     `adv` its advantage, `isw` its importance weight (1 when those weights played it)."""
@@ -75,7 +106,7 @@ def ppo(net, batch: Batch, t: dict, old: torch.Tensor, adv: torch.Tensor, isw: t
     ratio = torch.exp(diff)
     pg = -(isw * torch.minimum(ratio * adv, torch.clamp(ratio, 1 - cfg.eps, 1 + cfg.eps) * adv)).mean()
     entropy = -per_decision(torch.exp(lp_all) * lp_all, batch.opt_b, n).mean()
-    rest, by = heads(value, side, t, batch.players, cfg)
+    rest, by = heads(value, side, t, batch.players, cfg, keep)
     loss = cfg.policy * pg - cfg.ent * entropy + rest
     with torch.no_grad():
         stats = torch.stack([loss, pg, by["value"], by["vp"], by["turns"], by["beaten"], entropy,

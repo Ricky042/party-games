@@ -91,7 +91,9 @@ def render(info: dict) -> str:
         if fresh:
             out.append(f"- Guessing who wins, on new games before learning from them: error {small(fresh['value_ce'])} "
                        f"(a guess that gives everyone the same chance scores {small(fresh['value_ce_trivial'])}; "
-                       f"lower is better), {number(fresh['games'])} games")
+                       f"lower is better"
+                       + (f"; going by the points lead alone, {small(fresh['value_ce_vplead'])}" if fresh.get("value_ce_vplead") is not None else "")
+                       + f"), {number(fresh['games'])} games")
         out.append(f"- Latest losses: {losses_text(a.get('losses'))}")
         if a.get("lagged") is not None:
             out.append(f"- Rows played by an older net than the one learning: {a['lagged']:.0%}")
