@@ -91,8 +91,8 @@ export function NilePlate({ city, side, turn, onOpen, className, style }: { city
   return (
     <div className="w7n" style={{ ...THEME, width: '100%' }}>
       {onOpen
-        ? <button type="button" className={`${cls} pg-focus ${className ?? ''}`} data-sfx="cityOpen" onClick={onOpen} aria-label={`${side === 'you' ? 'Your' : city.name + '’s'} city: ${city.coins} coins, ${city.points} points, ${distinct} of 6 science. Go there`} style={{ ...box, textAlign: 'left', color: 'inherit', font: 'inherit', touchAction: 'manipulation' }}>{body}</button>
-        : <div className={`${cls} ${className ?? ''}`} style={box}>{body}</div>}
+        ? <button type="button" className={`${cls} pg-focus ${className ?? ''}`} data-duel={side === 'you' ? 'plate:me' : 'plate:them'} data-sfx="cityOpen" onClick={onOpen} aria-label={`${side === 'you' ? 'Your' : city.name + '’s'} city: ${city.coins} coins, ${city.points} points, ${distinct} of 6 science. Go there`} style={{ ...box, textAlign: 'left', color: 'inherit', font: 'inherit', touchAction: 'manipulation' }}>{body}</button>
+        : <div className={`${cls} ${className ?? ''}`} data-duel={side === 'you' ? 'plate:me' : 'plate:them'} style={box}>{body}</div>}
     </div>
   )
 }

@@ -11,13 +11,14 @@ import { Bowl, DangerStrip, FrontCardV2, Icon, MenuDots, PlayerBar, Road, Sky, S
 import type { Cover, Danger, Lit, Tab } from '../components/lotr/TableV2'
 import { useFrame } from '../components/lotr/frame'
 import { CardFace, Count, Glyph, flameCol, sideLit } from '../components/lotr/Card'
-import { CardReadV2, MenuV2 } from '../components/lotr/ReadsV2'
+import { CardReadV2, MenuV2, SoundSheetV2 } from '../components/lotr/ReadsV2'
 import { ChoiceSheetV2, LookAway } from '../components/lotr/ChoicesV2'
 import { RulesSheet } from '../components/lotr/Reads'
 import { LandmarkReadV2, LandmarksView, MapTab, PlayedTab, TokenReadV2, ViewsList } from '../components/lotr/ViewsV2'
 import { EndV2 } from '../components/lotr/EndV2'
 import { ChapterOpening, OpeningV2 } from '../components/lotr/OpeningsV2'
 import { dealDelays, dealMs, useBeatsV2 } from '../components/lotr/BeatsV2'
+import { useLotrTurnSound } from '../components/lotr/LotrAudio'
 import { RoadRead } from '../components/lotr/RoadV3'
 import { BeatMapV2, BeatSheetV2 } from '../components/lotr/BeatSheetV2'
 import { CatchUpV2, PopupV2 } from '../components/lotr/PopupsV2'
@@ -57,6 +58,7 @@ export function LotrGameScreen({ game, onSettled }: { game: GameHook; onSettled?
   const [landmarkRead, setLandmarkRead] = useState<string | null>(null)
   const [tokenRead, setTokenRead] = useState<{ t: TokenPower; owner: string } | null>(null)
   const [menu, setMenu] = useState(false)
+  const [soundOpen, setSoundOpen] = useState(false)
   const [tabMenu, setTabMenu] = useState(false)
   const [rules, setRules] = useState(false)
   const [roadRead, setRoadRead] = useState(false)
@@ -96,10 +98,11 @@ export function LotrGameScreen({ game, onSettled }: { game: GameHook; onSettled?
 
   // ── the beats ────────────────────────────────────────────────────────────────────────────────────
   // a read, a menu or the opening and its deal hold them: the other player's first move waits until they've gone
-  const reading = (read != null && read.phase === 'open') || !!landmarkRead || !!tokenRead || menu || rules || tabMenu || roadRead || !!opening || firstDeal
+  const reading = (read != null && read.phase === 'open') || !!landmarkRead || !!tokenRead || menu || soundOpen || rules || tabMenu || roadRead || !!opening || firstDeal
   const view = tab === 'map' ? 'map' : tab !== 'table' || reading ? 'away' : 'table'
   const beats = useBeatsV2({ gs, me, rootRef, view, F })
   const { shown, pieces, busy: beating } = beats
+  useLotrTurnSound(gs, me, beating)
 
   const them = gs ? opponentOf(gs, me) : ''
   const live = !!gs && gs.phase === 'playing' && gs.turn === me && gs.steps.length === 0
@@ -420,9 +423,10 @@ export function LotrGameScreen({ game, onSettled }: { game: GameHook; onSettled?
             begins={{ side: gs.players[gs.turn]?.side ?? 'sauron', you: gs.turn === me, name: gs.players[gs.turn]?.name ?? '' }} />
         )}
 
-        {menu && <MenuV2 F={F} isHost={lotrAmHost} onRules={() => { setMenu(false); setRules(true) }}
+        {menu && <MenuV2 F={F} isHost={lotrAmHost} onRules={() => { setMenu(false); setRules(true) }} onSound={() => { setMenu(false); setSoundOpen(true) }}
           onLeave={() => { setMenu(false); setConfirming(lotrAmHost ? 'close' : 'leave') }} onClose={() => setMenu(false)} />}
         {rules && <RulesSheet top={top} onClose={() => setRules(false)} />}
+        {soundOpen && <SoundSheetV2 F={F} onClose={() => setSoundOpen(false)} />}
         {/* RD1, M54: the road, read */}
         {roadRead && (!step || lookingAround) && <RoadRead F={F} fr={Math.max(0, Math.min(14, gs.players[fellowship]?.quest ?? 0))} gap={14 - (gs.players[sauron]?.quest ?? 0)} onClose={() => setRoadRead(false)} />}
         {exitConfirm}

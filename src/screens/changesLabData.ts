@@ -39,7 +39,34 @@ export interface CommitChanges {
 
 export const COMMIT_CHANGES: CommitChanges[] = [
   {
-    decision: 545, date: '2026-12-03',
+    decision: 547, date: '2026-12-03',
+    subject: 'Learn to play 7 Wonders Duel and Harmonies, and Middle-earth gets its own sound',
+    changes: [
+      {
+        title: '7 Wonders Duel’s Learn to play',
+        was: 'There was no guided game for 7 Wonders Duel.',
+        what: 'Age I against Priya, on a set-up table. You take a card that makes goods, one for coins, one for the war and one for science, then build Piraeus with a card tucked under it and sell a card on the extra turn.',
+        tries: [],
+        links: [{ label: 'Duel tutorial', href: '#/tutorials/duel', look: 'Follow the ring to the end. When you build Piraeus, the Piraeus tile should be ringed in the picker first, and then the Build button.' }],
+      },
+      {
+        title: 'Harmonies’ Learn to play',
+        was: 'There was no guided game for Harmonies.',
+        what: 'Two turns against Priya. You lay water and two fields as the Flamingo’s habitat, take the Flamingo and move it in, then stack a tree and lay a mountain.',
+        tries: [],
+        links: [{ label: 'Harmonies tutorial', href: '#/tutorials/harmonies', look: 'Follow the ring. If the token you need isn’t the chosen one, the token is ringed first and then the space.' }],
+      },
+      {
+        title: 'Middle-earth’s sound',
+        was: 'Duel for Middle-earth was silent.',
+        what: 'Strings, a horn and a low choir in one key. Each move sounds as it plays out on the table: a card taken, coins, armies and battles, fortresses, Landmarks, braziers lit. The Quest gives a footstep per space, Frodo’s a soft pluck and the Nazgûl’s a dark stab. A quiet hearth plays underneath, and there is a Sound row in the ⋯ menu.',
+        tries: [],
+        links: [{ label: 'Middle-earth tutorial', href: '#/tutorials/lotr', look: 'With sound on, play a few moves. Each sound should land with its animation, never before it. Open ⋯ › Sound to set the levels.' }],
+      },
+    ],
+  },
+  {
+    decision: 545, hash: '1f9aa76', date: '2026-12-03',
     subject: 'Tutorials: one host for every game, and Blackest Night’s Learn to play',
     changes: [
       {

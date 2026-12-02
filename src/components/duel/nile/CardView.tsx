@@ -279,9 +279,9 @@ export function NileLift({ card, cost, chainCard, discardCoins = 0, anyWonder = 
               </div>
               {hint && <div style={{ flex: 'none', marginTop: 4, fontSize: 11.5, color: 'var(--ink2)' }}>{hint}</div>}
               <div className="acts" style={{ flex: 'none', marginTop: 10 }}>
-                <button type="button" data-sfx="build" className={can ? 'pri pg-focus' : 'pg-focus'} disabled={short || closing} style={{ ...btn, ...(short ? off : null) }} onClick={onBuild}>Take card<small>{takeSub}</small></button>
-                <button type="button" data-sfx="sheetOpen" className="pg-focus" disabled={!anyWonder || closing} style={{ ...btn, ...(!anyWonder ? off : null) }} onClick={onWonder}>Build wonder<small>{anyWonder ? 'pick a wonder' : 'none you can build'}</small></button>
-                <button type="button" data-sfx="discardPress" className={short ? 'pri pg-focus' : 'pg-focus'} disabled={closing} style={btn} onClick={onDiscard} aria-label={`Discard it for ${discardCoins} coins`}>Discard<small>+{discardCoins} coin{discardCoins === 1 ? '' : 's'}</small></button>
+                <button type="button" data-duel="take" data-sfx="build" className={can ? 'pri pg-focus' : 'pg-focus'} disabled={short || closing} style={{ ...btn, ...(short ? off : null) }} onClick={onBuild}>Take card<small>{takeSub}</small></button>
+                <button type="button" data-duel="wonder" data-sfx="sheetOpen" className="pg-focus" disabled={!anyWonder || closing} style={{ ...btn, ...(!anyWonder ? off : null) }} onClick={onWonder}>Build wonder<small>{anyWonder ? 'pick a wonder' : 'none you can build'}</small></button>
+                <button type="button" data-duel="discard" data-sfx="discardPress" className={short ? 'pri pg-focus' : 'pg-focus'} disabled={closing} style={btn} onClick={onDiscard} aria-label={`Discard it for ${discardCoins} coins`}>Discard<small>+{discardCoins} coin{discardCoins === 1 ? '' : 's'}</small></button>
               </div>
             </>
           )}

@@ -49,7 +49,7 @@ const pageWidth = () => Math.min(480, typeof window !== 'undefined' ? viewW() : 
  * board, your cards and the tray. The dishes fold away while you place. The rules are all in harmoniesLogic.ts:
  * this screen works out what to mark and sends each move.
  */
-export function HarmoniesGameScreen({ game }: { game: GameHook }) {
+export function HarmoniesGameScreen({ game, onSettled }: { game: GameHook; /** a tutorial's guide: whether nothing is playing (the Your turn banner); its bot plays Priya, so the screen's stands down */ onSettled?: (settled: boolean) => void }) {
   const { harmoniesGameState: st, harmoniesAmHost: amHost, myPlayerId, isSoloMode, updateRoomPaths, leaveGame, closeRoom } = game
   const { lamp } = useGameTheme()
   const [slot, setSlot] = useState<number | null>(null)          // the hand token chosen
@@ -78,7 +78,7 @@ export function HarmoniesGameScreen({ game }: { game: GameHook }) {
   // saved like a player's, so if this phone reloads mid-turn the bot carries on from where it was. (In solo test
   // mode this one tab is every player, so it runs the bots whoever is showing.)
   const botTurn = live ? st!.players[st!.turn]?.bot : undefined
-  const runsBots = amHost || isSoloMode
+  const runsBots = (amHost || isSoloMode) && !onSettled
   const botKey = botTurn ? `${st!.turn}-${st!.round}-${st!.hand?.spot ?? 'x'}-${st!.hand?.log.length ?? 0}-${st!.hand?.placed.length ?? 0}` : ''
   useEffect(() => {
     if (!botTurn || !runsBots) return
@@ -95,6 +95,8 @@ export function HarmoniesGameScreen({ game }: { game: GameHook }) {
     // one action per change of the bot's turn
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [botKey, runsBots])
+
+  useEffect(() => { onSettled?.(!banner) }, [banner]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // a token landing on your board drops into place, however it got there
   const placedCount = st?.hand?.placed.length ?? 0
@@ -239,7 +241,7 @@ export function HarmoniesGameScreen({ game }: { game: GameHook }) {
         <HandTray tokens={hand!.tokens} placed={hand!.tokens.map((_, i) => hand!.placedFrom.includes(i))} selected={chosen} onSelect={setSlot} />
         <span style={{ flex: 1 }} />
         <UndoButton onClick={() => { setPlacing(null); setSlot(null); act(s => undo(s, myPlayerId)) }} />
-        <div style={{ width: toPlace === 0 ? 132 : 120, flex: 'none' }}>
+        <div data-hm={toPlace === 0 ? 'endTurn' : undefined} style={{ width: toPlace === 0 ? 132 : 120, flex: 'none' }}>
           {toPlace === 0
             ? <PrimaryButton label="End turn" disabled={!canEndTurn(st, myPlayerId)} onClick={() => (noCardYet ? setSheet({ kind: 'noCard' }) : finishTurn())} />
             : noSpace
@@ -449,10 +451,10 @@ function CardSheet({ card, st, myId, myTurn, places, how, onHow, onTake, onPlace
           {inRow && myTurn && (
             full ? <><PrimaryButton label="You already hold four" disabled /><p style={{ ...T.small, color: C.smoke, margin: 0, textAlign: 'center' }}>Finish one of your cards to free a slot.</p></>
             : tookOne ? <PrimaryButton label="One card a turn" disabled />
-            : <PrimaryButton label="Take this card" onClick={onTake} />
+            : <div data-hm="takeCard"><PrimaryButton label="Take this card" onClick={onTake} /></div>
           )}
           {inRow && !myTurn && <p style={{ ...T.small, color: C.smoke, margin: 0, textAlign: 'center' }}>You can take a card on your turn.</p>}
-          {mine && mine.cubesLeft > 0 && myTurn && places > 0 && <PrimaryButton label="Place its animal" onClick={onPlace} />}
+          {mine && mine.cubesLeft > 0 && myTurn && places > 0 && <div data-hm="placeAnimal"><PrimaryButton label="Place its animal" onClick={onPlace} /></div>}
           {mine && mine.cubesLeft > 0 && places === 0 && <p style={{ ...T.small, color: C.smoke, margin: 0, textAlign: 'center' }}>Your board doesn’t have this habitat yet.</p>}
           <SecondaryButton compact label={how ? 'Back to the card' : 'How this card works'} onClick={onHow} />
         </div>

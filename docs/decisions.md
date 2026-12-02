@@ -1198,3 +1198,15 @@ Rule: a player-noticeable change to Tend, DC or War of Light bumps that game's c
 546. **Base Master is the climb's c001 (2026-12-03).** The base `climb` from the base Expert promoted c001 in generation 1
      (1.15 against the base Expert) and then lost five gates in a row (0.86 to 0.96), so it was stopped and c001 ships as
      `tuned/baseMaster.json` (`MASTER_BASE`). Rule: stop a climb after about five straight rejections; it has plateaued.
+
+547. **Tutorials for 7 Wonders Duel and Harmonies (2026-12-03).** Both run on `TutorialHost` with Claude's panels (the
+     Nile's plum glass for Duel, the design system's raised plate for Harmonies): Duel plays Age I up to Piraeus and a
+     sale, Harmonies two turns up to the Flamingo and a tree. Rules it leaves: aim a target only while it can be used
+     (`:not([disabled])`, a `data-mark` for a lit space, `:has()` for "once the token is chosen"), because the host rings
+     the first aim it finds; a screen with its own bot lets it stand down when given `onSettled`.
+
+548. **Middle-earth's sound pack (2026-12-03).** "The hearth and the shadow": bowed strings, a horn, a low choir,
+     timpani and an anvil, all in E Dorian, with a `hearth` bed. Its table sounds play at the start of each beat in
+     `BeatsV2` (`derive/lotrSounds.ts`), so the show times them and a skip or catch-up stops or speeds them; the Quest
+     plays a footfall per step on its side's voice. Rule: in a game that replays events as beats, sound hangs on the
+     beats, not on state changes; the turn and end cues wait until the beats have played out.

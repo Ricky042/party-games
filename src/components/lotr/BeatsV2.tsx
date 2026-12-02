@@ -23,6 +23,8 @@ import { BonusMark, SHRINK_AT, SHRINK_MS, roadStart, walkMs } from './RoadV3'
 import { Lead } from './Sheet'
 import { Icon } from './icons'
 import type { Frame } from './frame'
+import { lotrSfx } from './LotrAudio'
+import { lotrBeatSounds } from '../../audio/derive/lotrSounds'
 
 /** Keys of lit braziers, as the engine names them: "pid race elves", "pid region arnor". */
 export function litKeys(s: LotrState): Set<string> {
@@ -361,7 +363,16 @@ export function useBeatsV2({ gs, me, rootRef, view, F }: { gs: LotrState | null;
       step(240, () => { sheetRef.current = null; setSheet(null); setMapAnim(null); setMapStill(false); cb() })
     })
   }
+  /** the beat's sound, from its own start: footfalls and a fight after the landing are timed inside it (at() runs at the show's speed, and a skip clears it) */
+  function sound(b: Beat) {
+    for (const o of lotrBeatSounds(b.ev as Parameters<typeof lotrBeatSounds>[0], b.post, me)) {
+      const play = () => lotrSfx.cue(o.cue, { ...(o.gain != null ? { gain: o.gain } : {}), ...(o.pitch != null ? { pitch: o.pitch } : {}) })
+      if (o.at) at(o.at, play); else play()
+    }
+  }
+
   function playMap(b: Beat): number {
+    sound(b)
     const ev = b.ev as LotrEvent
     const k = Date.now()
     let anim: MapAnim
@@ -503,6 +514,7 @@ export function useBeatsV2({ gs, me, rootRef, view, F }: { gs: LotrState | null;
 
   // ── one beat ─────────────────────────────────────────────────────────────────────────────────────
   function play(b: Beat): number {
+    sound(b)
     const ev = b.ev
     switch (ev.kind) {
       case 'take': return beatTake(ev, b.pre)

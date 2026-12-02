@@ -142,7 +142,7 @@ export function NileWonderPick({ cardName, items, picked, onPick, onRead, onBuil
           const s = picked === wonder.id
           return (
             <div key={wonder.id} className={`wc3 wp ${s ? 'sel' : ''} ${state === 'built' ? 'built' : can ? '' : 'no'}`} style={toneVars(wonder.id)} data-w={wonder.id}>
-              <button type="button" data-sfx={s ? 'unselect' : 'wonderPick'} aria-pressed={s} disabled={!can} onClick={() => onPick(wonder.id)} style={{ ...bare, display: 'flex', flexDirection: 'column', alignItems: 'stretch', gap: 0, width: '100%', height: '100%', minHeight: 0 }}>
+              <button type="button" data-duel={'wonder:' + wonder.id} data-sfx={s ? 'unselect' : 'wonderPick'} aria-pressed={s} disabled={!can} onClick={() => onPick(wonder.id)} style={{ ...bare, display: 'flex', flexDirection: 'column', alignItems: 'stretch', gap: 0, width: '100%', height: '100%', minHeight: 0 }}>
                 <div className="wa3"><Svg html={wArt(WONDER_KEY[wonder.id] ?? 'pyramids', true)} /><em className={tone}>{label}</em></div>
                 <b>{wonder.name.replace(/^The /, '')}</b>
                 <div className="whair" />
@@ -157,7 +157,7 @@ export function NileWonderPick({ cardName, items, picked, onPick, onRead, onBuil
           )
         })}
       </div>
-      <Foot note="Seven Wonders may be built in all"><button type="button" data-sfx="confirm" className={`go ${sel && !busy ? '' : 'off'}`} disabled={!sel || busy} onClick={onBuild}>{sel ? `Build ${sel.wonder.name.replace(/^The /, '')}` : 'Choose a wonder'}</button></Foot>
+      <Foot note="Seven Wonders may be built in all"><button type="button" data-duel="confirm" data-sfx="confirm" className={`go ${sel && !busy ? '' : 'off'}`} disabled={!sel || busy} onClick={onBuild}>{sel ? `Build ${sel.wonder.name.replace(/^The /, '')}` : 'Choose a wonder'}</button></Foot>
     </NileShell>
   )
 }

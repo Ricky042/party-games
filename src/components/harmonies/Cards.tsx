@@ -130,8 +130,9 @@ export function cardLabel(card: Card, cubesLeft?: number): string {
 /** An animal card. On the lamp it's a Bone card with its thickness; `ring` draws the accent ring round it (a card
  *  you can place a cube from, or the one you picked). The strip down its left edge is the colour of the token its
  *  cube goes on, so a hand can be read at a glance (three blue strips = three cards competing for water). */
-export function AnimalCard({ card, size, cubesLeft, ring, dim, onClick, style, children, turns = 0 }: {
+export function AnimalCard({ card, size, cubesLeft, ring, dim, onClick, style, children, turns = 0, hook }: {
   card: Card; size: CardSize; cubesLeft?: number; ring?: 'match' | 'picked'; dim?: boolean
+  /** a tutorial's guide finds the card by this (data-hm) */ hook?: string
   onClick?: () => void; style?: CSSProperties; children?: ReactNode; turns?: number
 }) {
   const { lamp } = useGameTheme()
@@ -211,8 +212,8 @@ export function AnimalCard({ card, size, cubesLeft, ring, dim, onClick, style, c
     }} />
   )
   return onClick
-    ? <button type="button" className="pg-focus pg-press" onClick={onClick} aria-label={label} style={{ ...face, touchAction: 'manipulation', ...style }}>{band}{inner}{mark}{children}</button>
-    : <div role="img" aria-label={label} style={{ ...face, ...style }}>{band}{inner}{mark}{children}</div>
+    ? <button type="button" data-hm={hook} className="pg-focus pg-press" onClick={onClick} aria-label={label} style={{ ...face, touchAction: 'manipulation', ...style }}>{band}{inner}{mark}{children}</button>
+    : <div role="img" data-hm={hook} aria-label={label} style={{ ...face, ...style }}>{band}{inner}{mark}{children}</div>
 }
 
 /** A Nature's Spirit: printed on night blue with bone type, a sunburst of leaves behind the glyph, a rule. */

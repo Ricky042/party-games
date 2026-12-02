@@ -7,7 +7,7 @@ import type { Box } from './motion'
 import type { ReadPhase } from './Sheet'
 import type { Card, LotrState } from '../../types/lotr'
 import { cardPrice, discardValue } from '../../utils/lotrLogic'
-import { CardFace, Tok, chainMark } from './Card'
+import { AMB, CardFace, INK, MUT, Tok, chainMark } from './Card'
 import { Coin, Mark, SKILL_MARK } from './Parts'
 import { CHAIN_NAME, cardEffect, cardKind, cardTitle, costSentence } from './view'
 import { Head, Panel, ReadSheet, Rows } from './Sheet'
@@ -17,6 +17,8 @@ import type { Frame } from './frame'
 import { Icon } from './icons'
 import { useWatch } from '../../design/roomCodeContext'
 import { watchLabel } from '../WatchChip'
+import { SoundSettingsRows } from '../SoundSettingsRows'
+import type { MixRow, SoundSkin } from '../SoundSettingsRows'
 
 /** R1: the card, as large as the space over its rules allows; Play and Discard when it can be taken. */
 export function CardReadV2({ F, st, me, c, canTake, reveals, sending, onPlay, onDiscard, onClose, onClosed, from, phase = 'open', small, covers }: {
@@ -135,10 +137,11 @@ export function CardReadV2({ F, st, me, c, canTake, reveals, sending, onPlay, on
 }
 
 /** MN1: the menu over the table: back to the game, leave the room (and How to play, kept from round 1). */
-export function MenuV2({ F, isHost, onRules, onLeave, onClose }: { F: Frame; isHost: boolean; onRules: () => void; onLeave: () => void; onClose: () => void }) {
+export function MenuV2({ F, isHost, onRules, onSound, onLeave, onClose }: { F: Frame; isHost: boolean; onRules: () => void; onSound: () => void; onLeave: () => void; onClose: () => void }) {
   // MN1 (v3, item 12b): How to play stays, between Back to the game and Leave, which is set apart at the bottom
   const watch = useWatch()
-  const extra = watch?.show ? 60 : 0 // one more row (52 + the 8 gap)
+  // Sound is a row; Watch another when it shows (each 52 + the 8 gap)
+  const extra = 60 + (watch?.show ? 60 : 0)
   const top = F.H - F.sb - 12 - 52 - (F.c ? 214 : 234) - extra
   return (
     <>
@@ -148,6 +151,7 @@ export function MenuV2({ F, isHost, onRules, onLeave, onClose }: { F: Frame; isH
           <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginTop: F.c ? 24 : 19 }}>
             <button className="opt" onClick={onClose}><span style={{ width: 28, display: 'flex', justifyContent: 'center' }}><Icon name="table" /></span><div>Back to the game</div></button>
             <button className="opt" onClick={onRules}><span style={{ width: 28, display: 'flex', justifyContent: 'center' }}><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinejoin="round" aria-hidden><path d="M4 5c3-1 6-1 8 1 2-2 5-2 8-1v14c-3-1-6-1-8 1-2-2-5-2-8-1z" /><path d="M12 6v14" /></svg></span><div>How to play</div></button>
+            <button className="opt" onClick={onSound}><span style={{ width: 28, display: 'flex', justifyContent: 'center' }}><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinejoin="round" strokeLinecap="round" aria-hidden><path d="M4 9h4l5-4v14l-5-4H4z" /><path d="M16.5 8.5a5 5 0 0 1 0 7" /><path d="M19 6a8.5 8.5 0 0 1 0 12" /></svg></span><div>Sound</div></button>
             {watch?.show && <button className="opt" onClick={() => { onClose(); watch.open() }}><span style={{ width: 28, display: 'flex', justifyContent: 'center' }}><Icon name="table" /></span><div>{watchLabel(watch)}</div></button>}
             <span style={{ height: 6 }} />
             <button className="opt" style={{ borderColor: '#E5664A' }} onClick={onLeave}>
@@ -158,5 +162,31 @@ export function MenuV2({ F, isHost, onRules, onLeave, onClose }: { F: Frame; isH
         </div>
       </Panel>
     </>
+  )
+}
+
+const LOTR_MIX: MixRow[] = [
+  { id: 'ui', title: 'Buttons', note: 'Taps and sheets' },
+  { id: 'play', title: 'The table', note: 'Cards, the Quest, the map and the turns' },
+  { id: 'score', title: 'Moments', note: 'The start, the chapters and the end' },
+]
+const LOTR_SKIN: SoundSkin = {
+  text: INK, muted: MUT, line: 'rgba(243,238,228,.1)', on: AMB, track: 'rgba(243,238,228,.2)', knob: '#1A1A1E',
+  label: { font: "600 16px/22px 'Work Sans'" }, body: { font: "400 15px/21px 'Work Sans'" }, small: { font: "500 13px/18px 'Work Sans'" },
+}
+
+/** The menu's Sound: the app's sound rows in the game's sheet, its ember for the switches. */
+export function SoundSheetV2({ F, onClose }: { F: Frame; onClose: () => void }) {
+  const top = Math.max(F.st + 40, F.H - F.sb - 560)
+  return (
+    <Panel F={F} top={top} onDim={onClose}>
+      {/* the head stays put; only the rows scroll, with room under the last one */}
+      <div style={{ position: 'absolute', left: 16, right: 16, top: 24, bottom: 0, display: 'flex', flexDirection: 'column' }}>
+        <Head F={F} title="Sound" onClose={onClose} />
+        <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', marginTop: 12, paddingBottom: F.sb + 24, overscrollBehavior: 'contain' }}>
+          <SoundSettingsRows game="lotr" skin={LOTR_SKIN} mix={LOTR_MIX} ambienceNote="The hearth: a low drone, far voices, a harp now and then" />
+        </div>
+      </div>
+    </Panel>
   )
 }

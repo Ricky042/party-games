@@ -7,6 +7,7 @@ import { LotrGameScreen } from '../../screens/LotrGameScreen'
 import { useFrame } from '../../components/lotr/frame'
 import { AMB } from '../../components/lotr/Card'
 import { GuidePanel } from '../../components/lotr/GuidePanel'
+import { LotrAudio } from '../../components/lotr/LotrAudio'
 import { TUT_ME } from '../lotr'
 import type { GameHook, TutorialKit } from '../kit'
 
@@ -16,8 +17,9 @@ const kit: TutorialKit<LotrState> = {
     updateRoomPaths: async (paths: Record<string, unknown>) => { save(paths) },
     leaveGame: async () => exit(), closeRoom: async () => exit(),
   }) as unknown as GameHook,
-  Table: ({ game, round, onSettled, setRoot, guide }) => (
+  Table: ({ st, game, round, onSettled, setRoot, guide }) => (
     <GameThemeProvider flavor={getGame('lotr') ?? null}>
+      <LotrAudio st={st} me={TUT_ME} />
       <div className="lotr" ref={setRoot}>
         <LotrGameScreen key={round} game={game} onSettled={onSettled} />
         {guide && <div className="v2" style={{ background: 'transparent', pointerEvents: 'none', zIndex: 80 }}>{guide}</div>}

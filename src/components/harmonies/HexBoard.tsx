@@ -137,7 +137,7 @@ export function HexBoard({ side, board, s, marks = {}, onSpace, preview, overlay
         const what = stackName(space.stack) + (space.cube ? ', with an animal' : '')
         const state = m === 'legal' ? '. You can place here' : m === 'blocked' ? '. Not here' : m === 'animal' ? '. Place the animal here' : m === 'match' ? '. Part of the habitat' : ''
         return (
-          <button key={`b${sp.i}`} type="button" data-sfx="none" className="pg-focus pg-hm-space" onClick={() => onSpace(sp.i)}
+          <button key={`b${sp.i}`} type="button" data-hm={'space:' + sp.i} data-mark={m} data-sfx="none" className="pg-focus pg-hm-space" onClick={() => onSpace(sp.i)}
             aria-label={`Space ${sp.i + 1}: ${what}${state}`} aria-disabled={m === 'blocked' || undefined}
             style={{ position: 'absolute', left: sp.x + pad - s, top: sp.y + pad - (Math.sqrt(3) * s) / 2, width: 2 * s, height: Math.sqrt(3) * s,
               clipPath: 'polygon(25% 0, 75% 0, 100% 50%, 75% 100%, 25% 100%, 0 50%)', background: 'transparent', touchAction: 'manipulation',

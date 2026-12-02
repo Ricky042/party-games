@@ -58,7 +58,7 @@ const enterOf = (m: MomentSpec): 'flash' | 'fade' | undefined => (m.key.startsWi
  * progress token to choose you watch them choose; the token they take is ringed and flies to their plate. Nothing is
  * written for any of it: it all comes from comparing states, so a reload replays nothing.
  */
-export function DuelGameScreen({ game, opening, onFinale }: { game: GameHook; opening?: boolean; /** the game has ended and its last move has played out (the show, the war track, the moments): the ending follows (DuelDraftThenTable) */ onFinale?: () => void }) {
+export function DuelGameScreen({ game, opening, onFinale, onSettled }: { game: GameHook; opening?: boolean; /** a tutorial's guide: whether nothing is playing (no show, cinematic, deal, watched pick or war peek) */ onSettled?: (settled: boolean) => void; /** the game has ended and its last move has played out (the show, the war track, the moments): the ending follows (DuelDraftThenTable) */ onFinale?: () => void }) {
   const { duelGameState: gs, myPlayerId, updateRoomPaths } = game
   const [lifted, setLifted] = useState<number | null>(null)
   const [wonderStep, setWonderStep] = useState(false)
@@ -184,6 +184,8 @@ export function DuelGameScreen({ game, opening, onFinale }: { game: GameHook; op
     return () => window.clearTimeout(t)
   }, [ended, onFinale, seq, moments.length, seen, gs, ageChange, warHold])
   // sound: your turn once the last move has played out (never on a reload: the ref starts at what is true now), and the lift of a card
+  const tutorialSettled = idle && !ageChange && !watched && !warHold
+  useEffect(() => { onSettled?.(tutorialSettled) }, [tutorialSettled]) // eslint-disable-line react-hooks/exhaustive-deps
   const turnReady = gs?.turn === myPlayerId && !gs?.pending && gs?.phase === 'playing' && idle && !ageChange
   const turnReadyRef = useRef(turnReady)
   useEffect(() => {

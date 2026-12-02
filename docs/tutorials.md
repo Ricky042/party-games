@@ -18,7 +18,8 @@ Not the Helper: the first-game tips and What's new in a real room are in `docs/h
 - **Middle-earth:** `/#/tutorials/lotr` (part one, `lotr.ts`) and `/#/tutorials/lotr/2` (part two, `lotr2.ts`).
 - **DC:** `/#/tutorials/dc` (part one, `dc.ts`) and `/#/tutorials/dc/2` (part two, `dc2.ts`); each part does the base
   set, then Justice League Dark on a table of its own. `/#/tutorials/dc/3` (part three, `dcBn.ts`) is Blackest Night.
-  Each part keeps its own progress (`game`: `lotr`, `lotr2`, `dc`, `dc2`, `dc3`).
+  Each part keeps its own progress (`game`: `lotr`, `lotr2`, `dc`, `dc2`, `dc3`, `duel`, `harmonies`).
+- **7 Wonders Duel:** `/#/tutorials/duel` (`duel.ts`). **Harmonies:** `/#/tutorials/harmonies` (`harmonies.ts`).
 
 ## How it works
 
@@ -141,10 +142,43 @@ then rigged: the two open cards swapped in, each player's cards, coins, Quest, t
 - **Tests** (`dcBn.test.ts`, on the replayer): the pile at seven and Threshold on, Lyssa's two cards, the Black Lantern
   in hand, the Vulnerability in the Crypt, your turn back.
 
+## 7 Wonders Duel (`src/tutorial/duel.ts`)
+
+- Age I against Priya. The Wonder draft is played for you (Piraeus among yours) and the front row is rigged: Lumber Yard,
+  Tavern, Theater, Altar, Guard Tower, Scriptorium. You take Lumber Yard (goods), the Tavern (4 coins), the Guard Tower
+  (then the war tab), the Scriptorium (then the science tab), look at your Wonders (the cities tab), build Piraeus with
+  a card tucked under it (buying the goods you lack at 2 each), and its Play again gives you a turn to sell a card.
+  Priya leaves your four cards alone: she builds what she can afford, else sells.
+- **Hooks:** `data-duel` on the lifted card's Take, Build wonder and Discard buttons, each Wonder in the picker
+  (`wonder:<id>`), the picker's Build button (`confirm`, aimed only once enabled) and the two plates (`plate:me`,
+  `plate:them`); the front row's `data-front` and the tabs' `data-tab` were already there. `DuelGameScreen` reports
+  `onSettled` (idle, no Age change, nothing being watched, no war hold).
+- **Panel** (`components/duel/nile/GuidePanel.tsx`, Claude's design): a plum glass plate with a gold line, a Georgia
+  heading, the amber Next and a gradient progress line; the ring is the same amber.
+- **Tests** (`duel.test.ts`): the rigged row; the free cards and the Scriptorium at 2; Priya leaves yours; the pawn
+  moves; Piraeus costs 6 coins and plays again; the sale is worth 3.
+
+## Harmonies (`src/tutorial/harmonies.ts`)
+
+- Two turns against Priya, side A. Turn one: a dish of water and two fields, laid as the Flamingo's habitat in the
+  middle of the board; the Flamingo taken from the row and its animal put on the water. Turn two: a trunk with foliage
+  on it (a tree) and a mountain. The dishes are rigged and turn two's three tokens are moved to the top of the bag (taken
+  from further down, so the counts stay true); Priya takes a dish other than the one you need, then plays as the bot.
+- **Hooks:** `data-hm` on the dishes (`dish:i`), the row's cards (`card:<id>`), held cards (`held:<id>`), hand tokens
+  (`token:i`), board spaces (`space:i`, with `data-mark` carrying the screen's legal/animal marks), End turn, Take this
+  card and Place its animal. When the token a step needs isn't the chosen one, the token is aimed first and the space
+  only once it is chosen (`:has()` on its `aria-pressed`); the water is aimed for the animal only while it is lit.
+  `HarmoniesGameScreen` reports `onSettled`, and its own bot stands down in a tutorial.
+- **Panel** (`components/harmonies/GuidePanel.tsx`): the design system's raised plate in the Harmonies lamp, the Bodoni
+  heading, PrimaryButton and SecondaryButton; the ring is the lamp's accent.
+- **Tests** (`harmonies.test.ts`): the habitat fits the board, the Flamingo can move in after turn one, the tree and the
+  mountain.
+
 ## Plan: one host for every game (#96, Fable plan, 2026-11-12)
 
-Step (1) built (#545): the host, kits, registry and replayer above; step (2)'s Blackest Night built. Next: War of
-Light, then 7 Wonders Duel and Harmonies (Claude designs the panels, the user's ruling of 2026-11-13).
+Step (1) built (#545): the host, kits, registry and replayer above; step (2)'s Blackest Night built; 7 Wonders Duel and
+Harmonies built (#547, Claude's panels, the user's ruling of 2026-11-13). Next: War of Light, then Skull and Clocktower
+Trouble Brewing.
 
 - **New:** `src/tutorial/TutorialHost.tsx`, taking a `TutorialKit` (`parts`, `normalize`, `bot`, `freeBot`, `myMove`, `fakeGame`, `Screen`, `Panel`, `ring`, `theme`), and `src/tutorial/registry.ts` (gameId to a lazy kit and its parts; routes `#/tutorials/<id>/<n>`). Additions to `types.ts`: `seat?` and `clock?: 'frozen'`.
 - **Scripts cannot rot:** a shared replayer `src/tutorial/replay.ts` plays each script through the real rules functions in a Vitest test per game, plus a generic `registry.test.ts`.

@@ -157,7 +157,7 @@ export function Dish({ tokens, size, onClick, picked, idle, index, className }: 
     </span>
   )
   return onClick
-    ? <button type="button" data-sfx="none" className="pg-focus pg-press" onClick={onClick} aria-label={dishLabel(tokens, index) + '. Take these three'} style={{ padding: 0, background: 'transparent', borderRadius: '50%', touchAction: 'manipulation', minWidth: 44, minHeight: 44 }}>{body}</button>
+    ? <button type="button" data-hm={'dish:' + index} data-sfx="none" className="pg-focus pg-press" onClick={onClick} aria-label={dishLabel(tokens, index) + '. Take these three'} style={{ padding: 0, background: 'transparent', borderRadius: '50%', touchAction: 'manipulation', minWidth: 44, minHeight: 44 }}>{body}</button>
     : <div role="img" aria-label={dishLabel(tokens, index)}>{body}</div>
 }
 
@@ -197,7 +197,7 @@ export function CardRow({ cards, width, onOpen, picked, enter, variant = 'mini' 
   return (
     <div role="group" aria-label="Animal cards" style={{ display: 'flex', justifyContent: 'center', gap, padding: '0 16px', flex: 'none' }}>
       {cards.map((c, i) => c
-        ? <AnimalCard key={c.id} card={c} size={variant} onClick={onOpen ? () => onOpen(c.id) : undefined} ring={picked === c.id ? 'picked' : undefined}>
+        ? <AnimalCard key={c.id} hook={'card:' + c.id} card={c} size={variant} onClick={onOpen ? () => onOpen(c.id) : undefined} ring={picked === c.id ? 'picked' : undefined}>
             {enter === i && <span className="pg-hm-card-in" aria-hidden style={{ position: 'absolute', inset: 0 }} />}
           </AnimalCard>
         : <EmptyCardSlot key={`e${i}`} size={variant} />)}
@@ -223,7 +223,7 @@ export function HeldRow({ held, finished, spirit, onOpen, onFinished, onSpirit, 
         const h = held[i]
         if (!h) return <EmptyCardSlot key={`e${i}`} size={variant} note={i === held.length ? 'Up to 4' : undefined} />
         return (
-          <AnimalCard key={h.card.id} card={h.card} size={variant} cubesLeft={h.cubesLeft} ring={h.match ? 'match' : undefined} onClick={onOpen ? () => onOpen(h.card.id) : undefined}>
+          <AnimalCard key={h.card.id} hook={'held:' + h.card.id} card={h.card} size={variant} cubesLeft={h.cubesLeft} ring={h.match ? 'match' : undefined} onClick={onOpen ? () => onOpen(h.card.id) : undefined}>
             {h.match && (
               <span className="pg-hm-ready" style={{ position: 'absolute', left: '50%', top: -9, transform: 'translateX(-50%)', padding: '1px 6px', borderRadius: 999, background: lamp.accent, color: C.ink, ...T.small, fontSize: 12, lineHeight: '15px', fontWeight: 700, whiteSpace: 'nowrap' }}>Ready</span>
             )}
@@ -255,7 +255,7 @@ export function HandTray({ tokens, placed, selected, onSelect }: {
         const on = selected === i && !placed[i]
         if (placed[i]) return <span key={i} aria-label={`${TOKENS[t].name}, placed`} role="img" style={{ width: 44, height: 50, borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><span style={{ width: 34, height: 34, borderRadius: '50%', border: `1.5px dashed ${chalkA(0.3)}` }} /></span>
         return (
-          <button key={i} type="button" data-sfx="select" className="pg-focus" onClick={() => onSelect?.(i)} aria-pressed={on} aria-label={`${TOKENS[t].name}${on ? ', chosen' : ''}`}
+          <button key={i} type="button" data-hm={'token:' + i} data-sfx="select" className="pg-focus" onClick={() => onSelect?.(i)} aria-pressed={on} aria-label={`${TOKENS[t].name}${on ? ', chosen' : ''}`}
             style={{ width: 44, height: 50, display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'transparent', touchAction: 'manipulation' }}>
             <span className="pg-hm-lift" style={{ display: 'block', transform: on ? 'translateY(-6px)' : 'none', transition: 'transform 160ms cubic-bezier(.2,.8,.2,1)' }}>
               <TokenDisc colour={t} d={36} lifted={on} />
