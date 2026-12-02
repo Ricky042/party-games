@@ -798,11 +798,13 @@ gitignored):
 
 The user: "can we add a feature in the like lobby that we can turn on or off which shows champion bot recommended
 actions or something like as an overlay while you play your turn? kind of like how a chess bot does it". Their rulings:
-the host's switch for everyone, the top 3 and a win chance with the first glowing, on turns and choices, straight to
+the host's switch for everyone, the top 3 and a win chance (since #540 the Power it predicts and the current VP) with the first glowing, on turns and choices, straight to
 live. What a player sees is in `docs/games/dc-war-of-light.md`, "Champion hints".
 
 - **Advice** (`src/utils/dc/ml/advice.ts`, tests in `advice.test.ts`): `adviseTurn` ranks the turn's moves by the net's
-  odds and reads the seat's win share from the value head; `adviseAnswer` does the same for a question, given the cards
+  odds. `Advice` carries `vp`, `made` (Power made so far this turn, spent + left, on your own turn only) and `power`
+  (the first row's); each `AdviceRow` has `power`. `win`/`even` (the value head's win share) are still computed but not
+  shown (#540). `adviseAnswer` does the same for a question, given the cards
   picked so far, through the walker's own steps (`answerStep`, `netBot.ts`).
 - **Redaction** (`redactFor`, `moment.ts`): before the net or the search sees the room, everything this phone's player
   can't know is replaced. Its own deck under any known top and the main deck are sorted; each foe's hand and deck are
@@ -813,7 +815,10 @@ live. What a player sees is in `docs/games/dc-war-of-light.md`, "Champion hints"
   only the newest question. A turn move is answered twice: the net's first look at once, then again after the
   play-order search (the bot's, 1.5 s budget), skipped for an only move, a rule's move, or while someone is still to
   answer. A move the search switches to goes first, keeping the first look's odds (the screen says BEST). Question
-  answers get no search.
+  answers get no search. After that a final message adds each row's Power (`withPower`, also for forced and ruled
+  turns; questions get none): `powerOutlook` in `search.ts` plays each move first in 8 guessed worlds (`guessWorld`,
+  700 ms budget, at least 4 worlds), the net playing on under `HABITS` (`playOut`, split from `finishTurn`), and
+  averages spent + Power left at the end of the turn (`powerMade`). It arrives about a second after the first look.
 - **The plain rules** (`HABITS`, #504): a Weakness or Vulnerability the rules hold is never advised. A rule's move or
   card goes first, keeping the net's odds (`ruled`; the screen says BEST). In a question the only rule is which card to
   feed the Butcher. When only held cards could be played and the turn can't end yet, there is no advice. The odds and the

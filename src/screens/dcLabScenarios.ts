@@ -1378,7 +1378,7 @@ export const SCENARIOS: LabScenario[] = [
   },
   {
     id: 'wl-hints', title: '113 · War of Light: Champion hints on your turn', me: 'p0',
-    note: '#484. The host’s CHAMPION HINTS switch: above the bottom bar, the Champion bot’s guess at your share of the win (the white tick is an even share) and its top three moves, and a blue ring on the first. Play a card or tap through to the Line-Up: the strip follows, and the ring moves with the page. ▾ folds it to one line. The first one waits while the Champion warms up.',
+    note: '#484. The host’s CHAMPION HINTS switch: above the bottom bar, the Champion bot’s guess at the Power you will make this turn, your VP, and its top three moves with the Power each leads to, and a blue ring on the first. Play a card or tap through to the Line-Up: the strip follows, and the ring moves with the page. ▾ folds it to one line. The first one waits while the Champion warms up.',
     build: () => {
       const s = wlTable()
       s.champHints = true

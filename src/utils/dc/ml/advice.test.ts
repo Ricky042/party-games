@@ -3,7 +3,7 @@ import { WL_SUPER_VILLAINS } from '../../../data/dcWolCards'
 import { runGame } from '../../../sim/dc/runGame'
 import type { DcState } from '../../../types/dc'
 import { promptOf, waitingOn } from '../../dcLogic'
-import { canAct, clone, knownTopOf } from '../core'
+import { canAct, clone, knownTopOf, scoresOf } from '../core'
 import { legalMoves } from '../bots/moves'
 import { RANDOM } from '../bots/random'
 import { mulberry32 } from '../bots/rng'
@@ -12,7 +12,7 @@ import { adviseAnswer, adviseTurn, momentKey, moveLabel, moveSpot, redactFor, RO
 import { decision } from './encode'
 import { Net, randomWeights } from './net'
 import { publicOf } from './netBot'
-import { thinkingBot } from './search'
+import { powerMade, powerOutlook, thinkingBot } from './search'
 
 /** Rooms from a few random games: turns with nothing pending, and rooms with a question waiting. */
 function rooms(turns: number, asked: number) {
@@ -253,4 +253,27 @@ describe('Champion hints: a question', () => {
     const st = turn[0]
     expect(adviseAnswer(net, st, st.turn!.pid, [])).toBeNull()
   })
+})
+
+describe('Champion hints: Power and VP', () => {
+  it('says the seat’s VP and the Power made so far, the same from any guess at the hidden cards', () => {
+    for (const st of turn.slice(0, 12)) {
+      const me = st.turn!.pid
+      const a = adviseTurn(net, redactFor(st, me), me)!
+      expect(a.vp).toBe(scoresOf(st).find(x => x.pid === me)!.vp)
+      expect(a.made).toBe((st.turn!.spent ?? 0) + st.turn!.power)
+      expect(adviseTurn(net, redactFor(twin(st, me), me), me)).toEqual(a)
+    }
+  })
+  it('guesses the Power each move leads to: never less than what is already made, and the same each time', () => {
+    for (const st of turn.slice(0, 6)) {
+      const me = st.turn!.pid
+      const red = redactFor(st, me)
+      const moves = adviseTurn(net, red, me)!.rows.flatMap(r => (r.move.kind === 'move' ? [r.move.move] : []))
+      const got = powerOutlook(net, red, me, moves, { worlds: 3, minWorlds: 3 })
+      expect(got.length).toBe(moves.length)
+      for (const g of got) if (g !== null) expect(g).toBeGreaterThanOrEqual(powerMade(red, me)! - 1e-9)
+      expect(powerOutlook(net, red, me, moves, { worlds: 3, minWorlds: 3 })).toEqual(got)
+    }
+  }, 120_000)
 })

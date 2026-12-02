@@ -215,7 +215,7 @@ export function SetupSheet({ g, jld, revisedCount, wlStats, openLine, onClose, o
           <Header>THE TABLE</Header>
           <Row name={g.wol ? 'COMMANDER DRAFT' : 'HERO DRAFT'} line={g.wol ? 'Players + 1 commanders, pick in turn' : 'Players + 1 heroes, pick in turn'} right={<Switch on={g.draft} />} onPress={onDraft} />
           {/* War of Light only: the one set the champion bot knows */}
-          {g.wol ? <Row name="CHAMPION HINTS" line="Everyone sees the Champion bot’s top 3 moves and their win chance" right={<Switch on={g.hints} />} onPress={onHints} /> : null}
+          {g.wol ? <Row name="CHAMPION HINTS" line="Everyone sees the Champion bot’s top 3 moves, with the Power each leads to" right={<Switch on={g.hints} />} onPress={onHints} /> : null}
           <Row name="OPEN ROOM" line={openLine} right={<Switch on={g.listed} />} {...(onListed ? { onPress: onListed } : {})} />
         </div>
       </div>

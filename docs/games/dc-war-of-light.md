@@ -432,18 +432,21 @@ How it is worked out is in `docs/ml.md`, "Champion hints".
   see. It never presses anything.
 - **When:** your turn (plays, buys, commander calls and abilities, cycling, ending the turn) and the questions you
   answer (card picks, options, defending when attacked).
-- **The strip** (`ChampionHint.tsx`), on top of the bottom bar: your WIN CHANCE as the net guesses it, with a white tick
-  at an even share, and its top three choices. A blue ring marks where to tap for the first one, and follows you between
-  the hand, the Line-Up, a card in full and your discard pile.
-- A percent is how much the net favours a choice. BEST replaces the first one's percent when the play-order search
-  switched to it after trying the turn out (··· while it is still trying), or when one of the Champion's habits puts it
-  first (#504, also in the question of what to feed the Butcher). ONLY MOVE when there is one thing to do.
-- The hints never advise playing a Weakness or Vulnerability the habits would keep in hand. On your turn the percents
-  and WIN CHANCE are worked out as if those cards had been played (#506).
+- **The strip** (`ChampionHint.tsx`), on top of the bottom bar: on your turn the header is POWER (the Power the first
+  choice is predicted to make this turn, one decimal, e.g. 7.4) with your current VP under it ("N VP"), then its top
+  three choices. A blue ring marks where to tap for the first one, and follows you between the hand, the Line-Up, a
+  card in full and your discard pile. The win chance is no longer shown (#540).
+- On your turn each row shows the Power that move leads to, right-aligned (a dash until it arrives, about a second after
+  the first look). In a question the header is POWER NOW (Power made so far this turn, only on your own turn, else a
+  dash) and the rows keep the net's percents. A small BEST tag before the number on the first row means the play-order
+  search switched to it after trying the turn out (··· while it is still trying), or one of the Champion's habits puts
+  it first (#504, also in the question of what to feed the Butcher). ONLY MOVE when there is one thing to do.
+- The hints never advise playing a Weakness or Vulnerability the habits would keep in hand. On your turn the choices
+  and Power are worked out as if those cards had been played (#506).
 - In a question, the advice is for what is left to pick. Once the pick is full the list stays, and the ring moves to
   the confirm button only if every card picked is one it would pick, in any order. Otherwise the ring stays on the
   better card, and where it would stop sooner the ring is on the cards to take back.
-- ▾ folds the strip to one line, remembered per phone. A phone under 740 high starts folded.
+- ▾ folds the strip to one line (for example "7.4 PWR · 12 VP", then the first choice), remembered per phone. A phone under 740 high starts folded.
 - Short card rows (59 high or less inside) drop their type line to make room (`src/index.css`).
 - It also says Champion warming up…, Waiting for the others… and Hints unavailable right now (it tries again after
   30 s). Nothing is asked while Play All runs.

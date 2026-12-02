@@ -3,6 +3,7 @@
 // (moment.ts), which holds nothing the seat couldn't know, not even the order of a hidden pile.
 import { cardOf, dcAbilities, priceOf, promptOf, wolCommanderInst } from '../../dcLogic'
 import type { DcPrompt, DcState } from '../../../types/dc'
+import { scoresOf } from '../core'
 import { legalMoves } from '../bots/moves'
 import type { Move } from '../bots/types'
 import { viewOf } from '../bots/view'
@@ -27,6 +28,8 @@ export interface AdviceRow {
   label: string
   /** how strongly the net favours it, of all that could be done now (0 to 1) */
   p: number
+  /** a turn move: the Power expected to be made this turn if it is played first and the net plays on (search.ts, powerOutlook) */
+  power?: number
   /** every place on screen it can be done (two copies of a card are one choice) */
   spots: HintSpot[]
   /** a pick of several: what the net would pick after this one */
@@ -37,6 +40,11 @@ export interface Advice {
   /** the seat's share of the game as the net guesses it, and an even share */
   win: number
   even: number
+  /** the seat's VP now, and the Power made so far this turn (spent and still to spend; none when it isn't their turn) */
+  vp?: number
+  made?: number
+  /** the Power expected this turn if the first row is followed (that row's `power`) */
+  power?: number
   /** at most three, the one advised first */
   rows: AdviceRow[]
   /** there is only one thing to do */
@@ -48,6 +56,12 @@ export interface Advice {
 }
 
 export const ROWS = 3
+
+/** Where the seat stands now: its VP, and the Power made so far this turn when it is its turn. */
+function standing(st: DcState, pid: string): { vp?: number; made?: number } {
+  const vp = scoresOf(st).find(x => x.pid === pid)?.vp
+  return { ...(vp !== undefined ? { vp } : {}), ...(st.turn?.pid === pid ? { made: (st.turn.spent ?? 0) + st.turn.power } : {}) }
+}
 
 export { momentKey, redactFor }
 
@@ -146,7 +160,7 @@ export function adviseTurn(net: Net, st: DcState, pid: string, thought?: Move | 
     spots: all.filter(a => a.key === r.key).flatMap(a => moveSpot(st, a.m)),
   }))
   return {
-    win, even: 1 / st.seatOrder.length, rows,
+    win, even: 1 / st.seatOrder.length, rows, ...standing(st, pid),
     ...(only ? { forced: true as const } : {}),
     ...(rule && !only ? { ruled: true as const } : {}),
     ...(thought && !rule ? { thought: switched ? 'switched' as const : 'agrees' as const } : {}),
@@ -234,7 +248,7 @@ export function adviseAnswer(net: Net, st: DcState, pid: string, picked: readonl
       }
       if (then.length) rows[0].then = then
     }
-    return { win, even, rows, ...(u.length < 2 ? { forced: true as const } : at >= 0 ? { ruled: true as const } : {}) }
+    return { win, even, rows, ...standing(st, pid),...(u.length < 2 ? { forced: true as const } : at >= 0 ? { ruled: true as const } : {}) }
   }
 
   const full = !answerStep(pr, had, v, pub).length
@@ -270,5 +284,5 @@ export function adviseAnswer(net: Net, st: DcState, pid: string, picked: readonl
     return { ...last, rows: [{ move: top.move, label: top.label, p: top.p, spots: [{ at: 'stop', how: 'confirm' }] }, ...rest] }
   }
   const { win } = decide(had, [])
-  return { win, even, forced: true, rows: [{ move: { kind: 'stop' }, label: 'Done', p: 1, spots: [{ at: 'stop', how: 'confirm' }] }] }
+  return { win, even, ...standing(st, pid), forced: true, rows: [{ move: { kind: 'stop' }, label: 'Done', p: 1, spots: [{ at: 'stop', how: 'confirm' }] }] }
 }
