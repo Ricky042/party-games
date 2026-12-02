@@ -1233,3 +1233,6 @@ Rule: a player-noticeable change to Tend, DC or War of Light bumps that game's c
      B4 (`baseChampion.bin`): the same strip with no play-order search (no ···, no BEST); hidden Super-Villains pooled
      from the base twelve. Rule: a room's hints and grades come only from its own set's net (one worker a set, a
      mismatched room refused, `fitsNet`).
+554. **The base Champion is B7 (2026-12-03, the user: "upon the next champion being crowned please get it on live").**
+     `c007` of `bppo1` (iteration 1150) replaces B4 in `baseChampion.bin`: +344 Elo over base Master [+317, +372], +338 on
+     the 420-game yardstick. The base hints and grades follow the same file. Rule: each newly crowned base champion ships.
