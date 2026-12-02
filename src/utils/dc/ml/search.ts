@@ -70,7 +70,7 @@ function valueAt(net: Net, st: DcState, pid: string, see?: Sight): number {
 }
 
 /** What a finished turn is worth: the real share if the game is over (or ends with the turn), else the net's guess. */
-function worthAt(net: Net, st: DcState, pid: string, see?: Sight): number {
+export function worthAt(net: Net, st: DcState, pid: string, see?: Sight): number {
   const share = (s: DcState) => ((s.winners ?? []).includes(pid) ? 1 / s.winners!.length : 0)
   if (st.phase !== 'playing') return share(st)
   if (st.turn?.pid === pid && canAct(st, pid)) {
@@ -81,7 +81,7 @@ function worthAt(net: Net, st: DcState, pid: string, see?: Sight): number {
 }
 
 /** `bot` finishes `pid`'s turn from `st` (the foes' answers too), stopping where it would end it. */
-function playOut(bot: Bot, st: DcState, pid: string, rng: Rng): DcState {
+export function playOut(bot: Bot, st: DcState, pid: string, rng: Rng): DcState {
   for (let i = 0; i < 250; i++) {
     if (st.phase !== 'playing' || st.turn?.pid !== pid) break
     const waiting = waitingOn(st)

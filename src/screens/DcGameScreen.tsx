@@ -69,8 +69,11 @@ import {
   answerDc, answerForAway, kickNeed, voteKick, attackOn, baseId, hauntWent, wolCallCost, wolCommanderInst, buyCard, canAct, undoTo, undoable, UNDO_MAX, cardOf, dcPatch, endTurn, foesOf, nextPlayAll, passAway, playCard, promptOf, riddlerGain,
   settleDc, superVillainCost, trackSettler, dcAbilities, activateDcAbility, transformReady, transformSource, vpIn, vpOf, waitingOn, WL_RULES, wolSvExtra,
   priceOf, passiveChips, passiveCryptPrice, wolPassive, draftOf, draftPool, playsNth, hasRise, risesFree, threshold, thresholdLine, wolPileTypeList, wolDeliriumLess, wolMillCount, wolTithe, wolWorksFromPile, wolCanCycle, wolCycle, WL_CYCLE_COST, WL_SWEEP, wolUndyingPlayable, wolUndyingCards, wolUndyingLeft, wolLocked, wolPlagueTo,
-  hintsOn,
+  hintsOn, gradesOn,
 } from '../utils/dcLogic'
+import { forgetGradesAfter, markAt, noteGradeMove, seedGallery, turnMarkAt, useMoveGrades } from '../components/dc/moveGrades'
+import { GRADE_LOOK, GradeBadge, MoveGradePop } from '../components/dc/MoveGrade'
+import type { GradeKind } from '../utils/dc/ml/grades'
 import { revisedIn, setRevisedView } from '../data/dcBnRevised'
 
 type GameHook = ReturnType<typeof useGame>
@@ -104,6 +107,8 @@ const lastN = (st: DcState, pred: (e: DcState['log'][number]) => boolean) => [..
 export interface DcLabOptions { view?: 'hand' | 'rack'; reduced?: boolean; monitor?: false
   /** a Champion hint as given, with no net behind it */
   hints?: HintState
+  /** War of Light's move grades: every mark on your last log rows, and one kept popped up (the lab's gallery) */
+  grades?: 'gallery'
   /** War of Light: the passive look (banner, moments, introductions; live since 2026-11-29); false brings back the tile's chips (the motion lab's box) */
   pvDraft?: boolean }
 
@@ -148,6 +153,19 @@ export function DcGameScreen({ game, lab, onSettled }: { game: GameHook; lab?: D
   unreadRef.current = talk.unread
   const openLog = useCallback((open: boolean) => { if (open && unreadRef.current > 0) setLogTab('chat'); setLogOpen(open) }, [])
   const [covered, setCovered] = useState(false)
+  // War of Light's move grades: this phone's marks for its own seat
+  const marks = useMoveGrades(gs)
+  const gradesHere = !!gs && gradesOn(gs)
+  const galleryDone = useRef(false)
+  useEffect(() => {
+    if (lab?.grades !== 'gallery' || !gs || !gradesHere || galleryDone.current) return
+    galleryDone.current = true
+    seedGallery(gs, Object.keys(GRADE_LOOK) as GradeKind[])
+  }, [lab?.grades, gs, gradesHere])
+  const logMark = gradesHere && gs ? {
+    row: (n: number) => { const e = gs.log.find(x => x.n === n); const m = e ? markAt(e, marks) : null; return m ? <GradeBadge kind={m.kind} size={17} /> : null },
+    turn: (n: number) => { const m = turnMarkAt(n, marks); return m ? <GradeBadge kind={m.kind} size={18} /> : null },
+  } : undefined
   const players = useMemo(() => Object.fromEntries((gs?.seatOrder ?? []).map(id => [id, { name: gs?.players[id]?.name ?? '', hero: gs?.players[id]?.hero || undefined }])), [gs?.seatOrder, gs?.players])
   const myHero = gs?.players[me]?.hero || undefined
   useEffect(() => { onSettled?.(!motion.busy) }, [motion.busy]) // eslint-disable-line react-hooks/exhaustive-deps
@@ -161,6 +179,7 @@ export function DcGameScreen({ game, lab, onSettled }: { game: GameHook; lab?: D
     surcharge: !!gs?.wol && !!gs.players[me] && wolSvExtra(gs, me).n > 0,
     passive: gs?.wol ? wolPassive(gs) : undefined,
     hints: !!gs && hintsOn(gs),
+    grades: !!gs && gradesOn(gs),
     keywords: gs?.wol && myP ? [...new Set([...myP.hand, ...myP.discard].flatMap(c => cardOf(c).text.toLowerCase().match(/\b(devour|resurrect|dredge|tithe|madness|undying|mill|delirium)\b/g) ?? []))] : [],
   })
   const helper = useHelper(gs?.wol ? WOL_HELP : DC_HELP, helperCtx, {
@@ -185,12 +204,13 @@ export function DcGameScreen({ game, lab, onSettled }: { game: GameHook; lab?: D
         {(lab?.pvDraft ?? true) && gs?.wol && !gs.draft ? <PassiveMoments gs={gs} me={me} wait={shownUp || flipUp} takeover={takeover} motionLeft={motion.api.timeLeft} onUp={setMomentUp} /> : null}
       </MotionRoot>
       {gs ? <TableNews gs={gs} me={me} takeover={takeover} picks={picks} blocks={blocks} motionLeft={motion.api.timeLeft} hold={shownUp || flipUp || momentUp} /> : null}
+      {gradesHere ? <MoveGradePop marks={marks} {...(lab?.grades === 'gallery' && marks.length ? { pinned: marks[marks.length - 1] } : {})} /> : null}
       {gs ? <TableShown gs={gs} me={me} takeover={takeover} motionLeft={motion.api.timeLeft} onUp={setShownUp} behind={flipUp || momentUp} /> : null}
       {/* not over the hero draft: it has no seats for the bubbles and the tip to point at */}
       {gs && gs.turn && talk.enabled ? <TalkLayer talk={talk} players={players} seatOrder={gs.seatOrder} me={me} covered={covered} /> : null}
       {talk.enabled && talk.picker.open ? <EmotePicker hero={myHero} heroName={heroName(myHero ?? '')} coolLeft={talk.picker.coolLeft} onSend={talk.picker.send} onClose={talk.picker.close}
         tab={talk.picker.tab} onTab={talk.picker.setTab} /> : null}
-      {logOpen && gs ? <LogSheet turns={logTurns(gs, me)} onClose={() => setLogOpen(false)} heroOf={pid => gs.players[pid]?.hero || undefined}
+      {logOpen && gs ? <LogSheet turns={logTurns(gs, me)} onClose={() => setLogOpen(false)} heroOf={pid => gs.players[pid]?.hero || undefined} mark={logMark}
         chat={talk.enabled ? { tab: logTab, onTab: setLogTab, unread: talk.unread, pane: <ChatPane msgs={talk.chat} me={me} players={players} onSend={t => { void talk.sendChat(t) }} /> } : undefined} /> : null}
       {watch ? <MotionMonitor /> : null}
     </StripTalkContext.Provider>
@@ -512,6 +532,8 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
     if (!next) return
     monitor.tap()
     const stack = undoStack.current
+    // War of Light's move grades: a move of yours is graded; an Undo takes back the marks of what it undid
+    if (undoing) { if (stack.length) forgetGradesAfter(cur, stack[stack.length - 1].logCount) } else noteGradeMove(cur, next, me)
     if (undoing) stack.pop()
     else if (cur.turn?.pid === me && next.turn?.pid === me && !next.turn.ending && (!cur.pending || cur.pending.prompts[me])) {
       if (cur.pending) {

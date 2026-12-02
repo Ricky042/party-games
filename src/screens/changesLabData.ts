@@ -39,7 +39,22 @@ export interface CommitChanges {
 
 export const COMMIT_CHANGES: CommitChanges[] = [
   {
-    decision: 510, date: '2026-11-30',
+    decision: 543, date: '2026-12-02',
+    subject: 'War of Light: move grades on your own moves',
+    changes: [
+      {
+        title: 'A mark for each move you make',
+        was: 'The Champion hints said what to play before you moved, but nothing told you how a move you made turned out, and you could not have one without the other.',
+        what: 'A new room switch, MOVE GRADES, apart from CHAMPION HINTS. After each of your own moves a cream pill shows its mark for a couple of seconds (Brilliant, Great, Best, Excellent, Good, Book, Inaccuracy, Mistake, Miss, Blunder) and the log row keeps a small badge. It never shows the best move. Not graded yet: answers to questions, Play All, other players. A single grade is noisy at the edges. Not seen on a phone.',
+        tries: [
+          { label: 'Make a move', lab: 'dc', entry: 'wl-grades', look: 'Play or buy something: about a second later a mark pops bottom-right, and the move’s log row gets a badge. No hint strip, grades only.' },
+          { label: 'All ten marks', lab: 'dc', entry: 'wl-grades-gallery', look: 'The log shows every mark on its row, and the Brilliant pop is pinned bottom-right.' },
+        ],
+      },
+    ],
+  },
+  {
+    decision: 510, hash: '077ea31', date: '2026-11-30',
     subject: 'War of Light: the Anti-Monitor shows who hurt him',
     changes: [
       {

@@ -368,7 +368,7 @@ function logNews(st: DcState, e: DcState['log'][number], turnPid: string, source
 }
 
 /** Kinds that say nothing to someone reading back over the game. */
-const LOG_QUIET: ReadonlySet<DcState['log'][number]['kind']> = new Set(['turn', 'refill', 'shuffle', 'cleanup', 'undo', 'end', 'pick', 'hit'])
+export const LOG_QUIET: ReadonlySet<DcState['log'][number]['kind']> = new Set(['turn', 'refill', 'shuffle', 'cleanup', 'undo', 'end', 'pick', 'hit'])
 
 /** One thing that happened, as the log tells it: what a card made, and what set a draw off. */
 function logRowLine(st: DcState, e: DcState['log'][number]): string {

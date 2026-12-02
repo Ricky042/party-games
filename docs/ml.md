@@ -829,6 +829,23 @@ live. What a player sees is in `docs/games/dc-war-of-light.md`, "Champion hints"
   its advice at once), and tries again 30 s after a failure.
 - Not verified: speed and warmth on a real phone, a real multiplayer room.
 
+## Move grades (2026-12-02, decision 543)
+
+After you move, a mark for it, like a chess bot's. What a player sees is in `docs/games/dc-war-of-light.md`, "Move grades".
+
+- **Code:** `src/utils/dc/ml/grades.ts` (pure; tests in `grades.test.ts`). `whichMove` (`src/components/dc/gradeMove.ts`) finds the legal move that reproduces the write (the engine is deterministic) and gives null for Play All's writes and answers. The hints worker takes `{ grade }` questions, keeps the newest 3, and does a hint's first look, then one grade, then the hint's Power.
+- **What is graded:** the room before the move, redacted for the seat. Null when there is nothing to grade (not your turn, a question waiting, one choice only).
+- **Shortcuts:** the net's first look gives the move's rank and probability. The habits' rule move is Best. The net's own first choice at p of 0.9 or more is Book on your first 2 own turns, else Best.
+- **Otherwise:** up to 7 moves are tried (the move made, the net's first, its next 3 plays, its likeliest buy, End, the rule's move) in 8 guessed worlds (at least 4, 900 ms in the app), same dice each, the net playing out the turn (`playOut`, `worthAt` in `search.ts`). A move's worth is the net's win share at the turn's end, in points: 100 x share x players / 4. Loss is the mean paired difference from the best move; `lossEff` is the loss less one standard error, floored at 0. Only differences between moves are used, never the absolute win share (#540).
+- **Thresholds** (`lossEff`): under 0.4 Best or Excellent (the play-order search's own switch margin, 0.004), under 1.5 Good (about one search switch's gain), under 4 Inaccuracy, under 8 Mistake, else Blunder. Power made this turn breaks ties inside the noise (a tied move 0.5 or more Power short of another is Excellent, not Best).
+- **Miss** replaces Inaccuracy or Mistake when the best move was a gain (buy, defeat, Kick, Crypt buy, commander call, feed, strike) that the move made took off the table this turn.
+- **Great:** the best move, 3 or more choices, every other choice tried at least 4 worse, the net's first look under 60%. **Brilliant:** the best move, the net ranked it 3rd or lower or under 10%, and following the first look would have been a Mistake (4 or more) or worse (tightened from 1.5 after the check: 2% of random taps came out Brilliant). **Book:** first 2 own turns, the net's own first choice, Excellent or better.
+- **The check** (`tools/ml/grade-check.ts`, the shipped Champion, 6 games at 4 players, 433 positions of seat 0, about 400 s):
+  - (a) The Champion's own moves: Best 61.2%, Excellent 26.8%, Good 3.2%, Inaccuracy 3.5%, Mistake 2.3%, Miss 0.5%, Blunder 2.5%.
+  - (b) A random legal move: Brilliant 2.1% (before the tightening), Best 33.3%, Excellent 35.1%, Good 9.2%, Inaccuracy 6.7%, Mistake 6.7%, Miss 1.4%, Blunder 5.5%. Loss quartiles 0 / 0 / 1.32 / 5.94 points (many random moves are play-order choices that end in the same turn).
+  - (c) The same move graded in other worlds lands two or more grades apart 9.0% of the time; mean standard error 0.21 points.
+  - The plan's bars were (a) at most 3% Mistake, Miss or Blunder (got 5.3%), (b) at least 25% Inaccuracy or worse (got 20.3%), (c) under 5% (got 9%): not all met. The thresholds stand on the search's own margins, so they were kept. Tune from the user's real games once there are some (`sim-out/ml/tapes` is empty), not more sims.
+
 ## Passive blind spots and rules (2026-11-28, decision 488; in the app since 2026-11-29, #504)
 
 How the champions handle the Super-Villains' passives, measured on `c004` against itself, 1,440 games at 4 and 5

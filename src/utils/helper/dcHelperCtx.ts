@@ -21,6 +21,8 @@ export interface DcHelperInput {
   passive?: string
   /** War of Light: the room has the Champion's hints on */
   hints?: boolean
+  /** War of Light: the room marks your moves (Move grades) */
+  grades?: boolean
 }
 
 /** What the DC screen tells the Helper. Phases: play (a game running) or none. */
@@ -38,6 +40,7 @@ export function dcHelperCtx(i: DcHelperInput): HelperCtx {
       black: !!i.black,
       surcharge: !!i.surcharge,
       hints: !!i.hints,
+      grades: !!i.grades,
       ...(i.passive ? { ['pv_' + i.passive]: true } : {}),
       ...Object.fromEntries((i.keywords ?? []).map(k => ['kw_' + k, true])),
     },

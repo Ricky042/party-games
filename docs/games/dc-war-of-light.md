@@ -460,6 +460,19 @@ How it is worked out is in `docs/ml.md`, "Champion hints".
   search for question answers, other DC sets.
 - **Not verified:** a real phone, a real multiplayer room, how warm the phone gets.
 
+## Move grades (#543, 2026-12-02)
+
+The user asked for the chess bots' marks on a move once it is made, with or without the hints: "i just want the bot to give the symbols but i can have both if i want too". How the grade is worked out is in `docs/ml.md`, "Move grades".
+
+- **The switch:** MOVE GRADES in the setup sheet under CHAMPION HINTS, War of Light only, and a MOVE GRADES tag on THE GAME card. Same handling as the hints (`champGrades`, `gradesOn`): kept through Play again and while War of Light is off, dropped for JLD. Independent of the hints: either, both, neither.
+- **Whose:** your own turn's moves (plays, buys, commander call and use, abilities, Cycle, End turn). Only the switch is in Firebase; the marks stay on each phone (`moveGrades.ts`, sessionStorage per room, the last 300). Undo forgets the marks after it.
+- **The marks** (`MoveGrade.tsx`): Brilliant (teal !!), Great (blue-grey !), Best (green star), Excellent (green thumb), Good (light-green tick), Book (brown open book), Inaccuracy (gold ?!), Mistake (orange ?), Miss (coral cross), Blunder (red ??).
+- **Where:** a cream pill bottom-right, just above the hint strip or bottom bar, about 0.7 s after the move, held 2.4 s, then it fades. It never shows the best move. The log row of the move gets a small badge on its corner (End turn's goes on the turn heading).
+- Helper: version 11, news "Move grades", tip `wol-grades`.
+- Lab situations 135 `wl-grades` (the real net, grades only) and 136 `wl-grades-gallery` (all ten marks in the log, the Brilliant pop pinned).
+- **Not in this version:** answers to questions (picks, options, defending), Play All, other players and bots, an accuracy % or an end-of-game review, showing the best move, the pop on the card itself, other DC sets.
+- **Not verified:** a real phone, a real multiplayer room. A single grade is noisy at the edges (see the check in `docs/ml.md`); tune from real games, not more sims.
+
 ## The code
 
 - The log: a keyword going off writes `keyword` (`note` devour, resurrect, dredge, undying, tide, delirium, tithe or evolve; for Devour `count` 1 when the card eaten cost enough), for the sound and the motion (#442); the motion also ghosts the keyword's printed word over that player's discard pile for 0.9 s (`keywordBeat`, #443; lab situation `wl-keywords`).

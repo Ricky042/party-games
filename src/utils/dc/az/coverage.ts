@@ -17,7 +17,7 @@ export const STATE = {
   gameType: 'irrelevant', roomCode: 'irrelevant', hostId: 'irrelevant', createdAt: 'irrelevant',
   phase: 'public', players: 'public', seatOrder: 'public',
   // another set's switches (a War of Light room has wol and nothing else); the lobby's hint switch
-  set: 'irrelevant', length: 'irrelevant', bn: 'irrelevant', wol: 'irrelevant', bnPrinted: 'irrelevant', champHints: 'irrelevant', transformZone: 'irrelevant',
+  set: 'irrelevant', length: 'irrelevant', bn: 'irrelevant', wol: 'irrelevant', bnPrinted: 'irrelevant', champHints: 'irrelevant', champGrades: 'irrelevant', transformZone: 'irrelevant',
   wlOrder: 'public', wlEvolve: 'public', wlWeapons: 'public', wlHoard: 'public', wlHoardFrom: 'public', wlDamage: 'public',
   wlFed: 'public', wlClock: 'public', wlLastPower: 'public', wlDark: 'public', wlFirst: 'public', wlFinal: 'public', draft: 'public',
   /** the dice */

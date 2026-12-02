@@ -89,7 +89,9 @@ function Tag({ children, look = 'plain' }: { children: React.ReactNode; look?: '
 
 export interface GameChoices { bn: boolean; wol: boolean; printed: boolean; draft: boolean; listed: boolean
   /** War of Light: every seat sees the Champion bot's advice (decision 484) */
-  hints: boolean }
+  hints: boolean
+  /** War of Light: each seat's moves are marked, chess-style, on their own phone (Move grades) */
+  grades?: boolean }
 
 /** THE GAME: one ink card, a tag per choice, CHANGE › for the host, "The host sets this" for a guest. */
 function GameCard({ g, host, onChange }: { g: GameChoices; host: boolean; onChange: () => void }) {
@@ -107,6 +109,7 @@ function GameCard({ g, host, onChange }: { g: GameChoices; host: boolean; onChan
         {g.bn ? (g.printed ? <Tag>PRINTED CARDS</Tag> : <Tag look="rv"><RevisedMark size={13} />REVISED CARDS</Tag>) : null}
         {g.draft ? <Tag>{g.wol ? 'COMMANDER DRAFT' : 'HERO DRAFT'}</Tag> : null}
         {g.wol && g.hints ? <Tag>CHAMPION HINTS</Tag> : null}
+        {g.wol && g.grades ? <Tag>MOVE GRADES</Tag> : null}
         {g.listed ? <Tag><i style={{ width: 7, height: 7, borderRadius: '50%', background: color.gold, display: 'block' }} />OPEN ROOM</Tag> : null}
       </div>
     </div>
@@ -174,9 +177,9 @@ const Header = ({ children }: { children: React.ReactNode }) => (
 )
 
 /** The setup sheet (10a2, W9b): every switch as a settings list, DONE in the tray (the screen's). */
-export function SetupSheet({ g, jld, revisedCount, wlStats, openLine, onClose, onGame, onBn, onWol, onPrinted, onDraft, onHints, onListed }: {
+export function SetupSheet({ g, jld, revisedCount, wlStats, openLine, onClose, onGame, onBn, onWol, onPrinted, onDraft, onHints, onGrades, onListed }: {
   g: GameChoices; jld: boolean; revisedCount: number; wlStats: string; openLine: string; onClose: () => void
-  onGame: (jld: boolean) => void; onBn: () => void; onWol: () => void; onPrinted: (printed: boolean) => void; onDraft: () => void; onHints: () => void; onListed?: () => void
+  onGame: (jld: boolean) => void; onBn: () => void; onWol: () => void; onPrinted: (printed: boolean) => void; onDraft: () => void; onHints: () => void; onGrades?: () => void; onListed?: () => void
 }) {
   const tight = viewH() < 700
   const seg = (on: boolean): React.CSSProperties => ({ flex: 1, minWidth: 0, border: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: font.display, fontSize: 19, letterSpacing: '.04em',
@@ -216,6 +219,7 @@ export function SetupSheet({ g, jld, revisedCount, wlStats, openLine, onClose, o
           <Row name={g.wol ? 'COMMANDER DRAFT' : 'HERO DRAFT'} line={g.wol ? 'Players + 1 commanders, pick in turn' : 'Players + 1 heroes, pick in turn'} right={<Switch on={g.draft} />} onPress={onDraft} />
           {/* War of Light only: the one set the champion bot knows */}
           {g.wol ? <Row name="CHAMPION HINTS" line="Everyone sees the Champion bot’s top 3 moves, with the Power each leads to" right={<Switch on={g.hints} />} onPress={onHints} /> : null}
+          {g.wol && onGrades ? <Row name="MOVE GRADES" line="After each move you make, a mark like a chess bot’s: Best, Good, Mistake, Blunder…" right={<Switch on={!!g.grades} />} onPress={onGrades} /> : null}
           <Row name="OPEN ROOM" line={openLine} right={<Switch on={g.listed} />} {...(onListed ? { onPress: onListed } : {})} />
         </div>
       </div>

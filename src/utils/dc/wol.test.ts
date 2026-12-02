@@ -3,7 +3,7 @@ import type { DcAnswer, DcPrompt, DcState } from '../../types/dc'
 import {
   activateDcAbility, answerDc, answerNext, buildDcPlayer, buildInitialDcState, buyCard, canAct, dcAbilities, endTurn, normalizeDc,
   ownedCards, playCard, priceOf, promptOf, scoresOf, wolPileTypeList, setDcBaseOptions, setDcOptions, startDc, waitingOn, wolCycle,
-  dcPatch, dcToLobby, hintsOn,
+  dcPatch, dcToLobby, gradesOn, hintsOn,
 } from '../dcLogic'
 import { dcCard, heroesIn } from '../../data/dcCards'
 import { happenedTo, logLine, logTurns, newsHead, untouchedBy, zonesSig } from '../../components/dc/view'
@@ -145,6 +145,26 @@ describe('War of Light: the lobby and the deal', () => {
     const playing = startDc(on, 3) as DcState
     expect(hintsOn(normalizeDc(JSON.parse(JSON.stringify(playing))))).toBe(true)
     expect(hintsOn(dcToLobby(playing))).toBe(true)
+  })
+  it('Move grades: their own switch beside the hints, read only with War of Light, kept back to the lobby and gone with the set', () => {
+    const st = lobby(3, { wol: true })
+    expect(gradesOn(st)).toBe(false)
+    const on = setDcBaseOptions(st, { grades: true })!
+    expect(gradesOn(on)).toBe(true)
+    expect(hintsOn(on)).toBe(false)
+    expect(dcPatch(st, on)).toEqual({ champGrades: true })
+    expect(dcPatch(on, setDcBaseOptions(on, { grades: false })!)).toEqual({ champGrades: null })
+    const both = setDcBaseOptions(on, { hints: true })!
+    expect(gradesOn(both) && hintsOn(both)).toBe(true)
+    expect(gradesOn(setDcBaseOptions(both, { hints: false })!)).toBe(true)
+    const out = setDcBaseOptions(on, { wol: false })!
+    expect(out.champGrades).toBe(true)
+    expect(gradesOn(out)).toBe(false)
+    expect(gradesOn(setDcBaseOptions(out, { wol: true })!)).toBe(true)
+    expect(setDcOptions(on, 'jld')!.champGrades).toBeUndefined()
+    const playing = startDc(on, 3) as DcState
+    expect(gradesOn(normalizeDc(JSON.parse(JSON.stringify(playing))))).toBe(true)
+    expect(gradesOn(dcToLobby(playing))).toBe(true)
   })
   it('the deal: its main deck alone, Nekron on top of eight Super-Villains, Victory Points for Kicks, its heroes drafted, a Crypt each', () => {
     const st = drafted(startDc(lobby(3), 11) as DcState)

@@ -21,6 +21,8 @@ export interface LabScenario {
   view?: 'hand' | 'rack'
   /** a lobby: the room's Open rooms listing (the lab has no Firebase, so this stands in for it) */
   listing?: 'on' | 'off'
+  /** War of Light's move grades: every mark on the last log rows, one popped up and kept there */
+  grades?: 'gallery'
   build: () => DcState
   steps: LabStep[]
 }
@@ -1646,6 +1648,31 @@ export const SCENARIOS: LabScenario[] = [
       return s
     },
     steps: [{ wait: 1400, run: s => buyCard(s, 'p2', { from: 'superVillain' }) }, end('p2', 1400)],
+  },
+  {
+    id: 'wl-grades', title: '135 · War of Light: move grades', me: 'p0',
+    note: 'The host’s MOVE GRADES switch, here without the hints. Play a card, buy, or end the turn: about a second later a mark like a chess bot’s rises above the bottom bar (Best, Excellent, Good, Inaccuracy, Mistake, Miss, Blunder, and the rare Great, Brilliant and Book), then fades. Open the LOG: the mark sits on that move’s card. Undo takes it back. The first one waits while the Champion warms up.',
+    build: () => {
+      const s = power(wlTable(), 4)
+      s.champGrades = true
+      P(s, 'p0').hand = ['wlCarol#51', 'wlBloodRage#50', 'wlBleez#50', 'punch#80', 'vulnerability#80']
+      P(s, 'p0').discard = ['punch#81', 'wlKryb#50']
+      return s
+    },
+    steps: [],
+  },
+  {
+    id: 'wl-grades-gallery', title: '136 · War of Light: every move grade', me: 'p0', grades: 'gallery',
+    note: 'For the look only (no net behind it): all ten marks on the log’s last rows, Brilliant first, and the Brilliant pop kept above the strip. Open the LOG to see each badge on its card. Hints are on too, so the pop sits above the strip.',
+    build: () => {
+      const s = power(wlTable(), 20)
+      s.champGrades = true
+      s.champHints = true
+      P(s, 'p0').hand = [...WL_PLAIN_HAND]
+      const line = [...s.lineUp]
+      return now(s, ...WL_PLAIN_HAND.map(c => (x: DcState) => playCard(x, 'p0', c)), ...line.map(c => (x: DcState) => buyCard(x, 'p0', { from: 'lineUp', inst: c })))
+    },
+    steps: [],
   },
 ]
 

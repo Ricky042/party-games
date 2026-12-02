@@ -16,13 +16,15 @@ import { DC_BASE_TIPS } from './dc'
  * Version 7 is the Champion hints (decision 484).
  * Version 8 is Krona’s clock at 24 and Atrocitus acting on a Weakness played (decision 489).
  * Version 10 is the Super-Villain pass: +4 cost and +1 VP, Parallax's share, Agent Orange's theft (decision 529).
+ * Version 11 is the move grades (decision 543).
  */
 export const WOL_HELP: HelperContent = {
   game: 'wol',
   title: 'War of Light',
-  version: 10,
+  version: 11,
   baseline: 1,
   news: [
+    { version: 11, title: 'Move grades', text: 'The host can switch them on in the lobby, with or without the hints: a moment after each move you make, a mark like a chess bot’s (Best, Good, Mistake, Blunder…). Only on your own phone.', tipId: 'wol-grades' },
     { version: 10, title: 'Super-Villains are bigger', text: 'Each costs 4 more and is worth 1 more VP. Relic costs 22; the Anti-Monitor has 11 health per player.' },
     { version: 10, title: 'Parallax: the Fear Tithe', text: 'While he is on top, every 5th Power you make is taken from you and goes to whoever made the least on their last turn.', tipId: 'wol-parallax' },
     { version: 10, title: 'Agent Orange steals', text: 'He takes a random card from each hand when he appears, and the Line-Up has 4 cards while he is out. Beat him to take 2 of them.', tipId: 'wol-orange' },
@@ -53,6 +55,7 @@ export const WOL_HELP: HelperContent = {
   tips: [
     ...DC_BASE_TIPS,
     { id: 'wol-hints', title: 'Champion hints', text: 'The Champion bot’s guess, from only what you can see. A percent is how much it favours a move; BEST: picked after trying the turn out. The blue ring marks it. ▾ folds.', since: 7, when: c => c.myTurn && c.flags.hints === true },
+    { id: 'wol-grades', title: 'Move grades', text: 'The Champion bot marks each move against the best it found: ★ Best, Excellent, Good, ?! Inaccuracy, ? Mistake, ✕ Miss (a gain given up), ?? Blunder. !! and ! are rare. Marks stay in the LOG.', since: 11, when: c => c.myTurn && c.flags.grades === true },
     { id: 'wol-spoils', title: 'Trophy or weapon', text: 'Beat a Super-Villain and choose. A Trophy is worth its full VP and stays in front of you. A Weapon goes into your deck and is worth 1 VP.', since: 3, when: c => c.myTurn, aim: [dc('superVillain')] },
     { id: 'wol-surcharge', title: 'The leader pays more', text: 'Your next Super-Villain costs 1 more for each you have beaten beyond whoever has beaten the fewest. The gold +N under its price shows it.', since: 3, when: c => c.myTurn && c.flags.surcharge === true, aim: [dc('superVillain')] },
     { id: 'wol-nekron', title: 'The Open Graves', text: 'While Nekron is on top, tap any Crypt card (yours or a foe’s) and buy it for its cost, into your own discard pile. A foe whose Crypt you raid gets 1 VP.', since: 4, when: c => c.myTurn && c.flags.pv_nekron === true, aim: [dc('superVillain')] },

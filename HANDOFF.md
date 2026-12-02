@@ -18,11 +18,11 @@ the DC Deck-Building Game (#192). Spyfall, Two Rooms, Wingspan Pocket (Pokémon-
 
 ## Most recent work
 
+- **2026-12-02:** War of Light move grades (#543, `docs/ml.md`): a mark (Best to Blunder, Brilliant, Book) on each of your own moves, a room switch apart from the hints. Built; not tried on a real phone. Lab situations 135 and 136.
 - **2026-12-01:** War of Light training starts over (#531, `docs/az.md`): self-play from random weights with look-ahead as teacher. Stage 1's search passed its gate (+42 Elo on E0). The app's bots are unchanged. The dev server no longer watches `sim-out`.
 - **2026-12-01:** War of Light Super-Villain pass round 3 is live (#529): dearer, +1 VP, new Parallax (every 5th Power made is taken for the lowest player, #530), Atrocitus, Agent Orange, Anti-Monitor. The bots and the `ppo5` nets were trained on the old Super-Villains.
 - **2026-11-30:** War of Light training speed (#527): the next games are played while it learns (`overlap`, on by default). Live on `ppo5` since iteration 194; a typical round 44 s against 60 s just before (`docs/ml.md` "Playing ahead").
 - **2026-11-30:** War of Light training speed (#526): one continuous worker pool and the net's maths in WebAssembly (same results; the app is unchanged). Live on `ppo5` since iteration 161.
-- **2026-11-30:** War of Light training (#525): engines for the style rivals, four of them taking turns, engine practice, `wolml.patch` and `wolml.engines`. On `ppo5` since iteration 129.
 
 ## Roadmap: make it a real app (#320; free plan, friends and the odd stranger)
 

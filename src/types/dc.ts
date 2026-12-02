@@ -425,6 +425,9 @@ export interface DcState {
   /** War of Light, the host's lobby switch: each player's phone shows the Champion's advice for their own seat (#484);
    *  kept while War of Light is off, read through hintsOn */
   champHints?: true
+  /** War of Light, the host's lobby switch: each player's phone marks the moves they make, chess-style (Best, Mistake,
+   *  Blunder…), for their own seat only; with or without the hints. Kept while War of Light is off, read through gradesOn */
+  champGrades?: true
 
   /** the engine's random number state: every phone resolving the same state gets the same result */
   seed: number

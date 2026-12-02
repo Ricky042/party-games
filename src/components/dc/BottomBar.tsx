@@ -12,7 +12,7 @@ export function BottomBar({ children }: { children: React.ReactNode }) {
   return (
     <div style={hint ? { flex: 'none', margin: '0 -12px', display: 'flex', flexDirection: 'column' } : { display: 'contents' }}>
       {hint}
-      <div style={{ flex: 'none', margin: hint ? 0 : '0 -12px', padding: '10px 12px calc(var(--pg-safe-bottom, env(safe-area-inset-bottom, 0px)) + 6px)', background: onGround.bar, display: 'flex', gap: 8, alignItems: 'center' }}>{children}</div>
+      <div data-dc="bottomBar" style={{ flex: 'none', margin: hint ? 0 : '0 -12px', padding: '10px 12px calc(var(--pg-safe-bottom, env(safe-area-inset-bottom, 0px)) + 6px)', background: onGround.bar, display: 'flex', gap: 8, alignItems: 'center' }}>{children}</div>
     </div>
   );
 }
