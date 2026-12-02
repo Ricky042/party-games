@@ -19,6 +19,7 @@ import {
 import { DuelAudio }               from './components/duel/DuelAudio'
 import { HarmoniesAudio } from './components/harmonies/HarmoniesAudio'
 import { LotrAudio } from './components/lotr/LotrAudio'
+import { WingspanAudio } from './components/wingspanAudio/WingspanAudio'
 import { TendRoomAudio }          from './components/tend/TendAudio'
 import { HeatRoomAudio }          from './screens/heat/HeatAudio'
 import { DcAudio }                from './components/dc/DcAudio'
@@ -325,12 +326,17 @@ function AppRoutes({ game, executing, watchCode, onWatch }: { game: GameHook; ex
       : <WingspanGameScreen key={game.myPlayerId} game={game} />
     // solo test: a slim seat strip above the screen (the screen starts below it) instead of the floating chip, which covers content
     const soloSeats = game.soloPlayerIds.map(id => ({ id, name: wingspanGameState.players[id]?.name ?? '' })).filter(p => p.name)
-    return soloSeats.length > 0 ? (
-      <div style={{ '--pg-solo-top': `${SOLO_BAR}px` } as React.CSSProperties}>
-        <WsSoloBar players={soloSeats} activeId={game.activeSoloPlayerId} onSelect={game.switchSoloPlayer} onExit={game.leaveGame} />
-        {wingspanScreen}
-      </div>
-    ) : <>{wingspanScreen}</>
+    return (
+      <>
+        <WingspanAudio st={wingspanGameState} me={game.myPlayerId} />
+        {soloSeats.length > 0 ? (
+          <div style={{ '--pg-solo-top': `${SOLO_BAR}px` } as React.CSSProperties}>
+            <WsSoloBar players={soloSeats} activeId={game.activeSoloPlayerId} onSelect={game.switchSoloPlayer} onExit={game.leaveGame} />
+            {wingspanScreen}
+          </div>
+        ) : <>{wingspanScreen}</>}
+      </>
+    )
   }
 
   // ── Tend routing ─────────────────────────────────────────────────────────────

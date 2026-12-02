@@ -1224,3 +1224,7 @@ Rule: a player-noticeable change to Tend, DC or War of Light bumps that game's c
 551. **War of Light gets its own motion lab (2026-12-03, the user).** The `wl-*` situations stay in `dcLabScenarios.ts` but
      show only at `/#/dc-lab/wol` (its own Motion labs row); `/#/dc-lab` keeps the base set and Blackest Night. The
      changes lab opens a `wl-` entry in the War of Light lab (`dcLabSetOf`). Rule: a new War of Light situation's id starts `wl-`.
+552. **Wingspan Pocket's sound pack, "the grove" (2026-12-03, the user).** Kalimba, chirps, drops and knocks in D major
+     pentatonic, a quiet `grove` bed. Wingspan's screens held someone's uncommitted work, so the sounds come from
+     `WingspanAudio` diffing the state and the public log, mounted in `App.tsx`. Rule: a watcher that diffs state plays
+     nothing on its first state (a reload is silent) and reads only what every phone can see.

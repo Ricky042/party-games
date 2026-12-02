@@ -30,6 +30,7 @@ const PACKS: Record<string, () => Promise<SoundPack>> = {
   home: async () => (await import('../../src/audio/packs/home')).default,
   heat: async () => (await import('../../src/audio/packs/heat')).default,
   harmonies: async () => (await import('../../src/audio/packs/harmonies')).default,
+  wingspan: async () => (await import('../../src/audio/packs/wingspan')).default,
   voices: async () => {
     const v = await import('../../src/audio/voices')
     const G = 196, B = 246.94, D = 293.66, Cs = 277.18, A = 220
@@ -68,6 +69,7 @@ const KEYS: Record<string, number[]> = {
   'E-mixo': [4, 6, 8, 9, 11, 1, 2],
   'C-penta': [0, 2, 4, 7, 9],
   'C-lydian': [0, 2, 4, 6, 7, 9, 11],
+  'D-penta': [2, 4, 6, 9, 11],
 }
 
 export interface EarMetrics {

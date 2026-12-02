@@ -39,7 +39,20 @@ export interface CommitChanges {
 
 export const COMMIT_CHANGES: CommitChanges[] = [
   {
-    decision: 551, date: '2026-12-03',
+    decision: 552, date: '2026-12-03',
+    subject: 'Wingspan Pocket gets its own sound',
+    changes: [
+      {
+        title: 'Wingspan Pocket’s sound',
+        was: 'Wingspan Pocket was silent.',
+        what: 'A kalimba, chirps, water drops and wooden knocks in one bright key. A Pokémon joining your Party sounds by its type, eggs rise as they are laid, Moves, hunts, items, your turn, the round’s end and the final round each have a sound, with a quiet grove underneath. There is no Sound sheet in the game yet.',
+        tries: [],
+        links: [{ label: 'Sound lab', href: '#/sound-lab', look: 'Pick Wingspan: every cue is a button. Then play a solo game: each move should sound once, never on a reload.' }],
+      },
+    ],
+  },
+  {
+    decision: 551, hash: '84bbc6a', date: '2026-12-03',
     subject: 'War of Light gets its own motion lab',
     changes: [
       {
