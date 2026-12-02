@@ -1432,3 +1432,10 @@ difference agrees with 0). c came to about 0.2 and 24-30 deals in 100 differed.
 - Interval coverage on real games rests on 20 readings of 100 deals.
 - Give `gate.ts` model directories that no longer change: a worker refuses weights that differ from the run's.
 - `panel --anchors` recomputes the anchors in every directory it is asked in.
+
+## Tray light
+
+`tools\az\tray.cmd` puts a small dot near the clock: green while training runs, amber while waiting for the PC to be free
+or paused, red when it needs you, grey when off. Hover for the hours trained; left-click opens the status page; right-click
+has pause, resume and close (closing it never stops training). It reads `status.json` every 5 s and pops a short message
+when training starts or stops. It is not started by the logon task; run `tray.cmd` again after a restart.
