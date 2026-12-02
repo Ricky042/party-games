@@ -128,25 +128,27 @@ describe('War of Light: the lobby and the deal', () => {
     expect(st.bn).toBeUndefined()
     expect(setDcOptions(st, 'jld')!.wol).toBeUndefined()
   })
-  it('Champion hints: the host’s switch, read only with War of Light, kept back to the lobby and gone with the set', () => {
+  it('Champion hints: the host’s switch, read with War of Light or the plain base set, kept back to the lobby and gone with the set', () => {
     const st = lobby(3, { wol: true })
     expect(hintsOn(st)).toBe(false)
     const on = setDcBaseOptions(st, { hints: true })!
     expect(hintsOn(on)).toBe(true)
     expect(dcPatch(st, on)).toEqual({ champHints: true })
     expect(dcPatch(on, setDcBaseOptions(on, { hints: false })!)).toEqual({ champHints: null })
-    // another option leaves it; with War of Light out it is remembered but off
+    // another option leaves it; with War of Light out the base set's own Champion gives them; with Blackest Night in it
+    // is remembered but off
     const out = setDcBaseOptions(on, { wol: false })!
     expect(out.champHints).toBe(true)
-    expect(hintsOn(out)).toBe(false)
+    expect(hintsOn(out)).toBe(true)
     expect(hintsOn(setDcBaseOptions(out, { bn: true })!)).toBe(false)
+    expect(hintsOn(setDcBaseOptions(setDcBaseOptions(out, { bn: true })!, { bn: false })!)).toBe(true)
     expect(hintsOn(setDcBaseOptions(out, { wol: true })!)).toBe(true)
     expect(setDcOptions(on, 'jld')!.champHints).toBeUndefined()
     const playing = startDc(on, 3) as DcState
     expect(hintsOn(normalizeDc(JSON.parse(JSON.stringify(playing))))).toBe(true)
     expect(hintsOn(dcToLobby(playing))).toBe(true)
   })
-  it('Move grades: their own switch beside the hints, read only with War of Light, kept back to the lobby and gone with the set', () => {
+  it('Move grades: their own switch beside the hints, read with War of Light or the plain base set, kept back to the lobby and gone with the set', () => {
     const st = lobby(3, { wol: true })
     expect(gradesOn(st)).toBe(false)
     const on = setDcBaseOptions(st, { grades: true })!
@@ -159,12 +161,26 @@ describe('War of Light: the lobby and the deal', () => {
     expect(gradesOn(setDcBaseOptions(both, { hints: false })!)).toBe(true)
     const out = setDcBaseOptions(on, { wol: false })!
     expect(out.champGrades).toBe(true)
-    expect(gradesOn(out)).toBe(false)
+    expect(gradesOn(out)).toBe(true)
+    expect(gradesOn(setDcBaseOptions(out, { bn: true })!)).toBe(false)
     expect(gradesOn(setDcBaseOptions(out, { wol: true })!)).toBe(true)
     expect(setDcOptions(on, 'jld')!.champGrades).toBeUndefined()
     const playing = startDc(on, 3) as DcState
     expect(gradesOn(normalizeDc(JSON.parse(JSON.stringify(playing))))).toBe(true)
     expect(gradesOn(dcToLobby(playing))).toBe(true)
+  })
+  it('Champion hints and move grades in the plain base set: on with or without the hero draft, never with Blackest Night or Justice League Dark', () => {
+    const st = setDcBaseOptions(lobby(3, {}), { hints: true, grades: true })!
+    expect(st.wol).toBeUndefined()
+    expect(hintsOn(st) && gradesOn(st)).toBe(true)
+    const drafting = setDcBaseOptions(st, { draft: true })!
+    expect(hintsOn(drafting) && gradesOn(drafting)).toBe(true)
+    const playing = startDc(drafting, 5) as DcState
+    expect(hintsOn(playing) && gradesOn(playing)).toBe(true)
+    const bn = setDcBaseOptions(st, { bn: true })!
+    expect(hintsOn(bn) || gradesOn(bn)).toBe(false)
+    const jld: DcState = { ...st, set: 'jld' }
+    expect(hintsOn(jld) || gradesOn(jld)).toBe(false)
   })
   it('the deal: its main deck alone, Nekron on top of eight Super-Villains, Victory Points for Kicks, its heroes drafted, a Crypt each', () => {
     const st = drafted(startDc(lobby(3), 11) as DcState)

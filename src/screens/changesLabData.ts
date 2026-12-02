@@ -39,7 +39,22 @@ export interface CommitChanges {
 
 export const COMMIT_CHANGES: CommitChanges[] = [
   {
-    decision: 552, date: '2026-12-03',
+    decision: 553, date: '2026-12-03',
+    subject: 'Champion hints and move grades in the DC base set',
+    changes: [
+      {
+        title: 'The base Champion’s hints and grades',
+        was: 'Champion hints and move grades worked only in War of Light. The base set’s lobby had no switch for either.',
+        what: 'In a plain base room (with or without the hero draft), the lobby has CHAMPION HINTS and MOVE GRADES rows. Both come from the base set’s own Champion, B4, never War of Light’s: the same strip (the Power it expects this turn, your VP, its top three moves and the Power each leads to) but no ··· and no BEST tag, since it plays its own first move. Grades mark each move you make, Best to Blunder. Not seen on a phone.',
+        tries: [
+          { label: 'Hints on your turn', lab: 'dc', entry: 'base-hints', look: 'Wait for the Champion to warm up: a strip above the bottom bar with Power, your VP and three moves, the first ringed. Play a card: the strip follows. A Kick reads Buy a Kick; no ··· and no BEST.' },
+          { label: 'A mark for a move', lab: 'dc', entry: 'base-grades', look: 'Play, buy or end the turn: about a second later a mark rises above the bottom bar and fades. Open the LOG: the mark sits on that move. No hint strip here.' },
+        ],
+      },
+    ],
+  },
+  {
+    decision: 552, hash: '54c2f74', date: '2026-12-03',
     subject: 'Wingspan Pocket gets its own sound',
     changes: [
       {

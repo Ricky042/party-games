@@ -1228,3 +1228,8 @@ Rule: a player-noticeable change to Tend, DC or War of Light bumps that game's c
      pentatonic, a quiet `grove` bed. Wingspan's screens held someone's uncommitted work, so the sounds come from
      `WingspanAudio` diffing the state and the public log, mounted in `App.tsx`. Rule: a watcher that diffs state plays
      nothing on its first state (a reload is silent) and reads only what every phone can see.
+553. **Champion hints and move grades in the DC base set, from the base Champion (2026-12-03, the user).** The base set
+     (with or without the hero draft; not Blackest Night or Justice League Dark) gets both room switches, driven only by
+     B4 (`baseChampion.bin`): the same strip with no play-order search (no ···, no BEST); hidden Super-Villains pooled
+     from the base twelve. Rule: a room's hints and grades come only from its own set's net (one worker a set, a
+     mismatched room refused, `fitsNet`).

@@ -1,4 +1,4 @@
-// War of Light's move grades (docs/ml.md "Move grades"): once a seat has made a move on its turn, a chess-style mark for
+// The move grades of War of Light and the base set (docs/ml.md "Move grades"), each from its own set's Champion net: once a seat has made a move on its turn, a chess-style mark for
 // it (Best, Good, Mistake, Blunder…). Worked out from `redactFor`'s copy of the room before the move (moment.ts), so it
 // knows nothing the seat didn't. The move made and the likely others are each tried in the same guessed worlds with the
 // same dice (search.ts), the net finishing the turn; what each is worth is the net's guess at the seat's share once the
@@ -9,12 +9,11 @@ import { canAct } from '../core'
 import { applyMove, legalMoves } from '../bots/moves'
 import { mix, mulberry32 } from '../bots/rng'
 import type { Move } from '../bots/types'
-import { viewOf } from '../bots/view'
 import { moveLabel } from './advice'
 import { decision, moveOpt, optKey } from './encode'
 import { softmax, type Net } from './net'
-import { moveItems, netBot, publicOf } from './netBot'
-import { HABITS, asPlayed, heldBack, passiveMove, sightFor, withPassiveRules } from './rules'
+import { moveItems, netBot, publicOf, seatView } from './netBot'
+import { HABITS, asPlayed, habitsFor, heldBack, passiveMove, sightFor, withPassiveRules } from './rules'
 import { guessWorld, playOut, powerMade, worthAt } from './search'
 
 export type GradeKind = 'brilliant' | 'great' | 'best' | 'excellent' | 'good' | 'book' | 'inaccuracy' | 'mistake' | 'miss' | 'blunder'
@@ -119,12 +118,14 @@ export function gradeTurnMove(net: Net, st: DcState, pid: string, chosen: Move, 
   if (st.phase !== 'playing' || st.turn?.pid !== pid || promptOf(st, pid) || waitingOn(st).length || !canAct(st, pid)) return null
   const every = legalMoves(st, pid)
   if (every.length < 2) return null
-  const rule = passiveMove(st, pid, every, HABITS)
-  const kept = heldBack(st, pid, every, HABITS)
+  // War of Light's habits; none in a base-set room
+  const r = habitsFor(st)
+  const rule = passiveMove(st, pid, every, r)
+  const kept = heldBack(st, pid, every, r)
   const heldRule = !!rule && !kept.includes(rule)
   const legal = heldRule ? [rule, ...kept] : kept
   const shown = heldRule ? st : asPlayed(st, pid)
-  const v = viewOf(shown, pid, 'wol')
+  const v = seatView(shown, pid)
   const pub = publicOf(shown, pid)
   const keyOf = (m: Move) => optKey(moveOpt(m, v, pub, m.kind === 'buy' ? priceOf(st, m.buy) : null))
   const classes = new Set(moveItems(st, pid, every, v, pub).map(x => optKey(x.opt))).size
@@ -156,8 +157,9 @@ export function gradeTurnMove(net: Net, st: DcState, pid: string, chosen: Move, 
   add(rule)
   if (tried.length < 2) return plain(priorRank === 0 && ownTurn <= T.BOOK_TURNS ? 'book' : 'best')
 
-  const see = sightFor(HABITS)
-  const bot = withPassiveRules(netBot(net, { name: 'grade', see }), HABITS)
+  const see = sightFor(r)
+  const own = netBot(net, { name: 'grade', see })
+  const bot = r === HABITS ? withPassiveRules(own, HABITS) : own
   const scale = (100 * st.seatOrder.length) / 4
   const Q = tried.map(() => [] as number[])
   const P = tried.map(() => [] as number[])

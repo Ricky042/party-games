@@ -1,21 +1,35 @@
 // One moment of a Champion hint (advice.ts), kept apart from the net so the screen can name the moment and hide what the
 // seat can't know without loading any of it.
+import { SUPER_VILLAINS } from '../../../data/dcCards'
 import { WL_SUPER_VILLAINS } from '../../../data/dcWolCards'
 import type { DcState } from '../../../types/dc'
 import { baseId, knownTopOf } from '../core'
 import { mix, mulberry32 } from '../bots/rng'
+import type { NetSet } from './weights'
 
 /** After a failure this long passes before hints are tried again. */
 export const HINT_RETRY_MS = 30_000
 
+/** The Champion net a room's hints and grades come from: War of Light's in a War of Light room, the base set's in a
+ *  plain base-set room (no Blackest Night, no Justice League Dark), none elsewhere. As drive.ts' botSetOf, without the
+ *  bots. */
+export function netSetOf(st: Pick<DcState, 'wol' | 'bn' | 'set'>): NetSet | null {
+  if (st.wol) return 'wol'
+  return !st.bn && !st.set ? 'base' : null
+}
+
+/** Whether a room's hint or grade may be worked out on a net for `set`: only its own set's (hints.worker.ts). */
+export const fitsNet = (st: Pick<DcState, 'wol' | 'bn' | 'set'>, set: NetSet | null): boolean => !!set && netSetOf(st) === set
+
 const sorted = (xs: readonly string[]) => [...xs].sort()
 
-/** The face-down Super-Villains as far as anyone can tell. War of Light leaves some of its Super-Villains out of the
- *  game and nobody knows which, so which are in the stack is hidden too: that many are dealt, by public dice (`deal`),
- *  from every one not seen (not face up, not already somebody's, not destroyed). */
+/** The face-down Super-Villains as far as anyone can tell. War of Light and the base set leave some of their
+ *  Super-Villains out of the game and nobody knows which, so which are in the stack is hidden too: that many are dealt,
+ *  by public dice (`deal`), from every one not seen (not face up, not already somebody's, not destroyed). */
 function faceDown(st: DcState, from: number, deal: number): string[] {
   const hidden = st.superVillains.slice(from)
-  if (!st.wol) return sorted(hidden)
+  const all = st.wol ? WL_SUPER_VILLAINS : netSetOf(st) === 'base' ? SUPER_VILLAINS : null
+  if (!all) return sorted(hidden)
   const seen = new Set([
     ...st.superVillains.slice(0, from), ...st.destroyed, ...(st.wlHoard ?? []), ...(st.wlWeapons ?? []),
     ...(st.turn ? [...st.turn.played, ...st.turn.borrowed.map(b => b.inst)] : []),
@@ -24,7 +38,7 @@ function faceDown(st: DcState, from: number, deal: number): string[] {
       return [...p.deck, ...p.hand, ...p.discard, ...p.locations, ...p.underHero, ...p.scorePile, ...(p.crypt ?? []), ...(p.wlTrophies ?? [])]
     }),
   ].map(baseId))
-  const pool = sorted(WL_SUPER_VILLAINS.map(c => c.id).filter(id => !seen.has(id)))
+  const pool = sorted(all.map(c => c.id).filter(id => !seen.has(id)))
   if (pool.length < hidden.length) return sorted(hidden)
   const rng = mulberry32(deal)
   for (let i = pool.length - 1; i > 0; i--) { const j = Math.floor(rng() * (i + 1)); [pool[i], pool[j]] = [pool[j], pool[i]] }

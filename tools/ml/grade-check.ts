@@ -1,7 +1,8 @@
 // Move grades (docs/ml.md "Move grades"): a one-off check of the cut-offs with the shipped Champion. Seat 0's turn moves
 // from a few Champion games are graded three ways: (a) the Champion's own move, (b) another legal move picked at random,
 // (c) (a) again in other guessed worlds (how far the noise moves a grade). Prints the counts of each grade.
-// Run: npx tsx tools/ml/grade-check.ts [games] [players]
+// Run: npx tsx tools/ml/grade-check.ts [games] [players] [--set base] (War of Light's Champion by default; --set base
+// grades the base set's, which plays the net's own moves)
 import { readFileSync } from 'fs'
 import { runGame } from '../../src/sim/dc/runGame'
 import type { DcState } from '../../src/types/dc'
@@ -15,21 +16,25 @@ import { Net, weightsFrom } from '../../src/utils/dc/ml/net'
 import { netBot } from '../../src/utils/dc/ml/netBot'
 import { HABITS, sightFor, withPassiveRules } from '../../src/utils/dc/ml/rules'
 
-const GAMES = Number(process.argv[2] ?? 6), PLAYERS = Number(process.argv[3] ?? 4)
-const b = readFileSync('src/data/ml/wolChampion.bin')
+const args = process.argv.slice(2)
+const at = args.indexOf('--set')
+const SET: 'wol' | 'base' = at >= 0 && args[at + 1] === 'base' ? 'base' : 'wol'
+const pos = args.filter((_, i) => at < 0 || (i !== at && i !== at + 1))
+const GAMES = Number(pos[0] ?? 6), PLAYERS = Number(pos[1] ?? 4)
+const b = readFileSync(SET === 'base' ? 'src/data/ml/baseChampion.bin' : 'src/data/ml/wolChampion.bin')
 const net = new Net(weightsFrom(new Float32Array(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength))))
-const bot = withPassiveRules(netBot(net, { name: 'champion', see: sightFor(HABITS) }), HABITS)
+const bot = SET === 'base' ? netBot(net, { name: 'champion' }) : withPassiveRules(netBot(net, { name: 'champion', see: sightFor(HABITS) }), HABITS)
 
 const spots: DcState[] = []
 for (let g = 0; g < GAMES; g++) {
   let k = 0
-  runGame({ set: 'wol', players: PLAYERS, seed: 7, game: g, bots: bot, roundTripEvery: 0, checkEvery: 0, keepLog: false, moveCap: 4000, onState: st => {
+  runGame({ set: SET, players: PLAYERS, seed: 7, game: g, bots: bot, roundTripEvery: 0, checkEvery: 0, keepLog: false, moveCap: 4000, onState: st => {
     if (st.phase !== 'playing' || !st.turn || st.turn.pid !== st.seatOrder[0] || waitingOn(st).length || promptOf(st, st.turn.pid) || !canAct(st, st.turn.pid)) return
     if (legalMoves(st, st.turn.pid).length < 3) return
     if (++k % 3 === 0) spots.push(clone(st))
   } })
 }
-console.log(`${spots.length} positions from ${GAMES} games at ${PLAYERS} players`)
+console.log(`${spots.length} positions from ${GAMES} ${SET} games at ${PLAYERS} players`)
 
 const tally = () => Object.fromEntries(GRADE_KINDS.map(x => [x, 0])) as Record<GradeKind, number>
 const own = tally(), other = tally()

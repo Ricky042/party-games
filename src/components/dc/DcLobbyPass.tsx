@@ -88,9 +88,10 @@ function Tag({ children, look = 'plain' }: { children: React.ReactNode; look?: '
 }
 
 export interface GameChoices { bn: boolean; wol: boolean; printed: boolean; draft: boolean; listed: boolean
-  /** War of Light: every seat sees the Champion bot's advice (decision 484) */
+  /** War of Light or the plain base set (not with Blackest Night): every seat sees its set's Champion bot's advice
+   *  (decision 484) */
   hints: boolean
-  /** War of Light: each seat's moves are marked, chess-style, on their own phone (Move grades) */
+  /** War of Light or the plain base set: each seat's moves are marked, chess-style, on their own phone (Move grades) */
   grades?: boolean }
 
 /** THE GAME: one ink card, a tag per choice, CHANGE › for the host, "The host sets this" for a guest. */
@@ -108,8 +109,8 @@ function GameCard({ g, host, onChange }: { g: GameChoices; host: boolean; onChan
         {g.bn ? <Tag look="bn"><LanternRingMark size={13} />+ BLACKEST NIGHT</Tag> : null}
         {g.bn ? (g.printed ? <Tag>PRINTED CARDS</Tag> : <Tag look="rv"><RevisedMark size={13} />REVISED CARDS</Tag>) : null}
         {g.draft ? <Tag>{g.wol ? 'COMMANDER DRAFT' : 'HERO DRAFT'}</Tag> : null}
-        {g.wol && g.hints ? <Tag>CHAMPION HINTS</Tag> : null}
-        {g.wol && g.grades ? <Tag>MOVE GRADES</Tag> : null}
+        {!g.bn && g.hints ? <Tag>CHAMPION HINTS</Tag> : null}
+        {!g.bn && g.grades ? <Tag>MOVE GRADES</Tag> : null}
         {g.listed ? <Tag><i style={{ width: 7, height: 7, borderRadius: '50%', background: color.gold, display: 'block' }} />OPEN ROOM</Tag> : null}
       </div>
     </div>
@@ -217,9 +218,9 @@ export function SetupSheet({ g, jld, revisedCount, wlStats, openLine, onClose, o
           <Row soon name="LEGION OF DOOM · APOKOLIPS" right={<span style={{ fontFamily: font.body, fontWeight: 600, fontSize: 12, color: color.muted, whiteSpace: 'nowrap' }}>Coming soon</span>} />
           <Header>THE TABLE</Header>
           <Row name={g.wol ? 'COMMANDER DRAFT' : 'HERO DRAFT'} line={g.wol ? 'Players + 1 commanders, pick in turn' : 'Players + 1 heroes, pick in turn'} right={<Switch on={g.draft} />} onPress={onDraft} />
-          {/* War of Light only: the one set the champion bot knows */}
-          {g.wol ? <Row name="CHAMPION HINTS" line="Everyone sees the Champion bot’s top 3 moves, with the Power each leads to" right={<Switch on={g.hints} />} onPress={onHints} /> : null}
-          {g.wol && onGrades ? <Row name="MOVE GRADES" line="After each move you make, a mark like a chess bot’s: Best, Good, Mistake, Blunder…" right={<Switch on={!!g.grades} />} onPress={onGrades} /> : null}
+          {/* War of Light or the plain base set: the sets with a Champion net, each room's advice from its own set's */}
+          {!jld && !g.bn ? <Row name="CHAMPION HINTS" line="Everyone sees the Champion bot’s top 3 moves, with the Power each leads to" right={<Switch on={g.hints} />} onPress={onHints} /> : null}
+          {!jld && !g.bn && onGrades ? <Row name="MOVE GRADES" line="After each move you make, a mark like a chess bot’s: Best, Good, Mistake, Blunder…" right={<Switch on={!!g.grades} />} onPress={onGrades} /> : null}
           <Row name="OPEN ROOM" line={openLine} right={<Switch on={g.listed} />} {...(onListed ? { onPress: onListed } : {})} />
         </div>
       </div>

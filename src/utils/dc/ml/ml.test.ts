@@ -12,12 +12,17 @@ import { RANDOM } from '../bots/random'
 import { mulberry32 } from '../bots/rng'
 import type { Bot } from '../bots/types'
 import { viewOf } from '../bots/view'
-import { clone } from '../core'
+import { canAct, clone } from '../core'
 import { CARD_DIM, FEATURE_VERSION, cardFeatures, cardKeywords, commanderKeys, suits, type Kw } from './features'
 import { BASE_SPACE, CARD_IDS, cardSpaceFor, G, K, KIND, V3_GLOBALS, V3_NUMS, decision, cardIndex, moveOpt, optionOpt, optKey, pickOpt, type Decision, type Opt } from './encode'
 import { H, HO, Net, randomWeights, softmax, weightsFrom } from './net'
 import { netBot, netChooser, publicOf, walker, type Step } from './netBot'
 import { ENGINES, biasOf, engineWeight, styleBias, styleOfSpec, type EngineName } from './styles'
+import { adviseTurn } from './advice'
+import { gradeTurnMove } from './grades'
+import { redactFor } from './moment'
+import { promptOf, waitingOn } from '../../dcLogic'
+import { legalMoves } from '../bots/moves'
 
 /** Rooms from a few random games, every so often. */
 function rooms(n: number): DcState[] {
@@ -461,6 +466,25 @@ describe('base set ML (the base Champion net)', () => {
       const r = runGame({ set: 'base', players: 2 + g, seed: 29, game: g, bots: bot, roundTripEvery: 7, keepLog: false, answerFirst: 0, moveCap: 6000 })
       expect(r.issues.map(i => `${i.kind}: ${i.message.slice(0, 200)}`)).toEqual([])
     }
+  }, 120_000)
+  it('the shipped base Champion gives hints and grades on base rooms', () => {
+    const buf = readFileSync('src/data/ml/baseChampion.bin')
+    const champ = new Net(weightsFrom(new Float32Array(buf.buffer, buf.byteOffset, buf.byteLength / 4)))
+    let advised = 0
+    for (const st of sample) {
+      if (advised >= 4 || !st.turn) continue
+      const me = st.turn.pid
+      const red = redactFor(st, me)
+      if (promptOf(red, me) || waitingOn(red).length || !canAct(red, me)) continue
+      const a = adviseTurn(champ, red, me)
+      if (!a) continue
+      advised++
+      expect(a.rows.length).toBeGreaterThan(0)
+      const m = legalMoves(red, me)[0]
+      const g = gradeTurnMove(champ, red, me, m, 5, { worlds: 2, minWorlds: 2 })
+      if (g) expect(g.loss).toBeGreaterThanOrEqual(0)
+    }
+    expect(advised).toBeGreaterThan(0)
   }, 120_000)
   it('plays whole base games with a fresh net, 2 to 5 players, with nothing refused', () => {
     const bot = netBot(new Net(randomWeights(5)), { sample: true })

@@ -27,6 +27,10 @@ export interface PassiveRules {
 /** What the app's Champion and its hints follow. */
 export const HABITS: PassiveRules = { feed: 'punch', dodge: true, plague: true, hold: true }
 
+/** The habits a room's hints and grades follow: War of Light's; none in a base-set room (its Champion plays the net's
+ *  own move). */
+export const habitsFor = (st: DcState): PassiveRules => (st.wol ? HABITS : {})
+
 const isWeakness = (c: string) => cardOf(c).type === 'weakness'
 const isDud = (c: string) => isWeakness(c) || baseId(c) === VULNERABILITY.id
 /** The card of `hand` to feed the Butcher, the most wanted gone first. */

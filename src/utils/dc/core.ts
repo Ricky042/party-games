@@ -441,7 +441,7 @@ export function setDcOptions(st: DcState, set: DcSet, length?: DcLength): DcStat
 }
 
 /** The base set's own options (the host's choice): Blackest Night shuffled in (which always drafts), the hero
- *  draft, and War of Light's Champion hints. Null outside the base set's lobby. */
+ *  draft, and the Champion hints and move grades (War of Light or the plain base set). Null outside the base set's lobby. */
 export function setDcBaseOptions(st: DcState, o: { bn?: boolean; wol?: boolean; draft?: boolean; printed?: boolean; hints?: boolean; grades?: boolean }): DcState | null {
   if (st.phase !== 'lobby' || st.set) return null
   const s: DcState = clone(st)
@@ -460,7 +460,7 @@ export function setDcBaseOptions(st: DcState, o: { bn?: boolean; wol?: boolean; 
   else delete s.bnPrinted
   if (draft) s.draft = true
   else delete s.draft
-  // kept while War of Light is out, so turning the set back on brings the hints back
+  // kept while Blackest Night is in, so taking it out again brings the hints back
   const hints = o.hints ?? !!s.champHints
   if (hints) s.champHints = true
   else delete s.champHints
@@ -470,11 +470,12 @@ export function setDcBaseOptions(st: DcState, o: { bn?: boolean; wol?: boolean; 
   return s
 }
 
-/** Whether the room shows the Champion's advice: the host's switch, in War of Light (the only set the net knows). */
-export const hintsOn = (st: DcState) => !!st.champHints && !!st.wol && !st.bn && !st.set
+/** Whether the room shows the Champion's advice: the host's switch, in War of Light or the plain base set (the sets with
+ *  a Champion net; each room's advice comes from its own set's net, ml/moment.ts netSetOf). */
+export const hintsOn = (st: DcState) => !!st.champHints && !st.bn && !st.set
 
-/** Whether the room marks each player's moves (Move grades): the host's switch, in War of Light. */
-export const gradesOn = (st: DcState) => !!st.champGrades && !!st.wol && !st.bn && !st.set
+/** Whether the room marks each player's moves (Move grades): the host's switch, in War of Light or the plain base set. */
+export const gradesOn = (st: DcState) => !!st.champGrades && !st.bn && !st.set
 
 /** Back to the lobby with the same seats and set (Play again). */
 export function dcToLobby(st: DcState): DcState {

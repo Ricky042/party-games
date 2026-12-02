@@ -18,11 +18,11 @@ the DC Deck-Building Game (#192). Spyfall, Two Rooms, Wingspan Pocket (Pokémon-
 
 ## Most recent work
 
+- **2026-12-03:** DC base set Champion hints and move grades (#553, `docs/games/dc.md`, `docs/ml.md`): both room switches now work in the plain base set, from B4 only (one worker a set). Lab situations 137 and 138; not tried on a real phone.
 - **2026-12-03:** Wingspan Pocket sound (#552, `docs/audio.md`): "the grove", from a state watcher; War of Light has its own motion lab (#551, `/#/dc-lab/wol`).
 - **2026-12-03:** DC base set Champion (#550, `docs/ml.md` "The base set's net"): a self-play net, cloned from base Master then trained by PPO; the app plays B4, +336 Elo over base Master.
 - **2026-12-03:** DC base set bots (#544, `docs/games/dc.md` "Bots"): Expert and Master now play the base set (the search, a fitted table, 1.38 against base Hard); Clayface's official ruling (no replaying a card still resolving) also ended a bot-game stall.
 - **2026-12-02:** War of Light move grades (#543, `docs/ml.md`): a mark (Best to Blunder, Brilliant, Book) on each of your own moves, a room switch apart from the hints. Built; not tried on a real phone. Lab situations 135 and 136.
-- **2026-12-01:** War of Light training starts over (#531, `docs/az.md`): self-play from random weights with look-ahead as teacher. Stage 1's search passed its gate (+42 Elo on E0). The app's bots are unchanged. The dev server no longer watches `sim-out`.
 
 ## Roadmap: make it a real app (#320; free plan, friends and the odd stranger)
 
@@ -46,7 +46,7 @@ the DC Deck-Building Game (#192). Spyfall, Two Rooms, Wingspan Pocket (Pokémon-
 - (c) Later: `FIREBASE_SERVICE_ACCOUNT` secret for the weekly export and closing `rateLimits`.
 - (d) The You sheet is built (decision 324). To see everyone's games, set `admins/<your uid>` to true in the Firebase console (Realtime Database). Still to design and build: the end-of-game recap, Two Rooms winner, reconnect toast (docs/briefs/profile-stats.md lists the questions).
 - (e) #113: the default thresholds, and the War of Light stall (`docs/sim.md`).
-- (g) Champion hints (#484): try them in a real room (speed, warmth).
+- (g) Champion hints and move grades (#484, #543, #553; War of Light and the base set): try them in a real room (speed, warmth).
 
 ## Blocked on design
 

@@ -1674,6 +1674,28 @@ export const SCENARIOS: LabScenario[] = [
     },
     steps: [],
   },
+  {
+    id: 'base-hints', title: '137 · Base set: Champion hints on your turn', me: 'p0',
+    note: 'The base set’s own Champion net (not War of Light’s): the host’s CHAMPION HINTS switch on a plain base table. Above the bottom bar, the Power it expects you to make this turn, your VP, and its top three moves with the Power each leads to, and a ring on the first. No ··· and no BEST tag: the base Champion plays the net’s own move, with no look-ahead. A Kick reads “Buy a Kick”. Play a card or tap through to the Line-Up: the strip follows. The first one waits while the Champion warms up.',
+    build: () => {
+      const s = table()
+      s.champHints = true
+      P(s, 'p0').discard = ['punch#81', 'robin#81']
+      return s
+    },
+    steps: [],
+  },
+  {
+    id: 'base-grades', title: '138 · Base set: move grades', me: 'p0',
+    note: 'The base set’s own Champion grades your moves (the host’s MOVE GRADES switch, here without the hints). Play a card, buy, or end the turn: about a second later a mark like a chess bot’s rises above the bottom bar, then fades. Open the LOG: the mark sits on that move’s card. The first one waits while the Champion warms up.',
+    build: () => {
+      const s = power(table(), 4)
+      s.champGrades = true
+      P(s, 'p0').discard = ['punch#81', 'robin#81']
+      return s
+    },
+    steps: [],
+  },
 ]
 
 /** Frames 5a, 5b: Crypts round the table (one empty), and the card that plays from them in your hand. */

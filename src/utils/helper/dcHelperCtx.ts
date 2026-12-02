@@ -19,9 +19,9 @@ export interface DcHelperInput {
   surcharge?: boolean
   /** War of Light: the Super-Villain on top's passive (its id), for the tip that explains it */
   passive?: string
-  /** War of Light: the room has the Champion's hints on */
+  /** War of Light or the plain base set: the room has the Champion's hints on */
   hints?: boolean
-  /** War of Light: the room marks your moves (Move grades) */
+  /** War of Light or the plain base set: the room marks your moves (Move grades) */
   grades?: boolean
 }
 

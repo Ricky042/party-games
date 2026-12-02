@@ -1,4 +1,5 @@
-// War of Light's Champion hints (docs/ml.md, "Champion hints", decision 484): what the net would do for one seat, and
+// The Champion hints of War of Light and the base set, each from its own set's net (docs/ml.md, "Champion hints",
+// decision 484): what the net would do for one seat, and
 // its guess at that seat's share of the game. Everything here is worked out from `redactFor`'s copy of the room
 // (moment.ts), which holds nothing the seat couldn't know, not even the order of a hidden pile.
 import { cardOf, dcAbilities, priceOf, promptOf, wolCommanderInst } from '../../dcLogic'
@@ -10,10 +11,7 @@ import { decision, moveOpt, optKey, type Ask, type Decision } from './encode'
 import { momentKey, redactFor } from './moment'
 import { softmax, type Net } from './net'
 import { answerStep, moveItems, pickLimits, publicOf, seatView, uniqItems } from './netBot'
-import { HABITS, asPlayed, heldBack, passiveAnswer, passiveMove, type PassiveRules } from './rules'
-
-/** The habits the hints follow: War of Light's; none in a base-set room. */
-const habitsIn = (st: DcState): PassiveRules => (st.wol ? HABITS : {})
+import { asPlayed, habitsFor, heldBack, passiveAnswer, passiveMove } from './rules'
 
 export type HintMove = { kind: 'move'; move: Move } | { kind: 'pick'; card: string } | { kind: 'stop' } | { kind: 'option'; id: string }
 
@@ -55,6 +53,8 @@ export interface Advice {
   ruled?: true
   /** a turn move, thinking about play order (search.ts): still at it, or done and agreeing or not with the first look */
   thought?: 'pending' | 'agrees' | 'switched'
+  /** a first look whose Power is still being worked out (the base set's hints, with no play-order search): not kept */
+  more?: true
 }
 
 export const ROWS = 3
@@ -76,7 +76,7 @@ export function moveLabel(st: DcState, pid: string, m: Move): string {
     case 'play': return `Play ${nameOf(m.inst)}`
     case 'buy': {
       const b = m.buy
-      if (b.from === 'kick') return 'Buy a Victory Point'
+      if (b.from === 'kick') return st.wol ? 'Buy a Victory Point' : 'Buy a Kick'
       if (b.from === 'superVillain') return `Defeat ${nameOf(st.superVillains[0])}`
       if (b.from === 'lineUp') return `Buy ${nameOf(b.inst)}`
       return `Buy ${nameOf(b.inst)} from ${b.owner === pid ? 'your' : `${st.players[b.owner]?.name ?? 'a'}’s`} Crypt`
@@ -132,8 +132,8 @@ function read(net: Net, st: DcState, d: Decision) {
 export function adviseTurn(net: Net, st: DcState, pid: string, thought?: Move | null): Advice | null {
   const every = legalMoves(st, pid)
   if (!every.length) return null
-  const rule = passiveMove(st, pid, every, habitsIn(st))
-  const kept = heldBack(st, pid, every, habitsIn(st))
+  const rule = passiveMove(st, pid, every, habitsFor(st))
+  const kept = heldBack(st, pid, every, habitsFor(st))
   const heldRule = !!rule && !kept.includes(rule)
   const legal = heldRule ? [rule, ...kept] : kept
   // only held cards could be played, and the turn can't end yet: nothing to advise
@@ -196,7 +196,7 @@ export function adviseAnswer(net: Net, st: DcState, pid: string, picked: readonl
   const had: string[] = []
   for (const c of picked) if (answerStep(pr, had, v, pub).some(i => 'card' in i.it && i.it.card === c)) had.push(c)
   const even = 1 / st.seatOrder.length
-  const rule = passiveAnswer(st, pid, pr, habitsIn(st))?.cards?.[0]
+  const rule = passiveAnswer(st, pid, pr, habitsFor(st))?.cards?.[0]
   const decide =(from: readonly string[], items: ReturnType<typeof answerStep>) => {
     const u = uniqItems(items)
     const ask: Ask = { kind: 'answer', prompt: pr, picked: [...from] }

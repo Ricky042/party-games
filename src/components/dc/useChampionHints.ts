@@ -61,7 +61,7 @@ export function useChampionHints(gs: DcState | null | undefined, me: string, pic
         if (off || !asked.gs) return
         askHints({ key, st: redactFor(asked.gs, asked.me), pid: asked.me, picked: kindNow === 'answer' ? [...asked.picked] : [] }, out => {
           if (out === 'failed') { say(null, true); return }
-          if (out.advice?.thought !== 'pending') remember(key, out.advice)
+          if (out.advice?.thought !== 'pending' && !out.advice?.more) remember(key, out.advice)
           say(out.advice)
         })
       }).catch((e: unknown) => { console.warn('champion hints unavailable', e); say(null, true) })

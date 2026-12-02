@@ -1,62 +1,79 @@
 // The page's side of the Champion hints: fetch the weights, run the worker, ask it one question at a time. Loaded only
 // by a room with the hints or the move grades on. Its own worker, so a hint being thought out never delays a champion
-// bot's move.
+// bot's move. One worker per set with a Champion net (War of Light's, the base set's): a room's questions go only to
+// its own set's (moment.ts netSetOf), and a room of any other set gets no hints at all.
 import type { GradeResult } from './grades'
 import type { GradeQuestion, HintIn, HintOut, HintQuestion } from './hints.worker'
-import { HINT_RETRY_MS } from './moment'
-import { championWeights } from './weights'
+import { HINT_RETRY_MS, netSetOf } from './moment'
+import { championWeights, type NetSet } from './weights'
 
-let worker: Worker | null = null
-let starting: Promise<Worker> | null = null
-let failedAt = 0
 type HintReply = (out: { key: string; advice: import('./advice').Advice | null } | 'failed') => void
-let latest: { key: string; reply: HintReply } | null = null
-/** grades asked for and not yet answered */
-const gradeReplies = new Map<string, (g: GradeResult | null) => void>()
 
-function fail(why: unknown) {
-  console.warn('champion hints unavailable', why)
-  worker?.terminate()
-  worker = null
-  starting = null
-  failedAt = Date.now()
-  latest?.reply('failed')
-  for (const reply of gradeReplies.values()) reply(null)
-  gradeReplies.clear()
+interface Slot {
+  worker: Worker | null
+  starting: Promise<Worker> | null
+  failedAt: number
+  /** grades asked for and not yet answered */
+  gradeReplies: Map<string, (g: GradeResult | null) => void>
 }
 
-function start(): Promise<Worker> {
-  starting ??= championWeights().then(({ weights }) => {
+const slots: Partial<Record<NetSet, Slot>> = {}
+let latest: { key: string; set: NetSet; reply: HintReply } | null = null
+
+const slotOf = (set: NetSet): Slot => (slots[set] ??= { worker: null, starting: null, failedAt: 0, gradeReplies: new Map() })
+
+function fail(set: NetSet, why: unknown) {
+  console.warn('champion hints unavailable', why)
+  const s = slotOf(set)
+  s.worker?.terminate()
+  s.worker = null
+  s.starting = null
+  s.failedAt = Date.now()
+  if (latest?.set === set) latest.reply('failed')
+  for (const reply of s.gradeReplies.values()) reply(null)
+  s.gradeReplies.clear()
+}
+
+function start(set: NetSet): Promise<Worker> {
+  const s = slotOf(set)
+  // the set is always named: the default is War of Light's net, which a base-set room must never get
+  s.starting ??= championWeights(set).then(({ weights }) => {
     const w = new Worker(new URL('./hints.worker.ts', import.meta.url), { type: 'module' })
     w.onmessage = (e: MessageEvent<HintOut>) => {
       const d = e.data
       if ('gradeId' in d) {
-        const reply = gradeReplies.get(d.gradeId)
-        gradeReplies.delete(d.gradeId)
+        const reply = s.gradeReplies.get(d.gradeId)
+        s.gradeReplies.delete(d.gradeId)
         reply?.(d.grade)
-      } else if (latest?.key === d.key) latest.reply(d)
+      } else if (latest?.set === set && latest.key === d.key) latest.reply(d)
     }
-    w.onerror = e => fail(e.message || 'the worker failed')
-    w.postMessage({ weights } satisfies HintIn)
-    worker = w
+    w.onerror = e => fail(set, e.message || 'the worker failed')
+    w.postMessage({ set, weights } satisfies HintIn)
+    s.worker = w
     return w
   })
-  return starting
+  return s.starting
 }
 
+const resting = (s: Slot | undefined) => !!s && !s.worker && Date.now() - s.failedAt < HINT_RETRY_MS
+
 /** Ask for advice on one moment. `reply` hears about this question only until the next is asked: its advice (twice for a
- *  turn move that is thought about), or that hints can't be had just now. */
+ *  War of Light turn move that is thought about), or that hints can't be had just now. */
 export function askHints(q: HintQuestion, reply: HintReply): void {
-  latest = { key: q.key, reply }
-  if (!worker && Date.now() - failedAt < HINT_RETRY_MS) { reply('failed'); return }
-  start().then(w => { if (latest?.key === q.key) w.postMessage(q satisfies HintIn) }, fail)
+  const set = netSetOf(q.st)
+  if (!set) { latest = null; reply('failed'); return }
+  latest = { key: q.key, set, reply }
+  if (resting(slots[set])) { reply('failed'); return }
+  start(set).then(w => { if (latest?.key === q.key && latest.set === set) w.postMessage(q satisfies HintIn) }, e => fail(set, e))
 }
 
 /** Grade a move once made (grades.ts). `reply` hears once: the grade, or null when there is none or it can't be had. */
 export function askGrade(q: GradeQuestion, reply: (g: GradeResult | null) => void): void {
-  if (!worker && Date.now() - failedAt < HINT_RETRY_MS) { reply(null); return }
-  gradeReplies.set(q.id, reply)
+  const set = netSetOf(q.st)
+  if (!set || resting(slots[set])) { reply(null); return }
+  const s = slotOf(set)
+  s.gradeReplies.set(q.id, reply)
   // only the newest few are kept by the worker: forget older ones it will drop
-  if (gradeReplies.size > 6) { const old = gradeReplies.keys().next().value as string; gradeReplies.get(old)?.(null); gradeReplies.delete(old) }
-  start().then(w => w.postMessage({ grade: q } satisfies HintIn), fail)
+  if (s.gradeReplies.size > 6) { const old = s.gradeReplies.keys().next().value as string; s.gradeReplies.get(old)?.(null); s.gradeReplies.delete(old) }
+  start(set).then(w => w.postMessage({ grade: q } satisfies HintIn), e => fail(set, e))
 }

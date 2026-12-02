@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest'
+import { SUPER_VILLAINS } from '../../../data/dcCards'
 import { WL_SUPER_VILLAINS } from '../../../data/dcWolCards'
 import { runGame } from '../../../sim/dc/runGame'
 import type { DcState } from '../../../types/dc'
 import { promptOf, waitingOn } from '../../dcLogic'
-import { canAct, clone, knownTopOf, scoresOf } from '../core'
+import { canAct, cardOf, clone, knownTopOf, scoresOf } from '../core'
 import { legalMoves } from '../bots/moves'
 import { RANDOM } from '../bots/random'
 import { mulberry32 } from '../bots/rng'
@@ -12,6 +13,7 @@ import { adviseAnswer, adviseTurn, momentKey, moveLabel, moveSpot, redactFor, RO
 import { decision } from './encode'
 import { Net, randomWeights } from './net'
 import { publicOf } from './netBot'
+import { habitsFor, heldBack } from './rules'
 import { powerMade, powerOutlook, thinkingBot } from './search'
 
 /** Rooms from a few random games: turns with nothing pending, and rooms with a question waiting. */
@@ -276,4 +278,89 @@ describe('Champion hints: Power and VP', () => {
       expect(powerOutlook(net, red, me, moves, { worlds: 3, minWorlds: 3 })).toEqual(got)
     }
   }, 120_000)
+})
+
+describe('Champion hints: the base set (its own Champion net, no War of Light habits)', () => {
+  /** Base-set turns with nothing pending, and turns where the seat holds a Weakness it could play. */
+  const baseTurn: DcState[] = [], weak: DcState[] = []
+  for (let g = 0; (baseTurn.length < 16 || weak.length < 3) && g < 60; g++) {
+    let k = 0
+    runGame({ set: 'base', players: 2 + (g % 4), seed: 31, game: g, bots: RANDOM, roundTripEvery: 0, keepLog: false, moveCap: 1500, onState: st => {
+      if (st.phase !== 'playing' || !st.turn || waitingOn(st).length || promptOf(st, st.turn.pid) || !canAct(st, st.turn.pid)) return
+      const me = st.turn.pid
+      if (weak.length < 3 && legalMoves(st, me).some(m => m.kind === 'play' && cardOf(m.inst).type === 'weakness')) weak.push(clone(st))
+      else if (++k % 25 === 0 && baseTurn.length < 16) baseTurn.push(clone(st))
+    } })
+  }
+  const baseNet = new Net(randomWeights(6))
+
+  it('has rooms to look at', () => {
+    expect(baseTurn.length).toBe(16)
+    expect(weak.length).toBeGreaterThan(0)
+  })
+  it('redacts two rooms that differ only in hidden cards into one', () => {
+    for (const st of baseTurn) {
+      const me = st.turn!.pid
+      expect(redactFor(twin(st, me), me)).toEqual(redactFor(st, me))
+      expect(momentKey(twin(st, me), me, [])).toBe(momentKey(st, me, []))
+    }
+  })
+  it('hides which Super-Villains are in the stack (8 of the 12 are dealt)', () => {
+    let swapped = 0
+    for (const st of baseTurn) {
+      const me = st.turn!.pid
+      const there = JSON.stringify(st)
+      const out = SUPER_VILLAINS.map(c => `${c.id}#0`).filter(c => !there.includes(`"${c}"`))
+      const from = st.svFaceUp ? 1 : 0
+      if (!out.length || st.superVillains.length <= from) continue
+      swapped++
+      const other = clone(st)
+      other.superVillains[other.superVillains.length - 1] = out[0]
+      expect(redactFor(other, me)).toEqual(redactFor(st, me))
+      expect(redactFor(st, me).superVillains.length).toBe(st.superVillains.length)
+      expect(redactFor(st, me).superVillains.slice(0, from)).toEqual(st.superVillains.slice(0, from))
+    }
+    expect(swapped).toBeGreaterThan(0)
+  })
+  it('advises at most three legal, labelled choices, the same from any guess at the hidden cards', () => {
+    let kick = 0
+    for (const st of baseTurn) {
+      const me = st.turn!.pid
+      const a = adviseTurn(baseNet, redactFor(st, me), me)!
+      const legal = legalMoves(st, me)
+      expect(a.rows.length).toBeGreaterThan(0)
+      expect(a.rows.length).toBeLessThanOrEqual(ROWS)
+      expect(a.vp).toBe(scoresOf(st).find(x => x.pid === me)!.vp)
+      for (const r of a.rows) {
+        if (r.move.kind === 'move') expect(legal).toContainEqual(r.move.move)
+        expect(r.label).not.toBe('')
+      }
+      expect(adviseTurn(baseNet, redactFor(twin(st, me), me), me)).toEqual(a)
+      const k = legal.find(m => m.kind === 'buy' && m.buy.from === 'kick')
+      if (k) { kick++; expect(moveLabel(st, me, k)).toBe('Buy a Kick') }
+    }
+    expect(kick).toBeGreaterThan(0)
+  })
+  it('guesses the Power each move leads to: never less than what is already made, and the same each time', () => {
+    for (const st of baseTurn.slice(0, 4)) {
+      const me = st.turn!.pid
+      const red = redactFor(st, me)
+      const moves = adviseTurn(baseNet, red, me)!.rows.flatMap(r => (r.move.kind === 'move' ? [r.move.move] : []))
+      const got = powerOutlook(baseNet, red, me, moves, { worlds: 3, minWorlds: 3 })
+      for (const g of got) if (g !== null) expect(g).toBeGreaterThanOrEqual(powerMade(red, me)! - 1e-9)
+      expect(powerOutlook(baseNet, red, me, moves, { worlds: 3, minWorlds: 3 })).toEqual(got)
+    }
+  }, 120_000)
+  it('may advise playing a Weakness: no War of Light habit holds it back', () => {
+    for (const st of weak) {
+      const me = st.turn!.pid
+      const red = redactFor(st, me)
+      const legal = legalMoves(red, me)
+      const play = legal.find(m => m.kind === 'play' && cardOf(m.inst).type === 'weakness')!
+      expect(habitsFor(red)).toEqual({})
+      expect(heldBack(red, me, legal, habitsFor(red))).toContainEqual(play)
+      const a = adviseTurn(baseNet, red, me, play)!
+      expect(a.rows[0].move).toEqual({ kind: 'move', move: play })
+    }
+  })
 })

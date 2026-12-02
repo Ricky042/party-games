@@ -13,12 +13,18 @@ export const DC_BASE_TIPS: HelperTip[] = [
   { id: 'weak', title: 'Weaknesses', text: 'Weakness cards clog your deck and count against you.', when: c => c.flags.hasWeakness === true },
   { id: 'end', title: 'End your turn', text: 'End Turn discards your cards and draws five new ones.', when: c => c.myTurn && c.flags.canEnd === true, aim: [dc('endTurn')] },
   { id: 'log', title: 'The log', text: 'Missed what just happened? The log has it.', when: c => !c.myTurn, aim: [dc('logButton')] },
+  // the base set's Champion (War of Light has its own two, content/wol.ts)
+  { id: 'hints', title: 'Champion hints', text: 'The Champion bot’s top three moves, from only what you can see, each with the Power it expects your turn to make. Your VP beside them. A ring marks its first pick. ▾ folds.', since: 2, when: c => c.myTurn && c.flags.hints === true && c.flags.hasCommander !== true },
+  { id: 'grades', title: 'Move grades', text: 'The Champion bot marks each move against the best it found: ★ Best, Excellent, Good, ?! Inaccuracy, ? Mistake, ✕ Miss (a gain given up), ?? Blunder. !! and ! are rare. Marks stay in the LOG.', since: 2, when: c => c.myTurn && c.flags.grades === true && c.flags.hasCommander !== true },
 ]
 
 export const DC_HELP: HelperContent = {
   game: 'dc',
   title: 'DC Deck-Building Game',
-  version: 1,
-  news: [],
+  version: 2,
+  news: [
+    { version: 2, title: 'Champion hints', text: 'The host can switch them on in the lobby: your phone shows the base Champion bot’s top three moves and the Power each leads to.', tipId: 'hints' },
+    { version: 2, title: 'Move grades', text: 'Also in the lobby, with or without the hints: a moment after each move you make, a mark like a chess bot’s (Best, Good, Mistake, Blunder…). Only on your own phone.', tipId: 'grades' },
+  ],
   tips: DC_BASE_TIPS,
 }

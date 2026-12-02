@@ -15,7 +15,8 @@ iteration 570 (it was trained on the old Super-Villains, before #529). No run is
 the user, is in the live app as War of Light's "Champion" bot (#483, #508); the dev server plays the newest champion
 (see "Playing the champion"). It thinks about the order it plays its turn in (see "Thinking about play order") and
 follows a few plain rules on top of the net (see "Passive blind spots and rules"). The same net advises players on their
-own turn (#484, see "Champion hints"). Next: below, "Next steps".
+own turn (#484, see "Champion hints"). The base set has its own Champion net, B4, which also drives the base set's hints
+and grades (#550, #553; "The base set's net"). Next: below, "Next steps".
 
 **Master is not the target** (the user, 2026-11-27): "we might be putting too much weight on how good master was, like
 it was okay, it was just good compared to a poor bot in expert. I would win 80% of games against master quite easily i
@@ -769,7 +770,8 @@ gitignored):
   phone.
 - Whichever net plays (shipped, or the dev server's newest), it follows the plain rules first (`HABITS`, see "Passive
   blind spots and rules"; #504). Master, standing in while the weights download, doesn't.
-- The app plays `ppo4`'s `c000` (E0), for the Champion bot and the hints alike: one weights file serves both. The user's
+- The app plays `ppo4`'s `c000` (E0), for War of Light's Champion bot, hints and grades alike: one weights file serves them (the base set has its own,
+  "The base set's net"). The user's
   yes (2026-11-29: "update our live like bot recommendations to our best bot", #508) covered it. An earlier yes
   (2026-11-28, #483) covered `ppo2`'s `c004`. A later champion needs a new yes.
 - **In the app:** the shipped weights are `src/data/ml/wolChampion.bin` (3.1 MB, float32; `.gitattributes` marks `*.bin`
@@ -809,8 +811,15 @@ live. What a player sees is in `docs/games/dc-war-of-light.md`, "Champion hints"
 - **Redaction** (`redactFor`, `moment.ts`): before the net or the search sees the room, everything this phone's player
   can't know is replaced. Its own deck under any known top and the main deck are sorted; each foe's hand and deck are
   pooled, sorted and dealt again; the random seed is replaced; the face-down Super-Villains are dealt by public dice from
-  every War of Light Super-Villain not seen anywhere, because which ones are in the game is hidden. The page redacts
+  every War of Light Super-Villain not seen anywhere, because which ones are in the game is hidden (in a base room, from
+  the base set's twelve, since it deals 8 of them; #553). The page redacts
   before it posts to the worker. Tests check that two rooms differing only in hidden cards give the same advice.
+- **One worker per set** (#553): `hintsClient.ts` keeps a slot a net set (`NetSet`), each worker started with
+  `championWeights(set)` named; a room goes to the worker of `netSetOf(st)` (`moment.ts`), and a worker refuses a room
+  whose set doesn't match its net (`fitsNet`). So a base room is only ever advised and graded by the base Champion
+  (B4), War of Light by its own (`hintsClient.test.ts`). The base worker does no play-order search (the base Champion
+  plays the net's own move), so no ··· and no BEST, and no habit rules (`habitsFor(st)` in `rules.ts`: War of Light's
+  `HABITS`, none elsewhere).
 - **Its own worker** (`hints.worker.ts`, `hintsClient.ts`), so a hint never delays a champion bot's move. It answers
   only the newest question. A turn move is answered twice: the net's first look at once, then again after the
   play-order search (the bot's, 1.5 s budget), skipped for an only move, a rule's move, or while someone is still to
@@ -845,6 +854,7 @@ After you move, a mark for it, like a chess bot's. What a player sees is in `doc
   - (b) A random legal move: Brilliant 2.1% (before the tightening), Best 33.3%, Excellent 35.1%, Good 9.2%, Inaccuracy 6.7%, Mistake 6.7%, Miss 1.4%, Blunder 5.5%. Loss quartiles 0 / 0 / 1.32 / 5.94 points (many random moves are play-order choices that end in the same turn).
   - (c) The same move graded in other worlds lands two or more grades apart 9.0% of the time; mean standard error 0.21 points.
   - The plan's bars were (a) at most 3% Mistake, Miss or Blunder (got 5.3%), (b) at least 25% Inaccuracy or worse (got 20.3%), (c) under 5% (got 9%): not all met. The thresholds stand on the search's own margins, so they were kept. Tune from the user's real games once there are some (`sim-out/ml/tapes` is empty), not more sims.
+- **The base set (#553):** grades in a base room come from the base Champion (B4), with `habitsFor(st)` (none off War of Light) and `seatView`. The check with `--set base` (6 games at 4 players, 157 positions): the Champion's own moves Mistake or worse 7.6%; random moves Brilliant 3.2%, Blunder 10.2%; 0 of 157 two grades apart (suspiciously low: likely few hidden mid-turn draws in the base set). The thresholds stay shared; a per-set override only if real games need it.
 
 ## Passive blind spots and rules (2026-11-28, decision 488; in the app since 2026-11-29, #504)
 
@@ -954,6 +964,10 @@ days of training max". It is trained and in the app as the base Champion (B4, de
   `'base'` is in `CHAMPION_SETS` (`levels.ts`), and `DcGameScreen` readies the champion in any of those rooms. The base
   net plays its own best move and answers, exactly as measured: no worker search, no War of Light habit rules. Until its
   weights load a base Champion seat plays as base Master (it waits up to 4 s once).
+- **Hints and grades (#553; the user: "these new recommendations should be based off the new champion not off the war
+  of light one"):** the base set's Champion hints and Move grades use B4 alone, in its own worker (see "Champion hints"
+  and "Move grades"), in a plain base room with or without the hero draft; not Blackest Night or Justice League Dark.
+  The draft's advice stays War of Light only.
 - **Shipping a newer B champion:** copy `sim-out/ml/bppo1/champions/<cNNN>/weights.bin` over `baseChampion.bin` and
   update the json.
 - **Tests** (`ml.test.ts`): the card space, features, no hidden cards in a seat's view, whole games with a random net;

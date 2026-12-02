@@ -1,7 +1,10 @@
-// The Champion hints' thinking (advice.ts), off the main thread. First message: the weights. After that: a room (already
+// The Champion hints' thinking (advice.ts), off the main thread, one worker per set with a Champion net (hintsClient.ts).
+// First message: the set and its net's weights. After that: a room (already
 // redacted for the seat), the seat and what it has picked in; advice out. Only the newest question is worth answering,
-// so one that arrives while another waits takes its place. A turn move is answered twice: the net's first look at once,
-// then again when the play-order search (the same one the Champion bot plays by) has had its say. It also grades the
+// so one that arrives while another waits takes its place. A War of Light turn move is answered twice: the net's first
+// look at once, then again when the play-order search (the same one its Champion bot plays by) has had its say; the
+// base set's Champion plays the net's own move, so its hints stop at the first look (and the Power each leads to). A
+// question from a room of another set than this worker's net is never run on it: its reply is null. It also grades the
 // seat's moves once made (grades.ts, the room's MOVE GRADES): a hint's first look goes before a grade, a grade before
 // the hint's thinking.
 import { promptOf, waitingOn } from '../../dcLogic'
@@ -12,13 +15,15 @@ import type { Bot, Move } from '../bots/types'
 import { adviseAnswer, adviseTurn, type Advice } from './advice'
 import { gradeTurnMove, type GradeResult } from './grades'
 import { Net, weightsFrom } from './net'
-import { HABITS } from './rules'
+import { fitsNet } from './moment'
+import { HABITS, type PassiveRules } from './rules'
 import { powerOutlook, thinkingBot } from './search'
+import type { NetSet } from './weights'
 
 export interface HintQuestion { key: string; st: DcState; pid: string; picked: string[] }
 /** A move `pid` made, to grade: the room before it, redacted for the seat. */
 export interface GradeQuestion { id: string; st: DcState; pid: string; move: Move; ownTurn: number }
-export type HintIn = { weights: ArrayBuffer } | HintQuestion | { grade: GradeQuestion }
+export type HintIn = { weights: ArrayBuffer; set: NetSet } | HintQuestion | { grade: GradeQuestion }
 export type HintOut = { key: string; advice: Advice | null } | { gradeId: string; grade: GradeResult | null }
 
 const BUDGET_MS = 1500
@@ -30,6 +35,10 @@ const GRADE_MS = 900
 const GRADES_KEPT = 3
 
 let net: Net | null = null
+/** the set this worker's net is for: no other set's room is ever run on it */
+let set: NetSet | null = null
+let rules: PassiveRules | undefined
+/** War of Light's play-order search; none for the base set */
 let bot: Bot | null = null
 let next: HintQuestion | null = null
 let scheduled = false
@@ -42,6 +51,7 @@ function gradeOne() {
   const g = grades.shift()
   if (!g || !net) return
   let grade: GradeResult | null = null
+  if (!fitsNet(g.st, set)) { self.postMessage({ gradeId: g.id, grade } satisfies HintOut); return }
   try { grade = gradeTurnMove(net, g.st, g.pid, g.move, g.ownTurn, { worlds: 8, minWorlds: 4, budgetMs: GRADE_MS }) } catch (e) { console.warn('grading failed', e) }
   self.postMessage({ gradeId: g.id, grade } satisfies HintOut)
 }
@@ -51,7 +61,7 @@ function withPower(a: Advice, st: DcState, pid: string): Advice {
   if (!net) return a
   const at = a.rows.flatMap((r, i) => (r.move.kind === 'move' ? [{ i, m: r.move.move }] : []))
   if (!at.length) return a
-  const got = powerOutlook(net, st, pid, at.map(x => x.m), { rules: HABITS, worlds: 8, minWorlds: 4, budgetMs: POWER_MS })
+  const got = powerOutlook(net, st, pid, at.map(x => x.m), { rules, worlds: 8, minWorlds: 4, budgetMs: POWER_MS })
   const rows = a.rows.map(r => ({ ...r }))
   at.forEach((x, k) => { const v = got[k]; if (v !== null) rows[x.i].power = v })
   const lead = rows[0].power
@@ -76,20 +86,23 @@ function run() {
     if (grades.length) schedule()
     return
   }
+  if (!fitsNet(q.st, set)) { send(q.key, null); if (grades.length) schedule(); return }
   try {
     if (promptOf(q.st, q.pid)) { send(q.key, adviseAnswer(net, q.st, q.pid, q.picked)); if (grades.length) schedule(); return }
     const first = adviseTurn(net, q.st, q.pid)
     // the search only orders a turn nothing else is waiting on
-    const think = !!first && !first.forced && !first.ruled && !waitingOn(q.st).length
-    send(q.key, first && think ? { ...first, thought: 'pending' } : first)
+    const think = !!bot && !!first && !first.forced && !first.ruled && !waitingOn(q.st).length
+    // without the search, a first look that still gets its Power is marked so the client doesn't keep it
+    const more = !think && !!first && !waitingOn(q.st).length && first.rows.some(r => r.move.kind === 'move')
+    send(q.key, first && think ? { ...first, thought: 'pending' } : first && more && set !== 'wol' ? { ...first, more: true } : first)
     if (!first) { if (grades.length) schedule(); return }
     // a newer question that came in meanwhile goes first
     later(() => {
       gradeOne()
-      if (next || !net || !bot) { if (grades.length) schedule(); return }
+      if (next || !net) { if (grades.length) schedule(); return }
       let advice: Advice = first
       try {
-        if (think) {
+        if (think && bot) {
           const legal = legalMoves(q.st, q.pid)
           const move = bot.plan!(q.st, q.pid, legal, mulberry32(q.st.logCount))
           advice = adviseTurn(net, q.st, q.pid, move && move !== 'wait' ? move : null) ?? first
@@ -107,7 +120,9 @@ self.onmessage = (e: MessageEvent<HintIn>) => {
   const m = e.data
   if ('weights' in m) {
     net = new Net(weightsFrom(new Float32Array(m.weights)))
-    bot = thinkingBot(net, { name: 'hints', budgetMs: BUDGET_MS, rules: HABITS })
+    set = m.set
+    rules = m.set === 'wol' ? HABITS : undefined
+    bot = m.set === 'wol' ? thinkingBot(net, { name: 'hints', budgetMs: BUDGET_MS, rules: HABITS }) : null
   } else if ('grade' in m) {
     grades.push(m.grade)
     if (grades.length > GRADES_KEPT) self.postMessage({ gradeId: grades.shift()!.id, grade: null } satisfies HintOut)

@@ -47,12 +47,12 @@ describe('Move grades: the cut-offs', () => {
   it('has ten grades', () => expect(new Set(GRADE_KINDS).size).toBe(10))
 })
 
-/** Turns from a few random War of Light games where the seat can act and nothing is waiting. */
-function rooms(n: number) {
+/** Turns from a few random War of Light (or base-set) games where the seat can act and nothing is waiting. */
+function rooms(n: number, set: 'wol' | 'base' = 'wol') {
   const out: DcState[] = []
   for (let g = 0; out.length < n && g < 40; g++) {
     let c = 0
-    runGame({ set: 'wol', players: 2 + (g % 3), seed: 71, game: g, bots: RANDOM, roundTripEvery: 0, keepLog: false, moveCap: 1200, onState: st => {
+    runGame({ set, players: 2 + (g % 3), seed: 71, game: g, bots: RANDOM, roundTripEvery: 0, keepLog: false, moveCap: 1200, onState: st => {
       if (st.phase !== 'playing' || !st.turn || waitingOn(st).length || promptOf(st, st.turn.pid)) return
       if (++c % 30 === 0 && canAct(st, st.turn.pid) && legalMoves(st, st.turn.pid).length > 2 && out.length < n) out.push(clone(st))
     } })
@@ -119,5 +119,39 @@ describe('Move grades: a turn', () => {
     const other = st.seatOrder.find(id => id !== me)!
     expect(gradeTurnMove(net, redactFor(st, other), other, { kind: 'end', pid: other }, 5, quick)).toBeNull()
     expect(gradeTurnMove(net, redactFor(st, me), me, { kind: 'answer', pid: me, answer: { cards: [] } }, 5, quick)).toBeNull()
+  })
+})
+
+describe('Move grades: the base set (its own Champion net, no War of Light habits)', () => {
+  const baseTurns = rooms(6, 'base')
+  const baseNet = new Net(randomWeights(6))
+  it('has rooms to grade', () => expect(baseTurns.length).toBe(6))
+  it('grades every legal move, never with a negative cost, and the same twice', () => {
+    for (const st of baseTurns.slice(0, 3)) {
+      const me = st.turn!.pid
+      const r = redactFor(st, me)
+      for (const m of legalMoves(r, me).slice(0, 4)) {
+        const g = gradeTurnMove(baseNet, r, me, m, 5, quick)
+        expect(g).not.toBeNull()
+        expect(GRADE_KINDS).toContain(g!.kind)
+        expect(g!.loss).toBeGreaterThanOrEqual(0)
+        expect(g!.label).not.toBe('')
+        expect(gradeTurnMove(baseNet, r, me, m, 5, quick)).toEqual(g)
+      }
+    }
+  }, 120_000)
+  it('grades the same in rooms that differ only in what the seat can’t know', () => {
+    for (const st of baseTurns.slice(3, 6)) {
+      const me = st.turn!.pid
+      const m = legalMoves(st, me)[0]
+      expect(gradeTurnMove(baseNet, redactFor(twin(st, me), me), me, m, 5, quick)).toEqual(gradeTurnMove(baseNet, redactFor(st, me), me, m, 5, quick))
+    }
+  }, 120_000)
+  it('gives nothing while a question waits or when it isn’t the seat’s turn', () => {
+    const st = baseTurns[0]
+    const me = st.turn!.pid
+    const other = st.seatOrder.find(id => id !== me)!
+    expect(gradeTurnMove(baseNet, redactFor(st, other), other, { kind: 'end', pid: other }, 5, quick)).toBeNull()
+    expect(gradeTurnMove(baseNet, redactFor(st, me), me, { kind: 'answer', pid: me, answer: { cards: [] } }, 5, quick)).toBeNull()
   })
 })
