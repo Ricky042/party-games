@@ -1,5 +1,7 @@
 // War of Light ML bot (docs/ml.md): the command line. Bundle it, then run the bundle (the workers fork it):
 //   npx esbuild src/sim/dc/ml/cli.ts --bundle --platform=node --format=esm --outfile=sim-out/bundle/ml.mjs --log-level=warning
+// Every command that plays games takes --set wol|base (War of Light by default): the set its games are of, Master's set,
+// and the card space its nets and shards read (actors write that set's meta.json and cards.bin in the run's folder).
 //   node sim-out/bundle/ml.mjs actors --run <name> --mode self|bc|dagger [--games 1000] [--players 2,3,4] [--workers 18]
 //        [--weights <file> | --net-seed 1] [--beta 0.5] [--temp 1] [--no-write] [--seed 1] [--chunk 10]
 //     writes sim-out/ml/<run>/traj/*.wls, status.json and progress.md; one pool of workers takes the chunks in order,
@@ -42,6 +44,7 @@ import { heroSeat, type Practice } from './practice'
 import { pooled, render, sprtCells, summarize, type EvalCell, type Sprt } from './evalStats'
 import { styleMd, styleOf, type Style } from './style'
 import type { StyleSpec } from '../../../utils/dc/ml/styles'
+import type { MlSet } from '../../../utils/dc/ml/encode'
 import { engineOf, netWith } from '../../../utils/dc/ml/fastNet'
 import { writeMeta } from './dump'
 
@@ -49,6 +52,12 @@ const argv = process.argv.slice(2)
 const arg = (k: string, d: string) => { const i = argv.indexOf(`--${k}`); return i >= 0 && argv[i + 1] !== undefined ? argv[i + 1] : d }
 const flag = (k: string) => argv.includes(`--${k}`)
 const nums = (s: string) => s.split(',').filter(Boolean).map(Number)
+/** --set: the set the games are of (War of Light by default) */
+function setArg(): MlSet {
+  const s = arg('set', 'wol')
+  if (s !== 'wol' && s !== 'base') throw new Error(`ml: --set wol or base, not ${s}`)
+  return s
+}
 
 // before any net is made, here and in each worker (they run this file too)
 const engine = engineOf(process.env.WOL_NET_ENGINE)
@@ -72,7 +81,7 @@ if (flag('worker')) {
 
 /** A plan (the league's, ml/wolml/league.py): one iteration's games, who sits in each, and where they go. `style`: the
  *  learner's, in every game (a rival's step). */
-interface Plan { iter: number; seed: number; weights: string; temp?: number; moveCap?: number; style?: StyleSpec; out: string; tasks: { players: number; from: number; to: number; lineup: string[]; practice?: Practice }[] }
+interface Plan { iter: number; seed: number; set?: MlSet; weights: string; temp?: number; moveCap?: number; style?: StyleSpec; out: string; tasks: { players: number; from: number; to: number; lineup: string[]; practice?: Practice }[] }
 
 // (a function, not a const: the command runs from above, before a const down here would exist)
 function sha(b: Buffer | string) { return createHash('sha256').update(b).digest('hex').slice(0, 16) }
@@ -82,12 +91,13 @@ async function actors() {
   if (argv.includes('--plan')) {
     const text = readFileSync(arg('plan', ''), 'utf8')
     const p = JSON.parse(text) as Plan
+    const set = p.set ?? setArg()
     const weightsSha = sha(readFileSync(p.weights))
     const temperature = p.temp ?? 1
     mkdirSync(join(p.out, 'traj'), { recursive: true })
-    const tasks: ActorTask[] = p.tasks.map(t => ({ ml: 'actors', set: 'wol', mode: 'self', seed: p.seed, bots: t.lineup, players: t.players, from: t.from, to: t.to, lineup: t.lineup,
+    const tasks: ActorTask[] = p.tasks.map(t => ({ ml: 'actors', set, mode: 'self', seed: p.seed, bots: t.lineup, players: t.players, from: t.from, to: t.to, lineup: t.lineup,
       weights: p.weights, temperature, ...(p.style ? { style: p.style } : {}), ...(t.practice ? { practice: t.practice } : {}), moveCap: p.moveCap ?? 5000, out: join(p.out, 'traj', 'self'), meta: { iter: p.iter, weightsSha, temp: temperature, sample: true } }))
-    await runActors(tasks, p.out, 'self', workers, { iter: p.iter, planSha: sha(text), weightsSha }, join(p.out, 'games.jsonl'))
+    await runActors(tasks, p.out, set, 'self', workers, { iter: p.iter, planSha: sha(text), weightsSha }, join(p.out, 'games.jsonl'))
     return
   }
   const name = arg('run', 'scratch')
@@ -99,18 +109,19 @@ async function actors() {
   const size = Number(arg('chunk', '10'))
   const write = !flag('no-write')
   const weights = argv.includes('--weights') ? arg('weights', '') : undefined
+  const set = setArg()
   const base: Omit<ActorTask, 'from' | 'to' | 'players'> = {
-    ml: 'actors', set: 'wol', mode, seed, bots: [mode], ...(weights ? { weights } : { netSeed: Number(arg('net-seed', '1')) }),
+    ml: 'actors', set, mode, seed, bots: [mode], ...(weights ? { weights } : { netSeed: Number(arg('net-seed', '1')) }),
     temperature: Number(arg('temp', '1')), beta: Number(arg('beta', '0.5')),
     ...(write ? { out: join(dir, 'traj', mode) } : {}), moveCap: Number(arg('move-cap', '12000')),
   }
   const tasks = chunks(base as unknown as Omit<Task, 'from' | 'to' | 'players'>, counts, games, size) as unknown as ActorTask[]
-  await runActors(tasks, dir, mode, workers, { run: name })
+  await runActors(tasks, dir, set, mode, workers, { run: name, set })
 }
 
 /** Play actor tasks over the workers, writing `dir`'s status.json as they come in. */
-async function runActors(tasks: ActorTask[], dir: string, mode: ActorMode, workers: number, extra: Record<string, unknown>, jsonl?: string) {
-  writeMeta(dir)
+async function runActors(tasks: ActorTask[], dir: string, set: MlSet, mode: ActorMode, workers: number, extra: Record<string, unknown>, jsonl?: string) {
+  writeMeta(dir, set)
   const total = { games: 0, decisions: 0, turns: 0, moves: 0, files: [] as string[], issues: {} as ActorRow['issues'], firstIssue: undefined as string | undefined,
     fallbacks: 0, gaveUp: 0, errors: 0, firstError: undefined as string | undefined,
     byPlayers: {} as Record<number, { games: number; share: number; seats: number }>, byBot: {} as Record<string, { seats: number; share: number }>,
@@ -214,12 +225,13 @@ async function evaluate() {
     const gone = missingModel(spec, existsSync)
     if (gone) throw new Error(`eval: no model file ${gone} for ${spec}`)
   }
-  const candName = botOf(cand, 'wol').name
-  const names = others.map(s => botOf(s, 'wol').name)
+  const set = setArg()
+  const candName = botOf(cand, set).name
+  const names = others.map(s => botOf(s, set).name)
   if (names.includes(candName)) throw new Error(`eval: the candidate and an opponent are both called ${candName} (use as=)`)
   if (new Set(names).size !== names.length) throw new Error(`eval: two bots of the field share a name (use as=): ${names.join(', ')}`)
   const vsName = field ? 'the field' : names[0]
-  const base = (n: number) => ({ set: 'wol' as const, seed, bots: [cand, ...Array(n - 1).fill(vs) as string[]], ...(detail ? { detail } : {}) })
+  const base = (n: number) => ({ set, seed, bots: [cand, ...Array(n - 1).fill(vs) as string[]], ...(detail ? { detail } : {}) })
   // a field's opponents are drawn for each chunk of games
   const dealt = (tasks: Task[]) => (field ? tasks.map(t => ({ ...t, bots: [cand, ...drawField(field, seed, t.players, t.from / FIELD_CHUNK)] })) : tasks)
   const per: [number, number, number][] = []
@@ -286,6 +298,7 @@ async function habits() {
   }
   const cand = arg('cand', '')
   if (!cand) throw new Error('habits: --cand <bot>')
+  if (setArg() !== 'wol') throw new Error('habits: the checklist is War of Light\'s')
   const counts = nums(arg('players', '4,5'))
   const gl = nums(arg('games', '200,200'))
   const seed = Number(arg('seed', '4401'))

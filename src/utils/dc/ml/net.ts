@@ -11,8 +11,10 @@
 // Only ReLU, sums and LayerNorm (Math.sqrt is exact), in a fixed order: every phone gets the same numbers.
 // Net below is what the app plays on and the reference: training and eval run a faster one with the same numbers
 // (fastNet.ts, net.test.ts), so a change to the forward pass here is made there too.
+// A card index is a card of the decision's card space (encode.ts: War of Light's, or the base set's); the weights don't
+// depend on it, and the caches below keep each space's cards apart.
 import { CARD_DIM, cardFeatures } from './features'
-import { CARD_IDS, G, K, NK, SEATS, Z, type Decision } from './encode'
+import { G, K, NK, SEATS, WOL_SPACE, Z, type CardSpace, type Decision } from './encode'
 
 export const H1 = 128
 export const E = 64
@@ -68,10 +70,11 @@ export function matvec(W: Float32Array, rows: number, cols: number, x: ArrayLike
 
 export class Net {
   readonly w: Weights
-  private emb: (Float64Array | undefined)[] = []
+  /** by card space (its tag), then card index */
+  private emb: (Float64Array | undefined)[][] = []
   private zoneProj = new Map<number, Float64Array>()
-  private b1e: (Float64Array | undefined)[] = []
-  private b2e: (Float64Array | undefined)[] = []
+  private b1e: (Float64Array | undefined)[][] = []
+  private b2e: (Float64Array | undefined)[][] = []
 
   /** Wg and Bn transposed: their inputs are mostly zeros, so only the columns that aren't are added */
   protected WgT: Float64Array
@@ -84,33 +87,34 @@ export class Net {
   }
 
   /** e[c]: the card's embedding (zero for index 0, "no card") */
-  embed(ci: number): Float64Array {
-    let e = this.emb[ci]
+  embed(ci: number, space: CardSpace = WOL_SPACE): Float64Array {
+    const kept = (this.emb[space.tag] ??= [])
+    let e = kept[ci]
     if (e) return e
     e = new Float64Array(E)
     if (ci !== 0) {
-      const f = cardFeatures(CARD_IDS[ci])
+      const f = cardFeatures(space.ids[ci])
       const h = Float64Array.from(this.w.b1)
       matvec(this.w.W1, H1, CARD_DIM, f, h)
       for (let i = 0; i < H1; i++) if (h[i] < 0) h[i] = 0
       e.set(this.w.b2)
       matvec(this.w.W2, E, H1, h, e)
     }
-    this.emb[ci] = e
+    kept[ci] = e
     return e
   }
 
-  private proj(z: number, ci: number): Float64Array {
-    const key = z * 65536 + ci
+  private proj(z: number, ci: number, space: CardSpace): Float64Array {
+    const key = (space.tag * 64 + z) * 65536 + ci
     let p = this.zoneProj.get(key)
-    if (!p) { p = new Float64Array(H); matvec(this.w.Wz, H, E, this.embed(ci), p, z * H * E); this.zoneProj.set(key, p) }
+    if (!p) { p = new Float64Array(H); matvec(this.w.Wz, H, E, this.embed(ci, space), p, z * H * E); this.zoneProj.set(key, p) }
     return p
   }
 
-  protected cardOpt(which: 1 | 2, ci: number): Float64Array {
-    const cache = which === 1 ? this.b1e : this.b2e
+  protected cardOpt(which: 1 | 2, ci: number, space: CardSpace = WOL_SPACE): Float64Array {
+    const cache = ((which === 1 ? this.b1e : this.b2e)[space.tag] ??= [])
     let p = cache[ci]
-    if (!p) { p = new Float64Array(HO); if (ci !== 0) matvec(which === 1 ? this.w.B1 : this.w.B2, HO, E, this.embed(ci), p); cache[ci] = p }
+    if (!p) { p = new Float64Array(HO); if (ci !== 0) matvec(which === 1 ? this.w.B1 : this.w.B2, HO, E, this.embed(ci, space), p); cache[ci] = p }
     return p
   }
 
@@ -126,7 +130,7 @@ export class Net {
     }
     for (let i = 0; i < d.cards.length; i++) {
       if (d.cards[i] === 0) continue
-      const p = this.proj(d.zones[i], d.cards[i])
+      const p = this.proj(d.zones[i], d.cards[i], d.space ?? WOL_SPACE)
       for (let j = 0; j < H; j++) pre[j] += p[j]
     }
     let mean = 0
@@ -149,10 +153,11 @@ export class Net {
     matvec(w.A, HO, H, ctx, base)
     const out = new Float64Array(d.options.length)
     const h = new Float64Array(HO)
+    const space = d.space ?? WOL_SPACE
     for (let i = 0; i < d.options.length; i++) {
       const o = d.options[i]
-      const p1 = this.cardOpt(1, o.c1)
-      const p2 = this.cardOpt(2, o.c2)
+      const p1 = this.cardOpt(1, o.c1, space)
+      const p2 = this.cardOpt(2, o.c2, space)
       const kb = o.kind * HO
       for (let j = 0; j < HO; j++) h[j] = base[j] + p1[j] + p2[j] + w.Bk[kb + j]
       for (let k = 0; k < K; k++) {

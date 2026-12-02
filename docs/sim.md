@@ -18,7 +18,7 @@ Run: `npm run sim -- --set dc --players 3 --games 500 --seed 1 --policy heuristi
 
 ## Where the bots live (#339)
 
-The bots (types, moves, view, rng, planner, answers, greedy, random, weights, drive, levels, `tuned/*.json`) moved from `src/sim/dc` to `src/utils/dc/bots/` so the app can use them; `src/sim/dc` keeps re-export shims. The app's levels are in `levels.ts` (easy greedy, medium planner, hard tuned planner). `npm run tune` (`src/sim/dc/tune.ts`) evolves the planner's typed weights with common random numbers against a pool of opponents and checks them on a hold-out of unseen bots; it writes `tuned/*.json` only when that passes. `--behaviour` shows what each bot was offered and did.
+The bots (types, moves, view, rng, planner, answers, greedy, random, weights, drive, levels, `tuned/*.json`) moved from `src/sim/dc` to `src/utils/dc/bots/` so the app can use them; `src/sim/dc` keeps re-export shims. The app's levels are in `levels.ts` (easy greedy, medium planner, hard tuned planner, then Expert, Master and Champion; which a lobby offers is per set, `levelsFor`). `npm run tune` (`src/sim/dc/tune.ts`) evolves the planner's typed weights with common random numbers against a pool of opponents and checks them on a hold-out of unseen bots; it writes `tuned/*.json` only when that passes. `--behaviour` shows what each bot was offered and did.
 
 ## Bot kinds (the user's idea, 2026-11-13)
 
@@ -113,3 +113,18 @@ Files: `state.json`, `league.log`, `progress.md`/`progress.html` (each lineage's
 **Synergy section and resume.** `progress.md` has a "Synergy (pair weights)" section: each live champion's six largest pair weights with the data behind them (`n`, from the latest fit), and a fixed watch row (madness<toss, undying<toss, tithe<crypt, resurrect<crypt, delirium<toss); `fit/<id>.fit.json` saves `pairs` and `support`. The Madness plan also lifts mill and surveil cards at half a spread (`pick2`) and seeds `madness<toss` and `toss>madness`; the thin plan also lifts the Tithe cards. A run in progress resumes as is: existing champions have no pairs and play as before; the next explore starts recording `p` and `g`; the next fit produces pairs; earlier rounds' sums are zero-padded (their pair columns are empty, so the deck columns see them only as zeros).
 
 **Thinking like a player (decision 463).** Five parts, all switched on by `ExpertModel.human` (`{ turnBuy, odds, look }`, set at a league's c000 by `--human 1`, the default; spec overrides `tb`, `odds`, `look`); a model without it plays as before, bit for bit. (1) **The whole buy**: `planBuys` searches bundles of up to four buys (Victory Points repeatable) within the Power, each item valued on the deck as it would be after the earlier ones, so two 4s can beat an 8; past `BUY_EVALS` (160) evaluations it falls back to the single best. (2) **The leader**: new `EXT_KEYS` `deny@` (cards the VP leader builds with that this one links to or shares a tag with; not a card the Line-Up sweeps next, `View.nextOut`), `hlink@` (commander lean × link), `crit@` (two feeders owned), `pp@` (the pair sum as one weight), `vpLead@` (a Victory Point by my lead); the answer param `aimLead` aims Attacks at the leader. `View.players` gains `owned`, `crypt` and `vp`, built so a foe's hand and deck order are never read. (3) **The odds**: when a draw or a look is ready, `determinize` guesses my deck (the known top kept, the rest shuffled from the log count and seat, never the real order or the game seed) and `oddsValue` searches each of `odds` guesses (`ODDS_NODES` 60). (4) **Answers played out**: `lookAnswer` (`Bot.answerAt`) tries the threshold answer, none, and single swaps for a discard, destroy or devour choice on my turn, `LOOK_NODES` 24 each, the threshold answer kept unless another beats it by `LOOK_EDGE`. (5) **Combined features** are `crit@` and `pp@`. Fit loads all older layouts (`LEGACY_N`). Speed: 80 mirrored games take 26 s against 15 s without (about 3 games a second at 16 workers).
+
+## Other sets in the lab (2026-12-03, #544)
+
+The lab was War of Light only. Its stages now take `--game <set>` (`wol` by default) and `--field` (the table the
+fit plays against: `hard-v0` on War of Light, `hard` otherwise). The fit's feature layout is per set (`FitSpace`,
+`fitSpace(set)` in `fit.ts`); War of Light's is byte for byte what it was. `lineages`, `thin` and patches stay War of
+Light only. The base set's cards reach the search through `bots/baseOps.ts` (`docs/games/dc.md`, "Bots").
+
+- **Base fit (2026-12-03):** `node sim-out/bundle/lab.mjs fit --game base --out sim-out/base/fit --model none --counts
+  2,3,4,5 --gens 4 --games 2400 --eval 800 --workers 16`. Generation 1 kept: 1.15 against the unfitted table, 1.38
+  (1.23 to 1.52) against base Hard. Generations 2 and 3 were dropped (1.01, 0.95). Shipped as `tuned/baseExpert.json`.
+- **Base Master:** `lab.mjs climb --game base --out sim-out/base/climb --from shipped` is running; its champion becomes
+  `MASTER_BASE` in `tuned/index.ts`. Until then base Master plays the Expert table.
+- **The stall it found:** X-Ray Vision playing Clayface playing X-Ray Vision looped and hit the move cap in about 4% of
+  bot games. Fixed by the official Clayface ruling (a card still resolving can't be replayed, `turn.resolving`).

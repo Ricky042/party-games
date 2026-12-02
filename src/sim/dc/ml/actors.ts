@@ -7,8 +7,10 @@
 //   dagger  the net acts on a share of the decisions (1 − beta) and Master labels them all (stage b's second half)
 // A self-mode task may be practice (practice.ts): lineup[0] is the practice seat, with its deal and forced moves.
 // A game with an engine error, or with a learner's answer refused (what was played isn't what was recorded), is dropped.
+// `set`: War of Light, or the base set (encode.ts's card spaces); Master is the set's own, and practice is War of Light's.
 import { botOf, loadNet, netFrom } from '../bots'
 import { runGame, type EndReason, type IssueKind } from '../runGame'
+import type { MlSet } from '../../../utils/dc/ml/encode'
 import { randomWeights, type Net } from '../../../utils/dc/ml/net'
 import { netBot, netChooser, type Step } from '../../../utils/dc/ml/netBot'
 import { biasOf, styleOfSpec, type StyleSpec } from '../../../utils/dc/ml/styles'
@@ -21,7 +23,7 @@ export type ActorMode = 'self' | 'bc' | 'dagger'
 export interface ActorTask {
   ml: 'actors'
   id?: number
-  set: 'wol'
+  set: MlSet
   mode: ActorMode
   players: number
   seed: number
@@ -94,17 +96,18 @@ export function playActors(t: ActorTask): ActorRow {
   const own = () => ({ name: 'learner', sample: true, temperature: t.temperature ?? 1, record, unrecord, ...(t.style ? { bias: biasOf(styleOfSpec(t.style)) } : {}) })
   const learner = t.mode === 'self'
     ? netBot(netOf(t), own())
-    : teacherBot(botOf('master', 'wol'), { name: 'learner', record, stats, ...(t.mode === 'dagger' ? { student: netChooser(netOf(t)), beta: t.beta ?? 0.5 } : {}) })
+    : teacherBot(botOf('master', t.set), { name: 'learner', record, stats, ...(t.mode === 'dagger' ? { student: netChooser(netOf(t)), beta: t.beta ?? 0.5 } : {}) })
   if (t.lineup && (t.mode !== 'self' || t.lineup.length !== t.players)) throw new Error(`actors: a lineup is one bot a seat, in self mode (${t.mode}, ${t.players}p, ${t.lineup.join(' ')})`)
-  const bots = t.lineup ? t.lineup.map(s => (s === 'learner' ? learner : botOf(s, 'wol'))) : learner
+  const bots = t.lineup ? t.lineup.map(s => (s === 'learner' ? learner : botOf(s, t.set))) : learner
   if (Array.isArray(bots) && bots.some(b => b !== learner && b.name === 'learner')) throw new Error('actors: only the learner may be called learner (use as=)')
   const practice = t.practice
   if (practice && t.lineup?.[0] !== 'learner') throw new Error('actors: a practice game has the learner first in its lineup')
+  if (practice && t.set !== 'wol') throw new Error(`actors: practice games are War of Light's, not ${t.set}'s`)
   for (let g = t.from; g < t.to; g++) {
     // the practice seat is the learner with a forcer of its own, new each game (a lesson's buys are used up)
     const table = practice && Array.isArray(bots) ? [netBot(netOf(t), { ...own(), forcer: practiceForcer(practice, netOf(t)) }), ...bots.slice(1)] : bots
     // answerFirst 0: a planned move is always the one made, so what the learner recorded is what it did
-    const rec = runGame({ set: 'wol', players: t.players, seed: t.seed, game: g, bots: table, setup: { draft: false }, roundTripEvery: 0, keepLog: false, answerFirst: 0, moveCap: t.moveCap ?? 12000,
+    const rec = runGame({ set: t.set, players: t.players, seed: t.seed, game: g, bots: table, setup: { draft: false }, roundTripEvery: 0, keepLog: false, answerFirst: 0, moveCap: t.moveCap ?? 12000,
       ...(practice ? { prepare: practiceStart(practice, heroSeat(t.players, g)) } : {}) })
     row.games += 1; row.turns += rec.turns; row.moves += rec.moves
     const share = (pid: string) => (rec.winners.includes(pid) ? 1 / rec.winners.length : 0)

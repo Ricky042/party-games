@@ -1,7 +1,7 @@
 // War of Light ML bot (docs/ml.md, "Speed"): the same network with its heavy sums done by a kernel (kernel.ts), a few
 // times faster and the same numbers bit for bit (net.test.ts). For the training and eval command line (sim/dc/ml/cli.ts);
 // the app plays on net.ts's Net and doesn't load this.
-import { SEATS, type Decision } from './encode'
+import { SEATS, WOL_SPACE, type CardSpace, type Decision } from './encode'
 import { tsKernel, wasmKernel, type Kernel } from './kernel'
 import { E, H, HO, HV, Net, matvec, softmax, type Weights } from './net'
 
@@ -26,12 +26,12 @@ export class FastNet extends Net {
     this.kernel = (engine === 'auto' ? wasmKernel(w, this.WgT, this.BnT) : null) ?? tsKernel(w, this.WgT, this.BnT)
   }
 
-  private keptProj(z: number, ci: number): number {
-    const key = z * 65536 + ci
+  private keptProj(z: number, ci: number, space: CardSpace): number {
+    const key = (space.tag * 64 + z) * 65536 + ci
     let id = this.kept.get(key)
     if (id === undefined) {
       const p = new Float64Array(H)
-      matvec(this.w.Wz, H, E, this.embed(ci), p, z * H * E)
+      matvec(this.w.Wz, H, E, this.embed(ci, space), p, z * H * E)
       id = this.kernel.keep(p)
       this.kept.set(key, id)
     }
@@ -43,8 +43,9 @@ export class FastNet extends Net {
     const w = this.w, k = this.kernel
     if (d.cards.length > this.ids.length) this.ids = new Int32Array(d.cards.length * 2)
     let n = 0
+    const space = d.space ?? WOL_SPACE
     // every projection first: keeping one may move the kernel's vectors
-    for (let i = 0; i < d.cards.length; i++) if (d.cards[i] !== 0) this.ids[n++] = this.keptProj(d.zones[i], d.cards[i])
+    for (let i = 0; i < d.cards.length; i++) if (d.cards[i] !== 0) this.ids[n++] = this.keptProj(d.zones[i], d.cards[i], space)
     const pre = k.pre
     pre.set(w.bg)
     k.globals(d.glob)
@@ -70,10 +71,11 @@ export class FastNet extends Net {
     base.set(w.bo)
     k.toBase()
     const out = new Float64Array(d.options.length)
+    const space = d.space ?? WOL_SPACE
     for (let i = 0; i < d.options.length; i++) {
       const o = d.options[i]
-      const p1 = this.cardOpt(1, o.c1)
-      const p2 = this.cardOpt(2, o.c2)
+      const p1 = this.cardOpt(1, o.c1, space)
+      const p2 = this.cardOpt(2, o.c2, space)
       const kb = o.kind * HO
       for (let j = 0; j < HO; j++) h[j] = base[j] + p1[j] + p2[j] + w.Bk[kb + j]
       k.nums(o.num)

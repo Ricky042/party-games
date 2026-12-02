@@ -22,7 +22,7 @@ import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync, append
 import { createHash } from 'node:crypto'
 import { join, resolve } from 'node:path'
 import { PLAN_KINDS } from '../../utils/dc/bots/planner'
-import { FitSums, fitModel } from './fit'
+import { FitSums, fitModel, fitSpace } from './fit'
 import { chunks, runPool, workerMain, HEROES, type Row, type Task } from './pool'
 import { loadPatch } from './patch'
 import { CARDS, DRAWS, NAME, Score, scoreMd } from './balance'
@@ -34,6 +34,12 @@ import { clampAnswers, DEFAULT_ANSWER_PARAMS, type AnswerParams } from '../../ut
 import type { ExpertModel } from '../../utils/dc/bots/expert'
 import { expertModel } from '../../utils/dc/bots/tuned'
 import { stageLineages, stageLineagesReport } from './leagueRun'
+import type { SetKey } from './setups'
+
+/** The set the run plays (--game, default War of Light) and the field its candidates are measured against (--field:
+ *  War of Light's frozen Hard, or the base set's own Hard). Set once in main, before any stage runs. */
+let GAME: SetKey = 'wol'
+let FIELD = 'hard-v0'
 
 // ── arguments ────────────────────────────────────────────────────────────────────────────────────────────────────
 
@@ -95,7 +101,7 @@ async function play(c: Ctx, what: string, tasks: Task[], onRows: (t: Task, rows:
 
 /** One focal bot against a table of the field. */
 function versus(focal: string, field: string, counts: [number, number][], seed: number, extra: Partial<Task> = {}): Task[] {
-  return counts.flatMap(([p, n]) => chunks({ set: 'wol', seed, bots: [focal, ...Array(p - 1).fill(field)], ...extra }, [p], n))
+  return counts.flatMap(([p, n]) => chunks({ set: GAME, seed, bots: [focal, ...Array(p - 1).fill(field)], ...extra }, [p], n))
 }
 const focalShare = (r: Row, label: string): number | null => { const s = r.s.find(x => x.b === label); return s ? s.w : null }
 
@@ -106,7 +112,7 @@ async function stagePlay(c: Ctx): Promise<string> {
   const by: Record<string, Tally> = {}
   let n = 0, moves = 0, issues = 0
   const t0 = Date.now()
-  const tasks = c.counts.flatMap(p => chunks({ set: 'wol', seed: c.seed, bots, ...(c.a.patch ? { patch: resolve(c.a.patch) } : {}), detail: Number(c.a.detail ?? 0) as 0 | 1 | 2 }, [p], games(c, Number(c.a.games ?? 200)), Number(c.a.chunk ?? 20)))
+  const tasks = c.counts.flatMap(p => chunks({ set: GAME, seed: c.seed, bots, ...(c.a.patch ? { patch: resolve(c.a.patch) } : {}), detail: Number(c.a.detail ?? 0) as 0 | 1 | 2 }, [p], games(c, Number(c.a.games ?? 200)), Number(c.a.chunk ?? 20)))
   await play(c, 'play', tasks, (_t, rows) => { for (const r of rows) { n += 1; moves += r.moves; if (r.issue) issues += 1; for (const s of r.s) (by[s.b] ??= new Tally()).add(r.n, s.w) } }, c.a.jsonl)
   const secs = (Date.now() - t0) / 1000
   const md = [`${n} games in ${f1(secs)} s (${f2(n / secs)} games/s on ${c.workers} workers), ${Math.round(moves / Math.max(1, n))} moves a game, ${issues} with an issue`, '',
@@ -135,9 +141,9 @@ async function stageLeague(c: Ctx): Promise<string> {
     const r = (res[name] = { one: new Tally(), many: new Tally(), secs: 0, n: 0 })
     const t0 = Date.now()
     // one candidate at a table of the frozen Hard
-    await play(c, `league ${name} (1 v rest)`, versus(spec, 'hard-v0', mix(c, G), c.seed), (_t, rows) => { for (const row of rows) { const w = focalShare(row, label); if (w !== null) { r.one.add(row.n, w); r.n += 1 } } })
+    await play(c, `league ${name} (1 v rest)`, versus(spec, FIELD, mix(c, G), c.seed), (_t, rows) => { for (const row of rows) { const w = focalShare(row, label); if (w !== null) { r.one.add(row.n, w); r.n += 1 } } })
     // a table of the candidate with one frozen Hard: the candidates' mean share
-    await play(c, `league ${name} (rest v 1)`, versus('hard-v0', spec, mix(c, G / 2), c.seed + 1), (_t, rows) => { for (const row of rows) for (const s of row.s) if (s.b === label) r.many.add(row.n, s.w) })
+    await play(c, `league ${name} (rest v 1)`, versus(FIELD, spec, mix(c, G / 2), c.seed + 1), (_t, rows) => { for (const row of rows) for (const s of row.s) if (s.b === label) r.many.add(row.n, s.w) })
     r.secs = (Date.now() - t0) / 1000
     save(dir, 'partial.json', Object.fromEntries(Object.entries(res).map(([k, v]) => [k, { one: v.one.lift(), many: v.many.lift() }])))
   }
@@ -184,18 +190,18 @@ async function stageFit(c: Ctx): Promise<string> {
     const prior = log.find(x => x.gen === g)
     if (prior && existsSync(file)) { if (prior.kept) best = file; lines.push(prior.line as (string | number)[]); continue }
     // explore: every seat the best bot so far, a share of its buys picked at random
-    const sums = new FitSums()
-    await play(c, `fit gen ${g}: exploring`, mix(c, G).flatMap(([p, n]) => chunks({ set: 'wol', seed: c.seed + 100 * g, bots: [`x:m=${best},n=${c.nodes},eps=${eps},as=E`] }, [p], n)), (_t, rows) => { for (const r of rows) for (const d of r.d ?? []) sums.add(d) })
+    const sums = new FitSums(fitSpace(GAME))
+    await play(c, `fit gen ${g}: exploring`, mix(c, G).flatMap(([p, n]) => chunks({ set: GAME, seed: c.seed + 100 * g, bots: [`x:m=${best},n=${c.nodes},eps=${eps},as=E`] }, [p], n)), (_t, rows) => { for (const r of rows) for (const d of r.d ?? []) sums.add(d) })
     const { model, info } = fitModel(sums, { nodes: c.nodes, ridgeCard: Number(c.a.ridge ?? 800), ridgePair: Number(c.a['ridge-pair'] ?? 100), note: `generation ${g}: ${sums.n} explored buy decisions over the bot of ${best === 'none' ? 'the planner\'s scores' : 'generation ' + (g - 1)}` })
     save(dir, `model-${g}.json`, model)
     save(dir, `info-${g}.json`, info)
     // the new bot against the best so far: two of each in turn round the table
     const vs = new Tally(), hv = new Tally()
     const A = `x:m=${file},n=${c.nodes},as=NEW`, B = `x:m=${best},n=${c.nodes},as=OLD`
-    await play(c, `fit gen ${g}: new v old`, [4, 5].flatMap(p => chunks({ set: 'wol', seed: c.seed + 100 * g + 1, bots: [A, B] }, [p], games(c, E))), (_t, rows) => {
+    await play(c, `fit gen ${g}: new v old`, [4, 5].flatMap(p => chunks({ set: GAME, seed: c.seed + 100 * g + 1, bots: [A, B] }, [p], games(c, E))), (_t, rows) => {
       for (const r of rows) { const news = r.s.filter(s => s.b === 'NEW'); if (!news.length || news.length === r.s.length) continue; vs.add(r.n, news.reduce((n, s) => n + s.w, 0) / news.length) }
     })
-    await play(c, `fit gen ${g}: new v hard-v0`, versus(A, 'hard-v0', [[4, games(c, E / 2)], [5, games(c, E / 2)]], c.seed + 100 * g + 2), (_t, rows) => { for (const r of rows) { const w = focalShare(r, 'NEW'); if (w !== null) hv.add(r.n, w) } })
+    await play(c, `fit gen ${g}: new v hard-v0`, versus(A, FIELD, [[4, games(c, E / 2)], [5, games(c, E / 2)]], c.seed + 100 * g + 2), (_t, rows) => { for (const r of rows) { const w = focalShare(r, 'NEW'); if (w !== null) hv.add(r.n, w) } })
     const l = vs.lift(), h = hv.lift()
     // kept only when it clearly wins more than its share against the bot it came from
     const kept = l.headline - l.se > 1.0
@@ -217,7 +223,7 @@ async function stageFit(c: Ctx): Promise<string> {
 
 async function scoreRun(c: Ctx, what: string, G: number, patch?: string, bots?: string[], jsonl?: string): Promise<Score> {
   const sc = new Score()
-  const tasks = mix(c, G).flatMap(([p, n]) => chunks({ set: 'wol', seed: c.seed + 500, bots: bots ?? [X(c)], detail: 2, ...(patch ? { patch } : {}) }, [p], n))
+  const tasks = mix(c, G).flatMap(([p, n]) => chunks({ set: GAME, seed: c.seed + 500, bots: bots ?? [X(c)], detail: 2, ...(patch ? { patch } : {}) }, [p], n))
   await play(c, what, tasks, (_t, rows) => { for (const r of rows) sc.add(r) }, jsonl)
   return sc
 }
@@ -254,12 +260,12 @@ async function stageFull(c: Ctx): Promise<string> {
   }
   writeFileSync(jsonl, keep.length ? keep.join('\n') + '\n' : '')
   if (!part.ref) {
-    const tasks = mix(c, G).flatMap(([p, n]) => chunks({ set: 'wol', seed: refSeed, bots: [X(c)], detail: 3 }, [p], n))
+    const tasks = mix(c, G).flatMap(([p, n]) => chunks({ set: GAME, seed: refSeed, bots: [X(c)], detail: 3 }, [p], n))
     await play(c, 'full: reference table', tasks, (_t, rows) => { for (const r of rows) full.add(r, 'ref') }, jsonl)
     part.ref = true; save(dir, 'partial.json', part)
   }
   if (!part.mix) {
-    const tasks = mix(c, G / 2).flatMap(([p, n]) => chunks({ set: 'wol', seed: mixSeed, bots: [X(c), 'hard', 'planner', 'heuristic', 'greedy'], detail: 3 }, [p], n))
+    const tasks = mix(c, G / 2).flatMap(([p, n]) => chunks({ set: GAME, seed: mixSeed, bots: [X(c), 'hard', 'planner', 'heuristic', 'greedy'], detail: 3 }, [p], n))
     await play(c, 'full: mixed table', tasks, (_t, rows) => { for (const r of rows) full.add(r, 'mix') }, jsonl)
     part.mix = true; save(dir, 'partial.json', part)
   }
@@ -293,10 +299,10 @@ async function stageEndless(c: Ctx): Promise<string> {
   while (!existsSync(stop) && state.batches < most) {
     // every batch is new games: the game index runs on from where the last batch ended
     const from = state.batches * B
-    const ref = mix(c, B).flatMap(([p, n]) => chunks({ set: 'wol', seed: ENDLESS_REF, bots: [X(c)], detail: 3 }, [p], n, 20, from))
+    const ref = mix(c, B).flatMap(([p, n]) => chunks({ set: GAME, seed: ENDLESS_REF, bots: [X(c)], detail: 3 }, [p], n, 20, from))
     await play(c, `endless batch ${state.batches + 1}: reference table`, ref, (_t, rows) => { state.ref += rows.length }, jsonl)
     if (existsSync(stop)) break
-    const mx = mix(c, B / 2).flatMap(([p, n]) => chunks({ set: 'wol', seed: ENDLESS_MIX, bots: [X(c), 'hard', 'planner', 'heuristic', 'greedy'], detail: 3 }, [p], n, 20, from))
+    const mx = mix(c, B / 2).flatMap(([p, n]) => chunks({ set: GAME, seed: ENDLESS_MIX, bots: [X(c), 'hard', 'planner', 'heuristic', 'greedy'], detail: 3 }, [p], n, 20, from))
     await play(c, `endless batch ${state.batches + 1}: mixed table`, mx, (_t, rows) => { state.mix += rows.length }, jsonl)
     state.batches += 1
     write()
@@ -345,7 +351,7 @@ const pad = (n: number, w = 4) => String(n).padStart(w, '0')
  *  win share over both orders), so the deal's luck cancels. */
 async function mirrored(c: Ctx, what: string, newBot: string, oldBot: string, deals: number, seed: number, from = 0): Promise<[number, number, number][]> {
   const half: Record<string, [number?, number?]> = {}
-  const tasks = [4, 5].flatMap(p => [[newBot, oldBot], [oldBot, newBot]].flatMap(bots => chunks({ set: 'wol', seed, bots }, [p], deals, 20, from)))
+  const tasks = [4, 5].flatMap(p => [[newBot, oldBot], [oldBot, newBot]].flatMap(bots => chunks({ set: GAME, seed, bots }, [p], deals, 20, from)))
   await play(c, what, tasks, (t, rows) => {
     const order = t.bots[0] === newBot ? 0 : 1
     for (const r of rows) {
@@ -385,12 +391,12 @@ async function stageClimb(c: Ctx): Promise<string> {
     const t: Record<string, Tally> = { expert: new Tally(), hard: new Tally() }
     const counts = mix(c, YARD)
     await play(c, `yardstick ${id} v the shipped Expert`, counts.flatMap(([n, g]) => versus(bot(file, 'CH'), bot('shipped', 'XS'), [[n, g]], 9100)), (_t, rows) => { for (const r of rows) { const w = focalShare(r, 'CH'); if (w !== null) t.expert.add(r.n, w) } })
-    await play(c, `yardstick ${id} v hard-v0`, counts.flatMap(([n, g]) => versus(bot(file, 'CH'), 'hard-v0', [[n, g]], 9101)), (_t, rows) => { for (const r of rows) { const w = focalShare(r, 'CH'); if (w !== null) t.hard.add(r.n, w) } })
+    await play(c, `yardstick ${id} v hard-v0`, counts.flatMap(([n, g]) => versus(bot(file, 'CH'), FIELD, [[n, g]], 9101)), (_t, rows) => { for (const r of rows) { const w = focalShare(r, 'CH'); if (w !== null) t.hard.add(r.n, w) } })
     return { expert: lite(t.expert.lift()), hard: lite(t.hard.lift()) }
   }
   if (!champs.length) {
     const from = c.a.from ?? 'shipped'
-    const base: ExpertModel = from === 'shipped' ? { ...expertModel('wol')! } : from === 'none' ? { values: {}, slopes: {} } : JSON.parse(readFileSync(resolve(from), 'utf8')) as ExpertModel
+    const base: ExpertModel = from === 'shipped' ? { ...expertModel(GAME)! } : from === 'none' ? { values: {}, slopes: {} } : JSON.parse(readFileSync(resolve(from), 'utf8')) as ExpertModel
     const model: ExpertModel = { ...base, nodes: c.nodes, answers: clampAnswers(base.answers), note: `c000: the start (${from})` }
     const file = p('champions', 'c000.json')
     save(p('champions'), 'c000.json', model)
@@ -422,8 +428,8 @@ async function stageClimb(c: Ctx): Promise<string> {
     // explore: the champion in every seat, a share of its buys at random, its answers nudged
     if (!existsSync(join(gd, 'explore.json'))) {
       status.step = 'explore'
-      const sums = new FitSums(), grad = new AnswerGrad()
-      const tasks = mix(c, EXP).flatMap(([n, k]) => chunks({ set: 'wol', seed: S + 1000 * g, bots: [bot(champ.file, 'E', `,eps=${eps},apx=${apx}`)] }, [n], k))
+      const sums = new FitSums(fitSpace(GAME)), grad = new AnswerGrad()
+      const tasks = mix(c, EXP).flatMap(([n, k]) => chunks({ set: GAME, seed: S + 1000 * g, bots: [bot(champ.file, 'E', `,eps=${eps},apx=${apx}`)] }, [n], k))
       let played = 0
       const want = mix(c, EXP).reduce((n, [, k]) => n + k, 0)
       await play(c, `gen ${g}: exploring`, tasks, (_t, rows) => { played += rows.length; for (const r of rows) { for (const d of r.d ?? []) sums.add(d); for (const s of r.s) if (s.ap) grad.add(r.n, s.w, s.ap) } })
@@ -436,12 +442,12 @@ async function stageClimb(c: Ctx): Promise<string> {
     }
     // fit: every decision since this champion stood, plus the earlier champions' at a decayed weight; the answers a step
     if (!existsSync(join(gd, 'cand.json'))) {
-      const total = new FitSums(), grad = new AnswerGrad()
+      const total = new FitSums(fitSpace(GAME)), grad = new AnswerGrad()
       const carry = p('carry', `${champ.id}.bin`)
-      if (existsSync(carry)) { try { total.merge(FitSums.fromBuffer(readFileSync(carry), readJson(p('carry', `${champ.id}.json`)) ?? {})) } catch (e) { log(`carry dropped: ${e instanceof Error ? e.message : e}`) } }
+      if (existsSync(carry)) { try { total.merge(FitSums.fromBuffer(readFileSync(carry), readJson(p('carry', `${champ.id}.json`)) ?? {}, fitSpace(GAME))) } catch (e) { log(`carry dropped: ${e instanceof Error ? e.message : e}`) } }
       for (let k = state.tenureFrom; k <= g; k++) {
         const kd = p('gens', `g${pad(k)}`)
-        try { total.merge(FitSums.fromBuffer(readFileSync(join(kd, 'sums.bin')), readJson<{ count: Record<string, number[]> }>(join(kd, 'sums.json'))?.count ?? {})) } catch (e) { log(`gen ${k} sums dropped: ${e instanceof Error ? e.message : e}`) }
+        try { total.merge(FitSums.fromBuffer(readFileSync(join(kd, 'sums.bin')), readJson<{ count: Record<string, number[]> }>(join(kd, 'sums.json'))?.count ?? {}, fitSpace(GAME))) } catch (e) { log(`gen ${k} sums dropped: ${e instanceof Error ? e.message : e}`) }
         grad.merge(AnswerGrad.fromJSON(readJson(join(kd, 'grad.json'))))
       }
       const { model, info } = fitModel(total, { nodes: c.nodes, ridgeCard: ridge, ridgeCurve: ridge, ridgeSlope: ridge, ridgeOther: ridge, ridgePair: Number(c.a['ridge-pair'] ?? 100), prior: readJson<ExpertModel>(champ.file) ?? undefined, note: `generation ${g}: ${Math.round(total.n)} buy decisions (carry included) over ${champ.id}` })
@@ -501,10 +507,10 @@ async function stageClimb(c: Ctx): Promise<string> {
         champs.push(entry); saveChamps()
       }
       // what the new champion carries: the old carry and this champion's own decisions, at the decayed weight
-      const carry = new FitSums()
+      const carry = new FitSums(fitSpace(GAME))
       const oldCarry = p('carry', `${champ.id}.bin`)
-      if (existsSync(oldCarry)) { try { carry.merge(FitSums.fromBuffer(readFileSync(oldCarry), readJson(p('carry', `${champ.id}.json`)) ?? {})) } catch { /* dropped */ } }
-      for (let k = state.tenureFrom; k <= g; k++) { const kd = p('gens', `g${pad(k)}`); try { carry.merge(FitSums.fromBuffer(readFileSync(join(kd, 'sums.bin')), readJson<{ count: Record<string, number[]> }>(join(kd, 'sums.json'))?.count ?? {})) } catch { /* dropped */ } }
+      if (existsSync(oldCarry)) { try { carry.merge(FitSums.fromBuffer(readFileSync(oldCarry), readJson(p('carry', `${champ.id}.json`)) ?? {}, fitSpace(GAME))) } catch { /* dropped */ } }
+      for (let k = state.tenureFrom; k <= g; k++) { const kd = p('gens', `g${pad(k)}`); try { carry.merge(FitSums.fromBuffer(readFileSync(join(kd, 'sums.bin')), readJson<{ count: Record<string, number[]> }>(join(kd, 'sums.json'))?.count ?? {}, fitSpace(GAME))) } catch { /* dropped */ } }
       const kept = carry.scale(decay)
       writeFileSync(p('carry', `${entry.id}.bin`), kept.toBuffer()); save(p('carry'), `${entry.id}.json`, kept.count)
       entry.yard ??= readJson(join(gd, 'yard.json')) ?? await yardOf(entry.file, entry.id)
@@ -719,7 +725,7 @@ async function stageOracle(c: Ctx): Promise<string> {
   const t = new Tally()
   const t0 = Date.now()
   const model = c.model === 'none' || c.model === 'shipped' ? '' : `,m=${c.model}`
-  await play(c, 'oracle v expert', [3, 4].flatMap(p => chunks({ set: 'wol', seed: c.seed + 6000, bots: [`oracle:k=${c.a.k ?? 4},top=3,rounds=2${model}`, ...Array(p - 1).fill(X(c))] }, [p], games(c, G), 2)), (_t, rows) => { for (const r of rows) { const s = r.s.find(x => x.b.startsWith('oracle')); if (s) t.add(r.n, s.w) } })
+  await play(c, 'oracle v expert', [3, 4].flatMap(p => chunks({ set: GAME, seed: c.seed + 6000, bots: [`oracle:k=${c.a.k ?? 4},top=3,rounds=2${model}`, ...Array(p - 1).fill(X(c))] }, [p], games(c, G), 2)), (_t, rows) => { for (const r of rows) { const s = r.s.find(x => x.b.startsWith('oracle')); if (s) t.add(r.n, s.w) } })
   const l = t.lift()
   const md = ['# The search oracle against the expert', '', 'The oracle is the expert, except that at each buy it plays its best three options out for two rounds on reshuffled hidden cards and takes the one whose futures look best. It is hundreds of times too slow for a phone; it is here as a ceiling. A lift near 1.00 means looking ahead finds little the expert\'s table does not already know; well above 1.00 is strength still on the table.', '',
     table(['', 'lift (95%)', '2p', '3p', '4p', '5p', 'games', 'minutes'], [['oracle alone v the expert', liftLine(l), ...liftCells(l), l.games, f1((Date.now() - t0) / 60000)]]), '',
@@ -774,7 +780,7 @@ async function stageThin(c: Ctx): Promise<string> {
     const tally = new Tally(), tOther = new Tally()
     const cell: ThinCell = { shares: {}, lift: tally.lift(), cur: { size: Array(TURNS).fill(0), junk: Array(TURNS).fill(0), pw: Array(TURNS).fill(0), n: Array(TURNS).fill(0) }, clean: [0, 0], seats: 0,
       rec: { n: 0, fd: [0, 0], p3: [0, 0], vpEnd: 0, svEnd: 0, vb: 0, vp: Array(TURNS).fill(0), sv: Array(TURNS).fill(0), vpN: Array(TURNS).fill(0), ava: Array(6).fill(0) }, shell: {}, issues: 0, stalls: 0, secs: 0 }
-    const tasks = counts.flatMap(p => chunks({ set: 'wol', seed, bots: mk(p), detail: 3, ...extra }, [p], g))
+    const tasks = counts.flatMap(p => chunks({ set: GAME, seed, bots: mk(p), detail: 3, ...extra }, [p], g))
     await play(c, `thin: ${name}`, tasks, (_t, rows) => {
       for (const r of rows) {
         if (r.issue) cell.issues += 1
@@ -969,6 +975,9 @@ async function main() {
   if (process.argv.includes('--worker')) { workerMain(); return }
   const stage = process.argv[2]
   const a = args(process.argv.slice(3))
+  if (a.game) GAME = a.game as SetKey
+  FIELD = a.field ?? (GAME === 'wol' ? 'hard-v0' : 'hard')
+  if ((stage === 'lineages' || stage === 'thin' || stage === 'patch') && GAME !== 'wol') { console.error(`${stage} is War of Light only`); process.exit(2) }
   const out = resolve(a.out ?? 'sim-out/lab')
   let model = a.model ?? 'shipped'
   if (model !== 'none' && model !== 'shipped') model = resolve(model)

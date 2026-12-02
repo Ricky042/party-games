@@ -929,6 +929,20 @@ stuff", "okay so on live can the like habits go in?"). The app's set is `HABITS`
 Since #489 Krona strikes at 24: the net is told the clock on the scale of 12 it learned on (`netBot.ts` `publicOf`).
 `ppo2`'s champions (up to `c006`) were trained before #489.
 
+## The base set's net (2026-12-03, decision 544)
+
+The user wants the base set's Champion to be a self-play net ("champion and it should be neural net"), with "a couple
+days of training max". The groundwork is built; nothing is trained yet.
+
+- **Its own card space.** `CardSpace` and `cardSpaceFor(set)` in `src/utils/dc/ml/encode.ts`; `BASE_SPACE` holds the base
+  main deck, the Super-Villains, Kick and the heroes as `hero:<id>`. `netBot`, `seatView` and `publicOf` take the set.
+  War of Light's encoding is unchanged (the `cards.bin` hash and a net trace hash match before and after).
+- **Training tools take `--set`** (`src/sim/dc/ml`: actors, cli, dump, teacher). `ml/wolml/league.py` has a `set` key;
+  `ml/wolml/configs/base.json` starts a base run.
+- **Plan:** behaviour cloning from the base Master (run `bbc1`), then PPO self-play (`bppo1`), about a day in all. Then
+  the base Champion is that net and `'base'` joins `CHAMPION_SETS` (`levels.ts`).
+- **Tests** (`ml.test.ts`): the card space, features, no hidden cards in a seat's view, and whole games with a random net.
+
 ## Next steps
 
 New training work follows `docs/az.md`'s build order. What came before:

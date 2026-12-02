@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { DcAnswer, DcPrompt, DcState } from '../types/dc'
 import {
   answerDc, answerNext, baseId, buildDcPlayer, buildInitialDcState, buyCard, canAct, cardOf, dcPatch, defaultAnswer, endTurn, fivesOf, liveLog, normalizeDc, ownedCards, settleDc, undoTo, undoable, vpGroups, waitingOn,
-  passAway, playAll, playCard, priceOf, riddlerGain, startDc, vpOf,
+  passAway, playAll, playCard, priceOf, promptOf, riddlerGain, startDc, vpOf,
 } from './dcLogic'
 import { MAIN_DECK } from '../data/dcCards'
 import { attack as coreAttack, run as coreRun } from './dc/core'
@@ -845,6 +845,26 @@ describe('DC: a foe who plays a card of yours without taking it is news', () => 
     // Ann herself hears nothing of it
     expect(happenedTo(st, 'p0', from, new Set())).toEqual([])
     expect(ownTurnNews(st, 'p0', from)).toEqual([])
+  })
+})
+
+describe('DC: Clayface can\'t play again a card still resolving (the official ruling, 2026-12-02)', () => {
+  it('X-Ray Vision playing a foe\'s Clayface: Clayface can\'t choose that X-Ray Vision', () => {
+    let st = table(2, { p0: ['punch#0', 'catwoman#0', 'xRayVision#0'], p1: [] })
+    st.players.p1.deck.unshift('clayface#9')
+    st = playCard(st, 'p0', 'punch#0')!
+    st = playCard(st, 'p0', 'catwoman#0')!
+    st = playCard(st, 'p0', 'xRayVision#0')!
+    st = answerDc(st, 'p0', { cards: ['clayface#9'] })!
+    st = settleDc(st) ?? st
+    const pr = promptOf(st, 'p0')!.prompt
+    expect(pr.cardId).toBe('clayface')
+    expect(pr.cards).toEqual(['punch#0', 'catwoman#0'])
+    expect(st.turn!.resolving).toEqual(['xRayVision#0'])
+    st = answerDc(st, 'p0', { cards: ['catwoman#0'] })!
+    st = settleDc(st) ?? st
+    // the X-Ray Vision has finished resolving once the borrowed Clayface is done
+    expect(st.turn!.resolving).toBeUndefined()
   })
 })
 

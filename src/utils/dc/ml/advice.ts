@@ -6,12 +6,14 @@ import type { DcPrompt, DcState } from '../../../types/dc'
 import { scoresOf } from '../core'
 import { legalMoves } from '../bots/moves'
 import type { Move } from '../bots/types'
-import { viewOf } from '../bots/view'
 import { decision, moveOpt, optKey, type Ask, type Decision } from './encode'
 import { momentKey, redactFor } from './moment'
 import { softmax, type Net } from './net'
-import { answerStep, moveItems, pickLimits, publicOf, uniqItems } from './netBot'
-import { HABITS, asPlayed, heldBack, passiveAnswer, passiveMove } from './rules'
+import { answerStep, moveItems, pickLimits, publicOf, seatView, uniqItems } from './netBot'
+import { HABITS, asPlayed, heldBack, passiveAnswer, passiveMove, type PassiveRules } from './rules'
+
+/** The habits the hints follow: War of Light's; none in a base-set room. */
+const habitsIn = (st: DcState): PassiveRules => (st.wol ? HABITS : {})
 
 export type HintMove = { kind: 'move'; move: Move } | { kind: 'pick'; card: string } | { kind: 'stop' } | { kind: 'option'; id: string }
 
@@ -130,15 +132,15 @@ function read(net: Net, st: DcState, d: Decision) {
 export function adviseTurn(net: Net, st: DcState, pid: string, thought?: Move | null): Advice | null {
   const every = legalMoves(st, pid)
   if (!every.length) return null
-  const rule = passiveMove(st, pid, every, HABITS)
-  const kept = heldBack(st, pid, every, HABITS)
+  const rule = passiveMove(st, pid, every, habitsIn(st))
+  const kept = heldBack(st, pid, every, habitsIn(st))
   const heldRule = !!rule && !kept.includes(rule)
   const legal = heldRule ? [rule, ...kept] : kept
   // only held cards could be played, and the turn can't end yet: nothing to advise
   if (!legal.length) return null
   // the net sees held junk as played, unless a rule is about to play one of those cards
   const shown = heldRule ? st : asPlayed(st, pid)
-  const v = viewOf(shown, pid, 'wol')
+  const v = seatView(shown, pid)
   const pub = publicOf(shown, pid)
   const items = moveItems(st, pid, legal, v, pub)
   // everything that could be done: the room's moves, and the strike held junk would have blocked
@@ -188,13 +190,13 @@ export function adviseAnswer(net: Net, st: DcState, pid: string, picked: readonl
   const found = promptOf(st, pid)
   if (!found) return null
   const pr = found.prompt
-  const v = viewOf(st, pid, 'wol')
+  const v = seatView(st, pid)
   const pub = publicOf(st, pid)
   // what is picked, as far as it makes an allowed pick
   const had: string[] = []
   for (const c of picked) if (answerStep(pr, had, v, pub).some(i => 'card' in i.it && i.it.card === c)) had.push(c)
   const even = 1 / st.seatOrder.length
-  const rule = passiveAnswer(st, pid, pr, HABITS)?.cards?.[0]
+  const rule = passiveAnswer(st, pid, pr, habitsIn(st))?.cards?.[0]
   const decide =(from: readonly string[], items: ReturnType<typeof answerStep>) => {
     const u = uniqItems(items)
     const ask: Ask = { kind: 'answer', prompt: pr, picked: [...from] }

@@ -28,9 +28,9 @@ let champion: Bot | null = null
 export const setChampion = (bot: Bot) => { champion = bot }
 
 /** easy: greedy buys with sensible answers; medium: the planner; hard: the planner with the tuned weights for the set;
- *  expert: the turn search and the learned buy values (War of Light; Hard's play on the other sets); master: the same search with
- *  the simulator league's best values and answers (War of Light only; the Expert elsewhere); champion: the self-play net
- *  (War of Light; Master until its weights have loaded). */
+ *  expert: the turn search and the learned buy values (War of Light and the base set; Hard's play on the other sets); master:
+ *  the same search with the simulator's best values and answers (War of Light and the base set; the Expert elsewhere);
+ *  champion: the self-play net (War of Light; Master until its weights have loaded, and on the base set until its net ships). */
 export function botFor(level: BotLevel, set: BotSet): Bot {
   if (level === 'champion') return (set === 'wol' ? champion : null) ?? botFor('master', set)
   if (level === 'easy') return { name: 'easy', move: GREEDY.move, answer: PLANNER.answer }

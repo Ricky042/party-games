@@ -151,6 +151,13 @@ const SIMPLE: Record<string, { power?: number; draw?: number }> = {
 /** The Power a card always gives (Punch 1, Kick 2), for the +N tag on a played card; undefined when it depends. */
 export const printedPower = (id: string): number | undefined => SIMPLE[id]?.power
 
+/** The instance of a card that is playing a borrowed card now: the last one of that card played this turn. */
+const resolvingInst = (st: DcState, id: string): string | undefined => {
+  const ins = st.turn?.playedInsts ?? []
+  for (let i = ins.length - 1; i >= 0; i--) if (baseId(ins[i]) === id) return ins[i]
+  return undefined
+}
+
 /** Each card's effect, step by step. `answers` are the prompt's, when the step follows one. */
 function step(st: DcState, cont: DcCont, answers?: Record<string, DcAnswer>) {
   const by = cont.by
@@ -203,12 +210,12 @@ function step(st: DcState, cont: DcCont, answers?: Record<string, DcAnswer>) {
       const slot = takeFromLineUp(st, c)
       if (slot < 0) return
       t!.borrowed.push({ inst: c, slot })
-      return playBorrowed(st, by, c)
+      return playBorrowed(st, by, c, resolvingInst(st, 'emeraldKnight'))
     }
     case 'jonnJonnz/play': {
       const top = st.superVillains[0]
       // TODO(DC Q-jonn): the stack's top is face down after a defeat this turn; J'onn then does nothing.
-      if (top && st.svFaceUp) playBorrowed(st, by, top)
+      if (top && st.svFaceUp) playBorrowed(st, by, top, resolvingInst(st, 'jonnJonnz'))
       return
     }
     case 'kingOfAtlantis/play':
@@ -286,8 +293,10 @@ function step(st: DcState, cont: DcCont, answers?: Record<string, DcAnswer>) {
       return
     }
     case 'clayface/play': {
-      // Not another Clayface: two of them would replay each other for ever.
-      const cands = t!.playedInsts.filter(c => baseId(c) !== 'clayface')
+      // Not another Clayface: two of them would replay each other for ever. Not a card still resolving either (the
+      // official ruling, 2026-12-02): X-Ray Vision or Starro that played this Clayface can't be played again by it.
+      const busy = new Set(t!.resolving ?? [])
+      const cands = t!.playedInsts.filter(c => baseId(c) !== 'clayface' && !busy.has(c))
       return ask(st, 'clayface', by, { [by]: {
         kind: 'choose', min: 1, max: 1, cards: [...new Set(cands)],
         text: 'Clayface: choose a card you played this turn to play again.',
@@ -295,7 +304,7 @@ function step(st: DcState, cont: DcCont, answers?: Record<string, DcAnswer>) {
     }
     case 'clayface/again': {
       const c = picked(cont, answers, by)[0]
-      if (c) playBorrowed(st, by, c)
+      if (c) playBorrowed(st, by, c, resolvingInst(st, 'clayface'))
       return
     }
     case 'harleyQuinn/play':
@@ -379,7 +388,7 @@ function step(st: DcState, cont: DcCont, answers?: Record<string, DcAnswer>) {
     }
     case 'starro/play2':
     case 'brainiac/play2':
-      for (const c of [...picked(cont, answers, by)].reverse()) playBorrowed(st, by, c)
+      for (const c of [...picked(cont, answers, by)].reverse()) playBorrowed(st, by, c, resolvingInst(st, cont.card))
       return
     case 'suicideSquad/play': {
       power(st, 2)
@@ -425,7 +434,7 @@ function step(st: DcState, cont: DcCont, answers?: Record<string, DcAnswer>) {
     }
     case 'xRayVision/play2': {
       const c = picked(cont, answers, by)[0]
-      if (c) playBorrowed(st, by, c)
+      if (c) playBorrowed(st, by, c, resolvingInst(st, 'xRayVision'))
       return
     }
 
@@ -533,6 +542,15 @@ function step(st: DcState, cont: DcCont, answers?: Record<string, DcAnswer>) {
       return
     }
 
+    // a borrowed play is done: the card that played it has finished resolving (playBorrowed)
+    case '_resolved/done': {
+      if (!t) return
+      const r = t.resolving ?? []
+      const i = r.lastIndexOf(cont.data?.inst as string)
+      if (i >= 0) r.splice(i, 1)
+      if (!r.length) delete t.resolving
+      return
+    }
     // ── An attack's defences ──
     case '_attack/defended': {
       const all = answersOf(cont, answers)

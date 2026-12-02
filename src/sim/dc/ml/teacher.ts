@@ -5,9 +5,8 @@
 import type { DcAnswer } from '../../../types/dc'
 import { priceOf } from '../../../utils/dcLogic'
 import type { Bot, Move } from '../../../utils/dc/bots/types'
-import { viewOf } from '../../../utils/dc/bots/view'
 import { decision, moveOpt, optKey, pickOpt, type Decision } from '../../../utils/dc/ml/encode'
-import { moveItems, publicOf, walkAnswer, type Chooser, type Item, type Step } from '../../../utils/dc/ml/netBot'
+import { moveItems, publicOf, seatView, walkAnswer, type Chooser, type Item, type Step } from '../../../utils/dc/ml/netBot'
 
 export interface TeacherStats { labelled: number; dropped: number; studentActs: number }
 
@@ -34,9 +33,9 @@ export function teacherBot(master: Bot, o: TeacherOptions): Bot {
     plan(st, pid, legal, rng) {
       const planned = master.plan?.(st, pid, legal, rng) ?? null
       if (planned === 'wait') return 'wait'
-      const mm = planned ?? master.move(viewOf(st, pid, 'wol'), legal, rng)
+      const mm = planned ?? master.move(seatView(st, pid), legal, rng)
       if (legal.length === 1) return mm
-      const v = viewOf(st, pid, 'wol')
+      const v = seatView(st, pid)
       const pub = publicOf(st, pid)
       const items = moveItems(st, pid, legal, v, pub)
       if (items.length === 1) return mm
@@ -53,7 +52,7 @@ export function teacherBot(master: Bot, o: TeacherOptions): Bot {
       return mm
     },
     answerAt(st, pid, pr, rng) {
-      const ma: DcAnswer = master.answerAt?.(st, pid, pr, rng) ?? master.answer(viewOf(st, pid, 'wol'), pr, rng)
+      const ma: DcAnswer = master.answerAt?.(st, pid, pr, rng) ?? master.answer(seatView(st, pid), pr, rng)
       // walk Master's answer one decision at a time; keep the labels only if the whole answer could be walked
       const steps: Step[] = []
       let ok = true
@@ -66,7 +65,7 @@ export function teacherBot(master: Bot, o: TeacherOptions): Bot {
           if (want === undefined) at = items.findIndex(x => x.it === null)
           else {
             at = items.findIndex(x => x.it === want)
-            if (at < 0) { const key = optKey(pickOpt(want, viewOf(st, pid, 'wol'), publicOf(st, pid))); at = items.findIndex(x => optKey(x.opt) === key) }
+            if (at < 0) { const key = optKey(pickOpt(want, seatView(st, pid), publicOf(st, pid))); at = items.findIndex(x => optKey(x.opt) === key) }
           }
         }
         if (at < 0) { ok = false; return 0 }

@@ -12,9 +12,13 @@ export const tunedWeights = (set: BotSet): BotWeights => clampWeights(FILES[set]
 
 // The expert's learned buy values (src/sim/dc/fit.ts), one file a set that has them; none: it buys by the planner's scores.
 import wolExpert from './wolExpert.json'
+// the base set's table (2026-12-03): fit generation 1 (1.38 against base Hard; generations 2 and 3 did no better)
+import baseExpert from './baseExpert.json'
 import type { ExpertModel } from '../expert'
-const EXPERT: Partial<Record<BotSet, ExpertModel>> = { wol: wolExpert as ExpertModel }
+const EXPERT: Partial<Record<BotSet, ExpertModel>> = { wol: wolExpert as ExpertModel, base: baseExpert as ExpertModel }
 // Master: the simulator league's best War of Light champion (src/sim/dc/leagueRun.ts, release/<lineage>.json), the user's yes 2026-11-24
 import wolMaster from './wolMaster.json'
-export const masterModel = (set: BotSet): ExpertModel | undefined => (set === 'wol' ? (wolMaster as ExpertModel) : undefined)
+export const masterModel = (set: BotSet): ExpertModel | undefined => (set === 'wol' ? (wolMaster as ExpertModel) : set === 'base' ? MASTER_BASE : undefined)
+// the base set's Master (2026-12-02): the climb's champion from the base Expert's table; absent: the base Expert's table
+const MASTER_BASE: ExpertModel | undefined = undefined
 export const expertModel = (set: BotSet): ExpertModel | undefined => { const m = EXPERT[set]; return m && Object.keys(m.values).length ? m : undefined }

@@ -2,6 +2,7 @@
 // Weaknesses and starters before it ever picks Feed the Beast, throws away cards it could have fed, destroyed or
 // discarded, and doesn't spend a possession on a dud. The app's Champion and its hints follow them (HABITS); training
 // never does. A rule that applies is the move; anything else is the bot's own choice, from the moves the rules leave it.
+// They are War of Light's: in a base-set room the bot plays as it is.
 import type { DcAnswer, DcPrompt, DcState } from '../../../types/dc'
 import { PUNCH, VULNERABILITY } from '../../../data/dcCards'
 import { dcAbilities } from '../../dcLogic'
@@ -54,7 +55,7 @@ export function passiveMove(st: DcState, pid: string, legal: readonly Move[], r:
 export function asPlayed(st: DcState, pid: string): DcState {
   const t = st.turn
   const p = st.players[pid]
-  if (!t || t.pid !== pid || !p.hand.some(isDud)) return st
+  if (!st.wol || !t || t.pid !== pid || !p.hand.some(isDud)) return st
   return {
     ...st,
     players: { ...st.players, [pid]: { ...p, hand: p.hand.filter(c => !isDud(c)) } },
@@ -90,12 +91,13 @@ export function withPassiveRules(bot: Bot, r: PassiveRules): Bot {
     ...bot,
     // (a bot without `plan` chooses from every move: only the rules' own moves apply to it)
     plan: (st, pid, legal, rng) => {
+      if (!st.wol) return bot.plan?.(st, pid, legal, rng) ?? null
       const rule = passiveMove(st, pid, legal, r)
       if (rule) return rule
       const kept = heldBack(st, pid, legal, r)
       if (kept.length || !legal.length) return bot.plan?.(st, pid, kept, rng) ?? null
       return 'wait'
     },
-    answerAt: (st, pid, pr, rng) => passiveAnswer(st, pid, pr, r) ?? bot.answerAt?.(st, pid, pr, rng),
+    answerAt: (st, pid, pr, rng) => (st.wol ? passiveAnswer(st, pid, pr, r) : null) ?? bot.answerAt?.(st, pid, pr, rng),
   }
 }

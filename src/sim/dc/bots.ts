@@ -127,6 +127,17 @@ export function botOf(spec: string, set: BotSet): Bot {
         return undefined
       }
     }
+    // buy=hard: the expert's play with Hard's buying (an ablation: which half makes the difference)
+    if (o.buy === 'hard') {
+      const hb = botFor('hard', set), prev = hooks.onBuy
+      hooks.onBuy = (options, values, ctx, pid, st, rng) => {
+        const r = prev?.(options, values, ctx, pid, st, rng)
+        if (r !== undefined) return r
+        const m = hb.move(viewOf(st, pid, set), options.map(q => q.move), rng)
+        const i = options.findIndex(q => JSON.stringify(q.move) === JSON.stringify(m))
+        return i >= 0 ? i : undefined
+      }
+    }
     // apx=<scale>: each seat's answer thresholds nudged a step each way at random, the same for the whole game
     const apx = Number(o.apx ?? 0)
     if (apx > 0) {

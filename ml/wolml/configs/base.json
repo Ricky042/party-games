@@ -1,0 +1,11 @@
+{
+ "set": "base",
+ "seats": {"learner": 0.5, "snapshot": 0.42, "master": 0.08},
+ "beta_anchor": [0.05, 0.005, 150],
+ "practice": {"share": 0},
+ "rivals": {"enabled": false},
+ "tapes": {"enabled": false, "user_rival": false},
+ "habits": {"enabled": false},
+ "eval": {"master_games": "150,200,300,250", "field": {"enabled": true, "players": "2,3,4,5", "games": "120,200,520,360", "mean_floor": -0.005, "lo_floor": -0.12, "others": []}},
+ "yardstick": {"field_init": ["c000", "master"], "games": "60,90,150,120"}
+}

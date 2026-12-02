@@ -597,7 +597,13 @@ export function attack(st: DcState, by: string, cardId: string, targets: string[
 }
 
 /** Play a card borrowed for the turn: from a foe, from the Super-Villain stack, or again (it doesn't move). */
-export const playBorrowed = (st: DcState, pid: string, inst: string) => st.queue.unshift({ k: 'play', pid, inst, replay: true })
+/** Play a card that is not from the hand. `from`: the card (an instance) whose effect plays it, which stays resolving until
+ *  this play is done (the base set's Clayface can't play it again meanwhile). */
+export function playBorrowed(st: DcState, pid: string, inst: string, from?: string) {
+  if (!from || !st.turn) return void st.queue.unshift({ k: 'play', pid, inst, replay: true })
+  ;(st.turn.resolving ??= []).push(from)
+  st.queue.unshift({ k: 'play', pid, inst, replay: true }, { k: 'cont', cont: { card: '_resolved', step: 'done', by: pid, data: { inst: from } } })
+}
 
 // ── Scoring ─────────────────────────────────────────────────────────────────────────────────────────────────────
 

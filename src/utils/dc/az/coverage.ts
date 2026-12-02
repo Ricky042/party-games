@@ -46,7 +46,7 @@ export const PLAYER = {
 } as const satisfies Record<keyof DcPlayer, Cls>
 
 export const TURN = {
-  pid: 'public', power: 'public', spent: 'public', played: 'public', playedIds: 'public', playedInsts: 'public', borrowed: 'public',
+  pid: 'public', power: 'public', spent: 'public', played: 'public', playedIds: 'public', playedInsts: 'public', borrowed: 'public', resolving: 'irrelevant' /* base-set Clayface only */,
   types: 'public', played23: 'public', gained: 'public', villains: 'public', flashUsed: 'public', flashOwed: 'public',
   svDiscount: 'public', topDeck: 'public', highTechOwed: 'public', darkKnightOwed: 'public', riddler: 'public', lanternDone: 'public',
   cyborgPower: 'public', cyborgDraw: 'public', defeated: 'public', ending: 'public', mem: 'public', wlBorrowed: 'public',

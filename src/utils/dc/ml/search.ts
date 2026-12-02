@@ -11,11 +11,10 @@ import { knownTopOf } from '../core'
 import { applyMove, legalMoves } from '../bots/moves'
 import { mix, mulberry32, type Rng } from '../bots/rng'
 import type { Bot, Move } from '../bots/types'
-import { viewOf } from '../bots/view'
 import { decision } from './encode'
 import { redactFor } from './moment'
 import type { Net } from './net'
-import { moveItems, netBot, publicOf, type Sight } from './netBot'
+import { moveItems, netBot, publicOf, seatView, type Sight } from './netBot'
 import { sightFor, withPassiveRules, type PassiveRules } from './rules'
 
 export interface SearchOptions {
@@ -63,7 +62,7 @@ export function guessWorld(st: DcState, pid: string, d: number): DcState {
 /** The net's guess at `pid`'s share of the game from here. */
 function valueAt(net: Net, st: DcState, pid: string, see?: Sight): number {
   const shown = see ? see(st, pid) : st
-  const v = viewOf(shown, pid, 'wol')
+  const v = seatView(shown, pid)
   const pub = publicOf(shown, pid)
   const d = decision(v, pub, { kind: 'move' }, moveItems(shown, pid, legalMoves(shown, pid), v, pub).map(x => x.opt))
   return net.value(net.context(d), st.seatOrder.length)[0]
@@ -92,7 +91,7 @@ export function playOut(bot: Bot, st: DcState, pid: string, rng: Rng): DcState {
       const w = waiting[0]
       const found = promptOf(st, w)
       if (!found) break
-      const answer = bot.answerAt!(st, w, found.prompt, rng) ?? bot.answer(viewOf(st, w, 'wol'), found.prompt, rng)
+      const answer = bot.answerAt!(st, w, found.prompt, rng) ?? bot.answer(seatView(st, w), found.prompt, rng)
       const next = applyMove(st, { kind: 'answer', pid: w, answer }) ?? applyMove(st, { kind: 'answer', pid: w, answer: defaultAnswer(found.prompt) })
       if (!next) break
       st = next
@@ -152,7 +151,7 @@ export function thinkingBot(net: Net, o: SearchOptions = {}): Bot {
       const own = base.plan!(st, pid, legal, rng)
       if (!own || own === 'wait' || legal.length < 2 || waitingOn(st).length) return own
       const shown = see ? see(st, pid) : st
-      const v = viewOf(shown, pid, 'wol')
+      const v = seatView(shown, pid)
       const pub = publicOf(shown, pid)
       const items = moveItems(shown, pid, legal, v, pub)
       if (items.length < 2) return own

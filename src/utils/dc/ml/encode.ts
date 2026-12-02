@@ -2,10 +2,14 @@
 // multiset by zone) and a list of options, each with a kind, up to two cards and a few numbers. Built from the seat's
 // View and public facts (`Public`: prices, the Super-Villain passives' counters) only, never the room's hidden state,
 // so the net can't cheat. A rule that changes what a player should do must show up here, or the net can't learn it.
-import { PUNCH, VULNERABILITY, WEAKNESS, dcCard } from '../../../data/dcCards'
+// The same encoding plays the base set (BotSet 'base') on a card space of its own (cardSpaceFor): a card index means a
+// card of the decision's space, and the inputs only War of Light has (the commander, the passives' counters, equal
+// turns) read 0 there. The commander zones hold the heroes instead (a pseudo-card 'hero:<id>', features.ts).
+import { KICK, MAIN_DECK, PUNCH, SUPER_VILLAINS, VULNERABILITY, WEAKNESS, dcCard } from '../../../data/dcCards'
 import { WL_BACKS, WL_COMMANDERS, WL_HEROES, WL_MAIN_DECK, WL_SUPER_VILLAINS, WL_VP } from '../../../data/dcWolCards'
 import type { DcPrompt } from '../../../types/dc'
-import type { View } from '../bots/types'
+import { BASE_HEROES } from '../bots/baseOps'
+import type { BotSet, View } from '../bots/types'
 import { COLOURS, fnv, suits } from './features'
 
 export const G = 144
@@ -23,21 +27,53 @@ export const Z = 8 + 4 * 5 + 6
 export const ZONE = { hand: 0, deck: 1, deckTop: 2, discard: 3, crypt: 4, locations: 5, played: 6, cmd: 7, foe: 8, lineUp: 28, nextOut: 29, sv: 30, prompt: 31, picked: 32, theirPlayed: 33 } as const
 const FOE = { owned: 0, discard: 1, crypt: 2, locations: 3, cmd: 4 } as const
 
+/** The sets the net plays. */
+export type MlSet = 'wol' | 'base'
+
+/** The cards one set's games can hold, in a fixed order (the index the shards and cards.bin use; 0 is "none"), and what
+ *  stands for each seat's hero in the commander zones. `tag`: the net's caches keep each space apart by it. */
+export interface CardSpace {
+  set: MlSet
+  tag: number
+  ids: readonly string[]
+  index: ReadonlyMap<string, number>
+  /** a hero id → its card in the commander zones (War of Light: its commander; the base set: 'hero:<id>') */
+  cmdOf: ReadonlyMap<string, string>
+}
+
 /** Every card id a War of Light game can hold, in a fixed order (the index the shards store). 0 is "none". */
 export const CARD_IDS: readonly string[] = ['', PUNCH.id, VULNERABILITY.id, WEAKNESS.id, WL_VP.id,
   ...WL_MAIN_DECK.map(c => c.id), ...WL_BACKS.map(c => c.id), ...WL_SUPER_VILLAINS.map(c => c.id), ...WL_COMMANDERS.map(c => c.id)]
 const INDEX = new Map(CARD_IDS.map((id, i) => [id, i]))
 // a hero (the draft offers them) is its commander's card
 for (const h of WL_HEROES) INDEX.set(h.id, INDEX.get(h.cmd)!)
+export const WOL_SPACE: CardSpace = { set: 'wol', tag: 0, ids: CARD_IDS, index: INDEX, cmdOf: new Map(WL_HEROES.map(h => [h.id, h.cmd])) }
+
+/** The base set's cards: the stacks, the main deck, the Super-Villains, then the heroes as pseudo-cards. */
+export const BASE_CARD_IDS: readonly string[] = ['', PUNCH.id, VULNERABILITY.id, WEAKNESS.id, KICK.id,
+  ...MAIN_DECK.map(c => c.id), ...SUPER_VILLAINS.map(c => c.id), ...BASE_HEROES.map(h => `hero:${h}`)]
+export const BASE_SPACE: CardSpace = {
+  set: 'base', tag: 1, ids: BASE_CARD_IDS, index: new Map(BASE_CARD_IDS.map((id, i) => [id, i])), cmdOf: new Map(BASE_HEROES.map(h => [h, `hero:${h}`])),
+}
+export const CARD_SPACES: readonly CardSpace[] = [WOL_SPACE, BASE_SPACE]
+
+/** The card space of a set the net plays. */
+export function cardSpaceFor(set: BotSet): CardSpace {
+  if (set === 'wol') return WOL_SPACE
+  if (set === 'base') return BASE_SPACE
+  throw new Error(`ml: the net plays War of Light and the base set, not ${set}`)
+}
+const spaceOf = (v: View) => cardSpaceFor(v.set)
+
+const baseOf = (id: string) => (id.includes('#') ? id.slice(0, id.indexOf('#')) : id)
 /** A card, or 0 for an id that isn't one (a prompt's '_draft') */
-const cardIndexOr0 = (id: string) => INDEX.get(id.includes('#') ? id.slice(0, id.indexOf('#')) : id) ?? 0
-export function cardIndex(id: string | null | undefined): number {
+const cardIndexOr0 = (id: string, space: CardSpace = WOL_SPACE) => space.index.get(baseOf(id)) ?? 0
+export function cardIndex(id: string | null | undefined, space: CardSpace = WOL_SPACE): number {
   if (!id) return 0
-  const i = INDEX.get(id.includes('#') ? id.slice(0, id.indexOf('#')) : id)
-  if (i === undefined) throw new Error(`ml: card ${id} is not in CARD_IDS`)
+  const i = space.index.get(baseOf(id))
+  if (i === undefined) throw new Error(`ml: card ${id} is not in the ${space.set} card space`)
   return i
 }
-const CMD_OF = new Map(WL_HEROES.map(h => [h.id, h.cmd]))
 
 export const KIND = { play: 0, buyLineUp: 1, buySv: 2, buyKick: 3, buyCryptOwn: 4, buyCryptFoe: 5, ability: 6, riddler: 7, cycle: 8, end: 9, pick: 10, stop: 11, option: 12 } as const
 const abilityKind = (prefix: string) => 13 + (fnv(`ab:${prefix}`) % 10)
@@ -49,8 +85,9 @@ const NUMBER = 26
 const otherKind = (id: string) => 27 + (fnv(`op:${id}`) % 5)
 
 export interface Opt { kind: number; c1: number; c2: number; num: Float32Array }
-/** The context: globals, and (zone, card index) pairs; options to score. */
-export interface Decision { glob: Float32Array; zones: Uint8Array; cards: Uint16Array; options: Opt[] }
+/** The context: globals, and (zone, card index) pairs; options to score. `space`: what the card indices are cards of
+ *  (none: War of Light's). */
+export interface Decision { glob: Float32Array; zones: Uint8Array; cards: Uint16Array; options: Opt[]; space?: CardSpace }
 
 /** What the room says that every seat can see, which the View doesn't carry (netBot.ts publicOf). */
 export interface Public {
@@ -85,6 +122,8 @@ export interface Public {
   final: boolean
   moreTurn: boolean
   seatsLeft: number
+  /** the base set: the seats whose hero is face down (Captain Cold), not shown in the commander zones */
+  down?: readonly string[]
 }
 
 export type Ask = { kind: 'move' } | { kind: 'answer'; prompt: DcPrompt; picked: readonly string[] }
@@ -92,10 +131,11 @@ export type Ask = { kind: 'move' } | { kind: 'answer'; prompt: DcPrompt; picked:
 /** The share of the cards I own, starters and commanders aside, that suit the commander I call. */
 function deckFit(v: View, pub: Public): number {
   if (!pub.commander) return 0
+  const space = spaceOf(v)
   let n = 0
   let fit = 0
   for (const c of v.owned) {
-    const id = CARD_IDS[cardIndex(c)]
+    const id = space.ids[cardIndex(c, space)]
     if (id.startsWith('wlc') || dcCard(id).type === 'starter') continue
     n += 1
     fit += suits(id, pub.commander)
@@ -137,7 +177,8 @@ function context(v: View, pub: Public, ask: Ask): { glob: Float32Array; zones: n
   const glob = new Float32Array(G)
   const zones: number[] = []
   const cards: number[] = []
-  const put = (z: number, list: readonly string[]) => { for (const c of list) { zones.push(z); cards.push(cardIndex(c)) } }
+  const space = spaceOf(v)
+  const put = (z: number, list: readonly string[]) => { for (const c of list) { zones.push(z); cards.push(cardIndex(c, space)) } }
 
   const seats = v.players
   const meAt = seats.findIndex(p => p.pid === v.me)
@@ -178,7 +219,7 @@ function context(v: View, pub: Public, ask: Ask): { glob: Float32Array; zones: n
   if (pr?.verb) glob[g + (fnv(pr.verb) % 8)] = 1
   g += 8
   // a prompt that isn't about a card ('_draft'): its name
-  if (pr?.cardId && !cardIndexOr0(pr.cardId)) glob[g + (fnv(pr.cardId) % 8)] = 1
+  if (pr?.cardId && !cardIndexOr0(pr.cardId, space)) glob[g + (fnv(pr.cardId) % 8)] = 1
   g += 8
   glob[g++] = seats.every(p => p.vp <= myVp) ? 1 : 0
   glob[g++] = v.lineUp.filter(Boolean).length / 5
@@ -192,8 +233,9 @@ function context(v: View, pub: Public, ask: Ask): { glob: Float32Array; zones: n
   put(ZONE.crypt, v.crypt)
   put(ZONE.locations, v.locations)
   put(ZONE.played, v.played)
-  const cmd = (hero: string) => { const c = CMD_OF.get(hero); return c ? [c] : [] }
-  put(ZONE.cmd, pub.commander ? [pub.commander] : [])
+  // War of Light: the commander I call and each foe's; the base set: each seat's hero while it is face up
+  const cmd = (p: { pid: string; hero: string }) => { const c = space.cmdOf.get(p.hero); return c && !pub.down?.includes(p.pid) ? [c] : [] }
+  put(ZONE.cmd, space.set === 'wol' ? (pub.commander ? [pub.commander] : []) : cmd(rel(0)))
   for (let s = 1; s < seats.length; s++) {
     const p = rel(s)
     const base = ZONE.foe + (s - 1) * 5
@@ -201,13 +243,13 @@ function context(v: View, pub: Public, ask: Ask): { glob: Float32Array; zones: n
     put(base + FOE.discard, p.discard)
     put(base + FOE.crypt, p.crypt)
     put(base + FOE.locations, p.locations)
-    put(base + FOE.cmd, cmd(p.hero))
+    put(base + FOE.cmd, cmd(p))
   }
   put(ZONE.lineUp, v.lineUp.filter(Boolean))
   put(ZONE.nextOut, v.nextOut)
   if (v.superVillain) put(ZONE.sv, [v.superVillain])
   if (pr?.cardId) {
-    const ci = cardIndexOr0(pr.cardId)
+    const ci = cardIndexOr0(pr.cardId, space)
     if (ci) { zones.push(ZONE.prompt); cards.push(ci) }
   }
   if (ask.kind === 'answer') put(ZONE.picked, ask.picked)
@@ -227,20 +269,21 @@ export function decision(v: View, pub: Public, ask: Ask, options: Opt[]): Decisi
   const { glob, zones, cards } = context(v, pub, ask)
   // sorted, so the order of a hidden deck can't change a sum's rounding: the same knowledge, the same numbers
   const keys = zones.map((z, i) => z * 65536 + cards[i]).sort((a, b) => a - b)
-  return { glob, zones: Uint8Array.from(keys, k => k >>> 16), cards: Uint16Array.from(keys, k => k & 0xffff), options }
+  const space = spaceOf(v)
+  return { glob, zones: Uint8Array.from(keys, k => k >>> 16), cards: Uint16Array.from(keys, k => k & 0xffff), options, ...(space === WOL_SPACE ? {} : { space }) }
 }
 
-export function opt(kind: number, c1: string | null, c2: string | null, nums: number[] = []): Opt {
+export function opt(kind: number, c1: string | null, c2: string | null, nums: number[] = [], space: CardSpace = WOL_SPACE): Opt {
   const num = new Float32Array(K)
   for (let i = 0; i < nums.length && i < K; i++) num[i] = nums[i]
-  return { kind, c1: cardIndex(c1), c2: cardIndex(c2), num }
+  return { kind, c1: cardIndex(c1, space), c2: cardIndex(c2, space), num }
 }
 
 /** The card ids an ability key names ('rise:<inst>|<pay>', 'use:<inst>', 'call:<cmd>'...): the first two that are cards. */
-function keyCards(key: string): [string | null, string | null] {
+function keyCards(key: string, space: CardSpace): [string | null, string | null] {
   const found: string[] = []
   for (const part of key.split(/[:|]/).slice(1)) {
-    if (INDEX.has(part.split('#')[0])) found.push(part)
+    if (space.index.has(part.split('#')[0])) found.push(part)
     if (found.length === 2) break
   }
   return [found[0] ?? null, found[1] ?? null]
@@ -253,7 +296,7 @@ function seatsAfter(v: View, pid: string): number {
 }
 function commanderAt(v: View, after: number): string | null {
   const me = v.players.findIndex(x => x.pid === v.me)
-  return CMD_OF.get(v.players[(me + after) % v.players.length].hero) ?? null
+  return spaceOf(v).cmdOf.get(v.players[(me + after) % v.players.length].hero) ?? null
 }
 
 /** Where a card to pick lies, as the seat can tell: `after`, whose it is (seats after mine; 0: mine, or nobody's), and
@@ -280,8 +323,8 @@ function placeOf(v: View, card: string): { after: number; at: number[] } {
 }
 
 /** What sets one copy of a card apart from another: its Evolve counters, and whether Relic has turned its colour dark. */
-function marked(o: Opt, card: string | null | undefined, pub: Public): Opt {
-  if (!card || !cardIndexOr0(card)) return o
+function marked(o: Opt, card: string | null | undefined, pub: Public, space: CardSpace): Opt {
+  if (!card || !cardIndexOr0(card, space)) return o
   o.num[8] = (pub.evolve[card.replace(/#/g, '_')] ?? 0) / 5
   const colour = pub.dark.length ? dcCard(card.split('#')[0]).wl?.colour : undefined
   o.num[9] = colour && pub.dark.includes(colour) ? 1 : 0
@@ -289,9 +332,9 @@ function marked(o: Opt, card: string | null | undefined, pub: Public): Opt {
 }
 
 /** Whether the option's card suits the commander this seat calls. */
-function suited(o: Opt, card: string | null | undefined, pub: Public): Opt {
-  const i = card ? cardIndexOr0(card) : 0
-  if (i && pub.commander) o.num[V3_NUMS] = suits(CARD_IDS[i], pub.commander)
+function suited(o: Opt, card: string | null | undefined, pub: Public, space: CardSpace): Opt {
+  const i = card ? cardIndexOr0(card, space) : 0
+  if (i && pub.commander) o.num[V3_NUMS] = suits(space.ids[i], pub.commander)
   return o
 }
 
@@ -300,37 +343,41 @@ export function moveOpt(m: import('../bots/types').Move, v: View, pub: Public, p
   if (m.kind === 'ability' && m.key.startsWith('call:')) price = pub.callCost
   const after = price === null ? v.power : v.power - price
   const n = [price === null ? 0 : price / 10, after / 10]
-  const card = (o: Opt, c: string | null | undefined) => suited(marked(o, c, pub), c, pub)
+  const space = spaceOf(v)
+  const op = (kind: number, c1: string | null, c2: string | null, nums: number[]) => opt(kind, c1, c2, nums, space)
+  const card = (o: Opt, c: string | null | undefined) => suited(marked(o, c, pub, space), c, pub, space)
   switch (m.kind) {
-    case 'play': return card(opt(KIND.play, m.inst, null, n), m.inst)
+    case 'play': return card(op(KIND.play, m.inst, null, n), m.inst)
     case 'buy': {
       const b = m.buy
-      if (b.from === 'lineUp') return card(opt(KIND.buyLineUp, b.inst ?? null, null, n), b.inst)
-      if (b.from === 'superVillain') return suited(opt(KIND.buySv, v.superVillain, null, n), v.superVillain, pub)
-      if (b.from === 'kick') return suited(opt(KIND.buyKick, WL_VP.id, null, n), WL_VP.id, pub)
+      if (b.from === 'lineUp') return card(op(KIND.buyLineUp, b.inst ?? null, null, n), b.inst)
+      if (b.from === 'superVillain') return suited(op(KIND.buySv, v.superVillain, null, n), v.superVillain, pub, space)
+      // War of Light's stack is its Victory Points, the base set's the Kicks
+      if (b.from === 'kick') { const k = space.set === 'wol' ? WL_VP.id : KICK.id; return suited(op(KIND.buyKick, k, null, n), k, pub, space) }
       if (b.from === 'crypt') {
-        if (b.owner === v.me) return card(opt(KIND.buyCryptOwn, b.inst ?? null, null, n), b.inst)
+        if (b.owner === v.me) return card(op(KIND.buyCryptOwn, b.inst ?? null, null, n), b.inst)
         const after = seatsAfter(v, b.owner)
-        return card(opt(KIND.buyCryptFoe, b.inst ?? null, commanderAt(v, after), [...n, 0, 0, 0, 0, 0, after / 4]), b.inst)
+        return card(op(KIND.buyCryptFoe, b.inst ?? null, commanderAt(v, after), [...n, 0, 0, 0, 0, 0, after / 4]), b.inst)
       }
-      return opt(KIND.buyLineUp, null, null, n)
+      return op(KIND.buyLineUp, null, null, n)
     }
-    case 'ability': { const [a, b] = keyCards(m.key); return marked(opt(abilityKind(m.key.split(':')[0]), a, b, n), a, pub) }
-    case 'riddler': return opt(KIND.riddler, null, null, n)
-    case 'cycle': return opt(KIND.cycle, null, null, n)
-    case 'end': return opt(KIND.end, null, null, n)
-    case 'answer': return opt(KIND.stop, null, null, n)
+    case 'ability': { const [a, b] = keyCards(m.key, space); return marked(op(abilityKind(m.key.split(':')[0]), a, b, n), a, pub, space) }
+    case 'riddler': return op(KIND.riddler, null, null, n)
+    case 'cycle': return op(KIND.cycle, null, null, n)
+    case 'end': return op(KIND.end, null, null, n)
+    case 'answer': return op(KIND.stop, null, null, n)
   }
 }
 
 /** A card to pick, with where it lies and, for a foe's, their commander: two copies in two places are two choices. */
 export function pickOpt(card: string, v: View, pub: Public): Opt {
   const { after, at } = placeOf(v, card)
-  return suited(marked(opt(KIND.pick, card, after ? commanderAt(v, after) : null, [0, 0, 0, 0, ...at, after / 4]), card, pub), card, pub)
+  const space = spaceOf(v)
+  return suited(marked(opt(KIND.pick, card, after ? commanderAt(v, after) : null, [0, 0, 0, 0, ...at, after / 4], space), card, pub, space), card, pub, space)
 }
 export const stopOpt = () => opt(KIND.stop, null, null, [0, 0, 1])
-export function optionOpt(id: string): Opt {
-  if (cardIndexOr0(id)) return opt(KIND.option, id, null, [0, 0, 0, 1])
+export function optionOpt(id: string, space: CardSpace = WOL_SPACE): Opt {
+  if (cardIndexOr0(id, space)) return opt(KIND.option, id, null, [0, 0, 0, 1], space)
   const n = Number(id)
   if (Number.isFinite(n)) return opt(NUMBER, null, null, [n / 10, 0, 0, 1])
   return opt(OPTION_KINDS[id] ?? otherKind(id), null, null, [0, 0, 0, 1])

@@ -1,5 +1,6 @@
 // The expert bot (the user, 2026-11-15: "as strong as possible without slowing the game", a fourth level above Hard).
-// War of Light only for now; on the other sets it plays as Hard.
+// War of Light and the base set (2026-12-02: the base set's cards are described for it in baseOps.ts); on the other sets it
+// plays as Hard.
 //   · Its turn is ordered by a small search over its own moves with the real engine (applyMove), counting NODES, never
 //     milliseconds, so every phone gives the same answer. It only follows moves that reveal nothing hidden (no draw, no
 //     look at a deck, nothing a foe answers): those it can truly look ahead on. Cards that draw go first when their
@@ -24,6 +25,8 @@ import { mix, mulberry32, type Rng } from './rng'
 import type { Bot, BotSet, Move, View } from './types'
 import { viewOf } from './view'
 import type { BotWeights } from './weights'
+import { BASE_FEEDS, BASE_HEROES, BASE_OPS, BASE_TRICKY, BASE_VPSET, baseHeroFit, baseLinked, baseTags } from './baseOps'
+import { KICK } from '../../../data/dcCards'
 
 // ── The model ────────────────────────────────────────────────────────────────────────────────────────────────────
 
@@ -73,7 +76,11 @@ export interface BuyCtx {
   leader?: DcCard[]
   /** the Line-Up cards swept next (NEXT OUT): denying one of them denies nothing */
   nextOut?: readonly string[]
+  /** the set being played: the base set's cards have their own features (absent: War of Light's) */
+  set?: BotSet
 }
+/** A card's effect words: War of Light's own, or the base set's description (baseOps.ts). */
+export const fxOf = (c: DcCard): WlOp[] | undefined => c.wl?.fx ?? BASE_OPS[c.id]
 
 const HERO_TAGS: Record<string, string[]> = {
   wlhPsychoPirate: ['discard', 'madness'], wlhSinestro: ['madness', 'discard'], wlhHawkman: ['undying'], wlhBlackHand: ['undying'],
@@ -92,6 +99,7 @@ export function buyFeatures(o: BuyOption, x: BuyCtx): Partial<Record<SlopeKey, n
   if (o.id === 'sv') { if (x.svLosing) f.svLosing = 1; return f }
   if (o.id === 'cycle') { f.cyclePower = Math.min(10, x.power - o.price) / 10; return f }
   const c = o.card
+  if (c && x.set === 'base') return baseBuyFeatures(f, c, x)
   if (!c?.wl) return f
   const mine = x.owned.filter(q => !isStarter(q) && q.wl)
   if (mine.length >= 2) f.colourShare = mine.filter(q => q.wl!.colour === c.wl!.colour).length / mine.length
@@ -103,6 +111,25 @@ export function buyFeatures(o: BuyOption, x: BuyCtx): Partial<Record<SlopeKey, n
   f.tagFit = Math.min(6, fit) / 6
   if ((HERO_TAGS[x.hero] ?? []).some(t => tags.has(t))) f.heroTag = 1
   if (hasOp(c.wl.fx, 'draw')) f.drawNeed = Math.min(30, x.owned.length) / 30
+  const same = x.owned.filter(q => q.id === c.id).length
+  if (same) f.dupes = same
+  if (c.attack) f.attackFoes = (x.players - 3) / 2
+  f.ownedCount = (Math.min(40, x.owned.length) - 15) / 25
+  if (x.phase === 2) f.lateVp = (c.vp ?? 0) / 2
+  return f
+}
+
+/** The base set's slopes, under the same names (a model file belongs to one set): colourShare is the share of my cards of
+ *  this card's type, heroColour what my Super Hero rewards (baseOps.ts), tagFit the cards that share a keyword with it. */
+function baseBuyFeatures(f: Partial<Record<SlopeKey, number>>, c: DcCard, x: BuyCtx): Partial<Record<SlopeKey, number>> {
+  const mine = x.owned.filter(q => !isStarter(q))
+  if (mine.length >= 2) f.colourShare = mine.filter(q => q.type === c.type).length / mine.length
+  if (baseHeroFit(x.hero, c, x.owned)) f.heroColour = 1
+  const tags = baseTags(c)
+  let fit = 0
+  for (const q of mine) { const t = baseTags(q); for (const k of tags) if (t.has(k)) { fit += 1; break } }
+  f.tagFit = Math.min(6, fit) / 6
+  if (tags.has('draw')) f.drawNeed = Math.min(30, x.owned.length) / 30
   const same = x.owned.filter(q => q.id === c.id).length
   if (same) f.dupes = same
   if (c.attack) f.attackFoes = (x.players - 3) / 2
@@ -202,8 +229,44 @@ export const EXT_PRIOR: Record<string, number> = Object.fromEntries(WL_HEROES.fl
 /** 0 for none, rising toward 1: 1 card 0.25, 3 cards 0.58, 6 cards 0.82 */
 export const curved = (n: number) => 1 - 0.75 ** n
 
+/** The base set's fit features (BASE_EXT_KEYS): link, a card that feeds or is fed by one I own (Batcave and Equipment, Swamp
+ *  Thing and Locations…); vpset, the end-game VP cards and what they count; junk, a destroyer by my deck's junk; deny, a
+ *  card that feeds the leader's deck; type, more of a type I already lean on; hero:<id>, what my Super Hero rewards. */
+export const BASE_EXT_KEYS: string[] = [
+  ...STAGES.map(p => `link@${p}`), ...STAGES.map(p => `vpset@${p}`), ...STAGES.map(p => `junk@${p}`),
+  ...STAGES.map(p => `deny@${p}`), ...STAGES.map(p => `type@${p}`),
+  ...BASE_HEROES.map(h => `hero:${h}`),
+]
+export const BASE_EXT_PRIOR: Record<string, number> = Object.fromEntries(BASE_HEROES.map(h => [`hero:${h}`, 0.004]))
+function baseExtFeatures(o: BuyOption, x: BuyCtx): Record<string, number> {
+  const f: Record<string, number> = {}
+  const c = o.card
+  if (!c || o.id === 'stop' || o.id === 'sv' || o.id === 'riddler') return f
+  const mine = x.owned.filter(q => !isStarter(q))
+  let link = 0, type = 0
+  for (const q of mine) { if (baseLinked(c, q)) link += 1; if (q.type === c.type) type += 1 }
+  if (link) f[`link@${x.phase}`] = curved(link)
+  if (type) f[`type@${x.phase}`] = curved(type)
+  // an end-game VP card, by how much of what it counts I have; a card it counts, by the VP cards I have
+  const counts = (key: string, q: DcCard) => (key === 'suicideSquad' ? q.id === 'suicideSquad' : key === 'weakness' ? q.type === 'weakness' : q.type === key)
+  let vs = 0
+  const own = BASE_VPSET[c.id]
+  if (own) vs += curved(x.owned.filter(q => counts(own, q)).length) - 0.5
+  for (const q of mine) { const k = BASE_VPSET[q.id]; if (k && k !== 'weakness' && counts(k, c)) vs += 0.25 }
+  if (vs) f[`vpset@${x.phase}`] = vs
+  if (x.owned.length && baseTags(c).has('destroy')) { const j = x.owned.filter(isJunk).length / x.owned.length; if (j) f[`junk@${x.phase}`] = j }
+  if (x.leader && !(x.nextOut ?? []).includes(o.move.kind === 'buy' && o.move.buy.from === 'lineUp' ? o.move.buy.inst : '')) {
+    let n = 0
+    for (const q of x.leader) if (!isStarter(q) && (BASE_FEEDS[q.id] ?? []).length && baseLinked(c, q)) n += 1
+    if (n) f[`deny@${x.phase}`] = curved(n)
+  }
+  if (baseHeroFit(x.hero, c, x.owned)) f[`hero:${x.hero}`] = 1
+  return f
+}
+
 /** The fit and commander features of a card option (only the ones that are not zero). */
 export function extFeatures(o: BuyOption, x: BuyCtx): Record<string, number> {
+  if (x.set === 'base') return baseExtFeatures(o, x)
   const f: Record<string, number> = {}
   if (o.id === 'vp') { if (x.lead) f[`vpLead@${x.phase}`] = x.lead; return f }
   const c = o.card
@@ -247,6 +310,16 @@ function priorValue(o: BuyOption, x: BuyCtx, view: View, bw: BotWeights | undefi
   if (o.id === 'sv') return x.svLosing ? -0.2 : 0.25
   if (o.id === 'vp') return [-0.012, 0.0, 0.05][x.phase] + 0.02 * Math.max(0, -x.lead)
   if (o.id.startsWith('call:')) return 0.08
+  // the base set before any fit buys as Hard does (2026-12-02: a threshold made it stop where every card is worth a VP):
+  // the best Line-Up card, then a Kick, then the Riddler's top card, and stops only when nothing is left to pay for
+  if (x.set === 'base') {
+    if (o.id === 'sv') return 1
+    if (o.id === 'riddler') return 0.002
+    if (o.id === 'kick') return 0.004
+    if (o.card) return 0.01 + 0.012 * Math.max(0, scoreOf(o.card, view, x.owned, undefined, bw))
+  }
+  // the Riddler: 3 Power for the main deck's top card, a card of about average cost
+  if (o.id === 'riddler') return [0.01, 0.002, -0.01][x.phase]
   if (o.id === 'cycle') return -0.045 + 0.011 * (x.power - o.price)
   return o.card ? 0.012 * (scoreOf(o.card, view, x.owned, undefined, bw) - 1.5) : -1
 }
@@ -274,10 +347,15 @@ export function buyOptions(st: DcState, pid: string, legal: readonly Move[]): Bu
       if (m.buy.from === 'lineUp') out.push({ id: baseId(m.buy.inst), move: m, price, card: cardOf(m.buy.inst) })
       // Nekron's Open Graves: the Expert does not buy from a Crypt (the bots are rebuilt later, decision 471)
       else if (m.buy.from === 'crypt') continue
-      else if (m.buy.from === 'kick') { if (st.wol) out.push({ id: 'vp', move: m, price }) }
+      else if (m.buy.from === 'kick') {
+        if (st.wol) out.push({ id: 'vp', move: m, price })
+        // the base set's Kick is a card: +2 Power, 1 VP
+        else if (!st.bn && st.set !== 'jld') out.push({ id: 'kick', move: m, price, card: KICK })
+      }
       else out.push({ id: 'sv', move: m, price })
     } else if (m.kind === 'ability' && m.key.startsWith('call:')) out.push({ id: `call:${baseId(m.key.slice(5))}`, move: m, price: wolCallCost(st, pid) ?? 0 })
     else if (m.kind === 'cycle') out.push({ id: 'cycle', move: m, price: 1 })
+    else if (m.kind === 'riddler') out.push({ id: 'riddler', move: m, price: 3 })
     else if (m.kind === 'end') out.push({ id: 'stop', move: m, price: 0 })
   }
   // one copy of a card is enough
@@ -303,6 +381,7 @@ export function buyCtxOf(st: DcState, pid: string, view: View): BuyCtx {
   return {
     phase: phaseOf(svLeft), players: st.seatOrder.length, power: st.turn?.power ?? 0, svLeft,
     owned: view.owned.map(cardOf), hero: st.players[pid].hero, ...leaderOf(view), nextOut: view.nextOut,
+    ...(view.set === 'base' ? { set: 'base' as const } : {}),
     lead: Math.max(-1, Math.min(1, (mine - foe) / 10)),
     svLosing: svLeft === 1 && !!top && mine + (cardOf(top).vp ?? 0) < foe,
   }
@@ -339,7 +418,11 @@ function opsWorth(ops: WlOp[] | undefined, holds?: (c: WlCond) => boolean): numb
 }
 export function playWorth(inst: string, st?: DcState, pid?: string): number {
   const c = cardOf(inst)
-  if (!c.wl) return c.type === 'starter' ? (c.id === 'punch' ? 1 : 0) : c.type === 'weakness' ? 0 : c.cost * 0.6
+  if (!c.wl) {
+    if (c.type === 'starter' || c.type === 'weakness') return c.id === 'punch' ? 1 : 0
+    const b = BASE_OPS[c.id]
+    return b ? opsWorth(b) : c.cost * 0.6
+  }
   return opsWorth(c.wl.fx, st && pid ? cond => wolHolds(st, pid, inst, cond) : undefined)
 }
 
@@ -376,8 +459,8 @@ const unmet = (ops: WlOp[] | undefined, holds: (c: WlCond) => boolean) => (ops ?
 
 const instOf = (m: Move): string => (m.kind === 'play' ? m.inst : m.kind === 'ability' ? m.key.slice(m.key.indexOf(':') + 1).split('|')[0] : '')
 const opsOf = (m: Move): WlOp[] | undefined => {
-  const w = cardOf(instOf(m)).wl
-  return m.kind === 'ability' && m.key.startsWith('use:') ? w?.use?.ops : w?.fx
+  const c = cardOf(instOf(m)), w = c.wl
+  return m.kind === 'ability' && m.key.startsWith('use:') ? w?.use?.ops : fxOf(c)
 }
 
 /** Nothing hidden came to light between the two states, and no one else was touched or asked. */
@@ -453,6 +536,11 @@ function leafEval(z: Solver, s: DcState): number {
   for (const c of p.crypt ?? []) if (!before.has(c)) v += goneWorth(c, s.superVillains.length)
   const weak = (q: typeof p) => [...q.hand, ...q.discard, ...q.deck].filter(c => cardOf(c).type === 'weakness').length
   v += (weak(p0) - weak(p)) * goneWorth('weakness#0', s.superVillains.length)
+  // the base set destroys into one pile for everyone (Lobo, Heat Vision, Nth Metal…): my cards that went there this turn
+  if (z.set === 'base' && s.destroyed.length > z.st.destroyed.length) {
+    const was = new Set([...p0.hand, ...p0.discard, ...p0.deck, ...(z.st.turn?.played ?? [])])
+    for (const c of s.destroyed.slice(z.st.destroyed.length)) if (was.has(c) && cardOf(c).type !== 'weakness') v += goneWorth(c, s.superVillains.length)
+  }
   // a card resurrected into my hand is in the hand's count already; a Location put into play is worth its keep
   v += (p.locations.length - p0.locations.length) * 1.5
   return v
@@ -571,7 +659,18 @@ export function nextPlay(st: DcState, pid: string, set: BotSet, legal: readonly 
   const owned = view.owned.map(cardOf)
   const holds = (inst: string) => (c: WlCond) => wolHolds(st, pid, inst, c)
   // a card that stays in play goes down first: it works for the rest of the turn
-  const stays = all.find(c => c.m.kind === 'play' && staysInPlay(c.inst, st))
+  // the base set's Batmobile: played first, it throws the hand away for five new cards; first only when five cards from my
+  // deck beat the rest of this hand, and never first by accident
+  let pool = all
+  if (set === 'base' && !(st.turn?.playedIds.length)) {
+    const bat = all.find(c => c.m.kind === 'play' && baseId(c.inst) === 'batmobile')
+    if (bat) {
+      if (batmobileFirst(st, pid, view, bat.inst)) return bat.m
+      const rest = all.filter(c => !(c.m.kind === 'play' && baseId(c.inst) === 'batmobile'))
+      if (rest.length) pool = rest
+    }
+  }
+  const stays = pool.find(c => c.m.kind === 'play' && staysInPlay(c.inst, st))
   if (stays) return stays.m
 
   // junk (and Madness cards better discarded than played) kept back for the cards and abilities that discard
@@ -581,7 +680,7 @@ export function nextPlay(st: DcState, pid: string, set: BotSet, legal: readonly 
   const net = (inst: string) => playWorth(inst, st, pid) - madnessGain(inst, view, owned, bw)
   const fodder = need ? [...hand].filter(c => !outlets.some(o => o.inst === c) && net(c) <= 0.05).sort((a, b) => net(a) - net(b)).slice(0, need) : []
   const kept = new Set(fodder)
-  const free = all.filter(c => !(c.m.kind === 'play' && kept.has(c.inst)))
+  const free = pool.filter(c => !(c.m.kind === 'play' && kept.has(c.inst)))
   const others = (c: Cand) => free.filter(o => o !== c && !outlets.includes(o))
 
   type Seen = Cand & { kind: Kind; ready: boolean }
@@ -638,7 +737,12 @@ export function nextPlay(st: DcState, pid: string, set: BotSet, legal: readonly 
   // 2. the cards the engine can be asked about: the order that leaves the turn best
   const det = seen.filter(c => c.kind === 'det')
   if (det.length) {
-    const plain = (c: Seen) => { const w = cardOf(c.inst).wl; return c.m.kind === 'play' && (!w || (!w.madness && (w.fx ?? []).every(o => o.k === 'power' && !o.per))) }
+    const plain = (c: Seen) => {
+      const cc = cardOf(c.inst), w = cc.wl
+      if (c.m.kind !== 'play') return false
+      if (!w) return set !== 'base' || (!BASE_TRICKY.has(cc.id) && (BASE_OPS[cc.id] ?? []).every(o => o.k === 'power' && !o.per))
+      return !w.madness && (w.fx ?? []).every(o => o.k === 'power' && !o.per)
+    }
     const waiting = seen.some(c => c.kind !== 'det' && !c.ready)
     const tricky = det.filter(c => !plain(c))
     if (!tricky.length || (det.length === 1 && !waiting)) return (tricky[0] ?? det[0]).m
@@ -672,6 +776,18 @@ export function nextPlay(st: DcState, pid: string, set: BotSet, legal: readonly 
   return last ? last.m : null
 }
 
+/** Batmobile first: the hand without it (the Power it would make) against five cards from what my deck and, past its
+ *  end, my discard pile hold, on average. */
+function batmobileFirst(st: DcState, pid: string, view: View, bat: string): boolean {
+  const hand = st.players[pid].hand.filter(c => c !== bat)
+  const keep = hand.reduce((n, c) => n + Math.max(0, playWorth(c)), 0)
+  const deck = deckOf(view)
+  const from = deck.length >= 5 ? deck : [...deck, ...view.discard, ...hand]
+  if (!from.length) return false
+  const mean = from.reduce((n, c) => n + Math.max(0, playWorth(c)), 0) / from.length
+  return 5 * mean > keep + 0.5
+}
+
 // ── The whole buy (decision 463) ─────────────────────────────────────────────────────────────────────────────────
 // A human weighs the turn's Power as a whole: two 4s or one 8, a cheap card and a Victory Point. Every bundle of what can
 // be paid for (at most four things, a Victory Point as often as there are and Power allows) is valued item by item, each
@@ -691,12 +807,13 @@ export function planBuys(options: BuyOption[], ctx: BuyCtx, kicks: number, value
       if (evals >= BUY_EVALS) return false
       const { o, i } = items[k]
       if (o.price > x.power) continue
-      if (o.id === 'vp' && vps >= kicks) continue
+      if ((o.id === 'vp' || o.id === 'kick') && vps >= kicks) continue
       const v = worth(o, x)
       if (v <= 0) continue
       const y: BuyCtx = { ...x, power: x.power - o.price, owned: o.card ? [...x.owned, o.card] : x.owned, lead: o.id === 'vp' ? Math.min(1, x.lead + 0.1) : x.lead }
       const pickFirst = first < 0 || v > firstV ? i : first
-      if (!go(o.id === 'vp' ? k : k + 1, y, total + v, pickFirst, Math.max(firstV, v), n + 1, vps + (o.id === 'vp' ? 1 : 0))) return false
+      const again = o.id === 'vp' || o.id === 'kick'
+      if (!go(again ? k : k + 1, y, total + v, pickFirst, Math.max(firstV, v), n + 1, vps + (again ? 1 : 0))) return false
     }
     return true
   }
@@ -767,7 +884,7 @@ function expertAnswer(view: View, pr: DcPrompt, rng: Rng, bw: BotWeights | undef
 /** The expert: `model` absent, it buys by the planner's own scores (its first generation, before any fit). */
 export function expertFor(name: string, set: BotSet, model: ExpertModel | undefined, bw: BotWeights | undefined, hooks: ExpertHooks = {}): Bot {
   const hard = plannerFor(name, undefined, bw)
-  if (set !== 'wol') return hard
+  if (set !== 'wol' && set !== 'base') return hard
   const ap = model?.answers ? clampAnswers(model.answers) : undefined
   const answer: Bot['answer'] = (view, pr, rng) => hooks.answer?.(view, pr, rng) ?? expertAnswer(view, pr, rng, bw, hooks.answerParams?.(view) ?? ap)
   const cap = model?.nodes ?? EXPERT_NODES

@@ -4,9 +4,13 @@
 // granularities (the full path, and the op plus field alone). A new op kind or field lands in some bucket by itself.
 // Engine-coded behaviour not in the data (a Super-Villain's passive, a commander, a starter's or Weakness's fixed text)
 // gets its id hashed in as well.
+// The base set (no `wl`): each card's rough effect in the same words (bots/baseOps.ts BASE_OPS) is walked in as its `fx`,
+// beside its id; the starters, Weakness and Kick keep only their id, as War of Light's do. A base hero is a pseudo-card
+// 'hero:<id>' (encode.ts's base card space): its id alone.
 import { dcCard } from '../../../data/dcCards'
 import type { DcCard, DcCardType } from '../../../types/dc'
 import type { WlColour } from '../../../data/dcWolCards'
+import { BASE_OPS } from '../bots/baseOps'
 
 /** Bumped whenever the card columns or the option encoding change meaning (a model trained on another version is
  *  stale). 2: options say where a picked card lies and whose it is; option ids don't share a kind. 3: the Super-Villain
@@ -57,6 +61,19 @@ function walk(v: unknown, path: string, short: string, emit: (path: string, shor
   }
 }
 
+/** Cards that keep only their id, in War of Light's card space as in the base set's (its cards.bin is unchanged by this). */
+const PLAIN_STACKS = new Set(['punch', 'vulnerability', 'weakness', 'kick'])
+
+/** A base hero as a pseudo-card ('hero:<id>'): no type a card has, no cost or VP, its id. */
+function buildHero(id: string): Float32Array {
+  const out = new Float32Array(CARD_DIM)
+  out[TYPES.indexOf('none')] = 1
+  out[TYPES.length + 2] = 1 // no VP
+  hashInto(out, 'hero', 1)
+  hashInto(out, `id:${id}`, 1)
+  return out
+}
+
 function build(c: DcCard): Float32Array {
   const out = new Float32Array(CARD_DIM)
   let i = 0
@@ -79,6 +96,8 @@ function build(c: DcCard): Float32Array {
       walk(v, section, '', (path, short, value) => { hashInto(out, `p:${path}`, value); hashInto(out, `s:${short}`, value) })
       if (typeof v === 'number' || typeof v === 'string') hashInto(out, `k:${section}=${typeof v === 'string' ? v : '#'}`, typeof v === 'number' ? v / 3 : 1)
     }
+  } else if (!PLAIN_STACKS.has(c.id) && BASE_OPS[c.id]) {
+    walk(BASE_OPS[c.id], 'fx', '', (path, short, value) => { hashInto(out, `p:${path}`, value); hashInto(out, `s:${short}`, value) })
   }
   // what the data doesn't say: the engine's own code for this card
   if (!wl || c.superVillain || c.id.startsWith('wlc')) hashInto(out, `id:${c.id}`, 1)
@@ -179,6 +198,6 @@ const CACHE = new Map<string, Float32Array>()
 export function cardFeatures(id: string): Float32Array {
   const base = id.includes('#') ? id.slice(0, id.indexOf('#')) : id
   let f = CACHE.get(base)
-  if (!f) { f = build(dcCard(base)); CACHE.set(base, f) }
+  if (!f) { f = base.startsWith('hero:') ? buildHero(base) : build(dcCard(base)); CACHE.set(base, f) }
   return f
 }

@@ -7,12 +7,13 @@
 // labels the same decisions with the option Master took, so behaviour cloning learns exactly what the net is asked.
 import { WL_RULES, cardOf, priceOf, wolCallCost, wolCommanderInst, wolPassive } from '../../dcLogic'
 import type { DcAnswer, DcPrompt, DcState } from '../../../types/dc'
+import { botSetOf } from '../bots/drive'
 import { randomAnswer, randomMove } from '../bots/random'
 import type { Rng } from '../bots/rng'
 import type { Bot, Move, View } from '../bots/types'
 import { viewOf } from '../bots/view'
 import { wolAmHealth, wolAmMax } from '../wolPassives'
-import { decision, moveOpt, optionOpt, optKey, pickOpt, stopOpt, type Ask, type Decision, type Opt, type Public } from './encode'
+import { cardSpaceFor, decision, moveOpt, optionOpt, optKey, pickOpt, stopOpt, type Ask, type Decision, type Opt, type Public } from './encode'
 import { softmax, type Net } from './net'
 
 /** Who chose a recorded decision: 0 the net, sampling its own odds; 1 a practice forcer; 2 look-ahead. The trainer
@@ -52,8 +53,13 @@ export interface NetBotOptions {
 
 export type Sight = (st: DcState, pid: string) => DcState
 
-/** The public facts the encoder reads beside the seat's View, for the seat `pid`: nothing a player couldn't see. */
+/** The seat's View, of the set the room plays (War of Light, or the base set). */
+export const seatView = (st: DcState, pid: string): View => viewOf(st, pid, botSetOf(st))
+
+/** The public facts the encoder reads beside the seat's View, for the seat `pid`: nothing a player couldn't see. Off War
+ *  of Light, its own facts are left at zero and the heroes turned face down are listed. */
 export function publicOf(st: DcState, pid: string): Public {
+  if (!st.wol) return basePublicOf(st)
   const t = st.turn
   // equal turns: the seats that still play after this turn, up to the one before whoever went first
   const n = st.seatOrder.length
@@ -78,6 +84,18 @@ export function publicOf(st: DcState, pid: string): Public {
   }
 }
 
+/** The base set's public facts: the turn's, the Super-Villain's price and the face-down heroes; War of Light's at zero. */
+function basePublicOf(st: DcState): Public {
+  const t = st.turn
+  return {
+    players: st.seatOrder.length, turnCount: st.turnCount ?? 0, turnPid: t?.pid ?? null,
+    made: t ? t.power + (t.spent ?? 0) : 0, played: t?.played ?? [], svPrice: priceOf(st, { from: 'superVillain' }),
+    discarded: 0, pilePlays: 0, clock: 0, locked: false, dark: [], redirect: null, fed: 0, hoard: 0, amHealth: 0, evolve: {}, seats: {},
+    commander: null, callCost: null, final: false, moreTurn: false, seatsLeft: 0,
+    down: st.seatOrder.filter(id => st.players[id].heroDown),
+  }
+}
+
 export interface Item<T> { opt: Opt; it: T }
 /** A forcer's say in one decision, handed to the chooser: `pick` hears the options' scores. */
 export interface Forced { src: 1 | 2; pick: (scores: ArrayLike<number>) => number | null }
@@ -95,7 +113,7 @@ export function uniqItems<T>(items: Item<T>[]): Item<T>[] {
 }
 
 /** A turn move's options, as the net sees them. */
-export function moveItems(st: DcState, pid: string, legal: readonly Move[], v = viewOf(st, pid, 'wol'), pub = publicOf(st, pid)): Item<Move>[] {
+export function moveItems(st: DcState, pid: string, legal: readonly Move[], v = seatView(st, pid), pub = publicOf(st, pid)): Item<Move>[] {
   return uniqItems(legal.map(m => ({ opt: moveOpt(m, v, pub, m.kind === 'buy' ? priceOf(st, m.buy) : null), it: m })))
 }
 
@@ -111,7 +129,7 @@ export const pickLimits = (pr: DcPrompt) => ({
 /** The choices open after `picked`: the options, or the cards that may still be added, and STOP once the count allows.
  *  Empty when nothing more can be picked. */
 export function answerStep(pr: DcPrompt, picked: readonly string[], v: View, pub: Public): Item<AnswerItem>[] {
-  if (pr.kind === 'option') return (pr.options ?? []).map(x => ({ opt: optionOpt(x.id), it: { option: x.id } }))
+  if (pr.kind === 'option') { const space = cardSpaceFor(v.set); return (pr.options ?? []).map(x => ({ opt: optionOpt(x.id, space), it: { option: x.id } })) }
   const key = (c: string) => (pr.distinct === 'name' ? cardOf(c).name : cardOf(c).type)
   const { ok, max } = pickLimits(pr)
   const left = pr.cards.filter(c => !picked.includes(c) && !(pr.distinct && picked.some(p => key(p) === key(c))))
@@ -124,7 +142,7 @@ export function answerStep(pr: DcPrompt, picked: readonly string[], v: View, pub
 /** Answer a prompt one decision at a time with `choose` (the ask says what has been picked so far). When the picks
  *  can't reach an allowed count, a random answer is made instead and `gaveUp` hears how many decisions that voids. */
 export function walkAnswer(st: DcState, pid: string, pr: DcPrompt, rng: Rng, choose: Chooser, gaveUp?: (asked: number) => void): DcAnswer {
-  const v = viewOf(st, pid, 'wol')
+  const v = seatView(st, pid)
   const pub = publicOf(st, pid)
   let asked = 0
   const pick = <T,>(ask: Ask, items: Item<T>[]): T => {
@@ -192,7 +210,7 @@ export function walker(name: string, choose: Chooser, gaveUp?: (asked: number) =
     plan(st: DcState, pid: string, legal: readonly Move[], rng: Rng): Move | null {
       if (legal.length === 1) return legal[0]
       const shown = see ? see(st, pid) : st
-      const v = viewOf(shown, pid, 'wol')
+      const v = seatView(shown, pid)
       const pub = publicOf(shown, pid)
       const items = moveItems(shown, pid, legal, v, pub)
       if (items.length === 1) return items[0].it

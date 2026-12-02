@@ -231,6 +231,10 @@ export interface DcTurn {
   /** instances played this turn, any source, for Clayface */
   playedInsts: string[]
   borrowed: DcBorrowed[]
+  /** the cards still resolving while a card they play resolves (X-Ray Vision while the card it showed is played; Starro,
+   *  Emerald Knight, J'onn J'onnz, Clayface): Clayface can't play one of them again (the official ruling, 2026-12-02).
+   *  Absent: none. */
+  resolving?: string[]
   /** card types played so far, for Locations ("your first Hero each turn") and High-Tech Hero */
   types: DcCardType[]
   /** a card with cost 2 or 3 has been played (Titans Tower) */

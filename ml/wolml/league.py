@@ -66,6 +66,9 @@ OLD_DREDGE = "x:m=sim-out/league/lineages/dredge/champions/c010.json,as=dredge10
 OLD_YELLOW = "x:m=sim-out/league/lineages/yellow/champions/c007.json,as=yellow7"
 
 DEFAULTS = {
+    # the set the run's games are of: "wol" (War of Light) or "base" (the base set, configs/base.json). Passed to every
+    # Node command that plays games (--set), so Master, the card space and the shards are that set's
+    "set": "wol",
     "decisions": 300_000,
     "workers": 18,
     # every count is played, 4 and 5 players most: the user mostly plays one of them with bots (decision 480)
@@ -123,6 +126,15 @@ DEFAULTS = {
     # learning from the user's games against the Champion (tapes.py; the caretaker fetches them)
     "tapes": tapes.DEFAULTS,
 }
+
+
+# the Node commands that play games, and so take the run's --set
+PLAYS = ("actors", "eval", "habits")
+
+
+def with_set(args: list[str], game_set: str) -> list[str]:
+    """`args` for the bundle, with --set when the run isn't War of Light's (its commands are as they always were)."""
+    return [*args, "--set", game_set] if game_set != "wol" and args and args[0] in PLAYS and "--set" not in args else list(args)
 
 
 def missing_model(root: Path, spec: str) -> str | None:
@@ -269,6 +281,7 @@ class League(Agent):
             self.actors_meta()
         card = sha(self.meta_dir / "cards.bin")
         assert self.state["card_hash"] in (None, card), "the card features changed: start a new run with --init <champion> (a warm start)"
+        assert read_json(self.meta_dir / "meta.json").get("set", "wol") == self.config()["set"], "the run's meta is of another set than league.json's"
         self.state["card_hash"] = card
         self.save_state()
         self.meta = Meta.load(self.meta_dir)
@@ -424,6 +437,7 @@ class League(Agent):
         """The bundle started on `args`, its output added to `log`, and not waited for."""
         log.parent.mkdir(parents=True, exist_ok=True)
         rotate_log(log, self.config()["saves"]["log_mb"])
+        args = with_set(args, self.config()["set"])
         with open(log, "ab") as f:  # (the child holds the file by itself once it is started)
             p = spawn(["node", str(self.bundle), *args], cwd=self.root, stdout=f, stderr=subprocess.STDOUT)
         return NodeRun(p, " ".join(args[:3]), log)

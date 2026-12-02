@@ -3,7 +3,7 @@ import { readdirSync, readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { runGame } from '../../../sim/dc/runGame'
 import shipped from '../../../data/ml/wolChampion.json'
-import { PUNCH, dcCard } from '../../../data/dcCards'
+import { KICK, MAIN_DECK, PUNCH, SUPER_VILLAINS, dcCard } from '../../../data/dcCards'
 import { WL_COMMANDERS, WL_HEROES, WL_MAIN_DECK } from '../../../data/dcWolCards'
 import type { DcState } from '../../../types/dc'
 import { botFor, setChampion } from '../bots/drive'
@@ -14,7 +14,7 @@ import type { Bot } from '../bots/types'
 import { viewOf } from '../bots/view'
 import { clone } from '../core'
 import { CARD_DIM, FEATURE_VERSION, cardFeatures, cardKeywords, commanderKeys, suits, type Kw } from './features'
-import { CARD_IDS, G, K, KIND, V3_GLOBALS, V3_NUMS, decision, cardIndex, moveOpt, optionOpt, optKey, pickOpt, type Decision, type Opt } from './encode'
+import { BASE_SPACE, CARD_IDS, cardSpaceFor, G, K, KIND, V3_GLOBALS, V3_NUMS, decision, cardIndex, moveOpt, optionOpt, optKey, pickOpt, type Decision, type Opt } from './encode'
 import { H, HO, Net, randomWeights, softmax, weightsFrom } from './net'
 import { netBot, netChooser, publicOf, walker, type Step } from './netBot'
 import { ENGINES, biasOf, engineWeight, styleBias, styleOfSpec, type EngineName } from './styles'
@@ -149,13 +149,16 @@ describe('War of Light ML net bot', () => {
       expect(r.issues.filter(i => i.kind !== 'moveCap' as string).map(i => `${i.kind}: ${i.message.slice(0, 200)}`)).toEqual([])
     }
   }, 120_000)
-  it('is offered as Champion only to a War of Light lobby', () => {
-    expect(levelsFor(true)).toContain('champion')
-    expect(levelsFor(false)).not.toContain('champion')
-    expect(levelIn('champion', true)).toBe('champion')
-    expect(levelIn('champion', false)).toBe('expert')
-    expect(levelIn('master', false)).toBe('expert')
-    expect(levelIn('hard', false)).toBe('hard')
+  it('is offered as Champion only where a net has shipped (War of Light)', () => {
+    expect(levelsFor('wol')).toContain('champion')
+    expect(levelsFor('base')).not.toContain('champion')
+    expect(levelsFor('jld')).not.toContain('champion')
+    expect(levelIn('champion', 'wol')).toBe('champion')
+    expect(levelIn('champion', 'base')).toBe('master')
+    expect(levelIn('champion', 'jld')).toBe('expert')
+    expect(levelIn('master', 'bn')).toBe('expert')
+    expect(levelIn('master', 'base')).toBe('master')
+    expect(levelIn('hard', 'base')).toBe('hard')
     expect(botFor('champion', 'wol').name).toBe('master')
     setChampion(netBot(new Net(randomWeights(3)), { name: 'champion' }))
     expect(botFor('champion', 'wol').name).toBe('champion')
@@ -404,4 +407,56 @@ describe('War of Light ML styles and forced moves', () => {
     expect(steps.length).toBeGreaterThan(took)
     for (const s of forced) expect(s.chosen).toBe(s.d.options.length - 1)
   }, 60_000)
+})
+
+describe('base set ML (the base Champion net)', () => {
+  const baseRooms = (n: number): DcState[] => {
+    const out: DcState[] = []
+    for (let g = 0; out.length < n; g++) {
+      let k = 0
+      runGame({ set: 'base', players: 2 + (g % 4), seed: 13, game: g, bots: RANDOM, roundTripEvery: 0, keepLog: false, moveCap: 1500, onState: st => { if (++k % 40 === 0 && st.phase === 'playing' && out.length < n) out.push(clone(st)) } })
+    }
+    return out
+  }
+  const sample = baseRooms(30)
+  const baseCtx = (st: DcState, me: string) => {
+    const d = decision(viewOf(st, me, 'base'), publicOf(st, me), { kind: 'move' }, [])
+    return { glob: Array.from(d.glob), zones: Array.from(d.zones), cards: Array.from(d.cards) }
+  }
+  /** as redeal, on the base set's view */
+  const baseRedeal = (st: DcState, me: string, seed: number): DcState => {
+    const s = clone(st)
+    const rng = mulberry32(seed)
+    const shuffle = <T,>(a: T[]) => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rng() * (i + 1)); [a[i], a[j]] = [a[j], a[i]] } return a }
+    for (const pid of s.seatOrder) {
+      const p = s.players[pid]
+      if (pid === me) { const keep = viewOf(st, me, 'base').deckTop.length; p.deck = [...p.deck.slice(0, keep), ...shuffle(p.deck.slice(keep))] }
+      else { const pool = shuffle([...p.hand, ...p.deck]); p.hand = pool.slice(0, p.hand.length); p.deck = pool.slice(p.hand.length); delete p.topKnown }
+    }
+    return s
+  }
+  it('has its own card space holding every base card, apart from War of Light', () => {
+    expect(cardSpaceFor('base')).toBe(BASE_SPACE)
+    for (const c of [...MAIN_DECK, ...SUPER_VILLAINS, KICK, PUNCH]) expect(BASE_SPACE.index.has(c.id)).toBe(true)
+    expect(() => cardSpaceFor('jld')).toThrow()
+  })
+  it('every base card has finite features of the right size', () => {
+    for (const id of BASE_SPACE.ids.slice(1)) { const f = cardFeatures(id); expect(f.length).toBe(CARD_DIM); expect(f.every(Number.isFinite)).toBe(true) }
+  })
+  it('knows every card a base game holds', () => {
+    for (const st of sample) for (const pid of st.seatOrder) {
+      const p = st.players[pid]
+      for (const c of [...p.deck, ...p.hand, ...p.discard, ...p.locations, ...st.lineUp.filter(Boolean)]) expect(() => cardIndex(c, BASE_SPACE)).not.toThrow()
+    }
+  })
+  it('sees only what the seat can see: two base deals it cannot tell apart encode the same', () => {
+    for (const [i, st] of sample.entries()) for (const me of st.seatOrder) expect(baseCtx(baseRedeal(st, me, i + 1), me)).toEqual(baseCtx(st, me))
+  })
+  it('plays whole base games with a fresh net, 2 to 5 players, with nothing refused', () => {
+    const bot = netBot(new Net(randomWeights(5)), { sample: true })
+    for (let g = 0; g < 4; g++) {
+      const r = runGame({ set: 'base', players: 2 + g, seed: 23, game: g, bots: bot, roundTripEvery: 7, keepLog: false, answerFirst: 0, moveCap: 2500 })
+      expect(r.issues.filter(i => i.kind !== 'moveCap' as string).map(i => `${i.kind}: ${i.message.slice(0, 200)}`)).toEqual([])
+    }
+  })
 })

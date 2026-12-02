@@ -15,7 +15,6 @@ import { randomAnswer } from './random'
 import { millGap } from './crypt'
 import { deckOf, nextCards } from './deck'
 import type { View } from './types'
-
 /** at or below this a card is junk: it can go without a thought */
 export const DEFAULT_JUNK = 1.2
 /** what a Black Lantern front is worth keeping in the deck when Dredge would destroy it: less than junk, as it flips
@@ -126,6 +125,17 @@ export function sensibleAnswer(_view: View, pr: DcPrompt, rng: Rng, v: AnswerVal
     if (pr.show?.length && opts.some(o => o.id === 'trophy') && opts.some(o => o.id === 'weapon')) return { cards: [], option: spoilsAnswer(_view, pr.show[0], v) }
     // The Anti-Monitor's Raid Boss (decision 470): strike with all of it
     if (pr.cardId === 'wlSvAntiMonitor' && opts.some(o => o.id === 'all')) return { cards: [], option: 'all' }
+    // Two-Face: the parity whose cards are worth drawing, by the top card when I know it, else by what my deck holds
+    if (pr.cardId === 'twoFace' && opts.some(o => o.id === 'even') && opts.some(o => o.id === 'odd')) {
+      const known = nextCards(_view, 1)[0]
+      const pool = known ? [known] : deckOf(_view)
+      if (pool.length) {
+        const worth = (c: string) => { const k = cardOf(c); return k.type === 'weakness' || k.id === 'vulnerability' ? 0 : k.type === 'starter' ? 1 : 1 + 0.4 * k.cost }
+        let even = 0, odd = 0
+        for (const c of pool) { if (cardOf(c).cost % 2 === 0) even += worth(c); else odd += worth(c) }
+        if (even !== odd) return { cards: [], option: even > odd ? 'even' : 'odd' }
+      }
+    }
     // the best by label; ties by a coin, so a symmetric choice (even or odd) is not always the first
     const top = Math.max(...opts.map(o => optionScore(o.label)))
     const best = opts.filter(o => optionScore(o.label) === top)
