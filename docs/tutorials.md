@@ -1,10 +1,11 @@
 # Tutorials (Learn to play)
 
 A short guided game on a game's real screens, on a local table against a scripted opponent. Nothing is written to
-Firebase. Decisions: #257, #261, #262.
+Firebase. Decisions: #257, #261, #262, #545.
 
 **State (2026-11-05):** Duel for Middle-earth's and the DC Deck-Building Game's are built in full, two parts each:
-the basics, then the rest of the game to its end (#262). Every other game shows "Not built yet". Next is Clocktower's shared flow (role reveal, night, day,
+the basics, then the rest of the game to its end (#262). **2026-12-03 (#545):** every tutorial runs in one host
+(`TutorialHost`) from a registry, and DC has a third part, Blackest Night. Every other game shows "Not built yet". Next is Clocktower's shared flow (role reveal, night, day,
 nominations and votes, the end), with Trouble Brewing as the example.
 
 Not the Helper: the first-game tips and What's new in a real room are in `docs/helper.md`.
@@ -16,10 +17,22 @@ Not the Helper: the first-game tips and What's new in a real room are in `docs/h
   (`LabPage`), not a designed screen. A Home or lobby entry point waits for design.
 - **Middle-earth:** `/#/tutorials/lotr` (part one, `lotr.ts`) and `/#/tutorials/lotr/2` (part two, `lotr2.ts`).
 - **DC:** `/#/tutorials/dc` (part one, `dc.ts`) and `/#/tutorials/dc/2` (part two, `dc2.ts`); each part does the base
-  set, then Justice League Dark on a table of its own. Each part keeps its own progress (`game`: `lotr`, `lotr2`, `dc`, `dc2`).
+  set, then Justice League Dark on a table of its own. `/#/tutorials/dc/3` (part three, `dcBn.ts`) is Blackest Night.
+  Each part keeps its own progress (`game`: `lotr`, `lotr2`, `dc`, `dc2`, `dc3`).
 
 ## How it works
 
+- **One host (#545):** `registry.ts` lists every game's tutorial: its parts (each a `TutorialDef`), its `rules`
+  (`TutorialRules`: the scripted opponent `bot`, `freeBot` after the end, `myMove`, `normalize`, `ended`, the watch
+  hint, and `tidy`, the screen's own settle write) and a lazy `kit` (`kits/<game>.tsx`, a `TutorialKit`: `fakeGame`,
+  the `Table` the screen sits in, the game's `Panel`, the `ring` colour). `TutorialRoute.tsx` reads `#/tutorials/<id>[/<n>]`
+  and runs the part in `TutorialHost.tsx`; an unknown game or part goes back to the list. `Tutorials.tsx` builds its
+  list from the registry and opens the route itself, so a new game needs no route in `main.tsx` (its two old lines for
+  `lotr` and `dc` now point at `TutorialRoute` too). A new game is: the script, its rules, a kit, a registry entry.
+- **Scripts can't rot:** every move step of a new script has a `play` (the move a player following the guide makes,
+  through the rules), and `registry.test.ts` plays each registered part through `replay.ts`: every move, the screen's
+  tidy-up, the opponent's watch steps, each new table, the state through JSON as Firebase would. A broken step fails
+  naming itself. Middle-earth's and DC's first two parts still have their own tests (`OWN_TESTS`).
 - `src/tutorial/types.ts`: a tutorial is a `TutorialDef` (a start state and steps). Each step is one of:
   - `next`: read, then Next.
   - `move`: you make the move asked for; only the aim can be tapped, or anything when there's no aim (a choice sheet is up).
@@ -118,9 +131,20 @@ then rigged: the two open cards swapped in, each player's cards, coins, Quest, t
 - **Tests** (`dc2.test.ts`): the Watchtower in front of you, the Vulnerability gone, enough Power for each villain, Lex's
   Weakness, the game ended, Shazam! Sealed and Billy back, the Weakness returned, Hecate and her Reward in the score pile.
 
+## DC, part three: Blackest Night (`src/tutorial/dcBn.ts`)
+
+- One turn as Hawkman on the base set with Blackest Night added: the discard gauge (four in the pile, Threshold at
+  seven), Ganthet surveilling three into the pile (+3, the pile to seven), Threshold on, Lyssa Drak drawing two, Martian
+  Manhunter Rising from the pile for the Vulnerability (Hawkman +1 and a card) and coming back as his Black Lantern
+  side, Black Power Battery destroying the pile's Vulnerability into the Crypt, the rest played (the Black Lantern's
+  attack on Priya), END TURN, Priya's turn.
+- **Tests** (`dcBn.test.ts`, on the replayer): the pile at seven and Threshold on, Lyssa's two cards, the Black Lantern
+  in hand, the Vulnerability in the Crypt, your turn back.
+
 ## Plan: one host for every game (#96, Fable plan, 2026-11-12)
 
-Not built. The engine is already shared in `src/tutorial/` (`types.ts`, `useTutorial.ts`, `Guide.tsx`, `progress.ts`), but `LotrTutorial.tsx` and `DcTutorial.tsx` are about 90% duplicated and `Tutorials.tsx` hard-codes `BUILT`.
+Step (1) built (#545): the host, kits, registry and replayer above; step (2)'s Blackest Night built. Next: War of
+Light, then 7 Wonders Duel and Harmonies (Claude designs the panels, the user's ruling of 2026-11-13).
 
 - **New:** `src/tutorial/TutorialHost.tsx`, taking a `TutorialKit` (`parts`, `normalize`, `bot`, `freeBot`, `myMove`, `fakeGame`, `Screen`, `Panel`, `ring`, `theme`), and `src/tutorial/registry.ts` (gameId to a lazy kit and its parts; routes `#/tutorials/<id>/<n>`). Additions to `types.ts`: `seat?` and `clock?: 'frozen'`.
 - **Scripts cannot rot:** a shared replayer `src/tutorial/replay.ts` plays each script through the real rules functions in a Vitest test per game, plus a generic `registry.test.ts`.

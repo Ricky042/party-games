@@ -39,7 +39,27 @@ export interface CommitChanges {
 
 export const COMMIT_CHANGES: CommitChanges[] = [
   {
-    decision: 543, date: '2026-12-02',
+    decision: 545, date: '2026-12-03',
+    subject: 'Tutorials: one host for every game, and Blackest Night’s Learn to play',
+    changes: [
+      {
+        title: 'Blackest Night’s Learn to play',
+        was: 'The DC tutorial taught the base set and Justice League Dark, but nothing taught Blackest Night.',
+        what: 'A third DC part: one turn as Hawkman. The discard gauge, Ganthet’s Surveil filling the pile to Threshold, Lyssa Drak drawing two, Martian Manhunter rising from the pile and coming back as a Black Lantern, a card destroyed into the Crypt, then Priya’s turn.',
+        tries: [],
+        links: [{ label: 'Part three', href: '#/tutorials/dc/3', look: 'Follow the guide to the end. The ring should land on the hero, the discard gauge, then each card in turn, and on RISE inside the opened pile.' }],
+      },
+      {
+        title: 'The same tutorials, one host',
+        was: 'Middle-earth’s and DC’s tutorials were two near-copies of one screen.',
+        what: 'Both now run in one shared host. Nothing should look or play differently.',
+        tries: [],
+        links: [{ label: 'The tutorials list', href: '#/tutorials', look: 'Open each part. Each starts where you left it, Next and Back work, and EXIT comes back to this list.' }],
+      },
+    ],
+  },
+  {
+    decision: 543, hash: 'c360295', date: '2026-12-02',
     subject: 'War of Light: move grades on your own moves',
     changes: [
       {

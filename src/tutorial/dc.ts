@@ -6,7 +6,7 @@
 import type { DcState } from '../types/dc'
 import { dcCard } from '../data/dcCards'
 import {
-  answerDc, buildDcPlayer, buildInitialDcState, buyCard, defaultAnswer, endTurn, playCard, promptOf, setDcOptions, settleDc, startDc, waitingOn,
+  answerDc, buildDcPlayer, buildInitialDcState, buyCard, defaultAnswer, endTurn, nextPlayAll, playCard, promptOf, setDcOptions, settleDc, startDc, waitingOn,
 } from '../utils/dcLogic'
 import { getStoredName } from '../utils/roomCode'
 import type { TutorialDef, TutorialStep } from './types'
@@ -93,6 +93,7 @@ export function play(inst: string, s: { title: string; text: string; read: strin
     aim: () => [{ sel: ['[data-dc="action"]'], text: s.read, hint: 'Tap PLAY IT.' }, { sel: [`[data-dc="hand:${inst}"]`] }, { sel: ['[data-dc="yourHand"]'], hint: 'Back to your hand.' }],
     accept: (p, n) => inHand(p, inst) && !inHand(n, inst),
     done: st => !inHand(st, inst),
+    play: st => playCard(st, DC_ME, inst),
   }
 }
 
@@ -101,10 +102,13 @@ export const playAll = (id: string, title: string, text: string): TutorialStep<D
   // PLAY ALL shows from two playable cards up: with one left, that card, then its PLAY IT
   aim: () => [{ sel: ['[data-dc="playAll"]'] }, { sel: ['[data-dc="action"]'], hint: 'Tap PLAY IT.' }, { sel: ['[data-dc^="hand:"]'], hint: 'Tap the card.' }],
   accept: played, done: handEmpty,
+  play: st => { const n = nextPlayAll(st, DC_ME); return n ? playCard(st, DC_ME, n.card) : null },
 })
 
-export const choice = (id: string, title: string, hint: string): TutorialStep<DcState> => ({
+/** a question for you; `pick` chooses the answer a player following the hint gives (for the replayer) */
+export const choice = (id: string, title: string, hint: string, pick?: (cards: string[]) => string[]): TutorialStep<DcState> => ({
   id, title, text: '', go: 'move', hint, accept: () => true, done: noAsk,
+  ...(pick ? { play: (st: DcState) => { const pr = promptOf(st, DC_ME)?.prompt; return pr ? answerDc(st, DC_ME, { cards: pick(pr.cards) }) : null } } : {}),
 })
 
 export const watch = (id: string, title: string, text: string): TutorialStep<DcState> => ({ id, title, text, go: 'watch' })

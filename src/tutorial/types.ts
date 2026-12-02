@@ -33,6 +33,9 @@ export interface TutorialStep<S> {
   table?: () => S
   /** where the panel sits when it points at nothing (the default: the foot), e.g. clear of an end screen's words */
   place?: 'top' | 'bottom'
+  /** a move step: the move a player following the guide makes, through the rules (the replayer plays it; the screen never
+   *  calls it). Every new script gives each move step one, so registry.test.ts plays the whole script. */
+  play?: (st: S) => S | null
 }
 
 export interface TutorialDef<S> {
@@ -46,4 +49,38 @@ export interface TutorialDef<S> {
   /** something of the screen's own that the player taps away (a recap, a takeover's OK): while it's on screen the guide
    *  waits, and lets every tap through */
   hold?: string
+}
+
+/** The pure side of a game's tutorial (no React): the scripted opponent and what the host and the replayer need. */
+export interface TutorialRules<S> {
+  /** the other player's scripted move or choice; null when it's yours */
+  bot: (st: S) => S | null
+  /** the other player once the tutorial's done (Play on) */
+  freeBot: (st: S) => S | null
+  /** your move, nothing left for them to do: a watch step is over */
+  myMove: (st: S) => boolean
+  /** rebuilds a table from what the database would hold (the screen's patches go through it) */
+  normalize: (raw: unknown) => S
+  /** the game is over: the end step hides Play on */
+  ended: (st: S) => boolean
+  /** the hint under a watch step ('Priya is about to move.') */
+  watchHint: string
+  /** the screen's own write after a move (DC: settling an answered question); the replayer applies it, judged by def.passes */
+  tidy?: (st: S) => S | null
+}
+
+/** What every game's guide panel is given; each game draws it in its own look. */
+export interface GuidePanelProps {
+  place: 'top' | 'bottom'
+  slim: boolean
+  k: number
+  n: number
+  title: string
+  text: string
+  hint?: string
+  onNext?: () => void
+  onBack: (() => void) | null
+  onExit: () => void
+  nudges: number
+  end?: { onPlayOn?: () => void; onRestart: () => void; onDone: () => void }
 }
