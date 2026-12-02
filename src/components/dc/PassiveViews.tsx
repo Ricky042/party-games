@@ -11,7 +11,47 @@ import { faceOf } from './view'
 import { color, font, radius } from './tokens'
 import { CORPS, CORPS_HEX, type WlCorps } from './wlLook'
 import { CommanderMark } from './wlMarks'
-import { passiveIntro, passiveMoments, type PassiveBanner, type PassiveMoment } from './passiveView'
+import { amDamageRows, passiveIntro, passiveMoments, PASSIVE_NAME, type PassiveBanner, type PassiveMoment } from './passiveView'
+import { wolAmHealth, wolAmMax, wolPassive } from '../../utils/dc/wolPassives'
+
+/** A Super-Villain's card read while he is on top: a loud strip in his colour saying his passive is live right now,
+ *  and, for the Anti-Monitor, the damage board (who has struck him for how much) as the centre of it. */
+export function OnTopPanel({ gs, me, sv }: { gs: DcState; me: string; sv: string }) {
+  const pv = wolPassive(gs)
+  const intro = passiveIntro(sv)
+  if (!pv || !intro) return null
+  const g = ground((cardOf(sv).wl?.colour ?? 'black') as WlCorps)
+  const am = pv === 'antiMonitor'
+  const rows = am ? amDamageRows(gs, me) : []
+  const hp = am ? wolAmHealth(gs) : 0, max = am ? wolAmMax(gs) : 0
+  const top = rows[0]?.dmg ?? 0
+  return (
+    <div data-dc="onTopPanel" style={{ flex: 'none', margin: '2px -11px 0', display: 'flex', flexDirection: 'column', borderTop: '2.5px solid ' + color.ink, borderBottom: '2.5px solid ' + color.ink }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '5px 11px', background: g.bg, color: g.ink }}>
+        <span aria-hidden style={{ fontFamily: font.display, fontSize: 16, lineHeight: 1 }}>▲</span>
+        <span style={{ fontFamily: font.display, fontSize: 19, letterSpacing: '.05em', lineHeight: 1, flex: 1, minWidth: 0 }}>ON TOP NOW · {PASSIVE_NAME[pv]}</span>
+        {am ? <span style={{ fontFamily: font.display, fontSize: 19, lineHeight: 1 }}>{hp}<span style={{ fontSize: 12, opacity: 0.8 }}> / {max}</span></span> : null}
+      </div>
+      <div style={{ padding: '5px 11px 6px', background: color.card, color: color.ink, fontFamily: font.body, fontWeight: 700, fontSize: 12.5, lineHeight: 1.25 }}>
+        {intro.body}
+      </div>
+      {am ? (
+        <div style={{ padding: '5px 11px 7px', background: color.ink, color: color.card, display: 'flex', flexDirection: 'column', gap: 4 }}>
+          <div style={{ fontFamily: font.body, fontWeight: 700, fontSize: 10.5, letterSpacing: '.1em', color: color.mutedOnInk }}>DAMAGE DEALT · MOST FIRST</div>
+          {rows.length ? rows.map(r => (
+            <div key={r.id} style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+              <span style={{ flex: 'none', width: 74, fontFamily: font.body, fontWeight: r.me ? 800 : 700, fontSize: 13, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{r.name}</span>
+              <span style={{ flex: 1, minWidth: 0, height: 11, borderRadius: 3, background: 'rgba(246,238,219,.18)', overflow: 'hidden' }}>
+                <span style={{ display: 'block', height: '100%', width: Math.max(6, Math.round((r.dmg / top) * 100)) + '%', background: r.me ? color.gold : g.bg, boxShadow: g.bg === color.ink ? 'inset 0 0 0 1.5px #f6eedb' : undefined }} />
+              </span>
+              <span style={{ flex: 'none', width: 30, textAlign: 'right', fontFamily: font.display, fontSize: 20, lineHeight: 1 }}>{r.dmg}</span>
+            </div>
+          )) : <div style={{ fontFamily: font.body, fontWeight: 700, fontSize: 13 }}>No one has struck him yet.</div>}
+        </div>
+      ) : null}
+    </div>
+  )
+}
 
 /** The corps colour as a ground, with the ink on it. Krona's white gets an ink rule; Nekron's black, cream words. */
 function ground(corps: WlCorps): { bg: string; ink: string } {

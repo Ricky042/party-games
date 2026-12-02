@@ -66,6 +66,14 @@ const isWeakness = (c: string) => cardOf(c).type === 'weakness'
 
 /** The Anti-Monitor's Raid Boss: who has struck him for how much, most first (seat order breaks ties), for his card's
  *  detail view (the user, 2026-11-30: "i need a way to see who has dealt how much damage to him"). */
+export interface AmRow { id: string; name: string; dmg: number; me: boolean }
+/** The same list as rows, most damage first, for the board on his card. */
+export function amDamageRows(st: DcState, me: string): AmRow[] {
+  const d = st.wlDamage ?? {}
+  const ids = st.seatOrder.filter(id => st.players[id] && !st.kicked?.includes(id) && (d[id] ?? 0) > 0)
+  return [...ids].sort((a, b) => d[b] - d[a] || st.seatOrder.indexOf(a) - st.seatOrder.indexOf(b)).map(id => ({ id, name: who(st, me, id), dmg: d[id], me: id === me }))
+}
+
 export function amDamageLine(st: DcState, me: string): string {
   const d = st.wlDamage ?? {}
   const ids = st.seatOrder.filter(id => st.players[id] && !st.kicked?.includes(id) && (d[id] ?? 0) > 0)

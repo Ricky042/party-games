@@ -60,7 +60,7 @@ export const PILL: Record<string, [string, string]> = {
   wlResurrection: ['RESURRECTION', 'Each Resurrect: +1 (up to 3)'],
   wlPrecognition: ['PRECOGNITION', 'Card on top: surveil 2'],
   wlEbbingHope: ['EBBING HOPE', 'Turn start: top card to pile'],
-  wlOdym: ['ODYM', 'Turn start: surveil 2'],
+  wlOdym: ['ODYM', 'Mill 2, then draw'],
   wlBlueBattery: ['BLUE BATTERY', '3 to pile: draw 2'],
   wlZamaron: ['ZAMARON', 'Discard 2, draw 2'],
   wlChamber: ['CRYSTAL CHAMBER', 'Turn start: 2 to pile'],

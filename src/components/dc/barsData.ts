@@ -4,7 +4,7 @@
 // ON: an in-play card that just works, a Haunt in your Crypt (Blackest Night), a card that works from your pile (War
 // of Light's Sapphire Crystal). A War of Light commander has its own place, never a pill.
 import type { DcState } from '../../types/dc'
-import { WL_RULES, abilityUsed, baseId, cardOf, dcAbilities, wolAmHealth, wolCallCost, wolCommanderInst, wolStolenFrom, hauntWent } from '../../utils/dcLogic'
+import { WL_RULES, abilityUsed, wolWent, baseId, cardOf, dcAbilities, wolAmHealth, wolCallCost, wolCommanderInst, wolStolenFrom, hauntWent } from '../../utils/dcLogic'
 import type { DcAbility } from '../../utils/dc/jld'
 import { wlCardOrNull, wlInfo } from '../../data/dcWolCards'
 import type { CmdPlaceData, OnPillData, TapKind, TapPillData } from './PillBars'
@@ -66,7 +66,8 @@ export function barsOf(gs: DcState, me: string, myTurn: boolean, power: number):
       const a = abilities.find(x => x.source === inst && x.key.startsWith('use:'))
       const used = kind !== 'any' && abilityUsed(gs, inst)
       tap.push({ key: inst, inst, name, fx, kind: used ? 'used' : kind, ability: a?.key ?? 'use:' + inst, ready: !!a?.ready })
-    } else on.push({ key: inst, inst, name, fx, icon: 'type', type: c.type, kind: 'plain' })
+    } else if (wlInfo(id)?.on && wolWent(gs, inst)) on.unshift({ key: inst, inst, name, fx: fx + ' ✓ went off', icon: 'type', type: c.type, kind: 'lit' })
+    else on.push({ key: inst, inst, name, fx, icon: 'type', type: c.type, kind: 'plain' })
   }
   // Blackest Night: The Unburied works from your pile: its button is on the discard gauge and in the pile sheet (Round B 17)
   // Blackest Night: the Haunts in your Crypt

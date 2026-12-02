@@ -62,13 +62,13 @@ import { barsOf } from '../components/dc/barsData'
 import { CMD_SHORT, CMD_WORDS } from '../components/dc/pills'
 import { CORPS } from '../components/dc/wlLook'
 import { PassiveDraft, usePassiveDraft } from '../components/dc/passiveDraft'
-import { PassiveBannerBar, PassiveMoments } from '../components/dc/PassiveViews'
-import { amDamageLine, passiveBanner } from '../components/dc/passiveView'
+import { OnTopPanel, PassiveBannerBar, PassiveMoments } from '../components/dc/PassiveViews'
+import { passiveBanner } from '../components/dc/passiveView'
 import { dcCard } from '../data/dcCards'
 import {
   answerDc, answerForAway, kickNeed, voteKick, attackOn, baseId, hauntWent, wolCallCost, wolCommanderInst, buyCard, canAct, undoTo, undoable, UNDO_MAX, cardOf, dcPatch, endTurn, foesOf, nextPlayAll, passAway, playCard, promptOf, riddlerGain,
   settleDc, superVillainCost, trackSettler, dcAbilities, activateDcAbility, transformReady, transformSource, vpIn, vpOf, waitingOn, WL_RULES, wolSvExtra,
-  priceOf, passiveChips, passiveCryptPrice, wolPassive, draftOf, draftPool, playsNth, hasRise, risesFree, threshold, thresholdLine, wolPileTypeList, wolDeliriumLess, wolMillCount, wolTithe, wolWorksFromPile, wolCanCycle, wolCycle, WL_CYCLE_COST, WL_SWEEP, wolUndyingPlayable, wolUndyingCards, wolUndyingLeft, wolLocked, wolPlagueTo, wolAmHealth,
+  priceOf, passiveChips, passiveCryptPrice, wolPassive, draftOf, draftPool, playsNth, hasRise, risesFree, threshold, thresholdLine, wolPileTypeList, wolDeliriumLess, wolMillCount, wolTithe, wolWorksFromPile, wolCanCycle, wolCycle, WL_CYCLE_COST, WL_SWEEP, wolUndyingPlayable, wolUndyingCards, wolUndyingLeft, wolLocked, wolPlagueTo,
   hintsOn,
 } from '../utils/dcLogic'
 import { revisedIn, setRevisedView } from '../data/dcBnRevised'
@@ -411,7 +411,7 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
   const [view, setView] = useState<'hand' | 'rack'>(initialView)
   const viewRef = useRef(view)
   viewRef.current = view
-  const [zoom, setZoom] = useState<{ inst: string; from: 'hand' | 'lineUp' | 'kick' | 'superVillain' | 'look' | 'crypt' | 'cmd'; index?: number; owner?: string } | null>(null)
+  const [zoom, setZoom] = useState<{ inst: string; from: 'hand' | 'lineUp' | 'kick' | 'superVillain' | 'look' | 'crypt' | 'cmd' | 'loc'; index?: number; owner?: string } | null>(null)
   // a pill in the TAP or ON bar (or War of Light's commander) tapped: its note is open (Round B 16p, W4a)
   const [pillSel, setPillSel] = useState<{ kind: 'tap' | 'on' | 'cmd'; key: string } | null>(null)
   const [sheet, setSheet] = useState<{ kind: 'piles'; tab: string } | { kind: 'player'; pid: string } | { kind: 'zone'; tab: string } | null>(null)
@@ -1528,9 +1528,28 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
       )
     }
   }
+  // A Location (or Ongoing card, Haunt, pile card) tapped from the TAP / ON bars: read in full, with its USE under it
+  if (zoom?.from === 'loc' && !jld) {
+    const b = barsOf(gs, me, myTurn && can && !busy, t.power)
+    const x = b.tap.find(q => q.inst === zoom.inst)
+    const o = b.on.find(q => q.inst === zoom.inst)
+    const [name, fx] = x ? [x.name, x.fx] : o ? [o.name, o.fx] : ['', '']
+    const c = cardOf(zoom.inst)
+    const action = x
+      ? x.kind === 'used' ? { label: 'USED THIS TURN', disabled: true, onPress: () => {} }
+        : x.ready && myTurn ? { label: pressLabelOf(name, fx), onPress: () => { motion.finish(); setZoom(null); void save(s => activateDcAbility(s, me, x.ability)) } }
+        : { label: myTurn ? 'Nothing to use it on yet' : 'Use it on your turn', disabled: true, onPress: () => {} }
+      : null
+    const where = `${(c.type === 'location' ? 'LOCATION' : 'ONGOING')} · ${x ? (x.kind === 'pile' ? 'IN YOUR PILE' : 'IN PLAY') : o?.icon === 'haunt' ? 'HAUNT, IN YOUR CRYPT' : o?.icon === 'pile' ? 'IN YOUR PILE' : 'IN PLAY'}`
+    const note = !x ? (o?.kind === 'lit' ? 'It went off this turn.' : 'It works by itself: nothing to press.') : ''
+    return withHint('turn', { on: 'zoom', zoom, slot: -1 },
+      <CardView card={faceOf(zoom.inst, false)} where={where} power={myTurn ? t.power : 0} onBack={closeZoom} action={action}
+        footer={note ? <div style={{ fontFamily: font.body, fontWeight: 600, fontSize: 13, lineHeight: 1.25, color: color.muted }}>{note}</div> : undefined} />,
+    )
+  }
   if (zoom) {
     const c = zoom.inst
-    const inHand = zoom.from === 'hand' && p.hand.includes(c)
+    const inHand =zoom.from === 'hand' && p.hand.includes(c)
     const inLine = zoom.from === 'lineUp' && gs.lineUp.includes(c)
     const cost = (gs.bn || gs.wol) && inLine ? priceOf(gs, { from: 'lineUp', inst: c }) ?? cardOf(c).cost : cardOf(c).cost
     // War of Light, Nekron's Open Graves: a Crypt card opens with BUY when it can be bought
@@ -1571,12 +1590,17 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
     const behind = extra ? andList(extra.fewest.map(id => (id === me ? 'you' : gs.players[id]?.name ?? ''))) : ''
     const surchargeNote = extra?.n ? `+${extra.n} Power on this price: ${t.pid === me ? 'you have' : gs.players[t.pid]?.name + ' has'} beaten ${extra.beat} Super-Villain${extra.beat === 1 ? '' : 's'}, ${behind} only ${extra.least}.` : ''
     const graveNote = cryptOwner && cryptPrice !== null ? `Nekron: buy it for ${cryptPrice} into your discard pile.${cryptOwner !== me ? ` ${gs.players[cryptOwner]?.name} gets ${WL_RULES.graveVp} VP.` : ''}${cryptPrice > t.power ? ` You need ${cryptPrice - t.power} more Power.` : ''}` : ''
-    const strikeNote = isSv && wolPassive(gs) === 'antiMonitor' ? `Raid Boss: spend any Power to strike him. It comes off his price for good. ${wolAmHealth(gs)} health left.\n${amDamageLine(gs, me)}` : ''
+    // on top: the OnTopPanel (his passive's name, what it does, and the Anti-Monitor's damage board) says so in full
+    const onTop = isSv && gs.wol && !!wolPassive(gs)
+    const strikeNote = ''
     const plagueNote = plagueTo ? `Atrocitus: play it for +${WL_RULES.plaguePower} Power. It goes to ${gs.players[plagueTo]?.name ?? 'the next player'}’s discard pile.` : ''
     const note = jld ? zoomNote(gs, me, c, isSv) : [plagueNote, strikeNote, graveNote, surchargeNote, fa ? `First Appearance (already happened): ${attackText(baseId(c), true)}` : ''].filter(Boolean).join('\n')
     return withHint('turn', { on: 'zoom', zoom, slot: gs.lineUp.indexOf(c) },
       <CardView card={isSv ? { ...faceOf(c, false), cost: price } : faceOf(c, false)} where={where} power={myTurn ? t.power : 0} onBack={closeZoom} action={action}
-        footer={note ? <div style={{ whiteSpace: 'pre-line', fontFamily: font.body, fontWeight: 600, fontSize: 13, lineHeight: 1.25, color: cardOf(c).transformed ? color.mutedOnInk : color.muted }}>{note}</div> : undefined} />,
+        footer={note || onTop ? <>
+          {onTop ? <OnTopPanel gs={gs} me={me} sv={c} /> : null}
+          {note ? <div style={{ whiteSpace: 'pre-line', fontFamily: font.body, fontWeight: 600, fontSize: 13, lineHeight: 1.25, color: cardOf(c).transformed ? color.mutedOnInk : color.muted }}>{note}</div> : null}
+        </> : undefined} />,
     )
   }
 
@@ -1820,7 +1844,9 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
     }
     const barsEl = barData ? (
       <PillBars tap={barData.tap} on={barData.on} cmd={barData.cmd} sel={pillSel ? (pillSel.kind === 'cmd' ? 'cmd' : pillSel.kind + ':' + pillSel.key) : null}
-        onTap={x => setPillSel({ kind: 'tap', key: x.key })} onOn={x => setPillSel({ kind: 'on', key: x.key })}
+        // a Location (or any card on the bars) opens in full like the commander, its USE under it; the Super-Villain's passive keeps its note
+        onTap={x => { if (x.passive) { setPillSel({ kind: 'tap', key: x.key }); return } setPillSel(null); motion.finish(); setZoom({ inst: x.inst, from: 'loc' }) }}
+        onOn={x => { setPillSel(null); motion.finish(); setZoom({ inst: x.inst, from: 'loc' }) }}
         // the commander opens in full, short of Power too: it can be read, its CALL greyed (the user, 2026-11-28)
         onCmd={() => { const m = barData.cmd; if (!m) return; setPillSel(null); motion.finish(); setZoom({ inst: m.inst, from: 'cmd' }) }} />
     ) : undefined

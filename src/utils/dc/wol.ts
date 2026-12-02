@@ -160,6 +160,9 @@ function holds(st: DcState, pid: string, src: string, c: WlCond): boolean {
 /** The conditions that are keywords (Mill, Delirium, Tithe, Evolve): met, they write a 'keyword' entry. */
 const KEYWORD_CONDS = ['mill', 'delirium', 'tithe', 'evolved'] as const
 
+/** A Location's trigger ("the first time each turn…") has already gone off this turn. */
+export const wolWent = (st: DcState, inst: string): boolean => (info(inst)?.on ?? []).some((tr, i) => mem(st, `t:${inst}:${tr.key ?? i}`) > 0)
+
 export const wolHolds = (st: DcState, pid: string, inst: string, c: WlCond): boolean => holds(st, pid, inst, c)
 
 function playable(st: DcState, pid: string, src: string, op: Extract<WlOp, { k: 'play' }>): string[] {

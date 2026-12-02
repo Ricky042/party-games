@@ -19,7 +19,7 @@ export { characterName, lentBy, nemesisCounts, transformReady, transformSource, 
 export type { DcAbility } from './dc/jld'
 export { jldPrintedPower } from './dc/jldCards'
 export { abilityUsed, hauntWent, crypts, draftOf, draftPool, draftWith, playsNth, hasRise, risesFree, threshold, thresholdLine } from './dc/bn'
-export { KO_TAX, WL_RULES, wolHolds, WL_CYCLE_COST, WL_SWEEP, wolCanCycle, wolCycle, wolCallCost, wolCommanderInst, wolSvExtra, wolPileTypeList, wolDeliriumLess, wolPileTypes, wolMillCount, wolTithe, wolEvolve, wolDredgeCards, wolWorksFromPile, wolUndyingPlayable, wolUndyingCards, wolUndyingLeft } from './dc/wol'
+export { KO_TAX, WL_RULES, wolHolds, wolWent, WL_CYCLE_COST, WL_SWEEP, wolCanCycle, wolCycle, wolCallCost, wolCommanderInst, wolSvExtra, wolPileTypeList, wolDeliriumLess, wolPileTypes, wolMillCount, wolTithe, wolEvolve, wolDredgeCards, wolWorksFromPile, wolUndyingPlayable, wolUndyingCards, wolUndyingLeft } from './dc/wol'
 
 export { passiveChips, passiveCryptPrice, wolAmHealth, wolLocked, wolPassive, wolPlagueTo, wolStolenFrom } from './dc/wolPassives'
 
