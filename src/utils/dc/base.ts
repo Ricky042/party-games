@@ -6,7 +6,7 @@ import {
   HAND_SIZE, LINE_UP_SIZE, P, answersOf, ask, attack, baseId, canAct, cardOf, clone, copiesOf, dataList, destroy,
   discardCard, draw, drawLogged, drawRaw, endGame, everyoneFrom, foesOf, gain, gainWeakness, heroOn, isType,
   log, logHit, optionOf, picked, playBorrowed, rand, rec, refillLineUp, remove, revealHands, show, shuffle, takeFromLineUp,
-  takeFromPlayer, topOfDeck, turnOf, beginTurn,
+  takeFromPlayer, topOfDeck, topCards, turnOf, beginTurn,
   spend,
 } from './core'
 import type { DcRules, PromptIn } from './core'
@@ -423,8 +423,15 @@ function step(st: DcState, cont: DcCont, answers?: Record<string, DcAnswer>) {
       } }, { card: 'heatVision', step: 'destroy', by })
     case 'xRayVision/play': {
       const shown: string[] = []
+      // A borrowed card stays on its owner's deck while it is played (playBorrowed), but on the table it has left it: a
+      // borrowed X-Ray Vision, and any card still resolving, is not the top card, so the one under it is revealed (else a
+      // borrowed X-Ray Vision revealed and played itself for ever).
+      const self = resolvingInst(st, 'xRayVision')
+      const busy = new Set([...(t?.resolving ?? []), ...(self ? [self] : [])])
       for (const f of foesOf(st, by)) {
-        const top = topOfDeck(st, f)
+        let top = topOfDeck(st, f)
+        for (let k = 2; top && busy.has(top) && k <= busy.size + 1; k++) top = topCards(st, f, k)[k - 1] ?? null
+        if (top && busy.has(top)) top = null
         if (top) show(st, f, top, 'xRayVision')
         if (top && !isType(top, 'location')) shown.push(top)
       }

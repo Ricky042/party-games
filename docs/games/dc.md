@@ -173,6 +173,7 @@ drawing (`art.ts`) for a card without one. The pictures are generated locally an
 - `TODO(DC Q-brainiac)`: Brainiac played from a deck: you play the revealed cards; they stay in their owners' hands.
 - `TODO(DC Q-parallax)`: Parallax doubles the Power you have when he's played.
 - Clayface can't play a card that is still resolving (the official ruling, #544; it also covers Clayface replaying a Clayface, and X-Ray Vision → Clayface → X-Ray Vision).
+- A borrowed X-Ray Vision has left its owner's deck while it resolves: it reveals the card under it, not itself (#549; before, it revealed and played itself for ever).
 - **The handoff's §11:** Q1 hue 40 kept (the 25° test allows DC and Two Rooms); Q10 back pills get 44 hit areas;
   Q12 both the rack and watching use the rack's stacks row; Q13 "YOUR HAND · N"; Q15 YOUR TURN! at 54; Q18 30 s (since #234 no timer: away players are always waited for).
 

@@ -1210,3 +1210,8 @@ Rule: a player-noticeable change to Tend, DC or War of Light bumps that game's c
      `BeatsV2` (`derive/lotrSounds.ts`), so the show times them and a skip or catch-up stops or speeds them; the Quest
      plays a footfall per step on its side's voice. Rule: in a game that replays events as beats, sound hangs on the
      beats, not on state changes; the turn and end cues wait until the beats have played out.
+
+549. **A borrowed X-Ray Vision reveals the card under it (2026-12-03).** A borrowed card stays on its owner's deck while it is
+     played (`playBorrowed`), so X-Ray Vision playing a foe's X-Ray Vision revealed and played itself for ever: about 1% of
+     the base net's greedy games stalled and every champion gate failed. Now X-Ray Vision skips any card still resolving and
+     itself. Rule: an effect that looks at a deck's top skips cards that are mid-play.

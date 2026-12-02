@@ -866,6 +866,16 @@ describe('DC: Clayface can\'t play again a card still resolving (the official ru
     // the X-Ray Vision has finished resolving once the borrowed Clayface is done
     expect(st.turn!.resolving).toBeUndefined()
   })
+  it('a borrowed X-Ray Vision has left its owner\'s deck: it reveals the card under it, not itself', () => {
+    let st = table(2, { p0: ['xRayVision#0'], p1: [] })
+    st.players.p1.deck.unshift('xRayVision#9', 'catwoman#9')
+    st = playCard(st, 'p0', 'xRayVision#0')!
+    st = answerDc(st, 'p0', { cards: ['xRayVision#9'] })!
+    st = settleDc(st) ?? st
+    const pr = promptOf(st, 'p0')!.prompt
+    expect(pr.cardId).toBe('xRayVision')
+    expect(pr.cards).toEqual(['catwoman#9'])
+  })
 })
 
 describe('DC: The Joker’s First Appearance skips a player who avoided it', () => {
