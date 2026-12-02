@@ -5,7 +5,7 @@ import { useState } from 'react'
 import type { ReactNode } from 'react'
 import { LotrMotionLab } from './LotrLab'
 import { DuelMotionLab } from './DuelLab'
-import { DcMotionLabView } from './DcMotionLab'
+import { DcMotionLabView, dcLabSetOf } from './DcMotionLab'
 import { HarmoniesMotionLab } from './HarmoniesLab'
 import { LabPage, INK, btn, small } from './LabPage'
 import { COMMIT_CHANGES } from './changesLabData'
@@ -124,7 +124,7 @@ function Trying({ c, t }: { c: CommitChanges; t: number }) {
   )
   const key = `${c.decision}-${t}`
   if (tryIt.lab === 'harmonies') return <HarmoniesMotionLab key={key} initial={tryIt.entry} seat={tryIt.seat} guide={guide} notes={notes} />
-  if (tryIt.lab === 'jld' || tryIt.lab === 'dc') return <DcMotionLabView key={key} jld={tryIt.lab === 'jld'} initial={tryIt.entry} guide={guide} notes={notes} />
+  if (tryIt.lab === 'jld' || tryIt.lab === 'dc') return <DcMotionLabView key={key} set={dcLabSetOf(tryIt.entry, tryIt.lab === 'jld')} initial={tryIt.entry} guide={guide} notes={notes} />
   return tryIt.lab === 'lotr'
     ? <LotrMotionLab key={key} initial={tryIt.entry} seat={tryIt.seat} guide={guide} notes={notes} />
     : <DuelMotionLab key={key} initial={tryIt.entry} seat={tryIt.seat} guide={guide} notes={notes} />

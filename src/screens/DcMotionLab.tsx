@@ -1,4 +1,5 @@
-// The DC motion lab, at /#/dc-lab (the base set), /#/dc-lab/jld (Justice League Dark):
+// The DC motion lab, at /#/dc-lab (the base set and Blackest Night), /#/dc-lab/jld (Justice League Dark), /#/dc-lab/wol
+// (War of Light, the wl-* situations, its own lab since 2026-12-03):
 // the real game screen on a
 // local table (no Firebase, no room), set up in each of the situations Claude Design animated (dcLabScenarios.ts,
 // dcJldLabScenarios.ts), to compare the live motion with its drawings. Pick a
@@ -24,14 +25,23 @@ import { DcSoundPanel } from './DcSoundPanel'
 
 type GameHook = ReturnType<typeof useGame>
 
-export function DcMotionLabView({ jld, initial, guide, notes, shot }: { jld: boolean; initial?: string
+export type DcLabSet = 'base' | 'jld' | 'wol'
+const SET_NAME: Record<DcLabSet, string> = { base: 'Base set', jld: 'Justice League Dark', wol: 'War of Light' }
+const SET_SHORT: Record<DcLabSet, string> = { base: 'Base', jld: 'JL Dark', wol: 'War of Light' }
+const SET_HASH: Record<DcLabSet, string> = { base: '#/dc-lab', jld: '#/dc-lab/jld', wol: '#/dc-lab/wol' }
+const isWol = (id: string) => id.startsWith('wl-')
+/** which lab a situation id belongs to, for links that only say 'dc' */
+export const dcLabSetOf = (id: string | undefined, jld: boolean): DcLabSet => (jld ? 'jld' : id && isWol(id) ? 'wol' : 'base')
+
+export function DcMotionLabView({ set, initial, guide, notes, shot }: { set: DcLabSet; initial?: string
   /** over the panel's own controls: where you are in the changes lab */
   guide?: ReactNode
   /** under Run: what to look for, with Run still in reach */
   notes?: ReactNode
   /** start with the panel hidden (screenshots) */
   shot?: boolean }) {
-  const SCENARIOS = jld ? JLD_SCENARIOS : BASE_SCENARIOS
+  const jld = set === 'jld'
+  const SCENARIOS = jld ? JLD_SCENARIOS : BASE_SCENARIOS.filter(s => isWol(s.id) === (set === 'wol'))
   const LAB_SEATS = jld ? JLD_LAB_SEATS : BASE_SEATS
   const [id, setId] = useState(initial ?? SCENARIOS[0].id)
   const sc = SCENARIOS.find(s => s.id === id) ?? SCENARIOS[0]
@@ -130,10 +140,17 @@ export function DcMotionLabView({ jld, initial, guide, notes, shot }: { jld: boo
           {notes}
           <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
             {!guide && <button style={btn} onClick={() => { window.location.hash = '#/labs' }}>‹ Labs</button>}
-            <strong style={{ flex: 1, fontSize: 15 }}>DC motion lab · {jld ? 'Justice League Dark' : 'Base set'}</strong>
-            {!guide && <button style={btn} onClick={() => { window.location.hash = jld ? '#/dc-lab' : '#/dc-lab/jld'; window.location.reload() }}>{jld ? 'Base set' : 'JL Dark'}</button>}
+            <strong style={{ flex: 1, fontSize: 15 }}>{set === 'wol' ? 'War of Light motion lab' : `DC motion lab · ${SET_NAME[set]}`}</strong>
             {!guide && <button style={btn} onClick={() => setOpen(false)}>Hide</button>}
           </div>
+          {!guide && (
+            <div style={{ display: 'flex', gap: 6 }}>
+              {(['base', 'jld', 'wol'] as DcLabSet[]).map(k => (
+                <button key={k} style={{ ...btn, flex: 1, minHeight: 30, padding: '0 6px', background: set === k ? '#2b2119' : '#f6eedb', color: set === k ? '#f6eedb' : '#2b2119' }}
+                  onClick={() => { if (k !== set) { window.location.hash = SET_HASH[k]; window.location.reload() } }}>{SET_SHORT[k]}</button>
+              ))}
+            </div>
+          )}
           <select value={id} onChange={e => load(e.target.value)} style={{ ...btn, width: '100%' }}>
             {SCENARIOS.map(s => <option key={s.id} value={s.id}>{s.title}</option>)}
           </select>
@@ -165,9 +182,10 @@ export function DcMotionLabView({ jld, initial, guide, notes, shot }: { jld: boo
   )
 }
 
-/** /#/dc-lab?s=<situation> opens that situation; &shot starts with the panel hidden (for screenshots). */
+/** /#/dc-lab?s=<situation> (or /#/dc-lab/wol?s=…) opens that situation; &shot starts with the panel hidden (for screenshots). */
 export default function DcMotionLab() {
   const q = new URLSearchParams(window.location.hash.split('?')[1] ?? '')
-  return <DcMotionLabView jld={window.location.hash.startsWith('#/dc-lab/jld')}
+  const h = window.location.hash
+  return <DcMotionLabView set={h.startsWith('#/dc-lab/jld') ? 'jld' : h.startsWith('#/dc-lab/wol') ? 'wol' : 'base'}
     initial={q.get('s') ?? undefined} shot={q.has('shot')} />
 }

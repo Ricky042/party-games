@@ -119,7 +119,7 @@ When a change lands, the docs change in the same commit (the `doc-keeper` agent 
 - **Rules are pure functions** in `src/utils/<game>Logic.ts` or `src/utils/<game>/`: state in, changes or null out.
   Tests sit beside them (Vitest). New rules get tests.
 - **Routing has no router**: `src/App.tsx` picks the screen from the game's state and `phase`; `src/main.tsx` splits
-  off the dev pages (`/#/devices`, `/#/design`, the labs at `/#/dc-lab`, `/#/lotr-lab`, `/#/duel-lab`,
+  off the dev pages (`/#/devices`, `/#/design`, the labs at `/#/dc-lab` (and `/dc-lab/wol`), `/#/lotr-lab`, `/#/duel-lab`,
   `/#/harmonies-lab`, `/#/wingspan-lab`, `/#/wingspan-table`, `/#/changes`).
 - **The host's phone runs the clocks** (night timers, turn timers, bots) and writes the result.
 

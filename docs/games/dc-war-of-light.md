@@ -129,7 +129,7 @@ score and the engine at once (a 4 to 6 VP card dropped into your deck); now beat
 - **Bots** choose in `spoilsAnswer` (`bots/answers.ts`), three params, untuned defaults: `weaponLate` 2 (this few
   Super-Villains left or fewer: always a trophy), `weaponPace` 0.35, `weaponEdge` 1. The sim reports have a "Super-Villains:
   trophy or weapon" section; a patch can set `svSurcharge` and `weaponVp`. The WoL workbook (`tools/wol`) has the patch note.
-- **Lab:** situations 102 to 107 on `/#/dc-lab` (`wl-surcharge`, `wl-spoils`, `wl-trophies`, `wl-spoils-news`,
+- **Lab:** situations 102 to 107 on `/#/dc-lab/wol` (`wl-surcharge`, `wl-spoils`, `wl-trophies`, `wl-spoils-news`,
   `wl-last-villain`, `wl-spoils-end`). Tests: `src/utils/dc/wolSpoils.test.ts`.
 - **Open (the user, 2026-11-27):** "oaths we'll talk about a bit more later". Oaths are a discussion only; nothing is
   decided. The passives asked for at the same time are built (below).
@@ -285,7 +285,7 @@ main deck can't refill the Line-Up), the round plays out: the game ends after th
 - A room already under way without `wlFirst` ends as before. The base set and JLD are unchanged.
 - **Screens:** a news line "LAST ROUND: ... (N more to go)", and a passive moment band LAST ROUND with the count
   (`passiveMoment` in `passiveView.ts`, pv `final`, shown with the face of the last Super-Villain beaten). Lab situation 134
-  `wl-last-round` on `/#/dc-lab`. Helper version 9, two news items. Not sim-tested (the user declined: "i don't want to sim it").
+  `wl-last-round` on `/#/dc-lab/wol`. Helper version 9, two news items. Not sim-tested (the user declined: "i don't want to sim it").
 - The Entity's Champion's call now costs 5, not 4 (she was the strongest commander, lift 1.65 in the 2026-11-27 read; also
   a ruling, not simmed).
 
@@ -452,7 +452,7 @@ How it is worked out is in `docs/ml.md`, "Champion hints".
   30 s). Nothing is asked while Play All runs.
 - **In the commander draft (#501):** on your pick, each commander still free shows how often the app's champion wins with it at this table size, at the foot of its art in the rack and as CHAMPION WINS on the one you're reading. The best is blue and ringed; the line under the rack gives an even share. The net never drafted, so these are measured, not guessed: `src/data/ml/wolDraft.json`, made by `node tools/ml/draft-table.mjs` (re-run after shipping a champion or patching cards), read by `src/utils/dc/ml/draftAdvice.ts`. Lab situation 133 `wl-draft-hints`. The table is measured with E0, the app's champion (#508), on equal turns and with The Entity's Champion at cost 5 (#505).
 - Helper: version 7, news "Champion hints", tip `wol-hints`.
-- Lab situations 113 to 116 (`/#/dc-lab`): `wl-hints` (your turn), `wl-hints-rack` (the Line-Up), `wl-hints-ask` (a
+- Lab situations 113 to 116 (`/#/dc-lab/wol`): `wl-hints` (your turn), `wl-hints-rack` (the Line-Up), `wl-hints-ask` (a
   question), `wl-hints-defend` (attacked).
 - **A hand that doesn't fit** under the strip (#486; many cards, or a very short screen) scrolls, with an "n MORE" tag
   at its foot while cards are below.
@@ -488,7 +488,7 @@ The user asked for the chess bots' marks on a move once it is made, with or with
   Surveil is Blackest Night's (bn.ts).
 - Tests: `src/utils/dc/wol.test.ts`, the keywords and frames, and 60 random full games with no card lost or copied.
   Balance is tuned by the user's own games (#283: no new tests asked for).
-- Lab situations 68–73 (`/#/dc-lab`): the lobby, the draft, Madness into Undying, Devour into Resurrect with an Attack
+- Lab situations 68–73 (`/#/dc-lab/wol`): the lobby, the draft, Madness into Undying, Devour into Resurrect with an Attack
   on an Ongoing card, the line-up moving on, calling a commander; 88 a Black Lantern card dying twice (Evolve), 89
   Dredge and Tithe.
 - Pictures: `tools/dc-art/prompts-wl.json` (a 1980s cosmic comic style, each Corps in its own light), two of each on

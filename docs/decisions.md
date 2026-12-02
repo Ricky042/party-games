@@ -1221,3 +1221,6 @@ Rule: a player-noticeable change to Tend, DC or War of Light bumps that game's c
      `src/data/ml/baseChampion.bin`; `'base'` joined `CHAMPION_SETS`. War of Light training stays stopped (`STOP` files
      instead of the global `PAUSE`). Rule: a set's Champion is its own net and weights file, and plays as it was measured
      (no extra search or rules it wasn't trained with) unless an eval shows the extra helps.
+551. **War of Light gets its own motion lab (2026-12-03, the user).** The `wl-*` situations stay in `dcLabScenarios.ts` but
+     show only at `/#/dc-lab/wol` (its own Motion labs row); `/#/dc-lab` keeps the base set and Blackest Night. The
+     changes lab opens a `wl-` entry in the War of Light lab (`dcLabSetOf`). Rule: a new War of Light situation's id starts `wl-`.

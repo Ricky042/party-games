@@ -39,7 +39,23 @@ export interface CommitChanges {
 
 export const COMMIT_CHANGES: CommitChanges[] = [
   {
-    decision: 547, date: '2026-12-03',
+    decision: 551, date: '2026-12-03',
+    subject: 'War of Light gets its own motion lab',
+    changes: [
+      {
+        title: 'War of Light’s own motion lab',
+        was: 'The War of Light situations were mixed into the base set’s DC lab, one long list.',
+        what: 'War of Light has its own lab at /#/dc-lab/wol and its own row on the Motion labs page. The DC lab keeps the base set and Blackest Night. Three buttons in the panel switch between Base, JL Dark and War of Light.',
+        tries: [],
+        links: [
+          { label: 'Motion labs', href: '#/labs', look: 'DC: War of Light is its own row. Open it: only wl- situations are in the list, and the title reads War of Light motion lab.' },
+          { label: 'DC lab', href: '#/dc-lab', look: 'No War of Light situation in the list. Tap War of Light in the panel to switch.' },
+        ],
+      },
+    ],
+  },
+  {
+    decision: 547, hash: '0839539', date: '2026-12-03',
     subject: 'Learn to play 7 Wonders Duel and Harmonies, and Middle-earth gets its own sound',
     changes: [
       {
