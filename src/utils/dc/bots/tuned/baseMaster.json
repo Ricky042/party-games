@@ -1,0 +1,394 @@
+{
+ "values": {
+  "blueBeetle": [
+   0.10507,
+   0.05038,
+   0.06457
+  ],
+  "catwoman": [
+   0.03195,
+   0.00753,
+   0.02459
+  ],
+  "darkKnight": [
+   0.10568,
+   0.0024,
+   0.02683
+  ],
+  "emeraldKnight": [
+   0.08507,
+   0.01529,
+   0.02577
+  ],
+  "fastestManAlive": [
+   0.06232,
+   0.03289,
+   0.02845
+  ],
+  "greenArrow": [
+   0.05728,
+   0.01675,
+   0.03478
+  ],
+  "highTechHero": [
+   0.0026,
+   -0.01436,
+   0.00415
+  ],
+  "jonnJonnz": [
+   0.09958,
+   0.05146,
+   0.06519
+  ],
+  "kidFlash": [
+   0.01855,
+   0.00188,
+   0.02511
+  ],
+  "kingOfAtlantis": [
+   0.08642,
+   0.01753,
+   0.03123
+  ],
+  "manOfSteel": [
+   0.13007,
+   0.06322,
+   0.09743
+  ],
+  "mera": [
+   0.05389,
+   0.01436,
+   0.01743
+  ],
+  "princessDianaOfThemyscira": [
+   0.12323,
+   0.03997,
+   0.0496
+  ],
+  "robin": [
+   0.03058,
+   -0.0108,
+   0.0089
+  ],
+  "supergirl": [
+   0.05743,
+   0.03113,
+   0.01446
+  ],
+  "swampThing": [
+   0.0735,
+   0.01514,
+   0.01697
+  ],
+  "zatannaZatara": [
+   0.02333,
+   0.0152,
+   0.02162
+  ],
+  "bane": [
+   0.05103,
+   0.02525,
+   0.00003
+  ],
+  "bizarro": [
+   0.12287,
+   0.05323,
+   0.04646
+  ],
+  "cheetah": [
+   0.02905,
+   -0.00231,
+   0.00419
+  ],
+  "clayface": [
+   0.02096,
+   -0.00703,
+   -0.00877
+  ],
+  "doomsday": [
+   0.06873,
+   0.04398,
+   0.05323
+  ],
+  "gorillaGrodd": [
+   0.0554,
+   0.0212,
+   0.03871
+  ],
+  "harleyQuinn": [
+   0.00755,
+   0.00717,
+   0.00319
+  ],
+  "lobo": [
+   0.10393,
+   0.03949,
+   0.0308
+  ],
+  "penguin": [
+   0.02387,
+   0.0062,
+   0.01293
+  ],
+  "poisonIvy": [
+   0.02501,
+   0.02402,
+   0.01439
+  ],
+  "riddler": [
+   0.03093,
+   0.04552,
+   0.07474
+  ],
+  "scarecrow": [
+   0.09434,
+   0.00823,
+   0.0245
+  ],
+  "solomonGrundy": [
+   0.09467,
+   0.0421,
+   0.0482
+  ],
+  "starro": [
+   0.10962,
+   0.05087,
+   0.04623
+  ],
+  "suicideSquad": [
+   0.06266,
+   0.0451,
+   0.03254
+  ],
+  "twoFace": [
+   0.01271,
+   0.00685,
+   -0.00117
+  ],
+  "bulletproof": [
+   0.06872,
+   0.01001,
+   -0.00429
+  ],
+  "heatVision": [
+   0.09786,
+   0.06323,
+   0.07591
+  ],
+  "superSpeed": [
+   0.0713,
+   0.01867,
+   0.02698
+  ],
+  "superStrength": [
+   0.12782,
+   0.05565,
+   0.04749
+  ],
+  "xRayVision": [
+   0.05916,
+   0.01571,
+   0.03376
+  ],
+  "aquamansTrident": [
+   0.0636,
+   0.02716,
+   0.01939
+  ],
+  "batmobile": [
+   0.0471,
+   0.00948,
+   0.0295
+  ],
+  "batSignal": [
+   0.05593,
+   0.01715,
+   0.0216
+  ],
+  "capeAndCowl": [
+   0.08613,
+   0.02247,
+   0.00726
+  ],
+  "greenArrowsBow": [
+   0.07736,
+   0.02357,
+   0.02819
+  ],
+  "lassoOfTruth": [
+   0.04313,
+   0.00186,
+   0.00847
+  ],
+  "nthMetal": [
+   0.05182,
+   -0.0004,
+   0.02611
+  ],
+  "powerRing": [
+   0.07317,
+   0.01052,
+   0.02159
+  ],
+  "utilityBelt": [
+   0.07254,
+   0.02828,
+   0.04377
+  ],
+  "arkhamAsylum": [
+   0.09196,
+   0.01332,
+   0.02163
+  ],
+  "batcave": [
+   0.08701,
+   0.01304,
+   0.03444
+  ],
+  "fortressOfSolitude": [
+   0.08532,
+   -0.00667,
+   0.02606
+  ],
+  "titansTower": [
+   0.09066,
+   0.00533,
+   0.0335
+  ],
+  "watchtower": [
+   0.08409,
+   0.02982,
+   0.0291
+  ],
+  "kick": [
+   0.05893,
+   0.02543,
+   0.04867
+  ],
+  "sv": [
+   0.15592,
+   0.09499,
+   0.13052
+  ]
+ },
+ "slopes": {
+  "colourShare": -0.13925,
+  "heroColour": 0.05888,
+  "tagFit": 0.02278,
+  "heroTag": 0,
+  "drawNeed": -0.007,
+  "dupes": -0.00222,
+  "attackFoes": -0.02379,
+  "powerLeft": 0.07112,
+  "vpLead": 0,
+  "svLosing": 0.00547,
+  "cyclePower": 0,
+  "ownedCount": -0.06577,
+  "lateVp": -0.03688
+ },
+ "costCurve": [
+  [
+   0,
+   0,
+   0.02632,
+   0.04364,
+   0.05552,
+   0.07956,
+   0.09306,
+   0.11655,
+   0.12532
+  ],
+  [
+   0,
+   0,
+   0.00464,
+   0.01271,
+   0.01733,
+   0.01468,
+   0.05022,
+   0.04562,
+   0.06033
+  ],
+  [
+   0,
+   0,
+   0.01424,
+   0.02615,
+   0.01184,
+   0.02971,
+   0.05945,
+   0.04262,
+   0.09518
+  ]
+ ],
+ "pairs": {
+  "madness<toss": 0,
+  "madness<crypt": 0,
+  "mill<toss": 0,
+  "mill<crypt": 0,
+  "delirium<toss": 0,
+  "delirium<crypt": 0,
+  "undying<toss": 0,
+  "undying<crypt": 0,
+  "tithe<toss": 0,
+  "tithe<crypt": 0,
+  "resurrect<toss": 0,
+  "resurrect<crypt": 0,
+  "toss>madness": 0,
+  "toss>mill": 0,
+  "toss>delirium": 0,
+  "toss>undying": 0,
+  "toss>tithe": 0,
+  "toss>resurrect": 0,
+  "crypt>madness": 0,
+  "crypt>mill": 0,
+  "crypt>delirium": 0,
+  "crypt>undying": 0,
+  "crypt>tithe": 0,
+  "crypt>resurrect": 0
+ },
+ "ext": {
+  "link@0": 0.09571,
+  "link@1": 0.08275,
+  "link@2": 0.04302,
+  "vpset@0": -0.01291,
+  "vpset@1": 0.01588,
+  "vpset@2": 0.04201,
+  "junk@0": 0.02796,
+  "junk@1": -0.04786,
+  "junk@2": -0.01598,
+  "deny@0": -0.08733,
+  "deny@1": -0.05645,
+  "deny@2": -0.03681,
+  "type@0": 0.08698,
+  "type@1": 0.07615,
+  "type@2": 0.10098,
+  "hero:flash": -0.03833,
+  "hero:superman": -0.10412,
+  "hero:batman": -0.10905,
+  "hero:wonderWoman": 0.06999,
+  "hero:greenLantern": -0.05932,
+  "hero:aquaman": -0.03767,
+  "hero:cyborg": -0.04966
+ },
+ "nodes": 40,
+ "trainedAt": "2026-12-02",
+ "note": "generation 1: 123584 buy decisions (carry included) over c000",
+ "answers": {
+  "dredgeMax": 1,
+  "dredgeEdge": 0.5,
+  "dredgeThin": 1,
+  "cryptPay": 0.6,
+  "devourFodder": 3.4,
+  "junkShift": 0,
+  "surveilShift": 0,
+  "topJunk": 0,
+  "millEdge": 0.3,
+  "madnessEdge": 0,
+  "weaknessTake": 3.6,
+  "aimLead": 0,
+  "weaponLate": 2,
+  "weaponPace": 0.35,
+  "weaponEdge": 1
+ }
+}

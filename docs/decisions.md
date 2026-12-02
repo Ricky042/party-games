@@ -1194,3 +1194,7 @@ Rule: a player-noticeable change to Tend, DC or War of Light bumps that game's c
      90% the same screen; they're now `TutorialHost` with a kit per game, listed in `src/tutorial/registry.ts`, routed by
      `TutorialRoute`. Move steps carry a `play`, and `registry.test.ts` replays every script through the rules. Rule: a new
      tutorial is a script, its rules, a kit and a registry entry, and every move step has a `play`.
+
+546. **Base Master is the climb's c001 (2026-12-03).** The base `climb` from the base Expert promoted c001 in generation 1
+     (1.15 against the base Expert) and then lost five gates in a row (0.86 to 0.96), so it was stopped and c001 ships as
+     `tuned/baseMaster.json` (`MASTER_BASE`). Rule: stop a climb after about five straight rejections; it has plateaued.

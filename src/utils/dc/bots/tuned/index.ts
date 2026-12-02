@@ -19,6 +19,8 @@ const EXPERT: Partial<Record<BotSet, ExpertModel>> = { wol: wolExpert as ExpertM
 // Master: the simulator league's best War of Light champion (src/sim/dc/leagueRun.ts, release/<lineage>.json), the user's yes 2026-11-24
 import wolMaster from './wolMaster.json'
 export const masterModel = (set: BotSet): ExpertModel | undefined => (set === 'wol' ? (wolMaster as ExpertModel) : set === 'base' ? MASTER_BASE : undefined)
-// the base set's Master (2026-12-02): the climb's champion from the base Expert's table; absent: the base Expert's table
-const MASTER_BASE: ExpertModel | undefined = undefined
+// the base set's Master (2026-12-03): the climb's champion c001 from the base Expert's table (1.15 v the base Expert;
+// generations 2-6 all lost to it, so the climb was stopped there)
+import baseMaster from './baseMaster.json'
+const MASTER_BASE: ExpertModel | undefined = baseMaster as ExpertModel
 export const expertModel = (set: BotSet): ExpertModel | undefined => { const m = EXPERT[set]; return m && Object.keys(m.values).length ? m : undefined }

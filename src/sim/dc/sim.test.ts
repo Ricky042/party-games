@@ -194,13 +194,14 @@ describe('DC bots in a room: botStep drives whole games through the same entry p
   }
   it('wol: Expert and Master seats play a whole room game; Master is offered in War of Light and the base set', async () => {
     const { levelsFor } = await import('../../utils/dc/bots/levels')
-    const { masterModel } = await import('../../utils/dc/bots/tuned')
+    const { expertModel, masterModel } = await import('../../utils/dc/bots/tuned')
     expect(levelsFor('wol')).toContain('master')
     expect(levelsFor('base')).toContain('master')
     expect(levelsFor('jld')).not.toContain('master')
     expect(levelsFor('bn')).not.toContain('master')
     expect(masterModel('wol')?.answers).toBeDefined()
-    expect(masterModel('base')).toBeUndefined()
+    expect(masterModel('base')?.answers).toBeDefined()
+    expect(masterModel('base')).not.toBe(expertModel('base'))
     const st0 = lobbyFor('wol', 3)
     const levels = ['master', 'expert', 'master'] as const
     st0.seatOrder.forEach((id, i) => { st0.players[id].bot = levels[i] })

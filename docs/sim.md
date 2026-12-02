@@ -124,7 +124,8 @@ Light only. The base set's cards reach the search through `bots/baseOps.ts` (`do
 - **Base fit (2026-12-03):** `node sim-out/bundle/lab.mjs fit --game base --out sim-out/base/fit --model none --counts
   2,3,4,5 --gens 4 --games 2400 --eval 800 --workers 16`. Generation 1 kept: 1.15 against the unfitted table, 1.38
   (1.23 to 1.52) against base Hard. Generations 2 and 3 were dropped (1.01, 0.95). Shipped as `tuned/baseExpert.json`.
-- **Base Master:** `lab.mjs climb --game base --out sim-out/base/climb --from shipped` is running; its champion becomes
-  `MASTER_BASE` in `tuned/index.ts`. Until then base Master plays the Expert table.
+- **Base Master:** `lab.mjs climb --game base --out sim-out/base/climb --from shipped`. Generation 1 promoted c001
+  (1.05 against c000 at the gate, 1.15 against the base Expert, 1.26 against base Hard); generations 2 to 6 all lost to it
+  (0.86 to 0.96), so the climb was stopped. c001 ships as `tuned/baseMaster.json` (`MASTER_BASE`, #546).
 - **The stall it found:** X-Ray Vision playing Clayface playing X-Ray Vision looped and hit the move cap in about 4% of
   bot games. Fixed by the official Clayface ruling (a card still resolving can't be replayed, `turn.resolving`).
