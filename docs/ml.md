@@ -932,16 +932,33 @@ Since #489 Krona strikes at 24: the net is told the clock on the scale of 12 it 
 ## The base set's net (2026-12-03, decision 544)
 
 The user wants the base set's Champion to be a self-play net ("champion and it should be neural net"), with "a couple
-days of training max". The groundwork is built; nothing is trained yet.
+days of training max". It is trained and in the app as the base Champion (B4, decision 550).
 
 - **Its own card space.** `CardSpace` and `cardSpaceFor(set)` in `src/utils/dc/ml/encode.ts`; `BASE_SPACE` holds the base
   main deck, the Super-Villains, Kick and the heroes as `hero:<id>`. `netBot`, `seatView` and `publicOf` take the set.
   War of Light's encoding is unchanged (the `cards.bin` hash and a net trace hash match before and after).
 - **Training tools take `--set`** (`src/sim/dc/ml`: actors, cli, dump, teacher). `ml/wolml/league.py` has a `set` key;
   `ml/wolml/configs/base.json` starts a base run.
-- **Plan:** behaviour cloning from the base Master (run `bbc1`), then PPO self-play (`bppo1`), about a day in all. Then
-  the base Champion is that net and `'base'` joins `CHAMPION_SETS` (`levels.ts`).
-- **Tests** (`ml.test.ts`): the card space, features, no hidden cards in a seat's view, and whole games with a random net.
+- **Behaviour cloning (`bbc1`).** 8,000 base Master games at 2 to 5 players, 3.96M decisions; 79.7% agreement on
+  held-out moves. The cloned net plays level with Master (+11 Elo, -13 to +35).
+- **Self-play (`bppo1`).** The PPO league from `ml/wolml/configs/base.json`, run with `--letter B` so its champions are
+  B0, B1…; capped at 24 hours. Against base Master: B1 +233, B2 +293, B3 +314, B4 +336 Elo (B4 is `c004`, iteration
+  275). The first gates all failed on an engine loop (a borrowed X-Ray Vision played itself for ever, decision 549);
+  the league was restarted on the fixed code with `--rebundle`.
+- **War of Light stays stopped.** The global `sim-out/ml/PAUSE` (2026-11-30) was removed so the base run could go; each
+  War of Light `ppo` run folder has a `STOP` file instead.
+- **In the app.** `src/data/ml/baseChampion.bin` holds B4's weights; `baseChampion.json` its run, name, label, iteration,
+  feature version, card hash and `masterElo`. `championWeights(set)` in `weights.ts` takes `'wol'` or `'base'`; the base
+  set has only its shipped file (the dev server's `/__ml/champion` route serves War of Light runs only, `^ppo\d+$`).
+  `drive.ts` keeps a champion a set (`setChampion(bot, set)`); `loadBaseChampion` and `readyBase` in `champion.ts`.
+  `'base'` is in `CHAMPION_SETS` (`levels.ts`), and `DcGameScreen` readies the champion in any of those rooms. The base
+  net plays its own best move and answers, exactly as measured: no worker search, no War of Light habit rules. Until its
+  weights load a base Champion seat plays as base Master (it waits up to 4 s once).
+- **Shipping a newer B champion:** copy `sim-out/ml/bppo1/champions/<cNNN>/weights.bin` over `baseChampion.bin` and
+  update the json.
+- **Tests** (`ml.test.ts`): the card space, features, no hidden cards in a seat's view, whole games with a random net;
+  the levels offer Champion on the base set; the shipped base weights play whole base games at 2 to 5 players with no
+  issues or stalls.
 
 ## Next steps
 

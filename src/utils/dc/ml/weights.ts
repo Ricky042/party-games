@@ -1,7 +1,12 @@
-// The War of Light net's weights, fetched once a page load and shared by whatever plays them (the Champion bot,
-// champion.ts, and the hints, hintsClient.ts). The app gets the shipped file (src/data/ml/,
-// tools/ml/ship-champion.mjs); the dev server the training run's newest champion, if there is one (vite.config.ts).
+// The nets' weights, fetched once a page load per set and shared by whatever plays them (the Champion bot, champion.ts,
+// and War of Light's hints, hintsClient.ts). The app gets the shipped file (src/data/ml/, tools/ml/ship-champion.mjs);
+// the dev server War of Light's training run's newest champion, if there is one (vite.config.ts). The base set's net
+// (2026-12-03, run bppo1) has only its shipped file.
 import shipped from '../../../data/ml/wolChampion.bin?url'
+import shippedBase from '../../../data/ml/baseChampion.bin?url'
+
+/** The sets with a Champion net (levels.ts CHAMPION_SETS lists the ones the lobby offers). */
+export type NetSet = 'wol' | 'base'
 
 /** A download is only given up as dead after this long (a slow phone gets there in the end). */
 const LOAD_MS = 180_000
@@ -19,7 +24,8 @@ async function get(url: string): Promise<{ body: ArrayBuffer; headers: Headers }
   } finally { clearTimeout(timer) }
 }
 
-async function fetchWeights(): Promise<ChampionWeights> {
+async function fetchWeights(set: NetSet): Promise<ChampionWeights> {
+  if (set === 'base') return { weights: (await get(shippedBase)).body, name: 'shipped' }
   if (import.meta.env.DEV) {
     try {
       const r = await get('/__ml/champion')
@@ -29,14 +35,14 @@ async function fetchWeights(): Promise<ChampionWeights> {
   return { weights: (await get(shipped)).body, name: 'shipped' }
 }
 
-let loading: Promise<ChampionWeights> | null = null
+const loading: Partial<Record<NetSet, Promise<ChampionWeights>>> = {}
 let got = ''
 
 /** The weights (reload the page for a newer champion). A failed download is asked for again by the next caller. */
-export function championWeights(): Promise<ChampionWeights> {
-  loading ??= fetchWeights().then(w => { got = w.name; return w }, (e: unknown) => { loading = null; throw e })
-  return loading
+export function championWeights(set: NetSet = 'wol'): Promise<ChampionWeights> {
+  loading[set] ??= fetchWeights(set).then(w => { if (set === 'wol') got = w.name; return w }, (e: unknown) => { delete loading[set]; throw e })
+  return loading[set]!
 }
 
-/** Which weights this page has ('': none yet). Never asks for them. */
+/** Which War of Light weights this page has ('': none yet). Never asks for them. */
 export const championName = (): string => got

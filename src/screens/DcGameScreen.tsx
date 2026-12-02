@@ -75,6 +75,7 @@ import { forgetGradesAfter, markAt, noteGradeMove, seedGallery, turnMarkAt, useM
 import { GRADE_LOOK, GradeBadge, MoveGradePop } from '../components/dc/MoveGrade'
 import type { GradeKind } from '../utils/dc/ml/grades'
 import { revisedIn, setRevisedView } from '../data/dcBnRevised'
+import { CHAMPION_SETS, lobbySetOf } from '../utils/dc/bots/levels'
 
 type GameHook = ReturnType<typeof useGame>
 
@@ -568,7 +569,7 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
     let off = false
     // the Champion level (#483): its weights are fetched, and its move thought out, before its seat acts. Started now,
     // so the thinking runs during the pause. If they can't be had, Master moves for it and the next move asks again
-    const champion = gs.wol && gs.seatOrder.some(id => gs.players[id]?.bot === 'champion')
+    const champion = CHAMPION_SETS.includes(lobbySetOf(gs)) && gs.seatOrder.some(id => gs.players[id]?.bot === 'champion')
       ? import('../utils/dc/ml/champion').then(c => c.readyChampion(gs)).catch((e: unknown) => console.warn('champion not ready', e))
       : null
     const t = setTimeout(async () => {

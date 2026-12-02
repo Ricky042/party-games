@@ -149,12 +149,12 @@ describe('War of Light ML net bot', () => {
       expect(r.issues.filter(i => i.kind !== 'moveCap' as string).map(i => `${i.kind}: ${i.message.slice(0, 200)}`)).toEqual([])
     }
   }, 120_000)
-  it('is offered as Champion only where a net has shipped (War of Light)', () => {
+  it('is offered as Champion only where a net has shipped (War of Light and the base set)', () => {
     expect(levelsFor('wol')).toContain('champion')
-    expect(levelsFor('base')).not.toContain('champion')
+    expect(levelsFor('base')).toContain('champion')
     expect(levelsFor('jld')).not.toContain('champion')
     expect(levelIn('champion', 'wol')).toBe('champion')
-    expect(levelIn('champion', 'base')).toBe('master')
+    expect(levelIn('champion', 'base')).toBe('champion')
     expect(levelIn('champion', 'jld')).toBe('expert')
     expect(levelIn('master', 'bn')).toBe('expert')
     expect(levelIn('master', 'base')).toBe('master')
@@ -163,6 +163,8 @@ describe('War of Light ML net bot', () => {
     setChampion(netBot(new Net(randomWeights(3)), { name: 'champion' }))
     expect(botFor('champion', 'wol').name).toBe('champion')
     expect(botFor('champion', 'base').name).toBe('master')
+    setChampion(netBot(new Net(randomWeights(4)), { name: 'champion' }), 'base')
+    expect(botFor('champion', 'base').name).toBe('champion')
   })
   it('the best-move bot plays the same game twice', () => {
     const play = () => runGame({ set: 'wol', players: 3, seed: 4, game: 0, bots: netBot(new Net(randomWeights(9))), roundTripEvery: 0, keepLog: false, answerFirst: 0, moveCap: 1500 })
@@ -452,6 +454,14 @@ describe('base set ML (the base Champion net)', () => {
   it('sees only what the seat can see: two base deals it cannot tell apart encode the same', () => {
     for (const [i, st] of sample.entries()) for (const me of st.seatOrder) expect(baseCtx(baseRedeal(st, me, i + 1), me)).toEqual(baseCtx(st, me))
   })
+  it('the shipped base Champion loads and plays whole base games, best move only, with nothing refused or stalled', () => {
+    const buf = readFileSync('src/data/ml/baseChampion.bin')
+    const bot = netBot(new Net(weightsFrom(new Float32Array(buf.buffer, buf.byteOffset, buf.byteLength / 4))), { name: 'champion' })
+    for (let g = 0; g < 4; g++) {
+      const r = runGame({ set: 'base', players: 2 + g, seed: 29, game: g, bots: bot, roundTripEvery: 7, keepLog: false, answerFirst: 0, moveCap: 6000 })
+      expect(r.issues.map(i => `${i.kind}: ${i.message.slice(0, 200)}`)).toEqual([])
+    }
+  }, 120_000)
   it('plays whole base games with a fresh net, 2 to 5 players, with nothing refused', () => {
     const bot = netBot(new Net(randomWeights(5)), { sample: true })
     for (let g = 0; g < 4; g++) {

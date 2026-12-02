@@ -1215,3 +1215,9 @@ Rule: a player-noticeable change to Tend, DC or War of Light bumps that game's c
      played (`playBorrowed`), so X-Ray Vision playing a foe's X-Ray Vision revealed and played itself for ever: about 1% of
      the base net's greedy games stalled and every champion gate failed. Now X-Ray Vision skips any card still resolving and
      itself. Rule: an effect that looks at a deck's top skips cards that are mid-play.
+
+550. **The base set's Champion is its own self-play net, B4 (2026-12-03, the user).** Cloned from base Master (`bbc1`,
+     level with it), then the PPO league `bppo1` (capped at 24 hours): B4 is +336 Elo over base Master and ships as
+     `src/data/ml/baseChampion.bin`; `'base'` joined `CHAMPION_SETS`. War of Light training stays stopped (`STOP` files
+     instead of the global `PAUSE`). Rule: a set's Champion is its own net and weights file, and plays as it was measured
+     (no extra search or rules it wasn't trained with) unless an eval shows the extra helps.

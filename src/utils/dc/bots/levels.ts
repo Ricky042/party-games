@@ -4,9 +4,9 @@ import type { BotSet } from './types'
 
 export type BotLevel = NonNullable<DcPlayer['bot']>
 export const BOT_LEVELS: BotLevel[] = ['easy', 'medium', 'hard', 'expert', 'master']
-/** The sets that have a self-play net for Champion (War of Light, #483). The base set's Champion is to be a net too (the
- *  user, 2026-12-02), and joins this list when its weights ship; until then a base lobby stops at Master. */
-export const CHAMPION_SETS: readonly BotSet[] = ['wol']
+/** The sets that have a self-play net for Champion: War of Light (#483) and the base set (2026-12-03: the user wanted its
+ *  Champion to be a net, run bppo1). */
+export const CHAMPION_SETS: readonly BotSet[] = ['wol', 'base']
 /** The levels a room's lobby offers. Master is the search bot's league-tuned best and Champion the self-play net: War of
  *  Light has both; the base set has Master (2026-12-02); the other sets stop at Expert. */
 export function levelsFor(set: BotSet): BotLevel[] {

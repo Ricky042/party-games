@@ -23,16 +23,16 @@ export function botSetOf(st: DcState): BotSet {
   return st.bn ? 'bn' : 'base'
 }
 
-/** The self-play net, once its weights are in (ml/champion.ts). */
-let champion: Bot | null = null
-export const setChampion = (bot: Bot) => { champion = bot }
+/** The self-play nets, once their weights are in (ml/champion.ts): War of Light's and, since 2026-12-03, the base set's. */
+const champions: Partial<Record<BotSet, Bot>> = {}
+export const setChampion = (bot: Bot, set: BotSet = 'wol') => { champions[set] = bot }
 
 /** easy: greedy buys with sensible answers; medium: the planner; hard: the planner with the tuned weights for the set;
  *  expert: the turn search and the learned buy values (War of Light and the base set; Hard's play on the other sets); master:
  *  the same search with the simulator's best values and answers (War of Light and the base set; the Expert elsewhere);
- *  champion: the self-play net (War of Light; Master until its weights have loaded, and on the base set until its net ships). */
+ *  champion: the set's self-play net (War of Light and the base set; Master until its weights have loaded). */
 export function botFor(level: BotLevel, set: BotSet): Bot {
-  if (level === 'champion') return (set === 'wol' ? champion : null) ?? botFor('master', set)
+  if (level === 'champion') return champions[set] ?? botFor('master', set)
   if (level === 'easy') return { name: 'easy', move: GREEDY.move, answer: PLANNER.answer }
   if (level === 'hard') return plannerFor('hard', undefined, tunedWeights(set))
   if (level === 'expert') return expertFor('expert', set, expertModel(set), tunedWeights(set))
