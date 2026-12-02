@@ -9,6 +9,7 @@ import { C, T, chalkA } from '../design/tokens'
 import { ScoreTable, categoryName } from '../components/harmonies/ScoreTable'
 import type { TallyColumn } from '../components/harmonies/ScoreTable'
 import { ScoresSheet } from './HarmoniesGameScreen'
+import { hm, harmoniesSawEnd } from '../components/harmonies/HarmoniesAudio'
 
 type GameHook = ReturnType<typeof useGame>
 
@@ -38,6 +39,15 @@ export function HarmoniesEndScreen({ game }: { game: GameHook }) {
 
   const alone = !!st && st.seatOrder.length === 1
   const myTotal = st && st.players[myPlayerId] ? scorePlayer(st, myPlayerId).total : 0
+  // the tally's sounds, only for a phone that watched the game end (never on a reload)
+  const winnersNow = st ? harmoniesWinners(st).winners : []
+  useEffect(() => {
+    if (!st || !harmoniesSawEnd()) return
+    if (shown > 0 && shown < categories.length) hm.cue('tallyRow')
+    else if (shown === categories.length) hm.cue(alone ? 'soloEnd' : winnersNow.includes(myPlayerId) ? 'win' : 'lose')
+    // one sound per row shown
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [shown])
   const side = st?.side ?? 'A'
   // playing alone: keep the best score on this phone, per board side
   useEffect(() => {

@@ -157,7 +157,7 @@ export function Dish({ tokens, size, onClick, picked, idle, index, className }: 
     </span>
   )
   return onClick
-    ? <button type="button" className="pg-focus pg-press" onClick={onClick} aria-label={dishLabel(tokens, index) + '. Take these three'} style={{ padding: 0, background: 'transparent', borderRadius: '50%', touchAction: 'manipulation', minWidth: 44, minHeight: 44 }}>{body}</button>
+    ? <button type="button" data-sfx="none" className="pg-focus pg-press" onClick={onClick} aria-label={dishLabel(tokens, index) + '. Take these three'} style={{ padding: 0, background: 'transparent', borderRadius: '50%', touchAction: 'manipulation', minWidth: 44, minHeight: 44 }}>{body}</button>
     : <div role="img" aria-label={dishLabel(tokens, index)}>{body}</div>
 }
 
@@ -255,7 +255,7 @@ export function HandTray({ tokens, placed, selected, onSelect }: {
         const on = selected === i && !placed[i]
         if (placed[i]) return <span key={i} aria-label={`${TOKENS[t].name}, placed`} role="img" style={{ width: 44, height: 50, borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><span style={{ width: 34, height: 34, borderRadius: '50%', border: `1.5px dashed ${chalkA(0.3)}` }} /></span>
         return (
-          <button key={i} type="button" className="pg-focus" onClick={() => onSelect?.(i)} aria-pressed={on} aria-label={`${TOKENS[t].name}${on ? ', chosen' : ''}`}
+          <button key={i} type="button" data-sfx="select" className="pg-focus" onClick={() => onSelect?.(i)} aria-pressed={on} aria-label={`${TOKENS[t].name}${on ? ', chosen' : ''}`}
             style={{ width: 44, height: 50, display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'transparent', touchAction: 'manipulation' }}>
             <span className="pg-hm-lift" style={{ display: 'block', transform: on ? 'translateY(-6px)' : 'none', transition: 'transform 160ms cubic-bezier(.2,.8,.2,1)' }}>
               <TokenDisc colour={t} d={36} lifted={on} />

@@ -25,6 +25,14 @@ import { AnimalCard, SpiritCard, PatternDiagram } from '../components/harmonies/
 import { HowToPlay, ScoringReference, ScoreBreakdown } from '../components/harmonies/Help'
 import { TOKENS } from '../components/harmonies/art'
 import { fitHexSize } from '../components/harmonies/hexGrid'
+import { SoundSettingsRows } from '../components/SoundSettingsRows'
+import type { MixRow } from '../components/SoundSettingsRows'
+
+const HARMONIES_MIX: MixRow[] = [
+  { id: 'ui', title: 'Buttons', note: 'Taps and sheets' },
+  { id: 'play', title: 'The table', note: 'Tokens, animals and turns' },
+  { id: 'score', title: 'Moments', note: 'The start and the end' },
+]
 
 type GameHook = ReturnType<typeof useGame>
 type SheetState =
@@ -32,7 +40,7 @@ type SheetState =
   | { kind: 'board'; playerId: string }
   | { kind: 'finished' }
   | { kind: 'noCard' }
-  | { kind: 'menu' } | { kind: 'scores' } | { kind: 'scoring' } | { kind: 'rules' }
+  | { kind: 'menu' } | { kind: 'scores' } | { kind: 'scoring' } | { kind: 'rules' } | { kind: 'sound' }
 
 const pageWidth = () => Math.min(480, typeof window !== 'undefined' ? viewW() : 375)
 
@@ -324,6 +332,7 @@ export function HarmoniesGameScreen({ game }: { game: GameHook }) {
             <SecondaryButton label="What scores here" onClick={() => setSheet({ kind: 'scores' })} />
             <SecondaryButton label="Scoring" onClick={() => setSheet({ kind: 'scoring' })} />
             <SecondaryButton icon="book" label="How to play" onClick={() => setSheet({ kind: 'rules' })} />
+            <SecondaryButton label="Sound" onClick={() => setSheet({ kind: 'sound' })} />
             <p style={{ ...T.small, color: C.smoke, margin: '6px 0 0' }}>
               Side {st.side} ({st.side === 'A' ? 'rivers' : 'islands'}) · Running scores {st.runningScores ? 'shown' : 'hidden'}
             </p>
@@ -335,6 +344,9 @@ export function HarmoniesGameScreen({ game }: { game: GameHook }) {
       {sheet?.kind === 'scores' && <ScoresSheet st={st} playerId={myPlayerId} title="What scores here" onClose={() => setSheet(null)} />}
       {sheet?.kind === 'scoring' && (
         <Sheet title="Scoring" onClose={() => setSheet(null)}><ScoringReference side={st.side} spirits={st.spirits} /></Sheet>
+      )}
+      {sheet?.kind === 'sound' && (
+        <Sheet title="Sound" onClose={() => setSheet(null)}><SoundSettingsRows game="harmonies" mix={HARMONIES_MIX} ambienceNote="The meadow: far birds and the wind in the grass" /></Sheet>
       )}
       {sheet?.kind === 'rules' && (
         <Sheet title="How to play" onClose={() => setSheet(null)}><HowToPlay side={st.side} /></Sheet>

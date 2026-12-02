@@ -29,6 +29,7 @@ const PACKS: Record<string, () => Promise<SoundPack>> = {
   shared: async () => (await import('../../src/audio/packs/shared')).sharedPack,
   home: async () => (await import('../../src/audio/packs/home')).default,
   heat: async () => (await import('../../src/audio/packs/heat')).default,
+  harmonies: async () => (await import('../../src/audio/packs/harmonies')).default,
   voices: async () => {
     const v = await import('../../src/audio/voices')
     const G = 196, B = 246.94, D = 293.66, Cs = 277.18, A = 220

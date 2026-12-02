@@ -17,6 +17,7 @@ import {
   TwoRoomsLobbyScreen, TwoRoomsPlayScreen,
 } from './lazyScreens'
 import { DuelAudio }               from './components/duel/DuelAudio'
+import { HarmoniesAudio } from './components/harmonies/HarmoniesAudio'
 import { TendRoomAudio }          from './components/tend/TendAudio'
 import { HeatRoomAudio }          from './screens/heat/HeatAudio'
 import { DcAudio }                from './components/dc/DcAudio'
@@ -308,6 +309,7 @@ function AppRoutes({ game, executing, watchCode, onWatch }: { game: GameHook; ex
     return (
       <>
         <SoloSwitcher game={game} />
+        <HarmoniesAudio st={harmoniesGameState} me={game.myPlayerId} />
         <div style={soloOffset}>{harmoniesScreen}</div>
       </>
     )
