@@ -1267,3 +1267,5 @@ Rule: a player-noticeable change to Tend, DC or War of Light bumps that game's c
      seat; the loser refunded as Charge) and stands in for a seat away over 20 s; undo is refused once all are done; the
      Line-Up refills and its ages reset each fight; Relic darkens every colour played, dark ones included; a foe's
      destroys don't fire your on-destroy hooks; `last` carries into `then`.
+565. **The DC base set's Champion is now B9 (2026-12-04).** `bppo1`'s `c009` (iteration 2450): +339 Elo over base
+     Master, +375 on the 420-game yardstick; crowned just before the run was stopped and shipped on restart. Rule: as #556.
