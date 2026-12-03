@@ -14,7 +14,7 @@
 // What differs between the sets (dealing, what each card does, the end of a turn, scoring's tie-break) is a DcRules
 // object: base.ts for the base set, jld.ts for Justice League Dark. `st.set` picks one (absent: the base set).
 import type {
-  DcAnswer, DcBorrowed, DcCard, DcCardType, DcCont, DcLength, DcLogEntry, DcOp, DcPending, DcPlayer, DcPrompt, DcScore,
+  DcAnswer, DcBorrowed, DcCard, DcCardType, DcChallenge, DcCont, DcLength, DcLogEntry, DcOp, DcPending, DcPlayer, DcPrompt, DcScore,
   DcSet, DcState, DcTurn,
 } from '../../types/dc'
 import { dcCard } from '../../data/dcCards'
@@ -1283,6 +1283,17 @@ export function normalizeDc(raw: unknown): DcState {
     ...(g.undo && Object.keys(rec<string>(g.undo)).length ? { undo: { ...rec<string>(g.undo) } } : {}),
     ...(g.scores ? { scores: arr(g.scores) } : {}),
     ...(g.winners ? { winners: arr(g.winners) } : {}),
+    ...(g.challenge?.kind ? { challenge: normChallenge(g.challenge) } : {}),
+  }
+}
+
+/** A solo challenge's stamp as stored: the known keys only, the optional ones only when set. */
+function normChallenge(c: DcChallenge): DcChallenge {
+  return {
+    kind: c.kind === 'daily' ? 'daily' : 'ladder', id: String(c.id ?? ''), set: c.set === 'wol' ? 'wol' : 'base',
+    level: c.level === 'champion' || c.level === 'master' ? c.level : 'expert', seed: typeof c.seed === 'number' ? c.seed : 0,
+    ...(typeof c.hero === 'string' && c.hero ? { hero: c.hero } : {}),
+    ...(c.ranked === true ? { ranked: true as const } : {}),
   }
 }
 

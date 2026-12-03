@@ -313,7 +313,7 @@ or destroys or bounces an Ongoing card or Location: Attacks give a Weakness (`we
 their choice from their hand on top of their deck (`topdeckHand`), put a starter from their pile on top
 (`topdeckStarter`), turn over their top card, or (Terror Wave) make each foe discard a card or gain a Weakness, their
 choice (`discardOrWeakness`). Atrocitus attacks only when his Devour is met, The Predator and Fatality only with
-Delirium. What still takes apart an engine (and knocks out a commander): Relic and The Anti-Monitor destroy any in
+Delirium. What still takes apart an engine (never a commander): Relic and The Anti-Monitor destroy any in
 play; Superboy-Prime destroys one at random (#454: the card goes to its owner's discard pile, not the Crypt); Relic's First Appearance gives a Weakness to each player with a commander in play (#445: a commander can't be destroyed, and Relic and the Anti-Monitor are "you may"). The Super-Villains'
 First Appearances are unchanged (random discards among them). Eleven Defenses: Romat-Ru, Fear Shield, Grave Chill (#454: only surveils 2, no draw),
 Laira, Red Lantern Oath, Osiris, Entity's Grace, Trickster, Foresight, Sapphire Gaze and Violet Shield.
@@ -366,10 +366,13 @@ Blood Altar, White Power Battery, Precognition, Zamaron, and the active commande
 
 Each hero is a commander (`WL_COMMANDERS`, a card each, `wlc…`; `WlHero.cmd` names it). It waits beside its player and
 does nothing (no ability while it waits: too strong, the user) until called: on your turn, pay its cost in Power and it
-goes into your in-play row, where it stays like an Ongoing card. An Attack or effect that destroys an Ongoing card can
-pick it: it's **knocked out**, back beside its player, and calling it again costs 1 more (`cmdTax`, `KO_TAX`, also raised by 2 for
-everyone by Volthoom's First Appearance, which has news since #356: COMMANDER COSTS MORE!, tag ▲ COSTS 2 MORE, "Calling <commander> now costs N: 2 more, for the rest of the game"; lab `wl-volthoom`). A commander put on top of its deck (Warth's Staff) is knocked out instead.
-It's never a card of the deck: it scores nothing and doesn't count as destroyed for Red's payoffs.
+goes into your in-play row, where it stays like an Ongoing card. It can't be destroyed (#445): every effect that
+destroys or moves an Ongoing card (aimed Attacks, Relic, the Anti-Monitor, Superboy-Prime) leaves commanders out of its
+pick. The engine still knows a **knock-out** (back beside its player, calling again costs 1 more: `cmdTax`, `KO_TAX`),
+but no card picks a commander now. Calling one can still cost more: Volthoom's First Appearance raises it by 2 for
+everyone (news since #356: COMMANDER COSTS MORE!, tag ▲ COSTS 2 MORE, "Calling (commander) now costs N: 2 more, for
+the rest of the game"; lab `wl-volthoom`). It's never a card of the deck: it scores nothing and doesn't count as
+destroyed for Red's payoffs.
 
 | Colour | Commander | Cost | Kind | In play |
 | --- | --- | --- | --- | --- |
@@ -405,6 +408,14 @@ It's never a card of the deck: it scores nothing and doesn't count as destroyed 
 
 Easy, Medium, Hard, Expert, then two that only this set has: Master and, above it, Champion (#483), the self-play net.
 What each does is in `docs/games/dc.md`, "Bots"; the Champion's weights and how a newer one ships are in `docs/ml.md`.
+
+**Solo challenges (#561):** a six-rung ladder against Expert, Master and the Champion (rungs Black Hand's fixed deal,
+Kyle Rayner, Hawkman's deal, Black Hand, Mera's deal, Psycho-Pirate with the Champion first) and the daily deal against
+the Champion, from a lobby where the host is alone: `docs/games/dc.md`, "Solo challenges".
+
+**Card lookup (#560):** hold any card (Line-Up, log, full log) for its rulings; the War of Light keywords (Madness,
+Undying, Dredge, Delirium and the rest) and commanders are explained there in this set's words (`src/data/dcRulings.ts`;
+`docs/games/dc.md`, "Card lookup and rulings").
 
 **The Champion's habits (#504):** on top of the net, the Champion bot and the hints follow a few plain rules
 (`docs/ml.md`, "Passive blind spots and rules").
@@ -586,3 +597,4 @@ War of Light shares the DC Helper (`docs/helper.md`); content is `src/helper/con
 - Play it on phones; the balance by play (commander costs first).
 - Asked for by the user (2026-11-24), not built: rework or replace the whole Violet colour and Delirium (talk it through
   first); Central Batteries too tied to their colour's keyword; new keywords and playstyles; new Super-Villains and Heroes.
+

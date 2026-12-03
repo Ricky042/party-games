@@ -12,6 +12,7 @@ import { RoomCodeContext } from '../design/roomCodeContext'
 import { ProfileSheet } from '../components/profile/ProfileSheet'
 import type { ProfileDemo } from '../components/profile/ProfileSheet'
 import type { BoardsDemo } from '../components/profile/Leaderboards'
+import { dailyScore, dailySet, dayKey, prevKey, type DailyEntry } from '../utils/board/daily'
 import type { BoardEntry } from '../utils/board/rank'
 import { ConnectionBar, RecapBanner } from '../components/StatusBars'
 import { recapText, summarizeByGame } from '../utils/records/profileStats'
@@ -120,8 +121,16 @@ const rec = (game: GameRecordV1['game'], result: GameRecordV1['result'], daysAgo
   players: { a: { name: 'You', won: result === 'win' }, b: { name: 'Priya', won: result === 'loss' } }, ...extra,
 })
 const entry = (uid: string, name: string, rating: number, g: number, w: number): BoardEntry => ({ uid, name, rating, g, w, d: 0, l: g - w, streak: 0, best: 2, last: 1_763_000_000_000 })
+/** A day's table on the DC daily deal: (uid, name, result, your VP, the Champion's). */
+const dailyDay = (key: string, rows: [string, string, 'w' | 'd' | 'l', number, number][]): DailyEntry[] =>
+  rows.map(([uid, name, res, vp, opp], i) => ({ uid, name, res, vp, opp, rating: dailyScore(res, vp, opp), set: dailySet(key), at: 1_763_000_000_000 + i }))
+const TODAY = dayKey(Date.now())
 const BOARDS: BoardsDemo = {
   me: 'me',
+  daily: {
+    [TODAY]: dailyDay(TODAY, [['u2', 'Mara', 'w', 38, 29], ['me', 'You', 'w', 34, 27], ['u3', 'Teo', 'd', 31, 31], ['u9', 'Stranger', 'l', 25, 33], ['u7', 'Priya', 'l', 19, 36]]),
+    [prevKey(TODAY)]: dailyDay(prevKey(TODAY), [['u3', 'Teo', 'w', 41, 30], ['u2', 'Mara', 'l', 28, 30], ['me', 'You', 'l', 22, 35]]),
+  },
   records: { a: { v: 1, game: 'botc', at: 1, room: 'ABCDEF', n: 3, me: 'p1', result: 'win', players: { p1: { name: 'You', won: true, uid: 'me' }, p2: { name: 'Mara', won: false, uid: 'u2' }, p3: { name: 'Teo', won: false, uid: 'u3' } } } },
   boards: {
     botc: [
@@ -129,6 +138,8 @@ const BOARDS: BoardsDemo = {
       entry('u3', 'Teo', 1033, 7, 4), entry('u7', 'Priya', 996, 5, 2), entry('u8', 'Newcomer', 1020, 3, 2),
     ],
     skull: [entry('u2', 'Mara', 1090, 9, 6), entry('me', 'You', 1044, 8, 4), entry('u3', 'Teo', 1002, 6, 3), entry('u9', 'Stranger', 981, 5, 2)],
+    dc: [entry('u2', 'Mara', 1118, 16, 10), entry('me', 'You', 1072, 11, 6), entry('u3', 'Teo', 1001, 8, 4), entry('u7', 'Priya', 968, 6, 2)],
+    dcChampion: [entry('u2', 'Mara', 1046, 12, 5), entry('u3', 'Teo', 1011, 9, 3), entry('me', 'You', 988, 7, 2), entry('u9', 'Stranger', 960, 6, 1), entry('u5', 'Jo', 1000, 2, 1)],
     harmonies: [entry('me', 'You', 1210, 22, 15), entry('u2', 'Mara', 1105, 14, 8), entry('u3', 'Teo', 1090, 9, 5), entry('u7', 'Priya', 1031, 7, 3), entry('u9', 'Stranger', 950, 5, 1), entry('u5', 'Jo', 918, 6, 1)],
   },
 }

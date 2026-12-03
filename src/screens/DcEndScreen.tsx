@@ -25,7 +25,11 @@ import { useFullLog } from '../components/dc/fullLog'
 import { useSaveArchive } from '../components/dc/archiveSave'
 import { useMoveGrades } from '../components/dc/moveGrades'
 import { useWinOdds } from '../components/dc/winOdds'
-import { viewH } from '../design/simulate'
+import { viewH, viewW } from '../design/simulate'
+import { ChallengeEndStrip } from '../components/dc/ChallengeViews'
+import { gameKeyOf, noteResult, openChallengesOnLobby, readDaily, writeDaily } from '../components/dc/ladderStore'
+import { reportPendingDaily, runChallenge, runError } from '../components/dc/challengeRun'
+import { challengeResult, rungById, rungsOf } from '../utils/dc/challenge'
 
 type GameHook = ReturnType<typeof useGame>
 
@@ -81,6 +85,32 @@ export function DcEndScreen({ game }: { game: GameHook }) {
   const reviewMarks = useMoveGrades(reviewSt)
   const { points: reviewOdds } = useWinOdds(reviewSt, false)
   useSaveArchive(game, reviewSt, me, { marks: reviewMarks, odds: reviewOdds, log: fullLog })
+  // a solo challenge (docs/games/dc.md): its result kept on this phone once (the ladder's badge, the day's deal)
+  const challenge = gs?.challenge
+  const chResult = gs ? challengeResult(gs, me) : null
+  // the Blackest Night / War of Light table's narrow name cell on a small phone: the Champion drops its "THE" and its disc
+  // (its hero is on the line below), so CHAMPION reads whole
+  const champNarrow = (pid: string) => (gs?.bn || gs?.wol) && viewW() < 400 && (gs?.players[pid]?.name ?? '').toUpperCase() === 'THE CHAMPION'
+  const chNoted = useRef('')
+  useEffect(() => {
+    if (!gs || !challenge || !chResult || !gs.players[me] || gs.players[me].bot) return
+    const key = gameKeyOf(gs)
+    if (chNoted.current === key) return
+    chNoted.current = key
+    if (challenge.kind === 'ladder') noteResult(key, challenge.id, chResult.res !== 'l', chResult.vp, chResult.opp)
+    else {
+      const was = readDaily()
+      const same = was?.key === challenge.id && was.room === gs.roomCode
+      writeDaily({
+        v: 1, key: challenge.id, set: challenge.set, room: gs.roomCode, ranked: challenge.ranked === true || (same && was.ranked),
+        res: chResult.res, vp: chResult.vp, opp: chResult.opp, ...(same && was.counted ? { counted: true as const } : {}),
+      })
+      // a ranked deal is counted by the server: reported now, retried on failure and whenever the lobby opens
+      void reportPendingDaily()
+    }
+  }, [gs, challenge, chResult, me])
+  const [chBusy, setChBusy] = useState<string | null>(null)
+  const [chError, setChError] = useState<string | undefined>()
   const scores = gs?.scores ?? []
   const order = [...scores].sort((a, b) => a.vp - b.vp || a.superVillains - b.superVillains)
   // Count every row's VP up from 0, one row at a time, lowest first.
@@ -134,6 +164,25 @@ export function DcEndScreen({ game }: { game: GameHook }) {
     const f = fivesOf(cardsOf(pid))
     if (!f.length) return ''
     return `+5s ${f.reduce((n, x) => n + (x.met ? x.copies : 0), 0)} of ${f.reduce((n, x) => n + x.copies, 0)}`
+  }
+
+  // a challenge's next step, from the host's tray: the next rung, the same rung again, or back to the lobby's sheet
+  async function nextChallenge(to: 'next' | 'retry' | 'lobby') {
+    if (!gs || chBusy) return
+    const now = challenge?.kind === 'ladder' ? rungById(challenge.id) : undefined
+    const rung = !now ? undefined : to === 'retry' ? now : rungsOf(now.set)[now.n]
+    if (to === 'lobby' || !rung) {
+      // the server judges a daily from this ended room: one more try before the room goes back to the lobby
+      if (challenge?.kind === 'daily') await reportPendingDaily({ retry: false })
+      openChallengesOnLobby()
+      await updateRoomPaths(dcPatch(gs, dcToLobby(gs)))
+      return
+    }
+    setChBusy(rung.level === 'champion' ? 'LOADING THE CHAMPION…' : 'DEALING…')
+    setChError(undefined)
+    const r = await runChallenge({ gs, me, start: { kind: 'rung', rung }, write: updateRoomPaths, clearChat: () => { void game.dcTalk?.clearChat().catch(() => {}) } })
+    setChBusy(null)
+    if (!r.ok) setChError(runError(r))
   }
 
   async function again() {
@@ -250,10 +299,10 @@ export function DcEndScreen({ game }: { game: GameHook }) {
               ...mo({ '--d': '200ms', '--t': `${300 * i}ms` }) }}>
               <div style={{ fontFamily: font.display, fontSize: 20 }}>{rankOf(s.pid)}</div>
               <div style={{ display: 'flex', alignItems: 'center', gap: 6, minWidth: 0 }}>
-                <HeroDisc hero={(p?.hero || undefined) as HeroId | undefined} size={(gs.bn || gs.wol) ? (gs.wol ? 22 : 26) : 30} />
+                {champNarrow(s.pid) ? null : <HeroDisc hero={(p?.hero || undefined) as HeroId | undefined} size={(gs.bn || gs.wol) ? (gs.wol ? 22 : 26) : 30} />}
                 <div style={{ minWidth: 0 }}>
                   <div style={{ fontFamily: font.display, fontSize: 18, letterSpacing: '.03em', lineHeight: 1, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                    {(gs.bn || gs.wol) && s.pid === me ? 'YOU' : (p?.name ?? '').toUpperCase()}{s.pid === me && !(gs.bn || gs.wol) ? <span style={{ marginLeft: 5, background: color.ink, color: color.card, fontFamily: font.body, fontSize: 10.5, padding: '1px 4px' }}>YOU</span> : null}
+                    {(gs.bn || gs.wol) && s.pid === me ? 'YOU' : (champNarrow(s.pid) ? 'CHAMPION' : (p?.name ?? '').toUpperCase())}{s.pid === me && !(gs.bn || gs.wol) ? <span style={{ marginLeft: 5, background: color.ink, color: color.card, fontFamily: font.body, fontSize: 10.5, padding: '1px 4px' }}>YOU</span> : null}
                   </div>
                   {gs.wol ? null : <div style={{ fontFamily: font.body, fontWeight: 600, fontSize: 11, color: color.muted, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                     {jld ? splitLine(s.pid) : [heroName(p?.hero ?? ''), fivesLine(s.pid), 'tap for cards'].filter(Boolean).join(' · ')}
@@ -283,6 +332,7 @@ export function DcEndScreen({ game }: { game: GameHook }) {
           )
         })}
       </div>
+      {challenge && chResult ? <ChallengeEndStrip kind={challenge.kind} {...(challenge.kind === 'ladder' && rungById(challenge.id) ? { rung: rungById(challenge.id) } : {})} res={chResult.res} vp={chResult.vp} opp={chResult.opp} {...(challenge.kind === 'daily' && !challenge.ranked ? { unranked: true } : {})} /> : null}
       <GameReviewStrip review={review} me={me} onOpen={() => setReviewing(true)} />
       {/* a short phone with five rows and the review: the footnote gives way */}
       {review.shown && scores.length >= 5 && viewH() < 700 ? null : <div style={{ flex: 'none', fontFamily: font.body, fontWeight: 600, fontSize: 12, color: onGround.muted, lineHeight: 1.3 }}>
@@ -339,9 +389,18 @@ export function DcEndScreen({ game }: { game: GameHook }) {
           border: '1px solid ' + color.ink, pointerEvents: 'none', ...mo({ '--d': `${1300 + (i * 97) % 900}ms`, '--t': `${1500 + (i * 53) % 400}ms`, '--dx': `${((i * 29) % 80) - 40}px`, '--rot': `${180 + (i * 41) % 360}deg` }) }} />
       )) : null}
 
+      {chError ? <div role="alert" style={{ flex: 'none', fontFamily: font.body, fontWeight: 700, fontSize: 13, color: color.stamp }}>{chError}</div> : null}
       <BottomBar>
         <SecondaryButton sfx="leave" onPress={() => setConfirming(dcAmHost ? 'close' : 'leave')}>{dcAmHost ? 'Close room' : 'Leave'}</SecondaryButton>
-        {dcAmHost ? <PrimaryButton sfx="playAgain" onPress={again}>PLAY AGAIN</PrimaryButton> : <WaitingButton>THE HOST DEALS AGAIN</WaitingButton>}
+        {!dcAmHost ? <WaitingButton>THE HOST DEALS AGAIN</WaitingButton>
+          : chBusy ? <WaitingButton>{chBusy}</WaitingButton>
+          : challenge?.kind === 'daily' ? <PrimaryButton sfx="press" onPress={() => void nextChallenge('lobby')}>BACK TO LOBBY</PrimaryButton>
+          : challenge?.kind === 'ladder' && chResult ? (chResult.res !== 'l'
+            ? (rungById(challenge.id)?.n ?? 6) < 6
+              ? <PrimaryButton sfx="startGame" onPress={() => void nextChallenge('next')}>NEXT RUNG ›</PrimaryButton>
+              : <PrimaryButton sfx="press" onPress={() => void nextChallenge('lobby')}>LADDER ›</PrimaryButton>
+            : <PrimaryButton sfx="startGame" onPress={() => void nextChallenge('retry')}>TRY AGAIN</PrimaryButton>)
+          : <PrimaryButton sfx="playAgain" onPress={again}>PLAY AGAIN</PrimaryButton>}
       </BottomBar>
       {confirming && (
         <ConfirmRoomExit kind={confirming} onCancel={() => setConfirming(null)}

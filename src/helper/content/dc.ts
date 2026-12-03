@@ -24,8 +24,10 @@ export const DC_BASE_TIPS: HelperTip[] = [
 export const DC_HELP: HelperContent = {
   game: 'dc',
   title: 'DC Deck-Building Game',
-  version: 4,
+  version: 5,
   news: [
+    { version: 5, title: 'Solo challenges', text: 'Alone in a lobby? SOLO CHALLENGES: six rungs from Expert to the Champion, each a fixed deal or a set hero. Badges stay on this phone.' },
+    { version: 5, title: 'Daily deal', text: 'One deal a day for everyone, against the Champion. One try; compare in You → Leaderboards.' },
     { version: 4, title: 'Full log', text: 'The LOG now holds the whole game, not just the last few turns: scroll to the foot and tap Show earlier turns.' },
     { version: 4, title: 'Reviews in your history', text: 'Every game gets a review now, hints or not: everyone’s Power by round and the full log. Open it again from You → Game history, on this phone.' },
     { version: 3, title: 'Win-chance bar', text: 'With the hints on, a thin blue meter under each player shows the Champion bot’s guess at their chance to win.', tipId: 'odds' },

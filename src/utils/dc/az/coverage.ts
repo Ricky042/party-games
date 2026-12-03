@@ -29,7 +29,7 @@ export const STATE = {
   superVillains: 'public',
   svFaceUp: 'public', destroyed: 'public', turn: 'public', queue: 'public', pending: 'public', bg: 'public', turnCount: 'public', kicked: 'public',
   /** the log is not read (trimLog.ts keeps only the turn's in a search world; what it told is in the state) */
-  log: 'irrelevant', logCount: 'irrelevant', promptCount: 'irrelevant', kickVotes: 'irrelevant', undo: 'irrelevant', scores: 'irrelevant', winners: 'irrelevant',
+  log: 'irrelevant', logCount: 'irrelevant', promptCount: 'irrelevant', kickVotes: 'irrelevant', undo: 'irrelevant', scores: 'irrelevant', winners: 'irrelevant', challenge: 'irrelevant',
 } as const satisfies Record<keyof DcState, Cls>
 
 export const PLAYER = {

@@ -9,7 +9,7 @@ import { memo, Profiler, useCallback, useEffect, useLayoutEffect, useMemo, useRe
 import { flushSync } from 'react-dom'
 import type { useGame } from '../hooks/useGame'
 import type { DcAnswer, DcPrompt, DcState } from '../types/dc'
-import type { HeroId } from '../components/dc/types'
+import type { CardFaceData, HeroId } from '../components/dc/types'
 import type { LineUpProps } from '../components/dc/LineUp'
 import type { HintPage } from '../components/dc/hintAnchors'
 import { ConfirmRoomExit } from '../components/shared'
@@ -79,6 +79,8 @@ import { GRADE_LOOK, GradeBadge, MoveGradePop } from '../components/dc/MoveGrade
 import type { GradeKind } from '../utils/dc/ml/grades'
 import { revisedIn, setRevisedView } from '../data/dcBnRevised'
 import { CHAMPION_SETS, lobbySetOf } from '../utils/dc/bots/levels'
+import { RulingsButton } from '../components/dc/Rulings'
+import type { DcRulesSet } from '../data/dcRulings'
 
 type GameHook = ReturnType<typeof useGame>
 
@@ -116,7 +118,14 @@ export interface DcLabOptions { view?: 'hand' | 'rack'; reduced?: boolean; monit
   /** War of Light's move grades: every mark on your last log rows, and one kept popped up (the lab's gallery) */
   grades?: 'gallery'
   /** War of Light: the passive look (banner, moments, introductions; live since 2026-11-29); false brings back the tile's chips (the motion lab's box) */
-  pvDraft?: boolean }
+  pvDraft?: boolean
+  /** a card read in full as the situation opens, with its rulings up when `rulings` (the card lookup) */
+  zoom?: DcLabZoom }
+
+/** A card read in full (S6a): the instance, where it was opened from, and for the lab whether its rulings are up. */
+export interface DcLabZoom { inst: string; from: DcZoomFrom; index?: number; owner?: string; rulings?: boolean }
+type DcZoomFrom = 'hand' | 'lineUp' | 'kick' | 'superVillain' | 'look' | 'crypt' | 'cmd' | 'loc'
+type DcZoom = { inst: string; from: DcZoomFrom; index?: number; owner?: string }
 
 export function DcGameScreen({ game, lab, onSettled }: { game: GameHook; lab?: DcLabOptions
   /** the tutorial (/#/tutorials/dc) waits for this: no beat playing */
@@ -207,9 +216,9 @@ export function DcGameScreen({ game, lab, onSettled }: { game: GameHook; lab?: D
         {/* React's own timing of the screen's redraw, for the monitor (reported by development builds only) */}
         {watch ? (
           <Profiler id="dc" onRender={(_id, _phase, ms) => monitor.rendered(ms)}>
-            <DcGameBody game={game} motion={motion.api} initialView={lab?.view} hintFixed={lab?.hints} whyFixed={lab?.hintWhy} takeover={takeover} picks={picks} blocks={blocks} onLog={openLog} onCovered={setCovered} />
+            <DcGameBody game={game} motion={motion.api} initialView={lab?.view} hintFixed={lab?.hints} whyFixed={lab?.hintWhy} zoomFixed={lab?.zoom} takeover={takeover} picks={picks} blocks={blocks} onLog={openLog} onCovered={setCovered} />
           </Profiler>
-        ) : <DcGameBody game={game} motion={motion.api} initialView={lab?.view} hintFixed={lab?.hints} whyFixed={lab?.hintWhy} takeover={takeover} picks={picks} blocks={blocks} onLog={openLog} onCovered={setCovered} />}
+        ) : <DcGameBody game={game} motion={motion.api} initialView={lab?.view} hintFixed={lab?.hints} whyFixed={lab?.hintWhy} zoomFixed={lab?.zoom} takeover={takeover} picks={picks} blocks={blocks} onLog={openLog} onCovered={setCovered} />}
         {/* Blackest Night's flips: inside the motion root, whose animations they use */}
         {(gs?.bn || gs?.wol) ? <BnFlips gs={gs} me={me} wait={shownUp || momentUp} onUp={setFlipUp} /> : null}
         {(lab?.pvDraft ?? true) && gs?.wol && !gs.draft ? <PassiveMoments gs={gs} me={me} wait={shownUp || flipUp} takeover={takeover} motionLeft={motion.api.timeLeft} onUp={setMomentUp} /> : null}
@@ -221,7 +230,7 @@ export function DcGameScreen({ game, lab, onSettled }: { game: GameHook; lab?: D
       {gs && gs.turn && talk.enabled ? <TalkLayer talk={talk} players={players} seatOrder={gs.seatOrder} me={me} covered={covered} /> : null}
       {talk.enabled && talk.picker.open ? <EmotePicker hero={myHero} heroName={heroName(myHero ?? '')} coolLeft={talk.picker.coolLeft} onSend={talk.picker.send} onClose={talk.picker.close}
         tab={talk.picker.tab} onTab={talk.picker.setTab} /> : null}
-      {logOpen && gs ? <LogSheet turns={logAll.slice(0, logShown)} onClose={() => setLogOpen(false)} heroOf={pid => gs.players[pid]?.hero || undefined} mark={logMark}
+      {logOpen && gs ? <LogSheet turns={logAll.slice(0, logShown)} onClose={() => setLogOpen(false)} set={gs.wol ? 'wol' : gs.set === 'jld' ? 'jld' : gs.bn ? 'bn' : 'base'} heroOf={pid => gs.players[pid]?.hero || undefined} mark={logMark}
         {...(logAll.length > logShown ? { earlier: { left: logAll.length - logShown, onMore: () => setLogShown(k => k + LOG_PAGE) } } : {})}
         chat={talk.enabled ? { tab: logTab, onTab: setLogTab, unread: talk.unread, pane: <ChatPane msgs={talk.chat} me={me} players={players} onSend={t => { void talk.sendChat(t) }} /> } : undefined} /> : null}
       {watch ? <MotionMonitor /> : null}
@@ -429,9 +438,11 @@ function whenClear(on: boolean, set: (v: boolean) => void, takeover: React.Mutab
 
 /** The screen itself; DcGameScreen wraps it in the motion layer (components/dc/motion). */
 /** Memoised: it re-renders when the room (`game`) or its own state changes, not when a beat starts or ends. */
-const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand', hintFixed, whyFixed, takeover, picks, blocks, onLog, onCovered }: { game: GameHook; blocks: React.MutableRefObject<{ attack: string; defense: string; by: string }[]>; motion: DcMotionApi; initialView?: 'hand' | 'rack'
+const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand', hintFixed, whyFixed, zoomFixed, takeover, picks, blocks, onLog, onCovered }: { game: GameHook; blocks: React.MutableRefObject<{ attack: string; defense: string; by: string }[]>; motion: DcMotionApi; initialView?: 'hand' | 'rack'
   hintFixed?: HintState
   whyFixed?: { row: number; lines: WhyLines }
+  /** the lab: a card read in full from the start (and its rulings up) */
+  zoomFixed?: DcLabZoom
   /** a sheet covers the game (the menu, your hero, piles, a player): table talk's layer hides under it */
   onCovered?: (covered: boolean) => void
   takeover: React.MutableRefObject<boolean>; picks: React.MutableRefObject<Set<string>>; onLog: (open: boolean) => void }) {
@@ -444,7 +455,10 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
   const [view, setView] = useState<'hand' | 'rack'>(initialView)
   const viewRef = useRef(view)
   viewRef.current = view
-  const [zoom, setZoom] = useState<{ inst: string; from: 'hand' | 'lineUp' | 'kick' | 'superVillain' | 'look' | 'crypt' | 'cmd' | 'loc'; index?: number; owner?: string } | null>(null)
+  const [zoom, setZoom] = useState<DcZoom | null>(zoomFixed ?? null)
+  // the card lookup: the rulings sheet is up over this very zoom (a new zoom, even of the same card, opens without it)
+  const [rulingsZoom, setRulingsZoom] = useState<DcZoom | null>(zoomFixed?.rulings ? zoomFixed : null)
+  const longZoom = (z: DcZoom) => { setZoom(z); setRulingsZoom(z) }
   // a pill in the TAP or ON bar (or War of Light's commander) tapped: its note is open (Round B 16p, W4a)
   const [pillSel, setPillSel] = useState<{ kind: 'tap' | 'on' | 'cmd'; key: string } | null>(null)
   const [sheet, setSheet] = useState<{ kind: 'piles'; tab: string } | { kind: 'player'; pid: string } | { kind: 'zone'; tab: string } | null>(null)
@@ -1114,6 +1128,13 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
         else if (target === 'superVillain') { const sv = gs.superVillains[0]; if (sv && gs.svFaceUp) { motion.zoomFrom(A.superVillain); setZoom({ inst: sv, from: 'superVillain' }) } }
         else { const c = gs.lineUp[target]; if (c) { motion.zoomFrom(A.lineUp(target)); setZoom({ inst: c, from: 'lineUp', index: target }) } }
       },
+      // a press held: the same card in full, its rulings up (the card lookup)
+      onLongOpen: target => {
+        motion.finish()
+        if (target === 'kick') { const k = gs.kicks[gs.kicks.length - 1]; if (k) { motion.zoomFrom(A.kick); longZoom({ inst: k, from: 'kick' }) } }
+        else if (target === 'superVillain') { const sv = gs.superVillains[0]; if (sv && gs.svFaceUp) { motion.zoomFrom(A.superVillain); longZoom({ inst: sv, from: 'superVillain' }) } }
+        else { const c = gs.lineUp[target]; if (c) { motion.zoomFrom(A.lineUp(target)); longZoom({ inst: c, from: 'lineUp', index: target }) } }
+      },
       onBuy: target => {
         if (!can || busy) return
         motion.finish()
@@ -1204,6 +1225,13 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
     if (from) motion.closeZoom(from)
     setZoom(null)
   }
+  // The card lookup: RULINGS › under the card read in full (after any note), its sheet up while rulingsZoom is this zoom
+  const rulesSet: DcRulesSet = gs.wol ? 'wol' : jld ? 'jld' : gs.bn ? 'bn' : 'base'
+  const withRulings = (face: CardFaceData, footer?: React.ReactNode) => (
+    <>{footer}<RulingsButton card={face} set={rulesSet} open={!!zoom && rulingsZoom === zoom} onOpen={() => setRulingsZoom(zoom)} onClose={() => setRulingsZoom(null)} /></>
+  )
+  // a card read over a choice (not a zoom) keeps its own sheet
+  const readRulings = (face: CardFaceData, footer?: React.ReactNode) => <>{footer}<RulingsButton card={face} set={rulesSet} /></>
   const toastEl = toast ? <SealToast key={toast.n} title={toast.title} line={toast.line} onDone={() => closeToast(toast.n)} /> : null
 
   // The Champion hint rides on the bottom bar of the screens with something to decide, and rings its first choice there.
@@ -1382,7 +1410,7 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
         : { label: on ? 'UNPICK' : picks.length >= prompt.max ? `${prompt.max} PICKED ALREADY` : 'PICK TO SEAL', onPress: () => { if (on || picks.length < prompt.max) toggle(slot); setZoom(null) } }
       return (
         <CardView card={faceOf(c, false)} where={`LINE-UP · ${slot + 1} OF ${gs.lineUp.length} · ${source} SEALS`} power={t.power} onBack={closeZoom} action={action}
-          footer={can ? undefined : <div style={{ fontFamily: font.body, fontWeight: 600, fontSize: 13, lineHeight: 1.25, color: color.muted }}>{source[0] + source.slice(1).toLowerCase()} can’t Seal this one.</div>} />
+          footer={withRulings(faceOf(c, false), can ? undefined : <div style={{ fontFamily: font.body, fontWeight: 600, fontSize: 13, lineHeight: 1.25, color: color.muted }}>{source[0] + source.slice(1).toLowerCase()} can’t Seal this one.</div>)} />
       )
     }
     return (
@@ -1416,7 +1444,7 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
       <>
       {readInst ? (
         <div style={{ position: 'fixed', inset: 0, zIndex: 48 }}>
-          <CardView card={faceOf(readInst, false)} power={t?.power ?? 0} onBack={() => setReading(null)} where={reading === 'source' ? 'THE CARD ASKING' : 'THE TOP OF YOUR DECK'} />
+          <CardView card={faceOf(readInst, false)} power={t?.power ?? 0} onBack={() => setReading(null)} where={reading === 'source' ? 'THE CARD ASKING' : 'THE TOP OF YOUR DECK'} footer={readRulings(faceOf(readInst, false))} />
         </div>
       ) : null}
       {answering(<SurveilView key={survQ.id} {...(gs.wol ? { noGauge: true } : {})} source={faceOf(src, false)} n={prompt.cards.length} cards={prompt.cards.map(c => ({ key: c, card: faceOf(c) }))} top={st0.top} binned={st0.binned}
@@ -1455,7 +1483,7 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
     const readStone = reading && reading !== 'source' ? stones.find(st => st.cards.some(c => c.key === reading)) : undefined
     if (reading === 'source' || readStone) {
       const where = reading === 'source' ? 'THE CARD ASKING' : readStone!.you ? 'YOUR CRYPT' : readStone!.name.toUpperCase() + '’S CRYPT'
-      return <div style={{ position: 'fixed', inset: 0, zIndex: 48 }}><CardView card={faceOf(reading === 'source' ? src : reading!, false)} power={t?.power ?? 0} onBack={() => setReading(null)} where={where} /></div>
+      return <div style={{ position: 'fixed', inset: 0, zIndex: 48 }}><CardView card={faceOf(reading === 'source' ? src : reading!, false)} power={t?.power ?? 0} onBack={() => setReading(null)} where={where} footer={readRulings(faceOf(reading === 'source' ? src : reading!, false))} /></div>
     }
     return answering(
       // keyed by the question: its `leaving` (set by RESURRECT / PLAY) must not carry into a second Crypt question that
@@ -1496,7 +1524,7 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
       })
       return (
         <>
-          {readInst ? <CardView card={faceOf(readInst, false)} where="IN PLAY" power={0} onBack={() => setReading(null)} /> : null}
+          {readInst ? <CardView card={faceOf(readInst, false)} where="IN PLAY" power={0} onBack={() => setReading(null)} footer={readRulings(faceOf(readInst, false))} /> : null}
           {answering(<KnockSheet title={dcCard(baseId(source)).name} rule={prompt.text.replace(/^[^:]+:\s*/, '').replace(/^./, ch => ch.toUpperCase())} foes={foes} onTop={prompt.verb === 'ON TOP'} onPick={key => answer([key])} onRead={setReading} />, true, inst => gs.seatOrder.find(pid => pid !== me && gs.players[pid].locations.includes(inst)))}
         </>
       )
@@ -1509,11 +1537,11 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
           <CardView card={askFace(readInst)} power={t?.power ?? 0} onBack={() => setReading(null)}
             where={reading === 'source' ? 'THE CARD ASKING' : (cards.find(c => c.key === readInst)?.pile ?? '').toUpperCase()}
             // a Super-Villain asking on its First Appearance (Krona): read that, not just its card text (the user, 2026-11-08)
-            {...(reading === 'source' && prompt.by === '' && cardOf(readInst).firstAppearance ? { footer: (
+            footer={readRulings(askFace(readInst), reading === 'source' && prompt.by === '' && cardOf(readInst).firstAppearance ? (
               <div style={{ padding: '8px 10px', borderTop: '2px solid ' + color.ink, background: color.alarm, color: color.white, fontFamily: font.body, fontWeight: 700, fontSize: 13.5, lineHeight: 1.3 }}>
                 <b style={{ fontFamily: font.display, fontWeight: 400, fontSize: 16, letterSpacing: '.04em' }}>FIRST APPEARANCE · </b>{cardOf(readInst).firstAppearance}
               </div>
-            ) } : {})} />
+            ) : undefined)} />
         </div>
       ) : null}
       {deckPeek && gs.wol ? (() => {
@@ -1577,7 +1605,7 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
         : m.state === 'used' ? 'Used this turn.' : ''
       return withHint('turn', { on: 'zoom', zoom, slot: -1 },
         <CardView card={faceOf(m.inst, false)} where={where} power={myTurn ? t.power : 0} onBack={closeZoom} action={action}
-          footer={note ? <div style={{ fontFamily: font.body, fontWeight: 600, fontSize: 13, lineHeight: 1.25, color: color.muted }}>{note}</div> : undefined} />,
+          footer={withRulings(faceOf(m.inst, false), note ? <div style={{ fontFamily: font.body, fontWeight: 600, fontSize: 13, lineHeight: 1.25, color: color.muted }}>{note}</div> : undefined)} />,
       )
     }
   }
@@ -1597,7 +1625,7 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
     const note = !x ? (o?.kind === 'lit' ? 'It went off this turn.' : 'It works by itself: nothing to press.') : ''
     return withHint('turn', { on: 'zoom', zoom, slot: -1 },
       <CardView card={faceOf(zoom.inst, false)} where={where} power={myTurn ? t.power : 0} onBack={closeZoom} action={action}
-        footer={note ? <div style={{ fontFamily: font.body, fontWeight: 600, fontSize: 13, lineHeight: 1.25, color: color.muted }}>{note}</div> : undefined} />,
+        footer={withRulings(faceOf(zoom.inst, false), note ? <div style={{ fontFamily: font.body, fontWeight: 600, fontSize: 13, lineHeight: 1.25, color: color.muted }}>{note}</div> : undefined)} />,
     )
   }
   if (zoom) {
@@ -1650,10 +1678,10 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
     const note = jld ? zoomNote(gs, me, c, isSv) : [plagueNote, strikeNote, graveNote, surchargeNote, fa ? `First Appearance (already happened): ${attackText(baseId(c), true)}` : ''].filter(Boolean).join('\n')
     return withHint('turn', { on: 'zoom', zoom, slot: gs.lineUp.indexOf(c) },
       <CardView card={isSv ? { ...faceOf(c, false), cost: price } : faceOf(c, false)} where={where} power={myTurn ? t.power : 0} onBack={closeZoom} action={action}
-        footer={note || onTop ? <>
+        footer={withRulings(faceOf(c, false), note || onTop ? <>
           {onTop ? <OnTopPanel gs={gs} me={me} sv={c} /> : null}
           {note ? <div style={{ whiteSpace: 'pre-line', fontFamily: font.body, fontWeight: 600, fontSize: 13, lineHeight: 1.25, color: cardOf(c).transformed ? color.mutedOnInk : color.muted }}>{note}</div> : null}
-        </> : undefined} />,
+        </> : undefined)} />,
     )
   }
 
@@ -1999,7 +2027,7 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
           medal={wp ? { count: wp.scorePile.length, onOpen: () => setSheet({ kind: 'player', pid: wid }), label: 'theirs', fill: medalFill(wid) } : undefined}
           toast={toastEl} banner={banner} />
         {spellOpen ? <SpellSheet still={shownLast.current === 'zoom'} name={wp?.name ?? ''} played={shown} power={ending ? 0 : t.power} onCard={readPlayed} onClose={() => setSpellOpen(false)}
-          tab={spellTab} onTab={setSpellTab} log={<LogRows turns={logTurns(gs)} onCard={inst => setZoom({ inst, from: 'look' })} />} /> : null}
+          tab={spellTab} onTab={setSpellTab} log={<LogRows turns={logTurns(gs)} onCard={inst => setZoom({ inst, from: 'look' })} onLongCard={inst => longZoom({ inst, from: 'look' })} />} /> : null}
       </div>
     )
   }
@@ -2019,7 +2047,7 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
       onSkip={skip}
       banner={banner} onHero={() => setHeroOpen(true)} />
     {spellOpen ? <SpellSheet still={shownLast.current === 'zoom'} name={wp?.name ?? ''} played={ending ? [] : played} power={ending ? 0 : t.power} onCard={key => setZoom({ inst: key.split('@')[0], from: 'look' })} onClose={() => setSpellOpen(false)}
-      tab={spellTab} onTab={setSpellTab} log={<LogRows turns={logTurns(gs)} onCard={inst => setZoom({ inst, from: 'look' })} />} /> : null}
+      tab={spellTab} onTab={setSpellTab} log={<LogRows turns={logTurns(gs)} onCard={inst => setZoom({ inst, from: 'look' })} onLongCard={inst => longZoom({ inst, from: 'look' })} />} /> : null}
     </div>
   )
 })

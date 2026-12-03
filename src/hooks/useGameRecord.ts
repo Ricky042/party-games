@@ -37,7 +37,10 @@ export function useGameRecord(game: Pick<GameHook, 'room' | 'myPlayerId' | 'isSo
     savedRef.current = recId
     const { id, rec } = made
     saveRecord(uid, id, rec)
-      .then(() => { void reportResult(rec.room) }) // the server counts it toward the leaderboards
+      .then(() => {
+        void reportResult(rec.room) // the server counts it toward the leaderboards
+        // (a ranked DC daily deal is reported by the end screen and the lobby until counted: challengeRun.ts reportPendingDaily)
+      })
       .then(() => loadMyHistory(uid))
       .then(all => {
         if (!all[id]) return // the save was refused or hasn't landed: say nothing rather than claim it

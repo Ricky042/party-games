@@ -16,6 +16,11 @@ import { PlayersFirstLobby, SetupSheet, type BotControls } from '../components/d
 import { levelIn, levelsFor, lobbySetOf } from '../utils/dc/bots/levels'
 const BOT_NAMES = ['Alfred', 'Oracle', 'Robin', 'Cyborg', 'Zatanna', 'Vixen', 'Starfire', 'Raven']
 import { BN_REVISED } from '../data/dcBnRevised'
+import { ChallengeEntry, ChallengeSheet, playedToday, type ChallengePick } from '../components/dc/ChallengeViews'
+import { clearChallengesOpen, readDaily, readLadder, wantsChallengesOpen } from '../components/dc/ladderStore'
+import { reportPendingDaily, runChallenge, runError } from '../components/dc/challengeRun'
+import { rungById, type ChallengeSet } from '../utils/dc/challenge'
+import { dayKey } from '../utils/board/daily'
 
 type GameHook = ReturnType<typeof useGame>
 
@@ -31,6 +36,20 @@ export function DcLobbyScreen({ game }: { game: GameHook }) {
   const [error, setError] = useState<string | undefined>()
   // the setup sheet (Round B 10a2), the host's
   const [setupOpen, setSetupOpen] = useState(false)
+  // Solo challenges (docs/games/dc.md): the sheet, what it has picked, which ladder it shows, and a start under way
+  const [chOpen, setChOpen] = useState(wantsChallengesOpen)
+  useEffect(() => clearChallengesOpen(), [])
+  const [pick, setPick] = useState<ChallengePick | null>(null)
+  const [chSet, setChSet] = useState<ChallengeSet>(() => (gs?.wol ? 'wol' : 'base'))
+  const [chBusy, setChBusy] = useState<string | null>(null)
+  const [chNote, setChNote] = useState<string | undefined>()
+  const [chOffline, setChOffline] = useState(false)
+  const [chTaken, setChTaken] = useState<string | undefined>()
+  const [ladder, setLadder] = useState(readLadder)
+  const [daily, setDaily] = useState(readDaily)
+  // a ranked daily the server hasn't counted yet (offline at the end screen) is reported again here
+  useEffect(() => { void reportPendingDaily().then(ok => { if (ok) setDaily(readDaily()) }) }, [])
+  const today = dayKey(Date.now())
   const listing = useListing()
   // this phone watched the lobby: the opening and the draft may play for it. A seat arriving or leaving sounds only against the
   // count it saw when it got here (never at mount).
@@ -98,6 +117,30 @@ export function DcLobbyScreen({ game }: { game: GameHook }) {
     onRemove: id => { void updateRoomPaths({ [`players/${id}`]: null, seatOrder: seats.filter(x => x !== id) }) },
   }
 
+  // Solo challenges: the host alone at the table (bots are fine) picks a ladder's rung or today's deal; the deal is
+  // dealt from its seed against one bot (challengeRun.ts)
+  const alone = seats.every(id => id === myPlayerId || !!gs.players[id].bot)
+  const openChallenges = () => { setLadder(readLadder()); setDaily(readDaily()); setChNote(undefined); setChOffline(false); setPick(null); setChOpen(true) }
+  const closeChallenges = () => { if (!chBusy) { setChOpen(false); setPick(null); setChNote(undefined); setChOffline(false) } }
+  async function playChallenge(unranked = false) {
+    if (!gs || !pick || chBusy) return
+    const rung = pick.kind === 'rung' ? rungById(pick.id) : undefined
+    if (pick.kind === 'rung' && !rung) return
+    const champion = pick.kind === 'daily' || rung?.level === 'champion'
+    setChBusy(champion ? 'LOADING THE CHAMPION…' : 'DEALING…')
+    setChNote(undefined)
+    const r = await runChallenge({
+      gs, me: myPlayerId, start: rung ? { kind: 'rung', rung } : { kind: 'daily', key: today, unranked },
+      write: updateRoomPaths, clearChat: () => { void game.dcTalk?.clearChat().catch(() => {}) },
+    })
+    setChBusy(null)
+    if (r.ok) { setChOpen(false); setPick(null); setChOffline(false); return }
+    setChOffline(r.reason === 'offline')
+    if (r.reason === 'taken') { setChTaken(r.room ?? '—'); setPick(null) }
+    setChNote(runError(r))
+  }
+  const showChallenges = chOpen && dcAmHost && alone
+
   // The base game (Blackest Night, War of Light): players first, THE GAME card and the setup sheet (final_A/dc-pass,
   // Round B 10a–10b2, Round W W9a–b). Justice League Dark keeps the lobby below.
   if (!jld) {
@@ -107,6 +150,7 @@ export function DcLobbyScreen({ game }: { game: GameHook }) {
     return (
       <DcFrame>
         <PlayersFirstLobby code={gs.roomCode} max={max} g={g} host={dcAmHost} listed={listed} onChange={() => setSetupOpen(true)} bots={botControls}
+          challenge={dcAmHost && alone ? <ChallengeEntry ladder={ladder} daily={daily} today={today} onOpen={openChallenges} /> : undefined}
           seats={seats.map(id => ({ id, name: gs.players[id].name, you: id === myPlayerId, host: !!gs.players[id].isHost, via: !!gs.players[id].viaList, away: gs.players[id].connected === false && !gs.players[id].bot, ...(gs.players[id].bot ? { bot: levelIn(gs.players[id].bot!, lobbySetOf(gs)) } : {}) }))} />
         {error ? <div role="alert" style={{ flex: 'none', fontFamily: font.body, fontWeight: 700, fontSize: 13, color: color.stamp }}>{error}</div> : null}
         {setupOpen && dcAmHost ? (
@@ -118,8 +162,20 @@ export function DcLobbyScreen({ game }: { game: GameHook }) {
             onGrades={() => void chooseBase({ grades: !gs.champGrades })}
             {...(listing?.isHost ? { onListed: listing.toggle } : {})} />
         ) : null}
+        {showChallenges ? (
+          <ChallengeSheet ladder={ladder} daily={daily} today={today} set={chSet} onSet={set => { setChSet(set); if (pick?.kind === 'rung') setPick(null) }}
+            pick={pick} onPick={p => { setPick(p); setChNote(undefined); setChOffline(false) }} {...(chTaken && !playedToday(daily, today) ? { taken: chTaken } : {})}
+            {...(chNote ? { note: chNote } : {})} onClose={closeChallenges} />
+        ) : null}
         <BottomBar>
-          {setupOpen && dcAmHost ? <PrimaryButton sfx="sheetClose" onPress={() => setSetupOpen(false)}>DONE</PrimaryButton> : <>
+          {showChallenges ? (chBusy ? <WaitingButton>{chBusy}</WaitingButton> : chOffline ? <>
+            <SecondaryButton sfx="press" onPress={() => void playChallenge(true)}>Play unranked</SecondaryButton>
+            <PrimaryButton sfx="startGame" onPress={() => void playChallenge()}>TRY AGAIN</PrimaryButton>
+          </> : <>
+            <SecondaryButton sfx="sheetClose" onPress={closeChallenges}>Close</SecondaryButton>
+            {pick ? <PrimaryButton sfx="startGame" onPress={() => void playChallenge()}>{pick.kind === 'daily' ? 'PLAY TODAY’S DEAL' : `PLAY RUNG ${rungById(pick.id)?.n ?? ''} ›`}</PrimaryButton>
+              : <WaitingButton>PICK A CHALLENGE</WaitingButton>}
+          </>) : setupOpen && dcAmHost ? <PrimaryButton sfx="sheetClose" onPress={() => setSetupOpen(false)}>DONE</PrimaryButton> : <>
             <SecondaryButton sfx="leave" onPress={() => setConfirming(dcAmHost ? 'close' : 'leave')}>Leave</SecondaryButton>
             {dcAmHost
               ? (seats.length >= DC_MIN_PLAYERS ? <PrimaryButton sfx="startGame" onPress={start}>START · {seats.length} PLAYERS</PrimaryButton> : <WaitingButton>WAITING FOR PLAYERS</WaitingButton>)

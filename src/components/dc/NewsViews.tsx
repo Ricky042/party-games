@@ -21,6 +21,8 @@ import { dcCard } from '../../data/dcCards'
 import { LogChatTabs } from './emotes/ChatPane'
 import { dcAuto } from './sound'
 import { LOG_PAGE } from './fullLog'
+import { LongPress, RulingsButton } from './Rulings'
+import type { DcRulesSet } from '../../data/dcRulings'
 
 const useTone = (light = false) => {
   const dark = useDcNight()
@@ -37,7 +39,9 @@ function RowArt({ inst, edge = color.card, dot = color.mutedOnInk }: { inst?: st
 }
 
 /** The log itself: newest turn first, a row per thing that happened; a row with a card opens it. */
-export function LogRows({ turns, onCard, light, disc, heroOf, mark }: { turns: LogTurn[]; onCard: (inst: string) => void; light?: boolean
+export function LogRows({ turns, onCard, onLongCard, light, disc, heroOf, mark }: { turns: LogTurn[]; onCard: (inst: string) => void; light?: boolean
+  /** a press held on a row's card: it opens in full with its rulings up (the card lookup) */
+  onLongCard?: (inst: string) => void
   /** War of Light's move grades: the mark on a row (by its log entry), or on a turn's heading (by its turn entry) */
   mark?: LogMark
   /** the Rework: the player's seat disc beside each row, in place of the card's picture */
@@ -46,7 +50,7 @@ export function LogRows({ turns, onCard, light, disc, heroOf, mark }: { turns: L
   heroOf?: (pid: string) => string | undefined }) {
   const t = useTone(light)
   if (!turns.length) return <div style={{ padding: 24, textAlign: 'center', fontFamily: font.body, fontWeight: 700, fontSize: 14, color: t.dot }}>Nothing has happened yet.</div>
-  if (!disc && heroOf) return <NewsLogRows turns={turns} onCard={onCard} heroOf={heroOf} mark={mark} />
+  if (!disc && heroOf) return <NewsLogRows turns={turns} onCard={onCard} onLongCard={onLongCard} heroOf={heroOf} mark={mark} />
   return (
     <>
       {turns.map(turn => (
@@ -59,12 +63,12 @@ export function LogRows({ turns, onCard, light, disc, heroOf, mark }: { turns: L
           {turn.rows.map(r => {
             const press = r.card ? () => onCard(r.card!) : undefined
             return (
-              <div key={r.n} role={press ? 'button' : undefined} onClick={press} style={{ display: 'flex', alignItems: 'center', gap: 9, minHeight: 44, padding: '4px 0', borderBottom: '1px solid ' + t.line, cursor: press ? 'pointer' : undefined }}>
+              <LongPress key={r.n} onLong={r.card && onLongCard ? () => onLongCard(r.card!) : undefined}><div role={press ? 'button' : undefined} onClick={press} style={{ display: 'flex', alignItems: 'center', gap: 9, minHeight: 44, padding: '4px 0', borderBottom: '1px solid ' + t.line, cursor: press ? 'pointer' : undefined }}>
                 {disc && r.by ? <span style={{ flex: 'none', width: 34, display: 'flex', justifyContent: 'center' }}>{disc(r.by)}</span> : <RowArt inst={r.card} edge={t.text} dot={t.dot} />}
                 <div style={{ flex: 1, minWidth: 0, fontFamily: font.body, fontWeight: 700, fontSize: 14, lineHeight: 1.22, color: t.text }}>{r.line}</div>
                 {mark?.row(r.n) ?? null}
                 {press ? <span aria-hidden style={{ flex: 'none', fontFamily: font.display, fontSize: 18, color: t.edge }}>›</span> : null}
-              </div>
+              </div></LongPress>
             )
           })}
         </div>
@@ -76,7 +80,7 @@ export function LogRows({ turns, onCard, light, disc, heroOf, mark }: { turns: L
 /** The log as design draws it (final_A/dc-pass, Round A 4): each turn a heading (their disc, name, TURN N, the Power
  *  made; the turn on is gold, NOW), then the small news line per thing: a 34 × 48 card, what (PLAYED, BOUGHT, or
  *  SAM’S BANE → YOU with Sam's disc), the sentence, the result tag. A row with a card opens it. */
-function NewsLogRows({ turns, onCard, heroOf, mark }: { turns: LogTurn[]; onCard: (inst: string) => void; heroOf: (pid: string) => string | undefined; mark?: LogMark }) {
+function NewsLogRows({ turns, onCard, onLongCard, heroOf, mark }: { turns: LogTurn[]; onCard: (inst: string) => void; onLongCard?: (inst: string) => void; heroOf: (pid: string) => string | undefined; mark?: LogMark }) {
   return (
     <>
       {turns.map(turn => {
@@ -100,7 +104,8 @@ function NewsLogRows({ turns, onCard, heroOf, mark }: { turns: LogTurn[]; onCard
               )
               const m = mark?.row(r.n)
               // the mark on the card's corner, as a chess board marks the piece moved
-              return m ? <div key={r.n} style={{ position: 'relative' }}>{line}<span style={{ position: 'absolute', left: 24, top: 1, pointerEvents: 'none', display: 'flex' }}>{m}</span></div> : line
+              const row = m ? <div key={r.n} style={{ position: 'relative' }}>{line}<span style={{ position: 'absolute', left: 24, top: 1, pointerEvents: 'none', display: 'flex' }}>{m}</span></div> : line
+              return r.card && onLongCard ? <LongPress key={r.n} onLong={() => onLongCard(r.card!)}>{row}</LongPress> : row
             })}
           </div>
         )
@@ -126,8 +131,10 @@ function EarlierTurns({ left, onMore, ink }: { left: number; onMore: () => void;
 /** The log as its own sheet, from the LOG button beside the seats, on any screen. With heroOf, design's (Round A 4):
  *  a cream sheet from under the seats, THE LOG · Newest first · ×, the lines, BACK TO THE TABLE in the bar; table
  *  talk keeps its LOG | CHAT tabs in the sheet's head (final_A/dc-chat: the log and the chat are one sheet). */
-export function LogSheet({ turns, onClose, chat, disc, heroOf, mark, earlier }: { turns: LogTurn[]; onClose: () => void
+export function LogSheet({ turns, onClose, chat, disc, heroOf, mark, earlier, set }: { turns: LogTurn[]; onClose: () => void
   mark?: LogMark
+  /** the table's set, for a card's rulings (the card lookup) */
+  set?: DcRulesSet
   /** the game's earlier turns not shown yet (the LOG holds the whole game, a page at a time): a button for more */
   earlier?: { left: number; onMore: () => void }
   disc?: (pid: string) => React.ReactNode
@@ -136,12 +143,20 @@ export function LogSheet({ turns, onClose, chat, disc, heroOf, mark, earlier }: 
   chat?: { tab: 'log' | 'chat'; onTab: (t: 'log' | 'chat') => void; unread: number; pane: React.ReactNode } }) {
   const t = useTone(!!chat)
   const [reading, setReading] = useState<string | null>(null)
+  // a card opened by a long press comes with its rulings up
+  const [rulings, setRulings] = useState(false)
+  const read = (inst: string) => { setRulings(false); setReading(inst) }
+  const readLong = (inst: string) => { setRulings(true); setReading(inst) }
   const [top, setTop] = useState<number | null>(null)
   useLayoutEffect(() => {
     const el = document.querySelector('[data-dc="logButton"]')
     setTop(el ? Math.round(el.getBoundingClientRect().bottom + 4) : 0)
   }, [])
-  if (reading) return <div style={{ position: 'fixed', inset: 0, zIndex: 64 }}><CardView card={faceOf(reading, false)} where="FROM THE LOG" power={0} onBack={() => setReading(null)} /></div>
+  if (reading) {
+    const face = faceOf(reading, false)
+    return <div style={{ position: 'fixed', inset: 0, zIndex: 64 }}><CardView card={face} where="FROM THE LOG" power={0} onBack={() => setReading(null)}
+      footer={<RulingsButton card={face} set={set} open={rulings} onOpen={() => setRulings(true)} onClose={() => setRulings(false)} />} /></div>
+  }
   if (heroOf && !disc) {
     if (top === null) return null
     const x = <button data-sfx="sheetClose" onClick={onClose} aria-label="Close" style={{ width: 44, height: 44, flex: 'none', border: 0, background: 'transparent', color: color.ink, fontFamily: font.body, fontWeight: 700, fontSize: 24, cursor: 'pointer' }}>×</button>
@@ -159,7 +174,7 @@ export function LogSheet({ turns, onClose, chat, disc, heroOf, mark, earlier }: 
           {chat?.tab === 'chat' ? chat.pane : (
             <div style={{ flex: '1 1 0', minHeight: 0, position: 'relative' }}>
               <div style={{ height: '100%', overflowY: 'auto', overflowX: 'hidden', overscrollBehaviorX: 'none', touchAction: 'pan-y', margin: '0 -10px', padding: '0 10px 24px' }}>
-                <LogRows turns={turns} onCard={setReading} light heroOf={heroOf} mark={mark} />
+                <LogRows turns={turns} onCard={read} onLongCard={readLong} light heroOf={heroOf} mark={mark} />
                 {earlier ? <EarlierTurns {...earlier} ink={color.ink} /> : null}
               </div>
               <div aria-hidden style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: 40, background: 'linear-gradient(to top, ' + color.card + ', rgba(246,238,219,0))', pointerEvents: 'none' }} />
@@ -195,7 +210,7 @@ export function LogSheet({ turns, onClose, chat, disc, heroOf, mark, earlier }: 
         )}
         {chat?.tab === 'chat' ? chat.pane : (
           <div style={{ flex: '1 1 0', minHeight: 0, overflowY: 'auto', padding: '0 12px calc(var(--pg-safe-bottom, env(safe-area-inset-bottom, 0px)) + 12px)' }}>
-            <LogRows turns={turns} onCard={setReading} light={!!chat} disc={disc} mark={mark} />
+            <LogRows turns={turns} onCard={read} onLongCard={readLong} light={!!chat} disc={disc} mark={mark} />
             {earlier ? <EarlierTurns {...earlier} ink={ink} /> : null}
           </div>
         )}

@@ -1,0 +1,381 @@
+// DC Deck-Building Game, every set: what a card's keywords mean and the rulings this app plays by, for the card lookup
+// (long-press a card in the Line-Up or the log, or RULINGS under a card read in full). Words only: nothing here changes
+// how a card plays. Keyword texts say how the engine plays them (src/utils/dc/*.ts); a card's rulings come only from the
+// docs (docs/games/dc*.md, docs/decisions.md) or the engine's own comments (Clayface's official ruling in base.ts). Never
+// add an "official FAQ" ruling that isn't written down there.
+
+import type { DcCard } from '../types/dc'
+import { dcCard } from './dcCards'
+import { jldCardOrNull } from './dcJldCards'
+import { WL_SV_SURCHARGE, WL_WEAPON_VP } from './dcWolCards'
+
+/** The sets, as the rulings tell them apart: the table's set picks a keyword's wording (a base card in a Blackest Night
+ *  game is destroyed into its owner's Crypt). */
+export type DcRulesSet = 'base' | 'bn' | 'jld' | 'wol'
+
+/** What a card is matched on: its data and the words shown on it. */
+interface Probe { id: string; set: DcRulesSet; text: string; card?: DcCard }
+
+type BySet<T> = Partial<Record<DcRulesSet | 'any', T>>
+
+export interface KeywordDef {
+  term: string
+  /** found on a card */
+  on: (c: Probe) => boolean
+  /** how this app plays it, by the table's set ('any' when it's the same everywhere) */
+  text: BySet<string>
+  /** only in these sets (the card's own or the table's) */
+  sets?: DcRulesSet[]
+  /** rulings that come with the keyword, from the docs */
+  rulings?: BySet<string[]>
+}
+
+const has = (re: RegExp) => (c: Probe) => re.test(c.text)
+
+export const KEYWORDS: KeywordDef[] = [
+  // ── Every set ──
+  {
+    term: 'Attack', on: c => !!c.card?.attack || /\bAttack:/.test(c.text),
+    text: { any: 'Each foe is hit by what follows “Attack:”. A foe holding a Defense is asked whether to use it; one with none sees the Attack and taps Take it.' },
+  },
+  {
+    term: 'Defense', on: c => !!c.card?.defense || /\bDefense:/.test(c.text),
+    text: {
+      any: 'Use it from your hand when an Attack would hit you, and the Attack misses you. The card says whether you reveal it (it stays in your hand) or discard it, and what you get for it.',
+      wol: 'Use it from your hand when an Attack would hit you, and the Attack misses you. In War of Light every Defense also draws you a card when used.',
+    },
+    rulings: { jld: ['Defending against an Attack that would do nothing still gives the Defense’s reward.'] },
+  },
+  {
+    term: 'First Appearance', on: c => !!c.card?.firstAppearance || /First Appearance/.test(c.text),
+    text: {
+      any: 'When this Super-Villain is turned face up at the end of a turn (after the one above it is beaten), its Attack hits every player, who may defend. Playing the card later doesn’t make it happen again.',
+      jld: 'When this Nemesis is turned face up between turns, its Attack hits every player in turn order, starting with whoever beat the last one. It’s between turns, so “during your turn” abilities don’t apply.',
+    },
+  },
+  {
+    term: 'Super-Villain', on: c => !!c.card?.superVillain && c.set !== 'jld', sets: ['base', 'bn', 'wol'],
+    text: {
+      any: 'The face-up top card of the Super-Villain stack: buy it with Power to beat it. The next one is turned over at the end of the turn, so you can beat one a turn at most.',
+      wol: `The face-up top card of the Super-Villain stack: buy it with Power to beat it (one a turn: the next is turned over at the end of the turn). Each one you have beaten beyond whoever has beaten the fewest makes the next cost you ${WL_SV_SURCHARGE} more.`,
+    },
+    rulings: { wol: ['Ties on VP go to whoever beat more Super-Villains.'] },
+  },
+  {
+    term: 'Ongoing', on: c => !!c.card?.ongoing || c.card?.type === 'location' || /\bOngoing\b/.test(c.text),
+    text: {
+      base: 'A Location stays in front of you for the rest of the game once played, and its Ongoing ability works on each of your turns.',
+      bn: 'Any type of card can be Ongoing: once played it stays in front of you for the rest of the game. Its abilities work on your turn; one you use is a button in the row beside your Locations.',
+      jld: 'It stays in play once played (every Location, and Magical Shield), and its ability works only while it’s in play.',
+      wol: 'It stays in front of you once played. Some have a button in your in-play row to use; the rest work by themselves.',
+    },
+  },
+  {
+    term: 'Weakness', on: c => c.card?.type === 'weakness' || /\bWeakness/.test(c.text),
+    text: {
+      base: 'Worth −1 VP at the end of the game. Many Attacks make you gain one.',
+      bn: 'Worth −1 VP at the end of the game. Destroyed, it goes back to the Weakness stack (and its −1 with it), not to a Crypt.',
+      wol: 'Worth −1 VP at the end of the game. Destroyed, it goes back to the Weakness stack (and its −1 with it), not to a Crypt.',
+      jld: 'Worth −2 VP. On your turn, play it and discard 2 other cards to return it to its stack. Destroyed, it goes back to its stack too.',
+    },
+  },
+  {
+    term: 'Destroy', on: has(/\b[Dd]estroy/),
+    text: {
+      base: 'A destroyed card leaves the game: it goes to the destroyed pile and no longer counts for anyone.',
+      bn: 'A card you own that’s destroyed goes face up into your Crypt: still yours, still scoring. Cards from the Line-Up or the main deck go to the destroyed pile.',
+      wol: 'A card you own that’s destroyed goes face up into your Crypt: still yours, still scoring. Cards from the Line-Up or the main deck go to the destroyed pile.',
+      jld: 'Destroyed cards go to the destroyed pile (where a Transform may find its card later). A Weakness or Mystic Ritual goes back to its stack.',
+    },
+  },
+  {
+    term: 'Gain', on: has(/\b[Gg]ain/),
+    text: { any: 'Take the card without paying for it. It goes to your discard pile unless the card says where.' },
+  },
+  {
+    term: 'Line-Up', on: has(/Line-Up/),
+    text: {
+      any: 'The five cards for sale. A card bought or gained leaves a gap that refills only at the end of the turn.',
+      wol: 'The five cards for sale; gaps refill at the end of the turn. First the two cards there longest go to the bottom of the main deck, and the refill takes at most two of a colour.',
+      jld: 'The cards for sale: five, or more after a Surge. The refill at the end of the turn only tops it up to five; if it can’t, the game ends at once.',
+    },
+  },
+  {
+    term: 'Foe', on: has(/\b[Ff]oes?\b/),
+    text: { any: 'Every other player.' },
+  },
+  {
+    term: 'Control', on: has(/\bcontrol/),
+    text: {
+      any: 'You control a Location once you’ve played it: it stays in front of you.',
+      jld: 'You control the cards in your play zone: those played this turn and your Ongoing cards. Houdini Key and New Avatar of the Green take control of a Location until the end of the turn without gaining it.',
+    },
+  },
+  {
+    term: 'Kick', on: c => c.id === 'kick', sets: ['base', 'bn'],
+    text: { any: 'A Super Power from its own stack beside the Line-Up: always there to buy for 3 until the stack runs out.' },
+  },
+
+  // ── Blackest Night (and War of Light's Surveil) ──
+  {
+    term: 'Surveil', on: has(/\b[Ss]urveil/), sets: ['bn', 'wol'],
+    text: { any: 'Look at the top N cards of your deck. Put any of them into your discard pile and the rest back on top in the order you choose.' },
+  },
+  {
+    term: 'Threshold', on: has(/\bThreshold\b/), sets: ['bn'],
+    text: { any: 'If your discard pile has 7 or more cards (5 with Sector 666 in front of you), the card also does this.' },
+    rulings: { any: ['Threshold is checked when that line resolves, so cards put in the pile earlier by the same card count. Cards played this turn aren’t in the pile yet.'] },
+  },
+  {
+    term: 'Rise', on: c => !!c.card?.rise || /\bRise\b/.test(c.text), sets: ['bn'],
+    text: { any: 'On your turn, discard a card from your hand to play this from your discard pile. Once its effect is done it’s destroyed: into your Crypt, where it may Haunt.' },
+    rulings: { any: ['The discard is a real discard from your hand, so Madness goes off.', 'A card played from the pile counts as played (Batman, Green Lantern, the Locations).'] },
+  },
+  {
+    term: 'Madness', on: has(/\bMadness\b/), sets: ['bn', 'wol'],
+    text: {
+      bn: 'When this card is discarded from your hand or from the top of your deck during your turn, this happens.',
+      wol: 'When this card is discarded from your hand or the top of your deck (milled, surveiled) during your turn, this happens.',
+    },
+    rulings: {
+      bn: ['Never on a foe’s turn: a foe’s Attack never sets yours off. Putting your hand away at the end of the turn isn’t a discard.'],
+      wol: ['Never on a foe’s turn. One card’s Madness can go off any number of times in a turn.'],
+    },
+  },
+  {
+    term: 'Haunt', on: has(/\bHaunt\b/), sets: ['bn'],
+    text: { any: 'While this card is in your Crypt, you have this ability.' },
+    rulings: { any: ['“The first time … each turn” is per copy, and a Haunt doesn’t count its own arrival in the Crypt.'] },
+  },
+  {
+    term: 'Crypt', on: has(/\bCrypts?\b/), sets: ['bn', 'wol'],
+    text: {
+      bn: 'Each player’s destroyed cards stay theirs, face up in front of them, and still count for VP. A card played from a Crypt goes back there afterwards, and its owner keeps its VP.',
+      wol: 'Each player’s destroyed cards stay theirs, face up in front of them, and still count for VP. Tithe counts what’s in it, Delirium counts its types and Resurrect takes from it.',
+    },
+  },
+  {
+    term: 'Black Lantern', on: c => !!(c.card?.blBack || c.card?.blFront), sets: ['bn', 'wol'],
+    text: {
+      bn: 'A two-sided card. When the Hero front is destroyed it flips to its Black Lantern side, a Villain, and goes into your hand. The Black Lantern side destroyed goes to your Crypt as usual.',
+      wol: 'A two-sided card. Destroy the front and it flips to its Black Lantern side, into your discard pile with Evolve 1. The Black Lantern side destroyed goes to your Crypt with one more Evolve.',
+    },
+  },
+
+  // ── War of Light ──
+  {
+    term: 'Evolve', on: has(/\bEvolve/), sets: ['wol'],
+    text: { any: 'A Black Lantern side’s counters: the first flip gives Evolve 1 and each later destruction one more, up to 5. The card’s text reads them, and Resurrect brings it back with them.' },
+  },
+  {
+    term: 'Undying', on: has(/\bUndying\b/), sets: ['wol'],
+    text: { any: 'Once each turn you may play one card with Undying from your discard pile, as if it were in your hand. It stays played; nothing is destroyed.' },
+  },
+  {
+    term: 'Devour', on: has(/\bDevour \d/), sets: ['wol'],
+    text: { any: 'You may destroy a card from your hand or discard pile (into your Crypt). If it cost N or more, this happens.' },
+    rulings: { any: ['A Devour that eats nothing, or a card too cheap, still lets the card’s other lines happen.'] },
+  },
+  {
+    term: 'Resurrect', on: has(/\bResurrect\b/), sets: ['wol'],
+    text: { any: 'Put a card costing N or less from any player’s Crypt into your hand. Your own is yours again; a foe’s is borrowed and goes back to their Crypt at the end of the turn, played or not.' },
+    rulings: { any: ['Never a foe’s card that stays in play (a Location or Ongoing card).', 'Taking your own card out of your Crypt lowers your Tithe.'] },
+  },
+  {
+    term: 'Dredge', on: has(/\bDredge \d/), sets: ['wol'],
+    text: { any: 'When you would draw a card, you may instead destroy the top N cards of your deck and take this card from your discard pile into your hand. Asked before every draw, the five at the end of your turn included.' },
+    rulings: { any: [
+      'Not offered when your deck has fewer than N cards (it never reshuffles for it).',
+      'At the end of your turn it comes after your played cards reach the pile, so a Dredge card you played this turn can come straight back.',
+    ] },
+  },
+  {
+    term: 'Tithe', on: has(/\bTithe \d/), sets: ['wol'],
+    text: { any: 'If the cards in your Crypt cost N or more in total, this also happens. The pile rail shows your Crypt’s total beside its count.' },
+    rulings: { any: ['A borrowed card counts only in its owner’s Crypt.'] },
+  },
+  {
+    term: 'Mill', on: has(/\bMill \d/), sets: ['wol'],
+    text: { any: 'If N or more cards went from your deck or your hand into your discard pile this turn (not cards played or bought), this also happens. Discards count.' },
+  },
+  {
+    term: 'Delirium', on: has(/\bDelirium\b/), sets: ['wol'],
+    text: { any: 'If your discard pile and your Crypt together hold cards of N or more types, this also happens. Starters and Weaknesses count as types.' },
+  },
+  {
+    term: 'Commander', on: c => c.id.startsWith('wlc') || /^Commander:/m.test(c.text), sets: ['wol'],
+    text: { any: 'Your hero’s card waits beside you, doing nothing, until you call it: on your turn pay its cost in Power and it stays in your in-play row like an Ongoing card.' },
+    rulings: { any: [
+      'It can’t be destroyed: an effect that destroys or moves a card in play can never pick a commander.',
+      'It’s never a card of your deck: it scores nothing and doesn’t count as destroyed for Red’s payoffs.',
+    ] },
+  },
+  {
+    term: 'While on top', on: has(/While on top/), sets: ['wol'],
+    text: { any: 'This Super-Villain’s passive works while he’s the face-up top of the stack. It ends the moment he’s beaten, and the next one’s starts when he’s turned over at the refill.' },
+  },
+  {
+    term: 'Trophy or Weapon', on: has(/\bBeaten:/), sets: ['wol'],
+    text: { any: `Beat him and choose. A Trophy stays in front of you with his full VP, where nothing can touch it. A Weapon goes into your discard pile, a card you play, worth ${WL_WEAPON_VP} VP wherever it ends up.` },
+    rulings: { any: ['The last Super-Villain asks nothing: he’s a Trophy.', 'A Weapon keeps its printed cost, so it counts for Tithe and Devour.'] },
+  },
+  {
+    term: 'Victory Point', on: c => c.id === 'wlVp', sets: ['wol'],
+    text: { any: 'War of Light’s stack in the Kick’s place: buy one for 3 and it goes in front of you, never into your deck, worth 1 VP at the end.' },
+  },
+
+  // ── Justice League Dark ──
+  {
+    term: 'Seal', on: has(/\bSeal/), sets: ['jld'],
+    text: { any: 'Put the card into your score pile: it leaves your deck for good but counts for VP. Sealing a card you don’t own (from the Line-Up, the main deck, a foe) gains it. “Sealed cards” means your score pile.' },
+  },
+  {
+    term: 'Transform', on: c => !!c.card?.transformsInto || /\bTransform/.test(c.text), sets: ['jld'],
+    text: { any: 'When you play it and the condition holds, you may Seal it and gain the named card into your hand: from your score pile, the Transformation Zone, then the destroyed pile (if none is left, nothing). Otherwise the “Otherwise” line happens.' },
+  },
+  {
+    term: 'Revert', on: c => !!c.card?.revertsTo || /\bRevert/.test(c.text), sets: ['jld'],
+    text: { any: 'A Transformed card must Revert when its condition is met (checked when it’s played): it goes to your score pile, the Power it made stays, and you gain the named card from your score pile into your discard pile.' },
+  },
+  {
+    term: 'Surge', on: has(/\bSurge\b/), sets: ['jld'],
+    text: { any: 'Add the top card of the main deck to the Line-Up, which may go past five. Surging with an empty main deck doesn’t end the game.' },
+  },
+  {
+    term: 'Nemesis', on: c => (c.set === 'jld' && !!c.card?.superVillain) || /\bNemes[ei]s/.test(c.text), sets: ['jld'],
+    text: { any: 'Justice League Dark’s Super-Villains, levels 1 to 4. Buy the face-up top one with Power to beat it (one a turn: the next waits face down). It goes into your score pile and its Reward happens.' },
+    rulings: { any: ['A Nemesis played as a card has no ability.'] },
+  },
+  {
+    term: 'Reward', on: c => !!c.card?.reward || /\bReward:/.test(c.text), sets: ['jld'],
+    text: { any: 'What you get for beating this Nemesis: it goes to your score pile first, then this happens.' },
+    rulings: { any: ['Beating a Nemesis isn’t a Seal: it sets off no Seal ability.'] },
+  },
+  {
+    term: 'Unavoidable', on: has(/UNAVOIDABLE/i), sets: ['jld'],
+    text: { any: 'This First Appearance can’t be defended: nobody is asked.' },
+  },
+  {
+    term: 'After you…', on: c => !!c.card?.afterBanner, sets: ['jld'],
+    text: { any: 'The blue banner works when the card changes zone (Sealed, destroyed or discarded, as it says), not when it’s played.' },
+  },
+  {
+    term: 'Mystic Ritual', on: c => c.id === 'mysticRitual' || /Mystic Ritual/.test(c.text), sets: ['jld'],
+    text: { any: 'Justice League Dark’s stack in the Kick’s place: cost 3, 1 VP, +2 Power and you may Surge. The stack can run out; a destroyed one goes back to it.' },
+  },
+]
+
+/** Rulings on one card, by its base id: only what the docs or the engine's comments say. */
+export const CARD_RULINGS: Record<string, string[]> = {
+  // ── The base set (docs/games/dc.md, decisions 544 and 549, base.ts) ──
+  clayface: ['It can’t play a card that is still being played (the official ruling): not another Clayface, and not the X-Ray Vision or Starro that played it.'],
+  xRayVision: [
+    'It never reveals a card that is still being played: an X-Ray Vision played from a foe’s deck reveals the card under it, not itself.',
+    'Undo can’t go back past it: it shows you cards.',
+  ],
+  nthMetal: ['Undo can’t go back past it: it shows you a card.'],
+  powerRing: ['Undo can’t go back past it: it shows you a card.'],
+  twoFace: ['Undo can’t go back past it: it shows you a card.'],
+  riddler: ['Undo can’t go back past it.'],
+  jonnJonnz: ['It does nothing while the top Super-Villain is face down (one was beaten this turn).'],
+  brainiac: ['You play each revealed card; they stay in their owners’ hands.'],
+  parallax: ['He doubles the Power you have when he’s played: Power you make after him isn’t doubled.'],
+  penguin: ['With The Flash as your hero, his extra card comes once Penguin is done (draw two, then discard two).'],
+  arkhamAsylum: ['It counts from the next card you play, not itself.'],
+  batcave: ['It counts from the next card you play, not itself.'],
+  fortressOfSolitude: ['It counts from the next card you play, not itself.'],
+  titansTower: ['It counts from the next card you play, not itself.'],
+  watchtower: ['It counts from the next card you play, not itself.'],
+  aquamansTrident: ['You choose when you press End turn: one question covers every card that may go on top.'],
+  solomonGrundy: ['You choose when you press End turn: one question covers every card that may go on top.'],
+
+  // ── Blackest Night (docs/games/dc-blackest-night.md) ──
+  bnKidEternity: ['The card is played, then goes back to that Crypt; its owner keeps its VP.', 'It isn’t playing from your discard pile (for Hawkman, The Black Racer, The Lazarus Pit).'],
+  bnBookOfTheBlack: ['The card is played, then goes back to that Crypt; its owner keeps its VP.', 'It isn’t playing from your discard pile (for Hawkman, The Black Racer, The Lazarus Pit).'],
+  bnNekron: ['The cards are played, then go back to their Crypts; their owners keep their VP.', 'It isn’t playing from your discard pile (for Hawkman, The Black Racer, The Lazarus Pit).'],
+  bnResurrection: ['It shows only your own Crypt.', 'A card played from a Crypt doesn’t count for Hawkman.'],
+  bnPhantomStranger: ['It counts as playing a card from your discard pile (Hawkman, The Black Racer, The Lazarus Pit).'],
+  bnRestlessSpirit: ['It counts as playing a card from your discard pile (Hawkman, The Black Racer, The Lazarus Pit).'],
+  bnNecromancy: ['It counts as playing a card from your discard pile (Hawkman, The Black Racer, The Lazarus Pit).'],
+  bnBlackHand: ['It counts as playing a card from your discard pile (Hawkman, The Black Racer, The Lazarus Pit).'],
+  bnBlMaxLord: ['He keeps his VP when he rises: destroyed, he goes to your Crypt, which still scores.'],
+
+  // ── Justice League Dark (docs/games/dc-jld.md, jld.ts and jldCards.ts) ──
+  jinx: ['“A card in your discard and/or score pile” is one card, from either place.'],
+  scarabNecklace: ['“A card in your hand, discard pile, or score pile” is one card.', 'Mystic Ritual and Weakness have no card type.'],
+  witchmarkedWitchfire: ['“A card in your hand and/or score pile” is one card, from either place.'],
+  doctorDestiny: ['Its Reward’s “a card you control and/or in your score pile” is up to two cards.'],
+  zatannaZataraNemesis: ['Its Reward’s “a card you control and/or from your discard pile” is up to two cards.'],
+  witchmarkedWonderWoman: ['It puts up to two cards: a Defense and an Attack.'],
+  staffOfMerlin: ['Playing the card is optional, and it can’t play a Nemesis.'],
+  etriganSoulBound: ['The deal is optional: Seal him and the top Nemesis is beaten for nothing (still one Nemesis a turn).'],
+  houdiniKey: ['Sealing a Location you only control puts it in your score pile for the turn; it goes back where it was at the end of the turn.'],
+  newAvatarOfTheGreen: ['Sealing a Location you only control puts it in your score pile for the turn; it goes back where it was at the end of the turn.'],
+  incorporeal: ['The card it plays goes back to the Line-Up as soon as it would leave play, so a Seal or destroy of it doesn’t happen.'],
+  ember: ['The refill fills only the Line-Up’s gaps.'],
+  lordSatanus: ['The Reward Seals first, then you may move the card to the top of your deck.'],
+  merlin: ['The Reward Seals first, then you may move the card to the top of your deck.'],
+  mordru: ['His Reward Transforms without the condition, into your discard pile.'],
+  magicalShield: ['Its Defense works only while it’s in play, not from your hand.'],
+  enchantressDzamor: ['She Transforms as a Defense, not when played.', 'The attacker Seals the Attack card, unless it was a Nemesis’s.'],
+
+  // ── War of Light (docs/games/dc-war-of-light.md) ──
+  wlAtrocitus: ['The Attack happens only when his Devour is met.'],
+  wlcWonderWoman: ['It counts the card types in your discard pile alone, not your Crypt.'],
+  wlSvVolthoom: [
+    'His Power counts the card types in your discard pile alone, not your Crypt.',
+    'Only one commander may be in play: with one already there you can’t call another. When he’s beaten, a stolen commander in play goes back to its player.',
+  ],
+  wlSvAgentOrange: [
+    '“Gain any of the top cards” takes any number: none, or up to one from each foe’s discard pile.',
+    'Beat him and choose 2 of the cards under him (all of them if there are 2 or fewer); the rest go back to their owners’ discard piles.',
+  ],
+  wlSvNekron: ['A card bought out of a Crypt goes into your own discard pile at its printed cost. A foe whose Crypt it came from gets 1 VP; your own Crypt gives none. Never a Super-Villain.'],
+  wlSvButcher: ['Feeding him is a button, once a turn, while he’s on top.'],
+  wlSvAtrocitus: ['Playing a Weakness while he’s on top is all it does: +2 Power, and it goes to the next player’s discard pile. It can’t be undone.'],
+  wlSvSuperboyPrime: ['Power counts what you spent too. The card destroyed is the dearest one you bought or gained that turn still in your discard pile (ties: the first).'],
+  wlSvParallax: ['The Power is taken as it’s made, so it can’t be spent first. Ties for the least go to the first player on the left; a player with no turn yet counts 0.'],
+  wlSvKrona: ['Only plays count, not commander calls. Locked, you can still buy, use your other abilities and end your turn. Beating him lifts the lock.'],
+  wlSvRelic: ['Dark cards still give their Power and plain lines; only their colour keywords (Madness, Undying, Dredge, Devour, Resurrect, Mill, Delirium, Tithe, Evolve) are off.'],
+  wlSvAntiMonitor: ['Striking spends 1, 2, 3, 5, 8 or all of your Power, never his last point of health. The damage stays.'],
+}
+
+/** The set a card belongs to, from its id (Blackest Night's start with bn, War of Light's with wl). */
+export function setOfCard(id: string): DcRulesSet {
+  if (id.startsWith('wl')) return 'wol'
+  if (id.startsWith('bn')) return 'bn'
+  if (jldCardOrNull(id)) return 'jld'
+  return 'base'
+}
+
+const pick = <T,>(m: BySet<T> | undefined, game: DcRulesSet, own: DcRulesSet): T | undefined =>
+  m ? (m[game] ?? m.any ?? m[own] ?? Object.values(m)[0]) : undefined
+
+export interface CardRulings { keywords: { term: string; text: string }[]; rulings: string[] }
+
+/** A card's keywords explained and its rulings. `card`: the face (its id, base or instance, and the words shown);
+ *  `game`: the table's set, which picks a keyword's wording (defaults to the card's own set). */
+export function rulingsFor(card: { id: string; text?: string }, game?: DcRulesSet): CardRulings {
+  const id = card.id.split('#')[0]
+  let data: DcCard | undefined
+  try { data = dcCard(id) } catch { data = undefined }
+  const own = setOfCard(id)
+  const at = game ?? own
+  const text = [card.text, data?.text, data?.firstAppearance, data?.afterBanner].filter(Boolean).join('\n')
+  const probe: Probe = { id, set: own, text, card: data }
+  const keywords: CardRulings['keywords'] = []
+  const rulings: string[] = []
+  for (const k of KEYWORDS) {
+    if (k.sets && !k.sets.includes(own) && !k.sets.includes(at)) continue
+    if (!k.on(probe)) continue
+    const t = pick(k.text, at, own)
+    if (t) keywords.push({ term: k.term, text: t })
+    // a set's own rulings only at its table
+    for (const r of [...(k.rulings?.any ?? []), ...(k.rulings?.[at] ?? [])]) rulings.push(r)
+  }
+  rulings.push(...(CARD_RULINGS[id] ?? []))
+  return { keywords, rulings }
+}
+
+/** Something to show: a keyword or a ruling. */
+export const hasRulings = (r: CardRulings) => r.keywords.length > 0 || r.rulings.length > 0

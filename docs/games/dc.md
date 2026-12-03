@@ -45,6 +45,15 @@ appear as text only; no characters, logos or published art.
 - **Reading while choosing:** every card in a choice has READ in its corner (opens it in full over the choice; tapping
   the card still picks it), and the card asking can be tapped to read (its cream TAP TO READ pill hangs below the card,
   clear of its name, #481). An option prompt (Black Manta) shows its card.
+- **Card lookup and rulings (#560, every set):** every card shown full size (a tap in the game, the log's reading views,
+  the full log) has a RULINGS › button when the card has any. It opens a cream sheet: ON THIS CARD (what its keywords
+  mean, worded for the table's set) and HOW IT PLAYS HERE (this app's rulings for the card). Holding a card 450 ms (the
+  Line-Up, the Kick and Super-Villain tiles, the Line-Up grid, log rows, the full log, the spell log) opens it with the
+  rulings up; moving 8 px cancels, and the sheet ignores a close for 350 ms after it opens. Data: `src/data/dcRulings.ts`
+  (40 keywords, about 63 rulings on about 54 cards, taken only from these docs, `docs/decisions.md` and the engine's
+  comments; no invented official FAQ). UI: `src/components/dc/Rulings.tsx` (`LongPress`). Left out as unclear: Mera's
+  gain being compulsory, Light of Life (its doc ruling no longer matches the card), Restless Spirit. Lab: 154 `lookup`,
+  155 `wl-lookup`.
 - **A choice that puts cards on top** (verb ON TOP or PUT ON TOP, #481): the bar says PICK A CARD TO PUT ON TOP (just PICK A CARD
   with Skip beside it), then PUT KICK ON TOP; past 24 letters, PUT IT ON TOP or PUT 3 CARDS ON TOP. The empty place
   says Tap a card (Under it after the first pick of an ordered one), and a picked card leaves ON TOP ↑. Justice
@@ -107,6 +116,40 @@ appear as text only; no characters, logos or published art.
 - **The ribbon (#228):** watching in the base set uses Justice League Dark's ribbon and sheet (`Ribbon`, `SpellSheet`, in the base set's ink and gold), with what they just bought on it and a WHAT THEY DID tab for the log, in both sets. Someone else's buy from a Line-Up row (watching) stamps BOUGHT! on the row, then flies an upright card from it to them (`buy` in `beats.tsx`, #234; the row itself flew, squeezed sideways). Its newest card is 59 × 86 (58 × 84 with five or more), so tilted and ringed it stays inside the band's 100 (#234; at 96 it stuck out below).
 - **The final count (#228, both sets):** `components/dc/FinalCount.tsx`, about 12 to 16 s before the end screen, on every phone: each kind of card counted in turn (`vpGroups`, the Super-Villains last), the cards landing in each row, the rows changing places as the lead changes, AND THE WINNER IS… trembling, then the winner. A tap skips it; reduced motion goes straight to the end screen. It replaces design's 3.6 s count. A card worth what the rest of the deck makes it (Green Arrow, Utility Belt, Suicide Squad, Bizarro) gets a gold chip in its row as its kind is counted, with what it earned and why (`VpGroup.paid`, #232); Bizarro's VP are counted with the Weaknesses, which make them. A kind with a chip stays up `PAID` (2.2 s) longer, the cards and VP on the usual timing and the chip held after (#233).
 - **Short and narrow phones (#228):** checked at the Galaxy S23's 360 wide, at 780, 720 and 640 high. `compact` is still `viewH() < 740`. Watching on a short phone drops the header and label, since the seats and ribbon say whose turn it is; the Line-Up scrolls inside its frame rather than running under the bar; INCOMING! and the attack card are smaller and the Defenses scroll. With five players or under 375 wide the seats shrink, so LOG stays on screen; the seat whose turn it is is the one that gives way to You’re next and LOG. Names on the top bar are condensed to fit (`FitName`: the type shrinks to a floor, then the letters squeeze to 60% of their width; only then cut), in both sets; the night seats show ▶ only from 400 wide (#233).
+
+## Solo challenges (#561, the base set and War of Light)
+
+The host alone in a base-set or War of Light lobby (bots are fine) gets a SOLO CHALLENGES card above THE GAME card
+(`ChallengeEntry`); it opens `ChallengeSheet` (`src/components/dc/ChallengeViews.tsx`). Every challenge is two seats,
+you then one bot, with no Blackest Night, draft, hints or grades (`challengeLobby` in `src/utils/dc/challenge.ts`). The
+engine is unchanged: the room only carries an optional `challenge` stamp (`DcChallenge`: kind, id, set, level, the
+deal's seed, the hero, `ranked`), which `normalizeDc` keeps and `dcToLobby` drops. A Champion rung or the daily deal
+loads the Champion first (LOADING THE CHAMPION…) and won't start without it.
+
+- **The ladder:** six rungs a set (`RUNGS`): Expert, Expert, Master, Master, Champion, Champion. Odd rungs are a fixed
+  deal (seeds 101, 303, 505 base; 202, 404, 606 War of Light; "A fixed deal · you play Cyborg"), even rungs a set hero
+  found by searching seeds ("You play Aquaman"; base Aquaman, Green Lantern, Cyborg; War of Light Kyle Rayner, Black
+  Hand, Psycho-Pirate), rung 6 adding "· Champion first". A win (a shared one counts) clears a rung and opens the next;
+  rung 1 is always open, retries are unlimited, and all six give the set's ladder banner. The deals are pinned in
+  `challenge.test.ts`. Badges stay on the phone (`ladderStore.ts`, `pg-dc-ladder`). A result counts once per game key
+  (room, deal seed, final seed, turn count, log count; Play again keeps `createdAt`). The lab keeps ladder storage in
+  memory (`seedLabChallenges`), so it never overwrites real badges.
+- **The end screen:** a strip above YOUR GAME (`ChallengeEndStrip`); the host's buttons are NEXT RUNG › (LADDER › after
+  rung 6) or TRY AGAIN, and BACK TO LOBBY after the daily deal. Under 400 px wide the Champion's row on the War of
+  Light and Blackest Night end table drops its hero picture.
+- **The daily deal:** one deal a day for everyone, against the Champion. The day is the server's date in Sydney
+  (`startDaily` returns it); the set alternates by day and the seed comes from the day and set
+  (`src/utils/board/daily.ts`, ported to `api/_lib/daily.js`). One ranked try a day: `api/daily`'s `start` records it;
+  a second room is refused with the first room's code, and a finished day with "You've played today's deal — compare
+  in You → Leaderboards". If the server can't be reached, the same deal plays unranked. The phone keeps `pg-dc-daily`
+  (with `counted`), and `reportPendingDaily` reports the result: on the end screen (retrying after 3, 10 and 30 s),
+  before BACK TO LOBBY and when the lobby opens (`useGameRecord` no longer reports it). The day's places: win over draw
+  over loss, then the VP margin. A ranked start never finished counts as a loss once its day is over. What the server
+  checks: `docs/infra.md`.
+- **Leaderboards:** You → Leaderboards → DC has "Daily deal" (Today / Yesterday, `DailyBoard.tsx`) and "Against the
+  Champion" (Elo against a Champion fixed at 1500).
+- Lab: 156 `solo-lobby`, 157 `solo-ladder`, 158 `solo-done`, 159 `solo-rung5`, 160 `solo-cleared`, 161 `solo-lost`,
+  162 `solo-daily`. The Helper's news: base set version 5, War of Light 14.
 
 ## The tutorial
 

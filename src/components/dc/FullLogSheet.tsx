@@ -16,6 +16,7 @@ import { markAt, turnMarkAt, type Mark } from './moveGrades'
 import { LineChart, oddsReadout, powerMax, powerReadout } from './GameReview'
 import { color, font, radius, shadow } from './tokens'
 import { LOG_PAGE } from './fullLog'
+import { RulingsButton } from './Rulings'
 
 
 export function FullLogSheet({ st, log, me, marks, review, onBack, zIndex = 46 }: {
@@ -37,6 +38,11 @@ export function FullLogSheet({ st, log, me, marks, review, onBack, zIndex = 46 }
   const [shown, setShown] = useState(LOG_PAGE)
   const [step, setStep] = useState(0)
   const [reading, setReading] = useState<string | null>(null)
+  // a card opened by a long press comes with its rulings up (the card lookup)
+  const [rulings, setRulings] = useState(false)
+  const read = (inst: string) => { setRulings(false); setReading(inst) }
+  const readLong = (inst: string) => { setRulings(true); setReading(inst) }
+  const set = st.wol ? 'wol' as const : st.set === 'jld' ? 'jld' as const : st.bn ? 'bn' as const : 'base' as const
   const heroOf = (pid: string) => st.players[pid]?.hero || undefined
   const nameOf = (pid: string) => st.players[pid]?.name ?? ''
   const mark: LogMark | undefined = marks.length ? {
@@ -85,7 +91,7 @@ export function FullLogSheet({ st, log, me, marks, review, onBack, zIndex = 46 }
         {mode === 'all' ? (
           <div style={{ flex: '1 1 0', minHeight: 0, background: color.card, color: color.ink, border: '2.5px solid ' + color.ink, borderRadius: radius.sheet, boxShadow: shadow.tile, overflow: 'hidden', display: 'flex', flexDirection: 'column' }}>
             <div style={{ flex: '1 1 0', minHeight: 0, overflowY: 'auto', overflowX: 'hidden', touchAction: 'pan-y', padding: '0 10px 16px' }}>
-              <LogRows turns={turns.slice(0, shown)} onCard={setReading} light heroOf={heroOf} mark={mark} />
+              <LogRows turns={turns.slice(0, shown)} onCard={read} onLongCard={readLong} light heroOf={heroOf} mark={mark} />
               {turns.length > shown ? (
                 <button type="button" data-dc="earlierTurns" data-sfx="tap" onClick={() => setShown(k => k + LOG_PAGE)}
                   style={{ display: 'block', width: '100%', minHeight: 44, marginTop: 12, border: '2px dashed ' + color.ink, borderRadius: radius.button, background: 'transparent', color: color.ink,
@@ -112,10 +118,10 @@ export function FullLogSheet({ st, log, me, marks, review, onBack, zIndex = 46 }
                     TURN {Math.min(step, order.length - 1) + 1} OF {order.length}{cur.no ? ` · ROUND ${roundOfTurn(cur.no, n)}` : ''}
                   </div>
                   <div style={{ flex: '1 1 0', minHeight: 0, overflowY: 'auto', overflowX: 'hidden', touchAction: 'pan-y', padding: '0 10px 12px' }}>
-                    <LogRows turns={[cur]} onCard={setReading} light heroOf={heroOf} mark={mark} />
+                    <LogRows turns={[cur]} onCard={read} onLongCard={readLong} light heroOf={heroOf} mark={mark} />
                   </div>
                 </>
-              ) : <LogRows turns={[]} onCard={setReading} light heroOf={heroOf} />}
+              ) : <LogRows turns={[]} onCard={read} onLongCard={readLong} light heroOf={heroOf} />}
             </div>
           </div>
         )}
@@ -129,7 +135,8 @@ export function FullLogSheet({ st, log, me, marks, review, onBack, zIndex = 46 }
           ) : <PrimaryButton sfx="back" onPress={onBack}>BACK</PrimaryButton>}
         </BottomBar>
       </DcFrame>
-      {reading ? <div style={{ position: 'fixed', inset: 0, zIndex: zIndex + 1 }}><CardView card={faceOf(reading, false)} where="FROM THE LOG" power={0} onBack={() => setReading(null)} /></div> : null}
+      {reading ? <div style={{ position: 'fixed', inset: 0, zIndex: zIndex + 1 }}><CardView card={faceOf(reading, false)} where="FROM THE LOG" power={0} onBack={() => setReading(null)}
+        footer={<RulingsButton card={faceOf(reading, false)} set={set} open={rulings} onOpen={() => setRulings(true)} onClose={() => setRulings(false)} />} /></div> : null}
     </div>
   )
 }

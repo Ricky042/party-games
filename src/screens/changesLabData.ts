@@ -39,7 +39,46 @@ export interface CommitChanges {
 
 export const COMMIT_CHANGES: CommitChanges[] = [
   {
-    decision: 557, date: '2026-12-03',
+    decision: 561, date: '2026-12-03',
+    subject: 'DC: hold a card for its rulings, and solo challenges with a daily deal against the Champion',
+    changes: [
+      {
+        title: 'Hold a card for its rulings',
+        was: 'A card opened full size showed only its own words: what a keyword meant, or how this app plays a tricky card, was in the docs only.',
+        what: 'Every full-size card has RULINGS › when it has any: ON THIS CARD explains its keywords in the table’s set’s words, HOW IT PLAYS HERE gives the rulings. Holding a card in the Line-Up, the Kick and Super-Villain tiles, the grid or the log opens it with the rulings already up. Every set.',
+        tries: [
+          { label: 'Base set', lab: 'dc', entry: 'lookup', look: 'Hold a Line-Up card for half a second: it opens full size with the cream rulings sheet up. Moving your finger before then should cancel it, and the sheet should not shut the instant you let go.' },
+          { label: 'War of Light', lab: 'dc', entry: 'wl-lookup', look: 'The same on a War of Light card: the keywords (Madness, Undying…) read in this set’s words. Tap a card instead: RULINGS › sits on the full-size card.' },
+        ],
+      },
+      {
+        title: 'Solo challenges: a ladder a set',
+        was: 'Alone in a lobby, the only thing to do was add bots and play an ordinary game.',
+        what: 'The host alone in a base-set or War of Light lobby gets SOLO CHALLENGES: six rungs a set from Expert to the Champion, each a fixed deal or a hero you must play, the last with the Champion first. Win to open the next; badges stay on this phone.',
+        tries: [
+          { label: 'The lobby card', lab: 'dc', entry: 'solo-lobby', look: 'SOLO CHALLENGES sits above THE GAME. Tap it: today’s deal on top, then the ladder, rung 1 open and the rest locked.' },
+          { label: 'Part cleared', lab: 'dc', entry: 'solo-ladder', look: 'Rungs 1 and 2 gold with ✓, rung 3 open, 4 to 6 padlocked. Each line says “A fixed deal · you play …” or “You play …”.' },
+          { label: 'All cleared', lab: 'dc', entry: 'solo-done', look: 'The War of Light ladder all gold under its banner, and today’s deal marked played.' },
+          { label: 'Rung 5 in play', lab: 'dc', entry: 'solo-rung5', look: 'A two-seat game against the Champion that looks like any other game.' },
+          { label: 'Rung cleared', lab: 'dc', entry: 'solo-cleared', look: 'The end screen’s strip says the rung is cleared; the button is NEXT RUNG ›.' },
+          { label: 'Not yet', lab: 'dc', entry: 'solo-lost', look: 'The strip says NOT YET; the button is TRY AGAIN.' },
+        ],
+      },
+      {
+        title: 'The daily deal',
+        was: 'There was no way to compare a game against the bots with friends.',
+        what: 'One deal a day for everyone, against the Champion, War of Light and the base set by turns. One ranked try; the result goes on You → Leaderboards → DC: the day’s table (Today / Yesterday) and your Elo against the Champion.',
+        tries: [
+          { label: 'Today’s deal won', lab: 'dc', entry: 'solo-daily', look: 'TODAY’S DEAL · WON BY … with the VP pair, and BACK TO LOBBY. On a 375-wide phone the end table’s Champion row drops its picture.' },
+        ],
+        links: [
+          { label: 'Leaderboards', href: '#/app-lab', look: 'Open Leaderboards and pick DC: under the DC board, Daily deal with Today and Yesterday, then Against the Champion.' },
+        ],
+      },
+    ],
+  },
+  {
+    decision: 557, hash: '607897d', date: '2026-12-03',
     subject: 'DC and War of Light: every game reviewed, the full log, and reviews in your history',
     changes: [
       {

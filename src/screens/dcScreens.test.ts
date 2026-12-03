@@ -10,6 +10,8 @@ import {
 import { DcGameScreen } from './DcGameScreen'
 import { DcEndScreen } from './DcEndScreen'
 import { DcLobbyScreen } from './DcLobbyScreen'
+import { CHALLENGE_BOT, RUNGS, challengeLobby, dealDaily, dealRung } from '../utils/dc/challenge'
+import { dailySet } from '../utils/board/daily'
 
 ;(globalThis as { window?: unknown }).window ??= { innerWidth: 375, innerHeight: 812 }
 
@@ -108,4 +110,22 @@ describe('DC screens: Blackest Night', () => {
       for (const id of st.seatOrder) expect(renderToString(createElement(DcEndScreen, { game: fakeGame(st, id) }))).toContain('THE END')
     }
   }, 120_000)
+
+  it('offer SOLO CHALLENGES to a host alone, and draw a finished challenge', () => {
+    const html = (st: DcState, me = 'p0') => renderToString(createElement(st.phase === 'lobby' ? DcLobbyScreen : DcEndScreen, { game: fakeGame(st, me) }))
+    expect(html(lobby(1))).toContain('SOLO CHALLENGES')
+    expect(html(lobby(2))).not.toContain('SOLO CHALLENGES')
+    expect(html(lobby(2), 'p1')).not.toContain('SOLO CHALLENGES')
+    const end = (st: DcState, winners: string[]): DcState => ({ ...st, phase: 'ended', turn: undefined, winners,
+      scores: [{ pid: 'p0', vp: 31, superVillains: 2, weaknesses: 0 }, { pid: CHALLENGE_BOT, vp: 24, superVillains: 1, weaknesses: 1 }] })
+    const rung3 = RUNGS.find(r => r.id === 'base-3')!
+    const ladder = dealRung(challengeLobby(lobby(1), 'p0', 'base', 'master')!, 'p0', rung3, 0)!
+    expect(html(end(ladder, ['p0']))).toContain('RUNG 3 CLEARED')
+    expect(html(end(ladder, ['p0']))).toContain('NEXT RUNG')
+    expect(html(end(ladder, [CHALLENGE_BOT]))).toContain('TRY AGAIN')
+    const key = '2026-12-03'
+    const daily = dealDaily(challengeLobby(lobby(1), 'p0', dailySet(key), 'champion')!, key, true)!
+    expect(html(end(daily, ['p0']))).toContain('WON BY 7')
+    expect(html(end(daily, ['p0']))).toContain('BACK TO LOBBY')
+  })
 })

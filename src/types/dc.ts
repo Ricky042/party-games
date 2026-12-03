@@ -380,6 +380,22 @@ export interface DcScore {
   cards?: number
 }
 
+/** A solo challenge (docs/games/dc.md "Solo challenges"): a ladder's rung or the day's deal, you against one bot.
+ *  Absent in every other game; the engine never reads it. */
+export interface DcChallenge {
+  kind: 'ladder' | 'daily'
+  /** ladder: the rung's id ('base-3', 'wol-6'); daily: the day's key ('2026-12-03') */
+  id: string
+  set: 'base' | 'wol'
+  level: 'expert' | 'master' | 'champion'
+  /** the seed the deal was dealt from (st.seed moves on during play) */
+  seed: number
+  /** a ladder's hero rung: the hero the human plays */
+  hero?: string
+  /** the day's deal: the server accepted the start, so the result is reported */
+  ranked?: true
+}
+
 export interface DcState {
   gameType: 'dc'
   roomCode: string
@@ -474,4 +490,6 @@ export interface DcState {
   /** at the end */
   scores?: DcScore[]
   winners?: string[]
+  /** a solo challenge's stamp (utils/dc/challenge.ts); Play again (dcToLobby) drops it */
+  challenge?: DcChallenge
 }

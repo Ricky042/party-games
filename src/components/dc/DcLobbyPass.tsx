@@ -117,9 +117,12 @@ function GameCard({ g, host, onChange }: { g: GameChoices; host: boolean; onChan
   )
 }
 
-/** The lobby, players first: the title and the room code, AT THE TABLE, the seats, THE GAME. */
-export function PlayersFirstLobby({ code, seats, max, g, host, listed, onChange, bots }: {
+/** The lobby, players first: the title and the room code, AT THE TABLE, the seats, (SOLO CHALLENGES for a host alone),
+ *  THE GAME. */
+export function PlayersFirstLobby({ code, seats, max, g, host, listed, onChange, bots, challenge }: {
   code: string; seats: LobbySeat[]; max: number; g: GameChoices; host: boolean; listed: boolean; onChange: () => void; bots?: BotControls
+  /** the SOLO CHALLENGES card (ChallengeViews.tsx), drawn between the seats and THE GAME */
+  challenge?: React.ReactNode
 }) {
   const tight = viewH() < 700
   const open = seats.length < max
@@ -142,13 +145,14 @@ export function PlayersFirstLobby({ code, seats, max, g, host, listed, onChange,
         {seats.map((s, i) => <Seat key={s.id} s={s} i={i} {...(bots && host ? { bots } : {})} />)}
         {open ? <OpenSeat n={seats.length + 1} code={code} {...(bots && host ? { onAddBot: bots.onAdd } : {})} /> : null}
       </div>
+      {challenge}
       <GameCard g={g} host={host} onChange={onChange} />
     </div>
   )
 }
 
 /** A row of the setup sheet's list: its name (and mark), a line under it, its control on the right. */
-function Row({ name, line, right, sub, soon, off, onPress, sfx }: {
+export function Row({ name, line, right, sub, soon, off, onPress, sfx }: {
   name: React.ReactNode; line?: string; right: React.ReactNode; sub?: boolean; soon?: boolean; off?: boolean; onPress?: () => void; sfx?: string
 }) {
   return (
@@ -173,7 +177,7 @@ const Switch = ({ on }: { on: boolean }) => (
     <span style={{ position: 'absolute', top: 2, left: on ? 20 : 2, width: 20, height: 20, borderRadius: '50%', background: on ? color.ink : color.card, border: '2px solid ' + color.ink, boxSizing: 'border-box' }} />
   </span>
 )
-const Header = ({ children }: { children: React.ReactNode }) => (
+export const Header = ({ children }: { children: React.ReactNode }) => (
   <div style={{ padding: '8px 10px 4px', background: color.card, fontFamily: font.body, fontWeight: 700, fontSize: 11, letterSpacing: '.08em', color: color.muted }}>{children}</div>
 )
 

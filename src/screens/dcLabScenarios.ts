@@ -9,10 +9,14 @@ import { WL_HEROES, WL_MAIN_DECK, WL_VP } from '../data/dcWolCards'
 import type { LabSay } from './labTalk'
 import type { HintState } from '../components/dc/useChampionHints'
 import type { WhyLines } from '../components/dc/ChampionHint'
+import type { DcLabZoom } from './DcGameScreen'
 import { seedReview, type Mark } from '../components/dc/moveGrades'
 import { seedOdds, type OddsPoint } from '../components/dc/winOdds'
 import { seedFullLog } from '../components/dc/fullLog'
 import { labLog, marksOnLog } from './dcLabLog'
+import { CHALLENGE_BOT, RUNGS, challengeLobby, dealDaily, dealRung } from '../utils/dc/challenge'
+import { dailySet, dayKey } from '../utils/board/daily'
+import { openChallengesOnLobby, seedLabChallenges, type LadderV1 } from '../components/dc/ladderStore'
 import { activateDcAbility, answerDc, buildDcPlayer, buildInitialDcState, buyCard, draftWith, endTurn, passAway, playCard, scoresOf, setDcBaseOptions, setDcOptions, startDc } from '../utils/dcLogic'
 
 /** `say`: another seat sends an emote or a message (table talk); its `run` leaves the table as it is. */
@@ -32,6 +36,8 @@ export interface LabScenario {
   /** a Champion hint as given (no net behind it), and "Why?" open on one of its rows with these lines */
   hints?: HintState
   hintWhy?: { row: number; lines: WhyLines }
+  /** a card read in full as it opens, its rulings up when `rulings` (the card lookup) */
+  zoom?: DcLabZoom
   /** this phone's own records (the move grades, the win-chance readings) set before the screen draws */
   seed?: (st: DcState) => void
   build: () => DcState
@@ -1870,7 +1876,112 @@ export const SCENARIOS: LabScenario[] = [
     },
     steps: [],
   },
+
+  // ── The card lookup: a card's keywords and rulings (2026-12-03) ──
+  {
+    id: 'lookup', title: '154 · Base set: a Line-Up card’s rulings', me: 'p0', view: 'rack',
+    note: 'X-Ray Vision read in full from the Line-Up with its rulings sheet up: ON THIS CARD (Foe), then HOW IT PLAYS HERE (the borrowed X-Ray Vision ruling, Undo). ✕ or the dark above closes it; RULINGS › under the card opens it again. Back to the rack, then hold a Line-Up card (or the Kick, or the Super-Villain) for half a second: it opens with the sheet up. Open the LOG and hold a row with a card: the same.',
+    build: () => playedLog(table()),
+    zoom: { inst: 'xRayVision#50', from: 'lineUp', index: 1, rulings: true },
+    steps: [],
+  },
+  {
+    id: 'wl-lookup', title: '155 · War of Light: a Line-Up card’s rulings', me: 'p0', view: 'rack',
+    note: 'Red Lantern Ring read in full with its rulings up: Dredge and Tithe explained as War of Light plays them, with their rulings (no Dredge on a short deck, a borrowed card counts only in its owner’s Crypt). Close it, then hold any Line-Up card, the 1 VP stack or Nekron: each opens with its sheet up (Nekron: Super-Villain, Resurrect, While on top, Trophy or Weapon, and his Open Graves rulings).',
+    build: () => playedLog(wlTable(), true),
+    zoom: { inst: 'wlRedRing#50', from: 'lineUp', index: 2, rulings: true },
+    steps: [],
+  },
+
+  // ── Solo challenges: the ladders and the day's deal (docs/games/dc.md). The lab keeps its own pretend badges. ──
+  {
+    id: 'solo-lobby', title: '156 · Lobby: SOLO CHALLENGES', me: 'p0', listing: 'off',
+    note: 'You alone at the table: SOLO CHALLENGES sits between the seats and THE GAME, with TODAY’S DEAL · NEW and ★ 0/12. Tap it: the sheet rises with today’s deal and a fresh ladder (rung 1 open, the rest locked). Tap a rung: PLAY RUNG 1 › in the tray. Add a bot to a seat: the card stays; nothing changes until a second person joins.',
+    seed: () => seedLabChallenges(ladderOf([]), null),
+    build: () => soloLobby(), steps: [],
+  },
+  {
+    id: 'solo-ladder', title: '157 · Challenges: the base ladder part-cleared', me: 'p0', listing: 'off',
+    note: 'The sheet open on the base set’s ladder: rungs 1 and 2 cleared (gold ✓, CLEARED stamps), rung 3 open with its number and 2 tries, 4–6 locked with a padlock. Today’s deal not played yet. Switch to WAR OF LIGHT: rung 1 open, the rest locked.',
+    seed: () => { seedLabChallenges(ladderOf(['base-1', 'base-2'], { 'base-3': 2 }), null); openChallengesOnLobby() },
+    build: () => soloLobby(), steps: [],
+  },
+  {
+    id: 'solo-done', title: '158 · Challenges: War of Light cleared, today’s deal played', me: 'p0', listing: 'off',
+    note: 'All six War of Light badges and the gold banner ★ WAR OF LIGHT LADDER CLEARED ★. Today’s deal reads “Won by 7 · 34–27 VP · Compare in You → Leaderboards” with a PLAYED stamp, and can’t be picked again. The lobby card behind says TODAY’S DEAL ✓ and ★ 6/12.',
+    seed: () => {
+      const key = dayKey(Date.now())
+      seedLabChallenges(ladderOf(['wol-1', 'wol-2', 'wol-3', 'wol-4', 'wol-5', 'wol-6']), { v: 1, key, set: dailySet(key), room: 'KQZD42', ranked: true, res: 'w', vp: 34, opp: 27 })
+      openChallengesOnLobby()
+    },
+    build: () => soloLobby(true), steps: [],
+  },
+  {
+    id: 'solo-rung5', title: '159 · In game: rung 5 against the Champion', me: 'p0',
+    note: 'The base set’s rung 5, a fixed deal: you (Superman) and The Champion (Wonder Woman), two seats. The game looks as it always does; the challenge is only a stamp on the room.',
+    build: () => soloRung('base-5'), steps: [],
+  },
+  {
+    id: 'solo-cleared', title: '160 · End: a rung cleared', me: 'p0',
+    note: 'You beat Master on rung 3: RUNG 3 CLEARED ★ with the gold badge, “31–24 VP against Master · rung 4 is open”, above YOUR GAME. The tray: Close room and NEXT RUNG ›, which deals rung 4 (you play Green Lantern) at once.',
+    seed: () => seedLabChallenges(ladderOf(['base-1', 'base-2']), null),
+    build: () => soloEnd(soloRung('base-3'), true), steps: [],
+  },
+  {
+    id: 'solo-lost', title: '161 · End: a rung not yet', me: 'p0',
+    note: 'Master won rung 3: RUNG 3 · NOT YET with the open badge, “Lost by 7 · 24–31 VP · try again, the same deal”. The tray: Close room and TRY AGAIN, which deals the same cards again.',
+    seed: () => seedLabChallenges(ladderOf(['base-1', 'base-2']), null),
+    build: () => soloEnd(soloRung('base-3'), false), steps: [],
+  },
+  {
+    id: 'solo-daily', title: '162 · End: today’s deal won', me: 'p0',
+    note: 'Today’s deal against the Champion, won 34–27: TODAY’S DEAL · WON BY 7 and “Compare in You → Leaderboards → DC”. The tray: Close room and BACK TO LOBBY, which opens the challenges sheet there with the deal marked played.',
+    seed: () => seedLabChallenges(ladderOf([]), null),
+    build: () => {
+      const key = dayKey(Date.now())
+      const s = dealDaily(challengeLobby(soloLobby(dailySet(key) === 'wol'), 'p0', dailySet(key), 'champion') as DcState, key, true) as DcState
+      return soloEnd(s, true, 34, 27)
+    },
+    steps: [],
+  },
 ]
+
+/** The lab's pretend ladder: these rungs cleared, these tried. */
+function ladderOf(cleared: string[], tries: Record<string, number> = {}): LadderV1 {
+  const rungs: LadderV1['rungs'] = {}
+  for (const id of cleared) rungs[id] = { tries: 1, won: 1_764_000_000_000, vp: 30, opp: 24 }
+  for (const [id, n] of Object.entries(tries)) rungs[id] = { tries: n }
+  return { v: 1, rungs, seen: [] }
+}
+/** A lobby with you alone at the table (the host). */
+function soloLobby(wol = false): DcState {
+  const s = buildInitialDcState('KQZD42', 'p0', 'You')
+  return wol ? setDcBaseOptions(s, { wol: true, draft: false }) as DcState : s
+}
+/** A rung dealt in the lab's lobby. */
+function soloRung(id: string): DcState {
+  const r = RUNGS.find(x => x.id === id)!
+  return dealRung(challengeLobby(soloLobby(r.set === 'wol'), 'p0', r.set, r.level) as DcState, 'p0', r, 1) as DcState
+}
+/** A challenge ended: you won (or lost) by these VP. */
+function soloEnd(s: DcState, won: boolean, mine = 31, theirs = 24): DcState {
+  s.phase = 'ended'
+  delete s.turn
+  s.turnCount = 30
+  const sc = scoresOf(s)
+  s.scores = sc.map(x => ({ ...x, vp: x.pid === 'p0' ? (won ? mine : theirs) : (won ? theirs : mine) }))
+  s.winners = [won ? 'p0' : CHALLENGE_BOT]
+  return s
+}
+
+/** A table three rounds in, your turn, with the lab's made-up log (rows with cards to hold, for the card lookup). */
+function playedLog(s: DcState, wol = false): DcState {
+  const log = labLog(s.seatOrder, { rounds: 3, wol, current: 'p0' })
+  s.log = log
+  s.logCount = log[log.length - 1].n
+  s.turnCount = 3 * s.seatOrder.length + 1
+  return s
+}
 
 /** An ended review table with the lab's made-up log: the room keeps its last `keep` entries. */
 function withLabLog(s: DcState, wol = false, keep = 120): DcState {

@@ -18,10 +18,10 @@ the DC Deck-Building Game (#192). Spyfall, Two Rooms, Wingspan Pocket (Pokémon-
 
 ## Most recent work
 
+- **2026-12-03:** DC card lookup with rulings, every set (#560): hold a card for RULINGS ›; and solo challenges in the base set and War of Light (#561, `docs/games/dc.md` "Solo challenges"): a six-rung ladder a set and a daily deal against the Champion, on You → Leaderboards → DC through the new `api/daily`. Lab situations 154 to 162; not tried on a real phone, and the daily deal's server is untried live.
 - **2026-12-03:** Every DC game reviewed and the full log (#557, `docs/games/dc.md`): LOG holds the whole game; War of Light and base-set games get GAME IN NUMBERS and a full log with TURN BY TURN, reopened from You → Game history on the phone that played. Lab situations 149 to 153; not tried on a real phone.
 - **2026-12-03:** Win-chance bar, "Why?" on a hint and a game review on the end screen (#555, `docs/ml.md` "Win chances, Why and the review"), War of Light and the base set, each from its own net. Lab situations 139 to 148; not tried on a real phone. A newer War of Light Champion waits on the user's yes to train.
 - **2026-12-03:** The base Champion is now B8 (#556, `docs/ml.md` "The base set's net"): +34 Elo head to head over B7 (#554); the base hints, grades, bar and review use it.
-- **2026-12-03:** DC base set Champion hints and move grades (#553, `docs/games/dc.md`, `docs/ml.md`): both room switches now work in the plain base set, from B4 only (one worker a set). Lab situations 137 and 138; not tried on a real phone.
 - **2026-12-03:** Wingspan Pocket sound (#552, `docs/audio.md`): "the grove", from a state watcher; War of Light has its own motion lab (#551, `/#/dc-lab/wol`).
 
 ## Roadmap: make it a real app (#320; free plan, friends and the odd stranger)
@@ -47,6 +47,7 @@ the DC Deck-Building Game (#192). Spyfall, Two Rooms, Wingspan Pocket (Pokémon-
 - (d) The You sheet is built (decision 324). To see everyone's games, set `admins/<your uid>` to true in the Firebase console (Realtime Database). Still to design and build: the end-of-game recap, Two Rooms winner, reconnect toast (docs/briefs/profile-stats.md lists the questions).
 - (e) #113: the default thresholds, and the War of Light stall (`docs/sim.md`).
 - (g) Champion hints, move grades, the win-chance bar and the review (#484, #543, #553, #555; War of Light and the base set): try them in a real room (speed, warmth).
+- (h) Play a DC daily deal on a phone after the deploy (#561): check it lands in You → Leaderboards → DC; and rule on the three cards left out of the lookup (Mera's gain, Light of Life, Restless Spirit, #560).
 
 ## Blocked on design
 

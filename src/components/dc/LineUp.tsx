@@ -7,6 +7,7 @@ import { RollingNumber } from './motion/RollingNumber';
 import { STAR_PATH, Shimmer } from './motion/pieces';
 import { color, font, night, onGround, radius, shadow, space, typeTint } from './tokens';
 import { SealMark } from './jldMarks';
+import { LongPress } from './Rulings';
 
 export type LineUpSlot =
   | { kind: 'card'; card: CardFaceData; affordable?: boolean; need?: number
@@ -46,6 +47,8 @@ export interface LineUpProps {
   /** Tapping a card (a row, the Kick or the Super-Villain) reads it in full; only its BUY strip buys. */
   onOpen?: (target: number | 'kick' | 'superVillain') => void;
   onBuy?: (target: number | 'kick' | 'superVillain') => void;
+  /** A press held on a card opens it in full with its rulings up (the card lookup). */
+  onLongOpen?: (target: number | 'kick' | 'superVillain') => void;
 }
 
 const dashed: React.CSSProperties = { border: '2px dashed ' + onGround.dash, borderRadius: radius.tile, display: 'flex', alignItems: 'center', justifyContent: 'center',
@@ -53,6 +56,7 @@ const dashed: React.CSSProperties = { border: '2px dashed ' + onGround.dash, bor
 
 export function LineUp(p: LineUpProps) {
   const sv = p.superVillain;
+  const long = (t: number | 'kick' | 'superVillain') => (p.onLongOpen ? () => p.onLongOpen!(t) : undefined);
   return (
     // Justice League Dark's Surges can make 6–8 rows: on a short phone they keep 44 and the list scrolls inside its frame
     <div style={{ flex: '1 1 0', minHeight: 0, display: 'flex', flexDirection: 'column', gap: space.row, overflowY: 'auto', overflowX: 'hidden', scrollbarWidth: 'none' }}>
@@ -60,13 +64,13 @@ export function LineUp(p: LineUpProps) {
       {p.slots.map((s, i) => s.kind === 'gap' ? (
         <div key={'g' + i} data-dc={'lineUp:' + i} style={{ ...dashed, flex: '1 1 0', minHeight: 44, ...(p.readOnly ? { maxHeight: 84 } : {}) }}>{s.note ?? 'Refills at end of turn'}</div>
       ) : (
-        p.seal ? (
-          <CardFace key={s.card.id + i} anchor={'lineUp:' + i} card={s.card} variant="row" onPress={() => p.onOpen?.(i)}
+        <LongPress key={s.card.id + i} onLong={long(i)}>{p.seal ? (
+          <CardFace anchor={'lineUp:' + i} card={s.card} variant="row" onPress={() => p.onOpen?.(i)}
             {...(p.seal.eligible.includes(i) ? { seal: { on: p.seal.picked.includes(i), onPress: () => p.seal!.onToggle(i) } } : { dim: true, need: 0, buy: false })} />
         ) : (
         s.tab ? (
           // W8: a tab hanging from the row's top edge (18 tall, 10.5 px 700): NEXT OUT dashed, NEW gold
-          <div key={s.card.id + i} style={{ flex: '1 1 0', minHeight: 44, position: 'relative', display: 'flex', marginTop: 8 }}>
+          <div style={{ flex: '1 1 0', minHeight: 44, position: 'relative', display: 'flex', marginTop: 8 }}>
             <span style={{ position: 'absolute', right: 70, top: -10, zIndex: 3, height: 18, display: 'inline-flex', alignItems: 'center', padding: '0 7px', borderRadius: 3, fontFamily: font.body, fontWeight: 700, fontSize: 10.5, letterSpacing: '.06em', whiteSpace: 'nowrap',
               ...(s.tab === 'NEW' ? { background: color.gold, color: color.ink, border: '2px solid ' + color.ink } : { background: color.card, color: color.ink, border: '2px dashed ' + color.ink }) }}>{s.tab === 'NEXT OUT' ? 'NEXT OUT ↓' : 'NEW'}</span>
             <CardFace anchor={'lineUp:' + i} card={s.card} variant="row" style={{ flex: 1 }}
@@ -74,15 +78,15 @@ export function LineUp(p: LineUpProps) {
               onPress={() => p.onOpen?.(i)} onBuy={!p.readOnly && s.affordable && p.onBuy ? () => p.onBuy!(i) : undefined} />
           </div>
         ) :
-        <CardFace key={s.card.id + i} anchor={'lineUp:' + i} card={s.card} variant="row"
+        <CardFace anchor={'lineUp:' + i} card={s.card} variant="row"
           buy={p.readOnly ? undefined : !!s.affordable} need={p.readOnly || s.affordable ? undefined : s.need}
           onPress={() => p.onOpen?.(i)} onBuy={!p.readOnly && s.affordable && p.onBuy ? () => p.onBuy!(i) : undefined} />
-        )
+        )}</LongPress>
       ))}
       {p.rowsOnly ? null : <>
       <div style={{ flex: 'none', display: 'grid', gridTemplateColumns: '1fr 2fr', gap: space.row, marginTop: 4 }}>
         {p.kick.count > 0 ? (
-          <div role="button" data-sfx="cardOpen" data-dc="kick" aria-label={(p.kickCard?.name ?? 'Kick') + ', cost ' + (p.kick.cost ?? 3) + ', ' + p.kick.count + ' left'} onClick={() => p.onOpen?.('kick')}
+          <LongPress onLong={long('kick')}><div role="button" data-sfx="cardOpen" data-dc="kick" aria-label={(p.kickCard?.name ?? 'Kick') + ', cost ' + (p.kick.cost ?? 3) + ', ' + p.kick.count + ' left'} onClick={() => p.onOpen?.('kick')}
             // dimmed when you can't afford one, as the Super-Villain is
             style={{ color: color.ink, height: 66, background: color.card, border: '2px solid ' + color.ink, borderRadius: radius.tile, boxShadow: shadow.stack, display: 'flex', flexDirection: 'column', overflow: 'hidden', opacity: !p.readOnly && !p.kick.affordable && (p.kick.need ?? 0) > 0 ? 0.6 : 1 }}>
             <div style={{ flex: 'none', display: 'flex', alignItems: 'stretch', borderBottom: '2px solid ' + color.ink }}>
@@ -94,13 +98,13 @@ export function LineUp(p: LineUpProps) {
               <CardArt cardId={p.kickCard?.id ?? 'kick'} type="superPower" iconSize={36} style={{ width: 40, flex: 'none', borderRight: '2px solid ' + color.ink }} />
               <div style={{ flex: 1, minWidth: 0, padding: '3px 5px', fontFamily: font.body, fontWeight: 700, fontSize: p.kickCard?.text.includes('·') ? 10.5 : 11.5, lineHeight: p.kickCard?.text.includes('·') ? 1.12 : 1.2 }}>{p.kickCard?.text ?? '+2 Power'}{p.kickCard?.text.includes('·') ? ' · ' : <br />}<RollingNumber value={p.kick.count} /> left</div>
             </div>
-          </div>
+          </div></LongPress>
         ) : (
           <div style={{ ...dashed, height: 66 }}>{p.kickCard?.empty ?? 'No Kicks left'}</div>
         )}
         {sv ? (
           <div style={{ position: 'relative', minWidth: 0 }}>
-          <div role="button" data-sfx="cardOpen" data-dc="superVillain" aria-label={sv.faceDown || !sv.card ? 'Next Super-Villain, face down' : sv.card.name + ', Super-Villain, cost ' + sv.card.cost}
+          <LongPress onLong={sv.card && !sv.faceDown ? long('superVillain') : undefined}><div role="button" data-sfx="cardOpen" data-dc="superVillain" aria-label={sv.faceDown || !sv.card ? 'Next Super-Villain, face down' : sv.card.name + ', Super-Villain, cost ' + sv.card.cost}
             onClick={() => (sv.card && !sv.faceDown ? p.onOpen?.('superVillain') : undefined)}
             style={{ height: 66, background: color.ink, color: color.card, border: '2px solid ' + color.ink, borderRadius: radius.tile, boxShadow: shadow.stack, display: 'flex', alignItems: 'stretch', overflow: 'hidden', opacity: !p.readOnly && !sv.affordable && !sv.strike && (sv.need ?? 0) > 0 ? 0.6 : 1 }}>
             <div style={{ width: 32, flex: 'none', background: color.white, color: color.ink, borderRight: '2px solid ' + color.ink, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 2, fontFamily: font.display, fontSize: 23, lineHeight: 1 }}>{sv.faceDown || !sv.card ? '?' : sv.card.cost}
@@ -118,7 +122,7 @@ export function LineUp(p: LineUpProps) {
               : sv.strike
               ? <div role="button" data-sfx="press" data-dc="svStrike" aria-label={'Strike ' + sv.card.name} onClick={ev => { ev.stopPropagation(); p.onOpen?.('superVillain'); }} style={{ width: 46, flex: 'none', background: color.gold, color: color.ink, borderLeft: '2px solid ' + color.ink, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 2, textAlign: 'center', cursor: 'pointer' }}><div style={{ fontFamily: font.display, fontSize: 13, lineHeight: 1 }}>STRIKE</div><div style={{ fontFamily: font.body, fontWeight: 700, fontSize: 10, lineHeight: 1 }}>+{sv.need} to beat</div></div>
               : <div style={{ width: 46, flex: 'none', borderLeft: '2px dashed ' + color.card, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 2, textAlign: 'center' }}><div style={{ fontFamily: font.display, fontSize: 16, lineHeight: 1 }}>+{sv.need}</div><div style={{ fontFamily: font.body, fontWeight: 700, fontSize: 10.5, lineHeight: 1 }}>NEEDED</div></div>) : null}
-          </div>
+          </div></LongPress>
           {/* what his passive is counting: one line over the tile (so a dimmed tile doesn't fade it), from after the price to before BUY / NEEDED */}
           {sv.chips?.length && sv.card && !sv.faceDown ? <div style={{ position: 'absolute', top: 4, left: 37, right: p.readOnly ? 6 : sv.affordable ? 48 : 52, display: 'flex', justifyContent: 'flex-end', gap: 3, pointerEvents: 'none' }}>{sv.chips.map(ch => <span key={ch.text} data-dc="passiveChip" style={{ minWidth: 0, maxWidth: '100%', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', background: ch.warn ? color.alarm : color.gold, color: ch.warn ? color.white : color.ink, border: '1.5px solid ' + color.ink, borderRadius: 3, padding: '1px 3px 0', fontFamily: font.display, fontSize: 10, lineHeight: 1.1, letterSpacing: 0.3 }}>{ch.text}</span>)}</div> : null}
           </div>
@@ -146,6 +150,7 @@ export function LineUp(p: LineUpProps) {
  * Tapping a tile reads it in full (BUY, or SEAL IT, there). An empty place is a dashed tile. Read-only when watching.
  */
 export function LineUpGrid(p: LineUpProps) {
+  const long = (t: number) => (p.onLongOpen ? () => p.onLongOpen!(t) : undefined);
   const rows = Math.max(1, Math.ceil(p.slots.length / 2));
   return (
     <div data-dc="lineUpGrid" style={{ flex: '1 1 0', minHeight: 0, display: 'grid', gridTemplateColumns: 'minmax(0,1fr) minmax(0,1fr)', gap: 6,
@@ -161,7 +166,7 @@ export function LineUpGrid(p: LineUpProps) {
         const grey = !p.readOnly && !p.seal && !s.affordable;
         const first = s.card.text.split('\n')[0] ?? '';
         return (
-          <div key={s.card.id + i} data-dc={'lineUp:' + i} data-sfx="cardOpen" role="button" aria-label={s.card.name + ', cost ' + s.card.cost + (ok ? ', you can afford it' : '')} onClick={() => p.onOpen?.(i)}
+          <LongPress key={s.card.id + i} onLong={long(i)}><div data-dc={'lineUp:' + i} data-sfx="cardOpen" role="button" aria-label={s.card.name + ', cost ' + s.card.cost + (ok ? ', you can afford it' : '')} onClick={() => p.onOpen?.(i)}
             style={{ position: 'relative', minHeight: 0, boxSizing: 'border-box', border: '2px solid ' + color.ink, borderRadius: 6, boxShadow: '2px 2px 0 #000', overflow: 'hidden',
               display: 'flex', flexDirection: 'column', color: color.ink, background: typeTint[s.card.type], cursor: 'pointer', opacity: p.seal && !eligible ? 0.45 : grey ? 0.5 : 1, filter: grey ? 'grayscale(.85)' : undefined }}>
             <div style={{ flex: '1 1 0', minHeight: 0, position: 'relative', borderBottom: '2px solid ' + color.ink }}>
@@ -179,7 +184,7 @@ export function LineUpGrid(p: LineUpProps) {
                 <SealMark size={14} tone={picked ? color.ink : undefined} />{picked ? '✓ SEAL' : 'SEAL'}
               </div>
             ) : null}
-          </div>
+          </div></LongPress>
         );
       })())}
     </div>

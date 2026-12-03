@@ -13,6 +13,18 @@ Decisions: #321, #320, #60, #63–72, #88, #91, #100, #101, #242, #243, #250.
 - **Rules tests.** `rules-test/database.rules.test.ts` (22 tests, including "a player on a new uid can read the room and take their seat back"), run by `npm run test:rules` (`vitest.rules.config.ts`; firebase-tools 14.27.0 through `npx`; needs Java). CI runs it after `setup-java`.
 - **Crash reporting, no third party (#321).** `src/utils/errorReport.ts` writes `errors/<id>` (message, stack, where, build, uid, page, user agent) from window errors, unhandled rejections and the `ErrorBoundary`: at most 5 per visit, repeats dropped. Read them in the Firebase console or the export.
 - **`wolTapes` (#520, needs a deploy).** Tapes of War of Light games against the Champion (`docs/ml.md` "Learning from the user's games"): any signed-in phone adds one (`{v: 1, at: server time, t: JSON text up to 20,000}`, create-once, no other keys), only admins read it from the app; the trainer reads it with the signed-in CLI (`tools/ml/fetch-tapes.mjs`). Nothing in it says who played. Not in the weekly export.
+- **The DC daily deal (#561, `api/daily.js`, `api/_lib/daily.js`, no rules change, no deploy).** `start` (a signed-in
+  id token, a room code; `banned/<uid>` refused) claims the day's one ranked try at `verified/<uid>/dcd-YYYYMMDD`
+  (`game: 'dcChampion'`, the date in Sydney, the set, the room) and returns the day; asking again from the same room is
+  fine, another room or a finished day is refused. `finish` reads the ended room once and checks it (not solo, the
+  daily stamp `ranked`, today's or yesterday's seed and set, no draft, hints, grades or Blackest Night, two seats: the
+  caller and the Champion bot, a matching unfinished start row), then writes in one patch the row's result,
+  `boards/dcDaily-YYYYMMDD/<uid>` (`rating` is the day's score: result, then VP margin) and `boards/dcChampion/<uid>`
+  (Elo against a fixed 1500, recomputed from all the uid's daily rows; a past day's unfinished start counts as a loss).
+  The server is the only writer of `verified/*` and `boards/*`, which the existing rules already allow (`boards/$game`
+  readable by any signed-in phone, indexed on `rating`). Trust is the same as the other boards: rooms are
+  client-writable, so a determined player could forge a result; the server checks the deal and seats but can't replay
+  the engine. The daily rows sit beside the room rows in `verified/<uid>`; `api/board.js` filters by `game`.
 - **Weekly export.** `.github/workflows/db-export.yml` exports `stats`, `profiles`, `history`, `issues` and `errors` as a 90-day artifact. It skips with a notice until the repo secret `FIREBASE_SERVICE_ACCOUNT` exists (a service account with Realtime Database Viewer).
 - **Rollout order.** (a) Push the client (safe now). (b) Console › Authentication › Anonymous: enable. (c) Confirm uids appear. (d) `firebase deploy --only database` (the user runs or approves it). (e) Later: the service-account secret for `api/` and the export.
 - **Simulations (#113):** the DC balance harness is described in `docs/sim.md`.

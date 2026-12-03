@@ -19,13 +19,16 @@ import { DC_BASE_TIPS } from './dc'
  * Version 11 is the move grades (decision 543).
  * Version 12 is the win-chance bar, "Why?" on a hint and the game review.
  * Version 13 is the full log, and every game's review kept in the history.
+ * Version 14 is the solo challenges: the ladders and the daily deal.
  */
 export const WOL_HELP: HelperContent = {
   game: 'wol',
   title: 'War of Light',
-  version: 13,
+  version: 14,
   baseline: 1,
   news: [
+    { version: 14, title: 'Solo challenges', text: 'Alone in a lobby? SOLO CHALLENGES: six rungs from Expert to the Champion, each a fixed deal or a commander you must play. Badges stay on this phone.' },
+    { version: 14, title: 'Daily deal', text: 'One deal a day for everyone, War of Light or the base set by turns, against the Champion. One try; compare in You → Leaderboards.' },
     { version: 13, title: 'Full log', text: 'The LOG now holds the whole game, not just the last few turns: scroll to the foot and tap Show earlier turns.' },
     { version: 13, title: 'Reviews in your history', text: 'Every game gets a review now, hints or not: everyone’s Power by round and the full log. Open it again from You → Game history, on this phone.' },
     { version: 12, title: 'Win-chance bar', text: 'With the hints on, a thin blue meter under each player shows the Champion bot’s guess at their chance to win.', tipId: 'wol-odds' },

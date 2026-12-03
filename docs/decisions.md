@@ -1248,3 +1248,13 @@ Rule: a player-noticeable change to Tend, DC or War of Light bumps that game's c
      30 turns at a time), and every War of Light and base-set game gets a review with no net loaded (GAME IN NUMBERS from
      the log; full log with TURN BY TURN), kept on the phone that played it and reopened from You → Game history. Rule:
      reviews and full logs stay in localStorage (last 10 archives, last 3 rooms' logs); no Firebase path, so no deploy.
+560. **DC card lookup with rulings, every set (2026-12-03, the user: "card lookup: long-press any card in the Line-Up or
+     the log to see it full size with its rulings").** Every full-size card has RULINGS › (when it has any): ON THIS CARD,
+     its keywords in the table's set's words, and HOW IT PLAYS HERE; holding a card 450 ms opens it with the rulings up.
+     Data in `src/data/dcRulings.ts`. Rule: a ruling is written only from our docs, decisions and engine, never an
+     invented official FAQ; a card whose ruling is unclear is left out until the user rules.
+561. **DC solo challenges and the daily deal (2026-12-03, the user).** Alone in a base-set or War of Light lobby, the host
+     gets a six-rung ladder a set (Expert to the Champion; fixed deals and set heroes, badges on the phone) and one daily
+     deal for everyone against the Champion, the day in Sydney, one ranked try, on You → Leaderboards → DC (the day's
+     table and Elo against a Champion fixed at 1500). Rule: results go only through `api/daily` into `verified/*` and
+     `boards/*`, so no rules change or deploy; trust is the same as the other boards (rooms are client-writable).

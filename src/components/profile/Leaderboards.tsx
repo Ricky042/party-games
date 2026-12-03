@@ -13,12 +13,16 @@ import type { BoardEntry, RankedEntry } from '../../utils/board/rank'
 import { RATED_GAMES, loadBoard, playedWith } from '../../utils/boardStore'
 import type { GameRecordV1 } from '../../utils/records/types'
 import { GameTile, bigNumber, displayFor, gameName, useGrown } from './gameSkin'
+import { DailyBoard } from './DailyBoard'
+import type { DailyEntry } from '../../utils/board/daily'
 
 type Tab = 'with' | 'everyone'
 type Load = { state: 'loading' } | { state: 'error' } | { state: 'ok'; data: BoardEntry[] }
 
 /** The app lab's pretend boards: shown instead of reading Firebase. */
-export interface BoardsDemo { boards: Record<string, BoardEntry[]>; me: string; records?: Record<string, GameRecordV1>; startClosed?: boolean }
+export interface BoardsDemo { boards: Record<string, BoardEntry[]>; me: string; records?: Record<string, GameRecordV1>; startClosed?: boolean
+  /** the DC daily deal's tables, by day key ('2026-12-03'); the board against the Champion is `boards.dcChampion` */
+  daily?: Record<string, DailyEntry[]> }
 
 const INK = '#1F1A15'
 
@@ -163,6 +167,8 @@ export function Leaderboards({ records, demo }: { records: Record<string, GameRe
             )}
           </div>
         </section>
+        {/* DC: the daily deal against the Champion, its day's table and its own Elo board (docs/games/dc.md) */}
+        {game === 'dc' ? <DailyBoard lamp={lamp} {...(demo ? { demo: { me: demo.me, champion: demo.boards.dcChampion ?? [], ...(demo.daily ? { daily: demo.daily } : {}) } } : {})} /> : null}
       </GameThemeProvider>
 
       <p style={{ ...T.small, color: C.smoke, margin: '14px 0 0' }}>

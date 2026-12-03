@@ -77,12 +77,13 @@ export function CommanderMark({ size = 12, fill = color.gold }: { size?: number;
 const RING = ['#e8b416', '#5a4a3a', '#c8141e', '#ffffff', '#2a7fd4', '#c2389b']
 
 /** War of Light's set mark: a lantern ring in the six main Corps colours on an ink ring, with a handle (W9). */
-export function WolSetMark({ size = 14 }: { size?: number }) {
+/** `onInk`: on a dark ground (the backing ring and the lantern top in the card's colour, so the ring keeps its shape). */
+export function WolSetMark({ size = 14, onInk }: { size?: number; onInk?: boolean }) {
   const cx = 12, cy = 13.5, r = 8
   const at = (deg: number) => [(cx + r * Math.cos(deg * Math.PI / 180)).toFixed(2), (cy + r * Math.sin(deg * Math.PI / 180)).toFixed(2)]
   return (
     <svg {...svg(size)}>
-      <circle cx={cx} cy={cy} r={r} fill="none" stroke={color.ink} strokeWidth={5.4} />
+      <circle cx={cx} cy={cy} r={r} fill="none" stroke={onInk ? color.card : color.ink} strokeWidth={5.4} />
       <g fill="none" strokeWidth={2.8}>
         {RING.map((c, i) => {
           const [x0, y0] = at(-90 + 60 * i + 4)
@@ -90,7 +91,7 @@ export function WolSetMark({ size = 14 }: { size?: number }) {
           return <path key={i} d={`M${x0} ${y0}A${r} ${r} 0 0 1 ${x1} ${y1}`} stroke={c} />
         })}
       </g>
-      <path d="M8 2.2h8l-1.6 4.6H9.6z" fill={color.ink} stroke={color.card} strokeWidth={1.3} strokeLinejoin="round" />
+      <path d="M8 2.2h8l-1.6 4.6H9.6z" fill={onInk ? color.card : color.ink} stroke={onInk ? color.ink : color.card} strokeWidth={1.3} strokeLinejoin="round" />
     </svg>
   )
 }
