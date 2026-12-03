@@ -1241,3 +1241,5 @@ Rule: a player-noticeable change to Tend, DC or War of Light bumps that game's c
      the last round), "Why?" on a hint row, and a review on the end screen from the move grades (now in localStorage).
      Each set's net only; War of Light's play unchanged. Rule: the bar reads only public information, so every phone
      shows the same; review data stays on each phone, nothing in Firebase.
+556. **The base Champion is B8 (2026-12-03).** `c008` of `bppo1` (iteration 1450) beats B7 head to head (+34 Elo [+7, +61],
+     800 games) and reads +335 over base Master (+348 on the yardstick); it replaces B7 in `baseChampion.bin` (rule of #554).
