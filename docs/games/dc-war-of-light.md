@@ -222,7 +222,7 @@ forced-passive games each); lab scenarios `wl-pv-relic`, `wl-pv-volthoom`. Bots 
   "+N NEEDED", and tapping it opens his card (action STRIKE HIM WITH POWER). On other phones, or when you can't act, he is greyed.
   His card's footer ends with "Damage dealt: Ben 7 · You 3" (`amDamageLine` in `passiveView.ts`, from `st.wlDamage`: most first,
   seat order breaks ties, kicked players left out; "no one has struck him yet" when empty). Lab situation 132 (`wl-pv-tap-antimonitor`).
-- **Krona's lock:** on your hand the deck line becomes a red KRONA: NO MORE CARDS THIS TURN, the hand is dimmed and PLAY ALL
+- **Krona's lock:** on your hand the deck line becomes a red KRONA: NO MORE CARDS THIS TURN, the hand is dimmed and PLAY SEVERAL
   is off. A card read in full shows the same words on a dead button, Undying cards read locked and the rail's UNDYING
   count is 0.
 - **Nekron:** BUY FOR is greyed when you can't pay, and the note says how much more Power you need.
@@ -429,7 +429,7 @@ Undying, Dredge, Delirium and the rest) and commanders are explained there in th
 On its turn the net judges the table as if the held cards had been played, since it plays worse with junk left in hand
 (#506). They stay in hand, and the Anti-Monitor can still be struck when they are all that is left.
 
-Play All doesn't follow them: it still plays Weaknesses and Vulnerabilities.
+Play several doesn't follow them: it plays whatever you pick, Weaknesses and Vulnerabilities too (#566).
 
 ## Champion hints (#484, 2026-11-28)
 
@@ -460,7 +460,7 @@ How it is worked out is in `docs/ml.md`, "Champion hints".
 - ▾ folds the strip to one line (for example "7.4 PWR · 12 VP", then the first choice), remembered per phone. A phone under 740 high starts folded.
 - Short card rows (59 high or less inside) drop their type line to make room (`src/index.css`).
 - It also says Champion warming up…, Waiting for the others… and Hints unavailable right now (it tries again after
-  30 s). Nothing is asked while Play All runs.
+  30 s). Nothing is asked while Play several runs (#566).
 - **In the commander draft (#501):** on your pick, each commander still free shows how often the app's champion wins with it at this table size, at the foot of its art in the rack and as CHAMPION WINS on the one you're reading. The best is blue and ringed; the line under the rack gives an even share. The net never drafted, so these are measured, not guessed: `src/data/ml/wolDraft.json`, made by `node tools/ml/draft-table.mjs` (re-run after shipping a champion or patching cards), read by `src/utils/dc/ml/draftAdvice.ts`. Lab situation 133 `wl-draft-hints`. The table is measured with E0, the app's champion (#508), on equal turns and with The Entity's Champion at cost 5 (#505).
 - **Win-chance bar (#555):** with the hints on, a thin hint-blue meter (3px) along the bottom of each seat in the player
   strip; its width is that seat's chance to win by the Champion's reading (read aloud as "N% to win"). It reads only
@@ -500,7 +500,7 @@ The user asked for the chess bots' marks on a move once it is made, with or with
 - **Where:** a cream pill bottom-right, just above the hint strip or bottom bar, about 0.7 s after the move, held 2.4 s, then it fades. It never shows the best move. The log row of the move gets a small badge on its corner (End turn's goes on the turn heading).
 - Helper: version 11, news "Move grades", tip `wol-grades`.
 - Lab situations 135 `wl-grades` (the real net, grades only) and 136 `wl-grades-gallery` (all ten marks in the log, the Brilliant pop pinned).
-- **Not in this version:** answers to questions (picks, options, defending), Play All, other players and bots, an accuracy %, showing the best move, the pop on the card itself, other DC sets.
+- **Not in this version:** answers to questions (picks, options, defending), Play several, other players and bots, an accuracy %, showing the best move, the pop on the card itself, other DC sets.
 - **Not verified:** a real phone, a real multiplayer room. A single grade is noisy at the edges (see the check in `docs/ml.md`); tune from real games, not more sims.
 
 ## The code

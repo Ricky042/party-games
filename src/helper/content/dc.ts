@@ -5,7 +5,7 @@ import { dc } from '../anchors'
 export const DC_BASE_TIPS: HelperTip[] = [
   { id: 'goal', title: 'The goal', text: 'Finish with the most Victory Points.', when: c => c.myTurn, aim: [dc('vpCount')] },
   { id: 'hero', title: 'Your hero', text: 'Your hero’s power is on your sheet: use it as it says.', when: c => c.myTurn },
-  { id: 'play', title: 'Play your cards', text: 'Tap cards to play them, or Play All. Each adds Power or an effect.', when: c => c.myTurn, aim: [dc('yourHand'), dc('playAll')] },
+  { id: 'play', title: 'Play your cards', text: 'Tap cards to play them, or Play several: tap them in the order you want, then CONFIRM. Each adds Power or an effect.', when: c => c.myTurn, aim: [dc('yourHand'), dc('playAll')] },
   { id: 'buy', title: 'Buy with Power', text: 'Spend Power to buy cards from the Line-Up. They go to your discard.', when: c => c.myTurn && c.flags.power !== 0, aim: [dc('lineUpGrid')] },
   { id: 'kick', title: 'Kicks', text: 'Kicks are cheap and always available to buy.', when: c => c.myTurn && c.flags.power !== 0, aim: [dc('kick')] },
   { id: 'sv', title: 'Super-Villains', text: 'Defeat the current Super-Villain with Power. The game ends with the last one.', when: c => c.myTurn, aim: [dc('superVillain')] },
@@ -24,8 +24,9 @@ export const DC_BASE_TIPS: HelperTip[] = [
 export const DC_HELP: HelperContent = {
   game: 'dc',
   title: 'DC Deck-Building Game',
-  version: 5,
+  version: 6,
   news: [
+    { version: 6, title: 'Play several', text: 'Play several: tap your cards in the order you want, then CONFIRM', tipId: 'play' },
     { version: 5, title: 'Solo challenges', text: 'Alone in a lobby? SOLO CHALLENGES: six rungs from Expert to the Champion, each a fixed deal or a set hero. Badges stay on this phone.' },
     { version: 5, title: 'Daily deal', text: 'One deal a day for everyone, against the Champion. One try; compare in You → Leaderboards.' },
     { version: 4, title: 'Full log', text: 'The LOG now holds the whole game, not just the last few turns: scroll to the foot and tap Show earlier turns.' },

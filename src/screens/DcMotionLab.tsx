@@ -130,7 +130,7 @@ export function DcMotionLabView({ set, initial, guide, notes, shot }: { set: DcL
           </ListingContext.Provider>
         : st.phase === 'ended'
         ? <DcEndScreen key={`${round}-${me}`} game={game} />
-        : <DcGameScreen key={`${round}-${me}`} game={game} lab={{ view: sc.view, reduced, monitor: false, pvDraft, ...(sc.grades ? { grades: sc.grades } : {}), ...(sc.hints ? { hints: sc.hints } : {}), ...(sc.hintWhy ? { hintWhy: sc.hintWhy } : {}), ...(sc.zoom ? { zoom: sc.zoom } : {}) }} />}
+        : <DcGameScreen key={`${round}-${me}`} game={game} lab={{ view: sc.view, reduced, monitor: false, pvDraft, ...(sc.grades ? { grades: sc.grades } : {}), ...(sc.hints ? { hints: sc.hints } : {}), ...(sc.hintWhy ? { hintWhy: sc.hintWhy } : {}), ...(sc.zoom ? { zoom: sc.zoom } : {}), ...(sc.pickPlay ? { pickPlay: sc.pickPlay } : {}) }} />}
 
       {open ? (
         <div data-sfx-ignore="" style={{ position: 'fixed', left: 8, right: 8, bottom: 'calc(var(--pg-safe-bottom, env(safe-area-inset-bottom, 0px)) + 8px)', zIndex: 95,

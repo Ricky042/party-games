@@ -26,6 +26,7 @@ import { LocationChips } from './LocationChips'
 import { PlayerStrip } from './PlayerStrip'
 import { TalkSetRow } from './emotes/ChatPane'
 import { Tabs } from './Sheet'
+import { PickMarks } from './PickMarks'
 import { DropZone, PickGrid, TwoFaceCoins, madnessOf, zoneWords } from './ChoiceZone'
 import { BottomBar, PrimaryButton, SecondaryButton, TakeItButton, WaitingButton } from './BottomBar'
 import { HeroDisc, PowerBurst, TypeMark, VpMark } from './marks'
@@ -200,12 +201,18 @@ export function HandView(p: {
   locations: CardFaceData[]; onLocation: (id: string) => void; frozen: boolean; banner?: React.ReactNode; onHero: () => void
   /** take back your last move (only when it can be) */
   onUndo?: () => void
-  /** Round A 8: the card Undo takes back (named under ↶), and how many Play all will play (it skips cards that ask) */
-  undoName?: string; playAllN?: number
+  /** Round A 8: the card Undo takes back (named under ↶) */
+  undoName?: string
   /** Round A 9a: your Attack being answered, over a short hand */
   answers?: React.ReactNode
-  /** play every card in hand, one after another; `playingAll` while that's under way (the button stops it) */
+  /** Play several (the user, 2026-12-03): the button that starts picking the order; `playingAll` while the picked
+   *  cards are being played (the button stops it) */
   onPlayAll?: () => void; playingAll?: boolean
+  /** Play several's pick mode: the cards tapped so far in order (1 plays first) and those that can't be played; the
+   *  bar is Cancel and CONFIRM · N */
+  pick?: { order: string[]; off: string[]; onCancel: () => void; onConfirm: () => void }
+  /** the tutorial: the button is still PLAY ALL (its steps say so) */
+  playAllOnly?: boolean
   /** no more cards can be played this turn (War of Light: Krona's clock struck): the line saying so; the hand is dimmed
    *  and Play all disabled */
   locked?: string
@@ -247,7 +254,7 @@ export function HandView(p: {
       {p.answers}
       {/* TODO(DC Q13): 5c reads "YOUR HAND · 7 CARDS", the spec "YOUR HAND · 7". Using the spec. */}
       {/* locked, the line takes the note's place (the hand keeps its height); it stays the deck's anchor */}
-      <Label note={p.locked ? <span data-dc="deck"><span role="status" data-dc="locked" style={{ display: 'inline-block', padding: '3px 7px 1px', background: color.alarm, color: color.white, border: '1.5px solid ' + color.ink, borderRadius: 4, fontFamily: font.display, fontWeight: 400, fontSize: 14, letterSpacing: '.03em', lineHeight: 1.1, whiteSpace: 'nowrap' }}>{p.locked}</span></span> : p.pileRail ? <span data-dc="deck">Deck <RollingNumber value={p.deck} flash /> · tap a card to play it</span> : dark
+      <Label note={p.pick ? <span data-dc="deck">Tap in the order to play · 1 goes first</span> : p.locked ? <span data-dc="deck"><span role="status" data-dc="locked" style={{ display: 'inline-block', padding: '3px 7px 1px', background: color.alarm, color: color.white, border: '1.5px solid ' + color.ink, borderRadius: 4, fontFamily: font.display, fontWeight: 400, fontSize: 14, letterSpacing: '.03em', lineHeight: 1.1, whiteSpace: 'nowrap' }}>{p.locked}</span></span> : p.pileRail ? <span data-dc="deck">Deck <RollingNumber value={p.deck} flash /> · tap a card to play it</span> : dark
         // round 3 §1: tiny piles before the counts, a back and the discard's top picture; they are the deck and discard anchors
         ? <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>Swipe · <TinyPile anchor="deck" back />Deck <RollingNumber value={p.deck} flash /> · <TinyPile anchor="discard" face={p.discardTop ?? undefined} empty={!p.discard} />Discard <RollingNumber value={p.discard} flash /></span>
         : <><span data-dc="deck">Deck <RollingNumber value={p.deck} flash /></span> · <span data-dc="discard">Discard <RollingNumber value={p.discard} flash /></span></>}>
@@ -256,9 +263,15 @@ export function HandView(p: {
       {p.hand.length ? (dark ? <HandRow cards={p.hand} onCard={p.onCard} short={p.compact || viewW() < 375} gap={p.handGap} glow={p.handGlow} scroll={p.handScroll} /> : <Hand fill cards={p.hand} onCardPress={p.onCard} {...(p.locked ? { style: { opacity: 0.5, filter: 'grayscale(.85)' } } : {})} />) : (
         <div style={{ flex: '1 1 0', display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: font.body, fontWeight: 700, fontSize: 15, color: onGround.muted }}>Your hand is empty. Off to the rack.</div>
       )}
-      {p.tray ? <BottomBar>{p.tray}</BottomBar> : <BottomBar>
+      {p.pick ? <PickMarks order={p.pick.order} off={p.pick.off} /> : null}
+      {p.pick ? <BottomBar>
+        <SecondaryButton sfx="back" onPress={p.pick.onCancel}>Cancel</SecondaryButton>
+        {p.pick.order.length
+          ? <PrimaryButton sfx="playAll" anchor="playConfirm" onPress={p.pick.onConfirm}>CONFIRM · {p.pick.order.length}</PrimaryButton>
+          : <WaitingButton>CONFIRM · 0</WaitingButton>}
+      </BottomBar> : p.tray ? <BottomBar>{p.tray}</BottomBar> : <BottomBar>
         {p.onUndo ? <SecondaryButton sfx="undo" tight={!!p.onPlayAll} onPress={p.onUndo}>{p.undoName ? <BarStack top={p.onPlayAll ? '↶' : '↶ UNDO'} sub={p.undoName} /> : p.onPlayAll ? '↶' : '↶ Undo'}</SecondaryButton> : null}
-        {p.onPlayAll ? <SecondaryButton sfx={p.playingAll ? 'playAllStop' : 'playAll'} tight anchor="playAll" onPress={p.onPlayAll} disabled={!!p.locked}>{p.playingAll ? 'STOP' : p.playAllN ? <BarStack top={'PLAY ALL · ' + p.playAllN} sub="skips cards that ask" display /> : 'PLAY ALL'}</SecondaryButton> : null}
+        {p.onPlayAll ? <SecondaryButton sfx={p.playingAll ? 'playAllStop' : 'toggle'} tight anchor="playAll" onPress={p.onPlayAll} disabled={!!p.locked}>{p.playingAll ? 'STOP' : p.playAllOnly ? 'PLAY ALL' : <BarStack top="PLAY SEVERAL" sub="pick the order" display />}</SecondaryButton> : null}
         <div data-dc="toRack" style={{ flex: 1, minWidth: 0, display: 'flex', position: 'relative' }}>
           {/* with Play All beside it there's room for the Power only */}
           <PrimaryButton sfx="page" onPress={p.onRack}>{p.onPlayAll || (p.onUndo && viewW() < 390) ? <>RACK · <ShownPower value={p.power} /> →</> : <>TO THE RACK · <ShownPower value={p.power} /> POWER →</>}</PrimaryButton>

@@ -9,7 +9,7 @@ import { WL_HEROES, WL_MAIN_DECK, WL_VP } from '../data/dcWolCards'
 import type { LabSay } from './labTalk'
 import type { HintState } from '../components/dc/useChampionHints'
 import type { WhyLines } from '../components/dc/ChampionHint'
-import type { DcLabZoom } from './DcGameScreen'
+import type { DcLabPickPlay, DcLabZoom } from './DcGameScreen'
 import { seedReview, type Mark } from '../components/dc/moveGrades'
 import { seedOdds, type OddsPoint } from '../components/dc/winOdds'
 import { seedFullLog } from '../components/dc/fullLog'
@@ -38,6 +38,8 @@ export interface LabScenario {
   hintWhy?: { row: number; lines: WhyLines }
   /** a card read in full as it opens, its rulings up when `rulings` (the card lookup) */
   zoom?: DcLabZoom
+  /** Play several: the hand in pick mode with these cards numbered, or (`run`) these being played in order */
+  pickPlay?: DcLabPickPlay
   /** this phone's own records (the move grades, the win-chance readings) set before the screen draws */
   seed?: (st: DcState) => void
   build: () => DcState
@@ -310,8 +312,8 @@ export const SCENARIOS: LabScenario[] = [
     steps: [{ wait: 500, run: s => buyCard(s, 'p0', { from: 'superVillain' }) }, end('p0', 2800)],
   },
   {
-    id: 'play-all', title: '21 · Play All', me: 'p0',
-    note: 'Tap PLAY ALL (beside RACK): The Watchtower first, though it\'s last in your hand, then the rest close behind each other, each +N POWER reaching the count as it lands. It stops for The Penguin\'s question and goes on after your answer; the cards drawn on the way play next. The button says STOP while it runs.',
+    id: 'play-all', title: '21 · Play several', me: 'p0',
+    note: 'Tap PLAY SEVERAL (beside RACK), then tap your cards in the order you want them: each takes the next gold number, and tapping a numbered card takes it out (the numbers after it close up). CONFIRM · N plays them in that order, close behind each other, each +N POWER reaching the count as it lands. If you picked The Penguin it stops for his question and goes on after your answer. The button says STOP while it runs.',
     build: () => { const s = table(); P(s, 'p0').hand = ['punch#50', 'kick#50', 'kidFlash#51', 'penguin#51', 'vulnerability#50', 'watchtower#51']; P(s, 'p0').deck = ['punch#52', 'superStrength#51', ...P(s, 'p0').deck]; return s },
     steps: [],
   },
@@ -1942,6 +1944,32 @@ export const SCENARIOS: LabScenario[] = [
       const s = dealDaily(challengeLobby(soloLobby(dailySet(key) === 'wol'), 'p0', dailySet(key), 'champion') as DcState, key, true) as DcState
       return soloEnd(s, true, 34, 27)
     },
+    steps: [],
+  },
+  {
+    id: 'play-several', title: '163 · Play several: three cards picked', me: 'p0',
+    pickPlay: { order: ['watchtower#51', 'kidFlash#51', 'penguin#51'] },
+    note: 'PLAY SEVERAL pressed and three cards tapped: The Watchtower 1, Kid Flash 2, The Penguin 3, each with a gold number and frame. Tap Kid Flash: it comes out and The Penguin becomes 2. Cancel leaves the hand as it was; CONFIRM · 3 plays them in that order and stops for The Penguin\'s question.',
+    build: () => { const s = table(); P(s, 'p0').hand = ['punch#50', 'kick#50', 'kidFlash#51', 'penguin#51', 'vulnerability#50', 'watchtower#51']; return s },
+    steps: [],
+  },
+  {
+    id: 'wl-play-several', title: '164 · War of Light: Play several, three cards picked', me: 'p0',
+    pickPlay: { order: ['wlCarol#51', 'punch#80', 'wlSapphireRing#50'] },
+    note: 'War of Light, PLAY SEVERAL pressed: Carol Ferris 1, the Punch 2, the Sapphire Ring 3. Tap a numbered card to take it out; CONFIRM · 3 plays them in that order.',
+    build: () => {
+      const s = wlTable()
+      P(s, 'p0').hero = 'wlhStarSapphire'
+      P(s, 'p0').hand = ['wlCarol#51', 'wlSapphireRing#50', 'punch#80', 'vulnerability#80', 'kick#80']
+      return s
+    },
+    steps: [],
+  },
+  {
+    id: 'play-several-ask', title: '165 · Play several: paused on a card that asks', me: 'p0',
+    pickPlay: { order: ['kick#50', 'kidFlash#50'], run: true },
+    note: 'You picked The Penguin 1, the Kick 2, Kid Flash 3 and pressed CONFIRM: The Penguin has been played and asks you to discard two. The rest wait for your answer, then the Kick and Kid Flash play in that order. Discard the Kick and it is passed over: only Kid Flash plays.',
+    build: () => { const s = table(); P(s, 'p0').hand = ['penguin#51', 'punch#50', 'kick#50', 'vulnerability#50', 'kidFlash#50']; return playCard(s, 'p0', 'penguin#51') as DcState },
     steps: [],
   },
 ]

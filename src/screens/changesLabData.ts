@@ -39,7 +39,24 @@ export interface CommitChanges {
 
 export const COMMIT_CHANGES: CommitChanges[] = [
   {
-    decision: 564, date: '2026-12-03',
+    decision: 566, date: '2026-12-04',
+    subject: 'DC: Play several, your cards in the order you tap them, in place of Play all',
+    changes: [
+      {
+        title: 'Play several: pick the order, then CONFIRM',
+        was: 'PLAY ALL played your whole hand in an order the app chose, and skipped any card that asks something.',
+        what: 'PLAY SEVERAL (every DC set) puts your hand in pick mode: tap cards to number them 1, 2, 3 (a gold frame and number), tap again to take one out. Cancel or CONFIRM · N; CONFIRM plays them in that order. A card that asks pauses the run for your answer, then the rest go on. Cards that can’t be played (a Justice League Dark Weakness, Krona’s lock) can’t be picked. STOP ends the run. Tutorials keep PLAY ALL.',
+        tries: [
+          { label: 'Three cards picked', lab: 'dc', entry: 'play-several', look: 'The Watchtower 1, Kid Flash 2, The Penguin 3, each framed in gold. Tap Kid Flash: it comes out and The Penguin becomes 2. CONFIRM plays them in order and stops for The Penguin’s question.' },
+          { label: 'War of Light', lab: 'dc', entry: 'wl-play-several', look: 'Carol Ferris 1, the Punch 2, the Sapphire Ring 3. Tap a numbered card to take it out; CONFIRM · 3 plays them in that order.' },
+          { label: 'Paused on a question', lab: 'dc', entry: 'play-several-ask', look: 'The Penguin has been played and asks for two discards; the Kick and Kid Flash wait. Answer: they play in order. Discard the Kick and only Kid Flash plays.' },
+          { label: 'Justice League Dark', lab: 'jld', entry: 'jld-play-all', look: 'Tap PLAY SEVERAL: the Weakness is veiled and takes no number. CONFIRM stops for Mystic Ritual’s Surge and goes on after your answer.' },
+        ],
+      },
+    ],
+  },
+  {
+    decision: 564, hash: '9fccf74', date: '2026-12-03',
     subject: 'Last Light: a co-op War of Light climb against villains and Super-Villains, as a prototype',
     changes: [
       {

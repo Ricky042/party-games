@@ -3,7 +3,7 @@
 The second set for the DC Deck-Building Game (`docs/games/dc.md`): Cryptozoic's 2024 standalone *Justice League
 Dark*, which players rate the best of the line. **Built:** the rules, every card, the night edition and its art. This
 page holds the rules as the rulebook gives them, the rulings, what's built, and the original plan at the end. Decisions: #159, #161.
-What both sets share since #228 (attacks that let you play on, Play All, the news and the log, the final count) is in `docs/games/dc.md`.
+What both sets share since #228 (attacks that let you play on, Play several, the news and the log, the final count) is in `docs/games/dc.md`.
 The tutorial (`/#/tutorials/dc` and `/dc/2`, `docs/tutorials.md`) teaches this set after the base set's in each part, on a night table of its own (#261, #262).
 
 - **Card data:** `docs/data/jld/` (every card's text, the Nemeses with levels, the characters; retail, Kickstarter
@@ -110,7 +110,7 @@ Appearance).
   cost (a card to discard, a Location or Hero to Seal, 4 Sealed cards, 3 Power) is picked after. `transformReady`
   says when a card in hand could. **Revert** is checked when the Transformed card is played; Dark Raven's and June
   Moone's ask, being "you may".
-- **A Weakness is played to return it** (two other cards discarded); `playAll` leaves Weaknesses in hand.
+- **A Weakness is played to return it** (two other cards discarded); `playAll` leaves Weaknesses in hand, and Play several can't pick them (#566).
 - **Abilities you use** (`dcAbilities`, `useDcAbility`): Swamp Thing and Deadman's paid ones (any number of times),
   the characters' and Locations' "Once per turn".
 - **Defenses:** in hand, and Magical Shield only in play. Unavoidable First Appearances ask nobody.

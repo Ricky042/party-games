@@ -240,8 +240,8 @@ export const JLD_SCENARIOS: LabScenario[] = [
     steps: [play('p0', 'mysticRitual#60', 400), choose('p0', 'surge', 1500), buyLine('p0', 'blackAlice#60', 1800)],
   },
   {
-    id: 'jld-play-all', title: '31 · Play All', me: 'p0',
-    note: 'Tap PLAY ALL (beside RACK): your cards play one after another, each landing as a tap would. It stops for a card that asks something (Mystic Ritual\'s Surge) and goes on after your answer. A Weakness stays in your hand. The button says STOP while it runs.',
+    id: 'jld-play-all', title: '31 · Play several', me: 'p0',
+    note: 'Tap PLAY SEVERAL (beside RACK), then tap your cards in the order you want: each takes the next gold number (swipe the row for the rest). The Weakness says CAN\'T PLAY and takes none. CONFIRM · N plays them one after another, each landing as a tap would; it stops for a card that asks something (Mystic Ritual\'s Surge) and goes on after your answer. The button says STOP while it runs.',
     build: () => { const s = table(); P(s, 'p0').hand.push('weaknessJld#60'); return s },
     steps: [],
   },

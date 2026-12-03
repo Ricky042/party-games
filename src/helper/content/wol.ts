@@ -20,13 +20,15 @@ import { DC_BASE_TIPS } from './dc'
  * Version 12 is the win-chance bar, "Why?" on a hint and the game review.
  * Version 13 is the full log, and every game's review kept in the history.
  * Version 14 is the solo challenges: the ladders and the daily deal.
+ * Version 15 is Play several, in place of Play all: your cards in the order you tap them.
  */
 export const WOL_HELP: HelperContent = {
   game: 'wol',
   title: 'War of Light',
-  version: 14,
+  version: 15,
   baseline: 1,
   news: [
+    { version: 15, title: 'Play several', text: 'Play several: tap your cards in the order you want, then CONFIRM', tipId: 'play' },
     { version: 14, title: 'Solo challenges', text: 'Alone in a lobby? SOLO CHALLENGES: six rungs from Expert to the Champion, each a fixed deal or a commander you must play. Badges stay on this phone.' },
     { version: 14, title: 'Daily deal', text: 'One deal a day for everyone, War of Light or the base set by turns, against the Champion. One try; compare in You → Leaderboards.' },
     { version: 13, title: 'Full log', text: 'The LOG now holds the whole game, not just the last few turns: scroll to the foot and tap Show earlier turns.' },

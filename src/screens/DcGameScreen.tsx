@@ -69,7 +69,7 @@ import { OnTopPanel, PassiveBannerBar, PassiveMoments } from '../components/dc/P
 import { passiveBanner } from '../components/dc/passiveView'
 import { dcCard } from '../data/dcCards'
 import {
-  answerDc, answerForAway, kickNeed, voteKick, attackOn, baseId, hauntWent, wolCallCost, wolCommanderInst, buyCard, canAct, undoTo, undoable, UNDO_MAX, cardOf, dcPatch, endTurn, foesOf, nextPlayAll, passAway, playCard, promptOf, riddlerGain,
+  answerDc, answerForAway, kickNeed, voteKick, attackOn, baseId, hauntWent, wolCallCost, wolCommanderInst, buyCard, canAct, undoTo, undoable, UNDO_MAX, cardOf, dcPatch, endTurn, foesOf, nextPlayAll, nextToPlay, passAway, playCard, promptOf, riddlerGain,
   settleDc, superVillainCost, trackSettler, dcAbilities, activateDcAbility, transformReady, transformSource, vpIn, vpOf, waitingOn, WL_RULES, wolSvExtra,
   priceOf, passiveChips, passiveCryptPrice, wolPassive, draftOf, draftPool, playsNth, hasRise, risesFree, threshold, thresholdLine, wolPileTypeList, wolDeliriumLess, wolMillCount, wolTithe, wolWorksFromPile, wolCanCycle, wolCycle, WL_CYCLE_COST, WL_SWEEP, wolUndyingPlayable, wolUndyingCards, wolUndyingLeft, wolLocked, wolPlagueTo,
   hintsOn, gradesOn,
@@ -120,7 +120,11 @@ export interface DcLabOptions { view?: 'hand' | 'rack'; reduced?: boolean; monit
   /** War of Light: the passive look (banner, moments, introductions; live since 2026-11-29); false brings back the tile's chips (the motion lab's box) */
   pvDraft?: boolean
   /** a card read in full as the situation opens, with its rulings up when `rulings` (the card lookup) */
-  zoom?: DcLabZoom }
+  zoom?: DcLabZoom
+  /** Play several: the hand in pick mode with these cards picked, or (`run`) these being played in this order */
+  pickPlay?: DcLabPickPlay }
+/** The lab's Play several: the order picked, and whether it's already being played. */
+export interface DcLabPickPlay { order: string[]; run?: boolean }
 
 /** A card read in full (S6a): the instance, where it was opened from, and for the lab whether its rulings are up. */
 export interface DcLabZoom { inst: string; from: DcZoomFrom; index?: number; owner?: string; rulings?: boolean }
@@ -216,9 +220,9 @@ export function DcGameScreen({ game, lab, onSettled }: { game: GameHook; lab?: D
         {/* React's own timing of the screen's redraw, for the monitor (reported by development builds only) */}
         {watch ? (
           <Profiler id="dc" onRender={(_id, _phase, ms) => monitor.rendered(ms)}>
-            <DcGameBody game={game} motion={motion.api} initialView={lab?.view} hintFixed={lab?.hints} whyFixed={lab?.hintWhy} zoomFixed={lab?.zoom} takeover={takeover} picks={picks} blocks={blocks} onLog={openLog} onCovered={setCovered} />
+            <DcGameBody game={game} motion={motion.api} initialView={lab?.view} hintFixed={lab?.hints} whyFixed={lab?.hintWhy} zoomFixed={lab?.zoom} pickFixed={lab?.pickPlay} playAllOnly={!!onSettled} takeover={takeover} picks={picks} blocks={blocks} onLog={openLog} onCovered={setCovered} />
           </Profiler>
-        ) : <DcGameBody game={game} motion={motion.api} initialView={lab?.view} hintFixed={lab?.hints} whyFixed={lab?.hintWhy} zoomFixed={lab?.zoom} takeover={takeover} picks={picks} blocks={blocks} onLog={openLog} onCovered={setCovered} />}
+        ) : <DcGameBody game={game} motion={motion.api} initialView={lab?.view} hintFixed={lab?.hints} whyFixed={lab?.hintWhy} zoomFixed={lab?.zoom} pickFixed={lab?.pickPlay} playAllOnly={!!onSettled} takeover={takeover} picks={picks} blocks={blocks} onLog={openLog} onCovered={setCovered} />}
         {/* Blackest Night's flips: inside the motion root, whose animations they use */}
         {(gs?.bn || gs?.wol) ? <BnFlips gs={gs} me={me} wait={shownUp || momentUp} onUp={setFlipUp} /> : null}
         {(lab?.pvDraft ?? true) && gs?.wol && !gs.draft ? <PassiveMoments gs={gs} me={me} wait={shownUp || flipUp} takeover={takeover} motionLeft={motion.api.timeLeft} onUp={setMomentUp} /> : null}
@@ -438,11 +442,15 @@ function whenClear(on: boolean, set: (v: boolean) => void, takeover: React.Mutab
 
 /** The screen itself; DcGameScreen wraps it in the motion layer (components/dc/motion). */
 /** Memoised: it re-renders when the room (`game`) or its own state changes, not when a beat starts or ends. */
-const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand', hintFixed, whyFixed, zoomFixed, takeover, picks, blocks, onLog, onCovered }: { game: GameHook; blocks: React.MutableRefObject<{ attack: string; defense: string; by: string }[]>; motion: DcMotionApi; initialView?: 'hand' | 'rack'
+const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand', hintFixed, whyFixed, zoomFixed, pickFixed, playAllOnly, takeover, picks, blocks, onLog, onCovered }: { game: GameHook; blocks: React.MutableRefObject<{ attack: string; defense: string; by: string }[]>; motion: DcMotionApi; initialView?: 'hand' | 'rack'
   hintFixed?: HintState
   whyFixed?: { row: number; lines: WhyLines }
   /** the lab: a card read in full from the start (and its rulings up) */
   zoomFixed?: DcLabZoom
+  /** the lab: Play several picking, or playing, from the start */
+  pickFixed?: DcLabPickPlay
+  /** the tutorial: the button plays every card that needs no answer, as PLAY ALL did (its steps say "Tap PLAY ALL") */
+  playAllOnly?: boolean
   /** a sheet covers the game (the menu, your hero, piles, a player): table talk's layer hides under it */
   onCovered?: (covered: boolean) => void
   takeover: React.MutableRefObject<boolean>; picks: React.MutableRefObject<Set<string>>; onLog: (open: boolean) => void }) {
@@ -820,18 +828,19 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
     [heroOpen])
   const [soundOpen, setSoundOpen] = useState(false)
 
-  // Play All: one card per move, so your hand stays and each card leaves it as it's played, the next one starting
-  // PLAY_ALL_GAP after the last, beside its motion (overlapNext: neither cutting it short nor waiting for it), so each
-  // +N POWER reaches the count as it lands. A round is the hand as it was when it began: a card drawn on the way joins
-  // the next round as soon as it's face up in your hand (motion.dealing), not once the whole deal, and everything else,
-  // has landed (the hand stood still for two seconds). A Location goes first; a card that asks something goes last,
-  // alone, once the others have landed and been dealt, so its question doesn't cover them.
-  const [playingAll, setPlayingAll] = useState(false)
-  const playAllRound = useRef<string[] | null>(null)
+  // Play several (the user, 2026-12-03; it was Play All, #293, #302): PLAY SEVERAL puts the hand in pick mode, each card
+  // tapped taking the next number (a numbered card tapped again comes out, the numbers after it closing up), and
+  // CONFIRM plays them in that order. One card per move, so your hand stays and each card leaves it as it's played, the
+  // next one starting PLAY_ALL_GAP after the last, beside its motion (overlapNext: neither cutting it short nor waiting
+  // for it), so each +N POWER reaches the count as it lands. A card that asks something waits for the cards before it
+  // to land, is played on its own, and the rest wait for your answer (canAct is false while a question is open). A
+  // picked card that has left your hand (discarded, destroyed) is passed over; one that can't be played now stops it.
+  const [picking, setPicking] = useState<string[] | null>(pickFixed && !pickFixed.run ? pickFixed.order : null)
+  const [playingAll, setPlayingAll] = useState(!!pickFixed?.run)
+  const playQueue = useRef<string[]>(pickFixed?.run ? [...pickFixed.order] : [])
   const playAllLast = useRef(0)
   useEffect(() => {
-    playAllRound.current = null
-    if (!playingAll) return
+    if (!playingAll) { playQueue.current = []; return }
     const pid = me
     let t = 0
     // a timer of its own, reading the room through gsRef: waiting doesn't redraw the screen
@@ -840,15 +849,19 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
       const again = () => { t = window.setTimeout(step, PLAY_ALL_POLL) }
       if (!st || st.turn?.pid !== pid || st.turn.ending) { setPlayingAll(false); return }
       if (!canAct(st, pid) || acting.current) { again(); return }
-      // Only the cards in your hand when you pressed it (the user, 2026-11-08): a card drawn since is never played, and
-      // it stops when what's left of those asks something (it skips cards that ask) or none are left
-      if (!playAllRound.current) playAllRound.current = st.players[pid].hand.filter(k => !motion.dealing(k))
-      const pick = nextPlayAll(st, pid, playAllRound.current.filter(k => st.players[pid].hand.includes(k)))
-      if (!pick || pick.asks) { setPlayingAll(false); return }
+      const hand = st.players[pid].hand
+      while (playQueue.current.length && !hand.includes(playQueue.current[0])) playQueue.current.shift()
+      const card = playQueue.current[0]
+      if (!card || nextToPlay(st, pid, [card]) !== card) { setPlayingAll(false); return }
       if (Date.now() - playAllLast.current < PLAY_ALL_GAP) { again(); return }
+      const after = playCard(st, pid, card)
+      if (!after) { setPlayingAll(false); return }
+      const asks = !canAct(after, pid)
+      // its question waits for the cards before it to land, so it doesn't cover them
+      if (asks && motion.timeLeft() > 0) { again(); return }
+      playQueue.current.shift()
       playAllLast.current = Date.now()
-      if (!pick.asks) motion.overlapNext()
-      const card = pick.card
+      if (!asks) motion.overlapNext()
       void save(s => playCard(s, pid, card))
       again()
     }
@@ -857,7 +870,14 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
     // save and motion read the latest state through refs; it starts and stops with the button
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [playingAll, me])
-  useEffect(() => { setPlayingAll(false) }, [gs?.turn?.pid])
+  const turnPid = gs?.turn?.pid
+  const turnSeen = useRef(turnPid)
+  useEffect(() => {
+    // a new turn: nothing picked, nothing playing (the lab's own pick, set before the first turn change, stays)
+    if (turnSeen.current === turnPid) return
+    turnSeen.current = turnPid
+    setPlayingAll(false); setPicking(null)
+  }, [turnPid])
 
   // War of Light's Champion hint (decision 484), when the room has them on. `picked` is what's picked so far in an open
   // question: Surveil keeps its own
@@ -1427,7 +1447,7 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
   // all takeable back (nothing drawn or looked at: core.ts, undoable). Surveil looks at the deck, so never there.
   const undoAsk = (() => {
     const before = undoStack.current[undoStack.current.length - 1]
-    return before && !busy && gs.turn?.pid === me && prompt ? () => { setSelected([]); setReading(null); void save(s => undoTo(before, s, me), true) } : undefined
+    return before && !busy && gs.turn?.pid === me && prompt ? () => { setPlayingAll(false); setSelected([]); setReading(null); void save(s => undoTo(before, s, me), true) } : undefined
   })()
 
   // ── S5 · Surveil (Blackest Night, frames 4a, 4b): one screen for both of the engine's questions ──
@@ -1841,7 +1861,8 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
       : t.playedIds.length ? `${heroName(p.hero)} · ${heroText(p.hero)}` : undefined
     // Undo: your last move, while it revealed nothing and touched no one else (dcLogic.ts, "Undo")
     const before = undoStack.current[undoStack.current.length - 1]
-    const onUndo = before && can && !busy ? () => void save(s => undoTo(before, s, me), true) : undefined
+    // an undo ends Play several's run: the cards after the one taken back stay in hand
+    const onUndo = before && can && !busy ? () => { setPlayingAll(false); void save(s => undoTo(before, s, me), true) } : undefined
     // Round A 9: your Attack on the track, being answered: each foe's answer so far, or still choosing
     const atkWait = (() => {
       // your Attack's defences (_attack), or what it then asks of the foes (Bane's discard): asked of others, by you
@@ -1926,16 +1947,25 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
     const barsEl = barData ? (
       <PillBars tap={barData.tap} on={barData.on} cmd={barData.cmd} sel={pillSel ? (pillSel.kind === 'cmd' ? 'cmd' : pillSel.kind + ':' + pillSel.key) : null}
         // a Location (or any card on the bars) opens in full like the commander, its USE under it; the Super-Villain's passive keeps its note
-        onTap={x => { if (x.passive) { setPillSel({ kind: 'tap', key: x.key }); return } setPillSel(null); motion.finish(); setZoom({ inst: x.inst, from: 'loc' }) }}
+        onTap={x => { if (x.passive) { setPicking(null); setPillSel({ kind: 'tap', key: x.key }); return } setPillSel(null); motion.finish(); setZoom({ inst: x.inst, from: 'loc' }) }}
         onOn={x => { setPillSel(null); motion.finish(); setZoom({ inst: x.inst, from: 'loc' }) }}
         // the commander opens in full, short of Power too: it can be read, its CALL greyed (the user, 2026-11-28)
         onCmd={() => { const m = barData.cmd; if (!m) return; setPillSel(null); motion.finish(); setZoom({ inst: m.inst, from: 'cmd' }) }} />
     ) : undefined
-    // Round A 8: how many cards Play all would play before one asks (it skips those)
-    let playAllN = 0
-    if (can && !busy && !playingAll && p.hand.length >= 2) {
-      let st2: DcState = gs
-      for (let i = 0; i < 8; i++) { const r = nextPlayAll(st2, me); if (!r || r.asks) break; const nx = playCard(st2, me, r.card); if (!nx) break; st2 = nx; if (p.hand.includes(r.card)) playAllN++ }
+    // Play several: the cards that can be played now (not a Justice League Dark Weakness, nothing Krona's clock locks),
+    // and the pick, of cards still in your hand
+    const playable = myTurn ? p.hand.filter(c => nextToPlay(gs, me, [c]) === c) : []
+    const pickOrder = picking && myTurn && can && !playingAll ? picking.filter(c => playable.includes(c)) : null
+    // the tutorial's PLAY ALL: the cards nextPlayAll would play in turn, up to the first that asks
+    const startPlayAll = () => {
+      const order: string[] = []; let st2: DcState | null = gs
+      for (let i = 0; i < 12 && st2; i++) { const r = nextPlayAll(st2, me); if (!r || r.asks) break; order.push(r.card); st2 = playCard(st2, me, r.card) }
+      if (!order.length) return
+      playQueue.current = order; playAllLast.current = 0; setPlayingAll(true)
+    }
+    const onHandCard = (key: string) => {
+      if (pickOrder && playable.includes(key)) { setPicking(o => (o ?? []).includes(key) ? (o ?? []).filter(c => c !== key) : [...(o ?? []), key]); return }
+      motion.finish(); motion.zoomFrom(A.hand(key)); setZoom({ inst: key, from: 'hand' })
     }
     const handEl = (
       <HandView seats={seats} onSeat={onSeat} played={played} power={t.power} note={note} compact={compact} onLog={() => onLog(true)} passive={pvBar}
@@ -1943,13 +1973,16 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
         {...(barData ? { bars: barsEl ?? null } : {})}
         {...(myTurn && wolLocked(gs) ? { locked: KRONA_LOCK } : {})}
         {...(pillTray ? { tray: pillTray } : {})}
-        playingAll={playingAll} onPlayAll={playingAll || (can && !busy && p.hand.filter(c => jld ? baseId(c) !== 'weaknessJld' : true).length >= 2) ? () => setPlayingAll(x => !x) : undefined}
-        hand={p.hand.map(c => ({ key: c, card: jld ? { ...faceOf(c), ...footOf(gs, me, c) } : myHandFace(c) }))} onCard={key => { motion.finish(); motion.zoomFrom(A.hand(key)); setZoom({ inst: key, from: 'hand' }) }}
+        playingAll={playingAll} onPlayAll={playingAll ? () => setPlayingAll(false) : can && !busy && playable.length >= 2 ? () => { setPillSel(null); if (playAllOnly) startPlayAll(); else setPicking([]) } : undefined}
+        {...(playAllOnly ? { playAllOnly } : {})}
+        {...(pickOrder ? { pick: { order: pickOrder, off: p.hand.filter(c => !playable.includes(c)), onCancel: () => setPicking(null),
+          onConfirm: () => { if (!pickOrder.length) return; playQueue.current = [...pickOrder]; playAllLast.current = 0; setPicking(null); setPlayingAll(true) } } } : {})}
+        hand={p.hand.map(c => ({ key: c, card: jld ? { ...faceOf(c), ...footOf(gs, me, c) } : myHandFace(c) }))} onCard={onHandCard}
         chipRow={myChips} toast={toastEl} medal={myMedal} handGap={sealGap} handGlow={glowKey}
         deck={p.deck.length} discard={p.discard.length} onRack={() => turnPage('rack')}
         discardTop={p.discard.length ? faceOf(p.discard[p.discard.length - 1]) : null} rackNew={jld ? rackNew : 0}
         locations={locations} onLocation={openLocation} frozen={!!p.heroDown} banner={banner} onHero={() => setHeroOpen(true)} onUndo={onUndo}
-        {...(onUndo && t.played.length ? { undoName: cardOf(t.played[t.played.length - 1]).name } : {})} {...(playAllN ? { playAllN } : {})}
+        {...(onUndo && t.played.length ? { undoName: cardOf(t.played[t.played.length - 1]).name } : {})}
         {...(atkWait && p.hand.length <= 4 ? { answers: <AttackAnswers attack={atkWait.name} rows={atkWait.rows} /> } : {})}
         underHero={underCards} onUnder={readUnder} handScroll={handScroll}
         pileRail={(gs.bn || gs.wol) ? <PileRail discard={p.discard.length} line={thresholdLine(gs, me)} rise={gs.wol ? (myTurn && wolLocked(gs) ? 0 : wolUndyingCards(gs, me).length) : p.discard.filter(c => hasRise(gs, c, me)).length} crypt={(p.crypt ?? []).length}

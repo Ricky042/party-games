@@ -1269,3 +1269,9 @@ Rule: a player-noticeable change to Tend, DC or War of Light bumps that game's c
      destroys don't fire your on-destroy hooks; `last` carries into `then`.
 565. **The DC base set's Champion is now B9 (2026-12-04).** `bppo1`'s `c009` (iteration 2450): +339 Elo over base
      Master, +375 on the 420-game yardstick; crowned just before the run was stopped and shipped on restart. Rule: as #556.
+566. **DC: Play several in place of Play all, every set (2026-12-03, the user: "change the play all, to a like play
+     multiple button and then you tap the order of cards you want to play and then hit confirm").** PLAY SEVERAL puts
+     the hand in pick mode: tap to number cards, tap again to take one out, CONFIRM · N plays them in that order. A card
+     that asks pauses the run for its answer instead of being skipped; cards that can't be played can't be picked.
+     Round A 8's PLAY ALL · N count (#293) and #302's rule are gone. Rule: tutorials keep PLAY ALL (`playAllOnly`, from
+     `onSettled`), so `nextPlayAll` stays in `core.ts`.
