@@ -26,4 +26,6 @@ export interface TutorialKit<S> {
   Panel: ComponentType<GuidePanelProps & { st: S }>
   /** the ring round the aim */
   ring: (st: S) => string
+  /** the game has host-run timers: the tutorial keeps them frozen (clock.ts) and thaws them for the screen on a 500 ms tick */
+  clock?: boolean
 }

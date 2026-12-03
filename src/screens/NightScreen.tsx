@@ -148,7 +148,7 @@ export function NightScreen({ game }: { game: GameHook }) {
     const clock = dawnTimeLeft !== null ? { secondsLeft: dawnTimeLeft, fraction: dawnTimeLeft / DAWN_SECONDS } : undefined
 
     const startDay = amHost
-      ? <PrimaryButton label={busy ? 'Starting…' : 'Start the day'} onClick={handleDawnBreaks} disabled={busy} />
+      ? <PrimaryButton label={busy ? 'Starting…' : 'Start the day'} onClick={handleDawnBreaks} disabled={busy} tut="start-day" />
       : <WaitingTray names={host ? [host.name] : []} label={host ? `Waiting for ${host.name} to start the day` : 'Waiting for the host to start the day'} />
     const startDaySecondary = amHost
       ? <SecondaryButton compact label={busy ? 'Starting…' : 'Start the day'} onClick={handleDawnBreaks} disabled={busy} />

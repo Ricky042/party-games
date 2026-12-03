@@ -293,3 +293,5 @@ Later additions (see `src/types/game.ts`): `gameId` (set by `initializeGame`, us
 | `shared.ts` | `shuffle`, `cleanEntry` |
 
 Inside `resolveAllNightChoicesInner`: clear last night's poison → the Goon → the Poisoner → the Prey block → the Bad Moon Rising block → Trouble Brewing's kills and information → the result shown to each actor.
+
+Tutorial: `#/tutorials/botc` (Learn to play, `docs/tutorials.md`, #567).

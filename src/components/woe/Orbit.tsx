@@ -102,7 +102,7 @@ export function Orbit({ gs, size = 250, positions, center }: {
   const winner: WOETeamId | null = doneA ? 'A' : doneB ? 'B' : null
 
   return (
-    <div style={{ position: 'relative', width: size, height: size, flex: 'none' }}
+    <div data-woe="orbit" style={{ position: 'relative', width: size, height: size, flex: 'none' }}
       role="img" aria-label={`Green team on ${teams.A.position} of ${WOE_TRACK_LENGTH}, Blue team on ${teams.B.position} of ${WOE_TRACK_LENGTH}`}>
       <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} aria-hidden>
         {/* the planet: fills in the winning team's colour once they've gone all the way round */}

@@ -55,7 +55,7 @@ export function TownOval({
         return {
           id,
           node: ({ tokenSize }: SeatRender) => (
-            <div className={turning} {...(id !== myPlayerId ? hold(id) : {})}
+            <div data-botc={`seat:${id}`} className={turning} {...(id !== myPlayerId ? hold(id) : {})}
               style={{ position: 'relative', WebkitTouchCallout: 'none', WebkitUserSelect: 'none', userSelect: 'none' } as CSSProperties}>
               <Token
                 size={tokenSize >= 44 ? 44 : 36}

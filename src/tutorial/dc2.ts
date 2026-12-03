@@ -6,7 +6,7 @@
 import type { DcState } from '../types/dc'
 import { waitingOn } from '../utils/dcLogic'
 import type { TutorialDef, TutorialStep } from './types'
-import { DC_HOLD, DC_ME, DC_PASSES, DC_THEM, choice, play, playAll, seated, watch } from './dc'
+import { DC_HOLD, DC_ME, DC_PASSES, DC_THEM, choice, pickAim, play, playAll, seated, watch } from './dc'
 
 /** The base set, later: Superman's hand of a Location and three good cards, and the next hand under it. */
 export function dcBaseLater(): DcState {
@@ -81,7 +81,7 @@ export const DC_TUTORIAL_2: TutorialDef<DcState> = {
       title: 'Destroy a card', text: 'Heat Vision: +3 Power, and you may destroy a card in your hand or discard pile.',
       read: 'Play it, then destroy the Vulnerability.',
     }),
-    { ...choice('destroy', 'Thin your deck', 'Pick the Vulnerability.'),
+    { ...choice('destroy', 'Thin your deck', 'Pick the Vulnerability.'), aim: pickAim('vulnerability', 'Tap DESTROY.'),
       text: 'A destroyed card is gone from the game. Fewer weak cards, and your good ones come round more often.' },
     play('superStrength#80', {
       title: 'Super Strength', text: 'Super Strength: +5. With Heat Vision that’s two different Super Powers, so Superman adds 2.',
@@ -143,7 +143,7 @@ export const DC_TUTORIAL_2: TutorialDef<DcState> = {
       accept: (p, n) => mine(p, WEAK) && (!mine(n, WEAK) || waitingOn(n).includes(DC_ME)),
       done: st => !mine(st, WEAK) || waitingOn(st).includes(DC_ME),
     },
-    { ...choice('discard2', 'Two cards', 'Pick the two Vulnerabilities.'),
+    { ...choice('discard2', 'Two cards', 'Pick the two Vulnerabilities.'), aim: pickAim('vulnerability', 'Tap the button to confirm.'),
       text: 'The Weakness goes back to its stack, out of your deck.' },
     playAll('playAll3', 'The rest', 'Play the Punch and what Doctor Fate drew.'),
     toRack('rack3'),

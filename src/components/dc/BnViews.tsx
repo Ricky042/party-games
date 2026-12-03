@@ -250,7 +250,7 @@ export function DiscardSheet(p: {
             </> : rise.length ? <>
               {label(`CAN RISE · ${rise.length}`, p.types ? 'Discard a card from your hand to play it' : 'Costs a card from your hand, not Power', !p.types)}
               {rise.map(c => (
-                <div key={c.key} style={{ height: rowH, flex: 'none', display: 'flex' }}>
+                <div key={c.key} data-hint={'pile:' + c.key} style={{ height: rowH, flex: 'none', display: 'flex' }}>
                   <CardFace card={c.card} variant="row" onPress={() => p.onRead(c.key)} style={{ flex: 1 }}
                     {...(p.canRise ? { rise: { ready: p.handCount > 0 || !!p.free?.(c.key), onPress: () => p.onRise(c.key) } } : {})} />
                 </div>
@@ -306,7 +306,7 @@ export function RisePayView(p: {
   })
   const name = p.source.name.toUpperCase()
   return (
-    <div data-dc="page" style={{ position: 'fixed', inset: 0, zIndex: 47 }}>
+    <div data-dc="page" data-tut="risePay" style={{ position: 'fixed', inset: 0, zIndex: 47 }}>
       <DcFrame>
         <div style={{ flex: 'none', display: 'flex', gap: 10, alignItems: 'center', minHeight: 58 }}>
           <CardArt cardId={p.source.id} type={p.source.type} iconSize={50} style={{ width: 58, height: 58, flex: 'none', border: '2px solid ' + color.ink, borderRadius: radius.tile }} />
@@ -329,7 +329,7 @@ export function RisePayView(p: {
         <Hand fit={tight ? 150 : Math.round(Math.max(190, viewH() * 0.26))} cards={cards} onCardPress={p.onToggle} onCardRead={p.onRead} />
         <BottomBar>
           <SecondaryButton sfx="back" onPress={p.onBack}>Back</SecondaryButton>
-          {p.selected ? <PrimaryButton sfx="confirm" onPress={p.onPay}>PAY · RISE {name}</PrimaryButton> : <WaitingButton>PICK A CARD TO DISCARD</WaitingButton>}
+          {p.selected ? <PrimaryButton sfx="confirm" anchor="confirm" onPress={p.onPay}>PAY · RISE {name}</PrimaryButton> : <WaitingButton>PICK A CARD TO DISCARD</WaitingButton>}
         </BottomBar>
       </DcFrame>
     </div>

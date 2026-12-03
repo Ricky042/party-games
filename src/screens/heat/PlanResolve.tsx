@@ -65,7 +65,7 @@ export function PlanBody({ state, me, w, h, st, sb }: HeatDesignProps & { w: num
         </div>
         <div style={{ height: STATUS, flex: 'none', fontFamily: FL, fontSize: 13, fontWeight: 700, letterSpacing: 0.4, textAlign: 'center', color: t.id === 'usa' ? '#F6CFA0' : '#E6EEF4', display: 'flex', alignItems: 'center', justifyContent: 'center', whiteSpace: 'nowrap', overflow: 'hidden' }}>{status}</div>
         <div style={{ height: AIR, flex: 'none' }} />
-        <Btn big tone={locked ? 'slate' : 'sun'} disabled={!ok && !cluttered} onClick={() => pl.toggleLock()} style={{ width: '100%', height: LOCK, minHeight: LOCK, flex: 'none', fontSize: 17 }}>
+        <Btn hook="lock" big tone={locked ? 'slate' : 'sun'} disabled={!ok && !cluttered} onClick={() => pl.toggleLock()} style={{ width: '100%', height: LOCK, minHeight: LOCK, flex: 'none', fontSize: 17 }}>
           {locked ? lockLabel : <><Flame size={19} /> {lockLabel}</>}
         </Btn>
         <div style={{ height: BOT, flex: 'none' }} />
@@ -94,7 +94,7 @@ export function ResolveBody({ state, me, w, h, st, sb }: HeatDesignProps & { w: 
   const speed = (turn?.speed ?? 0) + (mine && step === 'react' ? rs.bonus : 0)
 
   const crossedLine = (
-    <div style={{ flex: 'none', height: 34, overflow: 'hidden', fontSize: 11.5, fontWeight: 700, lineHeight: 1.35, color: '#FFF6E2', padding: '0 4px' }}>
+    <div data-heat="crossed" style={{ flex: 'none', height: 34, overflow: 'hidden', fontSize: 11.5, fontWeight: 700, lineHeight: 1.35, color: '#FFF6E2', padding: '0 4px' }}>
       {crossed.length === 0 ? <span style={{ opacity: 0.85 }}>No corner crossed this move.</span> : crossed.map((c) => {
         const heat = cornerHeat(c.corner, speed, turn?.limitAdj ?? 0)
         return <span key={c.index} style={{ marginRight: 10, whiteSpace: 'nowrap' }}>{short(c.corner.name, 12)} ({c.corner.limit}) <b style={{ color: heat ? '#FF8A6A' : '#8FE0BE' }}>{heat ? `-${heat} Heat` : 'free'}</b></span>
@@ -116,7 +116,7 @@ export function ResolveBody({ state, me, w, h, st, sb }: HeatDesignProps & { w: 
         <RaceChip state={state} compact={w < 400} />
       </div>
       <Floating sheetH={sheetH} pad={pad}>
-        <Note style={{ height: 62, boxSizing: 'border-box' }}>
+        <Note hook="mover" style={{ height: 62, boxSizing: 'border-box' }}>
           <CarIcon color={colorOf(mover.seatIndex)} size={30} />
           <div style={{ minWidth: 0, flex: 1 }}>
             <div style={{ ...eyebrowOf(t, 8.5), color: t.tag }}>Now moving · gear {mover.gear}</div>

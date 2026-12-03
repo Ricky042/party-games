@@ -365,3 +365,5 @@ stack with First Appearances, end-of-game scoring, undo, away players, `dcPatch`
    (2026-10-22): the hand-over and YOUR TURN, a card landing on the circle, buying on the rack, Surging past five on the
    rack, Surging from your table, Sealing from your play area, from your deck, and two at once after a defeat, a
    Weakness gained, watching on the ribbon (tap it for the sheet), the end-of-turn refill, and the final count.
+
+Tutorial: `#/tutorials/dc/5` (Learn to play, `docs/tutorials.md`, #567).

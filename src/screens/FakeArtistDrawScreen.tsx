@@ -64,12 +64,12 @@ function WordRevealScreen({ gs, me, amHost, updateRoom, onSettings }: {
     <Screen fixedHeight>
       <TopStrip phase="Your word" right={<IconButton icon="sliders" label="Settings" onClick={onSettings} />} />
       <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: '16px 16px 24px' }}>
-        <WordCard gs={gs} isFake={isFake} width={cardWidth} reveal onFirstSeen={() => setSeen(true)} />
+        <div data-fa="card"><WordCard gs={gs} isFake={isFake} width={cardWidth} reveal onFirstSeen={() => setSeen(true)} /></div>
       </div>
       <ActionTray safeBottom>
         {amHost ? (
           <>
-            <PrimaryButton label="I’ve seen my word" onClick={() => updateRoom(startFADrawing(gs))} disabled={!seen} />
+            <PrimaryButton label="I’ve seen my word" onClick={() => updateRoom(startFADrawing(gs))} disabled={!seen} tut="fa-seen" />
             <div style={{ ...T.small, color: C.smoke, textAlign: 'center', marginTop: -2 }}>
               {seen ? 'This starts the drawing for everyone.' : 'Unlocks after you’ve looked once.'}
             </div>
@@ -244,7 +244,7 @@ export function FakeArtistDrawScreen({ game }: { game: GameHook }) {
             Category: {faGameState.category}. {isMyTurn ? 'One line, then pass it on.' : 'Watch closely.'}
           </div>
           {/* Turn order for this round, left to right */}
-          <div style={{ display: 'flex', gap: 6, marginTop: 10, overflowX: 'auto', scrollbarWidth: 'none' }} aria-label="Turn order">
+          <div data-fa="order" style={{ display: 'flex', gap: 6, marginTop: 10, overflowX: 'auto', scrollbarWidth: 'none' }} aria-label="Turn order">
             {drawOrder.slice(0, numPlayers).map((id, i) => {
               const p = players[id]
               const you = id === faMyPlayer?.id
@@ -270,6 +270,7 @@ export function FakeArtistDrawScreen({ game }: { game: GameHook }) {
         <div style={{ flex: 1, minHeight: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '12px 16px 0' }}>
           <svg
             ref={svgRef}
+            data-fa="canvas"
             viewBox="0 0 400 400"
             role="img"
             aria-label={isMyTurn ? 'Drawing canvas. Draw your stroke here.' : 'The drawing'}
@@ -302,7 +303,7 @@ export function FakeArtistDrawScreen({ game }: { game: GameHook }) {
         <ActionTray safeBottom yourTurn={isMyTurn && timeLeft !== 0}>
           {isMyTurn ? (
             <div className="pg-tray-lift" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-              <PrimaryButton label="Done, pass it on" onClick={handleSubmit} disabled={!currentPath || timeLeft === 0} />
+              <PrimaryButton label="Done, pass it on" onClick={handleSubmit} disabled={!currentPath || timeLeft === 0} tut="fa-done" />
               {!currentPath && <div style={{ ...T.small, color: C.smoke, textAlign: 'center', marginTop: -2 }}>Draw one line on the canvas first.</div>}
             </div>
           ) : (
@@ -312,12 +313,12 @@ export function FakeArtistDrawScreen({ game }: { game: GameHook }) {
       </Screen>
 
       {showTurnAlert && isMyTurn && (
-        <div role="dialog" aria-modal="true" onClick={() => setShowTurnAlert(false)}
+        <div role="dialog" aria-modal="true" data-fa="turn-alert" onClick={() => setShowTurnAlert(false)}
           style={{ position: 'fixed', inset: 0, zIndex: 50, background: 'rgba(10,8,6,.85)', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 20, padding: 32, textAlign: 'center' }}>
           <h1 style={{ ...T.title, color: C.chalk, margin: 0 }}>Your turn: add one stroke</h1>
           <p style={{ ...T.body, color: C.smoke, margin: 0 }}>One line on the drawing, then pass it on.</p>
           <div style={{ width: '100%', maxWidth: 320 }}>
-            <PrimaryButton label="Start drawing" onClick={() => setShowTurnAlert(false)} />
+            <PrimaryButton label="Start drawing" onClick={() => setShowTurnAlert(false)} tut="fa-start" />
           </div>
         </div>
       )}

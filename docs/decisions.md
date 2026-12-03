@@ -1275,3 +1275,16 @@ Rule: a player-noticeable change to Tend, DC or War of Light bumps that game's c
      that asks pauses the run for its answer instead of being skipped; cards that can't be played can't be picked.
      Round A 8's PLAY ALL · N count (#293) and #302's rule are gone. Rule: tutorials keep PLAY ALL (`playAllOnly`, from
      `onSettled`), so `nextPlayAll` stays in `core.ts`.
+567. **Learn to play for every game but Wingspan Pocket, and a frozen tutorial clock (2026-12-03, the user: "do all of the
+     tutorials please for all games").** Clocktower (four parts), Prey, Skull, Fake Artist, What On Earth, Spyfall, Two
+     Rooms, Heat and Tend (two parts each), and DC parts four and five, all on `TutorialHost` and the registry (#545).
+     Host-run timers read `src/tutorial/clock.ts` (`isDeadline`, `freeze`/`thaw`; `TutorialKit.clock` ticks every 500 ms)
+     so nothing runs out under the guide. Rule: a game with timers sets `clock` and keeps its deadlines on that clock.
+     Wingspan waits (its files held someone's uncommitted work). Walked to the end on a phone-sized browser, which
+     found a trap: a card read risen over the aim left the guide blocking every tap, Back included. Rule: an aim
+     under a fixed layer of the game's (a read, a page) is passed over, and with nothing to point at for a second taps
+     go through (a wrong move is still turned away by the step); a step one write may already make sets `passed`.
+568. **Skull: when everyone is eliminated, the most round wins takes the game (2026-12-03, the user).** A skull flip that
+     knocked out the last player left the next round with nobody to start, and the room stuck on "placing". Now the
+     player with the most round wins takes the game (first in seat order on a tie), and each Skull move checks its phase.
+     Rule: Skull's moves are pure functions in `skullLogic.ts`, called by the screen and the tutorial alike.

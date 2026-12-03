@@ -519,7 +519,7 @@ export function AttackView(p: {
                     <div style={{ fontFamily: font.display, fontSize: 19, lineHeight: 1 }}>{d.card.name}</div>
                     <div style={{ fontFamily: font.body, fontWeight: 700, fontSize: 12.5, lineHeight: 1.2 }}>{d.line}</div>
                   </div>
-                  <button data-sfx="confirm" onClick={() => p.onBlock?.(d.key)} style={{ width: 68, flex: 'none', background: color.gold, border: 0, borderLeft: '2.5px solid ' + color.ink, fontFamily: font.display, fontSize: 20, letterSpacing: '.05em', color: color.ink, cursor: 'pointer' }}>BLOCK</button>
+                  <button data-dc={"block:" + d.key} data-sfx="confirm" onClick={() => p.onBlock?.(d.key)} style={{ width: 68, flex: 'none', background: color.gold, border: 0, borderLeft: '2.5px solid ' + color.ink, fontFamily: font.display, fontSize: 20, letterSpacing: '.05em', color: color.ink, cursor: 'pointer' }}>BLOCK</button>
                 </div>
               ))}
             </div>
@@ -742,7 +742,7 @@ export function ChoiceView(p: {
         {p.options ? (
           <BottomBar>
             {p.onSkip ? <SecondaryButton sfx="skip" onPress={p.onSkip}>Skip</SecondaryButton> : null}
-            {picked ? <PrimaryButton sfx={twoFace ? 'coinCall' : 'confirm'} onPress={() => p.onOption?.(picked.id)}>{twoFace ? 'CALL ' + picked.label.toUpperCase() : (it && /\bit\b/i.test(picked.label) ? picked.label.replace(/\bit\b/i, it) : picked.label).toUpperCase()}</PrimaryButton> : <WaitingButton>{twoFace ? 'TAP A COIN TO CALL IT' : 'PICK ONE'}</WaitingButton>}
+            {picked ? <PrimaryButton sfx={twoFace ? 'coinCall' : 'confirm'} anchor="optConfirm" onPress={() => p.onOption?.(picked.id)}>{twoFace ? 'CALL ' + picked.label.toUpperCase() : (it && /\bit\b/i.test(picked.label) ? picked.label.replace(/\bit\b/i, it) : picked.label).toUpperCase()}</PrimaryButton> : <WaitingButton>{twoFace ? 'TAP A COIN TO CALL IT' : 'PICK ONE'}</WaitingButton>}
           </BottomBar>
         ) : (
           <BottomBar>
@@ -1458,7 +1458,7 @@ export function DraftView(p: {
             </div>
           ) : null}
           {p.myPick
-            ? (reading && !reading.takenBy ? <PrimaryButton sfx="confirm" onPress={pick}>PICK {reading.name.toUpperCase()}</PrimaryButton> : <WaitingButton>TAP A HERO TO PICK</WaitingButton>)
+            ? (reading && !reading.takenBy ? <PrimaryButton sfx="confirm" anchor="pick" onPress={pick}>PICK {reading.name.toUpperCase()}</PrimaryButton> : <WaitingButton>TAP A HERO TO PICK</WaitingButton>)
             : <WaitingButton>{p.waiting}</WaitingButton>}
         </BottomBar>
       </DcFrame>

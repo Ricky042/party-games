@@ -14,7 +14,10 @@ import { PrintedCardBack } from '../design/components/PrintedCardBack'
 import { initialsFor } from '../design/utils'
 import { CoasterType } from '../types/skull'
 import type { SkullPlayer } from '../types/skull'
-import { nextActivePlayer, activePlayers, totalFlipped } from '../utils/skullLogic'
+import {
+  activePlayers, totalFlipped, placeCoasterUpdate, startBidUpdate, raiseBidUpdate, passBidUpdate, flipCoasterUpdate,
+  ownSkullPenaltyUpdate, nextRoundUpdate,
+} from '../utils/skullLogic'
 import { SkullRulesSheet } from './SkullLobbyScreen'
 
 type GameHook = ReturnType<typeof useGame>
@@ -77,7 +80,7 @@ function PlayerRow({ p, initials, you, turn, stack, status, action }: {
     <div style={{
       display: 'flex', alignItems: 'center', gap: 10, minHeight: 48, padding: '0 8px', margin: '0 -8px',
       borderRadius: 10, background: turn ? chalkA(0.07) : 'transparent', opacity: p.eliminated ? 0.5 : 1,
-    }}>
+    }} data-skull={`seat:${p.id}`}>
       <Token name={p.name} initials={initials} size={32} showName={false} you={you} />
       <span style={{ ...T.label, color: C.chalk, width: 64, flex: 'none', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
         {you ? 'You' : p.name}
@@ -104,6 +107,7 @@ function HandPanel({ hand, stack }: { hand: CoasterType[]; stack: CoasterType[] 
       role="button"
       tabIndex={0}
       aria-pressed={held}
+      data-skull="hand"
       aria-label={held ? 'Your hand. Let go to hide it.' : 'Your hand, hidden. Hold to see it.'}
       {...handlers}
       style={{ background: lamp.raised, borderRadius: 14, padding: 14, cursor: 'pointer', userSelect: 'none', WebkitUserSelect: 'none', touchAction: 'manipulation' }}
@@ -141,7 +145,7 @@ function PlaceSheet({ hand, onPlace, onClose }: { hand: CoasterType[]; onPlace: 
   const roses = hand.filter(c => c === 'flower').length
   const skulls = hand.filter(c => c === 'skull').length
   const option = (type: CoasterType, count: number, label: string) => (
-    <button type="button" className="pg-focus" onClick={() => onPlace(type)} disabled={count === 0}
+    <button type="button" className="pg-focus" data-skull={`coaster:${type}`} onClick={() => onPlace(type)} disabled={count === 0}
       style={{
         flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 8, padding: '14px 8px',
         borderRadius: RADIUS.button, background: chalkA(0.06), opacity: count === 0 ? 0.4 : 1, minHeight: 44,
@@ -174,7 +178,7 @@ function BidSheet({ value, max, onChange, onBid, onClose }: {
       <p style={{ ...T.small, color: C.smoke, margin: '10px 0 14px', minHeight: 18 }}>
         {value === max ? 'That’s every coaster, so you flip straight away.' : ''}
       </p>
-      <PrimaryButton label={`Bid ${value}`} onClick={onBid} />
+      <PrimaryButton label={`Bid ${value}`} onClick={onBid} tut="skull-bid-go" />
     </Sheet>
   )
 }
@@ -214,167 +218,40 @@ export function SkullGameScreen({ game }: { game: GameHook }) {
   // ── Action handlers ──────────────────────────────────────────────────────
 
   async function placeCoaster(type: CoasterType) {
-    if (!isMyTurn || me.eliminated) return
-    const newHand = [...me.hand]
-    const idx = newHand.indexOf(type)
-    if (idx === -1) return
-    newHand.splice(idx, 1)
-    const newStack = [...me.stack, type]
-    await updateRoom({
-      [`players/${myPlayerId}/hand`]: newHand,
-      [`players/${myPlayerId}/stack`]: newStack,
-      currentTurnId: nextActivePlayer(seatOrder, players, myPlayerId),
-    })
-  }
-
-  function flippingUpdate(bidderId: string, bidAmount: number) {
-    const fc: Record<string, number> = {}
-    active.forEach(id => { fc[id] = 0 })
-    return { phase: 'flipping' as const, currentBid: bidAmount, highBidderId: bidderId, currentTurnId: bidderId, flippedCounts: fc }
+    const u = placeCoasterUpdate(gs, myPlayerId, type)
+    if (u) await updateRoom(u)
   }
 
   async function startBid(amount: number) {
-    if (!isMyTurn || me.stack.length === 0) return
-    if (amount < 1 || amount > maxBid) return
+    const u = startBidUpdate(gs, myPlayerId, amount)
+    if (!u) return
     setWantsToBid(false)
-    if (amount === maxBid) {
-      await updateRoom(flippingUpdate(myPlayerId, amount))
-    } else {
-      const nextId = nextActivePlayer(seatOrder, players, myPlayerId)
-      await updateRoom({
-        phase: 'bidding',
-        currentBid: amount,
-        highBidderId: myPlayerId,
-        currentTurnId: nextId,
-        ...Object.fromEntries(active.map(id => [`players/${id}/passed`, false])),
-      })
-    }
+    await updateRoom(u)
   }
 
   async function raiseBid(amount: number) {
-    if (!isMyTurn || me.passed) return
-    if (amount <= currentBid) return
-    if (amount === maxBid) {
-      await updateRoom(flippingUpdate(myPlayerId, amount))
-    } else {
-      await updateRoom({
-        currentBid: amount,
-        highBidderId: myPlayerId,
-        currentTurnId: nextActivePlayer(seatOrder, players, myPlayerId, true),
-      })
-    }
+    const u = raiseBidUpdate(gs, myPlayerId, amount)
+    if (u) await updateRoom(u)
   }
 
   async function passBid() {
-    if (!isMyTurn || me.passed) return
-    const updatedPlayers = { ...players, [myPlayerId]: { ...players[myPlayerId], passed: true } }
-    const stillIn = active.filter(id => !updatedPlayers[id].passed && id !== highBidderId)
-    if (stillIn.length === 0) {
-      const fc: Record<string, number> = {}
-      active.forEach(id => { fc[id] = 0 })
-      await updateRoom({
-        [`players/${myPlayerId}/passed`]: true,
-        phase: 'flipping',
-        currentTurnId: highBidderId,
-        flippedCounts: fc,
-      })
-    } else {
-      await updateRoom({
-        [`players/${myPlayerId}/passed`]: true,
-        currentTurnId: nextActivePlayer(seatOrder, updatedPlayers, myPlayerId, true),
-      })
-    }
-  }
-
-  // Remove one card of `type` from the player's total pool (hand first, then stack).
-  // Returns updated hand and stack so the total card count is correctly reduced by 1.
-  function poolRemove(hand: CoasterType[], stack: CoasterType[], type: CoasterType): { newHand: CoasterType[], newStack: CoasterType[] } {
-    const hi = hand.indexOf(type)
-    if (hi !== -1) { const h = [...hand]; h.splice(hi, 1); return { newHand: h, newStack: stack } }
-    const si = stack.indexOf(type)
-    if (si !== -1) { const s = [...stack]; s.splice(si, 1); return { newHand: hand, newStack: s } }
-    // Chosen type not available — remove any card
-    if (hand.length > 0) { const h = [...hand]; h.splice(0, 1); return { newHand: h, newStack: stack } }
-    const s = [...stack]; s.splice(0, 1); return { newHand: hand, newStack: s }
+    const u = passBidUpdate(gs, myPlayerId)
+    if (u) await updateRoom(u)
   }
 
   async function flipCoaster(targetPlayerId: string) {
-    if (!isMyTurn || myPlayerId !== highBidderId) return
-    const targetPlayer = players[targetPlayerId]
-    const flipped = flippedCounts[targetPlayerId] ?? 0
-    if (targetPlayerId !== myPlayerId && myFlipped < me.stack.length) return
-    if (flipped >= targetPlayer.stack.length) return
-
-    // LIFO: last placed = first flipped (top of stack = highest index)
-    const coaster = targetPlayer.stack[targetPlayer.stack.length - 1 - flipped]
-    const newFlippedCounts = { ...flippedCounts, [targetPlayerId]: flipped + 1 }
-    const newTotal = flippedSoFar + 1
-
-    if (coaster === 'skull') {
-      if (targetPlayerId === myPlayerId) {
-        await updateRoom({
-          phase: 'roundEnd', flippedCounts: newFlippedCounts,
-          roundResult: 'skull', roundWinnerId: null,
-          skullOwnerId: myPlayerId, ownSkullPenaltyPending: true,
-        })
-        return
-      }
-      // Hit someone else's skull — random card removed from entire pool
-      const pool = [...me.hand, ...me.stack]
-      const randomType = pool.length > 0 ? pool[Math.floor(Math.random() * pool.length)] : 'flower'
-      // The loss is recorded, not taken: hand and stack stay as they were until the next round, so the stack
-      // on show never tells anyone whether the lost coaster came from the hand or the table.
-      await updateRoom({
-        phase: 'roundEnd', flippedCounts: newFlippedCounts,
-        roundResult: 'skull', roundWinnerId: null,
-        skullOwnerId: targetPlayerId,
-        [`players/${myPlayerId}/lostCoaster`]: randomType,
-        [`players/${myPlayerId}/eliminated`]: pool.length <= 1,
-      })
-    } else if (newTotal >= currentBid) {
-      const newTokens = me.tokens + 1
-      await updateRoom({
-        phase: 'roundEnd', flippedCounts: newFlippedCounts,
-        roundResult: 'success', roundWinnerId: myPlayerId, skullOwnerId: null,
-        [`players/${myPlayerId}/tokens`]: newTokens,
-        ...(newTokens >= 2 ? { winner: myPlayerId } : {}),
-      })
-    } else {
-      await updateRoom({ flippedCounts: newFlippedCounts })
-    }
+    const u = flipCoasterUpdate(gs, myPlayerId, targetPlayerId)
+    if (u) await updateRoom(u)
   }
 
   async function applyOwnSkullPenalty(type: CoasterType) {
-    await updateRoom({
-      [`players/${myPlayerId}/lostCoaster`]: type,
-      [`players/${myPlayerId}/eliminated`]: me.hand.length + me.stack.length <= 1,
-      ownSkullPenaltyPending: false,
-    })
+    const u = ownSkullPenaltyUpdate(gs, myPlayerId, type)
+    if (u) await updateRoom(u)
   }
 
   async function nextRound() {
-    if (!gs.winner) {
-      const aliveActive = active.filter(id => !players[id].eliminated)
-      const challenger = gs.highBidderId
-      const nextStarterId = (challenger && aliveActive.includes(challenger))
-        ? challenger
-        : (aliveActive[0] ?? active[0])
-      const updates: Record<string, unknown> = {
-        phase: 'placing', round: gs.round + 1,
-        roundStarterId: nextStarterId, currentTurnId: nextStarterId,
-        currentBid: 0, highBidderId: '',
-        flippedCounts: {}, roundResult: null, roundWinnerId: null, skullOwnerId: null,
-      }
-      for (const id of aliveActive) {
-        const p = players[id]
-        const all = [...(p.hand ?? []), ...(p.stack ?? [])]
-        updates[`players/${id}/hand`] = p.lostCoaster ? poolRemove(all, [], p.lostCoaster).newHand : all
-        updates[`players/${id}/stack`] = []
-        updates[`players/${id}/passed`] = false
-        updates[`players/${id}/lostCoaster`] = null
-      }
-      await updateRoom(updates)
-    }
+    const u = nextRoundUpdate(gs)
+    if (u) await updateRoom(u)
   }
 
   async function handlePlayAgain() {
@@ -458,10 +335,10 @@ export function SkullGameScreen({ game }: { game: GameHook }) {
 
     const tray = isMyTurn && !me.eliminated ? (
       <div style={{ display: 'flex', gap: 10 }}>
-        {canPlace && <PrimaryButton label="Place a coaster" onClick={() => setPlacing(true)} style={{ flex: 1.4, width: 'auto' }} />}
+        {canPlace && <PrimaryButton label="Place a coaster" onClick={() => setPlacing(true)} style={{ flex: 1.4, width: 'auto' }} tut="skull-place" />}
         {canBid && (canPlace
-          ? <SecondaryButton label="Start bidding" onClick={() => { setChallengeBid(1); setWantsToBid(true) }} style={{ flex: 1, width: 'auto' }} />
-          : <PrimaryButton label="Start bidding" onClick={() => { setChallengeBid(1); setWantsToBid(true) }} />)}
+          ? <SecondaryButton label="Start bidding" onClick={() => { setChallengeBid(1); setWantsToBid(true) }} style={{ flex: 1, width: 'auto' }} tut="skull-bid" />
+          : <PrimaryButton label="Start bidding" onClick={() => { setChallengeBid(1); setWantsToBid(true) }} tut="skull-bid" />)}
       </div>
     ) : !me.eliminated ? (
       <WaitingTray names={current ? [current.name] : []} initials={current ? [initialsOf(currentTurnId)] : undefined}
@@ -511,8 +388,8 @@ export function SkullGameScreen({ game }: { game: GameHook }) {
 
     const tray = myBiddingTurn ? (
       <div style={{ display: 'flex', gap: 10 }}>
-        <PrimaryButton label={`Raise to ${clampedBid}`} onClick={() => raiseBid(clampedBid)} style={{ flex: 1.4, width: 'auto' }} />
-        <SecondaryButton label="Pass" onClick={passBid} style={{ flex: 1, width: 'auto' }} />
+        <PrimaryButton label={`Raise to ${clampedBid}`} onClick={() => raiseBid(clampedBid)} style={{ flex: 1.4, width: 'auto' }} tut="skull-raise" />
+        <SecondaryButton label="Pass" onClick={passBid} style={{ flex: 1, width: 'auto' }} tut="skull-pass" />
       </div>
     ) : (
       <WaitingTray names={current ? [current.name] : []} initials={current ? [initialsOf(currentTurnId)] : undefined}
@@ -560,7 +437,7 @@ export function SkullGameScreen({ game }: { game: GameHook }) {
     const left = currentBid - flippedSoFar
 
     const tray = isFlipper && isMyTurn && !ownDone ? (
-      <PrimaryButton label="Flip your top coaster" onClick={() => flipCoaster(myPlayerId)} />
+      <PrimaryButton label="Flip your top coaster" onClick={() => flipCoaster(myPlayerId)} tut="skull-flip-own" />
     ) : isFlipper ? null : (
       <WaitingTray names={flipper ? [flipper.name] : []} initials={flipper ? [initialsOf(highBidderId)] : undefined}
         label={`${flipper?.name ?? '…'} is flipping`} />
@@ -588,7 +465,7 @@ export function SkullGameScreen({ game }: { game: GameHook }) {
                 status={p.stack.length > 0 && remaining === 0 ? 'all flipped' : undefined}
                 action={canFlip ? (
                   <SecondaryButton compact label="Flip" onClick={() => flipCoaster(id)} ariaLabel={`Flip ${p.name}’s top coaster`}
-                    style={{ width: 'auto', padding: '0 16px' }} />
+                    style={{ width: 'auto', padding: '0 16px' }} tut={`skull-flip:${id}`} />
                 ) : undefined} />
             )
           })}
@@ -686,7 +563,7 @@ export function SkullGameScreen({ game }: { game: GameHook }) {
         </div>
       </>,
       skullAmHost
-        ? <PrimaryButton onClick={nextRound} disabled={!!gs.ownSkullPenaltyPending}
+        ? <PrimaryButton onClick={nextRound} disabled={!!gs.ownSkullPenaltyPending} tut="skull-next"
             label={gs.ownSkullPenaltyPending ? 'Waiting for the penalty choice' : 'Next round'} />
         : <WaitingTray names={host ? [host.name] : []} label={gs.ownSkullPenaltyPending
             ? `Waiting for ${players[highBidderId]?.name ?? '…'} to choose a coaster to lose`

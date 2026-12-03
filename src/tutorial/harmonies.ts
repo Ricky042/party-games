@@ -105,7 +105,7 @@ function place(id: string, colour: TokenColour, space: number, s: { title: strin
 
 const endMine = (id: string, text: string): TutorialStep<HarmoniesState> => ({
   id, title: 'End your turn', text, go: 'move', hint: 'Tap End turn.',
-  aim: () => [{ sel: ['[data-hm="endTurn"]'] }],
+  aim: () => [{ sel: ['[data-tut="hm-no-card"]'], hint: 'Tap End turn without one.' }, { sel: ['[data-hm="endTurn"]'] }],
   accept: (p, n) => p.turn === HM_ME && n.turn !== HM_ME, done: st => st.turn !== HM_ME,
   play: st => endTurn(st, HM_ME),
 })

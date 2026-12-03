@@ -102,7 +102,7 @@ function DieRow({ name, note, kind, value, fixed, spin, disabled, labelW, onSet 
         const on = spin !== null ? spin === i : value === d
         const dim = fixed && !on
         return (
-          <button key={d} type="button" aria-label={`${name} ${d === 'T' ? 'T, wild' : d}`} aria-pressed={value === d} disabled={disabled || fixed} onClick={() => onSet(d)}
+          <button key={d} type="button" data-tend={`${kind}:${d}`} aria-label={`${name} ${d === 'T' ? 'T, wild' : d}`} aria-pressed={value === d} disabled={disabled || fixed} onClick={() => onSet(d)}
             className={spin === i ? 'tv-wob' : undefined}
             style={{
               appearance: 'none', flex: '1 1 0', minWidth: 44, height: 44, borderRadius: 10, padding: 0, cursor: disabled || fixed ? 'default' : 'pointer',

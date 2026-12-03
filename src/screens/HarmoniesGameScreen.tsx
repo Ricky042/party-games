@@ -324,7 +324,7 @@ export function HarmoniesGameScreen({ game, onSettled }: { game: GameHook; /** a
           </p>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
             <PrimaryButton label="Take a card" onClick={() => setSheet(null)} />
-            <SecondaryButton label="End turn without one" onClick={finishTurn} />
+            <SecondaryButton label="End turn without one" onClick={finishTurn} tut="hm-no-card" />
           </div>
         </Sheet>
       )}

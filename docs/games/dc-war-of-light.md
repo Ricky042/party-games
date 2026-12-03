@@ -598,3 +598,4 @@ War of Light shares the DC Helper (`docs/helper.md`); content is `src/helper/con
 - Asked for by the user (2026-11-24), not built: rework or replace the whole Violet colour and Delirium (talk it through
   first); Central Batteries too tied to their colour's keyword; new keywords and playstyles; new Super-Villains and Heroes.
 
+Tutorial: `#/tutorials/dc/4` (Learn to play, `docs/tutorials.md`, #567).

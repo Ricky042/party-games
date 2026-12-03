@@ -142,7 +142,7 @@ export function TwoRoomsPlayScreen({ game }: { game: GameHook }) {
         <Screen fixedHeight>
           <TopStrip phase="Game over" />
           <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', padding: '14px 16px 12px', display: 'flex', flexDirection: 'column', gap: 16 }}>
-            <div>
+            <div data-trb="result">
               <h1 style={{ ...T.title, color: C.chalk, margin: 0 }}>Time’s up</h1>
               <p style={{ ...T.body, color: C.chalk, margin: '6px 0 0' }}>
                 Everyone reveals now. Is the President in the same room as the Bomber? If they are, the Red team wins. If not, the Blue team wins.
@@ -188,7 +188,7 @@ export function TwoRoomsPlayScreen({ game }: { game: GameHook }) {
   )
 
   const tray = trbAmHost && awaitingAdvance
-    ? <PrimaryButton label={continueLabel} onClick={handleAdvance} />
+    ? <PrimaryButton tut="continue" label={continueLabel} onClick={handleAdvance} />
     : roundIndex === -1
       ? <WaitingTray names={host ? [host.name] : []} label={host ? `Waiting for ${host.name} to start round 1` : 'Waiting for the host to start round 1'} />
       : !timerRunning
@@ -203,13 +203,13 @@ export function TwoRoomsPlayScreen({ game }: { game: GameHook }) {
         <Screen fixedHeight>
           <TopStrip phase="Get ready" />
           <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 16, padding: '16px 16px 20px' }}>
-            <div style={{ textAlign: 'center' }}>
+            <div data-trb="room" style={{ textAlign: 'center' }}>
               <div style={{ ...T.lead, color: C.chalk }}>Go to room {room ?? '?'}</div>
               <div style={{ ...T.small, color: C.smoke, marginTop: 2 }}>Your room is public. Your team and role stay on the card.</div>
             </div>
             <div style={{ position: 'relative', display: 'flex', justifyContent: 'center' }}>
               <LampPool width={Math.min(viewW(), 480) - 24} height={Math.round(cardWidth * 1.4 * 1.15)} />
-              <RoomRoleCard me={trbMyPlayer} width={cardWidth} reveal />
+              <div data-trb="card"><RoomRoleCard me={trbMyPlayer} width={cardWidth} reveal /></div>
             </div>
           </div>
           {tray && <ActionTray>{tray}</ActionTray>}
@@ -241,7 +241,7 @@ export function TwoRoomsPlayScreen({ game }: { game: GameHook }) {
               <div style={{ ...T.small, color: C.smoke, marginTop: 2 }}>Each room’s leader sends {hostages} {hostages === 1 ? 'hostage' : 'hostages'} to the other room. Hostages can’t talk while crossing.</div>
             </div>
           )}
-          <div style={{ padding: '12px 14px', borderRadius: 12, background: 'var(--pg-raised)', display: 'flex', alignItems: 'center', gap: 12 }}>
+          <div data-trb="hostages" style={{ padding: '12px 14px', borderRadius: 12, background: 'var(--pg-raised)', display: 'flex', alignItems: 'center', gap: 12 }}>
             <div style={{ flex: 1 }}>
               <div style={{ ...T.small, color: C.smoke }}>This round</div>
               <div style={{ ...T.label, color: C.chalk }}>{hostages} {hostages === 1 ? 'hostage' : 'hostages'} each way</div>

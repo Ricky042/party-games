@@ -145,7 +145,7 @@ function TranslatorCard({ playerId, turnKey, guesses }: { playerId: string; turn
   return (
     // Stretches to fill the free space; the three rows share it (never under 52 px a tile).
     // A: the Translator Card sits in the lamp pool
-    <div ref={cardRef} style={{ position: 'relative', overflow: 'hidden', padding: 14, borderRadius: 14, background: lamp.pool, boxShadow: POOL_RIM, flex: '1 0 auto', display: 'flex', flexDirection: 'column' }}>
+    <div ref={cardRef} data-woe="translator" style={{ position: 'relative', overflow: 'hidden', padding: 14, borderRadius: 14, background: lamp.pool, boxShadow: POOL_RIM, flex: '1 0 auto', display: 'flex', flexDirection: 'column' }}>
       {flight > 0 && (
         <span key={flight} className="pg-saucer" aria-hidden style={{ position: 'absolute', top: 6, left: 0, color: lamp.accent, pointerEvents: 'none', '--pg-saucer-run': `${cardRef.current?.offsetWidth ?? 360}px` } as CSSProperties}>
           <Icon name="saucer" size={30} />
@@ -208,7 +208,7 @@ function conceptOf(gs: WOEGameState): string {
 /** The Earth card, shown as plain text: turns are timed, so there's no hold-to-see step. */
 function EarthCard({ gs }: { gs: WOEGameState }) {
   return (
-    <div style={{ padding: '12px 14px', borderRadius: 14, background: 'var(--pg-raised)' }}>
+    <div data-woe="earth" style={{ padding: '12px 14px', borderRadius: 14, background: 'var(--pg-raised)' }}>
       <p style={{ ...T.small, color: C.smoke, margin: 0 }}>Earth card</p>
       <p style={{ ...T.heading, color: C.chalk, margin: '2px 0 0' }}>{conceptOf(gs)}</p>
     </div>
@@ -355,7 +355,8 @@ function TeamRecap({ gs, recap }: { gs: WOEGameState; recap: NonNullable<WOEGame
 
 // ── Main ─────────────────────────────────────────────────────────────────────
 
-export function WhatOnEarthPlayScreen({ game }: { game: GameHook }) {
+/** `turnKey`: the tutorial's (its clock is frozen, so the deadline the card is keyed on would change every tick). */
+export function WhatOnEarthPlayScreen({ game, turnKey }: { game: GameHook; turnKey?: number }) {
   const isAway = useIsAway()
   const { woeGameState, woeMyPlayer, woeAmHost, myPlayerId, updateRoom, leaveGame, closeRoom } = game
 
@@ -660,7 +661,7 @@ export function WhatOnEarthPlayScreen({ game }: { game: GameHook }) {
 
   const sorted = [...gs.seatOrder].filter(id => gs.players[id]).sort((a, b) => gs.players[b].score - gs.players[a].score)
   const standings = (
-    <div>
+    <div data-woe="standings">
       <h2 style={{ ...T.label, color: C.smoke, margin: '4px 0 4px' }}>Standings (race to {gs.targetScore})</h2>
       {sorted.map(id => {
         const p = gs.players[id]
@@ -704,17 +705,17 @@ export function WhatOnEarthPlayScreen({ game }: { game: GameHook }) {
     {tiebreak}
     <Prompt title="You’re a Human. Describe it using only these letters." detail={`Tap a letter once you’ve used it. The Aliens are ${list(aliens.map(id => gs.players[id]?.name ?? '?'))}.`} />
     <EarthCard gs={gs} />
-    <TranslatorCard key={gs.turnTimerEndsAt ?? 0} playerId={myPlayerId} turnKey={gs.turnTimerEndsAt} guesses={guessTotal} />
+    <TranslatorCard key={turnKey ?? gs.turnTimerEndsAt ?? 0} playerId={myPlayerId} turnKey={turnKey ?? gs.turnTimerEndsAt} guesses={guessTotal} />
     {noHumans}
     {standings}
   </>, <>
     {/* Two Aliens race each turn, so both "got it" buttons carry equal weight. */}
     <div style={{ display: 'flex', gap: 8 }}>
       {aliens.map(id => (
-        <SecondaryButton key={id} label={`${gs.players[id]?.name} got it (${gs.alienGuessCounts?.[id] ?? 0})`}
+        <SecondaryButton key={id} tut={`woe-mark:${id}`} label={`${gs.players[id]?.name} got it (${gs.alienGuessCounts?.[id] ?? 0})`}
           onClick={() => handleMark(id)} disabled={disabled} style={{ flex: 1, width: 'auto', minWidth: 0 }} />
       ))}
     </div>
-    <SecondaryButton compact label="Skip this card" onClick={handleSkip} disabled={disabled} />
+    <SecondaryButton compact tut="woe-skip" label="Skip this card" onClick={handleSkip} disabled={disabled} />
   </>)
 }

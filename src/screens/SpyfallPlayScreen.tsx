@@ -128,7 +128,7 @@ function GuessLocationSheet({ gs, crossed, onGuess, onClose }: {
         const out = crossed.has(loc.id)
         return (
           <button
-            key={loc.id}
+            key={loc.id} data-spy={`guess:${loc.text}`}
             type="button"
             className="pg-focus"
             onClick={() => onGuess(loc.text)}
@@ -161,7 +161,7 @@ function SpyfallHud({ gs, round, myPlayerId, amHost, onLeave, onCloseRoom }: {
       {open === 'myCard' && (
         <Sheet title="My card" onClose={close}>
           <div style={{ display: 'flex', justifyContent: 'center', padding: '12px 0 8px' }}>
-            <SpyfallCard round={round} myPlayerId={myPlayerId} width={220} />
+            <div data-spy="card"><SpyfallCard round={round} myPlayerId={myPlayerId} width={220} /></div>
           </div>
         </Sheet>
       )}
@@ -279,7 +279,7 @@ function VotePage({ gs, myPlayerId, onVote }: { gs: SpyfallGameState; myPlayerId
           const selected = myVote === id
           return (
             <button
-              key={id}
+              key={id} data-spy={`vote:${id}`}
               type="button"
               role="radio"
               aria-checked={selected}
@@ -369,7 +369,7 @@ function RoundResultScreen({ game, gs }: { game: GameHook; gs: SpyfallGameState 
           <div style={{ ...T.small, color: C.smoke }}>The location was</div>
           <div style={{ ...T.heading, color: C.chalk, marginTop: 2 }}>{result.location}</div>
         </div>
-        <h2 style={{ ...T.label, color: C.smoke, margin: '18px 0 4px' }}>Scores</h2>
+        <div data-spy="scores"><h2 style={{ ...T.label, color: C.smoke, margin: '18px 0 4px' }}>Scores</h2>
         {scoreboard.map(id => {
           const p = gs.players[id]
           return (
@@ -380,7 +380,7 @@ function RoundResultScreen({ game, gs }: { game: GameHook; gs: SpyfallGameState 
               <span style={{ ...T.tally, fontSize: 18, color: C.chalk }}>{p.score}</span>
             </div>
           )
-        })}
+        })}</div>
       </div>
       <ActionTray safeBottom>
         {spyfallAmHost ? (
@@ -521,12 +521,12 @@ export function SpyfallPlayScreen({ game }: { game: GameHook }) {
             <span style={{ ...T.small, color: C.smoke }}>Tap to cross one out</span>
           </div>
           {/* Rows share whatever height is left (never under 34 px); a very long list scrolls. */}
-          <div style={{ flex: 1, padding: '2px 16px 8px', display: 'grid', gridTemplateColumns: '1fr 1fr', gridAutoRows: 'minmax(34px, 1fr)', columnGap: 16 }}>
+          <div data-spy="places" style={{ flex: 1, padding: '2px 16px 8px', display: 'grid', gridTemplateColumns: '1fr 1fr', gridAutoRows: 'minmax(34px, 1fr)', columnGap: 16 }}>
             {gs.locations.map(loc => {
               const out = crossed.has(loc.id)
               return (
                 <button
-                  key={loc.id}
+                  key={loc.id} data-spy={`loc:${loc.text}`}
                   type="button"
                   className="pg-focus"
                   aria-pressed={out}
@@ -552,11 +552,11 @@ export function SpyfallPlayScreen({ game }: { game: GameHook }) {
         <ActionTray>
           {isSpy ? (
             <div style={{ display: 'flex', gap: 8 }}>
-              <PrimaryButton compact label="Guess the location" onClick={() => setShowGuess(true)} style={{ flex: 1.3, width: 'auto', minWidth: 0 }} />
-              <SecondaryButton compact label="Call a vote" onClick={handleCallVote} style={{ flex: 1, width: 'auto', minWidth: 0 }} />
+              <PrimaryButton compact tut="guess" label="Guess the location" onClick={() => setShowGuess(true)} style={{ flex: 1.3, width: 'auto', minWidth: 0 }} />
+              <SecondaryButton compact tut="call-vote" label="Call a vote" onClick={handleCallVote} style={{ flex: 1, width: 'auto', minWidth: 0 }} />
             </div>
           ) : (
-            <SecondaryButton compact label="Call a vote" onClick={handleCallVote} />
+            <SecondaryButton compact tut="call-vote" label="Call a vote" onClick={handleCallVote} />
           )}
         </ActionTray>
         <HudSpace />

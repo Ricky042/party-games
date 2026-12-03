@@ -91,13 +91,13 @@ export function GearGate({ p, gear, setGear, w, locked, compact, tourney }: { to
         <span>Gear</span>
         {cost > 0 && (fallbackAt ? <span style={{ color: '#FF9A6A' }}>shift: {gear > p.gear ? 'lose a card' : '+ flip'}</span> : <span style={{ display: 'inline-flex', alignItems: 'center', gap: 2, color: '#FF9A6A' }}>shift <Flame size={10} still />−{cost}</span>)}
       </div>}
-      <div style={{ position: 'relative', height: kn + 10, borderRadius: 99, background: t.tray, boxShadow: 'inset 0 3px 7px rgba(0,0,0,.8), 0 1px 0 rgba(232,190,100,.5), 0 0 0 1px rgba(232,190,100,.25)', padding: 5 }}>
+      <div data-heat="gears" data-gear={gear} style={{ position: 'relative', height: kn + 10, borderRadius: 99, background: t.tray, boxShadow: 'inset 0 3px 7px rgba(0,0,0,.8), 0 1px 0 rgba(232,190,100,.5), 0 0 0 1px rgba(232,190,100,.25)', padding: 5 }}>
         {[0, 1, 2, 3].map((i) => i > 0 && <i key={i} style={{ position: 'absolute', top: 12, bottom: 12, left: 6 + i * kw, width: 1, background: 'rgba(232,190,100,.18)' }} />)}
         <span className="ao-knob" style={{ position: 'absolute', top: 5, left: 0, transform: `translate3d(${6 + (gear - 1) * kw + (kw - kn) / 2}px, 0, 0)`, willChange: 'transform', width: kn, height: kn, borderRadius: kn, background: 'radial-gradient(circle at 35% 28%, #FFFBE0, #FFC866 55%, #D8902A)', boxShadow: `0 0 0 2px #FBE6A2, 0 0 16px 4px rgba(${t.glowRGB},.85), 0 3px 3px rgba(0,0,0,.5)`, transition: 'transform .35s cubic-bezier(.3,1.4,.5,1)' }} />
         {([1, 2, 3, 4] as HeatGear[]).map((g) => {
           const ok = legal.find((l) => l.gear === g), on = g === gear
           return (
-            <button key={g} disabled={!ok || locked} onClick={() => setGear(g)} aria-label={`Gear ${g}`}
+            <button key={g} data-heat={`gear:${g}`} disabled={!ok || locked} onClick={() => setGear(g)} aria-label={`Gear ${g}`}
               style={{ position: 'absolute', top: 5, left: 6 + (g - 1) * kw + (kw - kn) / 2, width: kn, height: kn, borderRadius: kn, border: 0, padding: 0, background: 'transparent', cursor: ok ? 'pointer' : 'default', fontFamily: FN, fontWeight: 800, fontSize: kn * 0.58, color: on ? '#3A1606' : ok ? BRASS_LIT : '#6D5A5A', textShadow: on ? '0 1px 0 rgba(255,255,255,.6)' : '0 -1px 0 rgba(0,0,0,.6)' }}>
               {g}
               {ok && ok.heat > 0 && !on && <span style={{ position: 'absolute', right: -1, top: -3, width: 12, height: 12, borderRadius: 12, background: ok.fallback ? '#B8541E' : t.hot, boxShadow: '0 0 6px rgba(255,100,50,.9)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: FL, fontSize: 9, lineHeight: 1, color: '#fff' }}>{ok.fallback ? '!' : 1}</span>}
@@ -117,11 +117,11 @@ export function Hand({ hand, w, maxH, selected, setPick, dimHeat, dimStress, sti
   const mid = (n - 1) / 2
   const key = hand.join('')
   return (
-    <div key={key} style={{ display: 'flex', justifyContent: 'center', alignItems: 'flex-end', height: Math.round(cw * 1.42) + 10, marginTop: -12 }}>
+    <div key={key} data-heat="hand" style={{ display: 'flex', justifyContent: 'center', alignItems: 'flex-end', height: Math.round(cw * 1.42) + 10, marginTop: -12 }}>
       {hand.map((c, i) => {
         const pos = selected.indexOf(i)
         return (
-          <div key={i} style={{ position: 'relative', marginLeft: i === 0 ? 0 : -cw * overlap, zIndex: pos >= 0 ? 30 + i : i }}>
+          <div key={i} data-heat={`card:${i}`} style={{ position: 'relative', marginLeft: i === 0 ? 0 : -cw * overlap, zIndex: pos >= 0 ? 30 + i : i }}>
             <HeatCardFace kind={c} w={cw} delay={i} still={still} rot={(i - mid) * 2.3} lift={Math.abs(i - mid) ** 2 * 0.9} selected={pos >= 0} order={pos + 1} dim={(dimHeat && c === 'H') || (dimStress && c === 'X')} onClick={() => setPick(i)} />
           </div>
         )
@@ -200,10 +200,10 @@ export function Ledger({ state, maxH = 118 }: { state: HeatState; maxH?: number 
 
 /* ------------------------------------------------------------------ the resolve controls (react, slipstream, discard, waiting) */
 
-const ReactBtn = ({ icon, title, sub, disabled, onClick, on }: { icon: ReactNode; title: string; sub: string; disabled?: boolean; onClick?: () => void; on?: boolean }) => {
+const ReactBtn = ({ icon, title, sub, disabled, onClick, on, hook }: { icon: ReactNode; title: string; sub: string; disabled?: boolean; onClick?: () => void; on?: boolean; hook?: string }) => {
   const t = useT()
   return (
-    <button disabled={disabled} onClick={onClick} className={`ao-btn${on ? ' ao-lamp' : ''}`} style={{ border: 0, borderRadius: 12, display: 'flex', alignItems: 'center', gap: 2, padding: '4px 4px', textAlign: 'left', minWidth: 0, overflow: 'hidden', minHeight: 44, cursor: disabled ? 'default' : 'pointer', fontFamily: FU, position: 'relative',
+    <button disabled={disabled} onClick={onClick} data-heat={hook} className={`ao-btn${on ? ' ao-lamp' : ''}`} style={{ border: 0, borderRadius: 12, display: 'flex', alignItems: 'center', gap: 2, padding: '4px 4px', textAlign: 'left', minWidth: 0, overflow: 'hidden', minHeight: 44, cursor: disabled ? 'default' : 'pointer', fontFamily: FU, position: 'relative',
       background: disabled ? `linear-gradient(${t.lacqLit}66, ${t.lacq}aa)` : on ? 'linear-gradient(#FFF3C0, #FFC866)' : 'linear-gradient(#FBE6A2, #D4A94E 60%, #7A5A18)', color: disabled ? '#9A8E94' : '#2D1A05',
       boxShadow: disabled ? 'inset 0 2px 4px rgba(0,0,0,.45)' : `0 3px 0 ${on ? '#9A4E0E' : '#7A5A18'}, 0 7px 10px rgba(6,10,30,.45), inset 0 1.5px 0 rgba(255,255,255,.8)` }}>
       <span style={{ width: 20, display: 'flex', justifyContent: 'center', flex: 'none' }}>{icon}</span>
@@ -271,10 +271,10 @@ export function ResolveControls({ state, rs, w, h, pad, D }: { state: HeatState;
         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
           <Dial value={turn.speed + bonus} max={20} size={D} label="SPEED" display={`${turn.speed + bonus}`} />
           <div style={{ flex: 1, display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6 }}>
-            <ReactBtn on={boosted || (!!live && turn.boosted)} disabled={turn.boosted || p.engine < 1} onClick={() => { heatCue('boost'); if (live) void live.move((s) => boostMove(s, p.id)); else setBoosted((b) => !b) }} icon={<Chevrons size={20} />} title="Boost" sub={turn.boosted ? 'used' : boosted ? 'on · −1 Heat' : 'costs 1 Heat'} />
-            <ReactBtn on={adr} disabled={!turn.adrenaline || turn.adrUsed} onClick={() => { heatCue('adrenaline'); if (live) void live.move((s) => takeAdrenaline(s, p.id)); else setAdr((a) => !a) }} icon={<Pulse size={20} />} title="Adrenaline" sub={turn.adrenaline ? (turn.adrUsed ? 'used' : '+1 speed') : 'back cars only'} />
-            <ReactBtn on={cool > 0} disabled={cd < 1 || (!!live && !p.hand.includes('H'))} onClick={() => { heatCue('cooldown', { pitch: -2 * Math.max(0, cd - 1) }); if (live) void live.move((s) => cooldown(s, p.id, 1)); else setCool((c) => (c >= cd ? 0 : c + 1)) }} icon={<Snow size={19} color={cd < 1 ? '#8A7068' : '#1E5C8C'} />} title="Cool down" sub={live ? (cd > 0 ? (p.hand.includes('H') ? `${cd} left` : 'no Heat in hand') : `none in gear ${p.gear}`) : cd > 0 ? `${cool} of ${cd} Heat` : `none in ${p.gear}th`} />
-            <Btn tone="jade" onClick={() => { heatCue('go'); if (live) void live.move((s) => endReact(s, p.id)) }} style={{ minHeight: 44, fontSize: 18 }}>Go <Chevrons size={19} color="#06291F" /></Btn>
+            <ReactBtn hook="react:boost" on={boosted || (!!live && turn.boosted)} disabled={turn.boosted || p.engine < 1} onClick={() => { heatCue('boost'); if (live) void live.move((s) => boostMove(s, p.id)); else setBoosted((b) => !b) }} icon={<Chevrons size={20} />} title="Boost" sub={turn.boosted ? 'used' : boosted ? 'on · −1 Heat' : 'costs 1 Heat'} />
+            <ReactBtn hook="react:adr" on={adr} disabled={!turn.adrenaline || turn.adrUsed} onClick={() => { heatCue('adrenaline'); if (live) void live.move((s) => takeAdrenaline(s, p.id)); else setAdr((a) => !a) }} icon={<Pulse size={20} />} title="Adrenaline" sub={turn.adrenaline ? (turn.adrUsed ? 'used' : '+1 speed') : 'back cars only'} />
+            <ReactBtn hook="react:cool" on={cool > 0} disabled={cd < 1 || (!!live && !p.hand.includes('H'))} onClick={() => { heatCue('cooldown', { pitch: -2 * Math.max(0, cd - 1) }); if (live) void live.move((s) => cooldown(s, p.id, 1)); else setCool((c) => (c >= cd ? 0 : c + 1)) }} icon={<Snow size={19} color={cd < 1 ? '#8A7068' : '#1E5C8C'} />} title="Cool down" sub={live ? (cd > 0 ? (p.hand.includes('H') ? `${cd} left` : 'no Heat in hand') : `none in gear ${p.gear}`) : cd > 0 ? `${cool} of ${cd} Heat` : `none in ${p.gear}th`} />
+            <Btn hook="react:go" tone="jade" onClick={() => { heatCue('go'); if (live) void live.move((s) => endReact(s, p.id)) }} style={{ minHeight: 44, fontSize: 18 }}>Go <Chevrons size={19} color="#06291F" /></Btn>
           </div>
           <Dial value={heatNow} max={6} size={D} label="HEAT" display={`${heatNow}`} redTo={1} glow />
         </div>
@@ -314,8 +314,8 @@ export function ResolveControls({ state, rs, w, h, pad, D }: { state: HeatState;
             </div>
           )}
           <div style={{ display: 'flex', gap: 8 }}>
-            <Btn tone="jade" big onClick={() => { heatCue('slipYes'); if (live) void live.move((s) => slipstream(s, p.id, true)); else setPick(true) }} style={{ flex: 1, fontSize: 14.5, padding: '0 8px', letterSpacing: 0.6, whiteSpace: 'nowrap', outline: pick === true ? '2px solid #FBE6A2' : 'none' }}>Yes, draft +2</Btn>
-            <Btn tone="slate" big onClick={() => { heatCue('slipNo'); if (live) void live.move((s) => slipstream(s, p.id, false)); else setPick(false) }} style={{ flex: 1, fontSize: 14.5, padding: '0 8px', letterSpacing: 0.6, whiteSpace: 'nowrap', outline: pick === false ? '2px solid #FBE6A2' : 'none' }}>No, stay</Btn>
+            <Btn hook="slip:yes" tone="jade" big onClick={() => { heatCue('slipYes'); if (live) void live.move((s) => slipstream(s, p.id, true)); else setPick(true) }} style={{ flex: 1, fontSize: 14.5, padding: '0 8px', letterSpacing: 0.6, whiteSpace: 'nowrap', outline: pick === true ? '2px solid #FBE6A2' : 'none' }}>Yes, draft +2</Btn>
+            <Btn hook="slip:no" tone="slate" big onClick={() => { heatCue('slipNo'); if (live) void live.move((s) => slipstream(s, p.id, false)); else setPick(false) }} style={{ flex: 1, fontSize: 14.5, padding: '0 8px', letterSpacing: 0.6, whiteSpace: 'nowrap', outline: pick === false ? '2px solid #FBE6A2' : 'none' }}>No, stay</Btn>
           </div>
         </div>
       )}
@@ -331,7 +331,7 @@ export function ResolveControls({ state, rs, w, h, pad, D }: { state: HeatState;
             </div>
           )}
           <div style={{ height: 8 }} />
-          <Btn big onClick={() => { heatCue('draw'); if (live) void live.move((s) => discardAndDraw(s, p.id, discard.map((i) => p.hand[i]), Math.random, refr.map((i) => p.played[i]))) }} style={{ width: '100%' }}>{discard.length ? `Discard ${discard.length} and draw` : 'Keep them all and draw'}</Btn>
+          <Btn hook="draw" big onClick={() => { heatCue('draw'); if (live) void live.move((s) => discardAndDraw(s, p.id, discard.map((i) => p.hand[i]), Math.random, refr.map((i) => p.played[i]))) }} style={{ width: '100%' }}>{discard.length ? `Discard ${discard.length} and draw` : 'Keep them all and draw'}</Btn>
         </div>
       )}
       {!mine && (

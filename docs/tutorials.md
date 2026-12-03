@@ -1,12 +1,15 @@
 # Tutorials (Learn to play)
 
 A short guided game on a game's real screens, on a local table against a scripted opponent. Nothing is written to
-Firebase. Decisions: #257, #261, #262, #545.
+Firebase. Decisions: #257, #261, #262, #545, #567, #568. Routes: `#/tutorials/<id>[/<part>]` for `lotr`, `dc`, `duel`,
+`harmonies`, `heat`, `tend`, `skull`, `fakeArtist`, `whatOnEarth`, `spyfall`, `twoRooms`, `botc`, `prey`.
 
 **State (2026-11-05):** Duel for Middle-earth's and the DC Deck-Building Game's are built in full, two parts each:
 the basics, then the rest of the game to its end (#262). **2026-12-03 (#545):** every tutorial runs in one host
-(`TutorialHost`) from a registry, and DC has a third part, Blackest Night. Every other game shows "Not built yet". Next is Clocktower's shared flow (role reveal, night, day,
-nominations and votes, the end), with Trouble Brewing as the example.
+(`TutorialHost`) from a registry, and DC has a third part, Blackest Night. **2026-12-03 (#567):** every other game has one too except Wingspan Pocket (its files held
+someone's uncommitted work, so it waits): Clocktower (four parts), Prey, Skull, Fake Artist, What On Earth, Spyfall, Two
+Rooms, Heat and Tend (two parts each), and DC parts four (War of Light) and five (Justice League Dark). None of the new
+ones has been seen on a screen yet, only replayed by tests. Next: Wingspan, then on-screen checks (below).
 
 Not the Helper: the first-game tips and What's new in a real room are in `docs/helper.md`.
 
@@ -47,10 +50,17 @@ Not the Helper: the first-game tips and What's new in a real room are in `docs/h
 - The guide scrolls a single target into view when it's off the side of a row (Justice League Dark's hand scrolls
   sideways), and a step's aims run from the button that finishes the move back to the way there (Build ← the Landmark ←
   its tab ← the 375 views list; PLAY IT ← the card ← "← Hand" from the rack; PLAY ALL ← the last card, since PLAY ALL
-  only shows from two cards up). An aim that's on screen nowhere leaves every tap turned away, so each step needs a way in.
+  only shows from two cards up). An aim that's on screen nowhere turns taps away for a second, then lets them through (a wrong move is still put back by
+  `accept`), so each step still needs a way in. An aim under a fixed layer of the game's (a card read, a page) is passed
+  over, so the player can close it; a label on the same view (a Region's name on the map) doesn't count.
+  A choice with no aim gives no ring to follow: DC's card picks aim at the card on the sheet, then its confirm (`pickAim`),
+  and a block at BLOCK (`data-dc="block:<card>"`). A card under the sheet's other tab (Hand · Discard) gets that tab first.
 - What a tutorial says about its screen: `passes` (a write that's the screen tidying up, kept at any step: DC's
   settle of an answered question, written once and never again, so turning it away stuck the table) and `hold` (things of
-  the screen's own that the player taps away: while one is up the guide waits and every tap goes through).
+  the screen's own that the player taps away: while one is up the guide waits and every tap goes through). A hold that
+  waits for a tap the guide never asks for hides the panel for good (Fake Artist's "Your turn"): aim at its button instead.
+  DC holds its full-screen takeovers, Blackest Night's Black Lantern flip among them. `passed` on a move step: the
+  move before may already have made it in the same write (DC's Rise pay page asks and answers at once), and it's passed over.
 - `useTutorial.ts`: the engine. The game screen reports when it has **settled** (Middle-earth: no beats, opening, deal or
   sheet lowering; DC: no beat; `onSettled` on each screen), and a change of the table counts as unsettled until its beats
   start, so the guide never shows over a move about to play. Each write is judged against the step as it is **now**
@@ -58,7 +68,8 @@ Not the Helper: the first-game tips and What's new in a real room are in `docs/h
   moved the tutorial back a step. Back works only between `next` steps on one table (nothing to undo). Progress (the step
   and the table at its start) is kept in `localStorage` (`pg-tutorial-<game>`, `progress.ts`); any failure just starts over.
 - `Guide.tsx`: the veil with a cut-out and a ring round the aim (measured five times a second, since things move under
-  it), the tap guard (all taps, or all but the cut-out), and the panel on the other half of the screen from the aim. The
+  it, and kept 2 px inside the screen, so a full-width bar's padding never runs off the edge), the tap guard (all taps,
+  or all but the cut-out), and the panel on the other half of the screen from the aim. The
   panel is the game's own: Middle-earth's is `components/lotr/GuidePanel.tsx` (the popup's dark card, Caslon heading,
   amber Next; a slim one-line version over a choice sheet; it shakes once when a tap is turned away). DC's is
   `components/dc/GuidePanel.tsx` (a Newsstand paper card with an ink edge and hard shadow, Bangers, gold NEXT; dark with
@@ -174,11 +185,100 @@ then rigged: the two open cards swapped in, each player's cards, coins, Quest, t
 - **Tests** (`harmonies.test.ts`): the habitat fits the board, the Flamingo can move in after turn one, the tree and the
   mountain.
 
+## The clock and the engine's later pieces (#567)
+
+- **`src/tutorial/clock.ts`:** a frozen clock for timers the host's phone runs. `CLOCK_EPOCH` is the fixed "now";
+  `freeze`/`thaw` hold or release it; `onClock` lets a screen follow it; `isDeadline` says which state fields are
+  deadlines (a kit may override, as Spyfall's vote window keeps `activeVote.deadline` as ms left). A kit with
+  `clock: true` makes `TutorialHost` tick every 500 ms. `watchHint` in the rules may now be a function.
+- **`kits/lampParts.tsx`:** the shared table and panel for the lamp-style social games (Fake Artist, What On Earth,
+  Spyfall, Two Rooms). `Buttons` takes a `tut` prop that renders `data-tut`, so a step can aim at a shared button.
+- **Registry:** the hash regex accepts camelCase ids (`#/tutorials/fakeArtist`). Each part keeps its own progress key.
+
+## The rest of DC (`dcWol.ts`, `dcJld.ts`)
+
+- **Part four, War of Light** (`/#/tutorials/dc/4`): the commander draft (Star Sapphire taken, you pick Hawkman), Slushh
+  and Madness discarding the Yellow Lantern Ring, calling Hawkman, Undying bringing back the Black Lantern Ring, Blood
+  Rage devouring Scarecrow into the Crypt, the Life Equation's Tithe 8 drawing Love's Embrace, Delirium (three types),
+  17 Power buying The Blackest Night; Priya's turn; the end.
+- **Part five, Justice League Dark** (`/#/tutorials/dc/5`): a whole short game. Deal Swamp Thing and Zatanna, keep Swamp
+  Thing; pay a Vulnerability for a Surge; Magical Shield (Ongoing Defense, skip the Seal); Play All three; buy Mystic
+  Ritual; Priya's Dreamstone attack blocked; turn two, 8 Power defeats Enchantress, the game ends. Hooks: `pick`, `keep`,
+  `char:<id>`.
+
+## Heat (`heat.ts`, `kits/heat.tsx`)
+
+Two parts on the USA track against Priya and Moss, the race rigged to mid-race (round 3, then round 5). Part one: gear 2
+and two 4s, lock in, the reveal, cool down, 8 over the limit of 7 pays 1 Heat, draw to seven. Part two: last place, Stress,
+adrenaline at the back, a boost flipping the 2, a slipstream past two cars; a spin out is explained only. The panel is
+`screens/heat/GuidePanel.tsx` (lacquer and brass). `HeatGameScreen` reports `onSettled` (no effect busy, no start
+lights); its own bots stand down. Risks: the panel against a low hand and the gears; a boost overlay may need a tap;
+Leave stays live; the trackside bed plays.
+
+## Tend (`tend.ts`, `kits/tend.tsx`)
+
+Two parts, no bots, the panel `components/tend/valley/GuidePanel.tsx` (the Valley Road look). The fake game is solo mode
+(keeps the helper's tips out). Part one, round 1: the neighbor cards, two Tending cards, till six squares, plant a small
+crop, finish and turn the round. Part two, round 5, Priya a static seat who left a pineapple gift: claim it, a Chop dig on
+a seeded scratch card, a Fish (dice, cast, catch), sell, the upgraded rod at the Shop, round 6 and the first season
+scored. `TendGameScreen` settles on a 450 ms timer. Aims untested on screen and the likeliest to miss: the road nav, the
+board, `mode:till`/`place`, `data-cell` dig, `data-water` cast, Take (enabled at two picks), the season step (until
+`[data-tend="take"]`), a sale (needs `data-hand-good` and `opt:sell`).
+
+## Skull (`skull.ts`, `kits/skull.tsx`)
+
+One round, four seats, no clock. The moves are now pure functions in `utils/skullLogic.ts` (`placeCoasterUpdate`,
+`startBidUpdate`, `raiseBidUpdate`, `passBidUpdate`, `flipCoasterUpdate`, `ownSkullPenaltyUpdate`, `nextRoundUpdate`),
+which the screen calls, each checking its phase, with tests. You place two roses, bid 1, Priya bids 2, you bid 3, flip your
+own two and Priya's top coaster, win the round; round two; the skull explained. Hooks: `data-skull` (`hand`,
+`coaster:flower|skull`, `seat:<id>`) and `data-tut` (`skull-place`, `skull-bid`, `skull-bid-go`, `skull-raise`,
+`skull-pass`, `skull-flip-own`, `skull-flip:<id>`, `skull-next`). The rule it fixed is #568: when everyone is eliminated
+the most round wins takes the game. Risks: the panel over the place and bid sheets; the ring moving from the tray to a
+sheet.
+
+## Fake Artist, What On Earth, Spyfall, Two Rooms (on `kits/lampParts.tsx`)
+
+- **Fake Artist** (`fakeArtist.ts`): two tables of six. As the artist (Penguin): hold the card, draw two lines, a decoy
+  guess, the vote, close voting. Table two: you're the Fake Artist from the guess, typing the real guess. The draw step
+  points at the "Your turn" takeover's Start drawing first (no `hold`). Risks: the canvas drag through the ring and the hold gesture (neither is covered by
+  the replay tests).
+- **What On Earth** (`whatOnEarth.ts`): one free-for-all turn: Priya and Dela are Aliens, you're Human. Mark, mark, skip,
+  mark; `resolveWOETurn` scores 2, 1, 1 with the boost. `WhatOnEarthPlayScreen` has a new optional `turnKey` prop (the
+  Translator card keyed on the thawed timer). Risk: Play on the toy table has a frozen clock.
+- **Spyfall** (`spyfall.ts`): two tables (`SPY_SEEDS`). You're the High Roller at the Casino, Jo is the Mole: hold the
+  card, ask, call a vote, name Jo, the others vote (a watch step), `resolveSpyfallVoteTimeout`, scores. Table two: you're
+  the Mole and guess Movie Studio. The vote window's `deadline` is kept as ms left (`normalizeSpyfallTut` plus the kit's
+  override). Risks: the Game menu aim `nav[aria-label="Game menu"] button:first-child`; the vote countdown is a fixed
+  30 s; the scoreboard at 375 × 667.
+- **Two Rooms** (`twoRooms.ts`): `TRB_SEED`, six seats, Sam in Blue Room A, about 14 steps: teams, hold the card, the
+  room, sharing, the host starting each round; time running out is a watch step that sets `roundTimerEndsAt` to 0; the
+  reveal. Risk: the hold gesture through the cut-out.
+
+## Clocktower and Prey (`botc.ts`, `prey.ts`, `kits/botc.tsx`)
+
+Clocktower (`botc`) and Prey (`prey`) share one kit (`kits/botc.tsx`, `clock: true`) showing the real RoleReveal, Night,
+Day and Win screens on a local table of Sam (the host) and six bots, with its own guide panel
+(`components/botc/GuidePanel.tsx`: a bone card and a burning candle for Clocktower, a lamp plate for Prey).
+
+- **`botcCore.ts`, `botcSteps.ts`:** a `Plan` gives a scripted night choice per bot, the day's nominations with who votes
+  yes, and an extra hook. `botMove` plays the next due bot move through the engine under a seed on the thawed clock. A
+  pause ends only when no one is left to move, so every pause is Sam's move; lessons use yes votes only. Aims follow #547.
+- **Parts:** Trouble Brewing part 1 (your role, the first night, the day), part 2 (the second night, starting from part
+  one's replay end), part 3 (the Imp's side), part 4 (Bad Moon Rising); Prey has one part (neuromods). Progress keys
+  `botc`, `botc2`, `botc3`, `botc4`. Pinned seeds: Trouble Brewing 18171, the Imp 1006, Bad Moon Rising 702, Prey 690.
+- **Known limits:** the execution animation overlay isn't mounted in the kit; the screens' writes of `startNight` and
+  `endNight` are unseeded; hold gestures aren't covered by the replay tests.
+
+## What's next
+
+Wingspan Pocket's tutorial (its files held someone's uncommitted work). Then look at every new tutorial on a screen at the
+three phone sizes (the aims, the panels over hands and sheets, hold gestures, the Fake Artist drag): only the replay tests
+have run them.
+
 ## Plan: one host for every game (#96, Fable plan, 2026-11-12)
 
 Step (1) built (#545): the host, kits, registry and replayer above; step (2)'s Blackest Night built; 7 Wonders Duel and
-Harmonies built (#547, Claude's panels, the user's ruling of 2026-11-13). Next: War of Light, then Skull and Clocktower
-Trouble Brewing.
+Harmonies built (#547, Claude's panels, the user's ruling of 2026-11-13); every other game built (#567) but Wingspan.
 
 - **New:** `src/tutorial/TutorialHost.tsx`, taking a `TutorialKit` (`parts`, `normalize`, `bot`, `freeBot`, `myMove`, `fakeGame`, `Screen`, `Panel`, `ring`, `theme`), and `src/tutorial/registry.ts` (gameId to a lazy kit and its parts; routes `#/tutorials/<id>/<n>`). Additions to `types.ts`: `seat?` and `clock?: 'frozen'`.
 - **Scripts cannot rot:** a shared replayer `src/tutorial/replay.ts` plays each script through the real rules functions in a Vitest test per game, plus a generic `registry.test.ts`.

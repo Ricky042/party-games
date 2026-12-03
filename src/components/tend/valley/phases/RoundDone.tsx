@@ -40,7 +40,7 @@ export function RoundDoneBody({ seats, doneCount, seatCount, amHost, allDone, ne
       ))}
       <div style={{ marginTop: 12 }}>
         {amHost
-          ? <button type="button" disabled={!allDone} onClick={onNext} style={bigBtn('gold', !allDone)}>{allDone ? nextLabel : `${nextLabel} · waiting for ${waiting}`}</button>
+          ? <button type="button" data-tend="next" disabled={!allDone} onClick={onNext} style={bigBtn('gold', !allDone)}>{allDone ? nextLabel : `${nextLabel} · waiting for ${waiting}`}</button>
           : <div style={{ fontSize: 13, fontWeight: 700, color: SOFT }}>{allDone ? 'The host turns the round.' : 'The round turns when everyone has finished.'}</div>}
       </div>
     </div>

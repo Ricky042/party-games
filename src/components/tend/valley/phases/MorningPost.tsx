@@ -117,14 +117,14 @@ export function MorningPost({ faceUp, round, sheet, onConfirm, onExit, exitLabel
   const rows = [cards.slice(0, 3), cards.slice(3)]
   return (
     <PhaseFrame round={round} title={`Round ${round}`} sub="Choose 2 task cards" step="choose" onExit={onExit} exitLabel={exitLabel} extra={extra}
-      foot={<button type="button" data-sfx="tasksTaken" disabled={sel.length !== 2} onClick={() => onConfirm(sel)} style={bigBtn('ink', sel.length !== 2)}>{sel.length === 2 ? 'Take these two' : `Pick ${2 - sel.length} more`}</button>}>
+      foot={<button type="button" data-tend="take" data-sfx="tasksTaken" disabled={sel.length !== 2} onClick={() => onConfirm(sel)} style={bigBtn('ink', sel.length !== 2)}>{sel.length === 2 ? 'Take these two' : `Pick ${2 - sel.length} more`}</button>}>
       <div ref={area} style={{ display: 'flex', flexDirection: 'column', gap: 14, paddingTop: 12, alignItems: 'center', justifyContent: 'center', minHeight: '100%', boxSizing: 'border-box' }}>
         {rows.map((row, ri) => row.length > 0 && (
           <div key={ri} style={{ display: 'flex', gap, justifyContent: 'center' }}>
             {row.map((c, i) => {
               const on = sel.includes(c.id)
               return (
-                <button key={`${c.id}-${ri * 3 + i}`} type="button" data-deal data-sfx={on ? 'unselect' : 'select'} aria-pressed={on} aria-label={`${c.name}${on ? ', chosen' : ''}`} onClick={() => toggle(c.id)} style={{
+                <button key={`${c.id}-${ri * 3 + i}`} type="button" data-tend={`task:${c.id}`} data-deal data-sfx={on ? 'unselect' : 'select'} aria-pressed={on} aria-label={`${c.name}${on ? ', chosen' : ''}`} onClick={() => toggle(c.id)} style={{
                   appearance: 'none', position: 'relative', width: w, height: h, padding: 0, border: 0, background: 'none', cursor: 'pointer', fontFamily: UI, color: VR.ink,
                 }}>
                   <span style={{ display: 'block', transform: on ? 'translateY(-12px)' : 'none', transition: 'transform 220ms cubic-bezier(.2,.8,.2,1)' }}>

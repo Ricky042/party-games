@@ -32,3 +32,5 @@ submitFAVote() → votes accumulate
 - **Voting always runs its full 30 s**, votes can be changed, and the host can lock early (`endFAVoting`).
 - A full-screen "Your turn" with a vibration when it's your turn to draw.
 - No solo test mode.
+
+Tutorial: `#/tutorials/fakeArtist` (Learn to play, `docs/tutorials.md`, #567).

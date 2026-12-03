@@ -125,7 +125,11 @@ export function useTutorial<S>({ def, bot, freeBot, myMove }: {
     const tidy = !!def.passes?.(prev, next)
     if (!tidy && (now.go !== 'move' || (now.accept && !now.accept(prev, next)))) { nudge(); return }
     setSt(next)
-    if (now.go === 'move' && now.done?.(next)) advance()
+    if (now.go !== 'move' || !now.done?.(next)) return
+    advance()
+    // one write that also made the next move (a screen that asks and answers at once: DC's Rise pay page) passes it too
+    const then = def.steps[kRef.current]
+    if (then?.passed?.(next) && kRef.current + 1 < def.steps.length) advance()
   }
   const restart = () => {
     clearProgress(def.game)

@@ -40,7 +40,7 @@ export function NbCard({ id, head, width, height, onClick, picked }: { id: strin
     border: `1.5px solid ${VR.ink}`, boxShadow: picked ? `0 0 0 3px ${VR.gold}, 0 4px 0 ${VR.ink}` : `0 4px 0 ${VR.ink}`, display: 'flex', flexDirection: 'column' as const, fontFamily: UI, textAlign: 'center' as const,
   }
   return onClick
-    ? <button type="button" data-sfx="keep" onClick={onClick} aria-label={`Keep: ${card.items.map(goodName).join(' or ')}, bonus ${card.bonus}`} style={{ ...style, cursor: 'pointer' }}>{body}</button>
+    ? <button type="button" data-tend="keep" data-sfx="keep" onClick={onClick} aria-label={`Keep: ${card.items.map(goodName).join(' or ')}, bonus ${card.bonus}`} style={{ ...style, cursor: 'pointer' }}>{body}</button>
     : <div role="img" aria-label={`${head}: ${card.items.map(goodName).join(' or ')}, bonus ${card.bonus}`} style={style}>{body}</div>
 }
 
@@ -71,7 +71,7 @@ export function NeighborsPhase(p: NeighborPhaseProps & {
   return (
     <PhaseFrame round={p.round} title={p.final ? 'Last neighbors' : `Round ${p.round}`} sub={p.final ? 'Take your gifts, then the game is scored' : `Season ${p.round < 6 ? 1 : p.round < 10 ? 2 : 3} · neighbors`}
       step={p.final ? null : 'neighbors'} onExit={p.onExit} exitLabel={p.exitLabel} extra={p.extra}
-      foot={<button type="button" data-sfx="nbDone" disabled={!canFinish} onClick={p.onFinish} style={bigBtn('ink', !canFinish)}>{p.final ? 'Done' : 'Done with neighbors'}</button>}>
+      foot={<button type="button" data-tend="nbDone" data-sfx="nbDone" disabled={!canFinish} onClick={p.onFinish} style={bigBtn('ink', !canFinish)}>{p.final ? 'Done' : 'Done with neighbors'}</button>}>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
         {gifts && p.pending.map((g) => {
           const card = NEIGHBOR_CARD_BY_ID[g.card]
@@ -102,7 +102,7 @@ export function NeighborsPhase(p: NeighborPhaseProps & {
           )
         })}
         {gifts && p.pending.length > 0 && (
-          <button type="button" data-sfx="claimGifts" onClick={() => { p.onClaim(choices); setChoices({}) }} style={{ ...bigBtn('go'), height: 48, fontSize: 16 }}>
+          <button type="button" data-tend="claim" data-sfx="claimGifts" onClick={() => { p.onClaim(choices); setChoices({}) }} style={{ ...bigBtn('go'), height: 48, fontSize: 16 }}>
             {p.pending.length === 1 ? 'Take the gift' : `Take both gifts`}
           </button>
         )}
@@ -124,7 +124,7 @@ export function NeighborsPhase(p: NeighborPhaseProps & {
                     {p.hand[i]
                       ? <NbCard id={p.hand[i]} head={`${side === 'left' ? 'Left' : 'Right'} · held`} width={cw} height={ch} />
                       : <Empty text={i === emptyIdx ? `${side === 'left' ? 'Left' : 'Right'}: draw a card` : 'Empty'} width={cw} height={ch} />}
-                    {p.hand[i] && p.round > 1 && <button type="button" data-sfx="swap" disabled={p.deckEmpty} onClick={() => p.onSwap(side)} style={{ ...quiet(p.deckEmpty), width: cw }}>Swap</button>}
+                    {p.hand[i] && p.round > 1 && <button type="button" data-tend={`swap:${side}`} data-sfx="swap" disabled={p.deckEmpty} onClick={() => p.onSwap(side)} style={{ ...quiet(p.deckEmpty), width: cw }}>Swap</button>}
                   </div>
                 ))}
             </div>
@@ -136,7 +136,7 @@ export function NeighborsPhase(p: NeighborPhaseProps & {
                   : p.round > 1 ? 'Don’t want a card? Swap it for a new one.' : 'Both places are filled.'}
             </div>
             {!p.offer.length && emptyIdx >= 0 && (
-              <button type="button" data-sfx="draw" disabled={p.deckEmpty} onClick={p.onDraw} style={{ ...bigBtn('gold', p.deckEmpty), height: 48, fontSize: 16, marginTop: 10 }}>
+              <button type="button" data-tend="nbDraw" data-sfx="draw" disabled={p.deckEmpty} onClick={p.onDraw} style={{ ...bigBtn('gold', p.deckEmpty), height: 48, fontSize: 16, marginTop: 10 }}>
                 Draw two for your {emptyIdx === 0 ? 'left' : 'right'} neighbor
               </button>
             )}

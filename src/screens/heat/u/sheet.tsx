@@ -46,7 +46,7 @@ function MapLayerBase({ state, me, activeId, nextCorner, w, top, h, cover }: { s
   const W0 = Math.floor(MAP_W * sc), H0 = Math.floor(MAP_H * sc)
   const mask = 'linear-gradient(to right, transparent, #000 14%, #000 86%, transparent), linear-gradient(to bottom, transparent, #000 6%, #000 94%, transparent)'
   return (
-    <div style={{ position: 'absolute', left: Math.round((w - W0) / 2), top: Math.round(top + h / 2 - H0 / 2), width: W0, height: H0,
+    <div data-heat="map" style={{ position: 'absolute', left: Math.round((w - W0) / 2), top: Math.round(top + h / 2 - H0 / 2), width: W0, height: H0,
       WebkitMaskImage: mask, WebkitMaskComposite: 'source-in', maskImage: mask, maskComposite: 'intersect', lineHeight: 0 }}>
       <Circuit state={state} w={W0} h={H0} meId={me} activeId={activeId} nextCorner={nextCorner} job={fx.job} hold={fx.hold} spinAt={fx.spinAt} cover={Math.max(0, (cover ?? 0) - (h - H0) / 2)} />
     </div>
@@ -66,7 +66,7 @@ function StandingsRowBase({ state, me, activeId, pad, st, menu = true }: { state
     <>
     {live && menu && <button aria-label="Menu and rules" data-sfx="sheetIn" onClick={live.openMenu} style={{ position: 'absolute', right: pad - 7, top: st + 8 + TOP_ROW - 1, width: 44, height: 44, padding: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', border: 0, background: 'transparent', zIndex: 20 }}><span style={{ ...chipOf(t), width: 30, height: 30, justifyContent: 'center' }}><span style={{ display: 'flex', flexDirection: 'column', gap: 3 }}>{[0, 1, 2].map((k) => <i key={k} style={{ width: 13, height: 2, borderRadius: 2, background: BRASS_LIT }} />)}</span></span></button>}
     {!(!menu || (pad < 14 && (state.race?.weather ?? -1) >= 0)) && <span style={{ ...eyebrowOf(t, 9), position: 'absolute', right: pad + (live ? 40 : 6), top: st + 8 + TOP_ROW + 9, color: '#FFF1D8', textShadow: '0 1px 3px rgba(0,0,0,.9)', pointerEvents: 'none', whiteSpace: 'nowrap' }}>Standings</span>}
-    <div style={{ ...chipOf(t), position: 'absolute', left: pad, right: pad, top: st + 8, height: TOP_ROW, padding: '0 8px', gap: 2, justifyContent: 'space-between' }}>
+    <div data-heat="standings" style={{ ...chipOf(t), position: 'absolute', left: pad, right: pad, top: st + 8, height: TOP_ROW, padding: '0 8px', gap: 2, justifyContent: 'space-between' }}>
       {rows.map((r) => {
         const p = state.players[r.id]
         const you = r.id === me, on = r.id === activeId
@@ -93,9 +93,9 @@ export function Floating({ sheetH, pad, lift = 0, children }: { sheetH: number; 
 }
 
 /** A washi note card that floats over the map (pace notes, who is moving). */
-export function Note({ children, style }: { children: ReactNode; style?: CSSProperties }) {
+export function Note({ children, style, hook }: { children: ReactNode; style?: CSSProperties; hook?: string }) {
   const t = useT()
-  return <div style={{ ...washiOf(t), borderRadius: 18, padding: '6px 12px 6px 8px', display: 'flex', alignItems: 'center', gap: 9, boxShadow: '0 8px 18px rgba(3,16,30,.5), 0 2px 0 rgba(40,60,70,.4), inset 0 1.5px 0 #fff', ...style }}>{children}</div>
+  return <div data-heat={hook} style={{ ...washiOf(t), borderRadius: 18, padding: '6px 12px 6px 8px', display: 'flex', alignItems: 'center', gap: 9, boxShadow: '0 8px 18px rgba(3,16,30,.5), 0 2px 0 rgba(40,60,70,.4), inset 0 1.5px 0 #fff', ...style }}>{children}</div>
 }
 
 /** The detail note for an upgrade card: its family and one line per symbol. Tap to close. */
@@ -118,7 +118,7 @@ export function PacePill({ n, speed, compact }: { n: NonNullable<ReturnType<type
   const total = n.crossed.reduce((a, c) => a + c.heat, 0)
   const cost = n.spin ? { t: 'Spin out!', c: t.hot } : n.crossed.length === 0 ? { t: 'Clear road', c: '#3E7A58' } : total > 0 ? { t: `-${total} Heat`, c: t.hot } : { t: 'Free', c: '#3E7A58' }
   return (
-    <Note style={compact ? { padding: '4px 12px 4px 8px', gap: 8 } : undefined}>
+    <Note hook="pace" style={compact ? { padding: '4px 12px 4px 8px', gap: 8 } : undefined}>
       <Plaque n={n.corner.limit} size={compact ? 30 : 38} hot />
       <div style={{ minWidth: 0, flex: 1 }}>
         <div style={{ ...eyebrowOf(t, 8.5), color: t.tag, ...(compact ? { whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' } : null) }}>Next corner · lap {n.lap}/{n.laps}{compact ? ` · ${n.corner.away} ahead` : ''}</div>

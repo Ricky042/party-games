@@ -25,6 +25,9 @@ export interface TutorialStep<S> {
   accept?: (prev: S, next: S) => boolean
   /** a move step: the move is made (it may still have a choice to come, which is the next step) */
   done?: (st: S) => boolean
+  /** a move step the move before may already have made in the same write (DC's Rise pay page asks and answers at
+   *  once): true, and it's passed straight over */
+  passed?: (st: S) => boolean
   /** a move step's hint under the text, in place of a Next button */
   hint?: string
   /** a move on the screen only (opening a view): done once this selector is on screen */
@@ -51,7 +54,12 @@ export interface TutorialDef<S> {
   hold?: string
 }
 
-/** The pure side of a game's tutorial (no React): the scripted opponent and what the host and the replayer need. */
+/** The pure side of a game's tutorial (no React): the scripted opponent and what the host and the replayer need.
+ *
+ *  Games where everyone moves at once (the lamp games, Clocktower): `myMove(st)` must be false while any bot still has
+ *  something to do (a night choice, a vote, a stroke), and `bot` returns the next move of whichever bot is due, so a
+ *  watch step ends only when it is truly your turn. Games with host-run timers set `kit.clock` and normalize with
+ *  `raw => freeze(normalizeX(raw))`; bots and plays that call the game's logic wrap it in `onClock` (clock.ts). */
 export interface TutorialRules<S> {
   /** the other player's scripted move or choice; null when it's yours */
   bot: (st: S) => S | null
@@ -63,8 +71,8 @@ export interface TutorialRules<S> {
   normalize: (raw: unknown) => S
   /** the game is over: the end step hides Play on */
   ended: (st: S) => boolean
-  /** the hint under a watch step ('Priya is about to move.') */
-  watchHint: string
+  /** the hint under a watch step ('Priya is about to move.'); a step's own `hint` wins */
+  watchHint: string | ((st: S) => string)
   /** the screen's own write after a move (DC: settling an answered question); the replayer applies it, judged by def.passes */
   tidy?: (st: S) => S | null
 }

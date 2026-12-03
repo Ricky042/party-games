@@ -86,7 +86,7 @@ export function SeatingPlan({
           <div key={s.id} className={dying >= 0 ? 'pg-death-in' : 'pg-plan-seat'}
             style={{ width: L.cellWidth, height: L.rowHeight, display: 'flex', justifyContent: 'center', paddingTop: 8, boxSizing: 'border-box',
               '--i': i, ...(dying >= 0 ? { '--pg-death-delay': `${1200 + dying * 300}ms` } : {}) } as CSSProperties}>
-            <div style={{ position: 'relative', height: 'fit-content', opacity: off ? 0.45 : undefined }}>
+            <div data-botc={`seat:${s.id}`} style={{ position: 'relative', height: 'fit-content', opacity: off ? 0.45 : undefined }}>
               <Token
                 size={tokenSize} name={s.name} initials={s.initials} dead={s.dead} ghostVote={s.ghostVote} guess={s.guess} evilMate={s.evilMate}
                 selected={pick} behind={behind} labelWidth={L.labelWidth}

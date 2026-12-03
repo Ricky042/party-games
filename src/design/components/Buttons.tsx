@@ -13,6 +13,7 @@ interface ButtonProps {
   type?: 'button' | 'submit'
   style?: CSSProperties
   ariaLabel?: string
+  tut?: string               // data-tut hook for the tutorials' guide
 }
 
 const base: CSSProperties = {
@@ -22,7 +23,7 @@ const base: CSSProperties = {
 }
 
 /** Highlighter "your move" button. At most one per screen, only for the viewer's own action. */
-export function PrimaryButton({ label, onClick, disabled, icon, compact, type = 'button', style, ariaLabel }: ButtonProps) {
+export function PrimaryButton({ label, onClick, disabled, icon, compact, type = 'button', style, ariaLabel, tut }: ButtonProps) {
   const { lamp } = useGameTheme()
   return (
     <button
@@ -31,6 +32,7 @@ export function PrimaryButton({ label, onClick, disabled, icon, compact, type = 
       onClick={onClick}
       disabled={disabled}
       aria-label={ariaLabel}
+      data-tut={tut}
       style={{
         ...base,
         ...T.label,
@@ -50,7 +52,7 @@ export function PrimaryButton({ label, onClick, disabled, icon, compact, type = 
   )
 }
 
-function OutlineButton({ label, onClick, disabled, icon, compact, type = 'button', style, ariaLabel, danger }: ButtonProps & { danger?: boolean }) {
+function OutlineButton({ label, onClick, disabled, icon, compact, type = 'button', style, ariaLabel, danger, tut }: ButtonProps & { danger?: boolean }) {
   const { lamp } = useGameTheme()
   const color = danger ? C.evil : C.chalk
   // Clocktower (CV3): the outline alone vanishes on the sky, so secondary buttons get a raised fill
@@ -62,6 +64,7 @@ function OutlineButton({ label, onClick, disabled, icon, compact, type = 'button
       onClick={onClick}
       disabled={disabled}
       aria-label={ariaLabel}
+      data-tut={tut}
       style={{
         ...base,
         ...T.label,

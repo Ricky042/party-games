@@ -255,12 +255,12 @@ function BaseFace({ kind, w, selected, order, dim, delay = 0, rot = 0, onClick, 
 
 /* ------------------------------------------------------------------ buttons, plaques */
 
-export function Btn({ children, big, tone = 'sun', disabled, onClick, style, sfx }: { children: ReactNode; big?: boolean; tone?: 'sun' | 'jade' | 'lacquer' | 'slate'; disabled?: boolean; onClick?: () => void; style?: CSSProperties; /** the tap's sound (a Heat cue name; screens/heat/sound.ts) */ sfx?: string }) {
+export function Btn({ children, big, tone = 'sun', disabled, onClick, style, sfx, hook }: { children: ReactNode; big?: boolean; tone?: 'sun' | 'jade' | 'lacquer' | 'slate'; disabled?: boolean; onClick?: () => void; style?: CSSProperties; /** the tap's sound (a Heat cue name; screens/heat/sound.ts) */ sfx?: string; /** `data-heat`: where the tutorial's guide points */ hook?: string }) {
   const t = useT()
   const bg = tone === 'sun' ? `linear-gradient(180deg, #FFF0B8, ${BRASS} 48%, #B8862A)` : tone === 'jade' ? 'linear-gradient(180deg, #A8EBCF, #3DBB92 50%, #1D7D62)' : tone === 'lacquer' ? `linear-gradient(180deg, ${t.lacqLit}, ${t.lacq} 70%)` : 'linear-gradient(180deg, #8FA3B6, #55697C 60%, #36475A)'
   const edge = tone === 'sun' ? '#6E4A0C' : tone === 'jade' ? '#0C4A3A' : tone === 'lacquer' ? t.lacqDeep : '#1F2D3B'
   return (
-    <button type="button" disabled={disabled} onClick={onClick} className="ao-btn" data-sfx={sfx}
+    <button type="button" disabled={disabled} onClick={onClick} className="ao-btn" data-sfx={sfx} data-heat={hook}
       style={{ position: 'relative', overflow: 'hidden', border: 0, borderRadius: big ? 16 : 12, minHeight: big ? 52 : 44, padding: big ? '0 20px' : '0 12px', fontFamily: FD, fontWeight: 800, fontSize: big ? 17 : 15, letterSpacing: big ? 1.4 : 0.8, textTransform: 'uppercase', cursor: disabled ? 'default' : 'pointer',
         display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, color: tone === 'lacquer' || tone === 'slate' ? BRASS_LIT : disabled ? '#7A7390' : tone === 'jade' ? '#06291F' : '#3A1A02', background: disabled ? 'linear-gradient(180deg, #6E6A86, #4A4668)' : bg,
         boxShadow: disabled ? 'inset 0 2px 4px rgba(0,0,0,.4)' : `0 4px 0 ${edge}, 0 10px 18px rgba(6,10,30,.5), inset 0 1.5px 0 rgba(255,255,255,.75), inset 0 0 0 1px ${tone === 'lacquer' ? 'rgba(232,190,100,.5)' : 'rgba(255,255,255,.2)'}`, textShadow: disabled || tone === 'lacquer' || tone === 'slate' ? 'none' : '0 1px 0 rgba(255,255,255,.55)', ...style }}>

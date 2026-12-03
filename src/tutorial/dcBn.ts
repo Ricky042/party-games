@@ -6,7 +6,7 @@
 import type { DcState } from '../types/dc'
 import { activateDcAbility, endTurn, waitingOn } from '../utils/dcLogic'
 import type { TutorialDef, TutorialStep } from './types'
-import { DC_HOLD, DC_ME, DC_PASSES, DC_THEM, choice, play, playAll, seated, watch } from './dc'
+import { DC_HOLD, DC_ME, DC_PASSES, DC_THEM, choice, pickAim, play, playAll, seated, watch } from './dc'
 
 const MANHUNTER = 'bnMartianManhunter#50'
 
@@ -34,7 +34,8 @@ const rise: TutorialStep<DcState> = {
   id: 'rise', go: 'move', title: 'Rise',
   text: 'Martian Manhunter has Rise: you can play him from your pile. It costs a card from your hand, not Power.',
   hint: 'Open your pile, then RISE on Martian Manhunter.',
-  aim: () => [{ sel: [`[data-hint="pile:${MANHUNTER}"]`], hint: 'Tap RISE on Martian Manhunter.' }, { sel: ['[data-dc="discard"]'], hint: 'Tap your discard pile.' }],
+  // RISE opens the pay page (the screen's own, nothing written yet): pick the Vulnerability there, then PAY
+  aim: () => [{ sel: ['[data-dc="confirm"]'], hint: 'Tap PAY.' }, { sel: ['[data-tut="risePay"] [data-dc^="hand:vulnerability"]'], hint: 'Pick the Vulnerability to pay with.' }, { sel: [`[data-hint="pile:${MANHUNTER}"] [data-dc="rise"]`], hint: 'Tap RISE on Martian Manhunter.' }, { sel: ['[data-dc="discard"]'], hint: 'Tap your discard pile.' }],
   accept: (p, n) => pileHas(p, MANHUNTER) && (asked(n) || !pileHas(n, MANHUNTER)),
   done: st => asked(st) || !pileHas(st, MANHUNTER),
   play: st => activateDcAbility(st, DC_ME, 'rise:' + MANHUNTER),
@@ -58,6 +59,8 @@ export const DC_TUTORIAL_BN: TutorialDef<DcState> = {
       read: 'Play him: +1 Power for each card you put in.',
     }),
     { ...choice('surveil', 'Into the pile', 'Put all three in, then DONE.', cards => cards.slice(0, 3)),
+      // the cards still on top first, DONE once they're all in the pile
+      aim: () => [{ sel: ['[data-flip] [data-hint^="hand:"]'], hint: 'Tap each card to drop it in.' }, { sel: ['[data-dc="confirm"]'], hint: 'Tap DONE.' }],
       text: 'Tap each card to drop it in. Three in: +3 Power, and seven in your pile.' },
     { id: 'threshold', go: 'next', title: 'Threshold on', aim: () => [{ sel: ['[data-dc="discard"]'] }],
       text: 'Seven: the gauge turns gold. Threshold stays on while your pile has seven or more.' },
@@ -66,7 +69,9 @@ export const DC_TUTORIAL_BN: TutorialDef<DcState> = {
       read: 'Play her.',
     }),
     rise,
-    { ...choice('pay', 'Pay for it', 'Pick the Vulnerability, then PAY.', cards => cards.filter(c => c.startsWith('vulnerability')).slice(0, 1)),
+    // the screen's own pay page asks and answers in one write: then this step is already made
+    { ...choice('pay', 'Pay for it', 'Pick the Vulnerability, then PAY.', cards => cards.filter(c => c.startsWith('vulnerability')).slice(0, 1)), aim: () => [{ sel: ['[data-dc="confirm"]'], hint: 'Tap PAY.' }, { sel: ['[data-dc="page"] [data-dc^="hand:vulnerability"]'] }],
+      passed: st => !asked(st) && !pileHas(st, MANHUNTER),
       text: 'Discard a card to pay. Martian Manhunter is played from the pile: +2 and a card, and Hawkman adds 1 and draws.' },
     { id: 'flip', go: 'next', title: 'A Black Lantern', aim: () => [{ sel: ['[data-dc^="hand:bnBlMartianManhunter"]'] }],
       text: 'A card that Rises is destroyed when it’s done. A fallen hero turns over: Black Lantern Martian Manhunter, back in your hand.' },
@@ -74,7 +79,7 @@ export const DC_TUTORIAL_BN: TutorialDef<DcState> = {
       title: 'Destroy a card', text: 'Black Power Battery: +1 Power, and you may destroy a card in your hand or pile.',
       read: 'Play it, then destroy the Vulnerability in your pile.',
     }),
-    { ...choice('destroy', 'Into the Crypt', 'Pick a Vulnerability.', cards => cards.filter(c => c.startsWith('vulnerability')).slice(0, 1)),
+    { ...choice('destroy', 'Into the Crypt', 'Pick a Vulnerability.', cards => cards.filter(c => c.startsWith('vulnerability')).slice(0, 1)), aim: pickAim('vulnerability', 'Tap DESTROY.'),
       text: 'Destroyed, but kept: it goes to your Crypt.' },
     { id: 'crypt', go: 'next', title: 'Your Crypt', aim: () => [{ sel: ['[data-dc="crypt"]'] }],
       text: 'Cards in your Crypt still count at the end. Some cards play from a Crypt, and other players can buy out of yours.' },

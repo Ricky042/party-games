@@ -107,3 +107,5 @@ Its own pack and music (decision 432, details in `docs/audio.md`): about 80 cues
 ## Next
 
 A real playtest on two phones (the whole season on the Valley Road, lobby to results). Check the objectives and season scoring against the printed cards. The unconfirmed readings above. Bots are not wanted. Fishing dice: 1-2-3-4-5-T, T wild (the rulebook text says "1 is wild": unconfirmed which face). Rods: plus then 3x3 (user).
+
+Tutorial: `#/tutorials/tend` (Learn to play, `docs/tutorials.md`, #567).

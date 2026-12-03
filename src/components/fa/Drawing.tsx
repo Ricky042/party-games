@@ -20,7 +20,7 @@ export function DrawingView({ gs, myId, style }: { gs: FAGameState; myId?: strin
   const { lamp } = useGameTheme()
   const strokes = Object.values(gs.strokes ?? {}).sort((a, b) => a.stepIndex - b.stepIndex)
   return (
-    <svg viewBox="0 0 400 400" role="img" aria-label="The drawing"
+    <svg data-fa="drawing" viewBox="0 0 400 400" role="img" aria-label="The drawing"
       style={{ display: 'block', borderRadius: 14, background: lamp.raised, aspectRatio: '1', ...style }}>
       {strokes.map(s => (
         <path key={s.stepIndex} d={s.path || 'M 0 0'} stroke={strokeColor(gs, s.playerId, myId)} strokeWidth={4} fill="none" strokeLinecap="round" strokeLinejoin="round" />

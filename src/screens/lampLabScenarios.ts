@@ -18,6 +18,8 @@ import { WOE_REVEAL_MS, markWOEGuess, resolveWOETurn, startWOEGame, startWOETeam
 import { applyPaths } from './labPaths'
 import { withSeed } from './botcLabScenarios'
 
+export { withSeed }
+
 export const LAMP_LAB_ME = 'sam'
 const TABLE: [string, string][] = [['sam', 'Sam'], ['priya', 'Priya'], ['dela', 'Dela'], ['marcus', 'Marcus'], ['jo', 'Jo'], ['kit', 'Kit']]
 type Key = 'fakeArtist' | 'spyfall' | 'skull' | 'twoRooms' | 'whatOnEarth'
@@ -28,7 +30,7 @@ export function applyRoom<T>(st: T, updates: Record<string, unknown>, normalize:
 }
 
 /** A lobby of the table, built by the game's own room and player definitions (as creating and joining do). */
-function lobby<T>(key: Key, normalize: (raw: unknown) => T): T {
+export function lobby<T>(key: Key, normalize: (raw: unknown) => T): T {
   const def = GAME_DEFS[key] as unknown as { initial: (c: string, id: string, n: string) => T; player: (id: string, n: string, h: boolean, i: number) => unknown }
   let st = normalize({ ...(def.initial('K7QM2X', TABLE[0][0], TABLE[0][1]) as object), createdAt: 0 })
   TABLE.slice(1).forEach(([id, name], i) => {

@@ -111,13 +111,22 @@ export const choice = (id: string, title: string, hint: string, pick?: (cards: s
   ...(pick ? { play: (st: DcState) => { const pr = promptOf(st, DC_ME)?.prompt; return pr ? answerDc(st, DC_ME, { cards: pick(pr.cards) }) : null } } : {}),
 })
 
+/** a choice's aim: the cards to pick on the sheet (those whose id starts `prefix`, until they're picked), then its
+ *  confirm button; with the card under another tab (Hand · Discard), that tab */
+export const pickAim = (prefix: string, hint: string) => () =>
+  [{ sel: ['[data-dc="confirm"]'], hint }, { sel: [`[data-dc^="hand:${prefix}"]`] }, { sel: ['[data-hint^="choicetab:"]'], hint: 'It’s under the other tab: tap it.' }]
+
+/** a question with options (Surge, Transform): the first option, then the button that confirms it */
+export const optionAim = (hint: string) => () =>
+  [{ sel: ['[data-dc="optConfirm"]'], hint }, { sel: ['[data-hint^="option:"]:first-child'] }]
+
 export const watch = (id: string, title: string, text: string): TutorialStep<DcState> => ({ id, title, text, go: 'watch' })
 
 /** the screen carrying on a question once everyone has answered (DcGameScreen's settle effects) */
 export const DC_PASSES = (p: DcState) => !!(p.pending || p.bg?.pending) && !waitingOn(p).length
 /** the last turn's recap, what was done to you, a new Super-Villain, a Transform's or Revert's takeover, cards shown
  *  from a deck, the final count: each is tapped away or plays out */
-export const DC_HOLD = '[data-dc="recap"], [data-dc-show], [aria-label^="New Super-Villain"], [role="alertdialog"][aria-label="What happened to you"], [role="alertdialog"][aria-label^="Transform:"], [role="alertdialog"][aria-label^="Revert:"], [aria-label="The final count"]'
+export const DC_HOLD = '[data-dc="recap"], [data-dc-show], [aria-label^="New Super-Villain"], [role="alertdialog"][aria-label="What happened to you"], [role="alertdialog"][aria-label^="Transform:"], [role="alertdialog"][aria-label^="Revert:"], [aria-label="The final count"], [role="dialog"][aria-label^="Black Lantern: "]'
 
 export const DC_TUTORIAL: TutorialDef<DcState> = {
   game: 'dc',
@@ -167,7 +176,7 @@ export const DC_TUTORIAL: TutorialDef<DcState> = {
       accept: (p, n) => n.turn?.pid === DC_THEM && p.turn?.pid === DC_ME, done: st => st.turn?.pid === DC_THEM,
     },
     watch('priya1', 'Priya’s turn', 'Priya plays Batman. Watch her cards land.'),
-    { ...choice('defend', 'An attack!', 'Block it with Lasso of Truth.'),
+    { ...choice('defend', 'An attack!', 'Block it with Lasso of Truth.'), aim: () => [{ sel: ['[data-dc^="block:"]'], hint: 'Tap BLOCK.' }],
       text: 'Priya played Bane: each foe must discard a card. You drew Lasso of Truth, a Defense: discard it to avoid the attack and draw a card.' },
     watch('priya2', 'Priya buys', 'She spends her Power and ends her turn.'),
     { id: 'shuffle', go: 'next', title: 'Your deck comes round', aim: () => [{ sel: ['[data-dc="deck"]', '[data-dc="discard"]'] }],
@@ -187,7 +196,7 @@ export const DC_TUTORIAL: TutorialDef<DcState> = {
       title: 'Mystic Ritual', text: 'Mystic Ritual replaces the Kick: +2 Power, and you may Surge. Tap it.',
       read: 'Play it, then choose to Surge.',
     }),
-    { ...choice('surge', 'Surge', 'Choose Surge.'),
+    { ...choice('surge', 'Surge', 'Choose Surge.'), aim: optionAim('Tap SURGE to confirm.'),
       text: 'Surge adds the top card of the main deck to the Line-Up, even past five. More to choose from.' },
     play('punchJld#60', {
       title: 'A Punch', text: 'Two Power so far. Play a Punch for a third.',
@@ -197,7 +206,7 @@ export const DC_TUTORIAL: TutorialDef<DcState> = {
       title: 'Sealed Defense', text: 'Every deck here starts with a Sealed Defense. Tap it.',
       read: 'Play it, and it asks whether to Transform.',
     }),
-    { ...choice('transform', 'Transform', 'Choose Transform.'),
+    { ...choice('transform', 'Transform', 'Choose Transform.'), aim: optionAim('Tap to confirm.'),
       text: 'Sealed Defense can Transform: pay 3 Power, Seal it, and take Defend into your hand.' },
     { id: 'seal', go: 'next', title: 'Sealed cards', aim: () => [{ sel: ['[data-dc="scorePile"]'] }],
       text: 'Sealed cards go to your score pile: out of your deck for good, but they still count for VP. Doctor Fate drew you a card for it.' },

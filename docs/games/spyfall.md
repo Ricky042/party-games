@@ -158,3 +158,5 @@ Design decisions and simplifications:
   actually playing solo. `SpyfallPlayScreen`/`SpyfallLocationsScreen` are keyed by `myPlayerId` in
   `App.tsx` specifically so switching the solo POV remounts their local draft-text state fresh
   per fake player (see design decision below).
+
+Tutorial: `#/tutorials/spyfall` (Learn to play, `docs/tutorials.md`, #567).

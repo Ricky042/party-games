@@ -39,7 +39,36 @@ export interface CommitChanges {
 
 export const COMMIT_CHANGES: CommitChanges[] = [
   {
-    decision: 566, date: '2026-12-04',
+    decision: 568, date: '2026-12-04',
+    subject: 'Learn to play for every game but Wingspan Pocket, and Skull no longer sticks when everyone is out',
+    changes: [
+      {
+        title: 'A guided game for every game',
+        was: 'Only Middle-earth, the DC Deck-Building Game, 7 Wonders Duel and Harmonies had a Learn to play; every other game said "Not built yet".',
+        what: 'Clocktower (four parts, Trouble Brewing and Bad Moon Rising), Prey, Skull, Fake Artist, What On Earth, Spyfall, Two Rooms, Heat and Tend (two parts each) now have one, on their real screens with a guide panel in each game’s own look. DC gains War of Light (part four) and Justice League Dark (part five). Timers run on a frozen clock, so nothing runs out while you read.',
+        tries: [],
+        links: [
+          { label: 'All tutorials', href: '#/tutorials', look: 'Every game is listed, each part with where you left off. Open any: follow the ring, and the guide should step aside while another player moves.' },
+          { label: 'Clocktower', href: '#/tutorials/botc', look: 'Your role, the first night, then the day. Nothing should advance on its own while the guide is up.' },
+          { label: 'Skull', href: '#/tutorials/skull', look: 'Place two roses, bid, flip your own two and Priya’s top coaster.' },
+          { label: 'Heat', href: '#/tutorials/heat', look: 'Gear and cards, lock in, the reveal, cool down. The panel should not cover your hand.' },
+          { label: 'Tend', href: '#/tutorials/tend', look: 'The most likely to miss an aim: report any step where the ring points at nothing.' },
+          { label: 'Spyfall', href: '#/tutorials/spyfall', look: 'Ask, call a vote, name Jo; then a round as the Mole.' },
+        ],
+      },
+      {
+        title: 'Skull no longer sticks when everyone is out',
+        was: 'When a skull flip knocked out the last player standing, the next round found nobody to start and the game stuck on placing.',
+        what: 'When everyone is eliminated, the player with the most round wins takes the game (the first in seat order on a tie).',
+        tries: [],
+        links: [
+          { label: 'Skull tutorial', href: '#/tutorials/skull', look: 'The tutorial runs through the same moves; the rule itself is covered by the tests.' },
+        ],
+      },
+    ],
+  },
+  {
+    decision: 566, hash: '606d135', date: '2026-12-04',
     subject: 'DC: Play several, your cards in the order you tap them, in place of Play all',
     changes: [
       {

@@ -127,7 +127,7 @@ export function CommissaryBoard({ play, sheet, tray, disabled, onDepot }: { play
             let at = 0
             const label = `${a.title}${a.lines.length > 1 ? `, line ${li + 1}` : ''}: ${line.slots.map(goodName).join(', ')} for ${rewardLabel(line.reward)}`
             return (
-              <button key={li} type="button" disabled={disabled || full} onClick={() => tapLine(a, li)} aria-label={full ? `${label}, done` : label} style={{
+              <button key={li} type="button" data-tend={`line:${a.id}:${li}`} disabled={disabled || full} onClick={() => tapLine(a, li)} aria-label={full ? `${label}, done` : label} style={{
                 appearance: 'none', display: 'flex', alignItems: 'center', gap: 4, width: '100%', minHeight: 44, padding: '3px 6px', border: 0, background: 'none', cursor: disabled || full ? 'default' : 'pointer', textAlign: 'left',
               }}>
                 <span style={{ display: 'flex', flexDirection: 'column', gap: 3 }}>

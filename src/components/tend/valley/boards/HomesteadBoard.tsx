@@ -182,7 +182,7 @@ export function HomesteadBoard({ play, sheet, disabled, compact }: { play: PlayA
   ))
   const targets: ReactNode[] = []
   for (let r = 0; r < FARM_ROWS; r++) for (let c = 0; c < FARM_COLS; c++) {
-    if (onBoard(r, c)) targets.push(<rect key={`x${r}_${c}`} x={c * C} y={r * C} width={C} height={C} fill="transparent" style={{ cursor: disabled ? 'default' : 'pointer' }} onClick={() => tapSquare(r, c)} />)
+    if (onBoard(r, c)) targets.push(<rect key={`x${r}_${c}`} data-tend={`sq:${r}_${c}`} x={c * C} y={r * C} width={C} height={C} fill="transparent" style={{ cursor: disabled ? 'default' : 'pointer' }} onClick={() => tapSquare(r, c)} />)
   }
 
   return (
@@ -252,7 +252,7 @@ function Belt({ play, sheet, disabled }: { play: PlayApi; sheet: TendSheet; disa
             {fly.tools.map((t) => {
               const off = disabled || t.off
               return (
-                <button key={t.key} type="button" disabled={off} aria-label={`${fly.label} ${t.label}, ${t.cost}`} onClick={() => use(t)} style={{
+                <button key={t.key} type="button" data-tend={`tool:${t.key}`} disabled={off} aria-label={`${fly.label} ${t.label}, ${t.cost}`} onClick={() => use(t)} style={{
                   appearance: 'none', flex: 1, minWidth: 0, height: 58, borderRadius: 10, border: 0, padding: '3px 2px 0', cursor: off ? 'default' : 'pointer',
                   background: VR.cream, color: VR.ink, opacity: off ? 0.45 : 1, fontFamily: TEND_FONT.ui, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 1,
                 }}>
@@ -272,7 +272,7 @@ function Belt({ play, sheet, disabled }: { play: PlayApi; sheet: TendSheet; disa
           const on = s.tools.some((t) => !!t.mode && isMode(t.mode)) || open === s.key
           const t0 = s.tools[0]
           return (
-            <button key={s.key} type="button" disabled={off} aria-expanded={group ? open === s.key : undefined}
+            <button key={s.key} type="button" data-tend={`tool:${s.key}`} disabled={off} aria-expanded={group ? open === s.key : undefined}
               aria-label={group ? `${s.label}: pick a size` : `${t0.label}, ${t0.cost}`}
               onClick={() => (group ? setOpen(open === s.key ? null : s.key) : use(t0))} style={{
                 appearance: 'none', flex: '1 1 0', minWidth: 0, maxWidth: 66, height: BELT_H, borderRadius: 11, border: 0, padding: '5px 0 0', cursor: off ? 'default' : 'pointer', position: 'relative',
@@ -332,7 +332,7 @@ function ModeStrip({ play, disabled }: { play: PlayApi; disabled?: boolean }) {
     background: gold ? FARM.gold : 'rgba(247,241,227,.14)', color: gold ? VR.ink : VR.cream, opacity: off ? 0.45 : 1, cursor: off ? 'default' : 'pointer', whiteSpace: 'nowrap',
   })
   return (
-    <div role="group" aria-label={title} style={{
+    <div role="group" aria-label={title} data-tend={`mode:${mode.k}`} style={{
       flex: 'none', width: 'calc(100% - 8px)', height: BELT_H, borderRadius: 13, background: VR.ink, color: VR.cream, boxSizing: 'border-box',
       display: 'flex', alignItems: 'center', gap: 8, padding: '0 4px 0 9px', boxShadow: '0 3px 0 rgba(0,0,0,.35)',
     }}>
@@ -342,7 +342,7 @@ function ModeStrip({ play, disabled }: { play: PlayApi; disabled?: boolean }) {
         <span style={{ display: 'block', fontWeight: 600, fontSize: 12, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', opacity: 0.85 }}>{sub}</span>
       </span>
       <button type="button" onClick={() => { setMode({ k: 'none' }); setPicked([]) }} style={btn(false)}>{go || mode.k === 'place' ? 'Cancel' : 'Stop'}</button>
-      {go && <button type="button" disabled={disabled || !go.ok || need === 0} onClick={apply} style={btn(true, disabled || !go.ok)}>{go.text}</button>}
+      {go && <button type="button" data-tend="apply" disabled={disabled || !go.ok || need === 0} onClick={apply} style={btn(true, disabled || !go.ok)}>{go.text}</button>}
     </div>
   )
 }

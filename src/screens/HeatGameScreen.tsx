@@ -33,7 +33,7 @@ function useFlash<T>(ms: number): [T | null, (v: T) => void] {
   return [v, (x: T) => { setV(x); window.clearTimeout(timer.current); timer.current = window.setTimeout(() => setV(null), ms) }]
 }
 
-function Game({ game, st }: { game: GameHook; st: HeatState }) {
+function Game({ game, st, onSettled }: { game: GameHook; st: HeatState; onSettled?: (settled: boolean) => void }) {
   const me = game.myPlayerId
   const mine = st.players[me]
   const runsRoom = game.heatAmHost || game.isSoloMode
@@ -44,7 +44,8 @@ function Game({ game, st }: { game: GameHook; st: HeatState }) {
 
   // ── the host's clock: a bot's move, or the reveal, one step at a time (heatMove reads the newest state) ──
   const stepKey = `${st.phase}-${st.round}-${st.turnIdx}-${JSON.stringify(st.turn ?? null)}-${mustAct(st).join()}`
-  const next = runsRoom ? botStep(st) : null
+  // in a tutorial (`onSettled` given) its own scripted opponent moves, so this loop stands down
+  const next = runsRoom && !onSettled ? botStep(st) : null
   const due = !!next && !fx.busy
   const delay = st.phase === 'plan' ? (next?.t === 'begin' ? 1100 : 350) : st.turn?.step === 'react' ? 650 : 450
   // a step skipped because the last write was still on its way is tried again once it lands (the tick), never dropped
@@ -67,6 +68,9 @@ function Game({ game, st }: { game: GameHook; st: HeatState }) {
     if (st.round !== 1 || st.phase !== 'plan' || Object.values(st.players).some((p) => p.plan)) return false
     try { return sessionStorage.getItem(lightsKey) !== 'seen' } catch { return true }
   })
+  // a tutorial's guide waits until nothing is playing: no replay, no start lights
+  const settled = !fx.busy && !lights
+  useEffect(() => { onSettled?.(settled) }, [settled, onSettled])
   useEffect(() => {
     if (!lights) return
     try { sessionStorage.setItem(lightsKey, 'seen') } catch { /* private window */ }
@@ -152,13 +156,13 @@ function Game({ game, st }: { game: GameHook; st: HeatState }) {
   )
 }
 
-export function HeatGameScreen({ game }: { game: GameHook }) {
+export function HeatGameScreen({ game, onSettled }: { game: GameHook; onSettled?: (settled: boolean) => void }) {
   const st = game.heatGameState
   if (!st || !st.players[game.myPlayerId]) return null
   return (
     <HeatShell game={game} st={st}>
       <ThemeCtx.Provider value={THEMES[st.settings.track]}>
-        <Game game={game} st={st} />
+        <Game game={game} st={st} onSettled={onSettled} />
       </ThemeCtx.Provider>
     </HeatShell>
   )

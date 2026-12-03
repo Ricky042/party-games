@@ -460,7 +460,7 @@ export function CardFace(p: CardFaceProps) {
             <span style={{ fontFamily: font.body, fontWeight: 700, fontSize: 10 }}>in ON bar</span>
           </div>
         ) : p.rise ? (
-          <div role="button" data-sfx="press" aria-label={(p.rise.ready ? 'Rise ' : 'No card to pay with for ') + card.name} aria-disabled={!p.rise.ready}
+          <div role="button" data-dc="rise" data-sfx="press" aria-label={(p.rise.ready ? 'Rise ' : 'No card to pay with for ') + card.name} aria-disabled={!p.rise.ready}
             onClick={p.rise.ready ? ev => { ev.stopPropagation(); p.rise!.onPress(); } : undefined}
             style={{ width: 54, flex: 'none', background: p.rise.ready ? color.lantern : 'transparent', color: p.rise.ready ? color.white : color.ink,
               borderLeft: '2px ' + (p.rise.ready ? 'solid' : 'dashed') + ' ' + color.ink, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 1,

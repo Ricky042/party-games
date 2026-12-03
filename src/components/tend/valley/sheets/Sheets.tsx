@@ -97,7 +97,7 @@ function TaskCardV({ play, sheet, card, i, cards, work, disabled }: { play: Play
       </div>
       {acts.length > 0 && (
         <div style={{ ...hf, paddingTop: 0 }}>
-          {acts.map((a) => <button key={a.key} type="button" disabled={a.off} onClick={a.run} style={act(a.kind === 'skip' ? 'quiet' : 'dark', a.off)}>{text(a)}</button>)}
+          {acts.map((a) => <button key={a.key} type="button" data-tend={a.kind === 'do' ? `do:${a.task}` : undefined} disabled={a.off} onClick={a.run} style={act(a.kind === 'skip' ? 'quiet' : 'dark', a.off)}>{text(a)}</button>)}
         </div>
       )}
       {card.condition && card.bottom && (
@@ -199,7 +199,7 @@ export function NeighborsBody({ play, sheet, neighbors, disabled }: { play: Play
                 </div>
                 <div style={{ height: 30, display: 'grid', placeItems: 'center', fontWeight: 800, fontSize: 13, background: BONUS_TINT[card.bonus], borderTop: `1.5px solid ${VR.ink}` }}>Neighbor bonus {card.bonus}</div>
               </div>
-              <button type="button" disabled={disabled || !crosses.length} onClick={() => play.giveCard(side)} style={{ ...act('dark', !!disabled || !crosses.length), width: '100%' }}>Give to {side}</button>
+              <button type="button" data-tend={`give:${side}`} disabled={disabled || !crosses.length} onClick={() => play.giveCard(side)} style={{ ...act('dark', !!disabled || !crosses.length), width: '100%' }}>Give to {side}</button>
               <div style={{ fontSize: 12, fontWeight: 700, textAlign: 'center', lineHeight: 1.2 }}>
                 {crosses.length
                   ? <>crosses {crosses.length} box{crosses.length === 1 ? '' : 'es'}: {crosses.map(goodName).join(', ')}</>
@@ -241,7 +241,7 @@ export function GoodBody({ play, sheet, disabled, go, toShop }: { play: PlayApi;
   const opts = goodOptions(play, disabled, go)
   const shopLines = good === 'geode' ? 0 : openSlots(sheet, good).filter((s) => FARM_IDS.has(s.areaId)).length
   const row = (key: string, icon: string, name: string, note: string, off: boolean, run: () => void, bad = false) => (
-    <button key={key} type="button" disabled={off} onClick={run} style={{
+    <button key={key} type="button" data-tend={`opt:${key}`} disabled={off} onClick={run} style={{
       appearance: 'none', minHeight: 50, borderRadius: 12, background: '#fff', border: `1.5px solid ${bad ? FAMILY.social : VR.ink}`, display: 'flex', alignItems: 'center', gap: 10,
       padding: '0 12px', cursor: off ? 'default' : 'pointer', opacity: off ? 0.42 : 1, fontFamily: TEND_FONT.ui, fontWeight: 800, fontSize: 15, color: bad ? RED_TEXT : VR.ink, textAlign: 'left',
     }}>

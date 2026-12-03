@@ -120,7 +120,7 @@ export function FakeArtistRevealScreen({ game }: { game: GameHook }) {
           <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', padding: '14px 16px 12px' }}>
             <h1 style={{ ...T.title, color: C.chalk, margin: 0 }}>{fakeWon ? 'The Fake Artist wins' : 'The artists win'}</h1>
             {gs.winReason && <p style={{ ...T.body, color: C.chalk, margin: '6px 0 0' }}>{gs.winReason}</p>}
-            <div style={{ marginTop: 16, padding: '12px 14px', borderRadius: 12, background: 'var(--pg-raised)', display: 'flex', gap: 12, alignItems: 'center' }}>
+            <div data-fa="result" style={{ marginTop: 16, padding: '12px 14px', borderRadius: 12, background: 'var(--pg-raised)', display: 'flex', gap: 12, alignItems: 'center' }}>
               {/* #22: a chalk circle draws round the Fake, then the line fades up */}
               <span style={{ position: 'relative', display: 'flex', flex: 'none' }}>
                 <Token name={fake?.name ?? '?'} initials={initials[order.indexOf(fakeArtistId)] ?? '?'} showName={false} you={fakeArtistId === myId} />
@@ -174,7 +174,7 @@ export function FakeArtistRevealScreen({ game }: { game: GameHook }) {
             <DrawingView gs={gs} myId={myId} style={{ width: 132, flex: 'none' }} />
             <div style={{ flex: 1, minWidth: 0 }}><StrokeLegend gs={gs} myId={myId} /></div>
           </div>
-          <div role="radiogroup" aria-label="Who's the Fake Artist?" style={{ display: 'flex', flexDirection: 'column', gap: 4, marginTop: 14 }}>
+          <div role="radiogroup" data-fa="votes" aria-label="Who's the Fake Artist?" style={{ display: 'flex', flexDirection: 'column', gap: 4, marginTop: 14 }}>
             {order.map((id, i) => {
               const p = players[id]
               const selected = myVote === id
@@ -184,6 +184,7 @@ export function FakeArtistRevealScreen({ game }: { game: GameHook }) {
                   key={id}
                   type="button"
                   role="radio"
+                  data-fa={`vote:${id}`}
                   aria-checked={selected}
                   className="pg-focus"
                   onClick={() => handleVote(id)}
@@ -211,7 +212,7 @@ export function FakeArtistRevealScreen({ game }: { game: GameHook }) {
         </div>
         <ActionTray safeBottom>
           {faAmHost
-            ? <PrimaryButton label="Close voting" onClick={() => updateRoom(endFAVoting(gs)).catch(() => {})} />
+            ? <PrimaryButton label="Close voting" onClick={() => updateRoom(endFAVoting(gs)).catch(() => {})} tut="fa-close" />
             : <WaitingTray names={[]} label={myVote ? `You picked ${players[myVote]?.name}. You can change it until voting closes.` : 'Tap the player you think is the Fake Artist.'} />}
         </ActionTray>
       </Screen>
@@ -236,7 +237,7 @@ export function FakeArtistRevealScreen({ game }: { game: GameHook }) {
         </p>
         <DrawingView gs={gs} myId={myId} style={{ width: '100%', maxWidth: 280, margin: '0 auto' }} />
         <div style={{ marginTop: 10 }}><StrokeLegend gs={gs} myId={myId} /></div>
-        <div style={{ marginTop: 16 }}>
+        <div data-fa="guess" style={{ marginTop: 16 }}>
           <Field
             label="What was being drawn?" value={guess} onChange={setGuess} maxLength={40} autoFocus disabled={locked}
             placeholder="Your guess" onKeyDown={e => { if (e.key === 'Enter') handleGuess() }}
@@ -245,7 +246,7 @@ export function FakeArtistRevealScreen({ game }: { game: GameHook }) {
         </div>
       </div>
       <ActionTray safeBottom>
-        <PrimaryButton label={locked ? 'Guess locked in' : 'Lock in my guess'} onClick={handleGuess} disabled={!guess.trim() || locked} />
+        <PrimaryButton label={locked ? 'Guess locked in' : 'Lock in my guess'} onClick={handleGuess} disabled={!guess.trim() || locked} tut="fa-lock" />
       </ActionTray>
     </Screen>
   )

@@ -60,3 +60,5 @@ choices/simplifications, flagged here rather than silently assumed:
 **Explicitly NOT built yet**: tier 1/2/3 upgrade content for any of the 22 roles (63 effects
 drafted only as flavor text in `PREY_SCRIPT_DESIGN.md`, not implemented) — a clearly separate
 follow-up pass once these base mechanics have been played and confirmed working.
+
+Tutorial: `#/tutorials/prey` (Learn to play, `docs/tutorials.md`, #567).

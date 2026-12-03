@@ -567,7 +567,7 @@ export function CharactersView(p: {
             const on = p.selected === c.id
             const gone = !!p.waitingFor && !on
             return (
-              <button key={c.id} data-sfx={on ? 'unselect' : 'select'} onClick={p.waitingFor ? undefined : () => p.onSelect(c.id)} aria-pressed={on} aria-label={c.name + '. ' + c.text}
+              <button key={c.id} data-dc={'char:' + c.id} data-sfx={on ? 'unselect' : 'select'} onClick={p.waitingFor ? undefined : () => p.onSelect(c.id)} aria-pressed={on} aria-label={c.name + '. ' + c.text}
                 className="dc-anim dc-rise dc-ease-out"
                 style={{ position: 'relative', minHeight: 0, maxHeight: 300, alignSelf: 'center', height: '100%', display: 'flex', flexDirection: 'row', padding: 0, textAlign: 'left', background: color.card, color: color.ink,
                   border: (on ? 3.5 : 2.5) + 'px solid ' + (on ? color.gold : color.ink), borderRadius: radius.cover, boxShadow: on ? '0 0 0 3px ' + color.ink + ', 4px 4px 0 #000' : '4px 4px 0 #000',
@@ -593,7 +593,7 @@ export function CharactersView(p: {
         <div style={{ flex: 'none', fontFamily: font.body, fontWeight: 700, fontSize: 12.5, lineHeight: 1.2, color: color.mutedOnInk }}>{p.status}</div>
         <BottomBar>
           {p.waitingFor ? <WaitingButton>{p.waitingFor.length ? 'WAITING FOR ' + p.waitingFor.length : 'STARTING…'}</WaitingButton>
-            : p.selected ? <PrimaryButton sfx="confirm" onPress={p.onKeep}>KEEP {(p.choices.find(c => c.id === p.selected)?.name ?? '').toUpperCase()}</PrimaryButton>
+            : p.selected ? <PrimaryButton sfx="confirm" anchor="keep" onPress={p.onKeep}>KEEP {(p.choices.find(c => c.id === p.selected)?.name ?? '').toUpperCase()}</PrimaryButton>
             : <WaitingButton>PICK ONE</WaitingButton>}
         </BottomBar>
       </DcFrame>

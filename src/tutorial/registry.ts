@@ -20,6 +20,18 @@ import { DC_TUTORIAL_2 } from './dc2'
 import { DC_TUTORIAL_BN } from './dcBn'
 import { DUEL_TUTORIAL, duelFreePriya, duelMine, duelPriya } from './duel'
 import { HARMONIES_TUTORIAL, hmFreePriya, hmMine, hmPriya } from './harmonies'
+import { DC_TUTORIAL_WOL } from './dcWol'
+import { DC_TUTORIAL_JLD } from './dcJld'
+import { HEAT_RULES, HEAT_TUTORIAL, HEAT_TUTORIAL_2 } from './heat'
+import { TEND_RULES, TEND_TUTORIAL, TEND_TUTORIAL_2 } from './tend'
+import { SKULL_RULES, SKULL_TUTORIAL } from './skull'
+import { SPYFALL_RULES, SPYFALL_TUTORIAL } from './spyfall'
+import { TRB_RULES, TWO_ROOMS_TUTORIAL } from './twoRooms'
+import { FAKE_ARTIST_RULES, FAKE_ARTIST_TUTORIAL } from './fakeArtist'
+import { WHAT_ON_EARTH_RULES, WHAT_ON_EARTH_TUTORIAL } from './whatOnEarth'
+import { BOTC_TUTORIAL, BOTC_TUTORIAL_2, BOTC_TUTORIAL_3, BOTC_RULES } from './botc'
+import { BOTC_TUTORIAL_BMR } from './botcBmr'
+import { PREY_TUTORIAL, PREY_RULES } from './botcPrey'
 
 export interface TutorialPart { label: string; note: string; def: TutorialDef<any> }
 export interface TutorialEntry {
@@ -75,6 +87,25 @@ export const HARMONIES_RULES: TutorialRules<HarmoniesState> = {
 
 export const TUTORIALS: TutorialEntry[] = [
   {
+    id: 'botc',
+    rules: BOTC_RULES,
+    kit: () => import('./kits/botc'),
+    parts: [
+      { label: 'Part one: your role, the first night and day', note: 'The role card, a Fortune Teller’s first night, a vote that falls short and one that puts a player on the block, and the execution.', def: BOTC_TUTORIAL },
+      { label: 'Part two: the second night', note: 'A death at dawn, using what you have learned, and nominating and executing the Demon.', def: BOTC_TUTORIAL_2 },
+      { label: 'Part three: the Imp’s side', note: 'You are the Demon: your team and bluffs, keeping quiet by day, and choosing a victim.', def: BOTC_TUTORIAL_3 },
+      { label: 'Part four: Bad Moon Rising', note: 'What is different: crueller Demons and the Exorcist, who stops a kill by naming the Demon.', def: BOTC_TUTORIAL_BMR },
+    ],
+  },
+  {
+    id: 'prey',
+    rules: PREY_RULES,
+    kit: () => import('./kits/botc'),
+    parts: [
+      { label: 'Part one: neuromods', note: 'Minting and installing tiers, auditing a player, the Nightmare hunting the highest tier, and an heir.', def: PREY_TUTORIAL },
+    ],
+  },
+  {
     id: 'lotr',
     rules: LOTR_RULES,
     kit: () => import('./kits/lotr'),
@@ -91,6 +122,8 @@ export const TUTORIALS: TutorialEntry[] = [
       { label: 'Part one: the basics', note: 'The base set’s turn, buying, blocking an attack; then what Justice League Dark changes.', def: DC_TUTORIAL },
       { label: 'Part two: going further', note: 'Locations, destroying, Super-Villains and First Appearances, the end and the count; then Ongoing, Seals, Revert, Weaknesses and Nemeses.', def: DC_TUTORIAL_2 },
       { label: 'Part three: Blackest Night', note: 'Our own expansion: the discard pile as a second hand, Surveil, Threshold, Rise, Black Lanterns and the Crypt.', def: DC_TUTORIAL_BN },
+      { label: 'Part four: War of Light', note: 'Our own set of the Lantern Corps: the commander draft, Madness, calling the commander, Undying, Devour into the Crypt, Tithe and Delirium.', def: DC_TUTORIAL_WOL },
+      { label: 'Part five: Justice League Dark', note: 'A whole short game in the night set: keeping a character, paying for a Surge, an Ongoing Defense, blocking an attack, and defeating the last Nemesis.', def: DC_TUTORIAL_JLD },
     ],
   },
   {
@@ -109,6 +142,64 @@ export const TUTORIALS: TutorialEntry[] = [
       { label: 'Part one: two turns', note: 'A dish, water and fields, an animal card and its habitat, stacking a tree and a mountain.', def: HARMONIES_TUTORIAL },
     ],
   },
+  {
+    id: 'heat',
+    rules: HEAT_RULES,
+    kit: () => import('./kits/heat'),
+    parts: [
+      { label: 'Part one: a round', note: 'Gear and cards, locking in, the reveal, cooling down, a corner paid in Heat, draw to seven.', def: HEAT_TUTORIAL },
+      { label: 'Part two: boost and slipstream', note: 'Stress, adrenaline at the back, a boost’s flip, a slipstream, and what a spin out is.', def: HEAT_TUTORIAL_2 },
+    ],
+  },
+  {
+    id: 'tend',
+    rules: TEND_RULES,
+    kit: () => import('./kits/tend'),
+    parts: [
+      { label: 'Part one: a round', note: 'Neighbor cards, two Tending cards, tilling and planting, finishing the round.', def: TEND_TUTORIAL },
+      { label: 'Part two: the season', note: 'A neighbor’s gift, digging, fishing, selling goods, the Shop, and the first season scored.', def: TEND_TUTORIAL_2 },
+    ],
+  },
+  {
+    id: 'skull',
+    rules: SKULL_RULES,
+    kit: () => import('./kits/skull'),
+    parts: [
+      { label: 'Part one: a round', note: 'Placing roses and a skull, bidding, passing, flipping your own first, and winning a round.', def: SKULL_TUTORIAL },
+    ],
+  },
+  {
+    id: 'fakeArtist',
+    rules: FAKE_ARTIST_RULES,
+    kit: () => import('./kits/fakeArtist'),
+    parts: [
+      { label: 'Part one: the basics', note: 'Hold your word, two lines of the drawing, a decoy guess, the vote; then a table as the Fake Artist, typing the guess.', def: FAKE_ARTIST_TUTORIAL },
+    ],
+  },
+  {
+    id: 'whatOnEarth',
+    rules: WHAT_ON_EARTH_RULES,
+    kit: () => import('./kits/whatOnEarth'),
+    parts: [
+      { label: 'Part one: a turn', note: 'Aliens and Humans, the Earth card and Translator card, marking right answers, skipping, and the turn scored with its boost.', def: WHAT_ON_EARTH_TUTORIAL },
+    ],
+  },
+  {
+    id: 'spyfall',
+    rules: SPYFALL_RULES,
+    kit: () => import('./kits/spyfall'),
+    parts: [
+      { label: 'Part one: finding the Mole', note: 'Your card, asking questions, calling a vote and catching the Mole; then a round as the Mole, naming the place.', def: SPYFALL_TUTORIAL },
+    ],
+  },
+  {
+    id: 'twoRooms',
+    rules: TRB_RULES,
+    kit: () => import('./kits/twoRooms'),
+    parts: [
+      { label: 'Part one: three rounds', note: 'Your room and card, the hostage swaps, the clock running out each round, and the reveal.', def: TWO_ROOMS_TUTORIAL },
+    ],
+  },
 ]
 
 export const tutorialFor = (id: string) => TUTORIALS.find(e => e.id === id)
@@ -117,6 +208,6 @@ export const partHash = (id: string, part: number) => (part === 1 ? `#/tutorials
 
 /** '#/tutorials/dc/2' → { id: 'dc', part: 2 }; the list itself ('#/tutorials') → null. */
 export function parseTutorialHash(hash: string): { id: string; part: number } | null {
-  const m = /^#\/tutorials\/([a-z0-9-]+)(?:\/(\d+))?/.exec(hash)
+  const m = /^#\/tutorials\/([a-zA-Z0-9-]+)(?:\/(\d+))?/.exec(hash)
   return m ? { id: m[1], part: m[2] ? Number(m[2]) : 1 } : null
 }

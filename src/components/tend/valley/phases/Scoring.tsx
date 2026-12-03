@@ -134,7 +134,7 @@ export function SeasonScoring({ season, seats, objectives, round, onDone, doneLa
   return (
     <PhaseFrame round={round} title={`Season ${season} ends`} sub={season === 3 ? 'scored after round 12' : `scored at the start of round ${season === 1 ? 6 : 10}`}
       onExit={onExit} exitLabel={exitLabel} extra={extra}
-      foot={<button type="button" data-cta onClick={onDone} style={bigBtn('ink')}>{doneLabel}</button>}>
+      foot={<button type="button" data-cta data-tend="seasonDone" onClick={onDone} style={bigBtn('ink')}>{doneLabel}</button>}>
       <div ref={panel} style={{ display: 'flex', flexDirection: 'column' }}>
         <div style={{ display: 'flex', gap: 6 }}>
           {([1, 2, 3] as const).map((s) => (

@@ -25,7 +25,7 @@ const HudSpace = () => <div style={{ height: 'calc(56px + var(--pg-safe-bottom, 
 
 function Notice({ title, detail }: { title: string; detail?: string }) {
   return (
-    <div role="status" style={{ padding: '10px 14px', borderRadius: 12, background: 'var(--pg-raised)' }}>
+    <div role="status" data-botc="block" style={{ padding: '10px 14px', borderRadius: 12, background: 'var(--pg-raised)' }}>
       <div style={{ ...T.label, color: C.chalk }}>{title}</div>
       {detail && <div style={{ ...T.small, color: C.smoke, marginTop: 2 }}>{detail}</div>}
     </div>
@@ -286,7 +286,7 @@ export function DayScreen({ game }: { game: GameHook }) {
     )
 
   // Tray: the first "your move" action is the one yellow button; the rest are outlines.
-  const actions: { key: string; label: string; onClick: () => void; disabled?: boolean; primary: boolean }[] = []
+  const actions: { key: string; tut?: string; label: string; onClick: () => void; disabled?: boolean; primary: boolean }[] = []
   if (isMoonchildRevenge) {
     actions.push({ key: 'curse', primary: true, label: busy ? 'Cursing…' : pickName ? `Curse ${pickName}` : 'Choose a player', disabled: !selectedTarget || busy, onClick: () => selectedTarget && handleMoonchildDayRevenge(selectedTarget) })
   } else if (view === 'slayer') {
@@ -298,14 +298,14 @@ export function DayScreen({ game }: { game: GameHook }) {
   } else if (survivedPending) {
     if (amHost) actions.push({ key: 'night', primary: true, label: busy ? 'Starting…' : 'Start the night', disabled: busy, onClick: handleProceedToNight })
   } else {
-    if (canNominate) actions.push({ key: 'nominate', primary: true, label: busy ? 'Nominating…' : pickName ? `Nominate ${pickName}` : 'Nominate a player', disabled: !selectedTarget || busy, onClick: handleNominate })
+    if (canNominate) actions.push({ key: 'nominate', tut: 'nominate', primary: true, label: busy ? 'Nominating…' : pickName ? `Nominate ${pickName}` : 'Nominate a player', disabled: !selectedTarget || busy, onClick: handleNominate })
     if (canInstall) {
       const tier = myPlayer.installedTier ?? 0
-      actions.push({ key: 'install', primary: true, label: `Install tier ${tier + 1} for ${installCost} ${installCost === 1 ? 'neuromod' : 'neuromods'}`, disabled: busy, onClick: handleInstall })
+      actions.push({ key: 'install', tut: 'install', primary: true, label: `Install tier ${tier + 1} for ${installCost} ${installCost === 1 ? 'neuromod' : 'neuromods'}`, disabled: busy, onClick: handleInstall })
     }
     if (canSlayer) actions.push({ key: 'slayer', primary: false, label: 'Use your Slayer shot', onClick: () => { setSelected(null); setView('slayer') } })
     if (canRecycler) actions.push({ key: 'recycler', primary: false, label: 'Use your Recycler strip', onClick: () => { setSelected(null); setView('recycler') } })
-    if (amHost) actions.push({
+    if (amHost) actions.push({ tut: 'end-day',
       key: 'end', primary: true, disabled: busy || moonchildPending,
       label: busy ? 'Ending the day…' : moonchildPending ? 'Waiting for the Moonchild' : blockNom ? `Execute ${name(blockNom.nominatedId)} and end the day` : 'End the day with no execution',
       onClick: handleEndDay,
@@ -340,7 +340,7 @@ export function DayScreen({ game }: { game: GameHook }) {
           </div>
         )}
         {isPrey && <NeuromodPanel me={myPlayer} lockedOut={isLockedOut} />}
-        <div style={{ flex: 1, minHeight: 280, display: 'flex' }}>
+        <div data-botc="oval" style={{ flex: 1, minHeight: 280, display: 'flex' }}>
           <TownOval
             gs={gameState} myPlayerId={myPlayerId} center={center}
             selectable={selectable} selected={selectedTarget ? [selectedTarget] : []}
@@ -354,8 +354,8 @@ export function DayScreen({ game }: { game: GameHook }) {
           {actions.length === 0
             ? <WaitingTray names={[]} label={moonchildPending ? 'Waiting for the Moonchild' : survivedPending ? 'Waiting for the host to start the night' : 'Waiting for the next nomination'} />
             : actions.map((a, i) => i === primaryIdx
-              ? <PrimaryButton key={a.key} label={a.label} onClick={a.onClick} disabled={a.disabled} />
-              : <SecondaryButton key={a.key} compact label={a.label} onClick={a.onClick} disabled={a.disabled} />)}
+              ? <PrimaryButton key={a.key} label={a.label} onClick={a.onClick} disabled={a.disabled} tut={a.tut} />
+              : <SecondaryButton key={a.key} compact label={a.label} onClick={a.onClick} disabled={a.disabled} tut={a.tut} />)}
         </ActionTray>
         <HudSpace />
       </Screen>
@@ -393,7 +393,7 @@ function VoteView({
   if (locked) tray = <WaitingTray names={[]} label="Voting closed" />
   else if (myPlayer.alive) tray = (
     <div style={{ display: 'flex', gap: 10 }}>
-      <div style={{ flex: 1 }}><PrimaryButton label={myVotedYes ? 'You voted yes' : 'Vote yes'} onClick={() => onVote(nomination.id, true)} disabled={busy || myVotedYes} /></div>
+      <div style={{ flex: 1 }}><PrimaryButton label={myVotedYes ? 'You voted yes' : 'Vote yes'} onClick={() => onVote(nomination.id, true)} disabled={busy || myVotedYes} tut="vote-yes" /></div>
       <div style={{ flex: 1 }}><SecondaryButton label="Vote no" onClick={() => onVote(nomination.id, false)} disabled={busy || !canVoteNo} /></div>
     </div>
   )
@@ -419,7 +419,7 @@ function VoteView({
           {locked ? (enough ? 'Voting closed. That’s enough votes.' : 'Voting closed. Not enough votes.') : `${needed} ${needed === 1 ? 'vote' : 'votes'} needed. Vote before the time runs out.`}
         </div>
       </div>
-      <div style={{ flex: 1, minHeight: 240, display: 'flex' }}>
+      <div data-botc="oval" style={{ flex: 1, minHeight: 240, display: 'flex' }}>
         <TownOval
           gs={gameState} myPlayerId={myPlayer.id} center={clock}
           nominatedIds={[nomination.nominatedId]}
@@ -431,7 +431,7 @@ function VoteView({
       <ActionTray>
         <div style={{ display: 'flex', alignItems: 'center', gap: 12, justifyContent: 'space-between' }}>
           <div style={ct ? { ...typeFor(lamp).heading, color: CLOCKTOWER.brass } : { ...T.heading, color: C.chalk }}>Execute {nominated?.name}?</div>
-          <div key={locked ? 'closed' : 'open'} className={locked ? 'pg-resolve-tally' : undefined} style={{ flex: 'none' }}>
+          <div data-botc="tally" key={locked ? 'closed' : 'open'} className={locked ? 'pg-resolve-tally' : undefined} style={{ flex: 'none' }}>
             <Tally count={nomination.votes.length} of={needed} label={`${nomination.votes.length} of ${needed} votes`} />
           </div>
         </div>

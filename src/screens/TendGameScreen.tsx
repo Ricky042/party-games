@@ -20,6 +20,7 @@ import { giftNeighbor, normalizeSheet } from '../utils/tend/tendSheet'
 import { FINAL_NEIGHBOR_ROUND, finalScores, seasonOf } from '../utils/tend/tendRound'
 import { seasonToShow } from '../utils/tend/tendPhases'
 import { lobbySeen, tendAuto, tendCue } from '../components/tend/sound'
+import { flipAt } from '../utils/tend/tendBeats'
 
 type GameHook = ReturnType<typeof useGame>
 
@@ -39,7 +40,11 @@ function useStageFacts(): { stop: string | null; canEnergy: boolean } {
   return f
 }
 
-export function TendGameScreen({ game }: { game: GameHook }) {
+/** A tutorial's guide waits this long after a new phase or round: the Morning post's deal and flips, the stage's rise. */
+const PHASE_SETTLE_MS = 450
+const DEAL_SETTLE_MS = flipAt(4) + 450
+
+export function TendGameScreen({ game, onSettled }: { game: GameHook; /** a tutorial's guide: whether the screen has settled (nothing dealing or rising). Tend has no bots to stand down. */ onSettled?: (settled: boolean) => void }) {
   const st = game.tendGameState
   const me = game.tendMyPlayer
   const [confirming, setConfirming] = useState<'leave' | 'close' | null>(null)
@@ -79,6 +84,15 @@ export function TendGameScreen({ game }: { game: GameHook }) {
       else if (fresh.length) tendAuto('otherDone', `${base}:done:${rd}:${fresh.join('+')}`)
     } catch { /* sound is never worth a broken screen */ }
   })
+  // a tutorial's guide: unsettled while a new phase (neighbors, the Morning post's deal, the stage) comes in
+  const phaseKey = st?.table && me ? `${st.table.round}|${me.nbRound < st.table.round}|${(me.picks ?? []).length >= 2}|${me.doneRound >= st.table.round}|${st.phase}` : 'none'
+  const dealing = !!st?.table && !!me && (me.picks ?? []).length < 2
+  useEffect(() => {
+    if (!onSettled) return
+    onSettled(false)
+    const t = window.setTimeout(() => onSettled(true), dealing ? DEAL_SETTLE_MS : PHASE_SETTLE_MS)
+    return () => window.clearTimeout(t)
+  }, [phaseKey]) // eslint-disable-line react-hooks/exhaustive-deps
   if (!st || !st.table || !me) return null
   const amHost = game.tendAmHost
   const round = st.table.round

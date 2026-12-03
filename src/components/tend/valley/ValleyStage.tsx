@@ -196,7 +196,7 @@ export function ValleyStage(p: TendPlayProps & { start?: ValleyStart; onResults?
     main = (
       <>
         <button type="button" data-tend="energy" disabled={energyOff} onClick={tapEnergy} style={{ ...barBtn(VR.gold, VR.ink, energyOff), width: fr.c ? 112 : 128, flex: 'none' }}>⚡ Energy +1</button>
-        <button type="button" disabled={disabled} onClick={() => { const e = endTask(cur); if (e) { send(e, 'Task finished.'); tendCue('taskDone') } }} style={{ ...barBtn(FAMILY.farm, VR.ink, disabled), flex: 1 }}>
+        <button type="button" data-tend="taskDone" disabled={disabled} onClick={() => { const e = endTask(cur); if (e) { send(e, 'Task finished.'); tendCue('taskDone') } }} style={{ ...barBtn(FAMILY.farm, VR.ink, disabled), flex: 1 }}>
           Done with {TASK_NAME[work.task as TendTask] ?? work.task}
         </button>
       </>
@@ -322,7 +322,7 @@ export function ValleyStage(p: TendPlayProps & { start?: ValleyStart; onResults?
           </span>
         </button>
         {neighbors && (
-          <button type="button" data-sfx="sheetOpen" aria-label={`Neighbor cards, ${neighbors.hand.filter(Boolean).length} held`} onClick={() => setShowNeighbors(true)} style={{ appearance: 'none', flex: 'none', position: 'relative', width: 44, height: z.hand - 4, background: 'none', border: 0, padding: 0, cursor: 'pointer' }}>
+          <button type="button" data-tend="neighborsBtn" data-sfx="sheetOpen" aria-label={`Neighbor cards, ${neighbors.hand.filter(Boolean).length} held`} onClick={() => setShowNeighbors(true)} style={{ appearance: 'none', flex: 'none', position: 'relative', width: 44, height: z.hand - 4, background: 'none', border: 0, padding: 0, cursor: 'pointer' }}>
             <i style={{ position: 'absolute', left: 4, top: 5, width: 28, height: z.hand - 18, borderRadius: 6, background: VR.cream, border: `1.5px solid ${VR.ink}`, transform: 'rotate(-8deg)', boxShadow: `0 2px 0 ${VR.ink}` }} />
             <i style={{ position: 'absolute', left: 11, top: 5, width: 28, height: z.hand - 18, borderRadius: 6, background: RED, border: `1.5px solid ${VR.ink}`, transform: 'rotate(7deg)', boxShadow: `0 2px 0 ${VR.ink}` }} />
             <b style={{ position: 'absolute', right: 0, bottom: 1, minWidth: 18, height: 18, borderRadius: 9, background: VR.ink, color: VR.cream, fontSize: 12, fontWeight: 800, lineHeight: '18px', textAlign: 'center' }}>{neighbors.hand.filter(Boolean).length}</b>

@@ -329,7 +329,7 @@ export function NightChoice({
           ? <div className="pg-tray-lock"><WaitingTray names={[]} label="Choice made. Waiting for dawn." /></div>
           : timedOut
             ? <WaitingTray names={[]} label="Time ran out before you chose." />
-            : <PrimaryButton key={label} label={label} onClick={press} disabled={!ready && !(info.kind === 'chooseTargetAndRole' && picks.length === 1)} />}
+            : <PrimaryButton key={label} label={label} onClick={press} disabled={!ready && !(info.kind === 'chooseTargetAndRole' && picks.length === 1)} tut="submit-choice" />}
         {tray}
       </ActionTray>
       {sheet && info.kind === 'chooseTargetAndRole' && (

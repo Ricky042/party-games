@@ -20,7 +20,7 @@ export type BotcSituationId = 'lobby' | 'lobbyBmr' | 'reveal' | 'nightChoice' | 
   | 'endGood' | 'endEvil' | 'bmrNight' | 'bmrDay'
 
 /** The lamp and sky for a phase, as App.tsx's theme for a Clocktower room (no execution moment). */
-function themeFor(gs: GameState): { lightsDown: boolean; skyPhase: ThemeSkyPhase } {
+export function themeFor(gs: GameState): { lightsDown: boolean; skyPhase: ThemeSkyPhase } {
   const isNight = gs.phase === 'night' || gs.phase === 'firstNight'
   const skyPhase: ThemeSkyPhase = gs.phase === 'day' ? 'day'
     : isNight ? (gs.nightResolved ? 'dawn' : 'night')
