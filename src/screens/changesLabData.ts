@@ -39,7 +39,42 @@ export interface CommitChanges {
 
 export const COMMIT_CHANGES: CommitChanges[] = [
   {
-    decision: 555, date: '2026-12-03',
+    decision: 557, date: '2026-12-03',
+    subject: 'DC and War of Light: every game reviewed, the full log, and reviews in your history',
+    changes: [
+      {
+        title: 'The LOG holds the whole game',
+        was: 'The LOG showed only the room’s last 120 entries, so the early rounds of a long game were gone.',
+        what: 'Each phone keeps the whole game’s log. LOG shows the newest 30 turns, and SHOW 30 EARLIER TURNS at its foot brings back more, down to round 1. Every set.',
+        tries: [
+          { label: 'Ten rounds in', lab: 'dc', entry: 'wl-fulllog', look: 'Open LOG and scroll to the foot: SHOW 11 EARLIER TURNS. Tap it: the turns go back to round 1.' },
+        ],
+      },
+      {
+        title: 'Every game gets a review',
+        was: 'The review needed the Champion hints or move grades on; without them the end screen had nothing to look back at.',
+        what: 'Every War of Light and base-set game has YOUR GAME on the end screen. With no hints or grades it reads Full log, with your Power as the sparkline, and the review is GAME IN NUMBERS: everyone’s Power by round, your best turn, the Super-Villains each player beat and the cards each bought. With the grades on, the numbers sit under the mistakes.',
+        tries: [
+          { label: 'No hints, no grades', lab: 'dc', entry: 'review-numbers', look: 'The strip says Full log with a Power sparkline. Tap it: GAME IN NUMBERS only; tap the chart to read a round.' },
+          { label: 'With grades', lab: 'dc', entry: 'wl-review-log', look: 'The usual review, GAME IN NUMBERS under the mistakes. Full log ›: the whole game, newest first, grade marks on your rows (a ? on a buy, ?? on a turn ended early).' },
+        ],
+      },
+      {
+        title: 'The full log, turn by turn',
+        was: 'There was no way to go back over a game in order.',
+        what: 'Full log › from the review opens the whole game. TURN BY TURN shows one turn under the chart (win chance if it was read, else Power), its place marked; ‹ PREV and NEXT › step, and tapping the chart jumps. A phone that came in late says from which round it saw the game.',
+        tries: [
+          { label: 'Turn by turn', lab: 'dc', entry: 'review-steps', look: 'Review, Full log ›, TURN BY TURN: the first turn under the win-chance chart. Step with NEXT ›, then tap the chart further along: it jumps there.' },
+          { label: 'A phone that joined late', lab: 'dc', entry: 'wl-review-late', look: 'The numbers start at round 4, and the foot of the full log reads “This phone saw the game from round 4.”' },
+        ],
+        links: [
+          { label: 'Reviews in your history', href: '#/app-lab', look: 'Tap With a DC review: in Game history the DC rows read Review and full log ›. Then A past DC game, opened: the review and its full log, with BACK closing it.' },
+        ],
+      },
+    ],
+  },
+  {
+    decision: 555, hash: 'a430638', date: '2026-12-03',
     subject: 'Win chances, “Why?” and a game review from the Champion',
     changes: [
       {

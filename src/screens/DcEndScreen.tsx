@@ -20,6 +20,11 @@ import { CryptMark } from '../components/dc/bnMarks'
 import { revisedIn, setRevisedView } from '../data/dcBnRevised'
 import { dcCue } from '../components/dc/sound'
 import { GameReviewSheet, GameReviewStrip, useReview } from '../components/dc/GameReview'
+import { FullLogSheet } from '../components/dc/FullLogSheet'
+import { useFullLog } from '../components/dc/fullLog'
+import { useSaveArchive } from '../components/dc/archiveSave'
+import { useMoveGrades } from '../components/dc/moveGrades'
+import { useWinOdds } from '../components/dc/winOdds'
 import { viewH } from '../design/simulate'
 
 type GameHook = ReturnType<typeof useGame>
@@ -66,9 +71,16 @@ export function DcEndScreen({ game }: { game: GameHook }) {
   const [viewing, setViewing] = useState<string | null>(null)
   const [tab, setTab] = useState('all')
   const [reading, setReading] = useState<string | null>(null)
-  // the game review (War of Light and the base set, with the hints or the grades on): this phone's own records
-  const review = useReview(gs?.set === 'jld' ? null : gs, me)
+  // the game review (War of Light and the base set, every game): this phone's own records, and its whole log
+  const fullLog = useFullLog(gs)
+  const reviewSt = gs?.set === 'jld' ? null : gs
+  const review = useReview(reviewSt, me, fullLog)
   const [reviewing, setReviewing] = useState(false)
+  const [logging, setLogging] = useState(false)
+  // kept on this phone so the review and the log open again from You → Game history (archiveSave.ts)
+  const reviewMarks = useMoveGrades(reviewSt)
+  const { points: reviewOdds } = useWinOdds(reviewSt, false)
+  useSaveArchive(game, reviewSt, me, { marks: reviewMarks, odds: reviewOdds, log: fullLog })
   const scores = gs?.scores ?? []
   const order = [...scores].sort((a, b) => a.vp - b.vp || a.superVillains - b.superVillains)
   // Count every row's VP up from 0, one row at a time, lowest first.
@@ -318,7 +330,9 @@ export function DcEndScreen({ game }: { game: GameHook }) {
         )
       })() : null}
 
-      {reviewing && review.shown ? <GameReviewSheet st={gs} me={me} review={review} onBack={() => setReviewing(false)} /> : null}
+      {reviewing && review.shown ? <GameReviewSheet table={{ seatOrder: gs.seatOrder, nameOf: id => gs.players[id]?.name ?? '' }} me={me} review={review}
+        onBack={() => setReviewing(false)} {...(fullLog.length ? { onLog: () => setLogging(true) } : {})} /> : null}
+      {reviewing && logging ? <FullLogSheet st={gs} log={fullLog} me={me} marks={reviewMarks} review={review} onBack={() => setLogging(false)} /> : null}
 
       {winners.length ? Array.from({ length: 24 }, (_, i) => (
         <div key={i} aria-hidden className="dc-anim dc-fall dc-ease-in" style={{ position: 'absolute', top: -20, left: `${(i * 37) % 100}%`, width: 8, height: 12, background: CONFETTI[i % 4],

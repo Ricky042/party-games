@@ -18,13 +18,16 @@ import { DC_BASE_TIPS } from './dc'
  * Version 10 is the Super-Villain pass: +4 cost and +1 VP, Parallax's share, Agent Orange's theft (decision 529).
  * Version 11 is the move grades (decision 543).
  * Version 12 is the win-chance bar, "Why?" on a hint and the game review.
+ * Version 13 is the full log, and every game's review kept in the history.
  */
 export const WOL_HELP: HelperContent = {
   game: 'wol',
   title: 'War of Light',
-  version: 12,
+  version: 13,
   baseline: 1,
   news: [
+    { version: 13, title: 'Full log', text: 'The LOG now holds the whole game, not just the last few turns: scroll to the foot and tap Show earlier turns.' },
+    { version: 13, title: 'Reviews in your history', text: 'Every game gets a review now, hints or not: everyone’s Power by round and the full log. Open it again from You → Game history, on this phone.' },
     { version: 12, title: 'Win-chance bar', text: 'With the hints on, a thin blue meter under each player shows the Champion bot’s guess at their chance to win.', tipId: 'wol-odds' },
     { version: 12, title: 'Why?', text: 'Tap one of the hint’s moves to see what it gains over another, and what the Champion would do next.', tipId: 'wol-why' },
     { version: 12, title: 'Game review', text: 'With the hints or the grades on, the end screen reviews your game: the win chance over time and, with the grades, your three biggest mistakes.', tipId: 'wol-review' },

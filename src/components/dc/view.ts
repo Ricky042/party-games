@@ -22,6 +22,8 @@ let wolEvolves: Record<string, number> = {}
 /** War of Light: the Super-Villains taken as weapons, worth less wherever they are */
 let wolWeapons = new Set<string>()
 export const wolView = () => wolShown
+/** What setWolView was last given, so a screen drawn over another (a past game's review) can put it back. */
+export const wolViewArgs = (): [boolean, Record<string, number>, string[]] => [wolShown, wolEvolves, [...wolWeapons]]
 
 /** A card's Corps on its face: a War of Light card's own, or none for a starter, a Victory Point or a
  *  Weakness in a War of Light game. */

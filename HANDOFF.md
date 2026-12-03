@@ -18,11 +18,11 @@ the DC Deck-Building Game (#192). Spyfall, Two Rooms, Wingspan Pocket (Pokémon-
 
 ## Most recent work
 
+- **2026-12-03:** Every DC game reviewed and the full log (#557, `docs/games/dc.md`): LOG holds the whole game; War of Light and base-set games get GAME IN NUMBERS and a full log with TURN BY TURN, reopened from You → Game history on the phone that played. Lab situations 149 to 153; not tried on a real phone.
 - **2026-12-03:** Win-chance bar, "Why?" on a hint and a game review on the end screen (#555, `docs/ml.md` "Win chances, Why and the review"), War of Light and the base set, each from its own net. Lab situations 139 to 148; not tried on a real phone. A newer War of Light Champion waits on the user's yes to train.
 - **2026-12-03:** The base Champion is now B8 (#556, `docs/ml.md` "The base set's net"): +34 Elo head to head over B7 (#554); the base hints, grades, bar and review use it.
 - **2026-12-03:** DC base set Champion hints and move grades (#553, `docs/games/dc.md`, `docs/ml.md`): both room switches now work in the plain base set, from B4 only (one worker a set). Lab situations 137 and 138; not tried on a real phone.
 - **2026-12-03:** Wingspan Pocket sound (#552, `docs/audio.md`): "the grove", from a state watcher; War of Light has its own motion lab (#551, `/#/dc-lab/wol`).
-- **2026-12-03:** DC base set Champion (#550, `docs/ml.md` "The base set's net"): a self-play net, cloned from base Master then trained by PPO; the app plays B4, +336 Elo over base Master.
 
 ## Roadmap: make it a real app (#320; free plan, friends and the odd stranger)
 

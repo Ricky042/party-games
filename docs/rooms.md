@@ -73,6 +73,12 @@ Spyfall, Two Rooms, Harmonies and 7 Wonders Duel (`create…SoloGame` in `useGam
 
 ## Other room behaviour
 
+- **Game history and DC reviews (#557).** Each seated, non-solo phone files its own record in Firebase
+  (`history/<uid>/<id>`, the id from the room's `rec` stamp; the schema is unchanged). A War of Light or plain base-set
+  DC game also keeps its review and whole log on the phone that played it, in localStorage `pg-dc-archive:<record
+  id>` (the last 10, `archiveStore.ts`; when storage is full the oldest goes first), so You → Game history shows
+  "Review and full log ›" on that row only on that phone. Nothing of it goes to Firebase; another phone, or a wiped
+  one, has the record but no review.
 - **Room codes:** always `generateUniqueRoomCode()` when creating a room, never `generateRoomCode()` directly (#60).
 - **Android Back** is swallowed while in a room (`useBackGuard` in `App.tsx`, #84); leaving is always explicit.
 - **The app updates itself while open** (`src/appUpdate.tsx`, #100, #101, #317): on launch a loading screen with a progress bar covers the app while it checks (max 4s) and downloads a new build; then it checks when it comes to the front, when back online, and every 5 minutes, shows "Your game is out of date", reloads, then confirms the new build in a toast with one line on what came in (`__BUILD_NOTE__`, `vite.config.ts`: the commit's first line, or a merged PR's title, cut at 60 characters). Safe mid-game because seats are remembered.

@@ -31,6 +31,8 @@ import type { Release } from '../data/whatsNew'
 import { whatsNewOnHome } from '../utils/whatsNew'
 import type { SpectateStatus } from '../hooks/spectateStore'
 import type { SpectateView } from '../utils/spectate/publicView'
+import type { DcArchiveV1 } from '../utils/dc/archive'
+import { labLog } from './dcLabLog'
 
 const LAB_ROOMS: ListedRoom[] = [
   { code: 'LAB222', game: 'skull', host: 'Priya', players: 4, max: 6, at: Date.now() - 2 * 60_000 },
@@ -141,6 +143,17 @@ const MINE: Record<string, GameRecordV1> = {
   b2: rec('twoRooms', 'none', 8, 12), b3: rec('dc', 'loss', 14, 4, { variant: 'wol' }), b4: rec('dc', 'win', 30, 3, { variant: 'base' }),
   b5: rec('fakeArtist', 'win', 400, 5),
 }
+/** The War of Light game in MINE (b3) as this phone kept it: its review and full log, from You → Game history. */
+const DC_ARCHIVES: Record<string, DcArchiveV1> = (() => {
+  const seats = ['a', 'b', 'c', 'd']
+  return {
+    b3: {
+      v: 1, id: 'b3', at: MINE.b3.at, room: 'LAB234', set: 'wol', me: 'a', seatOrder: seats,
+      players: { a: { name: 'You', hero: 'wlhSinestro' }, b: { name: 'Priya', hero: 'wlhBlackHand' }, c: { name: 'Sam', hero: 'wlhMera' }, d: { name: 'Jo', hero: 'wlhStarSapphire' } },
+      winners: ['b'], graded: false, marks: [], odds: [], log: labLog(seats, { rounds: 8, wol: true, ended: true }), from: 1,
+    },
+  }
+})()
 const EVERYONE: Record<string, Record<string, GameRecordV1>> = {
   u1: MINE,
   u2: { a1: MINE.a1, a4: MINE.a4, c1: rec('skull', 'loss', 0.2, 4), c2: rec('harmonies', 'loss', 1, 2) },
@@ -233,6 +246,8 @@ export default function AppLab() {
         {b('Couldn’t load', { k: 'sheet', demo: { records: 'error' } })}
         {b('Leaderboards', { k: 'sheet', demo: { records: MINE, boards: BOARDS } })}
         {b('Developer (everyone)', { k: 'sheet', demo: { records: MINE, developer: true, everyone: EVERYONE } })}
+        {b('With a DC review', { k: 'sheet', demo: { records: MINE, archives: DC_ARCHIVES } })}
+        {b('A past DC game, opened', { k: 'sheet', demo: { records: MINE, archives: DC_ARCHIVES, openReview: 'b3' } })}
       </Section>
 
       <Section title="The recap after a game" what="A card at the top for 4.5 s once your record is saved, with your running record for that game.">

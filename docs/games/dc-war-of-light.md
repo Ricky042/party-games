@@ -462,10 +462,17 @@ How it is worked out is in `docs/ml.md`, "Champion hints".
   chance. Its sheet: everyone's win chance over the game (a line each), THE TURN where your chance moved most, your
   three biggest mistakes (what you did, what the Champion would have done, what it cost in win chance and Power) and
   your grade counts. The mistakes need MOVE GRADES on; with only the hints it is the chart alone. It stays on your phone.
-- Helper: version 7, news "Champion hints", tip `wol-hints`; version 12 adds the bar, Why? and the review.
+- **Every game reviewed, and the full log (#557):** with hints and grades both off the review is still there: the strip
+  reads Full log with a Power sparkline, and the sheet has GAME IN NUMBERS (everyone's Power by round, your best turn,
+  villains beaten and cards bought; also under the mistakes when graded). Full log › opens the whole game, with grade
+  marks on the rows and TURN BY TURN. The game is kept on each seated phone and reopens from You → Game history. Details
+  in `docs/games/dc.md`, "Every game reviewed, and the full log". A past game restores its own card look (`wolViewArgs`).
+- Helper: version 7, news "Champion hints", tip `wol-hints`; version 12 adds the bar, Why? and the review; version 13
+  "Full log" and "Reviews in your history".
 - Lab situations 113 to 116 (`/#/dc-lab/wol`): `wl-hints` (your turn), `wl-hints-rack` (the Line-Up), `wl-hints-ask` (a
   question), `wl-hints-defend` (attacked); 139 `wl-odds`, 140 `wl-odds-five` (the bar), 142 `wl-why`, 143 `wl-why-ask`,
-  145 `wl-review`, 147 `wl-review-clean`, 148 `wl-review-hints`.
+  145 `wl-review`, 147 `wl-review-clean`, 148 `wl-review-hints`, 149 `wl-fulllog`, 151 `wl-review-log`, 153
+  `wl-review-late`.
 - **A hand that doesn't fit** under the strip (#486; many cards, or a very short screen) scrolls, with an "n MORE" tag
   at its foot while cards are below.
 - **Not in this version:** hints while watching, Surveil's order question, the search for question answers, Blackest

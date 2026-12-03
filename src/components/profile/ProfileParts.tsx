@@ -172,14 +172,18 @@ function withLine(rec: GameRecordV1): string {
   return `with ${list(others)}`
 }
 
-function Ticket({ rec }: { rec: GameRecordV1 }) {
+/** A game's ticket; with `onReview` (this phone kept the game's review and log) the whole ticket opens it. */
+function Ticket({ rec, onReview }: { rec: GameRecordV1; onReview?: () => void }) {
   const g = getGame(rec.game)
   const lamp = g?.lamp
   const d = new Date(rec.at)
   const sub = [variantName(rec.variant), rec.by].filter(Boolean).join(', ')
   const who = withLine(rec)
+  const Box = onReview ? 'button' : 'div'
   return (
-    <div style={{ display: 'flex', alignItems: 'stretch', borderRadius: 14, overflow: 'hidden', marginBottom: 8, background: lamp?.table ?? C.houseRaised, boxShadow: `0 0 0 1px ${chalkA(0.07)}, 0 2px 0 ${lamp?.wood ?? C.houseHud}` }}>
+    <Box {...(onReview ? { type: 'button' as const, onClick: onReview, className: 'pg-focus', 'aria-label': `${gameName(rec.game)}, ${d.toLocaleDateString()}: review and full log` } : {})}
+      style={{ display: 'flex', alignItems: 'stretch', width: '100%', minHeight: 44, padding: 0, border: 0, font: 'inherit', textAlign: 'left', cursor: onReview ? 'pointer' : undefined, color: 'inherit',
+        borderRadius: 14, overflow: 'hidden', marginBottom: 8, background: lamp?.table ?? C.houseRaised, boxShadow: `0 0 0 1px ${chalkA(0.07)}, 0 2px 0 ${lamp?.wood ?? C.houseHud}` }}>
       <div style={{ flex: 'none', width: 54, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', background: lamp?.deep ?? C.houseHud, borderRight: `2px dashed ${chalkA(0.22)}` }}>
         <span style={{ ...bigNumber(22), color: C.chalk }}>{d.getDate()}</span>
         <span style={{ ...T.small, color: chalkA(0.82) }}>{d.toLocaleDateString(undefined, { month: 'short' })}</span>
@@ -191,18 +195,22 @@ function Ticket({ rec }: { rec: GameRecordV1 }) {
         </div>
         {sub && <div style={{ ...T.small, color: chalkA(0.8), ...ellipsis }}>{sub}</div>}
         <div style={{ ...T.small, color: chalkA(0.8), ...ellipsis }}>{who || `${rec.n} players`}</div>
+        {onReview && <div style={{ ...T.small, fontWeight: 700, color: lamp?.accent ?? C.chalk, marginTop: 3, ...ellipsis }}>Review and full log ›</div>}
       </div>
       <div style={{ flex: 'none', display: 'flex', alignItems: 'center', padding: '0 12px 0 0' }}>
         <Stamp result={rec.result} lampId={rec.game} />
       </div>
-    </div>
+    </Box>
   )
 }
 
 /** A heading for a run of tickets from the same month. */
 const monthOf = (at: number) => new Date(at).toLocaleDateString(undefined, { month: 'long', year: 'numeric' })
 
-export function GameHistory({ games, step = 8 }: { games: { id: string; rec: GameRecordV1 }[]; step?: number }) {
+export function GameHistory({ games, step = 8, reviewable, onReview }: { games: { id: string; rec: GameRecordV1 }[]; step?: number
+  /** this phone kept the game's review and full log (DC: War of Light and the base set) */
+  reviewable?: (id: string) => boolean
+  onReview?: (id: string) => void }) {
   const [shown, setShown] = useState(step)
   const list = games.slice(0, shown)
   let last = ''
@@ -215,7 +223,7 @@ export function GameHistory({ games, step = 8 }: { games: { id: string; rec: Gam
         return (
           <div key={id}>
             {head && <div style={{ ...T.label, color: C.smoke, margin: '12px 0 6px' }}>{m}</div>}
-            <Ticket rec={rec} />
+            <Ticket rec={rec} {...(onReview && reviewable?.(id) ? { onReview: () => onReview(id) } : {})} />
           </div>
         )
       })}

@@ -179,6 +179,9 @@ export function popNow(now = Date.now(), list: readonly Mark[] = marks): Mark | 
 const subscribe = (f: () => void) => { listeners.add(f); return () => { listeners.delete(f) } }
 const snapshot = () => marks
 
+/** one empty list, so a room with the grades off doesn't hand out a new one every render */
+const NO_MARKS: readonly Mark[] = []
+
 /** This phone's marks for the room `st` (none when the grades are off). */
 export function useMoveGrades(st: DcState | null | undefined): readonly Mark[] {
   const list = useSyncExternalStore(subscribe, snapshot, snapshot)
@@ -191,7 +194,7 @@ export function useMoveGrades(st: DcState | null | undefined): readonly Mark[] {
     if (room !== before) emit()
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [on, k])
-  return on && room === k ? list : []
+  return on && room === k ? list : NO_MARKS
 }
 
 /** The lab's: every grade on the log's last rows (anyone's), the first popped and kept up. */

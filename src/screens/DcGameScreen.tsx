@@ -25,6 +25,7 @@ import { DcNight } from '../components/dc/night'
 import { LocationChips } from '../components/dc/LocationChips'
 import { ChampionHint, HintRing, type WhyAsk, type WhyLines } from '../components/dc/ChampionHint'
 import { forgetOddsAfter, useWinOdds } from '../components/dc/winOdds'
+import { LOG_PAGE, useFullLog } from '../components/dc/fullLog'
 import { momentKey, redactFor } from '../utils/dc/ml/moment'
 import { HintSlot } from '../components/dc/hintSlot'
 import { draftAdvice } from '../utils/dc/ml/draftAdvice'
@@ -156,7 +157,12 @@ export function DcGameScreen({ game, lab, onSettled }: { game: GameHook; lab?: D
   const talk = useTableTalk({ talk: game.dcTalk, me, turn: gs?.turn?.pid ?? '', chatOnScreen: logOpen && logTab === 'chat' })
   const unreadRef = useRef(0)
   unreadRef.current = talk.unread
-  const openLog = useCallback((open: boolean) => { if (open && unreadRef.current > 0) setLogTab('chat'); setLogOpen(open) }, [])
+  // the LOG holds the whole game (this phone's copy, fullLog.ts), the newest LOG_PAGE turns at a time
+  const [logShown, setLogShown] = useState(LOG_PAGE)
+  const openLog = useCallback((open: boolean) => { if (open && unreadRef.current > 0) setLogTab('chat'); if (open) setLogShown(LOG_PAGE); setLogOpen(open) }, [])
+  const fullLog = useFullLog(gs)
+  const logAll = useMemo(() => (logOpen && gs ? logTurns({ ...gs, log: fullLog }, me) : []), [logOpen, gs, fullLog, me])
+  const logByN = useMemo(() => (logOpen ? new Map(fullLog.map(e => [e.n, e])) : null), [logOpen, fullLog])
   const [covered, setCovered] = useState(false)
   // War of Light's move grades: this phone's marks for its own seat
   const marks = useMoveGrades(gs)
@@ -168,7 +174,7 @@ export function DcGameScreen({ game, lab, onSettled }: { game: GameHook; lab?: D
     seedGallery(gs, Object.keys(GRADE_LOOK) as GradeKind[])
   }, [lab?.grades, gs, gradesHere])
   const logMark = gradesHere && gs ? {
-    row: (n: number) => { const e = gs.log.find(x => x.n === n); const m = e ? markAt(e, marks) : null; return m ? <GradeBadge kind={m.kind} size={17} /> : null },
+    row: (n: number) => { const e = logByN?.get(n) ?? gs.log.find(x => x.n === n); const m = e ? markAt(e, marks) : null; return m ? <GradeBadge kind={m.kind} size={17} /> : null },
     turn: (n: number) => { const m = turnMarkAt(n, marks); return m ? <GradeBadge kind={m.kind} size={18} /> : null },
   } : undefined
   const players = useMemo(() => Object.fromEntries((gs?.seatOrder ?? []).map(id => [id, { name: gs?.players[id]?.name ?? '', hero: gs?.players[id]?.hero || undefined }])), [gs?.seatOrder, gs?.players])
@@ -215,7 +221,8 @@ export function DcGameScreen({ game, lab, onSettled }: { game: GameHook; lab?: D
       {gs && gs.turn && talk.enabled ? <TalkLayer talk={talk} players={players} seatOrder={gs.seatOrder} me={me} covered={covered} /> : null}
       {talk.enabled && talk.picker.open ? <EmotePicker hero={myHero} heroName={heroName(myHero ?? '')} coolLeft={talk.picker.coolLeft} onSend={talk.picker.send} onClose={talk.picker.close}
         tab={talk.picker.tab} onTab={talk.picker.setTab} /> : null}
-      {logOpen && gs ? <LogSheet turns={logTurns(gs, me)} onClose={() => setLogOpen(false)} heroOf={pid => gs.players[pid]?.hero || undefined} mark={logMark}
+      {logOpen && gs ? <LogSheet turns={logAll.slice(0, logShown)} onClose={() => setLogOpen(false)} heroOf={pid => gs.players[pid]?.hero || undefined} mark={logMark}
+        {...(logAll.length > logShown ? { earlier: { left: logAll.length - logShown, onMore: () => setLogShown(k => k + LOG_PAGE) } } : {})}
         chat={talk.enabled ? { tab: logTab, onTab: setLogTab, unread: talk.unread, pane: <ChatPane msgs={talk.chat} me={me} players={players} onSend={t => { void talk.sendChat(t) }} /> } : undefined} /> : null}
       {watch ? <MotionMonitor /> : null}
     </StripTalkContext.Provider>

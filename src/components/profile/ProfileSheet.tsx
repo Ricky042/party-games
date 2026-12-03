@@ -1,6 +1,7 @@
 // "You": the player's name, how they've done in each game, their recent games, Clocktower in depth, and (for a
 // developer) everyone. A slide-up sheet from Home, under Home's own look. Read-only apart from the name.
-import { useEffect, useState } from 'react'
+import { Suspense, lazy, useEffect, useMemo, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { get, ref } from 'firebase/database'
 import { currentUid, db } from '../../firebase'
 import { C, T, chalkA } from '../../design/tokens'
@@ -18,6 +19,11 @@ import { GameHistory, GameShelf, PlayerCard } from './ProfileParts'
 import { RATED_GAMES, loadMyRatings } from '../../utils/boardStore'
 import type { BoardEntry } from '../../utils/board/rank'
 import type { BoardsDemo } from './Leaderboards'
+import { archiveIds } from '../dc/archiveStore'
+import type { DcArchiveV1 } from '../../utils/dc/archive'
+
+// a past DC game's review and full log: the DC code loads only when one is opened
+const PastDcGame = lazy(() => import('../dc/PastDcGame'))
 
 const gameName = (key: string) => getGame(key)?.shortName ?? key
 const VARIANT: Record<string, string> = { troubleBrewing: 'Trouble Brewing', badMoonRising: 'Bad Moon Rising', prey: 'Prey' }
@@ -59,6 +65,9 @@ export interface ProfileDemo {
   developer?: boolean
   everyone?: Record<string, Record<string, GameRecordV1>> | 'error'
   boards?: BoardsDemo
+  /** DC games' reviews kept on this phone, by record id (instead of this phone's own), and one opened at the start */
+  archives?: Record<string, DcArchiveV1>
+  openReview?: string
 }
 
 type Load<D> = { state: 'loading' } | { state: 'error' } | { state: 'ok'; data: D }
@@ -182,6 +191,9 @@ export function ProfileSheet({ onClose, demo }: { onClose: () => void; demo?: Pr
   const dev = useIsDeveloper(demo)
   const [more, setMore] = useState<'clocktower' | 'boards' | 'everyone' | null>(demo?.boards && !demo.boards.startClosed ? 'boards' : null)
   const [renaming, setRenaming] = useState(false)
+  // the past game whose review is open (a DC game this phone kept: components/dc/archiveStore.ts)
+  const [pastId, setPastId] = useState<string | null>(demo?.openReview ?? null)
+  const kept = useMemo(() => (demo?.archives ? new Set(Object.keys(demo.archives)) : archiveIds()), [demo, pastId]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const records = mine.state === 'ok' ? mine.data : null
   const lines = summarizeByGame(records)
@@ -213,7 +225,7 @@ export function ProfileSheet({ onClose, demo }: { onClose: () => void; demo?: Pr
       {history.length > 0 && (
         <>
           <Heading>Game history</Heading>
-          <GameHistory games={history} />
+          <GameHistory games={history} reviewable={id => records?.[id]?.game === 'dc' && kept.has(id)} onReview={setPastId} />
         </>
       )}
 
@@ -229,6 +241,13 @@ export function ProfileSheet({ onClose, demo }: { onClose: () => void; demo?: Pr
         {dev && <SecondaryButton label={more === 'everyone' ? 'Hide everyone’s games' : 'Everyone’s games (developer)'} onClick={() => setMore(more === 'everyone' ? null : 'everyone')} />}
         {dev && more === 'everyone' && <Everyone demo={demo} />}
       </div>
+      {/* over the sheet, from the page's root (the sheet slides in on a transform) */}
+      {pastId && createPortal(
+        <Suspense fallback={null}>
+          <PastDcGame id={pastId} {...(demo?.archives?.[pastId] ? { archive: demo.archives[pastId] } : {})} onClose={() => setPastId(null)}
+            zIndex={demo ? 120 : 70 /* the app lab draws the sheet on a stage at 100 */} />
+        </Suspense>, document.body,
+      )}
     </Sheet>
   )
 }

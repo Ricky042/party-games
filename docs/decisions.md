@@ -1243,3 +1243,8 @@ Rule: a player-noticeable change to Tend, DC or War of Light bumps that game's c
      shows the same; review data stays on each phone, nothing in Firebase.
 556. **The base Champion is B8 (2026-12-03).** `c008` of `bppo1` (iteration 1450) beats B7 head to head (+34 Elo [+7, +61],
      800 games) and reads +335 over base Master (+348 on the yardstick); it replaces B7 in `baseChampion.bin` (rule of #554).
+557. **Every DC game reviewed, the full log, and reviews in your history (2026-12-03, the user: "can you add like game
+     reviews for war of light and base game and full logs").** Each phone keeps the whole log of every DC room (LOG pages
+     30 turns at a time), and every War of Light and base-set game gets a review with no net loaded (GAME IN NUMBERS from
+     the log; full log with TURN BY TURN), kept on the phone that played it and reopened from You → Game history. Rule:
+     reviews and full logs stay in localStorage (last 10 archives, last 3 rooms' logs); no Firebase path, so no deploy.

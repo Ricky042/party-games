@@ -20,6 +20,7 @@ import { baseId } from '../../utils/dcLogic'
 import { dcCard } from '../../data/dcCards'
 import { LogChatTabs } from './emotes/ChatPane'
 import { dcAuto } from './sound'
+import { LOG_PAGE } from './fullLog'
 
 const useTone = (light = false) => {
   const dark = useDcNight()
@@ -111,11 +112,24 @@ function NewsLogRows({ turns, onCard, heroOf, mark }: { turns: LogTurn[]; onCard
 /** Marks for the log's rows and turn headings (War of Light's move grades). */
 export interface LogMark { row: (n: number) => React.ReactNode; turn: (n: number) => React.ReactNode }
 
+/** The log's foot when there is more of the game: SHOW 30 EARLIER TURNS. */
+function EarlierTurns({ left, onMore, ink }: { left: number; onMore: () => void; ink: string }) {
+  return (
+    <button type="button" data-dc="earlierTurns" data-sfx="tap" onClick={onMore}
+      style={{ display: 'block', width: '100%', minHeight: 44, marginTop: 12, border: '2px dashed ' + ink, borderRadius: 6, background: 'transparent', color: ink,
+        fontFamily: font.display, fontSize: 18, letterSpacing: '.05em', cursor: 'pointer' }}>
+      SHOW {Math.min(LOG_PAGE, left)} EARLIER TURNS
+    </button>
+  )
+}
+
 /** The log as its own sheet, from the LOG button beside the seats, on any screen. With heroOf, design's (Round A 4):
  *  a cream sheet from under the seats, THE LOG · Newest first · ×, the lines, BACK TO THE TABLE in the bar; table
  *  talk keeps its LOG | CHAT tabs in the sheet's head (final_A/dc-chat: the log and the chat are one sheet). */
-export function LogSheet({ turns, onClose, chat, disc, heroOf, mark }: { turns: LogTurn[]; onClose: () => void
+export function LogSheet({ turns, onClose, chat, disc, heroOf, mark, earlier }: { turns: LogTurn[]; onClose: () => void
   mark?: LogMark
+  /** the game's earlier turns not shown yet (the LOG holds the whole game, a page at a time): a button for more */
+  earlier?: { left: number; onMore: () => void }
   disc?: (pid: string) => React.ReactNode
   heroOf?: (pid: string) => string | undefined
   /** table talk (final_A/dc-chat §5): the sheet gains LOG | CHAT tabs, light by day, from the strip's bottom + 8 */
@@ -146,6 +160,7 @@ export function LogSheet({ turns, onClose, chat, disc, heroOf, mark }: { turns: 
             <div style={{ flex: '1 1 0', minHeight: 0, position: 'relative' }}>
               <div style={{ height: '100%', overflowY: 'auto', overflowX: 'hidden', overscrollBehaviorX: 'none', touchAction: 'pan-y', margin: '0 -10px', padding: '0 10px 24px' }}>
                 <LogRows turns={turns} onCard={setReading} light heroOf={heroOf} mark={mark} />
+                {earlier ? <EarlierTurns {...earlier} ink={color.ink} /> : null}
               </div>
               <div aria-hidden style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: 40, background: 'linear-gradient(to top, ' + color.card + ', rgba(246,238,219,0))', pointerEvents: 'none' }} />
             </div>
@@ -181,6 +196,7 @@ export function LogSheet({ turns, onClose, chat, disc, heroOf, mark }: { turns: 
         {chat?.tab === 'chat' ? chat.pane : (
           <div style={{ flex: '1 1 0', minHeight: 0, overflowY: 'auto', padding: '0 12px calc(var(--pg-safe-bottom, env(safe-area-inset-bottom, 0px)) + 12px)' }}>
             <LogRows turns={turns} onCard={setReading} light={!!chat} disc={disc} mark={mark} />
+            {earlier ? <EarlierTurns {...earlier} ink={ink} /> : null}
           </div>
         )}
       </div>

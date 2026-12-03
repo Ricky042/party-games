@@ -124,3 +124,108 @@ export function turningPoint(series: ChartSeries, me: string): TurningPoint | nu
   }
   return best
 }
+
+// ── The game in numbers: every game's review, from the log alone (no net) ──────────────────────────────────────
+
+/** What the numbers read of a log entry (types/dc.ts DcLogEntry). */
+export interface ReviewEntry { n: number; kind: string; by: string; card?: string; count?: number; power?: number }
+
+/** The entries an undo left standing (core.ts liveLog, here so the review needs no engine). */
+function standing<E extends ReviewEntry>(log: readonly E[]): E[] {
+  let cut = Infinity
+  const out: E[] = []
+  for (let i = log.length - 1; i >= 0; i--) {
+    const e = log[i]
+    if (e.n >= cut) continue
+    if (e.kind === 'undo') { cut = e.n - (e.count ?? 0); continue }
+    out.push(e)
+  }
+  return out.reverse()
+}
+
+/** Each turn the log has whole: whose, its count (the room's turn count), its round, the Power it made. */
+export function turnsOf(log: readonly ReviewEntry[], players: number): { pid: string; count: number; round: number; power: number }[] {
+  const n = Math.max(1, players)
+  const out: { pid: string; count: number; round: number; power: number }[] = []
+  let cur: { pid: string; count: number } | null = null
+  for (const e of standing(log)) {
+    if (e.kind === 'turn') { cur = e.count ? { pid: e.by, count: e.count } : null; continue }
+    if (cur && e.kind === 'cleanup' && e.by === cur.pid && typeof e.power === 'number') {
+      out.push({ ...cur, round: Math.floor((cur.count - 1) / n) + 1, power: e.power })
+      cur = null
+    }
+  }
+  return out
+}
+
+/** Each seat's Power by round, from the end of each of its turns (NaN: a round it has no turn in the log). */
+export function powerSeries(log: readonly ReviewEntry[], seatOrder: readonly string[]): ChartSeries | null {
+  const turns = turnsOf(log, seatOrder.length)
+  if (!turns.length) return null
+  const lo = Math.min(...turns.map(t => t.round)), hi = Math.max(...turns.map(t => t.round))
+  if (hi <= lo) return null
+  const x = Array.from({ length: hi - lo + 1 }, (_, i) => lo + i)
+  const lines = seatOrder.map(id => {
+    const y = x.map(() => NaN)
+    for (const t of turns) if (t.pid === id) y[t.round - lo] = t.power
+    return { id, y }
+  })
+  return { x, pid: x.map(() => null), lines }
+}
+
+export interface LogStats {
+  /** your best turn: its Power and round */
+  best: { power: number; round: number } | null
+  /** Super-Villains each seat beat, and cards each seat bought */
+  villains: Record<string, number>
+  buys: Record<string, number>
+  /** each seat's Power a turn, on average */
+  avgPower: Record<string, number>
+}
+
+/** The game's numbers for `me`, from the log. */
+export function logStats(log: readonly ReviewEntry[], me: string, seatOrder: readonly string[]): LogStats {
+  const live = standing(log)
+  const villains: Record<string, number> = {}, buys: Record<string, number> = {}, sum: Record<string, number> = {}, cnt: Record<string, number> = {}
+  for (const id of seatOrder) { villains[id] = 0; buys[id] = 0 }
+  for (const e of live) {
+    if (e.kind === 'defeat') villains[e.by] = (villains[e.by] ?? 0) + 1
+    if (e.kind === 'buy') buys[e.by] = (buys[e.by] ?? 0) + 1
+  }
+  let best: LogStats['best'] = null
+  for (const t of turnsOf(live, seatOrder.length)) {
+    sum[t.pid] = (sum[t.pid] ?? 0) + t.power
+    cnt[t.pid] = (cnt[t.pid] ?? 0) + 1
+    if (t.pid === me && (!best || t.power > best.power)) best = { power: t.power, round: t.round }
+  }
+  const avgPower = Object.fromEntries(Object.keys(cnt).map(id => [id, sum[id] / cnt[id]]))
+  return { best, villains, buys, avgPower }
+}
+
+/** The review on the end screen (components/dc/GameReview.tsx), and of a past game from the history. */
+export interface Review {
+  graded: boolean
+  mistakes: Mistake[]
+  /** Inaccuracy or worse, all of them */
+  bad: number
+  counts: Partial<Record<GradeKind, number>>
+  /** everyone's win chance (the readings), and everyone's Power by round (the log) */
+  series: ChartSeries | null
+  power: ChartSeries | null
+  stats: LogStats | null
+  /** anything to show */
+  shown: boolean
+}
+
+/** The review from this phone's records: the marks, the readings, the log. */
+export function buildReview(marks: readonly ReviewMark[], points: readonly OddsPoint[], seatOrder: readonly string[], winners: readonly string[] | undefined,
+  graded: boolean, log: readonly ReviewEntry[], me: string): Review {
+  const series = points.length >= 2 ? chartSeries(points, seatOrder, winners) : null
+  const bad = marks.filter(m => BAD.includes(m.kind)).length
+  const power = log.length ? powerSeries(log, seatOrder) : null
+  const stats = log.length ? logStats(log, me, seatOrder) : null
+  return {
+    graded, mistakes: topMistakes(marks), bad, counts: gradeCounts(marks), series, power, stats,
+    shown: (graded && marks.length > 0) || !!series || log.length > 0,
+  }
+}

@@ -11,6 +11,8 @@ import type { HintState } from '../components/dc/useChampionHints'
 import type { WhyLines } from '../components/dc/ChampionHint'
 import { seedReview, type Mark } from '../components/dc/moveGrades'
 import { seedOdds, type OddsPoint } from '../components/dc/winOdds'
+import { seedFullLog } from '../components/dc/fullLog'
+import { labLog, marksOnLog } from './dcLabLog'
 import { activateDcAbility, answerDc, buildDcPlayer, buildInitialDcState, buyCard, draftWith, endTurn, passAway, playCard, scoresOf, setDcBaseOptions, setDcOptions, startDc } from '../utils/dcLogic'
 
 /** `say`: another seat sends an emote or a message (table talk); its `run` leaves the table as it is. */
@@ -1817,7 +1819,66 @@ export const SCENARIOS: LabScenario[] = [
     seed: s => seedOdds(s, reviewOdds(s)),
     steps: [],
   },
+  // ── The full log, and reviews kept for the history (2026-12-03) ──
+  {
+    id: 'wl-fulllog', title: '149 · War of Light: the LOG holds the whole game', me: 'p0',
+    note: 'Ten rounds have been played; the room keeps only its last 120 log entries, but this phone kept them all. Open the LOG: the newest 30 turns, then SHOW 11 EARLIER TURNS at the foot brings back the rest, down to round 1.',
+    build: () => {
+      const s = wlTable()
+      P(s, 'p0').hand = [...WL_PLAIN_HAND]
+      const log = labLog(s.seatOrder, { rounds: 10, wol: true, current: 'p0' })
+      s.log = log.slice(-120)
+      s.logCount = log[log.length - 1].n
+      s.turnCount = 10 * s.seatOrder.length + 1
+      return s
+    },
+    seed: s => seedFullLog(s, labLog(s.seatOrder, { rounds: 10, wol: true, current: 'p0' })),
+    steps: [],
+  },
+  {
+    id: 'review-numbers', title: '150 · Base set: every game reviewed', me: 'p0',
+    note: 'No hints, no grades: the end screen still has YOUR GAME · Full log · REVIEW ›, with your Power as the sparkline. The review is GAME IN NUMBERS: everyone’s Power by round (tap the chart to read a round), your best turn, the Super-Villains each player beat and the cards each bought. Full log › opens the whole game.',
+    build: () => withLabLog(reviewEnd(table(), false, false)),
+    seed: s => seedFullLog(s, labLog(s.seatOrder, { rounds: REVIEW_ROUNDS, ended: true })),
+    steps: [],
+  },
+  {
+    id: 'wl-review-log', title: '151 · War of Light: the review’s full log, with grades', me: 'p0',
+    note: 'The review as before, with GAME IN NUMBERS under the mistakes. Tap Full log ›: the whole game newest first, your move grades on your cards and turn headings (a ? on a buy, ?? on a turn ended early).',
+    build: () => withLabLog(reviewEnd(wlTable(), true, true), true),
+    seed: s => {
+      const log = labLog(s.seatOrder, { rounds: REVIEW_ROUNDS, wol: true, ended: true })
+      seedReview(s, marksOnLog(reviewMarks(s, true), log, 'p0')); seedOdds(s, reviewOdds(s)); seedFullLog(s, log)
+    },
+    steps: [],
+  },
+  {
+    id: 'review-steps', title: '152 · Base set: the log turn by turn', me: 'p0',
+    note: 'Hints on (so there is a win-chance chart). Open the review, Full log ›, then TURN BY TURN: the first turn under the chart with its place marked; ‹ Prev and NEXT › step through, and tapping the chart jumps to the turn there.',
+    build: () => withLabLog(reviewEnd(table(), false, true)),
+    seed: s => { seedOdds(s, reviewOdds(s)); seedFullLog(s, labLog(s.seatOrder, { rounds: REVIEW_ROUNDS, ended: true })) },
+    steps: [],
+  },
+  {
+    id: 'wl-review-late', title: '153 · War of Light: a phone that joined late', me: 'p0',
+    note: 'This phone saw the game from round 4 (a reload on another phone, or joining late). The numbers start at round 4, and the full log ends with “This phone saw the game from round 4.”',
+    build: () => withLabLog(reviewEnd(wlTable(), false, false), true, 60),
+    seed: s => {
+      const log = labLog(s.seatOrder, { rounds: REVIEW_ROUNDS, wol: true, ended: true })
+      const from = log.find(e => e.kind === 'turn' && e.count === 3 * s.seatOrder.length + 1)!.n
+      seedFullLog(s, log.filter(e => e.n >= from))
+    },
+    steps: [],
+  },
 ]
+
+/** An ended review table with the lab's made-up log: the room keeps its last `keep` entries. */
+function withLabLog(s: DcState, wol = false, keep = 120): DcState {
+  const log = labLog(s.seatOrder, { rounds: REVIEW_ROUNDS, wol, ended: true })
+  s.log = log.slice(-keep)
+  s.logCount = log[log.length - 1].n
+  return s
+}
 
 /** Frames 5a, 5b: Crypts round the table (one empty), and the card that plays from them in your hand. */
 function cryptTable(card: string): DcState {

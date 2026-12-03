@@ -24,8 +24,10 @@ export const DC_BASE_TIPS: HelperTip[] = [
 export const DC_HELP: HelperContent = {
   game: 'dc',
   title: 'DC Deck-Building Game',
-  version: 3,
+  version: 4,
   news: [
+    { version: 4, title: 'Full log', text: 'The LOG now holds the whole game, not just the last few turns: scroll to the foot and tap Show earlier turns.' },
+    { version: 4, title: 'Reviews in your history', text: 'Every game gets a review now, hints or not: everyone’s Power by round and the full log. Open it again from You → Game history, on this phone.' },
     { version: 3, title: 'Win-chance bar', text: 'With the hints on, a thin blue meter under each player shows the Champion bot’s guess at their chance to win.', tipId: 'odds' },
     { version: 3, title: 'Why?', text: 'Tap one of the hint’s moves to see what it gains over another, and what the Champion would do next.', tipId: 'why' },
     { version: 3, title: 'Game review', text: 'With the hints or the grades on, the end screen reviews your game: the win chance over time and, with the grades, your three biggest mistakes.', tipId: 'review' },
