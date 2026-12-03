@@ -10,18 +10,18 @@ Last updated 2026-12-03.
 ## The games
 
 All built and playable; per-game state and open items are in each `docs/games/<game>.md`. Not yet played on two phones:
-Middle-earth, Blackest Night, War of Light, Wingspan Pocket, Tend. Without a solo test mode: Fake Artist, Skull. Open items:
+Middle-earth, Blackest Night, War of Light, Wingspan Pocket, Tend, Last Light. Without a solo test mode: Fake Artist, Skull. Open items:
 Clocktower Prey tier 1 to 3 upgrades; What On Earth Skeleton Crew; DC Reactions; Harmonies first-game hints.
 
 Home: the stack is Clocktower, Fake Artist, What On Earth, Harmonies, 7 Wonders Duel; beside it, Middle-earth and
-the DC Deck-Building Game (#192). Spyfall, Two Rooms, Wingspan Pocket (Pokémon-themed, #342) and Tend (#363, Valley Road look #380) are on the All games screen only (it lists every game, #379).
+the DC Deck-Building Game (#192). Spyfall, Two Rooms, Wingspan Pocket (Pokémon-themed, #342), Tend (#363, Valley Road look #380) and the Last Light prototype (#564) are on the All games screen only (it lists every game, #379).
 
 ## Most recent work
 
+- **2026-12-03:** Last Light, a co-op War of Light climb for 1 to 4 (#564, `docs/games/last-light.md`): a prototype on More games with a solo entry. Break the villains' Bonds before their clocks run out; a short run of 3 fights. Untuned (greedy bot: solo about 22/30, 2 and 4 players about 13/30); not seen on a real phone.
 - **2026-12-03:** DC card lookup with rulings, every set (#560): hold a card for RULINGS ›; and solo challenges in the base set and War of Light (#561, `docs/games/dc.md` "Solo challenges"): a six-rung ladder a set and a daily deal against the Champion, on You → Leaderboards → DC through the new `api/daily`. Lab situations 154 to 162; not tried on a real phone, and the daily deal's server is untried live.
 - **2026-12-03:** Every DC game reviewed and the full log (#557, `docs/games/dc.md`): LOG holds the whole game; War of Light and base-set games get GAME IN NUMBERS and a full log with TURN BY TURN, reopened from You → Game history on the phone that played. Lab situations 149 to 153; not tried on a real phone.
 - **2026-12-03:** Win-chance bar, "Why?" on a hint and a game review on the end screen (#555, `docs/ml.md` "Win chances, Why and the review"), War of Light and the base set, each from its own net. Lab situations 139 to 148; not tried on a real phone. A newer War of Light Champion waits on the user's yes to train.
-- **2026-12-03:** The base Champion is now B8 (#556, `docs/ml.md` "The base set's net"): +34 Elo head to head over B7 (#554); the base hints, grades, bar and review use it.
 - **2026-12-03:** Wingspan Pocket sound (#552, `docs/audio.md`): "the grove", from a state watcher; War of Light has its own motion lab (#551, `/#/dc-lab/wol`).
 
 ## Roadmap: make it a real app (#320; free plan, friends and the odd stranger)
@@ -61,6 +61,7 @@ Issues #99 Infamy (rules `docs/games/infamy.md`, brief `docs/briefs/infamy.md`);
 
 ## Next
 
+- **Last Light (#564, `docs/games/last-light.md`):** play it on a phone, then on two phones; Slice 2 Super-Villains (Parallax, Nekron, the Butcher, Agent Orange); switch on the 6-fight run; tune the numbers (villains escape often).
 - **War of Light training, "az" (`docs/az.md`, #531):** S0 to S10 done, gate G1 passed narrowly. The logon task is on. Trial 1 was stopped after 4 h (the value head memorised games, #539); trial 2 runs with the fix from 2026-12-02 (S11); the long run only if it wins. The PC trains only while the user is away; the logon task comes only once idle-only running exists (S9).
 - **DC base set Champion (#550):** the app plays B8 (`bppo1`'s `c008`, +335 over base Master, +34 over B7, #556). `bppo1` runs to its 24-hour cap; a stronger B champion ships by copying its `weights.bin` over `src/data/ml/baseChampion.bin` and updating the json (`docs/ml.md`, "The base set's net"). The user is to play it on a phone. War of Light training stays stopped (`STOP` files in its `ppo` runs).
 - **War of Light bot in the app (`docs/ml.md`):** it plays E0 (`ppo4`'s `c000`); a newer champion only with the user's yes. `ppo5` is paused (old Super-Villains; how it stands is in `sim-out/ml/NOW.md`). Still waiting on the user: the `wolTapes` rules deploy (`A:\claude-work\wol-plan\start.md`, part 7), and playing the "Champion" bot (speed on a real phone untried).

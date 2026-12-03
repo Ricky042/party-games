@@ -16,6 +16,7 @@ export const ICON_PATHS: Record<string, string> = {
   wingspan: "<path d=\"M3.5 20.5l4-4M19.5 4.5C11 4.5 7.5 9.5 7.5 16.5c7 0 12-3.5 12-12zM7.5 16.5l8-8M10.2 13.8h3.6M12.4 11.6h3.4\"/>",
   // ADDED (Heat: Pedal to the Metal): a speedometer, the needle in the red.
   heat: "<path d=\"M3.8 17A8.5 8.5 0 1 1 20.2 17M12 15.4l4.2-5.2M12 6.6v1.4M6.6 9.4l1 1M17.4 9.4l-1 1M9 20.5h6\"/>",
+  lastLight: "<path d=\"M4 12a8 8 0 1 0 16 0a8 8 0 1 0-16 0M12 7.6c1.7 1.8 2.4 3.2 2.4 4.4a2.4 2.4 0 0 1-4.8 0c0-1.2.7-2.6 2.4-4.4zM12 19.8v2.2M12 2v2.2\"/>",
   // ADDED (Tend): a sprout with two leaves growing from a ruled furrow.
   tend: "<path d=\"M12 20.5V11M12 11c0-3.2-2-5-5.2-5 0 3.2 2 5 5.2 5zM12 14c0-2.6 1.7-4.2 4.6-4.2 0 2.6-1.7 4.2-4.6 4.2zM3.5 20.5h17M6 17.5l1.6 1.6M7.6 17.5L6 19.1\"/>",
   // ADDED (coming soon, a stand-in until design draws it): the DC Deck-Building Game, a comic starburst.

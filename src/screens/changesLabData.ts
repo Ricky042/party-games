@@ -39,7 +39,22 @@ export interface CommitChanges {
 
 export const COMMIT_CHANGES: CommitChanges[] = [
   {
-    decision: 561, date: '2026-12-03',
+    decision: 564, date: '2026-12-03',
+    subject: 'Last Light: a co-op War of Light climb against villains and Super-Villains, as a prototype',
+    changes: [
+      {
+        title: 'A new game: Last Light (prototype)',
+        was: 'There was no co-op War of Light game: the villains and Super-Villains were only ever cards in the Line-Up or on the stack.',
+        what: 'One to four of you climb a short run of three fights: two villains, then Krona or Relic. Everyone plays at once each round to break the foe’s printed Bonds (WILL, LIGHT, SPECTRUM, CHAMPION, the keywords, STRIKE) before its clock runs out; the foe hits back each round with its own Attack, answered with a Defense, a Shield from the shared Battery, or taken. A villain that outlasts its clock gets away and rides with the Super-Villain. Between fights, the Respite: spoils, one of three stronger cards, and a thin. Untuned.',
+        tries: [],
+        links: [
+          { label: 'More games', href: '#/', look: 'On Home open More games: Last Light wears a PROTOTYPE chip. Start a solo test with 1 seat, pick a commander, and play a round: the Bond sockets should fill as you play, END ROUND reveals them breaking, then the Reaction asks Defense, Shield or take it. Try it again with 2 seats and swap phones in the switcher.' },
+        ],
+      },
+    ],
+  },
+  {
+    decision: 561, hash: '79fb47d', date: '2026-12-03',
     subject: 'DC: hold a card for its rulings, and solo challenges with a daily deal against the Champion',
     changes: [
       {

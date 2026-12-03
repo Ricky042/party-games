@@ -13,6 +13,7 @@ import type { LotrState } from '../types/lotr'
 import type { WingspanState } from '../types/wingspan'
 import type { TendState } from '../types/tend'
 import type { HeatState } from '../types/heat'
+import type { LlState } from '../types/lastLight'
 import { buildFAPlayer } from '../utils/faGameLogic'
 import { buildSkullPlayer, buildInitialSkullState } from '../utils/skullLogic'
 import { buildWOEPlayer, buildInitialWOEState } from '../utils/woeGameLogic'
@@ -25,6 +26,7 @@ import { buildLotrPlayer, buildInitialLotrState, normalizeLotr, LOTR_PLAYERS } f
 import { buildWingspanPlayer, buildInitialWingspanState, normalizeWingspan, WINGSPAN_MAX_PLAYERS } from '../utils/wingspan/wingspanLogic'
 import { buildTendPlayer, buildInitialTendState, normalizeTend, TEND_MAX_PLAYERS } from '../utils/tend/tendLogic'
 import { buildHeatPlayer, buildInitialHeatState, normalizeHeat, HEAT_MAX_PLAYERS } from '../utils/heat/heatLogic'
+import { buildLlPlayer, buildInitialLlState, normalizeLl, LL_MAX_PLAYERS } from '../utils/lastLight/llLogic'
 import { normalize, normalizeFAGame, normalizeSkullGame, normalizeWOEGame, normalizeSpyfallGame, normalizeTRBGame } from './normalize'
 
 /** Each game's state as the screens read it. Only the game the room holds is set; the rest are null. */
@@ -42,13 +44,14 @@ export interface GameStates {
   wingspan: WingspanState | null
   tend: TendState | null
   heat: HeatState | null
+  lastLight: LlState | null
 }
 
 /** A game's key is its room's `gameType`; Clocktower's rooms have none, so it's 'botc'. */
 export type GameKey = keyof GameStates
 
 export const NO_GAME: GameStates = {
-  botc: null, fakeArtist: null, skull: null, whatOnEarth: null, spyfall: null, twoRooms: null, harmonies: null, duel: null, dc: null, lotr: null, wingspan: null, tend: null, heat: null,
+  botc: null, fakeArtist: null, skull: null, whatOnEarth: null, spyfall: null, twoRooms: null, harmonies: null, duel: null, dc: null, lotr: null, wingspan: null, tend: null, heat: null, lastLight: null,
 }
 
 interface GameDef<K extends GameKey> {
@@ -151,6 +154,10 @@ export const GAME_DEFS: { [K in GameKey]: GameDef<K> } = {
   heat: {
     normalize: normalizeHeat, initial: buildInitialHeatState, player: buildHeatPlayer, hostIdOnRoom: true,
     maxPlayers: HEAT_MAX_PLAYERS, fullMessage: 'This grid is full: Heat seats six.',
+  },
+  lastLight: {
+    normalize: normalizeLl, initial: buildInitialLlState, player: buildLlPlayer, hostIdOnRoom: true,
+    maxPlayers: LL_MAX_PLAYERS, fullMessage: 'This run is full: Last Light is for up to four.',
   },
 }
 

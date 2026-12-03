@@ -2,7 +2,7 @@
 
 A mobile-first PWA that runs party and board games, one phone per player: Blood on the Clocktower (Trouble Brewing,
 Bad Moon Rising, Prey), A Fake Artist Goes to New York, Skull, What On Earth, Spyfall, Two Rooms and a Boom,
-Harmonies, 7 Wonders Duel, the DC Deck-Building Game, Lord of the Rings: Duel for Middle-earth and Wingspan Pocket (Pokémon-themed), Tend and Heat: Pedal to the Metal (More games shelf). React 18 + TypeScript + Vite, Tailwind for
+Harmonies, 7 Wonders Duel, the DC Deck-Building Game, Lord of the Rings: Duel for Middle-earth and Wingspan Pocket (Pokémon-themed), Tend, Heat: Pedal to the Metal and Last Light, a co-op War of Light climb (More games shelf). React 18 + TypeScript + Vite, Tailwind for
 layout, Firebase Realtime Database for state, deployed by Vercel from `main` (`botc-controller.vercel.app`, repo
 `Ricky042/botc-controller`).
 
@@ -86,6 +86,7 @@ task unrelated to the session so far and the context is large, say once that `/c
 | The War of Light machine-learning bot (training, encoder, eval) | `docs/ml.md`, then `docs/sim.md` |
 | Tend (`tend`, More games shelf) | `docs/games/tend.md` |
 | Heat: Pedal to the Metal (`heat`, More games shelf) | `docs/games/heat.md`, rules in `docs/games/heat-rules.md` |
+| Last Light (`lastLight`, a co-op War of Light climb; prototype, More games shelf) | `docs/games/last-light.md` |
 | Skull | no doc; `src/utils/skullLogic.ts`, `src/screens/SkullGameScreen.tsx` |
 | Joining, rejoining, hosts, rooms closing, solo test mode, app updates | `docs/rooms.md` |
 | Anything visual, Home, lobbies, safe areas, phone sizes | `docs/design-system.md` |

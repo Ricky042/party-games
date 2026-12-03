@@ -256,6 +256,17 @@ export const RESULT_ADAPTERS: Adapters = {
     variant: st => st.settings.track,
     len: st => st.round,
   },
+  // Last Light: co-op, everyone wins or loses together; a prototype, so no board (unrated, like Two Rooms)
+  lastLight: {
+    isOver: st => st.phase === 'won' || st.phase === 'lost',
+    noResult: true,
+    seats: st => {
+      const out: Record<string, SeatResult> = {}
+      for (const id of seatIds(st)) { const p = st.players[id]; out[id] = { name: p.name, won: st.phase === 'won', role: p.commander || undefined, uid: uidOf(p) } }
+      return out
+    },
+    len: st => st.at + 1,
+  },
 }
 
 /** A record's id: the room and the time it ended, `ABCDEF-mhx2k9q0`. Matches the rules' regex. */

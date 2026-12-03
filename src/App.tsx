@@ -8,7 +8,7 @@ import {
   SkullLobbyScreen, SkullGameScreen,
   HarmoniesLobbyScreen, HarmoniesGameScreen, HarmoniesEndScreen,
   WingspanLobbyScreen, WingspanGameScreen, WingspanEndScreen,
-  TendLobbyScreen, TendGameScreen, HeatLobbyScreen, HeatGameScreen,
+  TendLobbyScreen, TendGameScreen, HeatLobbyScreen, HeatGameScreen, LlLobbyScreen, LlGameScreen,
   DuelLobbyScreen, DuelDraftThenTable,
   LotrLobbyScreen, LotrGameScreen,
   DcLobbyScreen, DcGameScreen, DcEndScreen,
@@ -61,6 +61,7 @@ type GameHook = ReturnType<typeof useGame>
 function themeFor(game: GameHook, executing: boolean): { flavor: GameFlavor | null; lightsDown: boolean; skyPhase?: ThemeSkyPhase } {
   const { gameState, faGameState, skullGameState, woeGameState, spyfallGameState, trbGameState, harmoniesGameState, duelGameState, dcGameState, lotrGameState, wingspanGameState, tendGameState, heatGameState } = game
   if (heatGameState)    return { flavor: getGame('heat')!, lightsDown: false }
+  if (game.lastLightGameState) return { flavor: getGame('lastLight')!, lightsDown: false }
   if (tendGameState)    return { flavor: getGame('tend')!, lightsDown: false }
   if (wingspanGameState) return { flavor: getGame('wingspan')!, lightsDown: false }
   if (lotrGameState)    return { flavor: getGame('lotr')!, lightsDown: false }
@@ -235,7 +236,7 @@ function AppRoutes({ game, executing, watchCode, onWatch }: { game: GameHook; ex
   // has in real play. (Screens still read --pg-solo-top, which is now never set: 0.)
   const soloOffset = {} as React.CSSProperties
 
-  const inRoom = !!(gameState || faGameState || skullGameState || woeGameState || spyfallGameState || trbGameState || harmoniesGameState || duelGameState || dcGameState || lotrGameState || wingspanGameState || tendGameState || heatGameState)
+  const inRoom = !!(gameState || faGameState || skullGameState || woeGameState || spyfallGameState || trbGameState || harmoniesGameState || duelGameState || dcGameState || lotrGameState || wingspanGameState || tendGameState || heatGameState || game.lastLightGameState)
   useBackGuard(inRoom || !!watchCode)
 
   // While a join or create is in flight there's no room code yet, so Home stays mounted and
@@ -349,6 +350,12 @@ function AppRoutes({ game, executing, watchCode, onWatch }: { game: GameHook; ex
         <div style={soloOffset}>{tendScreen}</div>
       </>
     )
+  }
+
+  // ── Last Light routing ──
+  if (game.lastLightGameState) {
+    const llScreen = game.lastLightGameState.phase === 'lobby' ? <LlLobbyScreen game={game} /> : <LlGameScreen key={game.myPlayerId} game={game} />
+    return <><SoloSwitcher game={game} /><div style={soloOffset}>{llScreen}</div></>
   }
 
   // ── Heat routing ─────────────────────────────────────────────────────────────

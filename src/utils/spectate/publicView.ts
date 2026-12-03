@@ -22,6 +22,7 @@ import type { WingspanState } from '../../types/wingspan'
 import { scoreWingspanPlayer, wingspanWinners } from '../wingspan/wingspanScore'
 import type { TendState } from '../../types/tend'
 import type { HeatState } from '../../types/heat'
+import type { LlState } from '../../types/lastLight'
 import { HEAT_TRACKS } from '../../data/heat/tracks'
 import { finalScores } from '../tend/tendRound'
 import { ROLES } from '../../data/roles'
@@ -678,6 +679,28 @@ function heatPublicView(st: HeatState, now: number): SpectateView {
   return view
 }
 
+// ── Last Light ───────────────────────────────────────────────────────────────────────────────────────────────────
+// A co-op run: the foe, the round and the clock are open; hands and decks are not. Everyone wins or loses together.
+
+function lastLightPublicView(st: LlState, now: number): SpectateView {
+  const t = tableOf(st)
+  const foe = st.fight ? cardName(st.fight.foe) : ''
+  const status = st.phase === 'lobby' ? LOBBY : st.phase === 'muster' ? 'Choosing commanders'
+    : st.phase === 'won' ? 'The run is won' : st.phase === 'lost' ? 'The light went out'
+    : st.phase === 'respite' ? 'The Respite' : `${foe} · round ${st.fight?.round ?? 1} · clock ${st.fight?.clock ?? 0}`
+  const view = start('lastLight', st.phase, t, now, status)
+  if (st.phase === 'lobby') return view
+  if (st.fight) view.round = st.fight.round
+  for (const id of t.ids) {
+    const p = st.players[id]
+    if (!p) continue
+    t.seats[t.key[id]].note = p.commander ? `${cardName(p.commander)}${p.cmdCalled ? ' (called)' : ''}` : 'Choosing'
+    if (st.phase === 'won') t.seats[t.key[id]].won = true
+  }
+  if (st.phase === 'won' || st.phase === 'lost') setResult(view, st.phase === 'won' ? 'The team wins' : 'The light went out', `${st.beaten.length} beaten · ${st.escaped.length} got away`)
+  return view
+}
+
 /**
  * The public view of a room, from its state as the game's normaliser gives it. Null when there's nothing to show.
  * `now` is stamped on it as `at`.
@@ -698,6 +721,7 @@ export function publicView<K extends GameKey>(key: K, state: GameStates[K] | nul
     case 'wingspan': return wingspanPublicView(state as WingspanState, now)
     case 'tend': return tendPublicView(state as TendState, now)
     case 'heat': return heatPublicView(state as HeatState, now)
+    case 'lastLight': return lastLightPublicView(state as LlState, now)
     default: return null
   }
 }

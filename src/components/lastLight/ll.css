@@ -1,0 +1,68 @@
+/* Last Light: the starfield, the Bond sockets' light, the reveal. Nothing moves under reduced motion. */
+.ll-root { position: relative; overflow: hidden; -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none; }
+.ll-root button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; touch-action: manipulation; }
+.ll-root button:disabled { cursor: default; }
+.ll-root button:focus-visible { outline: 2px solid #f0d1ff; outline-offset: 2px; }
+
+/* two layers of stars, drawn once, drifting very slowly */
+.ll-stars, .ll-stars::after {
+  position: absolute; inset: -20% 0 0 0; pointer-events: none;
+  background-image:
+    radial-gradient(1px 1px at 12% 18%, #fff 50%, transparent 51%), radial-gradient(1px 1px at 72% 9%, #f0d1ff 50%, transparent 51%),
+    radial-gradient(1.4px 1.4px at 33% 44%, #fff 50%, transparent 51%), radial-gradient(1px 1px at 88% 36%, #fff 50%, transparent 51%),
+    radial-gradient(1px 1px at 52% 71%, #d9c8ff 50%, transparent 51%), radial-gradient(1.2px 1.2px at 6% 82%, #fff 50%, transparent 51%),
+    radial-gradient(1px 1px at 92% 88%, #fff 50%, transparent 51%), radial-gradient(1px 1px at 41% 93%, #fff 50%, transparent 51%),
+    radial-gradient(1px 1px at 63% 27%, #fff 50%, transparent 51%), radial-gradient(1.3px 1.3px at 22% 61%, #ffe9c4 50%, transparent 51%);
+  background-size: 260px 260px; opacity: .55;
+  animation: ll-drift 140s linear infinite;
+}
+.ll-stars::after { content: ''; inset: 0; background-size: 410px 410px; background-position: 90px 40px; opacity: .7; animation: ll-twinkle 7s ease-in-out infinite; }
+@keyframes ll-drift { to { transform: translateY(260px); } }
+@keyframes ll-twinkle { 0%, 100% { opacity: .35; } 50% { opacity: .8; } }
+
+.ll-scroll { overflow-y: auto; scrollbar-width: none; overscroll-behavior: contain; }
+.ll-scroll::-webkit-scrollbar { display: none; }
+.ll-hscroll { overflow-x: auto; scrollbar-width: none; overscroll-behavior-x: contain; }
+.ll-hscroll::-webkit-scrollbar { display: none; }
+
+.ll-press { transition: transform 90ms ease, filter 90ms ease; }
+.ll-press:active:not(:disabled) { transform: translateY(2px) scale(.98); filter: brightness(.9); }
+
+/* a Bond's ring: its arc grows as the team fills it; met, it burns */
+.ll-arc { transition: stroke-dasharray 420ms cubic-bezier(.2,.8,.2,1); }
+.ll-met { animation: ll-burn 2.2s ease-in-out infinite; }
+@keyframes ll-burn { 0%, 100% { filter: drop-shadow(0 0 3px var(--ll-glow)); } 50% { filter: drop-shadow(0 0 9px var(--ll-glow)); } }
+
+/* the lantern flame (the Battery, the tile) */
+.ll-flame { transform-origin: 50% 90%; animation: ll-flick 2.8s ease-in-out infinite; }
+@keyframes ll-flick { 0%, 100% { transform: scale(1, 1); } 30% { transform: scale(.94, 1.05); } 60% { transform: scale(1.04, .96); } }
+
+/* sheets rise from the foot */
+.ll-sheet-in { animation: ll-rise 260ms cubic-bezier(.2,.9,.25,1) both; }
+.ll-fade-in { animation: ll-fade 200ms ease both; }
+@keyframes ll-rise { from { transform: translateY(28px); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes ll-fade { from { opacity: 0; } to { opacity: 1; } }
+
+/* ── the reveal: one orchestrated moment ────────────────────────────────────
+   The sockets light one by one (--i staggers them); a broken Bond flares and shatters into light; then the outcome. */
+.ll-rv-socket { opacity: 0; animation: ll-rv-in 380ms cubic-bezier(.2,.8,.2,1) forwards; animation-delay: calc(300ms + var(--i, 0) * 260ms); }
+.ll-rv-fill { stroke-dasharray: 0 999; animation: ll-rv-fill 700ms cubic-bezier(.3,.8,.3,1) forwards; animation-delay: calc(420ms + var(--i, 0) * 260ms); }
+.ll-rv-broke { animation: ll-rv-flare 900ms ease-out forwards; animation-delay: calc(1000ms + var(--i, 0) * 260ms); opacity: 0; }
+.ll-rv-out { opacity: 0; animation: ll-rv-in 500ms cubic-bezier(.2,.8,.2,1) forwards; animation-delay: calc(1300ms + var(--n, 3) * 260ms); }
+.ll-rv-foe { animation: ll-rv-foe 1600ms ease-out both; }
+.ll-rv-foe.beaten { animation: ll-rv-gone 1400ms ease-in forwards; animation-delay: calc(1100ms + var(--n, 3) * 260ms); }
+.ll-rv-foe.escaped { animation: ll-rv-flee 1400ms ease-in forwards; animation-delay: calc(1100ms + var(--n, 3) * 260ms); }
+@keyframes ll-rv-in { from { opacity: 0; transform: translateY(10px) scale(.92); } to { opacity: 1; transform: none; } }
+@keyframes ll-rv-fill { to { stroke-dasharray: var(--len) 999; } }
+@keyframes ll-rv-flare { 0% { opacity: 0; transform: scale(.6); } 25% { opacity: 1; transform: scale(1.25); } 100% { opacity: 0; transform: scale(2.1); } }
+@keyframes ll-rv-foe { from { filter: brightness(.4) saturate(.6); transform: scale(1.06); } to { filter: none; transform: none; } }
+@keyframes ll-rv-gone { to { filter: brightness(3) saturate(0); opacity: 0; transform: scale(1.08); } }
+@keyframes ll-rv-flee { to { filter: brightness(.2); opacity: 0; transform: translateX(40%) scale(.9); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .ll-root *, .ll-root *::before, .ll-root *::after, .ll-stars, .ll-stars::after { animation: none !important; transition: none !important; }
+  .ll-rv-socket, .ll-rv-out { opacity: 1; }
+  .ll-rv-fill { stroke-dasharray: var(--len) 999; }
+  .ll-rv-broke { opacity: 0; }
+  .ll-rv-foe.beaten, .ll-rv-foe.escaped { opacity: .35; }
+}

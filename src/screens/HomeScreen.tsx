@@ -39,7 +39,7 @@ import { codeKeyPitch } from '../audio/derive/homeCues'
 import type { HomeCue } from '../audio/derive/homeCues'
 
 type GameHook = ReturnType<typeof useGame>
-type GameType = 'botc' | 'fakeArtist' | 'skull' | 'whatOnEarth' | 'spyfall' | 'twoRooms' | 'harmonies' | 'duel' | 'dc' | 'lotr' | 'wingspan' | 'tend' | 'heat'
+type GameType = 'botc' | 'fakeArtist' | 'skull' | 'whatOnEarth' | 'spyfall' | 'twoRooms' | 'harmonies' | 'duel' | 'dc' | 'lotr' | 'wingspan' | 'tend' | 'heat' | 'lastLight'
 /** ?watch= on a room whose host turned watching off */
 const WATCH_OFF = 'The host has turned watching off for that room.'
 
@@ -52,7 +52,7 @@ function launchFor(flavor: GameFlavor): { gameType: GameType; script?: BotcScrip
 }
 
 // Solo test mode supports these eight (Fake Artist and Skull have no solo entry point).
-const SOLO_GAMES: { id: 'botc' | 'whatOnEarth' | 'spyfall' | 'twoRooms' | 'harmonies' | 'duel' | 'dc' | 'lotr' | 'wingspan' | 'tend' | 'heat'; min: number; max: number }[] = [
+const SOLO_GAMES: { id: 'botc' | 'whatOnEarth' | 'spyfall' | 'twoRooms' | 'harmonies' | 'duel' | 'dc' | 'lotr' | 'wingspan' | 'tend' | 'heat' | 'lastLight'; min: number; max: number }[] = [
   { id: 'botc', min: 5, max: 15 },
   { id: 'whatOnEarth', min: 4, max: 10 },
   { id: 'spyfall', min: 3, max: 10 },
@@ -64,6 +64,7 @@ const SOLO_GAMES: { id: 'botc' | 'whatOnEarth' | 'spyfall' | 'twoRooms' | 'harmo
   { id: 'wingspan', min: 2, max: 5 },
   { id: 'tend', min: 1, max: 6 },
   { id: 'heat', min: 1, max: 6 },
+  { id: 'lastLight', min: 1, max: 4 },
 ]
 
 // a game set aside (hidden) is on neither shelf, nor in solo test mode
@@ -352,6 +353,7 @@ export function HomeScreen({ game, onWatch }: { game: GameHook; onWatch: (code: 
       else if (gameType === 'wingspan') await game.createWingspanGame(clean)
       else if (gameType === 'tend') await game.createTendGame(clean)
       else if (gameType === 'heat') await game.createHeatGame(clean)
+      else if (gameType === 'lastLight') await game.createLastLightGame(clean)
       else await game.createGame(clean, script)
       homeCue('created')
     } catch (e) {
@@ -402,6 +404,7 @@ export function HomeScreen({ game, onWatch }: { game: GameHook; onWatch: (code: 
       else if (soloGame === 'wingspan') await game.createWingspanSoloGame(soloCount)
       else if (soloGame === 'tend') await game.createTendSoloGame(soloCount)
       else if (soloGame === 'heat') await game.createHeatSoloGame(soloCount)
+      else if (soloGame === 'lastLight') await game.createLastLightSoloGame(soloCount)
       else await game.createSoloGame(soloCount)
       homeCue('created')
     } catch (e) {

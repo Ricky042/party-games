@@ -25,6 +25,8 @@ export const TendLobbyScreen          = screen(() => import('./screens/TendLobby
 export const TendGameScreen           = screen(() => import('./screens/TendGameScreen'), 'TendGameScreen')
 export const HeatLobbyScreen          = screen(() => import('./screens/HeatLobbyScreen'), 'HeatLobbyScreen')
 export const HeatGameScreen           = screen(() => import('./screens/HeatGameScreen'), 'HeatGameScreen')
+export const LlLobbyScreen            = screen(() => import('./screens/LlLobbyScreen'), 'LlLobbyScreen')
+export const LlGameScreen             = screen(() => import('./screens/LlGameScreen'), 'LlGameScreen')
 export const TendCreate               = screen(() => import('./components/tend/Lobby'), 'TendCreate')
 export const DuelLobbyScreen          = screen(() => import('./screens/DuelLobbyScreen'), 'DuelLobbyScreen')
 export const DuelDraftThenTable       = screen(() => import('./screens/DuelDraftScreen'), 'DuelDraftThenTable')

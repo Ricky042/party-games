@@ -1258,3 +1258,12 @@ Rule: a player-noticeable change to Tend, DC or War of Light bumps that game's c
      deal for everyone against the Champion, the day in Sydney, one ranked try, on You → Leaderboards → DC (the day's
      table and Elo against a Champion fixed at 1500). Rule: results go only through `api/daily` into `verified/*` and
      `boards/*`, so no rules change or deploy; trust is the same as the other boards (rooms are client-writable).
+564. **Last Light, a co-op War of Light climb, as a prototype (2026-12-03, the user: "build me a war of light themed game
+     use supervillains and villains and stuff as what we fight").** 1 to 4 players break real villains' printed Bonds
+     (feats in War of Light's keywords) before their clocks run out, all playing at once; a villain that outlasts its
+     clock gets away and rides with the Super-Villain, and only a Super-Villain's clock ends the run. Short run of 3 fights;
+     More games only, PROTOTYPE chip (`docs/games/last-light.md`). Rules: cards run on a small interpreter over War of
+     Light's op data, never changing it; each move writes only `players[me]` and the host settles buys (earliest, then
+     seat; the loser refunded as Charge) and stands in for a seat away over 20 s; undo is refused once all are done; the
+     Line-Up refills and its ages reset each fight; Relic darkens every colour played, dark ones included; a foe's
+     destroys don't fire your on-destroy hooks; `last` carries into `then`.

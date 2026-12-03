@@ -14,6 +14,7 @@ import { LotrArt } from './Lotr'
 import { DcArt } from './Dc'
 import { TendArt } from './Tend'
 import { HeatArt } from './Heat'
+import { LastLightArt } from './LastLight'
 import { ClocktowerArt } from './Clocktower'
 import { FakeArtistArt } from './FakeArtist'
 import { WhatOnEarthArt } from './WhatOnEarth'
@@ -24,7 +25,7 @@ import './moreArt.css'
 export const ART: Record<string, ComponentType> = {
   botc: ClocktowerArt, fakeArtist: FakeArtistArt, whatOnEarth: WhatOnEarthArt, harmonies: HarmoniesArt, duel: DuelArt,
   spyfall: SpyfallArt, twoRooms: TwoRoomsArt, prey: PreyArt, skull: SkullArt,
-  wingspan: WingspanArt, lotr: LotrArt, dc: DcArt, tend: TendArt, heat: HeatArt,
+  wingspan: WingspanArt, lotr: LotrArt, dc: DcArt, tend: TendArt, heat: HeatArt, lastLight: LastLightArt,
 }
 
 /** The tile's title: the full name when it fits, else the short one ("Middle-earth", "DC Deck-Building"). */
@@ -63,6 +64,13 @@ function Tile({ g, width, dim, onPick }: { g: GameFlavor; width: number; dim: bo
           background: 'rgba(20,16,13,.9)', boxShadow: `0 0 0 1px ${g.lamp.foil}55`,
           ...T.label, fontWeight: 700, fontSize: 13, lineHeight: '18px', color: C.chalk,
         }}>{playersOf(g.players)}</span>
+        {g.prototype && (
+          <span style={{
+            position: 'absolute', left: Math.round(12 * s), bottom: Math.round(12 * s), padding: '3px 8px', borderRadius: 8,
+            background: g.lamp.deep, boxShadow: `0 0 0 1px ${g.lamp.foil}88`,
+            ...T.label, fontWeight: 700, fontSize: 11, lineHeight: '16px', letterSpacing: '.12em', color: g.lamp.foil,
+          }}>PROTOTYPE</span>
+        )}
       </span>
     </button>
   )

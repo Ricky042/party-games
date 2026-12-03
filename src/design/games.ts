@@ -4,7 +4,7 @@
 import { YOU_GOLD, YOU_HIGHLIGHTER } from './tokens'
 import type { Lamp } from './tokens'
 
-export type EmblemId = 'clocktower' | 'neuromod' | 'brush' | 'saucer' | 'pin' | 'doors' | 'skull' | 'harmonies' | 'duel' | 'wingspan' | 'dc' | 'lotr' | 'tend' | 'heat'
+export type EmblemId = 'clocktower' | 'neuromod' | 'brush' | 'saucer' | 'pin' | 'doors' | 'skull' | 'harmonies' | 'duel' | 'wingspan' | 'dc' | 'lotr' | 'tend' | 'heat' | 'lastLight'
 export type CardBackId = 'lattice' | 'grid' | 'dots' | 'rays' | 'pinstripe' | 'chevron' | 'rings' | 'meadow' | 'horizon' | 'flock' | 'newsstand' | 'nightfall' | 'furrow'
 export type MotifId = 'clockHand' | 'neuromodHex' | 'brokenStroke' | 'saucer' | 'redaction' | 'door' | 'coaster'
 export type TeamId = 'red' | 'blue' | 'green' | 'grey'
@@ -27,6 +27,7 @@ export interface GameFlavor {
   moreOnly?: true              // a 'more' game that's left off Home's table row: only on the More games screen
   comingSoon?: true            // a placeholder box: on Home, but Create room says it's coming and makes no room
   hidden?: true                // set aside for now: off Home, More games and solo test mode (its rooms still open)
+  prototype?: true             // a first playable try: its More games tile wears a PROTOTYPE chip
 }
 
 export const GAMES: GameFlavor[] = [
@@ -311,6 +312,28 @@ export const GAMES: GameFlavor[] = [
       deep: '#7A342D',         // oklch(.42 .10 28)
       foil: '#FFCDC4',         // oklch(.90 .07 28)
       wood: '#7A342D',         // = deep
+      ...YOU_HIGHLIGHTER,
+      display: 'bodoni',
+    } },
+
+  // Last Light (docs/games/last-light.md): a co-op roguelike run on the War of Light cards. hue 315
+  // ("lantern violet"), 20° from What On Earth (335) and Clocktower (295). A prototype on More games; the card back
+  // is a stand-in ('nightfall') until its own is drawn.
+  { id: 'lastLight', name: 'Last Light', shortName: 'Last Light', players: '1–4', shelf: 'more', moreOnly: true, prototype: true,
+    blurb: 'Together, break the Bonds of the villains coming for the last lantern before their clocks run out.',
+    hue: 315, emblem: 'lastLight', cardBack: 'nightfall',
+    lamp: {
+      accent: '#DBA6F3',       // oklch(.80 .12 315)
+      table: '#36273D',        // oklch(.30 .045 315)
+      raised: '#44324D',       // oklch(.35 .05 315)
+      pool: '#43314B',         // oklch(.345 .05 315)
+      night: '#19101D',        // oklch(.19 .03 315)
+      nightRaised: '#261A2B',  // oklch(.24 .035 315)
+      nightPool: '#28192F',    // oklch(.245 .045 315)
+      hud: '#291C2F',          // oklch(.25 .04 315)
+      deep: '#613A72',         // oklch(.42 .10 315)
+      foil: '#F0D1FF',         // oklch(.90 .07 315)
+      wood: '#613A72',         // = deep
       ...YOU_HIGHLIGHTER,
       display: 'bodoni',
     } },
