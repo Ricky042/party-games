@@ -1288,3 +1288,5 @@ Rule: a player-noticeable change to Tend, DC or War of Light bumps that game's c
      knocked out the last player left the next round with nobody to start, and the room stuck on "placing". Now the
      player with the most round wins takes the game (first in seat order on a tie), and each Skull move checks its phase.
      Rule: Skull's moves are pure functions in `skullLogic.ts`, called by the screen and the tutorial alike.
+569. **The DC base set's Champion is now B10 (2026-12-04).** `bppo1`'s `c010` (iteration 3600, 20.9 hours in): +375 Elo
+     over base Master, +387 on the 420-game yardstick. Rule: as #556.

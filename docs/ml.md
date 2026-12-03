@@ -15,7 +15,7 @@ iteration 570 (it was trained on the old Super-Villains, before #529). No run is
 the user, is in the live app as War of Light's "Champion" bot (#483, #508); the dev server plays the newest champion
 (see "Playing the champion"). It thinks about the order it plays its turn in (see "Thinking about play order") and
 follows a few plain rules on top of the net (see "Passive blind spots and rules"). The same net advises players on their
-own turn (#484, see "Champion hints"). The base set has its own Champion net, B9, which also drives the base set's hints
+own turn (#484, see "Champion hints"). The base set has its own Champion net, B10, which also drives the base set's hints
 and grades (#550, #553; "The base set's net"). Next: below, "Next steps".
 
 **Master is not the target** (the user, 2026-11-27): "we might be putting too much weight on how good master was, like
@@ -817,7 +817,7 @@ live. What a player sees is in `docs/games/dc-war-of-light.md`, "Champion hints"
 - **One worker per set** (#553): `hintsClient.ts` keeps a slot a net set (`NetSet`), each worker started with
   `championWeights(set)` named; a room goes to the worker of `netSetOf(st)` (`moment.ts`), and a worker refuses a room
   whose set doesn't match its net (`fitsNet`). So a base room is only ever advised and graded by the base Champion
-  (B9), War of Light by its own (`hintsClient.test.ts`). The base worker does no play-order search (the base Champion
+  (B10), War of Light by its own (`hintsClient.test.ts`). The base worker does no play-order search (the base Champion
   plays the net's own move), so no ··· and no BEST, and no habit rules (`habitsFor(st)` in `rules.ts`: War of Light's
   `HABITS`, none elsewhere).
 - **Its own worker** (`hints.worker.ts`, `hintsClient.ts`), so a hint never delays a champion bot's move. It answers
@@ -854,7 +854,7 @@ After you move, a mark for it, like a chess bot's. What a player sees is in `doc
   - (b) A random legal move: Brilliant 2.1% (before the tightening), Best 33.3%, Excellent 35.1%, Good 9.2%, Inaccuracy 6.7%, Mistake 6.7%, Miss 1.4%, Blunder 5.5%. Loss quartiles 0 / 0 / 1.32 / 5.94 points (many random moves are play-order choices that end in the same turn).
   - (c) The same move graded in other worlds lands two or more grades apart 9.0% of the time; mean standard error 0.21 points.
   - The plan's bars were (a) at most 3% Mistake, Miss or Blunder (got 5.3%), (b) at least 25% Inaccuracy or worse (got 20.3%), (c) under 5% (got 9%): not all met. The thresholds stand on the search's own margins, so they were kept. Tune from the user's real games once there are some (`sim-out/ml/tapes` is empty), not more sims.
-- **The base set (#553):** grades in a base room come from the base Champion (B9), with `habitsFor(st)` (none off War of Light) and `seatView`. The check with `--set base` (6 games at 4 players, 157 positions): the Champion's own moves Mistake or worse 7.6%; random moves Brilliant 3.2%, Blunder 10.2%; 0 of 157 two grades apart (suspiciously low: likely few hidden mid-turn draws in the base set). The thresholds stay shared; a per-set override only if real games need it.
+- **The base set (#553):** grades in a base room come from the base Champion (B10), with `habitsFor(st)` (none off War of Light) and `seatView`. The check with `--set base` (6 games at 4 players, 157 positions): the Champion's own moves Mistake or worse 7.6%; random moves Brilliant 3.2%, Blunder 10.2%; 0 of 157 two grades apart (suspiciously low: likely few hidden mid-turn draws in the base set). The thresholds stay shared; a per-set override only if real games need it.
 - **Kept on the phone (#555):** grades carry `power` and `bestPower` too. `moveGrades.ts` keeps them in localStorage (same key, the last 3 rooms, sessionStorage if localStorage fails; `roomStore.ts`). Grades the worker drops (it keeps the newest 3) go to a backlog of up to 20, graded at the game's end for the review, never popped live.
 
 ## Win chances, Why and the review (2026-12-03, decision 555)
@@ -953,7 +953,7 @@ Since #489 Krona strikes at 24: the net is told the clock on the scale of 12 it 
 ## The base set's net (2026-12-03, decision 544)
 
 The user wants the base set's Champion to be a self-play net ("champion and it should be neural net"), with "a couple
-days of training max". It is trained and in the app as the base Champion (B9 since 2026-12-04, decisions 550, 554, 556 and 565).
+days of training max". It is trained and in the app as the base Champion (B10 since 2026-12-04, decisions 550, 554, 556, 565 and 569).
 
 - **Its own card space.** `CardSpace` and `cardSpaceFor(set)` in `src/utils/dc/ml/encode.ts`; `BASE_SPACE` holds the base
   main deck, the Super-Villains, Kick and the heroes as `hero:<id>`. `netBot`, `seatView` and `publicOf` take the set.
@@ -963,7 +963,7 @@ days of training max". It is trained and in the app as the base Champion (B9 sin
 - **Behaviour cloning (`bbc1`).** 8,000 base Master games at 2 to 5 players, 3.96M decisions; 79.7% agreement on
   held-out moves. The cloned net plays level with Master (+11 Elo, -13 to +35).
 - **Self-play (`bppo1`).** The PPO league from `ml/wolml/configs/base.json`, run with `--letter B` so its champions are
-  B0, B1…; capped at 24 hours. Against base Master: B1 +233, B2 +293, B3 +314, B4 +336, B5 +333, B6 +326, B7 +344, B8 +335, B9 +339 Elo (B9, iteration 2450, `c009`: +375 on the 420-game yardstick; B8: +348 on the 420-game yardstick and +34 head to head over B7; B8 is `c008`, iteration
+  B0, B1…; capped at 24 hours. Against base Master: B1 +233, B2 +293, B3 +314, B4 +336, B5 +333, B6 +326, B7 +344, B8 +335, B9 +339, B10 +375 Elo (B10, iteration 3600, `c010`: +387 on the 420-game yardstick; B9, iteration 2450: +375 on it; B8: +348 on the 420-game yardstick and +34 head to head over B7; B8 is `c008`, iteration
   1450; B7 was `c007` at 1150; B4, `c004` at iteration 275, was the first shipped). The first gates all failed on an engine loop (a borrowed X-Ray Vision played itself for ever, decision 549);
   the league was restarted on the fixed code with `--rebundle`.
 - **War of Light stays stopped.** The global `sim-out/ml/PAUSE` (2026-11-30) was removed so the base run could go; each

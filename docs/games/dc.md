@@ -67,7 +67,7 @@ appear as text only; no characters, logos or published art.
   draft; not Blackest Night or Justice League Dark), the setup sheet has a CHAMPION HINTS row under THE TABLE
   (`champHints` on the room, read through `hintsOn`). Each phone then shows the Champion bot's advice for its own seat
   on top of the bottom bar (War of Light: `docs/games/dc-war-of-light.md`, "Champion hints"). The base set's advice
-  comes from the base Champion net (B9), never War of Light's: the same strip (the Power it expects this turn, your VP,
+  comes from the base Champion net (B10), never War of Light's: the same strip (the Power it expects this turn, your VP,
   its top three moves with the Power each leads to; percents on questions), but with no play-order search, so no ···
   and no BEST tag. A Kick reads "Buy a Kick". The draft's advice stays War of Light only. Lab: `base-hints` (137).
 - **Move grades (#543; the base set since #553):** a MOVE GRADES row beside it, on or off apart from the hints
@@ -78,7 +78,7 @@ appear as text only; no characters, logos or published art.
   each seat (the room's own Champion net, public information only, averaged over the last round); tap a hint row for
   "Why?" (what it gains over another choice and what the Champion would do next); and the end screen's YOUR GAME strip
   opens a review (everyone's win chance over the game, THE TURN, your three biggest mistakes with the grades on). The
-  base set's come from B9 only. Lobby descriptions mention them; no new rows. Details in
+  base set's come from B10 only. Lobby descriptions mention them; no new rows. Details in
   `docs/games/dc-war-of-light.md` and `docs/ml.md`, "Win chances, Why and the review". Lab: `odds` (141), `why` (144),
   `review` (146).
 - **Every game reviewed, and the full log (#557):** each phone keeps the whole game's log (below), and every War of
