@@ -1236,3 +1236,8 @@ Rule: a player-noticeable change to Tend, DC or War of Light bumps that game's c
 554. **The base Champion is B7 (2026-12-03, the user: "upon the next champion being crowned please get it on live").**
      `c007` of `bppo1` (iteration 1150) replaces B4 in `baseChampion.bin`: +344 Elo over base Master [+317, +372], +338 on
      the 420-game yardstick. The base hints and grades follow the same file. Rule: each newly crowned base champion ships.
+555. **Win chances, "Why?" and a game review for the Champion hints (2026-12-03, the user: "okay do top 4 please").** In
+     War of Light and the base set: a win-chance bar under each seat (the net's value head on `publicRoom`, averaged over
+     the last round), "Why?" on a hint row, and a review on the end screen from the move grades (now in localStorage).
+     Each set's net only; War of Light's play unchanged. Rule: the bar reads only public information, so every phone
+     shows the same; review data stays on each phone, nothing in Firebase.

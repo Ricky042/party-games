@@ -219,8 +219,8 @@ export function SetupSheet({ g, jld, revisedCount, wlStats, openLine, onClose, o
           <Header>THE TABLE</Header>
           <Row name={g.wol ? 'COMMANDER DRAFT' : 'HERO DRAFT'} line={g.wol ? 'Players + 1 commanders, pick in turn' : 'Players + 1 heroes, pick in turn'} right={<Switch on={g.draft} />} onPress={onDraft} />
           {/* War of Light or the plain base set: the sets with a Champion net, each room's advice from its own set's */}
-          {!jld && !g.bn ? <Row name="CHAMPION HINTS" line="Everyone sees the Champion bot’s top 3 moves, with the Power each leads to" right={<Switch on={g.hints} />} onPress={onHints} /> : null}
-          {!jld && !g.bn && onGrades ? <Row name="MOVE GRADES" line="After each move you make, a mark like a chess bot’s: Best, Good, Mistake, Blunder…" right={<Switch on={!!g.grades} />} onPress={onGrades} /> : null}
+          {!jld && !g.bn ? <Row name="CHAMPION HINTS" line="Everyone sees the Champion bot’s top 3 moves (tap one for why), and a bar of everyone’s chance to win" right={<Switch on={g.hints} />} onPress={onHints} /> : null}
+          {!jld && !g.bn && onGrades ? <Row name="MOVE GRADES" line="After each move you make, a mark like a chess bot’s: Best, Good, Mistake, Blunder…, and your 3 biggest mistakes when the game ends" right={<Switch on={!!g.grades} />} onPress={onGrades} /> : null}
           <Row name="OPEN ROOM" line={openLine} right={<Switch on={g.listed} />} {...(onListed ? { onPress: onListed } : {})} />
         </div>
       </div>

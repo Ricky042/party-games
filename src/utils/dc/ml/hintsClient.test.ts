@@ -101,3 +101,39 @@ describe('Champion hints: which net a room gets', () => {
     expect(wol).toEqual([{ kind: 'best' }])
   })
 })
+
+describe('The win-chance bar and “Why?”: each room’s own set’s worker', () => {
+  it('a base room’s odds and why go only to the base worker; a War of Light room’s only to its own', async () => {
+    const { askOdds, askWhy } = await import('./hintsClient')
+    const got: unknown[] = []
+    askOdds({ id: 'o1', st: room({}) }, s => got.push(['o1', s]))
+    askWhy({ id: 'y1', st: room({}), pid: 'p0', moves: [{ kind: 'end', pid: 'p0' }] }, l => got.push(['y1', l]))
+    askOdds({ id: 'o2', st: room({ wol: true }) }, s => got.push(['o2', s]))
+    await flush()
+    const bw = FakeWorker.made.find(w => (w.sent[0] as { set: string }).set === 'base')!
+    const ww = FakeWorker.made.find(w => (w.sent[0] as { set: string }).set === 'wol')!
+    expect(bw.sent.slice(1).map(m => Object.keys(m as object)[0])).toEqual(['odds', 'why'])
+    expect(ww.sent.slice(1).map(m => Object.keys(m as object)[0])).toEqual(['odds'])
+    bw.onmessage!({ data: { oddsId: 'o1', shares: [0.5, 0.5] } })
+    bw.onmessage!({ data: { whyId: 'y1', lines: [[]] } })
+    ww.onmessage!({ data: { oddsId: 'o2', shares: [0.25, 0.75] } })
+    expect(got).toEqual([['o1', [0.5, 0.5]], ['y1', [[]]], ['o2', [0.25, 0.75]]])
+  })
+  it('a room with no Champion net gets null at once', async () => {
+    const { askOdds, askWhy } = await import('./hintsClient')
+    const got: unknown[] = []
+    askOdds({ id: 'o', st: room({ bn: true }) }, s => got.push(s))
+    askWhy({ id: 'y', st: room({ set: 'jld' }), pid: 'p0', moves: [] }, l => got.push(l))
+    await flush()
+    expect(got).toEqual([null, null])
+    expect(FakeWorker.made.length).toBe(0)
+  })
+  it('a grade the worker drops says so', async () => {
+    const { askGrade } = await import('./hintsClient')
+    const got: unknown[] = []
+    askGrade(grade(room({}), 'g1'), (g, dropped) => got.push([g, dropped]))
+    await flush()
+    FakeWorker.made[0].onmessage!({ data: { gradeId: 'g1', grade: null, dropped: true } })
+    expect(got).toEqual([[null, true]])
+  })
+})

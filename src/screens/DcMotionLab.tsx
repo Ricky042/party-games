@@ -45,7 +45,7 @@ export function DcMotionLabView({ set, initial, guide, notes, shot }: { set: DcL
   const LAB_SEATS = jld ? JLD_LAB_SEATS : BASE_SEATS
   const [id, setId] = useState(initial ?? SCENARIOS[0].id)
   const sc = SCENARIOS.find(s => s.id === id) ?? SCENARIOS[0]
-  const [st, setSt] = useState<DcState>(() => sc.build())
+  const [st, setSt] = useState<DcState>(() => { const b = sc.build(); sc.seed?.(b); return b })
   const [me, setMe] = useState(sc.me)
   const [reduced, setReduced] = useState(false)
   // the passive draft (2026-11-28): on unless ?pvdraft=0, so the old chips can be compared
@@ -66,7 +66,8 @@ export function DcMotionLabView({ set, initial, guide, notes, shot }: { set: DcL
   function load(scId: string) {
     clear()
     const s = SCENARIOS.find(x => x.id === scId) ?? SCENARIOS[0]
-    setId(s.id); setSt(s.build()); setMe(s.me); setMsg(''); setRound(r => r + 1); labTalk.reset(); setListed(s.listing ?? 'off')
+    const b = s.build(); s.seed?.(b)
+    setId(s.id); setSt(b); setMe(s.me); setMsg(''); setRound(r => r + 1); labTalk.reset(); setListed(s.listing ?? 'off')
   }
   function run() {
     load(sc.id)
@@ -129,7 +130,7 @@ export function DcMotionLabView({ set, initial, guide, notes, shot }: { set: DcL
           </ListingContext.Provider>
         : st.phase === 'ended'
         ? <DcEndScreen key={`${round}-${me}`} game={game} />
-        : <DcGameScreen key={`${round}-${me}`} game={game} lab={{ view: sc.view, reduced, monitor: false, pvDraft, ...(sc.grades ? { grades: sc.grades } : {}) }} />}
+        : <DcGameScreen key={`${round}-${me}`} game={game} lab={{ view: sc.view, reduced, monitor: false, pvDraft, ...(sc.grades ? { grades: sc.grades } : {}), ...(sc.hints ? { hints: sc.hints } : {}), ...(sc.hintWhy ? { hintWhy: sc.hintWhy } : {}) }} />}
 
       {open ? (
         <div data-sfx-ignore="" style={{ position: 'fixed', left: 8, right: 8, bottom: 'calc(var(--pg-safe-bottom, env(safe-area-inset-bottom, 0px)) + 8px)', zIndex: 95,

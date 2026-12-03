@@ -451,13 +451,25 @@ How it is worked out is in `docs/ml.md`, "Champion hints".
 - It also says Champion warming up…, Waiting for the others… and Hints unavailable right now (it tries again after
   30 s). Nothing is asked while Play All runs.
 - **In the commander draft (#501):** on your pick, each commander still free shows how often the app's champion wins with it at this table size, at the foot of its art in the rack and as CHAMPION WINS on the one you're reading. The best is blue and ringed; the line under the rack gives an even share. The net never drafted, so these are measured, not guessed: `src/data/ml/wolDraft.json`, made by `node tools/ml/draft-table.mjs` (re-run after shipping a champion or patching cards), read by `src/utils/dc/ml/draftAdvice.ts`. Lab situation 133 `wl-draft-hints`. The table is measured with E0, the app's champion (#508), on equal turns and with The Entity's Champion at cost 5 (#505).
-- Helper: version 7, news "Champion hints", tip `wol-hints`.
+- **Win-chance bar (#555):** with the hints on, a thin hint-blue meter (3px) along the bottom of each seat in the player
+  strip; its width is that seat's chance to win by the Champion's reading (read aloud as "N% to win"). It reads only
+  what everyone can see, so every phone shows the same, and it is the average over the last round, so it moves once a
+  turn. Worked out on each phone; nothing goes to the room.
+- **"Why?" (#555):** tap a hint row. In the same space: "Buy a Kick · 6.1", then "vs End turn 4.8 · +1.3 Power" (the
+  first row against the second, any other against the first, "vs first choice"; percents on a question), and in hint
+  blue what the Champion would do next, up to 3 moves, stopping before any card you haven't seen. Tap it to go back.
+- **Game review (#555):** the end screen has a strip, YOUR GAME · N mistakes · Review ›, with a sparkline of your win
+  chance. Its sheet: everyone's win chance over the game (a line each), THE TURN where your chance moved most, your
+  three biggest mistakes (what you did, what the Champion would have done, what it cost in win chance and Power) and
+  your grade counts. The mistakes need MOVE GRADES on; with only the hints it is the chart alone. It stays on your phone.
+- Helper: version 7, news "Champion hints", tip `wol-hints`; version 12 adds the bar, Why? and the review.
 - Lab situations 113 to 116 (`/#/dc-lab/wol`): `wl-hints` (your turn), `wl-hints-rack` (the Line-Up), `wl-hints-ask` (a
-  question), `wl-hints-defend` (attacked).
+  question), `wl-hints-defend` (attacked); 139 `wl-odds`, 140 `wl-odds-five` (the bar), 142 `wl-why`, 143 `wl-why-ask`,
+  145 `wl-review`, 147 `wl-review-clean`, 148 `wl-review-hints`.
 - **A hand that doesn't fit** under the strip (#486; many cards, or a very short screen) scrolls, with an "n MORE" tag
   at its foot while cards are below.
-- **Not in this version:** hints while watching, Surveil's order question, an eval graph, why a move is advised, the
-  search for question answers, other DC sets.
+- **Not in this version:** hints while watching, Surveil's order question, the search for question answers, Blackest
+  Night and JLD.
 - **Not verified:** a real phone, a real multiplayer room, how warm the phone gets.
 
 ## Move grades (#543, 2026-12-02)
@@ -465,12 +477,12 @@ How it is worked out is in `docs/ml.md`, "Champion hints".
 The user asked for the chess bots' marks on a move once it is made, with or without the hints: "i just want the bot to give the symbols but i can have both if i want too". How the grade is worked out is in `docs/ml.md`, "Move grades".
 
 - **The switch:** MOVE GRADES in the setup sheet under CHAMPION HINTS, War of Light only, and a MOVE GRADES tag on THE GAME card. Same handling as the hints (`champGrades`, `gradesOn`): kept through Play again and while War of Light is off, dropped for JLD. Independent of the hints: either, both, neither.
-- **Whose:** your own turn's moves (plays, buys, commander call and use, abilities, Cycle, End turn). Only the switch is in Firebase; the marks stay on each phone (`moveGrades.ts`, sessionStorage per room, the last 300). Undo forgets the marks after it.
+- **Whose:** your own turn's moves (plays, buys, commander call and use, abilities, Cycle, End turn). Only the switch is in Firebase; the marks stay on each phone (`moveGrades.ts`, localStorage, the last 3 rooms, since #555). Undo forgets the marks after it.
 - **The marks** (`MoveGrade.tsx`): Brilliant (teal !!), Great (blue-grey !), Best (green star), Excellent (green thumb), Good (light-green tick), Book (brown open book), Inaccuracy (gold ?!), Mistake (orange ?), Miss (coral cross), Blunder (red ??).
 - **Where:** a cream pill bottom-right, just above the hint strip or bottom bar, about 0.7 s after the move, held 2.4 s, then it fades. It never shows the best move. The log row of the move gets a small badge on its corner (End turn's goes on the turn heading).
 - Helper: version 11, news "Move grades", tip `wol-grades`.
 - Lab situations 135 `wl-grades` (the real net, grades only) and 136 `wl-grades-gallery` (all ten marks in the log, the Brilliant pop pinned).
-- **Not in this version:** answers to questions (picks, options, defending), Play All, other players and bots, an accuracy % or an end-of-game review, showing the best move, the pop on the card itself, other DC sets.
+- **Not in this version:** answers to questions (picks, options, defending), Play All, other players and bots, an accuracy %, showing the best move, the pop on the card itself, other DC sets.
 - **Not verified:** a real phone, a real multiplayer room. A single grade is noisy at the edges (see the check in `docs/ml.md`); tune from real games, not more sims.
 
 ## The code

@@ -65,6 +65,13 @@ appear as text only; no characters, logos or published art.
   (`champGrades`, `gradesOn`), in the same rooms. After each of your own moves a mark like a chess bot's (Best to
   Blunder, Brilliant, Book), from the room's own Champion net; the log row keeps it (`docs/ml.md`, "Move grades"). Lab:
   `base-grades` (138).
+- **Win chances, Why? and the review (#555), in the same rooms:** with the hints on, a thin blue win-chance bar under
+  each seat (the room's own Champion net, public information only, averaged over the last round); tap a hint row for
+  "Why?" (what it gains over another choice and what the Champion would do next); and the end screen's YOUR GAME strip
+  opens a review (everyone's win chance over the game, THE TURN, your three biggest mistakes with the grades on). The
+  base set's come from B7 only. Lobby descriptions mention them; no new rows. Details in
+  `docs/games/dc-war-of-light.md` and `docs/ml.md`, "Win chances, Why and the review". Lab: `odds` (141), `why` (144),
+  `review` (146).
 - **Atrocitus:** his First Appearance logs `tuck` for each card it puts under a hero, his defeat `untuck` for each going
   back on top of a deck; your card flies there with a tag, and the cards under your hero show as chips on the hand and
   watching screens and as a tab in Your cards.

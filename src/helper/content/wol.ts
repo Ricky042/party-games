@@ -17,13 +17,17 @@ import { DC_BASE_TIPS } from './dc'
  * Version 8 is Krona’s clock at 24 and Atrocitus acting on a Weakness played (decision 489).
  * Version 10 is the Super-Villain pass: +4 cost and +1 VP, Parallax's share, Agent Orange's theft (decision 529).
  * Version 11 is the move grades (decision 543).
+ * Version 12 is the win-chance bar, "Why?" on a hint and the game review.
  */
 export const WOL_HELP: HelperContent = {
   game: 'wol',
   title: 'War of Light',
-  version: 11,
+  version: 12,
   baseline: 1,
   news: [
+    { version: 12, title: 'Win-chance bar', text: 'With the hints on, a thin blue meter under each player shows the Champion bot’s guess at their chance to win.', tipId: 'wol-odds' },
+    { version: 12, title: 'Why?', text: 'Tap one of the hint’s moves to see what it gains over another, and what the Champion would do next.', tipId: 'wol-why' },
+    { version: 12, title: 'Game review', text: 'With the hints or the grades on, the end screen reviews your game: the win chance over time and, with the grades, your three biggest mistakes.', tipId: 'wol-review' },
     { version: 11, title: 'Move grades', text: 'The host can switch them on in the lobby, with or without the hints: a moment after each move you make, a mark like a chess bot’s (Best, Good, Mistake, Blunder…). Only on your own phone.', tipId: 'wol-grades' },
     { version: 10, title: 'Super-Villains are bigger', text: 'Each costs 4 more and is worth 1 more VP. Relic costs 22; the Anti-Monitor has 11 health per player.' },
     { version: 10, title: 'Parallax: the Fear Tithe', text: 'While he is on top, every 5th Power you make is taken from you and goes to whoever made the least on their last turn.', tipId: 'wol-parallax' },
@@ -56,6 +60,9 @@ export const WOL_HELP: HelperContent = {
     ...DC_BASE_TIPS,
     { id: 'wol-hints', title: 'Champion hints', text: 'The Champion bot’s guess, from only what you can see. A percent is how much it favours a move; BEST: picked after trying the turn out. The blue ring marks it. ▾ folds.', since: 7, when: c => c.myTurn && c.flags.hints === true },
     { id: 'wol-grades', title: 'Move grades', text: 'The Champion bot marks each move against the best it found: ★ Best, Excellent, Good, ?! Inaccuracy, ? Mistake, ✕ Miss (a gain given up), ?? Blunder. !! and ! are rare. Marks stay in the LOG.', since: 11, when: c => c.myTurn && c.flags.grades === true },
+    { id: 'wol-odds', title: 'Who’s winning', text: 'With the hints on, the thin blue meter under each player is the Champion bot’s guess at their chance to win, from only what everyone can see, averaged over the last round.', since: 12, when: c => c.flags.hints === true },
+    { id: 'wol-why', title: 'Why that move?', text: 'Tap one of the hint’s three moves: it is set against another, with the Power each leads to, and in blue what the Champion would do next. Tap again for the list.', since: 12, when: c => c.myTurn && c.flags.hints === true },
+    { id: 'wol-review', title: 'Your game, reviewed', text: 'When the game ends, YOUR GAME on the end screen shows everyone’s win chance over the game and your three biggest mistakes, with what the Champion would have done.', since: 12, when: c => c.flags.grades === true },
     { id: 'wol-spoils', title: 'Trophy or weapon', text: 'Beat a Super-Villain and choose. A Trophy is worth its full VP and stays in front of you. A Weapon goes into your deck and is worth 1 VP.', since: 3, when: c => c.myTurn, aim: [dc('superVillain')] },
     { id: 'wol-surcharge', title: 'The leader pays more', text: 'Your next Super-Villain costs 1 more for each you have beaten beyond whoever has beaten the fewest. The gold +N under its price shows it.', since: 3, when: c => c.myTurn && c.flags.surcharge === true, aim: [dc('superVillain')] },
     { id: 'wol-nekron', title: 'The Open Graves', text: 'While Nekron is on top, tap any Crypt card (yours or a foe’s) and buy it for its cost, into your own discard pile. A foe whose Crypt you raid gets 1 VP.', since: 4, when: c => c.myTurn && c.flags.pv_nekron === true, aim: [dc('superVillain')] },

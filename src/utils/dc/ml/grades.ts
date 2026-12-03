@@ -33,6 +33,10 @@ export interface GradeResult {
   best?: string
   tried: number
   worlds: number
+  /** the Power the move made leads to this turn, and the best move tried's (means over the guessed worlds; only when
+   *  moves were tried out) */
+  power?: number
+  bestPower?: number
 }
 
 export interface GradeOpts {
@@ -201,6 +205,7 @@ export function gradeTurnMove(net: Net, st: DcState, pid: string, chosen: Move, 
   const kind = classify({ lossEff: vsBest.eff, isBest, priorRank, priorP, netTopLossEff, classes, otherGapEff, ownTurn, missed })
   return {
     kind, label, loss: Math.max(0, vsBest.mean), se: vsBest.se, tried: live.length, worlds: n,
+    power: mean(P[0]), bestPower: mean(P[best]),
     ...(best !== 0 ? { best: moveLabel(st, pid, tried[best].m) } : {}),
   }
 }

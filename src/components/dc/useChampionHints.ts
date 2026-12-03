@@ -13,6 +13,8 @@ export interface HintState {
   /** loading: nothing yet · wait: the last advice, while this moment's is worked out · idle: your turn, waiting on others */
   status: 'loading' | 'wait' | 'ready' | 'failed' | 'idle'
   advice: Advice | null
+  /** the moment it is about (moment.ts momentKey): "Why?" asks only about this one, and goes back to the rows on a new one */
+  key?: string
 }
 
 /** A moment settles this long before it is asked about (a pick being changed, a card landing). */
@@ -78,8 +80,8 @@ export function useChampionHints(gs: DcState | null | undefined, me: string, pic
 
   if (fixed) return fixed
   if (!kind) return null
-  if (got && got.key === key) return { kind, status: got.failed ? 'failed' : 'ready', advice: got.advice }
+  if (got && got.key === key) return { kind, status: got.failed ? 'failed' : 'ready', advice: got.advice, key }
   const last = got && got.kind === kind ? got.advice : null
   if (idle) return { kind, status: 'idle', advice: last }
-  return { kind, status: last ? 'wait' : 'loading', advice: last }
+  return { kind, status: last ? 'wait' : 'loading', advice: last, ...(key ? { key } : {}) }
 }

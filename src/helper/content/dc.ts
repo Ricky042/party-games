@@ -16,13 +16,19 @@ export const DC_BASE_TIPS: HelperTip[] = [
   // the base set's Champion (War of Light has its own two, content/wol.ts)
   { id: 'hints', title: 'Champion hints', text: 'The Champion bot’s top three moves, from only what you can see, each with the Power it expects your turn to make. Your VP beside them. A ring marks its first pick. ▾ folds.', since: 2, when: c => c.myTurn && c.flags.hints === true && c.flags.hasCommander !== true },
   { id: 'grades', title: 'Move grades', text: 'The Champion bot marks each move against the best it found: ★ Best, Excellent, Good, ?! Inaccuracy, ? Mistake, ✕ Miss (a gain given up), ?? Blunder. !! and ! are rare. Marks stay in the LOG.', since: 2, when: c => c.myTurn && c.flags.grades === true && c.flags.hasCommander !== true },
+  { id: 'odds', title: 'Who’s winning', text: 'With the hints on, the thin blue meter under each player is the Champion bot’s guess at their chance to win, from only what everyone can see, averaged over the last round.', since: 3, when: c => c.flags.hints === true && c.flags.hasCommander !== true },
+  { id: 'why', title: 'Why that move?', text: 'Tap one of the hint’s three moves: it is set against another, with the Power each leads to, and in blue what the Champion would do next. Tap again for the list.', since: 3, when: c => c.myTurn && c.flags.hints === true && c.flags.hasCommander !== true },
+  { id: 'review', title: 'Your game, reviewed', text: 'When the game ends, YOUR GAME on the end screen shows everyone’s win chance over the game and your three biggest mistakes, with what the Champion would have done.', since: 3, when: c => c.flags.grades === true && c.flags.hasCommander !== true },
 ]
 
 export const DC_HELP: HelperContent = {
   game: 'dc',
   title: 'DC Deck-Building Game',
-  version: 2,
+  version: 3,
   news: [
+    { version: 3, title: 'Win-chance bar', text: 'With the hints on, a thin blue meter under each player shows the Champion bot’s guess at their chance to win.', tipId: 'odds' },
+    { version: 3, title: 'Why?', text: 'Tap one of the hint’s moves to see what it gains over another, and what the Champion would do next.', tipId: 'why' },
+    { version: 3, title: 'Game review', text: 'With the hints or the grades on, the end screen reviews your game: the win chance over time and, with the grades, your three biggest mistakes.', tipId: 'review' },
     { version: 2, title: 'Champion hints', text: 'The host can switch them on in the lobby: your phone shows the base Champion bot’s top three moves and the Power each leads to.', tipId: 'hints' },
     { version: 2, title: 'Move grades', text: 'Also in the lobby, with or without the hints: a moment after each move you make, a mark like a chess bot’s (Best, Good, Mistake, Blunder…). Only on your own phone.', tipId: 'grades' },
   ],

@@ -3,7 +3,7 @@
 // bot's move. One worker per set with a Champion net (War of Light's, the base set's): a room's questions go only to
 // its own set's (moment.ts netSetOf), and a room of any other set gets no hints at all.
 import type { GradeResult } from './grades'
-import type { GradeQuestion, HintIn, HintOut, HintQuestion } from './hints.worker'
+import type { GradeQuestion, HintIn, HintOut, HintQuestion, OddsQuestion, WhyQuestion } from './hints.worker'
 import { HINT_RETRY_MS, netSetOf } from './moment'
 import { championWeights, type NetSet } from './weights'
 
@@ -14,13 +14,19 @@ interface Slot {
   starting: Promise<Worker> | null
   failedAt: number
   /** grades asked for and not yet answered */
-  gradeReplies: Map<string, (g: GradeResult | null) => void>
+  gradeReplies: Map<string, GradeReply>
+  /** the win-chance bar's and "Why?"'s questions not yet answered */
+  oddsReplies: Map<string, (shares: number[] | null) => void>
+  whyReplies: Map<string, (lines: (string[] | null)[] | null) => void>
 }
+
+/** A grade's answer; `dropped`: the worker let it go for newer ones (it may be asked again later). */
+type GradeReply = (g: GradeResult | null, dropped?: boolean) => void
 
 const slots: Partial<Record<NetSet, Slot>> = {}
 let latest: { key: string; set: NetSet; reply: HintReply } | null = null
 
-const slotOf = (set: NetSet): Slot => (slots[set] ??= { worker: null, starting: null, failedAt: 0, gradeReplies: new Map() })
+const slotOf = (set: NetSet): Slot => (slots[set] ??= { worker: null, starting: null, failedAt: 0, gradeReplies: new Map(), oddsReplies: new Map(), whyReplies: new Map() })
 
 function fail(set: NetSet, why: unknown) {
   console.warn('champion hints unavailable', why)
@@ -32,6 +38,10 @@ function fail(set: NetSet, why: unknown) {
   if (latest?.set === set) latest.reply('failed')
   for (const reply of s.gradeReplies.values()) reply(null)
   s.gradeReplies.clear()
+  for (const reply of s.oddsReplies.values()) reply(null)
+  s.oddsReplies.clear()
+  for (const reply of s.whyReplies.values()) reply(null)
+  s.whyReplies.clear()
 }
 
 function start(set: NetSet): Promise<Worker> {
@@ -44,7 +54,15 @@ function start(set: NetSet): Promise<Worker> {
       if ('gradeId' in d) {
         const reply = s.gradeReplies.get(d.gradeId)
         s.gradeReplies.delete(d.gradeId)
-        reply?.(d.grade)
+        reply?.(d.grade, d.dropped)
+      } else if ('oddsId' in d) {
+        const reply = s.oddsReplies.get(d.oddsId)
+        s.oddsReplies.delete(d.oddsId)
+        reply?.(d.shares)
+      } else if ('whyId' in d) {
+        const reply = s.whyReplies.get(d.whyId)
+        s.whyReplies.delete(d.whyId)
+        reply?.(d.lines)
       } else if (latest?.set === set && latest.key === d.key) latest.reply(d)
     }
     w.onerror = e => fail(set, e.message || 'the worker failed')
@@ -68,12 +86,31 @@ export function askHints(q: HintQuestion, reply: HintReply): void {
 }
 
 /** Grade a move once made (grades.ts). `reply` hears once: the grade, or null when there is none or it can't be had. */
-export function askGrade(q: GradeQuestion, reply: (g: GradeResult | null) => void): void {
+export function askGrade(q: GradeQuestion, reply: GradeReply): void {
   const set = netSetOf(q.st)
   if (!set || resting(slots[set])) { reply(null); return }
   const s = slotOf(set)
   s.gradeReplies.set(q.id, reply)
   // only the newest few are kept by the worker: forget older ones it will drop
-  if (s.gradeReplies.size > 6) { const old = s.gradeReplies.keys().next().value as string; s.gradeReplies.get(old)?.(null); s.gradeReplies.delete(old) }
+  if (s.gradeReplies.size > 6) { const old = s.gradeReplies.keys().next().value as string; s.gradeReplies.get(old)?.(null, true); s.gradeReplies.delete(old) }
   start(set).then(w => w.postMessage({ grade: q } satisfies HintIn), e => fail(set, e))
+}
+
+/** The win-chance bar (odds.ts): each seat's share, in seat order, for a room after publicRoom (moment.ts). `reply`
+ *  hears once: the shares, or null. Answered by the room's own set's worker only. */
+export function askOdds(q: OddsQuestion, reply: (shares: number[] | null) => void): void {
+  const set = netSetOf(q.st)
+  if (!set || resting(slots[set])) { reply(null); return }
+  const s = slotOf(set)
+  s.oddsReplies.set(q.id, reply)
+  start(set).then(w => w.postMessage({ odds: q } satisfies HintIn), e => fail(set, e))
+}
+
+/** "Why?" (why.ts): what each turn move leads to. `reply` hears once: a line per move, or null. */
+export function askWhy(q: WhyQuestion, reply: (lines: (string[] | null)[] | null) => void): void {
+  const set = netSetOf(q.st)
+  if (!set || resting(slots[set])) { reply(null); return }
+  const s = slotOf(set)
+  s.whyReplies.set(q.id, reply)
+  start(set).then(w => w.postMessage({ why: q } satisfies HintIn), e => fail(set, e))
 }

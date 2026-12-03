@@ -39,7 +39,44 @@ export interface CommitChanges {
 
 export const COMMIT_CHANGES: CommitChanges[] = [
   {
-    decision: 553, date: '2026-12-03',
+    decision: 555, date: '2026-12-03',
+    subject: 'Win chances, “Why?” and a game review from the Champion',
+    changes: [
+      {
+        title: 'The win-chance bar',
+        was: 'Nothing showed who was ahead. The hints had dropped their win chance because it jumped about and leaned to whoever was on turn.',
+        what: 'With CHAMPION HINTS on, a thin blue meter along the bottom of each seat: the Champion’s guess at that player’s chance to win, from only what everyone can see, averaged over the last round. Every phone shows the same; it moves once a turn. War of Light and the base set, each from its own net.',
+        tries: [
+          { label: 'Four at the table', lab: 'dc', entry: 'wl-odds', look: 'Each seat has a blue meter on its lower edge: you 34%, Sam 41%, Priya 22%, Jo a sliver. None on the gold.' },
+          { label: 'Five at the table', lab: 'dc', entry: 'wl-odds-five', look: 'The same bars on five smaller seats; none spills past its seat.' },
+          { label: 'Base set, live', lab: 'dc', entry: 'odds', look: 'Tap Run: you end your turn, then Sam ends his. The meters fill in once the Champion warms up, then shift.' },
+        ],
+      },
+      {
+        title: '“Why?” on a hint',
+        was: 'The hints said what to do but not why.',
+        what: 'Tap a hint row: the strip shows that move against another (the first against the second, the rest against the first), the Power each leads to and the difference, and in blue what the Champion would do next, up to three moves, never naming a card you haven’t seen. Tap it to go back.',
+        tries: [
+          { label: 'On your turn', lab: 'dc', entry: 'wl-why', look: 'The second choice is open: “vs” the first, the Power difference, and the next moves in blue. Tap to go back to the three rows.' },
+          { label: 'On a question', lab: 'dc', entry: 'wl-why-ask', look: 'Blood Rage’s pick: percents instead of Power, the difference in points, and what it would pick next.' },
+          { label: 'Base set, live', lab: 'dc', entry: 'why', look: 'Once the Power figures arrive, tap a choice: “…” for a moment, then the next moves. Play a card and it closes.' },
+        ],
+      },
+      {
+        title: 'The game review',
+        was: 'The marks for your moves faded and were gone by the end of the game.',
+        what: 'The end screen has YOUR GAME · N mistakes · Review › with a sparkline of your win chance. Its sheet: everyone’s win chance over the game, THE TURN where yours moved most, your three biggest mistakes (what you did, what the Champion would have done, what it cost) and your grade counts. With only the hints on, the chart alone. Not in JLD.',
+        tries: [
+          { label: 'A review', lab: 'dc', entry: 'wl-review', look: 'Tap the strip: the chart (yours in ink; tap it to read a turn), THE TURN, three numbered mistakes and the row of grades.' },
+          { label: 'Base set', lab: 'dc', entry: 'review', look: 'The same review on the base set’s end screen.' },
+          { label: 'No mistakes', lab: 'dc', entry: 'wl-review-clean', look: 'The strip says No mistakes; the sheet says No mistakes found, with the chart and grade counts.' },
+          { label: 'Hints only', lab: 'dc', entry: 'wl-review-hints', look: 'The strip says Win chance; the sheet is the chart alone.' },
+        ],
+      },
+    ],
+  },
+  {
+    decision: 553, hash: '3298699', date: '2026-12-03',
     subject: 'Champion hints and move grades in the DC base set',
     changes: [
       {

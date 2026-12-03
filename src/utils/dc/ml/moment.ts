@@ -69,6 +69,25 @@ export function redactFor(st: DcState, pid: string, deal = mix(st.logCount, 5236
   }
 }
 
+/** The room as nobody at the table knows more of it: every seat's hand and deck pooled and sorted (any top seen dropped),
+ *  the main deck sorted, the face-down Super-Villains dealt by public dice as `redactFor` does, the dice replaced. What
+ *  is worked out from it (the win-chance bar, odds.ts) is the same on every phone, whoever's it is. */
+export function publicRoom(st: DcState, deal = mix(st.logCount, 52363)): DcState {
+  const players = { ...st.players }
+  for (const id of st.seatOrder) {
+    const p = players[id]
+    const pool = sorted([...p.hand, ...p.deck])
+    const q = { ...p, hand: pool.slice(0, p.hand.length), deck: pool.slice(p.hand.length) }
+    delete q.topKnown
+    players[id] = q
+  }
+  const from = st.svFaceUp ? 1 : 0
+  return {
+    ...st, seed: mix(st.logCount, 52361), mainDeck: sorted(st.mainDeck), players,
+    superVillains: [...st.superVillains.slice(0, from), ...faceDown(st, from, deal)],
+  }
+}
+
 /** One moment of one seat's game: the same moment (an Undo goes back to one) gets the same advice. Public facts and the
  *  seat's own cards only. */
 export function momentKey(st: DcState, pid: string, picked: readonly string[]): string {

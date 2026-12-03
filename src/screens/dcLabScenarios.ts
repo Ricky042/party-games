@@ -7,6 +7,10 @@
 import type { DcEmoteMood, DcPlayer, DcState } from '../types/dc'
 import { WL_HEROES, WL_MAIN_DECK, WL_VP } from '../data/dcWolCards'
 import type { LabSay } from './labTalk'
+import type { HintState } from '../components/dc/useChampionHints'
+import type { WhyLines } from '../components/dc/ChampionHint'
+import { seedReview, type Mark } from '../components/dc/moveGrades'
+import { seedOdds, type OddsPoint } from '../components/dc/winOdds'
 import { activateDcAbility, answerDc, buildDcPlayer, buildInitialDcState, buyCard, draftWith, endTurn, passAway, playCard, scoresOf, setDcBaseOptions, setDcOptions, startDc } from '../utils/dcLogic'
 
 /** `say`: another seat sends an emote or a message (table talk); its `run` leaves the table as it is. */
@@ -23,6 +27,11 @@ export interface LabScenario {
   listing?: 'on' | 'off'
   /** War of Light's move grades: every mark on the last log rows, one popped up and kept there */
   grades?: 'gallery'
+  /** a Champion hint as given (no net behind it), and "Why?" open on one of its rows with these lines */
+  hints?: HintState
+  hintWhy?: { row: number; lines: WhyLines }
+  /** this phone's own records (the move grades, the win-chance readings) set before the screen draws */
+  seed?: (st: DcState) => void
   build: () => DcState
   steps: LabStep[]
 }
@@ -48,6 +57,15 @@ function table(turn = 'p0'): DcState {
   st.log = [{ n: 2, kind: 'turn', by: turn }]
   st.logCount = 2
   return st
+}
+/** You's hand as the lab's table first dealt it, before table() gave it the lab's cards. */
+function dealtHand(): string[] {
+  const lobby = buildInitialDcState('LAB', 'p0', 'You')
+  for (const [id, name] of SEATS.slice(1)) {
+    lobby.players[id] = buildDcPlayer(id, name, false, lobby.seatOrder.length)
+    lobby.seatOrder.push(id)
+  }
+  return (startDc(lobby, 4242) as DcState).players.p0.hand
 }
 const P = (st: DcState, id: string): DcPlayer => st.players[id]
 const power = (st: DcState, n: number) => { st.turn!.power = n; return st }
@@ -1696,6 +1714,109 @@ export const SCENARIOS: LabScenario[] = [
     },
     steps: [],
   },
+  // ── The win-chance bar, "Why?" and the game review (2026-12-03): the Champion hints and move grades, grown ──
+  {
+    id: 'wl-odds', title: '139 · War of Light: the win-chance bar', me: 'p0',
+    note: 'With CHAMPION HINTS on, each seat has a thin blue meter along its lower edge: the Champion’s guess at their chance to win, averaged over the last round, from only what everyone can see. Here fixed: you 34%, Sam 41%, Priya 22%, Jo 3% (a sliver). It moves once a turn. Never on the gold, never on a looked-at seat’s underline.',
+    build: () => { const s = wlTable(); s.champHints = true; P(s, 'p0').hand = [...WL_PLAIN_HAND]; return s },
+    seed: s => seedOdds(s, flatOdds(s, { p0: 0.34, p1: 0.41, p2: 0.22, p3: 0.03 })),
+    steps: [],
+  },
+  {
+    id: 'wl-odds-five', title: '140 · War of Light: the win-chance bar at five', me: 'p0',
+    note: 'The same bar with five at the table, where every seat is smaller: you 28%, Sam 30%, Priya 18%, Jo 4%, Deepika 20%.',
+    build: () => {
+      const s = wlTable('p1')
+      s.champHints = true
+      s.players.p4 = { ...buildDcPlayer('p4', 'Deepika', false, 4), hero: 'wlhKyle', hand: ['punch#54', 'punch#55'], crypt: [], wlVp: [] }
+      s.seatOrder.push('p4')
+      return s
+    },
+    seed: s => seedOdds(s, flatOdds(s, { p0: 0.28, p1: 0.3, p2: 0.18, p3: 0.04, p4: 0.2 })),
+    steps: [],
+  },
+  {
+    id: 'odds', title: '141 · Base set: the win-chance bar, live', me: 'p0',
+    note: 'The base Champion’s own net reads everyone’s chance to win once a turn (on this phone; nothing is sent to the room). Run: everyone ends a turn; once a whole round is read the meters fill in, then move, each an average over the last round. The first reading waits while the Champion warms up.',
+    // the hand as dealt: the lab's usual one (Super Strength and Kid Flash on turn one) is a hand no real game opens with,
+    // and the net reads it as a game already won
+    build: () => { const s = table(); s.champHints = true; P(s, 'p0').hand = [...dealtHand()]; return s },
+    steps: [end('p0', 2500), end('p1', 3000), end('p2', 3000), end('p3', 3000)],
+  },
+  {
+    id: 'wl-why', title: '142 · War of Light: “Why?” on a hint', me: 'p0',
+    note: 'For the look only (no net behind it). Tap a choice in the open hint strip: the rows give way to that choice against the first (or the second, for the first), with the Power each leads to and the difference, and in blue what the Champion would do next, as far as cards you’ve seen. Tap it to go back. Here the second choice is open.',
+    build: () => {
+      const s = wlTable()
+      s.champHints = true
+      P(s, 'p0').hand = ['wlCarol#51', 'wlBloodRage#50', 'wlBleez#50', 'punch#80', 'vulnerability#80']
+      return s
+    },
+    hints: {
+      kind: 'turn', status: 'ready',
+      advice: { win: 0.3, even: 0.25, vp: 4, made: 0, power: 7.4, rows: [
+        { move: { kind: 'move', move: { kind: 'play', pid: 'p0', inst: 'wlCarol#51' } }, label: 'Play Carol Ferris', p: 0.46, power: 7.4, spots: [{ at: 'hand', inst: 'wlCarol#51' }] },
+        { move: { kind: 'move', move: { kind: 'play', pid: 'p0', inst: 'wlBloodRage#50' } }, label: 'Play Blood Rage', p: 0.31, power: 6.1, spots: [{ at: 'hand', inst: 'wlBloodRage#50' }] },
+        { move: { kind: 'move', move: { kind: 'play', pid: 'p0', inst: 'punch#80' } }, label: 'Play Punch', p: 0.12, power: 5.8, spots: [{ at: 'hand', inst: 'punch#80' }] },
+      ] },
+    },
+    hintWhy: { row: 1, lines: [['Play Blood Rage', 'Play Bleez'], ['Play Carol Ferris', 'Play Punch', 'Buy Saint Walker'], ['Play Carol Ferris']] },
+    steps: [],
+  },
+  {
+    id: 'wl-why-ask', title: '143 · War of Light: “Why?” on a question', me: 'p0',
+    note: 'For the look only. Blood Rage asks what to devour; the first choice is open: its percent against the second’s, the difference in points, and what it would pick next.',
+    build: () => {
+      const s = wlTable()
+      s.champHints = true
+      P(s, 'p0').hand = ['wlBloodRage#50', 'wlBleez#50', 'wlCarol#51', 'vulnerability#80', 'punch#80']
+      return now(s, x => playCard(x, 'p0', 'wlBloodRage#50'))
+    },
+    hints: {
+      kind: 'answer', status: 'ready',
+      advice: { win: 0.3, even: 0.25, vp: 4, made: 0, rows: [
+        { move: { kind: 'pick', card: 'vulnerability#80' }, label: 'Devour Vulnerability', p: 0.62, spots: [{ at: 'pick', inst: 'vulnerability#80' }] },
+        { move: { kind: 'pick', card: 'punch#80' }, label: 'Devour Punch', p: 0.27, spots: [{ at: 'pick', inst: 'punch#80' }] },
+        { move: { kind: 'stop' }, label: 'Devour none', p: 0.11, spots: [{ at: 'stop', how: 'skip' }] },
+      ] },
+    },
+    hintWhy: { row: 0, lines: [null, null, null] },
+    steps: [],
+  },
+  {
+    id: 'why', title: '144 · Base set: “Why?” on a hint, live', me: 'p0',
+    note: 'The base Champion’s hints with “Why?”: once the Power figures are in, tap a choice. The rows give way to it against another, with the Power difference, and in blue what the Champion would play or buy next (“…” for a moment while it works it out). Tap it, or play a card, to go back to the choices.',
+    build: () => { const s = power(table(), 3); s.champHints = true; P(s, 'p0').discard = ['punch#81', 'robin#81']; return s },
+    steps: [],
+  },
+  {
+    id: 'wl-review', title: '145 · War of Light: the game review', me: 'p0',
+    note: 'For the look only (seeded). The end screen has YOUR GAME · 3 mistakes · REVIEW ›, a strip in the hints’ look with a sparkline of your win chance. Tap it: everyone’s win chance over the game (yours in ink; tap the chart to read a turn), THE TURN where your chance fell most, your three biggest mistakes as numbered dots and cards (what you did, what the Champion would have, what it cost), and a row of your grades.',
+    build: () => reviewEnd(wlTable(), true, true),
+    seed: s => { seedReview(s, reviewMarks(s, true)); seedOdds(s, reviewOdds(s)) },
+    steps: [],
+  },
+  {
+    id: 'review', title: '146 · Base set: the game review', me: 'p0',
+    note: 'The same review on the base set’s end screen, seeded.',
+    build: () => reviewEnd(table(), true, true),
+    seed: s => { seedReview(s, reviewMarks(s, true)); seedOdds(s, reviewOdds(s)) },
+    steps: [],
+  },
+  {
+    id: 'wl-review-clean', title: '147 · War of Light: the game review, no mistakes', me: 'p0',
+    note: 'Seeded with only good marks: the strip says No mistakes, the review says No mistakes found, with the grade counts and the chart.',
+    build: () => reviewEnd(wlTable(), true, false),
+    seed: s => { seedReview(s, reviewMarks(s, false)); seedOdds(s, reviewOdds(s)) },
+    steps: [],
+  },
+  {
+    id: 'wl-review-hints', title: '148 · War of Light: the game review with hints only', me: 'p0',
+    note: 'The hints on, the grades off: the strip says Win chance, and the review is the chart alone.',
+    build: () => reviewEnd(wlTable(), false, true),
+    seed: s => seedOdds(s, reviewOdds(s)),
+    steps: [],
+  },
 ]
 
 /** Frames 5a, 5b: Crypts round the table (one empty), and the card that plays from them in your hand. */
@@ -1746,4 +1867,67 @@ function bnTable(turn = 'p0'): DcState {
   const s: DcState = { ...table(turn), bn: true }
   for (const id of s.seatOrder) P(s, id).crypt = []
   return s
+}
+
+// ── The win-chance bar's and the game review's seeded records (situations 139–148) ──
+
+/** The last round's readings, every one the same shares, up to the room's turn now (so nothing is asked for). */
+function flatOdds(s: DcState, shares: Record<string, number>): OddsPoint[] {
+  const n = s.seatOrder.length
+  const t = s.turnCount ?? 1
+  return Array.from({ length: n }, (_, k) => ({ turn: t - n + 1 + k, pid: s.seatOrder[(t - n + k + 10 * n) % n], shares }))
+}
+
+const REVIEW_ROUNDS = 8
+
+/** An ended game of eight rounds that Sam won, with the hints or the grades on as asked. */
+function reviewEnd(s: DcState, grades: boolean, hints: boolean): DcState {
+  if (grades) s.champGrades = true
+  if (hints) s.champHints = true
+  P(s, 'p0').hand = [...WL_PLAIN_HAND]
+  s.turnCount = REVIEW_ROUNDS * s.seatOrder.length
+  s.phase = 'ended'
+  delete s.turn
+  const vp: Record<string, number> = { p0: 27, p1: 31, p2: 22, p3: 15 }
+  s.scores = scoresOf(s).map(x => ({ ...x, vp: vp[x.pid] ?? x.vp }))
+  s.winners = ['p1']
+  return s
+}
+
+/** Everyone's chance over the game: you lead by round 4, then Sam's turn in round 5 swings it his way. */
+function reviewOdds(s: DcState): OddsPoint[] {
+  const n = s.seatOrder.length
+  const out: OddsPoint[] = []
+  for (let t = 1; t <= REVIEW_ROUNDS * n; t++) {
+    const r = (t - 1) / n
+    const pid = s.seatOrder[(t - 1) % n]
+    const swing = t >= 4 * n + 2 ? 1 : 0
+    const you = swing ? 0.22 - 0.015 * (r - 4) : 0.25 + 0.035 * r + 0.01 * Math.sin(t)
+    const sam = swing ? 0.42 + 0.03 * (r - 4) : 0.25 + 0.01 * r
+    const jo = Math.max(0.03, 0.22 - 0.025 * r)
+    const priya = Math.max(0.02, 1 - you - sam - jo)
+    const raw: Record<string, number> = { p0: you, p1: sam, p2: priya, p3: jo }
+    const sum = Object.values(raw).reduce((a, b) => a + b, 0)
+    out.push({ turn: t, pid, shares: Object.fromEntries(Object.entries(raw).map(([id, v]) => [id, v / sum])) })
+  }
+  return out
+}
+
+/** Your marks over the game, one a move: three that cost something (a Mistake, a Blunder, an Inaccuracy), or none. */
+function reviewMarks(s: DcState, bad: boolean): Mark[] {
+  const n = s.seatOrder.length
+  const wol = !!s.wol
+  const plain = (own: number, kind: Mark['kind'], label: string): Mark =>
+    ({ kind, label, after: own, movedAt: 0, at: 0, loss: 0.1, se: 0.2, turn: (own - 1) * n + 1, ownTurn: own, players: n })
+  const list: Mark[] = [
+    plain(1, 'book', 'Play Punch'), plain(2, 'best', wol ? 'Buy Saint Walker' : 'Buy Robin'), plain(4, 'excellent', 'Play Punch'),
+    plain(6, 'good', wol ? 'Buy a Victory Point' : 'Buy a Kick'), plain(8, 'best', 'End turn'),
+  ]
+  if (bad) list.push(
+    { ...plain(3, 'mistake', wol ? 'Buy a Victory Point' : 'Buy a Kick'), best: wol ? 'Buy Red Lantern Ring' : 'Buy X-Ray Vision', loss: 6.2, se: 0.8, power: 5, bestPower: 5 },
+    { ...plain(5, 'blunder', 'End turn'), best: wol ? 'Play Carol Ferris' : 'Play Super Strength', loss: 11.4, se: 1.1, power: 3, bestPower: 7.5 },
+    { ...plain(7, 'inaccuracy', 'Play Punch'), best: wol ? 'Cycle the Line-Up' : 'Buy a Kick', loss: 2.6, se: 0.4, power: 6.2, bestPower: 6.5 },
+  )
+  else list.push(plain(3, 'great', wol ? 'Buy Red Lantern Ring' : 'Buy X-Ray Vision'), plain(5, 'best', 'Play Punch'), plain(7, 'good', 'Play Punch'))
+  return list.sort((a, b) => a.after - b.after)
 }

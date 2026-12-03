@@ -91,6 +91,12 @@ describe('Move grades: a turn', () => {
         expect(g!.loss).toBeGreaterThanOrEqual(0)
         expect(g!.label).not.toBe('')
         expect(gradeTurnMove(net, r, me, m, 5, quick)).toEqual(g)
+        // moves tried out carry the Power the move made and the best one lead to
+        if (g!.worlds > 0) {
+          expect(typeof g!.power).toBe('number')
+          expect(typeof g!.bestPower).toBe('number')
+          if (!g!.best) expect(g!.bestPower).toBe(g!.power)
+        } else expect(g!.power).toBeUndefined()
       }
     }
   }, 120_000)

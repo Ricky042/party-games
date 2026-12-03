@@ -23,7 +23,9 @@ import { heroCue } from '../audio/derive/dcCues'
 import { fadeScene } from '../audio/engine'
 import { DcNight } from '../components/dc/night'
 import { LocationChips } from '../components/dc/LocationChips'
-import { ChampionHint, HintRing } from '../components/dc/ChampionHint'
+import { ChampionHint, HintRing, type WhyAsk, type WhyLines } from '../components/dc/ChampionHint'
+import { forgetOddsAfter, useWinOdds } from '../components/dc/winOdds'
+import { momentKey, redactFor } from '../utils/dc/ml/moment'
 import { HintSlot } from '../components/dc/hintSlot'
 import { draftAdvice } from '../utils/dc/ml/draftAdvice'
 import { useChampionHints, type HintState } from '../components/dc/useChampionHints'
@@ -108,6 +110,8 @@ const lastN = (st: DcState, pred: (e: DcState['log'][number]) => boolean) => [..
 export interface DcLabOptions { view?: 'hand' | 'rack'; reduced?: boolean; monitor?: false
   /** a Champion hint as given, with no net behind it */
   hints?: HintState
+  /** "Why?" open on this row of the hint, with these lines (the lab's, with no net behind it) */
+  hintWhy?: { row: number; lines: WhyLines }
   /** War of Light's move grades: every mark on your last log rows, and one kept popped up (the lab's gallery) */
   grades?: 'gallery'
   /** War of Light: the passive look (banner, moments, introductions; live since 2026-11-29); false brings back the tile's chips (the motion lab's box) */
@@ -197,9 +201,9 @@ export function DcGameScreen({ game, lab, onSettled }: { game: GameHook; lab?: D
         {/* React's own timing of the screen's redraw, for the monitor (reported by development builds only) */}
         {watch ? (
           <Profiler id="dc" onRender={(_id, _phase, ms) => monitor.rendered(ms)}>
-            <DcGameBody game={game} motion={motion.api} initialView={lab?.view} hintFixed={lab?.hints} takeover={takeover} picks={picks} blocks={blocks} onLog={openLog} onCovered={setCovered} />
+            <DcGameBody game={game} motion={motion.api} initialView={lab?.view} hintFixed={lab?.hints} whyFixed={lab?.hintWhy} takeover={takeover} picks={picks} blocks={blocks} onLog={openLog} onCovered={setCovered} />
           </Profiler>
-        ) : <DcGameBody game={game} motion={motion.api} initialView={lab?.view} hintFixed={lab?.hints} takeover={takeover} picks={picks} blocks={blocks} onLog={openLog} onCovered={setCovered} />}
+        ) : <DcGameBody game={game} motion={motion.api} initialView={lab?.view} hintFixed={lab?.hints} whyFixed={lab?.hintWhy} takeover={takeover} picks={picks} blocks={blocks} onLog={openLog} onCovered={setCovered} />}
         {/* Blackest Night's flips: inside the motion root, whose animations they use */}
         {(gs?.bn || gs?.wol) ? <BnFlips gs={gs} me={me} wait={shownUp || momentUp} onUp={setFlipUp} /> : null}
         {(lab?.pvDraft ?? true) && gs?.wol && !gs.draft ? <PassiveMoments gs={gs} me={me} wait={shownUp || flipUp} takeover={takeover} motionLeft={motion.api.timeLeft} onUp={setMomentUp} /> : null}
@@ -418,8 +422,9 @@ function whenClear(on: boolean, set: (v: boolean) => void, takeover: React.Mutab
 
 /** The screen itself; DcGameScreen wraps it in the motion layer (components/dc/motion). */
 /** Memoised: it re-renders when the room (`game`) or its own state changes, not when a beat starts or ends. */
-const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand', hintFixed, takeover, picks, blocks, onLog, onCovered }: { game: GameHook; blocks: React.MutableRefObject<{ attack: string; defense: string; by: string }[]>; motion: DcMotionApi; initialView?: 'hand' | 'rack'
+const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand', hintFixed, whyFixed, takeover, picks, blocks, onLog, onCovered }: { game: GameHook; blocks: React.MutableRefObject<{ attack: string; defense: string; by: string }[]>; motion: DcMotionApi; initialView?: 'hand' | 'rack'
   hintFixed?: HintState
+  whyFixed?: { row: number; lines: WhyLines }
   /** a sheet covers the game (the menu, your hero, piles, a player): table talk's layer hides under it */
   onCovered?: (covered: boolean) => void
   takeover: React.MutableRefObject<boolean>; picks: React.MutableRefObject<Set<string>>; onLog: (open: boolean) => void }) {
@@ -534,7 +539,7 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
     monitor.tap()
     const stack = undoStack.current
     // War of Light's move grades: a move of yours is graded; an Undo takes back the marks of what it undid
-    if (undoing) { if (stack.length) forgetGradesAfter(cur, stack[stack.length - 1].logCount) } else noteGradeMove(cur, next, me)
+    if (undoing) { if (stack.length) { forgetGradesAfter(cur, stack[stack.length - 1].logCount); forgetOddsAfter(cur, stack[stack.length - 1].turnCount ?? 0) } } else noteGradeMove(cur, next, me)
     if (undoing) stack.pop()
     else if (cur.turn?.pid === me && next.turn?.pid === me && !next.turn.ending && (!cur.pending || cur.pending.prompts[me])) {
       if (cur.pending) {
@@ -839,7 +844,24 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
   // the strip an attack was answered under, kept for the takeover's exit
   const defendHint = useRef<HintState | null>(null)
 
-  const seats = useMemo(() => (gs ? seatsOf(gs, me, isAway) : []), [gs, me, isAway])
+  // the win-chance bar (worked out with the hints or the grades on, for the review; shown with the hints only)
+  const { bar: oddsBar } = useWinOdds(gs)
+  const showOdds = !!gs && hintsOn(gs) && !!oddsBar
+  const seats = useMemo(() => (gs ? seatsOf(gs, me, isAway).map(s => (showOdds && oddsBar![s.id] !== undefined ? { ...s, odds: oddsBar![s.id] } : s)) : []), [gs, me, isAway, showOdds, oddsBar])
+  // "Why?" on a hint's choice: asked about the room as it is now, only while it is still the moment the hint was for
+  const whyAsk = useCallback<WhyAsk>((advice, key, reply) => {
+    const cur = gsRef.current
+    if (!cur || momentKey(cur, me, []) !== key) { reply(null); return }
+    const at = advice.rows.flatMap((r, i) => (r.move.kind === 'move' ? [{ i, m: r.move.move }] : []))
+    if (!at.length) { reply(null); return }
+    const st = redactFor(cur, me)
+    import('../utils/dc/ml/hintsClient').then(({ askWhy }) => askWhy({ id: key, st, pid: me, moves: at.map(x => x.m) }, got => {
+      if (!got) { reply(null); return }
+      const lines: WhyLines = advice.rows.map(() => null)
+      at.forEach((x, k) => { lines[x.i] = got[k] ?? null })
+      reply(lines)
+    })).catch(() => reply(null))
+  }, [me])
   // War of Light, the passive draft (lab only): the banner under the strip, in place of the tile's chips; a tap reads him in full
   const pvInfo = pvDraft && gs?.wol ? passiveBanner(gs, me) : null
   const pvBar = pvInfo ? <PassiveBannerBar b={pvInfo} onOpen={() => { motion.finish(); setZoom({ inst: pvInfo.sv, from: 'superVillain' }) }} /> : undefined
@@ -1134,7 +1156,7 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
       {/* After BLOCK or TAKE IT the takeover plays its exit over the screen beneath (it was drawn alone, and the screen
           went blank under it as it drained) */}
       {attackExit.exiting ? (
-        <HintSlot.Provider value={defendHint.current ? <ChampionHint state={defendHint.current} /> : null}>
+        <HintSlot.Provider value={defendHint.current ? <ChampionHint state={defendHint.current} why={whyAsk} whyFixed={whyFixed} /> : null}>
           <AttackView {...attackExit.exiting.props} exit={attackExit.exiting.kind} blockedKey={attackExit.exiting.detail} />
         </HintSlot.Provider>
       ) : null}
@@ -1182,7 +1204,7 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
   const withHint = (kind: HintState['kind'], page: HintPage, el: React.ReactNode, show = true) => {
     const h = show && hint?.kind === kind ? hint : null
     return (
-      <HintSlot.Provider value={h ? <ChampionHint state={h} /> : null}>
+      <HintSlot.Provider value={h ? <ChampionHint state={h} why={whyAsk} whyFixed={whyFixed} /> : null}>
         {el}
         {h ? <HintRing state={h} page={page} /> : null}
       </HintSlot.Provider>

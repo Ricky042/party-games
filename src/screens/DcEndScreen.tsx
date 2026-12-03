@@ -19,6 +19,8 @@ import { baseId, cardOf, dcPatch, dcToLobby, fivesOf, ownedCards, startDcRandomO
 import { CryptMark } from '../components/dc/bnMarks'
 import { revisedIn, setRevisedView } from '../data/dcBnRevised'
 import { dcCue } from '../components/dc/sound'
+import { GameReviewSheet, GameReviewStrip, useReview } from '../components/dc/GameReview'
+import { viewH } from '../design/simulate'
 
 type GameHook = ReturnType<typeof useGame>
 
@@ -64,6 +66,9 @@ export function DcEndScreen({ game }: { game: GameHook }) {
   const [viewing, setViewing] = useState<string | null>(null)
   const [tab, setTab] = useState('all')
   const [reading, setReading] = useState<string | null>(null)
+  // the game review (War of Light and the base set, with the hints or the grades on): this phone's own records
+  const review = useReview(gs?.set === 'jld' ? null : gs, me)
+  const [reviewing, setReviewing] = useState(false)
   const scores = gs?.scores ?? []
   const order = [...scores].sort((a, b) => a.vp - b.vp || a.superVillains - b.superVillains)
   // Count every row's VP up from 0, one row at a time, lowest first.
@@ -266,13 +271,15 @@ export function DcEndScreen({ game }: { game: GameHook }) {
           )
         })}
       </div>
-      <div style={{ flex: 'none', fontFamily: font.body, fontWeight: 600, fontSize: 12, color: onGround.muted, lineHeight: 1.3 }}>
+      <GameReviewStrip review={review} me={me} onOpen={() => setReviewing(true)} />
+      {/* a short phone with five rows and the review: the footnote gives way */}
+      {review.shown && scores.length >= 5 && viewH() < 700 ? null : <div style={{ flex: 'none', fontFamily: font.body, fontWeight: 600, fontSize: 12, color: onGround.muted, lineHeight: 1.3 }}>
         {jld
           ? 'VP counts every card in each deck and score pile, Weaknesses −2 each. Ties: more Super-Villains, then more cards in the deck. Tap a player to see their cards.'
           : gs.wol ? 'Crypt cards count like the rest of your cards. Weaknesses −1 each. A Super-Villain weapon counts 1 VP. A tie goes to whoever beat more Super-Villains.'
           : gs.bn ? 'Crypt cards count like the rest of your cards. Weaknesses −1 each. A destroyed Weakness went back to its stack and isn’t counted.'
           : 'VP counts every card in each deck, Weaknesses −1 each. A tie goes to whoever defeated more Super-Villains. Tap a player to see their cards.'}
-      </div>
+      </div>}
 
         </>
       )}
@@ -310,6 +317,8 @@ export function DcEndScreen({ game }: { game: GameHook }) {
           </>
         )
       })() : null}
+
+      {reviewing && review.shown ? <GameReviewSheet st={gs} me={me} review={review} onBack={() => setReviewing(false)} /> : null}
 
       {winners.length ? Array.from({ length: 24 }, (_, i) => (
         <div key={i} aria-hidden className="dc-anim dc-fall dc-ease-in" style={{ position: 'absolute', top: -20, left: `${(i * 37) % 100}%`, width: 8, height: 12, background: CONFETTI[i % 4],

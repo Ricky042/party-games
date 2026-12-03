@@ -16,6 +16,8 @@ import { adviseAnswer, adviseTurn, type Advice } from './advice'
 import { gradeTurnMove, type GradeResult } from './grades'
 import { Net, weightsFrom } from './net'
 import { fitsNet } from './moment'
+import { winShares } from './odds'
+import { whyLines } from './why'
 import { HABITS, type PassiveRules } from './rules'
 import { powerOutlook, thinkingBot } from './search'
 import type { NetSet } from './weights'
@@ -23,8 +25,14 @@ import type { NetSet } from './weights'
 export interface HintQuestion { key: string; st: DcState; pid: string; picked: string[] }
 /** A move `pid` made, to grade: the room before it, redacted for the seat. */
 export interface GradeQuestion { id: string; st: DcState; pid: string; move: Move; ownTurn: number }
-export type HintIn = { weights: ArrayBuffer; set: NetSet } | HintQuestion | { grade: GradeQuestion }
-export type HintOut = { key: string; advice: Advice | null } | { gradeId: string; grade: GradeResult | null }
+/** The win-chance bar's question: the room after publicRoom (moment.ts), the same on every phone. */
+export interface OddsQuestion { id: string; st: DcState }
+/** "Why?" on a hint: what each of these turn moves leads to (why.ts), in the seat's redacted room. */
+export interface WhyQuestion { id: string; st: DcState; pid: string; moves: Move[] }
+export type HintIn = { weights: ArrayBuffer; set: NetSet } | HintQuestion | { grade: GradeQuestion } | { odds: OddsQuestion } | { why: WhyQuestion }
+/** `dropped`: a grade pushed out of the queue by newer ones (not graded, not "nothing to grade"). */
+export type HintOut = { key: string; advice: Advice | null } | { gradeId: string; grade: GradeResult | null; dropped?: true }
+  | { oddsId: string; shares: number[] | null } | { whyId: string; lines: (string[] | null)[] }
 
 const BUDGET_MS = 1500
 /** guessing the Power the top moves lead to: after this long, with at least 4 worlds in, it stops */
@@ -125,7 +133,18 @@ self.onmessage = (e: MessageEvent<HintIn>) => {
     bot = m.set === 'wol' ? thinkingBot(net, { name: 'hints', budgetMs: BUDGET_MS, rules: HABITS }) : null
   } else if ('grade' in m) {
     grades.push(m.grade)
-    if (grades.length > GRADES_KEPT) self.postMessage({ gradeId: grades.shift()!.id, grade: null } satisfies HintOut)
+    if (grades.length > GRADES_KEPT) self.postMessage({ gradeId: grades.shift()!.id, grade: null, dropped: true } satisfies HintOut)
+  } else if ('odds' in m) {
+    // answered at once, apart from the hints' and grades' own order
+    let shares: number[] | null = null
+    if (net && fitsNet(m.odds.st, set)) { try { shares = winShares(net, m.odds.st) } catch (e) { console.warn('win odds failed', e) } }
+    self.postMessage({ oddsId: m.odds.id, shares } satisfies HintOut)
+    return
+  } else if ('why' in m) {
+    let lines: (string[] | null)[] = m.why.moves.map(() => null)
+    if (net && fitsNet(m.why.st, set)) { try { lines = whyLines(net, m.why.st, m.why.pid, m.why.moves, rules) } catch (e) { console.warn('why failed', e) } }
+    self.postMessage({ whyId: m.why.id, lines } satisfies HintOut)
+    return
   } else next = m
   schedule()
 }

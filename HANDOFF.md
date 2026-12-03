@@ -18,11 +18,11 @@ the DC Deck-Building Game (#192). Spyfall, Two Rooms, Wingspan Pocket (Pokémon-
 
 ## Most recent work
 
+- **2026-12-03:** Win-chance bar, "Why?" on a hint and a game review on the end screen (#555, `docs/ml.md` "Win chances, Why and the review"), War of Light and the base set, each from its own net. Lab situations 139 to 148; not tried on a real phone. A newer War of Light Champion waits on the user's yes to train.
 - **2026-12-03:** The base Champion is now B7 (#554, `docs/ml.md` "The base set's net"), +344 Elo over base Master; the base hints and grades use it.
 - **2026-12-03:** DC base set Champion hints and move grades (#553, `docs/games/dc.md`, `docs/ml.md`): both room switches now work in the plain base set, from B4 only (one worker a set). Lab situations 137 and 138; not tried on a real phone.
 - **2026-12-03:** Wingspan Pocket sound (#552, `docs/audio.md`): "the grove", from a state watcher; War of Light has its own motion lab (#551, `/#/dc-lab/wol`).
 - **2026-12-03:** DC base set Champion (#550, `docs/ml.md` "The base set's net"): a self-play net, cloned from base Master then trained by PPO; the app plays B4, +336 Elo over base Master.
-- **2026-12-02:** War of Light move grades (#543, `docs/ml.md`): a mark (Best to Blunder, Brilliant, Book) on each of your own moves, a room switch apart from the hints. Built; not tried on a real phone. Lab situations 135 and 136.
 
 ## Roadmap: make it a real app (#320; free plan, friends and the odd stranger)
 
@@ -46,7 +46,7 @@ the DC Deck-Building Game (#192). Spyfall, Two Rooms, Wingspan Pocket (Pokémon-
 - (c) Later: `FIREBASE_SERVICE_ACCOUNT` secret for the weekly export and closing `rateLimits`.
 - (d) The You sheet is built (decision 324). To see everyone's games, set `admins/<your uid>` to true in the Firebase console (Realtime Database). Still to design and build: the end-of-game recap, Two Rooms winner, reconnect toast (docs/briefs/profile-stats.md lists the questions).
 - (e) #113: the default thresholds, and the War of Light stall (`docs/sim.md`).
-- (g) Champion hints and move grades (#484, #543, #553; War of Light and the base set): try them in a real room (speed, warmth).
+- (g) Champion hints, move grades, the win-chance bar and the review (#484, #543, #553, #555; War of Light and the base set): try them in a real room (speed, warmth).
 
 ## Blocked on design
 
