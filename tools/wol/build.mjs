@@ -25,7 +25,31 @@ import { unlinkSync } from 'node:fs'
 const { artFile } = await s.ssrLoadModule('/src/components/dc/artAliases.ts')
 const arts = new Set()
 const art = id => { const a = artFile(id); if (a) arts.add(a); return a ?? '' }
+// the Card tiers tab: each set's cards as its shipped Champion rates them (tools/ml/card-tiers.ts, tools/ml/buy-menu.ts)
+const { tierCards } = await s.ssrLoadModule('/src/utils/dc/ml/tiers.ts')
+const { MAIN_DECK: BASE_DECK } = await s.ssrLoadModule('/src/data/dcCards.ts')
 await s.close()
+const readJson = p => JSON.parse(readFileSync(new URL('../../' + p, import.meta.url), 'utf8'))
+const champ = f => readJson('src/data/ml/' + f)
+function tierSet(id, name, file, deck, champion, menu) {
+  const data = readJson(file)
+  const rows = data.rows.map(([cid, colour, type, cost, offered, bought, seats, lift, turn]) => ({ id: cid, colour, type, cost, offered, bought, seats, lift, turn }))
+  const by = Object.fromEntries(['all', 'str', 'take'].map(m => [m, new Map(tierCards(rows, m).map((c, i) => [c.id, { tier: c.tier, rank: i + 1, c }]))]))
+  const r3 = n => Math.round(n * 1000) / 1000
+  const cards = rows.map(r => {
+    const c = deck.find(x => x.id === r.id), t = by.all.get(r.id).c
+    return { id: r.id, name: c?.name ?? r.id, text: c?.text ?? '', type: r.type, cost: r.cost, colour: r.colour, art: art(r.id),
+      offered: r.offered, bought: r.bought, seats: r.seats, turn: r.turn, take: r3(t.take), win: r3(t.win),
+      tier: { all: by.all.get(r.id).tier, str: by.str.get(r.id).tier, take: by.take.get(r.id).tier },
+      order: { all: by.all.get(r.id).rank, str: by.str.get(r.id).rank, take: by.take.get(r.id).rank } }
+  })
+  return { id, name, games: data.games, seats: data.seats, players: data.players ?? [4, 5], champion, cards, menu: menu ?? null }
+}
+const TIERS = [
+  tierSet('wol', 'War of Light', 'src/data/wolTiers.json', WL_MAIN_DECK, 'E0', readJson('src/data/wolBuyMenu.json')),
+  tierSet('base', 'Base set', 'src/data/baseTiers.json', BASE_DECK, champ('baseChampion.json').label ?? 'B'),
+]
+for (const t of TIERS) if (t.menu) for (const p of Object.values(t.menu.power)) for (const pick of p.picks) art(pick[0])
 
 function keywords(c) {
   const k = []
@@ -178,6 +202,7 @@ const data = {
   // the Super-Villain pass ideas (tools/wol/svIdeas.mjs, 2026-11-30) show on their own
   ideas: SHOW_IDEAS ? { title: ID.IDEAS_TITLE, lede: ID.IDEAS_LEDE, sections: ID.IDEAS } : { title: SV.SV_IDEAS_TITLE, lede: SV.SV_IDEAS_LEDE, sections: SV.SV_IDEAS },
   themes: THEMES,
+  tiers: TIERS,
   // the latest patch, at the top of the set (replace it with each patch; the history is in docs/decisions.md)
   patch: {
     date: '2026-11-27', title: 'Trophy or weapon, and the leader pays more',

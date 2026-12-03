@@ -1290,3 +1290,9 @@ Rule: a player-noticeable change to Tend, DC or War of Light bumps that game's c
      Rule: Skull's moves are pure functions in `skullLogic.ts`, called by the screen and the tutorial alike.
 569. **The DC base set's Champion is now B10 (2026-12-04).** `bppo1`'s `c010` (iteration 3600, 20.9 hours in): +375 Elo
      over base Master, +387 on the 420-game yardstick. Rule: as #556.
+570. **Card tiers join the War of Light artifact, with the base set beside them (2026-12-04, the user: "combine the tier
+     list artifact and the war of light artifact ... produce a tier list ... for the dc deck building base game as well
+     on the same page").** A "Card tiers" tab (tools/wol/page.html, data from tools/wol/build.mjs) has a set switch: War
+     of Light (wolTiers.json, wolBuyMenu.json, its Champion E0) and the base set (baseTiers.json, B10, 1,000 games at 2–5
+     players). `tools/ml/card-tiers.ts <games> <out> [wol|base]` writes the rows. Rule: after shipping a new Champion,
+     rerun its set's tiers (250 a player count) and republish the artifact.

@@ -134,6 +134,51 @@ ol.decisions li { padding-left: 4px }
 .unchanged { font-size: 11px; font-weight: 700; color: var(--muted) }
 .principles { margin: 0; padding-left: 22px; display: flex; flex-direction: column; gap: 8px; max-width: 76ch }
 @media (prefers-reduced-motion: no-preference) { button.chip { transition: background .12s, color .12s } }
+
+/* Card tiers: each set's cards as its Champion bot rates them, S to F */
+:root { --tS: #c98a00; --tA: #2f8f45; --tB: #2a7aa6; --tC: #7a62b8; --tD: #b55a6b; --tF: #7b7d88 }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --tS: #f0b43c; --tA: #6cc07c; --tB: #5aa9cf; --tC: #a99bd6; --tD: #cf8d98; --tF: #8c8c98 } }
+:root[data-theme="dark"] { --tS: #f0b43c; --tA: #6cc07c; --tB: #5aa9cf; --tC: #a99bd6; --tD: #cf8d98; --tF: #8c8c98 }
+.setswitch { display: flex; gap: 0; border: 1px solid var(--ink); border-radius: 8px; overflow: hidden; align-self: flex-start; max-width: 100% }
+.setswitch button { font: inherit; font-family: var(--display); font-weight: 800; font-size: 20px; text-transform: uppercase; letter-spacing: .04em; padding: 8px 18px; min-height: 46px; border: 0; background: var(--panel); color: var(--ink); cursor: pointer }
+.setswitch button + button { border-left: 1px solid var(--ink) }
+.setswitch button[aria-pressed="true"] { background: var(--ink); color: var(--bg) }
+.tcontrols { display: flex; flex-direction: column; gap: 8px }
+.tcontrols .row > .label { min-width: 68px }
+.band { border: 1px solid var(--rule); border-left: 8px solid var(--t); border-radius: 6px; background: var(--panel); overflow: hidden }
+.band > header { display: flex; align-items: baseline; gap: 12px; padding: 6px 14px 4px }
+.band > header .letter { font-family: var(--display); font-weight: 900; font-size: 44px; line-height: 1; color: var(--t) }
+.band > header .count { font-family: var(--mono) }
+.tgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(132px, 1fr)); gap: 10px; padding: 4px 10px 12px }
+@media (max-width: 420px) { .tgrid { grid-template-columns: repeat(2, minmax(0, 1fr)) } }
+.tile { font: inherit; text-align: left; color: var(--ink); background: var(--bg); border: 1px solid var(--rule); border-radius: 6px; padding: 0; cursor: pointer; display: flex; flex-direction: column; min-width: 0; overflow: hidden; transition: opacity .15s }
+.tile.dim { opacity: .18 }
+.tile .pic { aspect-ratio: 4 / 3; background: var(--chip); overflow: hidden }
+.tile .pic img { width: 100%; height: 100%; object-fit: cover; display: block }
+.tile .tn { display: flex; align-items: flex-start; gap: 6px; padding: 6px 8px 0 }
+.tile .tn b { font-family: var(--display); font-weight: 800; font-size: 16px; line-height: 1.05; text-transform: uppercase; flex: 1; min-width: 0; overflow-wrap: anywhere }
+.tile .tn .c { font-family: var(--display); font-weight: 900; font-size: 16px; line-height: 1; border: 2px solid var(--ink); border-radius: 50%; min-width: 1.5em; text-align: center; padding: 2px 0 0 }
+.tile .nums { display: flex; align-items: baseline; gap: 6px; padding: 4px 8px 8px; white-space: nowrap }
+.tile .nums .big { font-family: var(--display); font-weight: 800; font-size: 20px; line-height: 1; color: var(--t) }
+.tile .nums small { color: var(--muted); font-size: 12px }
+.menuGrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px }
+.menuGrid .rank { font-family: var(--display); font-weight: 900; font-size: 22px; color: var(--tS) }
+dialog.tsheet { border: 1px solid var(--rule); border-radius: 10px; background: var(--panel); color: var(--ink); padding: 0; width: min(560px, calc(100vw - 24px)); max-height: calc(100dvh - 24px) }
+dialog.tsheet::backdrop { background: rgb(0 0 0 / .6) }
+.tsheet .in { display: flex; flex-direction: column; gap: 12px; padding: 16px }
+.tsheet .pic { margin: -16px -16px 0; aspect-ratio: 16 / 9; overflow: hidden; background: var(--chip) }
+.tsheet .pic img { width: 100%; height: 100%; object-fit: cover; display: block }
+.tsheet .badge { font-family: var(--display); font-weight: 900; font-size: 26px; line-height: 1; background: var(--t); color: #14161d; border-radius: 6px; padding: 5px 12px 3px }
+.tsheet .verdictLine { border-left: 3px solid var(--t); padding-left: 10px; font-size: 15px }
+.bar { display: flex; flex-direction: column; gap: 4px }
+.bar .head { display: flex; justify-content: space-between; align-items: baseline; gap: 10px }
+.bar .head b { font-family: var(--display); font-size: 28px; line-height: 1 }
+.bar .track { position: relative; height: 9px; border-radius: 5px; background: var(--chip) }
+.bar .fill { position: absolute; left: 0; top: 0; bottom: 0; background: var(--t); border-radius: 5px }
+.bar .mark { position: absolute; top: -3px; bottom: -3px; width: 2px; background: var(--ink); opacity: .75 }
+.tstats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px }
+.tstats div { background: var(--chip); border-radius: 6px; padding: 8px 9px; min-width: 0 }
+.tstats b { display: block; font-size: 17px }
 </style>
 
 <main>
@@ -141,6 +186,7 @@ ol.decisions li { padding-left: 4px }
     <button type="button" role="tab" id="tabBtnSet" aria-selected="true" aria-controls="tabSet">The set</button>
     <button type="button" role="tab" id="tabBtnRework" aria-selected="false" aria-controls="tabRework">Rework</button>
     <button type="button" role="tab" id="tabBtnIdeas" aria-selected="false" aria-controls="tabIdeas">Proposed changes</button>
+    <button type="button" role="tab" id="tabBtnTiers" aria-selected="false" aria-controls="tabTiers">Card tiers</button>
   </nav>
   <div id="tabSet" class="tabpane" role="tabpanel" aria-labelledby="tabBtnSet">
   <header style="display:flex;flex-direction:column;gap:14px">
@@ -298,6 +344,18 @@ ol.decisions li { padding-left: 4px }
     </header>
     <div id="idSections" style="display:flex;flex-direction:column;gap:44px"></div>
   </div>
+  <div id="tabTiers" class="tabpane" role="tabpanel" aria-labelledby="tabBtnTiers" hidden>
+    <header style="display:flex;flex-direction:column;gap:14px">
+      <div class="label">As the Champion bot sees them</div>
+      <h1>Card tiers</h1>
+      <div class="setswitch" id="tSets" role="group" aria-label="Set"></div>
+      <p class="lede" id="tLede"></p>
+    </header>
+    <div class="tcontrols" id="tControls"></div>
+    <div id="tBody" style="display:flex;flex-direction:column;gap:14px"></div>
+    <p class="note" id="tFoot"></p>
+  </div>
+  <dialog class="tsheet" id="tSheet" aria-label="Card"></dialog>
 </main>
 
 <script>
@@ -658,8 +716,139 @@ if (DATA.ideas) {
     ])),
   ])))
 }
+// Card tiers: every main-deck card of a set in tiers S to F, by what its Champion buys (take), how the seats that end up
+// owning it do (win, in fair shares), or both blended. Ranks and tiers are worked out in tools/wol/build.mjs.
+{
+  const SETS = DATA.tiers ?? []
+  const LETTERS = ['S', 'A', 'B', 'C', 'D', 'F']
+  const MODES = [
+    ['all', 'Overall', 'The two measures blended, strength a little more.'],
+    ['str', 'Strength', 'How well the seats that ended up owning the card did, against a fair share.'],
+    ['take', 'Bot wants', 'How often the Champion buys it when it lies in the Line-Up and it can pay for it.'],
+  ]
+  const BANDS = ['0-2', '3-4', '5-6', '7+']
+  const band = c => (c <= 2 ? '0-2' : c <= 4 ? '3-4' : c <= 6 ? '5-6' : '7+')
+  const pct = n => Math.round(n * 100) + '%'
+  const times = n => n.toFixed(2) + '×'
+  const tv = l => `--t:var(--t${l})`
+  const verdict = c => {
+    const wantHi = c.take >= 0.55, wantLo = c.take <= 0.25, winHi = c.win >= 1.12, winLo = c.win <= 0.93
+    if (wantHi && winHi) return 'The bot goes for it nearly every time, and the seats that own it do well. A card to respect.'
+    if (wantHi && winLo) return 'The bot buys it a lot, yet its owners do worse than average. Often a cheap filler that seats falling behind pick up: compare it with cards of the same cost.'
+    if (wantLo && winHi) return 'The bot passes on it most of the time, yet the seats that end up with it win more. A quiet strong card you can take that the bot leaves.'
+    if (wantLo && winLo) return 'The bot rarely takes it and the owners do no better than average. Easy to leave.'
+    if (wantHi) return 'The bot likes it and its owners do about as well as anyone.'
+    if (winHi) return 'Owners do better than a fair share, and the bot buys it about as often as most cards.'
+    if (winLo) return 'Owners do a little worse than a fair share. The bot buys it at an ordinary rate.'
+    return 'Close to average on both measures.'
+  }
+  const st = { set: SETS[0]?.id, mode: 'all', view: 'tiers', colours: new Set(), costs: new Set(), types: new Set(), power: 5 }
+  try { const s = JSON.parse(localStorage.getItem('wolTiers') || '{}'); if (SETS.some(x => x.id === s.set)) st.set = s.set; if (MODES.some(m => m[0] === s.mode)) st.mode = s.mode } catch { /* private window */ }
+  const save = () => { try { localStorage.setItem('wolTiers', JSON.stringify({ set: st.set, mode: st.mode })) } catch { /* private window */ } }
+  const cur = () => SETS.find(x => x.id === st.set)
+  const chipBtn = (label, on, onClick, kids) => { const b = el('button', { type: 'button', class: 'chip', 'aria-pressed': String(on) }, kids ?? label); b.addEventListener('click', onClick); return b }
+  const toggle = (set, k) => { if (set.has(k)) set.delete(k); else set.add(k); draw() }
+  const pic = c => c.art ? el('div', { class: 'pic' }, el('img', { src: 'art/' + c.art + '.webp', alt: '', loading: 'lazy', decoding: 'async' })) : el('div', { class: 'pic' })
+  const sheet = document.getElementById('tSheet')
+  sheet.addEventListener('click', e => { if (e.target === sheet) sheet.close() })
+
+  function open(c) {
+    const S = cur(), n = S.cards.length, letter = c.tier[st.mode]
+    const avgTake = S.cards.reduce((a, x) => a + x.take, 0) / n
+    const bar = (label, big, value, max, mark, note) => el('div', { class: 'bar' }, [
+      el('div', { class: 'head' }, [el('span', { class: 'label', text: label }), el('b', { text: big })]),
+      el('div', { class: 'track' }, [el('div', { class: 'fill', style: `width:${Math.max(2, Math.min(100, (value / max) * 100))}%` }), el('div', { class: 'mark', style: `left:calc(${(mark / max) * 100}% - 1px)` })]),
+      el('div', { class: 'note', text: note })])
+    const colour = S.id === 'wol' && DATA.colours[c.colour] ? [ring(c.colour), ' ' + cname(c.colour) + ' · '] : []
+    sheet.setAttribute('aria-label', c.name)
+    sheet.replaceChildren(el('div', { class: 'in', style: tv(letter) }, [
+      pic(c),
+      el('div', { style: 'display:flex;align-items:flex-start;gap:10px' }, [el('h3', { text: c.name, style: 'flex:1;font-size:28px' }), el('span', { class: 'badge', text: 'Tier ' + letter })]),
+      el('div', { class: 'meta note' }, [...colour, (TYPE[c.type] ?? c.type) + ' · cost ' + c.cost + ' · ranked by ' + MODES.find(m => m[0] === st.mode)[1].toLowerCase()]),
+      c.text ? el('div', { style: 'white-space:pre-line;font-size:14px', text: c.text }) : null,
+      el('p', { class: 'verdictLine', text: verdict(c) }),
+      bar('Bot wants it · rank ' + c.order.take + ' of ' + n, pct(c.take), c.take, 1, avgTake, `Bought ${c.bought.toLocaleString()} times on ${c.offered.toLocaleString()} turns it could pay for it. The line is the average card.`),
+      bar('Strength · rank ' + c.order.str + ' of ' + n, times(c.win), c.win, 2, 1, `Seats that ended with it won ${times(c.win)} a fair share. The line is a fair share. ${c.seats.toLocaleString()} seats owned it.`),
+      el('div', { class: 'tstats' }, [['Per game', (c.bought / S.games).toFixed(2)], ['Bought on', c.turn ? 'turn ' + c.turn.toFixed(1) : '–'], ['Owned by', Math.round((c.seats / S.seats) * 100) + '% of seats']]
+        .map(([l, v]) => el('div', {}, [el('span', { class: 'label', text: l }), el('b', { text: v })]))),
+      (() => { const b = el('button', { type: 'button', class: 'btn', text: 'Close' }); b.addEventListener('click', () => sheet.close()); return b })(),
+    ]))
+    sheet.showModal()
+    sheet.scrollTop = 0
+  }
+
+  function tile(c, on) {
+    const letter = c.tier[st.mode]
+    const first = st.mode === 'take' ? pct(c.take) : times(c.win)
+    const second = st.mode === 'take' ? 'wins ' + times(c.win) : 'buys ' + pct(c.take)
+    const b = el('button', { type: 'button', class: 'tile' + (on ? '' : ' dim'), style: tv(letter), 'aria-label': `${c.name}, tier ${letter}: bot buys it ${pct(c.take)}, owners win ${times(c.win)}`, tabindex: on ? '0' : '-1' }, [
+      pic(c),
+      el('div', { class: 'tn' }, [el('b', { text: c.name }), el('span', { class: 'c', text: String(c.cost) })]),
+      el('div', { class: 'nums' }, [S_ring(c), el('span', { class: 'big', text: first }), el('small', { text: second })]),
+    ])
+    b.addEventListener('click', () => open(c))
+    return b
+  }
+  const S_ring = c => (cur().id === 'wol' && DATA.colours[c.colour] ? ring(c.colour) : null)
+
+  function draw() {
+    const S = cur()
+    if (!S) return
+    save()
+    document.getElementById('tSets').replaceChildren(...SETS.map(x => { const b = el('button', { type: 'button', 'aria-pressed': String(x.id === st.set), text: x.name }); b.addEventListener('click', () => { st.set = x.id; st.colours.clear(); st.types.clear(); st.costs.clear(); if (!x.menu) st.view = 'tiers'; draw() }); return b }))
+    document.getElementById('tLede').textContent = `Every main-deck card, as ${S.name === 'Base set' ? 'the base set’s' : 'War of Light’s'} Champion (${S.champion}) rates it, from ${S.games.toLocaleString()} games of it playing itself at ${S.players.join(', ').replace(/, (\d+)$/, ' and $1')} players. Under each card: the first number follows the ranking, the second is the other measure. Tap a card for its stats.`
+    const colours = S.id === 'wol' ? ORDER.filter(c => S.cards.some(x => x.colour === c)) : []
+    const types = Object.keys(TYPE).filter(t => S.cards.some(x => x.type === t))
+    const row = (label, kids) => el('div', { class: 'row' }, [el('span', { class: 'label', text: label }), ...kids])
+    const filtering = st.colours.size + st.costs.size + st.types.size > 0
+    const ctrls = []
+    if (S.menu) ctrls.push(row('Show', [['tiers', 'Tier list'], ['menu', 'What it buys']].map(([v, l]) => chipBtn(l, st.view === v, () => { st.view = v; draw() }))))
+    if (st.view === 'tiers') {
+      ctrls.push(row('Rank by', MODES.map(([m, l]) => chipBtn(l, st.mode === m, () => { st.mode = m; draw() }))))
+      ctrls.push(el('p', { class: 'note', text: MODES.find(m => m[0] === st.mode)[2] + ' Strength is rough: a seat that is winning buys more, and cheap filler reads low because seats that are behind buy it. Compare cards of one cost.' }))
+      if (colours.length) ctrls.push(row('Colour', colours.map(c => chipBtn('', st.colours.has(c), () => toggle(st.colours, c), [ring(c), cname(c)]))))
+      ctrls.push(row('Cost', BANDS.map(b => chipBtn(b, st.costs.has(b), () => toggle(st.costs, b)))))
+      ctrls.push(row('Type', [...types.map(t => chipBtn(TYPE[t], st.types.has(t), () => toggle(st.types, t))),
+        ...(filtering ? [chipBtn('Clear', false, () => { st.colours.clear(); st.costs.clear(); st.types.clear(); draw() })] : [])]))
+    } else {
+      ctrls.push(row('Power', Object.keys(S.menu.power).map(Number).map(p => chipBtn(String(p), st.power === p, () => { st.power = p; draw() }))))
+    }
+    document.getElementById('tControls').replaceChildren(...ctrls)
+
+    const body = document.getElementById('tBody')
+    if (st.view === 'menu' && S.menu) {
+      const r = S.menu.power[String(st.power)], byId = new Map(S.cards.map(c => [c.id, c]))
+      body.replaceChildren(
+        el('p', { class: 'note', text: `A starter deck, the Champion with ${st.power} Power to spend, five random cards in the Line-Up that it can pay for. These are the cards it takes most often when they are there (${S.menu.trials.toLocaleString()} tries at each Power); the percent is how often it takes that card when it is on offer.` }),
+        el('h2', { text: `With ${st.power} Power it buys` }),
+        el('p', { text: r.none > 0.02 ? pct(r.none) + ' of the time it buys nothing at all.' : '' }),
+        el('div', { class: 'menuGrid' }, r.picks.map(([id, rate, seen], i) => {
+          const c = byId.get(id) ?? { id, name: id, cost: 0, art: '', tier: { all: 'C' } }
+          const b = el('button', { type: 'button', class: 'tile', style: tv(c.tier.all) }, [pic(c),
+            el('div', { class: 'tn' }, [el('b', { text: c.name }), el('span', { class: 'c', text: String(c.cost) })]),
+            el('div', { class: 'nums' }, [el('span', { class: 'rank', text: '#' + (i + 1) }), el('span', { class: 'big', text: pct(rate) }), el('small', { text: 'of ' + seen })])])
+          if (byId.has(id)) b.addEventListener('click', () => open(c))
+          return b
+        })))
+      document.getElementById('tFoot').textContent = ''
+      return
+    }
+    const passes = c => (!st.colours.size || st.colours.has(c.colour)) && (!st.costs.size || st.costs.has(band(c.cost))) && (!st.types.size || st.types.has(c.type))
+    const sorted = [...S.cards].sort((a, b) => a.order[st.mode] - b.order[st.mode])
+    body.replaceChildren(...LETTERS.map(L => {
+      const list = sorted.filter(c => c.tier[st.mode] === L), shown = list.filter(passes).length
+      return el('section', { class: 'band', style: tv(L), 'aria-label': 'Tier ' + L }, [
+        el('header', {}, [el('span', { class: 'letter', text: L }), el('span', { class: 'count', text: filtering ? `${shown} of ${list.length} cards` : `${list.length} cards` })]),
+        el('div', { class: 'tgrid' }, list.map(c => tile(c, passes(c)))),
+      ])
+    }))
+    document.getElementById('tFoot').textContent = `Tiers are set over all ${S.cards.length} cards (the best 6 in 100 are S, the worst 6 F), so a filter only dims cards. This is the Champion playing itself${S.id === 'wol' ? ' with random commanders, without its look-ahead' : ' with random heroes'}: a card it undervalues stays undervalued here. Rebuilt with tools/ml/card-tiers.ts after each new Champion.`
+  }
+  if (SETS.length) draw()
+  else document.getElementById('tabBtnTiers').hidden = true
+}
 // the tabs (remembered on this device only)
-const tabs = [['tabBtnSet', 'tabSet'], ['tabBtnRework', 'tabRework'], ['tabBtnIdeas', 'tabIdeas']]
+const tabs = [['tabBtnSet', 'tabSet'], ['tabBtnRework', 'tabRework'], ['tabBtnIdeas', 'tabIdeas'], ['tabBtnTiers', 'tabTiers']]
 function showTab(id) {
   for (const [b, p] of tabs) { document.getElementById(b).setAttribute('aria-selected', String(p === id)); document.getElementById(p).hidden = p !== id }
   try { localStorage.setItem('wolTab', id) } catch { /* private window */ }
@@ -669,5 +858,5 @@ for (const [b, p] of tabs) document.getElementById(b).addEventListener('click', 
 if (!DATA.rework) document.getElementById('tabBtnRework').hidden = true
 // no Ideas tab now either (the proposals stay in tools/wol/ideas.mjs; pass them as `ideas` in build.mjs to show them again)
 if (!DATA.ideas && !DATA.proposed) document.getElementById('tabBtnIdeas').hidden = true
-try { const t = localStorage.getItem('wolTab'); if ((t === 'tabIdeas' && (DATA.ideas || DATA.proposed)) || (t === 'tabRework' && DATA.rework)) showTab(t) } catch { /* private window */ }
+try { const t = localStorage.getItem('wolTab'); if ((t === 'tabIdeas' && (DATA.ideas || DATA.proposed)) || (t === 'tabRework' && DATA.rework) || (t === 'tabTiers' && DATA.tiers?.length)) showTab(t) } catch { /* private window */ }
 </script>

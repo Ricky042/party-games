@@ -35,6 +35,7 @@ and are built as proposed. The sections below ("The set", "The colours", "Keywor
 ## After the first playtest (#302, 2026-11-08)
 
 The set's artifact (https://claude.ai/artifact/3sARj9cqDHgmgw53kNXPvG, built by tools/wol/build.mjs) shows each card's picture (the app's art, published beside it as art/<file>.webp) and takes a verdict on every card and commander: Buff, Leave or Nerf, a note and a suggested change, kept in the artifact's database (collection `verdicts`, a document a card id), which Claude reads back.
+The Card tiers tab (#570) ranks every main-deck card S to F by what the Champion buys and how its owners do, for War of Light and the base set; rebuild the rows with `npx tsx tools/ml/card-tiers.ts 250 src/data/<wol|base>Tiers.json <wol|base>` after a new Champion ships.
 
 The two oldest Line-Up cards go to the bottom of the main deck at the end of every turn, whatever was bought (one card until #308; at first only when nothing left, and expensive cards sat there all game). No more than two cards of one colour in the Line-Up (#308). No NEW tag. A knock-out adds +1 to calling that commander again (`KO_TAX`, was +2). Destroying a card of yours and bringing one back from your Crypt (or playing one from a Crypt) are "may" unless a card's destroy is an exact cost: the card text is rewritten to say so (`mayText` in dcWolCards.ts). Tapping a player shows their Delirium (the types in their pile and Crypt together), not Threshold.
 
