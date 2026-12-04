@@ -5,7 +5,7 @@ import { CardFace } from './CardFace';
 import { CardArt } from './CardArt';
 import { RollingNumber } from './motion/RollingNumber';
 import { STAR_PATH, Shimmer } from './motion/pieces';
-import { color, font, night, onGround, radius, shadow, space, typeTint } from './tokens';
+import { color, dcWord, font, night, onGround, radius, shadow, space, typeTint } from './tokens';
 import { SealMark } from './jldMarks';
 import { LongPress } from './Rulings';
 import { AgesStructure, type AgesView } from './ages/AgesStructure';
@@ -118,8 +118,8 @@ export function LineUp(p: LineUpProps) {
               <svg viewBox="0 0 24 24" aria-hidden style={{ width: 34, height: 34 }}><path d={STAR_PATH} fill={color.gold} stroke={color.card} strokeWidth={1.2} strokeLinejoin="round" /></svg>
             </div>}
             <div style={{ flex: 1, minWidth: 0, padding: '5px 7px', display: 'flex', flexDirection: 'column', justifyContent: 'center', gap: 3, position: 'relative' }}>
-              <div style={{ fontFamily: font.display, fontSize: 17, lineHeight: 1.02, whiteSpace: viewW() < 375 && !(sv.faceDown || !sv.card) ? 'nowrap' : undefined, overflow: 'hidden', textOverflow: 'ellipsis', ...(sv.chips?.length ? { paddingTop: 11 } : {}) }}>{sv.faceDown || !sv.card ? 'NEXT SUPER-VILLAIN' : sv.card.name.toUpperCase()}</div>
-              <div style={{ fontFamily: font.body, fontWeight: 700, fontSize: 11, lineHeight: 1.15, color: color.mutedOnInk, overflow: 'hidden' }}>{sv.faceDown || !sv.card ? 'Face down · ' + sv.count + ' left' : sv.weaponVp !== undefined ? 'Trophy ' + sv.card.vp + ' VP · ' + (sv.count > 1 ? (sv.count - 1) + ' more' : 'the last') : (sv.card.level ? 'Level ' + sv.card.level + ' of 4 · ' : 'Super-Villain · ') + sv.card.vp + ' VP · ' + (sv.count - 1) + ' more'}</div>
+              <div style={{ fontFamily: font.display, fontSize: 17, lineHeight: 1.02, whiteSpace: viewW() < 375 && !(sv.faceDown || !sv.card) ? 'nowrap' : undefined, overflow: 'hidden', textOverflow: 'ellipsis', ...(sv.chips?.length ? { paddingTop: 11 } : {}) }}>{sv.faceDown || !sv.card ? dcWord('NEXT SUPER-VILLAIN') : sv.card.name.toUpperCase()}</div>
+              <div style={{ fontFamily: font.body, fontWeight: 700, fontSize: 11, lineHeight: 1.15, color: color.mutedOnInk, overflow: 'hidden' }}>{sv.faceDown || !sv.card ? 'Face down · ' + sv.count + ' left' : sv.weaponVp !== undefined ? 'Trophy ' + sv.card.vp + ' VP · ' + (sv.count > 1 ? (sv.count - 1) + ' more' : 'the last') : (sv.card.level ? 'Level ' + sv.card.level + ' of 4 · ' : dcWord('Super-Villain') + ' · ') + sv.card.vp + ' ' + dcWord('VP') + ' · ' + (sv.count - 1) + ' more'}</div>
             </div>
             {!p.readOnly && sv.card && !sv.faceDown ? (sv.affordable
               ? <div role="button" data-sfx="press" aria-label={'Defeat ' + sv.card.name} onClick={ev => { ev.stopPropagation(); p.onBuy?.('superVillain'); }} style={{ width: 42, flex: 'none', background: color.gold, color: color.ink, borderLeft: '2px solid ' + color.ink, display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: font.display, fontSize: 15, cursor: 'pointer', position: 'relative', overflow: 'hidden' }}>BUY<Shimmer /></div>
@@ -133,7 +133,7 @@ export function LineUp(p: LineUpProps) {
         ) : <div style={{ ...dashed, height: 66 }}>No Super-Villains left</div>}
       </div>
       <div style={{ flex: 'none', display: 'flex', alignItems: 'center', gap: 8, fontFamily: font.body, fontWeight: 700, fontSize: 12.5, lineHeight: 1, color: onGround.muted, padding: '2px 2px 0' }}>
-        <span style={{ flex: 1 }}>{p.weaknessCount > 0 ? <span data-dc="weakness">Weakness <RollingNumber value={p.weaknessCount} /></span> : 'No Weaknesses left'} · <span data-dc="mainDeck">Main deck <RollingNumber value={p.mainDeckCount} /></span></span>
+        <span style={{ flex: 1 }}>{p.weaknessCount > 0 ? <span data-dc="weakness">{dcWord('Weakness')} <RollingNumber value={p.weaknessCount} /></span> : dcWord('No Weaknesses left')} · <span data-dc="mainDeck">{dcWord('Main deck')} <RollingNumber value={p.mainDeckCount} /></span></span>
         {p.zone ? (
           <button onClick={p.zone.onOpen} data-sfx="sheetOpen" aria-label="The Transformation Zone: look"
             style={{ flex: 'none', minHeight: 44, margin: '-12px 0', padding: '0 2px', background: 'transparent', border: 0, display: 'flex', alignItems: 'center', cursor: 'pointer' }}>

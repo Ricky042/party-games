@@ -24,7 +24,8 @@ export function levelIn(level: BotLevel, set: BotSet, ages = false): BotLevel {
   return level === 'champion' && levels.includes('master') ? 'master' : 'expert'
 }
 /** A room's set as the bots name it, from what the lobby holds (drive.ts' botSetOf, without the bots). */
-export function lobbySetOf(gs: { wol?: unknown; set?: string; bn?: unknown }): BotSet {
+export function lobbySetOf(gs: { wol?: unknown; set?: string; bn?: unknown; wlPool?: unknown }): BotSet {
+  if (gs.wol && gs.wlPool === 'saltroad') return 'saltroad'
   if (gs.wol) return 'wol'
   if (gs.set === 'jld') return 'jld'
   return gs.bn ? 'bn' : 'base'

@@ -39,7 +39,22 @@ export interface CommitChanges {
 
 export const COMMIT_CHANGES: CommitChanges[] = [
   {
-    decision: 576, date: '2026-12-04',
+    decision: 578, date: '2026-12-04',
+    subject: 'Saltroad P1: our own desert-caravan world on the War of Light engine, playable against bots behind a switch',
+    changes: [
+      {
+        title: 'A new set to play: Saltroad (prototype)',
+        was: 'Saltroad was only a design: the DC setup sheet had a Coming soon row in its place.',
+        what: 'SALTROAD · PROTOTYPE in the setup sheet runs the War of Light engine with its own 64 cards, 10 Caravan Masters with Vows and Boons, and 4 Calamities, against the Easy to Expert bots. Hitch cards into your Caravan (5 camels), Inscribe Omens into Legend, Reserve a card for later, and see the next card on the Road and next Calamity. The words change: Water, Legend, Bazaar, Calamity, Road. The look is still mostly the DC one (P5).',
+        tries: [
+          { label: 'The lobby', lab: 'dc', entry: 'sr-lobby', look: 'The setup sheet has a SALTROAD row marked PROTOTYPE where Coming soon was; turning it on turns War of Light, Blackest Night and Lantern Ages off and the draft on.' },
+          { label: 'Your turn', lab: 'dc', entry: 'sr-table', look: 'The rack says WATER and LEGEND, the line-up is the BAZAAR. INSCRIBE and RESERVE pills (RESERVE may need a sideways scroll), an Omens badge and Vow progress on your Master. Tap a card: HITCH and RESERVE buttons in the zoom. No War of Light pile rail.' },
+        ],
+      },
+    ],
+  },
+  {
+    decision: 576, hash: '4c5eaf8', date: '2026-12-04',
     subject: 'Lantern Ages: War of Light drafted from three Ages of card structures, as a prototype for 2 to 5',
     changes: [
       {

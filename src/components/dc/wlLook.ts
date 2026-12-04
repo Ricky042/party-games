@@ -18,6 +18,11 @@ export const CORPS: Record<WlCorps, { cc: string; ct: string; cl: string; name: 
   orange: { cc: '#f6b06a', ct: color.ink, cl: 'color-mix(in oklch, #f6b06a 65%, #f6eedb)', name: 'Orange', full: 'Larfleeze' },
   indigo: { cc: '#aaa6e8', ct: color.ink, cl: 'color-mix(in oklch, #aaa6e8 65%, #f6eedb)', name: 'Indigo', full: 'Indigo Tribe' },
   green: { cc: '#8fd19d', ct: color.ink, cl: 'color-mix(in oklch, #8fd19d 65%, #f6eedb)', name: 'Green', full: 'Green Lanterns' },
+  // Saltroad's Houses (docs/games/dc-saltroad.md "The look"): terracotta, mirage violet, sun-orange, gold
+  wardens: { cc: '#c8714a', ct: '#fbf3e4', cl: 'color-mix(in oklch, #c8714a 55%, #f3e6cc)', name: 'Wardens', full: 'Wardens of the Stone Well' },
+  runners: { cc: '#9a82c9', ct: '#fbf3e4', cl: 'color-mix(in oklch, #9a82c9 55%, #f3e6cc)', name: 'Dunerunners', full: 'The Dunerunners' },
+  embers: { cc: '#e98a2c', ct: '#22180f', cl: 'color-mix(in oklch, #e98a2c 55%, #f3e6cc)', name: 'Embers', full: 'The Ember Cult' },
+  ledgers: { cc: '#d6a93a', ct: '#1d1a2b', cl: 'color-mix(in oklch, #d6a93a 55%, #f3e6cc)', name: 'Ledgers', full: 'The Ledger Houses' },
 }
 
 const CREAM = '#f6eedb'
@@ -58,4 +63,5 @@ export const CORPS_HEX: Record<WlCorps, { hex: string; light: boolean }> = {
   yellow: { hex: '#e8b416', light: true }, black: { hex: '#141010', light: false }, red: { hex: '#c8141e', light: false },
   white: { hex: '#ffffff', light: true }, blue: { hex: '#2a7fd4', light: true }, violet: { hex: '#c2389b', light: false },
   orange: { hex: '#ee7b1c', light: true }, indigo: { hex: '#3b3a96', light: false }, green: { hex: '#2e9e48', light: true },
+  wardens: { hex: '#2f9c95', light: true }, runners: { hex: '#7a5cb8', light: false }, embers: { hex: '#e2761b', light: true }, ledgers: { hex: '#c99a22', light: true },
 }

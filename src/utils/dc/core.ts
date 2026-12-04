@@ -23,6 +23,7 @@ import { JLD_RULES } from './jld'
 import { WL_RULES, wlWhy, wlWorth, wolLineUpOpen, wolNextIn } from './wol'
 import { wolCryptBuy, wolRedirect, wolTithe } from './wolPassives'
 import { agesSync, agesTook } from './wolAges'
+import { srOn, srPayToll, srPlayerFields, srSandsHold, srVows } from './saltroad'
 
 export const DC_MIN_PLAYERS = 2
 export const DC_MAX_PLAYERS = 5
@@ -246,7 +247,8 @@ export function toTop(st: DcState, pid: string, c: string) {
 export function topOfDeck(st: DcState, pid: string): string | null {
   const p = P(st, pid)
   setKnown(p, knownTopOf(st, pid))
-  if (!p.deck.length && p.discard.length) {
+  // Saltroad, the Sands Hold: no reshuffle until the clean-up
+  if (!p.deck.length && p.discard.length && !srSandsHold(st)) {
     p.deck = shuffle(st, p.discard)
     p.discard = []
     log(st, 'shuffle', pid)
@@ -259,7 +261,7 @@ export function topOfDeck(st: DcState, pid: string): string | null {
 export function topCards(st: DcState, pid: string, n: number): string[] {
   const p = P(st, pid)
   setKnown(p, knownTopOf(st, pid))
-  if (p.deck.length < n && p.discard.length) {
+  if (p.deck.length < n && p.discard.length && !srSandsHold(st)) {
     p.deck.push(...shuffle(st, p.discard))
     p.discard = []
     log(st, 'shuffle', pid)
@@ -419,7 +421,9 @@ export function startDc(st: DcState, seed: number = Math.floor(Math.random() * 2
   delete s.wlPyr
   delete s.wlAge
   delete s.wlAgeNext
-  if (!s.wol) delete s.wlAges
+  if (!s.wol) { delete s.wlAges; delete s.wlPool }
+  delete s.srMirages
+  delete s.srCache
   s.svFaceUp = true
   s.phase = 'playing'
   s.queue = []
@@ -441,15 +445,31 @@ export function setDcOptions(st: DcState, set: DcSet, length?: DcLength): DcStat
   const s: DcState = clone(st)
   if (set === 'jld') { s.set = 'jld'; s.length = length ?? s.length ?? 'standard' }
   else { delete s.set; delete s.length }
-  if (set !== 'base') { delete s.bn; delete s.wol; delete s.wlAges; delete s.draft; delete s.bnPrinted; delete s.champHints; delete s.champGrades }
+  if (set !== 'base') { delete s.bn; delete s.wol; delete s.wlAges; delete s.wlPool; delete s.draft; delete s.bnPrinted; delete s.champHints; delete s.champGrades }
   return s
 }
 
 /** The base set's own options (the host's choice): Blackest Night shuffled in (which always drafts), the hero
  *  draft, and the Champion hints and move grades (War of Light or the plain base set). Null outside the base set's lobby. */
-export function setDcBaseOptions(st: DcState, o: { bn?: boolean; wol?: boolean; draft?: boolean; printed?: boolean; hints?: boolean; grades?: boolean; ages?: boolean }): DcState | null {
+export function setDcBaseOptions(st: DcState, o: { bn?: boolean; wol?: boolean; draft?: boolean; printed?: boolean; hints?: boolean; grades?: boolean; ages?: boolean; saltroad?: boolean }): DcState | null {
   if (st.phase !== 'lobby' || st.set) return null
+  // Saltroad (saltroad.ts): our own world on War of Light's engine, played alone. Turning it on turns War of Light's
+  // engine on with its own cards (and the draft), and Blackest Night and Lantern Ages off; War of Light, Blackest Night
+  // or Lantern Ages turned on take it out; turned off, it takes the engine with it
+  if (o.saltroad) {
+    const s0: DcState = clone(st)
+    s0.wol = true
+    s0.wlPool = 'saltroad'
+    delete s0.bn
+    delete s0.wlAges
+    if (!srOn(st)) s0.draft = true
+    return setDcBaseOptions(s0, { draft: o.draft, printed: o.printed, hints: o.hints, grades: o.grades })
+  }
   const s: DcState = clone(st)
+  if (srOn(s) && (o.saltroad === false || o.wol !== undefined || o.bn || o.ages)) {
+    delete s.wlPool
+    if (o.saltroad === false && !o.wol) delete s.wol
+  }
   // War of Light is played alone, so it and Blackest Night are one or the other: adding one takes the other out
   const wol = o.wol ?? (o.bn ? false : !!s.wol)
   const bn = o.bn ?? (o.wol ? false : !!s.bn)
@@ -481,10 +501,10 @@ export function setDcBaseOptions(st: DcState, o: { bn?: boolean; wol?: boolean; 
 
 /** Whether the room shows the Champion's advice: the host's switch, in War of Light or the plain base set (the sets with
  *  a Champion net; each room's advice comes from its own set's net, ml/moment.ts netSetOf). */
-export const hintsOn = (st: DcState) => !!st.champHints && !st.bn && !st.set && !st.wlAges
+export const hintsOn = (st: DcState) => !!st.champHints && !st.bn && !st.set && !st.wlAges && !srOn(st)
 
 /** Whether the room marks each player's moves (Move grades): the host's switch, in War of Light or the plain base set. */
-export const gradesOn = (st: DcState) => !!st.champGrades && !st.bn && !st.set && !st.wlAges
+export const gradesOn = (st: DcState) => !!st.champGrades && !st.bn && !st.set && !st.wlAges && !srOn(st)
 
 /** Back to the lobby with the same seats and set (Play again). */
 export function dcToLobby(st: DcState): DcState {
@@ -501,6 +521,7 @@ export function dcToLobby(st: DcState): DcState {
   if (st.bn) s.bn = true
   if (st.wol) s.wol = true
   if (st.wol && st.wlAges) s.wlAges = true
+  if (st.wol && srOn(st)) s.wlPool = 'saltroad'
   if (st.bnPrinted) s.bnPrinted = true
   if (st.draft) s.draft = true
   if (st.champHints) s.champHints = true
@@ -654,7 +675,7 @@ export function scoresOf(st: DcState): DcScore[] {
     const cards = stolen.length ? [...ownedCards(p), ...stolen] : ownedCards(p)
     const pile = p.scorePile
     return {
-      pid, vp: vpIn(st, cards) + (p.wlPassVp ?? 0),
+      pid, vp: vpIn(st, cards) + (p.wlPassVp ?? 0) + (p.srInscribed ?? 0),
       // War of Light counts the ones beaten, trophy or weapon: a stolen or destroyed weapon doesn't move the tie-break
       superVillains: st.wol ? p.wlBeat ?? 0 : cards.filter(c => cardOf(c).superVillain).length,
       weaknesses: cards.filter(isWeakness).length,
@@ -679,6 +700,12 @@ export function endGame(st: DcState) {
   let top = scores.filter(s => s.vp === best)
   const mostSv = Math.max(...top.map(s => s.superVillains))
   top = top.filter(s => s.superVillains === mostSv)
+  // Saltroad: then the most Omens unspent
+  if (srOn(st)) {
+    const omens = (pid: string) => st.players[pid]?.srOmen ?? 0
+    const most = Math.max(...top.map(s => omens(s.pid)))
+    top = top.filter(s => omens(s.pid) === most)
+  }
   if (rulesOf(st).tieOnCards) {
     const most = Math.max(...top.map(s => s.cards ?? 0))
     top = top.filter(s => (s.cards ?? 0) === most)
@@ -703,6 +730,8 @@ export function run(st: DcState) {
   if (st.wlAges) agesSync(st)
   // War of Light, Parallax on top: the tithe on the Power just made comes off now, before it can be spent
   if (st.wol) wolTithe(st)
+  // Saltroad: a Vow is kept the moment it's met
+  if (st.wol) srVows(st)
   nameBots(st)
 }
 
@@ -933,6 +962,8 @@ export function nextToPlay(st: DcState, pid: string, only?: readonly string[]): 
 }
 
 export type DcBuy = { from: 'lineUp'; inst: string } | { from: 'kick' } | { from: 'superVillain' }
+  /** Saltroad: a card from your own Reserve, at its cost */
+  | { from: 'reserve'; inst: string }
   /** War of Light, Nekron's Open Graves: a card out of anyone's Crypt, at its printed cost, into your discard pile */
   | { from: 'crypt'; owner: string; inst: string }
 
@@ -949,7 +980,7 @@ export function priceOf(st: DcState, b: DcBuy): number | null {
   if (rules.price) return rules.price(st, b)
   if (b.from === 'kick') return st.kicks.length ? cardOf(st.kicks[st.kicks.length - 1]).cost : null
   if (b.from === 'superVillain') return superVillainCost(st)
-  if (b.from === 'crypt') return null
+  if (b.from === 'crypt' || b.from === 'reserve') return null
   return st.lineUp.includes(b.inst) && b.inst ? cardOf(b.inst).cost : null
 }
 
@@ -962,7 +993,16 @@ export function buyCard(st: DcState, pid: string, b: DcBuy): DcState | null {
   if (b.from === 'kick') gain(s, pid, s.kicks.pop() as string, 'buy', { from: 'kick' })
   else if (b.from === 'lineUp') { const slot = takeFromLineUp(s, b.inst); agesTook(s); gain(s, pid, b.inst, 'buy', { from: 'lineUp', slot }) }
   else if (b.from === 'crypt') { if (!wolCryptBuy(s, pid, b.owner, b.inst)) return null }
-  else defeatTop(s, pid)
+  else if (b.from === 'reserve') {
+    const p = P(s, pid)
+    p.srReserve = (p.srReserve ?? []).filter(c => c !== b.inst)
+    if (!p.srReserve.length) delete p.srReserve
+    gain(s, pid, b.inst, 'buy', { from: 'reserve' })
+  } else {
+    // Saltroad: the Calamity's Omen toll
+    srPayToll(s, pid, s.superVillains[0])
+    defeatTop(s, pid)
+  }
   run(s)
   return s
 }
@@ -1174,6 +1214,8 @@ export function vpGroups(p: DcPlayer, night: boolean, weapons: readonly string[]
     of('sv', p.wlTrophies ? 'Weapons' : 'Super-Villains', c => sv(c) && !trophy(c)),
     // War of Light: VP a Super-Villain's passive paid (the Anti-Monitor's Raid Boss, Nekron's Open Graves)
     ...(p.wlPassVp ? [{ id: 'passives', label: 'Super-Villain bonus', vp: p.wlPassVp, cards: [], paid: [] } as VpGroup] : []),
+    // Saltroad: the Legend Inscribed from Omens
+    ...(p.srInscribed ? [{ id: 'inscribed', label: 'Inscriptions', vp: p.srInscribed, cards: [], paid: [] } as VpGroup] : []),
   ]
 }
 
@@ -1182,7 +1224,7 @@ export function playerSummary(st: DcState, pid: string) {
   const p = P(st, pid)
   return {
     deck: p.deck.length, hand: p.hand.length, discard: p.discard.length, discardTop: p.discard[p.discard.length - 1] ?? '',
-    scorePile: p.scorePile.length, vp: vpIn(st, ownedCards(p)),
+    scorePile: p.scorePile.length, vp: vpIn(st, ownedCards(p)) + (p.wlPassVp ?? 0) + (p.srInscribed ?? 0),
   }
 }
 
@@ -1251,6 +1293,7 @@ export function normalizeDc(raw: unknown): DcState {
       ...(p.hero2 ? { hero2: p.hero2 } : {}),
       ...(p.dealt ? { dealt: arr<string>(p.dealt) } : {}),
       ...(p.sealedFrom && Object.keys(rec(p.sealedFrom)).length ? { sealedFrom: { ...rec<string>(p.sealedFrom) } } : {}),
+      ...(g.wol && g.wlPool === 'saltroad' ? srPlayerFields(p) : {}),
     }
   }
   const t = g.turn
@@ -1269,6 +1312,7 @@ export function normalizeDc(raw: unknown): DcState {
     else delete turn.wlBorrowed
     if (!t?.wlRedirect) delete turn.wlRedirect
     if (!t?.wlLocked) delete turn.wlLocked
+    if (!t?.srStash) delete turn.srStash
   }
   const normalizePending = (pend: DcPending | undefined): DcPending | undefined => (pend ? {
     id: pend.id ?? 0,
@@ -1301,6 +1345,8 @@ export function normalizeDc(raw: unknown): DcState {
       ...(g.wlFinal ? { wlFinal: true as const } : {}),
       // Lantern Ages: the structure (each slot's cover list rebuilt: the bottom row's are empty) and the later Ages
       ...(g.wlAges ? { wlAges: true as const } : {}),
+      // Saltroad: the pool, the Mirage stack and the Water Cached (both rebuilt: Firebase drops them empty)
+      ...(g.wlPool === 'saltroad' ? { wlPool: 'saltroad' as const, ...(g.phase !== 'lobby' ? { srMirages: arr<string>(g.srMirages), srCache: { ...rec<number>(g.srCache) } } : {}) } : {}),
       ...(g.wlAges && g.wlAge ? { wlAge: g.wlAge } : {}),
       ...(g.wlAges && g.wlPyr ? { wlPyr: arr<WlPyrSlot>(g.wlPyr).map(x => ({ card: x.card ?? '', row: x.row ?? 0, x: x.x ?? 0, cover: arr<number>(x.cover), ...(x.up ? { up: true as const } : {}), ...(x.taken ? { taken: true as const } : {}) })) } : {}),
       ...(g.wlAges && g.wlPyr ? { wlAgeNext: arr<unknown>(g.wlAgeNext).map(a => arr<string>(a)) } : {}),

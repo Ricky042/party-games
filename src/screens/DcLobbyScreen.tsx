@@ -74,7 +74,7 @@ export function DcLobbyScreen({ game }: { game: GameHook }) {
     if (next) await updateRoomPaths(dcPatch(gs, next))
   }
   // the base set's: Blackest Night shuffled in (always drafted), and the hero draft
-  async function chooseBase(o: { bn?: boolean; wol?: boolean; draft?: boolean; printed?: boolean; hints?: boolean; grades?: boolean; ages?: boolean }) {
+  async function chooseBase(o: { bn?: boolean; wol?: boolean; draft?: boolean; printed?: boolean; hints?: boolean; grades?: boolean; ages?: boolean; saltroad?: boolean }) {
     if (!gs || !dcAmHost) return
     const next = setDcBaseOptions(gs, o)
     if (next) await updateRoomPaths(dcPatch(gs, next))
@@ -146,7 +146,7 @@ export function DcLobbyScreen({ game }: { game: GameHook }) {
   // Round B 10a–10b2, Round W W9a–b). Justice League Dark keeps the lobby below.
   if (!jld) {
     const listed = listing?.state === 'on'
-    const g = { bn: !!gs.bn, wol: !!gs.wol, printed: !!gs.bnPrinted, draft: !!gs.draft, listed: !!listing && listing.state !== 'off', hints: !!gs.champHints, grades: !!gs.champGrades, ages: !!gs.wlAges }
+    const g = { bn: !!gs.bn, wol: !!gs.wol, printed: !!gs.bnPrinted, draft: !!gs.draft, listed: !!listing && listing.state !== 'off', hints: !!gs.champHints, grades: !!gs.champGrades, ages: !!gs.wlAges, salt: gs.wlPool === 'saltroad' }
     const openLine = !listing ? '' : listing.state === 'on' ? 'Listed · anyone can join' : listing.state === 'off' ? 'Not listed' : CHIP_TEXT[listing.state]
     return (
       <DcFrame>
@@ -157,11 +157,12 @@ export function DcLobbyScreen({ game }: { game: GameHook }) {
         {setupOpen && dcAmHost ? (
           <SetupSheet g={g} jld={false} revisedCount={Object.keys(BN_REVISED).length} wlStats={WL_SET_STATS} openLine={openLine} onClose={() => setSetupOpen(false)}
             onGame={toJld => { if (toJld) { setSetupOpen(false); void choose('jld') } }}
-            onBn={() => void chooseBase({ bn: !gs.bn })} onWol={() => void chooseBase({ wol: !gs.wol })}
+            onBn={() => void chooseBase({ bn: !gs.bn })} onWol={() => void chooseBase({ wol: gs.wlPool === 'saltroad' || !gs.wol })}
             onPrinted={printed => void chooseBase({ printed })} onDraft={() => void chooseBase({ draft: !gs.draft })}
             onHints={() => void chooseBase({ hints: !gs.champHints })}
             onGrades={() => void chooseBase({ grades: !gs.champGrades })}
             onAges={() => void chooseBase({ ages: !gs.wlAges })}
+            onSalt={() => void chooseBase({ saltroad: gs.wlPool !== 'saltroad' })}
             {...(listing?.isHost ? { onListed: listing.toggle } : {})} />
         ) : null}
         {showChallenges ? (
@@ -248,7 +249,8 @@ export function DcLobbyScreen({ game }: { game: GameHook }) {
             {/* War of Light, in the slot Task Force X was kept for: played alone, so it and Blackest Night take each other out */}
             <AddOn name="WAR OF LIGHT" line="Every Corps at war. Played on its own." stats={WL_STATS} added={!!gs.wol} tight={tight} readOnly={!dcAmHost}
               onToggle={() => void chooseBase({ wol: !gs.wol })} />
-            <AddOn name="LEGION OF DOOM" line="The Hall of Doom votes." soon tight={tight} />
+            <AddOn name="SALTROAD" line="Prototype · desert caravans on the War of Light engine." added={gs.wlPool === 'saltroad'} tight={tight} readOnly={!dcAmHost}
+              onToggle={() => void chooseBase({ saltroad: gs.wlPool !== 'saltroad' })} />
             <AddOn name="APOKOLIPS" line="Darkseid’s law binds everyone." soon tight={tight} />
           </div>
         </>

@@ -9,6 +9,9 @@ https://claude.ai/artifact/3sARj9cqDHgmgw53kNXPvG (built by `node tools/wol/buil
 **Lantern Ages** (#576, `docs/games/wol-ages.md`) is a mode of this set: the cards drafted from three Ages' structures,
 7 Wonders Duel style, in place of the Line-Up (LANTERN AGES under WAR OF LIGHT in the setup sheet).
 
+**Saltroad** (#577, #578, `docs/games/dc-saltroad.md`) is a world of our own on this engine: `st.wol` with
+`st.wlPool = 'saltroad'` swaps in its cards, Masters and words (SALTROAD · PROTOTYPE in the setup sheet).
+
 ## The whole-set rework, built (#310, 2026-11-11)
 
 The artifact's Rework tab (`tools/wol/rework.mjs`, kept as the record of the proposal) is the game now, with the

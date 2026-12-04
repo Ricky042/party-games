@@ -9,6 +9,7 @@ import type { DcAbility } from '../../utils/dc/jld'
 import { wlCardOrNull, wlInfo } from '../../data/dcWolCards'
 import type { CmdPlaceData, OnPillData, TapKind, TapPillData } from './PillBars'
 import { CMD_SHORT, pillWords } from './pills'
+import { SR_RULES, cachedOn, camelsOf, caravanOf, masterOf, srOn, vowProgress } from '../../utils/dc/saltroad'
 
 /** Blackest Night's (and the revised base set's) Ongoing cards with a button: what it costs (✕ destroys the card). */
 const BN_TAP: Record<string, TapKind> = {
@@ -45,6 +46,37 @@ function passivePill(gs: DcState, me: string, a: DcAbility): TapPillData | null 
   return null
 }
 
+/** Saltroad's TAP pills: Inscribe (each tier you can pay for) and a buy for each Reserve card. Hitch and Reserve are
+ *  on the card's own page (the hand, the Bazaar). Pressed like a passive: a note, then the tray's button. */
+function srPill(gs: DcState, me: string, a: DcAbility, cmdInst?: string): TapPillData | null {
+  const [, kind, arg] = a.key.split(':')
+  const base = { key: a.key, ability: a.key, ready: a.ready }
+  if (kind === 'inscribe' && cmdInst) {
+    const k = Number(arg), cost = SR_RULES.inscribe[k - 1]
+    const omens = gs.players[me]?.srOmen ?? 0
+    return { ...base, inst: cmdInst, name: 'INSCRIBE', fx: `${cost} Omens → ${k} Legend`, kind: 'once', passive: {
+      sub: `Once a turn · you have ${omens} Omen${omens === 1 ? '' : 's'}`, press: `INSCRIBE · +${k} LEGEND`,
+      text: `Spend ${cost} Omens for ${k} Legend, kept for good. Once each turn: 2 Omens for 1, 4 for 2, 6 for 3. A Calamity also takes Omens as its toll.`,
+      hint: 'Inscribe from the tray' } }
+  }
+  if (kind === 'buy') {
+    const c = cardOf(a.source)
+    return { ...base, inst: a.source, name: 'RESERVE', fx: `${c.name} · ${c.cost}`, kind: 'any', passive: {
+      sub: 'Set aside in your Reserve', press: `BUY FOR ${c.cost}`,
+      text: `${c.name}, waiting in your Reserve: buy it at its cost whenever you have the Water.`,
+      hint: a.ready ? 'Buy it from the tray' : `${c.cost - (gs.turn?.power ?? 0)} more Water to buy it` } }
+  }
+  return null
+}
+
+/** Saltroad's Master's place: the Vow's progress until it is kept, the Omens, and the Caravan's camels. */
+function srPlace(gs: DcState, me: string): NonNullable<CmdPlaceData['sr']> {
+  const m = masterOf(me, gs)
+  const p = gs.players[me]
+  return { kept: !!p?.srVowKept, at: Math.min(m?.vow.n ?? 0, vowProgress(gs, me)), n: m?.vow.n ?? 0, vow: m?.vow.text ?? '', omens: p?.srOmen ?? 0,
+    caravan: caravanOf(gs, me).length, camels: camelsOf(gs, me) }
+}
+
 export function barsOf(gs: DcState, me: string, myTurn: boolean, power: number): { tap: TapPillData[]; on: OnPillData[]; cmd: CmdPlaceData | null } {
   const p = gs.players[me]
   if (!p) return { tap: [], on: [], cmd: null }
@@ -53,14 +85,16 @@ export function barsOf(gs: DcState, me: string, myTurn: boolean, power: number):
   const tap: TapPillData[] = []
   const on: OnPillData[] = []
   for (const a of abilities) {
-    const pill = a.key.startsWith('pv:') ? passivePill(gs, me, a) : null
+    const pill = a.key.startsWith('pv:') ? passivePill(gs, me, a) : a.key.startsWith('sr:') ? srPill(gs, me, a, cmdInst) : null
     if (pill) tap.push(pill)
   }
   for (const inst of p.locations) {
     if (inst === cmdInst) continue
     const id = baseId(inst)
     const c = cardOf(inst)
-    const [name, fx] = pillWords(id, c.name)
+    const [name, fx0] = pillWords(id, c.name)
+    // Saltroad: the Water Cached on a Caravan card
+    const fx = srOn(gs) && cachedOn(gs, inst) ? `${fx0} · ${cachedOn(gs, inst)} Water cached` : fx0
     const kind = tapKind(id)
     if (kind && !(id === 'utilityBelt' && !abilities.some(a => a.source === inst))) {
       const a = abilities.find(x => x.source === inst && x.key.startsWith('use:'))
@@ -99,6 +133,7 @@ export function barsOf(gs: DcState, me: string, myTurn: boolean, power: number):
       ko: p.cmdKo ?? 0, can: myTurn && power >= cost, need: Math.max(0, cost - power),
       // Volthoom: the commander of the player on your left (Stolen Rings)
       ...(stolen ? { stolen: gs.players[stolen]?.name ?? '' } : {}),
+      ...(srOn(gs) ? { sr: srPlace(gs, me) } : {}),
     }
   }
   return { tap, on, cmd }

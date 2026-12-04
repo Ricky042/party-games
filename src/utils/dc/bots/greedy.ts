@@ -6,7 +6,7 @@ import { pick } from './rng'
 import { randomAnswer } from './random'
 import type { Bot, Move, Policy } from './types'
 
-const worth = (m: Move) => (m.kind === 'buy' && m.buy.from === 'lineUp' ? cardOf(m.buy.inst).cost : 0)
+const worth = (m: Move) => (m.kind === 'buy' && (m.buy.from === 'lineUp' || m.buy.from === 'reserve') ? cardOf(m.buy.inst).cost : 0)
 
 export const greedyMove: Policy = (_view, moves, rng) => {
   const play = moves.filter(m => m.kind === 'play')
@@ -17,7 +17,8 @@ export const greedyMove: Policy = (_view, moves, rng) => {
   const ab = moves.filter(m => m.kind === 'ability' && !m.key.includes('|') && m.key !== 'pv:strike')
   if (ab.length) return pick(rng, ab)
   const buys = moves.filter(m => m.kind === 'buy')
-  const lineUp = buys.filter(m => m.kind === 'buy' && m.buy.from === 'lineUp')
+  // (Saltroad's Reserve is bought like the Line-Up)
+  const lineUp = buys.filter(m => m.kind === 'buy' && (m.buy.from === 'lineUp' || m.buy.from === 'reserve'))
   if (lineUp.length) {
     const top = Math.max(...lineUp.map(worth))
     return pick(rng, lineUp.filter(m => worth(m) === top))

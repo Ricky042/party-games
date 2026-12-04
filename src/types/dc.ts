@@ -130,6 +130,18 @@ export interface DcPlayer {
   cmdTax?: number
   /** War of Light: how many times this player's commander has been knocked out (its +2 badge, W3) */
   cmdKo?: number
+  /** Saltroad: Omens held (docs/games/dc-saltroad.md); absent: none */
+  srOmen?: number
+  /** Saltroad: Legend Inscribed from Omens, added to the score */
+  srInscribed?: number
+  /** Saltroad: Bazaar cards set aside to buy later (at most 2), face up */
+  srReserve?: string[]
+  /** Saltroad: cards hitched this game (Old Tamun's Vow) */
+  srHitches?: number
+  /** Saltroad: the best progress shown toward the Master's Vow (absent: none yet) */
+  srVow?: number
+  /** Saltroad: the Vow is kept; the Boon is in play */
+  srVowKept?: true
 
 }
 
@@ -275,6 +287,8 @@ export interface DcTurn {
   /** War of Light, Parallax's Fear Tithe: Power taken off this turn so far (every 5th made), and banked Power paid this turn (not made, so not tithed) */
   wlTithe?: number
   wlGot?: number
+  /** Saltroad, Stash: the card kept in hand through this turn's clean-up */
+  srStash?: string
 }
 
 /** One thing that happened, for the other players' view and for motion (§6 of the handoff). */
@@ -320,6 +334,8 @@ export interface DcLogEntry {
   /** where `card` came from (buy, gain, destroy, discard, topdeck) */
   from?: 'hand' | 'deck' | 'discard' | 'played' | 'lineUp' | 'kick' | 'superVillain' | 'weakness' | 'mainDeck' | 'destroyed' | 'locations' | 'crypt'
     | 'scorePile' | 'transformZone'
+    /** Saltroad: a player's Reserve */
+    | 'reserve'
   /** the Line-Up slot, when from is 'lineUp' */
   slot?: number
   /** draw: how many; undo: how many log entries it took back */
@@ -455,6 +471,13 @@ export interface DcState {
   wlPyr?: WlPyrSlot[]
   /** Lantern Ages: the later Ages' cards, dealt at setup (the next Age first) */
   wlAgeNext?: string[][]
+  /** Saltroad (docs/games/dc-saltroad.md): our own world on the War of Light engine, in place of its cards. Only with
+   *  wol; never with bn or wlAges */
+  wlPool?: 'saltroad'
+  /** Saltroad: the Mirage stack */
+  srMirages?: string[]
+  /** Saltroad: Water Cached on Caravan cards, by instance (its # written _), up to 6 each */
+  srCache?: Record<string, number>
   /** the base set: heroes drafted before the first turn instead of dealt (the first to pick plays last) */
   draft?: true
   /** War of Light or the plain base set, the host's lobby switch: each player's phone shows the set's own Champion's

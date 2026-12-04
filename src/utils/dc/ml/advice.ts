@@ -79,6 +79,7 @@ export function moveLabel(st: DcState, pid: string, m: Move): string {
       if (b.from === 'kick') return st.wol ? 'Buy a Victory Point' : 'Buy a Kick'
       if (b.from === 'superVillain') return `Defeat ${nameOf(st.superVillains[0])}`
       if (b.from === 'lineUp') return `Buy ${nameOf(b.inst)}`
+      if (b.from === 'reserve') return `Buy ${nameOf(b.inst)} from your Reserve`
       return `Buy ${nameOf(b.inst)} from ${b.owner === pid ? 'your' : `${st.players[b.owner]?.name ?? 'a'}’s`} Crypt`
     }
     case 'ability': {
@@ -105,6 +106,7 @@ export function moveSpot(st: DcState, m: Move): HintSpot[] {
       if (b.from === 'kick') return [{ at: 'kick' }]
       if (b.from === 'superVillain') return [{ at: 'sv' }]
       if (b.from === 'lineUp') return [{ at: 'lineUp', slot: st.lineUp.indexOf(b.inst) }]
+      if (b.from === 'reserve') return []
       return [{ at: 'crypt', owner: b.owner, inst: b.inst, own: b.owner === m.pid }]
     }
     case 'ability': {

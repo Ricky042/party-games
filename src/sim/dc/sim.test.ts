@@ -38,7 +38,8 @@ describe('DC simulator: random games on every set', () => {
       expect(stalls).toBeLessThanOrEqual(Math.ceil(GAMES / 10))
       // the games got somewhere: cards bought, a Super-Villain or Nemesis defeated
       expect(kinds.has('buy')).toBe(true)
-      expect(kinds.has('defeat')).toBe(true)
+      // (Saltroad's Calamities cost 11 Water and more, which random play seldom makes: saltroad.test.ts checks the bots beat them)
+      if (set !== 'saltroad') expect(kinds.has('defeat')).toBe(true)
     }, 300_000)
   }
 })

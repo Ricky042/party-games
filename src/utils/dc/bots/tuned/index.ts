@@ -7,7 +7,8 @@ import wol from './wol.json'
 import type { BotSet } from '../types'
 import { clampWeights, type BotWeights } from '../weights'
 
-const FILES: Record<BotSet, { weights: Partial<BotWeights> }> = { base, bn, bnPrinted, jld, wol }
+// Saltroad plays on War of Light's weights until its own fit (docs/games/dc-saltroad.md P4)
+const FILES: Record<BotSet, { weights: Partial<BotWeights> }> = { base, bn, bnPrinted, jld, wol, saltroad: wol }
 export const tunedWeights = (set: BotSet): BotWeights => clampWeights(FILES[set].weights)
 
 // The expert's learned buy values (src/sim/dc/fit.ts), one file a set that has them; none: it buys by the planner's scores.

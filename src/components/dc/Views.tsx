@@ -31,7 +31,7 @@ import { DropZone, PickGrid, TwoFaceCoins, madnessOf, zoneWords } from './Choice
 import { BottomBar, PrimaryButton, SecondaryButton, TakeItButton, WaitingButton } from './BottomBar'
 import { HeroDisc, PowerBurst, TypeMark, VpMark } from './marks'
 import { heroArt } from './art'
-import { color, font, night, onGround, radius, shadow, typeLabel, typeTint } from './tokens'
+import { color, dcWord, font, night, onGround, radius, shadow, typeLabel, typeTint } from './tokens'
 import { DcHelperContext } from './helperContext'
 import { Caption, DcFrame, Label, Pill, RaysLayer, Shout, mo } from './Frame'
 import { viewH, viewW } from '../../design/simulate'
@@ -373,7 +373,7 @@ export function RackView(p: {
           style={{ flex: 'none', minHeight: 44, display: 'flex', alignItems: 'center', gap: 8, padding: '0 10px', background: p.cycle.canPay ? color.gold : 'transparent',
             border: '2px ' + (p.cycle.canPay ? 'solid' : 'dashed') + ' ' + color.ink, borderRadius: radius.tile, fontFamily: font.body, fontWeight: 700, fontSize: 13.5, color: color.ink, textAlign: 'left' }}>
           <span style={{ fontFamily: font.display, fontSize: 18, lineHeight: 1 }}>↻</span>
-          {p.cycle.used ? 'Line-Up cycled this turn ✓' : `Cycle the Line-Up: pay ${p.cycle.cost} Power, all five to the bottom of the main deck, five new${p.cycle.canPay ? '' : ` (needs ${p.cycle.cost} Power)`}`}
+          {p.cycle.used ? `${dcWord('Line-Up')} cycled this turn ✓` : `Cycle the ${dcWord('Line-Up')}: pay ${p.cycle.cost} ${dcWord('Power')}, all five to the bottom of the ${dcWord('main deck')}, five new${p.cycle.canPay ? '' : ` (needs ${p.cycle.cost} ${dcWord('Power')})`}`}
         </button>
       ) : null}
       <LineUp {...p.lineUp} />

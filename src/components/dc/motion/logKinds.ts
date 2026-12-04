@@ -3,6 +3,8 @@
 import type { DcLogEntry } from '../../../types/dc'
 
 export type DcPile = 'hand' | 'deck' | 'discard' | 'played' | 'lineUp' | 'kick' | 'superVillain' | 'weakness' | 'mainDeck' | 'destroyed' | 'locations' | 'scorePile' | 'transformZone' | 'crypt'
+  /** Saltroad: a player's Reserve */
+  | 'reserve'
 
 export type DcMotionKind = DcLogEntry['kind']
   | 'draw'     // by drew `count` cards (or: the new cards in their hand)

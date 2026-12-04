@@ -1,6 +1,6 @@
 import React from 'react';
 import type { CardFaceData, Stamp } from './types';
-import { color, font, night, size, radius, border, shadow, typeLabel, typeTint } from './tokens';
+import { color, dcWord, font, night, size, radius, border, shadow, typeLabel, typeTint } from './tokens';
 import { TypeMark } from './marks';
 import { CardArt } from './CardArt';
 import { Flourish, LevelBadgeMark, TransformReadyMark } from './jldMarks';
@@ -522,10 +522,10 @@ export function CardFace(p: CardFaceProps) {
             // War of Light's Super-Villain with its Corps: two lines, sized to the space, so both read in full
             <span style={{ flex: 1, minWidth: 0, containerType: 'inline-size' }}>
               <span style={{ display: 'flex', flexDirection: 'column', gap: 2, lineHeight: 1.1, letterSpacing: '.04em', whiteSpace: 'nowrap', overflow: 'hidden', fontSize: 'min(12.5px, 7cqw)' }}>
-                <span>Super-Villain · {card.vp} VP</span><span>{co.full}</span>
+                <span>{dcWord('Super-Villain')} · {card.vp} {dcWord('VP')}</span><span>{co.full}</span>
               </span>
             </span>
-          ) : <span style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{p.headLabel ?? (card.character ? 'Character' : L.tf ? 'Transformed' + (card.from ? ' · from ' + card.from : '') : card.superVillain ? 'Super-Villain · ' + card.vp + ' VP' : card.commander ? 'Commander' : typeLabel[card.type] || 'No card type')}{
+          ) : <span style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{p.headLabel ?? (card.character ? 'Character' : L.tf ? 'Transformed' + (card.from ? ' · from ' + card.from : '') : card.superVillain ? dcWord('Super-Villain') + ' · ' + card.vp + ' ' + dcWord('VP') : card.commander ? 'Commander' : typeLabel[card.type] || 'No card type')}{
             // War of Light: the Corps' full name (a commander's short one) after the type (W1c)
             co?.name && !p.headLabel ? ' · ' + (card.commander ? co.name : co.full) : ''}</span>}
         </div>

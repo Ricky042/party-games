@@ -1,0 +1,60 @@
+// Saltroad's cards (docs/games/dc-saltroad.md): the counts and shapes the rules rely on.
+import { describe, expect, it } from 'vitest'
+import type { WlOp } from './dcWolCards'
+import { SR_ALL, SR_BOONS, SR_CALAMITIES, SR_HOUSES, SR_MAIN_DECK, SR_MASTERS, SR_RING } from './dcSaltroadCards'
+
+const houseOf = (c: (typeof SR_MAIN_DECK)[number]) => c.wl?.colour as string
+const neighbours = (a: string, b: string) => {
+  const i = SR_RING.indexOf(a as never), j = SR_RING.indexOf(b as never)
+  return i >= 0 && j >= 0 && (Math.abs(i - j) === 1 || Math.abs(i - j) === SR_RING.length - 1)
+}
+/** Every op, nested ones included. */
+function opsIn(ops: WlOp[] | undefined, out: WlOp[] = []): WlOp[] {
+  for (const op of ops ?? []) {
+    out.push(op)
+    for (const v of Object.values(op)) if (Array.isArray(v) && v.length && typeof v[0] === 'object' && v[0] && 'k' in v[0]) opsIn(v as WlOp[], out)
+  }
+  return out
+}
+
+describe('Saltroad cards', () => {
+  it('64 designs: 14 a House and 2 for each neighbouring pair', () => {
+    expect(SR_MAIN_DECK).toHaveLength(64)
+    for (const h of Object.keys(SR_HOUSES)) expect(SR_MAIN_DECK.filter(c => houseOf(c) === h && !c.wl?.pair).length, h).toBe(14)
+    const pairs = SR_MAIN_DECK.filter(c => c.wl?.pair)
+    expect(pairs).toHaveLength(8)
+    for (const c of pairs) expect(neighbours(houseOf(c), c.wl!.pair as string), c.id).toBe(true)
+    for (let i = 0; i < SR_RING.length; i++) {
+      const a = SR_RING[i], b = SR_RING[(i + 1) % SR_RING.length]
+      expect(pairs.filter(c => [houseOf(c), c.wl!.pair].sort().join() === [a, b].sort().join()).length, `${a}+${b}`).toBe(2)
+    }
+  })
+
+  it('every id starts sr and is unique', () => {
+    const ids = SR_ALL.map(c => c.id)
+    expect(new Set(ids).size).toBe(ids.length)
+    for (const id of ids) expect(id.startsWith('sr'), id).toBe(true)
+  })
+
+  it('a Raid only hands out Thirst or puts a card back on top', () => {
+    for (const c of SR_MAIN_DECK) for (const op of opsIn(c.wl?.fx)) {
+      if (op.k !== 'attack') continue
+      for (const f of opsIn((op as { foe: WlOp[] }).foe)) expect(['weakness', 'topdeckHand'], c.id).toContain(f.k)
+    }
+  })
+
+  it('Caravan lines sit on Caravan cards, each trigger bounded', () => {
+    for (const c of SR_MAIN_DECK) {
+      if (c.wl?.caravanOnly) expect(c.wl.caravan, c.id).toBe(true)
+      for (const t of c.wl?.on ?? []) expect(t.limit ?? 1, c.id).toBeLessThanOrEqual(3)
+    }
+  })
+
+  it('ten Masters, each with a Vow and its own Boon; four Calamities with a toll', () => {
+    expect(SR_MASTERS).toHaveLength(10)
+    const boons = new Set(SR_BOONS.map(b => b.id))
+    for (const m of SR_MASTERS) { expect(m.vow.n, m.id).toBeGreaterThan(0); expect(boons.has(m.cmd as string), m.id).toBe(true) }
+    expect(SR_CALAMITIES.length).toBeGreaterThanOrEqual(4)
+    for (const c of SR_CALAMITIES) expect(c.wl?.toll, c.id).toBeGreaterThan(0)
+  })
+})

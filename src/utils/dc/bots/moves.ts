@@ -32,6 +32,8 @@ export function legalMoves(st: DcState, pid: string): Move[] {
       }
     }
   }
+  // Saltroad: the cards in your own Reserve
+  for (const inst of p.srReserve ?? []) buys.push({ from: 'reserve', inst })
   for (const buy of buys) { const c = priceOf(st, buy); if (c !== null && c <= t.power) out.push({ kind: 'buy', pid, buy }) }
 
   for (const a of dcAbilities(st, pid)) {
@@ -40,6 +42,8 @@ export function legalMoves(st: DcState, pid: string): Move[] {
     if (a.key.startsWith('pv:') && !passiveWorth(st, pid, a.key)) continue
     // Lantern Ages' Salvage: the drivers ask agesBotSalvage before a buy or the end (drive.ts agesBotMove), not the bots
     if (a.key.startsWith('salvage:')) continue
+    // Saltroad's Hitch, Reserve and Inscribe: likewise asked of srBotKey by the drivers
+    if (a.key.startsWith('sr:')) continue
     out.push({ kind: 'ability', pid, key: a.key })
     // Rise's pay step (the screen's 'rise:<inst>|<pay>'): the card paid with named at once, so no question is asked
     if ((st.bn || st.wol) && a.key.startsWith('rise:') && !risesFree(a.source, st)) {

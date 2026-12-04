@@ -38,7 +38,7 @@ describe('DC motion lab situations', () => {
     it(sc.title, () => {
       let st = sc.build()
       // (Blackest Night's and War of Light's lobby, the solo challenges' lobbies, and the end situations, show those screens)
-      expect(st.phase).toBe(/^(bn|wl)-lobby/.test(sc.id) || /^solo-(lobby|ladder|done)$/.test(sc.id) ? 'lobby' : sc.id === 'bn-end' || sc.id === 'wl-vp-end' || sc.id === 'wl-spoils-end' || /^(wl-)?review/.test(sc.id) || /^solo-(cleared|lost|daily)$/.test(sc.id) ? 'ended' : 'playing')
+      expect(st.phase).toBe(/^(bn|wl|sr)-lobby/.test(sc.id) || /^solo-(lobby|ladder|done)$/.test(sc.id) ? 'lobby' : sc.id === 'bn-end' || sc.id === 'wl-vp-end' || sc.id === 'wl-spoils-end' || /^(wl-)?review/.test(sc.id) || /^solo-(cleared|lost|daily)$/.test(sc.id) ? 'ended' : 'playing')
       if (sc.steps.length) expect(st.logCount).toBeGreaterThan(1)
       sc.steps.forEach((step, i) => {
         const next = step.run(othersAnswer(st, sc.me))

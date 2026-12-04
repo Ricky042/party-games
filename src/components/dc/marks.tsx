@@ -2,7 +2,7 @@ import type { CardArtData, CardType, HeroId } from './types';
 import { typeMarkPath, burstPath, heroArt } from './art';
 import { artFile } from './artAliases';
 import { RollingNumber } from './motion/RollingNumber';
-import { color, font, typeColor } from './tokens';
+import { color, dcWord, font, typeColor } from './tokens';
 
 /** A card type's mark. `missing`: the same shape as a dashed outline (War of Light's Delirium gauge, a type not in the
  *  pile: README_ROUND_W.md W6). */
@@ -17,7 +17,7 @@ export function TypeMark({ type, size = 12, outline = 2.4, missing = false }: { 
 }
 
 /** The Power burst with a number and a small label (POWER, TO SPEND). Sizes used: 98, 76, 64. */
-export function PowerBurst({ value, label = 'POWER', size = 98, outline = color.ink, rollDelay = 0, noTag = false, once = false }: { value: number | string; label?: string; size?: number; outline?: string; rollDelay?: number
+export function PowerBurst({ value, label = dcWord('POWER'), size = 98, outline = color.ink, rollDelay = 0, noTag = false, once = false }: { value: number | string; label?: string; size?: number; outline?: string; rollDelay?: number
   /** roll straight to a new value (RollingNumber's once) */
   once?: boolean
   /** the number alone (the word sits beside the star instead) */

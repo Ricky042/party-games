@@ -6,7 +6,8 @@ import type { DcCard, DcCardType, DcSuperHero } from '../types/dc'
 import { JLD_CHARACTERS, jldCardOrNull } from './dcJldCards'
 import { BN_HEROES, BN_REVISED_HEROES, bnCardOrNull } from './dcBnCards'
 import { revisedIn } from './dcBnRevised'
-import { WL_HEROES, wlCardOrNull } from './dcWolCards'
+import { ALL_WL_HEROES, WL_HEROES, wlCardOrNull } from './dcWolCards'
+import { SR_MASTERS } from './dcSaltroadCards'
 
 const c = (id: string, name: string, type: DcCardType, cost: number, vp: number | null, copies: number, text: string,
   flags: { defense?: true; attack?: true } = {}): DcCard => ({ id, name, type, cost, vp, copies, text, ...flags })
@@ -108,7 +109,7 @@ const BY_ID = new Map<string, DcCard>([...MAIN_DECK, ...SUPER_VILLAINS, PUNCH, V
 export function dcCard(id: string): DcCard {
   // a War of Light id is asked for on its own first (the sims look a card up millions of times); no other set's id
   // starts 'wl'
-  const card = (id.startsWith('wl') ? wlCardOrNull(id) : undefined)
+  const card = (id.startsWith('wl') || id.startsWith('sr') ? wlCardOrNull(id) : undefined)
     ?? BY_ID.get(id) ?? jldCardOrNull(id) ?? bnCardOrNull(id) ?? wlCardOrNull(id)
   if (!card) throw new Error('Unknown DC card: ' + id)
   return card
@@ -116,12 +117,12 @@ export function dcCard(id: string): DcCard {
 
 /** A base-set or Blackest Night hero, or a Justice League Dark character, by id. */
 export function dcHero(id: string): DcSuperHero {
-  const hero = [...SUPER_HEROES, ...BN_HEROES, ...BN_REVISED_HEROES, ...WL_HEROES].find(x => x.id === id) ?? JLD_CHARACTERS.find(x => x.id === id)
+  const hero = [...SUPER_HEROES, ...BN_HEROES, ...BN_REVISED_HEROES, ...ALL_WL_HEROES].find(x => x.id === id) ?? JLD_CHARACTERS.find(x => x.id === id)
   if (!hero) throw new Error('Unknown DC hero: ' + id)
   return hero
 }
 
 /** The heroes a base-set game deals or drafts from: the base set's seven; Blackest Night's four with the expansion;
  *  Nightwing and Black Canary too when it plays the base set revised (#272). War of Light, its own twelve. */
-export const heroesIn = (st: { bn?: true; bnPrinted?: true; wol?: true }): DcSuperHero[] => st.wol ? WL_HEROES :
+export const heroesIn = (st: { bn?: true; bnPrinted?: true; wol?: true; wlPool?: 'saltroad' }): DcSuperHero[] => st.wol ? (st.wlPool === 'saltroad' ? SR_MASTERS : WL_HEROES) :
   [...SUPER_HEROES, ...(st.bn ? BN_HEROES : []), ...(revisedIn(st) ? BN_REVISED_HEROES : [])]

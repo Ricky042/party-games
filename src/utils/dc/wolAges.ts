@@ -13,6 +13,7 @@ import { WL_MAIN_DECK } from '../../data/dcWolCards'
 import { P, cardOf, canAct, clone, copiesOf, log, run, shuffle, takeFromLineUp } from './core'
 import { bnBump, bnMem } from './bn'
 import { passiveClaimSwept } from './wolPassives'
+import { srOn, srRaidable } from './saltroad'
 
 /** The mode's numbers, in one place so the simulator can change them (src/sim/dc/patch.ts's way). */
 export const AGES_RULES = { takes: 2, salvage: 2, svInGame: 8 }
@@ -175,11 +176,12 @@ export function agesSalvage(st: DcState, pid: string, inst: string): DcState | n
 
 /** On your turn each foe can be the target of only one of your Attacks: the foes not yet attacked. */
 export const agesUnshot = (st: DcState, pid: string, foes: string[]) =>
-  (st.wlAges && st.turn?.pid === pid ? foes.filter(f => !bnMem(st, 'shot:' + f)) : foes)
+  ((st.wlAges || srOn(st)) && st.turn?.pid === pid ? foes.filter(f => !bnMem(st, 'shot:' + f)) : foes)
 /** The foes this Attack reaches (the ones not yet attacked this turn), marked as attacked. */
 export function agesAim(st: DcState, pid: string, foes: string[]): string[] {
-  const left = agesUnshot(st, pid, foes)
-  if (st.wlAges && st.turn?.pid === pid) for (const f of left) bnBump(st, 'shot:' + f)
+  // Saltroad too, and a Raid there reaches only the foes with as much Legend as the raider or more (saltroad.ts)
+  const left = agesUnshot(st, pid, srRaidable(st, pid, foes))
+  if ((st.wlAges || srOn(st)) && st.turn?.pid === pid) for (const f of left) bnBump(st, 'shot:' + f)
   return left
 }
 

@@ -6,6 +6,7 @@ import type { Seat } from './PlayerStrip'
 import { SUPER_HEROES, dcCard, dcHero } from '../../data/dcCards'
 import { baseId, jldPrintedPower, lentBy, liveLog, printedPower, KO_TAX, WL_RULES, wolCallCost, wolCommanderInst, zonesHash, zonesSig } from '../../utils/dcLogic'
 import { CORPS_HEX } from './wlLook'
+import { setDcSkin } from './tokens'
 import { JLD_CHARACTERS, JLD_MAIN_DECK, JLD_STARTERS, jldCardOrNull } from '../../data/dcJldCards'
 import { BN_REVISED_HERO_TEXT, revisedCard, revisedView, revisionOf } from '../../data/dcBnRevised'
 import { BN_HEROES, BN_REVISED_HEROES } from '../../data/dcBnCards'
@@ -16,14 +17,18 @@ import type { WlFoeOp } from '../../data/dcWolCards'
 // for Blackest Night's revised cards: there, a card with no Corps (Punch, Vulnerability, Weakness) is the plain cream
 // card (README_ROUND_W.md W1). The engine never reads this.
 let wolShown = false
-export const setWolView = (on: boolean, evolve?: Record<string, number>, weapons?: readonly string[]) => { wolShown = on; wolEvolves = on ? (evolve ?? {}) : {}; wolWeapons = new Set(on ? weapons : []) }
+/** Saltroad (st.wlPool 'saltroad'): War of Light's engine in its own skin (tokens.ts setDcSkin) */
+let saltShown = false
+export const setWolView = (on: boolean, evolve?: Record<string, number>, weapons?: readonly string[], salt?: boolean) => {
+  wolShown = on; wolEvolves = on ? (evolve ?? {}) : {}; wolWeapons = new Set(on ? weapons : []); saltShown = on && !!salt; setDcSkin(saltShown ? 'salt' : 'dc')
+}
 /** War of Light: the Evolve counters on Black Lantern sides, by instance, so a card's face can say its own */
 let wolEvolves: Record<string, number> = {}
 /** War of Light: the Super-Villains taken as weapons, worth less wherever they are */
 let wolWeapons = new Set<string>()
 export const wolView = () => wolShown
 /** What setWolView was last given, so a screen drawn over another (a past game's review) can put it back. */
-export const wolViewArgs = (): [boolean, Record<string, number>, string[]] => [wolShown, wolEvolves, [...wolWeapons]]
+export const wolViewArgs = (): [boolean, Record<string, number>, string[], boolean] => [wolShown, wolEvolves, [...wolWeapons], saltShown]
 
 /** A card's Corps on its face: a War of Light card's own, or none for a starter, a Victory Point or a
  *  Weakness in a War of Light game. */

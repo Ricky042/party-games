@@ -29,7 +29,7 @@ export type DcLabSet = 'base' | 'jld' | 'wol'
 const SET_NAME: Record<DcLabSet, string> = { base: 'Base set', jld: 'Justice League Dark', wol: 'War of Light' }
 const SET_SHORT: Record<DcLabSet, string> = { base: 'Base', jld: 'JL Dark', wol: 'War of Light' }
 const SET_HASH: Record<DcLabSet, string> = { base: '#/dc-lab', jld: '#/dc-lab/jld', wol: '#/dc-lab/wol' }
-const isWol = (id: string) => id.startsWith('wl-') || id.startsWith('ages-')
+const isWol = (id: string) => id.startsWith('wl-') || id.startsWith('ages-') || id.startsWith('sr-')
 /** which lab a situation id belongs to, for links that only say 'dc' */
 export const dcLabSetOf = (id: string | undefined, jld: boolean): DcLabSet => (jld ? 'jld' : id && isWol(id) ? 'wol' : 'base')
 

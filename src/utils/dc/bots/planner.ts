@@ -182,7 +182,7 @@ const isAbility = (m: Move): m is Extract<Move, { kind: 'ability' }> => m.kind =
 /** What a card is worth to me, for the answers: the plan score, with the starters and Weaknesses at the bottom. */
 export function keepOf(inst: string, view: View, owned: DcCard[], spec?: PlanSpec, bw: BotWeights = DEFAULT_WEIGHTS): number {
   const id = inst.split('#')[0]
-  if (id === 'punch' || id === 'vulnerability' || id === 'weakness' || id === 'wlWeakness') return -1
+  if (id === 'punch' || id === 'vulnerability' || id === 'weakness' || id === 'wlWeakness' || id === 'srRation' || id === 'srDust' || id === 'srThirst' || id === 'srMirage') return -1
   return scoreOf(cardOf(inst), view, owned, spec, bw)
 }
 /** What it is worth to hold on to when choosing what to discard: a Madness card goes off when discarded, an Undying or
@@ -232,7 +232,7 @@ export function plannerMoveFor(spec?: PlanSpec, bw: BotWeights = DEFAULT_WEIGHTS
     const sv = moves.find(m => m.kind === 'buy' && m.buy.from === 'superVillain')
     if (sv) return sv
     if (abilities.length) return pick(rng, abilities)
-    const lineUp = moves.filter((m): m is Extract<Move, { kind: 'buy' }> => m.kind === 'buy' && m.buy.from === 'lineUp')
+    const lineUp = moves.filter((m): m is Extract<Move, { kind: 'buy' }> => m.kind === 'buy' && (m.buy.from === 'lineUp' || m.buy.from === 'reserve'))
     const val = (m: Extract<Move, { kind: 'buy' }>) => scoreOf(cardOf((m.buy as { inst: string }).inst), view, owned, spec, bw)
     const best = lineUp.length ? Math.max(...lineUp.map(val)) : -Infinity
     // a Victory Point (3 Power, 1 VP) when nothing in the Line-Up is worth more than that, or the Super-Villains are nearly gone

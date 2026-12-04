@@ -1332,3 +1332,8 @@ Rule: a player-noticeable change to Tend, DC or War of Light bumps that game's c
      trigger off what you play); Omens and Inscribe instead of buying VP; no mid-turn reshuffle; raid-up only; Stash,
      Reserve and face-up next cards; Caravan Masters unlock by a Vow. Spec and phases in `docs/games/dc-saltroad.md`.
      Rule: a War of Light pool (`st.wlPool`), not a new rules object; layouts stay, only tokens are reskinned.
+578. **Saltroad P1: playable against bots behind the switch (2026-12-04, built from #577; rulings by Claude, open to the
+     user).** 64 designs, 10 Masters with Vows and Boons, 4 Calamities without passives, Easy to Expert bots, a token
+     reskin. The Road is dealt twice over and cut to 108 (`SR_RULES.roadCut`) until P2's 196, so Calamities fall (19.7 /
+     16.3 / 13.6 rounds at 3 / 4 / 5). Rulings, listed in `docs/games/dc-saltroad.md`: Cache moves your own Water,
+     hitching is not playing, Inscriptions are a plain number. Rule: drop the cut once the full Road is in.

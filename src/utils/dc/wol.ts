@@ -15,7 +15,12 @@
 // uses, `u:<inst>` for an ability used, `seen` for a look at the deck.
 import type { DcAnswer, DcCont, DcLogEntry, DcOp, DcState } from '../../types/dc'
 import type { WlCond, WlCount, WlFoeOp, WlInfo, WlOp, WlUse, WlVp, WlWhen } from '../../data/dcWolCards'
-import { WL_VP, WL_HEROES, WL_MAIN_DECK, WL_SUPER_VILLAINS, WL_SV_IN_GAME, WL_SV_SURCHARGE, WL_WEAPON_VP, wlCardOrNull, wlCommander } from '../../data/dcWolCards'
+import { ALL_WL_HEROES, WL_VP, WL_HEROES, WL_MAIN_DECK, WL_SUPER_VILLAINS, WL_SV_IN_GAME, WL_SV_SURCHARGE, WL_WEAPON_VP, wlCardOrNull, wlCommander } from '../../data/dcWolCards'
+import { SR_CALAMITIES, SR_DUST, SR_MAIN_DECK, SR_MASTERS, SR_MIRAGE, SR_RATION, SR_THIRST, SR_WATERSKIN } from '../../data/dcSaltroadCards'
+import {
+  SR_RULES, cacheTargets, cachedCards, caravanOf, housesOf, isMirage, isOfHouse, srAligned, srBegan, srCacheOn, srHitch, srMirage, srMove, srMoves,
+  srOmen, srOn, srStep, srTrailed, srUnearthAll,
+} from './saltroad'
 import { PUNCH, VULNERABILITY, WEAKNESS, dcCard, dcHero } from '../../data/dcCards'
 import {
   HAND_SIZE, P, answersOf, arr, ask, attack, baseId, beginTurn, canAct, cardOf, clone, copiesOf, dataList, destroy,
@@ -39,7 +44,7 @@ const ownTurn = (st: DcState, pid: string) => !!pid && !!st.turn && st.turn.pid 
 const info = (inst: string): WlInfo | undefined => (inst ? wlCardOrNull(baseId(inst))?.wl : undefined)
 /** Power counts only on your own turn. */
 const gainPower = (st: DcState, pid: string, n: number) => { if (n > 0 && ownTurn(st, pid)) turnOf(st).power += n }
-const isHero = (src: string) => WL_HEROES.some(h => h.id === src)
+const isHero = (src: string) => ALL_WL_HEROES.some(h => h.id === src)
 const nameOf = (src: string) => (isHero(src) ? dcHero(src).name : cardOf(src).name)
 /** The card a question shows: the card itself, or none (a hero's passive). */
 const asker = (src: string) => (!src || isHero(src) ? '_wl' : baseId(src))
@@ -103,13 +108,15 @@ const isCommander = (inst: string) => !!wlCommander(baseId(inst))
 /** pid's commander card, called or not: one instance, named for its owner. */
 const commanderOf = (st: DcState, pid: string): string | undefined => {
   // the ONE place a commander is chosen (Volthoom on top: the commander of the player on your left); the instance stays named for the user
-  const h = WL_HEROES.find(x => x.id === P(st, wolStolenFrom(st, pid) ?? pid).hero)
+  const h = ALL_WL_HEROES.find(x => x.id === P(st, wolStolenFrom(st, pid) ?? pid).hero)
   return h ? `${h.cmd}#${pid}` : undefined
 }
 /** pid's commander card (its instance, named for its owner), for the screen. */
 export const wolCommanderInst = (st: DcState, pid: string) => commanderOf(st, pid)
 /** What calling pid's commander costs now: its cost, 2 more for each time it's been knocked out (and Volthoom). */
 export const wolCallCost = (st: DcState, pid: string): number | null => {
+  // Saltroad: a Boon is never called; it unlocks when its Vow is kept (saltroad.ts srVows)
+  if (srOn(st)) return null
   const c = commanderOf(st, pid)
   return c ? cardOf(c).cost + (P(st, pid).cmdTax ?? 0) : null
 }
@@ -130,7 +137,10 @@ function count(st: DcState, pid: string, c: WlCount, ctx: Ctx, src = ''): number
     case 'foes': return foesOf(st, pid).length
     case 'pileUndying': return p.discard.filter(x => wolHasUndying(st, x, pid)).length
     case 'evolve': return wolEvolve(st, src)
+    case 'caravan': return caravanOf(st, pid).filter(x => x !== src || c.self).length
+    case 'cachedCards': return cachedCards(st, pid)
   }
+  return 0
 }
 
 function holds(st: DcState, pid: string, src: string, c: WlCond): boolean {
@@ -151,6 +161,10 @@ function holds(st: DcState, pid: string, src: string, c: WlCond): boolean {
   if ('cryptMin' in c) return (P(st, pid).crypt ?? []).length >= c.cryptMin
   if ('tithe' in c) return wolTithe(st, pid) >= c.tithe
   if ('evolved' in c) return wolEvolve(st, src) >= c.evolved
+  // Saltroad's
+  if ('align' in c) return srAligned(st, src, c.align)
+  if ('trail' in c) return srTrailed(st, src)
+  if ('caravan' in c) return caravanOf(st, pid).length >= c.caravan
   return false
 }
 
@@ -159,7 +173,7 @@ function holds(st: DcState, pid: string, src: string, c: WlCond): boolean {
 /** For the bots: whether this condition on one of pid's cards holds now (Mill, Delirium, Tithe, "discarded two"…).
  *  Reads only what pid can see. */
 /** The conditions that are keywords (Mill, Delirium, Tithe, Evolve): met, they write a 'keyword' entry. */
-const KEYWORD_CONDS = ['mill', 'delirium', 'tithe', 'evolved'] as const
+const KEYWORD_CONDS = ['mill', 'delirium', 'tithe', 'evolved', 'align', 'trail'] as const
 
 /** A Location's trigger ("the first time each turn…") has already gone off this turn. */
 export const wolWent = (st: DcState, inst: string): boolean => (info(inst)?.on ?? []).some((tr, i) => mem(st, `t:${inst}:${tr.key ?? i}`) > 0)
@@ -178,7 +192,7 @@ function playable(st: DcState, pid: string, src: string, op: Extract<WlOp, { k: 
 
 /** Something happened on pid's turn: every passive listening for it goes off (each its `limit` times a turn, once by
  *  default), after the step under way. `n` is the count a `min` checks; `type` the card type a `type` checks. */
-function fire(st: DcState, pid: string, when: WlWhen, o: { n?: number; type?: string } = {}) {
+function fire(st: DcState, pid: string, when: WlWhen, o: { n?: number; type?: string; inst?: string; except?: string } = {}) {
   if (!st.wol || !ownTurn(st, pid)) return
   const p = P(st, pid)
   const sources: [string, NonNullable<WlInfo['on']>][] = [
@@ -186,8 +200,13 @@ function fire(st: DcState, pid: string, when: WlWhen, o: { n?: number; type?: st
     ...p.discard.flatMap(c => (info(c)?.pile ? [[c, info(c)!.pile!] as [string, NonNullable<WlInfo['on']>]] : [])),
   ]
   for (const [src, triggers] of sources) {
+    // Saltroad: a card just hitched doesn't set off its own line ("when you hitch another card")
+    if (src === o.except) continue
     triggers.forEach((tr, i) => {
       if (tr.when !== when || (tr.type && tr.type !== o.type) || (tr.notType && tr.notType.includes(o.type as never)) || (tr.min && (o.n ?? 0) < tr.min)) return
+      // Saltroad: only a card of this House, or costing this or less
+      if (tr.house && !(o.inst && isOfHouse(baseId(o.inst), tr.house))) return
+      if (tr.costMax !== undefined && !(o.inst && cardOf(o.inst).cost <= tr.costMax)) return
       const key = tr.key ? `t:${src}:${tr.key}` : `t:${src}:${i}`
       if (mem(st, key) >= (tr.limit ?? 1)) return
       bump(st, key)
@@ -195,6 +214,19 @@ function fire(st: DcState, pid: string, when: WlWhen, o: { n?: number; type?: st
       later(st, pid, src, tr.ops)
     })
   }
+}
+
+/** For saltroad.ts: a passive going off (hitching). */
+export const wolFire = (st: DcState, pid: string, when: WlWhen, o: { n?: number; type?: string; inst?: string; except?: string } = {}) => fire(st, pid, when, o)
+
+/** Saltroad, Cache: `amount` Water onto a Caravan card, out of the turn's Water unless it comes from the bank; a Cache
+ *  that moves your own Water sets off "when you Cache". */
+function cacheInto(st: DcState, pid: string, inst: string, amount: number, bank: boolean) {
+  const put = srCacheOn(st, inst, amount)
+  if (!put) return
+  if (!bank && ownTurn(st, pid)) spend(st, put)
+  log(st, 'keyword', pid, inst, undefined, { note: 'cache', count: put })
+  if (!bank) fire(st, pid, 'cache', { n: put })
 }
 
 // ── The effect interpreter ──────────────────────────────────────────────────────────────────────────────────────
@@ -248,8 +280,9 @@ function runOps(st: DcState, pid: string, src: string, ops: WlOp[], ctx: Ctx = {
         const cards = [...p.hand, ...p.discard]
         if (!cards.length) break
         const need = devourNeed(st, pid, op.n)
-        const what = cardOf(src).text.split('\n').map(l => /Devour \d+ — (.*)/.exec(l)?.[1]).find(Boolean) ?? 'its effect happens.'
-        choose(cards, 0, 1, `${nm}: Devour ${op.n}. You may destroy a card in your hand or discard pile. If it costs ${need} or more: ${what}`, 'devoured', 'DEVOUR', { op, need })
+        const what = cardOf(src).text.split('\n').map(l => /(?:Devour|Offer) \d+ — (.*)/.exec(l)?.[1]).find(Boolean) ?? 'its effect happens.'
+        if (srOn(st)) choose(cards, 0, 1, `${nm}: Offer ${op.n}. You may destroy a card in your hand or discard pile into your Tomb.${op.then.length ? ` If it costs ${need} or more: ${what}` : ''}`, 'devoured', 'OFFER', { op, need })
+        else choose(cards, 0, 1, `${nm}: Devour ${op.n}. You may destroy a card in your hand or discard pile. If it costs ${need} or more: ${what}`, 'devoured', 'DEVOUR', { op, need })
         return
       }
       case 'resurrect': {
@@ -315,6 +348,8 @@ function runOps(st: DcState, pid: string, src: string, ops: WlOp[], ctx: Ctx = {
         // a keyword going off is marked in the log, so every phone hears it (its own sound: the motion plays it)
         const kw = met ? KEYWORD_CONDS.find(k => k in op.c) : undefined
         if (kw) log(st, 'keyword', pid, src, undefined, { note: kw === 'evolved' ? 'evolve' : kw })
+        // Saltroad: meeting Trail sets off "whenever you meet Trail" (and counts for Sefa's Vow)
+        if (met && kw === 'trail' && ownTurn(st, pid)) { bump(st, 'trail'); fire(st, pid, 'trail') }
         return runOps(st, pid, src, [...arr<WlOp>(met ? op.then : op.else), ...rest], ctx)
       }
       case 'toTop':
@@ -330,6 +365,38 @@ function runOps(st: DcState, pid: string, src: string, ops: WlOp[], ctx: Ctx = {
         return
       }
       case 'destroySelf': if (remove(p.discard, src)) destroy(st, pid, src, 'discard'); break
+      // ── Saltroad's (saltroad.ts) ──
+      case 'mirage': srMirage(st, pid, op.n); break
+      case 'omen': srOmen(st, pid, op.n); break
+      case 'cache': {
+        const amount = op.bank ? op.n : Math.min(op.n, ownTurn(st, pid) ? turnOf(st).power : 0)
+        const targets = cacheTargets(st, pid, op.self ? src : undefined)
+        if (amount <= 0 || !targets.length) break
+        if (targets.length > 1) {
+          choose(targets, 1, 1, `${nm}: Cache ${amount}${op.bank ? ' (from the bank)' : ''}. Which Caravan card holds it?`, 'srCached', 'CACHE', { op, amount })
+          return
+        }
+        cacheInto(st, pid, targets[0], amount, !!op.bank)
+        break
+      }
+      case 'unearth': {
+        const n = srUnearthAll(st, pid)
+        if (ownTurn(st, pid)) { gainPower(st, pid, n); if (n > mem(st, 'unearthMax')) bnBump(st, 'unearthMax', n - mem(st, 'unearthMax')); bnBump(st, 'unearthLast', n - mem(st, 'unearthLast')) }
+        log(st, 'keyword', pid, src, undefined, { note: 'unearth', count: n })
+        if (n > 0) fire(st, pid, 'unearth', { n })
+        break
+      }
+      case 'hitchSelf':
+        // a Wardens Ward, from the discard pile into the Caravan (the rest of the Ward's ops go on after)
+        if (p.discard.includes(src)) { choose([src], 0, 1, `${nm}: you may hitch it into your Caravan.`, 'srHitchSelf', 'HITCH'); return }
+        break
+      case 'recall': {
+        const t = st.turn
+        const pool = t && t.pid === pid ? t.played.filter(c => c !== src && isOfHouse(baseId(c), op.house)) : []
+        if (!pool.length) break
+        choose(pool, 0, 1, `${nm}: you may return a card you played this turn to your hand.`, 'srRecalled', 'TAKE')
+        return
+      }
       case 'undying':
         if (!ownTurn(st, pid)) break
         if (op.all) bump(st, 'undyingAll')
@@ -618,6 +685,8 @@ export function wolBuried(st: DcState, pid: string, inst: string, from?: DcLogEn
   if (!st.wol || !pid || from === 'lineUp' || from === 'mainDeck') return false
   const c = cardOf(inst)
   if (c.type === 'weakness') { st.weaknesses.push(inst); return true }
+  // Saltroad: an Offered Mirage goes back to its stack, not the Tomb
+  if (isMirage(inst)) { st.srMirages = [...(st.srMirages ?? []), inst]; return true }
   const p = P(st, pid)
   // a commander is knocked out: back beside its player, calling it costs 2 more
   if (isCommander(inst)) { p.cmdTax = (p.cmdTax ?? 0) + WL_RULES.koTax; p.cmdKo = (p.cmdKo ?? 0) + 1; return true }
@@ -652,7 +721,8 @@ export function wolPlayed(st: DcState, pid: string, inst: string) {
   const t = turnOf(st)
   const type = cardOf(inst).type
   if (!t.playedIds.length) fire(st, pid, 'firstPlay')
-  fire(st, pid, 'play', { type })
+  if (isMirage(inst)) bump(st, 'miragePlayed')
+  fire(st, pid, 'play', { type, inst })
   if (type === 'hero') fire(st, pid, 'playHero')
   if (type === 'villain') fire(st, pid, 'playVillain')
   if (typed(type) && !t.types.includes(type) && typesPlayed(st).length === 2) fire(st, pid, 'typesPlayed3')
@@ -664,6 +734,7 @@ export function wolBegan(st: DcState, pid: string) {
   // only the game's real first turn: a room already under way when this shipped keeps none, and ends as it did
   if (!st.wlFirst && st.turnCount === 1) st.wlFirst = pid
   wolTurnStart(st, pid)
+  srBegan(st, pid)
   fire(st, pid, 'turnStart')
 }
 
@@ -696,23 +767,28 @@ export function wolDefends(st: DcState, list: [string, string][], after: DcCont)
 export function wolSetup(s: DcState) {
   const ids = s.seatOrder
   const drafting = !!s.draft
-  const heroes = shuffle(s, WL_HEROES.map(h => h.id))
+  const salt = srOn(s)
+  const heroes = shuffle(s, (salt ? SR_MASTERS : WL_HEROES).map(h => h.id))
   ids.forEach((id, i) => {
     const p = s.players[id]
     p.hero = drafting ? '' : heroes[i]
     p.crypt = []
     p.wlVp = []
     p.wlTrophies = []
-    p.deck = shuffle(s, [...copiesOf(PUNCH, i * 7, 7), ...copiesOf(VULNERABILITY, i * 3, 3)])
+    p.deck = shuffle(s, salt ? [...copiesOf(SR_RATION, i * 7, 7), ...copiesOf(SR_DUST, i * 3, 3)] : [...copiesOf(PUNCH, i * 7, 7), ...copiesOf(VULNERABILITY, i * 3, 3)])
     drawRaw(s, id, HAND_SIZE)
   })
   s.wlEvolve = {}
   s.wlWeapons = []
-  s.mainDeck = shuffle(s, WL_MAIN_DECK.flatMap(c => copiesOf(c)))
-  s.kicks = copiesOf(WL_VP)
-  s.weaknesses = copiesOf(WEAKNESS)
-  const [top, ...others] = WL_SUPER_VILLAINS
-  s.superVillains = [`${top.id}#0`, ...shuffle(s, others.map(c => `${c.id}#0`)).slice(0, (s.wlAges ? AGES_RULES.svInGame : WL_RULES.svInGame) - 1)]
+  // Saltroad (saltroad.ts): its Road, Waterskins in the Kicks' place, Thirst, the Mirage stack, the Calamities
+  s.mainDeck = salt ? shuffle(s, SR_MAIN_DECK.flatMap(c => copiesOf(c, 0, c.copies * 2))).slice(0, SR_RULES.roadCut) : shuffle(s, WL_MAIN_DECK.flatMap(c => copiesOf(c)))
+  s.kicks = copiesOf(salt ? SR_WATERSKIN : WL_VP)
+  s.weaknesses = copiesOf(salt ? SR_THIRST : WEAKNESS)
+  if (salt) { s.srMirages = copiesOf(SR_MIRAGE); s.srCache = {} }
+  else { delete s.srMirages; delete s.srCache }
+  const [top, ...others] = salt ? SR_CALAMITIES : WL_SUPER_VILLAINS
+  const svIn = salt ? SR_RULES.svInGame : s.wlAges ? AGES_RULES.svInGame : WL_RULES.svInGame
+  s.superVillains = [`${top.id}#0`, ...shuffle(s, others.map(c => `${c.id}#0`)).slice(0, svIn - 1)]
   // Lantern Ages: the three Ages' structures in the Line-Up's place (wolAges.ts); no Victory Points to buy
   if (s.wlAges) agesDeal(s)
   else {
@@ -785,9 +861,10 @@ export function wolSweep(st: DcState) {
  *  break it, the top card comes in anyway. */
 export const WL_COLOUR_CAP = 2
 export function wolNextIn(st: DcState): string | undefined {
-  const colour = (c: string) => cardOf(c).wl?.colour
-  const there = st.lineUp.filter(Boolean).map(colour)
-  const full = (c: string) => { const k = colour(c); return !!k && there.filter(x => x === k).length >= WL_RULES.colourCap }
+  // Saltroad: a pair card is of both its Houses, for the cap on either
+  const colours = (c: string): string[] => (srOn(st) ? housesOf(baseId(c)) : [cardOf(c).wl?.colour].filter((x): x is NonNullable<typeof x> => !!x))
+  const there = st.lineUp.filter(Boolean).flatMap(colours)
+  const full = (c: string) => colours(c).some(k => there.filter(x => x === k).length >= WL_RULES.colourCap)
   const i = st.mainDeck.findIndex(c => !full(c))
   if (i < 0) return st.mainDeck.shift()
   const passed = st.mainDeck.splice(0, i)
@@ -876,7 +953,8 @@ export function wolAbilities(st: DcState, pid: string): DcAbility[] {
   // Lantern Ages: Salvage an uncovered card (offered on the structure's own cover; the bots ask agesBotSalvage)
   const salvage: DcAbility[] = st.wlAges ? st.lineUp.filter(c => c && agesCanSalvage(st, pid, c))
     .map(c => ({ key: `salvage:${c}`, source: c, label: `Salvage ${cardOf(c).name}: +${AGES_RULES.salvage} Power`, ready: true })) : []
-  return [...calls, ...undying, ...uses, ...passiveAbilities(st, pid), ...salvage]
+  // Saltroad: hitch, reserve, Inscribe (saltroad.ts)
+  return [...calls, ...undying, ...uses, ...passiveAbilities(st, pid), ...salvage, ...srMoves(st, pid)]
 }
 
 /** `undying:<inst>` plays that card from the discard pile, as if from the hand. `use:<inst>` pays the ability's cost
@@ -884,6 +962,7 @@ export function wolAbilities(st: DcState, pid: string): DcAbility[] {
 export function activateWolAbility(st: DcState, pid: string, key: string): DcState | null {
   const [base] = key.split('|')
   if (base.startsWith('salvage:')) return agesSalvage(st, pid, base.slice(8))
+  if (base.startsWith('sr:')) return srMove(st, pid, base)
   const a = wolAbilities(st, pid).find(x => x.key === base)
   if (!a || !a.ready) return null
   const s: DcState = clone(st)
@@ -960,6 +1039,7 @@ export function wolStep(st: DcState, cont: DcCont, answers?: Record<string, DcAn
     }
     runFoe(st, by, d.wlSrc as string, dataList(cont, 'hits'), arr<WlFoeOp>(d.wlFoe)); return true
   }
+  if (srStep(st, cont, answers)) return true
   if (cont.card !== '_wl') return false
   if (cont.step.startsWith('pv:')) return passiveStep(st, cont, answers) || true
 
@@ -1016,14 +1096,36 @@ export function wolStep(st: DcState, cont: DcCont, answers?: Record<string, DcAn
       goOn()
       return true
     }
+    case 'srCached': {
+      const c = got[0]
+      if (c && op?.k === 'cache') cacheInto(st, by, c, Math.min((d.amount as number) ?? 0, op.bank ? 99 : ownTurn(st, by) ? turnOf(st).power : 0), !!op.bank)
+      goOn(); return true
+    }
+    case 'srHitchSelf': {
+      const c = got[0]
+      if (c && p?.discard.includes(c)) { srHitch(st, by, c, ops.length ? { ...cont, step: 'ops' } : undefined); return true }
+      goOn(); return true
+    }
+    case 'srRecalled': {
+      const c = got[0]
+      const t = st.turn
+      if (c && p && t && remove(t.played, c)) { p.hand.push(c); log(st, 'take', by, c, undefined, { from: 'played' }) }
+      goOn(); return true
+    }
     case 'devoured': {
       const c = got[0]
       const from = c && p ? takeFromPlayer(p, c) : null
       if (!c || !from || op?.k !== 'devour') { goOn(); return true }
       const cost = cardOf(c).cost, fed = cost >= ((d.need as number) ?? op.n)
       // count 1: it cost enough, so the Devour effect happens
-      log(st, 'keyword', by, src, undefined, { note: 'devour', count: fed ? 1 : 0 })
+      log(st, 'keyword', by, src, undefined, { note: srOn(st) ? 'offer' : 'devour', count: fed ? 1 : 0 })
       destroy(st, by, c, from)
+      // Saltroad: an Offer sets off "when you Offer" whatever the card cost (and counts for the Ember Vows)
+      if (srOn(st) && ownTurn(st, by)) {
+        bump(st, 'offer')
+        if (cost > mem(st, 'offerMax')) bnBump(st, 'offerMax', cost - mem(st, 'offerMax'))
+        fire(st, by, 'offer', { n: cost })
+      }
       goOn({ ...ctx, last: 1, lastCost: cost }, fed ? arr<WlOp>(op.then) : [])
       return true
     }

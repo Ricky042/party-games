@@ -20,6 +20,8 @@
   --bg: #0d0f15; --panel: #161922; --ink: #eceef4; --muted: #9aa0b2; --rule: #2a2e3b; --chip: #1f2330; --focus: #5aa2ff;
   --yellow: #f2c230; --black: #c4c4d4; --red: #ff5a4e; --white: #f4f5f7; --blue: #5aa2ff; --violet: #c27cf0; --orange: #ff9a3d; --indigo: #8f8cf0; --green: #43d17f;
   color-scheme: dark }
+/* Saltroad's Houses (the app's House colours) */
+:root { --sr-wardens: #c8714a; --sr-runners: #9a82c9; --sr-embers: #e98a2c; --sr-ledgers: #d6a93a; --sr-none: #b7ab95 }
 * { box-sizing: border-box }
 body { background: var(--bg); color: var(--ink); font-family: var(--body); font-size: 15px; line-height: 1.5;
   padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); padding-block: 28px 64px }
@@ -187,6 +189,7 @@ dialog.tsheet::backdrop { background: rgb(0 0 0 / .6) }
     <button type="button" role="tab" id="tabBtnRework" aria-selected="false" aria-controls="tabRework">Rework</button>
     <button type="button" role="tab" id="tabBtnIdeas" aria-selected="false" aria-controls="tabIdeas">Proposed changes</button>
     <button type="button" role="tab" id="tabBtnTiers" aria-selected="false" aria-controls="tabTiers">Card tiers</button>
+    <button type="button" role="tab" id="tabBtnSalt" aria-selected="false" aria-controls="tabSalt">Saltroad</button>
   </nav>
   <div id="tabSet" class="tabpane" role="tabpanel" aria-labelledby="tabBtnSet">
   <header style="display:flex;flex-direction:column;gap:14px">
@@ -356,6 +359,30 @@ dialog.tsheet::backdrop { background: rgb(0 0 0 / .6) }
     <p class="note" id="tFoot"></p>
   </div>
   <dialog class="tsheet" id="tSheet" aria-label="Card"></dialog>
+  <div id="tabSalt" class="tabpane salt" role="tabpanel" aria-labelledby="tabBtnSalt" hidden>
+    <header style="display:flex;flex-direction:column;gap:14px">
+      <div class="label">DC Deck-Building engine · our own world · prototype</div>
+      <h1 id="sTitle">Saltroad</h1>
+      <p class="lede" id="sLede"></p>
+      <div class="spectrum" id="sRing" aria-hidden="true"></div>
+      <div class="stats" id="sStats"></div>
+    </header>
+    <section><h2>How it plays</h2><ul class="principles" id="sRules"></ul></section>
+    <section><h2>Keywords</h2><div class="glossary" id="sGloss"></div></section>
+    <section><h2>The four Houses</h2><p class="note">A ring: Wardens → Dunerunners → Embers → Ledgers → Wardens. Each House’s cards count half for its two neighbours’ Align; pair cards belong to two neighbours.</p><div class="general" id="sHouses"></div></section>
+    <section><h2>Caravan Masters</h2><p class="note">A Vow to keep, then the Boon is theirs for good (with +1 Omen).</p><div class="grid" id="sMasters"></div></section>
+    <section><h2>Calamities</h2><p class="note" id="sCalNote"></p><div class="grid" id="sCals"></div></section>
+    <section id="sBalance" hidden><h2>Balance</h2><div id="sBalBody"></div></section>
+    <section>
+      <h2>Every card</h2>
+      <div class="row" id="sChips" role="group" aria-label="House"></div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap"><input id="sQ" type="search" placeholder="Search names and text" aria-label="Search Saltroad cards" style="flex:1;min-width:180px;padding:8px 10px;border:1px solid var(--rule);border-radius:6px;background:var(--panel);color:var(--ink);font:inherit"></div>
+      <p class="note" id="sCount"></p>
+      <div id="sCards" style="display:flex;flex-direction:column;gap:22px"></div>
+      <h3>Starters and stacks</h3>
+      <div class="grid" id="sStacks"></div>
+    </section>
+  </div>
 </main>
 
 <script>
@@ -848,7 +875,64 @@ if (DATA.ideas) {
   else document.getElementById('tabBtnTiers').hidden = true
 }
 // the tabs (remembered on this device only)
-const tabs = [['tabBtnSet', 'tabSet'], ['tabBtnRework', 'tabRework'], ['tabBtnIdeas', 'tabIdeas'], ['tabBtnTiers', 'tabTiers']]
+// ── Saltroad (tools/wol/saltroad.mjs): our own world on the War of Light engine ──
+{
+  const S = DATA.saltroad
+  if (!S) document.getElementById('tabBtnSalt').hidden = true
+  else {
+    const SR_TYPE = { hero: 'Wayfarer', villain: 'Outlaw', superPower: 'Rite', equipment: 'Wares', location: 'Oasis', starter: 'Starter', weakness: 'Thirst' }
+    const hname = h => S.ring.find(r => r.id === h)?.short ?? ''
+    const hring = (h, lg) => el('span', { class: 'ring' + (lg ? ' lg' : ''), style: `--c:var(--sr-${h || 'none'})`, 'aria-hidden': 'true' })
+    document.getElementById('sLede').textContent = S.lede
+    for (const r of S.ring) document.getElementById('sRing').append(hring(r.id, true))
+    document.getElementById('sStats').append(...[[S.stats.designs, 'designs'], [S.stats.copies, 'cards on the Road'], [S.masters.length, 'Caravan Masters'], [S.calamities.length, 'Calamities'], [S.stats.calamitiesInGame, 'Calamities a game']]
+      .map(([n, w]) => el('span', {}, [el('b', { text: String(n) }), ' ' + w])))
+    document.getElementById('sRules').append(...S.rules.map(([b, t]) => el('li', {}, [el('b', { text: b + ' ' }), t])))
+    document.getElementById('sGloss').append(...S.keywords.map(([k, v, w]) => el('div', {}, [el('span', { class: 'kw', text: k }), el('span', { text: v }), el('span', { class: 'where', text: w })])))
+    document.getElementById('sHouses').append(...S.ring.map(r => el('div', {}, [hring(r.id, true), el('div', {}, [el('b', { text: r.name }), el('p', { text: r.people + ' · ' + S.cards.filter(c => c.house === r.id && !c.pair).length + ' cards' })])])))
+    const srItem = (c, o = {}) => {
+      const tags = [...(c.keywords ?? [])]
+      const meta = [hring(c.house), el('span', { text: [c.pair ? hname(c.house) + ' + ' + hname(c.pair) : hname(c.house), o.kind ?? SR_TYPE[c.type]].filter(Boolean).join(' · ') })]
+      if (c.copies > 1) meta.push(el('span', { text: '· ×' + c.copies }))
+      if (c.vp) meta.push(el('span', { text: '· ' + c.vp + ' Legend' }))
+      return el('article', { class: 'item' }, [
+        c.art ? el('div', { class: 'pic' }, el('img', { src: 'art/' + c.art + '.webp', alt: '', loading: 'lazy', decoding: 'async' })) : null,
+        el('div', { class: 'top' }, [el('div', { class: 'name', text: c.name }), c.cost !== undefined ? el('div', { class: 'cost', text: String(c.cost) + (c.toll ? '+' + c.toll : ''), 'aria-label': 'Cost ' + c.cost + (c.toll ? ' Water and ' + c.toll + ' Omens' : '') }) : null]),
+        el('div', { class: 'meta' }, meta),
+        el('div', { class: 'text', text: c.text }),
+        tags.length ? el('div', { class: 'tags' }, tags.map(t => el('span', { class: 'tag', text: t }))) : null,
+        c.rising ? el('div', { class: 'fa' }, [el('b', { text: 'Rising: ' }), c.rising]) : null,
+      ])
+    }
+    document.getElementById('sMasters').append(...S.masters.map(m => srItem({ ...m, cost: undefined, type: '', text: 'Vow: ' + m.vow + '\nBoon: ' + m.boon }, { kind: 'Caravan Master' })))
+    document.getElementById('sCalNote').textContent = `Each costs Water plus an Omen toll (shown as Water+Omens). ${S.stats.calamitiesInGame} a game in this prototype; their passives come in the next phase.`
+    document.getElementById('sCals').append(...S.calamities.map(c => srItem(c, { kind: 'Calamity' })))
+    if (S.balance) { document.getElementById('sBalance').hidden = false; document.getElementById('sBalBody').append(el('pre', { class: 'note', text: JSON.stringify(S.balance, null, 1) })) }
+    const sOn = new Set()
+    const chipBox = document.getElementById('sChips')
+    const allB = el('button', { class: 'chip', type: 'button', 'aria-pressed': 'true', text: 'Every House' })
+    chipBox.append(allB)
+    const hB = S.ring.map(r => { const b = el('button', { class: 'chip', type: 'button', 'aria-pressed': 'false', 'data-h': r.id }, [hring(r.id), r.short]); chipBox.append(b); return b })
+    const draw = () => {
+      allB.setAttribute('aria-pressed', String(!sOn.size))
+      for (const b of hB) b.setAttribute('aria-pressed', String(sOn.has(b.dataset.h)))
+      const q = document.getElementById('sQ').value.trim().toLowerCase()
+      const list = S.cards.filter(c => (!sOn.size || sOn.has(c.house) || sOn.has(c.pair)) && (!q || (c.name + ' ' + c.text).toLowerCase().includes(q)))
+      document.getElementById('sCount').textContent = list.length + ' of ' + S.cards.length + ' designs'
+      const box = document.getElementById('sCards')
+      box.replaceChildren()
+      const groups = [...S.ring.map(r => [r.short, list.filter(c => c.house === r.id && !c.pair)]), ['Pair cards', list.filter(c => c.pair)]]
+      for (const [name, cs] of groups) if (cs.length) box.append(el('div', { class: 'group' }, [el('h3', { text: name + ' · ' + cs.length }), el('div', { class: 'grid' }, cs.sort((a, b) => a.cost - b.cost || a.name.localeCompare(b.name)).map(c => srItem(c)))]))
+      if (!list.length) box.append(el('p', { class: 'empty', text: 'No card matches. Clear a filter to see more.' }))
+    }
+    allB.addEventListener('click', () => { sOn.clear(); draw() })
+    for (const b of hB) b.addEventListener('click', () => { const h = b.dataset.h; sOn.has(h) ? sOn.delete(h) : sOn.add(h); draw() })
+    document.getElementById('sQ').addEventListener('input', draw)
+    document.getElementById('sStacks').append(...S.stacks.map(c => srItem(c)))
+    draw()
+  }
+}
+const tabs = [['tabBtnSet', 'tabSet'], ['tabBtnRework', 'tabRework'], ['tabBtnIdeas', 'tabIdeas'], ['tabBtnTiers', 'tabTiers'], ['tabBtnSalt', 'tabSalt']]
 function showTab(id) {
   for (const [b, p] of tabs) { document.getElementById(b).setAttribute('aria-selected', String(p === id)); document.getElementById(p).hidden = p !== id }
   try { localStorage.setItem('wolTab', id) } catch { /* private window */ }
@@ -858,5 +942,5 @@ for (const [b, p] of tabs) document.getElementById(b).addEventListener('click', 
 if (!DATA.rework) document.getElementById('tabBtnRework').hidden = true
 // no Ideas tab now either (the proposals stay in tools/wol/ideas.mjs; pass them as `ideas` in build.mjs to show them again)
 if (!DATA.ideas && !DATA.proposed) document.getElementById('tabBtnIdeas').hidden = true
-try { const t = localStorage.getItem('wolTab'); if ((t === 'tabIdeas' && (DATA.ideas || DATA.proposed)) || (t === 'tabRework' && DATA.rework) || (t === 'tabTiers' && DATA.tiers?.length)) showTab(t) } catch { /* private window */ }
+try { const t = localStorage.getItem('wolTab'); if ((t === 'tabIdeas' && (DATA.ideas || DATA.proposed)) || (t === 'tabRework' && DATA.rework) || (t === 'tabTiers' && DATA.tiers?.length) || (t === 'tabSalt' && DATA.saltroad)) showTab(t) } catch { /* private window */ }
 </script>

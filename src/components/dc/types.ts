@@ -46,7 +46,7 @@ export interface CardFaceData {
   revised?: { printed: string; rise?: boolean };
   /** War of Light: the card's Corps (option A, wlLook.ts); 'none' for a card with no Corps in a War of Light game
    *  (Punch, Vulnerability, Weakness, the Lantern Charge), drawn as the plain cream card */
-  corps?: 'yellow' | 'black' | 'red' | 'white' | 'blue' | 'violet' | 'orange' | 'indigo' | 'green' | 'none';
+  corps?: 'yellow' | 'black' | 'red' | 'white' | 'blue' | 'violet' | 'orange' | 'indigo' | 'green' | 'wardens' | 'runners' | 'embers' | 'ledgers' | 'none';
   /** War of Light: a commander's card (its text box takes the commander tint) */
   commander?: boolean;
   /** War of Light, on your own hand's tiles during your turn: this turn's Mill count and whether Delirium is on, so a

@@ -262,7 +262,15 @@ export function sensibleAnswer(_view: View, pr: DcPrompt, rng: Rng, v: AnswerVal
   // Devour: destroy a card worth the payoff. Fodder costing the need or more, the least valuable, if it is not a card I want
   // (what it does for my Crypt lines counts against its value); otherwise only a junk card (a thinner deck is its own reward);
   // otherwise nothing.
-  if (verb === 'DEVOUR') {
+  // Saltroad: Stash keeps the best card in hand for the next turn (none if they are all junk); a full Caravan sends its
+  // least valued card away; Cache goes on the first card offered.
+  if (verb === 'KEEP') { const top = [...byKeep].reverse().filter(c => v.keep(c) > JUNK); return done(top.slice(0, Math.min(1, pr.max))) }
+  if (verb === 'SEND AWAY') return done(take(byKeep, nearest(pr.min)))
+  if (verb === 'CACHE') return done(pr.cards.slice(0, Math.max(1, pr.min)))
+  if (verb === 'HITCH') return done(pr.cards.slice(0, 1))
+
+  // (Saltroad's Offer is War of Light's Devour)
+  if (verb === 'DEVOUR' || verb === 'OFFER') {
     const need = Number(/costs (\d+) or more/.exec(text)?.[1] ?? 99)
     const { order, val } = rankDestroy(1)
     const fodder = order.filter(c => cardOf(c).cost >= need && val(c) <= P.devourFodder)

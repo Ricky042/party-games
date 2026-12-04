@@ -7,7 +7,9 @@ turning it on turns them off, and turning it on also turns the draft on. Its car
 Saltroad tab in the War of Light artifact (https://claude.ai/artifact/3sARj9cqDHgmgw53kNXPvG), the one central document
 for DC.
 
-**Status (2026-12-04):** designed, not built. Build from "Build phases" below, P1 first.
+**Status (2026-12-04):** P1 built (#578): playable against the Easy to Expert bots behind the SALTROAD switch, with 64
+designs, 10 Masters and 4 Calamities. Next is P2, the full card list. What P1 settled, and what it left, is under P1 in
+"Build phases" below.
 
 ## Why it exists (the user's rulings, 2026-12-04)
 
@@ -386,7 +388,8 @@ The War of Light artifact (`tools/wol/build.mjs` → `tools/wol/page.html`) gets
 
 ## The code
 
-- **The engine is War of Light's.** The room carries `st.wol = true` and `st.wlPool = 'saltroad'`.
+- **The engine is War of Light's.** The room carries `st.wol = true` and `st.wlPool = 'saltroad'`. P1 has no
+  `pool.ts` yet: the rules branch on `srOn(st)` from `saltroad.ts`.
   - `src/utils/dc/pool.ts`'s `poolOf(st)` gives `{ mainDeck, heroes, commanders, villains, svInGame, rules, look }`.
     `wol.ts` reads it at `wolSetup`, `commanderOf`, `isHero`, `wolNextIn` and `WL_RULES`.
   - Every `.wol` read (39 non-test files) is tagged ENGINE or IDENTITY. The IDENTITY reads branch on the pool: `wlLook`,
@@ -426,7 +429,8 @@ The War of Light artifact (`tools/wol/build.mjs` → `tools/wol/page.html`) gets
   - `tuned/saltroadExpert.json` from `fit.ts` `fitSpace('saltroad')`.
   - Once a Boon is unlocked, the search plays it through the real engine. The draft uses the sim's Master win table.
 - **Sim:** `src/sim/dc/setups.ts` gains `SET_KEYS` `'saltroad'`, and `cli.ts --leader` reports the targets below.
-- **Lab:** `/#/dc-lab/saltroad` (`src/screens/DcMotionLab.tsx` `SET_HASH`), situations in `src/screens/dcLabScenarios.ts`:
+- **Lab:** the War of Light lab, `/#/dc-lab/wol` (`sr-` ids count as War of Light in `DcMotionLab.tsx`). Built so far:
+  170 `sr-lobby` and 171 `sr-table`. Planned, in `src/screens/dcLabScenarios.ts`:
   `sr-lobby`, `sr-draft`, `sr-hitch`, `sr-caravan-full`, `sr-trigger-chain`, `sr-trail`, `sr-mirage`, `sr-offer`,
   `sr-cache-unearth`, `sr-inscribe`, `sr-toll`, `sr-stash`, `sr-reserve`, `sr-raid-up`, `sr-ward`, `sr-vow-progress`,
   `sr-vow-kept`, `sr-next-calamity`, and one per passive.
@@ -470,6 +474,38 @@ Card changes follow the no-overbuff rule.
    pair), the starters and stacks, 4 Calamities without passives; the switch with PROTOTYPE; bots Easy to Hard as they
    play War of Light, Expert with untuned values; the token reskin's palette and labels; tests;
    `npm run sim -- --set saltroad --balance --games 20` with no stalls.
+   **Built (#578).** Rules in `src/utils/dc/saltroad.ts`, cards in `src/data/dcSaltroadCards.ts` (64 designs, 72 copies;
+   10 Masters with Vows and Boons; 4 Calamities; Ration, Dust, Thirst, Waterskin, Mirage). The SALTROAD · PROTOTYPE row
+   replaces Coming soon in the setup sheet, and is a SALTROAD add-on on the JLD path. Bots: `srBotKey` picks hitch,
+   Reserve and Inscribe; `answers.ts` has KEEP, SEND AWAY, CACHE, HITCH and OFFER. The Expert uses War of Light's
+   weights until P4. The reskin is `setDcSkin('salt')` in `tokens.ts` (Water, Legend, Bazaar, Calamity, Tomb, Thirst,
+   Road; types Wayfarer, Outlaw, Rite, Wares, Oasis), House colours in `wlLook.ts`; the War of Light pile rail is
+   hidden. `--balance --set saltroad` runs; the nets ignore Saltroad's fields. The artifact's Saltroad tab is built
+   locally but not published: the artifact server can't find the one named above, so that waits on the user.
+
+   **The P1 stopgap: the Road is cut to 108** (`SR_RULES.roadCut`), dealt from every card twice over. P1 has 72 copies,
+   not the full 196; with 72, games ended on the Road before any Calamity fell. With 108, Expert in every seat (30
+   games): 19.7 / 16.3 / 13.6 rounds at 3 / 4 / 5 players (wanted 13 to 20), about 1.2 Calamities beaten a game; every
+   game still ends on the Road. Drop the cut when P2's Road arrives.
+
+   **Rulings Claude took while building (the user may overturn):**
+   - Cache moves your own Water (with a bank flag).
+   - Hitching is not playing: no effects, and Well-Mason's "when you hitch another card" never fires for itself.
+   - Inscriptions are a plain number (`p.srInscribed`), shown in the Legend groups as "Inscriptions". Inscribe is
+     2 / 4 / 6 Omens for 1 / 2 / 3 Legend, once a turn.
+   - A full Caravan sends one card away, and is asked again while still over its camels (5, at most 7).
+   - Raids hit only foes with as much Legend or more, each once.
+   - Reserve holds 2; a Reserved card is bought later from the screen (`sr:buy`; `{ from: 'reserve' }` for bots).
+   - Calamity tolls are paid in Omens, by trophy or weapon. The Road's next card and next Calamity are face up.
+   - A pair card's Align uses its best House.
+   - Shade-Cloth Ward's hitch is a "may" (a HITCH prompt).
+   - The House of Scales reads this Unearth (`mem.unearthLast`); Waystone Shrine counts itself.
+   - Funeral Procession's send-away trigger waits for P2. P1 has 4 Calamities, none with a passive.
+
+   **Left for P5 (seen in the lab):** the lobby keeps the DC palette and the row has no set icon; the RESERVE pill can sit
+   off-screen behind a sideways scroll; seat chips still show crypt and crown counters; card colours are still the old
+   tan; the type and House line is cut short at 375; the Master's header reads "0 · WAYFARER"; Calamities carry a House
+   colour.
 2. **P2, the full card list** from this spec (the `data-entry` agent): the lint and count tests, text from data, greedy
    and heuristic sims with no stalls. The artifact's Saltroad tab (`tools/wol/saltroad.mjs`) goes up with the cards.
 3. **P3, the Calamities and passives,** with 40 forced-passive games each.

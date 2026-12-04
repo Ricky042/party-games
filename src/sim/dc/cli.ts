@@ -110,12 +110,14 @@ if (a.leader) {
 // --balance: War of Light's scorecard on a few games in this one process (CI's smoke run; the lab plays the real numbers:
 // npm run sim:lab -- score --games 3000)
 if (a.balance) {
-  if (sets[0] !== 'wol') die('--balance is the War of Light scorecard: --set wol')
+  // (Saltroad, War of Light's own engine with its own cards, takes the same scorecard)
+  const set = sets[0]
+  if (set !== 'wol' && set !== 'saltroad') die('--balance is the War of Light scorecard: --set wol or --set saltroad')
   const sc = new Score()
-  const counts = a.players ? playersFor('wol') : [3, 4, 5]
-  for (const t of chunks({ set: 'wol', seed, bots: [a.policy ?? 'expert'], detail: 2 }, counts, Number(a.games ?? 20))) for (const r of playTask(t)) sc.add(r)
+  const counts = a.players ? playersFor(set) : [3, 4, 5]
+  for (const t of chunks({ set, seed, bots: [a.policy ?? 'expert'], detail: 2 }, counts, Number(a.games ?? 20))) for (const r of playTask(t)) sc.add(r)
   const res = sc.result()
-  console.log(scoreMd('War of Light scorecard', res))
+  console.log(scoreMd(set === 'saltroad' ? 'Saltroad scorecard' : 'War of Light scorecard', res))
   if (a.json) { mkdirSync(dirname(a.json), { recursive: true }); writeFileSync(a.json, JSON.stringify(res, null, 1)) }
   process.exit(res.issues ? 1 : 0)
 }

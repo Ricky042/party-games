@@ -34,7 +34,7 @@ export const bnMem = mem
 export const hauntWent = (st: DcState, inst: string) => mem(st, 'h:' + inst) > 0
 /** An Ongoing card's once-a-turn ability already used this turn (the TAP pill's USED ✓). */
 export const abilityUsed = (st: DcState, inst: string) => mem(st, 'u:' + inst) > 0
-export function bnBump(st: DcState, k: string) { bump(st, k) }
+export function bnBump(st: DcState, k: string, n = 1) { bump(st, k, n) }
 function bump(st: DcState, k: string, n = 1) {
   const t = turnOf(st)
   t.mem = { ...(t.mem ?? {}), [memKey(k)]: mem(st, k) + n }

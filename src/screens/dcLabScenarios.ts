@@ -1972,6 +1972,17 @@ export const SCENARIOS: LabScenario[] = [
     build: () => { const s = table(); P(s, 'p0').hand = ['penguin#51', 'punch#50', 'kick#50', 'vulnerability#50', 'kidFlash#50']; return playCard(s, 'p0', 'penguin#51') as DcState },
     steps: [],
   },
+  // ── Saltroad (docs/games/dc-saltroad.md): our own world on the War of Light engine, a prototype ──
+  {
+    id: 'sr-lobby', title: '170 · Saltroad: the lobby', me: 'p0', listing: 'on',
+    note: 'THE GAME card says SALTROAD · PROTOTYPE and MASTER DRAFT. CHANGE ›: the SALTROAD row (in Legion of Doom’s old Coming soon place) is ticked, War of Light is not, and Champion hints and Move grades are gone.',
+    build: () => lobbyOf({ saltroad: true }), steps: [],
+  },
+  {
+    id: 'sr-table', title: '171 · Saltroad: your turn, the Caravan and the Reserve', me: 'p0',
+    note: 'Sand and bone, indigo ink, gold. The burst says WATER. Your Master’s place shows VOW n/N and your Omens (◉5); tap it for the Vow. Two Caravan cards in ON (one with 2 Water cached). TAP: INSCRIBE (2 and 4 Omens) and RESERVE for The Great Caravan. Tap Well-Mason in hand: PLAY IT and HITCH INTO YOUR CARAVAN; Caravanserai Gate is Caravan only (HITCH, no PLAY). Tap a Bazaar card: RESERVE IT · FREE, and Road next. Tap the Calamity: its Omen toll and the next Calamity.',
+    build: () => srTable(), steps: [],
+  },
   // ── Lantern Ages (docs/games/wol-ages.md): War of Light drafted from three Ages' structures ──
   {
     id: 'ages-start', title: '166 · Lantern Ages: Age I, your first turn', me: 'p0', view: 'rack',
@@ -2002,6 +2013,26 @@ export const SCENARIOS: LabScenario[] = [
     ],
   },
 ]
+
+/** A Saltroad game of four at the lab's table, the Master draft answered, You to play: two cards in your Caravan (Water
+ *  Cached on one), a card in your Reserve, 5 Omens, and in hand a card to hitch, a Caravan-only card and a Mirage. */
+function srTable(): DcState {
+  const lobby = buildInitialDcState('LAB', 'p0', 'You')
+  for (const [id, name] of SEATS.slice(1)) {
+    lobby.players[id] = buildDcPlayer(id, name, false, lobby.seatOrder.length)
+    lobby.seatOrder.push(id)
+  }
+  let s = startDc(setDcBaseOptions(lobby, { saltroad: true }) as DcState, 4242) as DcState
+  for (let g = 0; g < 12 && s.pending?.cont.card === '_draft'; g++) s = answerNext(s, pr => ({ cards: [], option: pr.options![0].id })) ?? s
+  s.turn = { ...s.turn!, pid: 'p0', power: 4 }
+  const p = P(s, 'p0')
+  p.hand = ['srWellMason#90', 'srCaravanserai#90', 'srMirage#90', 'srRation#90', 'srRation#91']
+  p.locations = [...p.locations, 'srWellDigger#90', 'srStrongbox#90']
+  p.srReserve = ['srGreatCaravan#90']
+  p.srOmen = 5
+  s.srCache = { ...(s.srCache ?? {}), srStrongbox_90: 2 }
+  return s
+}
 
 /** A Lantern Ages game of n at the lab's table (and Deepika for a fifth), the commander draft answered, You to play. */
 function agesTable(n: number, seed = 4242): DcState {
@@ -2088,7 +2119,7 @@ function cryptTable(card: string): DcState {
 }
 
 /** A lobby of four, Kit joined from Open rooms, with these options (frames 1a–1c). */
-function lobbyOf(o: { bn?: boolean; wol?: boolean; draft?: boolean; jld?: boolean }): DcState {
+function lobbyOf(o: { bn?: boolean; wol?: boolean; draft?: boolean; jld?: boolean; saltroad?: boolean }): DcState {
   let s = buildInitialDcState('KQZD42', 'p0', 'You')
   for (const [id, name] of [['p1', 'Sam'], ['p2', 'Jo'], ['p3', 'Kit']] as const) {
     s.players[id] = buildDcPlayer(id, name, false, s.seatOrder.length)
@@ -2096,6 +2127,7 @@ function lobbyOf(o: { bn?: boolean; wol?: boolean; draft?: boolean; jld?: boolea
   }
   s.players.p3.viaList = true
   if (o.jld) s = setDcOptions(s, 'jld') as DcState
+  else if (o.saltroad) s = setDcBaseOptions(s, { saltroad: true }) as DcState
   else s = setDcBaseOptions(s, { bn: o.bn, wol: o.wol, draft: o.draft }) as DcState
   return s
 }

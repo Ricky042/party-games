@@ -18,6 +18,7 @@ import { passiveCryptPrice, passivePlayed, passiveSvBase, wolLocked, wolMade, wo
 import { agesEndTurn, agesTakesLeft } from './wolAges'
 import { wolBegan, wolBuried, wolDefeated, wolGameOver, wolSvExtra, wolDefends, wolDestroyed, wolDiscarded, wolDredgeAsk, wolDredgeTake, wolGained, wolPlayed, wolReturnBorrowed, wolSetup, wolStep, wolSweep, wolLineUpOrder } from './wol'
 import { wlInfo } from '../../data/dcWolCards'
+import { caravanOnly, isMirage, srOn, srReturnMirages, srToll } from './saltroad'
 import type { DcBuy } from './core'
 
 /** Ra's al Ghul and seven others */
@@ -750,6 +751,19 @@ function turnStep(st: DcState, cont: DcCont, answers?: Record<string, DcAnswer>)
   const pid = t.pid
   const p = P(st, pid)
   switch (cont.step) {
+    // Saltroad, Stash: keep one card from your hand for your next turn (not a Mirage: it goes back to its stack)
+    case 'stash': {
+      const cands = p.hand.filter(c => !isMirage(c))
+      return ask(st, '_turn', pid, { [pid]: {
+        kind: 'choose', min: 0, max: 1, cards: cands, verb: 'KEEP',
+        text: 'Stash: you may keep one card from your hand for your next turn. You then draw up to five.',
+      } }, { card: '_turn', step: 'stashed', by: pid })
+    }
+    case 'stashed': {
+      const keep = picked(cont, answers, pid)[0]
+      if (keep && p.hand.includes(keep)) t.srStash = keep
+      return turnStep(st, afterStash(st))
+    }
     case 'topDeck': {
       const cands = topDeckChoices(st)
       return ask(st, '_turn', pid, { [pid]: {
@@ -783,11 +797,15 @@ function turnStep(st: DcState, cont: DcCont, answers?: Record<string, DcAnswer>)
       // a Super-Villain's passive at the end of the turn (Superboy-Prime's Tantrum), before the cards go to the discard pile
       if (st.wol) wolTurnEnded(st, pid)
       const ras = t.played.filter(c => baseId(c) === 'rasAlGhul')
+      // Saltroad: the Mirages go back to their stack; the card Stashed stays in hand
+      if (srOn(st)) srReturnMirages(st, pid)
+      const keep = t.srStash && p.hand.includes(t.srStash) ? t.srStash : undefined
+      if (keep) remove(p.hand, keep)
       p.discard.push(...t.played.filter(c => !ras.includes(c)), ...p.hand)
-      p.hand = []
+      p.hand = keep ? [keep] : []
       t.played = []
       p.deck.push(...ras)
-      const n = HAND_SIZE + t.villains * (heroOn(st, pid, 'wonderWoman') ? 1 : 0)
+      const n = HAND_SIZE - (keep ? 1 : 0) + t.villains * (heroOn(st, pid, 'wonderWoman') ? 1 : 0)
       // War of Light's Dredge: a card in the pile may come back in a drawn card's place (asked first)
       if (wolDredgeAsk(st, pid, n, { card: '_turn', step: 'drawn', by: pid, data: { n } }, true)) return
       drawRaw(st, pid, n)
@@ -852,6 +870,12 @@ function drew(st: DcState, pid: string, n: number, source?: string) {
 }
 
 function endTurnStep(st: DcState): DcCont {
+  // Saltroad: Stash first, when there's a card to keep
+  if (srOn(st) && P(st, turnOf(st).pid).hand.some(c => !isMirage(c))) return { card: '_turn', step: 'stash', by: turnOf(st).pid }
+  return afterStash(st)
+}
+
+function afterStash(st: DcState): DcCont {
   return topDeckChoices(st).length ? { card: '_turn', step: 'topDeck', by: turnOf(st).pid } : { card: '_turn', step: 'cleanUp', by: turnOf(st).pid, data: { answers: {} } }
 }
 
@@ -890,8 +914,12 @@ function price(st: DcState, b: DcBuy): number | null {
   if (b.from === 'kick') return st.kicks.length ? cardOf(st.kicks[st.kicks.length - 1]).cost : null
   // War of Light, Nekron's Open Graves: a card out of any Crypt
   if (b.from === 'crypt') return st.wol ? passiveCryptPrice(st, b.owner, b.inst) : null
+  // Saltroad: a card from your own Reserve, at its cost
+  if (b.from === 'reserve') return srOn(st) && st.turn && (P(st, st.turn.pid).srReserve ?? []).includes(b.inst) ? cardOf(b.inst).cost : null
   if (b.from === 'superVillain') {
     const top = st.superVillains[0]
+    // Saltroad: a Calamity also takes its Omen toll; without the Omens it can't be beaten
+    if (top && st.turn && (P(st, st.turn.pid).srOmen ?? 0) < srToll(st, top)) return null
     const extra = st.wol && st.turn ? wolSvExtra(st, st.turn.pid).n : 0
     return top && st.svFaceUp ? Math.max(0, ((st.wol ? passiveSvBase(st) : null) ?? cardOf(top).cost) + extra - (st.turn?.svDiscount ?? 0)) : null
   }
@@ -906,7 +934,8 @@ export const BASE_RULES: DcRules = {
   destroyedBy: (st, pid, inst, from) => { bnDestroyed(st, pid, inst, from); wolDestroyed(st, pid, inst, from) },
   began: (st, pid) => { bnBegan(st, pid); wolBegan(st, pid) },
   gained: (st, pid, inst) => wolGained(st, pid, inst),
-  canPlay: st => !wolLocked(st),
+  // Saltroad: a card marked Caravan only can only be hitched
+  canPlay: (st, _pid, inst) => !wolLocked(st) && !(srOn(st) && caravanOnly(inst)),
   defenses: (st, pid) => P(st, pid).hand.filter(c => cardOf(c).defense),
   price,
   tieOnCards: false,

@@ -14,12 +14,14 @@ import type { Bot, BotSet, Move } from './types'
 import { viewOf } from './view'
 import type { BotLevel } from './levels'
 import { agesBotSalvage } from '../wolAges'
+import { srBotKey } from '../saltroad'
 import { priceOf } from '../core'
 export { BOT_LEVELS, type BotLevel } from './levels'
 
 
 /** The sim's name for the set a room plays. */
 export function botSetOf(st: DcState): BotSet {
+  if (st.wol && st.wlPool === 'saltroad') return 'saltroad'
   if (st.wol) return 'wol'
   if (st.set === 'jld') return 'jld'
   return st.bn ? 'bn' : 'base'
@@ -42,8 +44,13 @@ export function botFor(level: BotLevel, set: BotSet): Bot {
   return PLANNER
 }
 
-/** Lantern Ages: before a bot buys or ends its turn, it may Salvage a card from the structure first (wolAges.ts). */
+/** Lantern Ages: before a bot buys or ends its turn, it may Salvage a card from the structure first (wolAges.ts).
+ *  Saltroad: it may Hitch, Reserve or Inscribe first (saltroad.ts srBotKey). */
 export function agesBotMove(st: DcState, pid: string, move: Move): Move {
+  if (st.wlPool === 'saltroad') {
+    const sr = srBotKey(st, pid, move.kind === 'play' ? { kind: 'play', inst: move.inst } : { kind: move.kind })
+    return sr ? { kind: 'ability', pid, key: sr } : move
+  }
   if (!st.wlAges || (move.kind !== 'buy' && move.kind !== 'end')) return move
   const key = agesBotSalvage(st, pid, priceOf(st, { from: 'superVillain' }))
   return key ? { kind: 'ability', pid, key } : move

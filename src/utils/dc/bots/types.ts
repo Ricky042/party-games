@@ -5,6 +5,8 @@ import type { Rng } from './rng'
 
 /** The DC sets a bot can play. */
 export type BotSet = 'base' | 'bn' | 'bnPrinted' | 'wol' | 'jld'
+  /** Saltroad (docs/games/dc-saltroad.md): War of Light's engine with our own cards */
+  | 'saltroad'
 
 /** One thing a player can do: a move on their turn, or an answer to a prompt put to them. */
 export type Move =

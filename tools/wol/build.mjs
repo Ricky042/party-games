@@ -28,6 +28,9 @@ const art = id => { const a = artFile(id); if (a) arts.add(a); return a ?? '' }
 // the Card tiers tab: each set's cards as its shipped Champion rates them (tools/ml/card-tiers.ts, tools/ml/buy-menu.ts)
 const { tierCards } = await s.ssrLoadModule('/src/utils/dc/ml/tiers.ts')
 const { MAIN_DECK: BASE_DECK } = await s.ssrLoadModule('/src/data/dcCards.ts')
+// the Saltroad tab (tools/wol/saltroad.mjs): our own world on this engine
+const { saltroadData } = await import('./saltroad.mjs')
+const SALTROAD = await saltroadData(s, art)
 await s.close()
 const readJson = p => JSON.parse(readFileSync(new URL('../../' + p, import.meta.url), 'utf8'))
 const champ = f => readJson('src/data/ml/' + f)
@@ -203,6 +206,7 @@ const data = {
   ideas: SHOW_IDEAS ? { title: ID.IDEAS_TITLE, lede: ID.IDEAS_LEDE, sections: ID.IDEAS } : { title: SV.SV_IDEAS_TITLE, lede: SV.SV_IDEAS_LEDE, sections: SV.SV_IDEAS },
   themes: THEMES,
   tiers: TIERS,
+  saltroad: SALTROAD,
   // the latest patch, at the top of the set (replace it with each patch; the history is in docs/decisions.md)
   patch: {
     date: '2026-11-27', title: 'Trophy or weapon, and the leader pays more',

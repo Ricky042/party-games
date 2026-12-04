@@ -32,6 +32,8 @@ export const STATE = {
   svFaceUp: 'public', destroyed: 'public', turn: 'public', queue: 'public', pending: 'public', bg: 'public', turnCount: 'public', kicked: 'public',
   /** the log is not read (trimLog.ts keeps only the turn's in a search world; what it told is in the state) */
   log: 'irrelevant', logCount: 'irrelevant', promptCount: 'irrelevant', kickVotes: 'irrelevant', undo: 'irrelevant', scores: 'irrelevant', winners: 'irrelevant', challenge: 'irrelevant',
+  // Saltroad's (another set: the nets don't play it)
+  wlPool: 'irrelevant', srMirages: 'irrelevant', srCache: 'irrelevant',
 } as const satisfies Record<keyof DcState, Cls>
 
 export const PLAYER = {
@@ -43,6 +45,7 @@ export const PLAYER = {
   deck: 'own', hand: 'own', topKnown: 'own',
   discard: 'public', locations: 'public', crypt: 'public', wlVp: 'public', wlTrophies: 'public', wlBeat: 'public', wlPassVp: 'public',
   wlBank: 'public', heroDown: 'public', cmdTax: 'public', cmdKo: 'public',
+  srOmen: 'irrelevant', srInscribed: 'irrelevant', srReserve: 'irrelevant', srHitches: 'irrelevant', srVow: 'irrelevant', srVowKept: 'irrelevant',
   // the base set's and Justice League Dark's
   hero2: 'irrelevant', dealt: 'irrelevant', underHero: 'irrelevant', scorePile: 'irrelevant', sealedFrom: 'irrelevant',
 } as const satisfies Record<keyof DcPlayer, Cls>
@@ -52,7 +55,7 @@ export const TURN = {
   types: 'public', played23: 'public', gained: 'public', villains: 'public', flashUsed: 'public', flashOwed: 'public',
   svDiscount: 'public', topDeck: 'public', highTechOwed: 'public', darkKnightOwed: 'public', riddler: 'public', lanternDone: 'public',
   cyborgPower: 'public', cyborgDraw: 'public', defeated: 'public', ending: 'public', mem: 'public', wlBorrowed: 'public',
-  wlRedirect: 'public', wlLocked: 'public', wlTithe: 'public', wlGot: 'public',
+  wlRedirect: 'public', wlLocked: 'public', wlTithe: 'public', wlGot: 'public', srStash: 'irrelevant',
 } as const satisfies Record<keyof DcTurn, Cls>
 
 /** The seat's own prompt; of another seat's, only that it waits, on which card, and whether it is a Defense. */
@@ -109,6 +112,7 @@ export const WL = {
   colour: 'public', fx: 'public', madness: 'public', dredge: 'public', devourLess: 'public', deliriumLess: 'public',
   millPlus: 'public', defend: 'public', on: 'public', pile: 'public', use: 'public', undying: 'public', undyingPlus: 'public',
   undyingGrant: 'public', fa: 'public', vp: 'public', double: 'public',
+  pair: 'public', caravan: 'public', caravanOnly: 'public', camels: 'public', toll: 'public',
   /** the workbook's label for a card: a designer's judgement, not a rule */
   role: 'irrelevant',
 } as const satisfies Record<keyof WlInfo, Cls>

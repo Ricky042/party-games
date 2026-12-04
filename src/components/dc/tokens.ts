@@ -127,3 +127,34 @@ export const onGround = {
   dash: 'var(--dc-ground-dash, rgba(43,33,25,.45))',
   bar: 'var(--dc-bar, ' + color.ink + ')',
 } as const;
+
+// ── Saltroad's skin (docs/games/dc-saltroad.md) ──────────────────────────────────────────────────────────────────
+// Sand and bone grounds, indigo night for the ink, gold leaf, lapis. setDcSkin('salt') puts them on the page's
+// custom properties and over `color`'s plain values (kept first, so 'dc' puts them back), and renames the card types
+// and the table's words. view.ts's setWolView calls it, so a past game drawn over this one puts its own back.
+export const SALT_COLOR = {
+  '--dc-ink': '#1e2140', '--dc-newsprint': '#e8d9b8', '--dc-card': '#f4ead3', '--dc-muted': '#5c5470', '--dc-muted-on-ink': '#ddd3bd',
+  gold: '#d9a63a', lapis: '#2f4f9e',
+} as const;
+const DC_PLAIN = { gold: color.gold };
+const DC_TYPES = { ...typeLabel };
+const SALT_TYPES: Partial<Record<CardType, string>> = { hero: 'Wayfarer', villain: 'Outlaw', superPower: 'Rite', equipment: 'Wares', location: 'Oasis', starter: 'Starter', weakness: 'Thirst' };
+/** The table's words, by the engine's name: what Saltroad calls them. */
+const SALT_WORDS: Record<string, string> = {
+  POWER: 'WATER', Power: 'Water', VP: 'LEGEND', 'LINE-UP': 'BAZAAR', 'Line-Up': 'Bazaar', 'SUPER-VILLAIN': 'CALAMITY', 'Super-Villain': 'Calamity',
+  'SUPER-VILLAINS': 'CALAMITIES', 'NEXT SUPER-VILLAIN': 'NEXT CALAMITY', Weakness: 'Thirst', 'No Weaknesses left': 'No Thirst left', 'Main deck': 'Road', 'main deck': 'Road', 'VICTORY POINT': 'WATERSKIN', 'MAIN DECK': 'ROAD', CRYPT: 'TOMB', Crypt: 'Tomb', COMMANDER: 'CARAVAN MASTER',
+};
+let skin: 'dc' | 'salt' = 'dc';
+export const dcSkin = () => skin;
+/** A table word in the skin on screen (the engine's own word in War of Light and the base set). */
+export const dcWord = (w: string): string => (skin === 'salt' ? SALT_WORDS[w] ?? w : w);
+export function setDcSkin(next: 'dc' | 'salt') {
+  if (next === skin) return;
+  skin = next;
+  const salt = next === 'salt';
+  const root = typeof document !== 'undefined' ? document.documentElement : null;
+  for (const [k, v] of Object.entries(SALT_COLOR)) if (k.startsWith('--')) { if (salt) root?.style.setProperty(k, v); else root?.style.removeProperty(k) }
+  if (root) { if (salt) root.dataset.dcSkin = 'salt'; else delete root.dataset.dcSkin }
+  (color as { gold: string }).gold = salt ? SALT_COLOR.gold : DC_PLAIN.gold;
+  Object.assign(typeLabel, salt ? { ...DC_TYPES, ...SALT_TYPES } : DC_TYPES);
+}

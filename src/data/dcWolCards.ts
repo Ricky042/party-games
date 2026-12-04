@@ -6,10 +6,15 @@
 // the base set's; Victory Points (3 Power each, never in the deck) are in the Kick's place.
 
 import type { DcCard, DcCardType, DcSuperHero } from '../types/dc'
+import { SR_ALL, SR_BOONS, SR_MASTERS } from './dcSaltroadCards'
 
 export type WlColour = 'yellow' | 'black' | 'red' | 'white' | 'blue' | 'violet' | 'orange' | 'indigo' | 'green'
+  /** Saltroad's four Houses (data/dcSaltroadCards.ts), a ring: Wardens, Dunerunners, Embers, Ledgers */
+  | 'wardens' | 'runners' | 'embers' | 'ledgers'
 /** What the turn remembers (counts this turn, on your own turn). */
 export type WlMem = 'madness' | 'pilePlay' | 'destroyed' | 'resurrect' | 'discHand' | 'milled' | 'undying' | 'undyingMore' | 'undyingAll'
+  /** Saltroad: Mirages played, Offers made, Trails met, the most Water Unearthed at once, this turn */
+  | 'miragePlayed' | 'offer' | 'trail' | 'unearthMax' | 'unearthLast'
 export type WlCount =
   | { of: 'pileType'; type: DcCardType }
   /** card types in your discard pile, starters and Weaknesses too (Delirium's count) */
@@ -28,6 +33,10 @@ export type WlCount =
   | { of: 'pileUndying' }
   /** this card's Evolve counters (a Black Lantern side: one each time it's been destroyed, up to 5) */
   | { of: 'evolve' }
+  /** Saltroad: the cards in your Caravan (not the Boon), other than this one */
+  | { of: 'caravan'; self?: true }
+  /** Saltroad: your Caravan cards with Water Cached on them */
+  | { of: 'cachedCards' }
 export type WlCond =
   /** Mill N: N or more cards went from your deck or your hand into your discard pile this turn */
   | { mill: number }
@@ -42,6 +51,12 @@ export type WlCond =
   | { tithe: number }
   /** this Black Lantern side has N or more Evolve counters */
   | { evolved: number }
+  /** Saltroad, Align N: N or more cards of this card's House played this turn (a neighbouring House's count half) */
+  | { align: number }
+  /** Saltroad, Trail: the card played just before this one this turn is a Dunerunner card */
+  | { trail: true }
+  /** Saltroad: N or more cards in your Caravan */
+  | { caravan: number }
 export type WlFoeOp =
   | { k: 'discardRandom'; n: number }
   | { k: 'mill'; n: number }
@@ -95,11 +110,27 @@ export type WlOp =
   | { k: 'undying'; more?: number; all?: true }
   /** destroy the card itself (a Defense once used: Red Lantern Oath) */
   | { k: 'destroySelf' }
+  /** Saltroad, Mirage N: N Mirages from the stack into your hand */
+  | { k: 'mirage'; n: number }
+  | { k: 'omen'; n: number }
+  /** Saltroad, Cache N: move N of your Water onto a Caravan card (at most 6 on a card); `bank`: the Water comes from
+   *  the bank instead, and it isn't a Cache that sets off "when you Cache"; `self`: onto this card */
+  | { k: 'cache'; n: number; bank?: true; self?: true }
+  /** Saltroad, Unearth: gain all the Water Cached on your Caravan cards */
+  | { k: 'unearth' }
+  /** Saltroad, a Wardens Ward: this card, from your discard pile, into your Caravan */
+  | { k: 'hitchSelf' }
+  /** Saltroad, Kesh's Boon: another card of this House you played this turn back to your hand */
+  | { k: 'recall'; house: WlColour }
 /** When an Ongoing card's, a commander's or a pile card's passive goes off; `limit` times a turn (default 1), counted
  *  under `key` when triggers share a limit. `type` / `notType` check the card that set it off. */
 export type WlWhen = 'turnStart' | 'discard' | 'destroyed' | 'resurrect' | 'mill' | 'pilePlay' | 'madness' | 'firstPlay' | 'play' | 'typesPlayed3'
   | 'surveil' | 'playHero' | 'playVillain'
-export interface WlTrigger { when: WlWhen; ops: WlOp[]; limit?: number; type?: DcCardType; notType?: DcCardType[]; min?: number; key?: string }
+  /** Saltroad: you hitch a card; you Offer (n: its cost); you Cache; you Unearth (n: the Water); you meet Trail */
+  | 'hitch' | 'offer' | 'cache' | 'unearth' | 'trail'
+export interface WlTrigger { when: WlWhen; ops: WlOp[]; limit?: number; type?: DcCardType; notType?: DcCardType[]; min?: number; key?: string
+  /** Saltroad: only a card of this House (a pair card is of both) sets it off; only a card costing this or less */
+  house?: WlColour; costMax?: number }
 /** An Ongoing card's (or a commander's) ability, used from the screen. */
 export interface WlUse {
   cost: { k: 'discard'; type?: DcCardType } | { k: 'destroyHand' } | { k: 'destroyPile'; n: number } | { k: 'self' } | { k: 'topFromHand' } | { k: 'none' }
@@ -142,6 +173,15 @@ export interface WlInfo {
   double?: 'madness'
   /** the role in its deck, for the workbook */
   role?: ('enabler' | 'payoff')[]
+  /** Saltroad: a pair card's second House */
+  pair?: WlColour
+  /** Saltroad: it has a Caravan line (`on`), so it may be hitched instead of played; `caravanOnly`: it can only be hitched */
+  caravan?: true
+  caravanOnly?: true
+  /** Saltroad: more camels while this is in your Caravan */
+  camels?: number
+  /** Saltroad: a Calamity's Omen toll, paid with its Water */
+  toll?: number
 }
 /** A hero: drafted or dealt, it waits beside you as a commander (`cmd`, a card in WL_COMMANDERS) until called. */
 export interface WlHero extends DcSuperHero { wl: { colour: WlColour; on: WlTrigger[] }; cmd: string }
@@ -426,7 +466,9 @@ export const WL_COMMANDERS: DcCard[] = [
     use: { cost: { k: 'none' }, ops: [{ k: 'discard', n: 1 }, DRAW(1)], label: 'Star Sapphire: discard a card, then draw a card' }, role: ['enabler'] }),
   cmd('wlcWonderWoman', 'Wonder Woman, Star Sapphire', 'violet', 6, 'Ongoing: At the start of your turn, +1 Power for each card type in your discard pile (up to +3).', { on: [{ when: 'turnStart', ops: [{ k: 'power', per: { of: 'pileTypes' }, max: 3 }] }], role: ['payoff'] }),
 ]
-export const wlCommander = (id: string): DcCard | undefined => WL_COMMANDERS.find(c => c.id === id)
+const CMD_BY_ID = new Map<string, DcCard>([...WL_COMMANDERS, ...SR_BOONS].map(c => [c.id, c]))
+/** A commander card (War of Light's) or a Boon (Saltroad's: data/dcSaltroadCards.ts), by id. */
+export const wlCommander = (id: string): DcCard | undefined => CMD_BY_ID.get(id)
 
 const hero = (id: string, name: string, colour: WlColour, cmdId: string): WlHero => {
   const c = WL_COMMANDERS.find(x => x.id === cmdId)!
@@ -449,7 +491,11 @@ export const WL_HEROES: WlHero[] = [
   hero('wlhWonderWoman', 'Wonder Woman, Star Sapphire', 'violet', 'wlcWonderWoman'),
 ]
 
-const BY_ID = new Map<string, DcCard>([...WL_MAIN_DECK, ...WL_BACKS, ...WL_SUPER_VILLAINS, ...WL_COMMANDERS, WL_VP].map(c => [c.id, c]))
+/** Every hero the engine can seat: War of Light's and Saltroad's Caravan Masters (ids never repeat). */
+export const ALL_WL_HEROES: WlHero[] = [...WL_HEROES, ...SR_MASTERS]
+
+// Saltroad's cards resolve here too (their ids all start sr), so every War of Light path runs them
+const BY_ID = new Map<string, DcCard>([...WL_MAIN_DECK, ...WL_BACKS, ...WL_SUPER_VILLAINS, ...WL_COMMANDERS, WL_VP, ...SR_ALL].map(c => [c.id, c]))
 export const wlCardOrNull = (id: string): DcCard | undefined => BY_ID.get(id)
 export const wlInfo = (id: string): WlInfo | undefined => BY_ID.get(id)?.wl
 export const WL_COLOURS: Record<WlColour, { name: string; corps: string; emotion: string }> = {
@@ -462,4 +508,8 @@ export const WL_COLOURS: Record<WlColour, { name: string; corps: string; emotion
   orange: { name: 'Orange', corps: 'Larfleeze', emotion: 'avarice' },
   indigo: { name: 'Indigo', corps: 'the Indigo Tribe', emotion: 'compassion' },
   green: { name: 'Green', corps: 'Green Lanterns', emotion: 'will' },
+  wardens: { name: 'Wardens', corps: 'Wardens of the Stone Well', emotion: 'the well' },
+  runners: { name: 'Dunerunners', corps: 'The Dunerunners', emotion: 'the road' },
+  embers: { name: 'Embers', corps: 'The Ember Cult', emotion: 'the pyre' },
+  ledgers: { name: 'Ledgers', corps: 'The Ledger Houses', emotion: 'the vault' },
 }

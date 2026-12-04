@@ -23,7 +23,9 @@ export interface OnPillData { key: string; inst: string; name: string; fx: strin
  *  or spent this turn; `ko` times knocked out (the red +2 badge); `need`: Power short of the call. */
 export interface CmdPlaceData { inst: string; cardId: string; short: string; corps: WlCorps; state: 'wait' | 'once' | 'on' | 'used'; cost: number; ko: number; can: boolean; need: number
   /** Volthoom on top: whose commander this is (the player on your left) */
-  stolen?: string }
+  stolen?: string
+  /** Saltroad: the Master's Vow (locked until kept, with progress), Omens, and the Caravan's camels */
+  sr?: { kept: boolean; at: number; n: number; vow: string; omens: number; caravan: number; camels: number } }
 
 const HOW: Record<TapKind, string> = { any: 'ANY', once: '1×', destroy: '✕', pile: 'PILE', used: 'USED ✓' }
 const ONCE = 'repeating-linear-gradient(135deg, ' + color.gold + ' 0 7px, #f7d966 7px 11px)'
@@ -101,11 +103,13 @@ export function CommanderPlace({ c, sel, onPress }: { c: CmdPlaceData; sel: bool
       <span style={{ flex: 1, minHeight: 0, position: 'relative', display: 'block', ...(wait ? { filter: 'saturate(.3)', opacity: 0.75 } : {}) }}>
         <CardArt cardId={c.cardId} type="hero" iconSize={20} dot={3} fit style={{ position: 'absolute', inset: 0 }} />
       </span>
-      {wait && c.stolen === undefined ? <span style={{ position: 'absolute', left: 3, top: 18, zIndex: 2, height: 15, padding: '0 4px', background: color.ink, color: color.card, borderRadius: 3, fontFamily: font.body, fontWeight: 700, fontSize: 9, lineHeight: '15px', letterSpacing: '.04em' }}>{c.can ? 'WAITING' : c.need + ' MORE'}</span> : null}
+      {wait && c.stolen === undefined && !c.sr ? <span style={{ position: 'absolute', left: 3, top: 18, zIndex: 2, height: 15, padding: '0 4px', background: color.ink, color: color.card, borderRadius: 3, fontFamily: font.body, fontWeight: 700, fontSize: 9, lineHeight: '15px', letterSpacing: '.04em' }}>{c.can ? 'WAITING' : c.need + ' MORE'}</span> : null}
       {/* Volthoom: one band in the WAITING tag's place, naming whose commander it is (waiting shows in the greyed picture and the foot) */}
       {c.stolen !== undefined ? <span data-dc="stolen" style={{ position: 'absolute', left: 0, right: 0, bottom: 22, zIndex: 2, height: 12, padding: '0 2px', background: '#6a3d9a', color: color.white, fontFamily: font.body, fontWeight: 700, fontSize: 9, lineHeight: '12px', letterSpacing: 0, textAlign: 'center', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>FROM {c.stolen.toUpperCase()}</span> : null}
       {c.ko ? <span style={{ position: 'absolute', right: 2, top: 17, zIndex: 2, height: 17, padding: '0 4px', boxSizing: 'border-box', background: '#d02d27', color: color.white, border: '1.5px solid ' + color.ink, borderRadius: 9, fontFamily: font.body, fontWeight: 700, fontSize: 10.5, lineHeight: '14px' }}>+{c.ko}</span> : null}
-      <span style={foot}>{wait ? (c.stolen !== undefined && !c.can ? `${c.need} MORE` : `CALL ${c.cost}`) : c.state === 'once' ? '1× · USE' : c.state === 'on' ? 'ON' : 'USED ✓'}</span>
+      {c.sr ? <span data-dc="omens" style={{ position: 'absolute', right: 2, top: 17, zIndex: 2, height: 17, padding: '0 4px', boxSizing: 'border-box', background: color.gold, color: color.ink, border: '1.5px solid ' + color.ink, borderRadius: 9, fontFamily: font.body, fontWeight: 700, fontSize: 10.5, lineHeight: '14px' }} aria-label={`${c.sr.omens} Omens`}>◉{c.sr.omens}</span> : null}
+      {c.sr && wait ? <span style={{ ...foot, background: color.ink, color: color.card, ...words(10.5) }}>VOW {c.sr.at}/{c.sr.n}</span>
+        : <span style={foot}>{wait ? (c.stolen !== undefined && !c.can ? `${c.need} MORE` : `CALL ${c.cost}`) : c.state === 'once' ? '1× · USE' : c.state === 'on' ? 'ON' : 'USED ✓'}</span>}
     </div>
   )
 }

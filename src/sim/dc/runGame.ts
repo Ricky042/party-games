@@ -160,13 +160,14 @@ const REPRO_LOG = 20
 /** Every card in the room wherever it is, a War of Light commander aside (it waits beside its player until called). */
 export function allCards(st: DcState): string[] {
   const out = [...st.mainDeck, ...st.lineUp.filter(Boolean), ...st.kicks, ...st.weaknesses, ...st.superVillains, ...st.destroyed,
-    ...(st.transformZone ?? []), ...(st.wlHoard ?? []), ...agesCards(st)]
+    ...(st.transformZone ?? []), ...(st.wlHoard ?? []), ...agesCards(st), ...(st.srMirages ?? [])]
   for (const id of st.seatOrder) {
     const p = st.players[id]
-    out.push(...ownedCards(p), ...(p.dealt ?? []).filter(c => c.includes('#')))
+    out.push(...ownedCards(p), ...(p.dealt ?? []).filter(c => c.includes('#')), ...(p.srReserve ?? []))
   }
   if (st.turn) out.push(...st.turn.played, ...st.turn.borrowed.filter(b => !b.control).map(b => b.inst))
-  return out.filter(c => !c.startsWith('wlc'))
+  // a commander or a Saltroad Boon waits beside its player, out of the count
+  return out.filter(c => !c.startsWith('wlc') && !c.startsWith('srb'))
 }
 
 const normalizerOf = (_st: DcState) => normalizeDc

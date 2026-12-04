@@ -13,11 +13,12 @@ import type { CardFaceData, HeroId } from '../components/dc/types'
 import type { LineUpProps } from '../components/dc/LineUp'
 import { agesViewOf } from '../components/dc/ages/agesView'
 import { AGES_RULES, agesCanSalvage, agesCoveredBy, agesSalvage, agesTakesLeft } from '../utils/dc/wolAges'
+import { SR_RULES, camelsOf, caravanOf, caravanOnly, srMoves, srRoadNext, srToll } from '../utils/dc/saltroad'
 import type { HintPage } from '../components/dc/hintAnchors'
 import { ConfirmRoomExit } from '../components/shared'
 import { useIsAway } from '../design/roomCodeContext'
 import { viewH, viewW } from '../design/simulate'
-import { color, font, typeLabel } from '../components/dc/tokens'
+import { color, dcSkin, dcWord, font, typeLabel } from '../components/dc/tokens'
 import { buzz } from '../components/dc/Frame'
 import { armSound, dcAuto, dcCue, lobbySeen, markPlaying } from '../components/dc/sound'
 import { DcSoundView } from '../components/dc/SoundView'
@@ -139,7 +140,7 @@ export function DcGameScreen({ game, lab, onSettled }: { game: GameHook; lab?: D
   const { dcGameState: gs, myPlayerId: me } = game
   // the faces read the revised base set in a Blackest Night game (data/dcBnRevised.ts), before anything is drawn
   setRevisedView(revisedIn(gs))
-  setWolView(!!gs?.wol, gs?.wlEvolve, gs?.wlWeapons)
+  setWolView(!!gs?.wol, gs?.wlEvolve, gs?.wlWeapons, gs?.wlPool === 'saltroad')
   const motion = useDcMotion({
     log: gs?.log, me, seats: gs?.seatOrder ?? [],
     face: inst => faceOf(inst), isWeakness: inst => baseId(inst).startsWith('weakness'),
@@ -1622,18 +1623,21 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
       const active = m.state === 'once' || m.state === 'used' || !!cardOf(m.inst).wl?.use
       const short = CMD_SHORT[m.cardId] ?? [cardOf(m.inst).name.toUpperCase(), '']
       const press = (key: string) => { motion.finish(); setZoom(null); void save(s => activateDcAbility(s, me, key)) }
-      const action = m.state === 'wait'
+      const action = m.sr && m.state === 'wait' ? { label: `VOW ${m.sr.at} OF ${m.sr.n} · LOCKED`, disabled: true, onPress: () => {} }
+        : m.state === 'wait'
         ? (m.can ? { label: `CALL ${obj.toUpperCase()} · ${m.cost} POWER`, onPress: () => press('call:' + m.inst) }
           : { label: myTurn ? `${m.need} more Power to call ${obj}` : `Call ${obj} on your turn · ${m.cost} Power`, disabled: true, onPress: () => {} })
         : m.state === 'once' && myTurn ? { label: pressLabelOf(short[0], short[1]), onPress: () => press('use:' + m.inst) }
           : null
-      const where = `${CORPS[m.corps].name.toUpperCase()} · COMMANDER${m.stolen !== undefined ? ' · STOLEN FROM ' + m.stolen.toUpperCase() : ''}${m.state === 'wait' ? '' : ' · IN PLAY'}`
-      const note = m.state === 'wait'
+      const where = m.sr ? `${CORPS[m.corps].name.toUpperCase()} · CARAVAN MASTER · ${m.sr.kept ? 'BOON IN PLAY' : 'BOON LOCKED'}` : `${CORPS[m.corps].name.toUpperCase()} · COMMANDER${m.stolen !== undefined ? ' · STOLEN FROM ' + m.stolen.toUpperCase() : ''}${m.state === 'wait' ? '' : ' · IN PLAY'}`
+      const note = m.sr ? [m.sr.kept ? 'Vow kept: the Boon is in play for the rest of the game.' : `Vow: ${m.sr.vow} Keep it and the Boon unlocks at once, with +1 Omen.`,
+        `You have ${m.sr.omens} Omen${m.sr.omens === 1 ? '' : 's'}. Your Caravan: ${m.sr.caravan} of ${m.sr.camels} camels.`].join(' ')
+        : m.state === 'wait'
         ? `Call ${obj} for ${m.cost} Power and ${subj} stays in front of you, ${active ? 'used once a turn' : 'always on'}. Knocked out, ${subj} comes back here and costs 2 more each time.`
         : m.state === 'used' ? 'Used this turn.' : ''
       return withHint('turn', { on: 'zoom', zoom, slot: -1 },
         <CardView card={faceOf(m.inst, false)} where={where} power={myTurn ? t.power : 0} onBack={closeZoom} action={action}
-          footer={withRulings(faceOf(m.inst, false), note ? <div style={{ fontFamily: font.body, fontWeight: 600, fontSize: 13, lineHeight: 1.25, color: color.muted }}>{note}</div> : undefined)} />,
+          footer={withRulings(faceOf(m.inst, false), note ? <div style={{ whiteSpace: 'pre-line', fontFamily: font.body, fontWeight: 600, fontSize: 13, lineHeight: 1.25, color: color.muted }}>{note}</div> : undefined)} />,
       )
     }
   }
@@ -1679,8 +1683,12 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
     const isWeak = jld && baseId(c) === 'weaknessJld'
     // War of Light, Krona's clock struck: no more cards this turn
     const clockLocked = inHand && myTurn && wolLocked(gs)
-    const playable = inHand && can && !clockLocked && (!isWeak || p.hand.length >= 3)
+    // Saltroad: a Caravan-only card can only be hitched
+    const playable = inHand && can && !clockLocked && (!isWeak || p.hand.length >= 3) && !(gs.wlPool === 'saltroad' && caravanOnly(c))
     // War of Light: the Butcher fed, or the Anti-Monitor struck, from his own card too
+    // Saltroad: a Calamity also takes an Omen toll
+    const srToll0 = isSv && gs.wlPool === 'saltroad' ? srToll(gs, c) : 0
+    const srTollShort = Math.max(0, srToll0 - (p.srOmen ?? 0))
     const pvUse = isSv && gs.wol && can ? dcAbilities(gs, me).find(a => a.key.startsWith('pv:') && a.ready) : undefined
     const action = clockLocked ? { label: KRONA_LOCK, disabled: true, onPress: () => {} }
       : takesOut && myTurn ? { label: `${AGES_RULES.takes} TAKES USED THIS TURN`, disabled: true, onPress: () => {} }
@@ -1688,6 +1696,7 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
       : inLine && affordable ? buy({ from: 'lineUp', inst: c })
       : cryptOwner && cryptPrice !== null && can && cryptPrice <= t.power ? { label: `BUY FOR ${cryptPrice}`, onPress: () => { motion.finish(); setZoom(null); void save(s => buyCard(s, me, { from: 'crypt', owner: cryptOwner, inst: c })) } }
       : isKick && affordable && gs.kicks.length ? buy({ from: 'kick' })
+      : isSv && srTollShort > 0 ? { label: `${srTollShort} MORE OMEN${srTollShort === 1 ? '' : 'S'} FOR THE TOLL`, disabled: true, onPress: () => {} }
       : isSv && affordable ? buy({ from: 'superVillain' })
       : pvUse ? { label: pvUse.key === 'pv:strike' ? 'STRIKE HIM WITH POWER' : `FEED HIM · +${WL_RULES.feedPower} POWER`, onPress: () => { motion.finish(); setZoom(null); void save(s => activateDcAbility(s, me, pvUse.key)) } }
       // Nekron's Open Graves, short of Power: the button is there, greyed
@@ -1696,10 +1705,10 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
     const where = inHand ? `YOUR HAND · ${p.hand.indexOf(c) + 1} OF ${p.hand.length}`
       : pyrSlot >= 0 ? `AGE ${['I', 'II', 'III'][(gs.wlAge ?? 1) - 1]} · UNDER ${agesCoveredBy(gs.wlPyr ?? [], pyrSlot)} CARD${agesCoveredBy(gs.wlPyr ?? [], pyrSlot) === 1 ? '' : 'S'}`
       : inLine && gs.wlAges ? `AGE ${['I', 'II', 'III'][(gs.wlAge ?? 1) - 1]} · UNCOVERED`
-      : inLine ? `LINE-UP · ${(zoom.index ?? gs.lineUp.indexOf(c)) + 1} OF ${gs.lineUp.length}`
+      : inLine ? `${dcWord('LINE-UP')} · ${(zoom.index ?? gs.lineUp.indexOf(c)) + 1} OF ${gs.lineUp.length}`
       : cryptOwner ? `${cryptOwner === me ? 'YOUR' : (gs.players[cryptOwner]?.name ?? '').toUpperCase() + '’S'} CRYPT${cryptPrice !== null ? ` · COSTS ${cryptPrice}` : ''}`
-      : isKick ? `${jld ? 'MYSTIC RITUAL' : gs.wol ? 'VICTORY POINT' : 'KICK'} · ${gs.kicks.length} LEFT`
-      : isSv ? `SUPER-VILLAIN · ${gs.superVillains.length} LEFT` : typeWord(c)
+      : isKick ? `${jld ? 'MYSTIC RITUAL' : gs.wol ? dcWord('VICTORY POINT') : 'KICK'} · ${gs.kicks.length} LEFT`
+      : isSv ? `${dcWord('SUPER-VILLAIN')} · ${gs.superVillains.length} LEFT` : typeWord(c)
     const fa = isSv ? cardOf(c).firstAppearance : undefined
     // War of Light: why this price is more than the printed one
     const extra = isSv && gs.wol && t ? wolSvExtra(gs, t.pid) : null
@@ -1715,14 +1724,28 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
         style={{ width: '100%', minHeight: 44, marginTop: 4, background: 'transparent', border: '2px dashed ' + color.ink, borderRadius: 6, fontFamily: font.display, fontSize: 17, letterSpacing: '.04em', color: color.ink, cursor: 'pointer' }}>
         SALVAGE · +{AGES_RULES.salvage} POWER</button>
     ) : null
+    // Saltroad: hitch a card from your hand into your Caravan, or set a Bazaar card aside in your Reserve
+    const srKey = gs.wlPool === 'saltroad' && myTurn && can ? srMoves(gs, me).find(m => m.key === (inHand ? 'sr:hitch:' : 'sr:reserve:') + c && (inHand || inLine))?.key : undefined
+    const srFull = srKey && inHand && caravanOf(gs, me).length >= camelsOf(gs, me)
+    const srButton = srKey ? (
+      <button type="button" data-sfx="press" data-dc={inHand ? 'hitch' : 'reserve'} onClick={() => { motion.finish(); setZoom(null); void save(s => activateDcAbility(s, me, srKey)) }}
+        style={{ width: '100%', minHeight: 44, marginTop: 4, background: 'transparent', border: '2px dashed ' + color.ink, borderRadius: 6, fontFamily: font.display, fontSize: 17, letterSpacing: '.04em', color: color.ink, cursor: 'pointer' }}>
+        {inHand ? (srFull ? 'HITCH · SEND ONE AWAY' : 'HITCH INTO YOUR CARAVAN') : 'RESERVE IT · FREE'}</button>
+    ) : null
+    const nextSv = gs.wlPool === 'saltroad' && isSv ? gs.superVillains[1] : undefined
+    const roadNext = gs.wlPool === 'saltroad' && inLine ? srRoadNext(gs) : undefined
+    const srLook = [srToll0 ? `Omen toll: ${srToll0} (you have ${p.srOmen ?? 0}), paid as you beat it.` : '', nextSv ? `Next Calamity: ${cardOf(nextSv).name}.` : '', roadNext ? `Road next: ${cardOf(roadNext).name}.` : ''].filter(Boolean).join(' ')
+    const srNote = srKey && inHand ? `Hitched, it goes into your Caravan (${caravanOf(gs, me).length} of ${camelsOf(gs, me)} camels) without its effect, and its Caravan line works every turn.`
+      : srKey ? `Set it aside, free, once a turn (at most ${SR_RULES.reserveMax}): buy it later from your Reserve.` : ''
     const agesNote = pyrSlot >= 0 ? 'Still covered: it can be bought once every card over it has gone.' : salvage ? `Salvage uses one of your ${AGES_RULES.takes} takes; the card is destroyed.` : ''
-    const note = jld ? zoomNote(gs, me, c, isSv) : [agesNote, plagueNote, strikeNote, graveNote, surchargeNote, fa ? `First Appearance (already happened): ${attackText(baseId(c), true)}` : ''].filter(Boolean).join('\n')
+    const note = jld ? zoomNote(gs, me, c, isSv) : [srLook, srNote, agesNote, plagueNote, strikeNote, graveNote, surchargeNote, fa ? `First Appearance (already happened): ${attackText(baseId(c), true)}` : ''].filter(Boolean).join('\n')
     return withHint('turn', { on: 'zoom', zoom, slot: gs.lineUp.indexOf(c) },
       <CardView card={isSv ? { ...faceOf(c, false), cost: price } : faceOf(c, false)} where={where} power={myTurn ? t.power : 0} onBack={closeZoom} action={action}
-        footer={withRulings(faceOf(c, false), note || onTop || salvageButton ? <>
+        footer={withRulings(faceOf(c, false), note || onTop || salvageButton || srButton ? <>
           {onTop ? <OnTopPanel gs={gs} me={me} sv={c} /> : null}
           {note ? <div style={{ whiteSpace: 'pre-line', fontFamily: font.body, fontWeight: 600, fontSize: 13, lineHeight: 1.25, color: cardOf(c).transformed ? color.mutedOnInk : color.muted }}>{note}</div> : null}
           {salvageButton}
+          {srButton}
         </> : undefined)} />,
     )
   }
@@ -2007,7 +2030,8 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
         {...(onUndo && t.played.length ? { undoName: cardOf(t.played[t.played.length - 1]).name } : {})}
         {...(atkWait && p.hand.length <= 4 ? { answers: <AttackAnswers attack={atkWait.name} rows={atkWait.rows} /> } : {})}
         underHero={underCards} onUnder={readUnder} handScroll={handScroll}
-        pileRail={(gs.bn || gs.wol) ? <PileRail discard={p.discard.length} line={thresholdLine(gs, me)} rise={gs.wol ? (myTurn && wolLocked(gs) ? 0 : wolUndyingCards(gs, me).length) : p.discard.filter(c => hasRise(gs, c, me)).length} crypt={(p.crypt ?? []).length}
+        // (Saltroad has no Undying, Delirium or Tithe: no pile rail)
+        pileRail={(gs.bn || (gs.wol && gs.wlPool !== 'saltroad')) ? <PileRail discard={p.discard.length} line={thresholdLine(gs, me)} rise={gs.wol ? (myTurn && wolLocked(gs) ? 0 : wolUndyingCards(gs, me).length) : p.discard.filter(c => hasRise(gs, c, me)).length} crypt={(p.crypt ?? []).length}
           {...(gs.wol ? { delirium: wolPileTypeList(gs, me), riseWord: 'UNDYING', tithe: wolTithe(gs, me) } : {})}
           unburied={gs.bn ? p.discard.some(c => baseId(c) === 'bnUnburied') : false}
           haunts={gs.bn ? (p.crypt ?? []).filter(c => /Haunt —/.test(cardOf(c).text)).length : 0} onHaunts={() => setHauntsOpen(true)}
@@ -2207,7 +2231,7 @@ function zoomNote(st: DcState, me: string, inst: string, isSv: boolean): string 
 
 const typeWord = (inst: string) => {
   const c = cardOf(inst)
-  return c.superVillain ? 'SUPER-VILLAIN' : c.type.toUpperCase()
+  return c.superVillain ? dcWord('SUPER-VILLAIN') : (dcSkin() === 'salt' ? typeLabel[c.type] || c.type : c.type).toUpperCase()
 }
 
 /** "Priya blocked with Lasso of Truth · Jo is deciding", for the attack screen. */
