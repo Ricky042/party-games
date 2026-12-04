@@ -24,6 +24,8 @@ export interface Style {
   buys: Record<string, number>
   /** players at the table → the seats' average final score (VP) there; absent in a style.json from before it was kept */
   scores?: Record<string, number>
+  /** hero id → its seats, its fair share (win share × players, 1 is even) and average score; absent before it was kept */
+  byHero?: Record<string, { seats: number; fair: number; score: number }>
 }
 
 const band = (cost: number) => (cost <= 2 ? 0 : cost <= 4 ? 1 : cost <= 6 ? 2 : 3)
@@ -50,8 +52,14 @@ export function styleOf(rows: readonly Row[], name: string): Style {
     const at = rows.filter(r => !r.issue && r.n === p).flatMap(r => r.s.filter(s => s.b === name))
     if (at.length) scores[p] = at.reduce((a, s) => a + s.vp, 0) / at.length
   }
+  const byHero: Style['byHero'] = {}
+  for (const r of rows) if (!r.issue) for (const s of r.s) if (s.b === name && s.h) {
+    const h = (byHero[s.h] ??= { seats: 0, fair: 0, score: 0 })
+    h.seats += 1; h.fair += s.w * r.n; h.score += s.vp
+  }
+  for (const h of Object.values(byHero)) { h.fair /= h.seats; h.score /= h.seats }
   return {
-    scores,
+    scores, byHero,
     seats: seats.length, turns: turns / n, vpBought: sum(s => s.vb) / n, svBeaten: beaten / n, trophies: sum(s => s.tr ?? 0) / Math.max(1, beaten),
     calledShare: called.length / n, calledTurn: called.reduce((a, s) => a + s.st!.called, 0) / Math.max(1, called.length),
     powerPerTurn: sum(s => s.st?.powerTotal ?? 0) / Math.max(1, turns), cardsAtEnd: owned / n,
@@ -80,5 +88,10 @@ export function styleMd(cand: Style, field: Style, fieldName: string, prev?: Sty
   const ids = [...new Set([...Object.keys(cand.buys), ...Object.keys(field.buys)])]
   const diff = ids.map(id => ({ id, a: cand.buys[id] ?? 0, b: field.buys[id] ?? 0 })).sort((x, y) => (y.a - y.b) - (x.a - x.b))
   const list = (xs: typeof diff) => xs.map(x => `- ${nameOf(x.id)}: ${x.a.toFixed(2)} a game (${fieldName} ${x.b.toFixed(2)})`)
-  return [...lines, '', `**Buys more than ${fieldName}:**`, ...list(diff.slice(0, 10).filter(x => x.a > x.b)), '', `**Buys less than ${fieldName}:**`, ...list(diff.slice(-10).reverse().filter(x => x.a < x.b))].join('\n')
+  // by hero, where there are few enough to list (the base set's seven)
+  const heroes = Object.keys(cand.byHero ?? {}).sort((a, b) => cand.byHero![b].fair - cand.byHero![a].fair)
+  const hero = heroes.length && heroes.length <= 10 ? ['', '**By hero** (fair share: 1 is an even share of wins)', '',
+    '| hero | seats | fair share | average score |', '| --- | --- | --- | --- |',
+    ...heroes.map(h => { const x = cand.byHero![h]; return `| ${h} | ${x.seats} | ${x.fair.toFixed(2)} | ${x.score.toFixed(1)} |` })] : []
+  return [...lines, ...hero, '', `**Buys more than ${fieldName}:**`, ...list(diff.slice(0, 10).filter(x => x.a > x.b)), '', `**Buys less than ${fieldName}:**`, ...list(diff.slice(-10).reverse().filter(x => x.a < x.b))].join('\n')
 }

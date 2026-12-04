@@ -14,7 +14,7 @@ import type { MlSet } from '../../../utils/dc/ml/encode'
 import { randomWeights, type Net } from '../../../utils/dc/ml/net'
 import { netBot, netChooser, type Step } from '../../../utils/dc/ml/netBot'
 import { biasOf, styleOfSpec, type StyleSpec } from '../../../utils/dc/ml/styles'
-import { heroSeat, practiceForcer, practiceStart, type Practice, type PracticeKind } from './practice'
+import { BASE_PRACTICE, heroSeat, practiceForcer, practiceStart, type Practice, type PracticeKind } from './practice'
 import { ShardWriter } from './shard'
 import { teacherBot, type TeacherStats } from './teacher'
 
@@ -102,7 +102,7 @@ export function playActors(t: ActorTask): ActorRow {
   if (Array.isArray(bots) && bots.some(b => b !== learner && b.name === 'learner')) throw new Error('actors: only the learner may be called learner (use as=)')
   const practice = t.practice
   if (practice && t.lineup?.[0] !== 'learner') throw new Error('actors: a practice game has the learner first in its lineup')
-  if (practice && t.set !== 'wol') throw new Error(`actors: practice games are War of Light's, not ${t.set}'s`)
+  if (practice && t.set !== 'wol' && !BASE_PRACTICE.includes(practice.kind)) throw new Error(`actors: ${practice.kind} practice is War of Light's, not ${t.set}'s`)
   for (let g = t.from; g < t.to; g++) {
     // the practice seat is the learner with a forcer of its own, new each game (a lesson's buys are used up)
     const table = practice && Array.isArray(bots) ? [netBot(netOf(t), { ...own(), forcer: practiceForcer(practice, netOf(t)) }), ...bots.slice(1)] : bots

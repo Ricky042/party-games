@@ -118,8 +118,8 @@ def probed(rec: dict, window: int, champ: str | None = None) -> list[float]:
 
 def offered(style: dict, styles: list[str]) -> bool:
     """Whether the run still hands this style out (`styles`: its settings' list)."""
-    if style["kind"] == "cards":  # from the user's games, not from the list
-        return True
+    if style["kind"] == "cards":  # a named card list (a base style) while listed; the user's cards always
+        return "name" not in style or any(isinstance(x, dict) and x.get("name") == style["name"] for x in styles)
     if style["kind"] == "colour":  # listed once for every colour
         return "colour" in styles
     return style_name(style) in styles
@@ -172,6 +172,8 @@ def discovery(rec: dict, k: int, d: dict, champ: str | None = None) -> tuple[flo
 def style_name(style: dict | None) -> str:
     if not style:
         return "no style"
+    if style.get("name"):
+        return style["name"]
     extra = style.get("colour") or style.get("engine") or ",".join(style.get("cards", []))
     return f"{style['kind']}:{extra}" if extra else style["kind"]
 
@@ -184,7 +186,14 @@ def next_style(count: int, colours_born: int, r: dict, taken: set[str], lesson: 
         return {"kind": "cards", "cards": list(lesson), "beta": r["beta"]}, count, colours_born
     styles = r["styles"]
     for _ in range(len(styles)):
-        kind, _, arg = styles[count % len(styles)].partition(":")
+        entry = styles[count % len(styles)]
+        if isinstance(entry, dict):  # a named card list, {"name", "kind": "cards", "cards"} (the base set's styles)
+            style = {**entry, "beta": entry.get("beta", r["beta"])}
+            count += 1
+            if style_name(style) not in taken:
+                break
+            continue
+        kind, _, arg = entry.partition(":")
         style = {"kind": kind, **({"engine": arg} if kind == "engine" else {}), "beta": r["beta"]}
         count += 1
         if kind == "colour":
@@ -370,7 +379,7 @@ class Rivals:
         if every <= 0 or k % every or self.league.state.get("rival_rotated") == k:
             return
         due = [rec for rec in self.live(r).values()
-               if rec["kind"] == "style" and rec["style"]["kind"] != "cards" and k - rec["born_iter"] >= r["stale"]["style_min_age"]]
+               if rec["kind"] == "style" and not (rec["style"]["kind"] == "cards" and "name" not in rec["style"]) and k - rec["born_iter"] >= r["stale"]["style_min_age"]]
         if not due:
             return
         rec = min(due, key=lambda x: x["born_iter"])

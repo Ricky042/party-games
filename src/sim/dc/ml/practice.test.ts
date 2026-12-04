@@ -7,7 +7,8 @@ import type { DcState } from '../../../types/dc'
 import { RANDOM } from '../../../utils/dc/bots/random'
 import type { Move } from '../../../utils/dc/bots/types'
 import { baseId, clone } from '../../../utils/dc/core'
-import { CARD_IDS, KIND, V3_NUMS, cardIndex, optionOpt, type Opt } from '../../../utils/dc/ml/encode'
+import { BASE_CARD_IDS, CARD_IDS, KIND, V3_NUMS, cardIndex, optionOpt, type Opt } from '../../../utils/dc/ml/encode'
+import { dcCard } from '../../../data/dcCards'
 import { commanderKeys } from '../../../utils/dc/ml/features'
 import { Net, randomWeights } from '../../../utils/dc/ml/net'
 import { moveItems, type Item } from '../../../utils/dc/ml/netBot'
@@ -308,5 +309,60 @@ describe('War of Light practice games: the actors', () => {
 
   it('a practice task needs the learner first', () => {
     expect(() => playActors({ ml: 'actors', set: 'wol', mode: 'self', players: 2, seed: 1, from: 0, to: 1, bots: [], lineup: ['hard', 'learner'], netSeed: 1, practice: { kind: 'opening', p: 1 } })).toThrow(/practice/)
+  })
+})
+
+describe('base set practice games (decision 583)', () => {
+  it('meta.json offers look-ahead and hero practice, and no commanders', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'meta-'))
+    try {
+      writeMeta(dir, 'base')
+      const m = JSON.parse(readFileSync(join(dir, 'meta.json'), 'utf8'))
+      expect(m.heroes).toContain('batman')
+      expect(m.commanderHeroes).toEqual([])
+      expect(m.lookAhead).toBe(true)
+      expect(m.heroPractice).toBe(true)
+    } finally { rmSync(dir, { recursive: true, force: true }) }
+  })
+
+  it('hero practice deals the hero to the practice seat and forces only buys that hero rewards', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'bhp-'))
+    try {
+      const heroes: string[] = []
+      const row = playActors({ ml: 'actors', set: 'base', mode: 'self', players: 3, seed: 7, from: 0, to: 4, bots: [], lineup: ['learner', 'learner', 'hard'], netSeed: 4, moveCap: 3000,
+        practice: { kind: 'hero', p: 1, hero: 'batman' }, out: join(dir, 't') })
+      expect(row.lines.map(l => l.p)).toEqual(Array(4).fill('hero'))
+      expect(row.issues.answerRefused ?? 0).toBe(0)
+      const file = row.files[0]
+      const src = column(file, 'src'), label = column(file, 'label'), nOpt = column(file, 'nOpt'), card = column(file, 'optC1'), kind = column(file, 'optKind')
+      let o = 0, forced = 0
+      src.forEach((s, i) => {
+        if (s) {
+          forced += 1
+          expect(s).toBe(1)
+          expect(kind[o + label[i]]).toBe(KIND.buyLineUp)
+          heroes.push(BASE_CARD_IDS[card[o + label[i]]])
+        }
+        o += nOpt[i]
+      })
+      expect(forced).toBeGreaterThan(0)
+      for (const id of heroes) expect(dcCard(id).type).toBe('equipment')
+    } finally { rmSync(dir, { recursive: true, force: true }) }
+  }, 120_000)
+
+  it('look-ahead practice plays base games and records its moves as src 2', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'bsp-'))
+    try {
+      const row = playActors({ ml: 'actors', set: 'base', mode: 'self', players: 3, seed: 3, from: 0, to: 1, bots: [], lineup: ['learner', 'learner', 'hard'], netSeed: 4, moveCap: 3000,
+        practice: { kind: 'search', p: 1, worlds: 2, top: 2, most: 2 }, out: join(dir, 't') })
+      expect(row.lines.map(l => l.p)).toEqual(['search'])
+      const src = column(row.files[0], 'src')
+      expect(src.some(s => s === 2)).toBe(true)
+      expect(src.every(s => s === 0 || s === 2)).toBe(true)
+    } finally { rmSync(dir, { recursive: true, force: true }) }
+  }, 120_000)
+
+  it('the War of Light kinds are refused on the base set', () => {
+    expect(() => playActors({ ml: 'actors', set: 'base', mode: 'self', players: 2, seed: 1, from: 0, to: 1, bots: [], lineup: ['learner', 'learner'], netSeed: 1, practice: { kind: 'passive', p: 1 } })).toThrow(/War of Light/)
   })
 })

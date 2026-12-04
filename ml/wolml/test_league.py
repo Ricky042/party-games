@@ -386,6 +386,10 @@ def check_root(tmp: Path):
         pass
     league.state = {"letter": "F"}
     assert league.label("c001", 1) == "F1 (c001)"
+    league.state = {"letter": "B"}
+    league.config = lambda: {"label_from": 11}
+    assert league.label("c001", 1) == "B12 (c001)", "a run from B11 goes on from it"
+    del league.config
     league.state = {}
     assert league.label("c001", 1) == "c001"
     print("--root, PAUSE, letters: ok")
@@ -758,6 +762,15 @@ def check_practice(tmp: Path):
     lesson = {"hero": "h11", "cards": ["a", "b"]}
     only = run(over={"share": 1, "kinds": {"user": 1}}, lessons=[lesson])
     assert all(t["practice"] == {"kind": "user", "p": cfg["p"]["user"], **lesson} for t in only)
+    # the base set: hero practice through hero_list; a kind with no commanders to fall back on stays a plain game
+    base = {"heroes": ["batman", "flash"], "commanderHeroes": [], "situations": [], "engines": [], "lookAhead": True, "heroPractice": True}
+    hp = [t for k in range(6) for t in run(k, {"share": 1, "kinds": {"hero": 1}, "hero_list": ["batman", "batman", "flash"]}, seed=k, ls=base)]
+    assert games(hp) == sorted(games(tasks) * 6) and all(t["practice"]["kind"] == "hero" and t["practice"]["p"] == cfg["p"]["hero"] for t in hp)
+    picks = [t["practice"]["hero"] for t in hp]
+    assert 0.55 < picks.count("batman") / len(picks) < 0.8, picks.count("batman") / len(picks)
+    plain = run(over={"share": 1, "kinds": {"passive": 1}}, ls=base)
+    assert games(plain) == games(tasks) and not any("practice" in t for t in plain)
+    assert not any("practice" in t for t in run(over={"share": 1, "kinds": {"hero": 1}}, ls={**base, "heroPractice": False}))
     # a small share of a few tasks still comes up, about that often
     few = sum(sum("practice" in t for t in practice_tasks(np.random.default_rng(s), tasks[:3], {**cfg, "share": 0.1}, 0, lists)) for s in range(2000)) / 2 / 2000
     assert 0.27 < few < 0.33, few
@@ -1386,6 +1399,17 @@ def check_rival_decisions():
     assert born == ["engine:dredge", "rush", "engine:madness", "engine:dredge"], born
     assert next_style(0, 0, e, {"engine:dredge", "rush"}) == ({"kind": "engine", "engine": "madness", "beta": 1.5}, 3, 0)
     assert next_style(0, 0, e, {"mill", "colour:yellow"})[0] == {"kind": "engine", "engine": "dredge", "beta": 1.5}
+    # the base set's styles: named card lists, in turn with the rest, passed over while held, offered while listed
+    vill = {"name": "villains", "kind": "cards", "cards": ["bane"]}
+    b = settings({"rivals": {"styles": [vill, "rush", {"name": "equipment", "kind": "cards", "cards": ["batmobile"], "beta": 2}]}})
+    born, count = [], 0
+    for _ in range(4):
+        style, count, _ = next_style(count, 0, b, set())
+        born.append(style_name(style))
+    assert born == ["villains", "rush", "equipment", "villains"], born
+    assert next_style(0, 0, b, {"villains"})[0] == {"kind": "rush", "beta": 1.5}
+    assert next_style(2, 0, b, set())[0] == {"name": "equipment", "kind": "cards", "cards": ["batmobile"], "beta": 2}
+    assert offered(vill, b["styles"]) and not offered({**vill, "name": "gone"}, b["styles"]) and offered({"kind": "cards", "cards": ["x"]}, b["styles"])
     # a rival whose style the run no longer lists goes at once; one made of the user's cards is never in the list
     for style, before, after in (({"kind": "mill"}, True, False), ({"kind": "colour", "colour": "yellow"}, True, False), ({"kind": "rush"}, True, True),
                                  ({"kind": "engine", "engine": "madness"}, False, True), ({"kind": "engine", "engine": "mill"}, False, False),
@@ -1402,7 +1426,7 @@ def check_rival_decisions():
     # the run being started (configs/ppo5.json): a rival seat, a whole seat mix, and a yardstick of distinct players
     ppo5 = merged(DEFAULTS, json.loads((Path(__file__).parent / "configs" / "ppo5.json").read_text(encoding="utf-8")))
     assert settings(ppo5)["enabled"] and abs(sum(ppo5["seats"].values()) - 1) < 1e-9 and ppo5["seats"]["rival"] == 0.18
-    assert ppo5["practice"]["share"] == 0.2 and ppo5["practice"]["kinds"] == DEFAULTS["practice"]["kinds"] and set(ppo5["practice"]["p"]) == set(DEFAULTS["practice"]["p"]) - {"engine"}
+    assert ppo5["practice"]["share"] == 0.2 and ppo5["practice"]["kinds"] == DEFAULTS["practice"]["kinds"] and set(ppo5["practice"]["p"]) == set(DEFAULTS["practice"]["p"]) - {"engine", "hero"}
     # the engines' code changes nothing for ppo5 until configs/engines.json is applied: no rotation, the old rivals and
     # styles, no engine practice. As configs/ppo5.json starts it, and as a league.json written before the new keys has it
     older = json.loads(json.dumps(ppo5))

@@ -3,19 +3,24 @@
 // next, and some of its turn moves are made for it. Those are recorded as forced (src 1), which the trainer weighs by
 // how they turned out (ml/wolml/ppo.py): a forced move that loses is learned against. In look-ahead practice the moves
 // are the net's own, thought out in guessed worlds (search.ts) and recorded as src 2: what the trainer moves the policy
-// towards. Nothing here rewards anything.
+// towards. Nothing here rewards anything. The base set has two kinds: look-ahead, and hero practice (a chosen hero, its
+// buys pushed towards the cards that hero rewards: baseHeroFit), so the weak heroes get played well (decision 583).
 import { waitingOn } from '../../../utils/dcLogic'
 import type { DcState } from '../../../types/dc'
 import type { Move } from '../../../utils/dc/bots/types'
-import { baseId, clone } from '../../../utils/dc/core'
-import { CARD_IDS, V3_NUMS } from '../../../utils/dc/ml/encode'
+import { baseId, cardOf, clone, ownedCards } from '../../../utils/dc/core'
+import { baseHeroFit } from '../../../utils/dc/bots/baseOps'
+import { BASE_CARD_IDS, CARD_IDS, V3_NUMS } from '../../../utils/dc/ml/encode'
 import type { Net } from '../../../utils/dc/ml/net'
 import type { Forcer, Item } from '../../../utils/dc/ml/netBot'
 import { passiveMove, type PassiveRules } from '../../../utils/dc/ml/rules'
 import { thinkingBot } from '../../../utils/dc/ml/search'
 import { STYLE_BETA, engineWeight, isEngine, type EngineName } from '../../../utils/dc/ml/styles'
 
-export type PracticeKind = 'commander' | 'passive' | 'opening' | 'user' | 'search' | 'engine'
+export type PracticeKind = 'commander' | 'passive' | 'opening' | 'user' | 'search' | 'engine' | 'hero'
+
+/** The kinds the base set can play: the others are War of Light's (its commanders, Super-Villains and engines). */
+export const BASE_PRACTICE: readonly PracticeKind[] = ['search', 'hero']
 
 /** The Super-Villains a game can be told to bring next: those whose passive asks something of the player. Nekron is every
  *  game's first, so he needs no practice and can't be placed. */
@@ -28,7 +33,7 @@ export type Practice = {
   kind: PracticeKind
   /** the chance a forced move is taken, each time one could be; search: the chance a turn is thought out */
   p: number
-  /** the practice seat's commander (the seat dealt it, if any, gets the practice seat's own) */
+  /** the practice seat's commander or base hero (the seat dealt it, if any, gets the practice seat's own) */
   hero?: string
   /** the Super-Villain who follows Nekron */
   sv?: Situation
@@ -133,7 +138,10 @@ export function practiceForcer(p: Practice, net?: Net): Forcer {
       if (!spending(items, scores)) return null
       const card = (x: Item<Move>) => CARD_IDS[x.opt.c1]
       const fit = (x: Item<Move>) => engineWeight(p.engine!, card(x))
+      const mine = p.kind === 'hero' ? ownedCards(st.players[pid]).map(cardOf) : []
       const at = p.kind === 'commander' ? buysWhere(items, x => x.opt.num[V3_NUMS] === 1)
+        // (a base game's card indexes are the base card space's)
+        : p.kind === 'hero' ? buysWhere(items, x => baseHeroFit(p.hero!, cardOf(BASE_CARD_IDS[x.opt.c1]), mine))
         : p.kind === 'user' ? buysWhere(items, x => wanted.includes(card(x)))
           : p.kind === 'engine' ? buysWhere(items, x => fit(x) > 0)
             : buysWhere(items, () => true)

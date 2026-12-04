@@ -5,8 +5,12 @@ from __future__ import annotations
 import numpy as np
 
 # the kinds the actors can play. Any other kind in the mix, `user` while there is no lesson, and `search` (look-ahead)
-# or `engine` under a bundle older than it, are played as commander practice
-KINDS = ("commander", "passive", "opening", "user", "search", "engine")
+# or `engine` under a bundle older than it, are played as commander practice; where there are no commanders (the base
+# set) such a task stays a plain game. `hero` (the base set's: a chosen hero, its buys pushed towards what the hero
+# rewards) needs a meta.json that says heroPractice
+KINDS = ("commander", "passive", "opening", "user", "search", "engine", "hero")
+# all a set with no commanders (the base set) can play: the others are War of Light's (src/sim/dc/ml/practice.ts BASE_PRACTICE)
+BASE_KINDS = ("search", "hero")
 
 
 def practice_tasks(rng: np.random.Generator, tasks: list[dict], cfg: dict, k: int, lists: dict, lessons: list = ()) -> list[dict]:
@@ -35,8 +39,11 @@ def practice_tasks(rng: np.random.Generator, tasks: list[dict], cfg: dict, k: in
             end = min(at + cfg["games_per_task"], task["to"])
             kind = str(rng.choice(names, p=odds))
             if kind not in KINDS or (kind == "user" and not lessons) or (kind == "search" and not lists.get("lookAhead")) \
-                    or (kind == "engine" and not lists.get("engines")):
+                    or (kind == "engine" and not lists.get("engines")) or (kind == "hero" and not lists.get("heroPractice"))                     or (not commanders and kind not in BASE_KINDS):
                 kind = "commander"
+            if kind == "commander" and not commanders:
+                out.append({**task, "from": at, "to": end})
+                continue
             size = end - at
             if kind == "search":
                 s = cfg["search"]
@@ -47,6 +54,10 @@ def practice_tasks(rng: np.random.Generator, tasks: list[dict], cfg: dict, k: in
             if kind == "commander":
                 # (7 is coprime with the number of commanders, so each iteration starts somewhere else and all come round)
                 practice["hero"] = commanders[(k * 7 + t) % len(commanders)]
+            elif kind == "hero":
+                # `hero_list` may name a hero more than once, to practise it more
+                pool = cfg.get("hero_list") or lists["heroes"]
+                practice["hero"] = pool[(k + t) % len(pool)]
             elif kind == "passive":
                 practice["sv"] = situations[(k + t) % len(situations)]
             elif kind == "opening":

@@ -69,6 +69,8 @@ DEFAULTS = {
     # the set the run's games are of: "wol" (War of Light) or "base" (the base set, configs/base.json). Passed to every
     # Node command that plays games (--set), so Master, the card space and the shards are that set's
     "set": "wol",
+    # the number the run's c000 is called: a run that starts from B11 says 11, so its c001 is B12 (decision 583)
+    "label_from": 0,
     "decisions": 300_000,
     "workers": 18,
     # every count is played, 4 and 5 players most: the user mostly plays one of them with bots (decision 480)
@@ -98,7 +100,7 @@ DEFAULTS = {
     # many times as long, so it is a task of its own. share 0: none
     "practice": {"share": 0.10, "games_per_task": 5,
                  "kinds": {"commander": 0.3, "passive": 0.3, "opening": 0.2, "user": 0.1, "search": 0.1},
-                 "p": {"commander": 0.4, "passive": 0.5, "opening": 0.7, "user": 0.6, "engine": 0.5}, "opening_turns": 2, "engine_turns": 6,
+                 "p": {"commander": 0.4, "hero": 0.4, "passive": 0.5, "opening": 0.7, "user": 0.6, "engine": 0.5}, "opening_turns": 2, "engine_turns": 6,
                  "search": {"worlds": 6, "top": 3, "turn_p": 0.3, "per_turn": 8, "games_per_task": 1}},
     # a spare checkpoint every ckpt_every iterations (ckpt_keep of them); every snapshot of the last snap_recent
     # iterations and one per snap_old_every before that; a log over log_mb is renamed to <name>.1
@@ -359,7 +361,13 @@ class League(Agent):
     def label(self, name: str, number: int) -> str:
         """A champion as it is called: with the run's letter, F1 (c001)."""
         letter = self.state.get("letter")
-        return f"{letter}{number} ({name})" if letter else name
+        if not letter:
+            return name
+        try:  # a run from B11 says label_from 11, so its c001 is B12
+            number += int(self.config().get("label_from", 0))
+        except (OSError, ValueError):  # no league.json yet
+            pass
+        return f"{letter}{number} ({name})"
 
     def sha(self, path: Path) -> str:
         return sha(path)

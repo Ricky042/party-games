@@ -20,10 +20,10 @@ export function writeMeta(dir: string, set: MlSet = 'wol') {
   mkdirSync(dir, { recursive: true })
   const ids = cardSpaceFor(set).ids
   // the lists the league's practice games rotate through (ml/wolml/practice.py); the net doesn't read them. The base set
-  // has no practice games
+  // plays look-ahead and hero practice only (BASE_PRACTICE in practice.ts)
   const lists = set === 'wol'
     ? { heroes: WL_HEROES.map(h => h.id), commanderHeroes: WL_HEROES.filter(h => commanderKeys(h.cmd).length).map(h => h.id), situations: Object.keys(SITUATIONS), engines: Object.keys(ENGINES), lookAhead: true }
-    : { set, heroes: [...BASE_HEROES], commanderHeroes: [], situations: [], engines: [], lookAhead: false }
+    : { set, heroes: [...BASE_HEROES], commanderHeroes: [], situations: [], engines: [], lookAhead: true, heroPractice: true }
   writeFileSync(join(dir, 'meta.json'), JSON.stringify({ featureVersion: FEATURE_VERSION, G, K, NK, Z, SEATS, CARD_DIM, nCards: ids.length, cardIds: ids, shapes: SHAPES, params: PARAMS, ...lists }, null, 1))
   writeFileSync(join(dir, 'cards.bin'), Buffer.from(cardsBin(set).buffer))
 }

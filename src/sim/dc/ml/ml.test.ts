@@ -182,6 +182,11 @@ describe('War of Light ML play style', () => {
     expect(styleOf(scored, 'cand').scores).toEqual({ 2: 20, 3: 30 })
     const { scores: _, ...old } = styleOf(scored, 'master')
     expect(styleMd(styleOf(scored, 'cand'), old, 'master')).toContain('| Average score, 3 players | 30.0 | – |')
+    // by hero: fair share (win share x players) and score, best first
+    const heroRows: Row[] = [2, 3].map(n => ({ ...rows[0], n, s: [{ ...rows[0].s[0], h: n === 2 ? 'batman' : 'cyborg', w: 1, vp: 10 * n }, { ...rows[0].s[1], vp: 5 }] }))
+    const h = styleOf(heroRows, 'cand')
+    expect(h.byHero).toEqual({ batman: { seats: 1, fair: 2, score: 20 }, cyborg: { seats: 1, fair: 3, score: 30 } })
+    expect(styleMd(h, styleOf(heroRows, 'master'), 'master')).toContain('| cyborg | 1 | 3.00 | 30.0 |\n| batman | 1 | 2.00 | 20.0 |')
   })
 })
 
