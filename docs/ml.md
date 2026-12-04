@@ -204,7 +204,7 @@ players: random bot 4,900 → 9,300 moves/s, Hard 3,100 → 5,000 moves/s. Maste
   - Not worse than the champion against a field ("The field test", #516), run after the head to head and before
     Master. The old-champion tests (`c000` and the one before, lower bound above −20) are off (`eval.hof_enabled`).
   - The deals change with the iteration, and a restart can't crown twice.
-- Each champion gets `champions/cNNN/` with weights, `report.md` (with how it plays) and `style.json`.
+- Each champion gets `champions/cNNN/` with weights, `report.md` (with how it plays, including its average final score at each player count against Master, #574) and `style.json`.
 - The run stops if more than 0.5% of games break, or more than 2% stall three iterations running; falling entropy,
   longer games or a weak value head are logged as alarms.
 - Watching a run: a frozen run never reads as failed, so the watcher must also catch a stall (`status.json` not updated

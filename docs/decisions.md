@@ -1316,3 +1316,7 @@ Rule: a player-noticeable change to Tend, DC or War of Light bumps that game's c
      each seat, not a share of its pill. In War of Light and the base set every move of yours is graded, live with MOVE
      GRADES on, else queued and graded at the end; the review adds ACCURACY and EVERY MOVE. Rule: grading with the switch
      off costs nothing during play.
+574. **A champion's report gives its average final score at each player count (2026-12-04, the user: "integrate it into
+     our training and then when a new champ is crowned can you give me the details").** `style.ts` keeps `scores` (players
+     to average VP) from the Master eval; older style.json files without it show a dash. The running bppo1 was restarted
+     with `--rebundle` to pick it up.

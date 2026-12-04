@@ -178,6 +178,10 @@ describe('War of Light ML play style', () => {
     expect([a.calledShare, b.calledShare]).toEqual([1, 0])
     expect(a.buys).toEqual({})
     expect(styleMd(a, b, 'master')).toContain('| Power a turn | 4.00 | 4.00 |')
+    const scored: Row[] = [2, 3].map(n => ({ ...rows[0], n, s: [{ ...rows[0].s[0], vp: 10 * n }, { ...rows[0].s[1], vp: 5 }] }))
+    expect(styleOf(scored, 'cand').scores).toEqual({ 2: 20, 3: 30 })
+    const { scores: _, ...old } = styleOf(scored, 'master')
+    expect(styleMd(styleOf(scored, 'cand'), old, 'master')).toContain('| Average score, 3 players | 30.0 | – |')
   })
 })
 

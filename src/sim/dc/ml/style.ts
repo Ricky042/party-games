@@ -22,6 +22,8 @@ export interface Style {
   byCost: [number, number, number, number]
   /** card id → bought a game */
   buys: Record<string, number>
+  /** players at the table → the seats' average final score (VP) there; absent in a style.json from before it was kept */
+  scores?: Record<string, number>
 }
 
 const band = (cost: number) => (cost <= 2 ? 0 : cost <= 4 ? 1 : cost <= 6 ? 2 : 3)
@@ -43,7 +45,13 @@ export function styleOf(rows: readonly Row[], name: string): Style {
     buys[id] = (buys[id] ?? 0) + 1 / n
     byCost[band(cardOf(id).cost)] += 1 / n
   }
+  const scores: Record<string, number> = {}
+  for (const p of [...new Set(rows.map(r => r.n))].sort((x, y) => x - y)) {
+    const at = rows.filter(r => !r.issue && r.n === p).flatMap(r => r.s.filter(s => s.b === name))
+    if (at.length) scores[p] = at.reduce((a, s) => a + s.vp, 0) / at.length
+  }
   return {
+    scores,
     seats: seats.length, turns: turns / n, vpBought: sum(s => s.vb) / n, svBeaten: beaten / n, trophies: sum(s => s.tr ?? 0) / Math.max(1, beaten),
     calledShare: called.length / n, calledTurn: called.reduce((a, s) => a + s.st!.called, 0) / Math.max(1, called.length),
     powerPerTurn: sum(s => s.st?.powerTotal ?? 0) / Math.max(1, turns), cardsAtEnd: owned / n,
@@ -65,6 +73,8 @@ export function styleMd(cand: Style, field: Style, fieldName: string, prev?: Sty
     row('…kept as trophies', s => pct(s.trophies)), row('Games the commander is called', s => pct(s.calledShare)),
     row('…on own turn', s => d(1)(s.calledTurn)), row('Cards owned at the end (starters aside)', s => d(1)(s.cardsAtEnd)),
     row('…of them Weaknesses', s => pct(s.weaknessShare)),
+    ...[...new Set(all.flatMap(s => Object.keys(s.scores ?? {})))].sort((x, y) => +x - +y)
+      .map(p => row(`Average score, ${p} players`, s => (s.scores?.[p] === undefined ? '–' : d(1)(s.scores[p])))),
     ...(['0-2', '3-4', '5-6', '7+'] as const).map((b, i) => row(`Cards bought, cost ${b}`, s => d(2)(s.byCost[i]))),
   ]
   const ids = [...new Set([...Object.keys(cand.buys), ...Object.keys(field.buys)])]
