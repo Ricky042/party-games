@@ -1306,3 +1306,6 @@ Rule: a player-noticeable change to Tend, DC or War of Light bumps that game's c
 572. **Crucible is playable: on More games as a prototype, with a solo entry (2026-12-04).** Lobby with bots, the draft,
      the Brew and the end, in its own night-apothecary look; the host's phone plays bots and away seats through
      `crHostStep`. Rule it leaves: the draft's pack grid is sized to the space, so a take-two pack of 8 fits at 375 × 667.
+573. **The DC base set's Champion is now B11 (2026-12-04).** `bppo1`'s `c011` (iteration 4600, 26.3 hours of training in all):
+     +366 Elo over base Master, +367 on the 420-game yardstick, +32 head to head over B10 over 1000 games. The base card
+     tiers were rerun with it. Rule: as #556.

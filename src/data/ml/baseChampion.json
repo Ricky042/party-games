@@ -1,9 +1,9 @@
 {
   "run": "bppo1",
-  "name": "c010",
-  "label": "B10",
-  "iteration": 3600,
+  "name": "c011",
+  "label": "B11",
+  "iteration": 4600,
   "featureVersion": 4,
   "cardHash": "b48fb3283f0f93bb",
-  "masterElo": 375
+  "masterElo": 366
 }
