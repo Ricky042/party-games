@@ -50,6 +50,10 @@ function foeText(f: WlFoeOp): string {
     case 'weakness': return 'gains a Thirst'
     case 'topdeckHand': return 'puts a card from their hand on top of their deck'
     case 'discardOrWeakness': return 'discards a card or gains a Thirst'
+    case 'hoardSteal': return 'has a random card taken from their hand and put under it'
+    case 'buryTop': return 'puts the top card of their deck into their Tomb'
+    case 'offerHand': return 'may Offer a card from their hand'
+    case 'sendAwayCaravan': return 'sends one of their Caravan cards to their discard pile'
     default: return `‹?foe ${f.k}›`
   }
 }

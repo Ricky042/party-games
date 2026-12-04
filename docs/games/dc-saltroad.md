@@ -9,7 +9,8 @@ for DC.
 
 **Status (2026-12-04):** P1 built (#578), P2 built (#579, #580): the full Road of 180 designs and 192
 copies, text written from the data, playable against the Easy to Expert bots behind the SALTROAD switch, with 10
-Masters and 4 Calamities. Next is P3, the Calamities and their passives. What P1 settled, and what it left, is under P1 in
+Masters; P3 built (#582): the ten Calamities with their passives, 8 a game. Next is P4, the Expert fit and balance
+(games run 22-29 rounds; the target is 13-20). What P1 settled, and what it left, is under P1 in
 "Build phases" below.
 
 ## Why it exists (the user's rulings, 2026-12-04)
@@ -510,7 +511,14 @@ Card changes follow the no-overbuff rule.
    colour.
 2. **P2, the full card list** from this spec (the `data-entry` agent): the lint and count tests, text from data, greedy
    and heuristic sims with no stalls. The artifact's Saltroad tab (`tools/wol/saltroad.mjs`) goes up with the cards.
-3. **P3, the Calamities and passives,** with 40 forced-passive games each.
+3. **P3, the Calamities and passives,** with 40 forced-passive games each. **Built (#582).** Rulings: the Sphinx pays
+   +1 Water once a turn on your first met Align line; only the end-of-turn sweep goes under Ghulrath (stolen cards go
+   home, swept ones to the Road's bottom; Mirages never stolen); feeding the Glutton is not an Offer; Sethakar's Rising
+   Offer 0 pays nothing and fires "When you Offer" only on its owner's turn; the Toll-Djinn pays the least-Legend foe,
+   only if below the maker; Zahir: -2 per House at Align 3; Hathrax never takes a Thirst, Mirage or Calamity; under
+   Ul-Qamar your own Boon is off and the next seat's unlocked one works for you; the Simoom has 10 health a player.
+   The forced-passive test (`saltroadPassives.test.ts`) plays 16 games each plus 6 with the Calamity under the Sphinx
+   (the Hard bot is slow: about 400 s).
 4. **P4, the Expert fit and the balance pass** to the targets. The numbers go to `tools/wol/saltroadBalance.json` and the
    artifact.
 5. **P5, the look:** `srLook.ts`, `srMarks.tsx`, the frame; art generated and picked, then added to the artifact; the lab

@@ -140,9 +140,10 @@ const DC_PLAIN = { gold: color.gold };
 const DC_TYPES = { ...typeLabel };
 const SALT_TYPES: Partial<Record<CardType, string>> = { hero: 'Wayfarer', villain: 'Outlaw', superPower: 'Rite', equipment: 'Wares', location: 'Oasis', starter: 'Starter', weakness: 'Thirst' };
 /** The table's words, by the engine's name: what Saltroad calls them. */
-const SALT_WORDS: Record<string, string> = {
+export const SALT_WORDS: Record<string, string> = {
   POWER: 'WATER', Power: 'Water', VP: 'LEGEND', 'LINE-UP': 'BAZAAR', 'Line-Up': 'Bazaar', 'SUPER-VILLAIN': 'CALAMITY', 'Super-Villain': 'Calamity',
   'SUPER-VILLAINS': 'CALAMITIES', 'NEXT SUPER-VILLAIN': 'NEXT CALAMITY', Weakness: 'Thirst', 'No Weaknesses left': 'No Thirst left', 'Main deck': 'Road', 'main deck': 'Road', 'VICTORY POINT': 'WATERSKIN', 'MAIN DECK': 'ROAD', CRYPT: 'TOMB', Crypt: 'Tomb', COMMANDER: 'CARAVAN MASTER',
+  'First Appearance': 'Rising', 'FIRST APPEARANCE': 'RISING', 'While on top': 'While risen', 'Super-Villain bonus': 'Calamity bonus',
 };
 let skin: 'dc' | 'salt' = 'dc';
 export const dcSkin = () => skin;

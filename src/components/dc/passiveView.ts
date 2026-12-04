@@ -8,8 +8,11 @@
 import type { DcLogEntry, DcState } from '../../types/dc'
 import { baseId, cardOf } from '../../utils/dc/core'
 import { WL_RULES } from '../../utils/dc/wol'
-import { cardColours, wolAmHealth, wolAmMax, wolShareTo, wolLeftSeat, wolPassive, wolRightSeat, wolStolenFrom, wolTantrumPick } from '../../utils/dc/wolPassives'
+import { cardColours, passiveKindOf, passiveNum, wolAmHealth, wolAmMax, wolMade, wolShareTo, wolLeftSeat, wolPassive, wolRightSeat, wolStolenFrom, wolTantrumPick, zahirHouses } from '../../utils/dc/wolPassives'
+import { bnMem } from '../../utils/dc/bn'
+import { srOn } from '../../utils/dc/saltroad'
 import type { WlCorps } from './wlLook'
+import { SALT_WORDS } from './tokens'
 
 /** Each passive's name, by its id (wolPassive). */
 export const PASSIVE_NAME: Record<string, string> = {
@@ -18,10 +21,24 @@ export const PASSIVE_NAME: Record<string, string> = {
 }
 /** The villain's short name for the banner (Atrocitus Unbound reads ATROCITUS). */
 const SHORT: Record<string, string> = { atrocitus: 'ATROCITUS', antiMonitor: 'ANTI-MONITOR', superboyPrime: 'SUPERBOY-PRIME', butcher: 'THE BUTCHER' }
-const PV_OF: Record<string, string> = {
-  wlSvButcher: 'butcher', wlSvAtrocitus: 'atrocitus', wlSvSuperboyPrime: 'superboyPrime', wlSvAgentOrange: 'agentOrange', wlSvAntiMonitor: 'antiMonitor',
-  wlSvNekron: 'nekron', wlSvParallax: 'parallax', wlSvKrona: 'krona', wlSvRelic: 'relic', wlSvVolthoom: 'volthoom',
+/** Saltroad: each Calamity's passive's name, by its card id (the engine's kind is shared with a War of Light villain). */
+export const SR_PV: Record<string, string> = {
+  srcSphinx: 'THE RIDDLE', srcGhulrath: 'THE SWALLOWED ROAD', srcThirstMother: 'BLOOD OF THE WELL', srcGluttonSands: 'THE GLUTTONY',
+  srcSethakar: 'OPEN TOMBS', srcTollDjinn: 'THE TOLL', srcZahir: 'BRASS DISCOUNT', srcHathrax: 'SUN-EATER', srcUlQamar: 'THE MIRAGE CITY',
+  srcSimoom: 'STORM THAT WALKS',
 }
+/** Saltroad's words for a line written in the engine's (whole words; the villain's "him" is a Calamity's "it"). Read from
+ *  the game, not the skin on screen. */
+const SALT_MORE: Record<string, string> = {
+  VP: 'Legend', WEAKNESS: 'THIRST', CRYPTS: 'TOMBS', HIM: 'IT', Weaknesses: 'Thirst', Crypts: 'Tombs', commander: 'Boon', commanders: 'Boons', him: 'it', he: 'it', He: 'It', his: 'its', His: 'Its',
+}
+const SALT_RE = (() => {
+  const keys = [...Object.keys(SALT_WORDS), ...Object.keys(SALT_MORE)].sort((a, b) => b.length - a.length)
+  return new RegExp(`(?<![\\w-])(${keys.map(k => k.replace(/[.*+?^${}()|[\]\\-]/g, '\\$&')).join('|')})(?![\\w-])`, 'g')
+})()
+const salt = (st: DcState, s: string) => (srOn(st) ? s.replace(SALT_RE, k => SALT_MORE[k] ?? SALT_WORDS[k] ?? k) : s)
+/** The villain's name as a line says it: the Calamity's own in Saltroad. */
+const svName = (st: DcState, sv: string | undefined, plain: string) => (srOn(st) && sv ? cardOf(sv).name : plain)
 
 export interface PassiveBanner {
   pv: string
@@ -82,19 +99,26 @@ export function amDamageLine(st: DcState, me: string): string {
   return 'Damage dealt: ' + rows.map(id => `${who(st, me, id)} ${d[id]}`).join(' · ')
 }
 
-/** The banner while a passive is active; null when none is (not War of Light, face down, none left). */
+/** The banner while a passive is active; null when none is (not War of Light, face down, none left). In Saltroad it says
+ *  the Calamity's name, its passive's and Saltroad's words. */
 export function passiveBanner(st: DcState, me: string): PassiveBanner | null {
+  const b = bannerOf(st, me)
+  if (!b || !srOn(st)) return b
+  return { ...b, line: salt(st, b.line), ...(b.count ? { count: { ...b.count, label: salt(st, b.count.label) } } : {}) }
+}
+function bannerOf(st: DcState, me: string): PassiveBanner | null {
   const pv = wolPassive(st)
   if (!pv) return null
   const sv = st.superVillains[0]
-  const base = { pv, sv, corps: corpsOf(sv), title: SHORT[pv] ?? cardOf(sv).name.toUpperCase(), passive: PASSIVE_NAME[pv] ?? '' }
+  const sr = srOn(st)
+  const base = { pv, sv, corps: corpsOf(sv), title: sr ? cardOf(sv).name.toUpperCase() : SHORT[pv] ?? cardOf(sv).name.toUpperCase(), passive: (sr ? SR_PV[baseId(sv)] : PASSIVE_NAME[pv]) ?? '' }
   const t = st.turn
   const turnWho = t ? who(st, me, t.pid) : ''
   switch (pv) {
     case 'nekron': {
       const n = st.seatOrder.reduce((k, id) => k + (st.players[id]?.crypt ?? []).filter(c => !cardOf(c).superVillain).length, 0)
       return { ...base, count: { text: String(n), label: 'IN CRYPTS' },
-        line: n ? `Buy from any Crypt at its cost · ${WL_RULES.graveVp} VP to its owner` : 'Crypts are empty · any Crypt is for sale' }
+        line: n ? `Buy from any Crypt at its cost · ${passiveNum(st, 'graveVp')} VP to its owner` : 'Crypts are empty · any Crypt is for sale' }
     }
     case 'butcher': {
       const fed = st.wlFed ?? 0
@@ -105,11 +129,11 @@ export function passiveBanner(st: DcState, me: string): PassiveBanner | null {
       const k = (st.players[me]?.hand ?? []).filter(isWeakness).length
       const left = wolLeftSeat(st, me)
       return { ...base, count: { text: String(k), label: 'WEAKNESS' },
-        line: left ? `Play a Weakness: +${WL_RULES.plaguePower} Power, and ${nameOf(st, left)} gets it` : `Play a Weakness for +${WL_RULES.plaguePower} Power` }
+        line: left ? `Play a Weakness: +${passiveNum(st, 'plaguePower')} Power, and ${nameOf(st, left)} gets it` : `Play a Weakness for +${passiveNum(st, 'plaguePower')} Power` }
     }
     case 'superboyPrime': {
-      const over = WL_RULES.tantrumOver
-      const made = t ? t.power + (t.spent ?? 0) : 0
+      const over = passiveNum(st, 'tantrumOver')
+      const made = t ? (sr ? wolMade(t) : t.power + (t.spent ?? 0)) : 0
       const pick = t && made > over ? wolTantrumPick(st) : undefined
       return { ...base, count: { text: `${made}/${over}`, label: 'MADE', warn: made > over },
         line: made <= over ? `Over ${over} Power: the dearest card gained this turn goes`
@@ -118,6 +142,8 @@ export function passiveBanner(st: DcState, me: string): PassiveBanner | null {
     }
     case 'agentOrange': {
       const h = (st.wlHoard ?? []).length
+      if (sr) return { ...base, count: { text: String(h), label: 'UNDER IT' },
+        line: `Bazaar of ${passiveNum(st, 'hoardLineUp')} · ${h} swept or stolen under it · beat it, take ${Math.min(passiveNum(st, 'hoardTake'), h || passiveNum(st, 'hoardTake'))}` }
       return { ...base, count: { text: String(h), label: 'UNDER HIM' },
         line: `Line-Up of ${WL_RULES.hoardLineUp} · ${h} stolen under him · beat him, take ${Math.min(WL_RULES.hoardTake, h || WL_RULES.hoardTake)}` }
     }
@@ -131,12 +157,12 @@ export function passiveBanner(st: DcState, me: string): PassiveBanner | null {
       const mine = st.players[me]?.wlBank ?? 0
       if (mine > 0) return { ...base, count: { text: '+' + mine, label: 'BANK' }, line: `${mine} Power banked for you · paid at your turn’s start` }
       const banked = st.seatOrder.find(id => (st.players[id]?.wlBank ?? 0) > 0)
-      if (banked) return { ...base, line: `${nameOf(st, banked)} has ${st.players[banked].wlBank} Power banked from Parallax` }
+      if (banked) return { ...base, line: `${nameOf(st, banked)} has ${st.players[banked].wlBank} Power banked from ${svName(st, sv, 'Parallax')}` }
       const every = WL_RULES.parallaxEvery
       const to = t ? wolShareTo(st, t.pid) : undefined
       if (t && to) return { ...base, count: { text: '1 in ' + every, label: 'TITHE' },
         line: `Every ${every}th Power ${t.pid === me ? 'you make' : turnWho + ' makes'} goes to ${to === me ? 'you' : nameOf(st, to)}` }
-      return { ...base, line: `Every ${every}th Power made goes to whoever made the least` }
+      return { ...base, line: sr ? `Every ${every}th Water made goes to the foe with the least Legend, if its maker has more` : `Every ${every}th Power made goes to whoever made the least` }
     }
     case 'krona': {
       const max = WL_RULES.kronaClock
@@ -152,6 +178,18 @@ export function passiveBanner(st: DcState, me: string): PassiveBanner | null {
       return { ...base, count: { text: '−' + WL_RULES.relicOff * k, label: 'OFF NOW' }, ...(dark.length ? { dots: dark } : {}),
         line: dark.length ? `Dark: ${dark.map(colourName).join(', ')} · keywords off for ${forWho}` : `Each colour played takes ${WL_RULES.relicOff} off his price` }
     }
+    case 'riddle': {
+      const got = !!t && bnMem(st, 'riddle') > 0
+      const w = passiveNum(st, 'riddleWater')
+      return { ...base, count: { text: got ? '✓' : '+' + w, label: 'RIDDLE' },
+        line: got ? `${turnWho} answered the Riddle this turn: +${w} Water` : `The first Align line each turn: +${w} Water` }
+    }
+    case 'zahir': {
+      const n = t ? zahirHouses(st) : 0
+      const off = passiveNum(st, 'zahirOff'), at = passiveNum(st, 'zahirAlign')
+      return { ...base, count: { text: '−' + off * n, label: 'OFF NOW' },
+        line: n ? `${n} ${n === 1 ? 'House' : 'Houses'} at Align ${at} this turn · ${off * n} off his price` : `${off} off his price for each House at Align ${at} this turn` }
+    }
     case 'volthoom': {
       const from = wolStolenFrom(st, me)
       const right = wolRightSeat(st, me)
@@ -166,6 +204,28 @@ export function passiveBanner(st: DcState, me: string): PassiveBanner | null {
 
 /** One log entry's moment, or null. `pv` is the passive it happened under (the one on top when it was logged). */
 export function passiveMoment(st: DcState, e: DcLogEntry, me: string, pv = wolPassive(st)): PassiveMoment | null {
+  const m = rawMoment(st, e, me, pv)
+  return m && saltMoment(st, m)
+}
+
+/** War of Light's villain names, as a moment's words say them (Saltroad puts the Calamity's own name in). */
+const WOL_NAME: Record<string, string[]> = {
+  parallax: ['Parallax'], agentOrange: ['Agent Orange'], superboyPrime: ['Superboy-Prime'], butcher: ['the Butcher', 'Butcher'],
+  antiMonitor: ['the Anti-Monitor', 'Anti-Monitor'], atrocitus: ['Atrocitus'], nekron: ['Nekron'],
+}
+/** A moment in Saltroad's words: the Calamity's name, Water, Thirst, Tomb, Legend. */
+function saltMoment(st: DcState, m: PassiveMoment): PassiveMoment {
+  if (!srOn(st) || !m.sv || !SR_PV[baseId(m.sv)]) return m
+  const name = cardOf(m.sv).name
+  let { shout, line } = m
+  for (const w of WOL_NAME[m.pv] ?? []) {
+    shout = shout.split(w.toUpperCase()).join(name.toUpperCase())
+    line = line.split(w).join(name)
+  }
+  return { ...m, shout: salt(st, shout), line: salt(st, line) }
+}
+
+function rawMoment(st: DcState, e: DcLogEntry, me: string, pv: string | undefined): PassiveMoment | null {
   const sv = st.superVillains[0] ?? ''
   const at = (id: string, x: Omit<PassiveMoment, 'key' | 'pv' | 'sv' | 'corps'>): PassiveMoment =>
     ({ key: 'log:' + e.n, pv: id, sv: svFor(st, id) ?? sv, corps: svFor(st, id) ? corpsOf(svFor(st, id)!) : 'black', ...x })
@@ -194,7 +254,11 @@ export function passiveMoment(st: DcState, e: DcLogEntry, me: string, pv = wolPa
       return { key: 'log:' + e.n, pv: 'final', sv: top, corps: corpsOf(top), shout: `AGE ${age} BEGINS`, big: age,
         line: (e.count ?? 2) === 3 ? 'The last Age: the dearest cards. When it runs out, the round plays out and the game ends.' : 'A new structure is dealt: dearer cards, the bottom row face up.' }
     }
-    if (e.note === 'clock') return at('krona', { shout: `THE CLOCK STRIKES ${WL_RULES.kronaClock}!`, big: String(WL_RULES.kronaClock),
+    if (e.note === 'riddle') return at('riddle', { shout: e.by === me ? 'YOU ANSWER THE RIDDLE' : `${P.toUpperCase()} ANSWERS THE RIDDLE`, big: '+' + n,
+      line: `The Sphinx: ${e.by === me ? 'your' : 'their'} first Align this turn gives +${n} Water.` })
+    if (e.note === 'swallowed') return at('agentOrange', { shout: 'THE ROAD IS SWALLOWED',
+      line: `${e.card ? cardOf(e.card).name : 'A card'} goes from the Bazaar under ${svName(st, svFor(st, 'agentOrange'), 'it')}. Beat it to take it.` })
+    if (e.note === 'clock') return at('krona', { shout: `THE CLOCK STRIKES ${passiveNum(st, 'kronaClock')}!`, big: String(WL_RULES.kronaClock),
       line: `Krona: ${e.by === me ? 'you' : P} can play no more cards this turn. The clock starts again.` })
     if (e.note?.startsWith('dark:')) {
       const dark = e.note.slice(5).split(',').filter(Boolean)
@@ -203,23 +267,23 @@ export function passiveMoment(st: DcState, e: DcLogEntry, me: string, pv = wolPa
     return null
   }
   if (e.kind === 'destroy' && e.note === 'tantrum' && e.card)
-    return at('superboyPrime', { shout: 'TANTRUM!', line: `Superboy-Prime destroyed ${whose(st, me, e.by)} ${cardOf(e.card).name}: over ${WL_RULES.tantrumOver} Power in one turn.` })
+    return at('superboyPrime', { shout: 'TANTRUM!', line: `Superboy-Prime destroyed ${whose(st, me, e.by)} ${cardOf(e.card).name}: over ${passiveNum(st, 'tantrumOver')} Power in one turn.` })
   if (e.kind === 'buy' && e.from === 'crypt' && e.card) {
     const v = e.victim
     return at('nekron', { shout: 'OUT OF THE GRAVE',
-      line: v ? `${P} bought ${cardOf(e.card).name} out of ${whose(st, me, v)} Crypt. ${who(st, me, v)} ${v === me ? 'get' : 'gets'} ${WL_RULES.graveVp} VP.`
+      line: v ? `${P} bought ${cardOf(e.card).name} out of ${whose(st, me, v)} Crypt. ${who(st, me, v)} ${v === me ? 'get' : 'gets'} ${passiveNum(st, 'graveVp')} VP.`
         : `${P} bought ${cardOf(e.card).name} back out of ${e.by === me ? 'your' : 'their'} Crypt.` })
   }
   if (e.kind === 'pass' && e.card && e.to && isWeakness(e.card) && pv === 'atrocitus')
-    return at('atrocitus', { shout: 'BLOOD PLAGUE', big: '+' + WL_RULES.plaguePower, line: `${P} passed a Weakness to ${who(st, me, e.to).replace(/^You$/, 'you')} for +${WL_RULES.plaguePower} Power.` })
+    return at('atrocitus', { shout: 'BLOOD PLAGUE', big: '+' + passiveNum(st, 'plaguePower'), line: `${P} passed a Weakness to ${who(st, me, e.to).replace(/^You$/, 'you')} for +${passiveNum(st, 'plaguePower')} Power.` })
   return null
 }
 
 /** The Super-Villain whose passive `id` is, on top now or just beaten (the latest defeat's card). */
 function svFor(st: DcState, id: string): string | undefined {
   const top = st.superVillains[0]
-  if (top && PV_OF[baseId(top)] === id) return top
-  for (let i = st.log.length - 1; i >= 0; i--) { const e = st.log[i]; if (e.kind === 'defeat' && e.card && PV_OF[baseId(e.card)] === id) return e.card }
+  if (top && passiveKindOf(top) === id) return top
+  for (let i = st.log.length - 1; i >= 0; i--) { const e = st.log[i]; if (e.kind === 'defeat' && e.card && passiveKindOf(e.card) === id) return e.card }
   return undefined
 }
 
@@ -233,7 +297,7 @@ export function passiveMoments(prev: DcState | null, st: DcState, sinceN: number
   const passes: PassiveMoment[] = []
   for (const e of fresh) {
     if (e.kind === 'take' && e.note === 'hoard') { hoard.push(e); continue }
-    const m = passiveMoment(st, e, me, pv)
+    const m = rawMoment(st, e, me, pv)
     if (!m) continue
     if (m.pv === 'atrocitus') passes.push(m); else out.push(m)
   }
@@ -241,8 +305,8 @@ export function passiveMoments(prev: DcState | null, st: DcState, sinceN: number
   if (passes.length === 1) out.push(passes[0])
   else if (passes.length > 1) {
     const by = fresh.find(e => e.kind === 'pass' && e.card && isWeakness(e.card))
-    out.push({ ...passes[passes.length - 1], big: '+' + WL_RULES.plaguePower * passes.length,
-      line: `${who(st, me, by?.by)} passed ${passes.length} Weaknesses to ${who(st, me, by?.to).replace(/^You$/, 'you')} for +${WL_RULES.plaguePower * passes.length} Power.` })
+    out.push({ ...passes[passes.length - 1], big: '+' + passiveNum(st, 'plaguePower') * passes.length,
+      line: `${who(st, me, by?.by)} passed ${passes.length} Weaknesses to ${who(st, me, by?.to).replace(/^You$/, 'you')} for +${passiveNum(st, 'plaguePower') * passes.length} Power.` })
   }
   // the hoard's cards, one beat for each player who took them
   for (const by of [...new Set(hoard.map(e => e.by))]) {
@@ -252,7 +316,8 @@ export function passiveMoments(prev: DcState | null, st: DcState, sinceN: number
     const rest = (prev?.wlHoard?.length ?? 0) > mine.length
     out.push({ key: 'log:' + mine[0].n, pv: 'agentOrange', sv, corps: sv ? corpsOf(sv) : 'orange',
       shout: by === me ? 'YOU TAKE THE HOARD' : `${nameOf(st, by).toUpperCase()} TAKES THE HOARD`,
-      line: `Out of Agent Orange’s hoard: ${names.join(' and ')}.${rest ? ' The rest go back to their owners.' : ''}` })
+      line: srOn(st) ? `Out of the ${sv ? cardOf(sv).name : 'Calamity'}’s hoard: ${names.join(' and ')}.${rest ? ' The rest go home, or to the bottom of the Road.' : ''}`
+        : `Out of Agent Orange’s hoard: ${names.join(' and ')}.${rest ? ' The rest go back to their owners.' : ''}` })
   }
   if (prev && st.turn) {
     const pid = st.turn.pid
@@ -260,8 +325,8 @@ export function passiveMoments(prev: DcState | null, st: DcState, sinceN: number
     if (pv === 'butcher' && (st.wlFed ?? 0) > (prev.wlFed ?? 0)) {
       const d = [...fresh].reverse().find(e => e.kind === 'destroy' && e.by === pid && e.from === 'hand')
       const sv = st.superVillains[0]
-      out.push({ key: 'fed:' + (st.wlFed ?? 0) + ':' + st.logCount, pv, sv, corps: corpsOf(sv), shout: 'THE BUTCHER FEEDS', big: '+' + WL_RULES.feedPower,
-        line: `${who(st, me, pid)} fed him ${d?.card ? cardOf(d.card).name : 'a card'} for +${WL_RULES.feedPower} Power. He costs +${st.wlFed} now.` })
+      out.push({ key: 'fed:' + (st.wlFed ?? 0) + ':' + st.logCount, pv, sv, corps: corpsOf(sv), shout: 'THE BUTCHER FEEDS', big: '+' + passiveNum(st, 'feedPower'),
+        line: `${who(st, me, pid)} fed him ${d?.card ? cardOf(d.card).name : 'a card'} for +${passiveNum(st, 'feedPower')} Power. He costs +${st.wlFed} now.` })
     }
     // the Anti-Monitor struck (a fall, or an undo, takes damage away: no beat)
     const was = prev.wlDamage?.[pid] ?? 0, now = st.wlDamage?.[pid] ?? 0
@@ -271,13 +336,15 @@ export function passiveMoments(prev: DcState | null, st: DcState, sinceN: number
         line: `${who(st, me, pid)} struck the Anti-Monitor for ${now - was}. ${wolAmHealth(st)} of ${wolAmMax(st)} health left.` })
     }
   }
-  return out
+  return out.map(m => saltMoment(st, m))
 }
 
 /** The card that explains a villain's passive, by his card id (or instance); null for a card with none. */
 export function passiveIntro(svId: string): { pv: string; title: string; passive: string; body: string } | null {
-  const pv = PV_OF[baseId(svId)]
+  const pv = passiveKindOf(svId)
   if (!pv) return null
+  const sr = SR_PV[baseId(svId)]
+  if (sr) return { pv, title: cardOf(svId).name.toUpperCase(), passive: sr, body: cardOf(svId).wl?.risen ?? '' }
   const R = WL_RULES
   const body: Record<string, string> = {
     nekron: `Buy any card out of any player’s Crypt, for its cost, into your discard pile. Its owner gets ${R.graveVp} VP.`,

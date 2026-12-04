@@ -8,11 +8,11 @@
 // Thirst, Punch / Vulnerability → Ration / Dust, Attack / Defense → Raid / Ward, Crypt → Tomb, Line-Up → Bazaar.
 //
 // The Road is the full list: P1's 64 designs and P2's 116 (docs/data/saltroad/cards-p2.md), 180 designs, 192 copies;
-// four Calamities still, no passives yet.
+// ten Calamities, each with its passive while risen (P3; src/utils/dc/wolPassives.ts), eight a game.
 //
 // Type imports only: dcWolCards.ts imports this file's values, so a value import back would be circular.
 import type { DcCard, DcCardType } from '../types/dc'
-import type { WlColour, WlCount, WlHero, WlInfo, WlMem, WlOp, WlTrigger } from './dcWolCards'
+import type { WlColour, WlCount, WlFoeOp, WlHero, WlInfo, WlMem, WlOp, WlTrigger } from './dcWolCards'
 import { srText } from './srText'
 
 export type SrHouse = 'wardens' | 'runners' | 'embers' | 'ledgers'
@@ -280,18 +280,29 @@ export const SR_NO_HOUSE = new Set(['srRation', 'srDust', 'srThirst', 'srWatersk
 
 /** A Calamity taken as a weapon (into your deck) is worth this much Legend. */
 export const SR_WEAPON_LEGEND = 1
-const calamity = (id: string, name: string, cost: number, toll: number, legend: number, text: string, rising: string, wl: Omit<WlInfo, 'colour' | 'toll'>, colour: SrHouse): DcCard =>
-  ({ id, name, type: 'villain', cost, vp: legend, copies: 1, superVillain: true, text: `${text}\nBeaten: a Trophy (${legend} Legend) or a Weapon in your deck (${SR_WEAPON_LEGEND} Legend).`, firstAppearance: rising, wl: { colour, toll, ...wl } })
+/** A Calamity: its effect as a weapon (text written from the data), what its passive does while it is risen, its Rising. */
+const calamity = (id: string, name: string, cost: number, toll: number, legend: number, risen: string, rising: string, wl: Omit<WlInfo, 'colour' | 'toll' | 'risen'>, colour: SrHouse): DcCard =>
+  ({ id, name, type: 'villain', cost, vp: legend, copies: 1, superVillain: true,
+    text: `${srText(wl)}\nWhile risen: ${risen}\nBeaten: a Trophy (${legend} Legend) or a Weapon in your deck (${SR_WEAPON_LEGEND} Legend).`,
+    firstAppearance: rising, wl: { colour, toll, risen, ...wl } })
+const THIRST: WlFoeOp[] = [{ k: 'weakness' }]
 
-/** The Calamities: the Sphinx risen first, the rest shuffled under it. P1 has four, none with its passive yet. */
+/** The ten Calamities, each with a passive while risen (src/utils/dc/wolPassives.ts): the Sphinx risen first, seven of the
+ *  other nine shuffled under it. */
 export const SR_CALAMITIES: DcCard[] = [
-  calamity('srcSphinx', 'The Sleeping Sphinx of Amaru', 11, 1, 4, '+3 Water.', '', { fx: [W(3)] }, 'wardens'),
-  calamity('srcThirstMother', 'The Thirst-Mother', 12, 2, 5, '+3 Water.\nOffer 3 — +2 Water.', 'Each player gains a Thirst.', { fx: [W(3), OFFER(3, [W(2)])], fa: [{ k: 'weakness' }] }, 'embers'),
-  calamity('srcTollDjinn', 'The Toll-Djinn', 14, 3, 6, '+4 Water. Unearth.', 'Each player puts a card from their hand on top of their deck.', { fx: [W(4), UNEARTH], fa: [{ k: 'topdeckHand' }] }, 'ledgers'),
-  calamity('srcZahir', 'Zahir, Djinn-King of Brass', 15, 2, 6, '+4 Water. Mirage 2.', 'Each player gains a Thirst.', { fx: [W(4), MIRAGE(2)], fa: [{ k: 'weakness' }] }, 'runners'),
+  calamity('srcSphinx', 'The Sleeping Sphinx of Amaru', 11, 1, 4, 'The Riddle. Each player\'s first Align line each turn also gives +1 Water.', '', { fx: [W(3)] }, 'wardens'),
+  calamity('srcGhulrath', 'Ghulrath the Dune-Wyrm', 12, 2, 5, 'The Bazaar has 4 cards. Swept cards go under it; whoever beats it takes 2 of them (the rest go home, or to the bottom of the Road).', 'Takes a random card from each hand and puts it under itself.', { fx: [W(4), ALIGN(3, [DRAW(1)])], fa: [{ k: 'hoardSteal' }] }, 'wardens'),
+  calamity('srcThirstMother', 'The Thirst-Mother', 12, 2, 5, 'Playing a Thirst gives +2 Water and passes it to the player on your left.', 'Each player gains a Thirst.', { fx: [W(3), OFFER(3, [W(2)])], fa: THIRST }, 'embers'),
+  calamity('srcGluttonSands', 'The Glutton Sands', 13, 2, 5, 'Once a turn, destroy a card in your hand for +3 Water. It costs 1 more each time anyone does.', 'Each player puts the top card of their deck into their Tomb.', { fx: [W(4), OFFER(3, [W(2)])], fa: [{ k: 'buryTop' }] }, 'embers'),
+  calamity('srcSethakar', 'Sethakar, the King Under the Dune', 13, 2, 5, 'Anyone may buy a card from any Tomb at its cost. A foe\'s Tomb pays its owner 1 Legend.', 'Each player may Offer a card from their hand.', { fx: [W(4), CACHE(2)], fa: [{ k: 'offerHand' }] }, 'ledgers'),
+  calamity('srcTollDjinn', 'The Toll-Djinn', 14, 3, 6, 'Every 5th Water you make goes to the foe with the least Legend (if you have more), paid at the start of their next turn.', 'Each player puts a card from their hand on top of their deck.', { fx: [W(4), UNEARTH], fa: [{ k: 'topdeckHand' }] }, 'ledgers'),
+  calamity('srcZahir', 'Zahir, Djinn-King of Brass', 15, 2, 6, 'Costs 2 less for each House in which you met Align 3 this turn.', 'Each player gains a Thirst.', { fx: [W(4), MIRAGE(2)], fa: THIRST }, 'runners'),
+  calamity('srcHathrax', 'Hathrax the Sun-Eater', 15, 3, 6, 'End a turn having made more than 12 Water: destroy the dearest card you bought or gained that turn (never a Thirst, a Mirage or a Calamity).', 'Each player sends one of their Caravan cards to their discard pile.', { fx: [W(4), OFFER(4, [OMEN(2)])], fa: [{ k: 'sendAwayCaravan' }] }, 'embers'),
+  calamity('srcUlQamar', 'Ul-Qamar, the Mirage City', 15, 3, 6, 'Each player uses the Boon of the player on their left in place of their own. A Boon its owner hasn\'t unlocked stays locked.', 'Each player gains a Thirst.', { fx: [W(3), MIRAGE(2), TRAIL([OMEN()])], fa: THIRST }, 'runners'),
+  calamity('srcSimoom', 'The Simoom, Storm That Walks', 10, 3, 7, 'It has 10 health per player: strike it with Water, and the damage stays. When it falls, the other players tied for the most damage get 3 Legend.', 'Each player gains a Thirst.', { fx: [W(5)], fa: THIRST }, 'wardens'),
 ]
-/** How many Calamities a game uses (P1: all four). */
-export const SR_CALAMITIES_IN_GAME = 4
+/** How many Calamities a game uses: the Sphinx and seven more. */
+export const SR_CALAMITIES_IN_GAME = 8
 
 // ── Caravan Masters: Vows and Boons ─────────────────────────────────────────────────────────────────────────────
 

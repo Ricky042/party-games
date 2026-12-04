@@ -13,7 +13,7 @@ import { RaysLayer, Shout, mo } from './Frame'
 import { fadeScene } from '../../audio/engine'
 import { dcCue, sawPlay } from './sound'
 import { LineBurst } from './motion/pieces'
-import { color, font, night, typeTint } from './tokens'
+import { color, dcWord, font, night, typeTint } from './tokens'
 import { viewH } from '../../design/simulate'
 
 export interface CountRow { id: string; name: string; hero?: string; groups: VpGroup[] }
@@ -35,7 +35,7 @@ export function FinalCount({ rows, winners, me, dark, tieBreak, room, onWinner, 
   const steps = useMemo(() => {
     const ids = rows[0]?.groups.map(g => g.id) ?? []
     return ids.filter(id => rows.some(r => r.groups.find(g => g.id === id)?.cards.length))
-      .map(id => ({ id, label: rows[0].groups.find(g => g.id === id)!.label }))
+      .map(id => ({ id, label: dcWord(rows[0].groups.find(g => g.id === id)!.label) }))
   }, [rows])
   // when each kind starts; the last, the Super-Villains, takes longest, and a kind with a card that cashed in (a gold
   // chip) stays up long enough to read it

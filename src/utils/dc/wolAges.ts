@@ -135,7 +135,7 @@ export function agesEndTurn(st: DcState): boolean {
     const old = agesNextOut(st)
     if (old) {
       const slot = takeFromLineUp(st, old)
-      if (!passiveClaimSwept(st, old)) st.destroyed.push(old)
+      if (!passiveClaimSwept(st, old, 'sweep')) st.destroyed.push(old)
       log(st, 'sweep', '', old, undefined, { slot, note: 'erode' })
       agesSync(st)
     }

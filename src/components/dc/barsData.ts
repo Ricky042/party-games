@@ -9,7 +9,7 @@ import type { DcAbility } from '../../utils/dc/jld'
 import { wlCardOrNull, wlInfo } from '../../data/dcWolCards'
 import type { CmdPlaceData, OnPillData, TapKind, TapPillData } from './PillBars'
 import { CMD_SHORT, pillWords } from './pills'
-import { SR_RULES, cachedOn, camelsOf, caravanOf, masterOf, srOn, vowProgress } from '../../utils/dc/saltroad'
+import { SR_RULES, cachedOn, camelsOf, caravanOf, isBoon, masterOf, srOn, vowProgress } from '../../utils/dc/saltroad'
 
 /** Blackest Night's (and the revised base set's) Ongoing cards with a button: what it costs (✕ destroys the card). */
 const BN_TAP: Record<string, TapKind> = {
@@ -90,6 +90,8 @@ export function barsOf(gs: DcState, me: string, myTurn: boolean, power: number):
   }
   for (const inst of p.locations) {
     if (inst === cmdInst) continue
+    // Saltroad, Ul-Qamar risen: your own Boon is off (you use the one on your left, in the Master's place)
+    if (srOn(gs) && isBoon(inst) && wolStolenFrom(gs, me)) continue
     const id = baseId(inst)
     const c = cardOf(inst)
     const [name, fx0] = pillWords(id, c.name)
@@ -124,14 +126,16 @@ export function barsOf(gs: DcState, me: string, myTurn: boolean, power: number):
     const id = baseId(cmdInst)
     const card = wlCardOrNull(id)
     const cost = wolCallCost(gs, me) ?? 0
-    const inPlay = p.locations.includes(cmdInst)
+    // Saltroad, Ul-Qamar: the Boon on your left works for you once its owner has unlocked it
+    const lender = srOn(gs) ? wolStolenFrom(gs, me) : undefined
+    const inPlay = lender ? (gs.players[lender]?.locations ?? []).some(l => baseId(l) === id) : p.locations.includes(cmdInst)
     const stolen = wolStolenFrom(gs, me)
     const active = !!card?.wl?.use
-    const state: CmdPlaceData['state'] = !inPlay ? 'wait' : !active ? 'on' : abilityUsed(gs, cmdInst) ? 'used' : 'once'
+    const state: CmdPlaceData['state'] = !inPlay ? 'wait' : !active ? 'on' : abilityUsed(gs, lender ? `${id}#${lender}` : cmdInst) ? 'used' : 'once'
     cmd = {
       inst: cmdInst, cardId: id, short: CMD_SHORT[id]?.[0] ?? (card?.name ?? '').toUpperCase(), corps: card?.wl?.colour ?? 'yellow', state, cost,
       ko: p.cmdKo ?? 0, can: myTurn && power >= cost, need: Math.max(0, cost - power),
-      // Volthoom: the commander of the player on your left (Stolen Rings)
+      // Volthoom: the commander of the player on your left (Stolen Rings); Ul-Qamar: the Boon on your left
       ...(stolen ? { stolen: gs.players[stolen]?.name ?? '' } : {}),
       ...(srOn(gs) ? { sr: srPlace(gs, me) } : {}),
     }

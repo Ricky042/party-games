@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 import type { DcCard } from '../types/dc'
 import type { WlOp } from './dcWolCards'
 import { srText } from './srText'
+import { passiveKindOf } from '../utils/dc/wolPassives'
 import { SR_ALL, SR_BOONS, SR_CALAMITIES, SR_HOUSES, SR_MAIN_DECK, SR_MASTERS, SR_RING } from './dcSaltroadCards'
 
 const houseOf = (c: (typeof SR_MAIN_DECK)[number]) => c.wl?.colour as string
@@ -63,11 +64,18 @@ describe('Saltroad cards', () => {
     }
   })
 
-  it('ten Masters, each with a Vow and its own Boon; four Calamities with a toll', () => {
+  it('ten Masters, each with a Vow and its own Boon; ten Calamities with a toll', () => {
     expect(SR_MASTERS).toHaveLength(10)
     const boons = new Set(SR_BOONS.map(b => b.id))
     for (const m of SR_MASTERS) { expect(m.vow.n, m.id).toBeGreaterThan(0); expect(boons.has(m.cmd as string), m.id).toBe(true) }
-    expect(SR_CALAMITIES.length).toBeGreaterThanOrEqual(4)
+    expect(SR_CALAMITIES).toHaveLength(10)
+    expect(SR_CALAMITIES[0].id).toBe('srcSphinx')
+    for (const c of SR_CALAMITIES) {
+      expect(passiveKindOf(c.id), c.id).toBeTruthy()
+      expect(c.wl?.risen, c.id).toBeTruthy()
+      expect(!!c.firstAppearance, c.id).toBe(c.id !== 'srcSphinx')
+      expect(c.text, c.id).not.toContain('‹?')
+    }
     for (const c of SR_CALAMITIES) expect(c.wl?.toll, c.id).toBeGreaterThan(0)
   })
 

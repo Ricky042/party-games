@@ -496,7 +496,7 @@ export function AttackView(p: {
                   <TypeMark type={p.attackCard.type} />{p.attackCard.superVillain ? 'Super-Villain' : typeLabel[p.attackCard.type]}
                 </div>
                 <div style={{ fontFamily: font.body, fontWeight: 700, fontSize: 13.5, lineHeight: 1.2, overflow: 'hidden' }}>
-                  <span style={{ fontFamily: font.display, letterSpacing: '.05em' }}>{p.attackCard.superVillain ? 'FIRST APPEARANCE · ' : 'ATTACK · '}</span>{p.attackText}
+                  <span style={{ fontFamily: font.display, letterSpacing: '.05em' }}>{p.attackCard.superVillain ? dcWord('FIRST APPEARANCE') + ' · ' : 'ATTACK · '}</span>{p.attackText}
                 </div>
               </div>
             </div>
@@ -1162,7 +1162,7 @@ export function RevealView(p: {
                         </div>
                       ) : null}
                       <div style={{ padding: p.unavoidable ? '0 11px' : undefined }}>
-                        <div style={{ fontFamily: font.display, fontSize: 17, letterSpacing: '.06em' }}>FIRST APPEARANCE · ATTACK</div>
+                        <div style={{ fontFamily: font.display, fontSize: 17, letterSpacing: '.06em' }}>{dcWord('FIRST APPEARANCE')} · ATTACK</div>
                         <div style={{ fontFamily: font.body, fontWeight: 700, fontSize: p.compact ? 14 : 15.5, lineHeight: 1.25 }}>{p.firstAppearance}</div>
                       </div>
                     </div>

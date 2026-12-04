@@ -5,9 +5,13 @@ import { RANDOM } from '../../sim/dc/policies/random'
 import { GREEDY } from '../../sim/dc/policies/greedy'
 import { botFor } from './bots/drive'
 import type { DcState } from '../../types/dc'
-import { activateDcAbility, answerDc, answerNext, buildDcPlayer, buildInitialDcState, setDcBaseOptions, startDc } from '../dcLogic'
-import { vpGroups } from './core'
-import { camelsOf, caravanOf } from './saltroad'
+import { activateDcAbility, answerDc, answerNext, buildDcPlayer, buildInitialDcState, playCard, setDcBaseOptions, startDc, wolCycle } from '../dcLogic'
+
+import { camelsOf, caravanOf, isBoon, srInPlay } from './saltroad'
+import { baseId, cardOf, vpGroups } from './core'
+import { SR_BOONS, SR_CALAMITIES } from '../../data/dcSaltroadCards'
+import { passiveKindOf, passiveSvBase, wolAmMax, wolPassive, wolShareTo } from './wolPassives'
+import { wolSweep } from './wol'
 
 describe('Saltroad: whole games', () => {
   it('whole games finish: random and greedy, 2 to 5 players', () => {
@@ -81,5 +85,87 @@ describe('Saltroad: the Caravan', () => {
     const s = table([])
     s.players.p0.srInscribed = 3
     expect(vpGroups(s.players.p0, true).find(g => g.id === 'inscribed')?.vp).toBe(3)
+  })
+})
+
+// ── The Calamities' passives (phase 3) ──────────────────────────────────────────────────────────────────────────
+/** table(), with this Calamity risen on top (face up), the rest under it. */
+function risen(id: string, hand: string[] = []): DcState {
+  const s = table(hand)
+  const sv = `${id}#0`
+  s.superVillains = [sv, ...s.superVillains.filter(c => baseId(c) !== id)]
+  s.svFaceUp = true
+  s.turn!.mem = {}
+  return s
+}
+
+describe('Saltroad: the Calamities', () => {
+  it('every Calamity has a passive, and it is the one on top that works', () => {
+    for (const c of SR_CALAMITIES) expect(wolPassive(risen(c.id)), c.id).toBe(passiveKindOf(c.id))
+  })
+
+  it('the Sphinx: +1 Water on the first Align line met in your turn, once', () => {
+    const play = (s: DcState, inst: string) => playCard(s, 'p0', inst) as DcState
+    let s = risen('srcSphinx', ['srTentPegger#1', 'srTentPegger#2', 'srTentPegger#3'])
+    s = play(s, 'srTentPegger#1')
+    const one = s.turn!.power
+    s = play(s, 'srTentPegger#2')
+    expect(s.turn!.power - one).toBe(3)
+    expect(s.log.filter(e => e.note === 'riddle')).toHaveLength(1)
+    const two = s.turn!.power
+    s = play(s, 'srTentPegger#3')
+    expect(s.turn!.power - two).toBe(2)
+    expect(s.log.filter(e => e.note === 'riddle')).toHaveLength(1)
+  })
+
+  it('Ghulrath: the end-of-turn sweep goes under it; a paid Cycle does not', () => {
+    let s = risen('srcGhulrath')
+    const before = s.lineUp.filter(Boolean).length
+    wolSweep(s)
+    expect(s.wlHoard?.length ?? 0).toBe(Math.min(2, before))
+    expect(s.log.filter(e => e.note === 'swallowed').length).toBe(s.wlHoard?.length ?? 0)
+    s = risen('srcGhulrath')
+    s.turn!.power = 5
+    s = wolCycle(s, 'p0') as DcState
+    expect(s.wlHoard ?? []).toEqual([])
+  })
+
+  it('the Glutton: feeding gives Water and raises its price, and is not an Offer', () => {
+    let s = risen('srcGluttonSands', ['srDust#1', 'srDust#2'])
+    s = activateDcAbility(s, 'p0', 'pv:feed') as DcState
+    if (s.pending?.prompts?.p0) s = answerDc(s, 'p0', { cards: [s.pending.prompts.p0.cards[0]] }) as DcState
+    expect(s.wlFed).toBe(1)
+    expect(s.turn!.power).toBe(3)
+    expect(s.turn!.mem?.offer ?? 0).toBe(0)
+  })
+
+  it('the Toll-Djinn: nobody is paid while no foe has less Legend than the maker', () => {
+    const s = risen('srcTollDjinn')
+    expect(wolShareTo(s, 'p0')).toBeUndefined()
+  })
+
+  it('Zahir: costs 2 less for each House aligned (3 or more) this turn', () => {
+    const s = risen('srcZahir')
+    const printed = cardOf('srcZahir').cost
+    expect(passiveSvBase(s)).toBe(printed)
+    s.turn!.playedIds = ['srTentPegger', 'srTentPegger', 'srTentPegger']
+    expect(passiveSvBase(s)).toBe(printed - 2)
+  })
+
+  it('Ul-Qamar: you use the Boon of the player on your left, not your own', () => {
+    const s = risen('srcUlQamar')
+    // both Boons unlocked (in play)
+    s.players.p0.locations.push(`${SR_BOONS[0].id}#p0`)
+    s.players.p1.locations.push(`${SR_BOONS[1].id}#p1`)
+    const mine = s.players.p0.locations.filter(isBoon), theirs = s.players.p1.locations.filter(isBoon)
+    expect(theirs.length).toBeGreaterThan(0)
+    expect(mine.length).toBeGreaterThan(0)
+    const inPlay = srInPlay(s, 'p0')
+    for (const b of theirs) expect(inPlay).toContain(b)
+    for (const b of mine) expect(inPlay).not.toContain(b)
+  })
+
+  it('the Simoom: 10 health for each seated player', () => {
+    expect(wolAmMax(risen('srcSimoom'))).toBe(20)
   })
 })

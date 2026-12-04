@@ -13,6 +13,7 @@ import { WL_RULES, baseId, cardOf } from '../../dcLogic'
 import type { Rng } from './rng'
 import { randomAnswer } from './random'
 import { millGap } from './crypt'
+import { passiveKindOf } from '../wolPassives'
 import { deckOf, nextCards } from './deck'
 import type { View } from './types'
 /** at or below this a card is junk: it can go without a thought */
@@ -124,7 +125,7 @@ export function sensibleAnswer(_view: View, pr: DcPrompt, rng: Rng, v: AnswerVal
     if (!opts.length) return randomAnswer(pr, rng)
     if (pr.show?.length && opts.some(o => o.id === 'trophy') && opts.some(o => o.id === 'weapon')) return { cards: [], option: spoilsAnswer(_view, pr.show[0], v) }
     // The Anti-Monitor's Raid Boss (decision 470): strike with all of it
-    if (pr.cardId === 'wlSvAntiMonitor' && opts.some(o => o.id === 'all')) return { cards: [], option: 'all' }
+    if (passiveKindOf(pr.cardId ?? '') === 'antiMonitor' && opts.some(o => o.id === 'all')) return { cards: [], option: 'all' }
     // Two-Face: the parity whose cards are worth drawing, by the top card when I know it, else by what my deck holds
     if (pr.cardId === 'twoFace' && opts.some(o => o.id === 'even') && opts.some(o => o.id === 'odd')) {
       const known = nextCards(_view, 1)[0]
@@ -270,6 +271,11 @@ export function sensibleAnswer(_view: View, pr: DcPrompt, rng: Rng, v: AnswerVal
   if (verb === 'HITCH') return done(pr.cards.slice(0, 1))
 
   // (Saltroad's Offer is War of Light's Devour)
+  // Sethakar's Rising, Offer 0 (on anyone's turn, nothing comes of it): only a Thirst or a Dust goes
+  if (verb === 'OFFER' && /Nothing comes of it/.test(text)) {
+    const junk = pr.cards.find(c => baseId(c) === 'srThirst') ?? pr.cards.find(c => baseId(c) === 'srDust')
+    return done(junk ? [junk] : [])
+  }
   if (verb === 'DEVOUR' || verb === 'OFFER') {
     const need = Number(/costs (\d+) or more/.exec(text)?.[1] ?? 99)
     const { order, val } = rankDestroy(1)

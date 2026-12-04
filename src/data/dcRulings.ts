@@ -338,6 +338,17 @@ export const CARD_RULINGS: Record<string, string[]> = {
   wlSvKrona: ['Only plays count, not commander calls. Locked, you can still buy, use your other abilities and end your turn. Beating him lifts the lock.'],
   wlSvRelic: ['Dark cards still give their Power and plain lines; only their colour keywords (Madness, Undying, Dredge, Devour, Resurrect, Mill, Delirium, Tithe, Evolve) are off.'],
   wlSvAntiMonitor: ['Striking spends 1, 2, 3, 5, 8 or all of your Power, never his last point of health. The damage stays.'],
+  // Saltroad's Calamities (docs/games/dc-saltroad.md "Calamities")
+  srcSphinx: ['+1 Water once each of your turns, on the first Align line you meet, from a card you play or a Caravan trigger. Not on other players’ turns.'],
+  srcGhulrath: ['Only the end-of-turn sweep goes under it, not a card you pay to Cycle. Beat it: take 2; the rest go home, swept cards to the bottom of the Road. A Mirage is never stolen.'],
+  srcThirstMother: ['Playing a Thirst while it’s risen gives +2 Water, and the Thirst goes to the next player’s discard pile. It can’t be undone.'],
+  srcGluttonSands: ['Feeding it is a button, once a turn: a card from your hand into your Tomb for +3 Water. Each feeding makes it cost 1 more. Feeding is not an Offer.'],
+  srcSethakar: ['Buy a card out of any Tomb at its cost, into your discard pile. A foe whose Tomb it came from gets 1 Legend; your own Tomb gives none. Its Rising’s Offer fires your When you Offer cards only on your own turn.'],
+  srcTollDjinn: ['Every 5th Water you make (bank Water doesn’t count; Unearthed Water does) goes to the foe with the least Legend, ties to the left, and only if they have less than you.'],
+  srcZahir: ['A House counts as aligned with 3 or more of its cards in play: half each for the two Houses beside it, and a pair card counts for both.'],
+  srcHathrax: ['Make more than 12 Water in a turn and the dearest card you gained that turn is destroyed: never a Thirst, a Mirage or a Calamity. A card you hitched can be destroyed.'],
+  srcUlQamar: ['You use the Boon of the player on your left (the next seat), not your own. A Caravan over its camels keeps its cards until your next hitch.'],
+  srcSimoom: ['10 health per player. Strikes need no Omens; the final buy still needs the toll. The top helpers other than the player who beats it get 3 Legend.'],
 }
 
 /** The set a card belongs to, from its id (Blackest Night's start with bn, War of Light's with wl). */

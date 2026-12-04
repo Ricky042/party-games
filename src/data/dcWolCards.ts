@@ -81,6 +81,12 @@ export type WlFoeOp =
   | { k: 'hoardSteal' }
   /** calling a commander costs 2 more for the rest of the game (Volthoom) */
   | { k: 'taxUp' }
+  /** Saltroad, the Glutton Sands' Rising: the top card of each deck into its owner's Tomb */
+  | { k: 'buryTop' }
+  /** Saltroad, Sethakar's Rising: each player may Offer a card from their hand (Offer 0) */
+  | { k: 'offerHand' }
+  /** Saltroad, Hathrax's Rising: each player sends one of their Caravan cards to their discard pile */
+  | { k: 'sendAwayCaravan' }
 export type WlOp =
   | { k: 'power'; n?: number; per?: WlCount; max?: number; /** the count is divided by this, rounded down (Light of Life: for every 2 cards) */ div?: number }
   | { k: 'draw'; n: number; per?: WlCount; max?: number }
@@ -182,6 +188,8 @@ export interface WlInfo {
   camels?: number
   /** Saltroad: a Calamity's Omen toll, paid with its Water */
   toll?: number
+  /** Saltroad: what a Calamity's passive does while it is risen (on top, face up), for the screen */
+  risen?: string
 }
 /** A hero: drafted or dealt, it waits beside you as a commander (`cmd`, a card in WL_COMMANDERS) until called. */
 export interface WlHero extends DcSuperHero { wl: { colour: WlColour; on: WlTrigger[] }; cmd: string }

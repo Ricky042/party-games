@@ -188,7 +188,7 @@ export function PassiveMoments({ gs, me, wait, takeover, motionLeft, onUp }: {
   const [queue, setQueue] = useState<Item[]>(() => {
     // a game just begun with Nekron on top: his card first
     const fresh = !gs.log.some(e => e.kind === 'play' || e.kind === 'buy' || e.kind === 'reveal') && gs.log.filter(e => e.kind === 'turn').length <= 1
-    return fresh && gs.svFaceUp && baseId(gs.superVillains[0] ?? '') === 'wlSvNekron' ? [{ kind: 'intro', sv: gs.superVillains[0], key: 'intro:start', at: Date.now() }] : []
+    return fresh && gs.svFaceUp && baseId(gs.superVillains[0] ?? '') === (gs.wlPool === 'saltroad' ? 'srcSphinx' : 'wlSvNekron') ? [{ kind: 'intro', sv: gs.superVillains[0], key: 'intro:start', at: Date.now() }] : []
   })
   const [live, setLive] = useState(false)
   useEffect(() => {

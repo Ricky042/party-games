@@ -16,7 +16,8 @@ import type { SrHouse, SrMaster } from '../../data/dcSaltroadCards'
 import { SR_MASTERS, SR_NO_HOUSE, SR_RING, SR_CALAMITIES_IN_GAME } from '../../data/dcSaltroadCards'
 import { P, ask, baseId, buyCard, canAct, cardOf, clone, log, ownedCards, picked, priceOf, remove, run, vpIn } from './core'
 import { bnBump, bnMem } from './bn'
-import { wolFire, wolLineUpOrder, wolNextIn } from './wol'
+import { wolFire, wolLineUpOrder, wolNextIn, wolSvExtra } from './wol'
+import { passiveSvBase, wolStolenFrom } from './wolPassives'
 
 export const srOn = (st: { wlPool?: string }): boolean => st.wlPool === 'saltroad'
 
@@ -84,7 +85,16 @@ export const isBoon = (inst: string) => baseId(inst).startsWith('srb') && !!wlCo
 export const caravanOf = (st: DcState, pid: string): string[] => (st.players[pid]?.locations ?? []).filter(l => !isBoon(l))
 /** How many camels pid has: 5, more for the cards (and the Boon) that give them, 7 at most. */
 export const camelsOf = (st: DcState, pid: string): number =>
-  Math.min(SR_RULES.camelMax, SR_RULES.camels + (st.players[pid]?.locations ?? []).reduce((n, l) => n + (wlCardOrNull(baseId(l))?.wl?.camels ?? 0), 0))
+  Math.min(SR_RULES.camelMax, SR_RULES.camels + srInPlay(st, pid).reduce((n, l) => n + (wlCardOrNull(baseId(l))?.wl?.camels ?? 0), 0))
+/** The cards pid has working in play: their locations; with Ul-Qamar risen, their Caravan and the Boon of the player on
+ *  their left in place of their own (a Boon its owner hasn't unlocked isn't in play, so it stays locked). */
+export function srInPlay(st: DcState, pid: string): string[] {
+  const p = st.players[pid]
+  if (!p) return []
+  const from = srOn(st) ? wolStolenFrom(st, pid) : undefined
+  if (!from || !st.players[from]) return p.locations
+  return [...caravanOf(st, pid), ...st.players[from].locations.filter(isBoon)]
+}
 /** A card that may go into the Caravan (a Caravan line), and one that can go nowhere else. */
 export const canHitch = (inst: string) => !!wlCardOrNull(baseId(inst))?.wl?.caravan
 export const caravanOnly = (inst: string) => !!wlCardOrNull(baseId(inst))?.wl?.caravanOnly
@@ -389,7 +399,8 @@ export function srBotKey(st: DcState, pid: string, move: { kind: string; inst?: 
     const omens = p.srOmen ?? 0
     const sv = st.superVillains[0]
     const toll = srToll(st, sv)
-    const near = !!sv && cardOf(sv).cost - (st.turn?.svDiscount ?? 0) - power <= 4
+    // the Calamity's real price: its passive's (the Glutton's feeding, Zahir's discount, the Simoom's health), the surcharge
+    const near = !!sv && (passiveSvBase(st) ?? cardOf(sv).cost) + wolSvExtra(st, pid).n - (st.turn?.svDiscount ?? 0) - power <= 4
     const tiers = srInscribeTiers(st, pid).filter(k => !near || omens - SR_RULES.inscribe[k - 1] >= toll)
     if (tiers.length) return `sr:inscribe:${tiers[tiers.length - 1]}`
   }

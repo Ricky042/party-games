@@ -51,7 +51,7 @@ export async function saltroadData(s, art) {
     cards: deck.map(card),
     stacks: [C.SR_RATION, C.SR_DUST, C.SR_THIRST, C.SR_WATERSKIN, C.SR_MIRAGE].map(card),
     masters: C.SR_MASTERS.map(m => ({ id: m.id, name: m.name, house: m.wl.colour, vow: m.vow.text, boon: m.boon, art: art(m.id) || art(m.cmd) })),
-    calamities: C.SR_CALAMITIES.map(c => ({ ...card(c), toll: c.wl?.toll ?? 0, rising: c.firstAppearance ?? '' })),
+    calamities: C.SR_CALAMITIES.map(c => ({ ...card(c), toll: c.wl?.toll ?? 0, rising: c.firstAppearance ?? '', risen: c.wl?.risen ?? '' })),
     stats: { designs: deck.length, copies: deck.reduce((n, c) => n + (c.copies ?? 1), 0), calamitiesInGame: C.SR_CALAMITIES_IN_GAME },
     balance,
   }

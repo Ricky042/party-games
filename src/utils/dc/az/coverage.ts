@@ -113,6 +113,8 @@ export const WL = {
   millPlus: 'public', defend: 'public', on: 'public', pile: 'public', use: 'public', undying: 'public', undyingPlus: 'public',
   undyingGrant: 'public', fa: 'public', vp: 'public', double: 'public',
   pair: 'public', caravan: 'public', caravanOnly: 'public', camels: 'public', toll: 'public',
+  /** a Calamity's passive in words, for the screen */
+  risen: 'irrelevant',
   /** the workbook's label for a card: a designer's judgement, not a rule */
   role: 'irrelevant',
 } as const satisfies Record<keyof WlInfo, Cls>

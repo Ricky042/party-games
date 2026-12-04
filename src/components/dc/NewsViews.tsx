@@ -14,7 +14,7 @@ import type { HeroId } from './types'
 import { DiscardPileMark } from './bnMarks'
 import { viewH, viewW } from '../../design/simulate'
 import { DcFrame, Pill, RaysLayer, Shout, mo } from './Frame'
-import { color, font, night } from './tokens'
+import { color, dcWord, font, night } from './tokens'
 import { useDcNight } from './night'
 import { baseId } from '../../utils/dcLogic'
 import { dcCard } from '../../data/dcCards'
@@ -474,7 +474,7 @@ export function ShownScreen({ source, sourceBy, firstAppearance, cards, me, name
   const tight = viewH() < 700
   const src = faceOf(source)
   const whose = (pid: string) => (pid === me ? 'your' : nameOf(pid) + '’s')
-  const srcName = firstAppearance ? src.name + '’s First Appearance' : sourceBy ? (sourceBy === me ? 'Your ' : nameOf(sourceBy) + '’s ') + src.name : src.name
+  const srcName = firstAppearance ? src.name + '’s ' + dcWord('First Appearance') : sourceBy ? (sourceBy === me ? 'Your ' : nameOf(sourceBy) + '’s ') + src.name : src.name
   const hands = cards.some(c => c.from === 'hand')
   const shownKey = cards.map(c => c.n).join(',')
   useEffect(() => { dcAuto(hands ? 'shownHands' : 'shownTop', 'shown:' + shownKey) }, [hands, shownKey])

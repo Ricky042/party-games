@@ -57,8 +57,9 @@ function walk(v: unknown, path: string, short: string, emit: (path: string, shor
 /** Every section of a card's `wl` into the buckets, under `pre` (the card's own: '', its Black Lantern side: 'bl'). */
 function hashWl(out: Float32Array, wl: DcCard['wl'], pre: string) {
   if (!wl) return
-  // `colour` is a plain column; `role` is the workbook's label for a card (a designer's judgement, not a rule)
-  const { colour: _c, role: _r, ...rest } = wl
+  // `colour` is a plain column; `role` is the workbook's label for a card (a designer's judgement, not a rule); `risen` is a
+  // Saltroad Calamity's passive in words (the passive itself is the id hashed below)
+  const { colour: _c, role: _r, risen: _s, ...rest } = wl
   for (const [section, v] of Object.entries(rest)) {
     walk(v, pre + section, '', (path, short, value) => { hashInto(out, `p:${path}`, value); hashInto(out, `s:${pre}${short}`, value) })
     if (typeof v === 'number' || typeof v === 'string') hashInto(out, `k:${pre}${section}=${typeof v === 'string' ? v : '#'}`, typeof v === 'number' ? v / 3 : 1)

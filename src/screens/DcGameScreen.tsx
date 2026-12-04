@@ -1065,7 +1065,7 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
 
   /** the card asking, as a prompt shows it: the Anti-Monitor at what he costs now, as on the rack */
   const askFace = (inst: string) => {
-    const price = wolPassive(gs) === 'antiMonitor' && baseId(inst) === 'wlSvAntiMonitor' ? superVillainCost(gs) : null
+    const price = wolPassive(gs) === 'antiMonitor' && baseId(inst) === baseId(gs.superVillains[0] ?? '') ? superVillainCost(gs) : null
     return price === null ? faceOf(inst, false) : { ...faceOf(inst, false), cost: price }
   }
 
@@ -1814,7 +1814,8 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
       ...(p.underHero.length ? [{ id: 'under', label: 'Under hero', cards: group(p.underHero), note: 'Atrocitus put these under your hero. They go back on top of your deck when he’s defeated.' }] : []),
       // Blackest Night (frame 8a): your Crypt, as it died, and its VP
       ...((gs.bn || gs.wol) ? [{ id: 'crypt', label: 'Crypt', cards: group(p.crypt ?? []),
-        note: gs.wol ? `A Weakness you destroy goes back to its stack, not here. Resurrect takes a card from any player’s Crypt. Tithe: your Crypt’s cards cost ${wolTithe(gs, me)} in all.${wolPassive(gs) === 'nekron' ? ' Nekron is on top: tap a card to buy it back, for its cost.' : ''}`
+        note: gs.wlPool === 'saltroad' ? `A Thirst you destroy goes back to its stack, not here. Your Tomb's cards still count at the end.${wolPassive(gs) === 'nekron' ? ` ${cardOf(gs.superVillains[0]).name} is risen: tap a card to buy it back, for its cost. Your own Tomb pays you no Legend.` : ''}`
+          : gs.wol ? `A Weakness you destroy goes back to its stack, not here. Resurrect takes a card from any player’s Crypt. Tithe: your Crypt’s cards cost ${wolTithe(gs, me)} in all.${wolPassive(gs) === 'nekron' ? ' Nekron is on top: tap a card to buy it back, for its cost.' : ''}`
           : 'A Weakness you destroy goes back to its stack, not here. Kid Eternity, Book of the Black and Nekron can play from any player’s Crypt.',
         caption: (
           <div style={{ flex: 'none', display: 'flex', alignItems: 'center', gap: 10, padding: '8px 10px', background: color.white, border: '2px solid ' + color.ink, boxShadow: '3px 3px 0 ' + color.ink }}>

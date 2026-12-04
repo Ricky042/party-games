@@ -1346,3 +1346,8 @@ Rule: a player-noticeable change to Tend, DC or War of Light bumps that game's c
      the 9/15/11/5 curve; 4 pair cards per neighbouring pair, 2 per non-neighbouring. One new op, Offer from the Caravan
      (Mortuary Vault). The 108 Road cut is gone. Expert sim: 0 stalls, but 22.8-30.5 rounds (target 13-20), all ending on
      the Road. Rule: length is P4's to tune, after P3's eight Calamities.
+582. **Saltroad P3: the ten Calamities and their passives (2026-12-05).** Each maps onto a War of Light passive kind
+     (`PASSIVE_OF` in `wolPassives.ts`, no copy-paste; numbers in `wolPassiveRules.ts`, Saltroad's in `SR_PASSIVE_RULES`
+     so the az encoder's WL_RULES keys stay fixed); two new kinds, the Sphinx's Riddle and Zahir's discount. Three new
+     Rising foe ops (buryTop, offerHand, sendAwayCaravan); Volthoom's onLeave no longer strips Saltroad Boons. 8 Calamities
+     a game, the Sphinx on top. Rulings are listed under P3 in the game doc. Games still run 22-29 rounds: P4's to tune.

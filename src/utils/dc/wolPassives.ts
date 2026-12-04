@@ -7,44 +7,23 @@
 // passiveActivate, passiveTurnEnd, passiveClaimSwept, passiveLeave, passiveStep). A villain is one entry of PASSIVES,
 // keyed by the card's id; a new one only needs an entry and a line in PASSIVE_OF. Ability keys start 'pv:'; a step
 // asked for carries `data.pv`, the passive's id, so it finds its way back here.
-// Imports only core, bn and the data: core imports wol.ts, which imports this, so everything here runs inside functions.
+// Imports core, bn, saltroad.ts and the data: core imports wol.ts, which imports this (and saltroad.ts imports both), so
+// everything here runs inside functions; the numbers live in wolPassiveRules.ts, which imports nothing.
 import type { DcAnswer, DcCont, DcLogEntry, DcState } from '../../types/dc'
 import { WL_VP, WL_HEROES, wlCommander } from '../../data/dcWolCards'
 import { P, ask, baseId, cardOf, destroy, foesOf, gain as gainCard, log, picked, remove, optionOf, turnOf } from './core'
 import { bnBump, bnMem } from './bn'
 import type { DcAbility } from './jld'
+import { SR_RING } from '../../data/dcSaltroadCards'
+// saltroad.ts imports wol.ts, which imports this: used inside functions only
+import { alignCount, isMirage, srLeftCaravan, srLegend, srOn } from './saltroad'
 
-/** The passives' numbers, in one place: merged into WL_RULES (wol.ts) so a simulator patch can change them. */
-export const WL_PASSIVE_RULES = {
-  /** The Butcher: Power for a card destroyed from your hand, once a turn */
-  feedPower: 3,
-  /** Atrocitus: Power for each Weakness played (it goes to the player on your left) */
-  plaguePower: 2,
-  /** Superboy-Prime: more Power than this made in a turn and the dearest card gained is destroyed */
-  tantrumOver: 10,
-  /** Agent Orange: the Line-Up's slots while he is on top (the 5th isn't refilled) */
-  hoardLineUp: 4,
-  /** Agent Orange: the cards from under him the player who beats him takes (the rest go back to their owners) */
-  hoardTake: 2,
-  /** The Anti-Monitor: his health for each player in the game, in Power; his price is that less the damage dealt */
-  amHealthPer: 11,
-  /** Parallax: every parallaxEvery-th Power a player makes goes to the player who made the least */
-  parallaxEvery: 5,
-  /** The Anti-Monitor: VP for each other player tied for the most damage when he falls */
-  amAssistVp: 4,
-  /** Nekron: VP to a foe for each card bought out of their Crypt */
-  graveVp: 1,
-  /** Krona: the card that makes the clock strike (the cards played by anyone) */
-  kronaClock: 24,
-  /** Relic: he costs this much less for each different colour you played this turn */
-  relicOff: 2,
-}
+import { passiveNum } from './wolPassiveRules'
+export { SR_PASSIVE_RULES, WL_PASSIVE_RULES, passiveNum, wolPassiveRulesFrom } from './wolPassiveRules'
 
-type Rules = typeof WL_PASSIVE_RULES
-/** The rules as the engine reads them now (wol.ts's WL_RULES, which a patch changes, holds the same keys). */
-let rules: () => Rules = () => WL_PASSIVE_RULES
-/** wol.ts hands over its merged WL_RULES, so a patch to it reaches here. */
-export function wolPassiveRulesFrom(get: () => Rules) { rules = get }
+const num = passiveNum
+/** The card the passive's questions show: the one on top. */
+const topCard = (st: DcState) => baseId(st.superVillains[0] ?? '')
 
 export interface Passive {
   /** the price base in place of the printed cost (the surcharge and discount are added after) */
@@ -55,8 +34,10 @@ export interface Passive {
   activate?: (st: DcState, pid: string, key: string) => boolean
   /** the end of pid's turn, before their hand and played cards go to the discard pile */
   onTurnEnd?: (st: DcState, pid: string) => void
-  /** a card swept from the Line-Up: true when the passive keeps it */
-  claimSwept?: (st: DcState, inst: string) => boolean
+  /** a card swept from the Line-Up (the end-of-turn sweep, or a paid Cycle): true when the passive keeps it */
+  claimSwept?: (st: DcState, inst: string, how: 'sweep' | 'cycle') => boolean
+  /** pid met a keyword line (Saltroad: 'align', 'trail'), before its effect */
+  onKeyword?: (st: DcState, pid: string, kw: string) => void
   /** the Line-Up's slots that refill while he is on top (5 when unset) */
   lineUp?: number
   /** `sv` was beaten by `by`: before the trophy-or-weapon question */
@@ -81,7 +62,12 @@ export interface Passive {
 const PASSIVE_OF: Record<string, string> = {
   wlSvButcher: 'butcher', wlSvAtrocitus: 'atrocitus', wlSvSuperboyPrime: 'superboyPrime', wlSvAgentOrange: 'agentOrange', wlSvAntiMonitor: 'antiMonitor',
   wlSvNekron: 'nekron', wlSvParallax: 'parallax', wlSvKrona: 'krona', wlSvRelic: 'relic', wlSvVolthoom: 'volthoom',
+  // Saltroad's Calamities: most reuse a War of Light engine (docs/games/dc-saltroad.md); the Sphinx and Zahir are new
+  srcSphinx: 'riddle', srcGhulrath: 'agentOrange', srcThirstMother: 'atrocitus', srcGluttonSands: 'butcher', srcSethakar: 'nekron',
+  srcTollDjinn: 'parallax', srcZahir: 'zahir', srcHathrax: 'superboyPrime', srcUlQamar: 'volthoom', srcSimoom: 'antiMonitor',
 }
+/** The passive's kind of a Super-Villain or Calamity card (id or instance), on top or not. */
+export const passiveKindOf = (id: string): string | undefined => PASSIVE_OF[baseId(id ?? '')]
 
 /** The colours of a card: its one Lantern colour, none for a colourless card (the base set's, a Weakness, a VP).
  *  A list so a card of two colours would count both. */
@@ -109,18 +95,30 @@ export function wolTantrumPick(st: DcState): string | undefined {
   let worst: string | undefined
   for (const c of st.turn?.gained ?? []) {
     if (baseId(c) === WL_VP.id || cardOf(c).superVillain) continue
+    // Hathrax: never a Thirst or a Mirage either
+    if (srOn(st) && (isWeakness(c) || isMirage(c))) continue
     if (!worst || cardOf(c).cost > cardOf(worst).cost) worst = c
   }
   return worst
 }
 /** The Anti-Monitor's full health: amHealthPer for each player still in the game. */
-export const wolAmMax = (st: DcState) => rules().amHealthPer * Math.max(1, st.seatOrder.filter(id => st.players[id] && !st.kicked?.includes(id)).length)
+export const wolAmMax = (st: DcState) => num(st, 'amHealthPer') * Math.max(1, st.seatOrder.filter(id => st.players[id] && !st.kicked?.includes(id)).length)
 /** The Anti-Monitor's health left: the strikes' damage comes off it. Never below 1 while damage is all there is: a player
  *  voted out lowers his full health, and that alone must not make him free (strikes never take the last point either). */
 export const wolAmHealth = (st: DcState) => Math.max(total(st.wlDamage) ? 1 : 0, wolAmMax(st) - total(st.wlDamage))
 /** Parallax: the seat that gets a share of pid's Power, the one (not pid) who made the least on their last turn (none yet
  *  counts 0); ties go to the first of them on pid's left. */
 export function wolShareTo(st: DcState, pid: string): string | undefined {
+  // Saltroad, the Toll-Djinn: the foe with the least Legend now (ties: the first on pid's left); nobody when pid has no
+  // more Legend than that foe
+  if (srOn(st)) {
+    let low: string | undefined
+    for (const id of foesOf(st, pid)) {
+      if (!st.players[id] || st.kicked?.includes(id)) continue
+      if (low === undefined || srLegend(st, id) < srLegend(st, low)) low = id
+    }
+    return low !== undefined && srLegend(st, pid) > srLegend(st, low) ? low : undefined
+  }
   const lp = st.wlLastPower ?? {}
   let to: string | undefined
   for (const id of foesOf(st, pid)) {
@@ -138,13 +136,15 @@ export const PASSIVES: Record<string, Passive> = {
   butcher: {
     svBase: st => cardOf(st.superVillains[0]).cost + (st.wlFed ?? 0),
     abilities: (st, pid) => [{
-      key: 'pv:feed', source: st.superVillains[0], label: `Feed the Beast: destroy a card in hand, +${rules().feedPower} Power`,
+      key: 'pv:feed', source: st.superVillains[0], label: srOn(st) ? `The Gluttony: destroy a card in hand, +${num(st, 'feedPower')} Water` : `Feed the Beast: destroy a card in hand, +${num(st, 'feedPower')} Power`,
       ready: !bnMem(st, 'pv:feed') && P(st, pid).hand.length > 0,
     }],
     activate: (st, pid, key) => {
       if (key !== 'pv:feed' || bnMem(st, 'pv:feed') || !P(st, pid).hand.length) return false
       bnBump(st, 'pv:feed')
-      choose(st, 'wlSvButcher', pid, [...P(st, pid).hand], 1, `The Butcher: feed him a card from your hand. Destroy it for +${rules().feedPower} Power.`, 'DESTROY', 'pv:feed', { pv: 'butcher' })
+      const text = srOn(st) ? `${cardOf(st.superVillains[0]).name}: feed it a card from your hand. Destroy it for +${num(st, 'feedPower')} Water; it costs 1 more.`
+        : `The Butcher: feed him a card from your hand. Destroy it for +${num(st, 'feedPower')} Power.`
+      choose(st, topCard(st), pid, [...P(st, pid).hand], 1, text, 'DESTROY', 'pv:feed', { pv: 'butcher' })
       return true
     },
     step: (st, cont, answers) => {
@@ -153,7 +153,7 @@ export const PASSIVES: Record<string, Passive> = {
       const c = picked(cont, answers, by)[0]
       if (c && remove(P(st, by).hand, c)) {
         destroy(st, by, c, 'hand')
-        gain(st, by, rules().feedPower)
+        gain(st, by, num(st, 'feedPower'))
         st.wlFed = (st.wlFed ?? 0) + 1
       }
       return true
@@ -170,7 +170,7 @@ export const PASSIVES: Record<string, Passive> = {
       if (!to || !remove(turnOf(st).played, inst)) return false
       P(st, to).discard.push(inst)
       log(st, 'pass', pid, inst, to)
-      gain(st, pid, rules().plaguePower)
+      gain(st, pid, num(st, 'plaguePower'))
       return true
     },
   },
@@ -179,13 +179,16 @@ export const PASSIVES: Record<string, Passive> = {
   superboyPrime: {
     onTurnEnd: (st, pid) => {
       const t = turnOf(st)
-      if (t.power + (t.spent ?? 0) <= rules().tantrumOver) return
+      // Saltroad (Hathrax): the Water made, the tithe taken and the bank's pay aside (wolMade)
+      if ((srOn(st) ? wolMade(t) : t.power + (t.spent ?? 0)) <= num(st, 'tantrumOver')) return
       const p = P(st, pid)
       // it goes from wherever it is (put on top of the deck, played); nothing if it has left your cards.
       const worst = wolTantrumPick(st)
       if (!worst) return
       const from = remove(p.discard, worst) ? 'discard' : remove(p.hand, worst) ? 'hand' : remove(p.deck, worst) ? 'deck' : remove(p.locations, worst) ? 'locations' : null
       if (!from) return
+      // a card hitched into the Caravan loses the Water Cached on it
+      if (from === 'locations' && srOn(st)) srLeftCaravan(st, worst)
       const before = st.logCount
       destroy(st, pid, worst, from === 'deck' ? undefined : from)
       const e = st.log.find((x: DcLogEntry) => x.n > before && x.kind === 'destroy')
@@ -197,12 +200,21 @@ export const PASSIVES: Record<string, Passive> = {
   // His First Appearance steals a random card from each hand and puts it under him (st.wlHoard, its owners in st.wlHoardFrom
   // at the same places, wol.ts 'hoardStolen'). While he is on top the Line-Up has hoardLineUp slots. The player who beats him
   // chooses hoardTake of the cards under him; the rest go back to their owners' discard piles (the user, 2026-12-01).
+  // Saltroad's Ghulrath: the end-of-turn sweep's cards go under him too (their owner '_road'); the ones not taken go to the
+  // bottom of the Road.
   agentOrange: {
     lineUp: 4,
+    claimSwept: (st, inst, how) => {
+      if (!srOn(st) || how !== 'sweep') return false
+      st.wlHoard = [...(st.wlHoard ?? []), inst]
+      st.wlHoardFrom = [...(st.wlHoardFrom ?? []), '_road']
+      log(st, 'keyword', '', inst, undefined, { note: 'swallowed' })
+      return true
+    },
     onLeave: (st, by) => {
       const hoard = st.wlHoard ?? []
       if (!hoard.length) { delete st.wlHoard; delete st.wlHoardFrom; return }
-      const take = rules().hoardTake
+      const take = num(st, 'hoardTake')
       if (hoard.length <= take) {
         P(st, by).discard.push(...hoard)
         for (const c of hoard) log(st, 'take', by, c, undefined, { note: 'hoard' })
@@ -219,10 +231,15 @@ export const PASSIVES: Record<string, Passive> = {
       const hoard = st.wlHoard ?? []
       if (cont.step === 'pv:ao') {
         if (!hoard.length) return true
-        choose(st, 'wlSvAgentOrange', by, [...hoard], rules().hoardTake, `Agent Orange's hoard: take ${rules().hoardTake} of these cards into your discard pile. The rest go back to their owners' discard piles.`, 'TAKE', 'pv:ao:take', { pv: 'agentOrange' })
+        const n = num(st, 'hoardTake')
+        // the card shown: the one just beaten (the last defeat), else the one on top
+        const sv = [...st.log].reverse().find(e => e.kind === 'defeat' && e.card)?.card ?? st.superVillains[0] ?? 'wlSvAgentOrange#0'
+        const text = srOn(st) ? `${cardOf(sv).name}'s hoard: take ${n} of these cards into your discard pile. The stolen rest go back to their owners' discard piles; the swallowed rest to the bottom of the Road.`
+          : `Agent Orange's hoard: take ${n} of these cards into your discard pile. The rest go back to their owners' discard piles.`
+        choose(st, baseId(sv), by, [...hoard], n, text, 'TAKE', 'pv:ao:take', { pv: 'agentOrange' })
         return true
       }
-      const want = rules().hoardTake
+      const want = num(st, 'hoardTake')
       const mine = picked(cont, answers, by).filter(c => hoard.includes(c)).slice(0, want)
       for (const c of hoard) if (mine.length < want && !mine.includes(c)) mine.push(c)
       const from = st.wlHoardFrom ?? []
@@ -244,7 +261,7 @@ export const PASSIVES: Record<string, Passive> = {
   antiMonitor: {
     svBase: st => wolAmHealth(st),
     abilities: st => [{
-      key: 'pv:strike', source: st.superVillains[0], label: `Raid Boss: strike with your Power (${wolAmHealth(st)} health left)`, paid: true,
+      key: 'pv:strike', source: st.superVillains[0], label: srOn(st) ? `Storm That Walks: strike with your Water (${wolAmHealth(st)} health left)` : `Raid Boss: strike with your Power (${wolAmHealth(st)} health left)`, paid: true,
       ready: strikeCap(st) >= 1,
     }],
     activate: (st, pid, key) => {
@@ -252,8 +269,9 @@ export const PASSIVES: Record<string, Passive> = {
       if (key !== 'pv:strike' || cap < 1) return false
       // 1, 2, 3, 5, 8 below what can be spent, and "all" for all of it
       const options = [...[1, 2, 3, 5, 8].filter(n => n < cap).map(n => ({ id: String(n), label: `${n} damage` })), { id: 'all', label: `All: ${cap} damage` }]
-      const text = `The Anti-Monitor has ${wolAmHealth(st)} health left. Spend Power to strike him; it comes off his price, and stays off.`
-      ask(st, 'wlSvAntiMonitor', pid, { [pid]: { kind: 'option', cards: [], min: 0, max: 0, options, text } }, { card: '_wl', step: 'pv:strike', by: pid, data: { pv: 'antiMonitor' } })
+      const text = srOn(st) ? `${cardOf(st.superVillains[0]).name} has ${wolAmHealth(st)} health left. Spend Water to strike it; it comes off its price, and stays off.`
+        : `The Anti-Monitor has ${wolAmHealth(st)} health left. Spend Power to strike him; it comes off his price, and stays off.`
+      ask(st, topCard(st), pid, { [pid]: { kind: 'option', cards: [], min: 0, max: 0, options, text } }, { card: '_wl', step: 'pv:strike', by: pid, data: { pv: 'antiMonitor' } })
       return true
     },
     step: (st, cont, answers) => {
@@ -273,7 +291,7 @@ export const PASSIVES: Record<string, Passive> = {
       const damage = st.wlDamage ?? {}
       const others = st.seatOrder.filter(id => id !== by && st.players[id] && !st.kicked?.includes(id) && (damage[id] ?? 0) > 0)
       const top = Math.max(0, ...others.map(id => damage[id]))
-      if (top > 0) for (const id of others) if (damage[id] === top) P(st, id).wlPassVp = (P(st, id).wlPassVp ?? 0) + rules().amAssistVp
+      if (top > 0) for (const id of others) if (damage[id] === top) P(st, id).wlPassVp = (P(st, id).wlPassVp ?? 0) + num(st, 'amAssistVp')
       delete st.wlDamage
     },
   },
@@ -295,11 +313,11 @@ export const PASSIVES: Record<string, Passive> = {
   // turn (turn.wlLocked; they still buy, use abilities, cycle and end the turn) and the clock starts again.
   // A turn in which the player played nothing resets it, so stopping one short for ever cannot hold the table.
   krona: {
-    chips: st => [{ text: `CLOCK ${st.wlClock ?? 0}/${rules().kronaClock}`, warn: (st.wlClock ?? 0) >= rules().kronaClock - 1 }],
+    chips: st => [{ text: `CLOCK ${st.wlClock ?? 0}/${num(st, 'kronaClock')}`, warn: (st.wlClock ?? 0) >= num(st, 'kronaClock') - 1 }],
     onPlay: (st, pid) => {
       if (!ownTurn(st, pid)) return
       const n = (st.wlClock ?? 0) + 1
-      if (n < rules().kronaClock) { st.wlClock = n; return }
+      if (n < num(st, 'kronaClock')) { st.wlClock = n; return }
       delete st.wlClock
       turnOf(st).wlLocked = true
       log(st, 'keyword', pid, undefined, undefined, { note: 'clock' })
@@ -312,7 +330,7 @@ export const PASSIVES: Record<string, Passive> = {
   // The price falls relicOff for each different colour you played this turn (before the surcharge, never below 0). The colours
   // a player played go dark for the next player (st.wlDark, replaced at every clean-up): see wolDark, which wol.ts asks.
   relic: {
-    svBase: st => Math.max(0, cardOf(st.superVillains[0]).cost - rules().relicOff * coloursPlayed(st).length),
+    svBase: st => Math.max(0, cardOf(st.superVillains[0]).cost - num(st, 'relicOff') * coloursPlayed(st).length),
     chips: st => (st.wlDark?.length ? [{ text: `DARK · ${st.wlDark.map(c => c.toUpperCase()).join(' ')}`, warn: true }] : []),
     onTurnEnd: (st, pid) => {
       const dark = coloursPlayed(st)
@@ -324,8 +342,11 @@ export const PASSIVES: Record<string, Passive> = {
   // ── Volthoom: Stolen Rings ──
   // Everyone uses the commander of the player on their left (wol.ts commanderOf asks wolStolenFrom). A commander called from the
   // wrong ring goes back beside its player when he is beaten (no tax).
+  // Saltroad's Ul-Qamar: each player uses the Boon of the player on their left (saltroad.ts srInPlay); no Boon ever moves, so
+  // nothing goes back when it falls.
   volthoom: {
     onLeave: st => {
+      if (srOn(st)) return
       for (const id of st.seatOrder) {
         const p = st.players[id]
         if (!p) continue
@@ -334,7 +355,27 @@ export const PASSIVES: Record<string, Passive> = {
       }
     },
   },
+
+  // ── Saltroad, the Sleeping Sphinx: The Riddle ──
+  // A player's first Align line met each of their turns (on a played card or a Caravan line) also gives riddleWater.
+  riddle: {
+    onKeyword: (st, pid, kw) => {
+      if (kw !== 'align' || !ownTurn(st, pid) || bnMem(st, 'riddle')) return
+      bnBump(st, 'riddle')
+      gain(st, pid, num(st, 'riddleWater'))
+      log(st, 'keyword', pid, undefined, undefined, { note: 'riddle', power: num(st, 'riddleWater') })
+    },
+  },
+
+  // ── Saltroad, Zahir, Djinn-King of Brass: Brass Discount ──
+  // He costs zahirOff less for each House that met Align zahirAlign this turn (its own cards, neighbours at half).
+  zahir: {
+    svBase: st => Math.max(0, cardOf(st.superVillains[0]).cost - num(st, 'zahirOff') * zahirHouses(st)),
+  },
 }
+
+/** Zahir: the Houses that have met Align zahirAlign this turn. */
+export const zahirHouses = (st: DcState): number => SR_RING.filter(h => alignCount(st, h) >= num(st, 'zahirAlign')).length
 
 const wlOwnCmd = (hero: string | undefined) => WL_HEROES.find(h => h.id === hero)?.cmd ?? ''
 
@@ -377,9 +418,11 @@ export const passiveSvBase = (st: DcState): number | null => active(st)?.svBase?
 export const passiveAbilities = (st: DcState, pid: string): DcAbility[] => active(st)?.abilities?.(st, pid) ?? []
 export const passiveActivate = (st: DcState, pid: string, key: string): boolean => active(st)?.activate?.(st, pid, key) ?? false
 export const passiveTurnEnd = (st: DcState, pid: string) => { active(st)?.onTurnEnd?.(st, pid) }
-export const passiveClaimSwept = (st: DcState, inst: string): boolean => active(st)?.claimSwept?.(st, inst) ?? false
+export const passiveClaimSwept = (st: DcState, inst: string, how: 'sweep' | 'cycle'): boolean => active(st)?.claimSwept?.(st, inst, how) ?? false
+/** pid met a keyword line ('align', 'trail'), as the interpreter runs it. */
+export const passiveKeyword = (st: DcState, pid: string, kw: string) => { active(st)?.onKeyword?.(st, pid, kw) }
 /** The Line-Up's slots that refill now (Agent Orange on top: hoardLineUp); undefined: all of them. */
-export const passiveLineUp = (st: DcState): number | undefined => (active(st)?.lineUp !== undefined ? rules().hoardLineUp : undefined)
+export const passiveLineUp = (st: DcState): number | undefined => (active(st)?.lineUp !== undefined ? num(st, 'hoardLineUp') : undefined)
 /** A Super-Villain was beaten (call it first, before the trophy-or-weapon question). The passive is found by the card, not by the table. */
 export const passiveLeave = (st: DcState, by: string, sv: string) => { passiveOfCard(sv)?.onLeave?.(st, by, sv) }
 /** Small chips for the Super-Villain's tile: what the passive on top is counting (Krona's clock, Parallax's possessed seat). */
@@ -404,7 +447,7 @@ export function wolCryptBuy(st: DcState, pid: string, owner: string, inst: strin
   const o = P(st, owner)
   if (!o.crypt || !remove(o.crypt, inst)) return false
   gainCard(st, pid, inst, 'buy', { from: 'crypt', victim: owner !== pid ? owner : undefined })
-  if (owner !== pid) o.wlPassVp = (o.wlPassVp ?? 0) + rules().graveVp
+  if (owner !== pid) o.wlPassVp = (o.wlPassVp ?? 0) + num(st, 'graveVp')
   return true
 }
 
@@ -423,7 +466,7 @@ export function wolTithe(st: DcState) {
   const t = st.turn
   if (!st.wol || !t || st.phase !== 'playing' || !active(st)?.tithe) return
   const to = wolShareTo(st, t.pid)
-  const owed = Math.floor(wolMade(t) / rules().parallaxEvery) - (t.wlTithe ?? 0)
+  const owed = Math.floor(wolMade(t) / num(st, 'parallaxEvery')) - (t.wlTithe ?? 0)
   const n = Math.min(owed, t.power)
   if (!to || n < 1) return
   t.power -= n
