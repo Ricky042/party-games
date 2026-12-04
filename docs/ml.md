@@ -433,6 +433,7 @@ they are weighed by how they turned out. Nothing is rewarded.
 
 - **Which games**: `practice.share` (0.10; `ppo5` 0.2, passive forced 9 times in 10, #523) of the plan's tasks, cut into tasks of `games_per_task` (5) games, each with a
   kind drawn from `kinds`; commanders, Super-Villains and lessons rotate by iteration. `share` 0 turns it off.
+- **hero** (base set, #583): the seat is dealt a chosen hero (rotating through `practice.hero_list`: Batman 4 times, Superman, Flash and Aquaman twice, the rest once) and, with chance `p` (0.4), its buys once the net is done playing are the net's best buy among cards that hero rewards (`baseHeroFit`, `baseOps.ts`), recorded as `src` 1. The base set allows only `search` and `hero` (`BASE_KINDS`); on a set with no commanders any other kind leaves a plain game.
 - **commander**: the seat is dealt a chosen commander (one whose text names cards; swapped, never duplicated) and, with
   chance `p` (0.4), buys the net's best card that suits it.
 - **passive**: Butcher, Atrocitus, Krona, Parallax or Anti-Monitor follows Nekron (Nekron is every game's first, so he
@@ -496,6 +497,7 @@ they are weighed by how they turned out. Nothing is rewarded.
 Smaller learners beside the main one (`ml/wolml/rivals.py`; settings `rivals` in `league.json`), so it keeps meeting
 play it wouldn't find by playing itself. `agent.py` is the part both share: a net, its anchor, optimisers, checkpoints.
 
+- **Base set (#583):** style rivals may be named card lists (`{"name","kind":"cards","cards":[...]}`): villains, equipment, powers, rush, cheap, big, heroes, locations; three style slots `ra`, `rb`, `rc`. No exploiter on base (the user: "there's no exploiting in this game"; it is mostly solitaire-style).
 - **Who**: `rx`, the exploiter, born from the champion and playing only the champion's best moves; `ra` and `rb` (and
   any further slot in `slots`), style rivals born from the main learner, their buys nudged (`beta` 1.5) towards the next
   style in turn (`styles`; by default mill, a colour, rush; `engine:<name>` for an engine), never one another rival
@@ -988,6 +990,16 @@ days of training max". It is trained and in the app as the base Champion (B11 si
 - **Tests** (`ml.test.ts`): the card space, features, no hidden cards in a seat's view, whole games with a random net;
   the levels offer Champion on the base set; the shipped base weights play whole base games at 2 to 5 players with no
   issues or stalls.
+
+### The second base run `bppo2` (2026-12-05, decision 583)
+
+The user asked whether B11 plays optimally. No: the yardstick is weak (B11 beats Master by +366, but the user beats Master about 80%), it is mostly self-play, it has no look-ahead, hero results are mixed up with play (Batman -38% against an even share) and the draft was never learned.
+
+- **Look-ahead measured first:** B11 with play-order look-ahead (think 1) against plain B11, 600 games at 2 to 5 players: -30 Elo [-64, +5] (2p -23, 3p +5, 4p -26, 5p -54). No help on base, so it stays out of practice and the app Champion plays without it (`meta.json`: `lookAhead` true, `heroPractice` true).
+- **New:** the `hero` practice kind and named card-list style rivals (see "Practice games" and "Rivals"); `label_from` in `league.json` (this run's `c000` is called B11, `c001` B12...); champion reports (`style.ts`) gain a "By hero" table (seats, fair share = win share x players with 1 even, average score, up to 10 heroes).
+- **Config `ml/wolml/configs/base2.json`:** seats learner .40, snapshot .28, rival .12, past champions B4, B8, B10 (`bppo1` c004, c008, c010; best moves, not sampling) .03/.03/.04, Master .05, Expert .05; lr 5e-5; practice share 0.10. Field test others: B4, B8, B10, Master, Expert. Yardstick `field_init`: c000 (B11), B4, B8, B10, Master, Expert.
+- **Launch** (from `bppo1`'s `c011`, letter B, about 20 hours): `cd ml && . ./env.sh && A:/claude-work/ml-venv/Scripts/python.exe -m wolml.league --run bppo2 --init ../sim-out/ml/bppo1/champions/c011/weights.bin --config wolml/configs/base2.json --letter B --hours 20 >> ../sim-out/base/bppo2.log 2>&1`. It reads `bppo1`'s champion files: don't move `sim-out/ml/bppo1/champions`.
+- **Success:** a new champion must beat B11 head to head (sequential test). To ship: at least +25 Elo over 2000 games with the lower bound above 0; then rerun draft-table and hero-report; Batman's vsEven above 0.70. Stop rule: two shake-ups with no champion, then stop and keep B11.
 
 ## Next steps
 

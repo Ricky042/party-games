@@ -1356,3 +1356,9 @@ Rule: a player-noticeable change to Tend, DC or War of Light bumps that game's c
      so the az encoder's WL_RULES keys stay fixed); two new kinds, the Sphinx's Riddle and Zahir's discount. Three new
      Rising foe ops (buryTop, offerHand, sendAwayCaravan); Volthoom's onLeave no longer strips Saltroad Boons. 8 Calamities
      a game, the Sphinx on top. Rulings are listed under P3 in the game doc. Games still run 22-29 rounds: P4's to tune.
+583. **Base set: a second run `bppo2` from B11, with hero practice and no exploiter (2026-12-05, the user: "make some
+     changes to improve the method to fix these holes", "no exploiter, there's no exploiting in this game").** B11 was
+     not optimal (weak yardstick, no hero practice, draft unlearned). Added the `hero` practice kind, named card-list
+     style rivals, past champions in the field and a by-hero table in reports; details in `docs/ml.md`. Play-order
+     look-ahead measured -30 Elo on base, so it is left out. Rule: base runs have no exploiter; to ship, +25 Elo over
+     2000 games with the lower bound above 0; two shake-ups with no champion and we keep B11.
