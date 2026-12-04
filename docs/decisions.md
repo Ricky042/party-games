@@ -1326,3 +1326,9 @@ Rule: a player-noticeable change to Tend, DC or War of Light bumps that game's c
      turn (a buy or Salvage, +2 Power), erosion when nothing is taken, one Attack per foe a turn, 8 Super-Villains, no
      VP pile, no sweep or Cycling. Takes 2 / +2 beat 3 and +3 in the `--leader` sim; margin and spread are a third of War
      of Light's. Rule: no Champion advice in the mode until a net knows the structure (a Champion seat plays as Master).
+577. **Saltroad: a set of our own on the DC engine, designed (2026-12-04, the user: "new theme not dc / not superheroes
+     a new world", "build a bit more as an engine builder", "a toggle switch in dc deckbuilder").** Mythic desert
+     caravans; four Houses in a ring with six two-House shells; a five-camel Caravan as the engine (cards hitched there
+     trigger off what you play); Omens and Inscribe instead of buying VP; no mid-turn reshuffle; raid-up only; Stash,
+     Reserve and face-up next cards; Caravan Masters unlock by a Vow. Spec and phases in `docs/games/dc-saltroad.md`.
+     Rule: a War of Light pool (`st.wlPool`), not a new rules object; layouts stay, only tokens are reskinned.
