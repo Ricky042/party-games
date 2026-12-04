@@ -125,6 +125,11 @@ ol.decisions li { padding-left: 4px }
 .tabs button { font: inherit; font-family: var(--display); font-weight: 800; font-size: 18px; text-transform: uppercase; letter-spacing: .04em; padding: 8px 16px; min-height: 44px; border-radius: 6px; border: 1px solid var(--rule); background: var(--panel); color: var(--ink); cursor: pointer }
 .tabs button[aria-selected="true"] { background: var(--ink); color: var(--bg); border-color: var(--ink) }
 .tabs[hidden] { display: none }
+/* five tabs outgrow a phone: the row scrolls by itself, smaller on narrow screens */
+.tabs { overflow-x: auto; scrollbar-width: none; margin-inline: -4px; padding-inline: 4px }
+.tabs::-webkit-scrollbar { display: none }
+.tabs button { flex: none; white-space: nowrap }
+@media (max-width: 520px) { .tabs button { font-size: 15px; padding: 8px 11px } }
 .tabpane { display: flex; flex-direction: column; gap: 44px }
 .tabpane[hidden] { display: none !important }
 .was { font-size: 13px; color: var(--muted); white-space: pre-line; text-decoration: line-through; text-decoration-color: color-mix(in srgb, var(--muted) 60%, transparent) }
@@ -147,6 +152,22 @@ ol.decisions li { padding-left: 4px }
 .setswitch button[aria-pressed="true"] { background: var(--ink); color: var(--bg) }
 .tcontrols { display: flex; flex-direction: column; gap: 8px }
 .tcontrols .row > .label { min-width: 68px }
+/* Base Champion: a card per hero, its wins at each table size as bars with an even-share tick */
+.hgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr)); gap: 14px }
+.hcard { border: 1px solid var(--rule); border-radius: 6px; background: var(--panel); padding: 14px 16px; display: flex; flex-direction: column; gap: 10px }
+.hcard > header { display: flex; align-items: baseline; gap: 10px; justify-content: space-between }
+.hev { font-family: var(--mono); font-size: 13px; color: var(--muted); white-space: nowrap }
+.hev.up { color: var(--tA) } .hev.down { color: var(--tD) }
+.htext { margin: 0; font-size: 13px; color: var(--muted) }
+.hbars { display: flex; flex-direction: column; gap: 6px }
+.hbar { display: grid; grid-template-columns: 26px 1fr 40px 58px; align-items: center; gap: 8px; font-size: 13px; font-variant-numeric: tabular-nums }
+.hn { font-family: var(--mono); color: var(--muted) } .hv { text-align: right; font-weight: 700 } .hs { text-align: right; color: var(--muted) }
+.htrack { position: relative; height: 10px; background: var(--chip); border-radius: 3px }
+.htrack i { position: absolute; inset: 0 auto 0 0; background: var(--tF); border-radius: 3px }
+.htrack i.over { background: var(--tA) }
+.htrack b { position: absolute; top: -2px; bottom: -2px; width: 2px; margin-left: -1px; background: var(--ink) }
+.hstyle, .hlist { margin: 0; font-size: 13px }
+.hlist .label { margin-right: 4px }
 .band { border: 1px solid var(--rule); border-left: 8px solid var(--t); border-radius: 6px; background: var(--panel); overflow: hidden }
 .band > header { display: flex; align-items: baseline; gap: 12px; padding: 6px 14px 4px }
 .band > header .letter { font-family: var(--display); font-weight: 900; font-size: 44px; line-height: 1; color: var(--t) }
@@ -189,6 +210,7 @@ dialog.tsheet::backdrop { background: rgb(0 0 0 / .6) }
     <button type="button" role="tab" id="tabBtnRework" aria-selected="false" aria-controls="tabRework">Rework</button>
     <button type="button" role="tab" id="tabBtnIdeas" aria-selected="false" aria-controls="tabIdeas">Proposed changes</button>
     <button type="button" role="tab" id="tabBtnTiers" aria-selected="false" aria-controls="tabTiers">Card tiers</button>
+    <button type="button" role="tab" id="tabBtnChamp" aria-selected="false" aria-controls="tabChamp">Base Champion</button>
     <button type="button" role="tab" id="tabBtnSalt" aria-selected="false" aria-controls="tabSalt">Saltroad</button>
   </nav>
   <div id="tabSet" class="tabpane" role="tabpanel" aria-labelledby="tabBtnSet">
@@ -359,6 +381,23 @@ dialog.tsheet::backdrop { background: rgb(0 0 0 / .6) }
     <p class="note" id="tFoot"></p>
   </div>
   <dialog class="tsheet" id="tSheet" aria-label="Card"></dialog>
+  <div id="tabChamp" class="tabpane" role="tabpanel" aria-labelledby="tabBtnChamp" hidden>
+    <header style="display:flex;flex-direction:column;gap:14px">
+      <div class="label">The DC base set</div>
+      <h1 id="cTitle">Champion</h1>
+      <p class="lede" id="cLede"></p>
+    </header>
+    <section style="display:flex;flex-direction:column;gap:14px">
+      <h2>Scores</h2>
+      <p class="note" id="cScoreNote"></p>
+      <div class="scroll"><table id="cScores"></table></div>
+    </section>
+    <section style="display:flex;flex-direction:column;gap:14px">
+      <h2>Heroes</h2>
+      <p class="note" id="cHeroNote"></p>
+      <div class="hgrid" id="cHeroes"></div>
+    </section>
+  </div>
   <div id="tabSalt" class="tabpane salt" role="tabpanel" aria-labelledby="tabBtnSalt" hidden>
     <header style="display:flex;flex-direction:column;gap:14px">
       <div class="label">DC Deck-Building engine · our own world · prototype</div>
@@ -932,7 +971,63 @@ if (DATA.ideas) {
     draw()
   }
 }
-const tabs = [['tabBtnSet', 'tabSet'], ['tabBtnRework', 'tabRework'], ['tabBtnIdeas', 'tabIdeas'], ['tabBtnTiers', 'tabTiers'], ['tabBtnSalt', 'tabSalt']]
+// ── Base Champion: its scores by table size, and each hero's wins and play (DATA.champ, tools/ml/hero-report.ts) ──
+{
+  const C = DATA.champ
+  if (!C) document.getElementById('tabBtnChamp').hidden = true
+  else {
+    const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e }
+    const pc = x => Math.round(x * 100) + '%'
+    const n0 = x => x.toLocaleString('en')
+    document.getElementById('cTitle').textContent = 'Champion ' + C.champion
+    document.getElementById('cLede').textContent = "The base set's Champion bot (" + C.champion + ') in every seat, heroes dealt evenly: ' + n0(C.games) + ' games from 2 to 5 players. What it scores, which heroes it wins with, and whether it plays them differently.'
+    document.getElementById('cScoreNote').textContent = "Victory Points at the end of a game, every seat the Champion. Turns are each player's own."
+    const t = document.getElementById('cScores')
+    const head = el('tr')
+    for (const h of ['Players', 'Games', 'Average score', 'Winner', 'Last place', 'Won by', 'Turns each']) head.append(el('th', '', h))
+    t.append(head)
+    for (const c of C.counts) {
+      const r = el('tr')
+      for (const v of [c.players + ' players', n0(c.games), c.score, c.winner, c.last, c.margin, c.turns]) r.append(el('td', '', String(v)))
+      t.append(r)
+    }
+    document.getElementById('cHeroNote').textContent = 'How often each hero wins at each table size; the tick is an even share. Then how the Champion plays it: its Power a turn (against ' + C.average.power + ' on any hero) and the cards it buys more and less of than on the other heroes.'
+    const grid = document.getElementById('cHeroes')
+    for (const h of C.heroes) {
+      const card = el('article', 'hcard')
+      const top = el('header')
+      const d = Math.round((h.vsEven - 1) * 100)
+      top.append(el('h3', '', h.name), el('span', 'hev ' + (d >= 4 ? 'up' : d <= -4 ? 'down' : ''), (d >= 0 ? '+' : '') + d + '% vs even'))
+      card.append(top, el('p', 'htext', h.text))
+      const bars = el('div', 'hbars')
+      for (const b of h.by) {
+        const row = el('div', 'hbar')
+        const track = el('span', 'htrack')
+        const fill = el('i', b.win * b.players >= 1 ? 'over' : '')
+        fill.style.width = Math.min(100, b.win * 100) + '%'
+        const tick = el('b')
+        tick.style.left = 100 / b.players + '%'
+        track.append(fill, tick)
+        row.append(el('span', 'hn', b.players + 'p'), track, el('span', 'hv', pc(b.win)), el('span', 'hs', b.score + ' VP'))
+        bars.append(row)
+      }
+      card.append(bars)
+      const dp = Math.round((h.style.power - C.average.power) * 10) / 10
+      card.append(el('p', 'hstyle', h.style.power + ' Power a turn (' + (dp >= 0 ? '+' : '') + dp + ') · ' + h.style.cards + ' cards bought · ' + h.style.turns + ' turns'))
+      const list = (label, xs) => {
+        if (!xs.length) return
+        const p = el('p', 'hlist')
+        p.append(el('span', 'label', label), document.createTextNode(' ' + xs.map(x => x.name + ' ×' + x.lift.toFixed(1)).join(', ')))
+        card.append(p)
+      }
+      list('Buys more', h.more)
+      list('Buys less', h.less)
+      if (!h.more.length && !h.less.length) card.append(el('p', 'hlist', 'Buys much as it does on any hero.'))
+      grid.append(card)
+    }
+  }
+}
+const tabs = [['tabBtnSet', 'tabSet'], ['tabBtnRework', 'tabRework'], ['tabBtnIdeas', 'tabIdeas'], ['tabBtnTiers', 'tabTiers'], ['tabBtnChamp', 'tabChamp'], ['tabBtnSalt', 'tabSalt']]
 function showTab(id) {
   for (const [b, p] of tabs) { document.getElementById(b).setAttribute('aria-selected', String(p === id)); document.getElementById(p).hidden = p !== id }
   try { localStorage.setItem('wolTab', id) } catch { /* private window */ }
@@ -942,5 +1037,5 @@ for (const [b, p] of tabs) document.getElementById(b).addEventListener('click', 
 if (!DATA.rework) document.getElementById('tabBtnRework').hidden = true
 // no Ideas tab now either (the proposals stay in tools/wol/ideas.mjs; pass them as `ideas` in build.mjs to show them again)
 if (!DATA.ideas && !DATA.proposed) document.getElementById('tabBtnIdeas').hidden = true
-try { const t = localStorage.getItem('wolTab'); if ((t === 'tabIdeas' && (DATA.ideas || DATA.proposed)) || (t === 'tabRework' && DATA.rework) || (t === 'tabTiers' && DATA.tiers?.length) || (t === 'tabSalt' && DATA.saltroad)) showTab(t) } catch { /* private window */ }
+try { const t = localStorage.getItem('wolTab'); if ((t === 'tabIdeas' && (DATA.ideas || DATA.proposed)) || (t === 'tabRework' && DATA.rework) || (t === 'tabTiers' && DATA.tiers?.length) || (t === 'tabChamp' && DATA.champ) || (t === 'tabSalt' && DATA.saltroad)) showTab(t) } catch { /* private window */ }
 </script>

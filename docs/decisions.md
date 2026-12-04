@@ -1346,6 +1346,11 @@ Rule: a player-noticeable change to Tend, DC or War of Light bumps that game's c
      the 9/15/11/5 curve; 4 pair cards per neighbouring pair, 2 per non-neighbouring. One new op, Offer from the Caravan
      (Mortuary Vault). The 108 Road cut is gone. Expert sim: 0 stalls, but 22.8-30.5 rounds (target 13-20), all ending on
      the Road. Rule: length is P4's to tune, after P3's eight Calamities.
+581. **B11 is the base set's last Champion; its hero draft gets hints, and turn hints show the pick odds (2026-12-04,
+     the user: "lets keep b11", "the bot recommendation thing needs to be added to the hero draft for base game", and a
+     percentage chance per choice: the bot's pick odds).** `bppo1` stopped at i6175, flat since B11. The base draft reads
+     `baseDraft.json` (B11 in every seat, 4000 seats per hero per table size); each turn row shows the net's own odds
+     beside the Power it leads to. The scores and hero results are on the War of Light artifact's Base Champion tab.
 582. **Saltroad P3: the ten Calamities and their passives (2026-12-05).** Each maps onto a War of Light passive kind
      (`PASSIVE_OF` in `wolPassives.ts`, no copy-paste; numbers in `wolPassiveRules.ts`, Saltroad's in `SR_PASSIVE_RULES`
      so the az encoder's WL_RULES keys stay fixed); two new kinds, the Sphinx's Riddle and Zahir's discount. Three new

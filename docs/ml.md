@@ -791,7 +791,10 @@ gitignored):
 - The dev server does not watch `sim-out` (`server.watch.ignored` in `vite.config.ts`, #531): watched, the training
   files once grew it to 36 GB and starved the run of memory.
 - **Shipping a newer one** (with the user's yes): `node tools/ml/ship-champion.mjs <run> <champion>`, re-measure the
-  draft hints' table with `node tools/ml/draft-table.mjs` (`wolDraft.json`, #501), then commit all three files.
+  draft hints' table with `node tools/ml/draft-table.mjs` (`wolDraft.json`, #501), then commit all three files. The base
+  set's draft table is `node tools/ml/draft-table.mjs 4000 18 base --keep` (`baseDraft.json`, #581; `baseChampion.json`
+  carries `weightsSha` for its test); `npx tsx tools/ml/hero-report.ts` then turns the kept games into `baseHeroes.json`,
+  the War of Light artifact's Base Champion tab (scores by table size, each hero's wins and how it is played).
   `champion.test.ts` fails if the weights no longer fit the code (feature version, parameter count).
 - A card patch changes the card features the net reads. The shipped champion keeps playing, but it was trained on the
   old cards.

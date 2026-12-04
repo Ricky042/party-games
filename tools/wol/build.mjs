@@ -206,6 +206,8 @@ const data = {
   ideas: SHOW_IDEAS ? { title: ID.IDEAS_TITLE, lede: ID.IDEAS_LEDE, sections: ID.IDEAS } : { title: SV.SV_IDEAS_TITLE, lede: SV.SV_IDEAS_LEDE, sections: SV.SV_IDEAS },
   themes: THEMES,
   tiers: TIERS,
+  // the base Champion by table size and by hero (tools/ml/hero-report.ts)
+  champ: JSON.parse(readFileSync('src/data/baseHeroes.json', 'utf8')),
   saltroad: SALTROAD,
   // the latest patch, at the top of the set (replace it with each patch; the history is in docs/decisions.md)
   patch: {

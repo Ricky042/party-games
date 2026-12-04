@@ -1,0 +1,840 @@
+{
+ "champion": "B11",
+ "games": 35940,
+ "counts": [
+  {
+   "players": 2,
+   "games": 14000,
+   "score": 47.5,
+   "winner": 53.6,
+   "margin": 12,
+   "last": 41.5,
+   "turns": 16.9
+  },
+  {
+   "players": 3,
+   "games": 9340,
+   "score": 35.1,
+   "winner": 43,
+   "margin": 8.1,
+   "last": 27.6,
+   "turns": 14.6
+  },
+  {
+   "players": 4,
+   "games": 7000,
+   "score": 28.7,
+   "winner": 37.6,
+   "margin": 6.8,
+   "last": 20.6,
+   "turns": 13.5
+  },
+  {
+   "players": 5,
+   "games": 5600,
+   "score": 24.7,
+   "winner": 34.1,
+   "margin": 6,
+   "last": 16.3,
+   "turns": 12.7
+  }
+ ],
+ "average": {
+  "power": 6.8,
+  "turns": 14.4,
+  "cards": 21.8,
+  "weakness": 0.072,
+  "byCost": [
+   2.49,
+   6.53,
+   3.53,
+   0.8
+  ]
+ },
+ "heroes": [
+  {
+   "id": "cyborg",
+   "name": "Cyborg",
+   "text": "If you play one or more Super Powers during your turn, +1 Power.\nIf you play one or more Equipment during your turn, draw a card.",
+   "by": [
+    {
+     "players": 2,
+     "seats": 4000,
+     "win": 0.649,
+     "score": 49
+    },
+    {
+     "players": 3,
+     "seats": 4057,
+     "win": 0.469,
+     "score": 37.4
+    },
+    {
+     "players": 4,
+     "seats": 4025,
+     "win": 0.355,
+     "score": 31.1
+    },
+    {
+     "players": 5,
+     "seats": 3998,
+     "win": 0.3,
+     "score": 27.2
+    }
+   ],
+   "vsEven": 1.406,
+   "style": {
+    "power": 7.3,
+    "turns": 14.2,
+    "cards": 22.1,
+    "weakness": 0.073,
+    "byCost": [
+     2.3,
+     6.01,
+     3.48,
+     0.89
+    ]
+   },
+   "more": [
+    {
+     "id": "batSignal",
+     "name": "The Bat-Signal",
+     "rate": 0.395,
+     "avg": 0.274,
+     "lift": 1.445
+    },
+    {
+     "id": "utilityBelt",
+     "name": "Utility Belt",
+     "rate": 0.505,
+     "avg": 0.368,
+     "lift": 1.372
+    },
+    {
+     "id": "nthMetal",
+     "name": "Nth Metal",
+     "rate": 0.593,
+     "avg": 0.456,
+     "lift": 1.299
+    },
+    {
+     "id": "superStrength",
+     "name": "Super Strength",
+     "rate": 0.424,
+     "avg": 0.349,
+     "lift": 1.215
+    },
+    {
+     "id": "robin",
+     "name": "Robin",
+     "rate": 0.437,
+     "avg": 0.372,
+     "lift": 1.172
+    }
+   ],
+   "less": [
+    {
+     "id": "bane",
+     "name": "Bane",
+     "rate": 0.088,
+     "avg": 0.18,
+     "lift": 0.486
+    },
+    {
+     "id": "penguin",
+     "name": "The Penguin",
+     "rate": 0.118,
+     "avg": 0.232,
+     "lift": 0.511
+    },
+    {
+     "id": "poisonIvy",
+     "name": "Poison Ivy",
+     "rate": 0.094,
+     "avg": 0.181,
+     "lift": 0.522
+    },
+    {
+     "id": "riddler",
+     "name": "The Riddler",
+     "rate": 0.107,
+     "avg": 0.179,
+     "lift": 0.597
+    },
+    {
+     "id": "scarecrow",
+     "name": "Scarecrow",
+     "rate": 0.117,
+     "avg": 0.177,
+     "lift": 0.662
+    }
+   ]
+  },
+  {
+   "id": "wonderWoman",
+   "name": "Wonder Woman",
+   "text": "For each Villain you buy or gain during your turn, draw an extra card at the end of your turn.",
+   "by": [
+    {
+     "players": 2,
+     "seats": 4054,
+     "win": 0.519,
+     "score": 47.9
+    },
+    {
+     "players": 3,
+     "seats": 4043,
+     "win": 0.373,
+     "score": 35.9
+    },
+    {
+     "players": 4,
+     "seats": 4058,
+     "win": 0.292,
+     "score": 29.7
+    },
+    {
+     "players": 5,
+     "seats": 4027,
+     "win": 0.243,
+     "score": 25.6
+    }
+   ],
+   "vsEven": 1.135,
+   "style": {
+    "power": 6.9,
+    "turns": 14.2,
+    "cards": 21.5,
+    "weakness": 0.053,
+    "byCost": [
+     2.58,
+     7.18,
+     3.23,
+     0.99
+    ]
+   },
+   "more": [
+    {
+     "id": "poisonIvy",
+     "name": "Poison Ivy",
+     "rate": 0.631,
+     "avg": 0.181,
+     "lift": 3.492
+    },
+    {
+     "id": "bane",
+     "name": "Bane",
+     "rate": 0.46,
+     "avg": 0.18,
+     "lift": 2.549
+    },
+    {
+     "id": "riddler",
+     "name": "The Riddler",
+     "rate": 0.447,
+     "avg": 0.179,
+     "lift": 2.499
+    },
+    {
+     "id": "scarecrow",
+     "name": "Scarecrow",
+     "rate": 0.391,
+     "avg": 0.177,
+     "lift": 2.206
+    },
+    {
+     "id": "clayface",
+     "name": "Clayface",
+     "rate": 0.455,
+     "avg": 0.209,
+     "lift": 2.178
+    }
+   ],
+   "less": [
+    {
+     "id": "batSignal",
+     "name": "The Bat-Signal",
+     "rate": 0.092,
+     "avg": 0.274,
+     "lift": 0.336
+    },
+    {
+     "id": "robin",
+     "name": "Robin",
+     "rate": 0.144,
+     "avg": 0.372,
+     "lift": 0.386
+    },
+    {
+     "id": "utilityBelt",
+     "name": "Utility Belt",
+     "rate": 0.166,
+     "avg": 0.368,
+     "lift": 0.45
+    },
+    {
+     "id": "batmobile",
+     "name": "Batmobile",
+     "rate": 0.223,
+     "avg": 0.388,
+     "lift": 0.575
+    },
+    {
+     "id": "nthMetal",
+     "name": "Nth Metal",
+     "rate": 0.268,
+     "avg": 0.456,
+     "lift": 0.587
+    }
+   ]
+  },
+  {
+   "id": "greenLantern",
+   "name": "Green Lantern",
+   "text": "If you play three or more cards with different names and cost 1 or more during your turn, +3 Power.",
+   "by": [
+    {
+     "players": 2,
+     "seats": 3926,
+     "win": 0.567,
+     "score": 46.4
+    },
+    {
+     "players": 3,
+     "seats": 3905,
+     "win": 0.37,
+     "score": 34.7
+    },
+    {
+     "players": 4,
+     "seats": 3928,
+     "win": 0.261,
+     "score": 28.1
+    },
+    {
+     "players": 5,
+     "seats": 3922,
+     "win": 0.196,
+     "score": 24.1
+    }
+   ],
+   "vsEven": 1.067,
+   "style": {
+    "power": 6.8,
+    "turns": 14.1,
+    "cards": 21,
+    "weakness": 0.082,
+    "byCost": [
+     2.64,
+     6.49,
+     2.97,
+     0.61
+    ]
+   },
+   "more": [
+    {
+     "id": "robin",
+     "name": "Robin",
+     "rate": 0.457,
+     "avg": 0.372,
+     "lift": 1.227
+    },
+    {
+     "id": "batmobile",
+     "name": "Batmobile",
+     "rate": 0.456,
+     "avg": 0.388,
+     "lift": 1.176
+    },
+    {
+     "id": "xRayVision",
+     "name": "X-Ray Vision",
+     "rate": 0.41,
+     "avg": 0.35,
+     "lift": 1.169
+    }
+   ],
+   "less": [
+    {
+     "id": "poisonIvy",
+     "name": "Poison Ivy",
+     "rate": 0.096,
+     "avg": 0.181,
+     "lift": 0.531
+    },
+    {
+     "id": "scarecrow",
+     "name": "Scarecrow",
+     "rate": 0.112,
+     "avg": 0.177,
+     "lift": 0.631
+    },
+    {
+     "id": "doomsday",
+     "name": "Doomsday",
+     "rate": 0.155,
+     "avg": 0.238,
+     "lift": 0.65
+    },
+    {
+     "id": "superStrength",
+     "name": "Super Strength",
+     "rate": 0.237,
+     "avg": 0.349,
+     "lift": 0.681
+    },
+    {
+     "id": "heatVision",
+     "name": "Heat Vision",
+     "rate": 0.237,
+     "avg": 0.339,
+     "lift": 0.699
+    }
+   ]
+  },
+  {
+   "id": "aquaman",
+   "name": "Aquaman",
+   "text": "You may put any cards with cost 5 or less you buy or gain during your turn on top of your deck.",
+   "by": [
+    {
+     "players": 2,
+     "seats": 3915,
+     "win": 0.442,
+     "score": 48.9
+    },
+    {
+     "players": 3,
+     "seats": 4011,
+     "win": 0.313,
+     "score": 35.8
+    },
+    {
+     "players": 4,
+     "seats": 4012,
+     "win": 0.251,
+     "score": 29.5
+    },
+    {
+     "players": 5,
+     "seats": 4034,
+     "win": 0.189,
+     "score": 25.3
+    }
+   ],
+   "vsEven": 0.943,
+   "style": {
+    "power": 6.9,
+    "turns": 14.6,
+    "cards": 22.8,
+    "weakness": 0.068,
+    "byCost": [
+     2.42,
+     6.78,
+     4.33,
+     0.69
+    ]
+   },
+   "more": [
+    {
+     "id": "swampThing",
+     "name": "Swamp Thing",
+     "rate": 0.388,
+     "avg": 0.238,
+     "lift": 1.629
+    },
+    {
+     "id": "greenArrow",
+     "name": "Green Arrow",
+     "rate": 0.556,
+     "avg": 0.388,
+     "lift": 1.436
+    },
+    {
+     "id": "supergirl",
+     "name": "Supergirl",
+     "rate": 0.299,
+     "avg": 0.208,
+     "lift": 1.434
+    },
+    {
+     "id": "scarecrow",
+     "name": "Scarecrow",
+     "rate": 0.238,
+     "avg": 0.177,
+     "lift": 1.342
+    },
+    {
+     "id": "catwoman",
+     "name": "Catwoman",
+     "rate": 0.5,
+     "avg": 0.403,
+     "lift": 1.242
+    }
+   ],
+   "less": [
+    {
+     "id": "penguin",
+     "name": "The Penguin",
+     "rate": 0.117,
+     "avg": 0.232,
+     "lift": 0.507
+    },
+    {
+     "id": "poisonIvy",
+     "name": "Poison Ivy",
+     "rate": 0.132,
+     "avg": 0.181,
+     "lift": 0.733
+    },
+    {
+     "id": "batmobile",
+     "name": "Batmobile",
+     "rate": 0.304,
+     "avg": 0.388,
+     "lift": 0.783
+    },
+    {
+     "id": "clayface",
+     "name": "Clayface",
+     "rate": 0.165,
+     "avg": 0.209,
+     "lift": 0.792
+    },
+    {
+     "id": "xRayVision",
+     "name": "X-Ray Vision",
+     "rate": 0.287,
+     "avg": 0.35,
+     "lift": 0.819
+    }
+   ]
+  },
+  {
+   "id": "flash",
+   "name": "The Flash",
+   "text": "You go first.\nThe first time a card tells you to draw one or more cards during each of your turns, draw an additional card.",
+   "by": [
+    {
+     "players": 2,
+     "seats": 4129,
+     "win": 0.484,
+     "score": 47.9
+    },
+    {
+     "players": 3,
+     "seats": 4054,
+     "win": 0.305,
+     "score": 35
+    },
+    {
+     "players": 4,
+     "seats": 4027,
+     "win": 0.229,
+     "score": 28.3
+    },
+    {
+     "players": 5,
+     "seats": 3996,
+     "win": 0.173,
+     "score": 24
+    }
+   ],
+   "vsEven": 0.916,
+   "style": {
+    "power": 6.6,
+    "turns": 15,
+    "cards": 22.1,
+    "weakness": 0.072,
+    "byCost": [
+     2.68,
+     6.86,
+     3.79,
+     0.75
+    ]
+   },
+   "more": [
+    {
+     "id": "penguin",
+     "name": "The Penguin",
+     "rate": 0.358,
+     "avg": 0.232,
+     "lift": 1.545
+    },
+    {
+     "id": "kidFlash",
+     "name": "Kid Flash",
+     "rate": 0.688,
+     "avg": 0.543,
+     "lift": 1.268
+    },
+    {
+     "id": "batmobile",
+     "name": "Batmobile",
+     "rate": 0.458,
+     "avg": 0.388,
+     "lift": 1.179
+    }
+   ],
+   "less": [
+    {
+     "id": "poisonIvy",
+     "name": "Poison Ivy",
+     "rate": 0.109,
+     "avg": 0.181,
+     "lift": 0.604
+    },
+    {
+     "id": "riddler",
+     "name": "The Riddler",
+     "rate": 0.119,
+     "avg": 0.179,
+     "lift": 0.665
+    },
+    {
+     "id": "cheetah",
+     "name": "Cheetah",
+     "rate": 0.212,
+     "avg": 0.259,
+     "lift": 0.819
+    },
+    {
+     "id": "scarecrow",
+     "name": "Scarecrow",
+     "rate": 0.149,
+     "avg": 0.177,
+     "lift": 0.843
+    },
+    {
+     "id": "bane",
+     "name": "Bane",
+     "rate": 0.154,
+     "avg": 0.18,
+     "lift": 0.853
+    }
+   ]
+  },
+  {
+   "id": "superman",
+   "name": "Superman",
+   "text": "+1 Power for each different Super Power you play during your turn.",
+   "by": [
+    {
+     "players": 2,
+     "seats": 3942,
+     "win": 0.475,
+     "score": 47
+    },
+    {
+     "players": 3,
+     "seats": 3982,
+     "win": 0.292,
+     "score": 34.8
+    },
+    {
+     "players": 4,
+     "seats": 3967,
+     "win": 0.218,
+     "score": 28.6
+    },
+    {
+     "players": 5,
+     "seats": 4007,
+     "win": 0.185,
+     "score": 24.7
+    }
+   ],
+   "vsEven": 0.906,
+   "style": {
+    "power": 6.9,
+    "turns": 14.4,
+    "cards": 21.8,
+    "weakness": 0.076,
+    "byCost": [
+     2.24,
+     5.76,
+     3.28,
+     0.93
+    ]
+   },
+   "more": [
+    {
+     "id": "superStrength",
+     "name": "Super Strength",
+     "rate": 0.435,
+     "avg": 0.349,
+     "lift": 1.247
+    },
+    {
+     "id": "heatVision",
+     "name": "Heat Vision",
+     "rate": 0.418,
+     "avg": 0.339,
+     "lift": 1.232
+    },
+    {
+     "id": "xRayVision",
+     "name": "X-Ray Vision",
+     "rate": 0.404,
+     "avg": 0.35,
+     "lift": 1.153
+    }
+   ],
+   "less": [
+    {
+     "id": "bane",
+     "name": "Bane",
+     "rate": 0.086,
+     "avg": 0.18,
+     "lift": 0.478
+    },
+    {
+     "id": "penguin",
+     "name": "The Penguin",
+     "rate": 0.135,
+     "avg": 0.232,
+     "lift": 0.582
+    },
+    {
+     "id": "poisonIvy",
+     "name": "Poison Ivy",
+     "rate": 0.106,
+     "avg": 0.181,
+     "lift": 0.587
+    },
+    {
+     "id": "batSignal",
+     "name": "The Bat-Signal",
+     "rate": 0.171,
+     "avg": 0.274,
+     "lift": 0.626
+    },
+    {
+     "id": "scarecrow",
+     "name": "Scarecrow",
+     "rate": 0.111,
+     "avg": 0.177,
+     "lift": 0.628
+    }
+   ]
+  },
+  {
+   "id": "batman",
+   "name": "Batman",
+   "text": "+1 Power for each Equipment you play during your turn.",
+   "by": [
+    {
+     "players": 2,
+     "seats": 4034,
+     "win": 0.364,
+     "score": 45.6
+    },
+    {
+     "players": 3,
+     "seats": 3968,
+     "win": 0.209,
+     "score": 32.3
+    },
+    {
+     "players": 4,
+     "seats": 3983,
+     "win": 0.141,
+     "score": 25.8
+    },
+    {
+     "players": 5,
+     "seats": 4016,
+     "win": 0.114,
+     "score": 22.1
+    }
+   ],
+   "vsEven": 0.622,
+   "style": {
+    "power": 6.4,
+    "turns": 14.5,
+    "cards": 21.2,
+    "weakness": 0.081,
+    "byCost": [
+     2.55,
+     6.6,
+     3.6,
+     0.71
+    ]
+   },
+   "more": [
+    {
+     "id": "robin",
+     "name": "Robin",
+     "rate": 0.529,
+     "avg": 0.372,
+     "lift": 1.419
+    },
+    {
+     "id": "utilityBelt",
+     "name": "Utility Belt",
+     "rate": 0.516,
+     "avg": 0.368,
+     "lift": 1.403
+    },
+    {
+     "id": "batSignal",
+     "name": "The Bat-Signal",
+     "rate": 0.384,
+     "avg": 0.274,
+     "lift": 1.403
+    },
+    {
+     "id": "lassoOfTruth",
+     "name": "Lasso of Truth",
+     "rate": 0.474,
+     "avg": 0.373,
+     "lift": 1.268
+    },
+    {
+     "id": "batmobile",
+     "name": "Batmobile",
+     "rate": 0.458,
+     "avg": 0.388,
+     "lift": 1.18
+    }
+   ],
+   "less": [
+    {
+     "id": "poisonIvy",
+     "name": "Poison Ivy",
+     "rate": 0.09,
+     "avg": 0.181,
+     "lift": 0.499
+    },
+    {
+     "id": "riddler",
+     "name": "The Riddler",
+     "rate": 0.118,
+     "avg": 0.179,
+     "lift": 0.661
+    },
+    {
+     "id": "scarecrow",
+     "name": "Scarecrow",
+     "rate": 0.119,
+     "avg": 0.177,
+     "lift": 0.67
+    },
+    {
+     "id": "penguin",
+     "name": "The Penguin",
+     "rate": 0.165,
+     "avg": 0.232,
+     "lift": 0.713
+    },
+    {
+     "id": "bane",
+     "name": "Bane",
+     "rate": 0.135,
+     "avg": 0.18,
+     "lift": 0.75
+    }
+   ]
+  }
+ ]
+}

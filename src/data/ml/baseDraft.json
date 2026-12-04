@@ -1,0 +1,51 @@
+{
+  "run": "bppo1",
+  "name": "c011",
+  "weightsSha": "0874066a54bd0492",
+  "cardHash": "b48fb3283f0f93bb",
+  "seatsPerCell": 4000,
+  "games": {
+    "2": 14000,
+    "3": 9340,
+    "4": 7000,
+    "5": 5600
+  },
+  "rates": {
+    "2": {
+      "aquaman": 0.442,
+      "batman": 0.364,
+      "cyborg": 0.649,
+      "flash": 0.484,
+      "greenLantern": 0.567,
+      "superman": 0.475,
+      "wonderWoman": 0.519
+    },
+    "3": {
+      "aquaman": 0.313,
+      "batman": 0.209,
+      "cyborg": 0.469,
+      "flash": 0.305,
+      "greenLantern": 0.37,
+      "superman": 0.292,
+      "wonderWoman": 0.373
+    },
+    "4": {
+      "aquaman": 0.251,
+      "batman": 0.141,
+      "cyborg": 0.355,
+      "flash": 0.229,
+      "greenLantern": 0.261,
+      "superman": 0.218,
+      "wonderWoman": 0.292
+    },
+    "5": {
+      "aquaman": 0.189,
+      "batman": 0.114,
+      "cyborg": 0.3,
+      "flash": 0.173,
+      "greenLantern": 0.196,
+      "superman": 0.185,
+      "wonderWoman": 0.243
+    }
+  }
+}

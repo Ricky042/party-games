@@ -68,8 +68,10 @@ appear as text only; no characters, logos or published art.
   (`champHints` on the room, read through `hintsOn`). Each phone then shows the Champion bot's advice for its own seat
   on top of the bottom bar (War of Light: `docs/games/dc-war-of-light.md`, "Champion hints"). The base set's advice
   comes from the base Champion net (B11), never War of Light's: the same strip (the Power it expects this turn, your VP,
-  its top three moves with the Power each leads to; percents on questions), but with no play-order search, so no ···
-  and no BEST tag. A Kick reads "Buy a Kick". The draft's advice stays War of Light only. Lab: `base-hints` (137).
+  its top three moves with how often it would pick each and the Power each leads to; percents on questions), but with
+  no play-order search, so no ··· and no BEST tag. A Kick reads "Buy a Kick". In the hero draft each free hero shows how
+  often the base Champion wins with it at this table size (`src/data/ml/baseDraft.json`, measured with it in every seat
+  by `node tools/ml/draft-table.mjs 4000 18 base`, #581; lab `base-draft-hints`). Lab: `base-hints` (137).
 - **Move grades (#543; the base set since #553):** a MOVE GRADES row beside it, on or off apart from the hints
   (`champGrades`, `gradesOn`), in the same rooms. After each of your own moves a mark like a chess bot's (Best to
   Blunder, Brilliant, Book), from the room's own Champion net; the log row keeps it (`docs/ml.md`, "Move grades"). Lab:

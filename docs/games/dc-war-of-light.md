@@ -454,7 +454,8 @@ How it is worked out is in `docs/ml.md`, "Champion hints".
   choice is predicted to make this turn, one decimal, e.g. 7.4) with your current VP under it ("N VP"), then its top
   three choices. A blue ring marks where to tap for the first one, and follows you between the hand, the Line-Up, a
   card in full and your discard pile. The win chance is no longer shown (#540).
-- On your turn each row shows the Power that move leads to, right-aligned (a dash until it arrives, about a second after
+- On your turn each row shows how often the Champion would pick that move (its first look's odds, small, #581) and the
+  Power that move leads to, right-aligned (a dash until it arrives, about a second after
   the first look). In a question the header is POWER NOW (Power made so far this turn, only on your own turn, else a
   dash) and the rows keep the net's percents. A small BEST tag before the number on the first row means the play-order
   search switched to it after trying the turn out (··· while it is still trying), or one of the Champion's habits puts

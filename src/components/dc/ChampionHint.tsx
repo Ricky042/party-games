@@ -93,7 +93,7 @@ export function ChampionHint({ state, why, whyFixed }: { state: HintState; why?:
   const powerNum = predicted ? powerText(a!.power!) : a?.made !== undefined ? String(a.made) : '–'
   const vpNum = a?.vp !== undefined ? String(a.vp) : '–'
   const valueOf = (r: AdviceRow) => (turn ? (r.power !== undefined ? powerText(r.power) : '–') : percent(r.p))
-  const label = `Champion hint. ${a ? `${predicted ? 'Power expected this turn' : 'Power so far'} ${powerNum}, ${vpNum} VP. ` : ''}${say ?? rows.map((r, i) => `${i + 1}: ${rowText(r)}, ${turn ? (r.power !== undefined ? `${powerText(r.power)} Power` : '') : percent(r.p)}${best && !i ? (a?.ruled ? ', best' : ', best after looking ahead') : ''}`).join('. ')}`
+  const label = `Champion hint. ${a ? `${predicted ? 'Power expected this turn' : 'Power so far'} ${powerNum}, ${vpNum} VP. ` : ''}${say ?? rows.map((r, i) => `${i + 1}: ${rowText(r)}, ${turn ? `the Champion picks it ${percent(r.p)}${r.power !== undefined ? `, ${powerText(r.power)} Power` : ''}` : percent(r.p)}${best && !i ? (a?.ruled ? ', best' : ', best after looking ahead') : ''}`).join('. ')}`
 
   const whyRow = asked && asked.key === state.key && !stale ? asked.row : null
   const w = whyRow !== null ? whyOf(a, whyRow) : null
@@ -128,6 +128,8 @@ export function ChampionHint({ state, why, whyFixed }: { state: HintState; why?:
       {/* the play-order search hasn't had its say yet */}
       {!i && a?.thought === 'pending' ? <span aria-hidden style={{ flex: 'none', color: color.hint, fontFamily: font.body, fontWeight: 700, fontSize: 13, letterSpacing: '.08em' }}>···</span> : null}
       {best && !i ? <span style={{ flex: 'none', border: '1px solid ' + color.hint, color: color.hint, borderRadius: 3, padding: '0 4px', fontFamily: font.body, fontWeight: 700, fontSize: 8.5, letterSpacing: '.06em', lineHeight: '13px' }}>BEST</span> : null}
+      {/* a turn's choices: how often the Champion would make it (its pick odds), beside the Power it leads to */}
+      {turn && !a?.forced ? <span style={{ flex: 'none', minWidth: 28, textAlign: 'right', color: i ? color.mutedOnInk : color.hint, fontFamily: font.body, fontWeight: 700, fontSize: i ? 10.5 : 11.5 }}>{percent(r.p)}</span> : null}
       {a?.forced && !turn ? null : <span style={{ flex: 'none', minWidth: 32, textAlign: 'right', fontFamily: font.display, fontSize: i ? 13 : 15, letterSpacing: '.03em' }}>{valueOf(r)}</span>}
     </span>
   )

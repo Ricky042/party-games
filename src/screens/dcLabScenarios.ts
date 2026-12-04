@@ -1666,6 +1666,23 @@ export const SCENARIOS: LabScenario[] = [
     steps: [],
   },
   {
+    id: 'base-draft-hints', title: '133b · Base set: Champion hints in the draft', me: 'p0',
+    note: 'The base set with the draft and CHAMPION HINTS on: your pick shows how often the base Champion wins with each hero still free at this table size, measured with it in every seat. The best is blue and ringed.',
+    build: () => {
+      const lobby = buildInitialDcState('LAB', 'p0', 'You')
+      for (const [id, name] of SEATS.slice(1)) {
+        lobby.players[id] = buildDcPlayer(id, name, false, lobby.seatOrder.length)
+        lobby.seatOrder.push(id)
+      }
+      // the first of the draft's picks is yours
+      for (let seed = 4242; ; seed++) {
+        const s = startDc(setDcBaseOptions(lobby, { draft: true, hints: true }) as DcState, seed) as DcState
+        if (s.pending?.prompts.p0) return s
+      }
+    },
+    steps: [],
+  },
+  {
     id: 'wl-last-round', title: '134 · War of Light: the last round (equal turns)', me: 'p1',
     note: 'Seen from Sam. You went first, so the round ends on Kit. Jo beats Krona, the last Super-Villain, and ends the turn: a LAST ROUND band says 1 more turn (Kit\'s), then the game ends.',
     build: () => {
