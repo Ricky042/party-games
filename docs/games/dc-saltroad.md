@@ -294,7 +294,8 @@ The Road holds 196 copies: 180 designs.
 8. No Legend-for-a-count card.
 9. Tuning changes a number or swaps an effect; it never adds a line.
 
-**Text is written from the data** (`srText`, Crucible's `crText` way), so the two can't drift.
+**Text is written from the data** (`srText` in `src/data/srText.ts`, Crucible's `crText` way), so the two can't drift: the `card()` helper
+takes no text, and an op `srText` doesn't know reads ‹?op› and fails the test (#579).
 
 ### Example cards
 

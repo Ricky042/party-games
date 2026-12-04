@@ -1,6 +1,8 @@
 // Saltroad's cards (docs/games/dc-saltroad.md): the counts and shapes the rules rely on.
 import { describe, expect, it } from 'vitest'
+import type { DcCard } from '../types/dc'
 import type { WlOp } from './dcWolCards'
+import { srText } from './srText'
 import { SR_ALL, SR_BOONS, SR_CALAMITIES, SR_HOUSES, SR_MAIN_DECK, SR_MASTERS, SR_RING } from './dcSaltroadCards'
 
 const houseOf = (c: (typeof SR_MAIN_DECK)[number]) => c.wl?.colour as string
@@ -56,5 +58,78 @@ describe('Saltroad cards', () => {
     for (const m of SR_MASTERS) { expect(m.vow.n, m.id).toBeGreaterThan(0); expect(boons.has(m.cmd as string), m.id).toBe(true) }
     expect(SR_CALAMITIES.length).toBeGreaterThanOrEqual(4)
     for (const c of SR_CALAMITIES) expect(c.wl?.toll, c.id).toBeGreaterThan(0)
+  })
+
+  it('every card says what its data does (srText knows every op)', () => {
+    for (const c of SR_MAIN_DECK) {
+      expect(c.text, c.id).toBe(srText(c.wl!, { defense: c.defense }))
+      expect(c.text, c.id).not.toMatch(/‹\?/)
+      expect(c.text.length, c.id).toBeGreaterThan(5)
+    }
+  })
+})
+
+/** Every op on a card: its own, its Ward's, its Caravan lines' and its once-a-turn ability's. */
+const allOps = (c: DcCard) => opsIn([...(c.wl?.fx ?? []), ...(c.wl?.defend ?? []), ...(c.wl?.on ?? []).flatMap(t => t.ops), ...(c.wl?.use?.ops ?? [])])
+const sumOf = (ops: WlOp[], k: string) => ops.reduce((n, o) => n + (o.k === k ? ((o as { n?: number }).n ?? 1) : 0), 0)
+/** Water-equivalents of the unconditional and the conditional parts of a card's own line (the spec's budget units). */
+function worth(ops: WlOp[]): number {
+  let w = 0
+  for (const o of ops) {
+    if (o.k === 'power') w += (o.n ?? 0) + (o.per ? (o.max ?? 2) / 2 : 0)
+    else if (o.k === 'draw') w += 1.5 * o.n
+    else if (o.k === 'omen') w += 2 * o.n
+    else if (o.k === 'mirage') w += 0.8 * o.n
+    else if (o.k === 'cache') w += 0.8 * o.n
+    else if (o.k === 'attack') w += 1
+  }
+  return w
+}
+
+describe('Saltroad cards: the hard rules (docs/games/dc-saltroad.md "Effect budget")', () => {
+  it('1. no card draws more than 2; draw 2 only at cost 5 or more, with at most +1 Water', () => {
+    for (const c of SR_MAIN_DECK) for (const o of allOps(c)) {
+      if (o.k !== 'draw') continue
+      expect(o.n, c.id).toBeLessThanOrEqual(2)
+      if (o.n === 2) { expect(c.cost, c.id).toBeGreaterThanOrEqual(5); expect(sumOf(c.wl?.fx ?? [], 'power'), c.id).toBeLessThanOrEqual(1) }
+    }
+  })
+
+  it('2. a Caravan card draws at most 1 a turn, and at most 8 Caravan cards draw', () => {
+    const drawers = SR_MAIN_DECK.filter(c => c.wl?.caravan && (c.wl.on ?? []).some(t => sumOf(opsIn(t.ops), 'draw')))
+    for (const c of drawers) for (const t of c.wl!.on!) expect(sumOf(opsIn(t.ops), 'draw') * (t.limit ?? 1), c.id).toBeLessThanOrEqual(1)
+    expect(drawers.length).toBeLessThanOrEqual(8)
+  })
+
+  it('3. no card both draws and makes Omens; 4. at most 1 Omen a card (2 on a 7-8 capstone)', () => {
+    for (const c of SR_MAIN_DECK) {
+      const ops = allOps(c)
+      expect(sumOf(ops, 'draw') > 0 && sumOf(ops, 'omen') > 0, c.id).toBe(false)
+      expect(sumOf(ops, 'omen'), c.id).toBeLessThanOrEqual(c.cost >= 7 ? 2 : 1)
+    }
+  })
+
+  it('5. every Caravan trigger has a limit of 3 or less; no card returns itself', () => {
+    for (const c of SR_MAIN_DECK) {
+      for (const t of c.wl?.on ?? []) expect(t.limit ?? 1, c.id).toBeLessThanOrEqual(3)
+      for (const o of allOps(c)) expect(o.k === 'take' || o.k === 'recall', c.id).toBe(false)
+    }
+  })
+
+  it('6. a conditional card gives at least half its budget unconditionally', () => {
+    for (const c of SR_MAIN_DECK) {
+      const fx = c.wl?.fx ?? []
+      const plain = fx.filter(o => o.k !== 'if' && o.k !== 'devour')
+      if (plain.length === fx.length || c.wl?.caravanOnly) continue
+      // half the budget, in whole Water (the spec's Road-Singer: 2 of a 4.5 budget)
+      expect(worth(plain), c.id).toBeGreaterThanOrEqual(Math.floor((c.cost - 0.5) / 2))
+    }
+  })
+
+  it('7. a Raid gives at most +2 Water; 8. no Legend for a count', () => {
+    for (const c of SR_MAIN_DECK) {
+      if (c.attack) expect(sumOf(opsIn(c.wl?.fx), 'power'), c.id).toBeLessThanOrEqual(2)
+      expect(c.wl?.vp, c.id).toBeUndefined()
+    }
   })
 })

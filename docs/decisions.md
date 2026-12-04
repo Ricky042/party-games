@@ -1337,3 +1337,7 @@ Rule: a player-noticeable change to Tend, DC or War of Light bumps that game's c
      reskin. The Road is dealt twice over and cut to 108 (`SR_RULES.roadCut`) until P2's 196, so Calamities fall (19.7 /
      16.3 / 13.6 rounds at 3 / 4 / 5). Rulings, listed in `docs/games/dc-saltroad.md`: Cache moves your own Water,
      hitching is not playing, Inscriptions are a plain number. Rule: drop the cut once the full Road is in.
+579. **Saltroad: card text written from the data, and the hard rules linted (2026-12-04, P2's first part).** Every Road
+     card's text comes from `srText` (`src/data/srText.ts`); the hand-written strings are gone. `dcSaltroadCards.test.ts`
+     lints hard rules 1-8. Rule 6 is read in whole Water, rounded down, because the spec's own Road-Singer gives 2 of a 4.5
+     budget. Dust-Devil's Trail swapped +1 Water for Mirage 1 (a Raid prints at most +2 Water). Rule: a card's text is never typed.
