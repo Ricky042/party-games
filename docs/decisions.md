@@ -1320,3 +1320,9 @@ Rule: a player-noticeable change to Tend, DC or War of Light bumps that game's c
      our training and then when a new champ is crowned can you give me the details").** `style.ts` keeps `scores` (players
      to average VP) from the Master eval; older style.json files without it show a dash. The running bppo1 was restarted
      with `--rebundle` to pick it up.
+576. **Lantern Ages: War of Light drafted 7 Wonders Duel style, 2 to 5 players (2026-12-04, the user: "dc deckbuilding
+     game but in the seven wonders duel style like drafting ... do it for war of light ... ship as a prototype").** A
+     mode of the DC engine (`wlAges`), not a game type: three Ages' structures by cost replace the Line-Up, 2 takes a
+     turn (a buy or Salvage, +2 Power), erosion when nothing is taken, one Attack per foe a turn, 8 Super-Villains, no
+     VP pile, no sweep or Cycling. Takes 2 / +2 beat 3 and +3 in the `--leader` sim; margin and spread are a third of War
+     of Light's. Rule: no Champion advice in the mode until a net knows the structure (a Champion seat plays as Master).

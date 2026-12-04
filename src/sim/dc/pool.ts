@@ -117,7 +117,7 @@ function endOf(end: DcState, pid: string): SeatEnd {
 /** Play a task's games in this process. */
 export function playTask(t: Task): Row[] {
   setPatch(t.patch)
-  const bots = t.bots.map(b => botOf(b, t.set))
+  const bots = t.bots.map(b => botOf(b, t.set === 'wolAges' ? 'wol' : t.set))
   // the bots exploring their answers (apx), by the name they play under
   const apxNames = new Set(bots.filter((_b, i) => /^x:(.*,)?apx=/.test(t.bots[i])).map(b => b.name))
   const commits = new Map(bots.map((b, i) => [b.name, commitSpec(t.bots[i])] as const).filter(([, c]) => c))

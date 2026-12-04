@@ -81,7 +81,8 @@ const ids = (list: unknown, max: number): string[] => (Array.isArray(list) ? lis
 export function encodeDc(st: DcState, key: Record<string, string>): DcBoard {
   const top = st.svFaceUp === true ? cardId((st.superVillains ?? [])[0]) : ''
   const board: DcBoard = {
-    lineUp: (Array.isArray(st.lineUp) ? st.lineUp : []).slice(0, MAX_LINE).map(c => cardId(c) || '-'),
+    // Lantern Ages: the structure's uncovered cards only (the watch page shows them as the Line-Up's rows)
+    lineUp: (Array.isArray(st.lineUp) ? st.lineUp : []).filter(c => !st.wlAges || !!c).slice(0, MAX_LINE).map(c => cardId(c) || '-'),
     svLeft: size(st.superVillains, 50),
     kicks: size(st.kicks), weaknesses: size(st.weaknesses), mainDeck: size(st.mainDeck, 400),
     seats: {},

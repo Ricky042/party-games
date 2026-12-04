@@ -4,12 +4,12 @@ import {
   buildDcPlayer, buildInitialDcState, setDcBaseOptions, setDcOptions,
 } from '../../utils/dcLogic'
 
-export const SET_KEYS = ['base', 'bn', 'bnPrinted', 'wol', 'jld'] as const
+export const SET_KEYS = ['base', 'bn', 'bnPrinted', 'wol', 'jld', 'wolAges'] as const
 export type SetKey = typeof SET_KEYS[number]
 
 /** Players each set seats. */
 export const PLAYERS: Record<SetKey, [number, number]> = {
-  base: [2, 5], bn: [2, 5], bnPrinted: [2, 5], wol: [2, 5], jld: [2, 5],
+  base: [2, 5], bn: [2, 5], bnPrinted: [2, 5], wol: [2, 5], jld: [2, 5], wolAges: [2, 5],
 }
 
 /** The CLI's names for a set: its key, or 'dc' for the base set. */
@@ -42,6 +42,7 @@ export function lobbyFor(set: SetKey, players: number, o: SetupOptions = {}): Dc
   else if (set === 'bn') st = must(setDcBaseOptions(st, { bn: true, ...draft }))
   else if (set === 'bnPrinted') st = must(setDcBaseOptions(st, { bn: true, printed: true, ...draft }))
   else if (set === 'wol') st = must(setDcBaseOptions(st, { wol: true, ...draft }))
+  else if (set === 'wolAges') st = must(setDcBaseOptions(st, { wol: true, ages: true, ...draft }))
   else if (set === 'jld') st = must(setDcOptions(st, 'jld', o.length ?? 'standard'))
   return st
 }

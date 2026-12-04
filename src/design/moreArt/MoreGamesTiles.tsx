@@ -16,6 +16,7 @@ import { TendArt } from './Tend'
 import { HeatArt } from './Heat'
 import { LastLightArt } from './LastLight'
 import { CrucibleArt } from './Crucible'
+import { LanternAgesArt } from './LanternAges'
 import { ClocktowerArt } from './Clocktower'
 import { FakeArtistArt } from './FakeArtist'
 import { WhatOnEarthArt } from './WhatOnEarth'
@@ -27,6 +28,7 @@ export const ART: Record<string, ComponentType> = {
   botc: ClocktowerArt, fakeArtist: FakeArtistArt, whatOnEarth: WhatOnEarthArt, harmonies: HarmoniesArt, duel: DuelArt,
   spyfall: SpyfallArt, twoRooms: TwoRoomsArt, prey: PreyArt, skull: SkullArt,
   wingspan: WingspanArt, lotr: LotrArt, dc: DcArt, tend: TendArt, heat: HeatArt, lastLight: LastLightArt, crucible: CrucibleArt,
+  wolAges: LanternAgesArt,
 }
 
 /** The tile's title: the full name when it fits, else the short one ("Middle-earth", "DC Deck-Building"). */

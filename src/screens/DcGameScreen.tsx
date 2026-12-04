@@ -11,6 +11,8 @@ import type { useGame } from '../hooks/useGame'
 import type { DcAnswer, DcPrompt, DcState } from '../types/dc'
 import type { CardFaceData, HeroId } from '../components/dc/types'
 import type { LineUpProps } from '../components/dc/LineUp'
+import { agesViewOf } from '../components/dc/ages/agesView'
+import { AGES_RULES, agesCanSalvage, agesCoveredBy, agesSalvage, agesTakesLeft } from '../utils/dc/wolAges'
 import type { HintPage } from '../components/dc/hintAnchors'
 import { ConfirmRoomExit } from '../components/shared'
 import { useIsAway } from '../design/roomCodeContext'
@@ -1109,9 +1111,15 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
     const top = gs.superVillains[0]
     const live = gs.lineUp.filter(Boolean)
     // War of Light: the two cards there longest go at the end of the turn (2026-11-10)
-    const wlNextOut = gs.wol ? (gs.wlOrder ?? []).filter(c => live.includes(c)).slice(0, WL_SWEEP) : []
+    const wlNextOut = gs.wol && !gs.wlAges ? (gs.wlOrder ?? []).filter(c => live.includes(c)).slice(0, WL_SWEEP) : []
+    // Lantern Ages: the structure in the rows' place; a covered card opens to read
+    const ages = agesViewOf(gs, mine, t.power, c => faceOf(c), slot => {
+      const c = gs.wlPyr?.[slot]?.card
+      if (c) { motion.finish(); setZoom({ inst: c, from: 'lineUp', index: slot }) }
+    })
     const outNames = wlNextOut.map(c => cardOf(c).name)
     return {
+      ...(ages ? { ages } : {}),
       ...(outNames.length ? { note: `At the end of this turn ${outNames.join(' and ')} ${outNames.length > 1 ? 'go' : 'goes'} to the bottom of the main deck` } : {}),
       slots: gs.lineUp.map((c, i) => {
         if ((gs.bn || gs.wol) && c) {
@@ -1652,6 +1660,10 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
     const c = zoom.inst
     const inHand =zoom.from === 'hand' && p.hand.includes(c)
     const inLine = zoom.from === 'lineUp' && gs.lineUp.includes(c)
+    // Lantern Ages: a card still covered in the structure (read only), the turn's takes used up, and Salvage
+    const pyrSlot = gs.wlAges && zoom.from === 'lineUp' && !inLine ? (gs.wlPyr ?? []).findIndex(x => x.card === c && !x.taken) : -1
+    const takesOut = !!gs.wlAges && inLine && agesTakesLeft(gs) <= 0
+    const salvage = gs.wlAges && inLine && myTurn && agesCanSalvage(gs, me, c)
     const cost = (gs.bn || gs.wol) && inLine ? priceOf(gs, { from: 'lineUp', inst: c }) ?? cardOf(c).cost : cardOf(c).cost
     // War of Light, Nekron's Open Graves: a Crypt card opens with BUY when it can be bought
     const cryptOwner = zoom.from === 'crypt' ? zoom.owner : undefined
@@ -1671,6 +1683,7 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
     // War of Light: the Butcher fed, or the Anti-Monitor struck, from his own card too
     const pvUse = isSv && gs.wol && can ? dcAbilities(gs, me).find(a => a.key.startsWith('pv:') && a.ready) : undefined
     const action = clockLocked ? { label: KRONA_LOCK, disabled: true, onPress: () => {} }
+      : takesOut && myTurn ? { label: `${AGES_RULES.takes} TAKES USED THIS TURN`, disabled: true, onPress: () => {} }
       : playable ? { label: isWeak ? 'RETURN IT · DISCARD 2' : `PLAY IT${pw ? ' · +' + pw : ''}`, onPress: () => { motion.finish(); motion.keepFrom(A.cover, A.hand(c)); setZoom(null); void save(s => playCard(s, me, c)) } }
       : inLine && affordable ? buy({ from: 'lineUp', inst: c })
       : cryptOwner && cryptPrice !== null && can && cryptPrice <= t.power ? { label: `BUY FOR ${cryptPrice}`, onPress: () => { motion.finish(); setZoom(null); void save(s => buyCard(s, me, { from: 'crypt', owner: cryptOwner, inst: c })) } }
@@ -1681,6 +1694,8 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
       : cryptOwner && cryptPrice !== null && can ? { label: `BUY FOR ${cryptPrice}`, disabled: true, onPress: () => {} }
       : null
     const where = inHand ? `YOUR HAND · ${p.hand.indexOf(c) + 1} OF ${p.hand.length}`
+      : pyrSlot >= 0 ? `AGE ${['I', 'II', 'III'][(gs.wlAge ?? 1) - 1]} · UNDER ${agesCoveredBy(gs.wlPyr ?? [], pyrSlot)} CARD${agesCoveredBy(gs.wlPyr ?? [], pyrSlot) === 1 ? '' : 'S'}`
+      : inLine && gs.wlAges ? `AGE ${['I', 'II', 'III'][(gs.wlAge ?? 1) - 1]} · UNCOVERED`
       : inLine ? `LINE-UP · ${(zoom.index ?? gs.lineUp.indexOf(c)) + 1} OF ${gs.lineUp.length}`
       : cryptOwner ? `${cryptOwner === me ? 'YOUR' : (gs.players[cryptOwner]?.name ?? '').toUpperCase() + '’S'} CRYPT${cryptPrice !== null ? ` · COSTS ${cryptPrice}` : ''}`
       : isKick ? `${jld ? 'MYSTIC RITUAL' : gs.wol ? 'VICTORY POINT' : 'KICK'} · ${gs.kicks.length} LEFT`
@@ -1695,12 +1710,19 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
     const onTop = isSv && gs.wol && !!wolPassive(gs)
     const strikeNote = ''
     const plagueNote = plagueTo ? `Atrocitus: play it for +${WL_RULES.plaguePower} Power. It goes to ${gs.players[plagueTo]?.name ?? 'the next player'}’s discard pile.` : ''
-    const note = jld ? zoomNote(gs, me, c, isSv) : [plagueNote, strikeNote, graveNote, surchargeNote, fa ? `First Appearance (already happened): ${attackText(baseId(c), true)}` : ''].filter(Boolean).join('\n')
+    const salvageButton = salvage ? (
+      <button type="button" data-sfx="press" data-dc="salvage" onClick={() => { motion.finish(); setZoom(null); void save(s => agesSalvage(s, me, c)) }}
+        style={{ width: '100%', minHeight: 44, marginTop: 4, background: 'transparent', border: '2px dashed ' + color.ink, borderRadius: 6, fontFamily: font.display, fontSize: 17, letterSpacing: '.04em', color: color.ink, cursor: 'pointer' }}>
+        SALVAGE · +{AGES_RULES.salvage} POWER</button>
+    ) : null
+    const agesNote = pyrSlot >= 0 ? 'Still covered: it can be bought once every card over it has gone.' : salvage ? `Salvage uses one of your ${AGES_RULES.takes} takes; the card is destroyed.` : ''
+    const note = jld ? zoomNote(gs, me, c, isSv) : [agesNote, plagueNote, strikeNote, graveNote, surchargeNote, fa ? `First Appearance (already happened): ${attackText(baseId(c), true)}` : ''].filter(Boolean).join('\n')
     return withHint('turn', { on: 'zoom', zoom, slot: gs.lineUp.indexOf(c) },
       <CardView card={isSv ? { ...faceOf(c, false), cost: price } : faceOf(c, false)} where={where} power={myTurn ? t.power : 0} onBack={closeZoom} action={action}
-        footer={withRulings(faceOf(c, false), note || onTop ? <>
+        footer={withRulings(faceOf(c, false), note || onTop || salvageButton ? <>
           {onTop ? <OnTopPanel gs={gs} me={me} sv={c} /> : null}
           {note ? <div style={{ whiteSpace: 'pre-line', fontFamily: font.body, fontWeight: 600, fontSize: 13, lineHeight: 1.25, color: cardOf(c).transformed ? color.mutedOnInk : color.muted }}>{note}</div> : null}
+          {salvageButton}
         </> : undefined)} />,
     )
   }
@@ -1894,7 +1916,7 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
         surged={jld ? surgedCount : undefined} medal={myMedal}
         lineUp={lineUp(true)} bought={t.gained.map(c => faceOf(c))} frozen={!!p.heroDown} banner={banner} onHero={() => setHeroOpen(true)} onUndo={onUndo}
         riddler={t.riddler ? { canPay: can && t.power >= 3 && gs.mainDeck.length > 0, onPay: () => void save(s => riddlerGain(s, me)) } : undefined}
-        cycle={gs.wol ? { canPay: wolCanCycle(gs, me), used: !!t.mem?.cycled, cost: WL_CYCLE_COST, onPay: () => void save(s => wolCycle(s, me)) } : undefined}
+        cycle={gs.wol && !gs.wlAges ? { canPay: wolCanCycle(gs, me), used: !!t.mem?.cycled, cost: WL_CYCLE_COST, onPay: () => void save(s => wolCycle(s, me)) } : undefined}
         onEndTurn={() => {
           if (!can || busy) return
           // Justice League Dark: the watching screen slides in over this one ("Which screen" above)

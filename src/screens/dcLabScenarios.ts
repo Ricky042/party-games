@@ -17,7 +17,7 @@ import { labLog, marksOnLog } from './dcLabLog'
 import { CHALLENGE_BOT, RUNGS, challengeLobby, dealDaily, dealRung } from '../utils/dc/challenge'
 import { dailySet, dayKey } from '../utils/board/daily'
 import { openChallengesOnLobby, seedLabChallenges, type LadderV1 } from '../components/dc/ladderStore'
-import { activateDcAbility, answerDc, buildDcPlayer, buildInitialDcState, buyCard, draftWith, endTurn, passAway, playCard, scoresOf, setDcBaseOptions, setDcOptions, startDc } from '../utils/dcLogic'
+import { activateDcAbility, answerDc, answerNext, buildDcPlayer, defaultAnswer, buildInitialDcState, buyCard, draftWith, endTurn, passAway, playCard, scoresOf, setDcBaseOptions, setDcOptions, startDc } from '../utils/dcLogic'
 
 /** `say`: another seat sends an emote or a message (table talk); its `run` leaves the table as it is. */
 export interface LabStep { wait: number; run: (st: DcState) => DcState | null; say?: LabSay }
@@ -1972,7 +1972,64 @@ export const SCENARIOS: LabScenario[] = [
     build: () => { const s = table(); P(s, 'p0').hand = ['penguin#51', 'punch#50', 'kick#50', 'vulnerability#50', 'kidFlash#50']; return playCard(s, 'p0', 'penguin#51') as DcState },
     steps: [],
   },
+  // ── Lantern Ages (docs/games/wol-ages.md): War of Light drafted from three Ages' structures ──
+  {
+    id: 'ages-start', title: '166 · Lantern Ages: Age I, your first turn', me: 'p0', view: 'rack',
+    note: 'The structure in place of the Line-Up: the bottom row face up and open (gold ring when you can afford it), the row above face down, the row above that face up but covered (dimmed). The header says AGE I, how many cards are left and your takes (0/2). The dashed NEXT OUT tab marks the card that erodes if nothing leaves the structure this turn. Tap a covered card: it says how many cards are on it.',
+    build: () => power(agesTable(4), 7), steps: [],
+  },
+  {
+    id: 'ages-flip', title: '167 · Lantern Ages: two takes, a card flips', me: 'p0', view: 'rack',
+    note: 'You buy the two leftmost cards of the bottom row: the face-down card they covered turns face up and opens (a FLIP in the log). Your takes read 2/2 and every open card dims: no third take. Salvage (on an open card, +2 Power) is a take too.',
+    build: () => power(agesTable(3), 20),
+    steps: [
+      { wait: 1200, run: s => buyCard(s, 'p0', { from: 'lineUp', inst: agesBottom(s)[0] }) },
+      { wait: 1400, run: s => buyCard(s, 'p0', { from: 'lineUp', inst: agesBottom(s)[0] }) },
+    ],
+  },
+  {
+    id: 'ages-5p-age3', title: '168 · Lantern Ages: five players, Age III begins', me: 'p0', view: 'rack',
+    note: 'Five at the table, played on to Age III (its shape 5-4-5-4-5-6, the widest structure): the header\'s AGE III and its BEGINS pill. The cards are the big ones now. Check the six-wide bottom row fits at 375 wide.',
+    build: () => agesAt(5, 3), steps: [],
+  },
+  {
+    id: 'ages-watch', title: '169 · Lantern Ages: watch Sam salvage and buy', me: 'p0', view: 'rack',
+    note: 'Seen from You. Sam salvages an open card (destroyed, +2 Power to Sam), then buys another: both leave the structure, the cards above open, and the log says so.',
+    build: () => { const s = agesTable(4); s.turn = { ...s.turn!, pid: 'p1', power: 8 }; s.log = [...s.log, { n: s.logCount + 1, kind: 'turn', by: 'p1' }]; s.logCount += 1; return s },
+    steps: [
+      { wait: 1200, run: s => activateDcAbility(s, 'p1', `salvage:${agesBottom(s)[2]}`) },
+      { wait: 1400, run: s => buyCard(s, 'p1', { from: 'lineUp', inst: agesBottom(s)[0] }) },
+    ],
+  },
 ]
+
+/** A Lantern Ages game of n at the lab's table (and Deepika for a fifth), the commander draft answered, You to play. */
+function agesTable(n: number, seed = 4242): DcState {
+  const lobby = buildInitialDcState('LAB', 'p0', 'You')
+  for (const [id, name] of [...SEATS.slice(1).map(([id, name]) => [id, name]), ['p4', 'Deepika']].slice(0, n - 1)) {
+    lobby.players[id] = buildDcPlayer(id, name, false, lobby.seatOrder.length)
+    lobby.seatOrder.push(id)
+  }
+  let s = startDc(setDcBaseOptions(lobby, { wol: true, ages: true }) as DcState, seed) as DcState
+  for (let g = 0; g < 12 && s.pending?.cont.card === '_draft'; g++) s = answerNext(s, pr => ({ cards: [], option: pr.options![0].id })) ?? s
+  s.turn = { ...s.turn!, pid: 'p0' }
+  return s
+}
+/** The structure's open cards, left to right (they are the Line-Up's). */
+const agesBottom = (s: DcState) => (s.wlPyr ?? []).map((x, i) => ({ ...x, i })).filter(x => s.lineUp[x.i]).sort((a, b) => a.row - b.row || a.x - b.x).map(x => x.card)
+/** A Lantern Ages game of n played on (two takes a turn) until Age `age` is dealt, You to play. */
+function agesAt(n: number, age: 2 | 3): DcState {
+  let s = agesTable(n)
+  for (let g = 0; g < 400 && (s.wlAge ?? 1) < age && s.phase === 'playing'; g++) {
+    if (s.pending) { s = answerNext(s, pr => defaultAnswer(pr)) ?? s; continue }
+    const pid = s.turn!.pid
+    s.turn!.power = 40
+    for (let k = 0; k < 2; k++) { const c = s.lineUp.find(Boolean); if (c) s = buyCard(s, pid, { from: 'lineUp', inst: c }) ?? s }
+    s = endTurn(s, pid) ?? s
+  }
+  s.turn = { ...s.turn!, pid: 'p0', power: 9 }
+  return s
+}
 
 /** The lab's pretend ladder: these rungs cleared, these tried. */
 function ladderOf(cleared: string[], tries: Record<string, number> = {}): LadderV1 {

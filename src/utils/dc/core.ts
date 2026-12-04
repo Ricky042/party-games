@@ -15,13 +15,14 @@
 // object: base.ts for the base set, jld.ts for Justice League Dark. `st.set` picks one (absent: the base set).
 import type {
   DcAnswer, DcBorrowed, DcCard, DcCardType, DcChallenge, DcCont, DcLength, DcLogEntry, DcOp, DcPending, DcPlayer, DcPrompt, DcScore,
-  DcSet, DcState, DcTurn,
+  DcSet, DcState, DcTurn, WlPyrSlot,
 } from '../../types/dc'
 import { dcCard, dcHero } from '../../data/dcCards'
 import { BASE_RULES } from './base'
 import { JLD_RULES } from './jld'
 import { WL_RULES, wlWhy, wlWorth, wolLineUpOpen, wolNextIn } from './wol'
 import { wolCryptBuy, wolRedirect, wolTithe } from './wolPassives'
+import { agesSync, agesTook } from './wolAges'
 
 export const DC_MIN_PLAYERS = 2
 export const DC_MAX_PLAYERS = 5
@@ -415,6 +416,10 @@ export function startDc(st: DcState, seed: number = Math.floor(Math.random() * 2
   delete s.wlDark
   delete s.wlFirst
   delete s.wlFinal
+  delete s.wlPyr
+  delete s.wlAge
+  delete s.wlAgeNext
+  if (!s.wol) delete s.wlAges
   s.svFaceUp = true
   s.phase = 'playing'
   s.queue = []
@@ -436,24 +441,28 @@ export function setDcOptions(st: DcState, set: DcSet, length?: DcLength): DcStat
   const s: DcState = clone(st)
   if (set === 'jld') { s.set = 'jld'; s.length = length ?? s.length ?? 'standard' }
   else { delete s.set; delete s.length }
-  if (set !== 'base') { delete s.bn; delete s.wol; delete s.draft; delete s.bnPrinted; delete s.champHints; delete s.champGrades }
+  if (set !== 'base') { delete s.bn; delete s.wol; delete s.wlAges; delete s.draft; delete s.bnPrinted; delete s.champHints; delete s.champGrades }
   return s
 }
 
 /** The base set's own options (the host's choice): Blackest Night shuffled in (which always drafts), the hero
  *  draft, and the Champion hints and move grades (War of Light or the plain base set). Null outside the base set's lobby. */
-export function setDcBaseOptions(st: DcState, o: { bn?: boolean; wol?: boolean; draft?: boolean; printed?: boolean; hints?: boolean; grades?: boolean }): DcState | null {
+export function setDcBaseOptions(st: DcState, o: { bn?: boolean; wol?: boolean; draft?: boolean; printed?: boolean; hints?: boolean; grades?: boolean; ages?: boolean }): DcState | null {
   if (st.phase !== 'lobby' || st.set) return null
   const s: DcState = clone(st)
   // War of Light is played alone, so it and Blackest Night are one or the other: adding one takes the other out
   const wol = o.wol ?? (o.bn ? false : !!s.wol)
   const bn = o.bn ?? (o.wol ? false : !!s.bn)
   // adding an expansion turns the draft on (its heroes are made to be drafted); the host can turn it off again
-  const draft = o.draft ?? ((o.bn && !s.bn) || (o.wol && !s.wol) ? true : !!s.draft)
+  const draft = o.draft ?? ((o.bn && !s.bn) || (o.wol && !s.wol) || (o.ages && !s.wlAges) ? true : !!s.draft)
   if (bn) s.bn = true
   else delete s.bn
   if (wol) s.wol = true
   else delete s.wol
+  // Lantern Ages (wolAges.ts): a War of Light mode, kept only while War of Light is on
+  const ages = wol && (o.ages ?? !!s.wlAges)
+  if (ages) s.wlAges = true
+  else delete s.wlAges
   // with Blackest Night: the base set revised (the default) or as printed; kept while the expansion is out
   const printed = o.printed ?? !!s.bnPrinted
   if (printed) s.bnPrinted = true
@@ -472,10 +481,10 @@ export function setDcBaseOptions(st: DcState, o: { bn?: boolean; wol?: boolean; 
 
 /** Whether the room shows the Champion's advice: the host's switch, in War of Light or the plain base set (the sets with
  *  a Champion net; each room's advice comes from its own set's net, ml/moment.ts netSetOf). */
-export const hintsOn = (st: DcState) => !!st.champHints && !st.bn && !st.set
+export const hintsOn = (st: DcState) => !!st.champHints && !st.bn && !st.set && !st.wlAges
 
 /** Whether the room marks each player's moves (Move grades): the host's switch, in War of Light or the plain base set. */
-export const gradesOn = (st: DcState) => !!st.champGrades && !st.bn && !st.set
+export const gradesOn = (st: DcState) => !!st.champGrades && !st.bn && !st.set && !st.wlAges
 
 /** Back to the lobby with the same seats and set (Play again). */
 export function dcToLobby(st: DcState): DcState {
@@ -491,6 +500,7 @@ export function dcToLobby(st: DcState): DcState {
   if (st.length) s.length = st.length
   if (st.bn) s.bn = true
   if (st.wol) s.wol = true
+  if (st.wol && st.wlAges) s.wlAges = true
   if (st.bnPrinted) s.bnPrinted = true
   if (st.draft) s.draft = true
   if (st.champHints) s.champHints = true
@@ -689,6 +699,8 @@ export function run(st: DcState) {
   }
   // the main track is idle: an attack waiting on the other track can start
   if (!threadDepth && !st.pending && !st.queue.length && st.phase === 'playing' && st.bg && !st.bg.pending) onThread(st, () => {})
+  // Lantern Ages: the structure follows the Line-Up (a card gone, the cards it uncovered turned face up)
+  if (st.wlAges) agesSync(st)
   // War of Light, Parallax on top: the tithe on the Power just made comes off now, before it can be spent
   if (st.wol) wolTithe(st)
   nameBots(st)
@@ -813,7 +825,7 @@ export function canAct(st: DcState, pid: string): boolean {
 // move, more each move: undo made the game slower whether or not anyone used it.
 
 export const UNDO_MAX = 20
-const SEEN: ReadonlySet<DcLogEntry['kind']> = new Set(['draw', 'shuffle', 'attack', 'defend', 'hit', 'reveal', 'freeze', 'thaw', 'show', 'surge', 'spoils'])
+const SEEN: ReadonlySet<DcLogEntry['kind']> = new Set(['draw', 'shuffle', 'attack', 'defend', 'hit', 'reveal', 'freeze', 'thaw', 'show', 'surge', 'spoils', 'flip'])
 
 /** Whether `after` (pid's move, or moves) can be taken back to `before` without taking back something already seen. */
 export function undoable(before: DcState, after: DcState, pid: string): boolean {
@@ -948,7 +960,7 @@ export function buyCard(st: DcState, pid: string, b: DcBuy): DcState | null {
   const s: DcState = clone(st)
   spend(s, price)
   if (b.from === 'kick') gain(s, pid, s.kicks.pop() as string, 'buy', { from: 'kick' })
-  else if (b.from === 'lineUp') { const slot = takeFromLineUp(s, b.inst); gain(s, pid, b.inst, 'buy', { from: 'lineUp', slot }) }
+  else if (b.from === 'lineUp') { const slot = takeFromLineUp(s, b.inst); agesTook(s); gain(s, pid, b.inst, 'buy', { from: 'lineUp', slot }) }
   else if (b.from === 'crypt') { if (!wolCryptBuy(s, pid, b.owner, b.inst)) return null }
   else defeatTop(s, pid)
   run(s)
@@ -1287,6 +1299,11 @@ export function normalizeDc(raw: unknown): DcState {
       ...(g.wlClock ? { wlClock: g.wlClock } : {}),
       ...(typeof g.wlFirst === 'string' && g.wlFirst ? { wlFirst: g.wlFirst } : {}),
       ...(g.wlFinal ? { wlFinal: true as const } : {}),
+      // Lantern Ages: the structure (each slot's cover list rebuilt: the bottom row's are empty) and the later Ages
+      ...(g.wlAges ? { wlAges: true as const } : {}),
+      ...(g.wlAges && g.wlAge ? { wlAge: g.wlAge } : {}),
+      ...(g.wlAges && g.wlPyr ? { wlPyr: arr<WlPyrSlot>(g.wlPyr).map(x => ({ card: x.card ?? '', row: x.row ?? 0, x: x.x ?? 0, cover: arr<number>(x.cover), ...(x.up ? { up: true as const } : {}), ...(x.taken ? { taken: true as const } : {}) })) } : {}),
+      ...(g.wlAges && g.wlPyr ? { wlAgeNext: arr<unknown>(g.wlAgeNext).map(a => arr<string>(a)) } : {}),
       ...(arr<string>(g.wlDark).length ? { wlDark: arr<string>(g.wlDark) } : {}),
       ...(Object.keys(rec(g.wlLastPower)).length ? { wlLastPower: { ...rec<number>(g.wlLastPower) } } : {}) } : {}),
     ...(!g.set && g.bnPrinted ? { bnPrinted: true as const } : {}),

@@ -359,6 +359,28 @@ export const GAMES: GameFlavor[] = [
       display: 'bodoni',
     } },
 
+  // Lantern Ages (docs/games/wol-ages.md): War of Light drafted from a pyramid, a mode of the DC game (it opens a DC
+  // room with { wol, draft, wlAges }). hue 105 ("lantern olive"), 13° from Harmonies (118) and 20° from Wingspan (85).
+  // A prototype on More games; the card back is DC's.
+  { id: 'wolAges', name: 'Lantern Ages', shortName: 'Lantern Ages', players: '2–5', shelf: 'more', moreOnly: true, prototype: true,
+    blurb: 'War of Light drafted from a pyramid: see what’s coming, take it first, or burn it.',
+    hue: 105, emblem: 'dc', cardBack: 'newsstand',
+    lamp: {
+      accent: '#C9C261',       // oklch(.80 .12 105)
+      table: '#312F12',        // oklch(.30 .045 105)
+      raised: '#3E3C1B',       // oklch(.35 .05 105)
+      pool: '#3D3B1A',         // oklch(.345 .05 105)
+      night: '#161405',        // oklch(.19 .03 105)
+      nightRaised: '#22200B',  // oklch(.24 .035 105)
+      nightPool: '#242105',    // oklch(.245 .045 105)
+      hud: '#24230A',          // oklch(.25 .04 105)
+      deep: '#564F00',         // oklch(.42 .10 105)
+      foil: '#E4E1AC',         // oklch(.90 .07 105)
+      wood: '#564F00',         // = deep
+      ...YOU_HIGHLIGHTER,
+      display: 'bodoni',
+    } },
+
 ]
 
 export function getGame(id: string): GameFlavor | undefined {

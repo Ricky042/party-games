@@ -8,6 +8,7 @@ import { STAR_PATH, Shimmer } from './motion/pieces';
 import { color, font, night, onGround, radius, shadow, space, typeTint } from './tokens';
 import { SealMark } from './jldMarks';
 import { LongPress } from './Rulings';
+import { AgesStructure, type AgesView } from './ages/AgesStructure';
 
 export type LineUpSlot =
   | { kind: 'card'; card: CardFaceData; affordable?: boolean; need?: number
@@ -49,12 +50,15 @@ export interface LineUpProps {
   onBuy?: (target: number | 'kick' | 'superVillain') => void;
   /** A press held on a card opens it in full with its rulings up (the card lookup). */
   onLongOpen?: (target: number | 'kick' | 'superVillain') => void;
+  /** Lantern Ages: the Age's structure in the rows' place (its uncovered cards are the slots, by index) */
+  ages?: AgesView;
 }
 
 const dashed: React.CSSProperties = { border: '2px dashed ' + onGround.dash, borderRadius: radius.tile, display: 'flex', alignItems: 'center', justifyContent: 'center',
   fontFamily: font.body, fontWeight: 600, fontSize: 13, color: onGround.muted, textAlign: 'center' };
 
 export function LineUp(p: LineUpProps) {
+  if (p.ages) return <AgesStructure {...p} ages={p.ages} />;
   const sv = p.superVillain;
   const long = (t: number | 'kick' | 'superVillain') => (p.onLongOpen ? () => p.onLongOpen!(t) : undefined);
   return (

@@ -74,7 +74,7 @@ export function DcLobbyScreen({ game }: { game: GameHook }) {
     if (next) await updateRoomPaths(dcPatch(gs, next))
   }
   // the base set's: Blackest Night shuffled in (always drafted), and the hero draft
-  async function chooseBase(o: { bn?: boolean; wol?: boolean; draft?: boolean; printed?: boolean; hints?: boolean; grades?: boolean }) {
+  async function chooseBase(o: { bn?: boolean; wol?: boolean; draft?: boolean; printed?: boolean; hints?: boolean; grades?: boolean; ages?: boolean }) {
     if (!gs || !dcAmHost) return
     const next = setDcBaseOptions(gs, o)
     if (next) await updateRoomPaths(dcPatch(gs, next))
@@ -110,8 +110,8 @@ export function DcLobbyScreen({ game }: { game: GameHook }) {
       void updateRoomPaths({ [`players/${id}`]: buildDcBot(id, name, 'medium', seats.length), seatOrder: [...seats, id] })
     },
     onLevel: id => {
-      const levels = levelsFor(lobbySetOf(gs))
-      const at = levels.indexOf(levelIn(gs.players[id]?.bot ?? 'medium', lobbySetOf(gs)))
+      const levels = levelsFor(lobbySetOf(gs), !!gs.wlAges)
+      const at = levels.indexOf(levelIn(gs.players[id]?.bot ?? 'medium', lobbySetOf(gs), !!gs.wlAges))
       void updateRoomPaths({ [`players/${id}/bot`]: levels[(at + 1) % levels.length] })
     },
     onRemove: id => { void updateRoomPaths({ [`players/${id}`]: null, seatOrder: seats.filter(x => x !== id) }) },
@@ -119,7 +119,8 @@ export function DcLobbyScreen({ game }: { game: GameHook }) {
 
   // Solo challenges: the host alone at the table (bots are fine) picks a ladder's rung or today's deal; the deal is
   // dealt from its seed against one bot (challengeRun.ts)
-  const alone = seats.every(id => id === myPlayerId || !!gs.players[id].bot)
+  // (no challenges in Lantern Ages: the ladders are dealt for the plain sets)
+  const alone = !gs.wlAges && seats.every(id => id === myPlayerId || !!gs.players[id].bot)
   const openChallenges = () => { setLadder(readLadder()); setDaily(readDaily()); setChNote(undefined); setChOffline(false); setPick(null); setChOpen(true) }
   const closeChallenges = () => { if (!chBusy) { setChOpen(false); setPick(null); setChNote(undefined); setChOffline(false) } }
   async function playChallenge(unranked = false) {
@@ -145,13 +146,13 @@ export function DcLobbyScreen({ game }: { game: GameHook }) {
   // Round B 10a–10b2, Round W W9a–b). Justice League Dark keeps the lobby below.
   if (!jld) {
     const listed = listing?.state === 'on'
-    const g = { bn: !!gs.bn, wol: !!gs.wol, printed: !!gs.bnPrinted, draft: !!gs.draft, listed: !!listing && listing.state !== 'off', hints: !!gs.champHints, grades: !!gs.champGrades }
+    const g = { bn: !!gs.bn, wol: !!gs.wol, printed: !!gs.bnPrinted, draft: !!gs.draft, listed: !!listing && listing.state !== 'off', hints: !!gs.champHints, grades: !!gs.champGrades, ages: !!gs.wlAges }
     const openLine = !listing ? '' : listing.state === 'on' ? 'Listed · anyone can join' : listing.state === 'off' ? 'Not listed' : CHIP_TEXT[listing.state]
     return (
       <DcFrame>
         <PlayersFirstLobby code={gs.roomCode} max={max} g={g} host={dcAmHost} listed={listed} onChange={() => setSetupOpen(true)} bots={botControls}
           challenge={dcAmHost && alone ? <ChallengeEntry ladder={ladder} daily={daily} today={today} onOpen={openChallenges} /> : undefined}
-          seats={seats.map(id => ({ id, name: gs.players[id].name, you: id === myPlayerId, host: !!gs.players[id].isHost, via: !!gs.players[id].viaList, away: gs.players[id].connected === false && !gs.players[id].bot, ...(gs.players[id].bot ? { bot: levelIn(gs.players[id].bot!, lobbySetOf(gs)) } : {}) }))} />
+          seats={seats.map(id => ({ id, name: gs.players[id].name, you: id === myPlayerId, host: !!gs.players[id].isHost, via: !!gs.players[id].viaList, away: gs.players[id].connected === false && !gs.players[id].bot, ...(gs.players[id].bot ? { bot: levelIn(gs.players[id].bot!, lobbySetOf(gs), !!gs.wlAges) } : {}) }))} />
         {error ? <div role="alert" style={{ flex: 'none', fontFamily: font.body, fontWeight: 700, fontSize: 13, color: color.stamp }}>{error}</div> : null}
         {setupOpen && dcAmHost ? (
           <SetupSheet g={g} jld={false} revisedCount={Object.keys(BN_REVISED).length} wlStats={WL_SET_STATS} openLine={openLine} onClose={() => setSetupOpen(false)}
@@ -160,6 +161,7 @@ export function DcLobbyScreen({ game }: { game: GameHook }) {
             onPrinted={printed => void chooseBase({ printed })} onDraft={() => void chooseBase({ draft: !gs.draft })}
             onHints={() => void chooseBase({ hints: !gs.champHints })}
             onGrades={() => void chooseBase({ grades: !gs.champGrades })}
+            onAges={() => void chooseBase({ ages: !gs.wlAges })}
             {...(listing?.isHost ? { onListed: listing.toggle } : {})} />
         ) : null}
         {showChallenges ? (
@@ -278,7 +280,7 @@ export function DcLobbyScreen({ game }: { game: GameHook }) {
               </div>
               {p.bot && dcAmHost ? (
                 <>
-                  <button type="button" data-sfx="press" aria-label={`${p.name}: change level, now ${levelIn(p.bot, lobbySetOf(gs))}`} onClick={() => botControls.onLevel(id)} style={{ flex: 'none', minHeight: 30, padding: '0 5px', cursor: 'pointer', border: '1.5px solid ' + color.ink, background: color.gold, color: color.ink, fontFamily: font.body, fontWeight: 800, fontSize: 9 }}>{levelIn(p.bot, lobbySetOf(gs)).toUpperCase()} ›</button>
+                  <button type="button" data-sfx="press" aria-label={`${p.name}: change level, now ${levelIn(p.bot, lobbySetOf(gs), !!gs.wlAges)}`} onClick={() => botControls.onLevel(id)} style={{ flex: 'none', minHeight: 30, padding: '0 5px', cursor: 'pointer', border: '1.5px solid ' + color.ink, background: color.gold, color: color.ink, fontFamily: font.body, fontWeight: 800, fontSize: 9 }}>{levelIn(p.bot, lobbySetOf(gs), !!gs.wlAges).toUpperCase()} ›</button>
                   <button type="button" data-sfx="leave" aria-label={`Remove ${p.name}`} onClick={() => botControls.onRemove(id)} style={{ flex: 'none', minHeight: 30, minWidth: 28, cursor: 'pointer', border: '1.5px solid ' + color.ink, background: color.white, color: color.ink, fontFamily: font.body, fontWeight: 800, fontSize: 11 }}>✕</button>
                 </>
               ) : p.bot ? <div style={{ flex: 'none', border: '1.5px solid ' + color.ink, fontFamily: font.body, fontWeight: 700, fontSize: 9, padding: '2px 3px' }}>BOT</div> : p.isHost || p.viaList || away ? (

@@ -46,13 +46,18 @@ const WATCH_OFF = 'The host has turned watching off for that room.'
 type View = 'home' | 'create' | 'join' | 'devtools' | 'moreGames' | 'openRooms'
 
 /** Prey is a Clocktower script, not its own game type. */
-function launchFor(flavor: GameFlavor): { gameType: GameType; script?: BotcScript } {
+function launchFor(flavor: GameFlavor): { gameType: GameType; script?: BotcScript; extra?: Record<string, unknown> } {
   if (flavor.id === 'prey') return { gameType: 'botc', script: 'prey' }
+  // Lantern Ages is a mode of the DC game (docs/games/wol-ages.md)
+  if (flavor.id === 'wolAges') return { gameType: 'dc', extra: AGES_ROOM }
   return { gameType: flavor.id as GameType }
 }
 
+/** A DC room that starts as Lantern Ages: War of Light, the commander draft, the mode */
+const AGES_ROOM = { wol: true, draft: true, wlAges: true }
+
 // Solo test mode supports these eight (Fake Artist and Skull have no solo entry point).
-const SOLO_GAMES: { id: 'botc' | 'whatOnEarth' | 'spyfall' | 'twoRooms' | 'harmonies' | 'duel' | 'dc' | 'lotr' | 'wingspan' | 'tend' | 'heat' | 'lastLight' | 'crucible'; min: number; max: number }[] = [
+const SOLO_GAMES: { id: 'botc' | 'whatOnEarth' | 'spyfall' | 'twoRooms' | 'harmonies' | 'duel' | 'dc' | 'wolAges' | 'lotr' | 'wingspan' | 'tend' | 'heat' | 'lastLight' | 'crucible'; min: number; max: number }[] = [
   { id: 'botc', min: 5, max: 15 },
   { id: 'whatOnEarth', min: 4, max: 10 },
   { id: 'spyfall', min: 3, max: 10 },
@@ -66,6 +71,7 @@ const SOLO_GAMES: { id: 'botc' | 'whatOnEarth' | 'spyfall' | 'twoRooms' | 'harmo
   { id: 'heat', min: 1, max: 6 },
   { id: 'lastLight', min: 1, max: 4 },
   { id: 'crucible', min: 2, max: 5 },
+  { id: 'wolAges', min: 2, max: 5 },
 ]
 
 // a game set aside (hidden) is on neither shelf, nor in solo test mode
@@ -340,7 +346,7 @@ export function HomeScreen({ game, onWatch }: { game: GameHook; onWatch: (code: 
     if (!clean) return
     setBusy(true)
     storeName(clean)
-    const { gameType, script } = launchFor(picked)
+    const { gameType, script, extra } = launchFor(picked)
     try {
       if (gameType === 'fakeArtist') await game.createFAGame(clean)
       else if (gameType === 'skull') await game.createSkullGame(clean)
@@ -349,7 +355,7 @@ export function HomeScreen({ game, onWatch }: { game: GameHook; onWatch: (code: 
       else if (gameType === 'twoRooms') await game.createTRBGame(clean)
       else if (gameType === 'harmonies') await game.createHarmoniesGame(clean)
       else if (gameType === 'duel') await game.createDuelGame(clean)
-      else if (gameType === 'dc') await game.createDcGame(clean)
+      else if (gameType === 'dc') await game.createDcGame(clean, extra)
       else if (gameType === 'lotr') await game.createLotrGame(clean)
       else if (gameType === 'wingspan') await game.createWingspanGame(clean)
       else if (gameType === 'tend') await game.createTendGame(clean)
@@ -408,6 +414,7 @@ export function HomeScreen({ game, onWatch }: { game: GameHook; onWatch: (code: 
       else if (soloGame === 'heat') await game.createHeatSoloGame(soloCount)
       else if (soloGame === 'lastLight') await game.createLastLightSoloGame(soloCount)
       else if (soloGame === 'crucible') await game.createCrucibleSoloGame(soloCount)
+      else if (soloGame === 'wolAges') await game.createDcSoloGame(soloCount, AGES_ROOM)
       else await game.createSoloGame(soloCount)
       homeCue('created')
     } catch (e) {

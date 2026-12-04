@@ -15,6 +15,7 @@ import { BN_DEFENSES, BN_SIMPLE, bnBegan, bnBump, bnBuried, bnDestroyed, bnDisca
 import { revisedPlayed, revisedPrice, revisedStep } from './bnRevised'
 import { revisedIn } from '../../data/dcBnRevised'
 import { passiveCryptPrice, passivePlayed, passiveSvBase, wolLocked, wolMade, wolTithe, wolTurnEnded } from './wolPassives'
+import { agesEndTurn, agesTakesLeft } from './wolAges'
 import { wolBegan, wolBuried, wolDefeated, wolGameOver, wolSvExtra, wolDefends, wolDestroyed, wolDiscarded, wolDredgeAsk, wolDredgeTake, wolGained, wolPlayed, wolReturnBorrowed, wolSetup, wolStep, wolSweep, wolLineUpOrder } from './wol'
 import { wlInfo } from '../../data/dcWolCards'
 import type { DcBuy } from './core'
@@ -796,14 +797,14 @@ function turnStep(st: DcState, cont: DcCont, answers?: Record<string, DcAnswer>)
       drawRaw(st, pid, wolDredgeTake(st, pid, picked(cont, answers, pid), (cont.data?.n as number) ?? HAND_SIZE))
       return turnStep(st, { card: '_turn', step: 'refill', by: pid })
     case 'refill': {
-      wolSweep(st)
-      const filled = refillLineUp(st)
+      // Lantern Ages: the structure erodes and the next Age is dealt in the sweep's and the refill's place
+      const filled = st.wlAges ? agesEndTurn(st) : (wolSweep(st), refillLineUp(st))
       // War of Light plays the round out (equal turns): the game ends on the seat before whoever went first
       const over = () => !st.wol || wolGameOver(st, pid)
       const next = () => void st.queue.unshift({ k: 'cont', cont: { card: '_turn', step: 'next', by: pid } })
       // in the last round an empty main deck no longer matters; the next Super-Villain is still turned over below
       if (st.wlFinal ? over() : !filled && over()) return endGame(st)
-      wolLineUpOrder(st)
+      if (!st.wlAges) wolLineUpOrder(st)
       if (!st.svFaceUp) {
         const top = st.superVillains[0]
         if (!top) return over() ? endGame(st) : next()
@@ -883,6 +884,9 @@ export function fivesOf(cards: string[]): { id: string; copies: number; others: 
 function price(st: DcState, b: DcBuy): number | null {
   const lasso = revisedPrice(st, b)
   if (lasso !== null) return lasso
+  // Lantern Ages: no Victory Points, and no more than the turn's takes from the structure
+  if (st.wlAges && b.from === 'kick') return null
+  if (st.wlAges && b.from === 'lineUp' && agesTakesLeft(st) <= 0) return null
   if (b.from === 'kick') return st.kicks.length ? cardOf(st.kicks[st.kicks.length - 1]).cost : null
   // War of Light, Nekron's Open Graves: a card out of any Crypt
   if (b.from === 'crypt') return st.wol ? passiveCryptPrice(st, b.owner, b.inst) : null

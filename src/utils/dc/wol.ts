@@ -25,6 +25,7 @@ import {
 } from './core'
 import type { PromptIn } from './core'
 import { bnBump, bnMem, bnSurveil, startDraft } from './bn'
+import { AGES_RULES, agesAim, agesCanSalvage, agesDeal, agesSalvage, agesUnshot } from './wolAges'
 import type { DcAbility } from './jld'
 import { WL_PASSIVE_RULES, wolDark, wolLocked, wolStolenFrom, passiveAbilities, passiveActivate, passiveClaimSwept, passiveLeave, passiveLineUp, passiveResolve, passiveStep, wolPassiveRulesFrom, wolTurnStart } from './wolPassives'
 
@@ -296,13 +297,17 @@ function runOps(st: DcState, pid: string, src: string, ops: WlOp[], ctx: Ctx = {
         const aimed = foe.length === 1 && (foe[0].k === 'destroyOngoing' || foe[0].k === 'bounceOngoing') ? foe[0].k : null
         if (aimed) {
           // pick the card first; only its owner is attacked (and can defend). Nothing in play: nobody is attacked
-          const pool = foesOf(st, pid).flatMap(f => P(st, f).locations).filter(c => !isCommander(c))
+          // (Lantern Ages: only the foes this turn's Attacks haven't reached yet)
+          const pool = agesUnshot(st, pid, foesOf(st, pid)).flatMap(f => P(st, f).locations).filter(c => !isCommander(c))
           if (!pool.length) break
           choose(pool, 1, 1, aimed === 'destroyOngoing' ? `${nm}: pick the Ongoing card or Location to discard. Only its owner is attacked.` : `${nm}: pick the Ongoing card or Location to put on top of its owner's deck. Only its owner is attacked.`,
             'aim', aimed === 'destroyOngoing' ? 'DISCARD' : 'ON TOP', { foe })
           return
         }
-        attack(st, pid, baseId(src), foesOf(st, pid), 'wlHit', { wlSrc: src, wlFoe: op.foe }); break
+        // Lantern Ages: one Attack each foe a turn
+        const foes = agesAim(st, pid, foesOf(st, pid))
+        if (foes.length) attack(st, pid, baseId(src), foes, 'wlHit', { wlSrc: src, wlFoe: op.foe })
+        break
       }
       case 'eachFoe': runFoe(st, pid, src, foesOf(st, pid), arr<WlFoeOp>(op.foe), cont('ops')); return
       case 'if': {
@@ -707,9 +712,13 @@ export function wolSetup(s: DcState) {
   s.kicks = copiesOf(WL_VP)
   s.weaknesses = copiesOf(WEAKNESS)
   const [top, ...others] = WL_SUPER_VILLAINS
-  s.superVillains = [`${top.id}#0`, ...shuffle(s, others.map(c => `${c.id}#0`)).slice(0, WL_RULES.svInGame - 1)]
-  refillLineUp(s)
-  wolLineUpOrder(s)
+  s.superVillains = [`${top.id}#0`, ...shuffle(s, others.map(c => `${c.id}#0`)).slice(0, (s.wlAges ? AGES_RULES.svInGame : WL_RULES.svInGame) - 1)]
+  // Lantern Ages: the three Ages' structures in the Line-Up's place (wolAges.ts); no Victory Points to buy
+  if (s.wlAges) agesDeal(s)
+  else {
+    refillLineUp(s)
+    wolLineUpOrder(s)
+  }
   s.log = []
   s.logCount = 0
   if (drafting) return startDraft(s)
@@ -798,7 +807,7 @@ export function wolGained(st: DcState, pid: string, inst: string) {
 /** Cycling the Line-Up (the user, 2026-11-10: to see more cards a game): once each turn, pay 1 Power and every card in
  *  the Line-Up goes to the bottom of the main deck, oldest first; it refills from the top. */
 export const WL_CYCLE_COST = 1
-export const wolCanCycle = (st: DcState, pid: string) => !!st.wol && canAct(st, pid) && !!st.turn && !st.turn.ending
+export const wolCanCycle = (st: DcState, pid: string) => !!st.wol && !st.wlAges && canAct(st, pid) && !!st.turn && !st.turn.ending
   && st.turn.power >= WL_RULES.cycleCost && !bnMem(st, 'cycled') && st.mainDeck.length > 0 && st.lineUp.some(Boolean)
 export function wolCycle(st: DcState, pid: string): DcState | null {
   if (!wolCanCycle(st, pid)) return null
@@ -864,13 +873,17 @@ export function wolAbilities(st: DcState, pid: string): DcAbility[] {
   const cost = wolCallCost(st, pid)
   const calls: DcAbility[] = cmd && cost !== null && !p.locations.some(isCommander)
     ? [{ key: `call:${cmd}`, source: cmd, label: `Call ${cardOf(cmd).name}: ${cost} Power`, ready: turnOf(st).power >= cost }] : []
-  return [...calls, ...undying, ...uses, ...passiveAbilities(st, pid)]
+  // Lantern Ages: Salvage an uncovered card (offered on the structure's own cover; the bots ask agesBotSalvage)
+  const salvage: DcAbility[] = st.wlAges ? st.lineUp.filter(c => c && agesCanSalvage(st, pid, c))
+    .map(c => ({ key: `salvage:${c}`, source: c, label: `Salvage ${cardOf(c).name}: +${AGES_RULES.salvage} Power`, ready: true })) : []
+  return [...calls, ...undying, ...uses, ...passiveAbilities(st, pid), ...salvage]
 }
 
 /** `undying:<inst>` plays that card from the discard pile, as if from the hand. `use:<inst>` pays the ability's cost
  *  (asking what with), then runs it. */
 export function activateWolAbility(st: DcState, pid: string, key: string): DcState | null {
   const [base] = key.split('|')
+  if (base.startsWith('salvage:')) return agesSalvage(st, pid, base.slice(8))
   const a = wolAbilities(st, pid).find(x => x.key === base)
   if (!a || !a.ready) return null
   const s: DcState = clone(st)
@@ -975,7 +988,7 @@ export function wolStep(st: DcState, cont: DcCont, answers?: Record<string, DcAn
     case 'aim': {
       const c = got[0]
       const owner = c ? st.seatOrder.find(id => id !== by && P(st, id).locations.includes(c)) : undefined
-      if (c && owner) attack(st, by, baseId(src), [owner], 'wlHit', { wlSrc: src, wlFoe: d.foe, aim: c })
+      if (c && owner && agesAim(st, by, [owner]).length) attack(st, by, baseId(src), [owner], 'wlHit', { wlSrc: src, wlFoe: d.foe, aim: c })
       goOn(); return true
     }
     case 'surveilled': fire(st, by, 'surveil'); goOn({ ...ctx, last: (d.binned as number) ?? 0 }); return true

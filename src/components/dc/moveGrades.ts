@@ -85,7 +85,8 @@ const setProgress = (left: number) => { progress = { total: Math.max(progress.to
 /** Whether a room's moves are graded at all: the sets with a Champion net (War of Light and the plain base set). With the
  *  host's MOVE GRADES on each is graded as it is made and shown at once; otherwise only once the game is over, for the
  *  review. */
-export const reviewOn = (st: Pick<DcState, 'wol' | 'bn' | 'set'>) => !!st.wol || (!st.bn && !st.set)
+// (not Lantern Ages: no Champion net knows its structure, docs/games/wol-ages.md)
+export const reviewOn = (st: Pick<DcState, 'wol' | 'bn' | 'set' | 'wlAges'>) => !st.wlAges && (!!st.wol || (!st.bn && !st.set))
 
 /** A mark for grade `g` of the move described. */
 function markOf(g: GradeResult, base: Omit<Mark, 'kind' | 'label' | 'at'>): Mark {

@@ -187,6 +187,13 @@ export function passiveMoment(st: DcState, e: DcLogEntry, me: string, pv = wolPa
       return { key: 'log:' + e.n, pv: 'final', sv: last, corps: corpsOf(last), shout: 'LAST ROUND', big: String(left),
         line: `Everyone gets as many turns: ${left} more ${left === 1 ? 'turn' : 'turns'}, then the game ends.` }
     }
+    if (e.note === 'age') {
+      // Lantern Ages: the structure ran out and the next Age is dealt (wolAges.ts)
+      const age = ['I', 'II', 'III'][(e.count ?? 2) - 1] ?? 'II'
+      const top = st.superVillains[0] ?? 'wlSvNekron#0'
+      return { key: 'log:' + e.n, pv: 'final', sv: top, corps: corpsOf(top), shout: `AGE ${age} BEGINS`, big: age,
+        line: (e.count ?? 2) === 3 ? 'The last Age: the dearest cards. When it runs out, the round plays out and the game ends.' : 'A new structure is dealt: dearer cards, the bottom row face up.' }
+    }
     if (e.note === 'clock') return at('krona', { shout: `THE CLOCK STRIKES ${WL_RULES.kronaClock}!`, big: String(WL_RULES.kronaClock),
       line: `Krona: ${e.by === me ? 'you' : P} can play no more cards this turn. The clock starts again.` })
     if (e.note?.startsWith('dark:')) {

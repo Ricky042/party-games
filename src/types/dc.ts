@@ -311,6 +311,8 @@ export interface DcLogEntry {
      *  'mainDeck' out of their score pile to the bottom of the main deck (Lord Satanus); `card` shuffled from by's
      *  discard pile into their deck (Doctor Destiny). Written so the player it happened to is told (the news). */
     | 'bottom' | 'shuffleIn'
+    /** Lantern Ages: `card` in the structure (`slot`) turned face up, the last card covering it gone */
+    | 'flip'
   by: string
   card?: string
   /** a second player, or a detail */
@@ -396,6 +398,10 @@ export interface DcChallenge {
   ranked?: true
 }
 
+/** Lantern Ages: one place in an Age's structure: its card, its row (0 the top) and x (in cards, across a span of 6),
+ *  the slots in the row below that cover it, whether it is face up and whether its card has gone. */
+export interface WlPyrSlot { card: string; row: number; x: number; cover: number[]; up?: true; taken?: true }
+
 export interface DcState {
   gameType: 'dc'
   roomCode: string
@@ -440,6 +446,15 @@ export interface DcState {
   wlFirst?: string
   /** War of Light: the game's end was reached; the round plays out so everyone has had as many turns */
   wlFinal?: true
+  /** Lantern Ages (docs/games/wol-ages.md): War of Light drafted from three Ages' structures (utils/dc/wolAges.ts).
+   *  Only with wol. The structure's uncovered cards are the Line-Up, slot for slot. */
+  wlAges?: true
+  /** Lantern Ages: the Age being played */
+  wlAge?: 1 | 2 | 3
+  /** Lantern Ages: the structure, in reading order (top row first) */
+  wlPyr?: WlPyrSlot[]
+  /** Lantern Ages: the later Ages' cards, dealt at setup (the next Age first) */
+  wlAgeNext?: string[][]
   /** the base set: heroes drafted before the first turn instead of dealt (the first to pick plays last) */
   draft?: true
   /** War of Light or the plain base set, the host's lobby switch: each player's phone shows the set's own Champion's

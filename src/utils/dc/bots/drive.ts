@@ -13,6 +13,8 @@ import { expertFor } from './expert'
 import type { Bot, BotSet, Move } from './types'
 import { viewOf } from './view'
 import type { BotLevel } from './levels'
+import { agesBotSalvage } from '../wolAges'
+import { priceOf } from '../core'
 export { BOT_LEVELS, type BotLevel } from './levels'
 
 
@@ -40,6 +42,13 @@ export function botFor(level: BotLevel, set: BotSet): Bot {
   return PLANNER
 }
 
+/** Lantern Ages: before a bot buys or ends its turn, it may Salvage a card from the structure first (wolAges.ts). */
+export function agesBotMove(st: DcState, pid: string, move: Move): Move {
+  if (!st.wlAges || (move.kind !== 'buy' && move.kind !== 'end')) return move
+  const key = agesBotSalvage(st, pid, priceOf(st, { from: 'superVillain' }))
+  return key ? { kind: 'ability', pid, key } : move
+}
+
 /** What a bot did, for the log's note when it had to fall back. */
 export interface BotStep { next: DcState; what: string; fallback?: boolean; /** nothing to write: it waits for the others' answers */ wait?: true }
 
@@ -61,7 +70,8 @@ export function botStep(st: DcState, pid: string, tick = 0): BotStep | null {
   const level = st.players[pid]?.bot
   if (!level) return null
   const set = botSetOf(st)
-  const bot = botFor(level, set)
+  // Lantern Ages: the Champion net was trained on the five-card Line-Up; a Champion seat plays as Master
+  const bot = botFor(level === 'champion' && st.wlAges ? 'master' : level, set)
   const rng = mulberry32(mix(st.seed, st.logCount, tick, 91))
   const found = promptOf(st, pid)
   if (found && waitingOn(st).includes(pid)) {
@@ -88,7 +98,7 @@ export function botStep(st: DcState, pid: string, tick = 0): BotStep | null {
   const planned = bot.plan?.(st, pid, legal, rng) ?? null
   // it wants nothing more but can't end yet (its Attack is still being answered): stand still, the room moves on an answer
   if (planned === 'wait' && waitingOn(st).some(id => id !== pid)) return { next: st, what: 'waiting', wait: true }
-  const move = planned && planned !== 'wait' ? planned : bot.move(viewOf(st, pid, set), legal, rng)
+  const move = agesBotMove(st, pid, planned && planned !== 'wait' ? planned : bot.move(viewOf(st, pid, set), legal, rng))
   const next = applyMove(st, move)
   if (next) return { next, what: describeMove(move) }
   // a legal move refused: end the turn rather than stand still

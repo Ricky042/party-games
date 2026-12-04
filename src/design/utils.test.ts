@@ -106,7 +106,8 @@ describe('game flavours', () => {
     // Last Light's 315 (the plan's pick, a prototype on More games) sits 20° from Clocktower (295) and What On Earth (335).
     // Crucible's 275 (indigo glass, a prototype on More games) sits 20° from Fake Artist (255) and Clocktower (295):
     // the indigo the night apothecary asked for lies between them.
-    const allowed = (a: string, b: string) => ['dc,twoRooms', 'lotr,whatOnEarth', 'lotr,skull', 'spyfall,tend', 'prey,tend', 'heat,skull', 'dc,heat', 'botc,lastLight', 'lastLight,whatOnEarth', 'crucible,fakeArtist', 'botc,crucible'].includes([a, b].sort().join())
+    // Lantern Ages' 105 (a DC mode, a prototype on More games) sits 13° from Harmonies (118) and 20° from Wingspan (85).
+    const allowed = (a: string, b: string) => ['dc,twoRooms', 'lotr,whatOnEarth', 'lotr,skull', 'spyfall,tend', 'prey,tend', 'heat,skull', 'dc,heat', 'botc,lastLight', 'lastLight,whatOnEarth', 'crucible,fakeArtist', 'botc,crucible', 'harmonies,wolAges', 'wingspan,wolAges'].includes([a, b].sort().join())
     const live = GAMES.filter(g => !g.comingSoon)
     for (const a of live) for (const b of live) {
       if (a === b || allowed(a.id, b.id)) continue

@@ -39,7 +39,25 @@ export interface CommitChanges {
 
 export const COMMIT_CHANGES: CommitChanges[] = [
   {
-    decision: 574, date: '2026-12-04',
+    decision: 576, date: '2026-12-04',
+    subject: 'Lantern Ages: War of Light drafted from three Ages of card structures, as a prototype for 2 to 5',
+    changes: [
+      {
+        title: 'A new game: Lantern Ages (prototype)',
+        was: 'War of Light could only be played from its five-card Line-Up, where an early lead ran away with the game.',
+        what: 'A War of Light mode drafted 7 Wonders Duel style: each Age deals a pyramid of cards, the bottom row open, rows above alternating face down and face up. Take up to 2 a turn (a buy, or SALVAGE a card for +2 Power); a card opens when both cards over it have gone, and a face-down one turns up. If nothing is taken, the longest-open card erodes. Three Ages by cost, then the last round. On More games, in the DC lobby (LANTERN AGES under WAR OF LIGHT) and in solo test mode.',
+        tries: [
+          { label: 'Age I', lab: 'dc', entry: 'ages-start', look: 'The structure fills the rack: AGE I, cards left and Takes 0/2 above it, the Super-Villain as a chip. Open cards have gold rings when affordable; tap a darkened covered card: AGE I · UNDER N CARDS. Tap an open card: SALVAGE · +2 POWER.' },
+          { label: 'Two takes, a flip', lab: 'dc', entry: 'ages-flip', look: 'Run it: two bottom cards bought, the face-down card above them turns face up and opens, Takes 2/2 in red, the open cards dim.' },
+          { label: 'Five players, Age III', lab: 'dc', entry: 'ages-5p-age3', look: 'AGE III with BEGINS: the six-wide bottom row should fit at 375 wide.' },
+          { label: 'Watching', lab: 'dc', entry: 'ages-watch', look: 'Run it: Sam salvages one card, then buys another; the log says both.' },
+        ],
+        links: [{ label: 'More games', href: '#/', look: 'On Home open More games: Lantern Ages wears a PROTOTYPE chip over a power battery and a pyramid of cards. Start a solo test (Lantern Ages, 2 seats), draft commanders and play an Age.' }],
+      },
+    ],
+  },
+  {
+    decision: 574, hash: '8b591ab', date: '2026-12-04',
     subject: 'DC: bots go by their hero, the win-chance bar keeps one size, and the review grades every move',
     changes: [
       {
@@ -65,6 +83,7 @@ export const COMMIT_CHANGES: CommitChanges[] = [
         was: 'Bots kept lobby names like Alfred and Oracle all game, and the solo challenge’s bot was “The Champion”.',
         what: 'In every DC set a bot is renamed to its hero once it has one (dealt, drafted or chosen). The lobby still names new bots Alfred, Oracle…',
         tries: [],
+        links: [{ label: 'A solo game', href: '#/', look: 'Start a DC game with a bot or two: once heroes are dealt or drafted, each bot’s seat shows its hero’s name.' }],
       },
     ],
   },

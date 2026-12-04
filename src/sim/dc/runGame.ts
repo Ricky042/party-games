@@ -3,8 +3,11 @@
 // a state that doesn't survive Firebase, a stall) stops the game and is kept with what's needed to replay it.
 import type { DcLogEntry, DcScore, DcState } from '../../types/dc'
 import {
-  baseId, canAct, cardOf, defaultAnswer, normalizeDc, ownedCards, promptOf, settleDc, startDc, waitingOn, wolHolds,
+  baseId, canAct, cardOf, defaultAnswer, normalizeDc, ownedCards, promptOf, scoresOf, settleDc, startDc, waitingOn, wolHolds,
 } from '../../utils/dcLogic'
+import { agesCards } from '../../utils/dc/wolAges'
+import { agesBotMove } from '../../utils/dc/bots/drive'
+import type { BotSet } from '../../utils/dc/bots/types'
 import { trimLog } from '../../utils/dc/trimLog'
 import { newTracker, type Behaviour } from './behaviour'
 import { applyMove, describeMove, legalMoves } from './moves'
@@ -68,6 +71,8 @@ export interface GameRecord {
   offered?: Record<string, number>
   /** the room as it ended (RunOptions.keepEnd) */
   end?: DcState
+  /** the scores when round RunOptions.snapRound ended (the --leader read) */
+  snap?: DcScore[]
 }
 
 /** What one seat did over a game, for the balance scorecard (balance.ts). */
@@ -146,6 +151,8 @@ export interface RunOptions {
   maxTurns?: number
   /** the seat each bot takes, instead of the rotation by game: bots[botAt[seat]] */
   botAt?: number[]
+  /** record the scores once this many rounds have been played (GameRecord.snap) */
+  snapRound?: number
 }
 
 const REPRO_LOG = 20
@@ -153,7 +160,7 @@ const REPRO_LOG = 20
 /** Every card in the room wherever it is, a War of Light commander aside (it waits beside its player until called). */
 export function allCards(st: DcState): string[] {
   const out = [...st.mainDeck, ...st.lineUp.filter(Boolean), ...st.kicks, ...st.weaknesses, ...st.superVillains, ...st.destroyed,
-    ...(st.transformZone ?? []), ...(st.wlHoard ?? [])]
+    ...(st.transformZone ?? []), ...(st.wlHoard ?? []), ...agesCards(st)]
   for (const id of st.seatOrder) {
     const p = st.players[id]
     out.push(...ownedCards(p), ...(p.dealt ?? []).filter(c => c.includes('#')))
@@ -282,6 +289,9 @@ export function runGame(o: RunOptions): GameRecord {
   const answerFirst = o.answerFirst ?? 0.5
 
   const lobby = lobbyFor(o.set, o.players, o.setup)
+  // the bots' name for the set (Lantern Ages is War of Light's mode)
+  const botSet: BotSet = o.set === 'wolAges' ? 'wol' : o.set
+  let snap: DcScore[] | undefined
   const seats = [...lobby.seatOrder]
   // the bots take turns at the seats, game by game, so the first seat's edge is shared out evenly between them
   // (more bots than seats: a seeded draw of who sits, so every pairing comes up in time)
@@ -378,12 +388,12 @@ export function runGame(o: RunOptions): GameRecord {
       const pid = waiting[0]
       const found = promptOf(st, pid)
       if (!found) { fail('stuck', `waiting on ${pid}, who has no prompt`); break }
-      move = { kind: 'answer', pid, answer: botOf(pid).answerAt?.(st, pid, found.prompt, rng) ?? botOf(pid).answer(viewOf(st, pid, o.set), found.prompt, rng) }
+      move = { kind: 'answer', pid, answer: botOf(pid).answerAt?.(st, pid, found.prompt, rng) ?? botOf(pid).answer(viewOf(st, pid, botSet), found.prompt, rng) }
       track.answered(botOf(pid).name, found.prompt, move.answer.cards, pid)
     } else if (turnCan) {
       if (!legal.length) { fail('stuck', `${turnPid} can act but has no legal move (attack track: ${JSON.stringify(st.bg).slice(0, 200)})`); break }
-      move = planned && planned !== 'wait' ? planned : botOf(turnPid).move(viewOf(st, turnPid, o.set), legal, rng)
-      track.decided(botOf(turnPid).name, o.set, legal, move, turnPid)
+      move = agesBotMove(st, turnPid, planned && planned !== 'wait' ? planned : botOf(turnPid).move(viewOf(st, turnPid, botSet), legal, rng))
+      track.decided(botOf(turnPid).name, botSet, legal, move, turnPid)
       if (stats) {
         for (const m of legal) if (m.kind === 'buy' && m.buy.from === 'lineUp') cur.seen.add(baseId(m.buy.inst))
         const x = stats[seats.indexOf(turnPid)]
@@ -422,6 +432,7 @@ export function runGame(o: RunOptions): GameRecord {
     if (stats && st.turn && st.turn.pid === cur.pid) { cur.moves += 1; cur.power = Math.max(cur.power, st.turn.power + (st.turn.spent ?? 0)) }
     o.onState?.(st)
     take(st)
+    if (o.snapRound && !snap && st.phase === 'playing' && (st.turnCount ?? 0) > o.snapRound * seats.length) snap = scoresOf(st)
 
     if (checkEvery && count === null && st.turn) count = allCards(st).length
     if (checkEvery && (moves % checkEvery === 0 || st.phase !== 'playing')) {
@@ -454,6 +465,6 @@ export function runGame(o: RunOptions): GameRecord {
     endReason: ended ?? (st.phase === 'ended' ? whyEnded(st) : 'error'),
     log: o.keepLog === false ? [] : log, lineUpSeen, issues, answerFallbacks, behaviour: track.behaviour, firstSeat,
     seatBehaviour: seats.map(pid => track.bySeat[pid] ?? {}),
-    ...(stats ? { stats, offered } : {}), ...(o.keepEnd ? { end: st } : {}),
+    ...(stats ? { stats, offered } : {}), ...(o.keepEnd ? { end: st } : {}), ...(snap ? { snap } : {}),
   }
 }

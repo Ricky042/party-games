@@ -9,15 +9,17 @@ export const BOT_LEVELS: BotLevel[] = ['easy', 'medium', 'hard', 'expert', 'mast
 export const CHAMPION_SETS: readonly BotSet[] = ['wol', 'base']
 /** The levels a room's lobby offers. Master is the search bot's league-tuned best and Champion the self-play net: War of
  *  Light has both; the base set has Master (2026-12-02); the other sets stop at Expert. */
-export function levelsFor(set: BotSet): BotLevel[] {
+export function levelsFor(set: BotSet, ages = false): BotLevel[] {
+  // Lantern Ages: the net was trained on the five-card Line-Up, so Champion stops at Master
+  if (set === 'wol' && ages) return [...BOT_LEVELS]
   if (set === 'wol') return [...BOT_LEVELS, ...(CHAMPION_SETS.includes('wol') ? ['champion' as const] : [])]
   if (set === 'base') return [...BOT_LEVELS, ...(CHAMPION_SETS.includes('base') ? ['champion' as const] : [])]
   return BOT_LEVELS.filter(l => l !== 'master')
 }
 /** The level a seat shows in this lobby: one the set doesn't offer reads, and plays, as the set's best below it (Champion
  *  as Master where there is a Master, else Expert). The seat keeps its own, so switching the set back brings it back. */
-export function levelIn(level: BotLevel, set: BotSet): BotLevel {
-  const levels = levelsFor(set)
+export function levelIn(level: BotLevel, set: BotSet, ages = false): BotLevel {
+  const levels = levelsFor(set, ages)
   if (levels.includes(level)) return level
   return level === 'champion' && levels.includes('master') ? 'master' : 'expert'
 }

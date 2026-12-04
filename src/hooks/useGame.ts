@@ -284,7 +284,7 @@ export function useGame() {
   }, [connectionOwnerId])
 
   // ── Create a solo test room: one phone plays every seat ───────────────────────
-  const createSoloRoom = useCallback(async (key: GameKey, playerCount: number): Promise<string> => {
+  const createSoloRoom = useCallback(async (key: GameKey, playerCount: number, extra?: Record<string, unknown>): Promise<string> => {
     const code = await generateUniqueRoomCode()
     const playerIds = Array.from({ length: playerCount }, generatePlayerId)
     const def = GAME_DEFS[key]
@@ -296,7 +296,7 @@ export function useGame() {
     })
 
     cleanupStaleRooms()
-    await set(gamesRef(code), { ...initialState, players, seatOrder: playerIds })
+    await set(gamesRef(code), { ...initialState, ...extra, players, seatOrder: playerIds })
 
     sessionStorage.setItem('botc_solo_players', JSON.stringify(playerIds))
     sessionStorage.setItem('botc_solo_active', playerIds[0])
@@ -316,7 +316,8 @@ export function useGame() {
   const createTRBGame       = useCallback((hostName: string) => createRoom('twoRooms', hostName), [createRoom])
   const createHarmoniesGame = useCallback((hostName: string) => createRoom('harmonies', hostName), [createRoom])
   const createDuelGame      = useCallback((hostName: string) => createRoom('duel', hostName), [createRoom])
-  const createDcGame        = useCallback((hostName: string) => createRoom('dc', hostName), [createRoom])
+  // `extra` starts the room in a mode: Lantern Ages is { wol, draft, wlAges } (docs/games/wol-ages.md)
+  const createDcGame        = useCallback((hostName: string, extra?: Record<string, unknown>) => createRoom('dc', hostName, extra), [createRoom])
   const createLotrGame      = useCallback((hostName: string) => createRoom('lotr', hostName), [createRoom])
   const createWingspanGame  = useCallback((hostName: string) => createRoom('wingspan', hostName), [createRoom])
   const createTendGame       = useCallback((hostName: string) => createRoom('tend', hostName), [createRoom])
@@ -330,7 +331,7 @@ export function useGame() {
   const createTRBSoloGame       = useCallback((playerCount: number) => createSoloRoom('twoRooms', playerCount), [createSoloRoom])
   const createHarmoniesSoloGame = useCallback((playerCount: number) => createSoloRoom('harmonies', playerCount), [createSoloRoom])
   const createDuelSoloGame      = useCallback(() => createSoloRoom('duel', 2), [createSoloRoom])
-  const createDcSoloGame        = useCallback((playerCount: number) => createSoloRoom('dc', playerCount), [createSoloRoom])
+  const createDcSoloGame        = useCallback((playerCount: number, extra?: Record<string, unknown>) => createSoloRoom('dc', playerCount, extra), [createSoloRoom])
   const createLotrSoloGame      = useCallback(() => createSoloRoom('lotr', 2), [createSoloRoom])
   const createWingspanSoloGame  = useCallback((playerCount: number) => createSoloRoom('wingspan', playerCount), [createSoloRoom])
   const createTendSoloGame      = useCallback((playerCount: number) => createSoloRoom('tend', playerCount), [createSoloRoom])

@@ -38,6 +38,8 @@ export function legalMoves(st: DcState, pid: string): Move[] {
     if (!a.ready) continue
     // a Super-Villain's passive ability (decision 470): offered only when it is worth using, so every bot, even a random one, plays them sensibly
     if (a.key.startsWith('pv:') && !passiveWorth(st, pid, a.key)) continue
+    // Lantern Ages' Salvage: the drivers ask agesBotSalvage before a buy or the end (drive.ts agesBotMove), not the bots
+    if (a.key.startsWith('salvage:')) continue
     out.push({ kind: 'ability', pid, key: a.key })
     // Rise's pay step (the screen's 'rise:<inst>|<pay>'): the card paid with named at once, so no question is asked
     if ((st.bn || st.wol) && a.key.startsWith('rise:') && !risesFree(a.source, st)) {

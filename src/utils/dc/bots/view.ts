@@ -38,7 +38,7 @@ export function viewOf(st: DcState, pid: string, set: BotSet): View {
         get vp() { return vpOfSeat(id) },
       }
     }),
-    get nextOut() { const live = new Set(st.lineUp); return (st.wlOrder ?? []).filter(c => live.has(c)).slice(0, 2) },
+    get nextOut() { const live = new Set(st.lineUp); return (st.wlOrder ?? []).filter(c => live.has(c)).slice(0, st.wlAges ? 1 : 2) },
     log: st.log,
   }
 }

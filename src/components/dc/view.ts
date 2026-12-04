@@ -269,7 +269,7 @@ function logLineOf(st: DcState, e: DcState['log'][number]): string {
     case 'gain': return `${who} gained ${card}.`
     case 'defeat': return `${who} defeated ${card}!`
     case 'spoils': return `${who} ${e.note === 'weapon' ? 'took' : 'kept'} ${card} as a ${e.note === 'weapon' ? 'weapon' : 'trophy'} · ${e.count ?? 0} VP.`
-    case 'destroy': return `${who} destroyed ${card}.`
+    case 'destroy': return e.note === 'salvage' ? `${who} salvaged ${card}.` : `${who} destroyed ${card}.`
     case 'attack': return `${who} attacked with ${card}.`
     case 'defend': return `${who} blocked with ${card}.`
     case 'hit': return `${who} took it.`
@@ -292,7 +292,8 @@ function logLineOf(st: DcState, e: DcState['log'][number]): string {
     case 'transform': return `${who} Transformed ${card} into ${e.to ? anyName(e.to) : 'nothing'}.`
     case 'revert': return `${who}'s ${card} Reverted${e.to ? ' into ' + anyName(e.to) : ''}.`
     case 'surge': return `${card} Surged into the Line-Up.`
-    case 'sweep': return e.by ? `${who} cycled ${card} to the bottom of the main deck.` : `${card} left the Line-Up for the bottom of the main deck.`
+    case 'flip': return `${card} turned face up in the structure.`
+    case 'sweep': return e.note === 'erode' ? `${card} eroded from the structure.` : e.by ? `${who} cycled ${card} to the bottom of the main deck.` : `${card} left the Line-Up for the bottom of the main deck.`
     case 'return': return `${who} returned a Weakness to its stack.`
     case 'control': return `${who} took control of ${card} until the end of the turn.`
     case 'pick': return `${who} chose ${e.to ? heroName(e.to) : 'a character'}.`
@@ -326,6 +327,7 @@ function logLineOf(st: DcState, e: DcState['log'][number]): string {
       if (e.note === 'stolen') return `Agent Orange stole ${card || 'a card'} from ${who}'s hand.`
       if (e.note === 'siphon') return `${who}'s ${card} made ${e.power ?? 0} Power: it goes to ${to}.`
       if (e.note === 'bank') return `${who} was paid ${e.power ?? 0} Power banked by Parallax.`
+      if (e.note === 'age') return `Age ${['I', 'II', 'III'][(e.count ?? 2) - 1] ?? ''} begins: a new structure is dealt.`
       if (e.note === 'final') return `LAST ROUND: the game ends once everyone has had as many turns (${e.count ?? 0} more to go).`
       if (e.note?.startsWith('dark:')) return `Colours go dark: ${e.note.slice(5).split(',').map(c => c.toUpperCase()).join(', ')}. Their keywords are off for the next player's turn.`
       if (e.note === 'clock') return `CLOCK STRUCK: ${who}'s card was the ${WL_RULES.kronaClock}th. They can play no more cards this turn.`

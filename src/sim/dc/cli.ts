@@ -21,6 +21,7 @@ import { HEURISTIC } from './policies/heuristic'
 import { agreed, reportOf } from './report'
 import { PLANNER, PLAN_KINDS } from './policies/planner'
 import { botFor } from '../../utils/dc/bots/drive'
+import { AGES_RULES } from '../../utils/dc/wolAges'
 import type { BotSet } from '../../utils/dc/bots/types'
 import { RANDOM } from './policies/random'
 import { chunks, playTask } from './pool'
@@ -58,6 +59,52 @@ function playersFor(set: SetKey): number[] {
   const range = y ? [x, y] : [x, x]
   if (!(range[0] >= lo && range[1] <= hi && range[0] <= range[1])) die(`${set} seats ${lo} to ${hi} players, not ${spec}`)
   return Array.from({ length: range[1] - range[0] + 1 }, (_, i) => range[0] + i)
+}
+
+// --leader (docs/games/wol-ages.md): War of Light against Lantern Ages, the Expert in every seat: how often the VP leader
+// after round 4 wins (against 1/n), the winner's margin and the spread, turns per player, stalls, salvages and erosions.
+// --players a count or range (default 2-5), --games a count per player count (default 10); --set wol or wolAges for
+// one of them (default both). --takes N and --salvage N change Lantern Ages' levers for the run (AGES_RULES).
+if (a.leader) {
+  const pc = (x: number) => `${(100 * x).toFixed(1)}%`, fx = (x: number) => x.toFixed(1)
+  if (a.takes) AGES_RULES.takes = Number(a.takes)
+  if (a.salvage) AGES_RULES.salvage = Number(a.salvage)
+  const counts = a.players ? playersFor('wol') : [2, 3, 4, 5]
+  const per = Number(a.games ?? 10)
+  const expert = botFor('expert', 'wol')
+  const which: SetKey[] = a.set === 'wol' || a.set === 'wolAges' ? [a.set] : ['wol', 'wolAges']
+  for (const set of which) {
+    const t0 = performance.now()
+    let n = 0, led = 0, ledWon = 0, even = 0, margin = 0, spread = 0, turnsEach = 0, stalls = 0, salv = 0, eroded = 0
+    const byCount: Record<number, { n: number; won: number; even: number }> = {}
+    for (const players of counts) for (let g = 0; g < per; g++) {
+      const r = runGame({ set, players, seed, game: g, bots: [expert], roundTripEvery: 0, checkEvery: 0, snapRound: 4 })
+      n += 1
+      if (r.endReason === 'stall' || r.endReason === 'error') { stalls += 1; continue }
+      const fin = [...r.scores].sort((x, y) => y.vp - x.vp)
+      if (fin.length) { margin += fin[0].vp - (fin[1]?.vp ?? 0); spread += fin[0].vp - fin[fin.length - 1].vp }
+      turnsEach += r.turns / players
+      salv += r.log.filter(e => e.kind === 'destroy' && e.note === 'salvage').length
+      eroded += r.log.filter(e => e.kind === 'sweep' && e.note === 'erode').length
+      const snap = r.snap ? [...r.snap].sort((x, y) => y.vp - x.vp) : []
+      if (snap.length && snap[0].vp > (snap[1]?.vp ?? -1)) {
+        led += 1
+        const won = r.winners.includes(snap[0].pid) ? 1 / r.winners.length : 0
+        ledWon += won
+        even += 1 / players
+        const b = (byCount[players] ??= { n: 0, won: 0, even: 0 })
+        b.n += 1; b.won += won; b.even += 1 / players
+      }
+    }
+    const ok = Math.max(1, n - stalls)
+    const lever = set === 'wolAges' ? ` · takes ${AGES_RULES.takes}, salvage +${AGES_RULES.salvage}` : ''
+    console.log(`\n== ${set} (Expert in every seat): ${n} games in ${((performance.now() - t0) / 1000).toFixed(0)} s${lever}`)
+    console.log(`round-4 leader wins ${pc(ledWon / Math.max(1, led))} of ${led} games with a clear leader (even: ${pc(even / Math.max(1, led))})`)
+    console.log(`  by count: ${Object.entries(byCount).map(([k, b]) => `${k}p ${pc(b.won / Math.max(1, b.n))} vs ${pc(b.even / Math.max(1, b.n))} (${b.n})`).join(' · ')}`)
+    console.log(`winner's margin ${fx(margin / ok)} VP · spread ${fx(spread / ok)} VP · turns each ${fx(turnsEach / ok)} · stalls ${stalls}`)
+    console.log(`salvages ${fx(salv / ok)} a game · erosions ${fx(eroded / ok)} a game`)
+  }
+  process.exit(0)
 }
 
 // --balance: War of Light's scorecard on a few games in this one process (CI's smoke run; the lab plays the real numbers:

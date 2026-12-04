@@ -2,7 +2,7 @@
 
 A mobile-first PWA that runs party and board games, one phone per player: Blood on the Clocktower (Trouble Brewing,
 Bad Moon Rising, Prey), A Fake Artist Goes to New York, Skull, What On Earth, Spyfall, Two Rooms and a Boom,
-Harmonies, 7 Wonders Duel, the DC Deck-Building Game, Lord of the Rings: Duel for Middle-earth and Wingspan Pocket (Pokémon-themed), Tend, Heat: Pedal to the Metal, Last Light, a co-op War of Light climb, and Crucible, a drafting engine-builder (More games shelf). React 18 + TypeScript + Vite, Tailwind for
+Harmonies, 7 Wonders Duel, the DC Deck-Building Game, Lord of the Rings: Duel for Middle-earth and Wingspan Pocket (Pokémon-themed), Tend, Heat: Pedal to the Metal, Last Light, a co-op War of Light climb, Crucible, a drafting engine-builder, and Lantern Ages, War of Light drafted 7 Wonders Duel style (More games shelf). React 18 + TypeScript + Vite, Tailwind for
 layout, Firebase Realtime Database for state, deployed by Vercel from `main` (`botc-controller.vercel.app`, repo
 `Ricky042/botc-controller`).
 
@@ -88,6 +88,7 @@ task unrelated to the session so far and the context is large, say once that `/c
 | Heat: Pedal to the Metal (`heat`, More games shelf) | `docs/games/heat.md`, rules in `docs/games/heat-rules.md` |
 | Last Light (`lastLight`, a co-op War of Light climb; prototype, More games shelf) | `docs/games/last-light.md` |
 | Crucible (`crucible`, a drafting engine-builder; prototype, More games shelf) | `docs/games/crucible.md` |
+| Lantern Ages (`wolAges`, a War of Light mode drafted from Ages' structures; prototype, More games shelf) | `docs/games/wol-ages.md`, then `docs/games/dc-war-of-light.md` |
 | Skull | no doc; `src/utils/skullLogic.ts`, `src/screens/SkullGameScreen.tsx` |
 | Joining, rejoining, hosts, rooms closing, solo test mode, app updates | `docs/rooms.md` |
 | Anything visual, Home, lobbies, safe areas, phone sizes | `docs/design-system.md` |

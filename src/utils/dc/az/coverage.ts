@@ -20,6 +20,8 @@ export const STATE = {
   set: 'irrelevant', length: 'irrelevant', bn: 'irrelevant', wol: 'irrelevant', bnPrinted: 'irrelevant', champHints: 'irrelevant', champGrades: 'irrelevant', transformZone: 'irrelevant',
   wlOrder: 'public', wlEvolve: 'public', wlWeapons: 'public', wlHoard: 'public', wlHoardFrom: 'public', wlDamage: 'public',
   wlFed: 'public', wlClock: 'public', wlLastPower: 'public', wlDark: 'public', wlFirst: 'public', wlFinal: 'public', draft: 'public',
+  /** Lantern Ages: the structure (a face-down card's identity is hidden in the game; the nets don't play the mode) */
+  wlAges: 'irrelevant', wlAge: 'irrelevant', wlPyr: 'irrelevant', wlAgeNext: 'irrelevant',
   /** the dice */
   seed: 'hidden',
   /** as a multiset (its order is hidden) */

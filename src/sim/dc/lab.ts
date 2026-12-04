@@ -396,7 +396,7 @@ async function stageClimb(c: Ctx): Promise<string> {
   }
   if (!champs.length) {
     const from = c.a.from ?? 'shipped'
-    const base: ExpertModel = from === 'shipped' ? { ...expertModel(GAME)! } : from === 'none' ? { values: {}, slopes: {} } : JSON.parse(readFileSync(resolve(from), 'utf8')) as ExpertModel
+    const base: ExpertModel = from === 'shipped' ? { ...expertModel(GAME === 'wolAges' ? 'wol' : GAME)! } : from === 'none' ? { values: {}, slopes: {} } : JSON.parse(readFileSync(resolve(from), 'utf8')) as ExpertModel
     const model: ExpertModel = { ...base, nodes: c.nodes, answers: clampAnswers(base.answers), note: `c000: the start (${from})` }
     const file = p('champions', 'c000.json')
     save(p('champions'), 'c000.json', model)

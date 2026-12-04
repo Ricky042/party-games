@@ -6,6 +6,9 @@ in the slot kept for Task Force X; it and Blackest Night grey each other out, an
 COMMANDER DRAFT, and WAR OF LIGHT on THE GAME card: W9, #287). Its full card list, with the colours, keywords, balance, saturation and commanders, is the artifact
 https://claude.ai/artifact/3sARj9cqDHgmgw53kNXPvG (built by `node tools/wol/build.mjs`, republished with each change).
 
+**Lantern Ages** (#576, `docs/games/wol-ages.md`) is a mode of this set: the cards drafted from three Ages' structures,
+7 Wonders Duel style, in place of the Line-Up (LANTERN AGES under WAR OF LIGHT in the setup sheet).
+
 ## The whole-set rework, built (#310, 2026-11-11)
 
 The artifact's Rework tab (`tools/wol/rework.mjs`, kept as the record of the proposal) is the game now, with the

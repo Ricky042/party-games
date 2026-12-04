@@ -75,6 +75,41 @@ describe('DC screens', () => {
   }, 120_000)
 })
 
+describe('DC screens: Lantern Ages', () => {
+  it('render its lobby, the draft, and every step of random games with Salvage, from every seat', () => {
+    const agesLobby = (n: number) => setDcBaseOptions(lobby(n), { wol: true, ages: true }) as DcState
+    const html = renderToString(createElement(DcLobbyScreen, { game: fakeGame(agesLobby(3), 'p0') }))
+    expect(html).toContain('LANTERN AGES')
+    for (let g = 0; g < 4; g++) {
+      const r = lcg(g + 57)
+      const n = 2 + (g % 4)
+      let st = startDc(agesLobby(n), g * 6151) as DcState
+      let moves = 0
+      while (st.phase === 'playing' && moves++ < 3000) {
+        if (moves % 3 === 0 || !st.turn) for (const id of st.seatOrder) renderToString(createElement(DcGameScreen, { game: fakeGame(st, id) }))
+        if (waitingOn(st).length && (!canAct(st, st.turn?.pid ?? '') || r() < 0.5)) {
+          st = answerNext(st, pr => randomAnswer(pr, r)) ?? st
+          continue
+        }
+        const pid = st.turn!.pid
+        const p = st.players[pid]
+        let next: DcState | null = null
+        const abilities = dcAbilities(st, pid).filter(a => a.ready)
+        if (abilities.length && r() < 0.15) next = activateDcAbility(st, pid, abilities[Math.floor(r() * abilities.length)].key)
+        else if (p.hand.length && r() < 0.75) next = playCard(st, pid, p.hand[Math.floor(r() * p.hand.length)])
+        else {
+          const opts = [{ from: 'superVillain' as const }, ...st.lineUp.filter(Boolean).map(inst => ({ from: 'lineUp' as const, inst }))]
+          const ok = opts.filter(b => { const c = priceOf(st, b); return c !== null && c <= st.turn!.power })
+          if (ok.length && r() < 0.8) next = buyCard(st, pid, ok[Math.floor(r() * ok.length)])
+        }
+        st = next ?? endTurn(st, pid) ?? st
+      }
+      expect(st.phase).toBe('ended')
+      for (const id of st.seatOrder) expect(renderToString(createElement(DcEndScreen, { game: fakeGame(st, id) }))).toContain('THE END')
+    }
+  }, 120_000)
+})
+
 describe('DC screens: Blackest Night', () => {
   it('render its lobby, the draft from every seat, and every step of random games with Cycling and Flashback', () => {
     const bnLobby = (n: number) => setDcBaseOptions(lobby(n), { bn: true }) as DcState
