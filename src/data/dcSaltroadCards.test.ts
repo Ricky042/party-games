@@ -20,15 +20,26 @@ function opsIn(ops: WlOp[] | undefined, out: WlOp[] = []): WlOp[] {
 }
 
 describe('Saltroad cards', () => {
-  it('64 designs: 14 a House and 2 for each neighbouring pair', () => {
-    expect(SR_MAIN_DECK).toHaveLength(64)
-    for (const h of Object.keys(SR_HOUSES)) expect(SR_MAIN_DECK.filter(c => houseOf(c) === h && !c.wl?.pair).length, h).toBe(14)
+  it('180 designs, 192 copies: 40 a House (43 copies, by cost 9 / 15 / 11 / 5) and 20 pair cards', () => {
+    expect(SR_MAIN_DECK).toHaveLength(180)
+    expect(SR_MAIN_DECK.reduce((n, c) => n + c.copies, 0)).toBe(192)
+    for (const h of Object.keys(SR_HOUSES)) {
+      const own = SR_MAIN_DECK.filter(c => houseOf(c) === h && !c.wl?.pair)
+      expect(own.length, h).toBe(40)
+      expect(own.reduce((n, c) => n + c.copies, 0), h).toBe(43)
+      const band = (lo: number, hi: number) => own.filter(c => c.cost >= lo && c.cost <= hi)
+      expect(band(1, 2).length, `${h} 1-2`).toBe(9)
+      expect(band(1, 2).filter(c => c.copies === 2).length, `${h} 1-2 doubles`).toBe(3)
+      expect(band(3, 4).length, `${h} 3-4`).toBe(15)
+      expect(band(5, 6).length, `${h} 5-6`).toBe(11)
+      expect(band(7, 8).length, `${h} 7-8`).toBe(5)
+    }
     const pairs = SR_MAIN_DECK.filter(c => c.wl?.pair)
-    expect(pairs).toHaveLength(8)
-    for (const c of pairs) expect(neighbours(houseOf(c), c.wl!.pair as string), c.id).toBe(true)
-    for (let i = 0; i < SR_RING.length; i++) {
-      const a = SR_RING[i], b = SR_RING[(i + 1) % SR_RING.length]
-      expect(pairs.filter(c => [houseOf(c), c.wl!.pair].sort().join() === [a, b].sort().join()).length, `${a}+${b}`).toBe(2)
+    expect(pairs).toHaveLength(20)
+    const houses = SR_RING as string[]
+    for (let i = 0; i < houses.length; i++) for (let j = i + 1; j < houses.length; j++) {
+      const a = houses[i], b = houses[j]
+      expect(pairs.filter(c => [houseOf(c), c.wl!.pair].sort().join() === [a, b].sort().join()).length, `${a}+${b}`).toBe(neighbours(a, b) ? 4 : 2)
     }
   })
 

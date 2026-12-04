@@ -31,8 +31,6 @@ export const SR_RULES = {
   /** Omens for 1 / 2 / 3 Legend, once a turn */
   inscribe: [2, 4, 6],
   svInGame: SR_CALAMITIES_IN_GAME,
-  /** P1 only: the Road is dealt from every card twice over, cut to this many (the full Road of P2 is 196 copies) */
-  roadCut: 108,
   /** Low Sun (off by default): the players with the fewest Legend gain this many Omens at the start of their turn */
   lowSun: 0,
 }

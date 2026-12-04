@@ -86,7 +86,7 @@ export type WlOp =
   | { k: 'draw'; n: number; per?: WlCount; max?: number }
   | { k: 'surveil'; n: number }  | { k: 'mill'; n: number; per?: WlCount }
   /** Devour N: you may destroy a card from your hand or discard pile; if it cost N or more, `then` happens */
-  | { k: 'devour'; n: number; then: WlOp[] }
+  | { k: 'devour'; n: number; then: WlOp[]; /** Saltroad: from your Caravan (a card holding no Water) instead */ from?: 'caravan' }
   /** Resurrect N: you may put a card costing N or less from any player's Crypt into your hand. A foe's goes back to
    *  their Crypt at the end of the turn unless `keep`; `foe`: only a foe's Crypt; `evolve`: N plus this card's Evolves */
   | { k: 'resurrect'; n: number; foe?: true; keep?: true; evolve?: true }

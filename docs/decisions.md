@@ -1341,3 +1341,8 @@ Rule: a player-noticeable change to Tend, DC or War of Light bumps that game's c
      card's text comes from `srText` (`src/data/srText.ts`); the hand-written strings are gone. `dcSaltroadCards.test.ts`
      lints hard rules 1-8. Rule 6 is read in whole Water, rounded down, because the spec's own Road-Singer gives 2 of a 4.5
      budget. Dust-Devil's Trail swapped +1 Water for Mirage 1 (a Raid prints at most +2 Water). Rule: a card's text is never typed.
+580. **Saltroad P2: the full card list (2026-12-04).** 116 new designs (Opus designed, `docs/data/saltroad/cards-p2.md`;
+     entered by the data-entry agent): 180 designs, 192 copies (the spec's 196 was a sum slip). Every House 40 designs on
+     the 9/15/11/5 curve; 4 pair cards per neighbouring pair, 2 per non-neighbouring. One new op, Offer from the Caravan
+     (Mortuary Vault). The 108 Road cut is gone. Expert sim: 0 stalls, but 22.8-30.5 rounds (target 13-20), all ending on
+     the Road. Rule: length is P4's to tune, after P3's eight Calamities.

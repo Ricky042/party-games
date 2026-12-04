@@ -18,7 +18,7 @@ import type { WlCond, WlCount, WlFoeOp, WlInfo, WlOp, WlUse, WlVp, WlWhen } from
 import { ALL_WL_HEROES, WL_VP, WL_HEROES, WL_MAIN_DECK, WL_SUPER_VILLAINS, WL_SV_IN_GAME, WL_SV_SURCHARGE, WL_WEAPON_VP, wlCardOrNull, wlCommander } from '../../data/dcWolCards'
 import { SR_CALAMITIES, SR_DUST, SR_MAIN_DECK, SR_MASTERS, SR_MIRAGE, SR_RATION, SR_THIRST, SR_WATERSKIN } from '../../data/dcSaltroadCards'
 import {
-  SR_RULES, cacheTargets, cachedCards, caravanOf, housesOf, isMirage, isOfHouse, srAligned, srBegan, srCacheOn, srHitch, srMirage, srMove, srMoves,
+  SR_RULES, cacheTargets, cachedCards, cachedOn, caravanOf, srLeftCaravan, housesOf, isMirage, isOfHouse, srAligned, srBegan, srCacheOn, srHitch, srMirage, srMove, srMoves,
   srOmen, srOn, srStep, srTrailed, srUnearthAll,
 } from './saltroad'
 import { PUNCH, VULNERABILITY, WEAKNESS, dcCard, dcHero } from '../../data/dcCards'
@@ -277,11 +277,13 @@ function runOps(st: DcState, pid: string, src: string, ops: WlOp[], ctx: Ctx = {
         return
       }
       case 'devour': {
-        const cards = [...p.hand, ...p.discard]
+        // Saltroad, `from: 'caravan'`: another of your Caravan cards holding no Water (Mortuary Vault)
+        const fromCaravan = op.from === 'caravan'
+        const cards = fromCaravan ? caravanOf(st, pid).filter(c => c !== src && !cachedOn(st, c)) : [...p.hand, ...p.discard]
         if (!cards.length) break
         const need = devourNeed(st, pid, op.n)
         const what = cardOf(src).text.split('\n').map(l => /(?:Devour|Offer) \d+ — (.*)/.exec(l)?.[1]).find(Boolean) ?? 'its effect happens.'
-        if (srOn(st)) choose(cards, 0, 1, `${nm}: Offer ${op.n}. You may destroy a card in your hand or discard pile into your Tomb.${op.then.length ? ` If it costs ${need} or more: ${what}` : ''}`, 'devoured', 'OFFER', { op, need })
+        if (srOn(st)) choose(cards, 0, 1, `${nm}: Offer ${op.n}. You may destroy a card ${fromCaravan ? 'from your Caravan (one holding no Water)' : 'in your hand or discard pile'} into your Tomb.${op.then.length ? ` If it costs ${need} or more: ${what}` : ''}`, 'devoured', 'OFFER', { op, need })
         else choose(cards, 0, 1, `${nm}: Devour ${op.n}. You may destroy a card in your hand or discard pile. If it costs ${need} or more: ${what}`, 'devoured', 'DEVOUR', { op, need })
         return
       }
@@ -781,7 +783,7 @@ export function wolSetup(s: DcState) {
   s.wlEvolve = {}
   s.wlWeapons = []
   // Saltroad (saltroad.ts): its Road, Waterskins in the Kicks' place, Thirst, the Mirage stack, the Calamities
-  s.mainDeck = salt ? shuffle(s, SR_MAIN_DECK.flatMap(c => copiesOf(c, 0, c.copies * 2))).slice(0, SR_RULES.roadCut) : shuffle(s, WL_MAIN_DECK.flatMap(c => copiesOf(c)))
+  s.mainDeck = shuffle(s, (salt ? SR_MAIN_DECK : WL_MAIN_DECK).flatMap(c => copiesOf(c)))
   s.kicks = copiesOf(salt ? SR_WATERSKIN : WL_VP)
   s.weaknesses = copiesOf(salt ? SR_THIRST : WEAKNESS)
   if (salt) { s.srMirages = copiesOf(SR_MIRAGE); s.srCache = {} }
@@ -1114,7 +1116,9 @@ export function wolStep(st: DcState, cont: DcCont, answers?: Record<string, DcAn
     }
     case 'devoured': {
       const c = got[0]
-      const from = c && p ? takeFromPlayer(p, c) : null
+      const fromCaravan = !!c && !!p && op?.k === 'devour' && op.from === 'caravan' && remove(p.locations, c)
+      if (fromCaravan) srLeftCaravan(st, c)
+      const from = fromCaravan ? 'locations' : c && p ? takeFromPlayer(p, c) : null
       if (!c || !from || op?.k !== 'devour') { goOn(); return true }
       const cost = cardOf(c).cost, fed = cost >= ((d.need as number) ?? op.n)
       // count 1: it cost enough, so the Devour effect happens

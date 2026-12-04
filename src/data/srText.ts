@@ -5,7 +5,7 @@
 import type { DcCardType } from '../types/dc'
 import type { WlColour, WlCond, WlCount, WlFoeOp, WlInfo, WlOp, WlTrigger, WlUse } from './dcWolCards'
 
-const HOUSE_OF: Partial<Record<WlColour, string>> = { wardens: 'Wardens', runners: 'Dunerunner', embers: 'Ember', ledgers: 'Ledger' }
+const HOUSE_OF: Partial<Record<WlColour, string>> = { wardens: 'Warden', runners: 'Dunerunner', embers: 'Ember', ledgers: 'Ledger' }
 const TYPE_OF: Partial<Record<DcCardType, string>> = { hero: 'Wayfarer', villain: 'Outlaw', superPower: 'Rite', equipment: 'Wares', location: 'Oasis' }
 const cap = (s: string) => s ? s[0].toUpperCase() + s.slice(1) : s
 /** Lower-cases the first letter, but a keyword keeps its capital (Mirage 1, Offer, Cache 1, Unearth, Align, Trail). */
@@ -70,7 +70,9 @@ function opText(o: WlOp, onCaravan: boolean): string {
     case 'unearth': return 'Unearth'
     case 'hitchSelf': return 'you may hitch it'
     case 'recall': return `return another ${HOUSE_OF[o.house] ?? o.house} card you played this turn to your hand`
-    case 'devour': return o.then.length ? `Offer ${o.n} — ${opsPhrase(o.then, onCaravan)}` : 'Offer'
+    case 'devour':
+      if (o.from === 'caravan') return `you may Offer another of your Caravan cards holding no Water. If it cost ${o.n} or more, ${low(opsPhrase(o.then, onCaravan))}`
+      return o.then.length ? `Offer ${o.n} — ${opsPhrase(o.then, onCaravan)}` : 'Offer'
     case 'attack': return `Raid: each foe ${o.foe.map(foeText).join(' and ')}`
     case 'eachFoe': return `each foe ${o.foe.map(foeText).join(' and ')}`
     case 'if': {

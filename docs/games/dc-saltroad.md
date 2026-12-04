@@ -7,8 +7,9 @@ turning it on turns them off, and turning it on also turns the draft on. Its car
 Saltroad tab in the War of Light artifact (https://claude.ai/artifact/3sARj9cqDHgmgw53kNXPvG), the one central document
 for DC.
 
-**Status (2026-12-04):** P1 built (#578): playable against the Easy to Expert bots behind the SALTROAD switch, with 64
-designs, 10 Masters and 4 Calamities. Next is P2, the full card list. What P1 settled, and what it left, is under P1 in
+**Status (2026-12-04):** P1 built (#578), P2 built (#579, #580): the full Road of 180 designs and 192
+copies, text written from the data, playable against the Easy to Expert bots behind the SALTROAD switch, with 10
+Masters and 4 Calamities. Next is P3, the Calamities and their passives. What P1 settled, and what it left, is under P1 in
 "Build phases" below.
 
 ## Why it exists (the user's rulings, 2026-12-04)
@@ -238,7 +239,7 @@ About 205 unique cards:
 | Boons | 10 | — |
 | Ration, Dust, Thirst, Mirage, Waterskin | 5 | stacks |
 
-The Road holds 196 copies: 180 designs.
+The Road holds 192 copies: 180 designs (the parts above add to 192; an earlier draft said 196).
 
 ### Each House
 

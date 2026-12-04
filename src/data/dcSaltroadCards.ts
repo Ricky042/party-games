@@ -7,11 +7,12 @@
 // Wayfarer, villain → Outlaw, superPower → Rite, equipment → Wares, location → Oasis, Kick → Waterskin, Weakness →
 // Thirst, Punch / Vulnerability → Ration / Dust, Attack / Defense → Raid / Ward, Crypt → Tomb, Line-Up → Bazaar.
 //
-// Phase 1 (P1): 64 designs, 72 copies in the Road; four Calamities, no passives yet.
+// The Road is the full list: P1's 64 designs and P2's 116 (docs/data/saltroad/cards-p2.md), 180 designs, 192 copies;
+// four Calamities still, no passives yet.
 //
 // Type imports only: dcWolCards.ts imports this file's values, so a value import back would be circular.
 import type { DcCard, DcCardType } from '../types/dc'
-import type { WlColour, WlHero, WlInfo, WlOp, WlTrigger } from './dcWolCards'
+import type { WlColour, WlCount, WlHero, WlInfo, WlMem, WlOp, WlTrigger } from './dcWolCards'
 import { srText } from './srText'
 
 export type SrHouse = 'wardens' | 'runners' | 'embers' | 'ledgers'
@@ -44,6 +45,15 @@ const TRAIL = (then: WlOp[]): WlOp => ({ k: 'if', c: { trail: true }, then })
 const OFFER = (n: number, then: WlOp[]): WlOp => ({ k: 'devour', n, then })
 const THIRST_RAID: WlOp = { k: 'attack', foe: [{ k: 'weakness' }] }
 const TOP_RAID: WlOp = { k: 'attack', foe: [{ k: 'topdeckHand' }] }
+/** +n Water, and +1 for each (or every `div`) counted (up to +max). */
+const PER = (n: number, per: WlCount, max?: number, div?: number): WlOp => ({ k: 'power', ...(n ? { n } : {}), per, ...(max ? { max } : {}), ...(div ? { div } : {}) })
+const IFC = (n: number, then: WlOp[]): WlOp => ({ k: 'if', c: { caravan: n }, then })
+const IFM = (mem: WlMem, min: number, then: WlOp[]): WlOp => ({ k: 'if', c: { mem, min }, then })
+const BANK = (n: number): WlOp => ({ k: 'cache', n, bank: true })
+const BANKSELF = (n: number): WlOp => ({ k: 'cache', n, bank: true, self: true })
+/** A Caravan card; a Caravan-only card. */
+const C = { caravan: true } as const
+const CO = { caravan: true, caravanOnly: true } as const
 const at = (when: WlTrigger['when'], ops: WlOp[], o: Omit<WlTrigger, 'when' | 'ops'> = {}): WlTrigger => ({ when, ops, ...o })
 
 /** The Road: the four Houses' cards and the pair cards. */
@@ -63,6 +73,32 @@ export const SR_MAIN_DECK: DcCard[] = [
   card('srWellKeeper', 'Keeper of the Stone Well', 'wardens', 'hero', 6, 1, { fx: [{ k: 'power', n: 2, per: { of: 'caravan' }, max: 3 }] }),
   card('srSevenWells', 'The Seven Wells', 'wardens', 'location', 7, 1, { caravan: true, caravanOnly: true, on: [at('turnStart', [{ k: 'power', per: { of: 'caravan' }, max: 4 }, { k: 'if', c: { caravan: 5 }, then: [OMEN()] }])] }),
   card('srGreatCaravan', 'The Great Caravan', 'wardens', 'hero', 8, 1, { fx: [W(4), OMEN(), ALIGN(3, [OMEN()])] }),
+  card('srCairnBuilder', 'Cairn-Builder', 'wardens', 'hero', 1, 2, { fx: [W(1), IFC(3, [W(1)])] }),
+  card('srMuleSkinner', 'Mule-Skinner', 'wardens', 'hero', 2, 1, { fx: [W(1)], ...C, on: [at('play', [W(1)], { house: 'runners' })] }),
+  card('srWellRope', 'Well-Rope', 'wardens', 'equipment', 2, 1, { fx: [W(1), ALIGN(2, [W(1)])], ...C, on: [at('hitch', [W(1)])] }),
+  card('srSandbagWall', 'Sandbag Wall', 'wardens', 'superPower', 2, 1, { fx: [W(1)], defend: [{ k: 'hitchSelf' }], ...C, on: [at('play', [W(1)], { costMax: 1 })] }, { defense: true }),
+  card('srTetherLine', 'Tether-Line', 'wardens', 'equipment', 2, 1, { fx: [W(2)], ...C, on: [at('hitch', [W(1)])] }),
+  card('srCisternKeeper', 'Cistern-Keeper', 'wardens', 'hero', 3, 1, { fx: [W(2)], ...C, on: [at('turnStart', [W(1)])] }),
+  card('srStonecutter', 'Stonecutter', 'wardens', 'hero', 3, 1, { fx: [W(2), ALIGN(2, [W(1)])] }),
+  card('srThornSentry', 'Thorn-Wall Sentry', 'wardens', 'villain', 3, 1, { fx: [W(1), THIRST_RAID, ALIGN(2, [W(1)])] }, { attack: true }),
+  card('srBlessingOfStone', 'Blessing of the Stone', 'wardens', 'superPower', 3, 1, { fx: [PER(1, { of: 'caravan' }, 2)] }),
+  card('srTileSetter', 'Tile-Setter', 'wardens', 'hero', 4, 1, { fx: [W(2), ALIGN(2, [PER(0, { of: 'caravan' }, 2, 2)])] }),
+  card('srCourtyardSteward', 'Courtyard Steward', 'wardens', 'hero', 4, 1, { fx: [W(2), ALIGN(3, [W(2)])] }),
+  card('srDroverCaptain', 'Drover-Captain', 'wardens', 'hero', 4, 1, { fx: [W(2)], ...C, on: [at('unearth', [W(2)])] }),
+  card('srWaterWheel', 'Water-Wheel', 'wardens', 'equipment', 4, 1, { fx: [W(2)], ...C, on: [at('play', [W(1)], { costMax: 1, limit: 2 })] }),
+  card('srCaravanCook', 'Caravan Cook', 'wardens', 'hero', 4, 1, { fx: [W(2)], ...C, on: [at('turnStart', [IFC(5, [DRAW(1)])])] }),
+  card('srWateringTrough', 'Watering Trough', 'wardens', 'location', 4, 1, { ...CO, camels: 1, on: [at('play', [W(1)], { costMax: 0, house: 'runners' })] }),
+  card('srCaravanHerald', 'Caravan Herald', 'wardens', 'hero', 5, 1, { fx: [W(3)], ...C, on: [at('play', [W(1)], { house: 'runners', limit: 3 })] }),
+  card('srMasterMason', 'Master Mason', 'wardens', 'hero', 5, 1, { fx: [W(3), ALIGN(3, [OMEN()])] }),
+  card('srSpringFinder', 'Spring-Finder', 'wardens', 'hero', 5, 1, { fx: [W(3), ALIGN(3, [DRAW(1)])] }),
+  card('srRouteSurveyor', 'Route-Surveyor', 'wardens', 'hero', 5, 1, { fx: [W(2), ALIGN(2, [W(1)])], ...C, on: [at('turnStart', [W(2)])] }),
+  card('srStoneGranary', 'Stone Granary', 'wardens', 'location', 5, 1, { fx: [W(3)], ...C, on: [at('turnStart', [W(1)]), at('hitch', [W(1)])] }),
+  card('srDeepCistern', 'Deep Cistern', 'wardens', 'location', 6, 1, { ...CO, on: [at('turnStart', [W(1), IFC(6, [OMEN()])])] }),
+  card('srMatriarch', 'Caravan Matriarch', 'wardens', 'hero', 6, 1, { fx: [W(3), ALIGN(2, [PER(0, { of: 'caravan' }, 3)])] }),
+  card('srGateHouse', 'Gate-House', 'wardens', 'location', 6, 1, { ...CO, camels: 1, on: [at('turnStart', [W(1), IFC(6, [W(1)])])] }),
+  card('srThousandCamels', 'The Thousand Camels', 'wardens', 'hero', 7, 1, { fx: [PER(3, { of: 'caravan' }, 3), ALIGN(3, [OMEN()])] }),
+  card('srGrandCaravanserai', 'The Grand Caravanserai', 'wardens', 'location', 7, 1, { fx: [W(4)], ...C, camels: 1, on: [at('hitch', [W(2)])] }),
+  card('srFirstWell', 'The First Well', 'wardens', 'location', 8, 1, { ...CO, camels: 1, on: [at('turnStart', [W(2)])] }),
 
   // ── The Dunerunners · play order and tokens: Trail, Mirage ──
   card('srDuneRunner', 'Dune Runner', 'runners', 'hero', 1, 2, { fx: [W(1), TRAIL([W(1)])] }),
@@ -79,6 +115,32 @@ export const SR_MAIN_DECK: DcCard[] = [
   card('srScoutCaptain', 'Scout-Captain', 'runners', 'hero', 6, 1, { fx: [W(3), TRAIL([W(1)]), ALIGN(3, [OMEN()])] }),
   card('srLongRoad', 'The Long Road', 'runners', 'location', 7, 1, { caravan: true, caravanOnly: true, on: [at('trail', [W(1)], { limit: 3, key: 'w' }), at('trail', [OMEN()], { key: 'o' })] }),
   card('srSandstormRider', 'Sandstorm Rider', 'runners', 'hero', 8, 1, { fx: [W(4), MIRAGE(2), ALIGN(3, [OMEN()])] }),
+  card('srSandStrider', 'Sand-Strider', 'runners', 'hero', 1, 2, { fx: [W(1), TRAIL([MIRAGE(1)])] }),
+  card('srWhisperScout', 'Whisper-Scout', 'runners', 'hero', 2, 1, { fx: [W(1)], ...C, on: [at('hitch', [W(1)])] }),
+  card('srDuneHare', 'Dune-Hare', 'runners', 'villain', 2, 1, { fx: [W(1), ALIGN(2, [W(1)])] }),
+  card('srCamelRacer', 'Camel-Racer', 'runners', 'hero', 2, 1, { fx: [W(1)], ...C, on: [at('trail', [W(1)])] }),
+  card('srVeilOfDust', 'Veil of Dust', 'runners', 'superPower', 2, 1, { fx: [W(1), TRAIL([W(1)])], defend: [MIRAGE(2)] }, { defense: true }),
+  card('srSandViper', 'Sand-Viper Band', 'runners', 'villain', 3, 1, { fx: [W(1), THIRST_RAID, TRAIL([W(1)])] }, { attack: true }),
+  card('srPathfinder', 'Pathfinder', 'runners', 'hero', 3, 1, { fx: [W(2), ALIGN(2, [W(1)])], ...C, on: [at('play', [W(1)], { house: 'runners' })] }),
+  card('srMirrorDancer', 'Mirror-Dancer', 'runners', 'hero', 3, 1, { fx: [W(2)], ...C, on: [at('offer', [W(1)])] }),
+  card('srTrailMarker', 'Trail-Marker', 'runners', 'equipment', 3, 1, { ...CO, on: [at('trail', [W(1)], { limit: 2 })] }),
+  card('srShiftingSigns', 'Shifting Signs', 'runners', 'superPower', 3, 1, { fx: [PER(1, { of: 'mem', key: 'trail' }, 3)] }),
+  card('srWindRunner', 'Wind-Runner', 'runners', 'hero', 4, 1, { fx: [W(2), TRAIL([W(2)])] }),
+  card('srHoodedFalcon', 'Hooded Falcon', 'runners', 'villain', 4, 1, { fx: [W(2)], ...C, on: [at('play', [W(1)], { house: 'wardens', limit: 3 })] }),
+  card('srMirageWell', 'Mirage Well', 'runners', 'equipment', 4, 1, { fx: [W(2)], ...C, on: [at('turnStart', [MIRAGE(2)])] }),
+  card('srDuneCourier', 'Dune Courier', 'runners', 'hero', 4, 1, { fx: [W(2), TRAIL([W(1), DRAW(1)])] }),
+  card('srSandSeer', 'Sand-Seer', 'runners', 'hero', 4, 1, { fx: [W(2)], ...C, on: [at('play', [W(1)], { costMax: 0, house: 'runners', limit: 2 })] }),
+  card('srGhostCaravan', 'Ghost Caravan', 'runners', 'location', 5, 1, { ...CO, on: [at('trail', [W(1)], { key: 't' }), at('play', [W(1)], { costMax: 0, house: 'runners', key: 'm' })] }),
+  card('srMirageTeller', 'Mirage-Teller', 'runners', 'hero', 5, 1, { fx: [W(3), ALIGN(3, [W(2)])] }),
+  card('srGlassCaravan', 'The Glass Caravan', 'runners', 'equipment', 5, 1, { fx: [W(3)], ...C, on: [at('play', [W(1)], { house: 'runners', limit: 2 })] }),
+  card('srCinderPath', 'Cinder-Path Runner', 'runners', 'hero', 5, 1, { fx: [W(3)], ...C, on: [at('offer', [W(1)], { limit: 3 })] }),
+  card('srSandFox', 'The Sand-Fox', 'runners', 'villain', 5, 1, { fx: [W(3), ALIGN(2, [PER(0, { of: 'mem', key: 'miragePlayed' }, 2)])] }),
+  card('srDustWalker', 'Dust-Walker', 'runners', 'hero', 6, 1, { fx: [W(4), ALIGN(2, [W(1)])] }),
+  card('srMirageQueen', 'The Mirage-Queen', 'runners', 'hero', 6, 1, { fx: [W(3), MIRAGE(2), ALIGN(3, [W(1)])] }),
+  card('srNightCompass', 'The Night Compass', 'runners', 'location', 6, 1, { ...CO, on: [at('trail', [W(1)], { key: 'w' }), at('trail', [IFM('trail', 3, [OMEN()])], { limit: 3, key: 'o' })] }),
+  card('srWanderingOasis', 'The Wandering Oasis', 'runners', 'location', 7, 1, { ...CO, on: [at('turnStart', [MIRAGE(2)]), at('play', [W(1)], { costMax: 0, house: 'runners', limit: 2 })] }),
+  card('srWindQueen', 'Queen of the Four Winds', 'runners', 'hero', 7, 1, { fx: [W(4), TRAIL([W(1)]), ALIGN(3, [OMEN()])] }),
+  card('srGreatMigration', 'The Great Migration', 'runners', 'superPower', 8, 1, { fx: [W(5), MIRAGE(1), ALIGN(3, [MIRAGE(2)])] }),
 
   // ── The Ember Cult · burning your own cards into your Tomb: Offer ──
   card('srAshSweeper', 'Ash-Sweeper', 'embers', 'hero', 1, 2, { fx: [W(1), OFFER(1, [W(1)])] }),
@@ -95,6 +157,32 @@ export const SR_MAIN_DECK: DcCard[] = [
   card('srBurningHour', 'The Burning Hour', 'embers', 'superPower', 6, 1, { fx: [W(3), OFFER(3, [W(2)]), ALIGN(3, [OMEN()])] }),
   card('srSunAltar', 'The Sun Altar', 'embers', 'location', 7, 1, { caravan: true, caravanOnly: true, on: [at('offer', [OMEN()], { key: 'o' }), at('offer', [W(2)], { min: 4, key: 'w' })] }),
   card('srAshCrowned', 'The Ash-Crowned', 'embers', 'hero', 8, 1, { fx: [W(4), OFFER(5, [OMEN()]), ALIGN(3, [OMEN()])] }),
+  card('srCinderChild', 'Cinder-Child', 'embers', 'hero', 1, 2, { fx: [W(1), ALIGN(2, [W(1)])] }),
+  card('srSmokeVeil', 'Smoke-Veil', 'embers', 'superPower', 2, 1, { fx: [W(1), ALIGN(2, [W(1)])], defend: [OFFER(0, [])] }, { defense: true }),
+  card('srTombBeetle', 'Tomb-Beetle', 'embers', 'villain', 2, 1, { fx: [W(1)], ...C, on: [at('play', [W(1)], { costMax: 0, house: 'runners' })] }),
+  card('srAshGatherer', 'Ash-Gatherer', 'embers', 'hero', 2, 1, { fx: [W(1)], ...C, on: [at('turnStart', [OFFER(1, [W(1)])])] }),
+  card('srKindler', 'Kindler', 'embers', 'hero', 2, 1, { fx: [W(1), OFFER(3, [DRAW(1)])] }),
+  card('srIncenseBearer', 'Incense-Bearer', 'embers', 'hero', 3, 1, { fx: [W(2)], ...C, on: [at('play', [W(1)], { house: 'embers' })] }),
+  card('srSmokePriest', 'Smoke-Priest', 'embers', 'villain', 3, 1, { fx: [W(1), TOP_RAID, OFFER(2, [W(1)])] }, { attack: true }),
+  card('srBoneBrazier', 'Bone Brazier', 'embers', 'equipment', 3, 1, { fx: [W(2)], ...C, on: [at('offer', [W(2)], { min: 3 })] }),
+  card('srPyreKeeper', 'Pyre-Keeper', 'embers', 'hero', 3, 1, { fx: [W(1), OFFER(2, [W(1)]), ALIGN(2, [W(1)])] }),
+  card('srAshUrn', 'Ash-Urn', 'embers', 'equipment', 3, 1, { ...CO, on: [at('offer', [W(1)], { limit: 2 })] }),
+  card('srSunBurner', 'Sun-Burner', 'embers', 'villain', 4, 1, { fx: [W(2), OFFER(3, [W(1)]), ALIGN(2, [W(1)])] }),
+  card('srTombLantern', 'Tomb-Lantern', 'embers', 'equipment', 4, 1, { fx: [W(2)], ...C, on: [at('trail', [W(1)], { limit: 3 })] }),
+  card('srScarabSwarm', 'Scarab Swarm', 'embers', 'villain', 4, 1, { fx: [PER(1, { of: 'mem', key: 'offer' }, 3)] }),
+  card('srFireDancer', 'Fire-Dancer', 'embers', 'hero', 4, 1, { fx: [W(2), OFFER(2, [W(1)])], ...C, on: [at('offer', [W(1)])] }),
+  card('srCinderJackal', 'Cinder-Jackal', 'embers', 'villain', 4, 1, { fx: [W(3), ALIGN(2, [OFFER(2, [W(1)])])] }),
+  card('srEmberSaint', 'The Ember-Saint', 'embers', 'hero', 5, 1, { fx: [W(3), ALIGN(3, [OMEN()])] }),
+  card('srAshPhoenix', 'Ash-Phoenix', 'embers', 'villain', 5, 1, { fx: [W(3), OFFER(4, [DRAW(1)])] }),
+  card('srSunWheel', 'Sun-Wheel', 'embers', 'equipment', 5, 1, { fx: [W(3)], ...C, on: [at('turnStart', [OFFER(1, [W(1)])]), at('offer', [W(1)])] }),
+  card('srDuneBurner', 'Dune-Burner', 'embers', 'villain', 5, 1, { fx: [W(3)], ...C, on: [at('play', [W(1)], { costMax: 0, house: 'runners', limit: 2 })] }),
+  card('srEmbalmingHouse', 'Embalming House', 'embers', 'location', 5, 1, { fx: [W(3)], ...C, on: [at('unearth', [W(2)])] }),
+  card('srHighPyre', 'The High Pyre', 'embers', 'location', 6, 1, { ...CO, on: [at('offer', [W(1)], { key: 'w' }), at('offer', [OMEN()], { min: 4, key: 'o' })] }),
+  card('srOssuary', 'The Ossuary', 'embers', 'location', 6, 1, { ...CO, on: [at('turnStart', [PER(0, { of: 'crypt' }, 3, 3)])] }),
+  card('srSootDjinn', 'Soot-Djinn', 'embers', 'villain', 6, 1, { fx: [W(4), OFFER(3, [W(1)]), ALIGN(3, [W(1)])] }),
+  card('srPyreOfAges', 'The Pyre of Ages', 'embers', 'location', 7, 1, { ...CO, on: [at('turnStart', [OFFER(2, [W(2)])]), at('offer', [W(1)], { limit: 2 })] }),
+  card('srSunPriestess', 'High Priestess of the Sun', 'embers', 'hero', 7, 1, { fx: [W(4), OFFER(4, [W(2)]), ALIGN(3, [W(1)])] }),
+  card('srScarabSun', 'The Scarab Sun', 'embers', 'superPower', 8, 1, { fx: [PER(5, { of: 'crypt' }, 2, 4)] }),
 
   // ── The Ledger Houses · Water stored on Caravan cards: Cache, Unearth ──
   card('srCoinCounter', 'Coin-Counter', 'ledgers', 'hero', 1, 2, { fx: [W(1), ALIGN(2, [CACHE(1)])] }),
@@ -111,6 +199,32 @@ export const SR_MAIN_DECK: DcCard[] = [
   card('srGoldscale', 'Goldscale Factor', 'ledgers', 'hero', 6, 1, { fx: [W(3), UNEARTH, ALIGN(3, [OMEN()])] }),
   card('srVaultKey', 'The Vault-Key', 'ledgers', 'equipment', 7, 1, { fx: [W(3), OMEN(), UNEARTH] }),
   card('srGreatVault', 'The Great Vault', 'ledgers', 'location', 8, 1, { caravan: true, caravanOnly: true, on: [at('turnStart', [{ k: 'cache', n: 2, bank: true, self: true }]), at('unearth', [OMEN()], { min: 6 })] }),
+  card('srTallystick', 'Tallystick', 'ledgers', 'equipment', 1, 2, { fx: [W(1)], ...C, on: [at('turnStart', [BANKSELF(1)])] }),
+  card('srMoneyChanger', 'Money-Changer', 'ledgers', 'hero', 2, 1, { fx: [W(1)], ...C, on: [at('offer', [W(1)])] }),
+  card('srSaltWeigher', 'Salt-Weigher', 'ledgers', 'hero', 2, 1, { fx: [W(1), ALIGN(2, [W(1)])] }),
+  card('srBondedGuard', 'Bonded Guard', 'ledgers', 'superPower', 2, 1, { fx: [W(1), CACHE(1)], defend: [BANK(2)] }, { defense: true }),
+  card('srCamelBroker', 'Camel-Broker', 'ledgers', 'villain', 2, 1, { fx: [W(1)], ...C, on: [at('hitch', [W(1)])] }),
+  card('srSpiceTrader', 'Spice-Trader', 'ledgers', 'hero', 3, 1, { fx: [W(2), ALIGN(2, [W(1)])] }),
+  card('srBuriedJar', 'Buried Jar', 'ledgers', 'equipment', 3, 1, { fx: [W(2)], ...C, on: [at('play', [W(1)], { house: 'wardens' })] }),
+  card('srSmugglersMap', 'Smuggler\'s Map', 'ledgers', 'equipment', 3, 1, { fx: [W(2), ALIGN(2, [W(1)])], ...C, on: [at('cache', [W(1)])] }),
+  card('srHiddenCellar', 'Hidden Cellar', 'ledgers', 'location', 4, 1, { ...CO, on: [at('cache', [W(1)], { key: 'c' }), at('unearth', [W(1)], { key: 'u' })] }),
+  card('srDebtCollector', 'Debt-Collector', 'ledgers', 'villain', 4, 1, { fx: [W(2), THIRST_RAID, ALIGN(2, [BANK(1)])] }, { attack: true }),
+  card('srAssayer', 'Assayer', 'ledgers', 'hero', 4, 1, { fx: [PER(2, { of: 'cachedCards' }, 2)] }),
+  card('srCaravanBanker', 'Caravan Banker', 'ledgers', 'hero', 4, 1, { fx: [W(2)], ...C, on: [at('unearth', [DRAW(1)], { min: 4 })] }),
+  card('srSilverTongue', 'Silver-Tongue', 'ledgers', 'villain', 4, 1, { fx: [W(3), ALIGN(3, [W(1)])] }),
+  card('srBullionCamel', 'Bullion Camel', 'ledgers', 'equipment', 4, 1, { fx: [W(2)], ...C, on: [at('turnStart', [PER(0, { of: 'cachedCards' }, 2)])] }),
+  card('srDeadDrop', 'Dead Drop', 'ledgers', 'equipment', 4, 1, { fx: [W(2)], ...C, on: [at('play', [W(1)], { house: 'embers', limit: 3 })] }),
+  card('srPaymaster', 'Paymaster', 'ledgers', 'hero', 5, 1, { fx: [W(3), UNEARTH, ALIGN(2, [W(1)])] }),
+  card('srSealedTreasury', 'Sealed Treasury', 'ledgers', 'location', 5, 1, { ...CO, on: [at('turnStart', [BANKSELF(2)])] }),
+  card('srWaterBroker', 'Water-Broker', 'ledgers', 'villain', 5, 1, { fx: [W(3), CACHE(1), ALIGN(3, [UNEARTH])] }),
+  card('srCaravanPurser', 'Caravan Purser', 'ledgers', 'hero', 5, 1, { fx: [W(3)], ...C, on: [at('unearth', [W(2)], { min: 4 })] }),
+  card('srMerchantPrince', 'Merchant-Prince', 'ledgers', 'hero', 6, 1, { fx: [W(4), ALIGN(3, [OMEN()])] }),
+  card('srAssayHall', 'The Assay-Hall', 'ledgers', 'location', 6, 1, { ...CO, on: [at('cache', [W(1)], { key: 'w' }), at('unearth', [OMEN()], { min: 5, key: 'o' })] }),
+  card('srSpiceCaravan', 'Spice Caravan', 'ledgers', 'equipment', 6, 1, { fx: [W(3)], ...C, on: [at('turnStart', [W(2)])] }),
+  card('srSaltMerchant', 'Salt-Merchant', 'ledgers', 'hero', 6, 1, { fx: [W(4), ALIGN(3, [W(2)])] }),
+  card('srBuriedTreasury', 'The Buried Treasury', 'ledgers', 'location', 7, 1, { ...CO, on: [at('turnStart', [BANKSELF(2)]), at('unearth', [W(2)])] }),
+  card('srGildedThrone', 'The Gilded Throne', 'ledgers', 'equipment', 7, 1, { fx: [W(4), UNEARTH, ALIGN(3, [W(1)])] }),
+  card('srSaltKingsHoard', 'The Salt King\'s Hoard', 'ledgers', 'superPower', 8, 1, { fx: [W(5), UNEARTH, ALIGN(3, [BANK(2)])] }),
 
   // ── Pair cards: the four neighbouring shells ──
   // Wardens + Dunerunners, "The Long Column"
@@ -125,6 +239,26 @@ export const SR_MAIN_DECK: DcCard[] = [
   // Ledgers + Wardens, "The Treasury Train"
   card('srTollGate', 'Toll-Gate Keeper', 'ledgers', 'hero', 3, 1, { pair: 'wardens', fx: [W(2)], caravan: true, on: [at('cache', [W(1)])] }),
   card('srTreasuryWagon', 'Treasury Wagon', 'ledgers', 'equipment', 5, 1, { pair: 'wardens', fx: [W(2)], caravan: true, on: [at('turnStart', [{ k: 'power', per: { of: 'cachedCards' }, max: 3 }])] }),
+  // Wardens + Dunerunners, "The Long Column"
+  card('srBellCamel', 'Bell-Camel', 'wardens', 'equipment', 3, 1, { pair: 'runners', fx: [W(1), MIRAGE(1)], ...C, on: [at('play', [W(1)], { costMax: 1 })] }),
+  card('srColumnBanner', 'Banner of the Long Column', 'runners', 'location', 5, 1, { pair: 'wardens', fx: [W(3), TRAIL([W(1)])], ...C, on: [at('play', [W(1)], { costMax: 1, limit: 3 })] }),
+  // Dunerunners + Embers, "Ashes of Mirage"
+  card('srGlassPyre', 'Glass Pyre', 'embers', 'location', 5, 1, { pair: 'runners', ...CO, on: [at('turnStart', [MIRAGE(1)]), at('offer', [W(1)])] }),
+  card('srCinderSeer', 'Cinder-Mirage Seer', 'embers', 'hero', 3, 1, { pair: 'runners', fx: [W(2), TRAIL([OFFER(1, [W(1)])])] }),
+  // Embers + Ledgers, "Grave Goods"
+  card('srTombRobber', 'Tomb-Robber', 'ledgers', 'villain', 3, 1, { pair: 'embers', fx: [W(2), OFFER(2, [BANK(1)])] }),
+  card('srMortuaryVault', 'Mortuary Vault', 'ledgers', 'location', 4, 1, { pair: 'embers', ...CO, on: [at('unearth', [{ k: 'devour', n: 3, from: 'caravan', then: [W(2)] }])] }),
+  // Ledgers + Wardens, "The Treasury Train"
+  card('srStrongroomGate', 'Strongroom Gate', 'wardens', 'location', 5, 1, { pair: 'ledgers', ...CO, camels: 1, on: [at('cache', [W(1)], { limit: 2 })] }),
+  card('srTollRoadWarden', 'Toll-Road Warden', 'wardens', 'hero', 3, 1, { pair: 'ledgers', fx: [W(1), CACHE(1)], ...C, on: [at('turnStart', [BANK(1)])] }),
+
+  // ── Pair cards: the two non-neighbouring shells (across the ring) ──
+  // Wardens + Embers, "Funeral Procession"
+  card('srFuneralCaravan', 'Funeral Caravan', 'wardens', 'location', 5, 1, { pair: 'embers', ...CO, camels: 1, on: [at('offer', [W(1)])] }),
+  card('srBoneDrover', 'Bone-Drover', 'embers', 'hero', 4, 1, { pair: 'wardens', fx: [W(2), OFFER(1, [W(1), IFC(4, [W(1)])])] }),
+  // Dunerunners + Ledgers, "Smuggler's Run"
+  card('srNightSmuggler', 'Night-Smuggler', 'runners', 'villain', 2, 1, { pair: 'ledgers', fx: [W(1), TRAIL([CACHE(1)])] }),
+  card('srSmugglersLantern', 'Smuggler\'s Lantern', 'ledgers', 'equipment', 4, 1, { pair: 'runners', fx: [W(2)], ...C, on: [at('trail', [CACHE(1)], { limit: 3 })] }),
 ]
 
 // ── Starters and stacks ─────────────────────────────────────────────────────────────────────────────────────────

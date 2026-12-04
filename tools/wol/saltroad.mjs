@@ -44,7 +44,7 @@ export async function saltroadData(s, art) {
   const deck = C.SR_MAIN_DECK
   return {
     title: 'Saltroad',
-    lede: 'Our own world on the War of Light engine: mythic desert caravans. Build a Caravan of cards that work every turn, gather Omens, Inscribe them into Legend, and beat the Calamities as they rise. A prototype: the cards below are phase 1’s 64.',
+    lede: 'Our own world on the War of Light engine: mythic desert caravans. Build a Caravan of cards that work every turn, gather Omens, Inscribe them into Legend, and beat the Calamities as they rise. A prototype: the whole Road below, 180 designs; the Calamities’ passives come next.',
     rules: SR_RULES_TEXT,
     keywords: SR_KEYWORDS,
     ring: C.SR_RING.map(h => ({ id: h, name: houseName(h), short: C.SR_HOUSES[h].short, people: C.SR_HOUSES[h].people })),
