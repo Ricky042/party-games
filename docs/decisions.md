@@ -1296,3 +1296,9 @@ Rule: a player-noticeable change to Tend, DC or War of Light bumps that game's c
      of Light (wolTiers.json, wolBuyMenu.json, its Champion E0) and the base set (baseTiers.json, B10, 1,000 games at 2–5
      players). `tools/ml/card-tiers.ts <games> <out> [wol|base]` writes the rows. Rule: after shipping a new Champion,
      rerun its set's tiers (250 a player count) and republish the artifact.
+
+571. **Crucible, a drafting engine-builder, made because War of Light snowballs (2026-12-04, the user: "my target is a
+     balanced experience and enjoyable one"; on the design: "let's get it going").** Rules, 160 cards, a bot and a balance
+     simulator (`docs/games/crucible.md`, `npm run sim:crucible`); no screens yet. Only orders score, on a curve that
+     stops at 10; Gold builds while colours score; one delivery a turn; no reshuffle in the middle of a turn; a Spoil only
+     hits a foe with as many VP or more. Rule it leaves: no card worth VP for a count, and no card may loop.

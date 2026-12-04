@@ -1,0 +1,66 @@
+// Age II: Recipes cost 3 to 4 and make 2 to 3.
+import { A, C, R } from './make'
+import type { CrCard } from './types'
+
+export const CR_AGE2: CrCard[] = [
+  // Recipes
+  R(2, 'philosophers-salt', "Philosopher's Salt", ['transmuter'], { gold: 3 }, [{ convert: { n: 2, ratio: [2, 3] } }]),
+  R(2, 'flash-boil', 'Flash Boil', ['brewer'], { gold: 2, ember: 2 }, [{ make: { ember: 3 } }, { keep: 1 }]),
+  R(2, 'market-rush', 'Market Rush', ['shop'], { gold: 2, any: 1 }, [{ make: { gold: 2 } }, { ease: 1 }]),
+  R(2, 'saltpeter-sachet', 'Saltpeter Sachet', ['saboteur'], { gold: 2, ember: 1 }, [{ make: { ember: 1 } }, { spoil: { sour: 2 } }]),
+  R(2, 'deep-draught', 'Deep Draught', ['core'], { gold: 3 }, [{ draw: 3 }, { lose: 1 }]),
+  R(2, 'sealed-ledger', 'Sealed Ledger', ['collector'], { gold: 2, tide: 1 }, [{ make: { any: 1 } }, { if: { reservePrivate: true }, then: [{ make: { any: 1 } }] }]),
+  R(2, 'tidal-decoction', 'Tidal Decoction', ['core'], { gold: 2, tide: 1 }, [{ make: { tide: 2, any: 1 } }]),
+  R(2, 'verdant-infusion', 'Verdant Infusion', ['core'], { gold: 2, bloom: 1 }, [{ make: { bloom: 2 } }, { keep: 1 }], 'Steep it until the water forgets it was water.'),
+  R(2, 'cinder-syrup', 'Cinder Syrup', ['core'], { gold: 3, ember: 1 }, [{ make: { ember: 2, gold: 1 } }]),
+  R(2, 'slow-steep', 'Slow Steep', ['brewer'], { gold: 2, tide: 2 }, [{ make: { tide: 2 } }, { if: { chain: 'tide' }, then: [{ make: { tide: 1 } }] }]),
+  R(2, 'fermenting-crock', 'Fermenting Crock', ['brewer'], { gold: 3, bloom: 1 }, [{ make: { bloom: 2 } }, { if: { crucibleMin: 3 }, then: [{ make: { bloom: 1 } }] }]),
+  R(2, 'reflux-column', 'Reflux Column', ['brewer'], { gold: 3, any: 1 }, [{ make: { any: 1 } }, { if: { playedMin: 2 }, then: [{ make: { any: 2 } }] }], 'What rises falls back in, a little stronger each time.'),
+  R(2, 'peddlers-cart', "Peddler's Cart", ['shop'], { gold: 3 }, [{ make: { gold: 1, bloom: 1 } }, { if: { deliveredLastTurn: true }, then: [{ make: { any: 1 } }] }]),
+  R(2, 'counting-house-chit', 'Counting-House Chit', ['shop'], { gold: 2, tide: 1 }, [{ make: { gold: 2, tide: 1 } }]),
+  R(2, 'archivists-index', "Archivist's Index", ['collector'], { gold: 4 }, [{ draw: 2 }], 'Cross-referenced by smell.'),
+  R(2, 'wax-sealed-phial', 'Wax-Sealed Phial', ['collector'], { gold: 2, ember: 1 }, [{ make: { ember: 2 } }, { if: { reservePrivate: true }, then: [{ keep: 1 }] }]),
+  R(2, 'mercury-bath', 'Mercury Bath', ['transmuter'], { gold: 2, bloom: 1 }, [{ make: { tide: 1 } }, { convert: { n: 3 } }]),
+  R(2, 'graft-and-splice', 'Graft and Splice', ['transmuter'], { gold: 3, bloom: 1 }, [{ make: { bloom: 1 } }, { convert: { n: 1, ratio: [2, 3] } }]),
+  R(2, 'blight-spores', 'Blight Spores', ['saboteur'], { gold: 3, bloom: 1 }, [{ make: { bloom: 2 } }, { spoil: { curdle: 1 } }]),
+  R(2, 'bilge-tonic', 'Bilge Tonic', ['saboteur'], { gold: 2, tide: 1 }, [{ make: { tide: 1 } }, { spoil: { curdle: 1, sour: 1 } }], 'Nobody orders it. Somebody always drinks it.'),
+  // Apparatus
+  A(2, 'retort', 'Retort', ['transmuter'], { gold: 3, any: 1 }, { tap: { fx: [{ convert: { n: 2 } }, { make: { gold: 1 } }] } }),
+  A(2, 'cask-cellar', 'Cask Cellar', ['brewer'], { gold: 3, tide: 2 }, { keep: 3, start: [{ if: { crucibleMin: 4 }, then: [{ make: { any: 1 } }] }] }),
+  A(2, 'spyglass', 'Spyglass', ['saboteur'], { gold: 2, ember: 1 }, { after: { on: 'spoil', fx: [{ make: { gold: 1 } }] } }),
+  A(2, 'curio-cabinet', 'Curio Cabinet', ['collector'], { gold: 3 }, { reserve: 2, tap: { pay: { gold: 1 }, fx: [{ draw: 1 }] } }),
+  A(2, 'tidewater-cistern', 'Tidewater Cistern', ['core'], { gold: 3, tide: 1 }, { start: [{ make: { tide: 1 } }], keep: 1 }),
+  A(2, 'glasshouse', 'Glasshouse', ['brewer'], { gold: 4, bloom: 1 }, { start: [{ make: { bloom: 1 } }, { if: { crucibleMin: 3 }, then: [{ make: { bloom: 1 } }] }], flavor: 'Summer, kept under glass all year.' }),
+  A(2, 'blast-furnace', 'Blast Furnace', ['brewer'], { gold: 3, ember: 2 }, { tap: { pay: { ember: 1 }, fx: [{ make: { ember: 2 } }] } }),
+  A(2, 'merchants-scales', "Merchant's Scales", ['shop'], { gold: 3, bloom: 1 }, { start: [{ make: { gold: 1 } }], after: { on: 'deliver', maxSize: 6, fx: [{ make: { tide: 1 } }] } }),
+  A(2, 'pigeonhole-desk', 'Pigeonhole Desk', ['collector'], { gold: 3, ember: 1 }, { reserve: 1, start: [{ if: { reservePrivate: true }, then: [{ make: { ember: 1 } }] }] }),
+  A(2, 'distilling-coil', 'Distilling Coil', ['transmuter'], { gold: 3, bloom: 1 }, { tap: { fx: [{ convert: { n: 1, ratio: [2, 3] } }] } }),
+  A(2, 'gargoyle-spout', 'Gargoyle Spout', ['saboteur'], { gold: 3, ember: 1 }, { ward: 1, after: { on: 'spoil', fx: [{ make: { ember: 1 } }] }, flavor: 'It spits on whoever deserves it.' }),
+  A(2, 'lead-lined-cabinet', 'Lead-Lined Cabinet', ['core'], { gold: 5 }, { ward: 1, start: [{ make: { any: 1 } }] }),
+  // Private Commissions
+  C(2, 'harbour-lamp-oil', 'Harbour Lamp Oil', ['brewer'], 'private', { ember: 3, tide: 2, gold: 1 }),
+  C(2, 'guildhall-banquet', 'Guildhall Banquet', ['collector'], 'private', { ember: 2, tide: 2, bloom: 2, gold: 1 }),
+  C(2, 'glassblowers-flux', "Glassblower's Flux", ['brewer'], 'private', { ember: 4, tide: 2 }),
+  C(2, 'river-guild-charter', 'River Guild Charter', ['collector'], 'private', { tide: 4, bloom: 2 }, { flavor: 'Signed in ink that runs only downstream.' }),
+  C(2, 'orchard-blight-cure', 'Orchard Blight Cure', ['collector'], 'private', { bloom: 4, ember: 1, gold: 1 }),
+  C(2, 'four-humours-draught', 'Four Humours Draught', ['transmuter'], 'private', { ember: 2, tide: 1, bloom: 2, gold: 1 }),
+  C(2, 'shopkeepers-restock', "Shopkeeper's Restock", ['shop'], 'private', { gold: 3, bloom: 2 }),
+  C(2, 'forged-assay', 'Forged Assay', ['saboteur'], 'private', { ember: 2, tide: 2, gold: 1 }, { cond: { spoiledThisTurn: true }, bonus: 1 }),
+  C(2, 'regatta-flares', 'Regatta Flares', ['brewer'], 'private', { ember: 3, tide: 3, gold: 1 }),
+  C(2, 'cloister-honey', 'Cloister Honey', ['collector'], 'private', { bloom: 3, tide: 3, gold: 2 }, { flavor: 'The bees keep a vow of silence too.' }),
+  C(2, 'guild-examination', 'Guild Examination', ['transmuter'], 'private', { ember: 2, tide: 2, bloom: 2, gold: 2 }),
+  C(2, 'tinctured-ink', 'Tinctured Ink', ['shop'], 'private', { bloom: 3, gold: 2 }),
+]
+
+export const CR_PUBLIC2: CrCard[] = [
+  C(2, 'lighthouse-oil', 'Lighthouse Oil', ['core'], 'public', { tide: 3, ember: 2, gold: 2 }),
+  C(2, 'bathhouse-salts', 'Bathhouse Salts', ['core'], 'public', { tide: 3, bloom: 2, gold: 1 }),
+  C(2, 'foundry-order', 'Foundry Order', ['brewer'], 'public', { ember: 4, gold: 2 }),
+  C(2, 'physic-garden-tithe', 'Physic Garden Tithe', ['shop'], 'public', { bloom: 3, gold: 2 }),
+  C(2, 'carnival-fireworks', 'Carnival Fireworks', ['saboteur'], 'public', { ember: 3, bloom: 2, gold: 1 }, { flavor: 'Half the crowd comes for the colours, half for the accidents.' }),
+  C(2, 'fishmarket-ice', 'Fishmarket Ice', ['shop'], 'public', { tide: 4, gold: 1 }),
+  C(2, 'hospital-stores', 'Hospital Stores', ['collector'], 'public', { ember: 1, tide: 2, bloom: 2, gold: 2 }),
+  C(2, 'masons-mortar', "Mason's Mortar", ['transmuter'], 'public', { ember: 2, bloom: 2, gold: 1 }),
+  C(2, 'tavern-spirits', 'Tavern Spirits', ['core'], 'public', { ember: 2, bloom: 3, gold: 2 }),
+  C(2, 'customs-house-seal', 'Customs-House Seal', ['core'], 'public', { ember: 2, tide: 2, bloom: 2, gold: 2 }),
+]

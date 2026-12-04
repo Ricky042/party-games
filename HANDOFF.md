@@ -5,7 +5,7 @@ open rulings, what to play-test) is in `docs/games/`; the history is in `docs/de
 Keep this file to one page: replace a line when it changes, remove it when it's done, and keep only the last five
 "Most recent work" lines.
 
-Last updated 2026-12-03.
+Last updated 2026-12-04.
 
 ## The games
 
@@ -18,11 +18,11 @@ the DC Deck-Building Game (#192). Spyfall, Two Rooms, Wingspan Pocket (Pokémon-
 
 ## Most recent work
 
+- **2026-12-04:** Crucible, a drafting engine-builder for 2 to 5 made to fix War of Light's snowball (#571, `docs/games/crucible.md`): rules, 160 cards, a bot and `npm run sim:crucible`; the screens are next. First read: the Age I leader doesn't run away at any count; the shop shell is strong and the saboteur weak, to tune with the user.
 - **2026-12-03:** Last Light, a co-op War of Light climb for 1 to 4 (#564, `docs/games/last-light.md`): a prototype on More games with a solo entry. Break the villains' Bonds before their clocks run out; a short run of 3 fights. Untuned (greedy bot: solo about 22/30, 2 and 4 players about 13/30); not seen on a real phone.
 - **2026-12-03:** Learn to play for every game but Wingspan Pocket (#567, `docs/tutorials.md`): a frozen tutorial clock, Clocktower (four parts), Prey, Skull, the lamp games, Heat, Tend, DC parts four and five; Skull no longer sticks when everyone is eliminated (#568). Replay-tested and walked on screen at 430 × 932.
 - **2026-12-03:** DC card lookup with rulings, every set (#560): hold a card for RULINGS ›; and solo challenges in the base set and War of Light (#561, `docs/games/dc.md` "Solo challenges"): a six-rung ladder a set and a daily deal against the Champion, on You → Leaderboards → DC through the new `api/daily`. Lab situations 154 to 162; not tried on a real phone, and the daily deal's server is untried live.
 - **2026-12-03:** Every DC game reviewed and the full log (#557, `docs/games/dc.md`): LOG holds the whole game; War of Light and base-set games get GAME IN NUMBERS and a full log with TURN BY TURN, reopened from You → Game history on the phone that played. Lab situations 149 to 153; not tried on a real phone.
-- **2026-12-03:** Win-chance bar, "Why?" on a hint and a game review on the end screen (#555, `docs/ml.md` "Win chances, Why and the review"), War of Light and the base set, each from its own net. Lab situations 139 to 148; not tried on a real phone. A newer War of Light Champion waits on the user's yes to train.
 
 ## Roadmap: make it a real app (#320; free plan, friends and the odd stranger)
 

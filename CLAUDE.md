@@ -87,6 +87,7 @@ task unrelated to the session so far and the context is large, say once that `/c
 | Tend (`tend`, More games shelf) | `docs/games/tend.md` |
 | Heat: Pedal to the Metal (`heat`, More games shelf) | `docs/games/heat.md`, rules in `docs/games/heat-rules.md` |
 | Last Light (`lastLight`, a co-op War of Light climb; prototype, More games shelf) | `docs/games/last-light.md` |
+| Crucible (`crucible`, a drafting engine-builder; rules, cards, bot and sim built, screens next) | `docs/games/crucible.md` |
 | Skull | no doc; `src/utils/skullLogic.ts`, `src/screens/SkullGameScreen.tsx` |
 | Joining, rejoining, hosts, rooms closing, solo test mode, app updates | `docs/rooms.md` |
 | Anything visual, Home, lobbies, safe areas, phone sizes | `docs/design-system.md` |
