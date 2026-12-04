@@ -39,7 +39,37 @@ export interface CommitChanges {
 
 export const COMMIT_CHANGES: CommitChanges[] = [
   {
-    decision: 568, date: '2026-12-04',
+    decision: 574, date: '2026-12-04',
+    subject: 'DC: bots go by their hero, the win-chance bar keeps one size, and the review grades every move',
+    changes: [
+      {
+        title: 'The review grades every move, like a chess game review',
+        was: 'The review only showed your three biggest mistakes, and only when MOVE GRADES was on.',
+        what: 'Every move of yours is graded, switch on or off (off: graded at the end, "Grading your moves… n/N"). The sheet adds ACCURACY (a chess-site score and the grade counts) and EVERY MOVE: each move by your turn with its badge, grade and the better or best move with what it cost. ALL or TO IMPROVE filters it. The strip reads "Accuracy NN% · N mistakes".',
+        tries: [
+          { label: 'War of Light review', lab: 'dc', entry: 'wl-review', look: 'Open Review ›. ACCURACY near the top with the grade counts, then EVERY MOVE: tap TO IMPROVE and each row should say what was better.' },
+          { label: 'Base set review', lab: 'dc', entry: 'review', look: 'The same sheet with the base Champion. The strip should read Accuracy NN% · N mistakes.' },
+        ],
+      },
+      {
+        title: 'The win-chance bar keeps one size',
+        was: 'The bar under each seat was a share of what it sat on, so it grew under the wide gold turn pill or YOU pill and shrank under a plain disc, changing every turn.',
+        what: 'Every seat’s bar is the same width (28px; 24px at five seats), centred under the hero disc, or just below the pill for YOU and the seat on turn. Only how full it is changes.',
+        tries: [
+          { label: 'The bar', lab: 'dc', entry: 'wl-odds', look: 'The bars under YOU, the gold turn pill and the plain discs are all the same length.' },
+          { label: 'Five seats', lab: 'dc', entry: 'wl-odds-five', look: 'The same at five seats, a little shorter, none touching.' },
+        ],
+      },
+      {
+        title: 'Bots go by their hero',
+        was: 'Bots kept lobby names like Alfred and Oracle all game, and the solo challenge’s bot was “The Champion”.',
+        what: 'In every DC set a bot is renamed to its hero once it has one (dealt, drafted or chosen). The lobby still names new bots Alfred, Oracle…',
+        tries: [],
+      },
+    ],
+  },
+  {
+    decision: 568, hash: '0222538', date: '2026-12-04',
     subject: 'Learn to play for every game but Wingspan Pocket, and Skull no longer sticks when everyone is out',
     changes: [
       {

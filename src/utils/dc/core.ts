@@ -17,7 +17,7 @@ import type {
   DcAnswer, DcBorrowed, DcCard, DcCardType, DcChallenge, DcCont, DcLength, DcLogEntry, DcOp, DcPending, DcPlayer, DcPrompt, DcScore,
   DcSet, DcState, DcTurn,
 } from '../../types/dc'
-import { dcCard } from '../../data/dcCards'
+import { dcCard, dcHero } from '../../data/dcCards'
 import { BASE_RULES } from './base'
 import { JLD_RULES } from './jld'
 import { WL_RULES, wlWhy, wlWorth, wolLineUpOpen, wolNextIn } from './wol'
@@ -691,6 +691,22 @@ export function run(st: DcState) {
   if (!threadDepth && !st.pending && !st.queue.length && st.phase === 'playing' && st.bg && !st.bg.pending) onThread(st, () => {})
   // War of Light, Parallax on top: the tithe on the Power just made comes off now, before it can be spent
   if (st.wol) wolTithe(st)
+  nameBots(st)
+}
+
+const HERO_NAMES = new Map<string, string>()
+/** A bot is called by its hero (the user, 2026-12-04), from the moment it has one (dealt, drafted or chosen). */
+export function nameBots(st: DcState) {
+  for (const id of st.seatOrder) {
+    const p = st.players[id]
+    if (!p?.bot || !p.hero) continue
+    let name = HERO_NAMES.get(p.hero)
+    if (name === undefined) {
+      try { name = dcHero(p.hero).name } catch { name = '' }
+      HERO_NAMES.set(p.hero, name)
+    }
+    if (name && p.name !== name) p.name = name
+  }
 }
 
 function runOp(st: DcState, op: DcOp) {

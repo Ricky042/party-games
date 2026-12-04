@@ -6,15 +6,14 @@
 // written to the room. The same sheet opens a past game from the history (PastDcGame.tsx).
 import { useEffect, useMemo, useState } from 'react'
 import type { DcLogEntry, DcState } from '../../types/dc'
-import { gradesOn } from '../../utils/dcLogic'
 import { netSetOf } from '../../utils/dc/ml/moment'
 import { GRADE_KINDS } from '../../utils/dc/ml/grades'
-import { buildReview, turningPoint, type ChartSeries, type Mistake, type Review, type TurningPoint } from '../../utils/dc/review'
+import { buildReview, turningPoint, type ChartSeries, type Mistake, type Review, type ReviewMove, type TurningPoint } from '../../utils/dc/review'
 import { viewH, viewW } from '../../design/simulate'
 import { BottomBar, PrimaryButton, SecondaryButton } from './BottomBar'
 import { DcFrame } from './Frame'
 import { GRADE_LOOK, GradeBadge } from './MoveGrade'
-import { drainGradeBacklog, useMoveGrades } from './moveGrades'
+import { drainGradeBacklog, reviewOn, useGradeProgress, useMoveGrades } from './moveGrades'
 import { color, font, onGround, radius, shadow } from './tokens'
 import { useWinOdds } from './winOdds'
 
@@ -28,11 +27,15 @@ const NO_LOG: readonly DcLogEntry[] = []
 export function useReview(st: DcState | null | undefined, me: string, log: readonly DcLogEntry[] = NO_LOG): Review {
   const marks = useMoveGrades(st)
   const { points } = useWinOdds(st, false)
-  const graded = !!st && gradesOn(st)
+  // every move is graded in these sets: live with the host's MOVE GRADES on, else all at once here, at the end
+  const graded = !!st && reviewOn(st)
   const ours = !!st && !!netSetOf(st)
+  const progress = useGradeProgress()
   useEffect(() => { if (graded && st) drainGradeBacklog(st) }, [graded, st?.roomCode, st?.createdAt]) // eslint-disable-line react-hooks/exhaustive-deps
-  return useMemo(() => buildReview(marks, points, st?.seatOrder ?? [], st?.winners, graded, ours ? log : NO_LOG, me),
-    [marks, points, graded, ours, log, st?.seatOrder, st?.winners, me])
+  return useMemo(() => {
+    const r = buildReview(marks, points, st?.seatOrder ?? [], st?.winners, graded, ours ? log : NO_LOG, me)
+    return progress.left > 0 ? { ...r, grading: progress, shown: true } : r
+  }, [marks, points, graded, ours, log, st?.seatOrder, st?.winners, me, progress])
 }
 
 /** The rounds a turning point spans, in words. */
@@ -73,7 +76,10 @@ function Spark({ series, me, yMax = 1 }: { series: ChartSeries; me: string; yMax
 /** The strip between the rows and the footnote: tap for the review. */
 export function GameReviewStrip({ review, me, onOpen }: { review: Review; me: string; onOpen: () => void }) {
   if (!review.shown) return null
-  const what = review.graded ? (review.bad ? `${review.bad} ${review.bad === 1 ? 'mistake' : 'mistakes'}` : 'No mistakes') : review.series ? 'Win chance' : 'Full log'
+  const g = review.grading
+  const what = g ? `Grading your moves… ${g.total - g.left}/${g.total}`
+    : review.graded && review.accuracy !== null ? (viewW() < 430 ? `Accuracy ${Math.round(review.accuracy)}%` : `Accuracy ${Math.round(review.accuracy)}% · ${review.bad ? `${review.bad} ${review.bad === 1 ? 'mistake' : 'mistakes'}` : 'no mistakes'}`)
+    : review.series ? 'Win chance' : 'Full log'
   const spark = review.series ? <Spark series={review.series} me={me} /> : review.power ? <Spark series={review.power} me={me} yMax={powerMax(review.power)} /> : null
   return (
     <button type="button" data-dc="gameReview" data-sfx="sheetOpen" onClick={onOpen} aria-label={`Your game: ${what}. Open the review`}
@@ -253,7 +259,10 @@ export function GameReviewSheet({ table, me, review, onBack, onLog, zIndex = 43 
                 readout={oddsReadout(series, me, nameOf)} />
             </section>
           ) : null}
-          {review.graded ? (
+          {review.graded && (review.accuracy !== null || review.grading) ? (
+            <AccuracyCard review={review} kinds={kinds} />
+          ) : null}
+          {review.graded && review.accuracy !== null ? (
             <section style={{ flex: 'none', display: 'flex', flexDirection: 'column', gap: 8 }}>
               {head(review.mistakes.length ? `YOUR ${review.mistakes.length === 1 ? 'BIGGEST MISTAKE' : `${review.mistakes.length} BIGGEST MISTAKES`}` : 'YOUR MOVES')}
               {review.mistakes.length ? review.mistakes.map((m, i) => (
@@ -279,17 +288,9 @@ export function GameReviewSheet({ table, me, review, onBack, onLog, zIndex = 43 
                   No mistakes found. Every move graded was Good or better.
                 </div>
               )}
-              {kinds.length ? (
-                <div role="list" aria-label="Your grades" style={{ display: 'flex', flexWrap: 'wrap', gap: '6px 12px', paddingTop: 2 }}>
-                  {kinds.map(k => (
-                    <span role="listitem" key={k} style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontFamily: font.display, fontSize: 16 }}>
-                      <GradeBadge kind={k} size={20} />{review.counts[k]}
-                    </span>
-                  ))}
-                </div>
-              ) : null}
             </section>
           ) : null}
+          {review.graded && review.turns.length ? <EveryMove review={review} /> : null}
           {power || stats ? (
             <section data-dc="gameNumbers" style={{ flex: 'none', display: 'flex', flexDirection: 'column', gap: 6, background: color.white, border: '2px solid ' + color.ink, borderRadius: radius.tile, boxShadow: shadow.tile, padding: '9px 10px 4px' }}>
               {head('GAME IN NUMBERS')}
@@ -311,7 +312,7 @@ export function GameReviewSheet({ table, me, review, onBack, onLog, zIndex = 43 
           ) : null}
           <div style={{ flex: 'none', fontFamily: font.body, fontWeight: 600, fontSize: 12, lineHeight: 1.3, color: onGround.muted }}>
             {series ? 'The win chance is the Champion bot’s guess from what everyone could see, averaged over a round. ' : ''}
-            {review.graded ? 'Mistakes are ranked by how much win chance they cost against the best move the Champion found. ' : ''}
+            {review.graded ? 'Each move is graded against the best move the Champion found from what you could see; accuracy averages them, and mistakes are ranked by the win chance they cost. Cards played several at once aren’t graded. ' : ''}
             {power ? 'Power by round is what each player made on their turn.' : ''}
           </div>
         </div>
@@ -321,5 +322,94 @@ export function GameReviewSheet({ table, me, review, onBack, onLog, zIndex = 43 
         </BottomBar>
       </DcFrame>
     </div>
+  )
+}
+
+/** Your accuracy, big, and how many of each grade (or the grading's progress while it runs). */
+function AccuracyCard({ review, kinds }: { review: Review; kinds: readonly (keyof typeof GRADE_LOOK)[] }) {
+  const g = review.grading
+  const acc = review.accuracy
+  return (
+    <section data-dc="reviewAccuracy" style={{ flex: 'none', display: 'flex', alignItems: 'center', gap: 14, background: color.ink, color: color.card, borderTop: '3px solid ' + color.hint, borderRadius: radius.tile, boxShadow: shadow.tile, padding: '10px 12px' }}>
+      <div style={{ flex: 'none', display: 'flex', flexDirection: 'column', alignItems: 'center', minWidth: 74 }}>
+        <span style={{ fontFamily: font.body, fontWeight: 700, fontSize: 10, letterSpacing: '.08em', color: color.mutedOnInk }}>ACCURACY</span>
+        <span style={{ fontFamily: font.display, fontSize: 38, lineHeight: 1, letterSpacing: '.02em', color: color.card }}>{acc === null ? '–' : Math.round(acc)}<span style={{ fontSize: 20 }}>{acc === null ? '' : '%'}</span></span>
+      </div>
+      <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 6 }}>
+        {g ? (
+          <div aria-live="polite" style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+            <span style={{ fontFamily: font.body, fontWeight: 700, fontSize: 13 }}>The Champion is grading your moves… {g.total - g.left} of {g.total}</span>
+            <span aria-hidden style={{ height: 4, borderRadius: 2, background: 'rgba(246,238,219,.2)', overflow: 'hidden' }}>
+              <span style={{ display: 'block', height: '100%', width: ((g.total - g.left) / Math.max(1, g.total) * 100).toFixed(1) + '%', background: color.hint, transition: 'width .4s ease' }} />
+            </span>
+          </div>
+        ) : null}
+        {kinds.length ? (
+          <div role="list" aria-label="Your grades" style={{ display: 'flex', flexWrap: 'wrap', gap: '6px 10px' }}>
+            {kinds.map(k => (
+              <span role="listitem" key={k} aria-label={`${GRADE_LOOK[k].word.toLowerCase()} ${review.counts[k]}`} style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontFamily: font.display, fontSize: 16 }}>
+                <GradeBadge kind={k} size={20} />{review.counts[k]}
+              </span>
+            ))}
+          </div>
+        ) : null}
+      </div>
+    </section>
+  )
+}
+
+const TO_IMPROVE = new Set(['inaccuracy', 'mistake', 'miss', 'blunder'])
+/** A move there was something better than: a grade below Good, or one the Champion would have made otherwise. */
+const couldImprove = (m: ReviewMove) => TO_IMPROVE.has(m.kind) || (!!m.champion && m.kind === 'good')
+
+/** One move's row: its grade, the move, and the Champion's better one with what yours cost. */
+function MoveRow({ m }: { m: ReviewMove }) {
+  const bad = TO_IMPROVE.has(m.kind)
+  const cost = Math.round(m.winCost)
+  return (
+    <div data-dc="reviewMove" style={{ display: 'flex', gap: 9, alignItems: 'flex-start', padding: '7px 0 6px', borderTop: '1px solid rgba(43,33,25,.12)' }}>
+      <GradeBadge kind={m.kind} size={24} />
+      <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 2 }}>
+        <div style={{ display: 'flex', alignItems: 'baseline', gap: 8 }}>
+          <span style={{ flex: 1, minWidth: 0, fontFamily: font.body, fontWeight: 700, fontSize: 13.5, lineHeight: 1.25, color: color.ink }}>{m.made}</span>
+          <span style={{ flex: 'none', fontFamily: font.display, fontSize: 13, letterSpacing: '.04em', color: bad ? color.stamp : color.muted }}>{GRADE_LOOK[m.kind].word}</span>
+        </div>
+        {m.champion ? (
+          <div style={{ fontFamily: font.body, fontWeight: 600, fontSize: 12.5, lineHeight: 1.25, color: bad ? color.ink : color.muted }}>
+            <b style={{ fontSize: 10, letterSpacing: '.08em', color: color.muted }}>CHAMPION </b>{m.champion}
+            {cost >= 1 || m.powerCost !== null ? <div style={{ fontWeight: 700, color: bad ? color.stamp : color.muted }}>−{Math.max(1, cost)}% win chance{m.powerCost !== null ? ` · −${(Math.round(m.powerCost * 10) / 10).toFixed(1)} Power` : ''}</div> : null}
+          </div>
+        ) : null}
+      </div>
+    </div>
+  )
+}
+
+/** Every graded move, turn by turn, or only the ones to improve. */
+function EveryMove({ review }: { review: Review }) {
+  const [only, setOnly] = useState(false)
+  const turns = only ? review.turns.map(t => ({ ...t, moves: t.moves.filter(couldImprove) })).filter(t => t.moves.length) : review.turns
+  const chip = (on: boolean, label: string, press: () => void) => (
+    <button type="button" data-sfx="press" aria-pressed={on} onClick={press} style={{ minHeight: 44, padding: 0, margin: '-6px 0', cursor: 'pointer', border: 0, background: 'transparent', display: 'inline-flex', alignItems: 'center' }}>
+      <span style={{ height: 32, display: 'inline-flex', alignItems: 'center', padding: '0 12px', boxSizing: 'border-box', borderRadius: 16, border: '2px solid ' + color.ink,
+        background: on ? color.ink : color.card, color: on ? color.card : color.ink, fontFamily: font.body, fontWeight: 800, fontSize: 11.5, letterSpacing: '.06em' }}>{label}</span>
+    </button>
+  )
+  return (
+    <section data-dc="reviewMoves" style={{ flex: 'none', display: 'flex', flexDirection: 'column', gap: 6, background: color.white, border: '2px solid ' + color.ink, borderRadius: radius.tile, boxShadow: shadow.tile, padding: '9px 10px 4px' }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+        <span style={{ flex: 1, fontFamily: font.body, fontWeight: 700, fontSize: 10.5, letterSpacing: '.08em', color: color.muted }}>EVERY MOVE</span>
+        {chip(!only, 'ALL', () => setOnly(false))}
+        {chip(only, 'TO IMPROVE', () => setOnly(true))}
+      </div>
+      {turns.length ? turns.map(t => (
+        <div key={t.ownTurn} style={{ display: 'flex', flexDirection: 'column' }}>
+          <div style={{ fontFamily: font.body, fontWeight: 700, fontSize: 10.5, letterSpacing: '.08em', color: color.muted, padding: '6px 0 1px' }}>YOUR TURN {t.ownTurn}</div>
+          {t.moves.map((m, i) => <MoveRow key={i} m={m} />)}
+        </div>
+      )) : (
+        <div style={{ fontFamily: font.body, fontWeight: 700, fontSize: 13.5, color: color.ink, padding: '6px 0 8px' }}>Nothing to improve: every move was Good or better.</div>
+      )}
+    </section>
   )
 }

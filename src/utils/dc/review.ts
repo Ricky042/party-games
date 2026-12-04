@@ -23,6 +23,8 @@ export interface ReviewMark {
   turn?: number
   ownTurn?: number
   players?: number
+  /** the room's log count once the move was made: the order the moves came in */
+  after?: number
 }
 
 export interface Mistake {
@@ -50,14 +52,44 @@ export function topMistakes(marks: readonly ReviewMark[], n = 3): Mistake[] {
     .map((m, i) => ({ m, i, eff: (m.loss ?? 0) - (m.se ?? 0) }))
     .sort((a, b) => b.eff - a.eff || (a.m.turn ?? 0) - (b.m.turn ?? 0) || a.i - b.i)
     .slice(0, n)
-    .map(({ m }) => {
-      const pc = m.bestPower !== undefined && m.power !== undefined ? m.bestPower - m.power : null
-      return {
-        turn: m.turn ?? 0, ownTurn: m.ownTurn ?? 0, kind: m.kind, made: m.label, champion: m.best ?? '',
-        winCost: ((m.loss ?? 0) * 4) / Math.max(1, m.players ?? 4),
-        powerCost: pc !== null && pc >= POWER_SHOWN ? pc : null,
-      }
-    })
+    .map(({ m }) => moveOf(m))
+}
+
+/** A move as the review lists it: a mistake's fields, `champion` empty when the move made was the best one tried. */
+export type ReviewMove = Mistake
+
+const winCostOf = (m: ReviewMark) => ((m.loss ?? 0) * 4) / Math.max(1, m.players ?? 4)
+
+function moveOf(m: ReviewMark): ReviewMove {
+  const pc = m.bestPower !== undefined && m.power !== undefined ? m.bestPower - m.power : null
+  return {
+    turn: m.turn ?? 0, ownTurn: m.ownTurn ?? 0, kind: m.kind, made: m.label, champion: m.best ?? '',
+    winCost: winCostOf(m), powerCost: pc !== null && pc >= POWER_SHOWN ? pc : null,
+  }
+}
+
+/** Every graded move, by the seat's own turn, in the order made (the user, 2026-12-04: "like a chess game review"). */
+export function movesByTurn(marks: readonly ReviewMark[]): { ownTurn: number; moves: ReviewMove[] }[] {
+  const sorted = marks.map((m, i) => ({ m, i })).sort((a, b) => (a.m.turn ?? 0) - (b.m.turn ?? 0) || (a.m.after ?? 0) - (b.m.after ?? 0) || a.i - b.i)
+  const out: { ownTurn: number; moves: ReviewMove[] }[] = []
+  for (const { m } of sorted) {
+    const mv = moveOf(m)
+    const last = out[out.length - 1]
+    if (last && last.ownTurn === mv.ownTurn) last.moves.push(mv)
+    else out.push({ ownTurn: mv.ownTurn, moves: [mv] })
+  }
+  return out
+}
+
+/** A move's accuracy, 0 to 100, from what it surely cost (the cost less its error), as chess sites score a move from
+ *  the win chance it lost, on this game's smaller scale: Good about 85, a Mistake about 60, a Blunder 35 or less. */
+export const moveAccuracy = (m: Pick<ReviewMark, 'loss' | 'se'>) =>
+  Math.max(0, Math.min(100, 103.1668 * Math.exp(-0.12 * Math.max(0, (m.loss ?? 0) - (m.se ?? 0))) - 3.1669))
+
+/** The game's accuracy: every graded move's, averaged (null with none graded). */
+export function accuracyOf(marks: readonly ReviewMark[]): number | null {
+  if (!marks.length) return null
+  return marks.reduce((a, m) => a + moveAccuracy(m), 0) / marks.length
 }
 
 /** How many of each grade. */
@@ -209,12 +241,17 @@ export interface Review {
   /** Inaccuracy or worse, all of them */
   bad: number
   counts: Partial<Record<GradeKind, number>>
+  /** your accuracy (0 to 100; null with nothing graded), and every graded move by your turn */
+  accuracy: number | null
+  turns: { ownTurn: number; moves: ReviewMove[] }[]
   /** everyone's win chance (the readings), and everyone's Power by round (the log) */
   series: ChartSeries | null
   power: ChartSeries | null
   stats: LogStats | null
   /** anything to show */
   shown: boolean
+  /** the end-of-game grading, while it runs (components/dc/moveGrades.ts) */
+  grading?: { total: number; left: number }
 }
 
 /** The review from this phone's records: the marks, the readings, the log. */
@@ -225,7 +262,7 @@ export function buildReview(marks: readonly ReviewMark[], points: readonly OddsP
   const power = log.length ? powerSeries(log, seatOrder) : null
   const stats = log.length ? logStats(log, me, seatOrder) : null
   return {
-    graded, mistakes: topMistakes(marks), bad, counts: gradeCounts(marks), series, power, stats,
+    graded, mistakes: topMistakes(marks), bad, counts: gradeCounts(marks), accuracy: accuracyOf(marks), turns: movesByTurn(marks), series, power, stats,
     shown: (graded && marks.length > 0) || !!series || log.length > 0,
   }
 }

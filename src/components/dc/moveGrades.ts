@@ -72,11 +72,20 @@ function save() {
   writeRoom(PREFIX, room, marks.slice(-KEPT))
 }
 
-/** Grades the worker let go for newer ones (it keeps only the newest few): asked again, one at a time, once the game
- *  has ended, so the review has every move. Memory only. */
-const BACKLOG_KEPT = 20
+/** Grades the worker let go for newer ones (it keeps only the newest few), and with the grades off every move: asked,
+ *  one at a time, once the game has ended, so the review has every move (the user, 2026-12-04: a chess-style review
+ *  of every move). Memory only. */
+const BACKLOG_KEPT = 600
 let backlog: { q: GradeQuestion; after: number; make: (g: GradeResult) => Mark }[] = []
 let draining = false
+/** The end-of-game grading: how many there were to grade when it began, and how many are left. */
+let progress = { total: 0, left: 0 }
+const setProgress = (left: number) => { progress = { total: Math.max(progress.total, left), left }; emit() }
+
+/** Whether a room's moves are graded at all: the sets with a Champion net (War of Light and the plain base set). With the
+ *  host's MOVE GRADES on each is graded as it is made and shown at once; otherwise only once the game is over, for the
+ *  review. */
+export const reviewOn = (st: Pick<DcState, 'wol' | 'bn' | 'set'>) => !!st.wol || (!st.bn && !st.set)
 
 /** A mark for grade `g` of the move described. */
 function markOf(g: GradeResult, base: Omit<Mark, 'kind' | 'label' | 'at'>): Mark {
@@ -94,14 +103,15 @@ function put(m: Mark) {
 
 /** A move of `me`'s was just made (`cur` → `next`): grade it, if the room has the grades on and it's one to grade. */
 export function noteGradeMove(cur: DcState, next: DcState, me: string): void {
-  if (!gradesOn(cur) || cur.turn?.pid !== me || cur.pending || cur.players[me]?.bot) return
+  if (!reviewOn(cur) || cur.turn?.pid !== me || cur.pending || cur.players[me]?.bot) return
+  const live = gradesOn(cur)
   load(cur)
   const movedAt = Date.now()
   lastMove = movedAt
   const after = next.logCount
   // off the tap's frame
   window.setTimeout(() => {
-    Promise.all([import('./gradeMove'), import('../../utils/dc/ml/hintsClient'), import('../../utils/dc/ml/moment')]).then(([gm, client, moment]) => {
+    Promise.all([import('./gradeMove'), import('../../utils/dc/ml/moment')]).then(async ([gm, moment]) => {
       const move = gm.whichMove(cur, next, me)
       if (!move) return
       const row = gm.logRowOf(cur, next, me)
@@ -115,6 +125,10 @@ export function noteGradeMove(cur: DcState, next: DcState, me: string): void {
       const q: GradeQuestion = { id: `${cur.roomCode}:${after}:${movedAt}`, st: moment.redactFor(cur, me), pid: me, move, ownTurn }
       // a late one (from the backlog) never pops: its move is long gone
       const make = (g: GradeResult) => markOf(g, { ...base, movedAt: 0 })
+      if (room !== key) return
+      // the grades off: nothing is worked out during the game; the end screen grades it all
+      if (!live) { backlog = [...backlog.filter(b => b.after !== after), { q, after, make }].slice(-BACKLOG_KEPT); return }
+      const client = await import('../../utils/dc/ml/hintsClient')
       client.askGrade(q, (g, dropped) => {
         if (room !== key) return
         if (dropped) { backlog = [...backlog.filter(b => b.q.id !== q.id), { q, after, make }].slice(-BACKLOG_KEPT); return }
@@ -130,17 +144,20 @@ export function drainGradeBacklog(st: DcState): void {
   if (draining || !backlog.length) return
   const key = room
   draining = true
+  progress = { total: backlog.length, left: backlog.length }
+  emit()
   import('../../utils/dc/ml/hintsClient').then(client => {
     const next = () => {
       const b = backlog.shift()
-      if (!b || room !== key) { draining = false; return }
+      if (!b || room !== key) { draining = false; setProgress(0); return }
       client.askGrade(b.q, g => {
         if (g && room === key && !marks.some(m => m.after === b.after)) put(b.make(g))
+        setProgress(backlog.length)
         next()
       })
     }
     next()
-  }).catch(() => { draining = false })
+  }).catch(() => { draining = false; setProgress(0) })
 }
 
 /** An Undo took the room back to the state whose log count was `logCount`: the marks of the moves it took back go. */
@@ -182,10 +199,11 @@ const snapshot = () => marks
 /** one empty list, so a room with the grades off doesn't hand out a new one every render */
 const NO_MARKS: readonly Mark[] = []
 
-/** This phone's marks for the room `st` (none when the grades are off). */
+/** This phone's marks for the room `st` (none outside the sets graded; with the grades off, none until the game is
+ *  over and graded). */
 export function useMoveGrades(st: DcState | null | undefined): readonly Mark[] {
   const list = useSyncExternalStore(subscribe, snapshot, snapshot)
-  const on = !!st && gradesOn(st)
+  const on = !!st && reviewOn(st)
   const k = st ? storeKey(st) : ''
   useEffect(() => {
     if (!on || !st) return
@@ -214,4 +232,10 @@ export function seedReview(st: DcState, list: readonly Mark[]): void {
   load(st)
   marks = [...list]
   emit()
+}
+
+const progressSnap = () => progress
+/** The end-of-game grading's progress (left 0: nothing being graded). */
+export function useGradeProgress(): { total: number; left: number } {
+  return useSyncExternalStore(subscribe, progressSnap, progressSnap)
 }

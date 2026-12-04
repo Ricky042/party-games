@@ -1309,3 +1309,10 @@ Rule: a player-noticeable change to Tend, DC or War of Light bumps that game's c
 573. **The DC base set's Champion is now B11 (2026-12-04).** `bppo1`'s `c011` (iteration 4600, 26.3 hours of training in all):
      +366 Elo over base Master, +367 on the 420-game yardstick, +32 head to head over B10 over 1000 games. The base card
      tiers were rerun with it. Rule: as #556.
+574. **DC: bots go by their hero, the win-chance bar keeps one size, every move is graded for the review (2026-12-04, the
+     user: "bots names in all dc games are the name of their champion"; "i want it like a chess game review ... on which
+     specific buys or moves i could have improved and what the correct one was").** A bot takes its hero's name once it
+     has one, every set ("their champion" read as the hero it plays). The bar is a fixed 28px (24 at five seats) under
+     each seat, not a share of its pill. In War of Light and the base set every move of yours is graded, live with MOVE
+     GRADES on, else queued and graded at the end; the review adds ACCURACY and EVERY MOVE. Rule: grading with the switch
+     off costs nothing during play.

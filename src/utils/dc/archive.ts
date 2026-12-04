@@ -62,7 +62,7 @@ export function buildArchive(o: { st: DcState; me: string; recId: string; at: nu
   return {
     v: 1, id: o.recId, at: o.at, room: st.roomCode, set: st.wol ? 'wol' : 'base', me: o.me,
     seatOrder: [...st.seatOrder], players, winners: [...(st.winners ?? [])], ...wol,
-    graded: !!st.champGrades, marks: o.marks.map(m => ({ ...m })), odds: o.odds.map(p => ({ ...p, shares: { ...p.shares } })),
+    graded: !!st.champGrades || o.marks.length > 0, marks: o.marks.map(m => ({ ...m })), odds: o.odds.map(p => ({ ...p, shares: { ...p.shares } })),
     log: standing(sorted).map(keptEntry), from: sorted[0]?.n ?? 1,
   }
 }

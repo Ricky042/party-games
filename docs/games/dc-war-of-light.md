@@ -463,17 +463,25 @@ How it is worked out is in `docs/ml.md`, "Champion hints".
 - It also says Champion warming up…, Waiting for the others… and Hints unavailable right now (it tries again after
   30 s). Nothing is asked while Play several runs (#566).
 - **In the commander draft (#501):** on your pick, each commander still free shows how often the app's champion wins with it at this table size, at the foot of its art in the rack and as CHAMPION WINS on the one you're reading. The best is blue and ringed; the line under the rack gives an even share. The net never drafted, so these are measured, not guessed: `src/data/ml/wolDraft.json`, made by `node tools/ml/draft-table.mjs` (re-run after shipping a champion or patching cards), read by `src/utils/dc/ml/draftAdvice.ts`. Lab situation 133 `wl-draft-hints`. The table is measured with E0, the app's champion (#508), on equal turns and with The Entity's Champion at cost 5 (#505).
-- **Win-chance bar (#555):** with the hints on, a thin hint-blue meter (3px) along the bottom of each seat in the player
-  strip; its width is that seat's chance to win by the Champion's reading (read aloud as "N% to win"). It reads only
+- **Win-chance bar (#555, #574):** with the hints on, a thin hint-blue meter (3px) under each seat in the player strip
+  (`OddsMeter`, `PlayerStrip.tsx`); how full it is shows that seat's chance to win by the Champion's reading (read
+  aloud as "N% to win"). Every seat's meter is the same width (28px; 24px at five seats), centred under the hero disc,
+  and just below the pill for YOU and the seat on turn, so a wider pill no longer makes a longer bar. It reads only
   what everyone can see, so every phone shows the same, and it is the average over the last round, so it moves once a
   turn. Worked out on each phone; nothing goes to the room.
 - **"Why?" (#555):** tap a hint row. In the same space: "Buy a Kick · 6.1", then "vs End turn 4.8 · +1.3 Power" (the
   first row against the second, any other against the first, "vs first choice"; percents on a question), and in hint
   blue what the Champion would do next, up to 3 moves, stopping before any card you haven't seen. Tap it to go back.
-- **Game review (#555):** the end screen has a strip, YOUR GAME · N mistakes · Review ›, with a sparkline of your win
-  chance. Its sheet: everyone's win chance over the game (a line each), THE TURN where your chance moved most, your
-  three biggest mistakes (what you did, what the Champion would have done, what it cost in win chance and Power) and
-  your grade counts. The mistakes need MOVE GRADES on; with only the hints it is the chart alone. It stays on your phone.
+- **Game review (#555, #574):** reviews every move of yours like a chess site. The end screen has a strip, YOUR GAME ·
+  Accuracy NN% · N mistakes · Review ›, with a sparkline of your win chance. Its sheet: everyone's win chance over the
+  game (a line each), THE TURN where your chance moved most, ACCURACY (your average move accuracy and the grade counts),
+  your three biggest mistakes (what you did, what the Champion would have done, what it cost in win chance and Power),
+  then EVERY MOVE: your graded moves under YOUR TURN n, each with its badge, the move, its grade and a BETTER … / BEST …
+  line with the win chance and Power it cost, filtered ALL or TO IMPROVE (Inaccuracy or worse, or Good with a better
+  move). A move's accuracy is 103.1668·e^(−0.12·max(0, loss − error)) − 3.1669, held to 0–100 (Good about 85, Mistake
+  about 60, Blunder 35 or less; `accuracyOf`, `review.ts`). Every move is graded whether MOVE GRADES is on or not: with
+  it off they are graded at the end, with progress shown (`docs/games/dc.md`, "Every move graded at the end"). It stays
+  on your phone; an archived game counts as graded when it has marks.
 - **Every game reviewed, and the full log (#557):** with hints and grades both off the review is still there: the strip
   reads Full log with a Power sparkline, and the sheet has GAME IN NUMBERS (everyone's Power by round, your best turn,
   villains beaten and cards bought; also under the mistakes when graded). Full log › opens the whole game, with grade

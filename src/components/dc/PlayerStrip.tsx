@@ -72,13 +72,14 @@ export interface Seat {
 /** "45% to win" for a seat's label, when the win-chance bar is on. */
 const oddsWords = (s: Seat) => (s.odds === undefined ? '' : ', ' + (s.odds > 0 && s.odds < 0.01 ? 'under 1' : Math.round(s.odds * 100)) + '% to win');
 
-/** The win-chance bar on a seat: a 3px meter in the hint blue along its lower edge, its length the seat's share.
- *  `onInk`: on your own ink pill, where the track is the card colour faded. */
+/** The win-chance bar on a seat: a 3px meter in the hint blue under its disc, its length the seat's share. Every seat's
+ *  track is the same width (oddsW), under the disc whether the seat is a disc, the turn's pill or yours, so a bar never
+ *  grows or shrinks because whose turn it is changed (the user, 2026-12-04). `onInk`: on an ink ground. */
 function OddsMeter({ odds, onInk, style }: { odds: number; onInk?: boolean; style: React.CSSProperties }) {
   const w = Math.max(0, Math.min(1, odds));
   return (
     <span aria-hidden data-dc="oddsMeter" style={{ position: 'absolute', height: 3, borderRadius: 2, overflow: 'hidden', pointerEvents: 'none', zIndex: 1,
-      background: onInk ? 'rgba(246,238,219,.25)' : 'rgba(43,33,25,.2)', ...style }}>
+      background: onInk ? 'rgba(246,238,219,.3)' : 'rgba(43,33,25,.3)', ...style }}>
       <span style={{ display: 'block', height: '100%', width: (w * 100).toFixed(1) + '%', minWidth: w > 0 ? 2 : 0, borderRadius: 2, background: color.hint,
         transition: 'width .6s cubic-bezier(.2,.8,.2,1)' }} />
     </span>
@@ -248,6 +249,9 @@ function DayStrip({ seats, note, onSeatPress, onLog, selected }: PlayerStripProp
   const talk = useStripTalk();
   // five players, or a narrow phone: every seat a little smaller, so LOG stays on the screen
   const tight = seats.length >= 5 || viewW() < 375;
+  // the meter's one width, and its place: centred under a disc of `d` whose left edge is at `x`
+  const oddsW = seats.length >= 5 ? 24 : 28;
+  const under = (x: number, d: number, bottom: number): React.CSSProperties => ({ left: x + (d - oddsW) / 2, width: oddsW, bottom });
   return (
     <div data-talk-strip style={{ display: 'flex', alignItems: 'center', gap: tight ? 5 : 8, flex: 'none', minHeight: 36, minWidth: 0 }}>
       {seats.map(s => {
@@ -265,7 +269,7 @@ function DayStrip({ seats, note, onSeatPress, onLog, selected }: PlayerStripProp
                 <div style={{ fontFamily: font.display, fontSize: 17, letterSpacing: '.04em' }}>{s.isTurn ? '▶ YOU' : 'YOU'}</div>
                 {/* the menu (room code, your cards, your hero, leave) is behind YOU */}
                 {tight && seats.length >= 5 ? null : <div aria-hidden style={{ fontSize: 14, lineHeight: 1, opacity: 0.85 }}>☰</div>}
-                {s.odds !== undefined ? <OddsMeter odds={s.odds} onInk style={{ left: 40, right: 12, bottom: 2 }} /> : null}
+                {s.odds !== undefined ? <OddsMeter odds={s.odds} style={under(3, 30, -6)} /> : null}
               </div>
             </div>
           );
@@ -277,7 +281,7 @@ function DayStrip({ seats, note, onSeatPress, onLog, selected }: PlayerStripProp
               <div style={{ position: 'relative', minWidth: 0, color: color.ink, display: 'flex', alignItems: 'center', gap: 6, background: color.gold, border: '2px ' + (s.lending ? 'dashed' : 'solid') + ' ' + color.ink, borderRadius: 20, padding: '1px 10px 1px 1px' }}>
                 <span data-dc={'disc:' + s.id} data-talk-disc={s.id} style={{ position: 'relative', display: 'inline-flex', flex: 'none' }}><HeroDisc hero={s.hero} size={30} faceDown={s.heroFaceDown} away={s.away} />{s.sealed !== undefined ? <SealCount n={s.sealed} /> : null}{s.crypt !== undefined ? <CryptCount n={s.crypt} /> : null}{s.vp !== undefined && (s.vp > 0 || s.isYou) ? <VpCount n={s.vp} /> : null}{s.cmd && !s.isYou ? <CmdCrown c={s.cmd} /> : null}{talk?.muted.has(s.id) ? <MuteMark /> : null}</span>
                 <FitName size={17} min={12} style={{ fontFamily: font.display, letterSpacing: '.04em' }}>▶ {s.name.toUpperCase()}</FitName>
-                {s.odds !== undefined ? <OddsMeter odds={s.odds} style={{ left: 36, right: 10, bottom: 2 }} /> : null}
+                {s.odds !== undefined ? <OddsMeter odds={s.odds} style={under(1, 30, -8)} /> : null}
               </div>
               {selected === s.id ? <SelectedBar dark={false} /> : null}
             </div>
@@ -287,7 +291,7 @@ function DayStrip({ seats, note, onSeatPress, onLog, selected }: PlayerStripProp
           <div key={s.id} data-dc={'seat:' + s.id} data-sfx={press ? 'seatTap' : 'none'} style={{ ...hit, width: seats.length >= 5 ? 32 : 44, justifyContent: 'center', margin: seats.length >= 5 ? '-4px 0' : '-4px -5px' }} onClick={press} aria-label={s.name + (s.heroName ? ', ' + s.heroName : '') + (s.away ? ', away' : '') + oddsWords(s)}>
             <span data-dc={'disc:' + s.id} style={{ position: 'relative', display: 'inline-flex', borderRadius: '50%', outline: s.lending ? '2px dashed ' + night.mystic : undefined, outlineOffset: 1 }} data-talk-disc={s.id}><HeroDisc hero={s.hero} size={seats.length >= 5 ? 30 : 34} faceDown={s.heroFaceDown} away={s.away} />{s.sealed !== undefined ? <SealCount n={s.sealed} /> : null}{s.crypt !== undefined ? <CryptCount n={s.crypt} /> : null}{s.vp !== undefined && (s.vp > 0 || s.isYou) ? <VpCount n={s.vp} /> : null}{s.cmd && !s.isYou ? <CmdCrown c={s.cmd} /> : null}{talk?.muted.has(s.id) ? <MuteMark /> : null}
               {/* under the disc, clear of the corner chips; on a seat being looked at, the underline has that place and the meter rides the disc's edge */}
-              {s.odds !== undefined ? <OddsMeter odds={s.odds} style={selected === s.id ? { left: 3, right: 3, bottom: 1, boxShadow: '0 0 0 1px ' + color.card } : { left: 3, right: 3, bottom: seats.length >= 5 ? -9 : -7 }} /> : null}</span>
+              {s.odds !== undefined ? <OddsMeter odds={s.odds} style={selected === s.id ? { ...under(0, seats.length >= 5 ? 30 : 34, 1), boxShadow: '0 0 0 1px ' + color.card } : under(0, seats.length >= 5 ? 30 : 34, seats.length >= 5 ? -9 : -7)} /> : null}</span>
             {selected === s.id ? <SelectedBar dark={false} /> : null}
           </div>
         );

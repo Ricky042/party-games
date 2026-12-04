@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { baseId, clone } from './core'
+import { baseId, buildDcBot, buildInitialDcState, clone, startDc } from './core'
+import { dcHero } from '../../data/dcCards'
 
 const viaJson = (v: unknown) => JSON.parse(JSON.stringify(v))
 
@@ -29,5 +30,17 @@ describe('baseId', () => {
     expect(baseId('greenLantern#3')).toBe('greenLantern')
     expect(baseId('kick')).toBe('kick')
     expect(baseId('a#b#c')).toBe('a')
+  })
+})
+
+describe('bots', () => {
+  it('a bot is called by its hero once it has one', () => {
+    const st = buildInitialDcState('ABCD', 'h', 'Host')
+    st.players.b1 = buildDcBot('b1', 'Alfred', 'medium', 1)
+    st.seatOrder = ['h', 'b1']
+    const s = startDc(st, 7)!
+    expect(s.players.b1.hero).toBeTruthy()
+    expect(s.players.b1.name).toBe(dcHero(s.players.b1.hero).name)
+    expect(s.players.h.name).toBe('Host')
   })
 })
