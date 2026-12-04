@@ -24,6 +24,9 @@ import type { HarmoniesState } from '../../types/harmonies'
 import type { DuelState } from '../../types/duel'
 import type { DcState } from '../../types/dc'
 import type { LotrState } from '../../types/lotr'
+import type { CrState } from '../../types/crucible'
+import { botTable } from '../crucible/crSim'
+import { crHostStep } from '../crucible/crucibleLogic'
 import { buildFAPlayer } from '../faGameLogic'
 import { buildInitialSkullState, buildSkullPlayer } from '../skullLogic'
 import { buildInitialWOEState, buildWOEPlayer } from '../woeGameLogic'
@@ -845,8 +848,40 @@ describe('publicView: no game leaks what the table cannot see', () => {
     expect(decodeDc({ ...base, phase: 'lobby', board: view.board })).toBeNull()
   })
 
+
+  // Crucible: VP, delivered orders, kept essence, Apparatus and the board are open; hands, decks, packs, picks and
+  // Reserves (private orders) are not.
+  const CR_SHOWN: Shown = {
+    top: ['age', 'board', 'log', 'draftRound', 'pickEndsAt', 'ranking'],
+    player: ['delivered', 'pool', 'apparatus'],
+    partly: (p, o) => { if (o.turn) p.turn = { ...p.turn, pid: o.turn.pid } },
+  }
+  const crAt = (phase: CrState['phase'], minDelivered = 0): CrState => {
+    let st = botTable(['medium', 'medium', 'easy'], 7)
+    st.seatOrder.forEach((id, i) => { st.players[id].name = NAMES[i] })
+    for (let i = 0; i < 4000; i++) {
+      const done = st.phase === phase && Object.values(st.players).reduce((n, p) => n + p.delivered.length, 0) >= minDelivered
+      if (done) break
+      st = crHostStep(st, new Set(), 0) ?? st
+    }
+    expect(st.phase).toBe(phase)
+    return st
+  }
+  it('Crucible, the draft and the Brew, show no hand, pack or Reserve', () => {
+    noLeak('crucible', crAt('draft'), CR_SHOWN, 3)
+    const brew = crAt('brew', 2)
+    const view = noLeak('crucible', brew, CR_SHOWN, 3)
+    expect(view.turn).toBeDefined()
+    expect(view.log?.some(l => l.startsWith('On the board:'))).toBe(true)
+  })
+  it('Crucible names the winner once the last order is in', () => {
+    const view = publicView('crucible', crAt('over'), NOW)!
+    checkShape(view, 3)
+    expect(view.result?.title).toMatch(/wins|share the win/)
+    expect(Object.values(view.seats).some(s => s.won)).toBe(true)
+  })
   it('every game the app has is covered here', () => {
-    const covered: GameKey[] = ['botc', 'fakeArtist', 'skull', 'whatOnEarth', 'spyfall', 'twoRooms', 'harmonies', 'duel', 'dc', 'lotr', 'wingspan', 'tend', 'heat', 'lastLight']
+    const covered: GameKey[] = ['botc', 'fakeArtist', 'skull', 'whatOnEarth', 'spyfall', 'twoRooms', 'harmonies', 'duel', 'dc', 'lotr', 'wingspan', 'tend', 'heat', 'lastLight', 'crucible']
     expect([...covered].sort()).toEqual((Object.keys(GAME_DEFS) as GameKey[]).sort())
     for (const key of covered) expect(publicView(key, null, NOW)).toBeNull()
   })

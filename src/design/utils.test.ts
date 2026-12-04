@@ -104,7 +104,9 @@ describe('game flavours', () => {
     // Tend's 170 (the user's pick) is 20° from Spyfall (150) and Prey/Neuromod (190): no hue is left that is 25° from all.
     // Heat's 28 (hidden while it is built) is 12° from DC (40) and 18° from Skull (10).
     // Last Light's 315 (the plan's pick, a prototype on More games) sits 20° from Clocktower (295) and What On Earth (335).
-    const allowed = (a: string, b: string) => ['dc,twoRooms', 'lotr,whatOnEarth', 'lotr,skull', 'spyfall,tend', 'prey,tend', 'heat,skull', 'dc,heat', 'botc,lastLight', 'lastLight,whatOnEarth'].includes([a, b].sort().join())
+    // Crucible's 275 (indigo glass, a prototype on More games) sits 20° from Fake Artist (255) and Clocktower (295):
+    // the indigo the night apothecary asked for lies between them.
+    const allowed = (a: string, b: string) => ['dc,twoRooms', 'lotr,whatOnEarth', 'lotr,skull', 'spyfall,tend', 'prey,tend', 'heat,skull', 'dc,heat', 'botc,lastLight', 'lastLight,whatOnEarth', 'crucible,fakeArtist', 'botc,crucible'].includes([a, b].sort().join())
     const live = GAMES.filter(g => !g.comingSoon)
     for (const a of live) for (const b of live) {
       if (a === b || allowed(a.id, b.id)) continue

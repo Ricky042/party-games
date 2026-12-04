@@ -7,6 +7,7 @@ import { harmoniesWinners } from '../harmoniesScore'
 import { wingspanWinners } from '../wingspan/wingspanScore'
 import { scoreFor } from '../duelLogic'
 import { finalScores } from '../tend/tendRound'
+import { winners as crWinners } from '../crucible/crucibleLogic'
 import type { DcState } from '../../types/dc'
 import type { SpyfallRoundResult } from '../../types/spyfall'
 import type { WOETeamId } from '../../types/whatOnEarth'
@@ -266,6 +267,21 @@ export const RESULT_ADAPTERS: Adapters = {
       return out
     },
     len: st => st.at + 1,
+  },
+  // Crucible: ranked by VP (the engine's ranking); a prototype, so no board yet (unrated, like Last Light)
+  crucible: {
+    isOver: st => st.phase === 'over',
+    noResult: true,
+    seats: st => {
+      const won = crWinners(st)
+      const out: Record<string, SeatResult> = {}
+      for (const id of seatIds(st)) {
+        const p = st.players[id]
+        out[id] = { name: p.name, won: won.includes(id), score: p.delivered.reduce((n, d) => n + d.vp, 0), bot: p.bot ? true : undefined, uid: uidOf(p) }
+      }
+      return out
+    },
+    len: st => st.age,
   },
 }
 

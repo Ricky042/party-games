@@ -1,0 +1,56 @@
+/* Crucible: the apothecary's glass, the vials' liquid, the sheets. Nothing moves under reduced motion. */
+.cr-root { position: relative; overflow: hidden; -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none; }
+.cr-root button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; touch-action: manipulation; }
+.cr-root button:disabled { cursor: default; }
+.cr-root button:focus-visible { outline: 2px solid #d0dbff; outline-offset: 2px; }
+
+/* the glass: faint vertical streaks of a leaded window, drawn once */
+.cr-glass-streaks { position: absolute; inset: 0; pointer-events: none; opacity: .5;
+  background:
+    repeating-linear-gradient(90deg, rgba(208,219,255,.025) 0 1px, transparent 1px 58px),
+    radial-gradient(60% 30% at 80% 105%, rgba(220,184,120,.10), transparent 70%),
+    radial-gradient(50% 25% at 10% 100%, rgba(201,130,78,.08), transparent 70%);
+}
+
+.cr-scroll { overflow-y: auto; scrollbar-width: none; overscroll-behavior: contain; }
+.cr-scroll::-webkit-scrollbar { display: none; }
+.cr-hscroll { overflow-x: auto; scrollbar-width: none; overscroll-behavior-x: contain; }
+.cr-hscroll::-webkit-scrollbar { display: none; }
+
+.cr-press { transition: transform 90ms ease, filter 90ms ease; }
+.cr-press:active:not(:disabled) { transform: translateY(2px) scale(.98); filter: brightness(.9); }
+
+/* a vial's liquid: the surface sways, bubbles rise */
+.cr-liquid { transition: height 420ms cubic-bezier(.2,.8,.2,1); }
+.cr-surface { animation: cr-sway 3.6s ease-in-out infinite; }
+@keyframes cr-sway { 0%, 100% { transform: translateX(-4%) skewY(-3deg); } 50% { transform: translateX(4%) skewY(3deg); } }
+.cr-bubble { position: absolute; border-radius: 50%; background: rgba(255,255,255,.55); animation: cr-rise var(--d, 2.6s) ease-in infinite; animation-delay: var(--dl, 0s); opacity: 0; }
+@keyframes cr-rise { 0% { transform: translateY(0); opacity: 0; } 15% { opacity: .8; } 100% { transform: translateY(var(--h, -40px)); opacity: 0; } }
+
+/* something you can do now glows */
+.cr-glow { animation: cr-glow 2.4s ease-in-out infinite; }
+@keyframes cr-glow { 0%, 100% { box-shadow: 0 0 0 1.5px var(--g), 0 0 8px var(--g); } 50% { box-shadow: 0 0 0 1.5px var(--g), 0 0 18px var(--g); } }
+
+/* the turn marker's flame */
+.cr-flicker { animation: cr-flicker 2.8s ease-in-out infinite; transform-origin: 50% 90%; }
+@keyframes cr-flicker { 0%, 100% { transform: scale(1, 1); } 30% { transform: scale(.92, 1.06); } 60% { transform: scale(1.05, .95); } }
+
+/* sheets rise from the bench; toasts drop from the top */
+.cr-sheet-in { animation: cr-up 260ms cubic-bezier(.2,.9,.25,1) both; }
+.cr-fade-in { animation: cr-fade 200ms ease both; }
+.cr-toast { animation: cr-toast 4s ease both; }
+@keyframes cr-up { from { transform: translateY(28px); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes cr-fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes cr-toast { 0% { transform: translateY(-16px); opacity: 0; } 8%, 85% { transform: none; opacity: 1; } 100% { transform: translateY(-8px); opacity: 0; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .cr-root *, .cr-root *::before, .cr-root *::after { animation: none !important; transition: none !important; }
+  .cr-bubble { display: none; }
+  .cr-toast { opacity: 1; }
+}
+
+/* a sideways strip fades at its edges, so a card running past the edge reads as "more this way" */
+.cr-hscroll {
+  -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 16px, #000 calc(100% - 16px), transparent 100%);
+  mask-image: linear-gradient(90deg, transparent 0, #000 16px, #000 calc(100% - 16px), transparent 100%);
+}

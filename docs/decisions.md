@@ -1302,3 +1302,7 @@ Rule: a player-noticeable change to Tend, DC or War of Light bumps that game's c
      simulator (`docs/games/crucible.md`, `npm run sim:crucible`); no screens yet. Only orders score, on a curve that
      stops at 10; Gold builds while colours score; one delivery a turn; no reshuffle in the middle of a turn; a Spoil only
      hits a foe with as many VP or more. Rule it leaves: no card worth VP for a count, and no card may loop.
+
+572. **Crucible is playable: on More games as a prototype, with a solo entry (2026-12-04).** Lobby with bots, the draft,
+     the Brew and the end, in its own night-apothecary look; the host's phone plays bots and away seats through
+     `crHostStep`. Rule it leaves: the draft's pack grid is sized to the space, so a take-two pack of 8 fits at 375 × 667.

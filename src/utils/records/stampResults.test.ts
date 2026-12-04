@@ -59,14 +59,14 @@ describe('stampResults', () => {
 })
 
 describe('which games are rated', () => {
-  it('every game with a result in its state has a board, and the server agrees; only Two Rooms and Last Light (a co-op prototype) are unrated', async () => {
+  it('every game with a result in its state has a board, and the server agrees; only Two Rooms, Last Light (a co-op prototype) and Crucible (a prototype) are unrated', async () => {
     const { RESULT_ADAPTERS } = await import('./adapters')
     const { RATED_GAMES } = await import('../boardStore')
     // @ts-expect-error: plain JS on purpose (the function has no build step)
     const server = await import('../../../api/_lib/board.js')
     const keys = Object.keys(RESULT_ADAPTERS) as (keyof typeof RESULT_ADAPTERS)[]
     const rated = keys.filter(k => !(RESULT_ADAPTERS[k] as { noResult?: boolean }).noResult)
-    expect(keys.filter(k => !rated.includes(k))).toEqual(['twoRooms', 'lastLight'])
+    expect(keys.filter(k => !rated.includes(k))).toEqual(['twoRooms', 'lastLight', 'crucible'])
     for (const k of rated) {
       expect(RATED_GAMES as readonly string[]).toContain(k)
       expect(server.RATED_GAMES.has(k)).toBe(true)

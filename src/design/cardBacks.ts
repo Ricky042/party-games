@@ -223,6 +223,8 @@ export const PATTERNS: Record<PrintedBackId, PatternDef> = {
   },
   // Tend: crossed-out boxes of a farm sheet, 10 px staggered
   furrow: { kind: 'tile', w: 10, h: 10, layers: [{ d: 'M1.2 1.2l3.6 3.6M4.8 1.2L1.2 4.8M6.2 6.2l3.6 3.6M9.8 6.2L6.2 9.8', ink: 'accent', sw: 1 }] },
+  // Crucible: bubbles rising through indigo glass, three sizes on a 14 × 16 tile
+  phial: { kind: 'tile', w: 14, h: 16, layers: [{ d: dot(3.5, 4, 1.3) + dot(10.5, 8.5, 0.9) + dot(5, 13, 0.6), ink: 'accent' }, { d: dot(11, 2.5, 0.5), ink: 'foil', alpha: 0.6 }] },
   // The DC Comics Deck-Building Game (final_A/dc/HANDOFF_DC.md §8.4): staggered Ben-Day dots on an 8 × 8 tile
   // Duel for Middle-earth (final_A/lotr): design drew a whole back (svg/card/back.svg, PrintedCardBack draws it); this
   // pattern is only the fallback: two stars on a 14 px tile
@@ -254,6 +256,7 @@ export const EMBLEM_PATHS: Record<EmblemId, string> = {
   lotr: 'M2.5 20.5L9 10.5l3 4 4-6 5.5 12zM16 1.8c1.8 1.8 2.8 3.3 2.8 4.8a2.8 2.8 0 0 1-5.6 0c0-1.2.9-2.1 1.4-2.8 0 .9.5 1.4.9 1.4 0-1.4-.5-2.3.5-3.4z',
   heat: 'M3.8 17A8.5 8.5 0 1 1 20.2 17M12 15.4l4.2-5.2M12 6.6v1.4M6.6 9.4l1 1M17.4 9.4l-1 1M9 20.5h6',
   lastLight: 'M4 12a8 8 0 1 0 16 0a8 8 0 1 0-16 0M12 7.6c1.7 1.8 2.4 3.2 2.4 4.4a2.4 2.4 0 0 1-4.8 0c0-1.2.7-2.6 2.4-4.4zM12 19.8v2.2M12 2v2.2',
+  crucible: 'M7.6 9.6A5.5 5.5 0 1 0 10.4 9.6M7.6 9.6V7M10.4 9.6V7M6.6 7h4.8M6.9 7a2.1 2.1 0 0 1 4.2 0M10.8 5.6l8.4 4.4v1.6M4.4 15.6h9.2M19.2 14.2v.01',
   tend: 'M12 20.5V11M12 11c0-3.2-2-5-5.2-5 0 3.2 2 5 5.2 5zM12 14c0-2.6 1.7-4.2 4.6-4.2 0 2.6-1.7 4.2-4.6 4.2zM3.5 20.5h17',
   dc: 'M9 5.6L3.6 6.8L6.6 20.6L9 20.1M9 3.5h10.5v17H9zM14.25 7.70L15.05 10.61L17.97 9.85L15.85 12.00L17.97 14.15L15.05 13.39L14.25 16.30L13.45 13.39L10.53 14.15L12.65 12.00L10.53 9.85L13.45 10.61Z',
 }
@@ -261,7 +264,7 @@ export const EMBLEM_PATHS: Record<EmblemId, string> = {
 /** The emblem each of the seven backs carries in its corner index. */
 export const BACK_EMBLEM: Record<CardBackId, EmblemId> = {
   lattice: 'clocktower', grid: 'neuromod', dots: 'brush', rays: 'saucer', pinstripe: 'pin', chevron: 'doors', rings: 'skull', meadow: 'harmonies', horizon: 'duel',
-  flock: 'wingspan', newsstand: 'dc', nightfall: 'lotr', furrow: 'tend',
+  flock: 'wingspan', newsstand: 'dc', nightfall: 'lotr', furrow: 'tend', phial: 'crucible',
 }
 
 /** Extra games: which fallback back and emblem (24-grid path) each uses. */
@@ -446,6 +449,8 @@ export const MEDALLIONS: Record<CardBackId, MedallionDef> & { fallback: Medallio
   flock: { layers: [disc(), ring(0.5), { d: EMBLEM_PATHS.wingspan, ink: 'foil', sw: 2.6, t: [26, 26, 2] }] },
   // Tend: the sprout on the plain medallion
   furrow: { layers: [disc(), ring(0.5), { d: EMBLEM_PATHS.tend, ink: 'foil', sw: 2.6, t: [26, 26, 2] }] },
+  // Crucible: the alembic on the plain medallion, with a dotted inner ring like a flask's graduation
+  phial: { layers: [disc(), ring(0.5), { ...ring(0.5), d: circleD(50, 50, 38), dash: '0 4', only: 'full' }, { d: EMBLEM_PATHS.crucible, ink: 'foil', sw: 2.6, t: [19, 19, 2.6] }] },
   // DC (HANDOFF_DC.md §8.4): two cards fanned, the front one with the Power burst
   newsstand: {
     layers: [
@@ -482,7 +487,7 @@ export type BorderKind =
   | 'plain'      // extra games: rim (+ rule) only
 export const BORDERS: Record<PrintedBackId, BorderKind> = {
   lattice: 'numerals', grid: 'reticle', dots: 'dotted', rays: 'stars', pinstripe: 'hairline', chevron: 'fuse', rings: 'groove', meadow: 'leaves', horizon: 'keys',
-  flock: 'plain', newsstand: 'dotted', nightfall: 'plain', furrow: 'plain',
+  flock: 'plain', newsstand: 'dotted', nightfall: 'plain', furrow: 'plain', phial: 'dotted',
   rules: 'plain', hatch: 'plain', dotgrid: 'plain', stripes: 'plain', fineRings: 'plain',
 }
 /** Aura: drawn between pattern and medallion at print/deck. */
@@ -520,6 +525,8 @@ export function cardBackBackground(id: CardBackId, lamp: Pick<Lamp, 'accent' | '
       return `radial-gradient(ellipse 3px 1.5px,${A} 90%,transparent) 0 0/14px 12px,radial-gradient(ellipse 3px 1.5px,${A} 90%,transparent) 7px 6px/14px 12px,${D}`
     case 'newsstand':
       return `radial-gradient(circle 1.25px at 2px 2px,${A} 90%,transparent) 0 0/8px 8px,radial-gradient(circle 1.25px at 6px 6px,${A} 90%,transparent) 0 0/8px 8px,${D}`
+    case 'phial':
+      return `radial-gradient(circle 1.3px at 3.5px 4px,${A} 90%,transparent) 0 0/14px 16px,radial-gradient(circle 0.9px at 10.5px 8.5px,${A} 90%,transparent) 0 0/14px 16px,radial-gradient(circle 0.6px at 5px 13px,${A} 90%,transparent) 0 0/14px 16px,${D}`
     case 'furrow':
       return `linear-gradient(45deg,transparent 46%,${A} 46% 54%,transparent 54%) 0 0/10px 10px,linear-gradient(-45deg,transparent 46%,${A} 46% 54%,transparent 54%) 0 0/10px 10px,${D}`
     case 'nightfall':

@@ -17,6 +17,8 @@ export const ICON_PATHS: Record<string, string> = {
   // ADDED (Heat: Pedal to the Metal): a speedometer, the needle in the red.
   heat: "<path d=\"M3.8 17A8.5 8.5 0 1 1 20.2 17M12 15.4l4.2-5.2M12 6.6v1.4M6.6 9.4l1 1M17.4 9.4l-1 1M9 20.5h6\"/>",
   lastLight: "<path d=\"M4 12a8 8 0 1 0 16 0a8 8 0 1 0-16 0M12 7.6c1.7 1.8 2.4 3.2 2.4 4.4a2.4 2.4 0 0 1-4.8 0c0-1.2.7-2.6 2.4-4.4zM12 19.8v2.2M12 2v2.2\"/>",
+  // ADDED (Crucible): an alembic, its round flask, the still-head and the beak dripping.
+  crucible: "<path d=\"M7.6 9.6A5.5 5.5 0 1 0 10.4 9.6M7.6 9.6V7M10.4 9.6V7M6.6 7h4.8M6.9 7a2.1 2.1 0 0 1 4.2 0M10.8 5.6l8.4 4.4v1.6M4.4 15.6h9.2M19.2 14.2v.01\"/>",
   // ADDED (Tend): a sprout with two leaves growing from a ruled furrow.
   tend: "<path d=\"M12 20.5V11M12 11c0-3.2-2-5-5.2-5 0 3.2 2 5 5.2 5zM12 14c0-2.6 1.7-4.2 4.6-4.2 0 2.6-1.7 4.2-4.6 4.2zM3.5 20.5h17M6 17.5l1.6 1.6M7.6 17.5L6 19.1\"/>",
   // ADDED (coming soon, a stand-in until design draws it): the DC Deck-Building Game, a comic starburst.

@@ -51,6 +51,8 @@ const BnSetList = lazy(() => import('./screens/BnSetList'))
 const HarmoniesLab = lazy(() => import('./screens/HarmoniesLab'))
 const WingspanLab = lazy(() => import('./screens/WingspanLab'))
 const TendLab = lazy(() => import('./screens/TendLab'))
+// The Crucible lab at /#/crucible-lab (?s=<scenario>): the real screens on a table built from real play.
+const CrucibleLab = lazy(() => import('./screens/CrucibleLab'))
 const WingspanTable = lazy(() => import('./screens/WingspanTable'))
 const HarmoniesCardsLab = lazy(() => import('./screens/HarmoniesCardsLab'))
 // /#/labs: pick a game's motion lab.
@@ -100,6 +102,7 @@ function Root() {
   if (hash.startsWith('#/duel-lab')) return <Suspense fallback={null}><DuelLab /></Suspense>
   if (hash.startsWith('#/harmonies-lab')) return <Suspense fallback={null}><HarmoniesLab /></Suspense>
   if (hash.startsWith('#/tend-lab')) return <Suspense fallback={null}><TendLab /></Suspense>
+  if (hash.startsWith('#/crucible-lab')) return <Suspense fallback={null}><CrucibleLab /></Suspense>
   if (hash.startsWith('#/wingspan-table')) return <Suspense fallback={null}><WingspanTable /></Suspense>
   if (hash.startsWith('#/wingspan-lab')) return <Suspense fallback={null}><WingspanLab /></Suspense>
   if (hash.startsWith('#/bn-set')) return <Suspense fallback={null}><BnSetList /></Suspense>

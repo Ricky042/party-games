@@ -23,6 +23,9 @@ import { scoreWingspanPlayer, wingspanWinners } from '../wingspan/wingspanScore'
 import type { TendState } from '../../types/tend'
 import type { HeatState } from '../../types/heat'
 import type { LlState } from '../../types/lastLight'
+import type { CrState } from '../../types/crucible'
+import { crCard } from '../../data/crucible'
+import { winners as crWinners } from '../crucible/crucibleLogic'
 import { HEAT_TRACKS } from '../../data/heat/tracks'
 import { finalScores } from '../tend/tendRound'
 import { ROLES } from '../../data/roles'
@@ -701,6 +704,50 @@ function lastLightPublicView(st: LlState, now: number): SpectateView {
   return view
 }
 
+
+// ── Crucible ─────────────────────────────────────────────────────────────────────────────────────────────────────
+// Open at the table: each alchemist's VP and delivered orders, the essence kept in their Crucible, Apparatus built, the
+// Age and whose turn it is, the public orders on the board, and the log (what was recruited, built, delivered). Never
+// hands, decks, draft packs, picks or Reserves (private orders live there).
+
+const CR_AGE = ['I', 'II', 'III']
+
+function cruciblePublicView(st: CrState, now: number): SpectateView {
+  const t = tableOf(st)
+  const age = CR_AGE[Math.max(0, Math.min(2, st.age - 1))]
+  const status = st.phase === 'lobby' ? LOBBY : st.phase === 'over' ? 'The last order is in'
+    : st.phase === 'draft' ? `Age ${age} · the draft, pick ${st.draftRound + 1}`
+    : `Age ${age} · the Brew · ${t.name(st.turn?.pid)}'s turn`
+  const view = start('crucible', st.phase, t, now, status)
+  if (st.phase === 'lobby') return view
+  view.round = st.age
+  if (st.phase === 'brew') setTurn(view, t, st.turn?.pid)
+  if (st.phase === 'draft') setTimer(view, st.pickEndsAt)
+  const vpOf = (id: string) => (st.players[id]?.delivered ?? []).reduce((n, d) => n + (typeof d.vp === 'number' ? d.vp : 0), 0)
+  for (const id of t.ids) {
+    const p = st.players[id]
+    if (!p) continue
+    const seat = t.seats[t.key[id]]
+    seat.score = vpOf(id)
+    const kept = p.pool.ember + p.pool.tide + p.pool.bloom + p.pool.gold
+    seat.note = cut(`${plural(p.delivered.length, 'order')} · ${plural(p.apparatus.length, 'apparatus', 'apparatus')} · ${kept} kept`)
+  }
+  const nameOf = (id: string) => { try { return crCard(id).name } catch { return 'an order' } }
+  const board = st.board.map(b => { const c = crCard(b.id); return c.kind === 'commission' ? `On the board: ${c.name}, ${c.vp + b.bonus} VP` : '' }).filter(Boolean)
+  const lines = st.log.slice(-Math.max(0, SPECTATE_LOG_MAX - board.length)).map(e => cut(e.by ? `${t.name(e.by)} ${e.t}` : e.t))
+  const log = [...board, ...lines].slice(0, SPECTATE_LOG_MAX)
+  if (log.length) view.log = log
+  if (st.phase === 'over') {
+    const first = st.ranking[0]
+    const top = vpOf(first)
+    const won = crWinners(st)
+    for (const id of won) if (t.key[id]) t.seats[t.key[id]].won = true
+    setResult(view, won.length > 1 ? `${listOf(won.map(id => t.name(id)))} share the win` : `${t.name(first)} wins`, `${top} VP`, st.ranking.map((id, i) =>
+      `${i + 1}. ${t.name(id)}: ${vpOf(id)} VP${st.players[id]?.delivered.length ? ` (${st.players[id].delivered.map(d => nameOf(d.id)).join(', ')})` : ''}`))
+  }
+  return view
+}
+
 /**
  * The public view of a room, from its state as the game's normaliser gives it. Null when there's nothing to show.
  * `now` is stamped on it as `at`.
@@ -722,6 +769,7 @@ export function publicView<K extends GameKey>(key: K, state: GameStates[K] | nul
     case 'tend': return tendPublicView(state as TendState, now)
     case 'heat': return heatPublicView(state as HeatState, now)
     case 'lastLight': return lastLightPublicView(state as LlState, now)
+    case 'crucible': return cruciblePublicView(state as CrState, now)
     default: return null
   }
 }

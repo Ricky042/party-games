@@ -1,8 +1,9 @@
 # Crucible
 
 A drafting engine-builder for 2 to 5 (bots count as seats; key `crucible`). Rival alchemists draft cards together each
-Age, build a deck and a workshop, and score only by filling orders. A **prototype** for the More games shelf. Built so
-far: the rules, the cards, a bot and the balance simulator; the screens come next (see "Next").
+Age, build a deck and a workshop, and score only by filling orders. A **prototype** on the More games shelf (PROTOTYPE
+chip, hue 275, emblem an alembic, card back `phial`), with a solo entry (2 to 5 seats, bots or hot-seat). Not yet
+played on a real phone.
 
 ## Why it exists (the user's rulings, 2026-12-04)
 
@@ -71,7 +72,32 @@ convert gains at most one.
   nearly has, build, recruit).
 - `src/utils/crucible/crSim.ts`: plays bot tables to the end, checking at every step that each card is in one place,
   essence never goes below 0, Sour and slots stay in bounds, and the room survives a Firebase round trip unchanged.
+- `src/utils/crucible/crRoom.ts`: Play again (back to the lobby with the same seats, bots and settings, a new seed).
 - No new Firebase path (the room is `games/{roomCode}`), so no rules change.
+- **App:** `useGame`'s `crMove` (applies a move, writes `crPatch` with update()) and `crUpdate` (host and lobby writes);
+  the host's phone runs `crHostStep` every 500 ms (`src/components/crucible/useCrHost.ts`: state through a ref, a busy
+  guard, away seats after 20 s, the pick clock). Records: `noResult` (prototype). Watchers see seats, VP, the Age and
+  turn, the board and the log, never hands, packs or Reserves (`cruciblePublicView`).
+
+## Screens
+
+`src/screens/CrLobbyScreen.tsx`, `CrGameScreen.tsx`, `src/components/crucible/` (`crLook.ts` colours: indigo glass,
+copper and brass, the four essences as lit liquids). A night apothecary, designed by Claude (no design round).
+
+- **Lobby:** seats with bots (easy, medium) added and removed by the host, turns an Age (3 or 4), the pick clock; a
+  compact mode under 720 px tall.
+- **Draft:** the pack as a grid sized to the space (3 or 4 columns, so 8 cards fit at 375 × 667); tap a card to read it,
+  PICK; take-two banner; Reserve n/cap; a sheet to throw a card away when the Reserve is full; the board folds away.
+- **Brew:** seats; the board (orders you can deliver glow, your private orders in a Yours tray); the workbench of five
+  Apparatus slots and four vials (liquid in proportion, lit glass, sized from the phone's height); the hand in one row
+  (tap to raise, choices inline, PLAY); Workshop (recruit, build, deliver, replace), Bank, Deliver, End turn with a
+  keep sheet. Off turn the vials read "Your Crucible · kept"; a toast when you're Spoiled.
+- **Over:** a compact row per player (tap for their orders), Play again for the host.
+- **Lab:** `/#/crucible-lab?s=` lobby, draft-first, take-two, toss, brew-start, mid-turn, deliverable, keep, off-turn,
+  end; each built from real bot play (`src/screens/crucibleLabScenarios.ts`).
+- Seen by visual-check at 430 × 932, 390 × 844 and 375 × 667 (three rounds). Known nits: at the narrowest draft size a
+  few long cards clamp their text with "…" (tap to read) and private orders drop their Age numeral; about 80 px of
+  slack on the Brew board at 430; the card back's alembic is small.
 
 ## Balance
 
@@ -93,6 +119,5 @@ and the saboteur weak (0.13, rarely drafted by the bot); Gold makers and small f
 
 ## Next
 
-1. Registration and plain screens (More games, solo entry), then the lab (`/#/crucible-lab`) and the real look: a
-   night apothecary, indigo glass with copper trim, essences as glowing liquids.
+1. Play it on phones (solo against bots first, then two phones).
 2. A balance pass, proposed to the user as a list of number changes before anything is changed.

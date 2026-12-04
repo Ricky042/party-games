@@ -21,6 +21,9 @@ import type { HeatState } from '../types/heat'
 import { heatPatch } from '../utils/heat/heatLogic'
 import type { LlState } from '../types/lastLight'
 import { llPatch } from '../utils/lastLight/llLogic'
+import type { CrState } from '../types/crucible'
+import { applyCrMove, crPatch } from '../utils/crucible/crucibleLogic'
+import type { CrMove } from '../utils/crucible/crucibleLogic'
 import { useDcTalk } from './useDcTalk'
 import { publishOpenRoom, releaseOpenRoom, unpublishOpenRoom } from './openRoomsStore'
 import { listingMax, openRoomEntry } from '../utils/openRooms'
@@ -61,7 +64,7 @@ export function useGame() {
   const {
     botc: gameState, fakeArtist: faGameState, skull: skullGameState, whatOnEarth: woeGameState,
     spyfall: spyfallGameState, twoRooms: trbGameState, harmonies: harmoniesGameState, duel: duelGameState, dc: dcGameState, lotr: lotrGameState,
-    wingspan: wingspanGameState, tend: tendGameState, heat: heatGameState, lastLight: lastLightGameState,
+    wingspan: wingspanGameState, tend: tendGameState, heat: heatGameState, lastLight: lastLightGameState, crucible: crucibleGameState,
   } = states
   // The room as stored, for what every game shares (seats, host, who's connected): see utils/roomSeats.ts
   const [room, setRoom]               = useState<Room | null>(null)
@@ -319,6 +322,7 @@ export function useGame() {
   const createTendGame       = useCallback((hostName: string) => createRoom('tend', hostName), [createRoom])
   const createHeatGame       = useCallback((hostName: string) => createRoom('heat', hostName), [createRoom])
   const createLastLightGame  = useCallback((hostName: string) => createRoom('lastLight', hostName), [createRoom])
+  const createCrucibleGame   = useCallback((hostName: string) => createRoom('crucible', hostName), [createRoom])
 
   const createSoloGame          = useCallback((playerCount: number) => createSoloRoom('botc', playerCount), [createSoloRoom])
   const createWOESoloGame       = useCallback((playerCount: number) => createSoloRoom('whatOnEarth', playerCount), [createSoloRoom])
@@ -332,6 +336,7 @@ export function useGame() {
   const createTendSoloGame      = useCallback((playerCount: number) => createSoloRoom('tend', playerCount), [createSoloRoom])
   const createHeatSoloGame      = useCallback((playerCount: number) => createSoloRoom('heat', playerCount), [createSoloRoom])
   const createLastLightSoloGame = useCallback((playerCount: number) => createSoloRoom('lastLight', playerCount), [createSoloRoom])
+  const createCrucibleSoloGame  = useCallback((playerCount: number) => createSoloRoom('crucible', playerCount), [createSoloRoom])
 
   // ── Switch active solo player ─────────────────────────────────────────────────
   const switchSoloPlayer = useCallback((id: string) => {
@@ -595,6 +600,20 @@ export function useGame() {
     return true
   }, [updateRoomPaths])
 
+  // ── Crucible: a phone writes its own moves (CrMove); the host also writes lobby changes and its tick (crUpdate) ──
+  const crRef = useRef(crucibleGameState)
+  crRef.current = crucibleGameState
+  const crUpdate = useCallback(async (fn: (st: CrState) => CrState | null): Promise<boolean> => {
+    const st = crRef.current
+    if (!st) return false
+    const next = fn(st)
+    if (!next) return false
+    crRef.current = next
+    await updateRoomPaths(crPatch(st, next))
+    return true
+  }, [updateRoomPaths])
+  const crMove = useCallback((move: CrMove) => crUpdate(st => applyCrMove(st, move)), [crUpdate])
+
   // ── Close room (host only) ────────────────────────────────────────────────────
   const closeRoom = useCallback(async () => {
     if (!roomCode) return
@@ -742,6 +761,8 @@ export function useGame() {
   const heatAmHost   = heatMyPlayer?.isHost ?? false
   const lastLightMyPlayer = lastLightGameState?.players?.[myPlayerId] ?? null
   const lastLightAmHost   = lastLightMyPlayer?.isHost ?? false
+  const crucibleMyPlayer = crucibleGameState?.players?.[myPlayerId] ?? null
+  const crucibleAmHost   = crucibleMyPlayer?.isHost ?? false
 
   return {
     gameState, myPlayerId, myPlayer, amHost, roomCode,
@@ -766,5 +787,6 @@ export function useGame() {
     tendGameState, tendMyPlayer, tendAmHost, createTendGame, createTendSoloGame, tendMove,
     heatGameState, heatMyPlayer, heatAmHost, createHeatGame, createHeatSoloGame, heatMove,
     lastLightGameState, lastLightMyPlayer, lastLightAmHost, createLastLightGame, createLastLightSoloGame, llMove,
+    crucibleGameState, crucibleMyPlayer, crucibleAmHost, createCrucibleGame, createCrucibleSoloGame, crMove, crUpdate,
   }
 }

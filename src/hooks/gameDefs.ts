@@ -14,6 +14,7 @@ import type { WingspanState } from '../types/wingspan'
 import type { TendState } from '../types/tend'
 import type { HeatState } from '../types/heat'
 import type { LlState } from '../types/lastLight'
+import type { CrState } from '../types/crucible'
 import { buildFAPlayer } from '../utils/faGameLogic'
 import { buildSkullPlayer, buildInitialSkullState } from '../utils/skullLogic'
 import { buildWOEPlayer, buildInitialWOEState } from '../utils/woeGameLogic'
@@ -27,6 +28,7 @@ import { buildWingspanPlayer, buildInitialWingspanState, normalizeWingspan, WING
 import { buildTendPlayer, buildInitialTendState, normalizeTend, TEND_MAX_PLAYERS } from '../utils/tend/tendLogic'
 import { buildHeatPlayer, buildInitialHeatState, normalizeHeat, HEAT_MAX_PLAYERS } from '../utils/heat/heatLogic'
 import { buildLlPlayer, buildInitialLlState, normalizeLl, LL_MAX_PLAYERS } from '../utils/lastLight/llLogic'
+import { buildCrPlayer, buildInitialCrState, normalizeCr, CR_MAX_PLAYERS } from '../utils/crucible/crucibleLogic'
 import { normalize, normalizeFAGame, normalizeSkullGame, normalizeWOEGame, normalizeSpyfallGame, normalizeTRBGame } from './normalize'
 
 /** Each game's state as the screens read it. Only the game the room holds is set; the rest are null. */
@@ -45,13 +47,14 @@ export interface GameStates {
   tend: TendState | null
   heat: HeatState | null
   lastLight: LlState | null
+  crucible: CrState | null
 }
 
 /** A game's key is its room's `gameType`; Clocktower's rooms have none, so it's 'botc'. */
 export type GameKey = keyof GameStates
 
 export const NO_GAME: GameStates = {
-  botc: null, fakeArtist: null, skull: null, whatOnEarth: null, spyfall: null, twoRooms: null, harmonies: null, duel: null, dc: null, lotr: null, wingspan: null, tend: null, heat: null, lastLight: null,
+  botc: null, fakeArtist: null, skull: null, whatOnEarth: null, spyfall: null, twoRooms: null, harmonies: null, duel: null, dc: null, lotr: null, wingspan: null, tend: null, heat: null, lastLight: null, crucible: null,
 }
 
 interface GameDef<K extends GameKey> {
@@ -158,6 +161,11 @@ export const GAME_DEFS: { [K in GameKey]: GameDef<K> } = {
   lastLight: {
     normalize: normalizeLl, initial: buildInitialLlState, player: buildLlPlayer, hostIdOnRoom: true,
     maxPlayers: LL_MAX_PLAYERS, fullMessage: 'This run is full: Last Light is for up to four.',
+  },
+  crucible: {
+    normalize: normalizeCr, initial: (roomCode, hostId, hostName) => buildInitialCrState(roomCode, hostId, hostName),
+    player: buildCrPlayer, hostIdOnRoom: true,
+    maxPlayers: CR_MAX_PLAYERS, fullMessage: 'This workshop is full: Crucible seats five.',
   },
 }
 

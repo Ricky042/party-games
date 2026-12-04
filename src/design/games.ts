@@ -4,8 +4,8 @@
 import { YOU_GOLD, YOU_HIGHLIGHTER } from './tokens'
 import type { Lamp } from './tokens'
 
-export type EmblemId = 'clocktower' | 'neuromod' | 'brush' | 'saucer' | 'pin' | 'doors' | 'skull' | 'harmonies' | 'duel' | 'wingspan' | 'dc' | 'lotr' | 'tend' | 'heat' | 'lastLight'
-export type CardBackId = 'lattice' | 'grid' | 'dots' | 'rays' | 'pinstripe' | 'chevron' | 'rings' | 'meadow' | 'horizon' | 'flock' | 'newsstand' | 'nightfall' | 'furrow'
+export type EmblemId = 'clocktower' | 'neuromod' | 'brush' | 'saucer' | 'pin' | 'doors' | 'skull' | 'harmonies' | 'duel' | 'wingspan' | 'dc' | 'lotr' | 'tend' | 'heat' | 'lastLight' | 'crucible'
+export type CardBackId = 'lattice' | 'grid' | 'dots' | 'rays' | 'pinstripe' | 'chevron' | 'rings' | 'meadow' | 'horizon' | 'flock' | 'newsstand' | 'nightfall' | 'furrow' | 'phial'
 export type MotifId = 'clockHand' | 'neuromodHex' | 'brokenStroke' | 'saucer' | 'redaction' | 'door' | 'coaster'
 export type TeamId = 'red' | 'blue' | 'green' | 'grey'
 
@@ -334,6 +334,27 @@ export const GAMES: GameFlavor[] = [
       deep: '#613A72',         // oklch(.42 .10 315)
       foil: '#F0D1FF',         // oklch(.90 .07 315)
       wood: '#613A72',         // = deep
+      ...YOU_HIGHLIGHTER,
+      display: 'bodoni',
+    } },
+
+  // Crucible (docs/games/crucible.md): a drafting engine-builder in a night apothecary. hue 275 ("indigo glass"), 20°
+  // from Fake Artist (255) and Clocktower (295). A prototype on More games.
+  { id: 'crucible', name: 'Crucible', shortName: 'Crucible', players: '2–5', shelf: 'more', moreOnly: true, prototype: true,
+    blurb: 'Draft a workshop of recipes and apparatus, brew four essences, and fill the orders before your rivals do.',
+    hue: 275, emblem: 'crucible', cardBack: 'phial',
+    lamp: {
+      accent: '#A7B7FF',       // oklch(.80 .12 275)
+      table: '#272C44',        // oklch(.30 .045 275)
+      raised: '#333855',       // oklch(.35 .05 275)
+      pool: '#323753',         // oklch(.345 .05 275)
+      night: '#101321',        // oklch(.19 .03 275)
+      nightRaised: '#1A1E30',  // oklch(.24 .035 275)
+      nightPool: '#1A1E36',    // oklch(.245 .045 275)
+      hud: '#1C2035',          // oklch(.25 .04 275)
+      deep: '#3E4783',         // oklch(.42 .10 275)
+      foil: '#D0DBFF',         // oklch(.90 .07 275)
+      wood: '#3E4783',         // = deep
       ...YOU_HIGHLIGHTER,
       display: 'bodoni',
     } },
