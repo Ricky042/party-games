@@ -1419,3 +1419,7 @@ Rule: a player-noticeable change to Tend, DC or War of Light bumps that game's c
      own 60px, so the tan blotch made the top darker: `--dc-paper-size-band` / `--dc-ink-size-band` size them to the
      screen. Low Sun's Omens log as "Low Sun: … has the fewest Legend" (note `lowSun`). Rule: a screen-sized
      background layer is sized to the screen wherever the ground is copied.
+592. **Saltroad: a Calamity says less (2026-12-06, the user).** The card text drops "Beaten: a Trophy or a Weapon" (a
+     known rule, in the Helper's Calamities tip); the risen Calamity's sheet drops its "While risen" line, which the ON
+     TOP NOW panel above it already says; and the next Calamity is no longer named anywhere (it was on the sheet). Rule:
+     a line the panel or a known rule says is not printed again on the card.

@@ -139,7 +139,8 @@ Each keyword has a hook a neighbouring House uses. That makes 4 pure shells and 
   You can buy it later, from the Reserve, at its cost. Your Reserve is face up.
 - **The Road's next card is face up** on top of the Road (the table only; the card sheet no longer names it, the user
   2026-12-06).
-- **The next Calamity is face up** beside the risen one.
+- **The next Calamity stays hidden** (the user, 2026-12-06: "i don't want to know the next calamity"; it was face up
+  beside the risen one).
 - **Cards give a floor plus upside.** A card with a conditional line gives at least half its budget unconditionally.
 
 ## Anti-snowball rules

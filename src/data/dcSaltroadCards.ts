@@ -283,7 +283,8 @@ export const SR_WEAPON_LEGEND = 1
 /** A Calamity: its effect as a weapon (text written from the data), what its passive does while it is risen, its Rising. */
 const calamity = (id: string, name: string, cost: number, toll: number, legend: number, risen: string, rising: string, wl: Omit<WlInfo, 'colour' | 'toll' | 'risen'>, colour: SrHouse): DcCard =>
   ({ id, name, type: 'villain', cost, vp: legend, copies: 1, superVillain: true,
-    text: `${srText(wl)}\nWhile risen: ${risen}\nBeaten: a Trophy (${legend} Legend) or a Weapon in your deck (${SR_WEAPON_LEGEND} Legend).`,
+    // Trophy or Weapon is a known rule (the Helper's Calamities tip), not a line on every card (the user, 2026-12-06)
+    text: `${srText(wl)}\nWhile risen: ${risen}`,
     firstAppearance: rising, wl: { colour, toll, risen, ...wl } })
 const THIRST: WlFoeOp[] = [{ k: 'weakness' }]
 

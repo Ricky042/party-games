@@ -39,7 +39,19 @@ export interface CommitChanges {
 
 export const COMMIT_CHANGES: CommitChanges[] = [
   {
-    decision: 591, date: '2026-12-06',
+    decision: 592, date: '2026-12-06',
+    subject: 'Saltroad: a Calamity says less',
+    changes: [
+      {
+        title: 'Less text on a Calamity',
+        was: 'The risen Calamity’s sheet said its rule twice (ON TOP NOW and While risen), every Calamity ended “Beaten: a Trophy or a Weapon”, and the sheet named the next Calamity.',
+        what: 'The panel says the rule once; Trophy or Weapon is a known rule (the Helper says it); the next Calamity stays hidden.',
+        tries: [{ label: 'The Sphinx', lab: 'dc', entry: 'sr-table', look: 'Tap the risen Calamity: ON TOP NOW, its effect, the Omen toll, and nothing twice.' }],
+      },
+    ],
+  },
+  {
+    decision: 591, hash: 'f00882b', date: '2026-12-06',
     subject: 'Saltroad table fixes: RESERVE in the bottom bar, WATER on the play tag, a seamless top, Low Sun in the log',
     changes: [
       {
