@@ -29,6 +29,8 @@ function cryptLines(ops: readonly WlOp[] | undefined, out: [WlCond, number][] = 
   return out
 }
 const memo = new Map<string, [WlCond, number][]>()
+/** Forget the Crypt lines worked out from card data (the simulator's patches change it): these cards, or all. */
+export function clearCryptMemo(ids?: ReadonlySet<string>) { if (!ids) memo.clear(); else for (const id of ids) memo.delete(id) }
 const linesOf = (id: string) => {
   let l = memo.get(id)
   if (!l) { l = cryptLines(cardOf(id).wl?.fx); memo.set(id, l) }

@@ -83,6 +83,8 @@ export interface SeatStats {
   peakDraws: number
   peakMoves: number
   powerTotal: number
+  /** with RunOptions.early: the Power made in the seat's first `early` own turns */
+  pwE?: number
   draws: number
   /** [the player's own turn number, card id, the Power made that turn so far] for each Line-Up card bought; 'vp' and 'sv' too */
   buys: [number, string, number][]
@@ -138,6 +140,8 @@ export interface RunOptions {
   onState?: (st: DcState) => void
   /** keep what each seat did (SeatStats) and what was offered */
   stats?: boolean
+  /** with stats: count each seat's Power over its first this many own turns (SeatStats.pwE; no random numbers used) */
+  early?: number
   /** with stats: also the per-turn series and keyword counts (SeatStats.size…kw). Never calls the generator. */
   trace?: boolean
   /** keep the room as it ended */
@@ -319,6 +323,7 @@ export function runGame(o: RunOptions): GameRecord {
   const startTurn = st.turnCount ?? 0
   const tr = !!o.trace
   const stats: SeatStats[] | null = o.stats ? seats.map(() => ({ turns: 0, peakPower: 0, peakDraws: 0, peakMoves: 0, powerTotal: 0, draws: 0, buys: [], called: -1, conds: {},
+    ...(o.early ? { pwE: 0 } : {}),
     ...(tr ? { size: [], junk: [], pw: [], hand0: [], declined: {}, seen: {}, kw: {} } : {}) } as SeatStats)) : null
   const offered: Record<string, number> = {}
   let cur = { pid: '', power: 0, draws: 0, moves: 0, seen: new Set<string>(), seenX: new Set<string>() }
@@ -326,6 +331,7 @@ export function runGame(o: RunOptions): GameRecord {
     if (!stats || !cur.pid) return
     const x = stats[seats.indexOf(cur.pid)]
     if (tr) { x.pw!.push(cur.power); for (const id of cur.seenX) x.seen![id] = (x.seen![id] ?? 0) + 1 }
+    if (o.early && x.turns < o.early) x.pwE = (x.pwE ?? 0) + cur.power
     x.turns += 1; x.powerTotal += cur.power; x.draws += cur.draws
     x.peakPower = Math.max(x.peakPower, cur.power); x.peakDraws = Math.max(x.peakDraws, cur.draws); x.peakMoves = Math.max(x.peakMoves, cur.moves)
     for (const id of cur.seen) offered[id] = (offered[id] ?? 0) + 1

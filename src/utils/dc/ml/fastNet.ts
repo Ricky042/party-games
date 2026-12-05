@@ -26,6 +26,10 @@ export class FastNet extends Net {
     this.kernel = (engine === 'auto' ? wasmKernel(w, this.WgT, this.BnT) : null) ?? tsKernel(w, this.WgT, this.BnT)
   }
 
+  protected override dropProj(key?: number) {
+    if (key === undefined) this.kept.clear(); else { this.kept.delete(key); super.dropProj(key) }
+  }
+
   private keptProj(z: number, ci: number, space: CardSpace): number {
     const key = (space.tag * 64 + z) * 65536 + ci
     let id = this.kept.get(key)

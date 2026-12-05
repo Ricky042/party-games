@@ -194,6 +194,12 @@ export function suits(cardId: string, cmdId: string): 0 | 1 {
 
 const CACHE = new Map<string, Float32Array>()
 
+/** Forget what was worked out from card data (the simulator's patches change it): these card ids, or all. */
+export function clearCardFeatureCache(ids?: ReadonlySet<string>) {
+  if (!ids) { CACHE.clear(); KEYS.clear(); COMMANDER_KEYS.clear(); return }
+  for (const id of ids) { CACHE.delete(id); KEYS.delete(id); COMMANDER_KEYS.delete(id) }
+}
+
 /** A card's features by card id (an instance's suffix after '#' is ignored). */
 export function cardFeatures(id: string): Float32Array {
   const base = id.includes('#') ? id.slice(0, id.indexOf('#')) : id

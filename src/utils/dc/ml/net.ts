@@ -14,7 +14,7 @@
 // A card index is a card of the decision's card space (encode.ts: War of Light's, or the base set's); the weights don't
 // depend on it, and the caches below keep each space's cards apart.
 import { CARD_DIM, cardFeatures } from './features'
-import { G, K, NK, SEATS, WOL_SPACE, Z, type CardSpace, type Decision } from './encode'
+import { CARD_SPACES, G, K, NK, SEATS, WOL_SPACE, Z, type CardSpace, type Decision } from './encode'
 
 export const H1 = 128
 export const E = 64
@@ -68,7 +68,14 @@ export function matvec(W: Float32Array, rows: number, cols: number, x: ArrayLike
   }
 }
 
+/** Every net made once `Net.track()` has been called (the simulator does, before it makes any): a patched card is forgotten by
+ *  all of them. Off in the app, so nothing keeps its nets alive. */
+let LIVE: Set<Net> | null = null
+
 export class Net {
+  /** Forget what every net worked out for these cards (all when none are named): the simulator's patches change card data. */
+  static track() { LIVE ??= new Set() }
+  static clearCardCaches(ids?: ReadonlySet<string>) { for (const n of LIVE ?? []) n.clearCards(ids) }
   readonly w: Weights
   /** by card space (its tag), then card index */
   private emb: (Float64Array | undefined)[][] = []
@@ -82,9 +89,26 @@ export class Net {
 
   constructor(w: Weights) {
     this.w = w
+    LIVE?.add(this)
     this.WgT = transpose(w.Wg, H, G)
     this.BnT = transpose(w.Bn, HO, K)
   }
+
+  /** Drop the cached embedding and projections of these cards (every card when none are named). */
+  clearCards(ids?: ReadonlySet<string>) {
+    if (!ids) { this.emb = []; this.b1e = []; this.b2e = []; this.zoneProj.clear(); this.dropProj(); return }
+    for (const space of CARD_SPACES) {
+      for (const id of ids) {
+        const ci = space.index.get(id)
+        if (ci === undefined) continue
+        delete this.emb[space.tag]?.[ci]
+        delete this.b1e[space.tag]?.[ci]
+        delete this.b2e[space.tag]?.[ci]
+        for (let z = 0; z < 64; z++) this.dropProj((space.tag * 64 + z) * 65536 + ci)
+      }
+    }
+  }
+  protected dropProj(key?: number) { if (key !== undefined) this.zoneProj.delete(key) }
 
   /** e[c]: the card's embedding (zero for index 0, "no card") */
   embed(ci: number, space: CardSpace = WOL_SPACE): Float64Array {

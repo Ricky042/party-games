@@ -34,6 +34,8 @@ export interface Task {
   detail?: 0 | 1 | 2 | 3
   /** hero for the seat a named bot takes: { '<bot name>': '<hero id>' } (the others are dealt at random from the rest) */
   heroFor?: Record<string, string>
+  /** the rebalance tuner's early turns E: rows get `s[].e` = [Power made, Line-Up cost bought, cards bought] in each seat's first E own turns */
+  early?: number
 }
 
 export interface SeatRow {
@@ -51,6 +53,8 @@ export interface SeatRow {
   /** turn order: 0 went first */
   pos: number
   own?: string[]
+  /** with Task.early: [Power made, Line-Up cost bought, Line-Up cards bought] in the first E own turns */
+  e?: [number, number, number]
   st?: SeatStats
   /** detail 3: this seat's non-zero behaviour rows, key → [offered, used] */
   bh?: Record<string, [number, number]>
@@ -114,6 +118,16 @@ function endOf(end: DcState, pid: string): SeatEnd {
   }
 }
 
+/** [Power, Line-Up cost bought, cards bought] over a seat's first `early` own turns. */
+export function earlyOf(st: SeatStats, early: number): [number, number, number] {
+  let spend = 0, buys = 0
+  for (const [turn, id] of st.buys) {
+    if (turn > early || id === 'vp' || id === 'sv' || id === '?') continue
+    spend += cardOf(id).cost; buys += 1
+  }
+  return [st.pwE ?? 0, spend, buys]
+}
+
 /** Play a task's games in this process. */
 export function playTask(t: Task): Row[] {
   setPatch(t.patch)
@@ -146,7 +160,7 @@ export function playTask(t: Task): Row[] {
       }
       setup.heroes = heroes
     }
-    const rec = runGame({ set: t.set, players: t.players, seed: t.seed, game: g, bots, setup, roundTripEvery: 0, keepLog: false, keepEnd: true, stats: detail >= 2, trace: detail >= 3, moveCap: 6000 })
+    const rec = runGame({ set: t.set, players: t.players, seed: t.seed, game: g, bots, setup, roundTripEvery: 0, keepLog: false, keepEnd: true, stats: detail >= 2 || !!t.early, ...(t.early ? { early: t.early } : {}), trace: detail >= 3, moveCap: 6000 })
     const end = rec.end!
     const share = (pid: string) => (rec.winners.includes(pid) ? 1 / rec.winners.length : 0)
     const first = rec.firstSeat ?? 0
@@ -163,6 +177,7 @@ export function playTask(t: Task): Row[] {
           pos: (i - first + t.players) % t.players,
           ...(detail >= 1 ? { own: own.map(baseId).filter(c => c !== 'punch' && c !== 'vulnerability' && c !== 'wlVp') } : {}),
           ...(detail >= 2 && rec.stats ? { st: rec.stats[i] } : {}),
+          ...(t.early && rec.stats ? { e: earlyOf(rec.stats[i], t.early) } : {}),
           ...(THIN_LOG.find(r => r.pid === pid) ? { t: thinRow(THIN_LOG.find(r => r.pid === pid)!) } : {}),
           ...(apxNames.has(rec.policies[i]) ? { ap: answerSigns(t.seed, g, pid) } : {}),
           ...((pc => (pc ? { pc } : {}))(commits.has(rec.policies[i]) ? commitOf(t.seed, g, pid, commits.get(rec.policies[i])!.rate, commits.get(rec.policies[i])!.ids) : null)),

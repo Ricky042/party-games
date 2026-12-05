@@ -163,6 +163,8 @@ const GROUPS = [['toss', TOSS], ['crypt', CRYPT]] as const
 export const PAIR_KEYS: string[] = [...PAYOFFS.flatMap(p => GROUPS.map(([g]) => `${p}<${g}`)), ...GROUPS.flatMap(([g]) => PAYOFFS.map(p => `${g}>${p}`))]
 
 const tagMemo = new Map<string, Set<string>>()
+/** Forget the tags worked out from card data (the simulator's patches change it): these cards, or all. */
+export function clearTagMemo(ids?: ReadonlySet<string>) { if (!ids) tagMemo.clear(); else for (const id of ids) tagMemo.delete(id) }
 function tagsOfId(c: DcCard): Set<string> {
   let t = tagMemo.get(c.id)
   if (!t) { t = tagsOf(c); tagMemo.set(c.id, t) }

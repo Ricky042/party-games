@@ -15,6 +15,10 @@ import { readFileSync } from 'node:fs'
 import { WL_BACKS, WL_COMMANDERS, WL_MAIN_DECK, WL_SUPER_VILLAINS, WL_VP } from '../../data/dcWolCards'
 import type { DcCard } from '../../types/dc'
 import { WL_RULES } from '../../utils/dcLogic'
+import { clearCryptMemo } from '../../utils/dc/bots/crypt'
+import { clearTagMemo } from '../../utils/dc/bots/expert'
+import { clearCardFeatureCache } from '../../utils/dc/ml/features'
+import { Net } from '../../utils/dc/ml/net'
 
 export interface Patch {
   name?: string
@@ -26,13 +30,40 @@ export interface Patch {
   test?: { hero?: string; card?: string }
 }
 
+Net.track()
 const ALL: DcCard[] = [...WL_MAIN_DECK, ...WL_BACKS, ...WL_SUPER_VILLAINS, ...WL_COMMANDERS, WL_VP]
 const BY_ID = new Map(ALL.map(c => [c.id, c]))
 const PRISTINE = JSON.stringify(ALL)
 const RULES0 = { ...WL_RULES }
+const PRISTINE_BY_ID = new Map((JSON.parse(PRISTINE) as DcCard[]).map(c => [c.id, c]))
+
+/** Forget what bots and nets worked out from card data for these cards (all when none are named). A patch changes the
+ *  data in place, so a worker that plays one patch after another would otherwise read the last patch's numbers. */
+export function clearCardCaches(ids?: ReadonlySet<string>) {
+  clearCardFeatureCache(ids); Net.clearCardCaches(ids); clearTagMemo(ids); clearCryptMemo(ids)
+}
+
+/** The cards the patch now in force touches (what the next change has to forget as well). */
+let touched = new Set<string>()
+let current: Patch | null = null
+const idsOf = (p: Patch | null) => new Set([...Object.keys(p?.cards ?? {}), ...(p?.set ?? []).map(s => s.id)])
+
+/** The patch in force (null: the game as shipped). */
+export const currentPatch = (): Patch | null => current
+/** A card as it is now (patched) and as the game ships it. */
+export const patchedCard = (id: string): DcCard => { const c = BY_ID.get(id); if (!c) throw new Error(`patch: no card ${id}`); return c }
+export const pristineCard = (id: string): DcCard => { const c = PRISTINE_BY_ID.get(id); if (!c) throw new Error(`patch: no card ${id}`); return c }
 
 /** Every card and rule as the game ships them. */
 export function resetPatch() {
+  restore()
+  const was = touched
+  touched = new Set(); current = null
+  // only the cards a patch touched have anything stale; none touched: nothing to forget
+  if (was.size) clearCardCaches(was)
+}
+
+function restore() {
   const fresh = JSON.parse(PRISTINE) as DcCard[]
   fresh.forEach((f, i) => {
     const c = ALL[i] as unknown as Record<string, unknown>
@@ -43,7 +74,9 @@ export function resetPatch() {
 }
 
 export function applyPatch(patch: Patch) {
-  resetPatch()
+  restore()
+  const was = touched
+  touched = idsOf(patch); current = patch
   for (const [id, ch] of Object.entries(patch.cards ?? {})) {
     const c = BY_ID.get(id)
     if (!c) throw new Error(`patch: no card ${id}`)
@@ -69,6 +102,7 @@ export function applyPatch(patch: Patch) {
   Object.assign(WL_RULES, rules)
   if (vpCost !== undefined) WL_VP.cost = vpCost
   if (vpCopies !== undefined) WL_VP.copies = vpCopies
+  clearCardCaches(new Set([...was, ...touched]))
 }
 
 export const loadPatch = (file: string): Patch => JSON.parse(readFileSync(file, 'utf8')) as Patch
