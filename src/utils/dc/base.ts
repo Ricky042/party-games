@@ -16,6 +16,7 @@ import { revisedPlayed, revisedPrice, revisedStep } from './bnRevised'
 import { revisedIn } from '../../data/dcBnRevised'
 import { passiveCryptPrice, passivePlayed, passiveSvBase, wolLocked, wolMade, wolTithe, wolTurnEnded } from './wolPassives'
 import { agesEndTurn, agesTakesLeft } from './wolAges'
+import { vpPriceNow } from './wolLevers'
 import { wolBegan, wolBuried, wolDefeated, wolGameOver, wolSvExtra, wolDefends, wolDestroyed, wolDiscarded, wolDredgeAsk, wolDredgeTake, wolGained, wolPlayed, wolReturnBorrowed, wolSetup, wolStep, wolSweep, wolLineUpOrder } from './wol'
 import { wlInfo } from '../../data/dcWolCards'
 import { caravanOnly, isMirage, srOn, srReturnMirages, srToll } from './saltroad'
@@ -913,7 +914,7 @@ function price(st: DcState, b: DcBuy): number | null {
   // Lantern Ages: no Victory Points, and no more than the turn's takes from the structure
   if (st.wlAges && b.from === 'kick') return null
   if (st.wlAges && b.from === 'lineUp' && agesTakesLeft(st) <= 0) return null
-  if (b.from === 'kick') return st.kicks.length ? cardOf(st.kicks[st.kicks.length - 1]).cost : null
+  if (b.from === 'kick') return st.kicks.length ? (st.wol ? vpPriceNow(st, cardOf(st.kicks[st.kicks.length - 1]).cost) : cardOf(st.kicks[st.kicks.length - 1]).cost) : null
   // War of Light, Nekron's Open Graves: a card out of any Crypt
   if (b.from === 'crypt') return st.wol ? passiveCryptPrice(st, b.owner, b.inst) : null
   // Saltroad: a card from your own Reserve, at its cost

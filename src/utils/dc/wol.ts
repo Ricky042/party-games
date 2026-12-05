@@ -33,6 +33,7 @@ import { bnBump, bnMem, bnSurveil, startDraft } from './bn'
 import { AGES_RULES, agesAim, agesCanSalvage, agesDeal, agesSalvage, agesUnshot } from './wolAges'
 import type { DcAbility } from './jld'
 import { WL_PASSIVE_RULES, wolPassiveRulesFrom } from './wolPassiveRules'
+import { drawAllowed, vpBought } from './wolLevers'
 import { wolDark, wolLocked, wolStolenFrom, passiveAbilities, passiveActivate, passiveClaimSwept, passiveKeyword, passiveLeave, passiveLineUp, passiveResolve, passiveStep, wolTurnStart } from './wolPassives'
 
 type Ctx = { last?: number; lastCost?: number }
@@ -273,7 +274,7 @@ function runOps(st: DcState, pid: string, src: string, ops: WlOp[], ctx: Ctx = {
         break
       }
       case 'draw': {
-        const n = op.n + (op.per ? Math.min(op.max ?? 99, count(st, pid, op.per, ctx, src)) : 0)
+        const n = drawAllowed(st, pid, op.n + (op.per ? Math.min(op.max ?? 99, count(st, pid, op.per, ctx, src)) : 0))
         if (n <= 0) break
         // Dredge: a card in the pile may come back in a drawn card's place
         if (wolDredgeAsk(st, pid, n, cont('dredged', { n }))) return
@@ -940,6 +941,7 @@ export function wolGained(st: DcState, pid: string, inst: string) {
   const p = P(st, pid)
   remove(p.discard, inst)
   p.wlVp = [...(p.wlVp ?? []), inst]
+  vpBought(st)
 }
 
 /** Cycling the Line-Up (the user, 2026-11-10: to see more cards a game): once each turn, pay 1 Power and every card in

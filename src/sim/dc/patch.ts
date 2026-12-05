@@ -15,6 +15,7 @@ import { readFileSync } from 'node:fs'
 import { WL_BACKS, WL_COMMANDERS, WL_MAIN_DECK, WL_SUPER_VILLAINS, WL_VP } from '../../data/dcWolCards'
 import type { DcCard } from '../../types/dc'
 import { WL_RULES } from '../../utils/dcLogic'
+import { WL_LEVERS } from '../../utils/dc/wolLevers'
 import { clearCryptMemo } from '../../utils/dc/bots/crypt'
 import { clearTagMemo } from '../../utils/dc/bots/expert'
 import { clearCardFeatureCache } from '../../utils/dc/ml/features'
@@ -25,7 +26,7 @@ export interface Patch {
   why?: string
   cards?: Record<string, Partial<Pick<DcCard, 'cost' | 'copies' | 'vp'>> & { wl?: Record<string, unknown> }>
   set?: { id: string; path: string; value: unknown }[]
-  rules?: Partial<typeof WL_RULES> & { vpCost?: number; vpCopies?: number }
+  rules?: Partial<typeof WL_RULES> & Partial<typeof WL_LEVERS> & { vpCost?: number; vpCopies?: number }
   /** how the lab's patch stage tests it: the hero or card it is about (else the whole game only) */
   test?: { hero?: string; card?: string }
 }
@@ -35,6 +36,7 @@ const ALL: DcCard[] = [...WL_MAIN_DECK, ...WL_BACKS, ...WL_SUPER_VILLAINS, ...WL
 const BY_ID = new Map(ALL.map(c => [c.id, c]))
 const PRISTINE = JSON.stringify(ALL)
 const RULES0 = { ...WL_RULES }
+const LEVERS0 = { ...WL_LEVERS }
 const PRISTINE_BY_ID = new Map((JSON.parse(PRISTINE) as DcCard[]).map(c => [c.id, c]))
 
 /** Forget what bots and nets worked out from card data for these cards (all when none are named). A patch changes the
@@ -71,6 +73,7 @@ function restore() {
     Object.assign(c, f)
   })
   Object.assign(WL_RULES, RULES0)
+  Object.assign(WL_LEVERS, LEVERS0)
 }
 
 export function applyPatch(patch: Patch) {
@@ -99,7 +102,9 @@ export function applyPatch(patch: Patch) {
     at[keys[keys.length - 1]] = value
   }
   const { vpCost, vpCopies, ...rules } = patch.rules ?? {}
-  Object.assign(WL_RULES, rules)
+  const { vpPerTurn, vpStep, drawCap, ...plain } = rules
+  Object.assign(WL_RULES, plain)
+  Object.assign(WL_LEVERS, { ...(vpPerTurn !== undefined ? { vpPerTurn } : {}), ...(vpStep !== undefined ? { vpStep } : {}), ...(drawCap !== undefined ? { drawCap } : {}) })
   if (vpCost !== undefined) WL_VP.cost = vpCost
   if (vpCopies !== undefined) WL_VP.copies = vpCopies
   clearCardCaches(new Set([...was, ...touched]))
