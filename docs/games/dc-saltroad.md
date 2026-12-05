@@ -12,8 +12,9 @@ copies, text written from the data, playable against the Easy to Expert bots beh
 Masters; P3 built (#582): the ten Calamities with their passives. P4 round 1 built (#585): 6 Calamities a game, Low Sun
 on, a fitted Saltroad Expert; games now run 19-20 rounds. P4 round 2 built (#586): Vow sizes, Inscribe 3 / 5 / 7, a
 Caravan trigger limit, an end on an empty Road, card changes and a refit. P5 built (#586) but the art: the salt skin,
-House glyphs, the Caravan strip, lab 172 to 177; the art is in on Claude's provisional picks. Next is P4
-round 3 (under P4 below). What P1 settled, and what it left, is under P1 in "Build phases" below.
+House glyphs, the Caravan strip, lab 172 to 177; the art is in on Claude's provisional picks. P6's tutorial (#587) and
+Helper tips (#588) are built. P4 round 3 built (#588): Funeral Procession, four Vows resized, the Expert's play order
+and House seed. Next is P4 round 4 (under P4 below). What P1 settled, and what it left, is under P1 in "Build phases" below.
 
 ## Why it exists (the user's rulings, 2026-12-04)
 
@@ -123,7 +124,7 @@ Each keyword has a hook a neighbouring House uses. That makes 4 pure shells and 
 | Dunerunners + Embers, "Ashes of Mirage" | yes | Mirages are free Offer fodder. Each one sets off "When you Offer" camels and goes back to the stack. |
 | Embers + Ledgers, "Grave Goods" | yes | When you Unearth, you may Offer one of your Caravan cards holding no Water. A camel is turned into a Tomb card and an Offer trigger, freeing a slot. |
 | Ledgers + Wardens, "The Treasury Train" | yes | Cache needs Caravan cards. The Wardens' extra camels hold more Water, and their "for each card with Water Cached" payoffs read it. |
-| Wardens + Embers, "Funeral Procession" | no (weaker) | A Caravan card sent away by a full Caravan may be Offered instead of discarded (rule for all), so the Wardens' churn feeds the Embers. |
+| Wardens + Embers, "Funeral Procession" | no (weaker) | A Caravan card sent away by a full Caravan may be Offered instead of discarded (rule for all, an OFFER question), so the Wardens' churn feeds the Embers. Off your own turn only the Tomb count moves. |
 | Dunerunners + Ledgers, "Smuggler's Run" | no (weaker) | "Trail — Cache 1" lines bank a long chain's Water into one big Unearth turn. |
 
 ## Less random
@@ -191,17 +192,17 @@ There are ten Masters, drafted (players + 1 on the rack) or dealt.
 | House | Master | Vow | Boon |
 | --- | --- | --- | --- |
 | Wardens | Hadra Stonewell | Have 4 cards in your Caravan at once. | +1 camel. The first card you hitch each turn: +1 Water. |
-| Wardens | Old Tamun of the Seven Wells | Hitch your 6th card of the game. | The first time you hitch each turn, +1 Omen. |
-| Dunerunners | Sefa Quickfoot | Meet Trail 3 times in the game (counted on your own turns). | Your first Trail each turn also gives +1 Water. |
+| Wardens | Old Tamun of the Seven Wells | Hitch your 5th card of the game. | The first time you hitch each turn, +1 Omen. |
+| Dunerunners | Sefa Quickfoot | Meet Trail 2 times in the game (counted on your own turns). | Your first Trail each turn also gives +1 Water. |
 | Dunerunners | Ilun the Mirage-Weaver | Play 2 Mirages in one turn. | At the start of your turn, Mirage 1. |
 | Dunerunners | Kesh of the Long Road | Play 6 cards in one turn. | Once each turn, return another Dunerunner card you played this turn to your hand. |
 | Embers | Nakhet Ashveil | Have 7 cards in your Tomb. | The first time you Offer each turn, draw a card. |
 | Embers | Ombe, Scarab Priestess | Offer a card costing 4 or more. | Your Offer lines happen if the card cost 2 less. |
-| Embers | Ishkar the Pyre-Sworn | Offer 2 times in one turn. | At the start of your turn, +1 Water for every 3 cards in your Tomb (up to +3). |
+| Embers | Ishkar the Pyre-Sworn | Offer 2 times in one turn. | At the start of your turn, +1 Water for every 3 cards in your Tomb (up to +2). |
 | Ledgers | Merit Goldscale | Have 3 Water Cached at once. | Each time you Cache, Cache 1 more from the bank (twice a turn). |
-| Ledgers | The Vizier of Scales | Unearth 3 or more Water at once. | When you Unearth 5 or more: +2 Water and +1 Omen. |
+| Ledgers | The Vizier of Scales | Unearth 2 or more Water at once. | When you Unearth 5 or more: +2 Water and +1 Omen. |
 
-The Vows are sized to be kept around turns 4 to 8 (sizes from P4 round 2; the Expert still keeps them later, see P4).
+The Vows are sized to be kept around turns 4 to 8 (sizes from P4 rounds 2 and 3; the Expert still keeps them later, see P4).
 
 ## Calamities
 
@@ -512,7 +513,8 @@ Card changes follow the no-overbuff rule.
    - A pair card's Align uses its best House.
    - Shade-Cloth Ward's hitch is a "may" (a HITCH prompt).
    - The House of Scales reads this Unearth (`mem.unearthLast`); Waystone Shrine counts itself.
-   - Funeral Procession's send-away trigger waits for P2. P1 has 4 Calamities, none with a passive.
+   - Funeral Procession's send-away trigger waited past P2; it is built in P4 round 3. P1 has 4 Calamities, none with a
+     passive.
 
    **Left for P5 (seen in the lab):** the lobby keeps the DC palette and the row has no set icon; the RESERVE pill can sit
    off-screen behind a sideways scroll; seat chips still show crypt and crown counters; card colours are still the old
@@ -579,8 +581,39 @@ Card changes follow the no-overbuff rule.
      Vow sizes; Sefa's Vow counts the whole game; bots never hitch into a full Caravan; the empty-Road end; the card
      changes above.
 
-   **Round 3, next:** the Expert's Trail sequencing (Sefa); Unearth reach (the Vizier, Ledgers); the engine online
-   earlier; the House split (Ledgers low, Embers high); the printed-Legend share.
+   **Round 3 built (#588).**
+   - Funeral Procession (a rule for all): a card a full Caravan sends away goes to the discard pile, then its owner may
+     Offer it into the Tomb instead (an OFFER question, step `offerSent` in `saltroad.ts`). On their own turn it sets
+     off "When you Offer" and counts for the Ember Vows; off their turn (a Wardens Ward hitched against a Raid) only the
+     Tomb count moves, and the question says so. Bots Offer it only when it pays. Hathrax's Rising stays a discard.
+   - Vows resized (the table above): Tamun's 5th hitch, Sefa's Trail 2 times, the Vizier's 2 Water; Ishkar's Boon up
+     to +2.
+   - The Expert: a Master's House counts as 2 cards held (`SR_HOME_SEED` in `expert.ts`; the fitted "more of a House I
+     hold" weight made the first buys snowball, so Sefa bought almost no Dunerunners). Vow-card weight floored at 0.03,
+     Master weights at 0; the Vizier's Vow feature points at whichever of Cache or Unearth the deck lacks. No-House
+     cards (Ration, Waterskin; Dust and Thirst unless an Offer card is in hand) are played first, so they don't break
+     Trail; an Unearth waits for the Cache cards in hand; from round 13 it strikes the Simoom before buying (one game in
+     1,150 stalled about 73 rounds). The buy table was not refit.
+   - The look: the Calamity tile on the rack shows a long name at 14px over at most two lines, and under 420 wide only
+     its first part ("The Sleeping Sphinx"; the sheet keeps the whole name); the Waterskin name is 13px (12 under 380)
+     so it fits beside BUY. The tutorial's Priya's-turn panel sits at the top so the YOUR MASTER footer shows (it hides
+     the seat strip and the Calamity banner on her turn; accepted, the panel says whose turn it is). Not re-checked:
+     the Sphinx at 390 after the short name, Waterskin at 375 after 12px.
+   - The tutorial was re-checked against the new numbers: unchanged.
+   - The scorecard (1,150 games). Met: rounds 18.2 / 16.5 / 16.0 / 15.7 at 2-5 players (the Simoom no longer stands);
+     margin 3.6; spread 7.3; the leader at 30% wins 37% (even 34%); Caravan median 5; draws p99 1; no stalls; printed
+     Legend 21%. Missed: Vows kept at median turn 10, never kept 19% (was 46%; Sefa 37% from 99%, the Vizier 49% from
+     96%, Nakhet 27%, Kesh 21%, Ilun 18%); Master lift 0.71 (the Vizier) to 1.28 (Kesh), Merit 0.75, Ilun 1.24, Tamun
+     0.84; seat lift 0.88 to 1.11 (noise: the 5th seat's sd is 0.1); engine online at turn 10 (never 16%); Caravan
+     share of Water 32%; the winner's main House 47% of buys; the winner's House Embers 37%, Ledgers 13%, Dunerunners
+     25%, Wardens 26%; turns of 25+ Water 2.7%; Calamities 52% of the winner's Legend.
+   - Rulings Claude took (no user input; the user may overturn): Funeral Procession as above; the Vow and Boon sizes;
+     the Expert's House seed and play order.
+
+   **Round 4, next:** a new Vow for the Vizier (only about 10 Unearth cards in the Road, most costing 5+; in the failing
+   games none was bought, so a size can't fix it); card numbers for Ledgers (low) and Embers (high); the engine online
+   earlier and the Caravan share; a refit of the Expert's buy table on the new features. Read a Vow miss with the bot's
+   play order and buying checked first.
 5. **P5, the look:** the skin, `srMarks.tsx`, the frame; art generated and picked, then added to the artifact; the lab
    situations; the audio set hook.
    **Built (#586), but the art.** The salt skin (`[data-dc-skin="salt"]`, `saltLook`), House glyphs, Wardens `#a9502b`,
@@ -593,10 +626,13 @@ Card changes follow the no-overbuff rule.
    lettering), Column Banner (flat poster look), Ledger Seal (no seal). Left: the audio set hook.
 6. **P6, docs and the next bots:** this doc kept current, a line on the shelf in `docs/games/dc.md`, a
    `docs/decisions.md` entry, the helper and rulings, a Saltroad tutorial (Learn to play, `docs/tutorials.md`; the
-   user asked for it on 2026-12-05, once the numbers settle; built as DC part six, `src/tutorial/dcSr.ts`), then a Master league and a Champion net.
+   user asked for it on 2026-12-05, once the numbers settle; built as DC part six, `src/tutorial/dcSr.ts`, #587), then a Master league and a Champion net.
+   **Helper built (#588):** Saltroad's own tips in `src/helper/content/saltroad.ts` (version 1, no news, its own
+   `pg-helper-saltroad`; see `docs/helper.md`). Left: a Master league and a Champion net.
 
 ## Open
 
+- Funeral Procession, the Vow sizes and the Expert's House seed (P4 round 3) are Claude's; the user may overturn them.
 - The Omen tolls (all 1, P4 round 1) and the Inscribe curve (3 / 5 / 7, P4 round 2) are set by the sim; the user may
   overturn them.
 - The art picks (P5): Claude's are in; the user may swap any (Hitching Post, Smuggler's Map first).

@@ -4,6 +4,7 @@ import type { HelperContent, HelperCtx } from '../../helper/types'
 import { TEND_HELP } from '../../helper/content/tend'
 import { DC_HELP } from '../../helper/content/dc'
 import { WOL_HELP } from '../../helper/content/wol'
+import { SR_HELP } from '../../helper/content/saltroad'
 import { DC_ANCHORS, TEND_ANCHORS } from '../../helper/anchors'
 
 const ctx = (o: Partial<HelperCtx> = {}): HelperCtx => ({ phase: 'round', myTurn: true, flags: {}, ...o })
@@ -70,7 +71,7 @@ describe('helper logic', () => {
 
 describe('helper content', () => {
   const anchors = [...DC_ANCHORS.map(a => `[data-dc="${a}"]`), ...TEND_ANCHORS.map(a => `[${a}]`)]
-  for (const c of [TEND_HELP, DC_HELP, WOL_HELP]) {
+  for (const c of [TEND_HELP, DC_HELP, WOL_HELP, SR_HELP]) {
     describe(c.game, () => {
       it('has unique ids and short text', () => {
         const ids = c.tips.map(t => t.id)

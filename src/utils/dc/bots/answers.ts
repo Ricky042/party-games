@@ -277,6 +277,19 @@ export function sensibleAnswer(_view: View, pr: DcPrompt, rng: Rng, v: AnswerVal
     const junk = pr.cards.find(c => baseId(c) === 'srThirst') ?? pr.cards.find(c => baseId(c) === 'srDust')
     return done(junk ? [junk] : [])
   }
+  // Funeral Procession: a card a full Caravan sent away is Offered when an Offer pays me (a "When you Offer" line in my
+  // Caravan or Boon, or an unkept Ember Vow it moves on); otherwise it goes to the discard pile, to come round again
+  if (verb === 'OFFER' && /leaves your Caravan/.test(text)) {
+    const c = pr.cards[0]
+    const meP = _view.players?.find(x => x.pid === _view.me)
+    const m = SR_MASTERS.find(x => x.id === meP?.hero)
+    const kept = !!m && !!meP?.locations.some(l => baseId(l) === m.cmd)
+    // off my turn (a Ward hitched against a Raid) an Offer sets off nothing: only the Tomb count moves
+    const mine = !!_view.myTurn
+    const vow = !!m && !kept && (m.vow.kind === 'tombAt' || (mine && (m.vow.kind === 'offerTurn' || (m.vow.kind === 'offerCost' && cardOf(c).cost >= m.vow.n))))
+    const pays = mine && !!meP?.locations.some(l => (cardOf(l).wl?.on ?? []).some(t => t.when === 'offer'))
+    return done(c && (vow || pays) ? [c] : [])
+  }
   if (verb === 'DEVOUR' || verb === 'OFFER') {
     const need = Number(/costs (\d+) or more/.exec(text)?.[1] ?? 99)
     const { order, val } = rankDestroy(1)

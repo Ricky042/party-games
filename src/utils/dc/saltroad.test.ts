@@ -89,22 +89,42 @@ describe('Saltroad: the Caravan', () => {
       const pr = s.pending?.prompts.p0
       expect(pr?.verb).toBe('SEND AWAY')
       s = answerDc(s, 'p0', { cards: [pr!.cards[0]] }) as DcState
+      // Funeral Procession: it may be Offered instead; no, so it stays in the discard pile
+      expect(s.pending?.prompts.p0?.verb).toBe('OFFER')
+      s = answerDc(s, 'p0', { cards: [] }) as DcState
     }
     expect(caravanOf(s, 'p0')).toHaveLength(camels)
+    expect(s.players.p0.discard.filter(c => c.startsWith('srWellDigger'))).toHaveLength(2)
     expect(s.pending?.prompts?.p0?.verb).not.toBe('SEND AWAY')
   })
 
-  it('Sefa: every Trail met on your own turn counts for the game; 3 keep the Vow (P4 round 2)', () => {
-    let s = table(['srDuneRunner#90', 'srDuneRunner#91', 'srDuneRunner#92', 'srDuneRunner#93'])
+  it('Funeral Procession: a card a full Caravan sends away may be Offered, and sets off "When you Offer"', () => {
+    let s = table(['srWellMason#90'])
+    const camels = camelsOf(s, 'p0')
+    s.players.p0.locations = [...s.players.p0.locations, 'srEmberTender#80', ...Array.from({ length: camels - 1 }, (_, i) => `srWellDigger#${70 + i}`)]
+    s = hitch(s, 'srWellMason#90')
+    const power = s.turn!.power
+    s = answerDc(s, 'p0', { cards: ['srWellDigger#70'] }) as DcState
+    const pr = s.pending?.prompts.p0
+    expect(pr?.verb).toBe('OFFER')
+    expect(pr?.cards).toEqual(['srWellDigger#70'])
+    s = answerDc(s, 'p0', { cards: ['srWellDigger#70'] }) as DcState
+    expect(s.players.p0.crypt).toContain('srWellDigger#70')
+    expect(s.players.p0.discard).not.toContain('srWellDigger#70')
+    expect(s.turn!.power).toBe(power + 1)
+    expect(caravanOf(s, 'p0')).toHaveLength(camels)
+  })
+
+  it('Sefa: every Trail met on your own turn counts for the game; 2 keep the Vow (P4 round 3)', () => {
+    let s = table(['srDuneRunner#90', 'srDuneRunner#91', 'srDuneRunner#92'])
     s.players.p0.hero = 'srmSefa'
     s = playCard(s, 'p0', 'srDuneRunner#90') as DcState
     expect(s.players.p0.srTrails ?? 0).toBe(0)
     s = playCard(s, 'p0', 'srDuneRunner#91') as DcState
+    expect(s.players.p0.srTrails).toBe(1)
+    expect(s.players.p0.srVowKept).toBeFalsy()
     s = playCard(s, 'p0', 'srDuneRunner#92') as DcState
     expect(s.players.p0.srTrails).toBe(2)
-    expect(s.players.p0.srVowKept).toBeFalsy()
-    s = playCard(s, 'p0', 'srDuneRunner#93') as DcState
-    expect(s.players.p0.srTrails).toBe(3)
     expect(s.players.p0.srVowKept).toBe(true)
   })
 

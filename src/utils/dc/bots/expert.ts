@@ -40,6 +40,11 @@ export const phaseOf = (svLeft: number) => (svLeft >= 6 ? 0 : svLeft >= 3 ? 1 : 
 export const srPhaseOf = (st: DcState) => { const r = Math.floor((st.turnCount ?? 0) / Math.max(1, st.seatOrder.length)); return r < 6 ? 0 : r < 12 ? 1 : 2 }
 /** Saltroad: the Calamity is never worth less than this to the Expert (it ends the game; a table must not stall it) */
 const SR_SV_FLOOR = 0.01
+/** Saltroad (P4 round 3): a seat's Master's House counts as this many cards already held (a Master starts in their
+ *  House: without it the first buys' House snowballed, and Sefa bought almost no Dunerunners); a card that moves an unkept
+ *  Vow on is worth at least SR_VOW_FLOOR; a Master's House weight is never below 0. */
+const SR_HOME_SEED = 2
+const SR_VOW_FLOOR = 0.03
 
 export const SLOPES = ['colourShare', 'heroColour', 'tagFit', 'heroTag', 'drawNeed', 'dupes', 'attackFoes', 'powerLeft', 'vpLead', 'svLosing', 'cyclePower', 'ownedCount', 'lateVp'] as const
 export type SlopeKey = typeof SLOPES[number]
@@ -337,7 +342,7 @@ function srMovesVow(kind: string, c: DcCard): boolean {
     case 'playTurn': return c.cost <= 2 || j.includes('"k":"draw"')
     case 'tombAt': case 'offerCost': case 'offerTurn': return j.includes('"k":"devour"')
     case 'cachedAt': return j.includes('"k":"cache"')
-    case 'unearthAt': return j.includes('"k":"cache"') || j.includes('"k":"unearth"')
+    case 'unearthAt': return j.includes('"k":"unearth"')
     default: return false
   }
 }
@@ -347,10 +352,13 @@ function srExtFeatures(o: BuyOption, x: BuyCtx): Record<string, number> {
   if (!c?.wl || o.id === 'stop' || o.id === 'sv' || o.id === 'vp' || o.id === 'cycle') return f
   const ph = x.phase
   const hs = housesOf(c.id)
+  const m = SR_MASTERS.find(q => q.id === x.hero)
   if (hs.length) {
     const near = new Set(hs.flatMap(h => neighboursOf(h)).filter(h => !hs.includes(h)))
     let same = 0, nb = 0
     for (const q of x.owned) { const qh = housesOf(q.id); if (qh.some(h => hs.includes(h))) same += 1; else if (qh.some(h => near.has(h))) nb += 1 }
+    if (m && hs.includes(m.wl.colour as SrHouse)) same += SR_HOME_SEED
+    else if (m && near.has(m.wl.colour as SrHouse)) nb += SR_HOME_SEED
     if (same) f[`house@${ph}`] = curved(same)
     if (nb) f[`near@${ph}`] = curved(nb)
     if (x.leader) {
@@ -360,10 +368,14 @@ function srExtFeatures(o: BuyOption, x: BuyCtx): Record<string, number> {
       if (top && top[1] >= 3 && hs.includes(top[0] as SrHouse) && !(x.nextOut ?? []).includes(o.move.kind === 'buy' && o.move.buy.from === 'lineUp' ? o.move.buy.inst : '')) f[`deny@${ph}`] = curved(top[1])
     }
   }
-  const m = SR_MASTERS.find(q => q.id === x.hero)
   if (m) {
     if (hs.includes(m.wl.colour as SrHouse)) f[`master:${m.id}`] = 1
-    if (!x.vowKept && srMovesVow(m.vow.kind, c)) f[`vow@${ph}`] = 1
+    if (!x.vowKept && m.vow.kind === 'unearthAt') {
+      // the Vizier needs both halves: Cache to fill the Caravan, Unearth to take it back; the one my deck lacks moves it on
+      const j = opsJson(c), has = (k: string) => x.owned.filter(q => opsJson(q).includes(`"k":"${k}"`)).length
+      const caches = has('cache'), unearths = has('unearth')
+      if ((j.includes('"k":"cache"') && caches <= unearths) || (j.includes('"k":"unearth"') && unearths <= caches)) f[`vow@${ph}`] = 1
+    } else if (!x.vowKept && srMovesVow(m.vow.kind, c)) f[`vow@${ph}`] = 1
   }
   if (c.wl.caravan && (x.camelsFree ?? 0) > 0) f[`camel@${ph}`] = Math.min(3, x.camelsFree ?? 0) / 3
   if (opsJson(c).includes('"k":"omen"')) f[`omen@${ph}`] = 1
@@ -402,7 +414,14 @@ export function optionValue(o: BuyOption, x: BuyCtx, view: View, model: ExpertMo
   const f = buyFeatures(o, x)
   for (const k of Object.keys(f) as SlopeKey[]) v += (model.slopes[k] ?? 0) * (f[k] ?? 0)
   if (model.pairs) { const p = pairFeatures(o, x); for (const k in p) v += (model.pairs[k] ?? 0) * p[k] }
-  if (model.ext) { const e = extFeatures(o, x); for (const k in e) v += (model.ext[k] ?? 0) * e[k] }
+  if (model.ext) {
+    const e = extFeatures(o, x)
+    for (const k in e) {
+      let w = model.ext[k] ?? 0
+      if (x.set === 'saltroad') w = k.startsWith('vow@') ? Math.max(SR_VOW_FLOOR, w) : k.startsWith('master:') ? Math.max(0, w) : w
+      v += w * e[k]
+    }
+  }
   return v
 }
 
@@ -754,6 +773,20 @@ export function nextPlay(st: DcState, pid: string, set: BotSet, legal: readonly 
   }
   const stays = pool.find(c => c.m.kind === 'play' && staysInPlay(c.inst, st))
   if (stays) return stays.m
+  // Saltroad: the cards of no House go first (Ration, Waterskin; Dust and Thirst unless an Offer in hand wants them):
+  // between two Dunerunners they break Trail, and Align counts Houses whatever the order (P4 round 3: the search, short of
+  // nodes, played Sand-Strider > Ration > Dust > Wind-Runner)
+  if (set === 'saltroad') {
+    const offers = pool.some(c => JSON.stringify(c.ops ?? []).includes('"k":"devour"'))
+    const plain = pool.find(c => c.m.kind === 'play' && (['srRation', 'srWaterskin'].includes(baseId(c.inst)) || (!offers && ['srDust', 'srThirst'].includes(baseId(c.inst)))))
+    if (plain) return plain.m
+    // an Unearth waits for the Cache cards in hand (played first, it Unearthed nothing: the Vizier's Vow never came)
+    const has = (c: Cand, k: string) => JSON.stringify(c.ops ?? []).includes(`"k":"${k}"`)
+    if (cachedTotal(st, pid) < 2 && pool.some(c => has(c, 'cache') && !has(c, 'unearth'))) {
+      const rest = pool.filter(c => !has(c, 'unearth') || has(c, 'cache'))
+      if (rest.length) pool = rest
+    }
+  }
 
   // junk (and Madness cards better discarded than played) kept back for the cards and abilities that discard
   const outlets = all.filter(c => discardsFirst(c.ops) || (c.m.kind === 'ability' && c.m.key.startsWith('use:') && cardOf(c.inst).wl?.use?.cost.k === 'discard'))
@@ -1007,6 +1040,9 @@ export function expertFor(name: string, set: BotSet, model: ExpertModel | undefi
       if (passive) return passive
       // the Anti-Monitor: Power the seat would not spend goes to him (the rest of this turn's buying is decided first)
       const strike = legal.find(m => m.kind === 'ability' && m.key === 'pv:strike')
+      // Saltroad's Simoom from round 13: strike before buying (late cards are worth little; struck only with Water left
+      // over, it stood 50 rounds while every seat bought, and the Road, refilled by the sweep, never ran out)
+      if (strike && set === 'saltroad' && srPhaseOf(st) >= 2) return strike
       const { options, values, ctx } = w ?? weigh()
       if (!options.length) return strike ?? null
       const forced = hooks.onBuy?.(options, values, ctx, pid, st, rng)

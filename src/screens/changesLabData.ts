@@ -39,7 +39,38 @@ export interface CommitChanges {
 
 export const COMMIT_CHANGES: CommitChanges[] = [
   {
-    decision: 587, date: '2026-12-05',
+    decision: 588, date: '2026-12-05',
+    subject: 'Saltroad P4 round 3 and P6 Helper tips: Funeral Procession, smaller Vows, a better Expert, Saltroad’s own tips',
+    changes: [
+      {
+        title: 'Funeral Procession: Offer what a full Caravan sends away',
+        was: 'A card sent away by a full Caravan always went to the discard pile.',
+        what: 'After SEND AWAY you are asked whether to OFFER that card into your Tomb instead. On your own turn your “When you Offer” lines go off and it counts for the Ember Vows; off your turn only the Tomb count moves, and the question says so.',
+        tries: [{ label: 'A full Caravan', lab: 'dc', entry: 'sr-caravan-full', look: 'Run it and send a card away: a new question asks whether to OFFER it into your Tomb.' }],
+      },
+      {
+        title: 'The Calamity and Waterskin names fit the rack',
+        was: 'A long Calamity name was cut short on its rack tile, and Waterskin was cut beside BUY at 390 wide.',
+        what: 'The Calamity tile shows its name at 14px over two lines at most, and on phones under 420 wide only its first part (“The Sleeping Sphinx”; the sheet keeps the whole name). Waterskin is 13px (12 under 380) so it fits beside BUY.',
+        tries: [{ label: 'The rack', lab: 'dc', entry: 'sr-toll', look: 'Close the Calamity: its rack tile shows the name whole (short form under 420 wide), and the Waterskin tile reads Waterskin in full beside BUY, at 390 and 375 too.' }],
+      },
+      {
+        title: 'Smaller Vows and a better Expert',
+        was: 'Bots never kept Sefa’s or the Vizier’s Vow in almost every game; Sefa bought almost no Dunerunners.',
+        what: 'Old Tamun: hitch your 5th card; Sefa: meet Trail 2 times; the Vizier: Unearth 2 or more Water. Ishkar’s Boon gives up to +2 Water. The Expert starts in its Master’s House, plays Rations and Waterskins before its Trail chain, and strikes the Simoom late in the game. Vows never kept: 19% of games, from 46%.',
+        tries: [{ label: 'Vow sizes', lab: 'dc', entry: 'sr-vow-progress', look: 'Tap a Master: Tamun, Sefa and the Vizier show the new numbers.' }],
+      },
+      {
+        title: 'Saltroad’s own tips',
+        was: 'A Saltroad room showed War of Light’s tips, in Power and VP.',
+        what: 'Saltroad has its own first-game tips in its own words: the Vow, hitching, a full Caravan, the Bazaar, Waterskins, Reserve, Omens, Inscribe, Calamities, each keyword, Raids, Thirst and ending a turn. The tutorial’s Priya’s-turn panel now sits at the top, so the YOUR MASTER footer shows.',
+        tries: [],
+        links: [{ label: 'Part six: Saltroad', href: '#/tutorials/dc/6', look: 'Play on to Priya’s turn: the panel sits at the top of the screen and the YOUR MASTER footer shows below.' }],
+      },
+    ],
+  },
+  {
+    decision: 587, hash: 'bd0734b', date: '2026-12-05',
     subject: 'Saltroad P6: Learn to play, part six, and Legend and Master in a Saltroad room',
     changes: [
       {

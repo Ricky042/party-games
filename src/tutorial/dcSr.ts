@@ -147,7 +147,8 @@ export const DC_TUTORIAL_SR: TutorialDef<DcState> = {
         return endTurn(st, DC_ME)
       },
     },
-    watch('priya', 'Priya’s turn', 'Priya plays her hand and buys.'),
+    // the panel at the top: at the foot it hid the YOUR MASTER footer
+    { ...watch('priya', 'Priya’s turn', 'Priya plays her hand and buys.'), place: 'top' },
     step('again', 'The Caravan works', 'Your turn: Well-Digger gave +1 Water, and Ilun’s Boon a Mirage.', () => [{ sel: ['[data-dc="burst"]', '[data-dc^="on:"]'] }]),
     { ...playAll('playAll2', 'Play your hand', 'Play All, for the Water to beat the Sphinx.'), done: st => handEmpty(st) },
     { id: 'toRack2', go: 'move', title: 'To the Bazaar', hint: 'Tap the rack button.', until: '[data-dc="kick"]',

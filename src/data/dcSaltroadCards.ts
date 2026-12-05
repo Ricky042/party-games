@@ -324,7 +324,7 @@ export const SR_BOONS: DcCard[] = [
   boon('srbKesh', 'Kesh of the Long Road', 'runners', 'Once each turn, return another Dunerunner card you played this turn to your hand.', { use: { cost: { k: 'none' }, ops: [{ k: 'recall', house: 'runners' }], label: 'Kesh: a Dunerunner card you played back to your hand' } }),
   boon('srbNakhet', 'Nakhet Ashveil', 'embers', 'The first time you Offer each turn, draw a card.', { on: [at('offer', [DRAW(1)])] }),
   boon('srbOmbe', 'Ombe, Scarab Priestess', 'embers', 'Your Offer lines happen if the card cost 2 less.', { devourLess: 2 }),
-  boon('srbIshkar', 'Ishkar the Pyre-Sworn', 'embers', 'At the start of your turn, +1 Water for every 3 cards in your Tomb (up to +3).', { on: [at('turnStart', [{ k: 'power', per: { of: 'crypt' }, div: 3, max: 3 }])] }),
+  boon('srbIshkar', 'Ishkar the Pyre-Sworn', 'embers', 'At the start of your turn, +1 Water for every 3 cards in your Tomb (up to +2).', { on: [at('turnStart', [{ k: 'power', per: { of: 'crypt' }, div: 3, max: 2 }])] }),
   boon('srbMerit', 'Merit Goldscale', 'ledgers', 'Each time you Cache, Cache 1 more from the bank (twice a turn).', { on: [at('cache', [{ k: 'cache', n: 1, bank: true }], { limit: 2 })] }),
   boon('srbVizier', 'The Vizier of Scales', 'ledgers', 'When you Unearth 5 or more: +2 Water and +1 Omen.', { on: [at('unearth', [W(2), OMEN()], { min: 5 })] }),
 ]
@@ -337,15 +337,15 @@ const master = (id: string, name: string, house: SrHouse, cmd: string, vow: SrVo
 /** Ten Caravan Masters, drafted (players + 1 on the rack) or dealt. The Vows are sized to be kept around turns 4 to 8. */
 export const SR_MASTERS: SrMaster[] = [
   master('srmHadra', 'Hadra Stonewell', 'wardens', 'srbHadra', { kind: 'caravanAt', n: 4, text: 'Have 4 cards in your Caravan at once.' }),
-  master('srmTamun', 'Old Tamun of the Seven Wells', 'wardens', 'srbTamun', { kind: 'hitchGame', n: 6, text: 'Hitch your 6th card of the game.' }),
-  master('srmSefa', 'Sefa Quickfoot', 'runners', 'srbSefa', { kind: 'trailGame', n: 3, text: 'Meet Trail 3 times in the game.' }),
+  master('srmTamun', 'Old Tamun of the Seven Wells', 'wardens', 'srbTamun', { kind: 'hitchGame', n: 5, text: 'Hitch your 5th card of the game.' }),
+  master('srmSefa', 'Sefa Quickfoot', 'runners', 'srbSefa', { kind: 'trailGame', n: 2, text: 'Meet Trail 2 times in the game.' }),
   master('srmIlun', 'Ilun the Mirage-Weaver', 'runners', 'srbIlun', { kind: 'mirageTurn', n: 2, text: 'Play 2 Mirages in one turn.' }),
   master('srmKesh', 'Kesh of the Long Road', 'runners', 'srbKesh', { kind: 'playTurn', n: 6, text: 'Play 6 cards in one turn.' }),
   master('srmNakhet', 'Nakhet Ashveil', 'embers', 'srbNakhet', { kind: 'tombAt', n: 7, text: 'Have 7 cards in your Tomb.' }),
   master('srmOmbe', 'Ombe, Scarab Priestess', 'embers', 'srbOmbe', { kind: 'offerCost', n: 4, text: 'Offer a card costing 4 or more.' }),
   master('srmIshkar', 'Ishkar the Pyre-Sworn', 'embers', 'srbIshkar', { kind: 'offerTurn', n: 2, text: 'Offer 2 times in one turn.' }),
   master('srmMerit', 'Merit Goldscale', 'ledgers', 'srbMerit', { kind: 'cachedAt', n: 3, text: 'Have 3 Water Cached at once.' }),
-  master('srmVizier', 'The Vizier of Scales', 'ledgers', 'srbVizier', { kind: 'unearthAt', n: 3, text: 'Unearth 3 or more Water at once.' }),
+  master('srmVizier', 'The Vizier of Scales', 'ledgers', 'srbVizier', { kind: 'unearthAt', n: 2, text: 'Unearth 2 or more Water at once.' }),
 ]
 
 /** Every Saltroad card, by id. */

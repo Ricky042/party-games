@@ -1387,3 +1387,12 @@ Rule: a player-noticeable change to Tend, DC or War of Light bumps that game's c
      the Calamity line, Waterskin on the rack tile, and MASTER in the foe-turn footer. The commit log pins short hashes
      to 7 characters (`--abbrev=7`): git's default grew to 8 and broke every changes lab link. Rule: the changes lab's
      hashes are 7 characters.
+
+588. **Saltroad P4 round 3 and P6 Helper tips (2026-12-05, Claude; no user input, the user may overturn).** Funeral
+     Procession built: a card a full Caravan sends away may be Offered into the Tomb (an OFFER question; off its owner's
+     turn only the Tomb count moves). Vows: Tamun 5th hitch, Sefa Trail 2, the Vizier 2 Water; Ishkar's Boon up to +2.
+     The Expert plays no-House cards first, holds Unearth for Cache, strikes the Simoom from round 13, and counts its
+     Master's House as 2 cards held. Never-kept Vows 46% to 19%; the Vizier, Ledgers, Embers and the engine go to round
+     4. Saltroad has its own Helper tips (`src/helper/content/saltroad.ts`, `pg-helper-saltroad`). Rule: Saltroad's
+     Expert starts in its Master's House (a seed, not a fit), and a Vow the sim says never comes is checked against the
+     bot's play order and buying before its size.

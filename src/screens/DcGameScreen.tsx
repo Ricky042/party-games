@@ -2,6 +2,7 @@ import { HelperLayer } from '../helper/HelperLayer'
 import { useHelper } from '../helper/useHelper'
 import { DC_HELP } from '../helper/content/dc'
 import { WOL_HELP } from '../helper/content/wol'
+import { SR_HELP } from '../helper/content/saltroad'
 import { DC_HELPER_SKIN } from '../components/dc/HelperSkin'
 import { DcHelperContext } from '../components/dc/helperContext'
 import { dcHelperCtx } from '../utils/helper/dcHelperCtx'
@@ -13,7 +14,7 @@ import type { CardFaceData, HeroId } from '../components/dc/types'
 import type { LineUpProps } from '../components/dc/LineUp'
 import { agesViewOf } from '../components/dc/ages/agesView'
 import { AGES_RULES, agesCanSalvage, agesCoveredBy, agesSalvage, agesTakesLeft } from '../utils/dc/wolAges'
-import { SR_RULES, camelsOf, caravanOf, caravanOnly, srMoves, srRoadNext, srToll, vowText } from '../utils/dc/saltroad'
+import { SR_RULES, camelsOf, canHitch, caravanOf, caravanOnly, srCanReserve, srInscribeTiers, srMoves, srRoadNext, srToll, vowText } from '../utils/dc/saltroad'
 import type { HintPage } from '../components/dc/hintAnchors'
 import { ConfirmRoomExit } from '../components/shared'
 import { useIsAway } from '../design/roomCodeContext'
@@ -198,18 +199,23 @@ export function DcGameScreen({ game, lab, onSettled }: { game: GameHook; lab?: D
   useEffect(() => { onSettled?.(!motion.busy) }, [motion.busy]) // eslint-disable-line react-hooks/exhaustive-deps
   // The Helper (src/helper): first-game tips and what's new, never in a lab, the tutorial or solo test mode
   const myP = gs?.players[me]
+  const salt = gs?.wlPool === 'saltroad'
   const helperCtx = dcHelperCtx({
     playing: gs?.phase === 'playing' && !!gs.turn, myTurn: gs?.turn?.pid === me, canEnd: !!gs?.turn && !gs.turn.ending, power: gs?.turn?.power ?? 0,
-    defending: !!gs && promptOf(gs, me)?.prompt.kind === 'defend', hasWeakness: !!myP?.hand.some(c => baseId(c).startsWith('weakness')),
+    defending: !!gs && promptOf(gs, me)?.prompt.kind === 'defend', hasWeakness: !!myP?.hand.some(c => baseId(c).startsWith('weakness') || baseId(c) === 'srThirst'),
     wol: !!gs?.wol, crypt: myP?.crypt?.length ?? 0,
     black: Object.keys(gs?.wlEvolve ?? {}).length > 0,
     surcharge: !!gs?.wol && !!gs.players[me] && wolSvExtra(gs, me).n > 0,
     passive: gs?.wol ? wolPassive(gs) : undefined,
     hints: !!gs && hintsOn(gs),
     grades: !!gs && gradesOn(gs),
-    keywords: gs?.wol && myP ? [...new Set([...myP.hand, ...myP.discard].flatMap(c => cardOf(c).text.toLowerCase().match(/\b(devour|resurrect|dredge|tithe|madness|undying|mill|delirium)\b/g) ?? []))] : [],
+    keywords: gs?.wol && myP ? [...new Set([...myP.hand, ...myP.discard].flatMap(c => cardOf(c).text.toLowerCase().match(salt ? /\b(trail|align|mirage|offer|cache|unearth)\b/g : /\b(devour|resurrect|dredge|tithe|madness|undying|mill|delirium)\b/g) ?? []))] : [],
+    ...(salt && gs && myP ? { sr: {
+      hitch: myP.hand.some(canHitch), full: caravanOf(gs, me).length >= camelsOf(gs, me), omens: (myP.srOmen ?? 0) > 0,
+      inscribe: srInscribeTiers(gs, me).length > 0, reserve: srCanReserve(gs, me),
+    } } : {}),
   })
-  const helper = useHelper(gs?.wol ? WOL_HELP : DC_HELP, helperCtx, {
+  const helper = useHelper(salt ? SR_HELP : gs?.wol ? WOL_HELP : DC_HELP, helperCtx, {
     roomKey: gs ? `${gs.roomCode}:${gs.createdAt}` : '', enabled: typeof window !== 'undefined' && !!gs && !onSettled && !game.isSoloMode && (!lab || /[?&]helper/.test(window.location?.hash ?? '')),
     settled: !motion.busy && !covered && !shownUp && !flipUp && !logOpen,
   })

@@ -16,7 +16,7 @@ import type { SrHouse, SrMaster } from '../../data/dcSaltroadCards'
 import { SR_MASTERS, SR_NO_HOUSE, SR_RING, SR_CALAMITIES_IN_GAME } from '../../data/dcSaltroadCards'
 import { P, ask, baseId, buyCard, canAct, cardOf, clone, log, ownedCards, picked, priceOf, remove, run, vpIn } from './core'
 import { bnBump, bnMem } from './bn'
-import { wolFire, wolLineUpOrder, wolNextIn, wolSvExtra } from './wol'
+import { srOffer, wolFire, wolLineUpOrder, wolNextIn, wolSvExtra } from './wol'
 import { passiveSvBase, wolStolenFrom } from './wolPassives'
 
 export const srOn = (st: { wlPool?: string }): boolean => st.wlPool === 'saltroad'
@@ -346,8 +346,15 @@ export function srStep(st: DcState, cont: DcCont, answers?: Record<string, DcAns
       srLeftCaravan(st, c)
       p.discard.push(c)
       log(st, 'discard', by, c, undefined, { from: 'locations' })
-      askSendAway(st, by)
+      // Funeral Procession (a rule for all): the card sent away may be Offered instead
+      ask(st, '_sr', by, { [by]: { kind: 'choose', min: 0, max: 1, cards: [c], verb: 'OFFER',
+        text: `${cardOf(c).name} leaves your Caravan. Offer it into your Tomb instead of discarding it${ownTurn(st, by) ? ' (your "When you Offer" lines go off)' : ''}?` } },
+      { card: '_sr', step: 'offerSent', by })
     }
+  } else if (cont.step === 'offerSent') {
+    const c = picked(cont, answers, by)[0]
+    if (c && remove(P(st, by).discard, c)) srOffer(st, by, c, 'discard')
+    askSendAway(st, by)
   }
   return true
 }

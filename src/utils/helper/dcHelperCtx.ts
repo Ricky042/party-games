@@ -23,6 +23,8 @@ export interface DcHelperInput {
   hints?: boolean
   /** War of Light or the plain base set: the room marks your moves (Move grades) */
   grades?: boolean
+  /** Saltroad: what the Saltroad tips read (content/saltroad.ts); its keywords go in `keywords` */
+  sr?: { hitch: boolean; full: boolean; omens: boolean; inscribe: boolean; reserve: boolean }
 }
 
 /** What the DC screen tells the Helper. Phases: play (a game running) or none. */
@@ -41,6 +43,7 @@ export function dcHelperCtx(i: DcHelperInput): HelperCtx {
       surcharge: !!i.surcharge,
       hints: !!i.hints,
       grades: !!i.grades,
+      ...(i.sr ? { sr_hitch: i.sr.hitch, sr_full: i.sr.full, sr_omens: i.sr.omens, sr_inscribe: i.sr.inscribe, sr_reserve: i.sr.reserve } : {}),
       ...(i.passive ? { ['pv_' + i.passive]: true } : {}),
       ...Object.fromEntries((i.keywords ?? []).map(k => ['kw_' + k, true])),
     },

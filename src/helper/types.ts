@@ -3,7 +3,7 @@
 // and never writes to the room. See docs/helper.md.
 import type { Aim } from '../tutorial/types'
 
-export type HelperGame = 'tend' | 'dc' | 'wol'
+export type HelperGame = 'tend' | 'dc' | 'wol' | 'saltroad'
 
 /** What the screen tells the Helper about the moment: the game's phase, whose turn, and named situations. */
 export interface HelperCtx {

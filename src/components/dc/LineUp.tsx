@@ -96,7 +96,7 @@ export function LineUp(p: LineUpProps) {
             style={{ color: color.ink, height: 66, background: color.card, border: '2px solid ' + color.ink, borderRadius: radius.tile, boxShadow: shadow.stack, display: 'flex', flexDirection: 'column', overflow: 'hidden', opacity: !p.readOnly && !p.kick.affordable && (p.kick.need ?? 0) > 0 ? 0.6 : 1 }}>
             <div style={{ flex: 'none', display: 'flex', alignItems: 'stretch', borderBottom: '2px solid ' + color.ink }}>
               <div style={{ color: color.ink, width: 24, flex: 'none', background: color.white, borderRight: '2px solid ' + color.ink, display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: font.display, fontSize: 17 }}>{p.kick.cost ?? 3}</div>
-              <div style={{ flex: 1, minWidth: 0, padding: '3px 5px 2px', fontFamily: font.display, fontSize: 15, lineHeight: 1, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{(p.kickCard?.name ?? 'Kick').toUpperCase()}</div>
+              <div style={{ flex: 1, minWidth: 0, padding: '3px 5px 2px', fontFamily: font.display, fontSize: (p.kickCard?.name ?? 'Kick').length > 7 ? (viewW() < 380 ? 12 : 13) : 15, lineHeight: 1, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{(p.kickCard?.name ?? 'Kick').toUpperCase()}</div>
               {!p.readOnly && p.kick.affordable ? <div role="button" data-sfx="press" aria-label={'Buy a ' + (p.kickCard?.name ?? 'Kick')} onClick={ev => { ev.stopPropagation(); p.onBuy?.('kick'); }} style={{ color: color.ink, background: color.gold, borderLeft: '2px solid ' + color.ink, padding: '3px 6px 2px', fontFamily: font.display, fontSize: 13, cursor: 'pointer', position: 'relative', overflow: 'hidden' }}>BUY<Shimmer /></div> : null}
             </div>
             <div style={{ flex: 1, display: 'flex' }}>
@@ -119,7 +119,7 @@ export function LineUp(p: LineUpProps) {
               <svg viewBox="0 0 24 24" aria-hidden style={{ width: 34, height: 34 }}><path d={STAR_PATH} fill={color.gold} stroke={color.card} strokeWidth={1.2} strokeLinejoin="round" /></svg>
             </div>}
             <div style={{ flex: 1, minWidth: 0, padding: '5px 7px', display: 'flex', flexDirection: 'column', justifyContent: 'center', gap: 3, position: 'relative' }}>
-              <div style={{ fontFamily: font.display, fontSize: 17, lineHeight: 1.02, whiteSpace: viewW() < 375 && !(sv.faceDown || !sv.card) ? 'nowrap' : undefined, overflow: 'hidden', textOverflow: 'ellipsis', ...(sv.chips?.length ? { paddingTop: 11 } : {}) }}>{sv.faceDown || !sv.card ? dcWord('NEXT SUPER-VILLAIN') : sv.card.name.toUpperCase()}</div>
+              <div style={{ fontFamily: font.display, fontSize: sv.card && !sv.faceDown && svName(sv.card.name).length > 20 ? 14 : 17, lineHeight: 1.02, whiteSpace: viewW() < 375 && !(sv.faceDown || !sv.card) ? 'nowrap' : undefined, overflow: 'hidden', textOverflow: 'ellipsis', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', ...(sv.chips?.length ? { paddingTop: 11 } : {}) }}>{sv.faceDown || !sv.card ? dcWord('NEXT SUPER-VILLAIN') : svName(sv.card.name).toUpperCase()}</div>
               <div style={{ fontFamily: font.body, fontWeight: 700, fontSize: 11, lineHeight: 1.15, color: color.mutedOnInk, overflow: 'hidden' }}>{sv.faceDown || !sv.card ? 'Face down · ' + sv.count + ' left' : sv.weaponVp !== undefined ? (dcWord('VP') === 'VP' ? 'Trophy ' + sv.card.vp + ' VP · ' : sv.card.vp + ' Legend · ') + (sv.count > 1 ? (sv.count - 1) + ' more' : 'the last') : (sv.card.level ? 'Level ' + sv.card.level + ' of 4 · ' : dcWord('Super-Villain') + ' · ') + sv.card.vp + ' ' + dcWord('VP') + ' · ' + (sv.count - 1) + ' more'}</div>
             </div>
             {!p.readOnly && sv.card && !sv.faceDown ? (sv.affordable
@@ -146,6 +146,13 @@ export function LineUp(p: LineUpProps) {
       </>}
     </div>
   );
+}
+
+/** A Super-Villain's name on its tile: a long one on a phone under 420 wide keeps its first part (Saltroad's "The
+ *  Sleeping Sphinx of Amaru" is "The Sleeping Sphinx"; the card's sheet has the whole name). */
+function svName(name: string): string {
+  if (name.length <= 20 || viewW() >= 420) return name;
+  return name.split(/,| of | the /i)[0].trim() || name;
 }
 
 /**
