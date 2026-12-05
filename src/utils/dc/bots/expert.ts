@@ -27,12 +27,19 @@ import { viewOf } from './view'
 import type { BotWeights } from './weights'
 import { BASE_FEEDS, BASE_HEROES, BASE_OPS, BASE_TRICKY, BASE_VPSET, baseHeroFit, baseLinked, baseTags } from './baseOps'
 import { KICK } from '../../../data/dcCards'
+import { SR_MAIN_DECK, SR_MASTERS, type SrHouse } from '../../../data/dcSaltroadCards'
+import { camelsOf, caravanOf, housesOf, neighboursOf } from '../saltroad'
 
 // ── The model ────────────────────────────────────────────────────────────────────────────────────────────────────
 
 /** The stages of a game: by the Super-Villains left (8 a game). */
 export const PHASES = 3
 export const phaseOf = (svLeft: number) => (svLeft >= 6 ? 0 : svLeft >= 3 ? 1 : 2)
+/** Saltroad's stages go by the round (1-6, 7-12, 13 on): with 6 Calamities a game, staging by the ones left made stage 0
+ *  the first Calamity alone, and a table that valued it below 0 there locked every game (P4). */
+export const srPhaseOf = (st: DcState) => { const r = Math.floor((st.turnCount ?? 0) / Math.max(1, st.seatOrder.length)); return r < 6 ? 0 : r < 12 ? 1 : 2 }
+/** Saltroad: the Calamity is never worth less than this to the Expert (it ends the game; a table must not stall it) */
+const SR_SV_FLOOR = 0.01
 
 export const SLOPES = ['colourShare', 'heroColour', 'tagFit', 'heroTag', 'drawNeed', 'dupes', 'attackFoes', 'powerLeft', 'vpLead', 'svLosing', 'cyclePower', 'ownedCount', 'lateVp'] as const
 export type SlopeKey = typeof SLOPES[number]
@@ -78,6 +85,10 @@ export interface BuyCtx {
   nextOut?: readonly string[]
   /** the set being played: the base set's cards have their own features (absent: War of Light's) */
   set?: BotSet
+  /** Saltroad: the Master's Vow is kept (its Boon is in play) */
+  vowKept?: boolean
+  /** Saltroad: empty camels in my Caravan */
+  camelsFree?: number
 }
 /** A card's effect words: War of Light's own, or the base set's description (baseOps.ts). */
 export const fxOf = (c: DcCard): WlOp[] | undefined => c.wl?.fx ?? BASE_OPS[c.id]
@@ -267,6 +278,7 @@ function baseExtFeatures(o: BuyOption, x: BuyCtx): Record<string, number> {
 /** The fit and commander features of a card option (only the ones that are not zero). */
 export function extFeatures(o: BuyOption, x: BuyCtx): Record<string, number> {
   if (x.set === 'base') return baseExtFeatures(o, x)
+  if (x.set === 'saltroad') return srExtFeatures(o, x)
   const f: Record<string, number> = {}
   if (o.id === 'vp') { if (x.lead) f[`vpLead@${x.phase}`] = x.lead; return f }
   const c = o.card
@@ -304,6 +316,63 @@ export function extFeatures(o: BuyOption, x: BuyCtx): Record<string, number> {
   return f
 }
 
+/** Saltroad's fit features (SR_EXT_KEYS, docs/games/dc-saltroad.md P4): house, more of a House I already hold (a pair card
+ *  counts for both); near, cards of a neighbouring House (Align counts them half); master:<id>, a card of my Master's House;
+ *  vow, a card that moves my unkept Vow on; camel, a Caravan card while a camel is free; omen, a card that makes Omens;
+ *  junk, an Offer by my deck's junk; deny, the leading foe's main House. */
+const SR_STAGES = Array.from({ length: PHASES }, (_, p) => p)
+export const SR_EXT_KEYS: string[] = [
+  ...['house', 'near', 'vow', 'camel', 'omen', 'junk', 'deny'].flatMap(k => SR_STAGES.map(p => `${k}@${p}`)),
+  ...SR_MASTERS.map(m => `master:${m.id}`),
+]
+export const SR_EXT_PRIOR: Record<string, number> = Object.fromEntries([...SR_MASTERS.map(m => [`master:${m.id}`, 0.005]), ...SR_STAGES.map(p => [`vow@${p}`, 0.01])])
+const opsJson = (c: DcCard) => JSON.stringify(c.wl ?? {})
+/** Whether a card moves a Vow of this kind on. */
+function srMovesVow(kind: string, c: DcCard): boolean {
+  const j = opsJson(c)
+  switch (kind) {
+    case 'caravanAt': case 'hitchGame': return !!c.wl?.caravan
+    case 'trailTurn': return j.includes('"trail":true')
+    case 'mirageTurn': return j.includes('"k":"mirage"')
+    case 'playTurn': return c.cost <= 2 || j.includes('"k":"draw"')
+    case 'tombAt': case 'offerCost': case 'offerTurn': return j.includes('"k":"devour"')
+    case 'cachedAt': return j.includes('"k":"cache"')
+    case 'unearthAt': return j.includes('"k":"cache"') || j.includes('"k":"unearth"')
+    default: return false
+  }
+}
+function srExtFeatures(o: BuyOption, x: BuyCtx): Record<string, number> {
+  const f: Record<string, number> = {}
+  const c = o.card
+  if (!c?.wl || o.id === 'stop' || o.id === 'sv' || o.id === 'vp' || o.id === 'cycle') return f
+  const ph = x.phase
+  const hs = housesOf(c.id)
+  if (hs.length) {
+    const near = new Set(hs.flatMap(h => neighboursOf(h)).filter(h => !hs.includes(h)))
+    let same = 0, nb = 0
+    for (const q of x.owned) { const qh = housesOf(q.id); if (qh.some(h => hs.includes(h))) same += 1; else if (qh.some(h => near.has(h))) nb += 1 }
+    if (same) f[`house@${ph}`] = curved(same)
+    if (nb) f[`near@${ph}`] = curved(nb)
+    if (x.leader) {
+      const lc: Partial<Record<SrHouse, number>> = {}
+      for (const q of x.leader) for (const h of housesOf(q.id)) lc[h] = (lc[h] ?? 0) + 1
+      const top = Object.entries(lc).sort((a, b) => b[1] - a[1])[0]
+      if (top && top[1] >= 3 && hs.includes(top[0] as SrHouse) && !(x.nextOut ?? []).includes(o.move.kind === 'buy' && o.move.buy.from === 'lineUp' ? o.move.buy.inst : '')) f[`deny@${ph}`] = curved(top[1])
+    }
+  }
+  const m = SR_MASTERS.find(q => q.id === x.hero)
+  if (m) {
+    if (hs.includes(m.wl.colour as SrHouse)) f[`master:${m.id}`] = 1
+    if (!x.vowKept && srMovesVow(m.vow.kind, c)) f[`vow@${ph}`] = 1
+  }
+  if (c.wl.caravan && (x.camelsFree ?? 0) > 0) f[`camel@${ph}`] = Math.min(3, x.camelsFree ?? 0) / 3
+  if (opsJson(c).includes('"k":"omen"')) f[`omen@${ph}`] = 1
+  if (x.owned.length && opsJson(c).includes('"k":"devour"')) { const j = x.owned.filter(isJunk).length / x.owned.length; if (j) f[`junk@${ph}`] = j }
+  return f
+}
+/** Saltroad's buy options: its Road's cards, a Waterskin ('vp': the Kick's place), the Calamity, a cycle. */
+export const SR_FIT_IDS = [...SR_MAIN_DECK.map(c => c.id), 'vp', 'sv', 'cycle']
+
 /** The value before any model is fitted (and the fall-back for an option a model has no entry for). */
 function priorValue(o: BuyOption, x: BuyCtx, view: View, bw: BotWeights | undefined): number {
   if (o.id === 'stop') return 0
@@ -329,7 +398,7 @@ export function optionValue(o: BuyOption, x: BuyCtx, view: View, model: ExpertMo
   if (!model) return priorValue(o, x, view, bw)
   const base = model.values[o.id]?.[x.phase] ?? (o.card ? model.costCurve?.[x.phase]?.[Math.min(8, o.card.cost)] : undefined)
   if (base === undefined) return priorValue(o, x, view, bw)
-  let v = base
+  let v = x.set === 'saltroad' && o.id === 'sv' ? Math.max(SR_SV_FLOOR, base) : base
   const f = buyFeatures(o, x)
   for (const k of Object.keys(f) as SlopeKey[]) v += (model.slopes[k] ?? 0) * (f[k] ?? 0)
   if (model.pairs) { const p = pairFeatures(o, x); for (const k in p) v += (model.pairs[k] ?? 0) * p[k] }
@@ -379,9 +448,10 @@ export function buyCtxOf(st: DcState, pid: string, view: View): BuyCtx {
   const foe = Math.max(0, ...scores.filter(s => s.pid !== pid).map(s => s.vp))
   const top = st.svFaceUp ? st.superVillains[0] : undefined
   return {
-    phase: phaseOf(svLeft), players: st.seatOrder.length, power: st.turn?.power ?? 0, svLeft,
+    phase: view.set === 'saltroad' ? srPhaseOf(st) : phaseOf(svLeft), players: st.seatOrder.length, power: st.turn?.power ?? 0, svLeft,
     owned: view.owned.map(cardOf), hero: st.players[pid].hero, ...leaderOf(view), nextOut: view.nextOut,
     ...(view.set === 'base' ? { set: 'base' as const } : {}),
+    ...(view.set === 'saltroad' ? { set: 'saltroad' as const, vowKept: !!st.players[pid].srVowKept, camelsFree: Math.max(0, camelsOf(st, pid) - caravanOf(st, pid).length) } : {}),
     lead: Math.max(-1, Math.min(1, (mine - foe) / 10)),
     svLosing: svLeft === 1 && !!top && mine + (cardOf(top).vp ?? 0) < foe,
   }
@@ -884,7 +954,7 @@ function expertAnswer(view: View, pr: DcPrompt, rng: Rng, bw: BotWeights | undef
 /** The expert: `model` absent, it buys by the planner's own scores (its first generation, before any fit). */
 export function expertFor(name: string, set: BotSet, model: ExpertModel | undefined, bw: BotWeights | undefined, hooks: ExpertHooks = {}): Bot {
   const hard = plannerFor(name, undefined, bw)
-  if (set !== 'wol' && set !== 'base') return hard
+  if (set !== 'wol' && set !== 'base' && set !== 'saltroad') return hard
   const ap = model?.answers ? clampAnswers(model.answers) : undefined
   const answer: Bot['answer'] = (view, pr, rng) => hooks.answer?.(view, pr, rng) ?? expertAnswer(view, pr, rng, bw, hooks.answerParams?.(view) ?? ap)
   const cap = model?.nodes ?? EXPERT_NODES

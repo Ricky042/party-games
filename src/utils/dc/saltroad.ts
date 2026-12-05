@@ -29,11 +29,11 @@ export const SR_RULES = {
   cacheCap: 6,
   /** the most cards set aside in a Reserve */
   reserveMax: 2,
-  /** Omens for 1 / 2 / 3 Legend, once a turn */
-  inscribe: [2, 4, 6],
+  /** Omens for 1 / 2 / 3 Legend, once a turn (P4: was 2 / 4 / 6) */
+  inscribe: [3, 4, 6],
   svInGame: SR_CALAMITIES_IN_GAME,
-  /** Low Sun (off by default): the players with the fewest Legend gain this many Omens at the start of their turn */
-  lowSun: 0,
+  /** Low Sun (on since P4, it makes the Omen economy run): the players with the fewest Legend gain this many Omens at the start of their turn */
+  lowSun: 2,
 }
 
 const mem = bnMem

@@ -15,8 +15,10 @@ export const tunedWeights = (set: BotSet): BotWeights => clampWeights(FILES[set]
 import wolExpert from './wolExpert.json'
 // the base set's table (2026-12-03): fit generation 1 (1.38 against base Hard; generations 2 and 3 did no better)
 import baseExpert from './baseExpert.json'
+// Saltroad's table (docs/games/dc-saltroad.md P4): fitted by self-play over its own features (expert.ts SR_EXT_KEYS)
+import saltroadExpert from './saltroadExpert.json'
 import type { ExpertModel } from '../expert'
-const EXPERT: Partial<Record<BotSet, ExpertModel>> = { wol: wolExpert as ExpertModel, base: baseExpert as ExpertModel }
+const EXPERT: Partial<Record<BotSet, ExpertModel>> = { wol: wolExpert as ExpertModel, base: baseExpert as ExpertModel, saltroad: saltroadExpert as ExpertModel }
 // Master: the simulator league's best War of Light champion (src/sim/dc/leagueRun.ts, release/<lineage>.json), the user's yes 2026-11-24
 import wolMaster from './wolMaster.json'
 export const masterModel = (set: BotSet): ExpertModel | undefined => (set === 'wol' ? (wolMaster as ExpertModel) : set === 'base' ? MASTER_BASE : undefined)

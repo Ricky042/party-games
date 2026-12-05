@@ -7,14 +7,15 @@
 // the curve); a few slopes say how the value moves with the deck (same colour, shared keywords, hero…).
 import { WL_COMMANDERS, WL_MAIN_DECK } from '../../data/dcWolCards'
 import { MAIN_DECK } from '../../data/dcCards'
-import { BASE_EXT_KEYS, BASE_EXT_PRIOR, EXT_KEYS, EXT_PRIOR, PAIR_KEYS, PHASES, SLOPES, type ExpertModel, type SlopeKey } from '../../utils/dc/bots/expert'
+import { BASE_EXT_KEYS, BASE_EXT_PRIOR, EXT_KEYS, EXT_PRIOR, PAIR_KEYS, PHASES, SLOPES, SR_EXT_KEYS, SR_EXT_PRIOR, SR_FIT_IDS, type ExpertModel, type SlopeKey } from '../../utils/dc/bots/expert'
+import { SR_MAIN_DECK } from '../../data/dcSaltroadCards'
 import type { Decision } from './bots'
 import { solveRidge } from './stats'
 
 /** The columns a fit works over, one layout a set: its options and costs, its fit weights (EXT_KEYS), and the older
  *  War of Light layouts a carried sums.bin may have. War of Light's is exactly the layout this file always had. */
 export interface FitSpace {
-  set: 'wol' | 'base'
+  set: 'wol' | 'base' | 'saltroad'
   ids: string[]
   cost: Map<string, number>
   extKeys: string[]
@@ -27,7 +28,7 @@ export interface FitSpace {
 const MAXCOST = 8
 const MAXPOW = 14
 const NDECK = 8
-function makeSpace(set: 'wol' | 'base', ids: string[], cost: Map<string, number>, extKeys: string[], extPrior: Record<string, number>): FitSpace {
+function makeSpace(set: 'wol' | 'base' | 'saltroad', ids: string[], cost: Map<string, number>, extKeys: string[], extPrior: Record<string, number>): FitSpace {
   const nOpt = ids.length
   // columns: option×stage | cost×stage | slopes | power×stage | players | the seat's standing×stage
   const baseCurve = nOpt * PHASES
@@ -47,10 +48,12 @@ function makeSpace(set: 'wol' | 'base', ids: string[], cost: Map<string, number>
   const legacyN = set === 'wol' ? [basePair, baseExt, baseExt + 30, baseExt + 33, baseExt + 36] : []
   return { set, ids, cost, extKeys, extPrior, legacyN, at: new Map(ids.map((id, i) => [id, i])), nOpt, baseCurve, baseSlope, basePow, basePlayers, baseState, basePair, baseDeck, baseExt, N }
 }
-const SPACES: Partial<Record<'wol' | 'base', FitSpace>> = {}
+const SPACES: Partial<Record<'wol' | 'base' | 'saltroad', FitSpace>> = {}
 /** The layout for a set: War of Light's (its main deck, a Victory Point, the Super-Villain, a cycle, each commander), or the
  *  base set's (its main deck, the Kick, the Super-Villain, the Riddler's buy). */
 export function fitSpace(set: string = 'wol'): FitSpace {
+  // Saltroad (P4): its Road's cards, a Waterskin (`vp`, at 3), the Calamity, a cycle; its own fit features
+  if (set === 'saltroad') return (SPACES.saltroad ??= makeSpace('saltroad', SR_FIT_IDS, new Map([...SR_MAIN_DECK.map(c => [c.id, c.cost] as [string, number]), ['vp', 3]]), SR_EXT_KEYS, SR_EXT_PRIOR))
   const k = set === 'base' ? 'base' : 'wol'
   return (SPACES[k] ??= k === 'wol'
     ? makeSpace('wol', [...WL_MAIN_DECK.map(c => c.id), 'vp', 'sv', 'cycle', ...WL_COMMANDERS.map(c => 'call:' + c.id)], new Map(WL_MAIN_DECK.map(c => [c.id, c.cost])), EXT_KEYS, EXT_PRIOR)

@@ -7,11 +7,11 @@ turning it on turns them off, and turning it on also turns the draft on. Its car
 Saltroad tab in the War of Light artifact (https://claude.ai/artifact/3sARj9cqDHgmgw53kNXPvG), the one central document
 for DC.
 
-**Status (2026-12-04):** P1 built (#578), P2 built (#579, #580): the full Road of 180 designs and 192
+**Status (2026-12-05):** P1 built (#578), P2 built (#579, #580): the full Road of 180 designs and 192
 copies, text written from the data, playable against the Easy to Expert bots behind the SALTROAD switch, with 10
-Masters; P3 built (#582): the ten Calamities with their passives, 8 a game. Next is P4, the Expert fit and balance
-(games run 22-29 rounds; the target is 13-20). What P1 settled, and what it left, is under P1 in
-"Build phases" below.
+Masters; P3 built (#582): the ten Calamities with their passives. P4 round 1 built (#585): 6 Calamities a game, Low Sun
+on, a fitted Saltroad Expert; games now run 19-20 rounds. Next is P4 round 2: Vows, the engine, the Houses. What P1
+settled, and what it left, is under P1 in "Build phases" below.
 
 ## Why it exists (the user's rulings, 2026-12-04)
 
@@ -139,9 +139,9 @@ Each keyword has a hook a neighbouring House uses. That makes 4 pure shells and 
   a turn.
 - **Omens and Inscribing.**
   - Omens come only from Align lines, Caravan lines, a Vow kept and once-a-turn lines. Never from draw.
-  - Once each turn you may Inscribe: spend 2 / 4 / 6 Omens for 1 / 2 / 3 Legend. Omens carry over.
+  - Once each turn you may Inscribe: spend 3 / 4 / 6 Omens for 1 / 2 / 3 Legend. Omens carry over.
   - Nothing buys Legend with Water, and Water left at the end of a turn is lost.
-  - Each Calamity costs Water plus an Omen toll.
+  - Each Calamity costs Water plus an Omen toll of 1.
 - **Raids.**
   - A Raid hits only foes with as much Legend as you or more.
   - You Raid each foe at most once a turn.
@@ -152,8 +152,9 @@ Each keyword has a hook a neighbouring House uses. That makes 4 pure shells and 
 - **Kept from War of Light:** trophy or weapon (a weapon is worth 1 Legend), the relative surcharge, equal turns, the two
   oldest Bazaar cards swept each turn, at most 2 cards of one House in the Bazaar (a pair card counts for both), Cycle
   the Bazaar for 1 Water.
-- **Off by default, a sim lever:** Low Sun. The player or players with the fewest Legend gain 1 Omen at the start of their
-  turn.
+- **Low Sun** (`SR_RULES.lowSun`, 2). The player or players with the fewest Legend gain 2 Omens at the start of their
+  turn. It is what makes the Omen economy run: without it Omens came at 0.06 a turn, the tolls blocked the Calamities
+  and games ended on the Road.
 
 ## Scoring
 
@@ -161,7 +162,7 @@ Each keyword has a hook a neighbouring House uses. That makes 4 pure shells and 
 | --- | --- |
 | Calamities (trophy at printed Legend, weapon 1) | 35 to 50% |
 | Inscriptions (at most 3 a turn) | 25 to 40% |
-| Printed Legend: 0 at cost 1-4, 1 at cost 5-6, 2 at cost 7-8 | under 25% |
+| Printed Legend: 0 at cost 1-4, 1 at cost 5-7, 2 at cost 8 | under 25% |
 
 No card is worth Legend for a count. Ties go first to Calamities beaten, then to Omens unspent.
 
@@ -198,20 +199,21 @@ The Vows are sized to be kept around turns 4 to 8.
 
 ## Calamities
 
-Ten Calamities, each with a passive while risen. The Sphinx rises first, and 7 more are shuffled under it (8 a game).
+Ten Calamities, each with a passive while risen. The Sphinx rises first, and 5 more are shuffled under it (6 a game,
+`SR_CALAMITIES_IN_GAME`). Every Omen toll is 1.
 
 | Calamity | Water / Omen toll / Legend | While risen | Rising |
 | --- | --- | --- | --- |
-| The Sleeping Sphinx of Amaru | 11 / 1 / 4 | The Riddle: each player's first Align line each turn also gives +1 Water. | (starts risen) |
-| Ghulrath the Dune-Wyrm | 12 / 2 / 5 | The Bazaar has 4 cards. Swept cards go under it; whoever beats it takes 2 of them. | Takes a random card from each hand and puts it under itself. |
-| The Thirst-Mother | 12 / 2 / 5 | Playing a Thirst gives +2 Water and passes it to the player on your left. | Each player gains a Thirst. |
-| The Glutton Sands | 13 / 2 / 5 | Once a turn, destroy a card in your hand for +3 Water. It costs 1 more each time anyone does. | Each player puts the top card of their deck into their Tomb. |
-| Sethakar, the King Under the Dune | 13 / 2 / 5 | Anyone may buy a card from any Tomb at its cost. A foe's Tomb pays its owner 1 Legend. | Each player may Offer 0 from their hand. |
-| The Toll-Djinn | 14 / 3 / 6 | Every 5th Water you make goes to the player with the least Legend, paid at the start of their next turn. | Each player puts a card from their hand on top of their deck. |
-| Zahir, Djinn-King of Brass | 15 / 2 / 6 | Costs 2 less for each House in which you met Align 3 this turn. | Each player gains a Thirst. |
-| Hathrax the Sun-Eater | 15 / 3 / 6 | End a turn having made more than 12 Water: destroy the dearest card you bought or gained that turn (never a Calamity). | Each player sends one of their Caravan cards (their choice) to their discard pile. |
-| Ul-Qamar, the Mirage City | 15 / 3 / 6 | Each player uses the Boon of the player on their left. A Boon its owner hasn't unlocked stays locked. | Each player gains a Thirst. |
-| The Simoom, Storm That Walks | 10 health per player / 3 / 7 | Strike it with Water; the damage stays. When it falls, the other players tied for the most damage get 3 Legend. | Each player gains a Thirst. |
+| The Sleeping Sphinx of Amaru | 7 / 1 / 4 | The Riddle: each player's first Align line each turn also gives +1 Water. | (starts risen) |
+| Ghulrath the Dune-Wyrm | 8 / 1 / 5 | The Bazaar has 4 cards. Swept cards go under it; whoever beats it takes 2 of them. | Takes a random card from each hand and puts it under itself. |
+| The Thirst-Mother | 8 / 1 / 5 | Playing a Thirst gives +2 Water and passes it to the player on your left. | Each player gains a Thirst. |
+| The Glutton Sands | 9 / 1 / 5 | Once a turn, destroy a card in your hand for +3 Water. It costs 1 more each time anyone does. | Each player puts the top card of their deck into their Tomb. |
+| Sethakar, the King Under the Dune | 9 / 1 / 5 | Anyone may buy a card from any Tomb at its cost. A foe's Tomb pays its owner 1 Legend. | Each player may Offer 0 from their hand. |
+| The Toll-Djinn | 10 / 1 / 6 | Every 5th Water you make goes to the player with the least Legend, paid at the start of their next turn. | Each player puts a card from their hand on top of their deck. |
+| Zahir, Djinn-King of Brass | 11 / 1 / 6 | Costs 2 less for each House in which you met Align 3 this turn. | Each player gains a Thirst. |
+| Hathrax the Sun-Eater | 11 / 1 / 6 | End a turn having made more than 12 Water: destroy the dearest card you bought or gained that turn (never a Calamity). | Each player sends one of their Caravan cards (their choice) to their discard pile. |
+| Ul-Qamar, the Mirage City | 11 / 1 / 6 | Each player uses the Boon of the player on their left. A Boon its owner hasn't unlocked stays locked. | Each player gains a Thirst. |
+| The Simoom, Storm That Walks | 10 health per player / 1 / 7 | Strike it with Water; the damage stays. When it falls, the other players tied for the most damage get 3 Legend. | Each player gains a Thirst. |
 
 Engines reused from War of Light's passives:
 
@@ -346,10 +348,10 @@ Format: name, House, type, cost, Legend, text.
     each of your Caravan cards with Water Cached on it (up to +3)."
 
 **Calamities**
-22. **The Toll-Djinn**, Calamity, 14 Water + 3 Omens, 6 Legend. "+4 Water. Unearth. While risen: every 5th Water you make
+22. **The Toll-Djinn**, Calamity, 10 Water + 1 Omen, 6 Legend. "+4 Water. Unearth. While risen: every 5th Water you make
     goes to the player with the least Legend. Rising: each player puts a card from their hand on top of their deck.
     Beaten: a Trophy (6) or a Weapon (1)."
-23. **Hathrax the Sun-Eater**, Calamity, 15 Water + 3 Omens, 6 Legend. "+4 Water. Offer 4 — +2 Omens. While risen: if you
+23. **Hathrax the Sun-Eater**, Calamity, 11 Water + 1 Omen, 6 Legend. "+4 Water. Offer 4 — +2 Omens. While risen: if you
     make more than 12 Water in a turn, destroy the dearest card you bought or gained that turn (never a Calamity).
     Rising: each player sends one of their Caravan cards to their discard pile. Beaten: a Trophy (6) or a Weapon (1)."
 
@@ -495,7 +497,7 @@ Card changes follow the no-overbuff rule.
    - Cache moves your own Water (with a bank flag).
    - Hitching is not playing: no effects, and Well-Mason's "when you hitch another card" never fires for itself.
    - Inscriptions are a plain number (`p.srInscribed`), shown in the Legend groups as "Inscriptions". Inscribe is
-     2 / 4 / 6 Omens for 1 / 2 / 3 Legend, once a turn.
+     2 / 4 / 6 Omens for 1 / 2 / 3 Legend, once a turn (3 / 4 / 6 since P4 round 1).
    - A full Caravan sends one card away, and is asked again while still over its camels (5, at most 7).
    - Raids hit only foes with as much Legend or more, each once.
    - Reserve holds 2; a Reserved card is bought later from the screen (`sr:buy`; `{ from: 'reserve' }` for bots).
@@ -521,12 +523,39 @@ Card changes follow the no-overbuff rule.
    (the Hard bot is slow: about 400 s).
 4. **P4, the Expert fit and the balance pass** to the targets. The numbers go to `tools/wol/saltroadBalance.json` and the
    artifact.
+   **Round 1 built (#585).**
+   - Length: 6 Calamities a game; every toll 1; Calamity Water 4 less (the Simoom unchanged: it uses health). Low Sun on
+     at 2. Inscribe 3 / 4 / 6. Printed Legend 1 at cost 5-7, 2 at cost 8.
+   - The Expert really plays Saltroad now: `expertFor` gave Hard for any set but War of Light and base, so every earlier
+     Saltroad "Expert" sim was Hard. Its stages go by round (1-6, 7-12, 13+; `srPhaseOf` in `expert.ts`): staged by
+     Calamities left, stage 0 was the Sphinx alone, and a table valuing it below 0 stalled 97 games of 100. A Calamity's
+     value is floored at 0.01 for the same reason. Saltroad buy features `SR_EXT_KEYS` (house, near, vow, camel, omen,
+     junk, deny by stage; `master:<id>`) and `fitSpace('saltroad')` in `src/sim/dc/fit.ts`. The table
+     `tuned/saltroadExpert.json` is fit generation 1 (1.31 against the untrained Expert, 1.47 against Hard; generation 2
+     scored 0.95 and was dropped). Run: `npm run sim:lab -- fit --game saltroad --model none`.
+   - The scorecard, `src/sim/dc/srBalance.ts`: every target in "Balance targets", written to
+     `tools/wol/saltroadBalance.json` (with a `targets` list). Flags: `--games` (per count), `--players`, `--seed`, the
+     levers `--rules` / `--cal` / `--toll`, and `--raw` / `--merge` to run counts side by side.
+   - The scorecard after round 1 (400 games, Expert in every seat). Met: rounds 19.9 / 19.5 / 19.0 / 19.1 at 2-5
+     players; margin 4.5; spread 7.8; turns of 25+ Water 3.5%; draws p99 1; no stalls. Missed: the leader at 30% wins
+     44% (even 32%); seat lift 0.8-1.1; Master lift 0.67 (Sefa) to 1.35 (Tamun), with the Vizier 0.73, Merit 0.81,
+     Nakhet 1.30, Ilun 1.23; Vows kept at median turn 15, never kept 73% (Sefa 100%, the Vizier 98%, Kesh 95%, Ilun 85%,
+     Merit 84%, Ishkar 83%); Caravan median 3 at the end; engine online at turn 13 (never 33%); Caravan share of Water
+     15%; the winner's main House 44% of buys; Embers the winner's House 47%, Ledgers 7%; Legend mix 34 / 32 / 34
+     (printed Legend too high under the Expert).
+   - Rulings Claude took (the user may overturn): Low Sun on at 2; 6 Calamities; every toll 1; Inscribe 3 / 4 / 6; the
+     printed Legend curve; the Expert staged by round.
+
+   **Round 2, next:** Vow sizes per Master (from the lever list); the engine targets (camels, trigger limits,
+   `cacheCap`); the Houses (Embers strong, Ledgers weak); printed Legend under the Expert; the leader at 30%; then a
+   refit.
 5. **P5, the look:** `srLook.ts`, `srMarks.tsx`, the frame; art generated and picked, then added to the artifact; the lab
    situations; the audio set hook.
 6. **P6, docs and the next bots:** this doc kept current, a line on the shelf in `docs/games/dc.md`, a
-   `docs/decisions.md` entry, the helper and rulings, then a Master league and a Champion net.
+   `docs/decisions.md` entry, the helper and rulings, a Saltroad tutorial (Learn to play, `docs/tutorials.md`; the
+   user asked for it on 2026-12-05, once the numbers settle), then a Master league and a Champion net.
 
 ## Open
 
-- The Omen tolls and the Inscribe curve are starting numbers, to be set by the P4 sim.
+- The Omen tolls (all 1) and the Inscribe curve (3 / 4 / 6) are set by P4 round 1's sim; the user may overturn them.
 - The art direction's style line, for the user to confirm when P5 starts.

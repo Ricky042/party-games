@@ -5,7 +5,7 @@ open rulings, what to play-test) is in `docs/games/`; the history is in `docs/de
 Keep this file to one page: replace a line when it changes, remove it when it's done, and keep only the last five
 "Most recent work" lines.
 
-Last updated 2026-12-04.
+Last updated 2026-12-05.
 
 ## The games
 
@@ -18,11 +18,11 @@ the DC Deck-Building Game (#192). Spyfall, Two Rooms, Wingspan Pocket (Pokémon-
 
 ## Most recent work
 
+- **2026-12-05:** Saltroad P4 round 1 (#585): 6 Calamities a game, tolls 1, Low Sun on at 2, Inscribe 3 / 4 / 6, and a fitted Saltroad Expert (the "Expert" had been Hard). 400 Expert games: 19-20 rounds, margin 4.5, spread 7.8, no stalls; Vows, the engine and the Houses still miss. Claude's rulings are in the doc for the user to overturn.
 - **2026-12-04:** Saltroad P1 (#577 design, #578 build, `docs/games/dc-saltroad.md`): our own desert-caravan world on the War of Light engine, playable against Easy to Expert bots behind SALTROAD · PROTOTYPE in the DC setup sheet. 64 designs, 10 Masters, 4 Calamities; the Road cut to 108 as a stopgap. Claude's rulings are listed in the doc for the user to overturn. Lab 170, 171; not played on a phone.
 - **2026-12-04:** Lantern Ages, War of Light drafted 7 Wonders Duel style for 2 to 5 (#576, `docs/games/wol-ages.md`): a DC mode and a More games prototype with a solo entry; three Ages of card structures, 2 takes a turn, Salvage for +2 Power. Sim: margin and spread a third of War of Light's, 14 turns each, no stalls. Lab 166 to 169; not played on a phone.
 - **2026-12-04:** DC (#574): bots go by their hero's name in every set; the win-chance bar is one fixed width under every seat; the review grades every move like a chess review (ACCURACY, EVERY MOVE with the better move), MOVE GRADES on or off. Lab 139, 140, 145, 146; not tried on a real phone.
 - **2026-12-04:** Crucible, a drafting engine-builder for 2 to 5 made to fix War of Light's snowball (#571, #572, `docs/games/crucible.md`): a prototype on More games with a solo entry, against bots. Not yet played on a phone; a balance pass waits on the user (the shop shell is strong, the saboteur weak; the Age I leader doesn't run away).
-- **2026-12-03:** Last Light, a co-op War of Light climb for 1 to 4 (#564, `docs/games/last-light.md`): a prototype on More games with a solo entry. Break the villains' Bonds before their clocks run out; a short run of 3 fights. Untuned (greedy bot: solo about 22/30, 2 and 4 players about 13/30); not seen on a real phone.
 
 ## Roadmap: make it a real app (#320; free plan, friends and the odd stranger)
 
@@ -61,7 +61,7 @@ Issues #99 Infamy (rules `docs/games/infamy.md`, brief `docs/briefs/infamy.md`);
 
 ## Next
 
-- **Saltroad P4 (`docs/games/dc-saltroad.md`, "Build phases"):** the Expert fit and the balance pass; games run 22-29 rounds (target 13-20) and all end on the Road, so length first. Numbers to `tools/wol/saltroadBalance.json`. P3 is in (#582). Funeral Procession's send-away-as-Offer rule is still unbuilt. Publishing the artifact's Saltroad tab waits on the user (the server can't find artifact 3sARj9cqDHgmgw53kNXPvG).
+- **Saltroad P4 round 2 (`docs/games/dc-saltroad.md`, "Build phases"):** length is met (#585); next, Vow sizes per Master, the engine targets (camels, trigger limits, `cacheCap`), the Houses (Embers strong, Ledgers weak), printed Legend under the Expert and the leader at 30%, then a refit; check with `src/sim/dc/srBalance.ts`. Then P5 (ask the user to confirm the art style line first) and P6, with a Saltroad tutorial (the user asked, 2026-12-05; `docs/tutorials.md`) once the numbers settle. Funeral Procession's send-away-as-Offer rule is still unbuilt. Publishing the artifact's Saltroad tab waits on the user (the server can't find artifact 3sARj9cqDHgmgw53kNXPvG).
 - **Last Light (#564, `docs/games/last-light.md`):** play it on a phone, then on two phones; Slice 2 Super-Villains (Parallax, Nekron, the Butcher, Agent Orange); switch on the 6-fight run; tune the numbers (villains escape often).
 - **War of Light training, "az" (`docs/az.md`, #531):** S0 to S10 done, gate G1 passed narrowly. The logon task is on. Trial 1 was stopped after 4 h (the value head memorised games, #539); trial 2 runs with the fix from 2026-12-02 (S11); the long run only if it wins. The PC trains only while the user is away; the logon task comes only once idle-only running exists (S9).
 - **DC base set Champion (#550):** the app plays B11 (`bppo1`'s `c011`, +366 over base Master, +32 head to head over B10, #573). `bppo1` plateaued and was stopped at i6175 (#581); `bppo2` is running from B11 with hero practice and no exploiter (#583, `docs/ml.md`). Card tiers for both sets are on the War of Light artifact's Card tiers tab (#570), rerun after each new Champion; a stronger B champion ships by copying its `weights.bin` over `src/data/ml/baseChampion.bin` and updating the json (`docs/ml.md`, "The base set's net"). The user is to play it on a phone. War of Light training stays stopped (`STOP` files in its `ppo` runs).

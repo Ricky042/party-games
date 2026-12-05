@@ -1366,3 +1366,8 @@ Rule: a player-noticeable change to Tend, DC or War of Light bumps that game's c
      playstyle which all commanders would adhere to or how dependent it is on your commander").** `heroStyles` in
      `style.ts`: a hero's share of buys that matches the heroes' average mix, and its card-type mix; B11 plays one style
      (91-95% shared) except Wonder Woman (79%). Each new base champion's report tracks whether that changes.
+585. **Saltroad P4 round 1: game length, Low Sun on, and a real Saltroad Expert (2026-12-05, Claude; the user may
+     overturn).** 6 Calamities a game, every toll 1, Calamity Water 4 less; Low Sun on at 2 (Omens came at 0.06 a turn and
+     games ended on the Road); Inscribe 3 / 4 / 6; printed Legend 1 at cost 5-7, 2 at 8. The Expert had been Hard for
+     Saltroad; it now has its own fitted table, staged by round. Scorecard `srBalance.ts`: length, margin, spread met;
+     Vows, the engine and Houses missed. Rule: Saltroad's Expert stages by round, never by Calamities left.

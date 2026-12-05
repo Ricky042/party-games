@@ -27,7 +27,8 @@ export const SR_HOUSES: Record<SrHouse, { name: string; short: string; people: s
 
 type Opt = { attack?: true; defense?: true }
 /** Printed Legend by cost: 0 at 1-4, 1 at 5-6, 2 at 7-8. */
-const legendOf = (cost: number) => (cost >= 7 ? 2 : cost >= 5 ? 1 : 0)
+/** Printed Legend by cost (P4: 1 at 5-7, 2 at 8; it was 1 at 5-6, 2 at 7-8) */
+const legendOf = (cost: number) => (cost >= 8 ? 2 : cost >= 5 ? 1 : 0)
 /** A Road card; its text is written from its data (srText). */
 const card = (id: string, name: string, house: SrHouse, type: DcCardType, cost: number, copies: number, wl: Omit<WlInfo, 'colour'>, o: Opt = {}): DcCard => ({
   id, name, type, cost, vp: legendOf(cost), copies, text: srText(wl, o),
@@ -287,22 +288,22 @@ const calamity = (id: string, name: string, cost: number, toll: number, legend: 
     firstAppearance: rising, wl: { colour, toll, risen, ...wl } })
 const THIRST: WlFoeOp[] = [{ k: 'weakness' }]
 
-/** The ten Calamities, each with a passive while risen (src/utils/dc/wolPassives.ts): the Sphinx risen first, seven of the
+/** The ten Calamities, each with a passive while risen (src/utils/dc/wolPassives.ts): the Sphinx risen first, five of the
  *  other nine shuffled under it. */
 export const SR_CALAMITIES: DcCard[] = [
-  calamity('srcSphinx', 'The Sleeping Sphinx of Amaru', 11, 1, 4, 'The Riddle. Each player\'s first Align line each turn also gives +1 Water.', '', { fx: [W(3)] }, 'wardens'),
-  calamity('srcGhulrath', 'Ghulrath the Dune-Wyrm', 12, 2, 5, 'The Bazaar has 4 cards. Swept cards go under it; whoever beats it takes 2 of them (the rest go home, or to the bottom of the Road).', 'Takes a random card from each hand and puts it under itself.', { fx: [W(4), ALIGN(3, [DRAW(1)])], fa: [{ k: 'hoardSteal' }] }, 'wardens'),
-  calamity('srcThirstMother', 'The Thirst-Mother', 12, 2, 5, 'Playing a Thirst gives +2 Water and passes it to the player on your left.', 'Each player gains a Thirst.', { fx: [W(3), OFFER(3, [W(2)])], fa: THIRST }, 'embers'),
-  calamity('srcGluttonSands', 'The Glutton Sands', 13, 2, 5, 'Once a turn, destroy a card in your hand for +3 Water. It costs 1 more each time anyone does.', 'Each player puts the top card of their deck into their Tomb.', { fx: [W(4), OFFER(3, [W(2)])], fa: [{ k: 'buryTop' }] }, 'embers'),
-  calamity('srcSethakar', 'Sethakar, the King Under the Dune', 13, 2, 5, 'Anyone may buy a card from any Tomb at its cost. A foe\'s Tomb pays its owner 1 Legend.', 'Each player may Offer a card from their hand.', { fx: [W(4), CACHE(2)], fa: [{ k: 'offerHand' }] }, 'ledgers'),
-  calamity('srcTollDjinn', 'The Toll-Djinn', 14, 3, 6, 'Every 5th Water you make goes to the foe with the least Legend (if you have more), paid at the start of their next turn.', 'Each player puts a card from their hand on top of their deck.', { fx: [W(4), UNEARTH], fa: [{ k: 'topdeckHand' }] }, 'ledgers'),
-  calamity('srcZahir', 'Zahir, Djinn-King of Brass', 15, 2, 6, 'Costs 2 less for each House in which you met Align 3 this turn.', 'Each player gains a Thirst.', { fx: [W(4), MIRAGE(2)], fa: THIRST }, 'runners'),
-  calamity('srcHathrax', 'Hathrax the Sun-Eater', 15, 3, 6, 'End a turn having made more than 12 Water: destroy the dearest card you bought or gained that turn (never a Thirst, a Mirage or a Calamity).', 'Each player sends one of their Caravan cards to their discard pile.', { fx: [W(4), OFFER(4, [OMEN(2)])], fa: [{ k: 'sendAwayCaravan' }] }, 'embers'),
-  calamity('srcUlQamar', 'Ul-Qamar, the Mirage City', 15, 3, 6, 'Each player uses the Boon of the player on their left in place of their own. A Boon its owner hasn\'t unlocked stays locked.', 'Each player gains a Thirst.', { fx: [W(3), MIRAGE(2), TRAIL([OMEN()])], fa: THIRST }, 'runners'),
-  calamity('srcSimoom', 'The Simoom, Storm That Walks', 10, 3, 7, 'It has 10 health per player: strike it with Water, and the damage stays. When it falls, the other players tied for the most damage get 3 Legend.', 'Each player gains a Thirst.', { fx: [W(5)], fa: THIRST }, 'wardens'),
+  calamity('srcSphinx', 'The Sleeping Sphinx of Amaru', 7, 1, 4, 'The Riddle. Each player\'s first Align line each turn also gives +1 Water.', '', { fx: [W(3)] }, 'wardens'),
+  calamity('srcGhulrath', 'Ghulrath the Dune-Wyrm', 8, 1, 5, 'The Bazaar has 4 cards. Swept cards go under it; whoever beats it takes 2 of them (the rest go home, or to the bottom of the Road).', 'Takes a random card from each hand and puts it under itself.', { fx: [W(4), ALIGN(3, [DRAW(1)])], fa: [{ k: 'hoardSteal' }] }, 'wardens'),
+  calamity('srcThirstMother', 'The Thirst-Mother', 8, 1, 5, 'Playing a Thirst gives +2 Water and passes it to the player on your left.', 'Each player gains a Thirst.', { fx: [W(3), OFFER(3, [W(2)])], fa: THIRST }, 'embers'),
+  calamity('srcGluttonSands', 'The Glutton Sands', 9, 1, 5, 'Once a turn, destroy a card in your hand for +3 Water. It costs 1 more each time anyone does.', 'Each player puts the top card of their deck into their Tomb.', { fx: [W(4), OFFER(3, [W(2)])], fa: [{ k: 'buryTop' }] }, 'embers'),
+  calamity('srcSethakar', 'Sethakar, the King Under the Dune', 9, 1, 5, 'Anyone may buy a card from any Tomb at its cost. A foe\'s Tomb pays its owner 1 Legend.', 'Each player may Offer a card from their hand.', { fx: [W(4), CACHE(2)], fa: [{ k: 'offerHand' }] }, 'ledgers'),
+  calamity('srcTollDjinn', 'The Toll-Djinn', 10, 1, 6, 'Every 5th Water you make goes to the foe with the least Legend (if you have more), paid at the start of their next turn.', 'Each player puts a card from their hand on top of their deck.', { fx: [W(4), UNEARTH], fa: [{ k: 'topdeckHand' }] }, 'ledgers'),
+  calamity('srcZahir', 'Zahir, Djinn-King of Brass', 11, 1, 6, 'Costs 2 less for each House in which you met Align 3 this turn.', 'Each player gains a Thirst.', { fx: [W(4), MIRAGE(2)], fa: THIRST }, 'runners'),
+  calamity('srcHathrax', 'Hathrax the Sun-Eater', 11, 1, 6, 'End a turn having made more than 12 Water: destroy the dearest card you bought or gained that turn (never a Thirst, a Mirage or a Calamity).', 'Each player sends one of their Caravan cards to their discard pile.', { fx: [W(4), OFFER(4, [OMEN(2)])], fa: [{ k: 'sendAwayCaravan' }] }, 'embers'),
+  calamity('srcUlQamar', 'Ul-Qamar, the Mirage City', 11, 1, 6, 'Each player uses the Boon of the player on their left in place of their own. A Boon its owner hasn\'t unlocked stays locked.', 'Each player gains a Thirst.', { fx: [W(3), MIRAGE(2), TRAIL([OMEN()])], fa: THIRST }, 'runners'),
+  calamity('srcSimoom', 'The Simoom, Storm That Walks', 10, 1, 7, 'It has 10 health per player: strike it with Water, and the damage stays. When it falls, the other players tied for the most damage get 3 Legend.', 'Each player gains a Thirst.', { fx: [W(5)], fa: THIRST }, 'wardens'),
 ]
-/** How many Calamities a game uses: the Sphinx and seven more. */
-export const SR_CALAMITIES_IN_GAME = 8
+/** How many Calamities a game uses: the Sphinx and five more (P4: 8 ran games to 25 rounds). */
+export const SR_CALAMITIES_IN_GAME = 6
 
 // ── Caravan Masters: Vows and Boons ─────────────────────────────────────────────────────────────────────────────
 
