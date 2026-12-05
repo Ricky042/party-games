@@ -1403,3 +1403,12 @@ Rule: a player-noticeable change to Tend, DC or War of Light bumps that game's c
      retuned; the Expert holds a free Unearth until the Water buys something. Two refits dropped; the shipped table stays. Rule:
      a Boon must pay off what its Vow counts; a Cache from the bank is a Cache, but a Cache made by a "When you Cache"
      line sets nothing off.
+
+590. **War of Light rebalance tuner (2026-12-06, Claude; the user asked for "an algorithm or the bots" to balance War of
+     Light).** A `rebalance` lab stage (`src/sim/dc/rebalance/`, `docs/sim.md`) races card and rule patches on paired deals
+     under two judges (the Champion net and the Master re-valued for the patch), and keeps a change only when both see the
+     snowball shrink (equal-bot VP spread and how often the early-Power leader wins) and no guard fails. Per card it climbs
+     cost → numbers → a line removed or swapped → a makeover from `reworks.json` (the user: reworks, added or lost effects and
+     makeovers are fine when numbers didn't work). Three rule levers (`wolLevers.ts`: VP buys a turn, VP dearer each buy,
+     a draw cap) are off by default and leave the room state as it was. Fixed on the way: workers kept stale card caches when
+     a patch changed. Rule: nothing reaches `src/data` until the user approves the report.
