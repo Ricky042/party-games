@@ -130,7 +130,7 @@ export const DC_TUTORIAL_SR: TutorialDef<DcState> = {
     {
       id: 'reserve', go: 'move', title: 'Reserve a card', hint: 'Tap Scout-Captain, then RESERVE.',
       text: 'Once a turn you may set a Bazaar card aside, free, to buy later. Scout-Captain costs 6: keep it for when you can pay.',
-      aim: st => [{ sel: ['[data-dc="reserve"]'], hint: 'Tap RESERVE IT.' }, { sel: [`[data-dc="lineUp:${st.lineUp.indexOf(SCOUT)}"]`] }],
+      aim: st => [{ sel: ['[data-dc="reserve"]'], hint: 'Tap RESERVE.' }, { sel: [`[data-dc="lineUp:${st.lineUp.indexOf(SCOUT)}"]`] }],
       accept: (_p, n) => (n.players[DC_ME].srReserve ?? []).includes(SCOUT), done: st => (mine(st).srReserve ?? []).includes(SCOUT),
       play: st => activateDcAbility(st, DC_ME, 'sr:reserve:' + SCOUT),
     },

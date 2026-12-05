@@ -134,9 +134,11 @@ Each keyword has a hook a neighbouring House uses. That makes 4 pure shells and 
 ## Less random
 
 - **Stash.** At your clean-up, you may keep one card from your hand for your next turn. You then draw back up to five.
-- **Reserve.** Once each turn, you may set a Bazaar card aside in your Reserve (at most 2) at no cost. The Bazaar refills.
+- **Reserve.** Once each turn, you may set a Bazaar card aside in your Reserve (at most 2) at no cost. The Bazaar refills. RESERVE is in a Bazaar card's bottom bar, between Back and BUY (short of Water, the bar
+  says how much more; the user, 2026-12-06).
   You can buy it later, from the Reserve, at its cost. Your Reserve is face up.
-- **The Road's next card is face up** on top of the Road.
+- **The Road's next card is face up** on top of the Road (the table only; the card sheet no longer names it, the user
+  2026-12-06).
 - **The next Calamity is face up** beside the risen one.
 - **Cards give a floor plus upside.** A card with a conditional line gives at least half its budget unconditionally.
 
@@ -165,7 +167,8 @@ Each keyword has a hook a neighbouring House uses. That makes 4 pure shells and 
   out), as when the Bazaar can't refill. Without it the Bazaar could freeze with nobody buying, and the game never end.
 - **Low Sun** (`SR_RULES.lowSun`, 2). The player or players with the fewest Legend gain 2 Omens at the start of their
   turn. It is what makes the Omen economy run: without it Omens came at 0.06 a turn, the tolls blocked the Calamities
-  and games ended on the Road.
+  and games ended on the Road. The log says so ("Low Sun: … has the fewest Legend: +2 Omens", note `lowSun`), so the
+  Omens never look random (the user, 2026-12-06).
 
 ## Scoring
 

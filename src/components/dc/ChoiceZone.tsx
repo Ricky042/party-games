@@ -7,7 +7,7 @@ import type { CardFaceData } from './types'
 import { CardArt } from './CardArt'
 import { CardFace } from './CardFace'
 import { RaysLayer } from './Frame'
-import { color, dcSkin, font, radius, typeColor } from './tokens'
+import { color, dcSkin, dcWord, font, radius, typeColor } from './tokens'
 import { corpsLook } from './wlLook'
 import { MadnessMark } from './bnMarks'
 import { viewH } from '../../design/simulate'
@@ -18,7 +18,7 @@ export function madnessOf(card: CardFaceData): string | null {
   if (!m) return null
   const t = m[1].replace(/\.$/, '')
   const pw = /^\+(\d+) Power$/i.exec(t)
-  if (pw) return '+' + pw[1] + ' POWER'
+  if (pw) return '+' + pw[1] + ' ' + dcWord('POWER')
   const dr = /^Draw (a|one|two|three|\d) cards?$/i.exec(t)
   if (dr) return 'DRAW ' + (({ a: 1, one: 1, two: 2, three: 3 } as Record<string, number | undefined>)[dr[1].toLowerCase()] ?? dr[1])
   return t.length <= 18 ? t.toUpperCase() : 'MADNESS'

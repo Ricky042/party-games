@@ -450,7 +450,7 @@ function topTag(note?: string): ResultTag | undefined {
   if (!note) return undefined
   const pw = note.match(/\+(\d+) Power/)
   if (/gains? (a |\d )?Weakness/.test(note)) return ['▼ WEAKNESS', 'loss']
-  if (pw) return ['+' + pw[1] + ' POWER', 'gain']
+  if (pw) return ['+' + pw[1] + ' ' + dcWord('POWER'), 'gain']
   if (/drawn|Into the hand/i.test(note)) return ['▲ DRAWN', 'gain']
   if (/destroyed/i.test(note)) return ['✕ DESTROYED', 'loss']
   if (/discarded/i.test(note)) return ['▼ DISCARDED', 'loss']

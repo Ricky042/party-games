@@ -9,7 +9,7 @@ import { A, centre, findEl, findPrefix, hold, kick, kickEl, measure, release, st
 import { powerGate, sealGate } from './powerGate'
 import type { Step } from './sequencer'
 import { Beacon, Bolt, BonusTag, CardBack, Coins, Comet, Copy, Cracks, Shatter, DiscFlip, FloatTag, FlyingCard, Glint, GlyphFlight, HeldCard, LineBurst, MillCard, Motes, PillBody, RaysBurst, RefillFlip, RewardRead, Ring, ScreenCopy, Sfx, Sigil, Stamp, TurnBackCard, Streak, TornCard, TravelTag, TurnBanner, Veil, WhiteFlash, ZipLine, boxAt } from './pieces'
-import { color as tokenColor, night as nightTone } from '../tokens'
+import { color as tokenColor, dcWord, night as nightTone } from '../tokens'
 import { whenDiscarded } from '../BnViews'
 import { T, ms } from './timing'
 import { viewH, viewW } from '../../../design/simulate'
@@ -209,7 +209,7 @@ function play(b: Beat, e: DcMotionEntry, risen?: { at: Box; hold: number }) {
   if (burst && own > 0) {
     b.powerUntil(T.play + T.travel, own)
     b.sfx(T.play + T.travel, 'powerLand', { pitch: Math.min(e.power ?? own, 8) })
-    b.ghost(T.play, T.travel + 200, <TravelTag text={'+' + own + ' POWER'} from={centre(to)} to={centre(burst)} dur={T.travel} />)
+    b.ghost(T.play, T.travel + 200, <TravelTag text={'+' + own + ' ' + dcWord('POWER')} from={centre(to)} to={centre(burst)} dur={T.travel} />)
     b.kick(T.play + T.travel, A.burst, 'pop', 220, 'snap', { '--kp': 1.18 })
     if (c.night) {
       b.ghost(T.play + T.travel, 520, <LineBurst at={centre(burst)} n={12} r0={30} r1={90} />)

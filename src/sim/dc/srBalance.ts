@@ -88,7 +88,7 @@ export function playSr(players: number, seed: number, game: number): Game {
   const omensOf: Record<string, number> = {}
   for (const e of r.log) {
     if (e.kind === 'buy' && e.card && e.from !== 'kick') (buysOf[e.by] ??= []).push(baseId(e.card))
-    if (e.kind === 'keyword' && e.note === 'omen') omensOf[e.by] = (omensOf[e.by] ?? 0) + (e.count ?? 1)
+    if (e.kind === 'keyword' && (e.note === 'omen' || e.note === 'lowSun')) omensOf[e.by] = (omensOf[e.by] ?? 0) + (e.count ?? 1)
   }
   const first = r.firstSeat ?? 0
   const fin = r.scores

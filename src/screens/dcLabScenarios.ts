@@ -1998,7 +1998,7 @@ export const SCENARIOS: LabScenario[] = [
   },
   {
     id: 'sr-table', title: '171 · Saltroad: your turn, the Caravan and the Reserve', me: 'p0',
-    note: 'Sand and bone, indigo ink, gold. The burst says WATER. Your Master’s place shows VOW n/N and your Omens (◉5); tap it for the Vow. Two Caravan cards in ON (one with 2 Water cached). TAP: INSCRIBE (3 and 5 Omens) and RESERVE for The Great Caravan. Tap Well-Mason in hand: PLAY IT and HITCH INTO YOUR CARAVAN; Caravanserai Gate is Caravan only (HITCH, no PLAY). Tap a Bazaar card: RESERVE IT · FREE, and Road next. Tap the Calamity: its Omen toll and the next Calamity.',
+    note: 'Sand and bone, indigo ink, gold. The burst says WATER. Your Master’s place shows VOW n/N and your Omens (◉5); tap it for the Vow. Two Caravan cards in ON (one with 2 Water cached). TAP: INSCRIBE (3 and 5 Omens) and RESERVE for The Great Caravan. Tap Well-Mason in hand: PLAY IT and HITCH INTO YOUR CARAVAN; Caravanserai Gate is Caravan only (HITCH, no PLAY). Tap a Bazaar card: Back, RESERVE and BUY in the bottom bar. Tap the Calamity: its Omen toll and the next Calamity.',
     build: () => srTable(), steps: [],
   },
   {

@@ -352,6 +352,9 @@ function logLineOf(st: DcState, e: DcState['log'][number]): string {
       if (e.note === 'age') return `Age ${['I', 'II', 'III'][(e.count ?? 2) - 1] ?? ''} begins: a new structure is dealt.`
       if (e.note === 'final') return `LAST ROUND: the game ends once everyone has had as many turns (${e.count ?? 0} more to go).`
       if (e.note?.startsWith('dark:')) return `Colours go dark: ${e.note.slice(5).split(',').map(c => c.toUpperCase()).join(', ')}. Their keywords are off for the next player's turn.`
+      // Saltroad: Omens say where they came from (the user, 2026-12-06: "i feel like im randomly getting omen")
+      if (e.note === 'lowSun') return `Low Sun: ${who} has the fewest Legend: +${e.count ?? 2} Omens.`
+      if (e.note === 'omen') return `${card ? card + ': ' : ''}+${e.count ?? 1} Omen${(e.count ?? 1) === 1 ? '' : 's'} for ${who}.`
       if (e.note === 'clock') return `CLOCK STRUCK: ${who}'s card was the ${WL_RULES.kronaClock}th. They can play no more cards this turn.`
       return `${card} · ${(e.note ?? '').replace(/^./, m => m.toUpperCase())}.`
     }

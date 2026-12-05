@@ -800,6 +800,8 @@ export function CardView(p: {
   card: CardFaceData; where: string; power: number; onBack: () => void
   /** `disabled`: drawn dashed, the label saying what can't be done */
   action?: { label: string; onPress: () => void; disabled?: boolean } | null; footer?: React.ReactNode
+  /** a second move in the bar, between Back and the action (Saltroad's RESERVE); `anchor`: its data-dc name */
+  second?: { label: string; onPress: () => void; anchor?: string } | null
   /** a watcher's view keeps only the bottom Back */
   noTopBack?: boolean
 }) {
@@ -828,7 +830,8 @@ export function CardView(p: {
         {front ? <SideSwitch frontName={front.name} frontType={front.type} showingBack={backShown} onPick={b => setTurned(b !== (p.card.bl!.side === 'back'))} /> : null}
         {p.card.revised ? <RevisedSwitch printed={printed} onPick={setPrinted} /> : null}
         <BottomBar>
-          <SecondaryButton sfx="back" onPress={p.onBack}>Back</SecondaryButton>
+          <SecondaryButton sfx="back" onPress={p.onBack} tight={!!p.second}>Back</SecondaryButton>
+          {p.second && !turned ? <SecondaryButton sfx="press" onPress={p.second.onPress} anchor={p.second.anchor} tight>{p.second.label}</SecondaryButton> : null}
           {turned
             // frame 7c: a cream bar button turns it back
             ? <button onClick={() => setTurned(false)} style={{ flex: 1, minWidth: 0, height: 52, whiteSpace: 'nowrap', border: '2.5px solid ' + color.card, background: color.card, borderRadius: radius.button,

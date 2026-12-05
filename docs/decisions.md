@@ -1412,3 +1412,10 @@ Rule: a player-noticeable change to Tend, DC or War of Light bumps that game's c
      makeovers are fine when numbers didn't work). Three rule levers (`wolLevers.ts`: VP buys a turn, VP dearer each buy,
      a draw cap) are off by default and leave the room state as it was. Fixed on the way: workers kept stale card caches when
      a patch changed. Rule: nothing reaches `src/data` until the user approves the report.
+591. **Saltroad table fixes from the user's play (2026-12-06, the user).** RESERVE moved from a dashed button on a
+     Bazaar card's sheet into its bottom bar (Back · RESERVE · BUY; short of Water, a greyed "N MORE WATER TO BUY"),
+     and the sheet no longer says "Road next" or the Reserve note. The play animation's tag and two result tags said
+     POWER under the salt skin: they use `dcWord`. The band behind the status bar sized the parchment's washes to its
+     own 60px, so the tan blotch made the top darker: `--dc-paper-size-band` / `--dc-ink-size-band` size them to the
+     screen. Low Sun's Omens log as "Low Sun: … has the fewest Legend" (note `lowSun`). Rule: a screen-sized
+     background layer is sized to the screen wherever the ground is copied.

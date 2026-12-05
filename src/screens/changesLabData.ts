@@ -39,7 +39,31 @@ export interface CommitChanges {
 
 export const COMMIT_CHANGES: CommitChanges[] = [
   {
-    decision: 589, date: '2026-12-05',
+    decision: 591, date: '2026-12-06',
+    subject: 'Saltroad table fixes: RESERVE in the bottom bar, WATER on the play tag, a seamless top, Low Sun in the log',
+    changes: [
+      {
+        title: 'RESERVE in the bottom bar',
+        was: 'A Bazaar card’s sheet had a dashed RESERVE IT · FREE button, a line about the Reserve and “Road next” over the card.',
+        what: 'The bar reads Back · RESERVE · BUY FOR n. Short of Water it reads Back · RESERVE · n MORE WATER TO BUY. The extra lines are gone.',
+        tries: [{ label: 'A Bazaar card', lab: 'dc', entry: 'sr-table', look: 'Open the rack and tap a Bazaar card: RESERVE sits between Back and BUY.' }],
+      },
+      {
+        title: 'WATER on the play tag, and a seamless top',
+        was: 'A card played from the hand flew to the burst saying +1 POWER, and the band behind the status bar was darker than the parchment.',
+        what: 'The tag says +1 WATER (and so do two result tags). The band’s parchment washes are sized to the screen, so it runs into the page.',
+        tries: [{ label: 'Play a card', lab: 'dc', entry: 'sr-table', look: 'Play a card from the hand: the tag says WATER. Look at the top edge: no darker strip.' }],
+      },
+      {
+        title: 'Low Sun says so',
+        was: 'Low Sun’s 2 Omens (fewest Legend, at the start of the turn) came with nothing to say where from.',
+        what: 'The log reads “Low Sun: … has the fewest Legend: +2 Omens.”',
+        tries: [{ label: 'The log', lab: 'dc', entry: 'sr-table', look: 'Open the log: Omen lines say where they came from.' }],
+      },
+    ],
+  },
+  {
+    decision: 589, hash: '33f4719', date: '2026-12-05',
     subject: 'Saltroad P4 round 4: a new Vow and Boon for the Vizier, bank Caches count, seven cards retuned',
     changes: [
       {

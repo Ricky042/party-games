@@ -485,11 +485,15 @@
     radial-gradient(90% 70% at 85% 90%, rgba(176,128,62,.16), transparent 65%),
     radial-gradient(60% 45% at 70% 30%, rgba(176,128,62,.08), transparent 70%);
   --dc-paper-size: 3px 3px, 7px 7px, 100% 100%, 100% 100%, 100% 100%;
+  /* the band behind the status bar (Frame.tsx) sizes its washes to the screen, not to itself: at 100% of a 60px band
+     the tan blotch filled it and the top read darker than the page (the user, 2026-12-06) */
+  --dc-paper-size-band: 3px 3px, 7px 7px, 100vw var(--pg-app-h, 100dvh), 100vw var(--pg-app-h, 100dvh), 100vw var(--pg-app-h, 100dvh);
   --dc-ink-screen:
     radial-gradient(rgba(217,166,58,.22) .9px, transparent 1.2px),
     radial-gradient(rgba(244,234,211,.08) 1.2px, transparent 1.6px),
     radial-gradient(130% 90% at 50% 0%, rgba(47,79,158,.35), transparent 70%);
   --dc-ink-size: 23px 19px, 6px 6px, 100% 100%;
+  --dc-ink-size-band: 23px 19px, 6px 6px, 100vw var(--pg-app-h, 100dvh);
   --sr-frame: repeating-linear-gradient(45deg, var(--sr-gold) 0 2px, transparent 2px 5px);
 }
 [data-dc-skin="salt"] [data-dc-face]::after {

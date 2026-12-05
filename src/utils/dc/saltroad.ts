@@ -183,11 +183,11 @@ export function srReturnMirages(st: DcState, pid: string) {
 
 // ── Omens and Legend ────────────────────────────────────────────────────────────────────────────────────────────
 
-export function srOmen(st: DcState, pid: string, n: number) {
+export function srOmen(st: DcState, pid: string, n: number, note = 'omen') {
   if (n <= 0 || !st.players[pid]) return
   const p = P(st, pid)
   p.srOmen = (p.srOmen ?? 0) + n
-  log(st, 'keyword', pid, undefined, undefined, { note: 'omen', count: n })
+  log(st, 'keyword', pid, undefined, undefined, { note, count: n })
 }
 /** pid's Legend now: their cards' printed Legend (trophies at their own, weapons at 1, Thirst -1) and their Inscriptions. */
 export const srLegend = (st: DcState, pid: string) => {
@@ -365,7 +365,7 @@ export function srStep(st: DcState, cont: DcCont, answers?: Record<string, DcAns
 export function srBegan(st: DcState, pid: string) {
   if (!srOn(st) || !SR_RULES.lowSun) return
   const least = Math.min(...st.seatOrder.map(id => srLegend(st, id)))
-  if (srLegend(st, pid) === least) srOmen(st, pid, SR_RULES.lowSun)
+  if (srLegend(st, pid) === least) srOmen(st, pid, SR_RULES.lowSun, 'lowSun')
 }
 
 /** The Saltroad fields a player's normalised seat keeps (Firebase drops empty ones). */

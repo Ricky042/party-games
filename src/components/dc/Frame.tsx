@@ -29,7 +29,9 @@ export function DcFrame({ children, on = 'newsprint', style, className, topBand 
       {/* fixed, with a solid background-colour, over the screen's content (below sheets and takeovers): iOS 27 treats a
           fixed solid header at the top as the bar's colour instead of shading it dark (the user's find, 2026-11-29) */}
       {topBand && on !== 'none' ? <div aria-hidden data-dc-topband="" style={{ position: 'fixed', left: 0, right: 0, top: 0, zIndex: 40, pointerEvents: 'none',
-        height: 'calc(var(--dc-safe-top, var(--pg-safe-top, env(safe-area-inset-top, 0px))) + 8px)', ...bg }} /> : null}
+        height: 'calc(var(--dc-safe-top, var(--pg-safe-top, env(safe-area-inset-top, 0px))) + 8px)', ...bg,
+        // a skin's screen-sized washes are sized to the screen here too, so the band lines up with the page (Saltroad)
+        backgroundSize: on === 'ink' || nightGround ? 'var(--dc-ink-size-band, var(--dc-ink-size, 5px 5px))' : 'var(--dc-paper-size-band, var(--dc-paper-size, 4px 4px))' }} /> : null}
       {children}
     </div>
   )

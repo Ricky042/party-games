@@ -14,7 +14,7 @@ import type { CardFaceData, HeroId } from '../components/dc/types'
 import type { LineUpProps } from '../components/dc/LineUp'
 import { agesViewOf } from '../components/dc/ages/agesView'
 import { AGES_RULES, agesCanSalvage, agesCoveredBy, agesSalvage, agesTakesLeft } from '../utils/dc/wolAges'
-import { SR_RULES, camelsOf, canHitch, caravanOf, caravanOnly, srCanReserve, srInscribeTiers, srMoves, srRoadNext, srToll, vowText } from '../utils/dc/saltroad'
+import { camelsOf, canHitch, caravanOf, caravanOnly, srCanReserve, srInscribeTiers, srMoves, srToll, vowText } from '../utils/dc/saltroad'
 import type { HintPage } from '../components/dc/hintAnchors'
 import { ConfirmRoomExit } from '../components/shared'
 import { useIsAway } from '../design/roomCodeContext'
@@ -1741,20 +1741,21 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
     // Saltroad: hitch a card from your hand into your Caravan, or set a Bazaar card aside in your Reserve
     const srKey = gs.wlPool === 'saltroad' && myTurn && can ? srMoves(gs, me).find(m => m.key === (inHand ? 'sr:hitch:' : 'sr:reserve:') + c && (inHand || inLine))?.key : undefined
     const srFull = srKey && inHand && caravanOf(gs, me).length >= camelsOf(gs, me)
-    const srButton = srKey ? (
+    const srButton = srKey && inHand ? (
       <button type="button" data-sfx="press" data-dc={inHand ? 'hitch' : 'reserve'} onClick={() => { motion.finish(); setZoom(null); void save(s => activateDcAbility(s, me, srKey)) }}
         style={{ width: '100%', minHeight: 44, marginTop: 4, background: 'transparent', border: '2px dashed ' + color.ink, borderRadius: 6, fontFamily: font.display, fontSize: 17, letterSpacing: '.04em', color: color.ink, cursor: 'pointer' }}>
-        {inHand ? (srFull ? 'HITCH · SEND ONE AWAY' : 'HITCH INTO YOUR CARAVAN') : 'RESERVE IT · FREE'}</button>
+        {srFull ? 'HITCH · SEND ONE AWAY' : 'HITCH INTO YOUR CARAVAN'}</button>
     ) : null
+    // Reserve sits in the bottom bar, beside BUY (the user, 2026-12-06)
+    const srReserve = srKey && !inHand ? { label: 'RESERVE', anchor: 'reserve', onPress: () => { motion.finish(); setZoom(null); void save(s => activateDcAbility(s, me, srKey)) } } : null
     const nextSv = gs.wlPool === 'saltroad' && isSv ? gs.superVillains[1] : undefined
-    const roadNext = gs.wlPool === 'saltroad' && inLine ? srRoadNext(gs) : undefined
-    const srLook = [srToll0 ? `Omen toll: ${srToll0} (you have ${p.srOmen ?? 0}), paid as you beat it.` : '', nextSv ? `Next Calamity: ${cardOf(nextSv).name}.` : '', roadNext ? `Road next: ${cardOf(roadNext).name}.` : ''].filter(Boolean).join(' ')
+    const srLook = [srToll0 ? `Omen toll: ${srToll0} (you have ${p.srOmen ?? 0}), paid as you beat it.` : '', nextSv ? `Next Calamity: ${cardOf(nextSv).name}.` : ''].filter(Boolean).join(' ')
     const srNote = srKey && inHand ? `Hitched, it goes into your Caravan (${caravanOf(gs, me).length} of ${camelsOf(gs, me)} camels) without its effect, and its Caravan line works every turn.`
-      : srKey ? `Set it aside, free, once a turn (at most ${SR_RULES.reserveMax}): buy it later from your Reserve.` : ''
+      : ''
     const agesNote = pyrSlot >= 0 ? 'Still covered: it can be bought once every card over it has gone.' : salvage ? `Salvage uses one of your ${AGES_RULES.takes} takes; the card is destroyed.` : ''
     const note = jld ? zoomNote(gs, me, c, isSv) : [srLook, srNote, agesNote, plagueNote, strikeNote, graveNote, surchargeNote, fa ? `${dcWord('First Appearance')} (already happened): ${attackText(baseId(c), true)}` : ''].filter(Boolean).join('\n')
     return withHint('turn', { on: 'zoom', zoom, slot: gs.lineUp.indexOf(c) },
-      <CardView card={isSv ? { ...faceOf(c, false), cost: price } : faceOf(c, false)} where={where} power={myTurn ? t.power : 0} onBack={closeZoom} action={action}
+      <CardView card={isSv ? { ...faceOf(c, false), cost: price } : faceOf(c, false)} where={where} power={myTurn ? t.power : 0} onBack={closeZoom} action={action ?? (srReserve && inLine && can && price > t.power ? { label: `${price - t.power} MORE ${dcWord('POWER')} TO BUY`, disabled: true, onPress: () => {} } : null)} second={srReserve}
         footer={withRulings(faceOf(c, false), note || onTop || salvageButton || srButton ? <>
           {onTop ? <OnTopPanel gs={gs} me={me} sv={c} /> : null}
           {note ? <div style={{ whiteSpace: 'pre-line', fontFamily: font.body, fontWeight: 600, fontSize: 13, lineHeight: 1.25, color: cardOf(c).transformed ? color.mutedOnInk : dcSkin() === 'salt' && cardOf(c).superVillain ? BONE : color.muted }}>{note}</div> : null}
