@@ -108,3 +108,23 @@ describe('ladder bookkeeping', () => {
     expect(leaves.some(x => x.field === 'n' && x.op === 'power')).toBe(true)
   })
 })
+
+describe('the buff ladder mirrors the nerf one', () => {
+  it('cost down by 1 or 2 (never under 1), numbers up by 1, conditions easier', () => {
+    const cost = ladderCandidates(at('wlFearGas', 'cost'), ctx(card('wlFearGas'), { dir: 'buff' })).cands.map(c => c.label)
+    expect(cost.every(l => !/→0|→-/.test(l))).toBe(true)
+    const amon = ladderCandidates(at('wlAmonSur', 'number'), ctx(card('wlAmonSur'), { dir: 'buff' })).cands.map(c => c.label)
+    expect(amon).toContain('number:fx.0.n 2→3')
+    const sor = ladderCandidates(at('wlSoranik', 'number'), ctx(card('wlSoranik'), { dir: 'buff' })).cands.map(c => c.label)
+    expect(sor.some(l => /c\.min 2→1/.test(l))).toBe(true)
+  })
+  it('line rung: swaps for a better op, or adds a line only to a card with at most one', () => {
+    const lines = ladderCandidates(at('wlAmonSur', 'line'), ctx(card('wlAmonSur'), { dir: 'buff' })).cands.map(c => c.label)
+    expect(lines.every(l => l.startsWith('line:swap') || l.startsWith('line:add'))).toBe(true)
+    const fat = { ...card('wlAmonSur'), wl: { ...card('wlAmonSur').wl!, fx: [{ k: 'power', n: 1 }, { k: 'power', n: 1 }, { k: 'power', n: 1 }] } } as DcCard
+    expect(ladderCandidates(at('wlAmonSur', 'line'), ctx(fat, { dir: 'buff' })).cands.some(c => c.label.startsWith('line:add'))).toBe(false)
+  })
+  it('rule levers: none when asked for none', () => {
+    expect(ruleCandidates({}, [], new Set(), 0)).toEqual([])
+  })
+})

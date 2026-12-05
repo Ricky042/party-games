@@ -32,3 +32,12 @@ describe('the tuner steps', () => {
     expect(renderRoundSummary(1, {}, [], [])).toBe(renderRoundSummary(1, {}, [], []))
   })
 })
+
+describe('v2 defaults', () => {
+  it('five nerfs and five buffs, rule levers off, the four weights', () => {
+    expect(DEFAULTS.cards).toBe(5)
+    expect(DEFAULTS.buffs).toBe(5)
+    expect(DEFAULTS.rules).toBe(0)
+    expect(DEFAULTS.wv + DEFAULTS.wd + DEFAULTS.ws + DEFAULTS.wl).toBeCloseTo(1, 9)
+  })
+})

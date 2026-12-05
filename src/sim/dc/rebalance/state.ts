@@ -14,7 +14,13 @@ export interface Config {
   perCard: number
   rules: number
   accept: number
-  buffs: boolean
+  /** buff drivers a round (and `cards` nerf drivers) */
+  buffs: number
+  /** the weights of J: card strength spread (V), dead cards (D), seat spread, early lead */
+  wv: number
+  wd: number
+  ws: number
+  wl: number
   early: number
   seed: number
   seedfile: string
@@ -36,12 +42,12 @@ export interface Config {
 }
 
 export const DEFAULTS: Config = {
-  rounds: 12, hours: 9, cards: 8, perCard: 4, rules: 6, accept: 2, buffs: true, early: 4, seed: 1, seedfile: 'sim-out/tune/seed.json', reworks: 'src/sim/dc/rebalance/reworks.json',
+  rounds: 12, hours: 9, cards: 5, perCard: 4, rules: 0, accept: 2, buffs: 5, wv: 0.4, wd: 0.2, ws: 0.2, wl: 0.2, early: 4, seed: 1, seedfile: 'sim-out/tune/seed.json', reworks: 'src/sim/dc/rebalance/reworks.json',
   judges: ['A', 'B'], pre: 400, r1: 100, r2: 300, r3: 600, r3x: 200, b: 500, verify: 600, keep1: 12, keep2: 4,
   holdout: { p45: 1500, p3: 400, p2: 200 }, loo: 600, smoke: false,
 }
 /** `--smoke`: one round of the smallest sizes, to see the pipeline run end to end. */
-export const SMOKE: Partial<Config> = { rounds: 1, cards: 2, rules: 1, perCard: 2, pre: 10, r1: 10, r2: 10, r3: 20, r3x: 10, b: 10, verify: 10, keep1: 3, keep2: 2, holdout: { p45: 10, p3: 10, p2: 10 }, loo: 10, smoke: true }
+export const SMOKE: Partial<Config> = { rounds: 1, cards: 1, buffs: 1, rules: 0, perCard: 2, pre: 10, r1: 10, r2: 10, r3: 20, r3x: 10, b: 10, verify: 10, keep1: 3, keep2: 2, holdout: { p45: 10, p3: 10, p2: 10 }, loo: 10, smoke: true }
 
 export interface Change {
   round: number

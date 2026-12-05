@@ -3,7 +3,23 @@
 // Power in its first E own turns went on to win (lead). Pure: rows in, numbers out, no games played here.
 import { COUNT_WEIGHT } from '../stats'
 import type { Row } from '../pool'
-import { WL_VP } from '../../../data/dcWolCards'
+import { WL_MAIN_DECK, WL_VP } from '../../../data/dcWolCards'
+
+const MAIN = new Set(WL_MAIN_DECK.map(c => c.id))
+/** The main-deck cards the card-viability part reads, in a fixed order. */
+export const MAIN_IDS: string[] = WL_MAIN_DECK.map(c => c.id).sort()
+/** A card is dead when it is bought less often than this when it is a legal, affordable buy. */
+export const DEAD_BELOW = 0.10
+/** A card's strength is its early-buy lift shrunk toward 1 by n/(n+SHRINK_N), n the seats that bought it early. */
+export const SHRINK_N = 200
+/** Fewest offers a card needs (in the games read) to count in D. */
+export const MIN_OFF = 30
+
+/** What the four parts of J weigh (the sum is 1; at the baseline every part is 1.00, so J is too). */
+export interface Weights { v: number; d: number; s: number; l: number }
+export const DEFAULT_W: Weights = { v: 0.4, d: 0.2, s: 0.2, l: 0.2 }
+/** One card in one game: [offered (legal and affordable, summed over turns), copies bought, seats that bought it in the first E turns, their summed lift]. */
+export type CardContrib = [number, number, number, number]
 
 /** The early turns the lead is read over. */
 export const EARLY = 4
@@ -35,6 +51,8 @@ export interface Deal {
   pk: number
   /** the winner's bought Victory Points as a share of their points */
   bv: number
+  /** the main-deck cards of this game, for the viability parts V and D (sparse: only cards that came up) */
+  cc?: Record<string, CardContrib>
 }
 
 /** The early leader's edge: mean win share of the seat(s) with the highest `score`, in (w − 1/n)/(1 − 1/n). */
@@ -56,7 +74,7 @@ export function spreadOf(vps: number[]): number {
 }
 
 /** A game's row as a Deal. */
-export function dealOf(r: Row): Deal {
+export function dealOf(r: Row, early = EARLY): Deal {
   const n = r.s.length
   const vps = r.s.map(s => s.vp), wins = r.s.map(s => s.w)
   const sorted = [...vps].sort((a, b) => b - a)
@@ -64,6 +82,18 @@ export function dealOf(r: Row): Deal {
   const winners = r.s.filter(s => s.w > 0)
   const wv = winners.reduce((s, x) => s + x.vp, 0), wb = winners.reduce((s, x) => s + x.vb * (WL_VP.vp ?? 1), 0)
   const peaks = r.s.map(s => s.st?.peakPower ?? 0)
+  const cc: Record<string, CardContrib> = {}
+  for (const [id, t] of Object.entries(r.off ?? {})) if (MAIN.has(id)) (cc[id] ??= [0, 0, 0, 0])[0] += t
+  for (const s of r.s) {
+    const lift = s.w * n, seen = new Set<string>()
+    for (const [turn, id] of s.st?.buys ?? []) {
+      if (!MAIN.has(id)) continue
+      const c = (cc[id] ??= [0, 0, 0, 0])
+      c[1] += 1
+      if (turn <= early && !seen.has(id)) { seen.add(id); c[2] += 1; c[3] += lift }
+    }
+  }
+  for (const c of Object.values(cc)) c[3] = Math.round(c[3] * 1e4) / 1e4
   return {
     k: `${n}:${r.g}`, n,
     sp: spreadOf(vps), ld: leadOf(e.map(x => x[0]), wins), es: leadOf(e.map(x => x[1]), wins),
@@ -74,21 +104,60 @@ export function dealOf(r: Row): Deal {
     big: r.s.filter(s => (s.st?.peakPower ?? 0) >= BIG_POWER || (s.st?.peakDraws ?? 0) >= BIG_DRAWS).length / n,
     pk: peaks.reduce((s, v) => s + v, 0) / n,
     bv: wv ? Math.min(1, wb / wv) : 0,
+    ...(Object.keys(cc).length ? { cc } : {}),
   }
 }
 
 /** Round-1 baseline means per player count for one judge: what 1.00 is. */
-export interface Norm { sp: Record<number, number>; ld: Record<number, number> }
+export interface Norm {
+  sp: Record<number, number>
+  ld: Record<number, number>
+  /** the viability baselines and the weights; without them J is the plain half spread, half lead */
+  v0?: number
+  d0?: number
+  w?: Weights
+}
 
 /** A game's j: half spread, half lead, each against the baseline's mean (a baseline of 0 or less counts as 1). */
-export const jOf = (d: Deal, norm: Norm): number => 0.5 * d.sp / (norm.sp[d.n] > 0 ? norm.sp[d.n] : 1) + 0.5 * d.ld / (norm.ld[d.n] > 0 ? norm.ld[d.n] : 1)
+export const jOf = (d: Deal, norm: Norm): number => (norm.w?.s ?? 0.5) * d.sp / (norm.sp[d.n] > 0 ? norm.sp[d.n] : 1) + (norm.w?.l ?? 0.5) * d.ld / (norm.ld[d.n] > 0 ? norm.ld[d.n] : 1)
 
 /** Frozen norms from a set of baseline deals. */
-export function normOf(deals: readonly Deal[]): Norm {
+export function normOf(deals: readonly Deal[], w?: Weights, vdDeals: readonly Deal[] = deals): Norm {
   const sp: Record<number, number[]> = {}, ld: Record<number, number[]> = {}
   for (const d of deals) { (sp[d.n] ??= []).push(d.sp); (ld[d.n] ??= []).push(d.ld) }
   const mean = (a: number[]) => a.reduce((s, v) => s + v, 0) / a.length
-  return { sp: Object.fromEntries(Object.entries(sp).map(([k, v]) => [k, mean(v)])), ld: Object.fromEntries(Object.entries(ld).map(([k, v]) => [k, mean(v)])) }
+  const norm: Norm = { sp: Object.fromEntries(Object.entries(sp).map(([k, v]) => [k, mean(v)])), ld: Object.fromEntries(Object.entries(ld).map(([k, v]) => [k, mean(v)])) }
+  if (!w) return norm
+  const { v, d } = vdOf(statsOf(vdDeals))
+  return { ...norm, w, v0: v > 0 ? v : 1, d0: d > 0 ? d : 1 }
+}
+
+// ── card viability: V (how unevenly strong the cards are) and D (how many are dead) ──
+export interface CardStat { off: number; bought: number; eb: number; lift: number; rate: number; str: number }
+const strOf = (eb: number, liftSum: number) => (eb > 0 ? 1 + (liftSum / eb - 1) * (eb / (eb + SHRINK_N)) : 1)
+/** Per card over some games. */
+export function statsOf(deals: readonly Deal[]): Record<string, CardStat> {
+  const acc: Record<string, [number, number, number, number]> = {}
+  for (const d of deals) for (const [id, c] of Object.entries(d.cc ?? {})) { const o = (acc[id] ??= [0, 0, 0, 0]); o[0] += c[0]; o[1] += c[1]; o[2] += c[2]; o[3] += c[3] }
+  return Object.fromEntries(Object.entries(acc).map(([id, o]) => [id, { off: o[0], bought: o[1], eb: o[2], lift: o[2] ? o[3] / o[2] : 1, rate: o[0] ? o[1] / o[0] : 0, str: strOf(o[2], o[3]) }]))
+}
+/** V: the sd of the cards' strengths, weighted by how often each was a buy on offer. D: the mean of max(0, DEAD_BELOW − buy rate)/DEAD_BELOW over the cards offered at least MIN_OFF times (it moves smoothly as a card comes alive). dead: how many of those are under DEAD_BELOW. */
+export function vdOf(stats: Record<string, CardStat>): { v: number; d: number; dead: number; cards: number } {
+  let ws = 0, m = 0, d = 0, dead = 0, k = 0
+  for (const c of Object.values(stats)) { if (c.off > 0) { ws += c.off; m += c.off * c.str } }
+  m = ws ? m / ws : 1
+  let vv = 0
+  for (const c of Object.values(stats)) {
+    if (c.off > 0) vv += c.off * (c.str - m) ** 2
+    if (c.off >= MIN_OFF) { k++; d += Math.max(0, DEAD_BELOW - c.rate) / DEAD_BELOW; if (c.rate < DEAD_BELOW) dead++ }
+  }
+  return { v: ws ? Math.sqrt(vv / ws) : 0, d: k ? d / k : 0, dead, cards: k }
+}
+/** The viability term of J for these games. */
+export function vdTerm(deals: readonly Deal[], norm: Norm): number {
+  if (!norm.w || !norm.v0 || !norm.d0) return 0
+  const { v, d } = vdOf(statsOf(deals))
+  return norm.w.v * v / norm.v0 + norm.w.d * d / norm.d0
 }
 
 /** COUNT_WEIGHT renormalised over the counts played. */
@@ -102,7 +171,7 @@ export function jOver(deals: readonly Deal[], norm: Norm): number {
   const by: Record<number, number[]> = {}
   for (const d of deals) (by[d.n] ??= []).push(jOf(d, norm))
   const w = countWeights(Object.keys(by).map(Number))
-  return Object.entries(by).reduce((s, [n, v]) => s + w[Number(n)] * (v.reduce((a, b) => a + b, 0) / v.length), 0)
+  return Object.entries(by).reduce((s, [n, v]) => s + w[Number(n)] * (v.reduce((a, b) => a + b, 0) / v.length), 0) + vdTerm(deals, norm)
 }
 
 // ── what a cell of games adds up to, for the guards and the report ──
@@ -124,7 +193,7 @@ export function cellOf(rows: readonly Row[], costOf: (id: string) => number, ear
   const c = emptyCell()
   for (const r of rows) {
     const n = r.s.length
-    c.deals.push(dealOf(r))
+    c.deals.push(dealOf(r, early))
     for (const [id, t] of Object.entries(r.off ?? {})) (c.cards[id] ??= [0, 0, 0, 0, 0, costOf(id)])[0] += t
     for (const s of r.s) {
       const lift = s.w * n
@@ -194,11 +263,22 @@ export interface Summary {
   /** hero lift sd over heroes with ≥50 seats; sd of lift by seat position, mean over counts */
   heroSd: number
   seatSpread: number
+  /** its standard error (a seat's lift has variance n−1 when one seat wins) */
+  seatSpreadSe: number
+  /** card viability: V, D, how many cards (offered ≥ MIN_OFF) are dead, and how many were read */
+  v: number
+  dv: number
+  dead: number
+  deadOf: number
+  /** per card: strength (early-buy lift shrunk toward 1) */
+  str: Record<string, number>
   /** per card: bought when offered */
   bwo: Record<string, number>
   topExcess: number
   topCard: string
 }
+
+const groupPos = (pos: Cell['pos']) => { const g: Record<string, [number, number][]> = {}; for (const [k, t] of Object.entries(pos)) (g[k.split(':')[0]] ??= []).push(t); return g }
 
 export function summarize(cell: Cell, norm: Norm): Summary {
   const d = cell.deals, N = d.length || 1
@@ -217,13 +297,23 @@ export function summarize(cell: Cell, norm: Norm): Summary {
   const byN: Record<string, number[]> = {}
   for (const [k, t] of Object.entries(cell.pos)) (byN[k.split(':')[0]] ??= []).push(t[1] / t[0])
   const spreads = Object.values(byN).filter(a => a.length > 1).map(a => Math.max(...a) - Math.min(...a))
+  let seVar = 0
+  for (const [n, ts] of Object.entries(groupPos(cell.pos))) {
+    if (ts.length < 2) continue
+    const m = ts.map(t => t[1] / t[0]), hi = m.indexOf(Math.max(...m)), lo = m.indexOf(Math.min(...m))
+    const nn = Number(n)
+    seVar += (nn - 1) / ts[hi][0] + (nn - 1) / ts[lo][0]
+  }
+  const seatSpreadSe = spreads.length ? Math.sqrt(seVar) / spreads.length : 0
+  const stats = statsOf(d), vd = vdOf(stats)
   const bwo = Object.fromEntries(Object.entries(cell.cards).filter(([, t]) => t[0] > 0).map(([id, t]) => [id, t[1] / t[0]]))
   const ex = Object.entries(excessTable(cell.cards)).sort((a, b) => b[1].excess - a[1].excess)[0]
   return {
     games: d.length, j: jOver(d, norm), jBy,
     spread: mean(x => x.sp), lead: mean(x => x.ld), fl: fls[Math.floor(fls.length / 2)] ?? 0, f2: mean(x => x.f2),
     leadWin, spendWin, rounds, bad: mean(x => x.bad), iss: mean(x => x.iss), big: mean(x => x.big), pk: mean(x => x.pk), bv: mean(x => x.bv),
-    heroSd: sd(lifts), seatSpread: spreads.length ? spreads.reduce((s, v) => s + v, 0) / spreads.length : 0,
+    heroSd: sd(lifts), seatSpread: spreads.length ? spreads.reduce((s, v) => s + v, 0) / spreads.length : 0, seatSpreadSe,
+    v: vd.v, dv: vd.d, dead: vd.dead, deadOf: vd.cards, str: Object.fromEntries(Object.entries(stats).map(([id, c]) => [id, c.str])),
     bwo, topExcess: ex ? ex[1].excess : 0, topCard: ex ? ex[0] : '',
   }
 }
@@ -241,11 +331,15 @@ export function guards(cand: Summary, base: Summary, orig: Summary, touched: rea
     const was = orig.bwo[id], now = cand.bwo[id]
     if (now !== undefined && was !== undefined && now < Math.max(0.03, 0.4 * was)) out.push(`dead:${id}`)
   }
-  for (const [id, v] of Object.entries(cand.bwo)) if (v > 0.85 && !((orig.bwo[id] ?? 0) > 0.85)) out.push(`always:${id}`)
+  // a card past 85% bought-when-offered is a fail only if it rose by more than 5 points over the baseline's own rate (a card already
+  // at 85% wobbles across the line)
+  for (const [id, v] of Object.entries(cand.bwo)) if (v > 0.85 && v > (orig.bwo[id] ?? 0) + 0.05) out.push(`always:${id}`)
   if (cand.topExcess > base.topExcess + 0.10) out.push('top-driver')
   if (cand.pk < 0.75 * orig.pk) out.push('peak-power')
   if (cand.big < 0.5 * orig.big) out.push('big-turns')
   if (cand.heroSd > orig.heroSd + 0.10) out.push('hero-spread')
-  if (cand.seatSpread > orig.seatSpread + 0.08) out.push('seat-spread')
+  // a rise in the seat-order lift range counts only if it is big and not noise (z over 2)
+  const dz = (cand.seatSpread - orig.seatSpread) / Math.sqrt(Math.max(1e-12, cand.seatSpreadSe ** 2 + orig.seatSpreadSe ** 2))
+  if (cand.seatSpread > orig.seatSpread + 0.08 && dz > 2) out.push('seat-spread')
   return out
 }

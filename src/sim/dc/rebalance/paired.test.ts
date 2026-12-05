@@ -35,3 +35,26 @@ describe('paired', () => {
     expect(mergeSet(cs, 1).map(c => c.id)).toEqual(['a'])
   })
 })
+
+import { DEFAULT_W, MAIN_IDS, normOf } from './objective'
+const [ID_A, ID_B] = MAIN_IDS
+const dc = (n: number, g: number, cc: Deal['cc']): Deal => ({ ...d(n, g, 0.4, 0.2), cc })
+describe('paired bootstrap', () => {
+  const mk = (strong: boolean) => Array.from({ length: 120 }, (_x, g) => dc(4, g, { [ID_A]: [2, 1, 1, strong ? 2.5 : 1], [ID_B]: [2, g % 3 ? 1 : 0, 1, 1] }))
+  const base = mk(true), cand = mk(false)
+  const norm = normOf(base, DEFAULT_W)
+  it('an arm against itself is exactly zero', () => {
+    const r = pairedJ(base, base, norm)
+    expect(r.mean).toBe(0)
+    expect(r.n).toBe(120)
+  })
+  it('flattening one strong card lowers J and the same deals give the same z twice', () => {
+    const r1 = pairedJ(base, cand, norm), r2 = pairedJ(base, cand, norm)
+    expect(r1.mean).toBeLessThan(0)
+    expect(r1.z).toBe(r2.z)
+    expect(r1.se).toBeGreaterThanOrEqual(0)
+  })
+  it('without weights it is the plain per-deal test', () => {
+    expect(pairedJ(base, cand, { sp: { 4: 1 }, ld: { 4: 1 } }).mean).toBeCloseTo(0, 9)
+  })
+})

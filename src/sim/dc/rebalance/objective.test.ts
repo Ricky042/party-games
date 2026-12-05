@@ -62,3 +62,45 @@ describe('objective', () => {
     expect(guards({ ...base, seatSpread: 0.5 }, base, base)).toContain('seat-spread')
   })
 })
+
+import { DEAD_BELOW, DEFAULT_W, statsOf, vdOf } from './objective'
+const ccDeal = (k: number, cc: Deal['cc'], over: Partial<Deal> = {}): Deal => ({ ...deal({ k: `4:${k}` }), cc, ...over })
+
+describe('card viability', () => {
+  it('strength is the early-buy lift shrunk toward 1 by n/(n+200)', () => {
+    const deals = Array.from({ length: 100 }, (_x, i) => ccDeal(i, { a: [2, 1, 1, 2] }))
+    const st = statsOf(deals).a
+    expect(st.eb).toBe(100)
+    expect(st.lift).toBeCloseTo(2, 9)
+    expect(st.str).toBeCloseTo(1 + 1 * (100 / 300), 9)
+    expect(st.rate).toBeCloseTo(0.5, 9)
+  })
+  it('V is the offer-weighted sd of strengths; equal cards give 0', () => {
+    const even = statsOf(Array.from({ length: 40 }, (_x, i) => ccDeal(i, { a: [1, 1, 1, 1], b: [1, 1, 1, 1] })))
+    expect(vdOf(even).v).toBeCloseTo(0, 9)
+    const odd = statsOf(Array.from({ length: 40 }, (_x, i) => ccDeal(i, { a: [1, 1, 1, 3], b: [1, 1, 1, 0] })))
+    expect(vdOf(odd).v).toBeGreaterThan(0.1)
+  })
+  it('D moves smoothly: a card at 5% counts half, at 0% counts fully, over 10% not at all; cards offered rarely are left out', () => {
+    const mk = (rate: number) => statsOf(Array.from({ length: 100 }, (_x, i) => ccDeal(i, { a: [1, i < rate * 100 ? 1 : 0, 0, 0] })))
+    expect(vdOf(mk(0)).d).toBeCloseTo(1, 9)
+    expect(vdOf(mk(0.05)).d).toBeCloseTo(0.5, 9)
+    expect(vdOf(mk(0.2)).d).toBe(0)
+    expect(vdOf(mk(0.05)).dead).toBe(1)
+    expect(vdOf(statsOf([ccDeal(0, { a: [5, 0, 0, 0] })])).cards).toBe(0)
+    expect(DEAD_BELOW).toBe(0.1)
+  })
+  it('J is 1.00 at its own baseline with the four weights', () => {
+    const deals = Array.from({ length: 60 }, (_x, i) => ccDeal(i, { a: [2, 1, 1, i % 2 ? 3 : 0.5], b: [2, i % 20 ? 0 : 1, 0, 0] }, { sp: 0.2 + (i % 3) * 0.1, ld: 0.1 + (i % 2) * 0.2 }))
+    const norm = normOf(deals, DEFAULT_W)
+    expect(jOver(deals, norm)).toBeCloseTo(1, 6)
+  })
+  it('a seat-spread rise is not a fail unless it is big and not noise; an always-bought card must rise by 5 points', () => {
+    const base = summarize(cellOf([], () => 1), normOf([deal()]))
+    const mkS = (over: object) => ({ ...base, ...over }) as typeof base
+    const orig = mkS({ seatSpread: 0.1, seatSpreadSe: 0.01, bwo: { rf: 0.85 }, rounds: {} })
+    expect(guards(mkS({ seatSpread: 0.25, seatSpreadSe: 0.2, bwo: { rf: 0.86 }, rounds: {} }), orig, orig)).toEqual([])
+    expect(guards(mkS({ seatSpread: 0.25, seatSpreadSe: 0.01, bwo: { rf: 0.86 }, rounds: {} }), orig, orig)).toEqual(['seat-spread'])
+    expect(guards(mkS({ seatSpread: 0.1, seatSpreadSe: 0.01, bwo: { rf: 0.91 }, rounds: {} }), orig, orig)).toEqual(['always:rf'])
+  })
+})

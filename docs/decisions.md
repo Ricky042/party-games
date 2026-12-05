@@ -1423,3 +1423,9 @@ Rule: a player-noticeable change to Tend, DC or War of Light bumps that game's c
      known rule, in the Helper's Calamities tip); the risen Calamity's sheet drops its "While risen" line, which the ON
      TOP NOW panel above it already says; and the next Calamity is no longer named anywhere (it was on the sheet). Rule:
      a line the panel or a known rule says is not printed again on the card.
+593. **Rebalance tuner v2: every card viable (2026-12-06, the user).** Run 1 moved the snowball score by at most 10% and
+     accepted nothing. The user wants the strong cards brought down and the weak ones up so everything is playable, and a
+     draw cap only as a last resort. J is now 0.4 V + 0.2 D + 0.2 spread + 0.2 lead (V: spread of card strengths, D: how far
+     cards sit under 10% bought), with a paired bootstrap for its z; each round tries 5 nerfs and 5 buffs; rule levers are off
+     (`--rules 0`); the seat-spread and always-bought guards tolerate noise. Rule: a tuner objective that only reads one symptom
+     finds nothing to fix.

@@ -49,6 +49,19 @@ export function renderReport(s: State, fin: Final | null, textOf: (id: string) =
   } else if (!s.changes.length) L.push('No change was accepted, so no hold-out was played.')
   else L.push('The hold-out did not run (the run was stopped before it finished). Run the same command again to play it.')
   for (const j of s.config.judges) if (fin && Object.keys(fin.holdout).length && !fin.holdout[j]) L.push(`The hold-out for judge ${j} did not run.`)
+  L.push('', '## Card viability', '')
+  const hv = fin?.holdout.A
+  if (hv) {
+    L.push('| | before | after |', '| --- | --- | --- |',
+      `| V, how uneven the cards' strengths are | ${f(hv.orig.v)} | ${f(hv.comp.v)} |`,
+      `| D, how far cards sit under 10% bought | ${f(hv.orig.dv)} | ${f(hv.comp.dv)} |`,
+      `| cards bought under 10% of the times they were a buy | ${hv.orig.dead} of ${hv.orig.deadOf} | ${hv.comp.dead} of ${hv.comp.deadOf} |`)
+    const touched = [...new Set(s.changes.map(c => c.card).filter((x): x is string => !!x))]
+    if (touched.length) {
+      L.push('', '| card | bought when offered, before | after | strength, before | after |', '| --- | --- | --- | --- | --- |')
+      for (const id of touched) L.push(`| ${nameOf(id)} | ${f(hv.orig.bwo[id] ?? 0, 2)} | ${f(hv.comp.bwo[id] ?? 0, 2)} | ${f(hv.orig.str[id] ?? 1, 2)} | ${f(hv.comp.str[id] ?? 1, 2)} |`)
+    }
+  } else L.push(s.changes.length ? 'Not measured: the hold-out did not run.' : 'Nothing was accepted, so nothing changed.')
   L.push('', '## Accepted changes', '')
   if (!s.changes.length) L.push('None.')
   for (const ch of s.changes) {

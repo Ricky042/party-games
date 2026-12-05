@@ -1,6 +1,6 @@
 // The lab's `rebalance` stage: the auto-balance tuner (docs/sim.md, "The rebalance tuner").
-//   npm run sim:lab -- rebalance --out sim-out/tune/run1 --workers 16 [--smoke] [--rounds 12] [--hours 9] [--cards 8] [--per-card 4]
-//     [--rules 6] [--accept 2] [--buffs 1] [--early 4] [--seed 1] [--seedfile sim-out/tune/seed.json]
+//   npm run sim:lab -- rebalance --out sim-out/tune/run1 --workers 16 [--smoke] [--rounds 12] [--hours 9] [--cards 5] [--per-card 4]
+//     [--rules 0] [--accept 2] [--buffs 5] [--wv 0.4 --wd 0.2 --ws 0.2 --wl 0.2] [--early 4] [--seed 1] [--seedfile sim-out/tune/seed.json]
 //     [--reworks src/sim/dc/rebalance/reworks.json] [--judges A,B]      (every size in config.ts's DEFAULTS is a flag too: --r1 100 …)
 // A round races candidate changes against the composite on the same deals, judged by two bots (A: the Champion net, B: the Master's
 // model with its card values moved for the patch), keeps what both agree on, and merges it. Every step writes its file, so the same
@@ -55,7 +55,7 @@ export function configOf(a: Record<string, string>): Config {
   for (const [k0, v] of Object.entries(a)) {
     const k = camel(k0)
     if (k === 'judges') c.judges = v.split(',').filter(x => x === 'A' || x === 'B') as Judge[]
-    else if (k === 'buffs') c.buffs = v !== '0' && v !== 'false'
+    else if (k === 'buffs') c.buffs = v === 'false' ? 0 : v === 'true' ? 5 : Number(v)
     else if (k === 'seedfile' || k === 'reworks') (c as unknown as Record<string, unknown>)[k] = v
     else if (k in c && typeof (c as unknown as Record<string, unknown>)[k] === 'number') (c as unknown as Record<string, unknown>)[k] = Number(v)
   }
@@ -95,6 +95,7 @@ export async function stageRebalance(c: RebCtx): Promise<string> {
   const seedFile = readJson<Seed>(resolve(cfg.seedfile))
   if (!seedFile) log(`no seed file at ${cfg.seedfile}: starting without the saved-data seed`)
   const reworks = readJson<Rework[]>(resolve(cfg.reworks)) ?? []
+  const weights = { v: cfg.wv, d: cfg.wd, s: cfg.ws, l: cfg.wl }
   const mainIds = new Set(WL_MAIN_DECK.map(x => x.id))
   const elapsedH = () => (S.usedMs + Date.now() - lastSave) / 3_600_000
   const seedOf = (round: number, judge: Judge) => cfg.seed + 7919 * round + (judge === 'B' ? 1 : 0)
@@ -216,10 +217,10 @@ export async function stageRebalance(c: RebCtx): Promise<string> {
         const mb = await cells(rdir, [base], { name: 'pre', judge: 'B', seed: sB, segs: fourFive(2000, 2000 + nB) }, 'the baseline read (B)')
         const mb0 = await cells(rdir, [base], { name: 'pre-low', judge: 'B', seed: sB, segs: lowSegs(Math.max(20, Math.round(nB / 4))) }, 'the baseline read at 3p and 2p (B)')
         if (!complete(mb, ['base']) || !complete(mb0, ['base'])) { halted = true; break }
-        const norm = normOf([...mb.base.deals, ...mb0.base.deals])
+        const norm = normOf([...mb.base.deals, ...mb0.base.deals], weights, mb.base.deals)
         nb = { norm, sum: summarize(mb.base, norm) }
       }
-      if (!S.norm.A) { S.norm.A = normOf([...cell.deals, ...(m0.base?.deals ?? [])]); S.orig.A = summarize(cell, S.norm.A) }
+      if (!S.norm.A) { S.norm.A = normOf([...cell.deals, ...(m0.base?.deals ?? [])], weights, cell.deals); S.orig.A = summarize(cell, S.norm.A) }
       if (nb && !S.norm.B) { S.norm.B = nb.norm; S.orig.B = nb.sum }
       save()
       prog.pre = true
@@ -290,7 +291,8 @@ export async function stageRebalance(c: RebCtx): Promise<string> {
       prog.resA = {}
       for (const k of keys) {
         if (!m[k]) continue
-        const touched = byKey.get(k)!.card ? [byKey.get(k)!.card!] : []
+        // a buffed card is meant to be bought more: the dead-card guard is for the cards a change might kill
+        const touched = byKey.get(k)!.card && byKey.get(k)!.dir === 'nerf' ? [byKey.get(k)!.card!] : []
         prog.resA[k] = { res: pairedJ(m.base.deals, m[k].deals, normA!), guards: guards(summarize(m[k], normA!), cb, S.orig.A!, touched) }
       }
       prog.passA = keys.filter(k => prog.resA![k] && decide(prog.resA![k].res, null, prog.resA![k].guards, []).accept)
@@ -304,7 +306,7 @@ export async function stageRebalance(c: RebCtx): Promise<string> {
         const m = await cells(rdir, arms(keys), { name: 'b', judge: 'B', seed: sB, segs: fourFive(0, cfg.b) }, 'judge B on the finalists')
         if (!complete(m, ['base', ...keys])) { halted = true; break }
         const cb = summarize(must(m, 'base', 'b'), S.norm.B!)
-        for (const k of keys) if (m[k]) prog.resB[k] = { res: pairedJ(m.base.deals, m[k].deals, S.norm.B!), guards: guards(summarize(m[k], S.norm.B!), cb, S.orig.B!, byKey.get(k)!.card ? [byKey.get(k)!.card!] : []) }
+        for (const k of keys) if (m[k]) prog.resB[k] = { res: pairedJ(m.base.deals, m[k].deals, S.norm.B!), guards: guards(summarize(m[k], S.norm.B!), cb, S.orig.B!, byKey.get(k)!.card && byKey.get(k)!.dir === 'nerf' ? [byKey.get(k)!.card!] : []) }
       } else for (const k of keys) prog.resB[k] = { res: null, guards: [] }
       writeJson(progFile, prog)
       continue

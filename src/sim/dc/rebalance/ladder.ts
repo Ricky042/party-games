@@ -211,7 +211,8 @@ function lineCands(current: DcCard, dir: Dir, lib: readonly LibOp[], ladder: Lad
     out.push(cand(current.id, 'line', dir, 'drop madness', { cards: { [current.id]: { wl: { madness: null } } } }))
     if (wl.madness.length > 1) wl.madness.forEach((_o, i) => out.push(cand(current.id, 'line', dir, `drop madness.${i}`, { cards: { [current.id]: { wl: { madness: wl.madness!.filter((_x, j) => j !== i) } } } })))
   }
-  if (dir === 'buff') {
+  // a weak card with one line or none gets a second line from the library (worth 0.5 to 1.5)
+  if (dir === 'buff' && fx.length <= 1) {
     const adds = lib.filter(l => l.value >= 0.5 && l.value <= 1.5 && !fx.some(o => JSON.stringify(o) === JSON.stringify(l.op))).sort((a, b) => Math.abs(a.value - 1) - Math.abs(b.value - 1)).slice(0, 2)
     for (const s of adds) out.push(cand(current.id, 'line', dir, `add ${s.op.k}(${s.from})`, { cards: { [current.id]: { wl: { fx: [...fx, s.op] } } } }))
   }
