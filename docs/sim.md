@@ -136,3 +136,28 @@ Light only. The base set's cards reach the search through `bots/baseOps.ts` (`do
   dropped (0.99 and 0.98 against the shipped table), so it stays.
 - **The stall it found:** X-Ray Vision playing Clayface playing X-Ray Vision looped and hit the move cap in about 4% of
   bot games. Fixed by the official Clayface ruling (a card still resolving can't be replayed, `turn.resolving`).
+
+## The rebalance tuner (`rebalance`, 2026-12-06)
+
+An auto-balance pass for War of Light: it looks for card and rule changes that shrink the early snowball without flattening skill, plays them, and writes a patch. Code in `src/sim/dc/rebalance/`; the stage is `rebalance` in `lab.ts` (and `rebalance-report`).
+
+```
+npx tsx tools/wol/rebalance-seed.ts --tiers A:/claude-work/tiers --out sim-out/tune/seed.json     # once: from saved data, plays nothing
+npm run sim:lab -- rebalance --out sim-out/tune/run1 --workers 16 [--smoke] [--rounds 12] [--hours 9] [--cards 8] [--per-card 4] [--rules 6] [--accept 2] [--buffs 1] [--early 4] [--seed 1] [--seedfile ...] [--reworks ...] [--judges A,B]
+```
+
+Every size in `state.ts` DEFAULTS is a flag too (`--r1 100 --r2 300 --r3 600 --b 500 --verify 600 --keep1 12 --keep2 4`). `--smoke` is one round at the smallest sizes, to see the pipeline run end to end.
+
+**The objective J.** Per game `j = 0.5·spread/S0[n] + 0.5·lead/L0[n]`: the spread of final VP and how much the early-Power leader's lead decides it, each scaled by the starting norm per player count (frozen per judge), weighted over the counts played. Lower is better.
+
+**Two judges.** A is the Champion net (`rules=punch+dodge+plague+hold`); B is the Master's model with `rv=1`, which moves its learned card values to fit the patch in force (`revalue.ts`). A change is kept only if A's paired z is at most -2.24, B's at most -1.0, and every guard (stalls, rounds, dead or always-bought cards, hero and seat spread, peak Power) holds under both.
+
+**A round.** `pre` (baseline games, the norms) → `verify` (last round's merge against the composite before it, on fresh deals; a merge that is not better is reverted and blacklisted) → `cands` (the cards driving the early lead, from this baseline plus the seed's score, which halves each round; plus rule levers) → `r1`, `r2` (racing on the same deals, keep 12 then 4) → `r3` (fresh deals) → `b` (judge B) → `accept` (the best change, plus one more touching different cards). A card's candidates climb a ladder: cost, number, line (an op from the library), makeover (`reworks.json`). A card that runs out of rungs goes to `rework-wanted.json`. Patches merge as whole-key replacements, later wins.
+
+**Rule levers** are in `WL_LEVERS` (`src/utils/dc/wolLevers.ts`: `vpPerTurn`, `vpStep`, `drawCap`, all off by default) beside the existing `WL_RULES`, `vpCost` and `vpCopies`. The seed orders them (Victory Points bought are 27% of winners' VP in the saved data, so the VP levers come last).
+
+**`reworks.json`** (`src/sim/dc/rebalance/reworks.json`, starts as `[]`) holds hand-written makeovers, tried when a card has used its other rungs. Entry: `{ "card": "wlAtrocitus", "label": "Rage costs life", "why": "...", "cost": 5, "copies": 1, "wl": { ... } }`, where `wl` is the card's `WlInfo` replacement (omit `cost`/`copies`/`wl` to leave them). Read `rework-wanted.json` for the cards waiting.
+
+**Outputs** in `--out`: `state.json`, `config.json`, `status.json`, `tune.log`, `errors.log`, `rounds/rNNN/{cands,prog,r1,r2,summary,done}.json|md`, `rounds/rNNN/cells/` (cached games), `patch/composite.json` (a `--patch` file for any lab stage, with `name`, `why` and `changes`), `patch/<change>.json`, `rework-wanted.json`, and at the end `final/` (hold-out on seed 900000: 1500 4p/5p, 400 3p, 200 2p under both judges; the Champion alone against Hard, warning if its lift over 1.0 falls by more than 20%; leave-one-out per change) and `report.md`/`report.json` (J before and after with its 95% interval, the parts, accepted changes as printed text → new text, rejected ones, makeovers wanted).
+
+**Pause and resume.** Create `<out>/STOP`, or let the hours run out; the same command resumes at the step it stopped on (cells are cached per arm, judge and block). The hours count is the time actually worked. Nothing here writes to `src/`.

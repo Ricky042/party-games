@@ -133,7 +133,7 @@ const WHEN: Record<string, string> = {
   typesPlayed3: "The first time you've played three card types in a turn, ", playHero: 'Each time you play a Hero, ', playVillain: 'Each time you play a Villain, ',
 }
 const triggerText = (t: WlTrigger) => `Ongoing: ${WHEN[t.when] ?? `‹?when ${t.when}›`}${t.when === 'turnStart' ? low(seq(t.ops)) : low(seq(t.ops))}.`
-const useText = (u: WlUse) => {
+const usageText = (u: WlUse) => {
   const body = seq(u.ops)
   const cost = u.cost.k === 'discard' ? 'Discard a card' : u.cost.k === 'destroyHand' ? 'Destroy a card in your hand' : u.cost.k === 'destroyPile' ? `Destroy ${cards(u.cost.n)} from your discard pile` : u.cost.k === 'self' ? 'Destroy this card' : u.cost.k === 'topFromHand' ? 'Put a card from your hand on top of your deck' : ''
   if (u.cost.k === 'none') return `Ongoing: Once each turn, ${low(body.replace(/^You may /, 'you may '))}.`
@@ -162,7 +162,7 @@ export function cardText(c: DcCard): string {
   const ongoing = !!(c.ongoing || c.type === 'location' || w.use || w.on?.length)
   if (ongoing) lines.push('When you play this card, leave it in front of you for the rest of the game.')
   for (const t of w.on ?? []) lines.push(triggerText(t))
-  if (w.use) lines.push(useText(w.use))
+  if (w.use) lines.push(usageText(w.use))
   if (w.undyingPlus) lines.push(`Ongoing: Each turn, you may play ${w.undyingPlus === 'all' ? 'every card' : 'a second card'} with Undying from your discard pile.`)
   if (w.undyingGrant) lines.push(`Ongoing: Every card in your discard pile costing ${w.undyingGrant} or less has Undying.`)
   if (w.deliriumLess) lines.push(`Ongoing: Your Delirium effects need ${num(w.deliriumLess)} fewer card types.`)
