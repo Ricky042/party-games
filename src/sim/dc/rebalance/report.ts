@@ -46,7 +46,8 @@ export function renderReport(s: State, fin: Final | null, textOf: (id: string) =
     L.push('', '### The parts, judge A', '', '| part | before | after |', '| --- | --- | --- |')
     const h = fin.holdout.A
     if (h) for (const [k, n] of [['spread', 'spread'], ['lead', 'early lead'], ['leadWin', 'early-power leader wins %'], ['spendWin', 'early-spend leader wins %'], ['fl', '(1st-last)/1st'], ['bad', 'stall+error'], ['pk', 'peak power'], ['heroSd', 'hero lift spread'], ['seatSpread', 'seat spread']] as const) L.push(`| ${n} | ${f(h.orig[k])} | ${f(h.comp[k])} |`)
-  } else L.push('The hold-out did not run (the run was stopped before it finished). Run the same command again to play it.')
+  } else if (!s.changes.length) L.push('No change was accepted, so no hold-out was played.')
+  else L.push('The hold-out did not run (the run was stopped before it finished). Run the same command again to play it.')
   for (const j of s.config.judges) if (fin && Object.keys(fin.holdout).length && !fin.holdout[j]) L.push(`The hold-out for judge ${j} did not run.`)
   L.push('', '## Accepted changes', '')
   if (!s.changes.length) L.push('None.')
@@ -68,7 +69,8 @@ export function renderReport(s: State, fin: Final | null, textOf: (id: string) =
   const groups = Math.min(16, new Set(s.changes.map(c => c.card ?? c.id)).size)
   if (fin && s.changes.length && fin.loo.length < groups) L.push('', fin.loo.length ? `Leave-one-out ran for ${fin.loo.length} of ${groups} cards.` : 'Leave-one-out did not run, so the changes above have no per-card cost.')
   L.push('', '## Skill check', '')
-  if (fin?.skill) L.push(`The Champion at a table of Hard bots: lift ${f(fin.skill.orig, 2)} before, ${f(fin.skill.comp, 2)} after.${fin.skill.warn ? ' WARNING: the lift over 1.0 dropped by more than 20%; the patch may flatten skill.' : ''}`)
+  if (!s.changes.length) L.push('Not needed: nothing was accepted.')
+  else if (fin?.skill) L.push(`The Champion at a table of Hard bots: lift ${f(fin.skill.orig, 2)} before, ${f(fin.skill.comp, 2)} after.${fin.skill.warn ? ' WARNING: the lift over 1.0 dropped by more than 20%; the patch may flatten skill.' : ''}`)
   else L.push('The skill check did not run.')
   return L.join('\n') + '\n'
 }
