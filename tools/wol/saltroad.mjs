@@ -19,7 +19,7 @@ export const SR_KEYWORDS = [
 
 export const SR_RULES_TEXT = [
   ['The Caravan.', 'Five camels in front of you. Hitch a Caravan card instead of playing it: it gives nothing now, and its Caravan line works every turn. A full Caravan sends one card away to your discard pile. Wardens get more camels (7 at most).'],
-  ['Omens and Legend.', 'Omens come from Align lines, Caravan lines, a Vow kept and once-a-turn lines, never from draw. Once a turn, Inscribe 2 / 4 / 6 Omens for 1 / 2 / 3 Legend. Water never buys Legend, and Water left at the end of a turn is lost.'],
+  ['Omens and Legend.', 'Omens come from Align lines, Caravan lines, a Vow kept and once-a-turn lines, never from draw. Once a turn, Inscribe 3 / 5 / 7 Omens for 1 / 2 / 3 Legend. Water never buys Legend, and Water left at the end of a turn is lost.'],
   ['Calamities.', 'Each costs Water plus an Omen toll. Beat one and keep it as a trophy (its printed Legend) or a weapon (1 Legend, into your deck).'],
   ['Less luck.', 'Stash one card from your hand for next turn. Reserve a Bazaar card (at most 2) and buy it later. The Road’s next card and the next Calamity are face up.'],
   ['The Sands Hold.', 'An empty deck draws nothing until your clean-up: no reshuffle in the middle of a turn.'],

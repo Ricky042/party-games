@@ -128,6 +128,46 @@ describe('Saltroad: the Caravan', () => {
     expect(s.players.p0.srVowKept).toBe(true)
   })
 
+  it('the Vizier: every Cache that puts Water on a card counts for the game; 4 keep the Vow, and the Boon Unearths once a turn (P4 round 4)', () => {
+    const divers = ['srSandDiver#90', 'srSandDiver#91', 'srSandDiver#92', 'srSandDiver#93', 'srSandDiver#94']
+    let s = table(divers)
+    s.players.p0.hero = 'srmVizier'
+    // an empty Caravan: the Cache has nowhere to go, and doesn't count
+    s = playCard(s, 'p0', divers[0]) as DcState
+    expect(s.players.p0.srCaches ?? 0).toBe(0)
+    s.players.p0.locations.push('srWellDigger#80')
+    for (const [i, c] of divers.slice(1).entries()) {
+      expect(s.players.p0.srVowKept).toBeFalsy()
+      s = playCard(s, 'p0', c) as DcState
+      expect(s.players.p0.srCaches).toBe(i + 1)
+    }
+    expect(s.players.p0.srVowKept).toBe(true)
+    expect(s.players.p0.locations).toContain('srbVizier#p0')
+    const power = s.turn!.power
+    s = activateDcAbility(s, 'p0', 'use:srbVizier#p0') as DcState
+    expect(s.turn!.power).toBe(power + 4)
+    expect(() => activateDcAbility(s, 'p0', 'use:srbVizier#p0')).not.toThrow()
+    expect(activateDcAbility(s, 'p0', 'use:srbVizier#p0')).toBeNull()
+  })
+
+  it('a Cache from the bank sets off "When you Cache" (P4 round 4)', () => {
+    let s = table(['srSandDiver#90'])
+    s.players.p0.locations.push('srCountingHouse#80')
+    s = playCard(s, 'p0', 'srSandDiver#90') as DcState
+    // Sand-Diver +1, Counting House +1 on the bank Cache
+    expect(s.turn!.power).toBe(2)
+  })
+
+  it('a Cache made by a "When you Cache" line sets off nothing: Merit\'s Boon can\'t feed itself (P4 round 4)', () => {
+    let s = table(['srSandDiver#90'])
+    s.players.p0.hero = 'srmMerit'
+    s.players.p0.srVowKept = true
+    s.players.p0.locations.push('srbMerit#p0', 'srWellDigger#80')
+    s = playCard(s, 'p0', 'srSandDiver#90') as DcState
+    // Sand-Diver's Cache 1, and Merit's 1 more once (not twice)
+    expect(s.players.p0.srCaches).toBe(2)
+  })
+
   it('the trigger lever: a Caravan line with no printed limit goes off trigLimit times a turn', () => {
     const run = () => {
       let s = table(['srWellDigger#90', 'srWellDigger#91', 'srWellDigger#92'])

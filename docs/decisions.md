@@ -1396,3 +1396,10 @@ Rule: a player-noticeable change to Tend, DC or War of Light bumps that game's c
      4. Saltroad has its own Helper tips (`src/helper/content/saltroad.ts`, `pg-helper-saltroad`). Rule: Saltroad's
      Expert starts in its Master's House (a seed, not a fit), and a Vow the sim says never comes is checked against the
      bot's play order and buying before its size.
+
+589. **Saltroad P4 round 4 (2026-12-05, Claude; no user input, the user may overturn).** The Vizier of Scales' Vow is
+     "Cache 4 times in the game" and its Boon is swapped for the House of Scales' free Unearth (+1 Omen at 5): only about
+     10 Unearth cards are in the Road. A Cache from the bank now sets off "When you Cache"; seven Ember and Ledger cards
+     retuned; the Expert holds a free Unearth until the Water buys something. Two refits dropped; the shipped table stays. Rule:
+     a Boon must pay off what its Vow counts; a Cache from the bank is a Cache, but a Cache made by a "When you Cache"
+     line sets nothing off.

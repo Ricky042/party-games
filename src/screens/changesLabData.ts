@@ -39,7 +39,31 @@ export interface CommitChanges {
 
 export const COMMIT_CHANGES: CommitChanges[] = [
   {
-    decision: 588, date: '2026-12-05',
+    decision: 589, date: '2026-12-05',
+    subject: 'Saltroad P4 round 4: a new Vow and Boon for the Vizier, bank Caches count, seven cards retuned',
+    changes: [
+      {
+        title: 'The Vizier of Scales: a Vow you can keep',
+        was: 'The Vizier’s Vow needed an Unearth card, and there are only about 10 in the Road, most costing 5 or more: bots never kept it in about half their games, and the Boon needed an Unearth card too.',
+        what: 'Vow: “Cache 4 times in the game.” Every Cache that puts Water on a Caravan card counts, from the bank too. Boon: “Once each turn, you may Unearth. If you Unearthed 5 or more, +1 Omen.” Never kept: 16% of games, from 49%.',
+        tries: [{ label: 'The Vizier', lab: 'dc', entry: 'sr-vow-progress', look: 'Tap the Vizier of Scales: the Vow reads “Cache 4 times in the game.” and the Boon is the once-a-turn Unearth.' }],
+      },
+      {
+        title: 'A Cache from the bank is a Cache',
+        was: 'Only Caching your own Water set off “When you Cache” lines, so the cards that Cache from the bank never fed Counting House, Smuggler’s Map or the Assay-Hall.',
+        what: 'A Cache from the bank sets them off too. A Cache made by a “When you Cache” line (Merit Goldscale’s Boon) sets nothing off, so nothing chains.',
+        tries: [{ label: 'The table', lab: 'dc', entry: 'sr-table', look: 'A rule change: nothing new to see; Counting House and the Assay-Hall now pay on the bank Caches.' }],
+      },
+      {
+        title: 'Seven Ember and Ledger cards retuned',
+        was: 'Embers won too often and Ledgers too little.',
+        what: 'Pyre-Acolyte and Bone Brazier’s Offer lines give +1 Water (was +2); Sun-Wheel Offers 2 at the start of your turn (was 1); The Sun Altar’s Omen needs a card costing 2 or more; Treasurer costs 3; Salt-Weigher’s Align 2 Unearths; The Assay-Hall’s Omen comes at 4 Unearthed.',
+        tries: [{ label: 'The cards', lab: 'dc', entry: 'sr-table', look: 'Tap a Bazaar card: the retuned Ember and Ledger cards read their new numbers.' }],
+      },
+    ],
+  },
+  {
+    decision: 588, hash: 'c6fd781', date: '2026-12-05',
     subject: 'Saltroad P4 round 3 and P6 Helper tips: Funeral Procession, smaller Vows, a better Expert, Saltroad’s own tips',
     changes: [
       {

@@ -28,7 +28,7 @@ import type { BotWeights } from './weights'
 import { BASE_FEEDS, BASE_HEROES, BASE_OPS, BASE_TRICKY, BASE_VPSET, baseHeroFit, baseLinked, baseTags } from './baseOps'
 import { KICK } from '../../../data/dcCards'
 import { SR_MAIN_DECK, SR_MASTERS, type SrHouse } from '../../../data/dcSaltroadCards'
-import { cachedTotal, camelsOf, caravanOf, housesOf, neighboursOf, srOn, vowProgress } from '../saltroad'
+import { cachedTotal, camelsOf, caravanOf, housesOf, neighboursOf, srOn, srUnearthNow, vowProgress } from '../saltroad'
 
 // ── The model ────────────────────────────────────────────────────────────────────────────────────────────────────
 
@@ -341,8 +341,7 @@ function srMovesVow(kind: string, c: DcCard): boolean {
     case 'mirageTurn': return j.includes('"k":"mirage"')
     case 'playTurn': return c.cost <= 2 || j.includes('"k":"draw"')
     case 'tombAt': case 'offerCost': case 'offerTurn': return j.includes('"k":"devour"')
-    case 'cachedAt': return j.includes('"k":"cache"')
-    case 'unearthAt': return j.includes('"k":"unearth"')
+    case 'cachedAt': case 'cacheGame': return j.includes('"k":"cache"')
     default: return false
   }
 }
@@ -370,12 +369,7 @@ function srExtFeatures(o: BuyOption, x: BuyCtx): Record<string, number> {
   }
   if (m) {
     if (hs.includes(m.wl.colour as SrHouse)) f[`master:${m.id}`] = 1
-    if (!x.vowKept && m.vow.kind === 'unearthAt') {
-      // the Vizier needs both halves: Cache to fill the Caravan, Unearth to take it back; the one my deck lacks moves it on
-      const j = opsJson(c), has = (k: string) => x.owned.filter(q => opsJson(q).includes(`"k":"${k}"`)).length
-      const caches = has('cache'), unearths = has('unearth')
-      if ((j.includes('"k":"cache"') && caches <= unearths) || (j.includes('"k":"unearth"') && unearths <= caches)) f[`vow@${ph}`] = 1
-    } else if (!x.vowKept && srMovesVow(m.vow.kind, c)) f[`vow@${ph}`] = 1
+    if (!x.vowKept && srMovesVow(m.vow.kind, c)) f[`vow@${ph}`] = 1
   }
   if (c.wl.caravan && (x.camelsFree ?? 0) > 0) f[`camel@${ph}`] = Math.min(3, x.camelsFree ?? 0) / 3
   if (opsJson(c).includes('"k":"omen"')) f[`omen@${ph}`] = 1
@@ -785,6 +779,14 @@ export function nextPlay(st: DcState, pid: string, set: BotSet, legal: readonly 
     if (cachedTotal(st, pid) < 2 && pool.some(c => has(c, 'cache') && !has(c, 'unearth'))) {
       const rest = pool.filter(c => !has(c, 'unearth') || has(c, 'cache'))
       if (rest.length) pool = rest
+    }
+    // a free once-a-turn Unearth (the Vizier's Boon, the House of Scales) waits until the Cached Water buys something
+    // (P4 round 4: the search values Cached Water at 0.9 of Water in hand, so it would Unearth small sums it can't spend)
+    if (!srUnearthNow(st, pid)) {
+      const rest = pool.filter(c => !(c.m.kind === 'ability' && c.m.key.startsWith('use:') && has(c, 'unearth')))
+      // the Unearth alone is left: keep the Water Cached and go to buying
+      if (!rest.length) return null
+      pool = rest
     }
   }
 

@@ -221,15 +221,20 @@ function fire(st: DcState, pid: string, when: WlWhen, o: { n?: number; type?: st
 /** For saltroad.ts: a passive going off (hitching). */
 export const wolFire = (st: DcState, pid: string, when: WlWhen, o: { n?: number; type?: string; inst?: string; except?: string } = {}) => fire(st, pid, when, o)
 
-/** Saltroad, Cache: `amount` Water onto a Caravan card, out of the turn's Water unless it comes from the bank; a Cache
- *  that moves your own Water sets off "when you Cache". */
-function cacheInto(st: DcState, pid: string, inst: string, amount: number, bank: boolean) {
+/** Saltroad, Cache: `amount` Water onto a Caravan card, out of the turn's Water unless it comes from the bank. Every
+ *  Cache that puts Water on a card (from the bank too, P4 round 4) sets off "when you Cache" and counts for the
+ *  Vizier's Vow. */
+function cacheInto(st: DcState, pid: string, inst: string, amount: number, bank: boolean, src = '') {
   const put = srCacheOn(st, inst, amount)
   if (!put) return
+  const p = P(st, pid)
+  p.srCaches = (p.srCaches ?? 0) + 1
   if (!bank && ownTurn(st, pid)) { spend(st, put); SR_TRACE.water?.(st, pid, inst, -put, 'cache') }
   log(st, 'keyword', pid, inst, undefined, { note: 'cache', count: put })
-  if (!bank) fire(st, pid, 'cache', { n: put })
+  // a Cache made by a "when you Cache" line (Merit's Boon) sets off nothing: no chains, and the Boon can't feed itself
+  if (!cachesOnCache(src)) fire(st, pid, 'cache', { n: put })
 }
+const cachesOnCache = (src: string) => !!src && (wlCardOrNull(baseId(src))?.wl?.on ?? []).some(t => t.when === 'cache' && t.ops.some(o => o.k === 'cache'))
 
 /** Saltroad, an Offer: pid's card `c` (already taken out of `from`) is destroyed into their Tomb. On their own turn it sets
  *  off "when you Offer" whatever it cost, and counts for the Ember Vows. `src`: the card whose Offer it is; `fed`: it cost
@@ -400,7 +405,7 @@ function runOps(st: DcState, pid: string, src: string, ops: WlOp[], ctx: Ctx = {
           choose(targets, 1, 1, `${nm}: Cache ${amount}${op.bank ? ' (from the bank)' : ''}. Which Caravan card holds it?`, 'srCached', 'CACHE', { op, amount })
           return
         }
-        cacheInto(st, pid, targets[0], amount, !!op.bank)
+        cacheInto(st, pid, targets[0], amount, !!op.bank, src)
         break
       }
       case 'unearth': {
@@ -1154,7 +1159,7 @@ export function wolStep(st: DcState, cont: DcCont, answers?: Record<string, DcAn
     }
     case 'srCached': {
       const c = got[0]
-      if (c && op?.k === 'cache') cacheInto(st, by, c, Math.min((d.amount as number) ?? 0, op.bank ? 99 : ownTurn(st, by) ? turnOf(st).power : 0), !!op.bank)
+      if (c && op?.k === 'cache') cacheInto(st, by, c, Math.min((d.amount as number) ?? 0, op.bank ? 99 : ownTurn(st, by) ? turnOf(st).power : 0), !!op.bank, src)
       goOn(); return true
     }
     case 'srHitchSelf': {

@@ -144,7 +144,7 @@ export const SR_MAIN_DECK: DcCard[] = [
 
   // ── The Ember Cult · burning your own cards into your Tomb: Offer ──
   card('srAshSweeper', 'Ash-Sweeper', 'embers', 'hero', 1, 2, { fx: [W(1), OFFER(1, [W(1)])] }),
-  card('srPyreAcolyte', 'Pyre-Acolyte', 'embers', 'villain', 2, 2, { fx: [W(1), OFFER(2, [W(2)])] }),
+  card('srPyreAcolyte', 'Pyre-Acolyte', 'embers', 'villain', 2, 2, { fx: [W(1), OFFER(2, [W(1)])] }),
   card('srEmberTender', 'Ember-Tender', 'embers', 'hero', 2, 1, { fx: [W(1)], caravan: true, on: [at('offer', [W(1)])] }),
   card('srScarabRunner', 'Scarab-Runner', 'embers', 'villain', 2, 1, { fx: [W(1), ALIGN(2, [W(1)])], caravan: true, on: [at('play', [W(1)], { house: 'embers' })] }),
   card('srCinderPriest', 'Cinder-Priest', 'embers', 'hero', 3, 1, { fx: [W(1), OFFER(3, [W(1), DRAW(1)])] }),
@@ -155,7 +155,7 @@ export const SR_MAIN_DECK: DcCard[] = [
   card('srCinderPit', 'Cinder Pit', 'embers', 'location', 5, 1, { caravan: true, caravanOnly: true, on: [at('turnStart', [OFFER(2, [W(2)])])] }),
   card('srTombScribe', 'Tomb-Scribe', 'embers', 'superPower', 5, 1, { fx: [W(2)], caravan: true, on: [at('turnStart', [{ k: 'power', per: { of: 'crypt' }, div: 4, max: 2 }])] }),
   card('srBurningHour', 'The Burning Hour', 'embers', 'superPower', 6, 1, { fx: [W(3), OFFER(3, [W(2)]), ALIGN(3, [OMEN()])] }),
-  card('srSunAltar', 'The Sun Altar', 'embers', 'location', 7, 1, { caravan: true, caravanOnly: true, on: [at('offer', [OMEN()], { key: 'o' }), at('offer', [W(2)], { min: 4, key: 'w' })] }),
+  card('srSunAltar', 'The Sun Altar', 'embers', 'location', 7, 1, { caravan: true, caravanOnly: true, on: [at('offer', [OMEN()], { min: 2, key: 'o' }), at('offer', [W(2)], { min: 4, key: 'w' })] }),
   card('srAshCrowned', 'The Ash-Crowned', 'embers', 'hero', 8, 1, { fx: [W(4), OFFER(5, [OMEN()]), ALIGN(3, [OMEN()])] }),
   card('srCinderChild', 'Cinder-Child', 'embers', 'hero', 1, 2, { fx: [W(1), ALIGN(2, [W(1)])] }),
   card('srSmokeVeil', 'Smoke-Veil', 'embers', 'superPower', 2, 1, { fx: [W(1), ALIGN(2, [W(1)])], defend: [OFFER(0, [])] }, { defense: true }),
@@ -164,7 +164,7 @@ export const SR_MAIN_DECK: DcCard[] = [
   card('srKindler', 'Kindler', 'embers', 'hero', 2, 1, { fx: [W(1), OFFER(3, [DRAW(1)])] }),
   card('srIncenseBearer', 'Incense-Bearer', 'embers', 'hero', 3, 1, { fx: [W(2)], ...C, on: [at('play', [W(1)], { house: 'embers' })] }),
   card('srSmokePriest', 'Smoke-Priest', 'embers', 'villain', 3, 1, { fx: [W(1), TOP_RAID, OFFER(2, [W(1)])] }, { attack: true }),
-  card('srBoneBrazier', 'Bone Brazier', 'embers', 'equipment', 3, 1, { fx: [W(2)], ...C, on: [at('offer', [W(2)], { min: 3 })] }),
+  card('srBoneBrazier', 'Bone Brazier', 'embers', 'equipment', 3, 1, { fx: [W(2)], ...C, on: [at('offer', [W(1)], { min: 3 })] }),
   card('srPyreKeeper', 'Pyre-Keeper', 'embers', 'hero', 3, 1, { fx: [W(1), OFFER(2, [W(1)]), ALIGN(2, [W(1)])] }),
   card('srAshUrn', 'Ash-Urn', 'embers', 'equipment', 3, 1, { ...CO, on: [at('offer', [W(1)], { limit: 2 })] }),
   card('srSunBurner', 'Sun-Burner', 'embers', 'villain', 4, 1, { fx: [W(2), OFFER(3, [W(1)]), ALIGN(2, [W(1)])] }),
@@ -174,7 +174,7 @@ export const SR_MAIN_DECK: DcCard[] = [
   card('srCinderJackal', 'Cinder-Jackal', 'embers', 'villain', 4, 1, { fx: [W(3), ALIGN(2, [OFFER(2, [W(1)])])] }),
   card('srEmberSaint', 'The Ember-Saint', 'embers', 'hero', 5, 1, { fx: [W(3), ALIGN(3, [OMEN()])] }),
   card('srAshPhoenix', 'Ash-Phoenix', 'embers', 'villain', 5, 1, { fx: [W(3), OFFER(4, [DRAW(1)])] }),
-  card('srSunWheel', 'Sun-Wheel', 'embers', 'equipment', 5, 1, { fx: [W(3)], ...C, on: [at('turnStart', [OFFER(1, [W(1)])]), at('offer', [W(1)])] }),
+  card('srSunWheel', 'Sun-Wheel', 'embers', 'equipment', 5, 1, { fx: [W(3)], ...C, on: [at('turnStart', [OFFER(2, [W(1)])]), at('offer', [W(1)])] }),
   card('srDuneBurner', 'Dune-Burner', 'embers', 'villain', 5, 1, { fx: [W(3)], ...C, on: [at('play', [W(1)], { costMax: 0, house: 'runners', limit: 2 })] }),
   card('srEmbalmingHouse', 'Embalming House', 'embers', 'location', 5, 1, { fx: [W(3)], ...C, on: [at('unearth', [W(2)])] }),
   card('srHighPyre', 'The High Pyre', 'embers', 'location', 6, 1, { ...CO, on: [at('offer', [W(1)], { key: 'w' }), at('offer', [OMEN()], { min: 4, key: 'o' })] }),
@@ -193,7 +193,7 @@ export const SR_MAIN_DECK: DcCard[] = [
   card('srLedgerSeal', 'Ledger-Seal', 'ledgers', 'superPower', 3, 1, { fx: [W(2)], defend: [{ k: 'cache', n: 2, bank: true }] }, { defense: true }),
   card('srDuneSmuggler', 'Dune Smuggler', 'ledgers', 'villain', 3, 1, { fx: [W(2), ALIGN(2, [CACHE(1)])] }),
   card('srFalseFloor', 'Smuggler\'s False Floor', 'ledgers', 'equipment', 4, 1, { fx: [W(2), TOP_RAID, CACHE(1)] }, { attack: true }),
-  card('srTreasurer', 'Treasurer', 'ledgers', 'hero', 4, 1, { fx: [W(2), UNEARTH] }),
+  card('srTreasurer', 'Treasurer', 'ledgers', 'hero', 3, 1, { fx: [W(2), UNEARTH] }),
   card('srCountingHouse', 'Counting House', 'ledgers', 'equipment', 5, 1, { fx: [W(2)], caravan: true, on: [at('cache', [W(1)], { limit: 2 })] }),
   card('srHouseOfScales', 'The House of Scales', 'ledgers', 'location', 6, 1, { caravan: true, caravanOnly: true, use: { cost: { k: 'none' }, ops: [UNEARTH, { k: 'if', c: { mem: 'unearthLast', min: 5 }, then: [OMEN()] }], label: 'The House of Scales: Unearth' } }),
   card('srGoldscale', 'Goldscale Factor', 'ledgers', 'hero', 6, 1, { fx: [W(3), UNEARTH, ALIGN(3, [OMEN()])] }),
@@ -201,7 +201,7 @@ export const SR_MAIN_DECK: DcCard[] = [
   card('srGreatVault', 'The Great Vault', 'ledgers', 'location', 8, 1, { caravan: true, caravanOnly: true, on: [at('turnStart', [{ k: 'cache', n: 2, bank: true, self: true }]), at('unearth', [OMEN()], { min: 6 })] }),
   card('srTallystick', 'Tallystick', 'ledgers', 'equipment', 1, 2, { fx: [W(1)], ...C, on: [at('turnStart', [BANKSELF(1)])] }),
   card('srMoneyChanger', 'Money-Changer', 'ledgers', 'hero', 2, 1, { fx: [W(1)], ...C, on: [at('offer', [W(2)])] }),
-  card('srSaltWeigher', 'Salt-Weigher', 'ledgers', 'hero', 2, 1, { fx: [W(1), ALIGN(2, [W(1)])] }),
+  card('srSaltWeigher', 'Salt-Weigher', 'ledgers', 'hero', 2, 1, { fx: [W(1), ALIGN(2, [UNEARTH])] }),
   card('srBondedGuard', 'Bonded Guard', 'ledgers', 'superPower', 2, 1, { fx: [W(1), CACHE(1)], defend: [BANK(2)] }, { defense: true }),
   card('srCamelBroker', 'Camel-Broker', 'ledgers', 'villain', 2, 1, { fx: [W(1)], ...C, on: [at('hitch', [W(2)])] }),
   card('srSpiceTrader', 'Spice-Trader', 'ledgers', 'hero', 3, 1, { fx: [W(2), ALIGN(2, [UNEARTH])] }),
@@ -219,7 +219,7 @@ export const SR_MAIN_DECK: DcCard[] = [
   card('srWaterBroker', 'Water-Broker', 'ledgers', 'villain', 5, 1, { fx: [W(3), CACHE(1), ALIGN(3, [UNEARTH])] }),
   card('srCaravanPurser', 'Caravan Purser', 'ledgers', 'hero', 5, 1, { fx: [W(3)], ...C, on: [at('unearth', [W(2)], { min: 4 })] }),
   card('srMerchantPrince', 'Merchant-Prince', 'ledgers', 'hero', 6, 1, { fx: [W(4), ALIGN(3, [OMEN()])] }),
-  card('srAssayHall', 'The Assay-Hall', 'ledgers', 'location', 6, 1, { ...CO, on: [at('cache', [W(1)], { key: 'w' }), at('unearth', [OMEN()], { min: 5, key: 'o' })] }),
+  card('srAssayHall', 'The Assay-Hall', 'ledgers', 'location', 6, 1, { ...CO, on: [at('cache', [W(1)], { key: 'w' }), at('unearth', [OMEN()], { min: 4, key: 'o' })] }),
   card('srSpiceCaravan', 'Spice Caravan', 'ledgers', 'equipment', 6, 1, { fx: [W(3)], ...C, on: [at('turnStart', [W(2)])] }),
   card('srSaltMerchant', 'Salt-Merchant', 'ledgers', 'hero', 6, 1, { fx: [W(4), ALIGN(2, [UNEARTH])] }),
   card('srBuriedTreasury', 'The Buried Treasury', 'ledgers', 'location', 7, 1, { ...CO, on: [at('turnStart', [BANKSELF(2)]), at('unearth', [W(2)])] }),
@@ -307,7 +307,7 @@ export const SR_CALAMITIES_IN_GAME = 6
 // ── Caravan Masters: Vows and Boons ─────────────────────────────────────────────────────────────────────────────
 
 /** A Vow: a requirement on the House's engine. `turn`: within one turn; `game`: over the game; `state`: at once. */
-export type SrVowKind = 'caravanAt' | 'hitchGame' | 'trailTurn' | 'trailGame' | 'mirageTurn' | 'playTurn' | 'tombAt' | 'offerCost' | 'offerTurn' | 'cachedAt' | 'unearthAt'
+export type SrVowKind = 'caravanAt' | 'hitchGame' | 'trailTurn' | 'trailGame' | 'mirageTurn' | 'playTurn' | 'tombAt' | 'offerCost' | 'offerTurn' | 'cachedAt' | 'cacheGame'
 export interface SrVow { kind: SrVowKind; n: number; text: string }
 export interface SrMaster extends WlHero { vow: SrVow; boon: string }
 
@@ -326,7 +326,7 @@ export const SR_BOONS: DcCard[] = [
   boon('srbOmbe', 'Ombe, Scarab Priestess', 'embers', 'Your Offer lines happen if the card cost 2 less.', { devourLess: 2 }),
   boon('srbIshkar', 'Ishkar the Pyre-Sworn', 'embers', 'At the start of your turn, +1 Water for every 3 cards in your Tomb (up to +2).', { on: [at('turnStart', [{ k: 'power', per: { of: 'crypt' }, div: 3, max: 2 }])] }),
   boon('srbMerit', 'Merit Goldscale', 'ledgers', 'Each time you Cache, Cache 1 more from the bank (twice a turn).', { on: [at('cache', [{ k: 'cache', n: 1, bank: true }], { limit: 2 })] }),
-  boon('srbVizier', 'The Vizier of Scales', 'ledgers', 'When you Unearth 5 or more: +2 Water and +1 Omen.', { on: [at('unearth', [W(2), OMEN()], { min: 5 })] }),
+  boon('srbVizier', 'The Vizier of Scales', 'ledgers', 'Once each turn, you may Unearth. If you Unearthed 5 or more, +1 Omen.', { use: { cost: { k: 'none' }, ops: [UNEARTH, { k: 'if', c: { mem: 'unearthLast', min: 5 }, then: [OMEN()] }], label: 'The Vizier of Scales: Unearth' } }),
 ]
 
 const master = (id: string, name: string, house: SrHouse, cmd: string, vow: SrVow): SrMaster => {
@@ -345,7 +345,7 @@ export const SR_MASTERS: SrMaster[] = [
   master('srmOmbe', 'Ombe, Scarab Priestess', 'embers', 'srbOmbe', { kind: 'offerCost', n: 4, text: 'Offer a card costing 4 or more.' }),
   master('srmIshkar', 'Ishkar the Pyre-Sworn', 'embers', 'srbIshkar', { kind: 'offerTurn', n: 2, text: 'Offer 2 times in one turn.' }),
   master('srmMerit', 'Merit Goldscale', 'ledgers', 'srbMerit', { kind: 'cachedAt', n: 3, text: 'Have 3 Water Cached at once.' }),
-  master('srmVizier', 'The Vizier of Scales', 'ledgers', 'srbVizier', { kind: 'unearthAt', n: 2, text: 'Unearth 2 or more Water at once.' }),
+  master('srmVizier', 'The Vizier of Scales', 'ledgers', 'srbVizier', { kind: 'cacheGame', n: 4, text: 'Cache 4 times in the game.' }),
 ]
 
 /** Every Saltroad card, by id. */

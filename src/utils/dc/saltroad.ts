@@ -275,7 +275,7 @@ export function vowProgress(st: DcState, pid: string): number {
     case 'offerCost': return tm('offerMax')
     case 'offerTurn': return tm('offer')
     case 'cachedAt': return cachedTotal(st, pid)
-    case 'unearthAt': return tm('unearthMax')
+    case 'cacheGame': return p.srCaches ?? 0
   }
 }
 
@@ -375,6 +375,7 @@ export const srPlayerFields = (p: DcPlayer): Partial<DcPlayer> => ({
   ...(Array.isArray(p.srReserve) || (p.srReserve && typeof p.srReserve === 'object') ? (Object.values(p.srReserve).length ? { srReserve: Object.values(p.srReserve) as string[] } : {}) : {}),
   ...(p.srHitches ? { srHitches: p.srHitches } : {}),
   ...(p.srTrails ? { srTrails: p.srTrails } : {}),
+  ...(p.srCaches ? { srCaches: p.srCaches } : {}),
   ...(p.srVow ? { srVow: p.srVow } : {}),
   ...(p.srVowKept ? { srVowKept: true as const } : {}),
 })
@@ -422,8 +423,26 @@ export function camelValue(st: DcState, pid: string, inst: string): number {
   }
   const left = Math.max(1, 20 - (st.turnCount ?? 0) / Math.max(1, st.seatOrder.length))
   const m = masterOf(pid, st)
-  const vow = m && !st.players[pid]?.srVowKept && (m.vow.kind === 'caravanAt' || m.vow.kind === 'hitchGame') ? 2 : 0
+  const open = !!m && !st.players[pid]?.srVowKept
+  const cacheVow = open && (m.vow.kind === 'cachedAt' || m.vow.kind === 'cacheGame')
+  // a Cache Vow needs a card to Cache onto (an empty Caravan Caches nothing), and the Vizier's counts a Caching camel
+  const vow = open && (m.vow.kind === 'caravanAt' || m.vow.kind === 'hitchGame') ? 2
+    : cacheVow && (!caravanOf(st, pid).length || (m.vow.kind === 'cacheGame' && JSON.stringify(wl.on ?? []).includes('"k":"cache"'))) ? 2 : 0
   return y * Math.min(6, left) * 0.7 + vow
+}
+
+/** For the bots: whether a free Unearth (the Vizier's Boon, the House of Scales) is worth taking now rather than leaving
+ *  the Water Cached: 5 or more Cached (the Omen), or the Cached Water reaches the risen Calamity's price, or a Bazaar
+ *  card costing 4 or more that the turn's Water alone can't buy. */
+export function srUnearthNow(st: DcState, pid: string): boolean {
+  const cached = cachedTotal(st, pid)
+  if (!cached) return false
+  if (cached >= 5) return true
+  const power = st.turn?.power ?? 0
+  const sv = st.superVillains[0]
+  const price = sv ? (passiveSvBase(st) ?? cardOf(sv).cost) + wolSvExtra(st, pid).n - (st.turn?.svDiscount ?? 0) : Infinity
+  if (power < price && power + cached >= price) return true
+  return st.lineUp.some(c => !!c && cardOf(c).cost >= 4 && cardOf(c).cost > power && cardOf(c).cost <= power + cached)
 }
 /** For the bots: the hand card best hitched now, or null. A card is hitched into a free camel when its Caravan worth
  *  beats playing it; never when playing it is what reaches the risen Calamity's price this turn. Never into a full

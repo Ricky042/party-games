@@ -140,6 +140,8 @@ export interface DcPlayer {
   srHitches?: number
   /** Saltroad: times Trail was met this game (Sefa's Vow) */
   srTrails?: number
+  /** Saltroad: Caches that put Water on a card this game (the Vizier's Vow) */
+  srCaches?: number
   /** Saltroad: the best progress shown toward the Master's Vow (absent: none yet) */
   srVow?: number
   /** Saltroad: the Vow is kept; the Boon is in play */

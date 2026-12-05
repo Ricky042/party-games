@@ -112,6 +112,10 @@ Wardens → Dunerunners → Embers → Ledgers → Wardens. Each House has two n
   happens." "When you Offer" triggers fire whatever the card cost.
 - **Cache N** (Ledgers) — "Move N of your Water onto one of your Caravan cards. It holds it until you Unearth (at most 6 on
   a card)."
+  - A Cache from the bank (a card that says so, a Ward's Cache) is a Cache: it sets off "When you Cache" lines and counts
+    for the Vizier's Vow (P4 round 4). A Cache with no Caravan card to land on Caches nothing and counts for nothing.
+  - A Cache made by a "When you Cache" line (Merit Goldscale's Boon) sets nothing off: no chains, and Merit's Boon can't
+    feed itself.
 - **Unearth** (Ledgers) — "Gain all the Water Cached on your Caravan cards." The cards stay in your Caravan.
 
 ### Neighbour hooks and the six two-House shells
@@ -200,9 +204,9 @@ There are ten Masters, drafted (players + 1 on the rack) or dealt.
 | Embers | Ombe, Scarab Priestess | Offer a card costing 4 or more. | Your Offer lines happen if the card cost 2 less. |
 | Embers | Ishkar the Pyre-Sworn | Offer 2 times in one turn. | At the start of your turn, +1 Water for every 3 cards in your Tomb (up to +2). |
 | Ledgers | Merit Goldscale | Have 3 Water Cached at once. | Each time you Cache, Cache 1 more from the bank (twice a turn). |
-| Ledgers | The Vizier of Scales | Unearth 2 or more Water at once. | When you Unearth 5 or more: +2 Water and +1 Omen. |
+| Ledgers | The Vizier of Scales | Cache 4 times in the game. | Once each turn, you may Unearth. If you Unearthed 5 or more, +1 Omen. |
 
-The Vows are sized to be kept around turns 4 to 8 (sizes from P4 rounds 2 and 3; the Expert still keeps them later, see P4).
+The Vows are sized to be kept around turns 4 to 8 (sizes from P4 rounds 2 and 3, the Vizier's Vow from round 4; the Expert still keeps them later, see P4).
 
 ## Calamities
 
@@ -333,12 +337,12 @@ Format: name, House, type, cost, Legend, text.
 10. **Road-Singer**, Dunerunner, Wayfarer, 5, 1. "+2 Water. Trail — Mirage 1. Align 3 — +1 Omen."
 
 **Embers**
-11. **Pyre-Acolyte**, Embers, Outlaw, 2, 0. "+1 Water. Offer 2 — +2 Water."
+11. **Pyre-Acolyte**, Embers, Outlaw, 2, 0. "+1 Water. Offer 2 — +1 Water."
 12. **Scarab Censer**, Embers, Wares, 4, 0. "+2 Water. Caravan — When you Offer, +1 Water (up to 3 times a turn)."
 13. **Hymn of the Scarab**, Embers, Rite, 4, 0. "+2 Water, and +1 Water for every 4 cards in your Tomb (up to +2). Align 3
     — +1 Omen."
-14. **The Sun Altar**, Embers, Oasis, 7, 2. "Caravan only. The first time you Offer each turn, +1 Omen. When you Offer a
-    card costing 4 or more, +2 Water (once a turn)."
+14. **The Sun Altar**, Embers, Oasis, 7, 2. "Caravan only. The first time you Offer a card costing 2 or more each turn,
+    +1 Omen. When you Offer a card costing 4 or more, +2 Water (once a turn)."
 15. **Ash-Veiled Raider**, Embers, Outlaw, 4, 0. "+2 Water. Raid: each foe gains a Thirst."
 
 **Ledgers**
@@ -610,10 +614,42 @@ Card changes follow the no-overbuff rule.
    - Rulings Claude took (no user input; the user may overturn): Funeral Procession as above; the Vow and Boon sizes;
      the Expert's House seed and play order.
 
-   **Round 4, next:** a new Vow for the Vizier (only about 10 Unearth cards in the Road, most costing 5+; in the failing
-   games none was bought, so a size can't fix it); card numbers for Ledgers (low) and Embers (high); the engine online
-   earlier and the Caravan share; a refit of the Expert's buy table on the new features. Read a Vow miss with the bot's
-   play order and buying checked first.
+   **Round 4 built (#589).**
+   - The Vizier of Scales: Vow "Cache 4 times in the game." (`cacheGame`, counted in `DcPlayer.srCaches`; every Cache
+     that puts Water on a Caravan card counts: your own Water, from the bank, a Ward's Cache). Boon swapped, not buffed:
+     "Once each turn, you may Unearth. If you Unearthed 5 or more, +1 Omen." (the House of Scales' line; the old +2 Water
+     is gone). Why: only about 10 Unearth cards in the Road, most costing 5+, none bought in the failing games, and the
+     old Boon needed an Unearth card too.
+   - A Cache from the bank now sets off "When you Cache" (before, only Caches of your own Water did, so round 2's
+     bank-Caching cards never fed Counting House, Smuggler's Map, Hidden Cellar, Toll-Gate Keeper, Strongroom Gate or
+     the Assay-Hall). A Cache made by a "When you Cache" line (Merit's Boon) sets nothing off (found by the reviewer).
+   - Cards: Pyre-Acolyte's Offer 2 gives +1 Water (was +2); Sun-Wheel's turn-start Offer 2 (was 1); The Sun Altar's
+     Omen only on Offering a card costing 2 or more; Bone Brazier's Offer line +1 Water (was +2); Treasurer costs 3 (was
+     4); Salt-Weigher's Align 2 line Unearths (was +1 Water); The Assay-Hall's Unearth Omen at 4 or more (was 5).
+   - The Expert: `srMovesVow` counts Cache cards for `cacheGame` (the old Vizier Cache/Unearth block is gone); a Caravan
+     card is worth +2 to hitch while a Cache Vow (Merit's or the Vizier's) is unkept and the Caravan is empty, and under
+     the Vizier's for camels that Cache. `srUnearthNow` (`saltroad.ts`): a free once-a-turn Unearth (the Vizier's Boon,
+     the House of Scales) waits until the Cached Water reaches 5, the Calamity's price, or a 4+ Bazaar card the turn's
+     Water can't buy; if it is the only play left, the bot goes to buying.
+   - The fit: two one-generation refits against the shipped table, both dropped (seed 1: 0.99 against it, 1.32 against
+     Hard; seed 2: 0.98, 1.24). The shipped table stays (`docs/sim.md`).
+   - The artifact text (`tools/wol/saltroad.mjs`) says Inscribe 3 / 5 / 7 (it said 2 / 4 / 6); the Helper's Cache tip
+     says bank Caches set off "When you Cache".
+   - The scorecard (1,150 games, with Bone Brazier's change; `tools/wol/saltroadBalance.json`). Met: rounds 18.1 / 16.5
+     / 16 / 15.5 at 2-5 players; margin 3.6; spread 7.3; the leader at 30% wins 37% (even 33%); Caravan median 5; draws
+     p99 1; no stalls; printed Legend 21%. Missed: Vows kept at median turn 10, never kept 16% (was 19%; the Vizier 16%
+     from 49%, Sefa 40%, Nakhet 24%, Kesh 21%, Ishkar 21%, Ilun 20%); Master lift 0.74 (Merit) to 1.27 (Ilun), the
+     Vizier 1.12 (from 0.71), Kesh 1.23, Tamun 0.81, Sefa 0.88; seat lift 0.93 to 1.12; engine online at turn 10 (never
+     14%); Caravan share of Water 33%; the winner's main House 48% of buys; the winner's House Embers 36% (37% before
+     Bone Brazier), Ledgers 15%, Dunerunners 23%, Wardens 26%; turns of 25+ Water 2.7%; Calamities 51% of the winner's
+     Legend. Bone Brazier moved Embers about a point, so Embers' lead looks like the Embers + Dunerunners pair (the
+     winner's pair 34-38%), not one card.
+   - Rulings Claude took (no user input; the user may overturn): the Vizier's Vow and Boon, bank Caches setting off
+     "When you Cache", the card changes above.
+
+   **Round 5, next:** Merit (0.74) and Old Tamun (0.81) low, Ilun (1.27) and Kesh (1.23) high; Sefa's Vow never kept in
+   40% of games; the Embers + Dunerunners pair; the engine online earlier and the Caravan share. Read a Vow miss with the
+   bot's play order and buying checked first.
 5. **P5, the look:** the skin, `srMarks.tsx`, the frame; art generated and picked, then added to the artifact; the lab
    situations; the audio set hook.
    **Built (#586), but the art.** The salt skin (`[data-dc-skin="salt"]`, `saltLook`), House glyphs, Wardens `#a9502b`,
@@ -633,6 +669,8 @@ Card changes follow the no-overbuff rule.
 ## Open
 
 - Funeral Procession, the Vow sizes and the Expert's House seed (P4 round 3) are Claude's; the user may overturn them.
+- The Vizier's new Vow and Boon, bank Caches setting off "When you Cache", and round 4's card changes are Claude's; the
+  user may overturn them.
 - The Omen tolls (all 1, P4 round 1) and the Inscribe curve (3 / 5 / 7, P4 round 2) are set by the sim; the user may
   overturn them.
 - The art picks (P5): Claude's are in; the user may swap any (Hitching Post, Smuggler's Map first).

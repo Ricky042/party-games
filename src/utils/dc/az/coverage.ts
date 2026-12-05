@@ -45,7 +45,7 @@ export const PLAYER = {
   deck: 'own', hand: 'own', topKnown: 'own',
   discard: 'public', locations: 'public', crypt: 'public', wlVp: 'public', wlTrophies: 'public', wlBeat: 'public', wlPassVp: 'public',
   wlBank: 'public', heroDown: 'public', cmdTax: 'public', cmdKo: 'public',
-  srOmen: 'irrelevant', srInscribed: 'irrelevant', srReserve: 'irrelevant', srHitches: 'irrelevant', srTrails: 'irrelevant', srVow: 'irrelevant', srVowKept: 'irrelevant',
+  srOmen: 'irrelevant', srInscribed: 'irrelevant', srReserve: 'irrelevant', srHitches: 'irrelevant', srTrails: 'irrelevant', srCaches: 'irrelevant', srVow: 'irrelevant', srVowKept: 'irrelevant',
   // the base set's and Justice League Dark's
   hero2: 'irrelevant', dealt: 'irrelevant', underHero: 'irrelevant', scorePile: 'irrelevant', sealedFrom: 'irrelevant',
 } as const satisfies Record<keyof DcPlayer, Cls>
