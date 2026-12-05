@@ -11,6 +11,7 @@
 //     apx=<scale>             explore the answers: each seat's thresholds nudged ±scale steps at random (answerSearch.ts)
 //     pl=<plan>,pb=<k>        a lineage's plan (plans.ts): its cards valued k spreads higher (k 0: as without)
 //     pcx=<rate>,pcb=<k>[,pcs=<plan+plan>]  whole-game plans: a seat commits to a random plan for a game at this rate
+//     rv=1                    the model's values moved for the patch in force (rebalance/revalue.ts: the tuner's second judge)
 //     as=<label>              the name it goes by in the results
 //   thin[:dredge=2,target=8,vp=1,res=1,def=1,aim=1,n=12,vponly=1,as=<label>]  the thin-deck bot (policies/thin.ts), sim only
 //   oracle             the search oracle (policies/search.ts), sim only
@@ -30,6 +31,7 @@ import { clampWeights } from '../../utils/dc/bots/weights'
 import { clampAnswers, type AnswerParams } from '../../utils/dc/bots/answers'
 import { answerSigns, perturb } from './answerSearch'
 import { biasModel, commitOf, PLANS } from './plans'
+import { revalued } from './rebalance/revalued'
 import { optionValue } from '../../utils/dc/bots/expert'
 import { viewOf } from '../../utils/dc/bots/view'
 import type { DcState } from '../../types/dc'
@@ -92,7 +94,7 @@ export function botOf(spec: string, set: BotSet): Bot {
   if (head === 'x') {
     const o: Record<string, string> = {}
     for (const kv of rest.split(',').filter(Boolean)) { const i = kv.indexOf('='); o[kv.slice(0, i)] = kv.slice(i + 1) }
-    const loaded = modelOf(set, o.m)
+    const loaded = o.rv === '1' ? revalued(modelOf(set, o.m)) : modelOf(set, o.m)
     // nopairs=1: the model without its enabler/payoff weights (for comparing)
     const base = loaded && o.nopairs === '1' && loaded.pairs ? (({ pairs: _p, ...rest }) => rest as ExpertModel)(loaded) : loaded
     const pb = Number(o.pb ?? 0)
