@@ -48,7 +48,8 @@ export function clearCardCaches(ids?: ReadonlySet<string>) {
 /** The cards the patch now in force touches (what the next change has to forget as well). */
 let touched = new Set<string>()
 let current: Patch | null = null
-const idsOf = (p: Patch | null) => new Set([...Object.keys(p?.cards ?? {}), ...(p?.set ?? []).map(s => s.id)])
+// the Victory Point is a card of the net's card space (its cost is a feature), so changing its cost or copies is a card change too
+const idsOf = (p: Patch | null) => new Set([...Object.keys(p?.cards ?? {}), ...(p?.set ?? []).map(s => s.id), ...(p?.rules?.vpCost !== undefined || p?.rules?.vpCopies !== undefined ? [WL_VP.id] : [])])
 
 /** The patch in force (null: the game as shipped). */
 export const currentPatch = (): Patch | null => current

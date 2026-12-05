@@ -26,7 +26,17 @@ export function renderRoundSummary(round: number, prog: RoundProg, cands: readon
   return L.join('\n') + '\n'
 }
 
-export function renderReport(s: State, fin: Final | null, textOf: (id: string) => { before: string; after: string }): string {
+/** `Zamaron: cost 5→6`: the card's name and the change without its rung prefix (rule levers keep their label). */
+export const changeName = (id: string, label: string, nameOf: (cardId: string) => string): string => {
+  const card = id.split('|')[0]
+  const what = label.replace(/^(cost|number|line|makeover):/, '')
+  if (card === 'rule') return label
+  let name = card
+  try { name = nameOf(card) } catch { /* not a card */ }
+  return `${name}: ${what}`
+}
+
+export function renderReport(s: State, fin: Final | null, textOf: (id: string) => { before: string; after: string }, nameOf: (cardId: string) => string = id => id): string {
   const L: string[] = ['# Rebalance report', '', `${s.history.length} rounds, ${s.changes.length} accepted changes, ${(s.usedMs / 3_600_000).toFixed(1)} hours worked.`, '']
   const ci = (p: Paired) => `${sgn(p.mean, 4)} (95% CI ${sgn(p.mean - 1.96 * p.se, 4)} to ${sgn(p.mean + 1.96 * p.se, 4)})`
   L.push('## J, before and after (hold-out deals, lower is better)', '')
@@ -36,12 +46,13 @@ export function renderReport(s: State, fin: Final | null, textOf: (id: string) =
     L.push('', '### The parts, judge A', '', '| part | before | after |', '| --- | --- | --- |')
     const h = fin.holdout.A
     if (h) for (const [k, n] of [['spread', 'spread'], ['lead', 'early lead'], ['leadWin', 'early-power leader wins %'], ['spendWin', 'early-spend leader wins %'], ['fl', '(1st-last)/1st'], ['bad', 'stall+error'], ['pk', 'peak power'], ['heroSd', 'hero lift spread'], ['seatSpread', 'seat spread']] as const) L.push(`| ${n} | ${f(h.orig[k])} | ${f(h.comp[k])} |`)
-  } else L.push('The hold-out has not been run.')
+  } else L.push('The hold-out did not run (the run was stopped before it finished). Run the same command again to play it.')
+  for (const j of s.config.judges) if (fin && Object.keys(fin.holdout).length && !fin.holdout[j]) L.push(`The hold-out for judge ${j} did not run.`)
   L.push('', '## Accepted changes', '')
   if (!s.changes.length) L.push('None.')
   for (const ch of s.changes) {
-    const loo = fin?.loo.find(x => x.id === ch.id)
-    L.push(`- **${ch.label}** (round ${ch.round}): A ΔJ ${sgn(ch.aDJ, 4)} z ${f(ch.aZ, 2)}${ch.bDJ === null ? '' : `, B ΔJ ${sgn(ch.bDJ, 4)} z ${f(ch.bZ ?? 0, 2)}`}${loo ? `; left out it costs ${sgn(loo.mean, 4)} ± ${f(loo.se, 4)}` : ''}`)
+    const loo = fin?.loo.find(x => x.id === (ch.card ?? ch.id))
+    L.push(`- **${changeName(ch.id, ch.label, nameOf)}** (round ${ch.round}): A ΔJ ${sgn(ch.aDJ, 4)} z ${f(ch.aZ, 2)}${ch.bDJ === null ? '' : `, B ΔJ ${sgn(ch.bDJ, 4)} z ${f(ch.bZ ?? 0, 2)}`}${loo ? `; the card taken back to its printed text costs ${sgn(loo.mean, 4)} ± ${f(loo.se, 4)}` : ''}`)
     if (ch.card) { const t = textOf(ch.card); L.push(`  - was: ${t.before}`, `  - now: ${t.after}`) }
   }
   const rules = s.changes.filter(c => !c.card)
@@ -49,13 +60,15 @@ export function renderReport(s: State, fin: Final | null, textOf: (id: string) =
   L.push('', '## Rejected', '')
   const rej = s.rejected.slice(-60)
   if (!rej.length) L.push('None.')
-  for (const r of rej) L.push(`- r${r.round} ${r.label}: ${r.reason}`)
+  for (const r of rej) L.push(`- r${r.round} ${changeName(r.id, r.label, nameOf)}: ${r.reason}`)
   const wanted = Object.values(s.ladders).filter(l => l.status === 'wanted')
   L.push('', '## Makeovers wanted', '')
   if (!wanted.length) L.push('None.')
   for (const l of wanted) L.push(`- ${l.id}: the cost, number and line changes are used up; it needs a hand-written rework (reworks.json).`)
+  const groups = Math.min(16, new Set(s.changes.map(c => c.card ?? c.id)).size)
+  if (fin && s.changes.length && fin.loo.length < groups) L.push('', fin.loo.length ? `Leave-one-out ran for ${fin.loo.length} of ${groups} cards.` : 'Leave-one-out did not run, so the changes above have no per-card cost.')
   L.push('', '## Skill check', '')
   if (fin?.skill) L.push(`The Champion at a table of Hard bots: lift ${f(fin.skill.orig, 2)} before, ${f(fin.skill.comp, 2)} after.${fin.skill.warn ? ' WARNING: the lift over 1.0 dropped by more than 20%; the patch may flatten skill.' : ''}`)
-  else L.push('Not run.')
+  else L.push('The skill check did not run.')
   return L.join('\n') + '\n'
 }

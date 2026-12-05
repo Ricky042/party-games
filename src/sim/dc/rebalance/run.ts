@@ -16,7 +16,7 @@ import { chunks, runPool, type Task } from '../pool'
 import { applyPatch, patchedCard, pristineCard, resetPatch, type Patch } from '../patch'
 import { Tally } from '../stats'
 import { driversOf } from './drivers'
-import { acceptOn, ladderCandidates, newLadder, ruleCandidates, type Cand, type Rework } from './ladder'
+import { acceptOn, ladderCandidates, newLadder, ruleCandidates, undoAccept, type Cand, type Ladder, type Rework } from './ladder'
 import { buildLibrary } from './library'
 import { isEmptyPatch, mergePatch, patchKeys, withoutKeys } from './merge'
 import { cellOf, guards, mergeCells, normOf, summarize, type Cell, type Norm, type Summary } from './objective'
@@ -123,7 +123,7 @@ export async function stageRebalance(c: RebCtx): Promise<string> {
       try {
         await runPool(tasks, {
           workers: c.workers,
-          stop: () => stopped() || elapsedH() >= cfg.hours,
+          stop: () => stopped() || (rdir !== 'final' && elapsedH() >= cfg.hours),
           onError: m => appendFileSync(p('errors.log'), `${new Date().toISOString()} ${what}: ${m}\n`),
           onRows: (t, rows) => { const k = meta.get(t)!; parts[k].push(cellOf(rows, costOf(patchOf.get(k)!), cfg.early)) },
           onProgress: (done, total) => {
@@ -144,6 +144,9 @@ export async function stageRebalance(c: RebCtx): Promise<string> {
     return out
   }
   const must = (m: Record<string, Cell>, key: string, what: string): Cell => { if (!m[key]) throw new Error(`${what}: ${key} did not come back`); return m[key] }
+  /** a step is only finished when every arm it asked for has its cell; otherwise nothing of it is saved and a resume plays it again */
+  const complete = (m: Record<string, Cell>, keys: readonly string[]) => !stopped() && keys.every(k => m[k])
+  let halted = false
   const fourFive = (from: number, to: number): Seg[] => [{ n: 4, from, to }, { n: 5, from, to }]
 
   /** The composite with some candidates' patches laid on it. */
@@ -154,6 +157,8 @@ export async function stageRebalance(c: RebCtx): Promise<string> {
   /** The card as the composite has it. */
   const currentCard = (id: string): DcCard => { applyPatch(S.composite); const x = JSON.parse(JSON.stringify(patchedCard(id))) as DcCard; resetPatch(); return x }
   const compositeOf = (changes: Change[]): Patch => changes.reduce((acc, ch) => mergePatch(acc, ch.patch), {} as Patch)
+
+  if (S.changes.length) writePatches()
 
   // ── the rounds ──
   let reason: string | null = null
@@ -173,6 +178,7 @@ export async function stageRebalance(c: RebCtx): Promise<string> {
     if (step === 'verify') {
       const { prev, changes } = S.pending!
       const m = await cells(rdir, [base, { key: 'prev', patch: prev }], { name: 'ver', judge: 'A', seed: sA, segs: fourFive(1000, 1000 + cfg.verify) }, 'verify the last merge')
+      if (!complete(m, ['base', 'prev'])) { halted = true; break }
       const res = pairedJ(must(m, 'prev', 'verify').deals, must(m, 'base', 'verify').deals, normA!)
       let reverted: string | null = null
       if (changes.length > 1 && !(res.z <= -1)) {
@@ -180,11 +186,13 @@ export async function stageRebalance(c: RebCtx): Promise<string> {
         const keep = changes[0]
         reverted = `${changes.length} merged, new vs old ΔJ ${res.mean.toFixed(4)} z ${res.z.toFixed(2)}: kept ${keep.label} alone`
         S.changes = S.changes.filter(x => !changes.some(y => y.id === x.id) || x.id === keep.id)
+        for (const ch of changes) if (ch.id !== keep.id && ch.card && S.ladders[ch.card]) S.ladders[ch.card] = undoAccept(S.ladders[ch.card], ch.label)
         S.accepts -= changes.length - 1
       } else if (changes.length === 1 && res.mean > 0) {
         reverted = `${changes[0].label}: new vs old ΔJ ${res.mean.toFixed(4)} > 0, reverted and blacklisted`
         S.changes = S.changes.filter(x => x.id !== changes[0].id)
         S.blacklist.push(changes[0].id)
+        if (changes[0].card && S.ladders[changes[0].card]) S.ladders[changes[0].card] = undoAccept(S.ladders[changes[0].card], changes[0].label)
         S.accepts -= 1
       }
       if (reverted) { S.composite = compositeOf(S.changes); S.ruleTried = []; log(`verify: ${reverted}`) }
@@ -196,14 +204,23 @@ export async function stageRebalance(c: RebCtx): Promise<string> {
     }
 
     if (step === 'pre') {
+      // 4p/5p is the baseline read; 3p and 2p are played only so every count has a norm (1.00 is today's game at each count)
+      const lowSegs = (k: number): Seg[] => [{ n: 3, from: 2000, to: 2000 + k }, { n: 2, from: 2000, to: 2000 + k }]
       const m = await cells(rdir, [base], { name: 'pre', judge: 'A', seed: sA, segs: fourFive(2000, 2000 + cfg.pre) }, 'the baseline read (A)')
-      const cell = must(m, 'base', 'pre')
-      if (!S.norm.A) { S.norm.A = normOf(cell.deals); S.orig.A = summarize(cell, S.norm.A) }
+      const m0 = S.norm.A ? {} : await cells(rdir, [base], { name: 'pre-low', judge: 'A', seed: sA, segs: lowSegs(Math.max(20, Math.round(cfg.pre / 4))) }, 'the baseline read at 3p and 2p (A)')
+      if (!complete(m, ['base']) || (!S.norm.A && !complete(m0, ['base']))) { halted = true; break }
+      const cell = m.base
+      let nb: { norm: Norm; sum: Summary } | null = null
       if (cfg.judges.includes('B') && !S.norm.B) {
-        const mb = await cells(rdir, [base], { name: 'pre', judge: 'B', seed: sB, segs: fourFive(2000, 2000 + Math.max(10, Math.round(cfg.pre / 2))) }, 'the baseline read (B)')
-        const cb = must(mb, 'base', 'pre B')
-        S.norm.B = normOf(cb.deals); S.orig.B = summarize(cb, S.norm.B)
+        const nB = Math.max(10, Math.round(cfg.pre / 2))
+        const mb = await cells(rdir, [base], { name: 'pre', judge: 'B', seed: sB, segs: fourFive(2000, 2000 + nB) }, 'the baseline read (B)')
+        const mb0 = await cells(rdir, [base], { name: 'pre-low', judge: 'B', seed: sB, segs: lowSegs(Math.max(20, Math.round(nB / 4))) }, 'the baseline read at 3p and 2p (B)')
+        if (!complete(mb, ['base']) || !complete(mb0, ['base'])) { halted = true; break }
+        const norm = normOf([...mb.base.deals, ...mb0.base.deals])
+        nb = { norm, sum: summarize(mb.base, norm) }
       }
+      if (!S.norm.A) { S.norm.A = normOf([...cell.deals, ...(m0.base?.deals ?? [])]); S.orig.A = summarize(cell, S.norm.A) }
+      if (nb && !S.norm.B) { S.norm.B = nb.norm; S.orig.B = nb.sum }
       save()
       prog.pre = true
       writeJson(progFile, prog)
@@ -214,22 +231,26 @@ export async function stageRebalance(c: RebCtx): Promise<string> {
       const pre = readJson<Cell>(p(rdir, 'cells', `base@A@pre.json`))!
       const d = driversOf(pre, seedFile ?? null, round, cfg.cards, cfg.buffs, mainIds)
       const cands: Cand[] = []
+      const newLadders: Record<string, Ladder> = {}
       for (const [dir0, list] of [['nerf', d.nerf], ['buff', d.buff]] as const) {
         for (const drv of list) {
-          const ladder = S.ladders[drv.id] ?? newLadder(drv.id)
+          const ladder = newLadders[drv.id] ?? S.ladders[drv.id] ?? newLadder(drv.id)
           const r = ladderCandidates(ladder, { current: currentCard(drv.id), printed: pristineCard(drv.id), dir: dir0, reworks, lib, accepts: S.accepts, per: cfg.perCard })
-          S.ladders[drv.id] = r.ladder
+          newLadders[drv.id] = r.ladder
           cands.push(...r.cands.filter(x => !S.blacklist.includes(x.id)))
         }
       }
       const rules = ruleCandidates({ ...RULES0, ...(S.composite.rules as Record<string, number> | undefined) }, seedFile?.rules ?? [], new Set(S.ruleTried), cfg.rules)
-      S.ruleTried.push(...rules.map(x => x.label.slice(5)))
       cands.push(...rules.filter(x => !S.blacklist.includes(x.id)))
-      save()
+      // the round's candidates are written first; the ladders and tried rules are saved after, so a crash between the two only
+      // means those candidates may be offered again some round later
       prog.cands = withKey(cands)
-      writeJson(progFile, prog)
+      if (!cands.length) { prog.keep1 = []; prog.keep2 = []; prog.resA = {}; prog.resB = {}; prog.passA = [] }
       writeJson(p(rdir, 'cands.json'), { drivers: d, cands: prog.cands.map(x => ({ key: x.key, id: x.id, label: x.label, dir: x.dir })) })
-      if (!cands.length) { prog.keep1 = []; prog.keep2 = []; prog.resA = {}; prog.resB = {}; prog.passA = []; writeJson(progFile, prog) }
+      writeJson(progFile, prog)
+      Object.assign(S.ladders, newLadders)
+      S.ruleTried.push(...rules.map(x => x.label.slice(5)))
+      save()
       continue
     }
 
@@ -240,6 +261,7 @@ export async function stageRebalance(c: RebCtx): Promise<string> {
 
     if (step === 'r1') {
       const m = await cells(rdir, arms(cands.map(x => x.key)), { name: 'r1', judge: 'A', seed: sA, segs: fourFive(0, cfg.r1) }, 'racing 1')
+      if (!complete(m, ['base', ...cands.map(x => x.key)])) { halted = true; break }
       const keep = raceCut(deltas(m, cands.filter(x => m[x.key]).map(x => x.key), normA!), cfg.keep1, 1)
       prog.keep1 = keep.map(x => x.key)
       writeJson(p(rdir, 'r1.json'), keep.map(x => ({ key: x.key, label: byKey.get(x.key)!.label, mean: x.res.mean, z: x.res.z })))
@@ -250,6 +272,7 @@ export async function stageRebalance(c: RebCtx): Promise<string> {
       const keys = prog.keep1!
       const m = await cells(rdir, arms(keys), { name: 'r2', judge: 'A', seed: sA, segs: fourFive(cfg.r1, cfg.r1 + cfg.r2) }, 'racing 2')
       const m1 = await cells(rdir, arms(keys), { name: 'r1', judge: 'A', seed: sA, segs: fourFive(0, cfg.r1) }, 'racing 2 (the first block)')
+      if (!complete(m, ['base', ...keys]) || !complete(m1, ['base', ...keys])) { halted = true; break }
       const both = Object.fromEntries(['base', ...keys].filter(k => m[k] && m1[k]).map(k => [k, mergeCells([m1[k], m[k]])]))
       const keep = raceCut(deltas(both, keys.filter(k => both[k]), normA!), cfg.keep2, 1)
       prog.keep2 = keep.map(x => x.key)
@@ -262,6 +285,7 @@ export async function stageRebalance(c: RebCtx): Promise<string> {
       const first = cfg.r1 + cfg.r2
       const segs: Seg[] = [...fourFive(first, first + cfg.r3), { n: 3, from: 0, to: cfg.r3x }]
       const m = await cells(rdir, arms(keys), { name: 'r3', judge: 'A', seed: sA, segs }, 'racing 3 (fresh deals)')
+      if (!complete(m, ['base', ...keys])) { halted = true; break }
       const cb = summarize(must(m, 'base', 'r3'), normA!)
       prog.resA = {}
       for (const k of keys) {
@@ -278,6 +302,7 @@ export async function stageRebalance(c: RebCtx): Promise<string> {
       prog.resB = {}
       if (keys.length && cfg.judges.includes('B')) {
         const m = await cells(rdir, arms(keys), { name: 'b', judge: 'B', seed: sB, segs: fourFive(0, cfg.b) }, 'judge B on the finalists')
+        if (!complete(m, ['base', ...keys])) { halted = true; break }
         const cb = summarize(must(m, 'base', 'b'), S.norm.B!)
         for (const k of keys) if (m[k]) prog.resB[k] = { res: pairedJ(m.base.deals, m[k].deals, S.norm.B!), guards: guards(summarize(m[k], S.norm.B!), cb, S.orig.B!, byKey.get(k)!.card ? [byKey.get(k)!.card!] : []) }
       } else for (const k of keys) prog.resB[k] = { res: null, guards: [] }
@@ -307,19 +332,21 @@ export async function stageRebalance(c: RebCtx): Promise<string> {
     S.composite = { ...S.composite, name: `rebalance-r${round}`, why: `the tuner's composite after round ${round}: ${S.changes.length} changes` }
     S.history.push({ round, cands: cands.length, accepted: okKeys.map(k => byKey.get(k)!.label), merged: merged.map(x => x.label), note: '' })
     prog.accepted = okKeys; prog.merged = merged.map(x => x.id)
+    S.round += 1
+    // nothing left to try on the top drivers after two empty rounds ends the run
+    if (S.empty >= 2 && cands.every(x => x.rung === 'rule')) S.finished = true
+    // the state moves on in ONE write (composite, changes, ladders, round); the files that describe it follow, and are written
+    // again at the start of a resumed run if a crash came between
+    save()
     writeJson(progFile, prog)
     writePatches()
     writeFileSync(p(rdir, 'summary.md'), renderRoundSummary(round, prog, cands, merged))
     writeJson(p(rdir, 'done.json'), { at: new Date().toISOString() })
     writeJson(p('rework-wanted.json'), reworkWanted())
-    S.round += 1
     log(`round ${round}: ${cands.length} candidates, ${okKeys.length} passed both judges, merged ${merged.map(x => x.label).join('; ') || 'nothing'}`)
-    // nothing left to try on the top drivers after two empty rounds ends the run
-    if (S.empty >= 2 && cands.every(x => x.rung === 'rule')) S.finished = true
-    save()
     if (S.finished) break
   }
-  reason = reason ?? (S.finished ? 'nothing left to try' : stopped() ? 'STOP file' : 'time')
+  reason = reason ?? (S.finished ? 'nothing left to try' : stopped() ? 'STOP file' : halted ? 'a step did not come back whole (see errors.log); it is replayed on resume' : 'time')
   log(`rounds ended: ${reason}`)
   save()
 
@@ -332,12 +359,13 @@ export async function stageRebalance(c: RebCtx): Promise<string> {
     return Object.values(S.ladders).filter(l => l.status === 'wanted').map(l => { const k = currentCard(l.id); return { id: l.id, name: k.name, cost: k.cost, text: cardText(k), tried: l.tried.length } })
   }
 
-  // ── after the rounds: the hold-out, the skill check, the leave-one-outs ──
-  if (!S.changes.length) { const md = renderReport(S, null, () => ({ before: '', after: '' })); writeFileSync(p('report.md'), md); return md }
-  if (stopped() && reason === 'STOP file') return `stopped; ${S.changes.length} changes so far in ${p('patch', 'composite.json')}`
-  const fin = await finalStage()
+  // ── after the rounds: the hold-out, the skill check, the leave-one-outs (these ignore the hours budget: only STOP ends them) ──
+  const nameOf = (id: string) => pristineCard(id).name
   const textOf = (id: string) => ({ before: cardText(pristineCard(id)), after: cardText(currentCard(id)) })
-  const md = renderReport(S, fin, textOf)
+  if (!S.changes.length) { const md = renderReport(S, null, textOf, nameOf); writeFileSync(p('report.md'), md); return md }
+  if (stopped()) return `stopped; ${S.changes.length} changes so far in ${p('patch', 'composite.json')}`
+  const fin = await finalStage()
+  const md = renderReport(S, fin, textOf, nameOf)
   writeFileSync(p('report.md'), md)
   writeJson(p('report.json'), { state: { composite: S.composite, changes: S.changes, rejected: S.rejected }, final: fin })
   writeJson(p('rework-wanted.json'), reworkWanted())
@@ -346,13 +374,15 @@ export async function stageRebalance(c: RebCtx): Promise<string> {
   async function finalStage(): Promise<Final> {
     const hold = cfg.holdout
     const segs = (n45: number): Seg[] => [...fourFive(0, n45), { n: 3, from: 0, to: hold.p3 }, { n: 2, from: 0, to: hold.p2 }]
-    const orig: Arm = { key: 'orig', patch: {} }, comp: Arm = { key: 'comp', patch: S.composite }
+    // the composite changes from round to round: its cells and skill reads carry its hash, so a later run never reuses an older one
+    const hashOf = (pt: Patch) => createHash('sha1').update(JSON.stringify({ c: pt.cards ?? {}, s: pt.set ?? [], r: pt.rules ?? {} })).digest('hex').slice(0, 8)
+    const orig: Arm = { key: 'orig', patch: {} }, comp: Arm = { key: `comp-${hashOf(S.composite)}`, patch: S.composite }
     const out: Final = { holdout: {}, loo: [], skill: null }
     for (const j of cfg.judges) {
       const m = await cells('final', [orig, comp], { name: 'hold', judge: j, seed: 900000, segs: segs(hold.p45) }, `hold-out (${J(j)})`)
-      if (m.orig && m.comp) {
+      if (m.orig && m[comp.key]) {
         const norm = S.norm[j]!
-        out.holdout[j] = { orig: summarize(m.orig, norm), comp: summarize(m.comp, norm), paired: pairedJ(m.orig.deals, m.comp.deals, norm) }
+        out.holdout[j] = { orig: summarize(m.orig, norm), comp: summarize(m[comp.key], norm), paired: pairedJ(m.orig.deals, m[comp.key].deals, norm) }
       }
     }
     // the Champion alone at a table of the frozen Hard: does the composite change how a strong bot does against others?
@@ -363,22 +393,26 @@ export async function stageRebalance(c: RebCtx): Promise<string> {
       if (lift === undefined) {
         const t = new Tally()
         const tasks = [4, 5].flatMap(n => chunks({ set: 'wol', seed: 900002, bots: [judgeBot('A').replace('as=A', 'as=F'), ...Array(n - 1).fill('hard-v0')], detail: 0, ...(wire(arm.patch) ? { patch: wire(arm.patch) } : {}) }, [n], Math.max(20, Math.round(cfg.verify)), 20))
-        try { await runPool(tasks, { workers: c.workers, stop: stopped, onRows: (_t, rows) => { for (const r of rows) for (const s of r.s) if (s.b === 'F') t.add(r.n, s.w) } }) } catch (e) { appendFileSync(p('errors.log'), `skill ${arm.key}: ${String(e)}\n`) }
+        try { await runPool(tasks, { workers: c.workers, stop: stopped, onRows: (_t, rows) => { for (const r of rows) for (const s of r.s) if (s.b === 'F') t.add(r.n, s.w) } }) } catch (e) { appendFileSync(p('errors.log'), `skill ${arm.key}: ${String(e)}
+`) }
+        if (stopped()) break
         lift = t.lift().headline
         writeJson(f, { lift })
       }
       lifts[arm.key] = lift
     }
-    out.skill = { orig: lifts.orig, comp: lifts.comp, warn: lifts.comp - 1 < 0.8 * (lifts.orig - 1) }
-    // leave one out: each accepted change taken off the composite, played against the composite on the same deals (judge A)
+    if (lifts.orig !== undefined && lifts[comp.key] !== undefined) out.skill = { orig: lifts.orig, comp: lifts[comp.key], warn: lifts[comp.key] - 1 < 0.8 * (lifts.orig - 1) }
+    // leave one out, per card: the card taken back to its printed text (all its changes off), played against the composite on
+    // the same deals (judge A). A rule lever is its own group.
     const normA = S.norm.A!
     const blockLoo: Block = { name: 'loo', judge: 'A', seed: 900000, segs: fourFive(0, cfg.loo) }
     const mc = await cells('final', [comp], blockLoo, 'leave one out: the composite')
-    for (const ch of S.changes.slice(-16)) {
-      if (!mc.comp) break
-      const rest: Arm = { key: `no-${ch.id.replace(/[^\w.-]+/g, '_')}`, patch: compositeOf(S.changes.filter(x => x.id !== ch.id)) }
-      const m = await cells('final', [rest], blockLoo, `leave one out: without ${ch.label}`)
-      if (m[rest.key]) { const r = pairedJ(m[rest.key].deals, mc.comp.deals, normA); out.loo.push({ id: ch.id, label: ch.label, mean: r.mean, se: r.se }) }
+    const groups = [...new Map(S.changes.map(ch => [ch.card ?? ch.id, ch])).entries()].slice(-16)
+    for (const [key, ch] of groups) {
+      if (!mc[comp.key] || stopped()) break
+      const rest: Arm = { key: `no-${key.replace(/[^w.-]+/g, '_')}-${hashOf(S.composite)}`, patch: compositeOf(S.changes.filter(x => (x.card ?? x.id) !== key)) }
+      const m = await cells('final', [rest], blockLoo, `leave one out: without ${key}`)
+      if (m[rest.key]) { const r = pairedJ(m[rest.key].deals, mc[comp.key].deals, normA); out.loo.push({ id: key, label: ch.card ? nameOf(ch.card) : ch.label, mean: r.mean, se: r.se }) }
     }
     writeJson(p('final', 'result.json'), out)
     return out
@@ -390,7 +424,7 @@ export async function stageRebalanceReport(c: RebCtx): Promise<string> {
   if (!st) return 'no tuner run here'
   const fin = readJson<Final>(join(c.out, 'final', 'result.json')) ?? null
   const textOf = (id: string) => { applyPatch(st.composite); const after = cardText(patchedCard(id)); resetPatch(); return { before: cardText(pristineCard(id)), after } }
-  const md = renderReport(st, fin, textOf)
+  const md = renderReport(st, fin, textOf, id => pristineCard(id).name)
   writeFileSync(join(c.out, 'report.md'), md)
   return md
 }

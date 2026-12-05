@@ -16,7 +16,8 @@ export function vpPriceNow(st: DcState, cost: number): number | null {
 }
 
 /** A Victory Point was bought this turn. */
-export const vpBought = (st: DcState) => { if (st.turn) bnBump(st, 'vpBought') }
+/** (counted only when a lever reads it, so the room state is as it ships while they are off) */
+export const vpBought = (st: DcState) => { if (st.turn && (WL_LEVERS.vpPerTurn > 0 || WL_LEVERS.vpStep > 0)) bnBump(st, 'vpBought') }
 
 /** How many of `n` cards an effect may draw now (own turn), counted against the cap. */
 export function drawAllowed(st: DcState, pid: string, n: number): number {

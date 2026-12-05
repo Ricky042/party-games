@@ -24,5 +24,9 @@ export function driversOf(cell: Cell, seed: Seed | null, round: number, top: num
       .sort((a, b) => a[1][1] / a[1][0] - b[1][1] / b[1][0]).slice(0, 2)
       .map(([id, t]): Driver => ({ id, excess: ex[id]?.excess ?? 0, seed: 0, n: t[2], z: ex[id]?.z ?? 0, score: -(t[1] / t[0]) }))
     : []
-  return { nerf, buff: dead }
+  // a card is in one direction only: the stronger one (the nerf side wins a tie)
+  const nerfScore = new Map(nerf.map(r => [r.id, r.score]))
+  const buff = dead.filter(b => !(nerfScore.has(b.id) && nerfScore.get(b.id)! >= Math.abs(b.score)))
+  const buffIds = new Set(buff.map(b => b.id))
+  return { nerf: nerf.filter(r => !(buffIds.has(r.id))), buff }
 }

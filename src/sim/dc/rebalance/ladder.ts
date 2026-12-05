@@ -27,7 +27,7 @@ export interface Cand {
 export interface Rework { card: string; label?: string; why?: string; cost?: number; copies?: number; wl?: Record<string, unknown> }
 
 export interface Tried { k: string; at: number; retried?: boolean }
-export interface Ladder { id: string; rung: Rung; tried: Tried[]; accepted: string[]; status: 'open' | 'spent' | 'wanted' }
+export interface Ladder { /** a number on a card that the printed one has no counterpart for (an added or swapped op): its value when first seen, so it cannot drift past the budget from there */ intro?: Record<string, number>; id: string; rung: Rung; tried: Tried[]; accepted: string[]; status: 'open' | 'spent' | 'wanted' }
 export const newLadder = (id: string): Ladder => ({ id, rung: 'cost', tried: [], accepted: [], status: 'open' })
 
 /** A rejected candidate is tried once more after this many accepts. */
@@ -76,6 +76,8 @@ interface Leaf {
   path: string[]
   /** the field a number lives in: 'n', 'max', 'costMax', or a condition's key ('c.tithe', 'c.min') */
   field: string
+  /** the op kind it lives in (a leaf matches the printed one only if this is the same) */
+  op: string
   value: number
   /** amount: nerf takes 1 off; cond: nerf makes the condition harder by `step` */
   kind: 'amount' | 'cond'
@@ -90,12 +92,12 @@ function walk(ops: readonly WlOp[], top: Top, sub: number | undefined, prefix: s
   ops.forEach((o, i) => {
     const path = [...prefix, String(i)]
     const leaf = (field: string, value: number | undefined, kind: Leaf['kind'], step = 1, removable = false, floor = 1) => {
-      if (typeof value === 'number') out.push({ top, sub, path, field, value, kind, step, removable, floor })
+      if (typeof value === 'number') out.push({ top, sub, path, field, op: o.k, value, kind, step, removable, floor })
     }
     switch (o.k) {
-      case 'power': if (!o.per) leaf('n', o.n, 'amount', 1, true, 0); leaf('max', o.max, 'amount', 1, false, 1); break
-      case 'draw': if (!o.per) leaf('n', o.n, 'amount', 1, true, 0); leaf('max', o.max, 'amount', 1, false, 1); break
-      case 'surveil': case 'mill': if (!('per' in o && o.per)) leaf('n', o.n, 'amount', 1, true, 0); break
+      case 'power': leaf('n', o.n, 'amount', 1, true, 0); leaf('max', o.max, 'amount', 1, false, 1); break
+      case 'draw': leaf('n', o.n, 'amount', 1, true, 0); leaf('max', o.max, 'amount', 1, false, 1); break
+      case 'surveil': case 'mill': leaf('n', o.n, 'amount', 1, true, 0); break
       case 'resurrect': leaf('n', o.n, 'amount', 1, false, 1); break
       case 'gain': if (o.costMax > 0) leaf('costMax', o.costMax, 'amount', 1, false, 1); break
       case 'play': leaf('costMax', o.costMax, 'amount', 1, false, 1); break
@@ -127,7 +129,7 @@ export function leavesOf(wl: WlInfo): Leaf[] {
   return out
 }
 
-const same = (a: Leaf, b: Leaf) => a.top === b.top && a.sub === b.sub && a.field === b.field && a.path.join('.') === b.path.join('.')
+const same = (a: Leaf, b: Leaf) => a.op === b.op && a.top === b.top && a.sub === b.sub && a.field === b.field && a.path.join('.') === b.path.join('.')
 const leafName = (l: Leaf) => `${l.top}${l.sub !== undefined ? `[${l.sub}]` : ''}.${l.path.join('.')}.${l.field}`
 
 /** The op with the leaf's number changed (null: removed). */
@@ -158,7 +160,7 @@ function costCands(current: DcCard, printed: DcCard, dir: Dir): Cand[] {
   return out
 }
 
-function numberCands(current: DcCard, printed: DcCard, dir: Dir): Cand[] {
+function numberCands(current: DcCard, printed: DcCard, dir: Dir, intro: Record<string, number>): Cand[] {
   const wl = current.wl, pw = printed.wl
   if (!wl) return []
   const pl = pw ? leavesOf(pw) : []
@@ -169,7 +171,10 @@ function numberCands(current: DcCard, printed: DcCard, dir: Dir): Cand[] {
     if (l.kind === 'cond' && v < l.floor) continue
     if (l.kind === 'amount' && v < (l.removable ? 0 : l.floor)) continue
     const p = pl.find(x => same(x, l))
-    if (p && Math.abs(v - p.value) > BUDGET) continue
+    const ik = `${leafName(l)}:${l.op}`
+    if (!p && intro[ik] === undefined) intro[ik] = l.value
+    const from = p ? p.value : intro[ik]
+    if (Math.abs(v - from) > BUDGET) continue
     const ops = opsAt(wl, l.top, l.sub)!
     const next = editOp(ops, l.path, o => setLeaf(o, l, v))
     const patch: Patch = { cards: { [current.id]: { wl: { [l.top]: withOps(wl, l.top, l.sub, next) } } } }
@@ -234,7 +239,7 @@ export interface LadderCtx {
 
 /** The candidates this card has to try now, and its ladder moved on (rung, what's been tried, whether it wants a rework). */
 export function ladderCandidates(l: Ladder, ctx: LadderCtx): { cands: Cand[]; ladder: Ladder } {
-  const ladder: Ladder = { ...l, tried: l.tried.map(t => ({ ...t })), accepted: [...l.accepted] }
+  const ladder: Required<Pick<Ladder, 'intro'>> & Ladder = { ...l, intro: { ...(l.intro ?? {}) }, tried: l.tried.map(t => ({ ...t })), accepted: [...l.accepted] }
   const eligible = (c: Cand) => {
     const t = ladder.tried.find(x => x.k === c.label)
     return !t || (!t.retried && ctx.accepts - t.at >= RETRY_AFTER)
@@ -242,7 +247,7 @@ export function ladderCandidates(l: Ladder, ctx: LadderCtx): { cands: Cand[]; la
   for (let r = RUNGS.indexOf(ladder.rung); r < RUNGS.length; r++) {
     const rung = RUNGS[r]
     const all = rung === 'cost' ? costCands(ctx.current, ctx.printed, ctx.dir)
-      : rung === 'number' ? numberCands(ctx.current, ctx.printed, ctx.dir)
+      : rung === 'number' ? numberCands(ctx.current, ctx.printed, ctx.dir, ladder.intro)
         : rung === 'line' ? lineCands(ctx.current, ctx.dir, ctx.lib, ladder)
           : makeoverCands(ctx.current, ctx.dir, ctx.reworks)
     const fresh = all.filter(eligible).slice(0, ctx.per)
@@ -263,6 +268,12 @@ export function ladderCandidates(l: Ladder, ctx: LadderCtx): { cands: Cand[]; la
 /** A candidate was accepted: its card's ladder remembers it and starts over at the cost rung for the card as it now is. */
 export function acceptOn(l: Ladder, label: string): Ladder {
   return { ...l, accepted: [...l.accepted, label], rung: 'cost', status: 'open' }
+}
+
+/** A merge was undone by the verify step: the card's ladder forgets it accepted this. */
+export function undoAccept(l: Ladder, label: string): Ladder {
+  const i = l.accepted.lastIndexOf(label)
+  return i < 0 ? l : { ...l, accepted: l.accepted.filter((_x, j) => j !== i) }
 }
 
 // ── the rule levers ──

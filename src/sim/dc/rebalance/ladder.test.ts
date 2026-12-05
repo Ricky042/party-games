@@ -96,3 +96,15 @@ describe('ladder', () => {
     expect(JSON.parse(JSON.stringify(m))).toEqual(m)
   })
 })
+
+import { undoAccept, leavesOf } from './ladder'
+describe('ladder bookkeeping', () => {
+  it('undoes an accept', () => {
+    const l = acceptOn(newLadder('x'), 'line:a')
+    expect(undoAccept(l, 'line:a').accepted).toEqual([])
+  })
+  it('walks the n of a per-power op', () => {
+    const leaves = leavesOf({ fx: [{ k: 'power', n: 1, per: { what: 'x' } }] } as never)
+    expect(leaves.some(x => x.field === 'n' && x.op === 'power')).toBe(true)
+  })
+})

@@ -22,6 +22,12 @@ function table(hand: string[], seed = 7): DcState {
 afterEach(() => Object.assign(WL_LEVERS, { vpPerTurn: 0, vpStep: 0, drawCap: 0 }))
 
 describe('rule levers (default off)', () => {
+  it('off, a Victory Point buy leaves turn.mem as it was', () => {
+    let st = table([])
+    st.turn!.power = 12
+    st = buyCard(st, 'p0', { from: 'kick' })!
+    expect(st.turn!.mem ?? {}).toEqual({})
+  })
   it('vpPerTurn: the next Victory Point is not for sale past the limit', () => {
     WL_LEVERS.vpPerTurn = 2
     let st = table([])
