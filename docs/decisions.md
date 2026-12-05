@@ -1362,3 +1362,7 @@ Rule: a player-noticeable change to Tend, DC or War of Light bumps that game's c
      style rivals, past champions in the field and a by-hero table in reports; details in `docs/ml.md`. Play-order
      look-ahead measured -30 Elo on base, so it is left out. Rule: base runs have no exploiter; to ship, +25 Elo over
      2000 games with the lower bound above 0; two shake-ups with no champion and we keep B11.
+584. **Champion reports show how much each hero plays its own way (2026-12-05, the user: "is there one overarching best
+     playstyle which all commanders would adhere to or how dependent it is on your commander").** `heroStyles` in
+     `style.ts`: a hero's share of buys that matches the heroes' average mix, and its card-type mix; B11 plays one style
+     (91-95% shared) except Wonder Woman (79%). Each new base champion's report tracks whether that changes.

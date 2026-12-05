@@ -24,12 +24,32 @@ export interface Style {
   buys: Record<string, number>
   /** players at the table → the seats' average final score (VP) there; absent in a style.json from before it was kept */
   scores?: Record<string, number>
-  /** hero id → its seats, its fair share (win share × players, 1 is even) and average score; absent before it was kept */
-  byHero?: Record<string, { seats: number; fair: number; score: number }>
+  /** hero id → its seats, its fair share (win share × players, 1 is even), average score and the cards it bought (counts,
+ *  absent before they were kept); absent before it was kept */
+  byHero?: Record<string, { seats: number; fair: number; score: number; buys?: Record<string, number> }>
 }
 
 const band = (cost: number) => (cost <= 2 ? 0 : cost <= 4 ? 1 : cost <= 6 ? 2 : 3)
 const nameOf = (id: string) => { try { return cardOf(id).name } catch { return id } }
+const typeOf = (id: string) => { try { return cardOf(id).type } catch { return '?' } }
+
+/** How much each hero plays its own way (the user, 2026-12-05: is there one best style, or does it hang on the hero?).
+ *  A hero's buys as shares of all it bought; `shared` is how much of that mix matches the heroes' average mix (1 less
+ *  half the summed differences: 100% means it buys exactly as the others do), beside its mix of card types. */
+export function heroStyles(byHero: NonNullable<Style['byHero']>): Record<string, { shared: number; types: Record<string, number> }> {
+  const heroes = Object.keys(byHero).filter(h => byHero[h].buys && Object.keys(byHero[h].buys!).length)
+  const mix = Object.fromEntries(heroes.map(h => {
+    const b = byHero[h].buys!, total = Object.values(b).reduce((a, x) => a + x, 0)
+    return [h, Object.fromEntries(Object.entries(b).map(([id, x]) => [id, x / total]))]
+  }))
+  const ids = [...new Set(heroes.flatMap(h => Object.keys(mix[h])))]
+  const avg = Object.fromEntries(ids.map(id => [id, heroes.reduce((a, h) => a + (mix[h][id] ?? 0), 0) / heroes.length]))
+  return Object.fromEntries(heroes.map(h => {
+    const types: Record<string, number> = {}
+    for (const [id, x] of Object.entries(mix[h])) types[typeOf(id)] = (types[typeOf(id)] ?? 0) + x
+    return [h, { shared: 1 - ids.reduce((a, id) => a + Math.abs((mix[h][id] ?? 0) - avg[id]), 0) / 2, types }]
+  }))
+}
 
 /** The style of the seats `name` played in `rows` (games that ran into an issue are left out). */
 export function styleOf(rows: readonly Row[], name: string): Style {
@@ -54,8 +74,9 @@ export function styleOf(rows: readonly Row[], name: string): Style {
   }
   const byHero: Style['byHero'] = {}
   for (const r of rows) if (!r.issue) for (const s of r.s) if (s.b === name && s.h) {
-    const h = (byHero[s.h] ??= { seats: 0, fair: 0, score: 0 })
+    const h = (byHero[s.h] ??= { seats: 0, fair: 0, score: 0, buys: {} })
     h.seats += 1; h.fair += s.w * r.n; h.score += s.vp
+    for (const [, id] of s.st?.buys ?? []) if (id !== 'vp' && id !== 'sv' && id !== '?') h.buys![id] = (h.buys![id] ?? 0) + 1
   }
   for (const h of Object.values(byHero)) { h.fair /= h.seats; h.score /= h.seats }
   return {
@@ -93,5 +114,13 @@ export function styleMd(cand: Style, field: Style, fieldName: string, prev?: Sty
   const hero = heroes.length && heroes.length <= 10 ? ['', '**By hero** (fair share: 1 is an even share of wins)', '',
     '| hero | seats | fair share | average score |', '| --- | --- | --- | --- |',
     ...heroes.map(h => { const x = cand.byHero![h]; return `| ${h} | ${x.seats} | ${x.fair.toFixed(2)} | ${x.score.toFixed(1)} |` })] : []
-  return [...lines, ...hero, '', `**Buys more than ${fieldName}:**`, ...list(diff.slice(0, 10).filter(x => x.a > x.b)), '', `**Buys less than ${fieldName}:**`, ...list(diff.slice(-10).reverse().filter(x => x.a < x.b))].join('\n')
+  // and how much each plays its own way
+  const hs = hero.length ? heroStyles(cand.byHero!) : {}
+  const styled = heroes.filter(h => hs[h])
+  const mean = styled.reduce((a, h) => a + hs[h].shared, 0) / Math.max(1, styled.length)
+  const tp = (h: string, t: string) => pct(hs[h].types[t] ?? 0)
+  const own = styled.length > 1 ? ['', `**Hero styles** (shared: how much of a hero's buying matches the heroes' average; 100% every hero alike). Mean ${pct(mean)} shared`, '',
+    '| hero | shared | Equipment | Villains | Heroes | Super Powers | Locations |', '| --- | --- | --- | --- | --- | --- | --- |',
+    ...[...styled].sort((a, b) => hs[a].shared - hs[b].shared).map(h => `| ${h} | ${pct(hs[h].shared)} | ${tp(h, 'equipment')} | ${tp(h, 'villain')} | ${tp(h, 'hero')} | ${tp(h, 'superPower')} | ${tp(h, 'location')} |`)] : []
+  return [...lines, ...hero, ...own, '', `**Buys more than ${fieldName}:**`, ...list(diff.slice(0, 10).filter(x => x.a > x.b)), '', `**Buys less than ${fieldName}:**`, ...list(diff.slice(-10).reverse().filter(x => x.a < x.b))].join('\n')
 }

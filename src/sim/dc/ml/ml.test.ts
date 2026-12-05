@@ -15,7 +15,7 @@ import { RANDOM } from '../policies/random'
 import { playActors } from './actors'
 import { eloOf, pooled, shareOf, sprtCells, summarize } from './evalStats'
 import { ShardWriter } from './shard'
-import { styleMd, styleOf } from './style'
+import { heroStyles, styleMd, styleOf } from './style'
 import { teacherBot, type TeacherStats } from './teacher'
 
 describe('War of Light ML teacher (Master labels the net\'s decisions)', () => {
@@ -185,8 +185,15 @@ describe('War of Light ML play style', () => {
     // by hero: fair share (win share x players) and score, best first
     const heroRows: Row[] = [2, 3].map(n => ({ ...rows[0], n, s: [{ ...rows[0].s[0], h: n === 2 ? 'batman' : 'cyborg', w: 1, vp: 10 * n }, { ...rows[0].s[1], vp: 5 }] }))
     const h = styleOf(heroRows, 'cand')
-    expect(h.byHero).toEqual({ batman: { seats: 1, fair: 2, score: 20 }, cyborg: { seats: 1, fair: 3, score: 30 } })
+    expect(h.byHero).toEqual({ batman: { seats: 1, fair: 2, score: 20, buys: {} }, cyborg: { seats: 1, fair: 3, score: 30, buys: {} } })
     expect(styleMd(h, styleOf(heroRows, 'master'), 'master')).toContain('| cyborg | 1 | 3.00 | 30.0 |\n| batman | 1 | 2.00 | 20.0 |')
+    // hero styles: batman all Equipment, cyborg half Equipment half Villains, so each matches the average mix by 75%
+    const hs = heroStyles({ batman: { seats: 1, fair: 1, score: 0, buys: { batmobile: 2 } }, cyborg: { seats: 1, fair: 1, score: 0, buys: { batmobile: 1, bane: 1 } } })
+    expect(hs.batman.shared).toBeCloseTo(0.75)
+    expect(hs.cyborg.shared).toBeCloseTo(0.75)
+    expect(hs.cyborg.types).toEqual({ equipment: 0.5, villain: 0.5 })
+    const bought: Row[] = heroRows.map(r => ({ ...r, s: [{ ...r.s[0], st: { ...r.s[0].st!, buys: [[1, r.n === 2 ? 'batmobile' : 'bane', 2]] as [number, string, number][] } }, r.s[1]] }))
+    expect(styleMd(styleOf(bought, 'cand'), styleOf(bought, 'master'), 'master')).toContain('Mean 50% shared')
   })
 })
 
