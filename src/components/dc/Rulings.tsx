@@ -6,7 +6,7 @@ import { createPortal } from 'react-dom'
 import type { CardFaceData } from './types'
 import { CardArt } from './CardArt'
 import { mo } from './Frame'
-import { color, font, radius, typeColor, typeLabel } from './tokens'
+import { color, dcWord, font, radius, typeColor, typeLabel } from './tokens'
 import { hasRulings, rulingsFor, type CardRulings, type DcRulesSet } from '../../data/dcRulings'
 
 /** Over the card view (44), the log sheets (63, 64) and the full log (46, 47). */
@@ -29,7 +29,7 @@ export function RulingsButton({ card, set, open, onOpen, onClose, startOpen }: {
   const r = rulingsFor(card, set)
   if (!hasRulings(r)) return null
   const shown = open ?? own
-  const terms = r.keywords.map(k => k.term)
+  const terms = r.keywords.map(k => dcWord(k.term))
   return (
     <>
       <button type="button" data-sfx="sheetOpen" data-dc="rulings" aria-label={'Rulings for ' + card.name} aria-expanded={shown}
@@ -84,7 +84,7 @@ export function RulingsSheet({ card, rulings, onClose: close }: { card: CardFace
               <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
                 {rulings.keywords.map(k => (
                   <div key={k.term} data-dc="rulingsTerm" style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
-                    <div style={{ fontFamily: font.display, fontSize: 21, lineHeight: 1, letterSpacing: '.04em' }}>{k.term.toUpperCase()}</div>
+                    <div style={{ fontFamily: font.display, fontSize: 21, lineHeight: 1, letterSpacing: '.04em' }}>{dcWord(k.term).toUpperCase()}</div>
                     <div style={{ fontFamily: font.body, fontWeight: 600, fontSize: 14.5, lineHeight: 1.3 }}>{k.text}</div>
                   </div>
                 ))}

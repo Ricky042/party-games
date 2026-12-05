@@ -5,7 +5,8 @@ import { CardFace } from './CardFace';
 import { CardArt } from './CardArt';
 import { RollingNumber } from './motion/RollingNumber';
 import { STAR_PATH, Shimmer } from './motion/pieces';
-import { color, dcWord, font, night, onGround, radius, shadow, space, typeTint } from './tokens';
+import { color, dcSkin, dcWord, font, night, onGround, radius, shadow, space, typeTint } from './tokens';
+import { SrFitName } from './srMarks';
 import { SealMark } from './jldMarks';
 import { LongPress } from './Rulings';
 import { AgesStructure, type AgesView } from './ages/AgesStructure';
@@ -179,7 +180,9 @@ export function LineUpGrid(p: LineUpProps) {
                 borderWidth: '0 2px 2px 0', display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: font.display, fontSize: 17 }}>{s.card.cost}</span>
               {s.card.surged ? <span style={{ position: 'absolute', right: 3, top: 3, background: night.mysticDeep, color: color.white, padding: '2px 5px 1px', borderRadius: 3, fontFamily: font.body, fontWeight: 700, fontSize: 9.5, lineHeight: 1, letterSpacing: '.07em' }}>SURGED</span> : null}
             </div>
-            <div style={{ flex: 'none', padding: '3px 6px 1px', fontFamily: font.display, fontSize: 15, lineHeight: 1.05, letterSpacing: '.02em', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{s.card.name}</div>
+            {/* Saltroad: a long Bazaar name shrinks to fit before it is cut short (Caravanserai Gate at 375) */}
+            {dcSkin() === 'salt' ? <SrFitName text={s.card.name} base={15} min={10} style={{ flex: 'none', padding: '3px 6px 1px', fontFamily: font.display, lineHeight: 1.05, letterSpacing: '.02em' }} />
+              : <div style={{ flex: 'none', padding: '3px 6px 1px', fontFamily: font.display, fontSize: 15, lineHeight: 1.05, letterSpacing: '.02em', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{s.card.name}</div>}
             <div style={{ flex: 'none', padding: '0 6px 4px', fontFamily: font.body, fontWeight: 600, fontSize: 10.5, lineHeight: 1.2, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{first}</div>
             {p.seal && eligible ? (
               <div role="button" data-sfx={picked ? 'unselect' : 'select'} aria-label={(picked ? 'Picked to Seal: ' : 'Seal ') + s.card.name} aria-pressed={picked} onClick={ev => { ev.stopPropagation(); p.seal!.onToggle(i); }}

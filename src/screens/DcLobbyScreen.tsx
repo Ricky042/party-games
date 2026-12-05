@@ -5,7 +5,8 @@ import type { useGame } from '../hooks/useGame'
 import { ConfirmRoomExit } from '../components/shared'
 import { DcFrame, Label } from '../components/dc/Frame'
 import { BottomBar, PrimaryButton, SecondaryButton, WaitingButton } from '../components/dc/BottomBar'
-import { color, font, night, onGround, shadow } from '../components/dc/tokens'
+import { color, font, night, onGround, setDcSkin, shadow } from '../components/dc/tokens'
+import { wolViewArgs } from '../components/dc/view'
 import { DcNight } from '../components/dc/night'
 import type { DcLength, DcSet } from '../types/dc'
 import { DC_MAX_PLAYERS, DC_MIN_PLAYERS, buildDcBot, dcPatch, nemesisCounts, setDcBaseOptions, setDcOptions, startDcRandomOrder } from '../utils/dcLogic'
@@ -62,7 +63,11 @@ export function DcLobbyScreen({ game }: { game: GameHook }) {
     if (prevSeats.current >= 0 && seatCount !== prevSeats.current) dcCue(seatCount > prevSeats.current ? 'join' : 'leave')
     prevSeats.current = seatCount
   }, [seatCount])
+  // Saltroad's skin while its switch is on (tokens only: the lobby's layout is the same), put back on the way out unless a
+  // Saltroad game has taken over the screen (it sets its own as it draws)
+  useEffect(() => () => { if (!wolViewArgs()[3]) setDcSkin('dc') }, [])
   if (!gs) return null
+  setDcSkin(gs.wlPool === 'saltroad' && gs.set !== 'jld' ? 'salt' : 'dc')
   const seats = gs.seatOrder.filter(id => gs.players[id])
   const jld = gs.set === 'jld'
   const max = DC_MAX_PLAYERS

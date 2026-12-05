@@ -31,7 +31,7 @@ import { DropZone, PickGrid, TwoFaceCoins, madnessOf, zoneWords } from './Choice
 import { BottomBar, PrimaryButton, SecondaryButton, TakeItButton, WaitingButton } from './BottomBar'
 import { HeroDisc, PowerBurst, TypeMark, VpMark } from './marks'
 import { heroArt } from './art'
-import { color, dcWord, font, night, onGround, radius, shadow, typeLabel, typeTint } from './tokens'
+import { color, dcSkin, dcWord, font, night, onGround, radius, shadow, typeLabel, typeTint } from './tokens'
 import { DcHelperContext } from './helperContext'
 import { Caption, DcFrame, Label, Pill, RaysLayer, Shout, mo } from './Frame'
 import { viewH, viewW } from '../../design/simulate'
@@ -822,7 +822,7 @@ export function CardView(p: {
         <div style={{ flex: '1 1 0', minHeight: 0, display: 'flex', justifyContent: 'center', alignItems: 'center' }}>
           {/* full height, so the cover's max-height has something to measure: a tall card gives up picture first */}
           <div data-dc="cover" className="dc-anim dc-fly dc-ease-out" style={{ display: 'flex', alignItems: 'center', height: '100%', ...mo({ '--d': '280ms', '--k0': 0.5, '--o0': 0 }) }}>
-            <CardFace key={shown.id + (printed ? ':printed' : '')} card={shown} variant="full" footer={turned ? undefined : p.footer} style={{ width: coverWidth(214), boxShadow: shadow.coverOnDark, maxHeight: '100%' }} />
+            <CardFace key={shown.id + (printed ? ':printed' : '')} card={shown} variant="full" footer={turned ? undefined : p.footer} {...(dcSkin() === 'salt' ? { scrollText: true } : {})} style={{ width: coverWidth(214), boxShadow: shadow.coverOnDark, maxHeight: '100%' }} />
           </div>
         </div>
         {front ? <SideSwitch frontName={front.name} frontType={front.type} showingBack={backShown} onPick={b => setTurned(b !== (p.card.bl!.side === 'back'))} /> : null}

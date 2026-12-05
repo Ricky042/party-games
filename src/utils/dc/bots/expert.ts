@@ -28,7 +28,7 @@ import type { BotWeights } from './weights'
 import { BASE_FEEDS, BASE_HEROES, BASE_OPS, BASE_TRICKY, BASE_VPSET, baseHeroFit, baseLinked, baseTags } from './baseOps'
 import { KICK } from '../../../data/dcCards'
 import { SR_MAIN_DECK, SR_MASTERS, type SrHouse } from '../../../data/dcSaltroadCards'
-import { camelsOf, caravanOf, housesOf, neighboursOf } from '../saltroad'
+import { cachedTotal, camelsOf, caravanOf, housesOf, neighboursOf, srOn, vowProgress } from '../saltroad'
 
 // ── The model ────────────────────────────────────────────────────────────────────────────────────────────────────
 
@@ -332,7 +332,7 @@ function srMovesVow(kind: string, c: DcCard): boolean {
   const j = opsJson(c)
   switch (kind) {
     case 'caravanAt': case 'hitchGame': return !!c.wl?.caravan
-    case 'trailTurn': return j.includes('"trail":true')
+    case 'trailTurn': case 'trailGame': return j.includes('"trail":true')
     case 'mirageTurn': return j.includes('"k":"mirage"')
     case 'playTurn': return c.cost <= 2 || j.includes('"k":"draw"')
     case 'tombAt': case 'offerCost': case 'offerTurn': return j.includes('"k":"devour"')
@@ -481,6 +481,11 @@ function opsWorth(ops: WlOp[] | undefined, holds?: (c: WlCond) => boolean): numb
       case 'take': v += 1.2; break
       case 'play': v += 1.5; break
       case 'undying': v += 1; break
+      // Saltroad's: an Omen is worth 2 (it buys Legend and pays the toll), Cached Water comes back with an Unearth
+      case 'omen': v += 2 * o.n; break
+      case 'mirage': v += 0.8 * o.n; break
+      case 'cache': v += 0.7 * o.n; break
+      case 'unearth': v += 1.5; break
       default: break
     }
   }
@@ -613,6 +618,13 @@ function leafEval(z: Solver, s: DcState): number {
   }
   // a card resurrected into my hand is in the hand's count already; a Location put into play is worth its keep
   v += (p.locations.length - p0.locations.length) * 1.5
+  // Saltroad: Omens gained, Water Cached (the Cache took it off the turn's Water: it comes back), the Vow
+  if (srOn(s)) {
+    v += 2 * ((p.srOmen ?? 0) - (p0.srOmen ?? 0))
+    v += 0.9 * (cachedTotal(s, z.pid) - cachedTotal(z.st, z.pid))
+    if (p.srVowKept && !p0.srVowKept) v += 3
+    else if (!p.srVowKept) v += 0.5 * (vowProgress(s, z.pid) - vowProgress(z.st, z.pid))
+  }
   return v
 }
 

@@ -10,7 +10,7 @@
 //
 // wol.ts imports this module and this module imports wol.ts: neither uses the other at its top level.
 import type { DcAnswer, DcCont, DcPlayer, DcState } from '../../types/dc'
-import type { WlColour } from '../../data/dcWolCards'
+import type { WlColour, WlOp, WlWhen } from '../../data/dcWolCards'
 import { wlCardOrNull, wlCommander } from '../../data/dcWolCards'
 import type { SrHouse, SrMaster } from '../../data/dcSaltroadCards'
 import { SR_MASTERS, SR_NO_HOUSE, SR_RING, SR_CALAMITIES_IN_GAME } from '../../data/dcSaltroadCards'
@@ -25,16 +25,22 @@ export const srOn = (st: { wlPool?: string }): boolean => st.wlPool === 'saltroa
 export const SR_RULES = {
   /** camels a Caravan starts with, and the most it can have */
   camels: 5, camelMax: 7,
+  /** how often a Caravan line with no printed limit goes off a turn */
+  trigLimit: 1,
   /** the most Water Cached on one card */
   cacheCap: 6,
   /** the most cards set aside in a Reserve */
   reserveMax: 2,
-  /** Omens for 1 / 2 / 3 Legend, once a turn (P4: was 2 / 4 / 6) */
-  inscribe: [3, 4, 6],
+  /** Omens for 1 / 2 / 3 Legend, once a turn (P4 round 2; round 1 3 / 4 / 6, P1 2 / 4 / 6) */
+  inscribe: [3, 5, 7],
   svInGame: SR_CALAMITIES_IN_GAME,
   /** Low Sun (on since P4, it makes the Omen economy run): the players with the fewest Legend gain this many Omens at the start of their turn */
   lowSun: 2,
 }
+
+/** The sim's tap on the Water a turn makes (srBalance.ts): `kind` 'power' (a card's +Water), 'unearth', or 'cache' (Water
+ *  moved off the turn onto a Caravan card, as a negative). Unset in the app. */
+export const SR_TRACE: { water?: (st: DcState, pid: string, src: string, n: number, kind: 'power' | 'unearth' | 'cache') => void } = {}
 
 const mem = bnMem
 const ownTurn = (st: DcState, pid: string) => !!pid && !!st.turn && st.turn.pid === pid && !st.turn.ending
@@ -262,6 +268,7 @@ export function vowProgress(st: DcState, pid: string): number {
     case 'caravanAt': return caravanOf(st, pid).length
     case 'hitchGame': return p.srHitches ?? 0
     case 'trailTurn': return tm('trail')
+    case 'trailGame': return p.srTrails ?? 0
     case 'mirageTurn': return tm('miragePlayed')
     case 'playTurn': return mine ? st.turn!.playedIds.length : 0
     case 'tombAt': return (p.crypt ?? []).length
@@ -360,6 +367,7 @@ export const srPlayerFields = (p: DcPlayer): Partial<DcPlayer> => ({
   ...(p.srInscribed ? { srInscribed: p.srInscribed } : {}),
   ...(Array.isArray(p.srReserve) || (p.srReserve && typeof p.srReserve === 'object') ? (Object.values(p.srReserve).length ? { srReserve: Object.values(p.srReserve) as string[] } : {}) : {}),
   ...(p.srHitches ? { srHitches: p.srHitches } : {}),
+  ...(p.srTrails ? { srTrails: p.srTrails } : {}),
   ...(p.srVow ? { srVow: p.srVow } : {}),
   ...(p.srVowKept ? { srVowKept: true as const } : {}),
 })
@@ -374,22 +382,73 @@ export const vowText = (st: DcState, pid: string) => {
 
 // ── The bots ────────────────────────────────────────────────────────────────────────────────────────────────────
 
+/** For the bots: what ops are worth in Water, roughly (a draw a card and a half, an Omen 2, an "if" half). */
+export function srOpsYield(ops: WlOp[] | undefined): number {
+  let v = 0
+  for (const o of ops ?? []) {
+    switch (o.k) {
+      case 'power': v += (o.n ?? 0) + (o.per ? Math.min(o.max ?? 2, 1.5) : 0); break
+      case 'draw': v += 1.5 * o.n; break
+      case 'omen': v += 2 * o.n; break
+      case 'mirage': v += 0.8 * o.n; break
+      case 'cache': v += 0.7 * o.n; break
+      case 'unearth': v += 1.5; break
+      case 'if': v += 0.5 * srOpsYield(o.then); break
+      case 'devour': v += 0.3 + 0.5 * srOpsYield(o.then); break
+      default: break
+    }
+  }
+  return v
+}
+/** How often a Caravan line's trigger goes off in a turn, for the bots. */
+const TRIGGER_ODDS: Partial<Record<WlWhen, number>> = { turnStart: 1, play: 0.9, hitch: 0.3, offer: 0.5, cache: 0.5, trail: 0.4, unearth: 0.4 }
+/** For the bots: what a card is worth in pid's Caravan for the rest of the game, in Water: its lines' yield a turn (a
+ *  camel 1) over the turns left (6 at most), at 0.7; a Vow that counts hitches or the Caravan adds 2 while unkept. */
+export function camelValue(st: DcState, pid: string, inst: string): number {
+  const wl = wlCardOrNull(baseId(inst))?.wl
+  if (!wl?.caravan) return 0
+  let y = wl.camels ?? 0
+  for (const tr of wl.on ?? []) {
+    let odds = TRIGGER_ODDS[tr.when] ?? 0.3
+    if (tr.when === 'play') odds = tr.house ? 0.6 : tr.costMax === undefined ? 1 : 0.9
+    y += srOpsYield(tr.ops) * odds * ((tr.limit ?? 1) > 1 ? 1.5 : 1)
+  }
+  const left = Math.max(1, 20 - (st.turnCount ?? 0) / Math.max(1, st.seatOrder.length))
+  const m = masterOf(pid, st)
+  const vow = m && !st.players[pid]?.srVowKept && (m.vow.kind === 'caravanAt' || m.vow.kind === 'hitchGame') ? 2 : 0
+  return y * Math.min(6, left) * 0.7 + vow
+}
+/** For the bots: the hand card best hitched now, or null. A card is hitched into a free camel when its Caravan worth
+ *  beats playing it; never when playing it is what reaches the risen Calamity's price this turn. Never into a full
+ *  Caravan: the SEND AWAY answer picks by the card's deck worth, not its Caravan worth, so it could send the new card
+ *  (or Cached Water) away. */
+export function srBestHitch(st: DcState, pid: string): string | null {
+  const p = P(st, pid)
+  const power = st.turn?.power ?? 0
+  const sv = st.superVillains[0]
+  const price = sv ? (passiveSvBase(st) ?? cardOf(sv).cost) + wolSvExtra(st, pid).n - (st.turn?.svDiscount ?? 0) : Infinity
+  if (caravanOf(st, pid).length >= camelsOf(st, pid)) return null
+  let best: string | null = null, bestGain = 0
+  for (const c of p.hand) {
+    if (!canHitch(c)) continue
+    const fx = caravanOnly(c) ? 0 : srOpsYield(wlCardOrNull(baseId(c))?.wl?.fx)
+    if (fx > 0 && power < price && power + fx >= price) continue
+    const gain = camelValue(st, pid, c) - fx
+    if (gain > bestGain) { best = c; bestGain = gain }
+  }
+  return best
+}
+
 /** Whether a bot makes a Saltroad move now in place of `move` (its ability key), else null:
- *  - a Caravan-only card in hand is hitched while a camel is free;
- *  - a Caravan card it was about to play is hitched instead when a camel is free, 2 or more Calamities are left and it
- *    costs 3 or more (a lasting effect beats a one-off);
+ *  - the hand card best hitched (srBestHitch: its worth in the Caravan for the turns left against playing it);
  *  - before a buy or the end: it Reserves the dearest Bazaar card costing 5 or more it can't afford now;
  *  - before the end: it Inscribes the highest tier, keeping the Calamity's toll when the Calamity is within 4 Water. */
 export function srBotKey(st: DcState, pid: string, move: { kind: string; inst?: string }): string | null {
   if (!srOn(st) || !ownTurn(st, pid) || !canAct(st, pid)) return null
   const p = P(st, pid)
   const power = st.turn?.power ?? 0
-  const free = caravanOf(st, pid).length < camelsOf(st, pid)
-  if (free) {
-    const only = p.hand.find(caravanOnly)
-    if (only) return `sr:hitch:${only}`
-    if (move.kind === 'play' && move.inst && canHitch(move.inst) && st.superVillains.length >= 2 && cardOf(move.inst).cost >= 3) return `sr:hitch:${move.inst}`
-  }
+  const hitch = srBestHitch(st, pid)
+  if (hitch) return `sr:hitch:${hitch}`
   if (move.kind !== 'buy' && move.kind !== 'end') return null
   if (srCanReserve(st, pid)) {
     const want = st.lineUp.filter(c => c && cardOf(c).cost >= 5 && cardOf(c).cost > power).sort((a, b) => cardOf(b).cost - cardOf(a).cost)[0]

@@ -7,9 +7,10 @@ import type { DcState } from '../../types/dc'
 import { WL_RULES, abilityUsed, wolWent, baseId, cardOf, dcAbilities, wolAmHealth, wolCallCost, wolCommanderInst, wolStolenFrom, hauntWent } from '../../utils/dcLogic'
 import type { DcAbility } from '../../utils/dc/jld'
 import { wlCardOrNull, wlInfo } from '../../data/dcWolCards'
+import { SR_NO_HOUSE } from '../../data/dcSaltroadCards'
 import type { CmdPlaceData, OnPillData, TapKind, TapPillData } from './PillBars'
 import { CMD_SHORT, pillWords } from './pills'
-import { SR_RULES, cachedOn, camelsOf, caravanOf, isBoon, masterOf, srOn, vowProgress } from '../../utils/dc/saltroad'
+import { SR_RULES, cachedOn, camelsOf, caravanOf, isBoon, masterOf, srOn } from '../../utils/dc/saltroad'
 
 /** Blackest Night's (and the revised base set's) Ongoing cards with a button: what it costs (✕ destroys the card). */
 const BN_TAP: Record<string, TapKind> = {
@@ -54,14 +55,14 @@ function srPill(gs: DcState, me: string, a: DcAbility, cmdInst?: string): TapPil
   if (kind === 'inscribe' && cmdInst) {
     const k = Number(arg), cost = SR_RULES.inscribe[k - 1]
     const omens = gs.players[me]?.srOmen ?? 0
-    return { ...base, inst: cmdInst, name: 'INSCRIBE', fx: `${cost} Omens → ${k} Legend`, kind: 'once', passive: {
+    return { ...base, inst: cmdInst, name: 'INSCRIBE', fx: `${cost}→${k}`, kind: 'once', sr: { mark: 'inscribe' }, passive: {
       sub: `Once a turn · you have ${omens} Omen${omens === 1 ? '' : 's'}`, press: `INSCRIBE · +${k} LEGEND`,
-      text: `Spend ${cost} Omens for ${k} Legend, kept for good. Once each turn: 2 Omens for 1, 4 for 2, 6 for 3. A Calamity also takes Omens as its toll.`,
+      text: `Spend ${cost} Omens for ${k} Legend, kept for good. Once each turn: ${SR_RULES.inscribe.map((n, i) => `${n} Omens for ${i + 1}`).join(', ')}. A Calamity also takes Omens as its toll.`,
       hint: 'Inscribe from the tray' } }
   }
   if (kind === 'buy') {
     const c = cardOf(a.source)
-    return { ...base, inst: a.source, name: 'RESERVE', fx: `${c.name} · ${c.cost}`, kind: 'any', passive: {
+    return { ...base, inst: a.source, name: srShort(c.name), fx: String(c.cost), kind: 'any', sr: { mark: 'reserve', type: c.type, ...(srHouse(a.source) ? { house: srHouse(a.source)! } : {}) }, passive: {
       sub: 'Set aside in your Reserve', press: `BUY FOR ${c.cost}`,
       text: `${c.name}, waiting in your Reserve: buy it at its cost whenever you have the Water.`,
       hint: a.ready ? 'Buy it from the tray' : `${c.cost - (gs.turn?.power ?? 0)} more Water to buy it` } }
@@ -69,11 +70,22 @@ function srPill(gs: DcState, me: string, a: DcAbility, cmdInst?: string): TapPil
   return null
 }
 
-/** Saltroad's Master's place: the Vow's progress until it is kept, the Omens, and the Caravan's camels. */
+/** Saltroad: a card's House, for its pill's glyph (none for a card of no House) */
+const srHouse = (inst: string) => {
+  const h = SR_NO_HOUSE.has(baseId(inst)) ? undefined : cardOf(inst).wl?.colour
+  return h === 'wardens' || h === 'runners' || h === 'embers' || h === 'ledgers' ? h : undefined
+}
+
+/** Saltroad: a Master's name for their place's header, the first word that names them ("Ishkar the Pyre-Sworn": ISHKAR,
+ *  "The Vizier of Scales": VIZIER), so it reads whole in 68 px. */
+const srShort = (name: string) => (name.split(/[\s,]+/).find(w => w && !['Old', 'The', 'the', 'of'].includes(w)) ?? name).toUpperCase()
+
+/** Saltroad's Master's place: the Vow's progress until it is kept (the best so far, p.srVow, as vowText and the seats
+ *  read it), the Omens, and the Caravan's camels. */
 function srPlace(gs: DcState, me: string): NonNullable<CmdPlaceData['sr']> {
   const m = masterOf(me, gs)
   const p = gs.players[me]
-  return { kept: !!p?.srVowKept, at: Math.min(m?.vow.n ?? 0, vowProgress(gs, me)), n: m?.vow.n ?? 0, vow: m?.vow.text ?? '', omens: p?.srOmen ?? 0,
+  return { kept: !!p?.srVowKept, at: Math.min(m?.vow.n ?? 0, p?.srVow ?? 0), n: m?.vow.n ?? 0, vow: m?.vow.text ?? '', omens: p?.srOmen ?? 0,
     caravan: caravanOf(gs, me).length, camels: camelsOf(gs, me) }
 }
 
@@ -88,6 +100,12 @@ export function barsOf(gs: DcState, me: string, myTurn: boolean, power: number):
     const pill = a.key.startsWith('pv:') ? passivePill(gs, me, a) : a.key.startsWith('sr:') ? srPill(gs, me, a, cmdInst) : null
     if (pill) tap.push(pill)
   }
+  // Saltroad: the Reserve's buys come first, after a passive's pill, so RESERVE is never behind the bar's sideways scroll
+  // (two Inscribe tiers filled a 375 phone's bar on their own)
+  if (srOn(gs)) {
+    const rank = (k: string) => (k.startsWith('pv:') ? 0 : k.startsWith('sr:buy:') ? 1 : 2)
+    tap.sort((a, b) => rank(a.key) - rank(b.key))
+  }
   for (const inst of p.locations) {
     if (inst === cmdInst) continue
     // Saltroad, Ul-Qamar risen: your own Boon is off (you use the one on your left, in the Master's place)
@@ -98,12 +116,13 @@ export function barsOf(gs: DcState, me: string, myTurn: boolean, power: number):
     // Saltroad: the Water Cached on a Caravan card
     const fx = srOn(gs) && cachedOn(gs, inst) ? `${fx0} · ${cachedOn(gs, inst)} Water cached` : fx0
     const kind = tapKind(id)
+    const house = srOn(gs) ? srHouse(inst) : undefined
     if (kind && !(id === 'utilityBelt' && !abilities.some(a => a.source === inst))) {
       const a = abilities.find(x => x.source === inst && x.key.startsWith('use:'))
       const used = kind !== 'any' && abilityUsed(gs, inst)
       tap.push({ key: inst, inst, name, fx, kind: used ? 'used' : kind, ability: a?.key ?? 'use:' + inst, ready: !!a?.ready })
-    } else if (wlInfo(id)?.on && wolWent(gs, inst)) on.unshift({ key: inst, inst, name, fx: fx + ' ✓ went off', icon: 'type', type: c.type, kind: 'lit' })
-    else on.push({ key: inst, inst, name, fx, icon: 'type', type: c.type, kind: 'plain' })
+    } else if (wlInfo(id)?.on && wolWent(gs, inst)) on.unshift({ key: inst, inst, name, fx: fx + ' ✓ went off', icon: 'type', type: c.type, kind: 'lit', ...(house ? { house } : {}) })
+    else on.push({ key: inst, inst, name, fx, icon: 'type', type: c.type, kind: 'plain', ...(house ? { house } : {}) })
   }
   // Blackest Night: The Unburied works from your pile: its button is on the discard gauge and in the pile sheet (Round B 17)
   // Blackest Night: the Haunts in your Crypt
@@ -133,7 +152,7 @@ export function barsOf(gs: DcState, me: string, myTurn: boolean, power: number):
     const active = !!card?.wl?.use
     const state: CmdPlaceData['state'] = !inPlay ? 'wait' : !active ? 'on' : abilityUsed(gs, lender ? `${id}#${lender}` : cmdInst) ? 'used' : 'once'
     cmd = {
-      inst: cmdInst, cardId: id, short: CMD_SHORT[id]?.[0] ?? (card?.name ?? '').toUpperCase(), corps: card?.wl?.colour ?? 'yellow', state, cost,
+      inst: cmdInst, cardId: id, short: CMD_SHORT[id]?.[0] ?? (srOn(gs) ? srShort(card?.name ?? '') : (card?.name ?? '').toUpperCase()), corps: card?.wl?.colour ?? 'yellow', state, cost,
       ko: p.cmdKo ?? 0, can: myTurn && power >= cost, need: Math.max(0, cost - power),
       // Volthoom: the commander of the player on your left (Stolen Rings); Ul-Qamar: the Boon on your left
       ...(stolen ? { stolen: gs.players[stolen]?.name ?? '' } : {}),

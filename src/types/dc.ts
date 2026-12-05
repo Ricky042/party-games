@@ -138,6 +138,8 @@ export interface DcPlayer {
   srReserve?: string[]
   /** Saltroad: cards hitched this game (Old Tamun's Vow) */
   srHitches?: number
+  /** Saltroad: times Trail was met this game (Sefa's Vow) */
+  srTrails?: number
   /** Saltroad: the best progress shown toward the Master's Vow (absent: none yet) */
   srVow?: number
   /** Saltroad: the Vow is kept; the Boon is in play */

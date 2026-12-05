@@ -2,7 +2,8 @@ import type { CardArtData, CardType, HeroId } from './types';
 import { typeMarkPath, burstPath, heroArt } from './art';
 import { artFile } from './artAliases';
 import { RollingNumber } from './motion/RollingNumber';
-import { color, dcWord, font, typeColor } from './tokens';
+import { color, dcSkin, dcWord, font, typeColor } from './tokens';
+import { SrMasterDisc, WaterMark } from './srMarks';
 
 /** A card type's mark. `missing`: the same shape as a dashed outline (War of Light's Delirium gauge, a type not in the
  *  pile: README_ROUND_W.md W6). */
@@ -33,7 +34,9 @@ export function PowerBurst({ value, label = dcWord('POWER'), size = 98, outline 
         fontFamily: font.display, fontSize: Math.round(size * (String(value).length > 1 ? 0.36 : 0.42)), lineHeight: 1 }}>
         {typeof value === 'number' ? <RollingNumber value={value} delay={rollDelay} step={70} once={once} /> : value}</div>
       {noTag ? null : <div style={{ position: 'absolute', left: '50%', bottom: Math.round(size * 0.05), transform: 'translateX(-50%)', background: color.ink, color: color.card, borderRadius: 3,
-        padding: '2px 6px 1px', fontFamily: font.body, fontWeight: 700, fontSize: 10.5, lineHeight: 1, letterSpacing: '.06em', whiteSpace: 'nowrap' }}>{label}</div>}
+        padding: '2px 6px 1px', fontFamily: font.body, fontWeight: 700, fontSize: 10.5, lineHeight: 1, letterSpacing: '.06em', whiteSpace: 'nowrap', ...(dcSkin() === 'salt' ? { display: 'flex', alignItems: 'center', gap: 2 } : {}) }}>
+        {/* Saltroad: Water's drop before the word */}
+        {dcSkin() === 'salt' ? <WaterMark size={9} /> : null}{label}</div>}
     </div>
   );
 }
@@ -51,6 +54,8 @@ export function ArtShapes({ art, size }: { art: CardArtData; size: number | stri
 
 /** A hero as a disc: rays + emblem-free motif. faceDown shows the card back (Captain Cold, proposed). */
 export function HeroDisc({ hero, size = 34, faceDown = false, away = false }: { hero?: HeroId; size?: number; faceDown?: boolean; away?: boolean }) {
+  // Saltroad's Caravan Masters (no pictures yet): their House's disc with their initials
+  if (hero && !faceDown && String(hero).startsWith('srm') && !artFile(hero)) return <SrMasterDisc id={hero} size={size} away={away} />;
   const art = hero ? heroArt[hero] : undefined;
   const img = hero && !faceDown && artFile(hero) ? import.meta.env.BASE_URL + 'dc-art/' + artFile(hero) + '.webp' : undefined;
   if (img) {

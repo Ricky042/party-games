@@ -13,7 +13,7 @@ import type { CardFaceData, HeroId } from '../components/dc/types'
 import type { LineUpProps } from '../components/dc/LineUp'
 import { agesViewOf } from '../components/dc/ages/agesView'
 import { AGES_RULES, agesCanSalvage, agesCoveredBy, agesSalvage, agesTakesLeft } from '../utils/dc/wolAges'
-import { SR_RULES, camelsOf, caravanOf, caravanOnly, srMoves, srRoadNext, srToll } from '../utils/dc/saltroad'
+import { SR_RULES, camelsOf, caravanOf, caravanOnly, srMoves, srRoadNext, srToll, vowText } from '../utils/dc/saltroad'
 import type { HintPage } from '../components/dc/hintAnchors'
 import { ConfirmRoomExit } from '../components/shared'
 import { useIsAway } from '../design/roomCodeContext'
@@ -66,7 +66,7 @@ import { TypeMark, VpMark } from '../components/dc/marks'
 import { HowTag, PillBars, PillNote } from '../components/dc/PillBars'
 import { barsOf } from '../components/dc/barsData'
 import { CMD_SHORT, CMD_WORDS } from '../components/dc/pills'
-import { CORPS } from '../components/dc/wlLook'
+import { BONE, CORPS } from '../components/dc/wlLook'
 import { PassiveDraft, usePassiveDraft } from '../components/dc/passiveDraft'
 import { OnTopPanel, PassiveBannerBar, PassiveMoments } from '../components/dc/PassiveViews'
 import { passiveBanner } from '../components/dc/passiveView'
@@ -1630,13 +1630,16 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
         : m.state === 'once' && myTurn ? { label: pressLabelOf(short[0], short[1]), onPress: () => press('use:' + m.inst) }
           : null
       const where = m.sr ? `${CORPS[m.corps].name.toUpperCase()} · CARAVAN MASTER · ${m.sr.kept ? 'BOON IN PLAY' : 'BOON LOCKED'}` : `${CORPS[m.corps].name.toUpperCase()} · COMMANDER${m.stolen !== undefined ? ' · STOLEN FROM ' + m.stolen.toUpperCase() : ''}${m.state === 'wait' ? '' : ' · IN PLAY'}`
+      // Saltroad: the Boon's header says the Master's House and the Vow ("WARDENS · VOW 2 / 4", or VOW KEPT), not its cost and type
+      const vt = m.sr ? vowText(gs, me) : ''
+      const srHead = m.sr ? `${CORPS[m.corps].name.toUpperCase()} · ${vt === 'VOW KEPT' || !vt ? vt || 'VOW' : 'VOW ' + vt}` : ''
       const note = m.sr ? [m.sr.kept ? 'Vow kept: the Boon is in play for the rest of the game.' : `Vow: ${m.sr.vow} Keep it and the Boon unlocks at once, with +1 Omen.`,
         `You have ${m.sr.omens} Omen${m.sr.omens === 1 ? '' : 's'}. Your Caravan: ${m.sr.caravan} of ${m.sr.camels} camels.`].join(' ')
         : m.state === 'wait'
         ? `Call ${obj} for ${m.cost} Power and ${subj} stays in front of you, ${active ? 'used once a turn' : 'always on'}. Knocked out, ${subj} comes back here and costs 2 more each time.`
         : m.state === 'used' ? 'Used this turn.' : ''
       return withHint('turn', { on: 'zoom', zoom, slot: -1 },
-        <CardView card={faceOf(m.inst, false)} where={where} power={myTurn ? t.power : 0} onBack={closeZoom} action={action}
+        <CardView card={m.sr ? { ...faceOf(m.inst, false), head: srHead } : faceOf(m.inst, false)} where={where} power={myTurn ? t.power : 0} onBack={closeZoom} action={action}
           footer={withRulings(faceOf(m.inst, false), note ? <div style={{ whiteSpace: 'pre-line', fontFamily: font.body, fontWeight: 600, fontSize: 13, lineHeight: 1.25, color: color.muted }}>{note}</div> : undefined)} />,
       )
     }
@@ -1738,12 +1741,12 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
     const srNote = srKey && inHand ? `Hitched, it goes into your Caravan (${caravanOf(gs, me).length} of ${camelsOf(gs, me)} camels) without its effect, and its Caravan line works every turn.`
       : srKey ? `Set it aside, free, once a turn (at most ${SR_RULES.reserveMax}): buy it later from your Reserve.` : ''
     const agesNote = pyrSlot >= 0 ? 'Still covered: it can be bought once every card over it has gone.' : salvage ? `Salvage uses one of your ${AGES_RULES.takes} takes; the card is destroyed.` : ''
-    const note = jld ? zoomNote(gs, me, c, isSv) : [srLook, srNote, agesNote, plagueNote, strikeNote, graveNote, surchargeNote, fa ? `First Appearance (already happened): ${attackText(baseId(c), true)}` : ''].filter(Boolean).join('\n')
+    const note = jld ? zoomNote(gs, me, c, isSv) : [srLook, srNote, agesNote, plagueNote, strikeNote, graveNote, surchargeNote, fa ? `${dcWord('First Appearance')} (already happened): ${attackText(baseId(c), true)}` : ''].filter(Boolean).join('\n')
     return withHint('turn', { on: 'zoom', zoom, slot: gs.lineUp.indexOf(c) },
       <CardView card={isSv ? { ...faceOf(c, false), cost: price } : faceOf(c, false)} where={where} power={myTurn ? t.power : 0} onBack={closeZoom} action={action}
         footer={withRulings(faceOf(c, false), note || onTop || salvageButton || srButton ? <>
           {onTop ? <OnTopPanel gs={gs} me={me} sv={c} /> : null}
-          {note ? <div style={{ whiteSpace: 'pre-line', fontFamily: font.body, fontWeight: 600, fontSize: 13, lineHeight: 1.25, color: cardOf(c).transformed ? color.mutedOnInk : color.muted }}>{note}</div> : null}
+          {note ? <div style={{ whiteSpace: 'pre-line', fontFamily: font.body, fontWeight: 600, fontSize: 13, lineHeight: 1.25, color: cardOf(c).transformed ? color.mutedOnInk : dcSkin() === 'salt' && cardOf(c).superVillain ? BONE : color.muted }}>{note}</div> : null}
           {salvageButton}
           {srButton}
         </> : undefined)} />,
@@ -1974,7 +1977,7 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
       const x = barData.tap.find(q => q.key === pillSel.key)
       if (x) {
         const c = cardOf(x.inst)
-        pillNote = <PillNote anchor={'tap:' + x.key} head={x.name} sub={x.passive ? x.passive.sub : <><TypeMark type={c.type} size={11} />{typeLabel[c.type]} · {x.kind === 'pile' ? 'in your discard pile' : 'Ongoing'}</>}
+        pillNote = <PillNote anchor={'tap:' + x.key} head={x.sr?.mark === 'reserve' ? c.name.toUpperCase() : x.name} sub={x.passive ? x.passive.sub : <><TypeMark type={c.type} size={11} />{typeLabel[c.type]} · {x.kind === 'pile' ? 'in your discard pile' : 'Ongoing'}</>}
           tag={<HowTag kind={x.kind} />} text={x.passive?.text ?? noteText(faceOf(x.inst, false).text)} hint={x.passive?.hint ?? (x.kind === 'used' ? 'Used this turn · or read the card' : 'Use it from the tray · or read the card')} onClose={() => setPillSel(null)} />
         pillTray = <>{notNow}{x.kind !== 'used' && x.ready
           ? <PrimaryButton anchor="trayAct" onPress={() => pressIt(x.ability)}>{x.passive?.press ?? pressLabel(x.name, x.fx)}</PrimaryButton>

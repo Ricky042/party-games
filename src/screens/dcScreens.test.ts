@@ -164,3 +164,18 @@ describe('DC screens: Blackest Night', () => {
     expect(html(end(daily, ['p0']))).toContain('BACK TO LOBBY')
   })
 })
+
+describe('Saltroad screens', () => {
+  it('render the Saltroad lab situations after their steps, from every seat (the full Caravan’s SEND AWAY too)', async () => {
+    const { SCENARIOS } = await import('./dcLabScenarios')
+    const { setDcSkin } = await import('../components/dc/tokens')
+    setDcSkin('salt')
+    try {
+      for (const sc of SCENARIOS.filter(s => s.id.startsWith('sr-') && s.id !== 'sr-lobby')) {
+        let st = sc.build()
+        for (const step of sc.steps) st = step.run(st) ?? st
+        for (const id of st.seatOrder) expect(() => renderToString(createElement(DcGameScreen, { game: fakeGame(st, id) })), sc.id + ' ' + id).not.toThrow()
+      }
+    } finally { setDcSkin('dc') }
+  })
+})

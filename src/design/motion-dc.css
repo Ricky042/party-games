@@ -469,3 +469,39 @@
 
 /* A copy of a screen that is leaving (motion/ScreenFx): nothing in it moves while it fades */
 .dc-ghost, .dc-ghost * { animation: none !important; transition: none !important }
+
+/* ── Saltroad's frame (docs/games/dc-saltroad.md "The look"): tokens only, nothing in the layout changes ──
+   The root carries data-dc-skin="salt" while a Saltroad game (or its lobby) is on screen (tokens.ts setDcSkin).
+   Parchment: a warm wash, two soft blotches and a fine grain, all gradients (no image files). The ink grounds are
+   indigo night with a scatter of gold-dust stars. Every card face (data-dc-face, CardFace.tsx) gets a thin gold
+   geometric border inside its edge: a hairline and a run of small lozenges. */
+[data-dc-skin="salt"] {
+  --sr-gold: #d9a63a;
+  --sr-gold-deep: #a87a1f;
+  --dc-paper-screen:
+    radial-gradient(rgba(30,33,64,.06) .8px, transparent 1.1px),
+    radial-gradient(rgba(168,122,31,.07) 1px, transparent 1.4px),
+    radial-gradient(120% 80% at 18% 12%, rgba(255,248,230,.55), transparent 60%),
+    radial-gradient(90% 70% at 85% 90%, rgba(176,128,62,.16), transparent 65%),
+    radial-gradient(60% 45% at 70% 30%, rgba(176,128,62,.08), transparent 70%);
+  --dc-paper-size: 3px 3px, 7px 7px, 100% 100%, 100% 100%, 100% 100%;
+  --dc-ink-screen:
+    radial-gradient(rgba(217,166,58,.22) .9px, transparent 1.2px),
+    radial-gradient(rgba(244,234,211,.08) 1.2px, transparent 1.6px),
+    radial-gradient(130% 90% at 50% 0%, rgba(47,79,158,.35), transparent 70%);
+  --dc-ink-size: 23px 19px, 6px 6px, 100% 100%;
+  --sr-frame: repeating-linear-gradient(45deg, var(--sr-gold) 0 2px, transparent 2px 5px);
+}
+[data-dc-skin="salt"] [data-dc-face]::after {
+  content: '';
+  position: absolute;
+  inset: 3px;
+  z-index: 1;
+  pointer-events: none;
+  border-radius: 3px;
+  border: 1.5px solid transparent;
+  border-image: var(--sr-frame) 2;
+  box-shadow: inset 0 0 0 .5px rgba(168,122,31,.55);
+}
+[data-dc-skin="salt"] [data-dc-face="mini"]::after { inset: 2px; border-width: 1px; }
+[data-dc-skin="salt"] [data-dc-face="full"]::after { inset: 5px; border-width: 2px; border-radius: 5px; }

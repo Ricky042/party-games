@@ -5,9 +5,9 @@ import { RANDOM } from '../../sim/dc/policies/random'
 import { GREEDY } from '../../sim/dc/policies/greedy'
 import { botFor } from './bots/drive'
 import type { DcState } from '../../types/dc'
-import { activateDcAbility, answerDc, answerNext, buildDcPlayer, buildInitialDcState, playCard, setDcBaseOptions, startDc, wolCycle } from '../dcLogic'
+import { activateDcAbility, answerDc, endTurn, answerNext, buildDcPlayer, buildInitialDcState, playCard, setDcBaseOptions, startDc, wolCycle } from '../dcLogic'
 
-import { camelsOf, caravanOf, isBoon, srInPlay } from './saltroad'
+import { SR_RULES, camelsOf, caravanOf, isBoon, srBestHitch, srInPlay } from './saltroad'
 import { baseId, cardOf, vpGroups } from './core'
 import { SR_BOONS, SR_CALAMITIES } from '../../data/dcSaltroadCards'
 import { passiveKindOf, passiveSvBase, wolAmMax, wolPassive, wolShareTo } from './wolPassives'
@@ -57,6 +57,19 @@ function table(hand: string[]): DcState {
 const hitch = (s: DcState, inst: string) => activateDcAbility(s, 'p0', `sr:hitch:${inst}`) as DcState
 
 describe('Saltroad: the Caravan', () => {
+  it('an empty Road starts the last round: a Line-Up nobody buys from cannot stall the game (P4 round 2)', () => {
+    const s = table([])
+    s.wlFirst = 'p0'
+    s.mainDeck = []
+    const after = endTurn(s, 'p0') as DcState
+    expect(after.wlFinal).toBe(true)
+    expect(after.phase).not.toBe('ended')
+    let done = endTurn(after, 'p1') as DcState
+    // p1's turn end asks which card to Stash first
+    for (let g = 0; g < 6 && done.pending; g++) done = answerNext(done, pr => ({ cards: [], option: pr.options?.[0]?.id })) ?? done
+    expect(done.phase).toBe('ended')
+  })
+
   it('hitching puts a card in the Caravan and plays nothing; Well-Mason fires for another card, not itself', () => {
     let s = table(['srWellMason#90', 'srCaravanserai#90'])
     s = hitch(s, 'srWellMason#90')
@@ -79,6 +92,40 @@ describe('Saltroad: the Caravan', () => {
     }
     expect(caravanOf(s, 'p0')).toHaveLength(camels)
     expect(s.pending?.prompts?.p0?.verb).not.toBe('SEND AWAY')
+  })
+
+  it('Sefa: every Trail met on your own turn counts for the game; 3 keep the Vow (P4 round 2)', () => {
+    let s = table(['srDuneRunner#90', 'srDuneRunner#91', 'srDuneRunner#92', 'srDuneRunner#93'])
+    s.players.p0.hero = 'srmSefa'
+    s = playCard(s, 'p0', 'srDuneRunner#90') as DcState
+    expect(s.players.p0.srTrails ?? 0).toBe(0)
+    s = playCard(s, 'p0', 'srDuneRunner#91') as DcState
+    s = playCard(s, 'p0', 'srDuneRunner#92') as DcState
+    expect(s.players.p0.srTrails).toBe(2)
+    expect(s.players.p0.srVowKept).toBeFalsy()
+    s = playCard(s, 'p0', 'srDuneRunner#93') as DcState
+    expect(s.players.p0.srTrails).toBe(3)
+    expect(s.players.p0.srVowKept).toBe(true)
+  })
+
+  it('the trigger lever: a Caravan line with no printed limit goes off trigLimit times a turn', () => {
+    const run = () => {
+      let s = table(['srWellDigger#90', 'srWellDigger#91', 'srWellDigger#92'])
+      s.players.p0.locations.push('srWellMason#80')
+      for (const c of ['srWellDigger#90', 'srWellDigger#91', 'srWellDigger#92']) s = hitch(s, c)
+      return s.turn!.power
+    }
+    expect(run()).toBe(1)
+    SR_RULES.trigLimit = 2
+    try { expect(run()).toBe(2) } finally { SR_RULES.trigLimit = 1 }
+  })
+
+  it('the bots hitch a lasting Caravan card early, and never into a full Caravan', () => {
+    const s = table(['srWellDigger#90', 'srRation#90'])
+    s.turnCount = 2
+    expect(srBestHitch(s, 'p0')).toBe('srWellDigger#90')
+    s.players.p0.locations = [...s.players.p0.locations, ...Array.from({ length: camelsOf(s, 'p0') }, (_, i) => `srWellDigger#${70 + i}`)]
+    expect(srBestHitch(s, 'p0')).toBeNull()
   })
 
   it('Inscriptions count in the Legend groups', () => {

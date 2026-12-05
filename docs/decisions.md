@@ -1371,3 +1371,11 @@ Rule: a player-noticeable change to Tend, DC or War of Light bumps that game's c
      games ended on the Road); Inscribe 3 / 4 / 6; printed Legend 1 at cost 5-7, 2 at 8. The Expert had been Hard for
      Saltroad; it now has its own fitted table, staged by round. Scorecard `srBalance.ts`: length, margin, spread met;
      Vows, the engine and Houses missed. Rule: Saltroad's Expert stages by round, never by Calamities left.
+586. **Saltroad P4 round 2 (balance) and P5 (the look) (2026-12-05, Claude; no user input, the user may overturn; the
+     art style line confirmed by the user).** Inscribe 3 / 5 / 7; printed Legend 1 at cost 6+, else 0; `SR_RULES.trigLimit`
+     1 (Boons exempt); all ten Vows resized, Sefa's counted over the game; 14 cards retuned; the Expert values the Saltroad
+     ops and Vow progress, never hitches into a full Caravan, and its buy table is refit. An empty Road after the refill
+     now starts the last round (one game in 1,150 stalled). Margin, spread, the leader at 30% and the Caravan size are met;
+     Vows, the engine, the Houses and the Legend mix go to round 3. P5: the salt skin, House glyphs, the Caravan strip,
+     lab 172 to 177; the art is in on Claude's provisional picks (two drafts a card, 14 rerolled). Rule: a Saltroad game ends when the Road runs out, as when the
+     Bazaar can't refill.

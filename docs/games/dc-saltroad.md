@@ -10,8 +10,10 @@ for DC.
 **Status (2026-12-05):** P1 built (#578), P2 built (#579, #580): the full Road of 180 designs and 192
 copies, text written from the data, playable against the Easy to Expert bots behind the SALTROAD switch, with 10
 Masters; P3 built (#582): the ten Calamities with their passives. P4 round 1 built (#585): 6 Calamities a game, Low Sun
-on, a fitted Saltroad Expert; games now run 19-20 rounds. Next is P4 round 2: Vows, the engine, the Houses. What P1
-settled, and what it left, is under P1 in "Build phases" below.
+on, a fitted Saltroad Expert; games now run 19-20 rounds. P4 round 2 built (#586): Vow sizes, Inscribe 3 / 5 / 7, a
+Caravan trigger limit, an end on an empty Road, card changes and a refit. P5 built (#586) but the art: the salt skin,
+House glyphs, the Caravan strip, lab 172 to 177; the art is in on Claude's provisional picks. Next is P4
+round 3 (under P4 below). What P1 settled, and what it left, is under P1 in "Build phases" below.
 
 ## Why it exists (the user's rulings, 2026-12-04)
 
@@ -139,7 +141,7 @@ Each keyword has a hook a neighbouring House uses. That makes 4 pure shells and 
   a turn.
 - **Omens and Inscribing.**
   - Omens come only from Align lines, Caravan lines, a Vow kept and once-a-turn lines. Never from draw.
-  - Once each turn you may Inscribe: spend 3 / 4 / 6 Omens for 1 / 2 / 3 Legend. Omens carry over.
+  - Once each turn you may Inscribe: spend 3 / 5 / 7 Omens for 1 / 2 / 3 Legend. Omens carry over.
   - Nothing buys Legend with Water, and Water left at the end of a turn is lost.
   - Each Calamity costs Water plus an Omen toll of 1.
 - **Raids.**
@@ -152,6 +154,10 @@ Each keyword has a hook a neighbouring House uses. That makes 4 pure shells and 
 - **Kept from War of Light:** trophy or weapon (a weapon is worth 1 Legend), the relative surcharge, equal turns, the two
   oldest Bazaar cards swept each turn, at most 2 cards of one House in the Bazaar (a pair card counts for both), Cycle
   the Bazaar for 1 Water.
+- **Caravan trigger limit** (`SR_RULES.trigLimit`, 1). A Caravan line with no printed limit goes off once a turn.
+  Boons are exempt.
+- **The empty Road ends the game.** If the Road is empty after the refill, the last round starts (equal turns, played
+  out), as when the Bazaar can't refill. Without it the Bazaar could freeze with nobody buying, and the game never end.
 - **Low Sun** (`SR_RULES.lowSun`, 2). The player or players with the fewest Legend gain 2 Omens at the start of their
   turn. It is what makes the Omen economy run: without it Omens came at 0.06 a turn, the tolls blocked the Calamities
   and games ended on the Road.
@@ -162,7 +168,7 @@ Each keyword has a hook a neighbouring House uses. That makes 4 pure shells and 
 | --- | --- |
 | Calamities (trophy at printed Legend, weapon 1) | 35 to 50% |
 | Inscriptions (at most 3 a turn) | 25 to 40% |
-| Printed Legend: 0 at cost 1-4, 1 at cost 5-7, 2 at cost 8 | under 25% |
+| Printed Legend: 1 on cards costing 6 or more, else 0 | under 25% |
 
 No card is worth Legend for a count. Ties go first to Calamities beaten, then to Omens unspent.
 
@@ -184,18 +190,18 @@ There are ten Masters, drafted (players + 1 on the rack) or dealt.
 
 | House | Master | Vow | Boon |
 | --- | --- | --- | --- |
-| Wardens | Hadra Stonewell | Have 5 cards in your Caravan at once. | +1 camel. The first card you hitch each turn: +1 Water. |
+| Wardens | Hadra Stonewell | Have 4 cards in your Caravan at once. | +1 camel. The first card you hitch each turn: +1 Water. |
 | Wardens | Old Tamun of the Seven Wells | Hitch your 6th card of the game. | The first time you hitch each turn, +1 Omen. |
-| Dunerunners | Sefa Quickfoot | Trigger Trail 3 times in one turn. | Your first Trail each turn also gives +1 Water. |
-| Dunerunners | Ilun the Mirage-Weaver | Play 4 Mirages in one turn. | At the start of your turn, Mirage 1. |
-| Dunerunners | Kesh of the Long Road | Play 10 cards in one turn. | Once each turn, return another Dunerunner card you played this turn to your hand. |
-| Embers | Nakhet Ashveil | Have 6 cards in your Tomb. | The first time you Offer each turn, draw a card. |
-| Embers | Ombe, Scarab Priestess | Offer a card costing 5 or more. | Your Offer lines happen if the card cost 2 less. |
-| Embers | Ishkar the Pyre-Sworn | Offer 3 times in one turn. | At the start of your turn, +1 Water for every 3 cards in your Tomb (up to +3). |
-| Ledgers | Merit Goldscale | Have 6 Water Cached at once. | Each time you Cache, Cache 1 more from the bank (twice a turn). |
-| Ledgers | The Vizier of Scales | Unearth 8 or more Water at once. | When you Unearth 5 or more: +2 Water and +1 Omen. |
+| Dunerunners | Sefa Quickfoot | Meet Trail 3 times in the game (counted on your own turns). | Your first Trail each turn also gives +1 Water. |
+| Dunerunners | Ilun the Mirage-Weaver | Play 2 Mirages in one turn. | At the start of your turn, Mirage 1. |
+| Dunerunners | Kesh of the Long Road | Play 6 cards in one turn. | Once each turn, return another Dunerunner card you played this turn to your hand. |
+| Embers | Nakhet Ashveil | Have 7 cards in your Tomb. | The first time you Offer each turn, draw a card. |
+| Embers | Ombe, Scarab Priestess | Offer a card costing 4 or more. | Your Offer lines happen if the card cost 2 less. |
+| Embers | Ishkar the Pyre-Sworn | Offer 2 times in one turn. | At the start of your turn, +1 Water for every 3 cards in your Tomb (up to +3). |
+| Ledgers | Merit Goldscale | Have 3 Water Cached at once. | Each time you Cache, Cache 1 more from the bank (twice a turn). |
+| Ledgers | The Vizier of Scales | Unearth 3 or more Water at once. | When you Unearth 5 or more: +2 Water and +1 Omen. |
 
-The Vows are sized to be kept around turns 4 to 8.
+The Vows are sized to be kept around turns 4 to 8 (sizes from P4 round 2; the Expert still keeps them later, see P4).
 
 ## Calamities
 
@@ -362,19 +368,20 @@ Every layout, component and motion stays as War of Light's. Only these change, w
 - **Palette:** sand and bone grounds, indigo night, gold, lapis. The tokens go in `src/components/dc/tokens.ts`: a
   `SALT_COLOR` table and `setDcSkin('salt' | 'dc')`. It overwrites the `color` object's values in place from a kept copy
   of the default. It is called where `setWolView` is (`src/components/dc/view.ts`), so a past game puts its own back.
-- **House colours on the card face:** `src/components/dc/srLook.ts`, shaped like `wlLook.ts`'s `CORPS` table. Wardens:
-  terracotta and turquoise tile. Dunerunners: mirage violet. Embers: sun-orange and soot. Ledgers: gold and ink. A pair
+- **House colours on the card face:** `saltLook` in `src/components/dc/wlLook.ts`, beside its `CORPS` table. Wardens:
+  terracotta (`#a9502b`) and turquoise tile. Dunerunners: mirage violet. Embers: sun-orange and soot. Ledgers: gold and ink. A pair
   card's name bar is split between its two Houses.
 - **Frame:** a parchment texture with a gold geometric border, as a `[data-dc-skin="salt"]` block of custom properties in
-  `src/design/motion-dc.css`.
+  `src/design/motion-dc.css` (the root carries it while a Saltroad game or its lobby is on screen).
 - **Labels:** the per-pool type labels and role names in `src/components/dc/view.ts` (the names table above).
 - **Marks:** `src/components/dc/srMarks.tsx`, in the shape of `wlMarks.tsx`: Water (a drop), Legend (a sun-disc), Omen
   (an eye), the camel slot, the TRAIL, MIRAGE, OFFER, CACHE and ALIGN tags, and the Vow meter (LOCKED with progress, then
-  VOW KEPT).
-- **Art:** `tools/dc-art/prompts-sr.json`. Style line: "mythic desert caravan, sun-bleached sand and bone, gold leaf over
-  deep indigo night, lapis, painterly, original fantasy, no text". Picks go in `tools/dc-art/picks-sr.txt`, made with
+  VOW KEPT). House glyphs sit on cards, pills and the player strip; a Caravan / Vow / Omen strip shows your engine;
+  Inscribe and the Calamity toll have their own faces; the lobby pass wears the skin.
+- **Art:** `tools/dc-art/prompts-sr.json` (205 scenes). Style line, confirmed by the user in P5: "mythic desert
+  caravan, sun-bleached sand and bone, gold leaf over deep indigo night, lapis, painterly, original fantasy, no text". Picks go in `tools/dc-art/picks-sr.txt`, made with
   `make-webp.py --set=sr`.
-- **Vector stand-ins** in `src/components/dc/art.ts`: the Mirage, Thirst and Inscription.
+- **Vector stand-ins** in `src/components/dc/art.ts`: `srMirage`, `srThirst` and `srInscription`.
 
 Nothing in the layout changes.
 
@@ -546,16 +553,50 @@ Card changes follow the no-overbuff rule.
    - Rulings Claude took (the user may overturn): Low Sun on at 2; 6 Calamities; every toll 1; Inscribe 3 / 4 / 6; the
      printed Legend curve; the Expert staged by round.
 
-   **Round 2, next:** Vow sizes per Master (from the lever list); the engine targets (camels, trigger limits,
-   `cacheCap`); the Houses (Embers strong, Ledgers weak); printed Legend under the Expert; the leader at 30%; then a
-   refit.
-5. **P5, the look:** `srLook.ts`, `srMarks.tsx`, the frame; art generated and picked, then added to the artifact; the lab
+   **Round 2 built (#586).**
+   - Rules: Inscribe 3 / 5 / 7; printed Legend 1 at cost 6 or more, else 0; `SR_RULES.trigLimit` 1 (a Caravan line with
+     no printed limit goes off once a turn, Boons exempt); an empty Road after the refill starts the last round (one
+     game in 1,150 stalled: the Road was empty, the sweep stopped and nobody bought from the frozen Bazaar).
+   - Vows resized (the table above); Sefa's is a new kind, `trailGame` (`p.srTrails`, counted on your own turn).
+   - Cards: Scarab Censer limit 2; Ossuary PER(0, crypt, 2, 4); Scarab Sun PER 4; Coin-Counter and Sand-Diver Cache from
+     the bank; Tally-Clerk's Unearth +2 Water; Bullion Camel at most 3; Strongbox banks itself 2; Money-Changer's Offer
+     +2 Water; Camel-Broker's hitch +2 Water; Spice-Trader Align 2 [Unearth]; Salt-Merchant +4 Water, Align 2 [Unearth];
+     Seven Wells at most 3; Lead Camel limit 2.
+   - The Expert values Omens, Cache, Mirage and Unearth in `opsWorth`, and Vow progress in `leafEval`. Its hitch is
+     `srBestHitch`: a camel's yield over the rounds left, and never into a full Caravan. Ombe's Offer fodder costs at
+     least the Vow's size. The buy table was refit (fit 3: 1.10 against round 1's, 1.41 against Hard; `docs/sim.md`).
+   - `srBalance.ts`: rows by turn; Water traced through a buffered `SR_TRACE` tap (the bot's search clones ignored);
+     printed Legend counted from cards owned.
+   - Levers tried and not taken: camels 6, `trigLimit` 2, `cacheCap` 8 (each moved little).
+   - The scorecard (1,150 games: 250 each at 2-4 players, 400 at 5). Met: margin 3.6; spread 7.3; the leader at 30%
+     wins 36% (even 32%); Caravan median 5; turns of 25+ Water 4.8%; draws p99 1; no stalls. Rounds 19.1 / 20.1 / 18.6 /
+     18.1 at 2-5 players (3 players has one long game: the old stall now ends near round 75). Missed: seat lift 0.84 to
+     1.19; Master lift 0.70 (Sefa) to 1.29 (Ishkar), Ombe 1.17; Vows kept at median turn 10, never kept 46% (Sefa 99%,
+     the Vizier 96%, Merit 66%); engine online at turn 9 (never 15%); Caravan share of Water 32%; the winner's main
+     House 46% of buys; the winner's House Embers 37%, Ledgers 12%, Dunerunners 21%, Wardens 31%; Legend mix 46 / 36 /
+     27.
+   - Rulings Claude took (no user input; the user may overturn): printed Legend 1 at cost 6+; Inscribe 3 / 5 / 7; the
+     Vow sizes; Sefa's Vow counts the whole game; bots never hitch into a full Caravan; the empty-Road end; the card
+     changes above.
+
+   **Round 3, next:** the Expert's Trail sequencing (Sefa); Unearth reach (the Vizier, Ledgers); the engine online
+   earlier; the House split (Ledgers low, Embers high); the printed-Legend share.
+5. **P5, the look:** the skin, `srMarks.tsx`, the frame; art generated and picked, then added to the artifact; the lab
    situations; the audio set hook.
+   **Built (#586), but the art.** The salt skin (`[data-dc-skin="salt"]`, `saltLook`), House glyphs, Wardens `#a9502b`,
+   the Caravan / Vow / Omen strip, Inscribe and toll faces, the lobby pass, the art stand-ins; lab situations 172 to
+   177 (sr-hitch, sr-caravan-full, sr-vow-progress, sr-inscribe, sr-reserve, sr-toll) and a "Saltroad screens" test in
+   `dcScreens.test.ts`. The user confirmed the style line. The art is in: 410 drafts (two a card), checked by
+   `visual-check` for modern objects, lettering, frames and photo looks; 9 cards take version 2 and 14 were rerolled
+   with sharper prompts and a stronger negative (versions 3 and 4). `picks-sr.txt` holds Claude's picks, provisional
+   until the user looks (`contact-sheet.py --set sr`). Weakest: Hitching Post (no post drawn), Smuggler's Map (faint
+   lettering), Column Banner (flat poster look), Ledger Seal (no seal). Left: the audio set hook.
 6. **P6, docs and the next bots:** this doc kept current, a line on the shelf in `docs/games/dc.md`, a
    `docs/decisions.md` entry, the helper and rulings, a Saltroad tutorial (Learn to play, `docs/tutorials.md`; the
    user asked for it on 2026-12-05, once the numbers settle), then a Master league and a Champion net.
 
 ## Open
 
-- The Omen tolls (all 1) and the Inscribe curve (3 / 4 / 6) are set by P4 round 1's sim; the user may overturn them.
-- The art direction's style line, for the user to confirm when P5 starts.
+- The Omen tolls (all 1, P4 round 1) and the Inscribe curve (3 / 5 / 7, P4 round 2) are set by the sim; the user may
+  overturn them.
+- The art picks (P5): Claude's are in; the user may swap any (Hitching Post, Smuggler's Map first).

@@ -127,5 +127,9 @@ Light only. The base set's cards reach the search through `bots/baseOps.ts` (`do
 - **Base Master:** `lab.mjs climb --game base --out sim-out/base/climb --from shipped`. Generation 1 promoted c001
   (1.05 against c000 at the gate, 1.15 against the base Expert, 1.26 against base Hard); generations 2 to 6 all lost to it
   (0.86 to 0.96), so the climb was stopped. c001 ships as `tuned/baseMaster.json` (`MASTER_BASE`, #546).
+- **Saltroad fit:** `npm run sim:lab -- fit --game saltroad --model none` (features `SR_EXT_KEYS`, staged by round,
+  `docs/games/dc-saltroad.md`, P4). Round 1 (#585) shipped generation 1 (1.31 against the untrained Expert, 1.47 against
+  Hard). Round 2 (#586) refit after the rules and Vows changed: fit 3 scored 1.10 against round 1's table and 1.41
+  against Hard, and ships as `tuned/saltroadExpert.json`.
 - **The stall it found:** X-Ray Vision playing Clayface playing X-Ray Vision looped and hit the move cap in about 4% of
   bot games. Fixed by the official Clayface ruling (a card still resolving can't be replayed, `turn.resolving`).

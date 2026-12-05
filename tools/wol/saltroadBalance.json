@@ -6,79 +6,79 @@
   {
    "measure": "Rounds a game, by player count",
    "target": "13 to 20",
-   "now": "2p 19.9, 3p 19.5, 4p 19, 5p 19.1",
-   "ok": true
+   "now": "2p 19.1, 3p 20.1, 4p 18.6, 5p 18.1",
+   "ok": false
   },
   {
    "measure": "Winner's margin",
    "target": "7 Legend or less",
-   "now": "4.5",
+   "now": "3.6",
    "ok": true
   },
   {
    "measure": "Spread, first to last",
    "target": "12 Legend or less",
-   "now": "7.8",
+   "now": "7.3",
    "ok": true
   },
   {
    "measure": "Leader at 30% of the game wins",
    "target": "even + 10 points at most",
-   "now": "44% (even 32%)",
-   "ok": false
+   "now": "36% (even 32%)",
+   "ok": true
   },
   {
    "measure": "Seat lift",
    "target": "0.9 to 1.1",
-   "now": "0.8 to 1.1",
+   "now": "0.84 to 1.19",
    "ok": false
   },
   {
    "measure": "Master lift",
    "target": "0.85 to 1.15 each",
-   "now": "0.67 to 1.35",
+   "now": "0.7 to 1.29",
    "ok": false
   },
   {
    "measure": "Vow kept, median turn",
    "target": "5 to 8; never kept under 10%",
-   "now": "turn 15; never 73%",
+   "now": "turn 10; never 46%",
    "ok": false
   },
   {
    "measure": "Caravan size at game end, median",
    "target": "4 to 5",
-   "now": "3",
-   "ok": false
+   "now": "5",
+   "ok": true
   },
   {
    "measure": "Engine online (3+ Caravan triggers), median turn",
    "target": "5 to 7",
-   "now": "turn 13; never 33%",
+   "now": "turn 9; never 15%",
    "ok": false
   },
   {
    "measure": "Caravan share of Water, last third",
    "target": "35% or more",
-   "now": "15%",
+   "now": "32%",
    "ok": false
   },
   {
    "measure": "Winner's main House, share of buys",
    "target": "55% or more",
-   "now": "44%",
+   "now": "46%",
    "ok": false
   },
   {
    "measure": "Each House the winner's main",
    "target": "15 to 35% of games",
-   "now": "embers 47%, ledgers 7%, runners 20%, wardens 26%",
+   "now": "embers 37%, ledgers 12%, runners 21%, wardens 31%",
    "ok": false
   },
   {
    "measure": "Turns of 25+ Water",
    "target": "3 to 8% of seat-games",
-   "now": "3.5%",
+   "now": "4.8%",
    "ok": true
   },
   {
@@ -90,7 +90,7 @@
   {
    "measure": "Legend mix: Calamities / Inscriptions / printed",
    "target": "35-50% / 25-40% / under 25%",
-   "now": "34% / 32% / 34%",
+   "now": "46% / 36% / 27%",
    "ok": false
   },
   {
@@ -103,12 +103,13 @@
  "rules": {
   "camels": 5,
   "camelMax": 7,
+  "trigLimit": 1,
   "cacheCap": 6,
   "reserveMax": 2,
   "inscribe": [
    3,
-   4,
-   6
+   5,
+   7
   ],
   "svInGame": 6,
   "lowSun": 2
@@ -155,166 +156,182 @@
    "toll": 1
   }
  },
- "games": 400,
+ "games": 1150,
  "stalls": 0,
  "ends": {
-  "superVillains": 400
+  "superVillains": 1145,
+  "mainDeck": 5
  },
  "rounds": {
-  "2": 19.9,
-  "3": 19.5,
-  "4": 19,
-  "5": 19.1
+  "2": 19.1,
+  "3": 20.1,
+  "4": 18.6,
+  "5": 18.1
  },
- "calamitiesBeaten": 6,
- "winnerLegend": 32.5,
- "margin": 4.5,
- "spread": 7.8,
+ "calamitiesBeaten": 5.99,
+ "winnerLegend": 22.8,
+ "margin": 3.6,
+ "spread": 7.3,
  "leaderAt30": {
-  "wins": 0.438,
-  "even": 0.322,
-  "games": 249
+  "wins": 0.362,
+  "even": 0.323,
+  "games": 458
  },
  "seatLift": {
   "seat 0": {
-   "lift": 0.92,
-   "seats": 400
+   "lift": 0.99,
+   "sd": 0.05,
+   "seats": 1150
   },
   "seat 1": {
-   "lift": 1.1,
-   "seats": 400
+   "lift": 1.02,
+   "sd": 0.05,
+   "seats": 1150
   },
   "seat 2": {
-   "lift": 0.97,
-   "seats": 300
+   "lift": 1.03,
+   "sd": 0.06,
+   "seats": 900
   },
   "seat 3": {
-   "lift": 1.1,
-   "seats": 200
+   "lift": 0.84,
+   "sd": 0.07,
+   "seats": 650
   },
   "seat 4": {
-   "lift": 0.8,
-   "seats": 100
+   "lift": 1.19,
+   "sd": 0.11,
+   "seats": 400
   }
  },
  "masterLift": {
   "Hadra Stonewell": {
-   "lift": 1.06,
-   "seats": 135
+   "lift": 0.97,
+   "sd": 0.09,
+   "seats": 399
   },
   "Ilun the Mirage-Weaver": {
-   "lift": 1.23,
-   "seats": 143
+   "lift": 1.12,
+   "sd": 0.09,
+   "seats": 445
   },
   "Ishkar the Pyre-Sworn": {
-   "lift": 0.95,
-   "seats": 141
+   "lift": 1.29,
+   "sd": 0.09,
+   "seats": 415
   },
   "Kesh of the Long Road": {
-   "lift": 0.97,
-   "seats": 141
+   "lift": 1.06,
+   "sd": 0.09,
+   "seats": 434
   },
   "Merit Goldscale": {
-   "lift": 0.81,
-   "seats": 121
+   "lift": 0.94,
+   "sd": 0.08,
+   "seats": 432
   },
   "Nakhet Ashveil": {
-   "lift": 1.3,
-   "seats": 128
+   "lift": 1.06,
+   "sd": 0.09,
+   "seats": 422
   },
   "Ombe, Scarab Priestess": {
-   "lift": 0.91,
-   "seats": 151
+   "lift": 1.17,
+   "sd": 0.09,
+   "seats": 417
   },
   "Sefa Quickfoot": {
-   "lift": 0.67,
-   "seats": 147
+   "lift": 0.7,
+   "sd": 0.07,
+   "seats": 434
   },
   "Old Tamun of the Seven Wells": {
-   "lift": 1.35,
-   "seats": 155
+   "lift": 0.86,
+   "sd": 0.08,
+   "seats": 427
   },
   "The Vizier of Scales": {
-   "lift": 0.73,
-   "seats": 138
+   "lift": 0.86,
+   "sd": 0.08,
+   "seats": 425
   }
  },
  "vow": {
-  "medianTurn": 15,
-  "neverKept": 0.727,
+  "medianTurn": 10,
+  "neverKept": 0.456,
   "byMaster": {
    "Hadra Stonewell": {
-    "median": 15,
-    "never": 0.42
+    "median": 8,
+    "never": 0.01
    },
    "Old Tamun of the Seven Wells": {
-    "median": 16,
-    "never": 0.63
+    "median": 13,
+    "never": 0.37
    },
    "Sefa Quickfoot": {
-    "median": null,
-    "never": 1
+    "median": 11,
+    "never": 0.99
    },
    "Ilun the Mirage-Weaver": {
-    "median": 14,
-    "never": 0.85
+    "median": 7,
+    "never": 0.49
    },
    "Kesh of the Long Road": {
-    "median": 14,
-    "never": 0.95
+    "median": 8,
+    "never": 0.28
    },
    "Nakhet Ashveil": {
-    "median": 14,
-    "never": 0.17
+    "median": 13,
+    "never": 0.37
    },
    "Ombe, Scarab Priestess": {
-    "median": 13,
-    "never": 0.56
+    "median": 10,
+    "never": 0.07
    },
    "Ishkar the Pyre-Sworn": {
-    "median": 14,
-    "never": 0.83
+    "median": 11,
+    "never": 0.3
    },
    "Merit Goldscale": {
-    "median": 12,
-    "never": 0.84
+    "median": 11,
+    "never": 0.66
    },
    "The Vizier of Scales": {
-    "median": 16,
-    "never": 0.98
+    "median": 15,
+    "never": 0.96
    }
   }
  },
  "caravanEnd": {
-  "median": 3
+  "median": 5
  },
  "engineOnline": {
-  "medianTurn": 13,
-  "never": 0.326
+  "medianTurn": 9,
+  "never": 0.154
  },
- "caravanShareLate": 0.148,
- "omensPerTurn": 1.42,
- "waterPerTurn": 7.1,
- "winnerMainShare": 0.435,
+ "caravanShareLate": 0.322,
+ "omensPerTurn": 1.53,
+ "waterPerTurn": 7.4,
+ "winnerMainShare": 0.459,
  "winnerHouse": {
-  "embers": 0.469,
-  "ledgers": 0.069,
-  "runners": 0.199,
-  "wardens": 0.264
+  "embers": 0.366,
+  "ledgers": 0.116,
+  "runners": 0.212,
+  "wardens": 0.307
  },
  "winnerPair": {
-  "embers+runners": 0.318,
-  "runners+wardens": 0.217,
-  "embers+ledgers": 0.21,
-  "embers+wardens": 0.155,
-  "ledgers+wardens": 0.075,
-  "ledgers+runners": 0.025
+  "embers+runners": 0.307,
+  "runners+wardens": 0.24,
+  "embers+ledgers": 0.208,
+  "ledgers+wardens": 0.154,
+  "embers+wardens": 0.078,
+  "ledgers+runners": 0.012
  },
- "water25": 0.035,
+ "water25": 0.048,
  "drawsP99": 1,
  "legendMix": {
-  "calamity": 0.343,
-  "inscribed": 0.318,
-  "printed": 0.339
+  "calamity": 0.457,
+  "inscribed": 0.361,
+  "printed": 0.268
  }
 }

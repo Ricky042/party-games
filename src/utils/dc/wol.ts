@@ -18,7 +18,7 @@ import type { WlCond, WlCount, WlFoeOp, WlInfo, WlOp, WlUse, WlVp, WlWhen } from
 import { ALL_WL_HEROES, WL_VP, WL_HEROES, WL_MAIN_DECK, WL_SUPER_VILLAINS, WL_SV_IN_GAME, WL_SV_SURCHARGE, WL_WEAPON_VP, wlCardOrNull, wlCommander } from '../../data/dcWolCards'
 import { SR_CALAMITIES, SR_DUST, SR_MAIN_DECK, SR_MASTERS, SR_MIRAGE, SR_RATION, SR_THIRST, SR_WATERSKIN } from '../../data/dcSaltroadCards'
 import {
-  SR_RULES, cacheTargets, cachedCards, cachedOn, caravanOf, srLeftCaravan, housesOf, isMirage, isOfHouse, srAligned, srBegan, srCacheOn, srHitch, srMirage, srMove, srMoves,
+  SR_RULES, SR_TRACE, isBoon, cacheTargets, cachedCards, cachedOn, caravanOf, srLeftCaravan, housesOf, isMirage, isOfHouse, srAligned, srBegan, srCacheOn, srHitch, srMirage, srMove, srMoves,
   srInPlay, srOmen, srOn, srStep, srTrailed, srUnearthAll,
 } from './saltroad'
 import { PUNCH, VULNERABILITY, WEAKNESS, dcCard, dcHero } from '../../data/dcCards'
@@ -209,7 +209,8 @@ function fire(st: DcState, pid: string, when: WlWhen, o: { n?: number; type?: st
       if (tr.house && !(o.inst && isOfHouse(baseId(o.inst), tr.house))) return
       if (tr.costMax !== undefined && !(o.inst && cardOf(o.inst).cost <= tr.costMax)) return
       const key = tr.key ? `t:${src}:${tr.key}` : `t:${src}:${i}`
-      if (mem(st, key) >= (tr.limit ?? 1)) return
+      // the trigger lever reaches Caravan lines only: a Boon's "the first time each turn" stays once
+      if (mem(st, key) >= (tr.limit ?? (srOn(st) && !isBoon(src) ? SR_RULES.trigLimit : 1))) return
       bump(st, key)
       if (!isHero(src)) log(st, 'ongoing', pid, src)
       later(st, pid, src, tr.ops)
@@ -225,7 +226,7 @@ export const wolFire = (st: DcState, pid: string, when: WlWhen, o: { n?: number;
 function cacheInto(st: DcState, pid: string, inst: string, amount: number, bank: boolean) {
   const put = srCacheOn(st, inst, amount)
   if (!put) return
-  if (!bank && ownTurn(st, pid)) spend(st, put)
+  if (!bank && ownTurn(st, pid)) { spend(st, put); SR_TRACE.water?.(st, pid, inst, -put, 'cache') }
   log(st, 'keyword', pid, inst, undefined, { note: 'cache', count: put })
   if (!bank) fire(st, pid, 'cache', { n: put })
 }
@@ -260,7 +261,12 @@ function runOps(st: DcState, pid: string, src: string, ops: WlOp[], ctx: Ctx = {
     const choose = (cards: string[], min: number, max: number, text: string, step: string, verb: string, data: Record<string, unknown> = {}) =>
       ask(st, asker(src), pid, { [pid]: { kind: 'choose', min: Math.min(min, cards.length), max: Math.min(max, cards.length), cards, text, verb } }, cont(step, data))
     switch (op.k) {
-      case 'power': gainPower(st, pid, (op.n ?? 0) + (op.per ? Math.min(op.max ?? 99, Math.floor(count(st, pid, op.per, ctx, src) / (op.div ?? 1))) : 0)); break
+      case 'power': {
+        const n = (op.n ?? 0) + (op.per ? Math.min(op.max ?? 99, Math.floor(count(st, pid, op.per, ctx, src) / (op.div ?? 1))) : 0)
+        gainPower(st, pid, n)
+        if (SR_TRACE.water && ownTurn(st, pid)) SR_TRACE.water(st, pid, src, n, 'power')
+        break
+      }
       case 'draw': {
         const n = op.n + (op.per ? Math.min(op.max ?? 99, count(st, pid, op.per, ctx, src)) : 0)
         if (n <= 0) break
@@ -367,7 +373,7 @@ function runOps(st: DcState, pid: string, src: string, ops: WlOp[], ctx: Ctx = {
         // the passive on top hears it (the Sphinx's Riddle: the first Align each turn)
         if (kw) passiveKeyword(st, pid, kw)
         // Saltroad: meeting Trail sets off "whenever you meet Trail" (and counts for Sefa's Vow)
-        if (met && kw === 'trail' && ownTurn(st, pid)) { bump(st, 'trail'); fire(st, pid, 'trail') }
+        if (met && kw === 'trail' && ownTurn(st, pid)) { bump(st, 'trail'); p.srTrails = (p.srTrails ?? 0) + 1; fire(st, pid, 'trail') }
         return runOps(st, pid, src, [...arr<WlOp>(met ? op.then : op.else), ...rest], ctx)
       }
       case 'toTop':
@@ -399,7 +405,7 @@ function runOps(st: DcState, pid: string, src: string, ops: WlOp[], ctx: Ctx = {
       }
       case 'unearth': {
         const n = srUnearthAll(st, pid)
-        if (ownTurn(st, pid)) { gainPower(st, pid, n); if (n > mem(st, 'unearthMax')) bnBump(st, 'unearthMax', n - mem(st, 'unearthMax')); bnBump(st, 'unearthLast', n - mem(st, 'unearthLast')) }
+        if (ownTurn(st, pid)) { gainPower(st, pid, n); SR_TRACE.water?.(st, pid, src, n, 'unearth'); if (n > mem(st, 'unearthMax')) bnBump(st, 'unearthMax', n - mem(st, 'unearthMax')); bnBump(st, 'unearthLast', n - mem(st, 'unearthLast')) }
         log(st, 'keyword', pid, src, undefined, { note: 'unearth', count: n })
         if (n > 0) fire(st, pid, 'unearth', { n })
         break

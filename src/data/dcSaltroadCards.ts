@@ -26,9 +26,8 @@ export const SR_HOUSES: Record<SrHouse, { name: string; short: string; people: s
 }
 
 type Opt = { attack?: true; defense?: true }
-/** Printed Legend by cost: 0 at 1-4, 1 at 5-6, 2 at 7-8. */
-/** Printed Legend by cost (P4: 1 at 5-7, 2 at 8; it was 1 at 5-6, 2 at 7-8) */
-const legendOf = (cost: number) => (cost >= 8 ? 2 : cost >= 5 ? 1 : 0)
+/** Printed Legend by cost: 1 at 6-8, else 0 (P4 round 2; round 1 had 1 at 5-7 and 2 at 8, P1 1 at 5-6 and 2 at 7-8) */
+const legendOf = (cost: number) => (cost >= 6 ? 1 : 0)
 /** A Road card; its text is written from its data (srText). */
 const card = (id: string, name: string, house: SrHouse, type: DcCardType, cost: number, copies: number, wl: Omit<WlInfo, 'colour'>, o: Opt = {}): DcCard => ({
   id, name, type, cost, vp: legendOf(cost), copies, text: srText(wl, o),
@@ -64,7 +63,7 @@ export const SR_MAIN_DECK: DcCard[] = [
   card('srWellDigger', 'Well-Digger', 'wardens', 'hero', 2, 2, { fx: [W(2)], caravan: true, on: [at('turnStart', [W(1)])] }),
   card('srWellMason', 'Well-Mason', 'wardens', 'hero', 2, 1, { fx: [W(1)], caravan: true, on: [at('hitch', [W(1)])] }),
   card('srWaterBearer', 'Water-Bearer', 'wardens', 'hero', 1, 1, { fx: [W(1)], caravan: true, on: [at('play', [W(1)], { costMax: 1 })] }),
-  card('srLeadCamel', 'Lead Camel', 'wardens', 'equipment', 3, 1, { fx: [W(2)], caravan: true, on: [at('play', [W(1)], { costMax: 1, limit: 3 })] }),
+  card('srLeadCamel', 'Lead Camel', 'wardens', 'equipment', 3, 1, { fx: [W(2)], caravan: true, on: [at('play', [W(1)], { costMax: 1, limit: 2 })] }),
   card('srShadeCloth', 'Shade-Cloth Ward', 'wardens', 'superPower', 3, 1, { fx: [W(2)], defend: [{ k: 'hitchSelf' }], caravan: true, on: [at('turnStart', [W(1)])] }, { defense: true }),
   card('srHitchingPost', 'Hitching Post', 'wardens', 'equipment', 4, 1, { fx: [{ k: 'power', n: 2, per: { of: 'caravan' }, max: 2 }] }),
   card('srCaravanMarshal', 'Caravan Marshal', 'wardens', 'hero', 4, 1, { fx: [W(2), ALIGN(3, [OMEN()])] }),
@@ -72,7 +71,7 @@ export const SR_MAIN_DECK: DcCard[] = [
   card('srCaravanserai', 'Caravanserai Gate', 'wardens', 'location', 5, 1, { caravan: true, caravanOnly: true, camels: 1, on: [at('hitch', [W(1)])] }),
   card('srWaystone', 'Waystone Shrine', 'wardens', 'superPower', 5, 1, { fx: [W(3)], caravan: true, on: [at('turnStart', [{ k: 'power', per: { of: 'caravan', self: true }, div: 2, max: 2 }])] }),
   card('srWellKeeper', 'Keeper of the Stone Well', 'wardens', 'hero', 6, 1, { fx: [{ k: 'power', n: 2, per: { of: 'caravan' }, max: 3 }] }),
-  card('srSevenWells', 'The Seven Wells', 'wardens', 'location', 7, 1, { caravan: true, caravanOnly: true, on: [at('turnStart', [{ k: 'power', per: { of: 'caravan' }, max: 4 }, { k: 'if', c: { caravan: 5 }, then: [OMEN()] }])] }),
+  card('srSevenWells', 'The Seven Wells', 'wardens', 'location', 7, 1, { caravan: true, caravanOnly: true, on: [at('turnStart', [{ k: 'power', per: { of: 'caravan' }, max: 3 }, { k: 'if', c: { caravan: 5 }, then: [OMEN()] }])] }),
   card('srGreatCaravan', 'The Great Caravan', 'wardens', 'hero', 8, 1, { fx: [W(4), OMEN(), ALIGN(3, [OMEN()])] }),
   card('srCairnBuilder', 'Cairn-Builder', 'wardens', 'hero', 1, 2, { fx: [W(1), IFC(3, [W(1)])] }),
   card('srMuleSkinner', 'Mule-Skinner', 'wardens', 'hero', 2, 1, { fx: [W(1)], ...C, on: [at('play', [W(1)], { house: 'runners' })] }),
@@ -150,7 +149,7 @@ export const SR_MAIN_DECK: DcCard[] = [
   card('srScarabRunner', 'Scarab-Runner', 'embers', 'villain', 2, 1, { fx: [W(1), ALIGN(2, [W(1)])], caravan: true, on: [at('play', [W(1)], { house: 'embers' })] }),
   card('srCinderPriest', 'Cinder-Priest', 'embers', 'hero', 3, 1, { fx: [W(1), OFFER(3, [W(1), DRAW(1)])] }),
   card('srSootWard', 'Soot-Ward', 'embers', 'superPower', 3, 1, { fx: [W(2)], defend: [OFFER(0, [])] }, { defense: true }),
-  card('srScarabCenser', 'Scarab Censer', 'embers', 'equipment', 4, 1, { fx: [W(2)], caravan: true, on: [at('offer', [W(1)], { limit: 3 })] }),
+  card('srScarabCenser', 'Scarab Censer', 'embers', 'equipment', 4, 1, { fx: [W(2)], caravan: true, on: [at('offer', [W(1)], { limit: 2 })] }),
   card('srHymn', 'Hymn of the Scarab', 'embers', 'superPower', 4, 1, { fx: [{ k: 'power', n: 2, per: { of: 'crypt' }, div: 4, max: 2 }, ALIGN(3, [OMEN()])] }),
   card('srAshRaider', 'Ash-Veiled Raider', 'embers', 'villain', 4, 1, { fx: [W(2), THIRST_RAID] }, { attack: true }),
   card('srCinderPit', 'Cinder Pit', 'embers', 'location', 5, 1, { caravan: true, caravanOnly: true, on: [at('turnStart', [OFFER(2, [W(2)])])] }),
@@ -179,18 +178,18 @@ export const SR_MAIN_DECK: DcCard[] = [
   card('srDuneBurner', 'Dune-Burner', 'embers', 'villain', 5, 1, { fx: [W(3)], ...C, on: [at('play', [W(1)], { costMax: 0, house: 'runners', limit: 2 })] }),
   card('srEmbalmingHouse', 'Embalming House', 'embers', 'location', 5, 1, { fx: [W(3)], ...C, on: [at('unearth', [W(2)])] }),
   card('srHighPyre', 'The High Pyre', 'embers', 'location', 6, 1, { ...CO, on: [at('offer', [W(1)], { key: 'w' }), at('offer', [OMEN()], { min: 4, key: 'o' })] }),
-  card('srOssuary', 'The Ossuary', 'embers', 'location', 6, 1, { ...CO, on: [at('turnStart', [PER(0, { of: 'crypt' }, 3, 3)])] }),
+  card('srOssuary', 'The Ossuary', 'embers', 'location', 6, 1, { ...CO, on: [at('turnStart', [PER(0, { of: 'crypt' }, 2, 4)])] }),
   card('srSootDjinn', 'Soot-Djinn', 'embers', 'villain', 6, 1, { fx: [W(4), OFFER(3, [W(1)]), ALIGN(3, [W(1)])] }),
   card('srPyreOfAges', 'The Pyre of Ages', 'embers', 'location', 7, 1, { ...CO, on: [at('turnStart', [OFFER(2, [W(2)])]), at('offer', [W(1)], { limit: 2 })] }),
   card('srSunPriestess', 'High Priestess of the Sun', 'embers', 'hero', 7, 1, { fx: [W(4), OFFER(4, [W(2)]), ALIGN(3, [W(1)])] }),
-  card('srScarabSun', 'The Scarab Sun', 'embers', 'superPower', 8, 1, { fx: [PER(5, { of: 'crypt' }, 2, 4)] }),
+  card('srScarabSun', 'The Scarab Sun', 'embers', 'superPower', 8, 1, { fx: [PER(4, { of: 'crypt' }, 2, 4)] }),
 
   // ── The Ledger Houses · Water stored on Caravan cards: Cache, Unearth ──
-  card('srCoinCounter', 'Coin-Counter', 'ledgers', 'hero', 1, 2, { fx: [W(1), ALIGN(2, [CACHE(1)])] }),
-  card('srSandDiver', 'Sand-Diver', 'ledgers', 'hero', 2, 2, { fx: [W(1), CACHE(1)] }),
-  card('srTallyClerk', 'Tally-Clerk', 'ledgers', 'hero', 2, 1, { fx: [W(1)], caravan: true, on: [at('unearth', [W(1)])] }),
+  card('srCoinCounter', 'Coin-Counter', 'ledgers', 'hero', 1, 2, { fx: [W(1), ALIGN(2, [BANK(1)])] }),
+  card('srSandDiver', 'Sand-Diver', 'ledgers', 'hero', 2, 2, { fx: [W(1), BANK(1)] }),
+  card('srTallyClerk', 'Tally-Clerk', 'ledgers', 'hero', 2, 1, { fx: [W(1)], caravan: true, on: [at('unearth', [W(2)])] }),
   card('srPurseCutter', 'Purse-Cutter', 'ledgers', 'villain', 2, 1, { fx: [W(1), ALIGN(2, [W(1)])] }),
-  card('srStrongbox', 'Strongbox Camel', 'ledgers', 'equipment', 3, 1, { fx: [W(2)], caravan: true, on: [at('turnStart', [{ k: 'cache', n: 1, bank: true, self: true }])] }),
+  card('srStrongbox', 'Strongbox Camel', 'ledgers', 'equipment', 3, 1, { fx: [W(2)], caravan: true, on: [at('turnStart', [{ k: 'cache', n: 2, bank: true, self: true }])] }),
   card('srLedgerSeal', 'Ledger-Seal', 'ledgers', 'superPower', 3, 1, { fx: [W(2)], defend: [{ k: 'cache', n: 2, bank: true }] }, { defense: true }),
   card('srDuneSmuggler', 'Dune Smuggler', 'ledgers', 'villain', 3, 1, { fx: [W(2), ALIGN(2, [CACHE(1)])] }),
   card('srFalseFloor', 'Smuggler\'s False Floor', 'ledgers', 'equipment', 4, 1, { fx: [W(2), TOP_RAID, CACHE(1)] }, { attack: true }),
@@ -201,11 +200,11 @@ export const SR_MAIN_DECK: DcCard[] = [
   card('srVaultKey', 'The Vault-Key', 'ledgers', 'equipment', 7, 1, { fx: [W(3), OMEN(), UNEARTH] }),
   card('srGreatVault', 'The Great Vault', 'ledgers', 'location', 8, 1, { caravan: true, caravanOnly: true, on: [at('turnStart', [{ k: 'cache', n: 2, bank: true, self: true }]), at('unearth', [OMEN()], { min: 6 })] }),
   card('srTallystick', 'Tallystick', 'ledgers', 'equipment', 1, 2, { fx: [W(1)], ...C, on: [at('turnStart', [BANKSELF(1)])] }),
-  card('srMoneyChanger', 'Money-Changer', 'ledgers', 'hero', 2, 1, { fx: [W(1)], ...C, on: [at('offer', [W(1)])] }),
+  card('srMoneyChanger', 'Money-Changer', 'ledgers', 'hero', 2, 1, { fx: [W(1)], ...C, on: [at('offer', [W(2)])] }),
   card('srSaltWeigher', 'Salt-Weigher', 'ledgers', 'hero', 2, 1, { fx: [W(1), ALIGN(2, [W(1)])] }),
   card('srBondedGuard', 'Bonded Guard', 'ledgers', 'superPower', 2, 1, { fx: [W(1), CACHE(1)], defend: [BANK(2)] }, { defense: true }),
-  card('srCamelBroker', 'Camel-Broker', 'ledgers', 'villain', 2, 1, { fx: [W(1)], ...C, on: [at('hitch', [W(1)])] }),
-  card('srSpiceTrader', 'Spice-Trader', 'ledgers', 'hero', 3, 1, { fx: [W(2), ALIGN(2, [W(1)])] }),
+  card('srCamelBroker', 'Camel-Broker', 'ledgers', 'villain', 2, 1, { fx: [W(1)], ...C, on: [at('hitch', [W(2)])] }),
+  card('srSpiceTrader', 'Spice-Trader', 'ledgers', 'hero', 3, 1, { fx: [W(2), ALIGN(2, [UNEARTH])] }),
   card('srBuriedJar', 'Buried Jar', 'ledgers', 'equipment', 3, 1, { fx: [W(2)], ...C, on: [at('play', [W(1)], { house: 'wardens' })] }),
   card('srSmugglersMap', 'Smuggler\'s Map', 'ledgers', 'equipment', 3, 1, { fx: [W(2), ALIGN(2, [W(1)])], ...C, on: [at('cache', [W(1)])] }),
   card('srHiddenCellar', 'Hidden Cellar', 'ledgers', 'location', 4, 1, { ...CO, on: [at('cache', [W(1)], { key: 'c' }), at('unearth', [W(1)], { key: 'u' })] }),
@@ -213,7 +212,7 @@ export const SR_MAIN_DECK: DcCard[] = [
   card('srAssayer', 'Assayer', 'ledgers', 'hero', 4, 1, { fx: [PER(2, { of: 'cachedCards' }, 2)] }),
   card('srCaravanBanker', 'Caravan Banker', 'ledgers', 'hero', 4, 1, { fx: [W(2)], ...C, on: [at('unearth', [DRAW(1)], { min: 4 })] }),
   card('srSilverTongue', 'Silver-Tongue', 'ledgers', 'villain', 4, 1, { fx: [W(3), ALIGN(3, [W(1)])] }),
-  card('srBullionCamel', 'Bullion Camel', 'ledgers', 'equipment', 4, 1, { fx: [W(2)], ...C, on: [at('turnStart', [PER(0, { of: 'cachedCards' }, 2)])] }),
+  card('srBullionCamel', 'Bullion Camel', 'ledgers', 'equipment', 4, 1, { fx: [W(2)], ...C, on: [at('turnStart', [PER(0, { of: 'cachedCards' }, 3)])] }),
   card('srDeadDrop', 'Dead Drop', 'ledgers', 'equipment', 4, 1, { fx: [W(2)], ...C, on: [at('play', [W(1)], { house: 'embers', limit: 3 })] }),
   card('srPaymaster', 'Paymaster', 'ledgers', 'hero', 5, 1, { fx: [W(3), UNEARTH, ALIGN(2, [W(1)])] }),
   card('srSealedTreasury', 'Sealed Treasury', 'ledgers', 'location', 5, 1, { ...CO, on: [at('turnStart', [BANKSELF(2)])] }),
@@ -222,7 +221,7 @@ export const SR_MAIN_DECK: DcCard[] = [
   card('srMerchantPrince', 'Merchant-Prince', 'ledgers', 'hero', 6, 1, { fx: [W(4), ALIGN(3, [OMEN()])] }),
   card('srAssayHall', 'The Assay-Hall', 'ledgers', 'location', 6, 1, { ...CO, on: [at('cache', [W(1)], { key: 'w' }), at('unearth', [OMEN()], { min: 5, key: 'o' })] }),
   card('srSpiceCaravan', 'Spice Caravan', 'ledgers', 'equipment', 6, 1, { fx: [W(3)], ...C, on: [at('turnStart', [W(2)])] }),
-  card('srSaltMerchant', 'Salt-Merchant', 'ledgers', 'hero', 6, 1, { fx: [W(4), ALIGN(3, [W(2)])] }),
+  card('srSaltMerchant', 'Salt-Merchant', 'ledgers', 'hero', 6, 1, { fx: [W(4), ALIGN(2, [UNEARTH])] }),
   card('srBuriedTreasury', 'The Buried Treasury', 'ledgers', 'location', 7, 1, { ...CO, on: [at('turnStart', [BANKSELF(2)]), at('unearth', [W(2)])] }),
   card('srGildedThrone', 'The Gilded Throne', 'ledgers', 'equipment', 7, 1, { fx: [W(4), UNEARTH, ALIGN(3, [W(1)])] }),
   card('srSaltKingsHoard', 'The Salt King\'s Hoard', 'ledgers', 'superPower', 8, 1, { fx: [W(5), UNEARTH, ALIGN(3, [BANK(2)])] }),
@@ -308,7 +307,7 @@ export const SR_CALAMITIES_IN_GAME = 6
 // ── Caravan Masters: Vows and Boons ─────────────────────────────────────────────────────────────────────────────
 
 /** A Vow: a requirement on the House's engine. `turn`: within one turn; `game`: over the game; `state`: at once. */
-export type SrVowKind = 'caravanAt' | 'hitchGame' | 'trailTurn' | 'mirageTurn' | 'playTurn' | 'tombAt' | 'offerCost' | 'offerTurn' | 'cachedAt' | 'unearthAt'
+export type SrVowKind = 'caravanAt' | 'hitchGame' | 'trailTurn' | 'trailGame' | 'mirageTurn' | 'playTurn' | 'tombAt' | 'offerCost' | 'offerTurn' | 'cachedAt' | 'unearthAt'
 export interface SrVow { kind: SrVowKind; n: number; text: string }
 export interface SrMaster extends WlHero { vow: SrVow; boon: string }
 
@@ -337,16 +336,16 @@ const master = (id: string, name: string, house: SrHouse, cmd: string, vow: SrVo
 
 /** Ten Caravan Masters, drafted (players + 1 on the rack) or dealt. The Vows are sized to be kept around turns 4 to 8. */
 export const SR_MASTERS: SrMaster[] = [
-  master('srmHadra', 'Hadra Stonewell', 'wardens', 'srbHadra', { kind: 'caravanAt', n: 5, text: 'Have 5 cards in your Caravan at once.' }),
+  master('srmHadra', 'Hadra Stonewell', 'wardens', 'srbHadra', { kind: 'caravanAt', n: 4, text: 'Have 4 cards in your Caravan at once.' }),
   master('srmTamun', 'Old Tamun of the Seven Wells', 'wardens', 'srbTamun', { kind: 'hitchGame', n: 6, text: 'Hitch your 6th card of the game.' }),
-  master('srmSefa', 'Sefa Quickfoot', 'runners', 'srbSefa', { kind: 'trailTurn', n: 3, text: 'Meet Trail 3 times in one turn.' }),
-  master('srmIlun', 'Ilun the Mirage-Weaver', 'runners', 'srbIlun', { kind: 'mirageTurn', n: 4, text: 'Play 4 Mirages in one turn.' }),
-  master('srmKesh', 'Kesh of the Long Road', 'runners', 'srbKesh', { kind: 'playTurn', n: 10, text: 'Play 10 cards in one turn.' }),
-  master('srmNakhet', 'Nakhet Ashveil', 'embers', 'srbNakhet', { kind: 'tombAt', n: 6, text: 'Have 6 cards in your Tomb.' }),
-  master('srmOmbe', 'Ombe, Scarab Priestess', 'embers', 'srbOmbe', { kind: 'offerCost', n: 5, text: 'Offer a card costing 5 or more.' }),
-  master('srmIshkar', 'Ishkar the Pyre-Sworn', 'embers', 'srbIshkar', { kind: 'offerTurn', n: 3, text: 'Offer 3 times in one turn.' }),
-  master('srmMerit', 'Merit Goldscale', 'ledgers', 'srbMerit', { kind: 'cachedAt', n: 6, text: 'Have 6 Water Cached at once.' }),
-  master('srmVizier', 'The Vizier of Scales', 'ledgers', 'srbVizier', { kind: 'unearthAt', n: 8, text: 'Unearth 8 or more Water at once.' }),
+  master('srmSefa', 'Sefa Quickfoot', 'runners', 'srbSefa', { kind: 'trailGame', n: 3, text: 'Meet Trail 3 times in the game.' }),
+  master('srmIlun', 'Ilun the Mirage-Weaver', 'runners', 'srbIlun', { kind: 'mirageTurn', n: 2, text: 'Play 2 Mirages in one turn.' }),
+  master('srmKesh', 'Kesh of the Long Road', 'runners', 'srbKesh', { kind: 'playTurn', n: 6, text: 'Play 6 cards in one turn.' }),
+  master('srmNakhet', 'Nakhet Ashveil', 'embers', 'srbNakhet', { kind: 'tombAt', n: 7, text: 'Have 7 cards in your Tomb.' }),
+  master('srmOmbe', 'Ombe, Scarab Priestess', 'embers', 'srbOmbe', { kind: 'offerCost', n: 4, text: 'Offer a card costing 4 or more.' }),
+  master('srmIshkar', 'Ishkar the Pyre-Sworn', 'embers', 'srbIshkar', { kind: 'offerTurn', n: 2, text: 'Offer 2 times in one turn.' }),
+  master('srmMerit', 'Merit Goldscale', 'ledgers', 'srbMerit', { kind: 'cachedAt', n: 3, text: 'Have 3 Water Cached at once.' }),
+  master('srmVizier', 'The Vizier of Scales', 'ledgers', 'srbVizier', { kind: 'unearthAt', n: 3, text: 'Unearth 3 or more Water at once.' }),
 ]
 
 /** Every Saltroad card, by id. */

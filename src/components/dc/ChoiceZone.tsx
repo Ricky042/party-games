@@ -7,7 +7,8 @@ import type { CardFaceData } from './types'
 import { CardArt } from './CardArt'
 import { CardFace } from './CardFace'
 import { RaysLayer } from './Frame'
-import { color, font, radius, typeColor } from './tokens'
+import { color, dcSkin, font, radius, typeColor } from './tokens'
+import { corpsLook } from './wlLook'
 import { MadnessMark } from './bnMarks'
 import { viewH } from '../../design/simulate'
 
@@ -71,7 +72,7 @@ export function DropZone({ source, verb, words, picked, limit, onBack, onReadSou
         {Array.from({ length: empty }, (_, i) => (
           <div key={'e' + i} style={{ width: w, height: h, flex: 'none', border: '2.5px dashed ' + color.mutedOnInk, borderRadius: 6, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 4, color: color.mutedOnInk, fontFamily: font.body, fontWeight: 700, fontSize: 12, lineHeight: 1.25, textAlign: 'center', padding: 4, boxSizing: 'border-box' }}>
             <span style={{ width: 28, height: 28, borderRadius: '50%', border: '2px dashed currentColor', display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: font.display, fontSize: 17 }}>{picked.length + i + 1}</span>
-            {i === 0 ? (ordered && picked.length ? 'Under it' : verb.toUpperCase() === 'DREDGE' ? 'Tap a card from your pile' : verb.toUpperCase() === 'DEVOUR' ? 'Tap a card: hand or pile' : ordered || verb.toUpperCase().endsWith('ON TOP') ? 'Tap a card' : 'Tap a card in your hand') : null}
+            {i === 0 ? (ordered && picked.length ? 'Under it' : verb.toUpperCase() === 'SEND AWAY' ? 'Tap a Caravan card to send away' : verb.toUpperCase() === 'DREDGE' ? 'Tap a card from your pile' : verb.toUpperCase() === 'DEVOUR' ? 'Tap a card: hand or pile' : ordered || verb.toUpperCase().endsWith('ON TOP') ? 'Tap a card' : 'Tap a card in your hand') : null}
           </div>
         ))}
       </div>
@@ -95,13 +96,15 @@ export function DropZone({ source, verb, words, picked, limit, onBack, onReadSou
 /** A card to pick, stood up (the choice's hcd): cost and name, the picture, the text unless compact, READ. */
 function PickTile({ card, compact, anchor, onPress, onRead, sfx }: { card: CardFaceData; compact: boolean; anchor: string; onPress: () => void; onRead?: () => void; sfx?: string }) {
   const a = typeColor[card.type] ?? color.card
+  // Saltroad: the name bar in the card's House colours, as in the hand (corpsLook), never the type's tint
+  const co = dcSkin() === 'salt' ? corpsLook(card) : null
   return (
     // data-dc: the motion's anchor (a card turned over lands here, a discard flies from here), as the hand's tiles
     <div role="button" aria-label={card.name} onClick={onPress} data-sfx={sfx ?? 'select'} data-dc={anchor} style={{ position: 'relative', minHeight: 0, display: 'flex', flexDirection: 'column', overflow: 'hidden', cursor: 'pointer',
       background: color.card, color: color.ink, border: '2px solid ' + color.ink, borderRadius: radius.tile, boxShadow: '3px 3px 0 #000' }}>
-      <div style={{ flex: 'none', height: compact ? 22 : 26, display: 'flex', alignItems: 'center', gap: 4, paddingRight: 4, borderBottom: '2px solid ' + color.ink, background: `color-mix(in oklch, ${a} 40%, ${color.card})` }}>
-        <span style={{ width: compact ? 20 : 24, height: '100%', flex: 'none', display: 'flex', alignItems: 'center', justifyContent: 'center', borderRight: '2px solid ' + color.ink, background: color.white, fontFamily: font.display, fontSize: compact ? 15 : 17 }}>{card.cost}</span>
-        <span style={{ flex: 1, minWidth: 0, fontFamily: font.display, fontSize: compact ? 12 : 14, letterSpacing: '.02em', lineHeight: 0.9, overflow: 'hidden', whiteSpace: 'nowrap', textOverflow: 'ellipsis' }}>{card.name.toUpperCase()}</span>
+      <div style={{ flex: 'none', height: compact ? 22 : 26, display: 'flex', alignItems: 'center', gap: 4, paddingRight: 4, borderBottom: '2px solid ' + color.ink, background: co ? co.bar : `color-mix(in oklch, ${a} 40%, ${color.card})`, ...(co ? { color: co.barInk } : {}) }}>
+        <span style={{ width: compact ? 20 : 24, height: '100%', flex: 'none', display: 'flex', alignItems: 'center', justifyContent: 'center', borderRight: '2px solid ' + color.ink, background: color.white, color: color.ink, fontFamily: font.display, fontSize: compact ? 15 : 17 }}>{card.cost}</span>
+        <span style={{ flex: 1, minWidth: 0, fontFamily: font.display, fontSize: compact ? 12 : 14, letterSpacing: '.02em', lineHeight: 0.9, overflow: 'hidden', whiteSpace: 'nowrap', textOverflow: 'ellipsis', ...(co?.barShadow ? { textShadow: co.barShadow } : {}) }}>{card.name.toUpperCase()}</span>
       </div>
       <CardArt cardId={card.id} type={card.type} iconSize={34} style={{ flex: '1 1 0', minHeight: 24, borderBottom: compact ? 0 : '2px solid ' + color.ink }} />
       {compact ? null : <div style={{ flex: 'none', maxHeight: 68, overflow: 'hidden', padding: '4px 5px 30px', fontFamily: font.body, fontWeight: 700, fontSize: 11.5, lineHeight: 1.25 }}>{card.text ? card.text.replace(/\n/g, ' ').split(/Madness\s*[—-]\s*/).flatMap((part, i, all) => i === 0 ? [<span key={i}>{part} </span>] : [<span key={'m' + i} style={{ display: 'inline-flex', verticalAlign: 'middle', padding: '1px 3px', marginRight: 3, background: color.madness, borderRadius: 2 }}><MadnessMark size={10} /></span>, <span key={i}>{part}{i < all.length - 1 ? ' ' : ''}</span>]) : '(No effect)'}</div>}

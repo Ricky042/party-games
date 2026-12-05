@@ -9,6 +9,8 @@ export const artImageUrl = (id: string, hiRes = false): string | undefined =>
   (artFile(id) ? import.meta.env.BASE_URL + 'dc-art/' + artFile(id) + (hiRes ? '-1024' : '') + '.webp' : undefined);
 import { color, font, typeColor, rays, halftone } from './tokens';
 import { ArtShapes, TypeMark } from './marks';
+import { dcSkin } from './tokens';
+import { srArt } from './srMarks';
 
 export interface CardArtProps {
   cardId: string;
@@ -55,6 +57,25 @@ export function CardArt({ cardId, type, iconSize, dot = 4, showSfx = false, art,
     );
   }
   const a = art ?? cardArt[cardId];
+  // Saltroad: a card with no picture takes its House's colours and glyph, never the card type's (a Calamity night and gold)
+  const sr = !a && dcSkin() === 'salt' ? srArt(cardId) : null;
+  if (sr) {
+    return (
+      <div style={{ position: 'relative', overflow: 'hidden', display: 'flex', alignItems: 'center', justifyContent: 'center', ...style }}>
+        <div className={spinRays ? 'dc-spin-loop' : undefined} style={{ position: 'absolute', inset: spinRays ? '-60%' : 0, background: rays(sr.a, sr.b) }} />
+        <div style={{ position: 'absolute', inset: 0, ...halftone(dot) }} />
+        {sr.glyph ? (
+          <svg viewBox="0 0 24 24" aria-hidden style={{ position: 'relative', width: fit ? '55%' : iconSize * 0.7, height: fit ? '55%' : iconSize * 0.7, maxWidth: '72%', maxHeight: '72%', filter: 'drop-shadow(1.5px 1.5px 0 rgba(20,16,34,.8))' }}>
+            <path d={sr.glyph} fill={sr.fill} fillRule="evenodd" stroke={color.ink} strokeWidth={1.2} strokeLinejoin="round" />
+          </svg>
+        ) : (
+          <svg viewBox="0 0 24 24" aria-hidden style={{ position: 'relative', width: fit ? '55%' : iconSize * 0.7, height: fit ? '55%' : iconSize * 0.7, maxWidth: '72%', maxHeight: '72%', opacity: 0.85 }}>
+            <path d={typeMarkPath[type]} fill={typeColor[type]} stroke={color.ink} strokeWidth={1.4} strokeLinejoin="round" />
+          </svg>
+        )}
+      </div>
+    );
+  }
   const base = typeColor[type];
   const bg = a ? rays(a.rays[0], a.rays[1]) : rays(base, base);
   return (

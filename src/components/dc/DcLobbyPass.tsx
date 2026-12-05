@@ -8,6 +8,8 @@ import { color, font, onGround } from './tokens'
 import { viewH, viewW } from '../../design/simulate'
 import { LanternRingMark, RevisedMark } from './bnMarks'
 import { WolSetMark } from './wlMarks'
+import { SaltSetMark } from './srMarks'
+import { SALT_NIGHT } from './wlLook'
 
 /** Seat colours, in seat order (design's four; the fifth ours). */
 const SEAT_COLOURS = ['#3b8fd0', '#8c3287', '#d9a521', '#2f8a55', '#c8141e']
@@ -101,7 +103,8 @@ export interface GameChoices { bn: boolean; wol: boolean; printed: boolean; draf
 /** THE GAME: one ink card, a tag per choice, CHANGE › for the host, "The host sets this" for a guest. */
 function GameCard({ g, host, onChange }: { g: GameChoices; host: boolean; onChange: () => void }) {
   return (
-    <div style={{ flex: 'none', background: color.ink, color: color.card, borderRadius: 6, boxShadow: '3px 3px 0 #000', padding: '8px 10px 10px', display: 'flex', flexDirection: 'column', gap: 7 }}>
+    // Saltroad: THE GAME card is night indigo, its ink
+    <div style={{ flex: 'none', background: g.salt ? SALT_NIGHT : color.ink, color: color.card, borderRadius: 6, boxShadow: '3px 3px 0 #000', padding: '8px 10px 10px', display: 'flex', flexDirection: 'column', gap: 7 }}>
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', height: 36 }}>
         <span style={{ fontFamily: font.display, fontSize: 20, letterSpacing: '.04em' }}>THE GAME</span>
         {host
@@ -109,7 +112,7 @@ function GameCard({ g, host, onChange }: { g: GameChoices; host: boolean; onChan
           : <span style={{ fontFamily: font.body, fontWeight: 600, fontSize: 12, color: color.mutedOnInk }}>The host sets this</span>}
       </div>
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 5 }}>
-        {g.salt ? <Tag look="wl">SALTROAD · PROTOTYPE</Tag> : g.wol ? <Tag look="wl"><WolSetMark size={13} />WAR OF LIGHT</Tag> : <Tag>BASE GAME</Tag>}
+        {g.salt ? <Tag look="wl"><SaltSetMark size={13} />SALTROAD · PROTOTYPE</Tag> : g.wol ? <Tag look="wl"><WolSetMark size={13} />WAR OF LIGHT</Tag> : <Tag>BASE GAME</Tag>}
         {g.bn ? <Tag look="bn"><LanternRingMark size={13} />+ BLACKEST NIGHT</Tag> : null}
         {g.bn ? (g.printed ? <Tag>PRINTED CARDS</Tag> : <Tag look="rv"><RevisedMark size={13} />REVISED CARDS</Tag>) : null}
         {g.wol && g.ages ? <Tag look="wl">LANTERN AGES</Tag> : null}
@@ -131,7 +134,7 @@ export function PlayersFirstLobby({ code, seats, max, g, host, listed, onChange,
 }) {
   const tight = viewH() < 700
   const open = seats.length < max
-  const who = g.wol ? 'Commanders' : 'Heroes'
+  const who = g.salt ? 'Masters' : g.wol ? 'Commanders' : 'Heroes'
   return (
     <div style={{ flex: '1 1 0', minHeight: 0, display: 'flex', flexDirection: 'column', gap: tight ? 8 : 12 }}>
       <div style={{ flex: 'none', height: tight ? 40 : 48, display: 'flex', alignItems: 'center', gap: 10 }}>
@@ -229,7 +232,7 @@ export function SetupSheet({ g, jld, revisedCount, wlStats, openLine, onClose, o
           <Row name={<><WolSetMark size={15} />WAR OF LIGHT</>} line={g.bn ? 'Can’t be played with Blackest Night' : 'Every Corps at war. Played on its own · ' + wlStats}
             right={<Check on={g.wol && !g.salt} />} off={g.bn} onPress={onWol} sfx={g.wol ? 'toggle' : 'set:wol'} />
           {g.wol && !g.salt && onAges ? <Row sub name="LANTERN AGES" line="Prototype · drafted from a pyramid in three Ages: take 2 a turn, or burn one for +2 Power" right={<Switch on={!!g.ages} />} onPress={onAges} /> : null}
-          {onSalt ? <Row name="SALTROAD" line={g.bn ? 'Can’t be played with Blackest Night' : 'Prototype · our own world: desert caravans, Omens and Legend, on the War of Light engine'}
+          {onSalt ? <Row name={<><SaltSetMark size={15} />SALTROAD</>} line={g.bn ? 'Can’t be played with Blackest Night' : 'Prototype · our own world: desert caravans, Omens and Legend, on the War of Light engine'}
             right={<Check on={!!g.salt} />} off={g.bn} onPress={onSalt} sfx={g.salt ? 'toggle' : 'set:wol'} /> : null}
           <Header>THE TABLE</Header>
           <Row name={g.salt ? 'MASTER DRAFT' : g.wol ? 'COMMANDER DRAFT' : 'HERO DRAFT'} line={g.salt ? 'Players + 1 Caravan Masters, pick in turn' : g.wol ? 'Players + 1 commanders, pick in turn' : 'Players + 1 heroes, pick in turn'} right={<Switch on={g.draft} />} onPress={onDraft} />

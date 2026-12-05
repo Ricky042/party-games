@@ -1,14 +1,13 @@
 /* global process, console, fetch, setTimeout, URL */
 // Generates the DC card art on a local ComfyUI (http://127.0.0.1:8188) with SDXL, from prompts.json (the base set)
-// prompts-jld.json (Justice League Dark, its own darker style line) and prompts-rw.json (the Rework set, a 1980s style). Images land in ComfyUI's output folder as
+// prompts-jld.json (Justice League Dark, its own darker style line), prompts-bn.json, prompts-wl.json and prompts-sr.json (Saltroad). Images land in ComfyUI's output folder as
 // dc/<id>_0000N_.png; make-webp.py turns the picked ones into public/dc-art/.
 //
 //   node tools/dc-art/generate.mjs                    every card of both sets, 2 variants each
-//   node tools/dc-art/generate.mjs --set jld          one set's cards (base, jld, rw, bn or or)
+//   node tools/dc-art/generate.mjs --set jld          one set's cards (base, jld, bn, wl or sr: Saltroad)
 //   node tools/dc-art/generate.mjs punch kick         only these (ids as in the prompts, heroes without "hero:")
-//   node tools/dc-art/generate.mjs --set or --variants 4 --one --skip-done   DC Origins (prompts-or.json)
 //   node tools/dc-art/generate.mjs --variants 4 riddler
-//   node tools/dc-art/generate.mjs --set rw --one --skip-done
+//   node tools/dc-art/generate.mjs --set sr --variants 2 --one --skip-done
 //        --one: each variant its own 1-image job (two 1024 images at once can stall the 3080's 10 GB on the decode);
 //        --skip-done: leave out cards that already have their variants in ComfyUI's output folder (COMFY_OUT)
 // A sheet's "negatives" adds to its negative prompt for one card (keeping a grappling gun from drawing a pistol).
@@ -17,7 +16,7 @@ import { readFileSync, readdirSync, existsSync } from 'node:fs'
 const HOST = process.env.COMFY ?? 'http://127.0.0.1:8188'
 const CHECKPOINT = process.env.CKPT ?? 'sd_xl_base_1.0.safetensors'
 const read = name => JSON.parse(readFileSync(new URL(name, import.meta.url), 'utf8'))
-const sheets = { base: read('./prompts.json'), jld: read('./prompts-jld.json'), rw: read('./prompts-rw.json'), bn: read('./prompts-bn.json'), or: read('./prompts-or.json'), wl: read('./prompts-wl.json') }
+const sheets = { base: read('./prompts.json'), jld: read('./prompts-jld.json'), bn: read('./prompts-bn.json'), wl: read('./prompts-wl.json'), sr: read('./prompts-sr.json') }
 
 const args = process.argv.slice(2)
 let variants = 2

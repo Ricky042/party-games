@@ -16,7 +16,7 @@ import { bnBump, bnMem } from './bn'
 import type { DcAbility } from './jld'
 import { SR_RING } from '../../data/dcSaltroadCards'
 // saltroad.ts imports wol.ts, which imports this: used inside functions only
-import { alignCount, isMirage, srLeftCaravan, srLegend, srOn } from './saltroad'
+import { SR_TRACE, alignCount, isMirage, srLeftCaravan, srLegend, srOn } from './saltroad'
 
 import { passiveNum } from './wolPassiveRules'
 export { SR_PASSIVE_RULES, WL_PASSIVE_RULES, passiveNum, wolPassiveRulesFrom } from './wolPassiveRules'
@@ -76,7 +76,7 @@ export const cardColours = (inst: string): string[] => { const c = inst ? cardOf
 const coloursPlayed = (st: DcState): string[] => [...new Set((st.turn?.playedIds ?? []).flatMap(cardColours))]
 
 const ownTurn = (st: DcState, pid: string) => !!pid && !!st.turn && st.turn.pid === pid && !st.turn.ending
-const gain = (st: DcState, pid: string, n: number) => { if (n > 0 && ownTurn(st, pid)) turnOf(st).power += n }
+const gain = (st: DcState, pid: string, n: number) => { if (n > 0 && ownTurn(st, pid)) { turnOf(st).power += n; SR_TRACE.water?.(st, pid, '', n, 'power') } }
 const topId = (st: DcState) => baseId(st.superVillains[0] ?? '')
 const isWeakness = (c: string) => cardOf(c).type === 'weakness'
 const total = (damage?: Record<string, number>) => Object.values(damage ?? {}).reduce((t, n) => t + (n || 0), 0)
@@ -480,6 +480,7 @@ export function wolTurnStart(st: DcState, pid: string) {
   const bank = st.players[pid]?.wlBank ?? 0
   if (bank > 0 && ownTurn(st, pid)) {
     turnOf(st).power += bank
+    SR_TRACE.water?.(st, pid, '', bank, 'power')
     turnOf(st).wlGot = (turnOf(st).wlGot ?? 0) + bank
     log(st, 'keyword', pid, undefined, undefined, { note: 'bank', power: bank })
   }

@@ -376,7 +376,7 @@ export function runGame(o: RunOptions): GameRecord {
     // every answer is in but nothing has carried on (an attack answered while the turn's player was busy): the turn's
     // phone settles it, as the screen does
     const settled = waitingOn(st).length ? null : settleDc(st)
-    if (settled) { lastMoves.push('settle'); st = settled; moves += 1; take(st); if (o.trimLog) st = trimLog(st); continue }
+    if (settled) { lastMoves.push('settle'); st = settled; moves += 1; take(st); o.onState?.(st); if (o.trimLog) st = trimLog(st); continue }
     const waiting = waitingOn(st)
     const turnPid = st.turn?.pid
     const turnCan = !!turnPid && canAct(st, turnPid)

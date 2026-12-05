@@ -39,7 +39,34 @@ export interface CommitChanges {
 
 export const COMMIT_CHANGES: CommitChanges[] = [
   {
-    decision: 578, date: '2026-12-04',
+    decision: 586, date: '2026-12-05',
+    subject: 'Saltroad P4 round 2 and P5: Vows resized, an Inscribe and Legend retune, an end on an empty Road, and the salt look',
+    changes: [
+      {
+        title: 'Saltroad looks like its own world',
+        was: 'Saltroad wore the DC look: tan cards, crypt and crown counters on the seats, no House marks, and the lobby in DC colours.',
+        what: 'A salt skin: sand and bone, indigo night, gold and lapis. House glyphs on cards, pills and the player strip; Wardens in terracotta. A Caravan / Vow / Omen strip shows your engine; Inscribe and the Calamity toll have their own faces, and the lobby pass wears the skin. The card art is still the stand-ins (the real art is being made).',
+        tries: [
+          { label: 'Hitch', lab: 'dc', entry: 'sr-hitch', look: 'Run it: Well-Mason leaves your hand for your Caravan, a camel slot fills, HITCH in the log, and the Vow meter moves if it counts hitches.' },
+          { label: 'A full Caravan', lab: 'dc', entry: 'sr-caravan-full', look: 'Run it: every camel slot is filled in gold, and the SEND AWAY sheet fits at 375 wide.' },
+          { label: 'Vows', lab: 'dc', entry: 'sr-vow-progress', look: 'Your Master shows LOCKED with part-filled pips and n / N; Sam’s Vow is kept (a filled badge with the sun-disc). Each seat has a Legend chip, not a crown.' },
+          { label: 'Inscribe', lab: 'dc', entry: 'sr-inscribe', look: 'Run it: Omens drop by 3, your Legend goes up by 1, and INSCRIBE is gone for the turn.' },
+          { label: 'Reserve', lab: 'dc', entry: 'sr-reserve', look: 'Run it: the first Bazaar card goes to your Reserve; every TAP pill fits at 375 without a sideways scroll.' },
+          { label: 'A Calamity’s toll', lab: 'dc', entry: 'sr-toll', look: 'The Calamity in night and gold, CALAMITY · n LEGEND in its head and its Omen toll; you are one Omen short.' },
+        ],
+      },
+      {
+        title: 'Saltroad balance, round 2',
+        was: 'Vows were kept around turn 15 or never (73%), Caravans stayed small, printed Legend counted too much, and one game in 1,150 could never end: the Road ran out and nobody bought from the frozen Bazaar.',
+        what: 'Inscribe costs 3 / 5 / 7 Omens. Only cards costing 6 or more give 1 Legend. A Caravan line with no limit goes off once a turn. All ten Vows are resized (Sefa: meet Trail 3 times in the game). 14 cards retuned. An empty Road now starts the last round. The Expert plays the Caravan and Vows better and never hitches into a full Caravan.',
+        tries: [
+          { label: 'Vow sizes', lab: 'dc', entry: 'sr-vow-progress', look: 'Tap your Master: the Vow text and its N match the new sizes (Hadra 4 in the Caravan, Ilun 2 Mirages, Kesh 6 cards, and so on).' },
+        ],
+      },
+    ],
+  },
+  {
+    decision: 578, hash: '8515090', date: '2026-12-04',
     subject: 'Saltroad P1: our own desert-caravan world on the War of Light engine, playable against bots behind a switch',
     changes: [
       {

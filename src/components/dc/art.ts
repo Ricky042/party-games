@@ -96,6 +96,82 @@ export const cardArt: Partial<Record<string, CardArtData>> = {
     ],
     sfx: "+1 VP"
   },
+  // ── Saltroad's stand-ins (docs/games/dc-saltroad.md "The look"): sand and bone, indigo night, gold leaf, lapis ──
+  // The Mirage: a city of domes and towers over the dunes, wavering in the heat (its lower half a broken reflection)
+  srMirage: {
+    rays: ["#efe0bd", "#e2cd9f"],
+    layers: [
+      {
+        d: "M14 56V42h8v-6l4-5 4 5v6h6V30l6-9 6 9v12h6v-8a8 8 0 0 1 16 0v8h6v-6l4-5 4 5v20Z",
+        fill: "#b9a6e0",
+        stroke: "#1e2140",
+        strokeWidth: 3
+      },
+      {
+        d: "M14 64h20M40 64h28M74 64h12M20 71h16M44 71h20M70 71h10M28 78h12M48 78h14",
+        fill: "none",
+        stroke: "#9a82c9",
+        strokeWidth: 3.5
+      },
+      {
+        d: "M2 92C18 80 34 80 50 88S82 96 98 84V100H2Z",
+        fill: "#d9b77a",
+        stroke: "#1e2140",
+        strokeWidth: 3
+      }
+    ],
+    sfx: "SHIMMER"
+  },
+  // Thirst: a cracked, empty waterskin under a hard sun
+  srThirst: {
+    rays: ["#e8d3a6", "#d6b97f"],
+    layers: [
+      {
+        d: "M50 6A11 11 0 1 1 49.99 6Z",
+        fill: "#d9a63a",
+        stroke: "#1e2140",
+        strokeWidth: 3
+      },
+      {
+        d: "M38 34h24l-2 8c10 6 16 16 16 28 0 14-11 24-26 24S24 84 24 70c0-12 6-22 16-28Z",
+        fill: "#b58554",
+        stroke: "#1e2140",
+        strokeWidth: 3.5
+      },
+      {
+        d: "M44 52l6 10-5 8 7 10M62 60l-5 8 4 7",
+        fill: "none",
+        stroke: "#1e2140",
+        strokeWidth: 3
+      }
+    ],
+    sfx: "PARCHED"
+  },
+  // An Inscription: a stone tablet with a sun-disc carved in gold over three lines of script (Omens made into Legend)
+  srInscription: {
+    rays: ["#2f3768", "#1e2140"],
+    layers: [
+      {
+        d: "M24 14Q50 2 76 14V92H24Z",
+        fill: "#e8d9b8",
+        stroke: "#1e2140",
+        strokeWidth: 3.5
+      },
+      {
+        d: "M50 22A11 11 0 1 1 49.99 22Z",
+        fill: "#d9a63a",
+        stroke: "#1e2140",
+        strokeWidth: 3
+      },
+      {
+        d: "M34 56h32M34 66h26M34 76h30M50 16v-3M37 23l-2-2M63 23l2-2",
+        fill: "none",
+        stroke: "#2f4f9e",
+        strokeWidth: 3.5
+      }
+    ],
+    sfx: "INSCRIBED"
+  },
   kick: {
     rays: [
       "#e6443a",

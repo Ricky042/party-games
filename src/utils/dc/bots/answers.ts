@@ -8,6 +8,7 @@
 //   · War of Light's beaten Super-Villain: trophy or weapon (`spoilsAnswer`).
 // `keep` is what a card is worth to my deck; `bin` what it is worth to leave in my hand or deck while discarding.
 // Option prompts are weighed by what their label says (`optionScore`), not drawn at random.
+import { SR_MASTERS } from '../../../data/dcSaltroadCards'
 import type { DcAnswer, DcPrompt } from '../../../types/dc'
 import { WL_RULES, baseId, cardOf } from '../../dcLogic'
 import type { Rng } from './rng'
@@ -279,7 +280,13 @@ export function sensibleAnswer(_view: View, pr: DcPrompt, rng: Rng, v: AnswerVal
   if (verb === 'DEVOUR' || verb === 'OFFER') {
     const need = Number(/costs (\d+) or more/.exec(text)?.[1] ?? 99)
     const { order, val } = rankDestroy(1)
-    const fodder = order.filter(c => cardOf(c).cost >= need && val(c) <= P.devourFodder)
+    // Saltroad: an Ember Master whose Vow counts Offers or the Tomb gives up a little more to keep it
+    const meP = verb === 'OFFER' ? _view.players?.find(x => x.pid === _view.me) : undefined
+    const m = verb === 'OFFER' ? SR_MASTERS.find(x => x.id === meP?.hero) : undefined
+    const vowOpen = !!m && (m.vow.kind === 'offerCost' || m.vow.kind === 'offerTurn' || m.vow.kind === 'tombAt') && !meP!.locations.some(l => baseId(l) === m.cmd)
+    const fodder = order.filter(c => cardOf(c).cost >= need && val(c) <= P.devourFodder + (vowOpen ? 1 : 0))
+    // Ombe's Vow counts the card's cost: one that meets it goes first
+    if (vowOpen && m!.vow.kind === 'offerCost') { const meets = fodder.find(c => cardOf(c).cost >= m!.vow.n); if (meets) return done([meets]) }
     if (fodder.length) return done([fodder[0]])
     const junk = order.filter(c => val(c) <= JUNK)
     return done(junk.length ? [junk[0]] : [])

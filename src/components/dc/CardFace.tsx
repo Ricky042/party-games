@@ -1,13 +1,14 @@
 import React from 'react';
 import type { CardFaceData, Stamp } from './types';
-import { color, dcWord, font, night, size, radius, border, shadow, typeLabel, typeTint } from './tokens';
+import { color, dcSkin, dcWord, font, night, size, radius, border, shadow, typeLabel, typeTint } from './tokens';
 import { TypeMark } from './marks';
 import { CardArt } from './CardArt';
 import { Flourish, LevelBadgeMark, TransformReadyMark } from './jldMarks';
 import { useDcNight } from './night';
 import { HauntMark, LanternRingMark, MadnessMark, RiseMark, SurveilMark, TwoSidesMark, WhenDiscardedMark } from './bnMarks';
 import { DeliriumMark, FallenMark, StaysMark, MillMark, WolSetMark } from './wlMarks';
-import { WL_TAG, corpsLook } from './wlLook';
+import { BONE, SALT_GOLD, WL_TAG, corpsLook } from './wlLook';
+import { AlignMark, CacheMark, HOUSE_PATH, HouseMark, LegendMark, MirageMark, OfferMark, SR_TAG, SaltSetMark, TrailMark } from './srMarks';
 
 /** Blackest Night's Black Lantern side: the 2 px lantern keyline inside its picture (SPEC §2). */
 function Keyline() {
@@ -268,14 +269,18 @@ export const withStays = (text: string) => text
 // gold with ✓ when met on your own hand. The whole-set rework's (#310, our own, no design round): DEVOUR N (Fallen's
 // mark), RESURRECT N (Reborn's), DREDGE N, TITHE N (gold with ✓ when met) and EVOLVE N on a Black Lantern side.
 const BN_TOKEN = /(When you discard this from your hand,|Threshold —|Madness —|Haunt —|\bRise\.|\bUndying\.(?=\n|$)|Black Lantern\.|[Ss]urveil \d\.?|\b(?:Attack|Defense|Ongoing):|Devour \d —|Resurrect [\dX]\.?|Dredge \d\.|Tithe \d+ —|Evolves: \d|Mill \d —|Delirium \d —|§ST§)/
+// Saltroad's keywords (docs/games/dc-saltroad.md "Keywords"), tags only while its skin is on screen: ALIGN N, TRAIL,
+// OFFER N, MIRAGE N and CACHE N, each a mark and a word (srMarks.tsx)
+const SR_TOKEN = new RegExp('(' + BN_TOKEN.source.slice(1, -1) + '|Align \\d —|Trail —|Offer \\d —|Mirage \\d\\b|Cache \\d\\b)')
 function keywordTags(line: string, th?: CardFaceData['threshold'], met?: CardFaceData['wlMet']): React.ReactNode {
-  if (!BN_TOKEN.test(line)) return line
+  const tokens = dcSkin() === 'salt' ? SR_TOKEN : BN_TOKEN
+  if (!tokens.test(line)) return line
   const tag = (bg: string, fg: string, extra: React.CSSProperties = {}): React.CSSProperties => ({
     // centred on the line's capitals, whatever the tag starts with (an icon used to set its baseline, #277)
     display: 'inline-flex', alignItems: 'center', gap: 3, verticalAlign: 'middle', position: 'relative', top: '-0.08em', fontFamily: font.body, fontWeight: 700, fontSize: '.82em', lineHeight: 1,
     letterSpacing: '.05em', padding: '2px 5px 2px 3px', borderRadius: 3, whiteSpace: 'nowrap', maxWidth: '100%', overflow: 'hidden', textOverflow: 'ellipsis', boxSizing: 'border-box', background: bg, color: fg, ...extra,
   })
-  return line.split(BN_TOKEN).map((part, i) => {
+  return line.split(tokens).map((part, i) => {
     if (i % 2 === 0) return part || null
     if (part.startsWith('When you discard')) return <span key={i} style={tag(color.white, color.ink, { boxShadow: 'inset 0 0 0 1.5px ' + color.ink })}><WhenDiscardedMark size={11} /><span style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis' }}>WHEN DISCARDED</span></span>
     if (part === 'Threshold —') {
@@ -309,6 +314,12 @@ function keywordTags(line: string, th?: CardFaceData['threshold'], met?: CardFac
       const on = !!met && met.tithe >= n
       return <span key={i} style={on ? gold : tag(WL_TAG.tithe, color.white)}>{on ? '✓ ' : ''}{word('TITHE ' + n)}</span>
     }
+    // Saltroad's tags
+    if (/^Align \d —$/.test(part)) return <span key={i} style={tag(SR_TAG.align, color.white)}><AlignMark size={11} />{word('ALIGN ' + part.slice(6, 7))}</span>
+    if (part === 'Trail —') return <span key={i} style={tag(SR_TAG.trail, color.white)}><TrailMark size={11} />{word('TRAIL')}</span>
+    if (/^Offer \d —$/.test(part)) return <span key={i} style={tag(SR_TAG.offer, color.white)}><OfferMark size={11} />{word('OFFER ' + part.slice(6, 7))}</span>
+    if (/^Mirage \d$/.test(part)) return <span key={i} style={tag(SR_TAG.mirage, color.white)}><MirageMark size={11} />{word('MIRAGE ' + part.slice(7, 8))}</span>
+    if (/^Cache \d$/.test(part)) return <span key={i} style={tag(SR_TAG.cache, color.white)}><CacheMark size={11} />{word('CACHE ' + part.slice(6, 7))}</span>
     if (part === STAYS_TOKEN) return <span key={i}><span style={tag(WL_TAG.stays, color.card)}><StaysMark size={11} />{word('STAYS')}</span> </span>
     if (/^Mill \d —$/.test(part)) {
       const n = Number(part.slice(5, 6))
@@ -368,7 +379,11 @@ export function CardFace(p: CardFaceProps) {
   const label = card.name + ', ' + typeLabel[card.type] + ', cost ' + card.cost + '. ' + card.text;
   const common = { role: p.onPress ? 'button' : undefined, 'aria-label': label, 'aria-pressed': p.selectable ? !!p.selected : undefined, onClick: p.onPress, 'data-dc': p.anchor, 'data-sfx': p.onPress ? (p.tapSfx ?? 'cardOpen') : undefined } as const;
 
-  const L = look(card);
+  // Saltroad: a Calamity is night throughout, its words bone and its meta gold
+  const salt = dcSkin() === 'salt';
+  const L = salt && card.superVillain ? { ...look(card), ink: BONE, meta: SALT_GOLD } : look(card);
+  // Saltroad: the House glyph in the full card's type-mark place (a Calamity's gold eye)
+  const houseMark = !salt ? null : card.superVillain ? 'calamity' as const : card.corps && card.corps in HOUSE_PATH && card.corps !== 'none' ? card.corps as 'wardens' | 'runners' | 'embers' | 'ledgers' : null;
   // Blackest Night's Black Lantern side: an ink header (tile, full), name area (row) or name strip (mini)
   const back = card.bl?.side === 'back';
   // War of Light (option A): the name bar in the Corps shade, the ground a light tint of the card type
@@ -376,19 +391,23 @@ export function CardFace(p: CardFaceProps) {
   const ground = co ? co.ground : L.ground;
   const bar: React.CSSProperties = back ? { background: color.ink } : co ? { background: co.bar, ...(co.rule ? { boxShadow: co.rule } : {}) } : {};
   const barInk = back ? color.card : co ? co.barInk : L.ink;
+  // Saltroad: a pair card's split bar puts a halo on the name; every face gets the gold frame (motion-dc.css)
+  const nameHalo: React.CSSProperties = !back && co?.barShadow ? { textShadow: co.barShadow } : {};
+  const saltFace = (v: string): Record<string, string> => (salt ? { 'data-dc-face': v } : {});
+  const vpWord = salt ? 'Legend' : 'VP';
   // the stays-in-play sentence becomes the STAYS tag (W2, W12) on War of Light's and Blackest Night's cards
   const stays = card.id.startsWith('wl') || card.id.startsWith('bn');
   if (variant === 'tile') {
     return (
       // Grows with its grid cell (the hand fills the screen): type and art scale with the tile's height (cqh), never
       // below the sizes drawn for a 118 tile.
-      <div {...common} style={{ position: 'relative', minWidth: 0, minHeight: 0, containerType: 'size', background: ground, border: (p.highlight ? 2.5 : border.tile) + 'px solid ' + (p.highlight ? color.gold : L.edge),
+      <div {...common} {...saltFace('tile')} style={{ position: 'relative', minWidth: 0, minHeight: 0, containerType: 'size', background: ground, border: (p.highlight ? 2.5 : border.tile) + 'px solid ' + (p.highlight ? color.gold : L.edge),
         borderRadius: radius.tile, boxShadow: shadow.tile, display: 'flex', flexDirection: 'column', overflow: 'hidden', cursor: p.onPress ? 'pointer' : undefined, ...p.style }}>
         <div style={{ flex: 'none', display: 'flex', alignItems: 'stretch', borderBottom: '2px solid ' + L.edge, minHeight: 30, ...bar }}>
           {dark ? null : <div style={costBox('clamp(30px, 17cqh, 42px)', 'auto', 'clamp(' + size.costTile + 'px, 14cqh, 30px)', 2, L.tf)}>{card.cost}</div>}
           {dark
-            ? <div style={{ flex: 1, minWidth: 0, padding: '5px 7px 3px', fontFamily: font.display, lineHeight: 1.05, letterSpacing: '.02em', color: barInk, ...oneLine(card.name, '100cqw - 16px', 27, 12) }}>{card.name}</div>
-            : <div style={{ flex: 1, minWidth: 0, display: 'flex', alignItems: 'center', padding: '3px 6px 2px', fontFamily: font.display, fontSize: 'clamp(' + size.tileName + 'px, 13cqh, 27px)', lineHeight: 1, letterSpacing: '.02em', color: barInk, ...clamp(2) }}>{card.name}</div>}
+            ? <div style={{ flex: 1, minWidth: 0, padding: '5px 7px 3px', fontFamily: font.display, lineHeight: 1.05, letterSpacing: '.02em', color: barInk, ...nameHalo, ...oneLine(card.name, '100cqw - 16px', 27, 12) }}>{card.name}</div>
+            : <div style={{ flex: 1, minWidth: 0, display: 'flex', alignItems: 'center', padding: '3px 6px 2px', fontFamily: font.display, fontSize: 'clamp(' + size.tileName + 'px, 13cqh, 27px)', lineHeight: 1, letterSpacing: '.02em', color: barInk, ...nameHalo, ...clamp(2) }}>{card.name}</div>}
         </div>
         <div className={card.foot?.tone === 'passive' ? '[@container_(max-height:84px)]:!hidden' : undefined} style={{ flex: 1, minHeight: 0, display: 'flex' }}>
           <div style={{ position: 'relative', height: '100%', aspectRatio: '1 / 1', minWidth: 54, maxWidth: '45%', flex: 'none', borderRight: '2px solid ' + L.edge }}>
@@ -400,12 +419,14 @@ export function CardFace(p: CardFaceProps) {
             {card.revised ? <RevisedFold /> : null}
             <WholeLines style={{ fontFamily: font.body, fontWeight: 700, fontSize: 'clamp(' + size.rulesTile + 'px, 9cqh, 19px)', lineHeight: 1.15, color: L.ink, minHeight: 0, overflow: 'hidden' }}><CardText text={card.text} gap="0.35em" threshold={card.threshold} met={card.wlMet} stays={stays} /></WholeLines>
             <div style={{ flex: 'none', marginTop: 'auto', display: 'flex', alignItems: 'center', gap: 4, fontFamily: font.body, fontWeight: 600, fontSize: 'clamp(' + size.meta + 'px, 7cqh, 14px)', lineHeight: 1, color: L.meta, whiteSpace: 'nowrap', overflow: 'hidden' }}>
-              <TypeMark type={card.type} />
+              {houseMark ? <HouseMark house={houseMark} size={12} /> : <TypeMark type={card.type} />}
               {/* a two-sided card's tile has no room for both: its type mark says Hero or Villain, the words say ↻ 2 sides */}
-              {card.bl ? null : <span style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis' }}>{L.tf ? 'Transformed · ' : ''}{typeLabel[card.type]}{tagsOf(card)}</span>}
+              {/* Saltroad: the House line takes the room (the type is in its mark; the full card names both), so it fits at 375 */}
+              {card.bl || (salt && co?.short) ? null : <span style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis' }}>{L.tf ? 'Transformed · ' : ''}{typeLabel[card.type]}{tagsOf(card)}</span>}
               {card.bl ? <span style={{ marginLeft: 'auto', flex: 'none' }}><Sides card={card} ink={L.meta} /></span> : null}
               {/* War of Light: the Corps named in the foot, so colour is never the only sign (W1) */}
-              {co?.name ? <span style={{ marginLeft: card.bl ? 6 : 'auto', flex: 'none', fontWeight: 700, color: color.ink }}>{co.name}</span> : null}
+              {salt && co?.short ? <span style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', fontWeight: 700, color: color.ink, ...(card.corps2 ? { letterSpacing: '-.01em' } : {}) }}>{co.short}</span>
+                : co?.name ? <span style={{ marginLeft: card.bl ? 6 : 'auto', flex: 'none', fontWeight: 700, color: color.ink }}>{co.name}</span> : null}
             </div>
           </div>
         </div>
@@ -423,7 +444,7 @@ export function CardFace(p: CardFaceProps) {
     return (
       // On the rack a row takes its share of the screen (no cap); read-only rows keep 46-60 (two lines: name 19 + text 14
       // + padding and borders). Type and art scale with the row's height (cqh), never below the drawn sizes.
-      <div {...common} style={{ flex: '1 1 0', minHeight: readOnly ? 46 : 44, ...(readOnly ? { maxHeight: 84 } : {}), containerType: 'size', display: 'flex', alignItems: 'stretch', background: back ? color.ink : co ? co.light : L.ground,
+      <div {...common} {...saltFace('row')} style={{ ...(salt ? { position: 'relative' as const } : {}), flex: '1 1 0', minHeight: readOnly ? 46 : 44, ...(readOnly ? { maxHeight: 84 } : {}), containerType: 'size', display: 'flex', alignItems: 'stretch', background: back ? color.ink : co ? co.light : L.ground,
         border: '2px solid ' + L.edge, borderRadius: radius.tile, boxShadow: shadow.tile, overflow: 'hidden', opacity: p.dim || (p.need && p.need > 0 && !p.seal) ? 0.6 : 1, ...p.style }}>
         <div style={costBox('clamp(38px, 42cqh, 50px)', 'auto', 'clamp(' + size.costRow + 'px, 30cqh, 34px)', 2, L.tf)}>{card.cost}</div>
         <div style={{ position: 'relative', height: '100%', aspectRatio: '1 / 1', minWidth: 66, maxWidth: '30%', flex: 'none', borderRight: '2px solid ' + L.edge }}>
@@ -438,7 +459,7 @@ export function CardFace(p: CardFaceProps) {
             <div style={{ display: 'flex', alignItems: 'baseline', gap: p.wrap ? '3px 6px' : 6, minWidth: 0, ...(p.wrap ? { flexWrap: 'wrap' } : {}) }}>
               <div style={{ flex: p.wrap ? '1 0 auto' : 1, minWidth: 0, maxWidth: '100%', fontFamily: font.display, fontSize: p.wrap ? 'clamp(17px, 22cqh, 24px)' : 'clamp(' + size.rowName + 'px, 24cqh, 27px)', lineHeight: 1, letterSpacing: '.02em', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{card.name}</div>
               <div style={{ flex: 'none', display: 'flex', alignItems: 'center', gap: 3, fontFamily: font.body, fontWeight: 600, fontSize: size.meta, lineHeight: 1, color: back ? color.mutedOnInk : L.meta }}>
-                <TypeMark type={card.type} />{card.vp} VP{card.tags ? ' · ' + card.tags : ''}{hasSides(card) ? ' · ' : ''}<Sides card={card} ink={back ? color.mutedOnInk : L.meta} />
+                {houseMark ? <HouseMark house={houseMark} size={12} /> : <TypeMark type={card.type} />}{card.vp} {vpWord}{card.tags ? ' · ' + card.tags : ''}{hasSides(card) ? ' · ' : ''}<Sides card={card} ink={back ? color.mutedOnInk : L.meta} />
                 {co?.name ? <span style={{ fontWeight: 700, color: back ? color.card : color.ink }}>· {co.name}</span> : null}
               </div>
             </div>
@@ -449,7 +470,7 @@ export function CardFace(p: CardFaceProps) {
           {readOnly ? null : (
             <div className="dc-row-meta" style={{ display: 'flex', alignItems: 'center', gap: 4, fontFamily: font.body, fontWeight: 600, fontSize: size.meta, lineHeight: 1, color: back ? color.mutedOnInk : L.meta, whiteSpace: 'nowrap', overflow: 'hidden' }}>
               {card.surged ? <span style={{ background: night.mysticDeep, color: color.white, padding: '2px 5px 1px', borderRadius: 3, fontWeight: 700, fontSize: 9.5, letterSpacing: '.07em', flex: 'none' }}>SURGED</span> : null}
-              <TypeMark type={card.type} />{L.tf ? 'Transformed · ' : ''}{typeLabel[card.type] || 'No type'} · {card.vp} VP{tagsOf(card)}{hasSides(card) ? ' · ' : ''}<Sides card={card} ink={back ? color.mutedOnInk : L.meta} />
+              {houseMark ? <HouseMark house={houseMark} size={12} /> : <TypeMark type={card.type} />}{L.tf ? 'Transformed · ' : ''}{typeLabel[card.type] || 'No type'} · {card.vp} {vpWord}{tagsOf(card)}{hasSides(card) ? ' · ' : ''}<Sides card={card} ink={back ? color.mutedOnInk : L.meta} />
               {co?.name ? <span style={{ fontWeight: 700, color: back ? color.card : color.ink }}>· {co.name}</span> : null}
             </div>
           )}
@@ -489,11 +510,11 @@ export function CardFace(p: CardFaceProps) {
 
   if (variant === 'mini') {
     return (
-      <div {...common} style={{ position: 'relative', flex: 'none', width: 70, height: 104, background: ground, border: '2px solid ' + L.edge, borderRadius: radius.mini,
+      <div {...common} {...saltFace('mini')} style={{ position: 'relative', flex: 'none', width: 70, height: 104, background: ground, border: '2px solid ' + L.edge, borderRadius: radius.mini,
         boxShadow: '2px 3px 0 rgba(0,0,0,.35)', display: 'flex', flexDirection: 'column', overflow: 'hidden', boxSizing: 'border-box', ...p.style }}>
         <div style={{ flex: 'none', display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '2px solid ' + L.edge, ...(co && !back ? bar : {}) }}>
           <div style={{ ...costBox(20, 20, 15, 2, L.tf), minWidth: 20, width: 'auto' }}>{card.cost}</div>
-          <div style={{ paddingRight: 3, display: 'flex', alignItems: 'center', gap: 2 }}>{card.bl && !card.id.startsWith('wl') ? <TwoSidesMark size={11} /> : null}<TypeMark type={card.type} size={14} outline={2} /></div>
+          <div style={{ paddingRight: 3, display: 'flex', alignItems: 'center', gap: 2 }}>{card.bl && !card.id.startsWith('wl') ? <TwoSidesMark size={11} /> : null}{houseMark ? <HouseMark house={houseMark} size={14} /> : <TypeMark type={card.type} size={14} outline={2} />}</div>
         </div>
         <div style={{ position: 'relative', flex: 1, minHeight: 0, display: 'flex' }}>
           <CardArt cardId={card.id} type={card.type} iconSize={56} dot={5} style={{ flex: 1, minHeight: 0 }} />
@@ -512,28 +533,36 @@ export function CardFace(p: CardFaceProps) {
   }
 
   return (
-    <div {...common} style={{ width: 300, background: ground, border: border.cover + 'px solid ' + L.edge, borderRadius: radius.cover, display: 'flex', flexDirection: 'column', overflow: 'hidden', boxSizing: 'border-box', ...p.style }}>
+    <div {...common} {...saltFace('full')} style={{ ...(salt ? { position: 'relative' as const } : {}), width: 300, background: ground, border: border.cover + 'px solid ' + L.edge, borderRadius: radius.cover, display: 'flex', flexDirection: 'column', overflow: 'hidden', boxSizing: 'border-box', ...p.style }}>
       <div style={{ flex: 'none', display: 'flex', alignItems: 'stretch', borderBottom: '3px solid ' + L.edge, ...bar }}>
-        <div style={costBox(46, 46, size.costFull, 3, L.tf)}>{card.cost}</div>
+        <div style={costBox(46, 46, size.costFull, 3, L.tf)}>{salt && card.commander ? <LegendMark size={28} /> : card.cost}</div>
         <div style={{ flex: 1, minWidth: 0, display: 'flex', alignItems: 'center', gap: 6, padding: '0 10px', fontFamily: font.body, fontWeight: 700, fontSize: 13, letterSpacing: '.08em', textTransform: 'uppercase', color: L.tf ? night.mystic : barInk }}>
           {card.level ? <LevelBadge level={card.level} /> : null}
           {L.tf && !p.headLabel ? <Flourish size={11} /> : null}
-          {card.superVillain && co?.name && !p.headLabel ? (
+          {salt && !p.headLabel && (card.head || (co?.name && !card.superVillain)) ? (
+            // Saltroad: the type over the House (both of a pair card's), sized to the space, so it reads in full at 375;
+            // a Master's Boon: the House and the Vow ("WARDENS · VOW 2 / 4")
+            <span style={{ flex: 1, minWidth: 0, containerType: 'inline-size', ...nameHalo }}>
+              <span style={{ display: 'flex', flexDirection: 'column', gap: 2, lineHeight: 1.1, letterSpacing: '.04em', whiteSpace: 'nowrap', overflow: 'hidden', fontSize: 'min(12.5px, 7cqw)' }}>
+                {card.head ? <span>{card.head}</span> : <><span>{card.commander ? 'Boon' : typeLabel[card.type] || 'No card type'}</span><span>{co?.both ?? co?.full}</span></>}
+              </span>
+            </span>
+          ) : card.superVillain && co?.name && !p.headLabel ? (
             // War of Light's Super-Villain with its Corps: two lines, sized to the space, so both read in full
             <span style={{ flex: 1, minWidth: 0, containerType: 'inline-size' }}>
               <span style={{ display: 'flex', flexDirection: 'column', gap: 2, lineHeight: 1.1, letterSpacing: '.04em', whiteSpace: 'nowrap', overflow: 'hidden', fontSize: 'min(12.5px, 7cqw)' }}>
                 <span>{dcWord('Super-Villain')} · {card.vp} {dcWord('VP')}</span><span>{co.full}</span>
               </span>
             </span>
-          ) : <span style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{p.headLabel ?? (card.character ? 'Character' : L.tf ? 'Transformed' + (card.from ? ' · from ' + card.from : '') : card.superVillain ? dcWord('Super-Villain') + ' · ' + card.vp + ' ' + dcWord('VP') : card.commander ? 'Commander' : typeLabel[card.type] || 'No card type')}{
+          ) : <span style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{p.headLabel ?? (card.character ? 'Character' : L.tf ? 'Transformed' + (card.from ? ' · from ' + card.from : '') : card.superVillain ? dcWord('Super-Villain') + ' · ' + card.vp + ' ' + dcWord('VP') : card.commander ? (salt ? 'Boon' : 'Commander') : typeLabel[card.type] || 'No card type')}{
             // War of Light: the Corps' full name (a commander's short one) after the type (W1c)
             co?.name && !p.headLabel ? ' · ' + (card.commander ? co.name : co.full) : ''}</span>}
         </div>
-        <div style={{ display: 'flex', alignItems: 'center', paddingRight: 9 }}><TypeMark type={card.type} size={26} outline={1.8} /></div>
+        <div style={{ display: 'flex', alignItems: 'center', paddingRight: 9 }}>{houseMark ? <HouseMark house={houseMark} size={26} /> : <TypeMark type={card.type} size={26} outline={1.8} />}</div>
       </div>
       {/* Square at the card's width (pass a wider style.width on a bigger phone), so a square picture is never cropped
           at the sides; it gives up height first when the screen is short. */}
-      <div style={{ position: 'relative', flex: p.scrollText ? '0 1000 auto' : '0 1 auto', aspectRatio: '1 / 1', minHeight: 60, overflow: 'hidden', borderBottom: (back ? 0 : 3) + 'px solid ' + L.edge }}>
+      <div style={{ position: 'relative', flex: p.scrollText ? '0 1000 auto' : '0 1 auto', aspectRatio: '1 / 1', minHeight: salt && p.scrollText ? 112 : 60, overflow: 'hidden', borderBottom: (back ? 0 : 3) + 'px solid ' + L.edge }}>
         <CardArt cardId={card.id} type={card.type} iconSize={170} dot={6} showSfx={p.sfx !== false} spinRays hiRes style={{ position: 'absolute', inset: 0 }} />
         {back ? <Keyline /> : null}
       </div>
@@ -553,11 +582,13 @@ export function CardFace(p: CardFaceProps) {
         {p.footer}
         {card.character ? null : (
           <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontFamily: font.body, fontWeight: 600, fontSize: 13, lineHeight: 1, color: L.meta }}>
-            <span>{card.vp} VP{tagsOf(card)}</span>
+            <span>{card.vp} {vpWord}{tagsOf(card)}</span>
             {/* Blackest Night's set mark: full covers only */}
             {card.id.startsWith('bn') ? <span style={{ marginLeft: 'auto', display: 'inline-flex', alignItems: 'center', gap: 4, fontWeight: 700, fontSize: 11, letterSpacing: '.08em', color: color.ink }}><LanternRingMark size={12} />BLACKEST NIGHT</span> : null}
             {/* War of Light's set line: its mark, WAR OF LIGHT (W1c, W9) */}
             {card.id.startsWith('wl') ? <span style={{ marginLeft: 'auto', display: 'inline-flex', alignItems: 'center', gap: 4, fontWeight: 700, fontSize: 11, letterSpacing: '.08em', color: color.ink }}><WolSetMark size={12} />WAR OF LIGHT</span> : null}
+            {/* Saltroad's set line: its mark (a sun-disc over a dune), SALTROAD */}
+            {card.id.startsWith('sr') ? <span style={{ marginLeft: 'auto', display: 'inline-flex', alignItems: 'center', gap: 4, fontWeight: 700, fontSize: 11, letterSpacing: '.08em', color: card.superVillain ? SALT_GOLD : color.ink }}><SaltSetMark size={12} onInk={!!card.superVillain} />SALTROAD</span> : null}
           </div>
         )}
       </div>

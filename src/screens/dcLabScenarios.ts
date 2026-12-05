@@ -18,6 +18,7 @@ import { CHALLENGE_BOT, RUNGS, challengeLobby, dealDaily, dealRung } from '../ut
 import { dailySet, dayKey } from '../utils/board/daily'
 import { openChallengesOnLobby, seedLabChallenges, type LadderV1 } from '../components/dc/ladderStore'
 import { activateDcAbility, answerDc, answerNext, buildDcPlayer, defaultAnswer, buildInitialDcState, buyCard, draftWith, endTurn, passAway, playCard, scoresOf, setDcBaseOptions, setDcOptions, startDc } from '../utils/dcLogic'
+import { camelsOf, caravanOf, masterOf, srToll } from '../utils/dc/saltroad'
 
 /** `say`: another seat sends an emote or a message (table talk); its `run` leaves the table as it is. */
 export interface LabStep { wait: number; run: (st: DcState) => DcState | null; say?: LabSay }
@@ -1997,8 +1998,65 @@ export const SCENARIOS: LabScenario[] = [
   },
   {
     id: 'sr-table', title: '171 · Saltroad: your turn, the Caravan and the Reserve', me: 'p0',
-    note: 'Sand and bone, indigo ink, gold. The burst says WATER. Your Master’s place shows VOW n/N and your Omens (◉5); tap it for the Vow. Two Caravan cards in ON (one with 2 Water cached). TAP: INSCRIBE (2 and 4 Omens) and RESERVE for The Great Caravan. Tap Well-Mason in hand: PLAY IT and HITCH INTO YOUR CARAVAN; Caravanserai Gate is Caravan only (HITCH, no PLAY). Tap a Bazaar card: RESERVE IT · FREE, and Road next. Tap the Calamity: its Omen toll and the next Calamity.',
+    note: 'Sand and bone, indigo ink, gold. The burst says WATER. Your Master’s place shows VOW n/N and your Omens (◉5); tap it for the Vow. Two Caravan cards in ON (one with 2 Water cached). TAP: INSCRIBE (3 and 5 Omens) and RESERVE for The Great Caravan. Tap Well-Mason in hand: PLAY IT and HITCH INTO YOUR CARAVAN; Caravanserai Gate is Caravan only (HITCH, no PLAY). Tap a Bazaar card: RESERVE IT · FREE, and Road next. Tap the Calamity: its Omen toll and the next Calamity.',
     build: () => srTable(), steps: [],
+  },
+  {
+    id: 'sr-hitch', title: '172 · Saltroad: hitch a card into your Caravan', me: 'p0',
+    note: 'Well-Mason leaves your hand and joins your Caravan: a new pill in ON, a camel slot fills in your Master’s place (camels row under the Omen chip), HITCH in the log. If your Vow counts hitches or the Caravan, its meter moves too.',
+    build: () => srTable(),
+    steps: [{ wait: 1400, run: s => activateDcAbility(s, 'p0', 'sr:hitch:srWellMason#90') }],
+  },
+  {
+    id: 'sr-caravan-full', title: '173 · Saltroad: the Caravan is full, send one away', me: 'p0',
+    note: 'Every camel slot is full before the step. Hitching Well-Mason puts the Caravan over its camels: the sheet asks you to SEND AWAY one of its cards (to your discard pile). Check the camel row (all filled, gold) and that the choice sheet fits at 375.',
+    build: () => {
+      const s = srTable()
+      const p = P(s, 'p0')
+      for (let i = 91; caravanOf(s, 'p0').length < camelsOf(s, 'p0') && i < 99; i++) p.locations = [...p.locations, `srStrongbox#${i}`]
+      return s
+    },
+    steps: [{ wait: 1400, run: s => activateDcAbility(s, 'p0', 'sr:hitch:srWellMason#90') }],
+  },
+  {
+    id: 'sr-vow-progress', title: '174 · Saltroad: Vows locked and kept', me: 'p0',
+    note: 'Your Master’s place: LOCKED, its pips part filled and n / N, the same count as the Master read in full (its head HOUSE · VOW n / N, its button VOW n OF N). Every seat shows its Master as a House-coloured disc with their initials. The seat chips: a dashed Vow badge with a lock in House colour for a locked Vow; Sam’s Vow is kept (a filled badge with the sun-disc, his Boon in play) and each seat shows its Legend chip in place of the crown.',
+    build: () => {
+      const s = srTable()
+      const me = masterOf('p0', s)
+      if (me) P(s, 'p0').srVow = Math.max(1, me.vow.n - 1)
+      const sam = masterOf('p1', s)
+      const p1 = P(s, 'p1')
+      if (sam) { p1.srVow = sam.vow.n; p1.srVowKept = true; p1.locations = [...p1.locations, `${sam.cmd}#p1`] }
+      p1.srInscribed = 3
+      return s
+    },
+    steps: [],
+  },
+  {
+    id: 'sr-inscribe', title: '175 · Saltroad: Inscribe Omens for Legend', me: 'p0',
+    note: 'You have 5 Omens: TAP shows INSCRIBE for the tiers you can pay (3 Omens → 1 Legend, 5 → 2). The step Inscribes the first: Omens drop to 2 on the Master’s place chip, your Legend chip goes up by 1, and INSCRIBE is gone for the turn.',
+    build: () => srTable(),
+    steps: [{ wait: 1400, run: s => activateDcAbility(s, 'p0', 'sr:inscribe:1') }],
+  },
+  {
+    id: 'sr-reserve', title: '176 · Saltroad: a Bazaar card into the Reserve', me: 'p0',
+    note: 'The step sets the first Bazaar card aside in your Reserve, free (its slot refills from the Road). TAP now holds two Reserve pills (the card’s House glyph in its House colour, its name cut short as the bar fills, its price), first, then the INSCRIBE tiers (an Omen eye and 3→1, 5→2): at 375 wide every pill fits without scrolling the bar sideways. Tap one: BUY FOR n, or how much more Water it needs.',
+    build: () => srTable(),
+    steps: [{ wait: 1400, run: s => { const c = s.lineUp.find(Boolean); return c ? activateDcAbility(s, 'p0', 'sr:reserve:' + c) : null } }],
+  },
+  {
+    id: 'sr-toll', title: '177 · Saltroad: a Calamity and its Omen toll', me: 'p0',
+    note: 'The Calamity read in full: night throughout (bar, art pane with a gold eye, body in bone words, gold meta, the gold frame), CALAMITY · n LEGEND in its head, Rising and Calamity in the rulings line, its Omen toll. The Sphinx banner under the seats is night and gold too. You are one Omen short of the toll: the Master’s place shows it. Close it: the Calamity stack on the table has the same night face.',
+    zoom: { inst: 'srcGhulrath#0', from: 'superVillain' },
+    build: () => {
+      const s = srTable()
+      s.superVillains = ['srcGhulrath#0', ...s.superVillains.filter(v => !v.startsWith('srcGhulrath')).slice(1)]
+      s.svFaceUp = true
+      P(s, 'p0').srOmen = Math.max(0, srToll(s, s.superVillains[0]) - 1)
+      return s
+    },
+    steps: [],
   },
   // ── Lantern Ages (docs/games/wol-ages.md): War of Light drafted from three Ages' structures ──
   {
@@ -2042,6 +2100,9 @@ function srTable(): DcState {
   let s = startDc(setDcBaseOptions(lobby, { saltroad: true }) as DcState, 4242) as DcState
   for (let g = 0; g < 12 && s.pending?.cont.card === '_draft'; g++) s = answerNext(s, pr => ({ cards: [], option: pr.options![0].id })) ?? s
   s.turn = { ...s.turn!, pid: 'p0', power: 4 }
+  // one Master of each House round the table (the draft gave two Embers and two Wardens), so the seats show all four
+  P(s, 'p2').hero = 'srmSefa'
+  P(s, 'p3').hero = 'srmMerit'
   const p = P(s, 'p0')
   p.hand = ['srWellMason#90', 'srCaravanserai#90', 'srMirage#90', 'srRation#90', 'srRation#91']
   p.locations = [...p.locations, 'srWellDigger#90', 'srStrongbox#90']

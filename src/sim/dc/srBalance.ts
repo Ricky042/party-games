@@ -8,7 +8,7 @@ import { dirname } from 'node:path'
 import { SR_CALAMITIES, SR_MAIN_DECK, SR_MASTERS } from '../../data/dcSaltroadCards'
 import { botFor } from '../../utils/dc/bots/drive'
 import { baseId, cardOf, P, scoresOf, vpIn } from '../../utils/dc/core'
-import { caravanOf, housesOf, SR_RULES } from '../../utils/dc/saltroad'
+import { caravanOf, housesOf, isBoon, SR_RULES, SR_TRACE } from '../../utils/dc/saltroad'
 import type { DcState } from '../../types/dc'
 import { runGame } from './runGame'
 
@@ -40,37 +40,49 @@ const mean = (xs: number[]) => xs.reduce((s, v) => s + v, 0) / Math.max(1, xs.le
 export function playSr(players: number, seed: number, game: number): Game {
   const expert = botFor('expert', 'saltroad')
   // per seat: the water made on each of its turns, how much of it came from Caravan lines, triggers fired, draws
-  const turnsOf: Record<string, { water: number; caravan: number; trig: number; draws: number }[]> = {}
+  type Row = { water: number; caravan: number; trig: number; draws: number }
+  const turnsOf: Record<string, Row[]> = {}
+  // a turn's row, by the game's turn count: the engine's Water tap and the log reach it in either order
+  const rows = new Map<string, Row>()
+  const rowFor = (pid: string, tc: number): Row => {
+    const k = `${pid}:${tc}`
+    let row = rows.get(k)
+    if (!row) { row = { water: 0, caravan: 0, trig: 0, draws: 0 }; rows.set(k, row); (turnsOf[pid] ??= []).push(row) }
+    return row
+  }
   const vowAt: Record<string, number> = {}
   const snaps: { pid: string; vp: number }[][] = []
-  let cur = '', made = 0, lastLogN = 0
+  let cur: Row | undefined, curPid = '', lastLogN = 0
   const onState = (st: DcState) => {
-    const t = st.turn
+    // the Water the real move made (the tap also hears the bots' searches, on copies: those are never read)
+    for (const [pid, tc, src, n, kind] of tapped.get(st) ?? []) {
+      const row = rowFor(pid, tc)
+      row.water += n
+      if (kind === 'unearth' || (kind === 'power' && !!src && caravanOf(st, pid).includes(src))) row.caravan += n
+    }
+    tapped.delete(st)
     const newLog = st.log.filter(e => e.n > lastLogN)
     if (newLog.length) lastLogN = newLog[newLog.length - 1].n
     for (const e of newLog) {
       if (e.kind === 'turn') {
         snaps.push(scoresOf(st).map(s => ({ pid: s.pid, vp: s.vp })))
-        cur = e.by; made = 0
-        ;(turnsOf[cur] ??= []).push({ water: 0, caravan: 0, trig: 0, draws: 0 })
-      } else if (e.kind === 'draw' && e.by === cur && turnsOf[cur]) turnsOf[cur][turnsOf[cur].length - 1].draws += e.count ?? 1
-      else if (e.kind === 'ongoing' && e.by === cur && turnsOf[cur]) turnsOf[cur][turnsOf[cur].length - 1].trig += 1
-    }
-    if (t && t.pid === cur && turnsOf[cur]) {
-      const now = t.power + (t.spent ?? 0)
-      const d = now - made
-      const row = turnsOf[cur][turnsOf[cur].length - 1]
-      if (d > 0) {
-        row.water += d
-        // the Water a Caravan line made: the step that made it is a Caravan card's line going off (or Unearth)
-        const last = newLog[newLog.length - 1] ?? st.log[st.log.length - 1]
-        if (last && (last.kind === 'ongoing' || (last.kind === 'keyword' && last.note === 'unearth'))) row.caravan += d
-      }
-      made = now
+        curPid = e.by; cur = rowFor(e.by, st.turnCount ?? 0)
+      } else if (e.kind === 'draw' && e.by === curPid && cur) cur.draws += e.count ?? 1
+      // a Caravan line going off (a Boon's line is not the Caravan)
+      else if (e.kind === 'ongoing' && e.by === curPid && cur && !(e.card && isBoon(e.card))) cur.trig += 1
     }
     for (const pid of st.seatOrder) if (st.players[pid]?.srVowKept && vowAt[pid] === undefined) vowAt[pid] = (turnsOf[pid]?.length ?? 0)
   }
+  // the engine's own tap on every Water made on a turn: a Caravan card's line or an Unearth is the Caravan's; a Cache of
+  // the turn's Water is taken off the turn's total (it is counted again when it is Unearthed)
+  const tapped = new WeakMap<DcState, [string, number, string, number, string][]>()
+  SR_TRACE.water = (st, pid, src, n, kind) => {
+    let buf = tapped.get(st)
+    if (!buf) tapped.set(st, buf = [])
+    buf.push([pid, st.turnCount ?? 0, src, n, kind])
+  }
   const r = runGame({ set: 'saltroad', players, seed, game, bots: [expert], roundTripEvery: 0, checkEvery: 0, keepEnd: true, onState })
+  SR_TRACE.water = undefined
   const end = r.end!
   const buysOf: Record<string, string[]> = {}
   const omensOf: Record<string, number> = {}
@@ -87,11 +99,13 @@ export function playSr(players: number, seed: number, game: number): Game {
     const calamity = vpIn(end, trophies) + vpIn(end, weapons)
     const legend = fin.find(s => s.pid === pid)?.vp ?? 0
     const inscribed = p.srInscribed ?? 0
+    // printed Legend: the owned cards worth Legend that aren't Calamities (Thirst and the passives' Legend stay out)
+    const printed = vpIn(end, [...p.deck, ...p.hand, ...p.discard, ...p.locations, ...(p.crypt ?? [])].filter(c => !cardOf(c).superVillain && (cardOf(c).vp ?? 0) > 0))
     const ts = turnsOf[pid] ?? []
     const late = ts.slice(Math.floor(ts.length * 2 / 3))
     return {
       pid, pos: (i - first + r.players) % r.players, master: p.hero, win: r.winners.includes(pid) ? 1 / r.winners.length : 0,
-      legend, calamity, inscribed, printed: legend - calamity - inscribed,
+      legend, calamity, inscribed, printed,
       vowTurn: vowAt[pid] ?? -1, caravanEnd: caravanOf(end, pid).length,
       onlineTurn: ts.findIndex(x => x.trig >= 3) + 1 || -1,
       water: ts.reduce((n, x) => n + x.water, 0), waterLate: late.reduce((n, x) => n + x.water, 0), caravanWaterLate: late.reduce((n, x) => n + x.caravan, 0),
@@ -124,9 +138,10 @@ export function summarise(games: Game[]) {
   const margin = ok.map(g => { const v = g.seats.map(s => s.legend).sort((a, b) => b - a); return v[0] - (v[1] ?? 0) })
   const spread = ok.map(g => { const v = g.seats.map(s => s.legend); return Math.max(...v) - Math.min(...v) })
   const lift = (key: (s: typeof seats[number]) => string) => {
-    const m: Record<string, [number, number]> = {}
-    for (const s of seats) { const x = (m[key(s)] ??= [0, 0]); x[0] += s.win * s.n; x[1] += 1 }
-    return Object.fromEntries(Object.entries(m).sort().map(([k, [w, c]]) => [k, { lift: +(w / c).toFixed(2), seats: c }]))
+    // lift, and its one-sigma noise (the sample's standard error)
+    const m: Record<string, [number, number, number]> = {}
+    for (const s of seats) { const x = (m[key(s)] ??= [0, 0, 0]); const v = s.win * s.n; x[0] += v; x[1] += 1; x[2] += v * v }
+    return Object.fromEntries(Object.entries(m).sort().map(([k, [w, c, q]]) => [k, { lift: +(w / c).toFixed(2), sd: +Math.sqrt(Math.max(0, q / c - (w / c) ** 2) / c).toFixed(2), seats: c }]))
   }
   const led = ok.filter(g => g.led)
   const vows = seats.map(s => s.vowTurn)

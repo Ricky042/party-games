@@ -8,8 +8,8 @@ import { viewH, viewW } from '../../design/simulate'
 import { CardArt } from './CardArt'
 import { CardFace } from './CardFace'
 import { faceOf } from './view'
-import { color, font, radius } from './tokens'
-import { CORPS, CORPS_HEX, type WlCorps } from './wlLook'
+import { color, dcSkin, font, radius } from './tokens'
+import { BONE, CORPS, CORPS_HEX, SALT_GOLD, SALT_NIGHT, type WlCorps } from './wlLook'
 import { CommanderMark } from './wlMarks'
 import { amDamageRows, passiveIntro, passiveMoments, PASSIVE_NAME, type PassiveBanner, type PassiveMoment } from './passiveView'
 import { wolAmHealth, wolAmMax, wolPassive } from '../../utils/dc/wolPassives'
@@ -32,7 +32,8 @@ export function OnTopPanel({ gs, me, sv }: { gs: DcState; me: string; sv: string
         <span style={{ fontFamily: font.display, fontSize: 19, letterSpacing: '.05em', lineHeight: 1, flex: 1, minWidth: 0 }}>ON TOP NOW · {PASSIVE_NAME[pv]}</span>
         {am ? <span style={{ fontFamily: font.display, fontSize: 19, lineHeight: 1 }}>{hp}<span style={{ fontSize: 12, opacity: 0.8 }}> / {max}</span></span> : null}
       </div>
-      <div style={{ padding: '5px 11px 6px', background: color.card, color: color.ink, fontFamily: font.body, fontWeight: 700, fontSize: 12.5, lineHeight: 1.25 }}>
+      {/* Saltroad: the passive's words on night too (a cream band glared on the Calamity's night face) */}
+      <div style={{ padding: '5px 11px 6px', background: dcSkin() === 'salt' ? '#2a2e57' : color.card, color: dcSkin() === 'salt' ? BONE : color.ink, fontFamily: font.body, fontWeight: 700, fontSize: 12.5, lineHeight: 1.25 }}>
         {intro.body}
       </div>
       {am ? (
@@ -55,6 +56,8 @@ export function OnTopPanel({ gs, me, sv }: { gs: DcState; me: string; sv: string
 
 /** The corps colour as a ground, with the ink on it. Krona's white gets an ink rule; Nekron's black, cream words. */
 function ground(corps: WlCorps): { bg: string; ink: string } {
+  // Saltroad: a Calamity has no House colour: night with gold, like its card
+  if (dcSkin() === 'salt') return { bg: SALT_NIGHT, ink: SALT_GOLD }
   const h = CORPS_HEX[corps]
   return { bg: h.hex, ink: h.light ? color.ink : '#f6eedb' }
 }

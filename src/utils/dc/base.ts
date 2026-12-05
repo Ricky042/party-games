@@ -817,11 +817,13 @@ function turnStep(st: DcState, cont: DcCont, answers?: Record<string, DcAnswer>)
     case 'refill': {
       // Lantern Ages: the structure erodes and the next Age is dealt in the sweep's and the refill's place
       const filled = st.wlAges ? agesEndTurn(st) : (wolSweep(st), refillLineUp(st))
+      // Saltroad: the Road running out ends the game too (the round is played out), or a Line-Up nobody buys from stalls
+      const roadOut = srOn(st) && !st.mainDeck.length
       // War of Light plays the round out (equal turns): the game ends on the seat before whoever went first
       const over = () => !st.wol || wolGameOver(st, pid)
       const next = () => void st.queue.unshift({ k: 'cont', cont: { card: '_turn', step: 'next', by: pid } })
       // in the last round an empty main deck no longer matters; the next Super-Villain is still turned over below
-      if (st.wlFinal ? over() : !filled && over()) return endGame(st)
+      if (st.wlFinal ? over() : (!filled || roadOut) && over()) return endGame(st)
       if (!st.wlAges) wolLineUpOrder(st)
       if (!st.svFaceUp) {
         const top = st.superVillains[0]

@@ -12,6 +12,8 @@ import { BN_REVISED_HERO_TEXT, revisedCard, revisedView, revisionOf } from '../.
 import { BN_HEROES, BN_REVISED_HEROES } from '../../data/dcBnCards'
 import { wlCardOrNull, wlCommander } from '../../data/dcWolCards'
 import type { WlFoeOp } from '../../data/dcWolCards'
+import { SR_NO_HOUSE } from '../../data/dcSaltroadCards'
+import { masterOf, srLegend, srOn } from '../../utils/dc/saltroad'
 
 // The screens draw one game at a time and say whether it's a War of Light game (DcGameScreen, DcEndScreen), as they do
 // for Blackest Night's revised cards: there, a card with no Corps (Punch, Vulnerability, Weakness) is the plain cream
@@ -34,6 +36,8 @@ export const wolViewArgs = (): [boolean, Record<string, number>, string[], boole
  *  Weakness in a War of Light game. */
 function corpsOf(c: ReturnType<typeof dcCard>): CardFaceData['corps'] {
   const wl = wlCardOrNull(c.id)
+  // Saltroad's starters, Thirst and Waterskins carry a placeholder House the rules never read: they have none
+  if (wl?.wl && SR_NO_HOUSE.has(c.id)) return 'none'
   if (wl?.wl) return wl.wl.colour
   return wolShown && (c.type === 'starter' || c.type === 'weakness' || c.id === 'wlVp') ? 'none' : undefined
 }
@@ -100,8 +104,17 @@ export function faceOf(instOrId: string, short = true): CardFaceData {
     ...(c.blBack ? { bl: { side: 'front' as const, other: c.blBack, otherName: dcCard(c.blBack).name } } : {}),
     ...(c.blFront ? { bl: { side: 'back' as const, other: c.blFront, otherName: dcCard(c.blFront).name } } : {}),
     ...(corps ? { corps } : {}),
-    ...(c.id.startsWith('wlc') ? { commander: true } : {}),
+    // Saltroad: a pair card's second House (its name bar is split between the two)
+    ...(corps && corps !== 'none' && c.id.startsWith('sr') && pairOf(c.id) ? { corps2: pairOf(c.id)! } : {}),
+    // Saltroad's Boons are its commanders' cards
+    ...(c.id.startsWith('wlc') || c.id.startsWith('srb') ? { commander: true } : {}),
   }
+}
+
+/** Saltroad: a pair card's second House, when it is one of the four. */
+function pairOf(id: string): CardFaceData['corps2'] {
+  const p = wlCardOrNull(id)?.wl?.pair
+  return p === 'wardens' || p === 'runners' || p === 'embers' || p === 'ledgers' ? p : undefined
 }
 
 /** The card a Transformed card came from, by name ("Billy Batson, Chosen"). */
@@ -128,12 +141,14 @@ export function seatsOf(st: DcState, me: string, isAway: (id: string) => boolean
       ...(p.hero ? { hero: p.hero as HeroId, heroName: heroName(p.hero) } : {}),
       isYou: id === me, isTurn: st.turn?.pid === id, away: isAway(id), heroFaceDown: !!p.heroDown,
       ...(st.set === 'jld' ? { sealed: p.scorePile.length, ...(lentBy(st, id).length ? { lending: true } : {}) } : {}),
-      // Blackest Night: every seat shows its Crypt
-      ...((st.bn || st.wol) ? { crypt: (p.crypt ?? []).length } : {}),
+      // Blackest Night: every seat shows its Crypt (Saltroad's Tomb only once it holds a card: the Legend and Vow come first)
+      ...((st.bn || st.wol) && !(srOn(st) && !(p.crypt ?? []).length) ? { crypt: (p.crypt ?? []).length } : {}),
       // War of Light: the Victory Points they have bought (every seat shows it)
-      ...(st.wol ? { vp: (p.wlVp ?? []).length } : {}),
+      ...(st.wol && !srOn(st) ? { vp: (p.wlVp ?? []).length } : {}),
       // War of Light: their commander's crown (W3)
-      ...(st.wol ? crownOf(st, id) : {}),
+      ...(st.wol && !srOn(st) ? crownOf(st, id) : {}),
+      // Saltroad: their Legend (Raids go by it, so every seat shows it) and their Vow, kept or locked, in the crown's place
+      ...(srOn(st) ? srSeat(st, id) : {}),
     }
   })
 }
@@ -169,7 +184,9 @@ const VERB_WORD: Record<string, string> = { BOTTOM: 'PUT UNDER', TOP: 'PUT ON TO
 
 /** The card asking, for the top of a choice: the Super-Villain or card's id ('_turn' has none; a choice of characters
  *  shows the first). */
-export const askingCardOf = (pr: DcPrompt) => (pr.cardId === '_turn' ? 'aquamansTrident' : pr.cardId === '_characters' ? (pr.options?.[0]?.id ?? '') : pr.cardId)
+export const askingCardOf = (pr: DcPrompt) => (pr.cardId === '_turn' ? 'aquamansTrident' : pr.cardId === '_characters' ? (pr.options?.[0]?.id ?? '')
+  // Saltroad's full Caravan (SEND AWAY) has no card asking: the card just hitched, the Caravan's last
+  : pr.cardId === '_sr' ? (pr.cards[pr.cards.length - 1] ?? '') : pr.cardId)
 
 /** What a defence does, said on its row (S4). */
 export function defenseLine(inst: string, attackName: string): string {
@@ -946,6 +963,18 @@ export function turnRecap(st: DcState, me: string): TurnRecapData | null {
   ].filter(Boolean)
   const line = parts.join(' · ').replace(/^./, c => c.toUpperCase())
   return { pid: before.by, name: st.players[before.by]?.name ?? '', cards, gave, line, ...(weakness ? { weakness } : {}), ...(power !== undefined ? { power } : {}) }
+}
+
+/** Saltroad: a seat's Legend and its Master's Vow (the House's colour, kept or locked). */
+function srSeat(st: DcState, pid: string): Pick<Seat, 'legend' | 'vow'> {
+  const m = masterOf(pid, st)
+  const p = st.players[pid]
+  const house = m?.wl.colour
+  return {
+    legend: srLegend(st, pid),
+    ...(m && p && (house === 'wardens' || house === 'runners' || house === 'embers' || house === 'ledgers')
+      ? { vow: { house, kept: !!p.srVowKept, at: Math.min(p.srVow ?? 0, m.vow.n), n: m.vow.n } } : {}),
+  }
 }
 
 /** War of Light: a player's commander for the crown on their token (W3): its Corps colour, in play or waiting. */

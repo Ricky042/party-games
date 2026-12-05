@@ -10,15 +10,21 @@ import { TypeMark } from './marks'
 import { CardArt } from './CardArt'
 import { DiscardPileMark, HauntMark } from './bnMarks'
 import { CommanderMark } from './wlMarks'
+import { CamelSlot, HouseMark, LegendMark, OmenMark, SrFitName, VowMeter } from './srMarks'
 import { CORPS_HEX } from './wlLook'
 import type { WlCorps } from './wlLook'
-import { color, font } from './tokens'
+import { color, dcSkin, font } from './tokens'
 
 export type TapKind = 'any' | 'once' | 'destroy' | 'pile' | 'used'
 export interface TapPillData { key: string; inst: string; name: string; fx: string; kind: TapKind; ability: string; ready: boolean
   /** War of Light: the Super-Villain's passive, pressed like a card's ability: its note's words and the tray's button */
-  passive?: { sub: string; text: string; hint: string; press: string } }
-export interface OnPillData { key: string; inst: string; name: string; fx: string; icon: 'type' | 'haunt' | 'pile'; type: CardType; kind: 'plain' | 'haunt' | 'lit' }
+  passive?: { sub: string; text: string; hint: string; press: string }
+  /** Saltroad: a compact pill, so the Reserve's buys never sit behind the bar's sideways scroll: a Reserve card's type
+   *  mark, its name (cut short as the bar fills) and price; an Inscribe tier's Omen mark and its trade alone */
+  sr?: { mark: 'reserve' | 'inscribe'; type?: CardType; house?: 'wardens' | 'runners' | 'embers' | 'ledgers' } }
+export interface OnPillData { key: string; inst: string; name: string; fx: string; icon: 'type' | 'haunt' | 'pile'; type: CardType; kind: 'plain' | 'haunt' | 'lit'
+  /** Saltroad: the card's House, its glyph in the type mark's place */
+  house?: 'wardens' | 'runners' | 'embers' | 'ledgers' }
 /** Your commander's place (W3): waiting (`can`: your Power covers the call), in play (active: once, passive: on),
  *  or spent this turn; `ko` times knocked out (the red +2 badge); `need`: Power short of the call. */
 export interface CmdPlaceData { inst: string; cardId: string; short: string; corps: WlCorps; state: 'wait' | 'once' | 'on' | 'used'; cost: number; ko: number; can: boolean; need: number
@@ -34,6 +40,7 @@ const PILL_BG: Record<TapKind, string> = { any: color.gold, once: ONCE, destroy:
 /** One pill in TAP: the name, what it does, how often. */
 function TapPill({ p, sel, onPress }: { p: TapPillData; sel: boolean; onPress: () => void }) {
   const used = p.kind === 'used', red = p.kind === 'destroy'
+  if (p.sr) return <SrTapPill p={p} sel={sel} onPress={onPress} />
   return (
     <button type="button" data-sfx="press" data-dc={'tap:' + p.key} onClick={onPress} aria-label={`${p.name}: ${p.fx}. ${HOW[p.kind]}`} className={p.ready && !used ? 'dc-anim dc-pop dc-ease-snap' : undefined}
       style={{ ['--d' as string]: '200ms', flex: 'none', height: 32, display: 'inline-flex', alignItems: 'center', gap: 6, padding: used ? '0 4px 0 11px' : '0 4px 0 11px', background: PILL_BG[p.kind],
@@ -47,6 +54,21 @@ function TapPill({ p, sel, onPress }: { p: TapPillData; sel: boolean; onPress: (
   )
 }
 
+/** Saltroad's compact TAP pill (a Reserve buy, an Inscribe tier): it shrinks with the bar, the name cut short first. */
+function SrTapPill({ p, sel, onPress }: { p: TapPillData; sel: boolean; onPress: () => void }) {
+  const reserve = p.sr!.mark === 'reserve'
+  return (
+    <button type="button" data-sfx="press" data-dc={'tap:' + p.key} onClick={onPress} aria-label={`${reserve ? 'Reserve: ' : ''}${p.name}: ${p.fx}. ${HOW[p.kind]}`} className={p.ready ? 'dc-anim dc-pop dc-ease-snap' : undefined}
+      style={{ ['--d' as string]: '200ms', flex: 'none', maxWidth: '100%', height: 32, boxSizing: 'border-box', display: 'inline-flex', alignItems: 'center', gap: 4, padding: '0 9px 0 7px', overflow: 'hidden',
+        background: PILL_BG[p.kind], border: '2px solid ' + color.ink, borderRadius: 16, boxShadow: sel ? '0 0 0 3px ' + color.ink + ', 3px 3px 0 #000' : '2px 2px 0 ' + color.ink,
+        transform: sel ? 'translateY(-1px)' : undefined, whiteSpace: 'nowrap', color: color.ink, cursor: 'pointer' }}>
+      {reserve ? (p.sr!.house ? <HouseMark house={p.sr!.house} size={13} /> : <TypeMark type={p.sr!.type ?? 'equipment'} size={12} outline={2} />) : <span style={{ flex: 'none', display: 'inline-flex', width: 16, height: 16, borderRadius: 8, background: color.ink, alignItems: 'center', justifyContent: 'center' }}><OmenMark size={12} /></span>}
+      {reserve ? <b style={{ fontFamily: font.display, fontWeight: 400, fontSize: 13, letterSpacing: '.03em', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis' }}>{p.name}</b> : null}
+      <span style={{ flex: 'none', fontFamily: font.body, fontWeight: 700, fontSize: 12.5 }}>{p.fx}</span>
+    </button>
+  )
+}
+
 /** One pill in ON: its mark, name and what it does; a Haunt or a pile card violet, lit when it has gone off. */
 function OnPill({ p, sel, onPress }: { p: OnPillData; sel: boolean; onPress: () => void }) {
   const lit = p.kind === 'lit'
@@ -55,7 +77,7 @@ function OnPill({ p, sel, onPress }: { p: OnPillData; sel: boolean; onPress: () 
       style={{ ['--d' as string]: '260ms', ['--kp' as string]: 1.1, flex: 'none', height: 24, display: 'inline-flex', alignItems: 'center', gap: 4, padding: '0 9px 0 6px', boxSizing: 'border-box', whiteSpace: 'nowrap', color: color.ink, cursor: 'pointer',
         background: lit ? color.lanternLight : p.kind === 'haunt' ? '#e7e0f7' : color.card, border: (lit ? 2 : 1.5) + 'px solid ' + color.ink, borderRadius: 12,
         boxShadow: lit ? '0 0 0 3px rgba(185,166,240,.45)' : sel ? '0 0 0 2px ' + color.ink : 'none', fontFamily: font.body, fontWeight: lit ? 700 : 600, fontSize: 11.5 }}>
-      {p.icon === 'haunt' ? <HauntMark size={12} fill={lit ? color.card : color.lanternLight} /> : p.icon === 'pile' ? <DiscardPileMark size={13} /> : <TypeMark type={p.type} size={10} outline={2} />}
+      {p.icon === 'haunt' ? <HauntMark size={12} fill={lit ? color.card : color.lanternLight} /> : p.icon === 'pile' ? <DiscardPileMark size={13} /> : p.house ? <HouseMark house={p.house} size={11} /> : <TypeMark type={p.type} size={10} outline={2} />}
       <b style={{ fontFamily: font.display, fontWeight: 400, fontSize: 12.5, letterSpacing: '.03em' }}>{p.name}</b>
       {p.fx ? <span>{p.fx}</span> : null}
     </button>
@@ -73,7 +95,10 @@ function BarLabel({ tap, n }: { tap: boolean; n: number }) {
 }
 
 /** A row of pills that scrolls sideways, fading out at its right edge. */
-function Pills({ children }: { children: React.ReactNode }) {
+function Pills({ children, wrap }: { children: React.ReactNode
+  /** Saltroad's TAP: the pills wrap onto a second line instead of scrolling, so no Reserve buy or Inscribe tier is hidden */
+  wrap?: boolean }) {
+  if (wrap) return <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', alignContent: 'center', gap: '4px 6px', flex: 1, minWidth: 0, padding: '1px 12px 3px 0' }}>{children}</div>
   return (
     <div className="pg-noscroll" style={{ display: 'flex', gap: 6, overflowX: 'auto', overflowY: 'hidden', flex: 1, minWidth: 0, height: '100%', alignItems: 'center', padding: '0 12px 2px 0',
       WebkitMaskImage: 'linear-gradient(90deg, #000 88%, transparent)', maskImage: 'linear-gradient(90deg, #000 88%, transparent)', scrollbarWidth: 'none' }}>{children}</div>
@@ -97,8 +122,10 @@ export function CommanderPlace({ c, sel, onPress }: { c: CmdPlaceData; sel: bool
       style={{ flex: 'none', width: 68, height: 65, padding: 0, boxSizing: 'border-box', background: color.card, border: '2px ' + (wait && !c.can ? 'dashed' : 'solid') + ' ' + color.ink, borderRadius: 5,
         boxShadow: sel ? '0 0 0 3px ' + color.ink + ', 3px 3px 0 #000' : wait && !c.can ? 'none' : '2px 2px 0 ' + color.ink, display: 'flex', flexDirection: 'column', overflow: 'hidden', position: 'relative', cursor: 'pointer', textAlign: 'left' }}>
       <span style={{ height: 15, flex: 'none', display: 'flex', alignItems: 'center', gap: 2, padding: '0 3px', background: hx.hex, borderBottom: '2px solid ' + color.ink, color: hx.light ? color.ink : color.white }}>
-        <CommanderMark size={10} fill={color.white} />
-        <b style={{ fontFamily: font.display, fontWeight: 400, fontSize: 10.5, letterSpacing: '.03em', whiteSpace: 'nowrap', overflow: 'hidden', lineHeight: 1 }}>{c.short}</b>
+        {/* Saltroad: the Master's sun-disc in the crown's place */}
+        {c.sr ? <LegendMark size={10} color={c.sr.kept ? color.gold : color.card} /> : <CommanderMark size={10} fill={color.white} />}
+        {c.sr ? <SrFitName text={c.short} base={10.5} min={7} style={{ flex: 1, fontFamily: font.display, fontWeight: 400, letterSpacing: '.03em', lineHeight: 1 }} />
+          : <b style={{ fontFamily: font.display, fontWeight: 400, fontSize: 10.5, letterSpacing: '.03em', whiteSpace: 'nowrap', overflow: 'hidden', lineHeight: 1 }}>{c.short}</b>}
       </span>
       <span style={{ flex: 1, minHeight: 0, position: 'relative', display: 'block', ...(wait ? { filter: 'saturate(.3)', opacity: 0.75 } : {}) }}>
         <CardArt cardId={c.cardId} type="hero" iconSize={20} dot={3} fit style={{ position: 'absolute', inset: 0 }} />
@@ -107,8 +134,11 @@ export function CommanderPlace({ c, sel, onPress }: { c: CmdPlaceData; sel: bool
       {/* Volthoom: one band in the WAITING tag's place, naming whose commander it is (waiting shows in the greyed picture and the foot) */}
       {c.stolen !== undefined ? <span data-dc="stolen" style={{ position: 'absolute', left: 0, right: 0, bottom: 22, zIndex: 2, height: 12, padding: '0 2px', background: '#6a3d9a', color: color.white, fontFamily: font.body, fontWeight: 700, fontSize: 9, lineHeight: '12px', letterSpacing: 0, textAlign: 'center', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>FROM {c.stolen.toUpperCase()}</span> : null}
       {c.ko ? <span style={{ position: 'absolute', right: 2, top: 17, zIndex: 2, height: 17, padding: '0 4px', boxSizing: 'border-box', background: '#d02d27', color: color.white, border: '1.5px solid ' + color.ink, borderRadius: 9, fontFamily: font.body, fontWeight: 700, fontSize: 10.5, lineHeight: '14px' }}>+{c.ko}</span> : null}
-      {c.sr ? <span data-dc="omens" style={{ position: 'absolute', right: 2, top: 17, zIndex: 2, height: 17, padding: '0 4px', boxSizing: 'border-box', background: color.gold, color: color.ink, border: '1.5px solid ' + color.ink, borderRadius: 9, fontFamily: font.body, fontWeight: 700, fontSize: 10.5, lineHeight: '14px' }} aria-label={`${c.sr.omens} Omens`}>◉{c.sr.omens}</span> : null}
-      {c.sr && wait ? <span style={{ ...foot, background: color.ink, color: color.card, ...words(10.5) }}>VOW {c.sr.at}/{c.sr.n}</span>
+      {c.sr ? <span data-dc="omens" style={{ position: 'absolute', right: 2, top: 17, zIndex: 2, height: 17, padding: '0 4px 0 2px', boxSizing: 'border-box', display: 'inline-flex', alignItems: 'center', gap: 1, background: color.gold, color: color.ink, border: '1.5px solid ' + color.ink, borderRadius: 9, fontFamily: font.body, fontWeight: 700, fontSize: 10.5, lineHeight: 1 }} aria-label={`${c.sr.omens} Omens`}><OmenMark size={11} />{c.sr.omens}</span> : null}
+      {/* Saltroad: the Caravan's camel slots, full for each card hitched, over the picture's foot */}
+      {c.sr ? <span data-dc="camels" aria-label={`Caravan: ${c.sr.caravan} of ${c.sr.camels} camels`} style={{ position: 'absolute', left: 0, right: 0, bottom: 25, zIndex: 2, display: 'flex', justifyContent: 'center', gap: 1 }}>
+        {Array.from({ length: c.sr.camels }, (_, i) => <CamelSlot key={i} size={c.sr!.camels > 6 ? 8 : 9} full={i < c.sr!.caravan} />)}</span> : null}
+      {c.sr && wait ? <span style={{ ...foot, background: color.ink }}><VowMeter at={c.sr.at} n={c.sr.n} kept={false} compact style={{ background: 'transparent' }} /></span>
         : <span style={foot}>{wait ? (c.stolen !== undefined && !c.can ? `${c.need} MORE` : `CALL ${c.cost}`) : c.state === 'once' ? '1× · USE' : c.state === 'on' ? 'ON' : 'USED ✓'}</span>}
     </div>
   )
@@ -122,12 +152,13 @@ export function PillBars({ tap, on, cmd, sel, onTap, onOn, onCmd, barsRef }: {
   barsRef?: React.Ref<HTMLDivElement>
 }) {
   if (!tap.length && !on.length && !cmd) return null
+  const wrapTap = dcSkin() === 'salt'
   const bars = (
     <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 5 }}>
       {/* an empty bar goes (a lone TAP 0 says nothing), unless the commander's place needs both beside it */}
-      {!tap.length && !cmd ? null : <div style={{ display: 'flex', alignItems: 'center', gap: 6, height: 34 }}>
+      {!tap.length && !cmd ? null : <div style={{ display: 'flex', alignItems: wrapTap ? 'stretch' : 'center', gap: 6, ...(wrapTap ? { minHeight: 34 } : { height: 34 }) }}>
         <BarLabel tap n={tap.length} />
-        <Pills>{tap.map(p => <TapPill key={p.key + ':' + p.kind + (p.ready ? '+' : '')} p={p} sel={sel === 'tap:' + p.key} onPress={() => onTap(p)} />)}</Pills>
+        <Pills wrap={wrapTap}>{tap.map(p => <TapPill key={p.key + ':' + p.kind + (p.ready ? '+' : '')} p={p} sel={sel === 'tap:' + p.key} onPress={() => onTap(p)} />)}</Pills>
       </div>}
       {!on.length && !cmd ? null : <div style={{ display: 'flex', alignItems: 'center', gap: 6, height: 26 }}>
         <BarLabel tap={false} n={on.length} />
