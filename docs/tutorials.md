@@ -8,7 +8,7 @@ Firebase. Decisions: #257, #261, #262, #545, #567, #568. Routes: `#/tutorials/<i
 the basics, then the rest of the game to its end (#262). **2026-12-03 (#545):** every tutorial runs in one host
 (`TutorialHost`) from a registry, and DC has a third part, Blackest Night. **2026-12-03 (#567):** every other game has one too except Wingspan Pocket (its files held
 someone's uncommitted work, so it waits): Clocktower (four parts), Prey, Skull, Fake Artist, What On Earth, Spyfall, Two
-Rooms, Heat and Tend (two parts each), and DC parts four (War of Light) and five (Justice League Dark). None of the new
+Rooms, Heat and Tend (two parts each), and DC parts four (War of Light) and five (Justice League Dark). **2026-12-05:** DC part six, Saltroad. None of the new
 ones has been seen on a screen yet, only replayed by tests. Next: Wingspan, then on-screen checks (below).
 
 Not the Helper: the first-game tips and What's new in a real room are in `docs/helper.md`.
@@ -195,7 +195,7 @@ then rigged: the two open cards swapped in, each player's cards, coins, Quest, t
   Spyfall, Two Rooms). `Buttons` takes a `tut` prop that renders `data-tut`, so a step can aim at a shared button.
 - **Registry:** the hash regex accepts camelCase ids (`#/tutorials/fakeArtist`). Each part keeps its own progress key.
 
-## The rest of DC (`dcWol.ts`, `dcJld.ts`)
+## The rest of DC (`dcWol.ts`, `dcJld.ts`, `dcSr.ts`)
 
 - **Part four, War of Light** (`/#/tutorials/dc/4`): the commander draft (Star Sapphire taken, you pick Hawkman), Slushh
   and Madness discarding the Yellow Lantern Ring, calling Hawkman, Undying bringing back the Black Lantern Ring, Blood
@@ -205,6 +205,12 @@ then rigged: the two open cards swapped in, each player's cards, coins, Quest, t
   Thing; pay a Vulnerability for a Surge; Magical Shield (Ongoing Defense, skip the Seal); Play All three; buy Mystic
   Ritual; Priya's Dreamstone attack blocked; turn two, 8 Power defeats Enchantress, the game ends. Hooks: `pick`, `keep`,
   `char:<id>`.
+- **Part six, Saltroad** (`/#/tutorials/dc/6`, progress `dc6`): the Master draft (Priya takes Hadra, you pick Ilun),
+  his Vow; Well-Digger hitched (`hitch` on the card's page); Mirage-Caller, then two Mirages played one at a time keep the Vow (the Boon in play,
+  +1 Omen); Road-Singer's Trail and Align 3; Play All; Inscribe 3 of 4 Omens (`tap:sr:inscribe:1`, then `trayAct`);
+  Scout-Captain Reserved (`reserve`); the Sphinx and its toll, out of reach on 6 Water; Priya's turn; the Caravan and the Boon going off; the Sphinx
+  beaten for 7 Water and the kept Omen, then taken as a Trophy (`option:trophy`, `optConfirm`; passed over if not asked); the Thirst-Mother next; how it ends (Legend; the last Calamity or an empty Road
+  starts the final round). A Saltroad room's Helper offer links here. Not yet seen on a screen; `dcSr.test.ts` replays it.
 
 ## Heat (`heat.ts`, `kits/heat.tsx`)
 

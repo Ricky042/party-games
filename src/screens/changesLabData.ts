@@ -39,13 +39,26 @@ export interface CommitChanges {
 
 export const COMMIT_CHANGES: CommitChanges[] = [
   {
-    decision: 586, date: '2026-12-05',
+    decision: 587, date: '2026-12-05',
+    subject: 'Saltroad P6: Learn to play, part six, and Legend and Master in a Saltroad room',
+    changes: [
+      {
+        title: 'Saltroad has a Learn to play',
+        was: 'Saltroad had no tutorial; its Helper link went nowhere, and a Saltroad room still said VP on the Trophy sheet and HERO in the foe-turn footer.',
+        what: 'DC part six walks two turns as Ilun against Priya: pick a Master and read the Vow, hitch into the Caravan, play two Mirages to keep the Vow, align a House, Inscribe Omens into Legend, Reserve, and beat the Sphinx for a Trophy. A Saltroad room now says Legend on the Trophy sheet and the Calamity line, Waterskin on the rack tile, and MASTER in the footer.',
+        tries: [],
+        links: [{ label: 'Part six: Saltroad', href: '#/tutorials/dc/6', look: 'Follow the guide to the end: every step rings one control, and after BUY on the Sphinx it asks you to take it as a Trophy (TROPHY · 4 LEGEND).' }],
+      },
+    ],
+  },
+  {
+    decision: 586, hash: '0e35302', date: '2026-12-05',
     subject: 'Saltroad P4 round 2 and P5: Vows resized, an Inscribe and Legend retune, an end on an empty Road, and the salt look',
     changes: [
       {
         title: 'Saltroad looks like its own world',
         was: 'Saltroad wore the DC look: tan cards, crypt and crown counters on the seats, no House marks, and the lobby in DC colours.',
-        what: 'A salt skin: sand and bone, indigo night, gold and lapis. House glyphs on cards, pills and the player strip; Wardens in terracotta. A Caravan / Vow / Omen strip shows your engine; Inscribe and the Calamity toll have their own faces, and the lobby pass wears the skin. The card art is still the stand-ins (the real art is being made).',
+        what: 'A salt skin: sand and bone, indigo night, gold and lapis. House glyphs on cards, pills and the player strip; Wardens in terracotta. A Caravan / Vow / Omen strip shows your engine; Inscribe and the Calamity toll have their own faces, and the lobby pass wears the skin. Every card has its painted art (Claude’s picks, provisional).',
         tries: [
           { label: 'Hitch', lab: 'dc', entry: 'sr-hitch', look: 'Run it: Well-Mason leaves your hand for your Caravan, a camel slot fills, HITCH in the log, and the Vow meter moves if it counts hitches.' },
           { label: 'A full Caravan', lab: 'dc', entry: 'sr-caravan-full', look: 'Run it: every camel slot is filled in gold, and the SEND AWAY sheet fits at 375 wide.' },

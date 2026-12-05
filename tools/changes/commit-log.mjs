@@ -11,7 +11,7 @@ const OUT = 'src/screens/commitLog.generated.ts'
 const GENERATED = OUT
 let raw
 try {
-  raw = execFileSync('git', ['log', '--no-color', '--date=short', '--format=%x1e%h%x1f%ad%x1f%B%x1f', '--name-only'], { encoding: 'utf8', maxBuffer: 1 << 29 })
+  raw = execFileSync('git', ['log', '--no-color', '--abbrev=7', '--date=short', '--format=%x1e%h%x1f%ad%x1f%B%x1f', '--name-only'], { encoding: 'utf8', maxBuffer: 1 << 29 })
 } catch { console.log('commit-log: no git history, left as it is'); process.exit(0) }
 if (execFileSync('git', ['rev-parse', '--is-shallow-repository'], { encoding: 'utf8' }).trim() === 'true' && existsSync(OUT)) {
   console.log('commit-log: shallow clone, left as it is'); process.exit(0)

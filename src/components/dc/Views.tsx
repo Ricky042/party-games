@@ -441,7 +441,7 @@ export function WatchView(p: {
         <button data-sfx="cardOpen" onClick={p.onHero} aria-label="Your hero: read its ability"
           style={{ flex: 1, minWidth: 0, minHeight: 44, padding: 0, background: 'transparent', border: 0, textAlign: 'left', cursor: 'pointer' }}>
           {/* the Rework has no heroes */}
-          <div style={{ fontFamily: font.body, fontWeight: 700, fontSize: 10.5, letterSpacing: '.08em', color: color.mutedOnInk }}>{p.youHero ? 'UP NEXT · TAP FOR YOUR HERO' : 'UP NEXT'}</div>
+          <div style={{ fontFamily: font.body, fontWeight: 700, fontSize: 10.5, letterSpacing: '.08em', color: color.mutedOnInk }}>{p.youHero ? 'UP NEXT · TAP FOR YOUR ' + (dcSkin() === 'salt' ? 'MASTER' : 'HERO') : 'UP NEXT'}</div>
           <div style={{ fontFamily: font.display, fontSize: 19, letterSpacing: '.04em', color: color.card }}>YOU{p.youHero ? ' · ' + p.youHero.toUpperCase() : ''}</div>
         </button>
         {p.onSkip ? <SecondaryButton sfx="skip" onPress={p.onSkip}>Skip {p.name} now</SecondaryButton> : null}

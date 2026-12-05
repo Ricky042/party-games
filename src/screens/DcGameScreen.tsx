@@ -243,7 +243,7 @@ export function DcGameScreen({ game, lab, onSettled }: { game: GameHook; lab?: D
       {watch ? <MotionMonitor /> : null}
     </StripTalkContext.Provider>
     </TalkSettingsContext.Provider>
-    <HelperLayer helper={helper} skin={DC_HELPER_SKIN} learnLink={gs?.wol ? undefined : "#/tutorials/dc"} />
+    <HelperLayer helper={helper} skin={DC_HELPER_SKIN} learnLink={gs?.wlPool === 'saltroad' ? "#/tutorials/dc/6" : gs?.wol ? undefined : "#/tutorials/dc"} />
     </DcHelperContext.Provider>
     </PassiveDraft.Provider>
     </DcNight.Provider>
@@ -703,7 +703,11 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
   const sent = useRef<{ id: number; a: DcAnswer; tries: number } | null>(null)
   const asked = gs ? promptOf(gs, me) : null
   const mine = asked && sent.current?.id !== asked.pending.id ? asked : null
-  const prompt: DcPrompt | undefined = mine?.prompt
+  // Saltroad: the engine's trophy-or-weapon words say VP; the table says Legend
+  const saltVp = (s: string, word = 'Legend') => s.replace(/\bVP\b/g, word)
+  const prompt: DcPrompt | undefined = mine?.prompt && gs?.wlPool === 'saltroad' && mine.pending.cont.card === '_wl' && mine.pending.cont.step === 'spoils'
+    ? { ...mine.prompt, text: saltVp(mine.prompt.text), ...(mine.prompt.options ? { options: mine.prompt.options.map(o => ({ ...o, label: saltVp(o.label, 'LEGEND') })) } : {}) }
+    : mine?.prompt
   const promptKey = mine ? `${mine.pending.id}` : ''
   // War of Light: the trophy-or-weapon question for a Super-Villain you just beat
   const spoilsQ = !!gs?.wol && mine?.pending.cont.card === '_wl' && mine.pending.cont.step === 'spoils'
@@ -1146,7 +1150,8 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
         ...(mine && gs.wol && gs.svFaceUp && dcAbilities(gs, me).some(a => a.key === 'pv:strike' && a.ready) ? { strike: true } : {}),
       } : null,
       weaknessCount: gs.weaknesses.length, mainDeckCount: gs.mainDeck.length,
-      ...(gs.wol ? { kickCard: { id: 'wlVp', name: '1 VP', text: 'Not in deck', empty: 'No VP left to buy' } } : {}),
+      // Saltroad: Waterskins in the Kicks' place
+      ...(gs.wol ? { kickCard: gs.wlPool === 'saltroad' ? { id: 'srWaterskin', name: 'Waterskin', text: '+2 Water', empty: 'No Waterskins left' } : { id: 'wlVp', name: '1 VP', text: 'Not in deck', empty: 'No VP left to buy' } } : {}),
       ...(jld ? {
         kickCard: { id: 'mysticRitual', name: 'Mystic Ritual', text: '+2 Power · Surge', empty: 'No Mystic Rituals left' },
         zone: { count: gs.transformZone?.length ?? 0, onOpen: () => setSheet({ kind: 'zone', tab: 'zone' }) },

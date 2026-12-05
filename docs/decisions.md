@@ -1379,3 +1379,11 @@ Rule: a player-noticeable change to Tend, DC or War of Light bumps that game's c
      Vows, the engine, the Houses and the Legend mix go to round 3. P5: the salt skin, House glyphs, the Caravan strip,
      lab 172 to 177; the art is in on Claude's provisional picks (two drafts a card, 14 rerolled). Rule: a Saltroad game ends when the Road runs out, as when the
      Bazaar can't refill.
+
+587. **Saltroad P6: Learn to play, part six (2026-12-05, Claude; the user asked for a Saltroad tutorial).** Part six
+     (`src/tutorial/dcSr.ts`, `/#/tutorials/dc/6`) walks two turns as Ilun against Priya on a rigged table: the Master
+     and Vow, a hitch, two Mirages for the Vow, Align, Inscribe, Reserve, and the Sphinx beaten for a Trophy. Turn one
+     makes 6 Water, so the Calamity is out of reach until turn two. A Saltroad room says Legend on the Trophy sheet and
+     the Calamity line, Waterskin on the rack tile, and MASTER in the foe-turn footer. The commit log pins short hashes
+     to 7 characters (`--abbrev=7`): git's default grew to 8 and broke every changes lab link. Rule: the changes lab's
+     hashes are 7 characters.

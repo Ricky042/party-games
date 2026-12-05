@@ -22,6 +22,7 @@ import { DUEL_TUTORIAL, duelFreePriya, duelMine, duelPriya } from './duel'
 import { HARMONIES_TUTORIAL, hmFreePriya, hmMine, hmPriya } from './harmonies'
 import { DC_TUTORIAL_WOL } from './dcWol'
 import { DC_TUTORIAL_JLD } from './dcJld'
+import { DC_TUTORIAL_SR } from './dcSr'
 import { HEAT_RULES, HEAT_TUTORIAL, HEAT_TUTORIAL_2 } from './heat'
 import { TEND_RULES, TEND_TUTORIAL, TEND_TUTORIAL_2 } from './tend'
 import { SKULL_RULES, SKULL_TUTORIAL } from './skull'
@@ -124,6 +125,7 @@ export const TUTORIALS: TutorialEntry[] = [
       { label: 'Part three: Blackest Night', note: 'Our own expansion: the discard pile as a second hand, Surveil, Threshold, Rise, Black Lanterns and the Crypt.', def: DC_TUTORIAL_BN },
       { label: 'Part four: War of Light', note: 'Our own set of the Lantern Corps: the commander draft, Madness, calling the commander, Undying, Devour into the Crypt, Tithe and Delirium.', def: DC_TUTORIAL_WOL },
       { label: 'Part five: Justice League Dark', note: 'A whole short game in the night set: keeping a character, paying for a Surge, an Ongoing Defense, blocking an attack, and defeating the last Nemesis.', def: DC_TUTORIAL_JLD },
+      { label: 'Part six: Saltroad', note: 'Our own desert world: the Master draft and a Vow, hitching into the Caravan, Mirages, Trail and Align, Inscribing Omens into Legend, the Reserve, and a Calamity with its Omen toll.', def: DC_TUTORIAL_SR },
     ],
   },
   {

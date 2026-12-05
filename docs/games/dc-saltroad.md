@@ -593,7 +593,7 @@ Card changes follow the no-overbuff rule.
    lettering), Column Banner (flat poster look), Ledger Seal (no seal). Left: the audio set hook.
 6. **P6, docs and the next bots:** this doc kept current, a line on the shelf in `docs/games/dc.md`, a
    `docs/decisions.md` entry, the helper and rulings, a Saltroad tutorial (Learn to play, `docs/tutorials.md`; the
-   user asked for it on 2026-12-05, once the numbers settle), then a Master league and a Champion net.
+   user asked for it on 2026-12-05, once the numbers settle; built as DC part six, `src/tutorial/dcSr.ts`), then a Master league and a Champion net.
 
 ## Open
 
