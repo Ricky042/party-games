@@ -51,6 +51,10 @@ describe('Lantern Forge: the lobby', () => {
     expect(setDcBaseOptions(on, { wol: false })!.wol).toBeUndefined()
     expect(setDcBaseOptions(setDcBaseOptions(lobby(), { ages: true, wol: true })!, { forge: true })!.wlAges).toBeUndefined()
     expect(dcToLobby(startDc(on, 3)!).wlPool).toBe('forge')
+    // War of Light Balanced and Lantern Forge are one pool or the other; touching War of Light itself goes back to plain
+    expect(setDcBaseOptions(on, { balanced: true })!.wlPool).toBe('balanced')
+    expect(setDcBaseOptions(setDcBaseOptions(lobby(), { balanced: true })!, { forge: true })!.wlPool).toBe('forge')
+    expect(setDcBaseOptions(on, { wol: true })!.wlPool).toBeUndefined()
   })
 })
 
