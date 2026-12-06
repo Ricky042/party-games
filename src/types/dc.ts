@@ -477,7 +477,7 @@ export interface DcState {
   wlAgeNext?: string[][]
   /** Saltroad (docs/games/dc-saltroad.md): our own world on the War of Light engine, in place of its cards. Only with
    *  wol; never with bn or wlAges */
-  wlPool?: 'saltroad'
+  wlPool?: 'saltroad' | 'balanced'
   /** Saltroad: the Mirage stack */
   srMirages?: string[]
   /** Saltroad: Water Cached on Caravan cards, by instance (its # written _), up to 6 each */

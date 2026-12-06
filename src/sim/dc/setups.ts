@@ -18,7 +18,15 @@ export function setKeyOf(name: string): SetKey | null {
   return (SET_KEYS as readonly string[]).includes(name) ? name as SetKey : null
 }
 
+// `--pool balanced` (any lab command), or WOL_POOL=balanced: the 'wol' set is dealt as War of Light Balanced (wlPool 'balanced': War of
+// Light's cards with src/data/wolBalanced.json laid over them). Set once at start-up, then inherited by the workers' environment, so
+// every game of the run is a Balanced game and the set key, and so every metric keyed on 'wol', stays the same.
+{ const i = process.argv.indexOf('--pool'); if (i >= 0 && process.argv[i + 1] === 'balanced') process.env.WOL_POOL = 'balanced' }
+export const balancedPool = (): boolean => process.env.WOL_POOL === 'balanced'
+
 export interface SetupOptions {
+  /** deal War of Light as War of Light Balanced (default: the run's --pool) */
+  balanced?: boolean
   /** the base set's hero draft (Blackest Night and War of Light draft by default; the base set doesn't) */
   draft?: boolean
   /** Justice League Dark's length */
@@ -41,7 +49,7 @@ export function lobbyFor(set: SetKey, players: number, o: SetupOptions = {}): Dc
   if (set === 'base') st = must(setDcBaseOptions(st, { ...draft }))
   else if (set === 'bn') st = must(setDcBaseOptions(st, { bn: true, ...draft }))
   else if (set === 'bnPrinted') st = must(setDcBaseOptions(st, { bn: true, printed: true, ...draft }))
-  else if (set === 'wol') st = must(setDcBaseOptions(st, { wol: true, ...draft }))
+  else if (set === 'wol') st = must(setDcBaseOptions(st, (o.balanced ?? balancedPool()) ? { balanced: true, ...draft } : { wol: true, ...draft }))
   else if (set === 'wolAges') st = must(setDcBaseOptions(st, { wol: true, ages: true, ...draft }))
   else if (set === 'saltroad') st = must(setDcBaseOptions(st, { saltroad: true, ...draft }))
   else if (set === 'jld') st = must(setDcOptions(st, 'jld', o.length ?? 'standard'))

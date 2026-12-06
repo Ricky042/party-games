@@ -5,6 +5,7 @@
 import { wlCommander, type WlCond, type WlOp } from '../../../data/dcWolCards'
 import { baseId, cardOf } from '../core'
 import { deckOf } from './deck'
+import { onWlPatchChange } from '../wolPatch'
 import type { View } from './types'
 
 /** What a line's `then` is worth in Power: Power n, a draw a card and a half, the rest 1 each. */
@@ -31,6 +32,7 @@ function cryptLines(ops: readonly WlOp[] | undefined, out: [WlCond, number][] = 
 const memo = new Map<string, [WlCond, number][]>()
 /** Forget the Crypt lines worked out from card data (the simulator's patches change it): these cards, or all. */
 export function clearCryptMemo(ids?: ReadonlySet<string>) { if (!ids) memo.clear(); else for (const id of ids) memo.delete(id) }
+onWlPatchChange(clearCryptMemo)
 const linesOf = (id: string) => {
   let l = memo.get(id)
   if (!l) { l = cryptLines(cardOf(id).wl?.fx); memo.set(id, l) }

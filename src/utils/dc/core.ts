@@ -23,6 +23,7 @@ import { JLD_RULES } from './jld'
 import { WL_RULES, wlWhy, wlWorth, wolLineUpOpen, wolNextIn } from './wol'
 import { wolCryptBuy, wolRedirect, wolTithe } from './wolPassives'
 import { agesSync, agesTook } from './wolAges'
+import { syncWlPool } from './wolPatch'
 import { srOn, srPayToll, srPlayerFields, srSandsHold, srVows } from './saltroad'
 
 export const DC_MIN_PLAYERS = 2
@@ -451,7 +452,7 @@ export function setDcOptions(st: DcState, set: DcSet, length?: DcLength): DcStat
 
 /** The base set's own options (the host's choice): Blackest Night shuffled in (which always drafts), the hero
  *  draft, and the Champion hints and move grades (War of Light or the plain base set). Null outside the base set's lobby. */
-export function setDcBaseOptions(st: DcState, o: { bn?: boolean; wol?: boolean; draft?: boolean; printed?: boolean; hints?: boolean; grades?: boolean; ages?: boolean; saltroad?: boolean }): DcState | null {
+export function setDcBaseOptions(st: DcState, o: { bn?: boolean; wol?: boolean; draft?: boolean; printed?: boolean; hints?: boolean; grades?: boolean; ages?: boolean; saltroad?: boolean; balanced?: boolean }): DcState | null {
   if (st.phase !== 'lobby' || st.set) return null
   // Saltroad (saltroad.ts): our own world on War of Light's engine, played alone. Turning it on turns War of Light's
   // engine on with its own cards (and the draft), and Blackest Night and Lantern Ages off; War of Light, Blackest Night
@@ -465,10 +466,26 @@ export function setDcBaseOptions(st: DcState, o: { bn?: boolean; wol?: boolean; 
     if (!srOn(st)) s0.draft = true
     return setDcBaseOptions(s0, { draft: o.draft, printed: o.printed, hints: o.hints, grades: o.grades })
   }
+  // War of Light Balanced (wolPatch.ts): War of Light's cards with the suite's proven changes over them, played alone. Turning it
+  // on turns War of Light on (and the draft) and Blackest Night, Lantern Ages and Saltroad off; any of those turned on, or War of
+  // Light itself touched, takes it out
+  if (o.balanced) {
+    const s0: DcState = clone(st)
+    s0.wol = true
+    s0.wlPool = 'balanced'
+    delete s0.bn
+    delete s0.wlAges
+    if (!(st.wol && st.wlPool === 'balanced')) s0.draft = true
+    return setDcBaseOptions(s0, { draft: o.draft, printed: o.printed, hints: o.hints, grades: o.grades })
+  }
   const s: DcState = clone(st)
   if (srOn(s) && (o.saltroad === false || o.wol !== undefined || o.bn || o.ages)) {
     delete s.wlPool
     if (o.saltroad === false && !o.wol) delete s.wol
+  }
+  if (s.wol && s.wlPool === 'balanced' && (o.balanced === false || o.wol !== undefined || o.bn || o.ages || o.saltroad)) {
+    delete s.wlPool
+    if (o.balanced === false && !o.wol) delete s.wol
   }
   // War of Light is played alone, so it and Blackest Night are one or the other: adding one takes the other out
   const wol = o.wol ?? (o.bn ? false : !!s.wol)
@@ -501,10 +518,10 @@ export function setDcBaseOptions(st: DcState, o: { bn?: boolean; wol?: boolean; 
 
 /** Whether the room shows the Champion's advice: the host's switch, in War of Light or the plain base set (the sets with
  *  a Champion net; each room's advice comes from its own set's net, ml/moment.ts netSetOf). */
-export const hintsOn = (st: DcState) => !!st.champHints && !st.bn && !st.set && !st.wlAges && !srOn(st)
+export const hintsOn = (st: DcState) => !!st.champHints && !st.bn && !st.set && !st.wlAges && !st.wlPool
 
 /** Whether the room marks each player's moves (Move grades): the host's switch, in War of Light or the plain base set. */
-export const gradesOn = (st: DcState) => !!st.champGrades && !st.bn && !st.set && !st.wlAges && !srOn(st)
+export const gradesOn = (st: DcState) => !!st.champGrades && !st.bn && !st.set && !st.wlAges && !st.wlPool
 
 /** Back to the lobby with the same seats and set (Play again). */
 export function dcToLobby(st: DcState): DcState {
@@ -521,7 +538,7 @@ export function dcToLobby(st: DcState): DcState {
   if (st.bn) s.bn = true
   if (st.wol) s.wol = true
   if (st.wol && st.wlAges) s.wlAges = true
-  if (st.wol && srOn(st)) s.wlPool = 'saltroad'
+  if (st.wol && st.wlPool) s.wlPool = st.wlPool
   if (st.bnPrinted) s.bnPrinted = true
   if (st.draft) s.draft = true
   if (st.champHints) s.champHints = true
@@ -718,6 +735,7 @@ export function endGame(st: DcState) {
 // ── Running the queue ───────────────────────────────────────────────────────────────────────────────────────────
 
 export function run(st: DcState) {
+  syncWlPool(st)
   let guard = 0
   while (!st.pending && st.queue.length && st.phase === 'playing') {
     if (++guard > 5000) throw new Error('DC engine: the queue did not settle')
@@ -1277,6 +1295,7 @@ function slots(v: unknown, min: number): string[] {
 /** Firebase drops empty lists and objects: put every one back. */
 export function normalizeDc(raw: unknown): DcState {
   const g = raw as DcState
+  syncWlPool(g)
   const players: Record<string, DcPlayer> = {}
   for (const [id, p] of Object.entries(g.players ?? {})) {
     players[id] = {
@@ -1346,6 +1365,7 @@ export function normalizeDc(raw: unknown): DcState {
       // Lantern Ages: the structure (each slot's cover list rebuilt: the bottom row's are empty) and the later Ages
       ...(g.wlAges ? { wlAges: true as const } : {}),
       // Saltroad: the pool, the Mirage stack and the Water Cached (both rebuilt: Firebase drops them empty)
+      ...(g.wlPool === 'balanced' ? { wlPool: 'balanced' as const } : {}),
       ...(g.wlPool === 'saltroad' ? { wlPool: 'saltroad' as const, ...(g.phase !== 'lobby' ? { srMirages: arr<string>(g.srMirages), srCache: { ...rec<number>(g.srCache) } } : {}) } : {}),
       ...(g.wlAges && g.wlAge ? { wlAge: g.wlAge } : {}),
       ...(g.wlAges && g.wlPyr ? { wlPyr: arr<WlPyrSlot>(g.wlPyr).map(x => ({ card: x.card ?? '', row: x.row ?? 0, x: x.x ?? 0, cover: arr<number>(x.cover), ...(x.up ? { up: true as const } : {}), ...(x.taken ? { taken: true as const } : {}) })) } : {}),

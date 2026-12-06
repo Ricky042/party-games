@@ -79,7 +79,7 @@ export function DcLobbyScreen({ game }: { game: GameHook }) {
     if (next) await updateRoomPaths(dcPatch(gs, next))
   }
   // the base set's: Blackest Night shuffled in (always drafted), and the hero draft
-  async function chooseBase(o: { bn?: boolean; wol?: boolean; draft?: boolean; printed?: boolean; hints?: boolean; grades?: boolean; ages?: boolean; saltroad?: boolean }) {
+  async function chooseBase(o: { bn?: boolean; wol?: boolean; draft?: boolean; printed?: boolean; hints?: boolean; grades?: boolean; ages?: boolean; saltroad?: boolean; balanced?: boolean }) {
     if (!gs || !dcAmHost) return
     const next = setDcBaseOptions(gs, o)
     if (next) await updateRoomPaths(dcPatch(gs, next))
@@ -151,7 +151,7 @@ export function DcLobbyScreen({ game }: { game: GameHook }) {
   // Round B 10a–10b2, Round W W9a–b). Justice League Dark keeps the lobby below.
   if (!jld) {
     const listed = listing?.state === 'on'
-    const g = { bn: !!gs.bn, wol: !!gs.wol, printed: !!gs.bnPrinted, draft: !!gs.draft, listed: !!listing && listing.state !== 'off', hints: !!gs.champHints, grades: !!gs.champGrades, ages: !!gs.wlAges, salt: gs.wlPool === 'saltroad' }
+    const g = { bn: !!gs.bn, wol: !!gs.wol, printed: !!gs.bnPrinted, draft: !!gs.draft, listed: !!listing && listing.state !== 'off', hints: !!gs.champHints, grades: !!gs.champGrades, ages: !!gs.wlAges, salt: gs.wlPool === 'saltroad', balanced: gs.wlPool === 'balanced' }
     const openLine = !listing ? '' : listing.state === 'on' ? 'Listed · anyone can join' : listing.state === 'off' ? 'Not listed' : CHIP_TEXT[listing.state]
     return (
       <DcFrame>
@@ -162,12 +162,13 @@ export function DcLobbyScreen({ game }: { game: GameHook }) {
         {setupOpen && dcAmHost ? (
           <SetupSheet g={g} jld={false} revisedCount={Object.keys(BN_REVISED).length} wlStats={WL_SET_STATS} openLine={openLine} onClose={() => setSetupOpen(false)}
             onGame={toJld => { if (toJld) { setSetupOpen(false); void choose('jld') } }}
-            onBn={() => void chooseBase({ bn: !gs.bn })} onWol={() => void chooseBase({ wol: gs.wlPool === 'saltroad' || !gs.wol })}
+            onBn={() => void chooseBase({ bn: !gs.bn })} onWol={() => void chooseBase({ wol: gs.wlPool === 'saltroad' || gs.wlPool === 'balanced' || !gs.wol })}
             onPrinted={printed => void chooseBase({ printed })} onDraft={() => void chooseBase({ draft: !gs.draft })}
             onHints={() => void chooseBase({ hints: !gs.champHints })}
             onGrades={() => void chooseBase({ grades: !gs.champGrades })}
             onAges={() => void chooseBase({ ages: !gs.wlAges })}
             onSalt={() => void chooseBase({ saltroad: gs.wlPool !== 'saltroad' })}
+            onBalanced={() => void chooseBase({ balanced: gs.wlPool !== 'balanced' })}
             {...(listing?.isHost ? { onListed: listing.toggle } : {})} />
         ) : null}
         {showChallenges ? (

@@ -124,5 +124,5 @@ export function dcHero(id: string): DcSuperHero {
 
 /** The heroes a base-set game deals or drafts from: the base set's seven; Blackest Night's four with the expansion;
  *  Nightwing and Black Canary too when it plays the base set revised (#272). War of Light, its own twelve. */
-export const heroesIn = (st: { bn?: true; bnPrinted?: true; wol?: true; wlPool?: 'saltroad' }): DcSuperHero[] => st.wol ? (st.wlPool === 'saltroad' ? SR_MASTERS : WL_HEROES) :
+export const heroesIn = (st: { bn?: true; bnPrinted?: true; wol?: true; wlPool?: string }): DcSuperHero[] => st.wol ? (st.wlPool === 'saltroad' ? SR_MASTERS : WL_HEROES) :
   [...SUPER_HEROES, ...(st.bn ? BN_HEROES : []), ...(revisedIn(st) ? BN_REVISED_HEROES : [])]

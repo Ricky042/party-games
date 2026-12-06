@@ -14,6 +14,7 @@
 // A card index is a card of the decision's card space (encode.ts: War of Light's, or the base set's); the weights don't
 // depend on it, and the caches below keep each space's cards apart.
 import { CARD_DIM, cardFeatures } from './features'
+import { onWlPatchChange } from '../wolPatch'
 import { CARD_SPACES, G, K, NK, SEATS, WOL_SPACE, Z, type CardSpace, type Decision } from './encode'
 
 export const H1 = 128
@@ -71,6 +72,8 @@ export function matvec(W: Float32Array, rows: number, cols: number, x: ArrayLike
 /** Every net made once `Net.track()` has been called (the simulator does, before it makes any): a patched card is forgotten by
  *  all of them. Off in the app, so nothing keeps its nets alive. */
 let LIVE: Set<Net> | null = null
+
+onWlPatchChange(ids => Net.clearCardCaches(ids))
 
 export class Net {
   /** Forget what every net worked out for these cards (all when none are named): the simulator's patches change card data. */

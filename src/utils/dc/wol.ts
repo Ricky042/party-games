@@ -14,6 +14,7 @@
 // What it remembers of a turn is in `turn.mem` (bn.ts's): the counts named by WlMem, `t:<source>:<i>` for a passive's
 // uses, `u:<inst>` for an ability used, `seen` for a look at the deck.
 import type { DcAnswer, DcCont, DcLogEntry, DcOp, DcState } from '../../types/dc'
+import { bindWlRules, syncWlPool } from './wolPatch'
 import type { WlCond, WlCount, WlFoeOp, WlInfo, WlOp, WlUse, WlVp, WlWhen } from '../../data/dcWolCards'
 import { ALL_WL_HEROES, WL_VP, WL_HEROES, WL_MAIN_DECK, WL_SUPER_VILLAINS, WL_SV_IN_GAME, WL_SV_SURCHARGE, WL_WEAPON_VP, wlCardOrNull, wlCommander } from '../../data/dcWolCards'
 import { SR_CALAMITIES, SR_DUST, SR_MAIN_DECK, SR_MASTERS, SR_MIRAGE, SR_RATION, SR_THIRST, SR_WATERSKIN } from '../../data/dcSaltroadCards'
@@ -106,6 +107,7 @@ export const WL_RULES = { koTax: 1, sweep: 2, colourCap: 2, cycleCost: 1, svInGa
   /** The Super-Villains' passives (wolPassives.ts): their numbers sit here too, so a patch can change them */
   ...WL_PASSIVE_RULES }
 wolPassiveRulesFrom(() => WL_RULES)
+bindWlRules(WL_RULES)
 const isCommander = (inst: string) => !!wlCommander(baseId(inst))
 /** pid's commander card, called or not: one instance, named for its owner. */
 const commanderOf = (st: DcState, pid: string): string | undefined => {
@@ -827,6 +829,7 @@ export function wolDefends(st: DcState, list: [string, string][], after: DcCont)
  *  Light's main deck alone; Nekron face up on top of seven of the other nine Super-Villains; its twelve heroes, drafted
  *  (players + 1 on the rack) or dealt, each a commander waiting to be called; a Crypt each. */
 export function wolSetup(s: DcState) {
+  syncWlPool(s)
   const ids = s.seatOrder
   const drafting = !!s.draft
   const salt = srOn(s)

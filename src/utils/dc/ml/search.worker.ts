@@ -7,6 +7,7 @@ import type { Bot, Move } from '../bots/types'
 import { Net, weightsFrom } from './net'
 import { HABITS } from './rules'
 import { thinkingBot } from './search'
+import { syncWlPool } from '../wolPatch'
 
 export type ThinkIn = { weights: ArrayBuffer } | { id: number; st: DcState; pid: string }
 export interface ThinkOut { id: number; move: Move | null }
@@ -20,6 +21,7 @@ self.onmessage = (e: MessageEvent<ThinkIn>) => {
   const m = e.data
   if ('weights' in m) { bot = thinkingBot(new Net(weightsFrom(new Float32Array(m.weights))), { name: 'champion', budgetMs: BUDGET_MS, rules: HABITS }); return }
   let move: Move | null = null
+  syncWlPool(m.st)
   try {
     const legal = legalMoves(m.st, m.pid)
     const planned = legal.length ? bot?.plan!(m.st, m.pid, legal, mulberry32(m.st.logCount)) : null

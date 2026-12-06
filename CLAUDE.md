@@ -89,6 +89,7 @@ task unrelated to the session so far and the context is large, say once that `/c
 | Last Light (`lastLight`, a co-op War of Light climb; prototype, More games shelf) | `docs/games/last-light.md` |
 | Crucible (`crucible`, a drafting engine-builder; prototype, More games shelf) | `docs/games/crucible.md` |
 | DC: Saltroad (`saltroad`: our own non-DC world on the War of Light engine, a lobby switch; designed, being built) | `docs/games/dc-saltroad.md`, then `docs/games/dc-war-of-light.md` |
+| War of Light Balanced (`wlPool: 'balanced'`, the balance suite's target) and the suite | `docs/games/dc-wol-balanced.md`, then `docs/sim.md` |
 | Lantern Ages (`wolAges`, a War of Light mode drafted from Ages' structures; prototype, More games shelf) | `docs/games/wol-ages.md`, then `docs/games/dc-war-of-light.md` |
 | Skull | no doc; `src/utils/skullLogic.ts`, `src/screens/SkullGameScreen.tsx` |
 | Joining, rejoining, hosts, rooms closing, solo test mode, app updates | `docs/rooms.md` |

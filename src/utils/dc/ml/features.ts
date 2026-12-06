@@ -11,6 +11,7 @@ import { dcCard } from '../../../data/dcCards'
 import type { DcCard, DcCardType } from '../../../types/dc'
 import type { WlColour } from '../../../data/dcWolCards'
 import { BASE_OPS } from '../bots/baseOps'
+import { onWlPatchChange } from '../wolPatch'
 
 /** Bumped whenever the card columns or the option encoding change meaning (a model trained on another version is
  *  stale). 2: options say where a picked card lies and whose it is; option ids don't share a kind. 3: the Super-Villain
@@ -199,6 +200,8 @@ export function clearCardFeatureCache(ids?: ReadonlySet<string>) {
   if (!ids) { CACHE.clear(); KEYS.clear(); COMMANDER_KEYS.clear(); return }
   for (const id of ids) { CACHE.delete(id); KEYS.delete(id); COMMANDER_KEYS.delete(id) }
 }
+
+onWlPatchChange(clearCardFeatureCache)
 
 /** A card's features by card id (an instance's suffix after '#' is ignored). */
 export function cardFeatures(id: string): Float32Array {

@@ -27,6 +27,7 @@ import { viewOf } from './view'
 import type { BotWeights } from './weights'
 import { BASE_FEEDS, BASE_HEROES, BASE_OPS, BASE_TRICKY, BASE_VPSET, baseHeroFit, baseLinked, baseTags } from './baseOps'
 import { KICK } from '../../../data/dcCards'
+import { onWlPatchChange } from '../wolPatch'
 import { SR_MAIN_DECK, SR_MASTERS, type SrHouse } from '../../../data/dcSaltroadCards'
 import { cachedTotal, camelsOf, caravanOf, housesOf, neighboursOf, srOn, srUnearthNow, vowProgress } from '../saltroad'
 
@@ -165,6 +166,7 @@ export const PAIR_KEYS: string[] = [...PAYOFFS.flatMap(p => GROUPS.map(([g]) => 
 const tagMemo = new Map<string, Set<string>>()
 /** Forget the tags worked out from card data (the simulator's patches change it): these cards, or all. */
 export function clearTagMemo(ids?: ReadonlySet<string>) { if (!ids) tagMemo.clear(); else for (const id of ids) tagMemo.delete(id) }
+onWlPatchChange(clearTagMemo)
 function tagsOfId(c: DcCard): Set<string> {
   let t = tagMemo.get(c.id)
   if (!t) { t = tagsOf(c); tagMemo.set(c.id, t) }

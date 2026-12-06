@@ -10,6 +10,7 @@ import { playsLeft, readBond, seated } from './bonds'
 import { firstAppearance, foeColours, takeReaction } from './foes'
 import * as ops from './ops'
 import { baseId, cardOf, colourOf, draw, emptyTally, nextRand, shuffleWith, type LlEnv } from './ops'
+import { syncWlPool } from '../dc/wolPatch'
 
 export const LL_MIN_PLAYERS = 1
 export const LL_MAX_PLAYERS = 4
@@ -78,6 +79,7 @@ const isReact = (v: unknown): v is LlReact => v === 'take' || v === 'shield' || 
 
 /** The room as Firebase returns it (empty lists and objects dropped) → the state the screens read. */
 export function normalizeLl(raw: unknown): LlState {
+  syncWlPool(null) // Last Light reads War of Light's cards as printed, whatever room this device played before
   const g = (raw ?? {}) as Partial<LlState> & Record<string, unknown>
   const players: Record<string, LlPlayer> = {}
   for (const [id, pv] of Object.entries((g.players ?? {}) as Record<string, unknown>)) {

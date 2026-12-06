@@ -4,9 +4,11 @@
 //   vpStep     each Victory Point bought in a turn costs this much more than the one before it
 //   drawCap    at most this many cards drawn by a card's effects in your own turn (0: no limit); the end-of-turn draw is not counted
 import { bnBump, bnMem } from './bn'
+import { bindWlRules } from './wolPatch'
 import type { DcState } from '../../types/dc'
 
 export const WL_LEVERS = { vpPerTurn: 0, vpStep: 0, drawCap: 0 }
+bindWlRules(WL_LEVERS)
 
 /** The price of the next Victory Point this turn: its cost plus the step for each bought already, or null past the turn's limit. */
 export function vpPriceNow(st: DcState, cost: number): number | null {
