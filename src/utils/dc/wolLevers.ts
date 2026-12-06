@@ -7,14 +7,28 @@ import { bnBump, bnMem } from './bn'
 import { bindWlRules } from './wolPatch'
 import type { DcState } from '../../types/dc'
 
-export const WL_LEVERS = { vpPerTurn: 0, vpStep: 0, drawCap: 0 }
+export const WL_LEVERS = { vpPerTurn: 0, vpStep: 0, drawCap: 0, leadTax: 0, trailCut: 0 }
+//   leadTax    a Victory Point costs this much more for the player strictly ahead on Victory Points (a lead should not snowball)
+//   trailCut   a Victory Point costs this much less (never under 1) for the player strictly last
+/** core.ts registers how to read the table's Victory Points (this file cannot import it: a cycle) */
+let readVp: ((st: DcState) => { pid: string; vp: number }[]) | null = null
+export const setVpReader = (f: typeof readVp) => { readVp = f }
 bindWlRules(WL_LEVERS)
 
 /** The price of the next Victory Point this turn: its cost plus the step for each bought already, or null past the turn's limit. */
 export function vpPriceNow(st: DcState, cost: number): number | null {
   const bought = bnMem(st, 'vpBought')
   if (WL_LEVERS.vpPerTurn > 0 && bought >= WL_LEVERS.vpPerTurn) return null
-  return cost + WL_LEVERS.vpStep * bought
+  let price = cost + WL_LEVERS.vpStep * bought
+  if ((WL_LEVERS.leadTax > 0 || WL_LEVERS.trailCut > 0) && readVp && st.turn) {
+    const sc = readVp(st), me = sc.find(x => x.pid === st.turn!.pid)
+    if (me && sc.length > 1) {
+      const others = sc.filter(x => x.pid !== me.pid)
+      if (me.vp > Math.max(...others.map(x => x.vp))) price += WL_LEVERS.leadTax
+      else if (me.vp < Math.min(...others.map(x => x.vp))) price = Math.max(1, price - WL_LEVERS.trailCut)
+    }
+  }
+  return price
 }
 
 /** A Victory Point was bought this turn. */

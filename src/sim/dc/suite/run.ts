@@ -13,7 +13,9 @@ import { balancedPool } from '../setups'
 import { buildScorecard, compare, type Designs, type Scorecard } from './scorecard'
 import { renderScorecardMd } from './report'
 import { MAKEOVERS } from './makeovers'
+import rules from './ruleCandidates.json'
 import { abTest } from './abrun'
+import type { Patch } from '../patch'
 import { judgeOf } from './judges'
 
 export interface SuiteCtx { out: string; workers: number; seed: number; scale: number; counts: number[]; status?: (s: Record<string, unknown>) => void; a: Record<string, string> }
@@ -107,12 +109,14 @@ export async function stageSuite(c: SuiteCtx): Promise<string> {
     // every makeover not rejected through the A/B under judge B; passers are re-tried under A and C. Resumable (screen.json), STOP-able.
     const f = join(c.out, 'screen.json')
     const res: Record<string, unknown> = existsSync(f) ? JSON.parse(readFileSync(f, 'utf8')) : {}
-    const todo = MAKEOVERS.filter(m => m.status !== 'rejected' && !res[m.id])
+    const cands = (c.a.set === 'rules' ? rules.map(r => ({ ...r, status: 'proposed' })) : MAKEOVERS) as { id: string; status: string; patch: Patch }[]
+    const goal = c.a.set === 'rules' ? 'snow' as const : undefined
+    const todo = cands.filter(m => m.status !== 'rejected' && !res[m.id])
     let i = 0
     for (const m of todo) {
       if (existsSync(join(c.out, 'STOP'))) break
       c.status?.({ stage: 'screen', makeover: m.id, done: i++, total: todo.length })
-      const o = { out: join(c.out, 'ab', m.id), workers: c.workers, seed: c.seed, deals: Math.round(Number(c.a.deals ?? 400) * c.scale), stop: () => existsSync(join(c.out, 'STOP')) }
+      const o = { goal, out: join(c.out, 'ab', m.id), workers: c.workers, seed: c.seed, deals: Math.round(Number(c.a.deals ?? 400) * c.scale), stop: () => existsSync(join(c.out, 'STOP')) }
       const b = await abTest(judgeOf('B'), m.patch, o)
       const extra: Record<string, unknown> = {}
       if (b.verdict === 'pass' && b.confirmed) for (const j of ['A', 'C']) extra[j] = await abTest(judgeOf(j), m.patch, { ...o, out: join(o.out, j) })

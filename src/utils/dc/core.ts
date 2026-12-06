@@ -24,6 +24,7 @@ import { WL_RULES, wlWhy, wlWorth, wolLineUpOpen, wolNextIn } from './wol'
 import { wolCryptBuy, wolRedirect, wolTithe } from './wolPassives'
 import { agesSync, agesTook } from './wolAges'
 import { syncWlPool } from './wolPatch'
+import { setVpReader } from './wolLevers'
 import { srOn, srPayToll, srPlayerFields, srSandsHold, srVows } from './saltroad'
 import { forgeOn, forgePlayerFields } from './forge'
 
@@ -718,6 +719,7 @@ export function scoresOf(st: DcState): DcScore[] {
     }
   })
 }
+setVpReader(scoresOf)
 
 export function endGame(st: DcState) {
   const t = st.turn

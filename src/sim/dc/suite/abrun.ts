@@ -30,7 +30,7 @@ export function pairRows(base: readonly Row[], cand: readonly Row[], strong: str
   return out
 }
 
-export interface AbOpts { out: string; workers: number; seed: number; deals: number; players?: number[]; stop?: () => boolean }
+export interface AbOpts { /** what must improve: the better player winning more (skill, the default) or the leader at half time winning less (snow) */ goal?: 'skill' | 'snow'; out: string; workers: number; seed: number; deals: number; players?: number[]; stop?: () => boolean }
 async function play(label: string, tasks: Task[], o: AbOpts): Promise<Row[]> {
   mkdirSync(o.out, { recursive: true })
   const f = join(o.out, `${label}.jsonl`)
@@ -51,13 +51,15 @@ export async function abTest(j: Judge, patch: Patch, o: AbOpts): Promise<{ verdi
     const cand = await play(`${j.id}-${tag}-cand`, tasksFor(j, seed, deals, players, patch), o)
     return pairRows(base, cand, j.strong)
   }
+  const goalOf = (b: Record<keyof DealRead, number[][]>) => (o.goal === 'snow' ? b.snow.flat().map(v => -v) : b.skill.flat())
   for (let k = 0; k < 4; k++) {
     const pr = await run(o.seed + 101 * k, per, `look${k}`)
     for (const m of ['skill', 'snow', 'turns'] as const) blocks[m].push(pr.map(x => x.d[m]))
-    if (lookVerdict(k, pairedStat(blocks.skill.flat()).z) !== 'continue') break
+    if (lookVerdict(k, pairedStat(goalOf(blocks)).z) !== 'continue') break
   }
   const fresh = await run(o.seed + 7777, per * 2, 'fresh')
-  const t = sequentialTest(blocks.skill, fresh.map(x => x.d.skill))
+  const sign = o.goal === 'snow' ? -1 : 1
+  const t = sequentialTest((o.goal === 'snow' ? blocks.snow : blocks.skill).map(b => b.map(v => sign * v)), fresh.map(x => sign * x.d[o.goal ?? 'skill']))
   const sn = sequentialTest(blocks.snow)
   const avg = (b: number[][]) => { const a = b.flat(); return a.reduce((x, y) => x + y, 0) / Math.max(1, a.length) }
   return { verdict: t.verdict, confirmed: t.confirmed, skill: { mean: t.stat.mean, z: t.stat.z }, snow: { mean: sn.stat.mean, z: sn.stat.z }, turns: { mean: avg(blocks.turns) }, n: t.stat.n }

@@ -1,0 +1,9 @@
+[
+ {"id":"rule.leadTax1","name":"Leader pays 1 more for a Victory Point","why":"A lead is harder to cash in, so it snowballs less.","patch":{"rules":{"leadTax":1}}},
+ {"id":"rule.leadTax2","name":"Leader pays 2 more for a Victory Point","why":"A stronger version.","patch":{"rules":{"leadTax":2}}},
+ {"id":"rule.trailCut1","name":"Last place pays 1 less for a Victory Point","why":"Catch-up for whoever is behind.","patch":{"rules":{"trailCut":1}}},
+ {"id":"rule.trailCut2","name":"Last place pays 2 less for a Victory Point","why":"A stronger catch-up.","patch":{"rules":{"trailCut":2}}},
+ {"id":"rule.both1","name":"Leader pays 1 more, last place pays 1 less","why":"Both together.","patch":{"rules":{"leadTax":1,"trailCut":1}}},
+ {"id":"rule.vpStep1","name":"Each extra Victory Point in a turn costs 1 more","why":"Slows a big turn from buying a pile of Victory Points.","patch":{"rules":{"vpStep":1}}},
+ {"id":"rule.vpPerTurn2","name":"At most 2 Victory Points a turn","why":"Caps a runaway turn.","patch":{"rules":{"vpPerTurn":2}}}
+]
