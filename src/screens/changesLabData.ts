@@ -39,7 +39,28 @@ export interface CommitChanges {
 
 export const COMMIT_CHANGES: CommitChanges[] = [
   {
-    decision: 592, date: '2026-12-06',
+    decision: 594, date: '2026-12-06',
+    subject: 'Rulings off the card, and Saltroad’s keywords in them',
+    changes: [
+      {
+        title: 'RULINGS moves off the card',
+        was: 'A card read in full ended with a RULINGS › line inside its face, taking room from the card in every set.',
+        what: 'A small RULINGS pill sits in the top row, beside ← Back. The card keeps all its room; the sheet is the same.',
+        tries: [
+          { label: 'Base set', lab: 'dc', entry: 'lookup', look: 'Close the sheet: no RULINGS line on the card. Tap the pill at the top: the sheet comes back.' },
+          { label: 'A Calamity', lab: 'dc', entry: 'sr-toll', look: 'Tap RULINGS at the top: Calamity, Rising, Omen and the trophy-or-weapon rule.' },
+        ],
+      },
+      {
+        title: 'Saltroad’s keywords explained',
+        was: 'At a Saltroad table the sheet knew none of its words (Cache, Mirage, Align…) and showed the War of Light ones.',
+        what: 'Align, Trail, Mirage, Offer, Cache, Unearth, Caravan, Raid, Ward, Omen, Tomb, Thirst, Bazaar, Calamity, While risen, Rising and Vow and Boon, in the doc’s own words, with their rulings.',
+        tries: [{ label: 'Mirage Pyre', lab: 'dc', entry: 'sr-lookup', look: 'The sheet is up: MIRAGE and OFFER explained, with their rulings, and no Attack or Crypt.' }],
+      },
+    ],
+  },
+  {
+    decision: 592, hash: 'ee20187', date: '2026-12-06',
     subject: 'Saltroad: a Calamity says less',
     changes: [
       {

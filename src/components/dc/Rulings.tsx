@@ -1,4 +1,5 @@
-// The card lookup (every set): RULINGS under a card read in full opens a cream sheet with what its keywords mean and
+// The card lookup (every set): the RULINGS pill at the top of a card read in full (off the card, so the card keeps its
+// room: the user, 2026-12-06) opens a cream sheet with what its keywords mean and
 // the rulings this app plays it by (data/dcRulings.ts); a long press on a card in the Line-Up or the log opens the card
 // with the sheet already up. Not from a design round: built from the Newsstand's sheet, pill and type parts.
 import { useEffect, useRef, useState } from 'react'
@@ -14,7 +15,7 @@ const Z = 90
 /** How long after opening a tap can't close the sheet (the lift of the long press that opened it). */
 const GRACE = 350
 
-/** RULINGS › in a card's footer slot, and the sheet it opens. Nothing when the card has no keyword or ruling.
+/** RULINGS, a pill in the card view's top row beside ← Back (drawn like it, on the dark), and the sheet it opens. Nothing when the card has no keyword or ruling.
  *  Controlled (`open`, `onOpen`, `onClose`) or not (it keeps its own; `startOpen` opens it at once). */
 export function RulingsButton({ card, set, open, onOpen, onClose, startOpen }: {
   card: CardFaceData
@@ -29,15 +30,13 @@ export function RulingsButton({ card, set, open, onOpen, onClose, startOpen }: {
   const r = rulingsFor(card, set)
   if (!hasRulings(r)) return null
   const shown = open ?? own
-  const terms = r.keywords.map(k => dcWord(k.term))
   return (
     <>
       <button type="button" data-sfx="sheetOpen" data-dc="rulings" aria-label={'Rulings for ' + card.name} aria-expanded={shown}
         onClick={ev => { ev.stopPropagation(); if (open === undefined) setOwn(true); onOpen?.() }}
-        style={{ alignSelf: 'stretch', minHeight: 44, margin: '-6px 0 -4px', padding: 0, border: 0, background: 'transparent', color: 'inherit', display: 'flex', alignItems: 'center', gap: 8, cursor: 'pointer', textAlign: 'left' }}>
-        <span style={{ flex: 'none', height: 30, display: 'inline-flex', alignItems: 'center', padding: '0 11px', borderRadius: radius.pill, border: '2px solid currentColor',
-          fontFamily: font.display, fontSize: 16, letterSpacing: '.06em', lineHeight: 1, whiteSpace: 'nowrap' }}>RULINGS ›</span>
-        {terms.length ? <span style={{ flex: 1, minWidth: 0, fontFamily: font.body, fontWeight: 600, fontSize: 12.5, lineHeight: 1.2, opacity: 0.8, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{terms.join(' · ')}</span> : null}
+        style={{ flex: 'none', minHeight: 44, padding: 0, border: 0, background: 'transparent', color: color.card, display: 'flex', alignItems: 'center', cursor: 'pointer' }}>
+        <span style={{ height: 30, display: 'inline-flex', alignItems: 'center', padding: '0 11px', borderRadius: radius.pill, border: '2px solid currentColor',
+          fontFamily: font.display, fontSize: 16, letterSpacing: '.04em', lineHeight: 1, whiteSpace: 'nowrap' }}>RULINGS</span>
       </button>
       {shown ? <RulingsSheet card={card} rulings={r} onClose={() => { if (open === undefined) setOwn(false); onClose?.() }} /> : null}
     </>

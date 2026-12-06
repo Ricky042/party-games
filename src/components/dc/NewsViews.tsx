@@ -21,7 +21,7 @@ import { dcCard } from '../../data/dcCards'
 import { LogChatTabs } from './emotes/ChatPane'
 import { dcAuto } from './sound'
 import { LOG_PAGE } from './fullLog'
-import { LongPress, RulingsButton } from './Rulings'
+import { LongPress } from './Rulings'
 import type { DcRulesSet } from '../../data/dcRulings'
 
 const useTone = (light = false) => {
@@ -155,7 +155,7 @@ export function LogSheet({ turns, onClose, chat, disc, heroOf, mark, earlier, se
   if (reading) {
     const face = faceOf(reading, false)
     return <div style={{ position: 'fixed', inset: 0, zIndex: 64 }}><CardView card={face} where="FROM THE LOG" power={0} onBack={() => setReading(null)}
-      footer={<RulingsButton card={face} set={set} open={rulings} onOpen={() => setRulings(true)} onClose={() => setRulings(false)} />} /></div>
+      rulings={{ set, open: rulings, onOpen: () => setRulings(true), onClose: () => setRulings(false) }} /></div>
   }
   if (heroOf && !disc) {
     if (top === null) return null

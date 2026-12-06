@@ -16,7 +16,6 @@ import { markAt, turnMarkAt, type Mark } from './moveGrades'
 import { LineChart, oddsReadout, powerMax, powerReadout } from './GameReview'
 import { color, font, radius, shadow } from './tokens'
 import { LOG_PAGE } from './fullLog'
-import { RulingsButton } from './Rulings'
 
 
 export function FullLogSheet({ st, log, me, marks, review, onBack, zIndex = 46 }: {
@@ -136,7 +135,7 @@ export function FullLogSheet({ st, log, me, marks, review, onBack, zIndex = 46 }
         </BottomBar>
       </DcFrame>
       {reading ? <div style={{ position: 'fixed', inset: 0, zIndex: zIndex + 1 }}><CardView card={faceOf(reading, false)} where="FROM THE LOG" power={0} onBack={() => setReading(null)}
-        footer={<RulingsButton card={faceOf(reading, false)} set={set} open={rulings} onOpen={() => setRulings(true)} onClose={() => setRulings(false)} />} /></div> : null}
+        rulings={{ set, open: rulings, onOpen: () => setRulings(true), onClose: () => setRulings(false) }} /></div> : null}
     </div>
   )
 }

@@ -1429,3 +1429,8 @@ Rule: a player-noticeable change to Tend, DC or War of Light bumps that game's c
      cards sit under 10% bought), with a paired bootstrap for its z; each round tries 5 nerfs and 5 buffs; rule levers are off
      (`--rules 0`); the seat-spread and always-bought guards tolerate noise. Rule: a tuner objective that only reads one symptom
      finds nothing to fix.
+594. **Rulings off the card, and Saltroad's keywords in them (2026-12-06, the user).** RULINGS › sat in the card face's
+     footer, taking card room in every set: it is now a pill in the card view's top row beside ← Back (`CardView`'s
+     `rulings` prop). Saltroad is its own rules set (`'sr'`): only keywords that name it show at its table (Align, Trail,
+     Mirage, Offer, Cache, Unearth, Caravan, Raid, Ward, Omen, Tomb, Thirst, Bazaar, Calamity, While risen, Rising, Vow
+     and Boon), worded from the doc; trophy or weapon lives there now. Rule: nothing that isn't the card goes in its face.

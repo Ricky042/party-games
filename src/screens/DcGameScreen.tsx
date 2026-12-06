@@ -10,7 +10,7 @@ import { memo, Profiler, useCallback, useEffect, useLayoutEffect, useMemo, useRe
 import { flushSync } from 'react-dom'
 import type { useGame } from '../hooks/useGame'
 import type { DcAnswer, DcPrompt, DcState } from '../types/dc'
-import type { CardFaceData, HeroId } from '../components/dc/types'
+import type { HeroId } from '../components/dc/types'
 import type { LineUpProps } from '../components/dc/LineUp'
 import { agesViewOf } from '../components/dc/ages/agesView'
 import { AGES_RULES, agesCanSalvage, agesCoveredBy, agesSalvage, agesTakesLeft } from '../utils/dc/wolAges'
@@ -83,7 +83,6 @@ import { GRADE_LOOK, GradeBadge, MoveGradePop } from '../components/dc/MoveGrade
 import type { GradeKind } from '../utils/dc/ml/grades'
 import { revisedIn, setRevisedView } from '../data/dcBnRevised'
 import { CHAMPION_SETS, lobbySetOf } from '../utils/dc/bots/levels'
-import { RulingsButton } from '../components/dc/Rulings'
 import type { DcRulesSet } from '../data/dcRulings'
 
 type GameHook = ReturnType<typeof useGame>
@@ -1265,13 +1264,12 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
     if (from) motion.closeZoom(from)
     setZoom(null)
   }
-  // The card lookup: RULINGS › under the card read in full (after any note), its sheet up while rulingsZoom is this zoom
-  const rulesSet: DcRulesSet = gs.wol ? 'wol' : jld ? 'jld' : gs.bn ? 'bn' : 'base'
-  const withRulings = (face: CardFaceData, footer?: React.ReactNode) => (
-    <>{footer}<RulingsButton card={face} set={rulesSet} open={!!zoom && rulingsZoom === zoom} onOpen={() => setRulingsZoom(zoom)} onClose={() => setRulingsZoom(null)} /></>
-  )
+  // The card lookup: the RULINGS pill at the top of the card read in full, off the card (the user, 2026-12-06); its sheet
+  // is up while rulingsZoom is this zoom
+  const rulesSet: DcRulesSet = gs.wlPool === 'saltroad' ? 'sr' : gs.wol ? 'wol' : jld ? 'jld' : gs.bn ? 'bn' : 'base'
+  const zoomRulings = { set: rulesSet, open: !!zoom && rulingsZoom === zoom, onOpen: () => setRulingsZoom(zoom), onClose: () => setRulingsZoom(null) }
   // a card read over a choice (not a zoom) keeps its own sheet
-  const readRulings = (face: CardFaceData, footer?: React.ReactNode) => <>{footer}<RulingsButton card={face} set={rulesSet} /></>
+  const readRulings = { set: rulesSet }
   const toastEl = toast ? <SealToast key={toast.n} title={toast.title} line={toast.line} onDone={() => closeToast(toast.n)} /> : null
 
   // The Champion hint rides on the bottom bar of the screens with something to decide, and rings its first choice there.
@@ -1450,7 +1448,7 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
         : { label: on ? 'UNPICK' : picks.length >= prompt.max ? `${prompt.max} PICKED ALREADY` : 'PICK TO SEAL', onPress: () => { if (on || picks.length < prompt.max) toggle(slot); setZoom(null) } }
       return (
         <CardView card={faceOf(c, false)} where={`LINE-UP · ${slot + 1} OF ${gs.lineUp.length} · ${source} SEALS`} power={t.power} onBack={closeZoom} action={action}
-          footer={withRulings(faceOf(c, false), can ? undefined : <div style={{ fontFamily: font.body, fontWeight: 600, fontSize: 13, lineHeight: 1.25, color: color.muted }}>{source[0] + source.slice(1).toLowerCase()} can’t Seal this one.</div>)} />
+          rulings={zoomRulings} footer={(can ? undefined : <div style={{ fontFamily: font.body, fontWeight: 600, fontSize: 13, lineHeight: 1.25, color: color.muted }}>{source[0] + source.slice(1).toLowerCase()} can’t Seal this one.</div>)} />
       )
     }
     return (
@@ -1484,7 +1482,7 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
       <>
       {readInst ? (
         <div style={{ position: 'fixed', inset: 0, zIndex: 48 }}>
-          <CardView card={faceOf(readInst, false)} power={t?.power ?? 0} onBack={() => setReading(null)} where={reading === 'source' ? 'THE CARD ASKING' : 'THE TOP OF YOUR DECK'} footer={readRulings(faceOf(readInst, false))} />
+          <CardView card={faceOf(readInst, false)} power={t?.power ?? 0} onBack={() => setReading(null)} where={reading === 'source' ? 'THE CARD ASKING' : 'THE TOP OF YOUR DECK'} rulings={readRulings} />
         </div>
       ) : null}
       {answering(<SurveilView key={survQ.id} {...(gs.wol ? { noGauge: true } : {})} source={faceOf(src, false)} n={prompt.cards.length} cards={prompt.cards.map(c => ({ key: c, card: faceOf(c) }))} top={st0.top} binned={st0.binned}
@@ -1523,7 +1521,7 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
     const readStone = reading && reading !== 'source' ? stones.find(st => st.cards.some(c => c.key === reading)) : undefined
     if (reading === 'source' || readStone) {
       const where = reading === 'source' ? 'THE CARD ASKING' : readStone!.you ? 'YOUR CRYPT' : readStone!.name.toUpperCase() + '’S CRYPT'
-      return <div style={{ position: 'fixed', inset: 0, zIndex: 48 }}><CardView card={faceOf(reading === 'source' ? src : reading!, false)} power={t?.power ?? 0} onBack={() => setReading(null)} where={where} footer={readRulings(faceOf(reading === 'source' ? src : reading!, false))} /></div>
+      return <div style={{ position: 'fixed', inset: 0, zIndex: 48 }}><CardView card={faceOf(reading === 'source' ? src : reading!, false)} power={t?.power ?? 0} onBack={() => setReading(null)} where={where} rulings={readRulings} /></div>
     }
     return answering(
       // keyed by the question: its `leaving` (set by RESURRECT / PLAY) must not carry into a second Crypt question that
@@ -1564,7 +1562,7 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
       })
       return (
         <>
-          {readInst ? <CardView card={faceOf(readInst, false)} where="IN PLAY" power={0} onBack={() => setReading(null)} footer={readRulings(faceOf(readInst, false))} /> : null}
+          {readInst ? <CardView card={faceOf(readInst, false)} where="IN PLAY" power={0} onBack={() => setReading(null)} rulings={readRulings} /> : null}
           {answering(<KnockSheet title={dcCard(baseId(source)).name} rule={prompt.text.replace(/^[^:]+:\s*/, '').replace(/^./, ch => ch.toUpperCase())} foes={foes} onTop={prompt.verb === 'ON TOP'} onPick={key => answer([key])} onRead={setReading} />, true, inst => gs.seatOrder.find(pid => pid !== me && gs.players[pid].locations.includes(inst)))}
         </>
       )
@@ -1577,7 +1575,7 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
           <CardView card={askFace(readInst)} power={t?.power ?? 0} onBack={() => setReading(null)}
             where={reading === 'source' ? 'THE CARD ASKING' : (cards.find(c => c.key === readInst)?.pile ?? '').toUpperCase()}
             // a Super-Villain asking on its First Appearance (Krona): read that, not just its card text (the user, 2026-11-08)
-            footer={readRulings(askFace(readInst), reading === 'source' && prompt.by === '' && cardOf(readInst).firstAppearance ? (
+            rulings={readRulings} footer={(reading === 'source' && prompt.by === '' && cardOf(readInst).firstAppearance ? (
               <div style={{ padding: '8px 10px', borderTop: '2px solid ' + color.ink, background: color.alarm, color: color.white, fontFamily: font.body, fontWeight: 700, fontSize: 13.5, lineHeight: 1.3 }}>
                 <b style={{ fontFamily: font.display, fontWeight: 400, fontSize: 16, letterSpacing: '.04em' }}>FIRST APPEARANCE · </b>{cardOf(readInst).firstAppearance}
               </div>
@@ -1651,7 +1649,7 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
         : m.state === 'used' ? 'Used this turn.' : ''
       return withHint('turn', { on: 'zoom', zoom, slot: -1 },
         <CardView card={m.sr ? { ...faceOf(m.inst, false), head: srHead } : faceOf(m.inst, false)} where={where} power={myTurn ? t.power : 0} onBack={closeZoom} action={action}
-          footer={withRulings(faceOf(m.inst, false), note ? <div style={{ whiteSpace: 'pre-line', fontFamily: font.body, fontWeight: 600, fontSize: 13, lineHeight: 1.25, color: color.muted }}>{note}</div> : undefined)} />,
+          rulings={zoomRulings} footer={(note ? <div style={{ whiteSpace: 'pre-line', fontFamily: font.body, fontWeight: 600, fontSize: 13, lineHeight: 1.25, color: color.muted }}>{note}</div> : undefined)} />,
       )
     }
   }
@@ -1671,7 +1669,7 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
     const note = !x ? (o?.kind === 'lit' ? 'It went off this turn.' : 'It works by itself: nothing to press.') : ''
     return withHint('turn', { on: 'zoom', zoom, slot: -1 },
       <CardView card={faceOf(zoom.inst, false)} where={where} power={myTurn ? t.power : 0} onBack={closeZoom} action={action}
-        footer={withRulings(faceOf(zoom.inst, false), note ? <div style={{ fontFamily: font.body, fontWeight: 600, fontSize: 13, lineHeight: 1.25, color: color.muted }}>{note}</div> : undefined)} />,
+        rulings={zoomRulings} footer={(note ? <div style={{ fontFamily: font.body, fontWeight: 600, fontSize: 13, lineHeight: 1.25, color: color.muted }}>{note}</div> : undefined)} />,
     )
   }
   if (zoom) {
@@ -1755,7 +1753,7 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
     const note = jld ? zoomNote(gs, me, c, isSv) : [srLook, srNote, agesNote, plagueNote, strikeNote, graveNote, surchargeNote, fa ? `${dcWord('First Appearance')} (already happened): ${attackText(baseId(c), true)}` : ''].filter(Boolean).join('\n')
     return withHint('turn', { on: 'zoom', zoom, slot: gs.lineUp.indexOf(c) },
       <CardView card={isSv ? { ...faceOf(c, false), cost: price, ...(onTop && gs.wlPool === 'saltroad' ? { text: faceOf(c, false).text.replace(/\n?While risen: .*$/m, '') } : {}) } : faceOf(c, false)} where={where} power={myTurn ? t.power : 0} onBack={closeZoom} action={action ?? (srReserve && inLine && can && price > t.power ? { label: `${price - t.power} MORE ${dcWord('POWER')} TO BUY`, disabled: true, onPress: () => {} } : null)} second={srReserve}
-        footer={withRulings(faceOf(c, false), note || onTop || salvageButton || srButton ? <>
+        rulings={zoomRulings} footer={(note || onTop || salvageButton || srButton ? <>
           {onTop ? <OnTopPanel gs={gs} me={me} sv={c} /> : null}
           {note ? <div style={{ whiteSpace: 'pre-line', fontFamily: font.body, fontWeight: 600, fontSize: 13, lineHeight: 1.25, color: cardOf(c).transformed ? color.mutedOnInk : dcSkin() === 'salt' && cardOf(c).superVillain ? BONE : color.muted }}>{note}</div> : null}
           {salvageButton}

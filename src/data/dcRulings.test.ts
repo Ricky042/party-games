@@ -4,10 +4,11 @@ import { dcCard, KICK, MAIN_DECK, PUNCH, SUPER_VILLAINS, VULNERABILITY, WEAKNESS
 import { BN_BACKS, BN_MAIN_DECK, BN_SUPER_VILLAINS } from './dcBnCards'
 import { JLD_MAIN_DECK, JLD_NEMESES, JLD_STARTERS, JLD_TRANSFORMED, JLD_WEAKNESS, MYSTIC_RITUAL } from './dcJldCards'
 import { WL_BACKS, WL_COMMANDERS, WL_MAIN_DECK, WL_SUPER_VILLAINS, WL_VP } from './dcWolCards'
+import { SR_ALL } from './dcSaltroadCards'
 
 const ALL = [...MAIN_DECK, ...SUPER_VILLAINS, PUNCH, VULNERABILITY, KICK, WEAKNESS, ...BN_MAIN_DECK, ...BN_BACKS, ...BN_SUPER_VILLAINS,
   ...JLD_MAIN_DECK, ...JLD_TRANSFORMED, ...JLD_STARTERS, MYSTIC_RITUAL, JLD_WEAKNESS, ...JLD_NEMESES,
-  ...WL_MAIN_DECK, ...WL_BACKS, WL_VP, ...WL_SUPER_VILLAINS, ...WL_COMMANDERS]
+  ...WL_MAIN_DECK, ...WL_BACKS, WL_VP, ...WL_SUPER_VILLAINS, ...WL_COMMANDERS, ...SR_ALL]
 
 const terms = (id: string, game?: Parameters<typeof rulingsFor>[1]) => rulingsFor({ id }, game).keywords.map(k => k.term)
 
@@ -47,6 +48,16 @@ describe('DC rulings', () => {
   it('the card’s shown words count too (a revised text, an instance id)', () => {
     expect(terms('punch')).not.toContain('Rise')
     expect(rulingsFor({ id: 'punch#3', text: '+1 Power\nRise.' }, 'bn').keywords.map(k => k.term)).toContain('Rise')
+  })
+
+  it('Saltroad explains its own keywords, and none of the War of Light words', () => {
+    const sr = SR_ALL.map(c => rulingsFor({ id: c.id }, 'sr').keywords.map(k => k.term)).flat()
+    for (const t of ['Align', 'Trail', 'Mirage', 'Offer', 'Cache', 'Unearth', 'Caravan', 'Raid', 'Ward', 'Omen', 'Tomb', 'Thirst', 'Calamity', 'While risen', 'Rising', 'Vow and Boon']) expect(sr, t).toContain(t)
+    for (const t of ['Attack', 'Defense', 'Super-Villain', 'Crypt', 'Weakness', 'Trophy or Weapon', 'While on top', 'Line-Up', 'First Appearance', 'Destroy']) expect(sr, t).not.toContain(t)
+    const sphinx = rulingsFor({ id: 'srcSphinx' }, 'sr')
+    expect(sphinx.rulings.join(' ')).toMatch(/trophy/)
+    expect(sphinx.keywords.map(k => k.term)).toContain('Omen')
+    expect(setOfCard('srMirage')).toBe('sr')
   })
 
   it('every keyword is found on at least one card, in its own set', () => {

@@ -31,6 +31,8 @@ import { DropZone, PickGrid, TwoFaceCoins, madnessOf, zoneWords } from './Choice
 import { BottomBar, PrimaryButton, SecondaryButton, TakeItButton, WaitingButton } from './BottomBar'
 import { HeroDisc, PowerBurst, TypeMark, VpMark } from './marks'
 import { heroArt } from './art'
+import { RulingsButton } from './Rulings'
+import type { DcRulesSet } from '../../data/dcRulings'
 import { color, dcSkin, dcWord, font, night, onGround, radius, shadow, typeLabel, typeTint } from './tokens'
 import { DcHelperContext } from './helperContext'
 import { Caption, DcFrame, Label, Pill, RaysLayer, Shout, mo } from './Frame'
@@ -804,6 +806,9 @@ export function CardView(p: {
   second?: { label: string; onPress: () => void; anchor?: string } | null
   /** a watcher's view keeps only the bottom Back */
   noTopBack?: boolean
+  /** the card lookup: a RULINGS pill in the top row (nothing when the card has no keyword or ruling); open/onOpen/onClose
+   *  to hold its sheet from outside (a long press opens the card with it up) */
+  rulings?: { set?: DcRulesSet; open?: boolean; onOpen?: () => void; onClose?: () => void; startOpen?: boolean }
 }) {
   // a two-sided card can be turned over any time: the side asked for, or the other one
   const [turned, setTurned] = useState(false)
@@ -818,7 +823,8 @@ export function CardView(p: {
       <DcFrame on="ink">
         <div style={{ flex: 'none', display: 'flex', alignItems: 'center', gap: 10, height: 40 }}>
           {p.noTopBack ? null : <Pill sfx="back" dark onPress={p.onBack}>← Back</Pill>}
-          <div style={{ flex: 1, fontFamily: font.body, fontWeight: 700, fontSize: 12.5, letterSpacing: '.08em', color: color.mutedOnInk }}>{p.where}</div>
+          <div style={{ flex: 1, minWidth: 0, fontFamily: font.body, fontWeight: 700, fontSize: 12.5, lineHeight: 1.15, letterSpacing: '.08em', color: color.mutedOnInk }}>{p.where}</div>
+          {p.rulings ? <RulingsButton key={shown.id} card={shown} {...p.rulings} /> : null}
           <PowerBurst value={p.power} size={64} />
         </div>
         <div style={{ flex: '1 1 0', minHeight: 0, display: 'flex', justifyContent: 'center', alignItems: 'center' }}>

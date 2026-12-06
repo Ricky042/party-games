@@ -1,5 +1,5 @@
 // DC Deck-Building Game, every set: what a card's keywords mean and the rulings this app plays by, for the card lookup
-// (long-press a card in the Line-Up or the log, or RULINGS under a card read in full). Words only: nothing here changes
+// (long-press a card in the Line-Up or the log, or the RULINGS pill at the top of a card read in full). Words only: nothing here changes
 // how a card plays. Keyword texts say how the engine plays them (src/utils/dc/*.ts); a card's rulings come only from the
 // docs (docs/games/dc*.md, docs/decisions.md) or the engine's own comments (Clayface's official ruling in base.ts). Never
 // add an "official FAQ" ruling that isn't written down there.
@@ -8,10 +8,12 @@ import type { DcCard } from '../types/dc'
 import { dcCard } from './dcCards'
 import { jldCardOrNull } from './dcJldCards'
 import { WL_SV_SURCHARGE, WL_WEAPON_VP } from './dcWolCards'
+import { SR_WEAPON_LEGEND } from './dcSaltroadCards'
 
 /** The sets, as the rulings tell them apart: the table's set picks a keyword's wording (a base card in a Blackest Night
- *  game is destroyed into its owner's Crypt). */
-export type DcRulesSet = 'base' | 'bn' | 'jld' | 'wol'
+ *  game is destroyed into its owner's Crypt). Saltroad ('sr') has its own words: at its table only the keywords that
+ *  name it are shown. */
+export type DcRulesSet = 'base' | 'bn' | 'jld' | 'wol' | 'sr'
 
 /** What a card is matched on: its data and the words shown on it. */
 interface Probe { id: string; set: DcRulesSet; text: string; card?: DcCard }
@@ -90,7 +92,7 @@ export const KEYWORDS: KeywordDef[] = [
   },
   {
     term: 'Gain', on: has(/\b[Gg]ain/),
-    text: { any: 'Take the card without paying for it. It goes to your discard pile unless the card says where.' },
+    text: { any: 'Take the card without paying for it. It goes to your discard pile unless the card says where.', sr: 'Take the card from the Bazaar without paying for it. It goes to your discard pile unless the card says where.' },
   },
   {
     term: 'Line-Up', on: has(/Line-Up/),
@@ -102,7 +104,7 @@ export const KEYWORDS: KeywordDef[] = [
   },
   {
     term: 'Foe', on: has(/\b[Ff]oes?\b/),
-    text: { any: 'Every other player.' },
+    text: { any: 'Every other player.', sr: 'Every other player.' },
   },
   {
     term: 'Control', on: has(/\bcontrol/),
@@ -222,6 +224,109 @@ export const KEYWORDS: KeywordDef[] = [
   {
     term: 'Victory Point', on: c => c.id === 'wlVp', sets: ['wol'],
     text: { any: 'War of Light’s stack in the Kick’s place: buy one for 3 and it goes in front of you, never into your deck, worth 1 VP at the end.' },
+  },
+
+  // ── Saltroad (docs/games/dc-saltroad.md "Keywords (exact text)", "Anti-snowball rules", "Calamities") ──
+  {
+    term: 'Align', on: has(/\bAlign \d/), sets: ['sr'],
+    text: { any: 'Align N: if you have played this turn N or more cards of this card’s House (this one included), this also happens. Cards of a neighbouring House count half; round down.' },
+    rulings: { any: [
+      'The Houses are a ring: Wardens, Dunerunners, Embers, Ledgers. Each has two neighbours.',
+      'A pair card belongs to both its Houses: it counts 1 for each, never half. Mirages are Dunerunner; Ration, Dust, Thirst and Waterskins have no House.',
+    ] },
+  },
+  {
+    term: 'Trail', on: has(/\bTrail\b/), sets: ['sr'],
+    text: { any: 'If the card you played just before this one this turn is a Dunerunner card, this also happens.' },
+  },
+  {
+    term: 'Mirage', on: c => /\bMirages?\b/.test(c.text) || c.id === 'srMirage', sets: ['sr'],
+    text: { any: 'Mirage N: put N Mirages from the stack into your hand. A Mirage costs 0, is a Dunerunner card and gives +1 Water. At the end of the turn it goes back to the stack.' },
+    rulings: { any: ['A Mirage Offered goes back to the stack, not your Tomb.', 'The stack holds 20: with none left, Mirage gives nothing.'] },
+  },
+  {
+    term: 'Offer', on: has(/\bOffer/), sets: ['sr'],
+    text: { any: 'Offer N: you may destroy a card from your hand or discard pile into your Tomb. If it cost N or more, this happens.' },
+    rulings: { any: ['“When you Offer” lines go off whatever the card cost.'] },
+  },
+  {
+    term: 'Cache', on: has(/\bCache/), sets: ['sr'],
+    text: { any: 'Cache N: move N of your Water onto one of your Caravan cards. It holds it until you Unearth (at most 6 on a card).' },
+    rulings: { any: [
+      'A Cache from the bank (a card that says so, a Ward’s Cache) is still a Cache: it sets off “When you Cache” lines and counts for a Vow.',
+      'With no Caravan card to land on, a Cache Caches nothing and counts for nothing.',
+      'A Cache made by a “When you Cache” line sets nothing off: no chains.',
+    ] },
+  },
+  {
+    term: 'Unearth', on: has(/\bUnearth/), sets: ['sr'],
+    text: { any: 'Gain all the Water Cached on your Caravan cards. The cards stay in your Caravan.' },
+  },
+  {
+    term: 'Caravan', on: has(/Caravan (—|only)|\bhitch/), sets: ['sr'],
+    text: { any: 'A card with a Caravan line may be played for its effect, or hitched: it goes into an empty camel without its effect, and its Caravan line works every turn while it stays there. “Caravan only” cards can only be hitched.' },
+    rulings: { any: [
+      'You have five camels (some cards and Boons add more, seven at most). Hitching into a full Caravan sends one of your Caravan cards, your choice, to your discard pile.',
+      'A hitched card leaves your deck until it leaves the Caravan, so hitching thins your deck.',
+      'A Caravan line goes off once a turn unless it says “up to N times a turn”.',
+    ] },
+  },
+  {
+    term: 'Raid', on: c => !!c.card?.attack || /\bRaid\b/.test(c.text), sets: ['sr'],
+    text: { any: 'Each foe with as much Legend as you or more is hit by what follows “Raid:”. A foe holding a Ward may discard it to avoid the Raid.' },
+    rulings: { any: ['You Raid each foe at most once a turn.', 'A Raid costs a foe at most one card: a Thirst, or a card of their choice from hand put on top of their deck. Never a random discard.'] },
+  },
+  {
+    term: 'Ward', on: c => !!c.card?.defense || /\bWard\b/.test(c.text), sets: ['sr'],
+    text: { any: 'Discard it from your hand when a Raid would hit you, and the Raid misses you. Each Ward then feeds its House: Wardens hitch it, Ledgers Cache 2, Dunerunners Mirage 2, Embers Offer.' },
+    rulings: { any: ['Wards don’t draw a card.'] },
+  },
+  {
+    term: 'Omen', on: c => /\bOmens?\b/.test(c.text) || (c.set === 'sr' && !!c.card?.superVillain), sets: ['sr'],
+    text: { any: 'Once each turn you may Inscribe: spend 3, 5 or 7 Omens for 1, 2 or 3 Legend. Omens carry over from turn to turn. Each Calamity also takes a toll of 1 Omen.' },
+    rulings: { any: [
+      'Omens come only from Align lines, Caravan lines, once-a-turn lines and a kept Vow. Never from a draw.',
+      'Low Sun: at the start of their turn, the player or players with the fewest Legend gain 2 Omens.',
+      'Ties at the end go first to Calamities beaten, then to Omens unspent.',
+    ] },
+  },
+  {
+    term: 'Tomb', on: has(/\bTomb\b/), sets: ['sr'],
+    text: { any: 'Each player’s destroyed cards stay theirs, face up in front of them, and still count for Legend. Offer puts cards there.' },
+  },
+  {
+    term: 'Thirst', on: c => c.id === 'srThirst' || /\bThirst\b/.test(c.text), sets: ['sr'],
+    text: { any: 'Worth −1 Legend at the end of the game, and does nothing. Destroyed, it goes back to its stack (and its −1 with it).' },
+  },
+  {
+    term: 'Bazaar', on: has(/\bBazaar\b/), sets: ['sr'],
+    text: { any: 'The cards for sale; gaps refill at the end of the turn from the Road, whose next card is face up. First the two cards there longest go to the bottom of the Road, and the Bazaar holds at most 2 cards of a House.' },
+    rulings: { any: [
+      'Once each turn you may Reserve a Bazaar card (RESERVE, beside BUY) at no cost: it waits face up in front of you, at most 2, to be bought later at its cost.',
+      'Cycle the Bazaar for 1 Water.',
+      'If the Road is empty after the refill, the last round starts: everyone gets the same number of turns.',
+    ] },
+  },
+  {
+    term: 'Calamity', on: c => c.set === 'sr' && !!c.card?.superVillain, sets: ['sr'],
+    text: { any: `The face-up top of the Calamity stack: buy it with Water and an Omen toll of 1 to beat it, one a turn. The next stays hidden until it rises at the end of the turn. Each one you have beaten beyond whoever has beaten the fewest makes the next cost more.` },
+    rulings: { any: [
+      `Beat it and choose. A trophy stays in front of you with its full Legend, where nothing can touch it. A weapon goes into your discard pile, a card you play, worth ${SR_WEAPON_LEGEND} Legend wherever it ends up.`,
+      'The last Calamity asks nothing: it’s a trophy.',
+    ] },
+  },
+  {
+    term: 'While risen', on: has(/While risen/), sets: ['sr'],
+    text: { any: 'This Calamity’s passive works while it’s the face-up top of the stack. It ends the moment it’s beaten, and the next one’s starts when it rises.' },
+  },
+  {
+    term: 'Rising', on: c => c.set === 'sr' && !!c.card?.firstAppearance, sets: ['sr'],
+    text: { any: 'When this Calamity rises at the end of a turn (after the one above it is beaten), its Rising happens to every player. It happens once: reading the card later doesn’t set it off again.' },
+  },
+  {
+    term: 'Vow and Boon', on: has(/^(Vow|Boon):/m), sets: ['sr'],
+    text: { any: 'A Caravan Master’s Vow is a goal on their House’s engine. Keep it and the Boon unlocks at once, stays on for the rest of the game, and pays +1 Omen once.' },
+    rulings: { any: ['A Boon can’t be bought, destroyed or knocked out, and it doesn’t take a camel.'] },
   },
 
   // ── Justice League Dark ──
@@ -353,6 +458,7 @@ export const CARD_RULINGS: Record<string, string[]> = {
 
 /** The set a card belongs to, from its id (Blackest Night's start with bn, War of Light's with wl). */
 export function setOfCard(id: string): DcRulesSet {
+  if (id.startsWith('sr')) return 'sr'
   if (id.startsWith('wl')) return 'wol'
   if (id.startsWith('bn')) return 'bn'
   if (jldCardOrNull(id)) return 'jld'
@@ -376,10 +482,13 @@ export function rulingsFor(card: { id: string; text?: string }, game?: DcRulesSe
   const probe: Probe = { id, set: own, text, card: data }
   const keywords: CardRulings['keywords'] = []
   const rulings: string[] = []
+  // Saltroad has its own words: only the keywords that name it
+  const sr = own === 'sr' || at === 'sr'
   for (const k of KEYWORDS) {
+    if (sr && !k.sets?.includes('sr') && !k.text.sr) continue
     if (k.sets && !k.sets.includes(own) && !k.sets.includes(at)) continue
     if (!k.on(probe)) continue
-    const t = pick(k.text, at, own)
+    const t = sr ? k.text.sr ?? k.text.any : pick(k.text, at, own)
     if (t) keywords.push({ term: k.term, text: t })
     // a set's own rulings only at its table
     for (const r of [...(k.rulings?.any ?? []), ...(k.rulings?.[at] ?? [])]) rulings.push(r)

@@ -46,7 +46,8 @@ appear as text only; no characters, logos or published art.
   the card still picks it), and the card asking can be tapped to read (its cream TAP TO READ pill hangs below the card,
   clear of its name, #481). An option prompt (Black Manta) shows its card.
 - **Card lookup and rulings (#560, every set):** every card shown full size (a tap in the game, the log's reading views,
-  the full log) has a RULINGS › button when the card has any. It opens a cream sheet: ON THIS CARD (what its keywords
+  the full log) has a RULINGS pill in its top row, beside ← Back, when the card has any (off the card face so the card
+  keeps its room, #594). It opens a cream sheet: ON THIS CARD (what its keywords
   mean, worded for the table's set) and HOW IT PLAYS HERE (this app's rulings for the card). Holding a card 450 ms (the
   Line-Up, the Kick and Super-Villain tiles, the Line-Up grid, log rows, the full log, the spell log) opens it with the
   rulings up; moving 8 px cancels, and the sheet ignores a close for 350 ms after it opens. Data: `src/data/dcRulings.ts`

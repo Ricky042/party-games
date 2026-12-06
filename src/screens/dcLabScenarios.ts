@@ -1900,7 +1900,7 @@ export const SCENARIOS: LabScenario[] = [
   // ── The card lookup: a card's keywords and rulings (2026-12-03) ──
   {
     id: 'lookup', title: '154 · Base set: a Line-Up card’s rulings', me: 'p0', view: 'rack',
-    note: 'X-Ray Vision read in full from the Line-Up with its rulings sheet up: ON THIS CARD (Foe), then HOW IT PLAYS HERE (the borrowed X-Ray Vision ruling, Undo). ✕ or the dark above closes it; RULINGS › under the card opens it again. Back to the rack, then hold a Line-Up card (or the Kick, or the Super-Villain) for half a second: it opens with the sheet up. Open the LOG and hold a row with a card: the same.',
+    note: 'X-Ray Vision read in full from the Line-Up with its rulings sheet up: ON THIS CARD (Foe), then HOW IT PLAYS HERE (the borrowed X-Ray Vision ruling, Undo). ✕ or the dark above closes it; the RULINGS pill at the top, beside ← Back, opens it again. Back to the rack, then hold a Line-Up card (or the Kick, or the Super-Villain) for half a second: it opens with the sheet up. Open the LOG and hold a row with a card: the same.',
     build: () => playedLog(table()),
     zoom: { inst: 'xRayVision#50', from: 'lineUp', index: 1, rulings: true },
     steps: [],
@@ -2047,7 +2047,7 @@ export const SCENARIOS: LabScenario[] = [
   },
   {
     id: 'sr-toll', title: '177 · Saltroad: a Calamity and its Omen toll', me: 'p0',
-    note: 'The Calamity read in full: night throughout (bar, art pane with a gold eye, body in bone words, gold meta, the gold frame), CALAMITY · n LEGEND in its head, Rising and Calamity in the rulings line, its Omen toll. The Sphinx banner under the seats is night and gold too. You are one Omen short of the toll: the Master’s place shows it. Close it: the Calamity stack on the table has the same night face.',
+    note: 'The Calamity read in full: night throughout (bar, art pane with a gold eye, body in bone words, gold meta, the gold frame), CALAMITY · n LEGEND in its head, its Omen toll, and the RULINGS pill at the top (Calamity, While risen, Rising, Omen, with the trophy-or-weapon rule). The Sphinx banner under the seats is night and gold too. You are one Omen short of the toll: the Master’s place shows it. Close it: the Calamity stack on the table has the same night face.',
     zoom: { inst: 'srcGhulrath#0', from: 'superVillain' },
     build: () => {
       const s = srTable()
@@ -2056,6 +2056,13 @@ export const SCENARIOS: LabScenario[] = [
       P(s, 'p0').srOmen = Math.max(0, srToll(s, s.superVillains[0]) - 1)
       return s
     },
+    steps: [],
+  },
+  {
+    id: 'sr-lookup', title: '178 · Saltroad: a card’s keywords in its rulings', me: 'p0', view: 'rack',
+    note: 'Mirage Pyre read in full with its rulings up: Mirage and Offer explained in Saltroad’s own words (no Attack, Crypt or Line-Up), with the Mirage and Offer rulings. The card face has no RULINGS line: the pill sits at the top beside ← Back. Close the sheet and tap the pill: it opens again. Hold any Bazaar card or the Calamity for half a second: each opens with its sheet up.',
+    build: () => { const s = srTable(); s.lineUp[1] = 'srMiragePyre#90'; return s },
+    zoom: { inst: 'srMiragePyre#90', from: 'lineUp', index: 1, rulings: true },
     steps: [],
   },
   // ── Lantern Ages (docs/games/wol-ages.md): War of Light drafted from three Ages' structures ──

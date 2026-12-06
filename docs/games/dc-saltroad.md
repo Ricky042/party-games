@@ -455,7 +455,7 @@ The War of Light artifact (`tools/wol/build.mjs` → `tools/wol/page.html`) gets
   `sr-lobby`, `sr-draft`, `sr-hitch`, `sr-caravan-full`, `sr-trigger-chain`, `sr-trail`, `sr-mirage`, `sr-offer`,
   `sr-cache-unearth`, `sr-inscribe`, `sr-toll`, `sr-stash`, `sr-reserve`, `sr-raid-up`, `sr-ward`, `sr-vow-progress`,
   `sr-vow-kept`, `sr-next-calamity`, and one per passive.
-- **Helper and rulings:** `src/helper/content/saltroad.ts`, `src/data/dcRulings.ts`.
+- **Helper and rulings:** `src/helper/content/saltroad.ts`, `src/data/dcRulings.ts` (its own rules set `'sr'`: at a Saltroad table the RULINGS sheet explains only Saltroad's keywords, worded from "Keywords (exact text)" above, #594).
 - **Tests:**
   - `src/utils/dc/saltroad.test.ts`: the keywords, the Caravan, Align with neighbours, Vows, Stash, Reserve, the Sands
     Hold, Raids, and 60 random games with no card lost or copied

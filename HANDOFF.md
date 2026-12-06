@@ -18,6 +18,7 @@ the DC Deck-Building Game (#192). Spyfall, Two Rooms, Wingspan Pocket (Pokémon-
 
 ## Most recent work
 
+- **2026-12-06:** Rulings off the card (#594): a RULINGS pill in the card view's top row (every set), and Saltroad's keywords (Cache, Mirage, Align…) explained in it (lab 178).
 - **2026-12-05:** Saltroad P4 round 4 (#589): the Vizier's Vow is now "Cache 4 times in the game" and its Boon a free Unearth each turn; a Cache from the bank sets off "When you Cache"; seven Ember and Ledger cards retuned; the Expert waits to Unearth. Never-kept Vows 16% (the Vizier 49% to 16%); two refits dropped, the Expert's table stays. Claude's rulings are in the doc.
 - **2026-12-05:** Saltroad P4 round 3 and P6 Helper (#588): Funeral Procession built (a sent-away Caravan card may be Offered), Tamun, Sefa and the Vizier's Vows smaller, Ishkar's Boon up to +2, and the Expert plays no-House cards first and starts in its Master's House. Never-kept Vows 46% to 19%; rounds 16-18; no stalls. Saltroad has its own Helper tips. Claude's rulings are in the doc.
 - **2026-12-05:** Saltroad P6: Learn to play, part six (#587, `/#/tutorials/dc/6`): two turns as Ilun against Priya, from the Vow to a Trophy.
