@@ -1,0 +1,663 @@
+[
+ {
+  "id": "wlMartianManhunter.a",
+  "card": "wlMartianManhunter",
+  "name": "Power only",
+  "why": "Too strong at 5: Power, a card and Undying in one. Drop the draw.",
+  "status": "proposed",
+  "patch": {
+   "cards": {
+    "wlMartianManhunter": {
+     "wl": {
+      "fx": [
+       {
+        "k": "power",
+        "n": 2
+       }
+      ]
+     }
+    }
+   }
+  }
+ },
+ {
+  "id": "wlMartianManhunter.b",
+  "card": "wlMartianManhunter",
+  "name": "Costs 6",
+  "why": "Same card, one step dearer so it is not the first big buy.",
+  "status": "proposed",
+  "patch": {
+   "cards": {
+    "wlMartianManhunter": {
+     "cost": 6
+    }
+   }
+  }
+ },
+ {
+  "id": "wlMartianManhunter.c",
+  "card": "wlMartianManhunter",
+  "name": "No Undying",
+  "why": "Keeps the Power and draw but it no longer replays from the discard pile.",
+  "status": "proposed",
+  "patch": {
+   "cards": {
+    "wlMartianManhunter": {
+     "wl": {
+      "undying": null
+     }
+    }
+   }
+  }
+ },
+ {
+  "id": "wlPhantomStranger.a",
+  "card": "wlPhantomStranger",
+  "name": "Costs 6",
+  "why": "Draw two plus Dredge is too reliable at 5.",
+  "status": "proposed",
+  "patch": {
+   "cards": {
+    "wlPhantomStranger": {
+     "cost": 6
+    }
+   }
+  }
+ },
+ {
+  "id": "wlPhantomStranger.b",
+  "card": "wlPhantomStranger",
+  "name": "Draw one, +1 Power",
+  "why": "Less raw card flow, still Dredge.",
+  "status": "proposed",
+  "patch": {
+   "cards": {
+    "wlPhantomStranger": {
+     "wl": {
+      "fx": [
+       {
+        "k": "power",
+        "n": 1
+       },
+       {
+        "k": "draw",
+        "n": 1
+       }
+      ]
+     }
+    }
+   }
+  }
+ },
+ {
+  "id": "wlPhantomStranger.c",
+  "card": "wlPhantomStranger",
+  "name": "No Dredge",
+  "why": "Draw two stays; the Dredge loop goes.",
+  "status": "proposed",
+  "patch": {
+   "cards": {
+    "wlPhantomStranger": {
+     "wl": {
+      "dredge": null
+     }
+    }
+   }
+  }
+ },
+ {
+  "id": "wlDespotellis.a",
+  "card": "wlDespotellis",
+  "name": "Costs 3",
+  "why": "Cheap Madness payoff is too easy to fit in.",
+  "status": "proposed",
+  "patch": {
+   "cards": {
+    "wlDespotellis": {
+     "cost": 3
+    }
+   }
+  }
+ },
+ {
+  "id": "wlDespotellis.b",
+  "card": "wlDespotellis",
+  "name": "Madness: Power only",
+  "why": "Madness still pays +2 Power but no longer draws.",
+  "status": "proposed",
+  "patch": {
+   "cards": {
+    "wlDespotellis": {
+     "wl": {
+      "madness": [
+       {
+        "k": "power",
+        "n": 2
+       }
+      ]
+     }
+    }
+   }
+  }
+ },
+ {
+  "id": "wlDespotellis.c",
+  "card": "wlDespotellis",
+  "name": "One copy",
+  "why": "Rarer, so it shapes fewer games.",
+  "status": "proposed",
+  "patch": {
+   "cards": {
+    "wlDespotellis": {
+     "copies": 1
+    }
+   }
+  }
+ },
+ {
+  "id": "wlBlackCorps.a",
+  "card": "wlBlackCorps",
+  "name": "Costs 5",
+  "why": "The Attack is too good at 4.",
+  "status": "proposed",
+  "patch": {
+   "cards": {
+    "wlBlackCorps": {
+     "cost": 5
+    }
+   }
+  }
+ },
+ {
+  "id": "wlBlackCorps.b",
+  "card": "wlBlackCorps",
+  "name": "+1 Power",
+  "why": "Same Attack, less Power.",
+  "status": "proposed",
+  "patch": {
+   "cards": {
+    "wlBlackCorps": {
+     "wl": {
+      "fx": [
+       {
+        "k": "power",
+        "n": 1
+       },
+       {
+        "k": "attack",
+        "foe": [
+         {
+          "k": "topdeckStarter"
+         }
+        ]
+       }
+      ]
+     }
+    }
+   }
+  }
+ },
+ {
+  "id": "wlBlackCorps.c",
+  "card": "wlBlackCorps",
+  "name": "Attack: discard at random",
+  "why": "A softer Attack: each foe discards a card at random.",
+  "status": "proposed",
+  "patch": {
+   "cards": {
+    "wlBlackCorps": {
+     "wl": {
+      "fx": [
+       {
+        "k": "power",
+        "n": 2
+       },
+       {
+        "k": "attack",
+        "foe": [
+         {
+          "k": "discardRandom",
+          "n": 1
+         }
+        ]
+       }
+      ]
+     }
+    }
+   }
+  }
+ },
+ {
+  "id": "wlZamaron.a",
+  "card": "wlZamaron",
+  "name": "Costs 4",
+  "why": "Awkward and never bought at 5.",
+  "status": "proposed",
+  "patch": {
+   "cards": {
+    "wlZamaron": {
+     "cost": 4
+    }
+   }
+  }
+ },
+ {
+  "id": "wlZamaron.b",
+  "card": "wlZamaron",
+  "name": "Discard only one",
+  "why": "Draw two, discard one: real card gain.",
+  "status": "proposed",
+  "patch": {
+   "cards": {
+    "wlZamaron": {
+     "wl": {
+      "use": {
+       "cost": {
+        "k": "none"
+       },
+       "ops": [
+        {
+         "k": "draw",
+         "n": 2
+        },
+        {
+         "k": "discard",
+         "n": 1
+        }
+       ],
+       "label": "Zamaron: draw two cards, then discard one"
+      }
+     }
+    }
+   }
+  }
+ },
+ {
+  "id": "wlZamaron.c",
+  "card": "wlZamaron",
+  "name": "Draw two, discard two, +1 Power",
+  "why": "A payoff for the discards.",
+  "status": "proposed",
+  "patch": {
+   "cards": {
+    "wlZamaron": {
+     "wl": {
+      "use": {
+       "cost": {
+        "k": "none"
+       },
+       "ops": [
+        {
+         "k": "draw",
+         "n": 2
+        },
+        {
+         "k": "discard",
+         "n": 2
+        },
+        {
+         "k": "power",
+         "n": 1
+        }
+       ],
+       "label": "Zamaron: draw two, discard two, +1 Power"
+      }
+     }
+    }
+   }
+  }
+ },
+ {
+  "id": "wlOdym.a",
+  "card": "wlOdym",
+  "name": "Costs 4",
+  "why": "Too slow for a 5-cost location.",
+  "status": "proposed",
+  "patch": {
+   "cards": {
+    "wlOdym": {
+     "cost": 4
+    }
+   }
+  }
+ },
+ {
+  "id": "wlOdym.b",
+  "card": "wlOdym",
+  "name": "Mill three",
+  "why": "Fuels Mill and Delirium harder.",
+  "status": "proposed",
+  "patch": {
+   "cards": {
+    "wlOdym": {
+     "wl": {
+      "use": {
+       "cost": {
+        "k": "none"
+       },
+       "ops": [
+        {
+         "k": "mill",
+         "n": 3
+        },
+        {
+         "k": "draw",
+         "n": 1
+        }
+       ],
+       "label": "Odym: put the top three cards of your deck into your discard pile, then draw a card"
+      }
+     }
+    }
+   }
+  }
+ },
+ {
+  "id": "wlOdym.c",
+  "card": "wlOdym",
+  "name": "+1 Power",
+  "why": "A Power for the Mill.",
+  "status": "proposed",
+  "patch": {
+   "cards": {
+    "wlOdym": {
+     "wl": {
+      "use": {
+       "cost": {
+        "k": "none"
+       },
+       "ops": [
+        {
+         "k": "mill",
+         "n": 2
+        },
+        {
+         "k": "draw",
+         "n": 1
+        },
+        {
+         "k": "power",
+         "n": 1
+        }
+       ],
+       "label": "Odym: Mill two, draw a card, +1 Power"
+      }
+     }
+    }
+   }
+  }
+ },
+ {
+  "id": "wlBookOfParallax.a",
+  "card": "wlBookOfParallax",
+  "name": "Costs 4",
+  "why": "A slow engine for 5.",
+  "status": "proposed",
+  "patch": {
+   "cards": {
+    "wlBookOfParallax": {
+     "cost": 4
+    }
+   }
+  }
+ },
+ {
+  "id": "wlBookOfParallax.b",
+  "card": "wlBookOfParallax",
+  "name": "Discard: +1 Power and Surveil 1",
+  "why": "Each discard also tidies the deck.",
+  "status": "proposed",
+  "patch": {
+   "cards": {
+    "wlBookOfParallax": {
+     "wl": {
+      "use": {
+       "cost": {
+        "k": "discard"
+       },
+       "ops": [
+        {
+         "k": "power",
+         "n": 1
+        },
+        {
+         "k": "surveil",
+         "n": 1
+        }
+       ],
+       "any": true,
+       "label": "Book of Parallax: discard a card, +1 Power, Surveil 1"
+      }
+     }
+    }
+   }
+  }
+ },
+ {
+  "id": "wlBookOfParallax.c",
+  "card": "wlBookOfParallax",
+  "name": "Costs 3",
+  "why": "Cheap enabler.",
+  "status": "proposed",
+  "patch": {
+   "cards": {
+    "wlBookOfParallax": {
+     "cost": 3
+    }
+   }
+  }
+ },
+ {
+  "id": "wlYsmault.a",
+  "card": "wlYsmault",
+  "name": "Costs 4",
+  "why": "5 is too dear for a once-a-turn trade.",
+  "status": "proposed",
+  "patch": {
+   "cards": {
+    "wlYsmault": {
+     "cost": 4
+    }
+   }
+  }
+ },
+ {
+  "id": "wlYsmault.b",
+  "card": "wlYsmault",
+  "name": "Gain up to 3 more",
+  "why": "A better trade.",
+  "status": "proposed",
+  "patch": {
+   "cards": {
+    "wlYsmault": {
+     "wl": {
+      "use": {
+       "cost": {
+        "k": "destroyHand"
+       },
+       "ops": [
+        {
+         "k": "gain",
+         "costMax": 0,
+         "plusLast": 3
+        }
+       ],
+       "label": "Ysmault: destroy a card in your hand, gain a card costing up to 3 more"
+      }
+     }
+    }
+   }
+  }
+ },
+ {
+  "id": "wlYsmault.c",
+  "card": "wlYsmault",
+  "name": "Gain, then +1 Power",
+  "why": "The trade also pays a Power, so it is worth doing late.",
+  "status": "proposed",
+  "patch": {
+   "cards": {
+    "wlYsmault": {
+     "wl": {
+      "use": {
+       "cost": {
+        "k": "destroyHand"
+       },
+       "ops": [
+        {
+         "k": "gain",
+         "costMax": 0,
+         "plusLast": 2
+        },
+        {
+         "k": "power",
+         "n": 1
+        }
+       ],
+       "label": "Ysmault: destroy a card in your hand, gain a card costing up to 2 more, +1 Power"
+      }
+     }
+    }
+   }
+  }
+ },
+ {
+  "id": "wlWellspring.a",
+  "card": "wlWellspring",
+  "name": "Costs 4",
+  "why": "Needs a Mill deck at 5.",
+  "status": "proposed",
+  "patch": {
+   "cards": {
+    "wlWellspring": {
+     "cost": 4
+    }
+   }
+  }
+ },
+ {
+  "id": "wlWellspring.b",
+  "card": "wlWellspring",
+  "name": "Base +2",
+  "why": "More Power without Mill.",
+  "status": "proposed",
+  "patch": {
+   "cards": {
+    "wlWellspring": {
+     "wl": {
+      "fx": [
+       {
+        "k": "power",
+        "n": 2,
+        "per": {
+         "of": "mill"
+        },
+        "max": 5
+       }
+      ]
+     }
+    }
+   }
+  }
+ },
+ {
+  "id": "wlWellspring.c",
+  "card": "wlWellspring",
+  "name": "Up to +6",
+  "why": "A higher ceiling.",
+  "status": "proposed",
+  "patch": {
+   "cards": {
+    "wlWellspring": {
+     "wl": {
+      "fx": [
+       {
+        "k": "power",
+        "n": 1,
+        "per": {
+         "of": "mill"
+        },
+        "max": 6
+       }
+      ]
+     }
+    }
+   }
+  }
+ },
+ {
+  "id": "wlBloodAltar.a",
+  "card": "wlBloodAltar",
+  "name": "Costs 3",
+  "why": "Cheap enough to take early.",
+  "status": "proposed",
+  "patch": {
+   "cards": {
+    "wlBloodAltar": {
+     "cost": 3
+    }
+   }
+  }
+ },
+ {
+  "id": "wlBloodAltar.b",
+  "card": "wlBloodAltar",
+  "name": "Up to +6",
+  "why": "Bigger payoff for big cards.",
+  "status": "proposed",
+  "patch": {
+   "cards": {
+    "wlBloodAltar": {
+     "wl": {
+      "use": {
+       "cost": {
+        "k": "destroyHand"
+       },
+       "ops": [
+        {
+         "k": "power",
+         "per": {
+          "of": "lastCost"
+         },
+         "max": 6
+        }
+       ],
+       "label": "Blood Altar: destroy a card in your hand, +Power equal to its cost"
+      }
+     }
+    }
+   }
+  }
+ },
+ {
+  "id": "wlBloodAltar.c",
+  "card": "wlBloodAltar",
+  "name": "Costs 4, up to +5",
+  "why": "Middle ground.",
+  "status": "proposed",
+  "patch": {
+   "cards": {
+    "wlBloodAltar": {
+     "cost": 4,
+     "wl": {
+      "use": {
+       "cost": {
+        "k": "destroyHand"
+       },
+       "ops": [
+        {
+         "k": "power",
+         "per": {
+          "of": "lastCost"
+         },
+         "max": 5
+        }
+       ],
+       "label": "Blood Altar: destroy a card in your hand, +Power equal to its cost"
+      }
+     }
+    }
+   }
+  }
+ }
+]
