@@ -98,10 +98,28 @@ export async function stageSuite(c: SuiteCtx): Promise<string> {
     const mk = MAKEOVERS.find(m => m.id === name)
     const patch = mk ? mk.patch : name && existsSync(name) ? JSON.parse(readFileSync(name, 'utf8')) : null
     if (!patch) return 'suite ab: give --patch <makeover id or patch file>'
-    const r = await abTest(judgeOf(c.a.judge ?? 'B'), patch, { out: join(c.out, 'ab', name.replace(/[^w.-]/g, '_')), workers: c.workers, seed: c.seed, deals: Math.round(Number(c.a.deals ?? 400) * c.scale), stop: () => existsSync(join(c.out, 'STOP')) })
+    const r = await abTest(judgeOf(c.a.judge ?? 'B'), patch, { out: join(c.out, 'ab', name.replace(/[^\w.-]/g, '_')), workers: c.workers, seed: c.seed, deals: Math.round(Number(c.a.deals ?? 400) * c.scale), stop: () => existsSync(join(c.out, 'STOP')) })
     const txt = JSON.stringify(r, null, 1)
-    writeFileSync(join(c.out, 'ab-' + name.replace(/[^w.-]/g, '_') + '.json'), txt)
+    writeFileSync(join(c.out, 'ab-' + name.replace(/[^\w.-]/g, '_') + '.json'), txt)
     return txt
   }
-  return `suite: unknown --do ${what} (score, ab)`
+  if (what === 'screen') {
+    // every makeover not rejected through the A/B under judge B; passers are re-tried under A and C. Resumable (screen.json), STOP-able.
+    const f = join(c.out, 'screen.json')
+    const res: Record<string, unknown> = existsSync(f) ? JSON.parse(readFileSync(f, 'utf8')) : {}
+    const todo = MAKEOVERS.filter(m => m.status !== 'rejected' && !res[m.id])
+    let i = 0
+    for (const m of todo) {
+      if (existsSync(join(c.out, 'STOP'))) break
+      c.status?.({ stage: 'screen', makeover: m.id, done: i++, total: todo.length })
+      const o = { out: join(c.out, 'ab', m.id), workers: c.workers, seed: c.seed, deals: Math.round(Number(c.a.deals ?? 400) * c.scale), stop: () => existsSync(join(c.out, 'STOP')) }
+      const b = await abTest(judgeOf('B'), m.patch, o)
+      const extra: Record<string, unknown> = {}
+      if (b.verdict === 'pass' && b.confirmed) for (const j of ['A', 'C']) extra[j] = await abTest(judgeOf(j), m.patch, { ...o, out: join(o.out, j) })
+      res[m.id] = { B: b, ...extra }
+      writeFileSync(f, JSON.stringify(res, null, 1))
+    }
+    return JSON.stringify(res, null, 1)
+  }
+  return `suite: unknown --do ${what} (score, ab, screen)`
 }
