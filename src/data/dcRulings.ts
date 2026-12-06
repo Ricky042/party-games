@@ -192,6 +192,19 @@ export const KEYWORDS: KeywordDef[] = [
     ] },
   },
   {
+    // Lantern Forge (docs/games/dc-war-of-light-forge.md): the face says "Battery —" only at a Forge table
+    term: 'Battery', on: has(/\bBattery —/), sets: ['wol'],
+    text: { any: 'On your turn you may charge this card from your hand into your Battery instead of playing it: its effect doesn’t happen, and its Battery line works every turn while it stays there. Your Battery holds 4 cards (each colour’s Battery card holds one more, 6 at most); charging into a full one discharges a card of your choice to your discard pile.' },
+    rulings: { any: [
+      'A line goes off once a turn unless it says more. A card just charged never sets off its own “When you charge another card”.',
+      'Charging isn’t playing or discarding: it sets off no “When you play” line and counts for no Mill.',
+      'Charged cards are yours (they score their VP) but never in your deck. Nothing reaches them: no Attack, Relic, the Anti-Monitor or Superboy-Prime. Their Ongoing and Defense text doesn’t work there.',
+      'While a colour is dark, that colour’s Battery lines are off.',
+      '“Is met” lines go off when a Mill, Delirium or Tithe line on one of your cards is met on your turn, a Battery line’s own included.',
+      'A Dredge in your end-of-turn draw sets off “When you Dredge” at the start of your next turn.',
+    ] },
+  },
+  {
     term: 'Tithe', on: has(/\bTithe \d/), sets: ['wol'],
     text: { any: 'If the cards in your Crypt cost N or more in total, this also happens. The pile rail shows your Crypt’s total beside its count.' },
     rulings: { any: ['A borrowed card counts only in its owner’s Crypt.'] },

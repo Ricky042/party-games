@@ -5,7 +5,7 @@ open rulings, what to play-test) is in `docs/games/`; the history is in `docs/de
 Keep this file to one page: replace a line when it changes, remove it when it's done, and keep only the last five
 "Most recent work" lines.
 
-Last updated 2026-12-05.
+Last updated 2026-12-06.
 
 ## The games
 
@@ -14,16 +14,15 @@ Middle-earth, Blackest Night, War of Light, Wingspan Pocket, Tend, Last Light. W
 Clocktower Prey tier 1 to 3 upgrades; What On Earth Skeleton Crew; DC Reactions; Harmonies first-game hints.
 
 Home: the stack is Clocktower, Fake Artist, What On Earth, Harmonies, 7 Wonders Duel; beside it, Middle-earth and
-the DC Deck-Building Game (#192). Spyfall, Two Rooms, Wingspan Pocket (Pokémon-themed, #342), Tend (#363, Valley Road look #380), the Last Light prototype (#564) and the Lantern Ages prototype (#576) are on the All games screen only (it lists every game, #379).
+the DC Deck-Building Game (#192). Spyfall, Two Rooms, Wingspan Pocket (Pokémon-themed, #342), Tend (#363, Valley Road look #380), the Last Light prototype (#564) and the Lantern Ages prototype (#576) and the Lantern Forge prototype (#595, a DC lobby switch) are on the All games screen only (it lists every game, #379).
 
 ## Most recent work
 
+- **2026-12-06:** Lantern Forge (#595): War of Light as an engine builder, a Battery of charged cards (54 lines; lab 179 to 183; `docs/games/dc-war-of-light-forge.md`). Claude's design calls are for the user to overturn; needs real-table play, a charge-heuristic pass, Sinestro and Helper tips.
 - **2026-12-06:** Rulings off the card (#594): a RULINGS pill in the card view's top row (every set), and Saltroad's keywords (Cache, Mirage, Align…) explained in it (lab 178).
 - **2026-12-05:** Saltroad P4 round 4 (#589): the Vizier's Vow is now "Cache 4 times in the game" and its Boon a free Unearth each turn; a Cache from the bank sets off "When you Cache"; seven Ember and Ledger cards retuned; the Expert waits to Unearth. Never-kept Vows 16% (the Vizier 49% to 16%); two refits dropped, the Expert's table stays. Claude's rulings are in the doc.
 - **2026-12-05:** Saltroad P4 round 3 and P6 Helper (#588): Funeral Procession built (a sent-away Caravan card may be Offered), Tamun, Sefa and the Vizier's Vows smaller, Ishkar's Boon up to +2, and the Expert plays no-House cards first and starts in its Master's House. Never-kept Vows 46% to 19%; rounds 16-18; no stalls. Saltroad has its own Helper tips. Claude's rulings are in the doc.
 - **2026-12-05:** Saltroad P6: Learn to play, part six (#587, `/#/tutorials/dc/6`): two turns as Ilun against Priya, from the Vow to a Trophy.
-- **2026-12-05:** Saltroad P4 round 2 and P5 (#586): Inscribe 3 / 5 / 7, printed Legend only at cost 6+, a Caravan trigger limit, the Vows resized, 14 cards retuned, a refit Expert, and an empty Road now ends the game (one stall in 1,150). Margin 3.6, spread 7.3, leader at 30% 36%, no stalls; Vows, the engine and the Houses still miss. The salt look and the art are in (lab 172 to 177; the art picks are provisional). Claude's rulings are in the doc.
-- **2026-12-05:** Saltroad P4 round 1 (#585): 6 Calamities a game, tolls 1, Low Sun on at 2, Inscribe 3 / 4 / 6, and a fitted Saltroad Expert (the "Expert" had been Hard). 400 Expert games: 19-20 rounds, margin 4.5, spread 7.8, no stalls; Vows, the engine and the Houses still miss. Claude's rulings are in the doc for the user to overturn.
 
 ## Roadmap: make it a real app (#320; free plan, friends and the odd stranger)
 

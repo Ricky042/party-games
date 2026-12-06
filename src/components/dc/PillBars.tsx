@@ -9,7 +9,7 @@ import type { CardType } from './types'
 import { TypeMark } from './marks'
 import { CardArt } from './CardArt'
 import { DiscardPileMark, HauntMark } from './bnMarks'
-import { CommanderMark } from './wlMarks'
+import { BatteryMark, CommanderMark } from './wlMarks'
 import { CamelSlot, HouseMark, LegendMark, OmenMark, SrFitName, VowMeter } from './srMarks'
 import { CORPS_HEX } from './wlLook'
 import type { WlCorps } from './wlLook'
@@ -22,7 +22,7 @@ export interface TapPillData { key: string; inst: string; name: string; fx: stri
   /** Saltroad: a compact pill, so the Reserve's buys never sit behind the bar's sideways scroll: a Reserve card's type
    *  mark, its name (cut short as the bar fills) and price; an Inscribe tier's Omen mark and its trade alone */
   sr?: { mark: 'reserve' | 'inscribe'; type?: CardType; house?: 'wardens' | 'runners' | 'embers' | 'ledgers' } }
-export interface OnPillData { key: string; inst: string; name: string; fx: string; icon: 'type' | 'haunt' | 'pile'; type: CardType; kind: 'plain' | 'haunt' | 'lit'
+export interface OnPillData { key: string; inst: string; name: string; fx: string; icon: 'type' | 'haunt' | 'pile' | 'battery'; type: CardType; kind: 'plain' | 'haunt' | 'lit'
   /** Saltroad: the card's House, its glyph in the type mark's place */
   house?: 'wardens' | 'runners' | 'embers' | 'ledgers' }
 /** Your commander's place (W3): waiting (`can`: your Power covers the call), in play (active: once, passive: on),
@@ -77,7 +77,7 @@ function OnPill({ p, sel, onPress }: { p: OnPillData; sel: boolean; onPress: () 
       style={{ ['--d' as string]: '260ms', ['--kp' as string]: 1.1, flex: 'none', height: 24, display: 'inline-flex', alignItems: 'center', gap: 4, padding: '0 9px 0 6px', boxSizing: 'border-box', whiteSpace: 'nowrap', color: color.ink, cursor: 'pointer',
         background: lit ? color.lanternLight : p.kind === 'haunt' ? '#e7e0f7' : color.card, border: (lit ? 2 : 1.5) + 'px solid ' + color.ink, borderRadius: 12,
         boxShadow: lit ? '0 0 0 3px rgba(185,166,240,.45)' : sel ? '0 0 0 2px ' + color.ink : 'none', fontFamily: font.body, fontWeight: lit ? 700 : 600, fontSize: 11.5 }}>
-      {p.icon === 'haunt' ? <HauntMark size={12} fill={lit ? color.card : color.lanternLight} /> : p.icon === 'pile' ? <DiscardPileMark size={13} /> : p.house ? <HouseMark house={p.house} size={11} /> : <TypeMark type={p.type} size={10} outline={2} />}
+      {p.icon === 'haunt' ? <HauntMark size={12} fill={lit ? color.card : color.lanternLight} /> : p.icon === 'battery' ? <BatteryMark size={13} /> : p.icon === 'pile' ? <DiscardPileMark size={13} /> : p.house ? <HouseMark house={p.house} size={11} /> : <TypeMark type={p.type} size={10} outline={2} />}
       <b style={{ fontFamily: font.display, fontWeight: 400, fontSize: 12.5, letterSpacing: '.03em' }}>{p.name}</b>
       {p.fx ? <span>{p.fx}</span> : null}
     </button>

@@ -2065,6 +2065,36 @@ export const SCENARIOS: LabScenario[] = [
     zoom: { inst: 'srMiragePyre#90', from: 'lineUp', index: 1, rulings: true },
     steps: [],
   },
+  // ── Lantern Forge (docs/games/dc-war-of-light-forge.md): War of Light as an engine builder, a prototype ──
+  {
+    id: 'wl-forge-lobby', title: '179 · Lantern Forge: the lobby', me: 'p0', listing: 'on',
+    note: 'THE GAME card says LANTERN FORGE · PROTOTYPE. CHANGE ›: under WAR OF LIGHT the LANTERN FORGE row is ticked (Blackest Night, Saltroad and Lantern Ages are not), the hero draft is on, and Champion hints and Move grades are gone.',
+    build: () => lobbyOf({ forge: true }), steps: [],
+  },
+  {
+    id: 'wl-forge-table', title: '180 · Lantern Forge: your turn, two cards charged', me: 'p0',
+    note: 'Two Battery pills in ON (green, a battery mark): Veon and Yellow Central Battery. Tap Lyssa Drak in hand: her face ends with a green BATTERY line, and under it “Charged, it goes into your Battery (2 of 5)” and a dashed green CHARGE INTO YOUR BATTERY button; the bottom bar keeps PLAY IT. The RULINGS pill has Battery. (The ON bar scrolls sideways for the second pill at 375.)',
+    build: () => fgTable(), steps: [],
+  },
+  {
+    id: 'wl-forge-charge', title: '181 · Lantern Forge: charge a card', me: 'p0',
+    note: 'Lyssa Drak leaves your hand for the Battery: a third green pill in ON (scroll the bar), no Power for her effect, and Veon’s line goes off (+2 Power, its pill lit “✓ went off”). The log says CHARGE.',
+    build: () => fgTable(),
+    steps: [{ wait: 1400, run: s => activateDcAbility(s, 'p0', 'fg:charge:wlLyssa#90') }],
+  },
+  {
+    id: 'wl-forge-discharge', title: '182 · Lantern Forge: a full Battery, discharge one', me: 'p0',
+    note: 'The Battery holds 5 (4, and one for Yellow Central Battery) and is full before the step. Charging Lyssa Drak asks you to DISCHARGE one of the six: check the sheet fits at 375, and the button in the zoom read CHARGE · DISCHARGE ONE before the step.',
+    build: () => { const s = fgTable(); P(s, 'p0').wlBattery = [...(P(s, 'p0').wlBattery ?? []), 'wlFearGas#91', 'wlKryb#91', 'wlDespotellis#91']; return s },
+    steps: [{ wait: 1400, run: s => activateDcAbility(s, 'p0', 'fg:charge:wlLyssa#90') }],
+  },
+  {
+    id: 'wl-forge-zoom', title: '183 · Lantern Forge: a card’s Battery line read in full', me: 'p0', view: 'rack',
+    note: 'Lyssa Drak in the Line-Up read in full with its rulings up: the green BATTERY line at the foot of the face, and the Battery ruling (charge, 4 slots, discharge, once a turn).',
+    build: () => { const s = fgTable(); s.lineUp[1] = 'wlLyssa#91'; return s },
+    zoom: { inst: 'wlLyssa#91', from: 'lineUp', index: 1, rulings: true },
+    steps: [],
+  },
   // ── Lantern Ages (docs/games/wol-ages.md): War of Light drafted from three Ages' structures ──
   {
     id: 'ages-start', title: '166 · Lantern Ages: Age I, your first turn', me: 'p0', view: 'rack',
@@ -2116,6 +2146,23 @@ function srTable(): DcState {
   p.srReserve = ['srGreatCaravan#90']
   p.srOmen = 5
   s.srCache = { ...(s.srCache ?? {}), srStrongbox_90: 2 }
+  return s
+}
+
+/** A Lantern Forge game of four at the lab's table, the hero draft answered, You to play with 3 Power: Veon and Yellow
+ *  Central Battery charged, and in hand Lyssa Drak, Fear Gas and three plain cards. */
+function fgTable(): DcState {
+  const lobby = buildInitialDcState('LAB', 'p0', 'You')
+  for (const [id, name] of SEATS.slice(1)) {
+    lobby.players[id] = buildDcPlayer(id, name, false, lobby.seatOrder.length)
+    lobby.seatOrder.push(id)
+  }
+  let s = startDc(setDcBaseOptions(lobby, { forge: true }) as DcState, 4242) as DcState
+  for (let g = 0; g < 12 && s.pending?.cont.card === '_draft'; g++) s = answerNext(s, pr => ({ cards: [], option: pr.options![0].id })) ?? s
+  s.turn = { ...s.turn!, pid: 'p0', power: 3 }
+  const p = P(s, 'p0')
+  p.hand = ['wlLyssa#90', 'wlFearGas#90', 'punch#90', 'punch#91', 'vulnerability#90']
+  p.wlBattery = ['wlVeon#90', 'wlYellowBattery#90']
   return s
 }
 
@@ -2204,7 +2251,7 @@ function cryptTable(card: string): DcState {
 }
 
 /** A lobby of four, Kit joined from Open rooms, with these options (frames 1a–1c). */
-function lobbyOf(o: { bn?: boolean; wol?: boolean; draft?: boolean; jld?: boolean; saltroad?: boolean }): DcState {
+function lobbyOf(o: { bn?: boolean; wol?: boolean; draft?: boolean; jld?: boolean; saltroad?: boolean; forge?: boolean }): DcState {
   let s = buildInitialDcState('KQZD42', 'p0', 'You')
   for (const [id, name] of [['p1', 'Sam'], ['p2', 'Jo'], ['p3', 'Kit']] as const) {
     s.players[id] = buildDcPlayer(id, name, false, s.seatOrder.length)
@@ -2213,6 +2260,7 @@ function lobbyOf(o: { bn?: boolean; wol?: boolean; draft?: boolean; jld?: boolea
   s.players.p3.viaList = true
   if (o.jld) s = setDcOptions(s, 'jld') as DcState
   else if (o.saltroad) s = setDcBaseOptions(s, { saltroad: true }) as DcState
+  else if (o.forge) s = setDcBaseOptions(s, { forge: true }) as DcState
   else s = setDcBaseOptions(s, { bn: o.bn, wol: o.wol, draft: o.draft }) as DcState
   return s
 }

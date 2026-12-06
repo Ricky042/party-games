@@ -6,7 +6,7 @@ import { CardArt } from './CardArt';
 import { Flourish, LevelBadgeMark, TransformReadyMark } from './jldMarks';
 import { useDcNight } from './night';
 import { HauntMark, LanternRingMark, MadnessMark, RiseMark, SurveilMark, TwoSidesMark, WhenDiscardedMark } from './bnMarks';
-import { DeliriumMark, FallenMark, StaysMark, MillMark, WolSetMark } from './wlMarks';
+import { BatteryMark, DeliriumMark, FallenMark, StaysMark, MillMark, WolSetMark } from './wlMarks';
 import { BONE, SALT_GOLD, WL_TAG, corpsLook } from './wlLook';
 import { AlignMark, CacheMark, HOUSE_PATH, HouseMark, LegendMark, MirageMark, OfferMark, SR_TAG, SaltSetMark, TrailMark } from './srMarks';
 
@@ -268,7 +268,7 @@ export const withStays = (text: string) => text
 // War of Light's tags (README_ROUND_W.md W2): MILL N, DELIRIUM and STAYS, each a mark and a word; Mill and Delirium turn
 // gold with ✓ when met on your own hand. The whole-set rework's (#310, our own, no design round): DEVOUR N (Fallen's
 // mark), RESURRECT N (Reborn's), DREDGE N, TITHE N (gold with ✓ when met) and EVOLVE N on a Black Lantern side.
-const BN_TOKEN = /(When you discard this from your hand,|Threshold —|Madness —|Haunt —|\bRise\.|\bUndying\.(?=\n|$)|Black Lantern\.|[Ss]urveil \d\.?|\b(?:Attack|Defense|Ongoing):|Devour \d —|Resurrect [\dX]\.?|Dredge \d\.|Tithe \d+ —|Evolves: \d|Mill \d —|Delirium \d —|§ST§)/
+const BN_TOKEN = /(When you discard this from your hand,|Threshold —|Madness —|Haunt —|\bRise\.|\bUndying\.(?=\n|$)|Black Lantern\.|[Ss]urveil \d\.?|\b(?:Attack|Defense|Ongoing):|Devour \d —|Resurrect [\dX]\.?|Dredge \d\.|Tithe \d+ —|Evolves: \d|Mill \d —|Delirium \d —|Battery —|§ST§)/
 // Saltroad's keywords (docs/games/dc-saltroad.md "Keywords"), tags only while its skin is on screen: ALIGN N, TRAIL,
 // OFFER N, MIRAGE N and CACHE N, each a mark and a word (srMarks.tsx)
 const SR_TOKEN = new RegExp('(' + BN_TOKEN.source.slice(1, -1) + '|Align \\d —|Trail —|Offer \\d —|Mirage \\d\\b|Cache \\d\\b)')
@@ -307,6 +307,8 @@ function keywordTags(line: string, th?: CardFaceData['threshold'], met?: CardFac
     if (/^Devour \d —$/.test(part)) return <span key={i} style={tag(color.ink, color.white)}><FallenMark size={11} />{word('DEVOUR ' + part.slice(7, 8))}</span>
     // (no mark, tight letters: RESURRECT N is the longest tag and has to fit a tile's text column at 375 wide)
     if (/^Resurrect [\dX]\.?$/.test(part)) return <span key={i} style={tag(color.white, color.ink, { boxShadow: 'inset 0 0 0 1.5px ' + color.ink, letterSpacing: 0, padding: '2px 4px' })}>{word('RESURRECT ' + part.slice(10, 11))}</span>
+    // Lantern Forge: the line a card works by while it is charged in a Battery
+    if (part === 'Battery —') return <span key={i} style={tag(WL_TAG.battery, color.white)}><BatteryMark size={11} />{word('BATTERY')}</span>
     if (/^Dredge \d\.$/.test(part)) return <span key={i} style={tag(WL_TAG.dredge, color.white)}>{word('DREDGE ' + part.slice(7, 8))}</span>
     if (/^Evolves: \d$/.test(part)) return <span key={i} style={tag(color.lantern, color.white)}>{word('EVOLVE ' + part.slice(9))}</span>
     if (/^Tithe \d+ —$/.test(part)) {

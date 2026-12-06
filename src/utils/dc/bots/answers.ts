@@ -14,6 +14,7 @@ import { WL_RULES, baseId, cardOf } from '../../dcLogic'
 import type { Rng } from './rng'
 import { randomAnswer } from './random'
 import { millGap } from './crypt'
+import { forgeLineBase } from '../forge'
 import { passiveKindOf } from '../wolPassives'
 import { deckOf, nextCards } from './deck'
 import type { View } from './types'
@@ -268,6 +269,9 @@ export function sensibleAnswer(_view: View, pr: DcPrompt, rng: Rng, v: AnswerVal
   // least valued card away; Cache goes on the first card offered.
   if (verb === 'KEEP') { const top = [...byKeep].reverse().filter(c => v.keep(c) > JUNK); return done(top.slice(0, Math.min(1, pr.max))) }
   if (verb === 'SEND AWAY') return done(take(byKeep, nearest(pr.min)))
+  // Lantern Forge: a full Battery discharges the card whose line is worth least, never the one just charged (the last:
+  // the bot charged it because it beat the weakest, by its deck's own count)
+  if (verb === 'DISCHARGE') return done([...(pr.cards.length > 1 ? pr.cards.slice(0, -1) : pr.cards)].sort((a, b) => forgeLineBase(a) - forgeLineBase(b)).slice(0, Math.max(1, pr.min)))
   if (verb === 'CACHE') return done(pr.cards.slice(0, Math.max(1, pr.min)))
   if (verb === 'HITCH') return done(pr.cards.slice(0, 1))
 

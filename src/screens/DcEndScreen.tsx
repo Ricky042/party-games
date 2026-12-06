@@ -7,7 +7,7 @@ import { BottomBar, PrimaryButton, SecondaryButton, WaitingButton } from '../com
 import { HeroDisc, VpMark } from '../components/dc/marks'
 import { color, font, night, onGround, radius, shadow, typeLabel } from '../components/dc/tokens'
 import { DcNight } from '../components/dc/night'
-import { faceOf, heroName, setWolView } from '../components/dc/view'
+import { faceOf, heroName, setForgeView, setWolView } from '../components/dc/view'
 import { CardView, PilesView } from '../components/dc/Views'
 import { LineBurst, Stamp } from '../components/dc/motion/pieces'
 import { FinalCount } from '../components/dc/FinalCount'
@@ -45,6 +45,7 @@ export function DcEndScreen({ game }: { game: GameHook }) {
   // the faces read the revised base set in a Blackest Night game (data/dcBnRevised.ts)
   setRevisedView(revisedIn(gs))
   setWolView(!!gs?.wol, gs?.wlEvolve, gs?.wlWeapons, gs?.wlPool === 'saltroad')
+  setForgeView(!!gs?.wol && gs?.wlPool === 'forge')
   const [confirming, setConfirming] = useState<'leave' | 'close' | null>(null)
   // table talk plays on here too, over the final count (final_A/dc-chat §2): received only, the strip isn't drawn
   const talk = useTableTalk({ talk: game.dcTalk, me, turn: '', chatOnScreen: false, noTip: true })

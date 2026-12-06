@@ -79,7 +79,7 @@ export function DcLobbyScreen({ game }: { game: GameHook }) {
     if (next) await updateRoomPaths(dcPatch(gs, next))
   }
   // the base set's: Blackest Night shuffled in (always drafted), and the hero draft
-  async function chooseBase(o: { bn?: boolean; wol?: boolean; draft?: boolean; printed?: boolean; hints?: boolean; grades?: boolean; ages?: boolean; saltroad?: boolean; balanced?: boolean }) {
+  async function chooseBase(o: { bn?: boolean; wol?: boolean; draft?: boolean; printed?: boolean; hints?: boolean; grades?: boolean; ages?: boolean; saltroad?: boolean; balanced?: boolean; forge?: boolean }) {
     if (!gs || !dcAmHost) return
     const next = setDcBaseOptions(gs, o)
     if (next) await updateRoomPaths(dcPatch(gs, next))
@@ -115,8 +115,8 @@ export function DcLobbyScreen({ game }: { game: GameHook }) {
       void updateRoomPaths({ [`players/${id}`]: buildDcBot(id, name, 'medium', seats.length), seatOrder: [...seats, id] })
     },
     onLevel: id => {
-      const levels = levelsFor(lobbySetOf(gs), !!gs.wlAges)
-      const at = levels.indexOf(levelIn(gs.players[id]?.bot ?? 'medium', lobbySetOf(gs), !!gs.wlAges))
+      const levels = levelsFor(lobbySetOf(gs), !!gs.wlAges || gs.wlPool === 'forge')
+      const at = levels.indexOf(levelIn(gs.players[id]?.bot ?? 'medium', lobbySetOf(gs), !!gs.wlAges || gs.wlPool === 'forge'))
       void updateRoomPaths({ [`players/${id}/bot`]: levels[(at + 1) % levels.length] })
     },
     onRemove: id => { void updateRoomPaths({ [`players/${id}`]: null, seatOrder: seats.filter(x => x !== id) }) },
@@ -151,24 +151,25 @@ export function DcLobbyScreen({ game }: { game: GameHook }) {
   // Round B 10a–10b2, Round W W9a–b). Justice League Dark keeps the lobby below.
   if (!jld) {
     const listed = listing?.state === 'on'
-    const g = { bn: !!gs.bn, wol: !!gs.wol, printed: !!gs.bnPrinted, draft: !!gs.draft, listed: !!listing && listing.state !== 'off', hints: !!gs.champHints, grades: !!gs.champGrades, ages: !!gs.wlAges, salt: gs.wlPool === 'saltroad', balanced: gs.wlPool === 'balanced' }
+    const g = { bn: !!gs.bn, wol: !!gs.wol, printed: !!gs.bnPrinted, draft: !!gs.draft, listed: !!listing && listing.state !== 'off', hints: !!gs.champHints, grades: !!gs.champGrades, ages: !!gs.wlAges, salt: gs.wlPool === 'saltroad', balanced: gs.wlPool === 'balanced', forge: gs.wlPool === 'forge' }
     const openLine = !listing ? '' : listing.state === 'on' ? 'Listed · anyone can join' : listing.state === 'off' ? 'Not listed' : CHIP_TEXT[listing.state]
     return (
       <DcFrame>
         <PlayersFirstLobby code={gs.roomCode} max={max} g={g} host={dcAmHost} listed={listed} onChange={() => setSetupOpen(true)} bots={botControls}
           challenge={dcAmHost && alone ? <ChallengeEntry ladder={ladder} daily={daily} today={today} onOpen={openChallenges} /> : undefined}
-          seats={seats.map(id => ({ id, name: gs.players[id].name, you: id === myPlayerId, host: !!gs.players[id].isHost, via: !!gs.players[id].viaList, away: gs.players[id].connected === false && !gs.players[id].bot, ...(gs.players[id].bot ? { bot: levelIn(gs.players[id].bot!, lobbySetOf(gs), !!gs.wlAges) } : {}) }))} />
+          seats={seats.map(id => ({ id, name: gs.players[id].name, you: id === myPlayerId, host: !!gs.players[id].isHost, via: !!gs.players[id].viaList, away: gs.players[id].connected === false && !gs.players[id].bot, ...(gs.players[id].bot ? { bot: levelIn(gs.players[id].bot!, lobbySetOf(gs), !!gs.wlAges || gs.wlPool === 'forge') } : {}) }))} />
         {error ? <div role="alert" style={{ flex: 'none', fontFamily: font.body, fontWeight: 700, fontSize: 13, color: color.stamp }}>{error}</div> : null}
         {setupOpen && dcAmHost ? (
           <SetupSheet g={g} jld={false} revisedCount={Object.keys(BN_REVISED).length} wlStats={WL_SET_STATS} openLine={openLine} onClose={() => setSetupOpen(false)}
             onGame={toJld => { if (toJld) { setSetupOpen(false); void choose('jld') } }}
-            onBn={() => void chooseBase({ bn: !gs.bn })} onWol={() => void chooseBase({ wol: gs.wlPool === 'saltroad' || gs.wlPool === 'balanced' || !gs.wol })}
+            onBn={() => void chooseBase({ bn: !gs.bn })} onWol={() => void chooseBase({ wol: gs.wlPool === 'saltroad' || gs.wlPool === 'balanced' || gs.wlPool === 'forge' || !gs.wol })}
             onPrinted={printed => void chooseBase({ printed })} onDraft={() => void chooseBase({ draft: !gs.draft })}
             onHints={() => void chooseBase({ hints: !gs.champHints })}
             onGrades={() => void chooseBase({ grades: !gs.champGrades })}
             onAges={() => void chooseBase({ ages: !gs.wlAges })}
             onSalt={() => void chooseBase({ saltroad: gs.wlPool !== 'saltroad' })}
             onBalanced={() => void chooseBase({ balanced: gs.wlPool !== 'balanced' })}
+            onForge={() => void chooseBase({ forge: gs.wlPool !== 'forge' })}
             {...(listing?.isHost ? { onListed: listing.toggle } : {})} />
         ) : null}
         {showChallenges ? (
@@ -288,7 +289,7 @@ export function DcLobbyScreen({ game }: { game: GameHook }) {
               </div>
               {p.bot && dcAmHost ? (
                 <>
-                  <button type="button" data-sfx="press" aria-label={`${p.name}: change level, now ${levelIn(p.bot, lobbySetOf(gs), !!gs.wlAges)}`} onClick={() => botControls.onLevel(id)} style={{ flex: 'none', minHeight: 30, padding: '0 5px', cursor: 'pointer', border: '1.5px solid ' + color.ink, background: color.gold, color: color.ink, fontFamily: font.body, fontWeight: 800, fontSize: 9 }}>{levelIn(p.bot, lobbySetOf(gs), !!gs.wlAges).toUpperCase()} ›</button>
+                  <button type="button" data-sfx="press" aria-label={`${p.name}: change level, now ${levelIn(p.bot, lobbySetOf(gs), !!gs.wlAges || gs.wlPool === 'forge')}`} onClick={() => botControls.onLevel(id)} style={{ flex: 'none', minHeight: 30, padding: '0 5px', cursor: 'pointer', border: '1.5px solid ' + color.ink, background: color.gold, color: color.ink, fontFamily: font.body, fontWeight: 800, fontSize: 9 }}>{levelIn(p.bot, lobbySetOf(gs), !!gs.wlAges || gs.wlPool === 'forge').toUpperCase()} ›</button>
                   <button type="button" data-sfx="leave" aria-label={`Remove ${p.name}`} onClick={() => botControls.onRemove(id)} style={{ flex: 'none', minHeight: 30, minWidth: 28, cursor: 'pointer', border: '1.5px solid ' + color.ink, background: color.white, color: color.ink, fontFamily: font.body, fontWeight: 800, fontSize: 11 }}>✕</button>
                 </>
               ) : p.bot ? <div style={{ flex: 'none', border: '1.5px solid ' + color.ink, fontFamily: font.body, fontWeight: 700, fontSize: 9, padding: '2px 3px' }}>BOT</div> : p.isHost || p.viaList || away ? (

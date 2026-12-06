@@ -4,12 +4,12 @@ import {
   buildDcPlayer, buildInitialDcState, setDcBaseOptions, setDcOptions,
 } from '../../utils/dcLogic'
 
-export const SET_KEYS = ['base', 'bn', 'bnPrinted', 'wol', 'jld', 'wolAges', 'saltroad'] as const
+export const SET_KEYS = ['base', 'bn', 'bnPrinted', 'wol', 'jld', 'wolAges', 'saltroad', 'forge'] as const
 export type SetKey = typeof SET_KEYS[number]
 
 /** Players each set seats. */
 export const PLAYERS: Record<SetKey, [number, number]> = {
-  base: [2, 5], bn: [2, 5], bnPrinted: [2, 5], wol: [2, 5], jld: [2, 5], wolAges: [2, 5], saltroad: [2, 5],
+  base: [2, 5], bn: [2, 5], bnPrinted: [2, 5], wol: [2, 5], jld: [2, 5], wolAges: [2, 5], saltroad: [2, 5], forge: [2, 5],
 }
 
 /** The CLI's names for a set: its key, or 'dc' for the base set. */
@@ -52,6 +52,7 @@ export function lobbyFor(set: SetKey, players: number, o: SetupOptions = {}): Dc
   else if (set === 'wol') st = must(setDcBaseOptions(st, (o.balanced ?? balancedPool()) ? { balanced: true, ...draft } : { wol: true, ...draft }))
   else if (set === 'wolAges') st = must(setDcBaseOptions(st, { wol: true, ages: true, ...draft }))
   else if (set === 'saltroad') st = must(setDcBaseOptions(st, { saltroad: true, ...draft }))
+  else if (set === 'forge') st = must(setDcBaseOptions(st, { forge: true, ...draft }))
   else if (set === 'jld') st = must(setDcOptions(st, 'jld', o.length ?? 'standard'))
   return st
 }

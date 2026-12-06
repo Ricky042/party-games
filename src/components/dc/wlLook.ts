@@ -92,7 +92,7 @@ function saltLook(card: CardFaceData): CorpsLook {
 }
 
 /** The new keyword tags' grounds (W2): Fallen's mark, Mill, Delirium, Stays; Dredge and Tithe (#310, our own). */
-export const WL_TAG = { fallen: '#ff7062', mill: '#1f6fc0', delirium: '#7a2463', stays: '#5a4a3a', dredge: '#2f5d50', tithe: '#8a5a12' }
+export const WL_TAG = { fallen: '#ff7062', mill: '#1f6fc0', delirium: '#7a2463', stays: '#5a4a3a', dredge: '#2f5d50', tithe: '#8a5a12', /** Lantern Forge's BATTERY tag: Green Lantern's ring */ battery: '#1e8a3c' }
 
 /** Each Corps' strong colour (the commander's header and the crowns on seat tokens, W3) and whether ink reads on it. */
 export const CORPS_HEX: Record<WlCorps, { hex: string; light: boolean }> = {

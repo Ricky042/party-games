@@ -25,6 +25,7 @@ import { wolCryptBuy, wolRedirect, wolTithe } from './wolPassives'
 import { agesSync, agesTook } from './wolAges'
 import { syncWlPool } from './wolPatch'
 import { srOn, srPayToll, srPlayerFields, srSandsHold, srVows } from './saltroad'
+import { forgeOn, forgePlayerFields } from './forge'
 
 export const DC_MIN_PLAYERS = 2
 export const DC_MAX_PLAYERS = 5
@@ -161,7 +162,7 @@ export function log(st: DcState, kind: DcLogEntry['kind'], by: string, card?: st
  *  inside it counts; the hero frozen; what calling their commander costs. */
 export function zonesSig(gs: DcState, me: string): string {
   const p = gs.players[me]
-  return p ? JSON.stringify([p.hand, p.deck, p.discard, p.scorePile, p.crypt ?? [], p.locations, p.underHero, p.wlVp ?? [], p.heroDown ?? false, p.cmdKo ?? 0, p.cmdTax ?? 0]) : ''
+  return p ? JSON.stringify([p.hand, p.deck, p.discard, p.scorePile, p.crypt ?? [], p.locations, p.underHero, p.wlVp ?? [], ...(p.wlBattery?.length ? [p.wlBattery] : []), p.heroDown ?? false, p.cmdKo ?? 0, p.cmdTax ?? 0]) : ''
 }
 
 /** zonesSig as one number (FNV-1a, 32 bits): small enough to ride in a log entry (a hit's `sig`). */
@@ -452,8 +453,25 @@ export function setDcOptions(st: DcState, set: DcSet, length?: DcLength): DcStat
 
 /** The base set's own options (the host's choice): Blackest Night shuffled in (which always drafts), the hero
  *  draft, and the Champion hints and move grades (War of Light or the plain base set). Null outside the base set's lobby. */
-export function setDcBaseOptions(st: DcState, o: { bn?: boolean; wol?: boolean; draft?: boolean; printed?: boolean; hints?: boolean; grades?: boolean; ages?: boolean; saltroad?: boolean; balanced?: boolean }): DcState | null {
+export function setDcBaseOptions(st: DcState, o: { bn?: boolean; wol?: boolean; draft?: boolean; printed?: boolean; hints?: boolean; grades?: boolean; ages?: boolean; saltroad?: boolean; balanced?: boolean; forge?: boolean }): DcState | null {
   if (st.phase !== 'lobby' || st.set) return null
+  // Lantern Forge (forge.ts): War of Light's own cards as an engine builder. Turning it on turns War of Light on (and the
+  // draft), and Saltroad, Balanced, Blackest Night and Lantern Ages off; any of those turned on, or War of Light touched,
+  // take it out
+  if (o.forge) {
+    const s0: DcState = clone(st)
+    s0.wol = true
+    s0.wlPool = 'forge'
+    delete s0.bn
+    delete s0.wlAges
+    if (!forgeOn(st)) s0.draft = true
+    return setDcBaseOptions(s0, { draft: o.draft, printed: o.printed, hints: o.hints, grades: o.grades })
+  }
+  if (forgeOn(st) && (o.forge === false || o.wol !== undefined || o.bn || o.ages || o.saltroad || o.balanced)) {
+    const s0: DcState = clone(st)
+    delete s0.wlPool
+    return setDcBaseOptions(s0, { ...o, forge: undefined })
+  }
   // Saltroad (saltroad.ts): our own world on War of Light's engine, played alone. Turning it on turns War of Light's
   // engine on with its own cards (and the draft), and Blackest Night and Lantern Ages off; War of Light, Blackest Night
   // or Lantern Ages turned on take it out; turned off, it takes the engine with it
@@ -659,7 +677,7 @@ export function playBorrowed(st: DcState, pid: string, inst: string, from?: stri
 /** Every card a player owns: deck, hand, discard pile, cards in play that stay, and the score pile; Blackest Night's
  *  Crypt and War of Light's Victory Points and trophies. */
 export function ownedCards(p: DcPlayer): string[] {
-  return [...p.deck, ...p.hand, ...p.discard, ...p.locations, ...p.underHero, ...p.scorePile, ...arr<string>(p.crypt), ...arr<string>(p.wlVp), ...arr<string>(p.wlTrophies)]
+  return [...p.deck, ...p.hand, ...p.discard, ...p.locations, ...p.underHero, ...p.scorePile, ...arr<string>(p.crypt), ...arr<string>(p.wlVp), ...arr<string>(p.wlTrophies), ...arr<string>(p.wlBattery)]
 }
 
 export function vpOf(cards: string[], weapons?: readonly string[]): number {
@@ -1313,6 +1331,7 @@ export function normalizeDc(raw: unknown): DcState {
       ...(p.dealt ? { dealt: arr<string>(p.dealt) } : {}),
       ...(p.sealedFrom && Object.keys(rec(p.sealedFrom)).length ? { sealedFrom: { ...rec<string>(p.sealedFrom) } } : {}),
       ...(g.wol && g.wlPool === 'saltroad' ? srPlayerFields(p) : {}),
+      ...(g.wol && g.wlPool === 'forge' ? forgePlayerFields(p) : {}),
     }
   }
   const t = g.turn
@@ -1367,6 +1386,7 @@ export function normalizeDc(raw: unknown): DcState {
       // Saltroad: the pool, the Mirage stack and the Water Cached (both rebuilt: Firebase drops them empty)
       ...(g.wlPool === 'balanced' ? { wlPool: 'balanced' as const } : {}),
       ...(g.wlPool === 'saltroad' ? { wlPool: 'saltroad' as const, ...(g.phase !== 'lobby' ? { srMirages: arr<string>(g.srMirages), srCache: { ...rec<number>(g.srCache) } } : {}) } : {}),
+      ...(g.wlPool === 'forge' ? { wlPool: 'forge' as const } : {}),
       ...(g.wlAges && g.wlAge ? { wlAge: g.wlAge } : {}),
       ...(g.wlAges && g.wlPyr ? { wlPyr: arr<WlPyrSlot>(g.wlPyr).map(x => ({ card: x.card ?? '', row: x.row ?? 0, x: x.x ?? 0, cover: arr<number>(x.cover), ...(x.up ? { up: true as const } : {}), ...(x.taken ? { taken: true as const } : {}) })) } : {}),
       ...(g.wlAges && g.wlPyr ? { wlAgeNext: arr<unknown>(g.wlAgeNext).map(a => arr<string>(a)) } : {}),

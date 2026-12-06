@@ -35,6 +35,8 @@ import { AGES_RULES, agesAim, agesCanSalvage, agesDeal, agesSalvage, agesUnshot 
 import type { DcAbility } from './jld'
 import { WL_PASSIVE_RULES, wolPassiveRulesFrom } from './wolPassiveRules'
 import { drawAllowed, vpBought } from './wolLevers'
+import { forgeLineText } from '../../data/dcForgeLines'
+import { FORGE_RULES, forgeBegan, forgeDredged, forgeMove, forgeMoves, forgeOn, forgeSources, forgeStep } from './forge'
 import { wolDark, wolLocked, wolStolenFrom, passiveAbilities, passiveActivate, passiveClaimSwept, passiveKeyword, passiveLeave, passiveLineUp, passiveResolve, passiveStep, wolTurnStart } from './wolPassives'
 
 type Ctx = { last?: number; lastCost?: number }
@@ -196,33 +198,39 @@ function playable(st: DcState, pid: string, src: string, op: Extract<WlOp, { k: 
 
 /** Something happened on pid's turn: every passive listening for it goes off (each its `limit` times a turn, once by
  *  default), after the step under way. `n` is the count a `min` checks; `type` the card type a `type` checks. */
-function fire(st: DcState, pid: string, when: WlWhen, o: { n?: number; type?: string; inst?: string; except?: string } = {}) {
+function fire(st: DcState, pid: string, when: WlWhen, o: FireOpts = {}) {
   if (!st.wol || !ownTurn(st, pid)) return
   const p = P(st, pid)
   const sources: [string, NonNullable<WlInfo['on']>][] = [
     ...srInPlay(st, pid).flatMap(l => (info(l)?.on ? [[l, info(l)!.on!] as [string, NonNullable<WlInfo['on']>]] : [])),
     ...p.discard.flatMap(c => (info(c)?.pile ? [[c, info(c)!.pile!] as [string, NonNullable<WlInfo['on']>]] : [])),
   ]
-  for (const [src, triggers] of sources) {
-    // Saltroad: a card just hitched doesn't set off its own line ("when you hitch another card")
+  // Lantern Forge: the Battery's lines (forge.ts), each counted under its own `tb:` key
+  const battery = forgeSources(st, pid)
+  for (const [src, triggers, charged] of [...sources.map(([s, t]) => [s, t, false] as const), ...battery.map(([s, t]) => [s, t, true] as const)]) {
+    // Saltroad: a card just hitched doesn't set off its own line ("when you hitch another card"); Forge: nor one charged
     if (src === o.except) continue
     triggers.forEach((tr, i) => {
       if (tr.when !== when || (tr.type && tr.type !== o.type) || (tr.notType && tr.notType.includes(o.type as never)) || (tr.min && (o.n ?? 0) < tr.min)) return
-      // Saltroad: only a card of this House, or costing this or less
-      if (tr.house && !(o.inst && isOfHouse(baseId(o.inst), tr.house))) return
+      if (tr.kw && tr.kw !== o.kw) return
+      // Saltroad: only a card of this House, or costing this or less; Forge: only a card of this colour
+      if (tr.house && !(o.inst && (charged ? cardOf(o.inst).wl?.colour === tr.house : isOfHouse(baseId(o.inst), tr.house)))) return
       if (tr.costMax !== undefined && !(o.inst && cardOf(o.inst).cost <= tr.costMax)) return
-      const key = tr.key ? `t:${src}:${tr.key}` : `t:${src}:${i}`
+      const key = charged ? `tb:${src}:${i}` : tr.key ? `t:${src}:${tr.key}` : `t:${src}:${i}`
       // the trigger lever reaches Caravan lines only: a Boon's "the first time each turn" stays once
-      if (mem(st, key) >= (tr.limit ?? (srOn(st) && !isBoon(src) ? SR_RULES.trigLimit : 1))) return
+      const limit = tr.limit ?? (charged ? FORGE_RULES.trigLimit : srOn(st) && !isBoon(src) ? SR_RULES.trigLimit : 1)
+      if (mem(st, key) >= limit) return
       bump(st, key)
-      if (!isHero(src)) log(st, 'ongoing', pid, src)
+      if (charged) log(st, 'ongoing', pid, src, undefined, { note: 'battery' })
+      else if (!isHero(src)) log(st, 'ongoing', pid, src)
       later(st, pid, src, tr.ops)
     })
   }
 }
+type FireOpts = { n?: number; type?: string; inst?: string; except?: string; kw?: string }
 
-/** For saltroad.ts: a passive going off (hitching). */
-export const wolFire = (st: DcState, pid: string, when: WlWhen, o: { n?: number; type?: string; inst?: string; except?: string } = {}) => fire(st, pid, when, o)
+/** For saltroad.ts and forge.ts: a passive going off (hitching, charging, a Dredge). */
+export const wolFire = (st: DcState, pid: string, when: WlWhen, o: FireOpts = {}) => fire(st, pid, when, o)
 
 /** Saltroad, Cache: `amount` Water onto a Caravan card, out of the turn's Water unless it comes from the bank. Every
  *  Cache that puts Water on a card (from the bank too, P4 round 4) sets off "when you Cache" and counts for the
@@ -310,7 +318,9 @@ function runOps(st: DcState, pid: string, src: string, ops: WlOp[], ctx: Ctx = {
         const cards = fromCaravan ? caravanOf(st, pid).filter(c => c !== src && !cachedOn(st, c)) : [...p.hand, ...p.discard]
         if (!cards.length) break
         const need = devourNeed(st, pid, op.n)
-        const what = cardOf(src).text.split('\n').map(l => /(?:Devour|Offer) \d+ — (.*)/.exec(l)?.[1]).find(Boolean) ?? 'its effect happens.'
+        // a Battery line's own Devour (Rage Plasma) says its own reward, not the printed card's
+        const said = forgeOn(st) && (p.wlBattery ?? []).includes(src) ? forgeLineText(baseId(src)) : cardOf(src).text
+        const what = said.split('\n').map(l => /(?:Devour|Offer) \d+ — (.*)/.exec(l)?.[1]).find(Boolean) ?? 'its effect happens.'
         if (srOn(st)) choose(cards, 0, 1, `${nm}: Offer ${op.n}. You may destroy a card ${fromCaravan ? 'from your Caravan (one holding no Water)' : 'in your hand or discard pile'} into your Tomb.${op.then.length ? ` If it costs ${need} or more: ${what}` : ''}`, 'devoured', 'OFFER', { op, need })
         else choose(cards, 0, 1, `${nm}: Devour ${op.n}. You may destroy a card in your hand or discard pile. If it costs ${need} or more: ${what}`, 'devoured', 'DEVOUR', { op, need })
         return
@@ -382,6 +392,8 @@ function runOps(st: DcState, pid: string, src: string, ops: WlOp[], ctx: Ctx = {
         if (kw) passiveKeyword(st, pid, kw)
         // Saltroad: meeting Trail sets off "whenever you meet Trail" (and counts for Sefa's Vow)
         if (met && kw === 'trail' && ownTurn(st, pid)) { bump(st, 'trail'); p.srTrails = (p.srTrails ?? 0) + 1; fire(st, pid, 'trail') }
+        // Lantern Forge: "Whenever Mill / Delirium / Tithe is met" (a Battery line's own condition counts too)
+        if (kw && forgeOn(st) && ownTurn(st, pid)) fire(st, pid, 'met', { kw })
         return runOps(st, pid, src, [...arr<WlOp>(met ? op.then : op.else), ...rest], ctx)
       }
       case 'toTop':
@@ -666,6 +678,7 @@ export function wolDredgeTake(st: DcState, pid: string, cards: string[], n: numb
     if (!remove(p.discard, c)) continue
     p.hand.push(c)
     log(st, 'take', pid, c, undefined, { from: 'discard', source: c })
+    forgeDredged(st, pid)
     left -= 1
   }
   return left
@@ -800,6 +813,7 @@ export function wolBegan(st: DcState, pid: string) {
   wolTurnStart(st, pid)
   srBegan(st, pid)
   fire(st, pid, 'turnStart')
+  forgeBegan(st, pid)
 }
 
 /** Equal turns (the user, 2026-11-29): the game has reached its end after pid's turn (the last Super-Villain beaten, or
@@ -1020,7 +1034,7 @@ export function wolAbilities(st: DcState, pid: string): DcAbility[] {
   const salvage: DcAbility[] = st.wlAges ? st.lineUp.filter(c => c && agesCanSalvage(st, pid, c))
     .map(c => ({ key: `salvage:${c}`, source: c, label: `Salvage ${cardOf(c).name}: +${AGES_RULES.salvage} Power`, ready: true })) : []
   // Saltroad: hitch, reserve, Inscribe (saltroad.ts)
-  return [...calls, ...undying, ...uses, ...passiveAbilities(st, pid), ...salvage, ...srMoves(st, pid)]
+  return [...calls, ...undying, ...uses, ...passiveAbilities(st, pid), ...salvage, ...srMoves(st, pid), ...forgeMoves(st, pid)]
 }
 
 /** `undying:<inst>` plays that card from the discard pile, as if from the hand. `use:<inst>` pays the ability's cost
@@ -1029,6 +1043,7 @@ export function activateWolAbility(st: DcState, pid: string, key: string): DcSta
   const [base] = key.split('|')
   if (base.startsWith('salvage:')) return agesSalvage(st, pid, base.slice(8))
   if (base.startsWith('sr:')) return srMove(st, pid, base)
+  if (base.startsWith('fg:')) return forgeMove(st, pid, base)
   const a = wolAbilities(st, pid).find(x => x.key === base)
   if (!a || !a.ready) return null
   const s: DcState = clone(st)
@@ -1106,6 +1121,7 @@ export function wolStep(st: DcState, cont: DcCont, answers?: Record<string, DcAn
     runFoe(st, by, d.wlSrc as string, dataList(cont, 'hits'), arr<WlFoeOp>(d.wlFoe)); return true
   }
   if (srStep(st, cont, answers)) return true
+  if (forgeStep(st, cont, answers)) return true
   if (cont.card !== '_wl') return false
   if (cont.step.startsWith('pv:')) return passiveStep(st, cont, answers) || true
 
@@ -1190,6 +1206,8 @@ export function wolStep(st: DcState, cont: DcCont, answers?: Record<string, DcAn
       else {
         log(st, 'keyword', by, src, undefined, { note: 'devour', count: fed ? 1 : 0 })
         destroy(st, by, c, from)
+        // Lantern Forge: "Whenever you Devour" (n: the card's cost)
+        if (forgeOn(st)) fire(st, by, 'devour', { n: cost })
       }
       goOn({ ...ctx, last: 1, lastCost: cost }, fed ? arr<WlOp>(op.then) : [])
       return true

@@ -1,5 +1,6 @@
 // What the DC screens show, from the engine's state: card faces, prompt wording, attack wording. No rules here: the
 // engine (utils/dcLogic.ts) decides; this only names things for the design's components.
+import { FORGE_LINES, forgeLineText } from '../../data/dcForgeLines'
 import type { DcPrompt, DcState } from '../../types/dc'
 import type { CardFaceData, HeroId } from './types'
 import type { Seat } from './PlayerStrip'
@@ -21,6 +22,10 @@ import { masterOf, srLegend, srOn } from '../../utils/dc/saltroad'
 let wolShown = false
 /** Saltroad (st.wlPool 'saltroad'): War of Light's engine in its own skin (tokens.ts setDcSkin) */
 let saltShown = false
+/** Lantern Forge (st.wlPool 'forge'): a card with a Battery line says it on its face */
+let forgeShown = false
+export const setForgeView = (on: boolean) => { forgeShown = on }
+export const forgeView = () => forgeShown
 export const setWolView = (on: boolean, evolve?: Record<string, number>, weapons?: readonly string[], salt?: boolean) => {
   wolShown = on; wolEvolves = on ? (evolve ?? {}) : {}; wolWeapons = new Set(on ? weapons : []); saltShown = on && !!salt; setDcSkin(saltShown ? 'salt' : 'dc')
 }
@@ -92,7 +97,7 @@ export function faceOf(instOrId: string, short = true): CardFaceData {
   return {
     // a War of Light Black Lantern side says its own Evolve counters (an instance, in a game)
     id: c.id, name: c.name, type: c.type, cost: c.cost, vp: weapon ? WL_RULES.weaponVp : c.vp ?? '*',
-    text: weapon ? text.replace(/^Beaten: .*$/m, `A Weapon: worth ${WL_RULES.weaponVp} VP.`) : text,
+    text: (weapon ? text.replace(/^Beaten: .*$/m, `A Weapon: worth ${WL_RULES.weaponVp} VP.`) : text) + (forgeShown && FORGE_LINES[c.id] ? `\nBattery — ${forgeLineText(c.id)}` : ''),
     ...(rev ? { revised: { printed: textOf(c.id, short, true), ...(rev.rise ? { rise: true } : {}) } } : {}),
     ...(c.superVillain ? { superVillain: true } : {}),
     ...(pw !== undefined ? { power: pw } : {}),
@@ -185,8 +190,9 @@ const VERB_WORD: Record<string, string> = { BOTTOM: 'PUT UNDER', TOP: 'PUT ON TO
 /** The card asking, for the top of a choice: the Super-Villain or card's id ('_turn' has none; a choice of characters
  *  shows the first). */
 export const askingCardOf = (pr: DcPrompt) => (pr.cardId === '_turn' ? 'aquamansTrident' : pr.cardId === '_characters' ? (pr.options?.[0]?.id ?? '')
-  // Saltroad's full Caravan (SEND AWAY) has no card asking: the card just hitched, the Caravan's last
-  : pr.cardId === '_sr' ? (pr.cards[pr.cards.length - 1] ?? '') : pr.cardId)
+  // Saltroad's full Caravan (SEND AWAY) and Lantern Forge's full Battery (DISCHARGE) have no card asking: the card just
+  // hitched or charged, the last
+  : pr.cardId === '_sr' || pr.cardId === '_fg' ? (pr.cards[pr.cards.length - 1] ?? '') : pr.cardId)
 
 /** What a defence does, said on its row (S4). */
 export function defenseLine(inst: string, attackName: string): string {

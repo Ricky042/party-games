@@ -155,7 +155,7 @@ export function earlyOf(st: SeatStats, early: number): [number, number, number] 
 /** Play a task's games in this process. */
 export function playTask(t: Task): Row[] {
   setPatch(t.patch)
-  const bots = t.bots.map(b => botOf(b, t.set === 'wolAges' ? 'wol' : t.set))
+  const bots = t.bots.map(b => botOf(b, t.set === 'wolAges' || t.set === 'forge' ? 'wol' : t.set))
   // the bots exploring their answers (apx), by the name they play under
   const apxNames = new Set(bots.filter((_b, i) => /^x:(.*,)?apx=/.test(t.bots[i])).map(b => b.name))
   const commits = new Map(bots.map((b, i) => [b.name, commitSpec(t.bots[i])] as const).filter(([, c]) => c))
@@ -197,7 +197,7 @@ export function playTask(t: Task): Row[] {
         return {
           b: rec.policies[i], h: rec.heroes[i], w: share(pid), vp: rec.scores.find(x => x.pid === pid)?.vp ?? 0,
           vb: (p.wlVp ?? []).length, sv: own.filter(c => baseId(c).startsWith('wlSv')).length,
-          ...(t.set === 'wol' ? { bt: p.wlBeat ?? 0, tr: (p.wlTrophies ?? []).length } : {}),
+          ...((t.set === 'wol' || t.set === 'forge') ? { bt: p.wlBeat ?? 0, tr: (p.wlTrophies ?? []).length } : {}),
           pos: (i - first + t.players) % t.players,
           ...(detail >= 1 ? { own: own.map(baseId).filter(c => c !== 'punch' && c !== 'vulnerability' && c !== 'wlVp') } : {}),
           ...(detail >= 2 && rec.stats ? { st: rec.stats[i] } : {}),

@@ -1434,3 +1434,10 @@ Rule: a player-noticeable change to Tend, DC or War of Light bumps that game's c
      `rulings` prop). Saltroad is its own rules set (`'sr'`): only keywords that name it show at its table (Align, Trail,
      Mirage, Offer, Cache, Unearth, Caravan, Raid, Ward, Omen, Tomb, Thirst, Bazaar, Calamity, While risen, Rising, Vow
      and Boon), worded from the doc; trophy or weapon lives there now. Rule: nothing that isn't the card goes in its face.
+595. **War of Light: Lantern Forge, an engine-builder mode (2026-12-06, Claude, the user away).** The user asked for a War of
+     Light expansion that turns its keywords and cards into an engine builder. `wlPool: 'forge'`: a hand card with a Battery
+     line can be charged instead of played into your Battery (4 slots, 6 with a colour's Battery card); charged cards score
+     their VP, sit out of the deck, can't be attacked, and their lines go off once a turn. 54 lines, 9 a colour, under a
+     budget the tests hold (at most 2 Power a time, limits to 3, draws of 1, no VP, no gain, steal or attack). Built as its
+     own module hooking `fire()`, not on Saltroad's Caravan, so Saltroad can't break. Expert sim: about 1.5 rounds longer than
+     plain War of Light, no stalls. Rule: every design call here is Claude's, listed in `dc-war-of-light-forge.md` for the user to overturn.

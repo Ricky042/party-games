@@ -138,6 +138,12 @@ export interface DcPlayer {
   srReserve?: string[]
   /** Saltroad: cards hitched this game (Old Tamun's Vow) */
   srHitches?: number
+  /** Lantern Forge: the cards charged into this player's Battery (owned, never in the deck) */
+  wlBattery?: string[]
+  /** Lantern Forge: cards charged this game */
+  wlCharges?: number
+  /** Lantern Forge: Dredges made in this player's clean-up draw, which count at the start of their next turn */
+  wlDredged?: number
   /** Saltroad: times Trail was met this game (Sefa's Vow) */
   srTrails?: number
   /** Saltroad: Caches that put Water on a card this game (the Vizier's Vow) */
@@ -477,7 +483,7 @@ export interface DcState {
   wlAgeNext?: string[][]
   /** Saltroad (docs/games/dc-saltroad.md): our own world on the War of Light engine, in place of its cards. Only with
    *  wol; never with bn or wlAges */
-  wlPool?: 'saltroad' | 'balanced'
+  wlPool?: 'saltroad' | 'balanced' | 'forge'
   /** Saltroad: the Mirage stack */
   srMirages?: string[]
   /** Saltroad: Water Cached on Caravan cards, by instance (its # written _), up to 6 each */

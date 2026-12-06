@@ -134,7 +134,12 @@ export type WlWhen = 'turnStart' | 'discard' | 'destroyed' | 'resurrect' | 'mill
   | 'surveil' | 'playHero' | 'playVillain'
   /** Saltroad: you hitch a card; you Offer (n: its cost); you Cache; you Unearth (n: the Water); you meet Trail */
   | 'hitch' | 'offer' | 'cache' | 'unearth' | 'trail'
+  /** Lantern Forge (dcForgeLines.ts): you charge another card into your Battery; you Devour (n: the card's cost); you
+   *  Dredge; a keyword (`kw`) is met on one of your cards */
+  | 'charge' | 'devour' | 'dredge' | 'met'
 export interface WlTrigger { when: WlWhen; ops: WlOp[]; limit?: number; type?: DcCardType; notType?: DcCardType[]; min?: number; key?: string
+  /** Lantern Forge, `met`: which keyword */
+  kw?: 'mill' | 'delirium' | 'tithe' | 'evolved'
   /** Saltroad: only a card of this House (a pair card is of both) sets it off; only a card costing this or less */
   house?: WlColour; costMax?: number }
 /** An Ongoing card's (or a commander's) ability, used from the screen. */

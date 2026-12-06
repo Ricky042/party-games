@@ -39,7 +39,25 @@ export interface CommitChanges {
 
 export const COMMIT_CHANGES: CommitChanges[] = [
   {
-    decision: 594, date: '2026-12-06',
+    decision: 595, date: '2026-12-06',
+    subject: 'War of Light: Lantern Forge, an engine-builder mode with a Battery',
+    changes: [
+      {
+        title: 'A Battery of charged cards',
+        was: 'War of Light had engine words (Mill, Delirium, Tithe, Devour…) but no way to build an engine that keeps going.',
+        what: 'In Lantern Forge a hand card with a Battery line can be charged instead of played. It sits in your Battery (4 slots), scores its VP, can’t be attacked, and its line goes off every turn.',
+        tries: [
+          { label: 'The lobby', lab: 'dc', entry: 'wl-forge-lobby', look: 'THE GAME card says LANTERN FORGE · PROTOTYPE; under WAR OF LIGHT the row is ticked and the hero draft is on.' },
+          { label: 'Your turn, two charged', lab: 'dc', entry: 'wl-forge-table', look: 'Green Battery pills in the ON bar, lit “✓ went off” when a line fires.' },
+          { label: 'Charge a card', lab: 'dc', entry: 'wl-forge-charge', look: 'Open the card: CHARGE INTO YOUR BATTERY.' },
+          { label: 'A full Battery', lab: 'dc', entry: 'wl-forge-discharge', look: 'CHARGE · DISCHARGE ONE asks which card goes to your discard pile.' },
+          { label: 'A line read in full', lab: 'dc', entry: 'wl-forge-zoom', look: 'The green BATTERY tag and “Battery — …” line on the card.' },
+        ],
+      },
+    ],
+  },
+  {
+    decision: 594, hash: 'c699190', date: '2026-12-06',
     subject: 'Rulings off the card, and Saltroad’s keywords in them',
     changes: [
       {

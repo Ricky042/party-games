@@ -15,6 +15,7 @@ import { viewOf } from './view'
 import type { BotLevel } from './levels'
 import { agesBotSalvage } from '../wolAges'
 import { srBotKey } from '../saltroad'
+import { forgeBotKey } from '../forge'
 import { priceOf } from '../core'
 export { BOT_LEVELS, type BotLevel } from './levels'
 
@@ -51,6 +52,11 @@ export function agesBotMove(st: DcState, pid: string, move: Move): Move {
     const sr = srBotKey(st, pid, move.kind === 'play' ? { kind: 'play', inst: move.inst } : { kind: move.kind })
     return sr ? { kind: 'ability', pid, key: sr } : move
   }
+  // Lantern Forge (forge.ts): it charges the hand card whose Battery line is worth more than playing it
+  if (st.wlPool === 'forge') {
+    const fg = forgeBotKey(st, pid)
+    return fg ? { kind: 'ability', pid, key: fg } : move
+  }
   if (!st.wlAges || (move.kind !== 'buy' && move.kind !== 'end')) return move
   const key = agesBotSalvage(st, pid, priceOf(st, { from: 'superVillain' }))
   return key ? { kind: 'ability', pid, key } : move
@@ -78,7 +84,8 @@ export function botStep(st: DcState, pid: string, tick = 0): BotStep | null {
   if (!level) return null
   const set = botSetOf(st)
   // Lantern Ages: the Champion net was trained on the five-card Line-Up; a Champion seat plays as Master
-  const bot = botFor(level === 'champion' && st.wlAges ? 'master' : level, set)
+  // Lantern Ages and Lantern Forge: the net doesn't know the structure or the Battery, so a Champion seat plays as Master
+  const bot = botFor(level === 'champion' && (st.wlAges || st.wlPool === 'forge') ? 'master' : level, set)
   const rng = mulberry32(mix(st.seed, st.logCount, tick, 91))
   const found = promptOf(st, pid)
   if (found && waitingOn(st).includes(pid)) {

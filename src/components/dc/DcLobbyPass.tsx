@@ -7,7 +7,7 @@ import type { DcPlayer } from '../../types/dc'
 import { color, font, onGround } from './tokens'
 import { viewH, viewW } from '../../design/simulate'
 import { LanternRingMark, RevisedMark } from './bnMarks'
-import { WolSetMark } from './wlMarks'
+import { BatteryMark, WolSetMark } from './wlMarks'
 import { SaltSetMark } from './srMarks'
 import { SALT_NIGHT } from './wlLook'
 
@@ -100,7 +100,9 @@ export interface GameChoices { bn: boolean; wol: boolean; printed: boolean; draf
   /** Saltroad: our own world on the War of Light engine (docs/games/dc-saltroad.md), a prototype */
   salt?: boolean
   /** War of Light Balanced: War of Light's cards with the balance suite's proven changes (docs/games/dc-wol-balanced.md) */
-  balanced?: boolean }
+  balanced?: boolean
+  /** War of Light only: Lantern Forge, its cards as an engine builder with a Battery (docs/games/dc-war-of-light-forge.md), a prototype */
+  forge?: boolean }
 
 /** THE GAME: one ink card, a tag per choice, CHANGE › for the host, "The host sets this" for a guest. */
 function GameCard({ g, host, onChange }: { g: GameChoices; host: boolean; onChange: () => void }) {
@@ -119,9 +121,10 @@ function GameCard({ g, host, onChange }: { g: GameChoices; host: boolean; onChan
         {g.bn ? (g.printed ? <Tag>PRINTED CARDS</Tag> : <Tag look="rv"><RevisedMark size={13} />REVISED CARDS</Tag>) : null}
         {g.wol && g.ages ? <Tag look="wl">LANTERN AGES</Tag> : null}
         {g.wol && g.balanced ? <Tag look="wl">BALANCED</Tag> : null}
+        {g.wol && g.forge ? <Tag look="wl"><BatteryMark size={12} />LANTERN FORGE · PROTOTYPE</Tag> : null}
         {g.draft ? <Tag>{g.salt ? 'MASTER DRAFT' : g.wol ? 'COMMANDER DRAFT' : 'HERO DRAFT'}</Tag> : null}
-        {!g.bn && !g.ages && !g.salt && !g.balanced && g.hints ? <Tag>CHAMPION HINTS</Tag> : null}
-        {!g.bn && !g.ages && !g.salt && !g.balanced && g.grades ? <Tag>MOVE GRADES</Tag> : null}
+        {!g.bn && !g.ages && !g.salt && !g.balanced && !g.forge && g.hints ? <Tag>CHAMPION HINTS</Tag> : null}
+        {!g.bn && !g.ages && !g.salt && !g.balanced && !g.forge && g.grades ? <Tag>MOVE GRADES</Tag> : null}
         {g.listed ? <Tag><i style={{ width: 7, height: 7, borderRadius: '50%', background: color.gold, display: 'block' }} />OPEN ROOM</Tag> : null}
       </div>
     </div>
@@ -193,7 +196,7 @@ export const Header = ({ children }: { children: React.ReactNode }) => (
 )
 
 /** The setup sheet (10a2, W9b): every switch as a settings list, DONE in the tray (the screen's). */
-export function SetupSheet({ g, jld, revisedCount, wlStats, openLine, onClose, onGame, onBn, onWol, onPrinted, onDraft, onHints, onGrades, onAges, onSalt, onBalanced, onListed }: {
+export function SetupSheet({ g, jld, revisedCount, wlStats, openLine, onClose, onGame, onBn, onWol, onPrinted, onDraft, onHints, onGrades, onAges, onSalt, onBalanced, onForge, onListed }: {
   g: GameChoices; jld: boolean; revisedCount: number; wlStats: string; openLine: string; onClose: () => void
   onGame: (jld: boolean) => void; onBn: () => void; onWol: () => void; onPrinted: (printed: boolean) => void; onDraft: () => void; onHints: () => void; onGrades?: () => void
   /** War of Light's LANTERN AGES switch (docs/games/wol-ages.md) */
@@ -202,6 +205,8 @@ export function SetupSheet({ g, jld, revisedCount, wlStats, openLine, onClose, o
   onSalt?: () => void; onListed?: () => void
   /** the BALANCED switch under War of Light (docs/games/dc-wol-balanced.md) */
   onBalanced?: () => void
+  /** War of Light's LANTERN FORGE switch (docs/games/dc-war-of-light-forge.md), a prototype */
+  onForge?: () => void
 }) {
   const tight = viewH() < 700
   const seg = (on: boolean): React.CSSProperties => ({ flex: 1, minWidth: 0, border: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: font.display, fontSize: 19, letterSpacing: '.04em',
@@ -235,16 +240,17 @@ export function SetupSheet({ g, jld, revisedCount, wlStats, openLine, onClose, o
               </div>} />
           ) : null}
           <Row name={<><WolSetMark size={15} />WAR OF LIGHT</>} line={g.bn ? 'Can’t be played with Blackest Night' : 'Every Corps at war. Played on its own · ' + wlStats}
-            right={<Check on={g.wol && !g.salt && !g.balanced} />} off={g.bn} onPress={onWol} sfx={g.wol ? 'toggle' : 'set:wol'} />
+            right={<Check on={g.wol && !g.salt && !g.balanced && !g.forge} />} off={g.bn} onPress={onWol} sfx={g.wol ? 'toggle' : 'set:wol'} />
           {g.wol && !g.salt && onAges ? <Row sub name="LANTERN AGES" line="Prototype · drafted from a pyramid in three Ages: take 2 a turn, or burn one for +2 Power" right={<Switch on={!!g.ages} />} onPress={onAges} /> : null}
           {g.wol && !g.salt && onBalanced ? <Row sub name="BALANCED" line="Our tuned copy: the balance suite’s proven changes land here" right={<Switch on={!!g.balanced} />} onPress={onBalanced} /> : null}
+          {g.wol && !g.salt && onForge ? <Row sub name={<><BatteryMark size={15} />LANTERN FORGE</>} line="Prototype · an engine builder: charge cards into your Power Battery, and your keywords run it every turn" right={<Switch on={!!g.forge} />} onPress={onForge} /> : null}
           {onSalt ? <Row name={<><SaltSetMark size={15} />SALTROAD</>} line={g.bn ? 'Can’t be played with Blackest Night' : 'Prototype · our own world: desert caravans, Omens and Legend, on the War of Light engine'}
             right={<Check on={!!g.salt} />} off={g.bn} onPress={onSalt} sfx={g.salt ? 'toggle' : 'set:wol'} /> : null}
           <Header>THE TABLE</Header>
           <Row name={g.salt ? 'MASTER DRAFT' : g.wol ? 'COMMANDER DRAFT' : 'HERO DRAFT'} line={g.salt ? 'Players + 1 Caravan Masters, pick in turn' : g.wol ? 'Players + 1 commanders, pick in turn' : 'Players + 1 heroes, pick in turn'} right={<Switch on={g.draft} />} onPress={onDraft} />
           {/* War of Light or the plain base set: the sets with a Champion net, each room's advice from its own set's */}
-          {!jld && !g.bn && !g.ages && !g.salt && !g.balanced ? <Row name="CHAMPION HINTS" line="Everyone sees the Champion bot’s top 3 moves (tap one for why), and a bar of everyone’s chance to win" right={<Switch on={g.hints} />} onPress={onHints} /> : null}
-          {!jld && !g.bn && !g.ages && !g.salt && !g.balanced && onGrades ? <Row name="MOVE GRADES" line="After each move you make, a mark like a chess bot’s: Best, Good, Mistake, Blunder…, and your 3 biggest mistakes when the game ends" right={<Switch on={!!g.grades} />} onPress={onGrades} /> : null}
+          {!jld && !g.bn && !g.ages && !g.salt && !g.balanced && !g.forge ? <Row name="CHAMPION HINTS" line="Everyone sees the Champion bot’s top 3 moves (tap one for why), and a bar of everyone’s chance to win" right={<Switch on={g.hints} />} onPress={onHints} /> : null}
+          {!jld && !g.bn && !g.ages && !g.salt && !g.balanced && !g.forge && onGrades ? <Row name="MOVE GRADES" line="After each move you make, a mark like a chess bot’s: Best, Good, Mistake, Blunder…, and your 3 biggest mistakes when the game ends" right={<Switch on={!!g.grades} />} onPress={onGrades} /> : null}
           <Row name="OPEN ROOM" line={openLine} right={<Switch on={g.listed} />} {...(onListed ? { onPress: onListed } : {})} />
         </div>
       </div>

@@ -10,6 +10,8 @@ import { wlCardOrNull, wlInfo } from '../../data/dcWolCards'
 import { SR_NO_HOUSE } from '../../data/dcSaltroadCards'
 import type { CmdPlaceData, OnPillData, TapKind, TapPillData } from './PillBars'
 import { CMD_SHORT, pillWords } from './pills'
+import { batteryOf, forgeOn, forgeWent } from '../../utils/dc/forge'
+import { forgeLineText } from '../../data/dcForgeLines'
 import { SR_RULES, cachedOn, camelsOf, caravanOf, isBoon, masterOf, srOn } from '../../utils/dc/saltroad'
 
 /** Blackest Night's (and the revised base set's) Ongoing cards with a button: what it costs (✕ destroys the card). */
@@ -123,6 +125,14 @@ export function barsOf(gs: DcState, me: string, myTurn: boolean, power: number):
       tap.push({ key: inst, inst, name, fx, kind: used ? 'used' : kind, ability: a?.key ?? 'use:' + inst, ready: !!a?.ready })
     } else if (wlInfo(id)?.on && wolWent(gs, inst)) on.unshift({ key: inst, inst, name, fx: fx + ' ✓ went off', icon: 'type', type: c.type, kind: 'lit', ...(house ? { house } : {}) })
     else on.push({ key: inst, inst, name, fx, icon: 'type', type: c.type, kind: 'plain', ...(house ? { house } : {}) })
+  }
+  // Lantern Forge: the cards in your Battery, lit once their line has gone off this turn
+  if (forgeOn(gs)) for (const inst of batteryOf(gs, me)) {
+    const c = cardOf(inst)
+    const name = pillWords(baseId(inst), c.name)[0]
+    const fx = forgeLineText(baseId(inst)).replace(/[.]$/, '')
+    if (forgeWent(gs, inst)) on.unshift({ key: 'b:' + inst, inst, name, fx: fx + ' ✓ went off', icon: 'battery', type: c.type, kind: 'lit' })
+    else on.push({ key: 'b:' + inst, inst, name, fx, icon: 'battery', type: c.type, kind: 'plain' })
   }
   // Blackest Night: The Unburied works from your pile: its button is on the discard gauge and in the pile sheet (Round B 17)
   // Blackest Night: the Haunts in your Crypt

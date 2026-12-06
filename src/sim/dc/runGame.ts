@@ -312,7 +312,7 @@ export function runGame(o: RunOptions): GameRecord {
 
   const lobby = lobbyFor(o.set, o.players, o.setup)
   // the bots' name for the set (Lantern Ages is War of Light's mode)
-  const botSet: BotSet = o.set === 'wolAges' ? 'wol' : o.set
+  const botSet: BotSet = o.set === 'wolAges' || o.set === 'forge' ? 'wol' : o.set
   let snap: DcScore[] | undefined
   const curve: number[][] = [], odds: number[][] = []
   const seats = [...lobby.seatOrder]

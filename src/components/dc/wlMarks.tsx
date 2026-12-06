@@ -95,3 +95,15 @@ export function WolSetMark({ size = 14, onInk }: { size?: number; onInk?: boolea
     </svg>
   )
 }
+
+/** Lantern Forge: a Power Battery (a lantern body with a ring of charge bars), the Battery's mark. */
+export function BatteryMark({ size = 12, color: f = '#9be6ad' }: MarkProps) {
+  return (
+    <svg {...svg(size)}>
+      <path d="M8 2.5h8v2.5h2.5v16.5h-13V5H8z" fill={color.ink} stroke={color.ink} strokeWidth={1.4} strokeLinejoin="round" />
+      <rect x="7.5" y="16" width="9" height="3" rx="0.6" fill={f} />
+      <rect x="7.5" y="11.5" width="9" height="3" rx="0.6" fill={f} />
+      <rect x="7.5" y="7" width="9" height="3" rx="0.6" fill={f} opacity={0.45} />
+    </svg>
+  )
+}
