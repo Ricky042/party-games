@@ -12,6 +12,9 @@ import { PLANS } from '../plans'
 import { balancedPool } from '../setups'
 import { buildScorecard, compare, type Designs, type Scorecard } from './scorecard'
 import { renderScorecardMd } from './report'
+import { MAKEOVERS } from './makeovers'
+import { abTest } from './abrun'
+import { judgeOf } from './judges'
 
 export interface SuiteCtx { out: string; workers: number; seed: number; scale: number; counts: number[]; status?: (s: Record<string, unknown>) => void; a: Record<string, string> }
 
@@ -89,5 +92,16 @@ export async function stageSuite(c: SuiteCtx): Promise<string> {
     writeFileSync(join(c.out, 'scorecard.md'), md)
     return md
   }
-  return `suite: unknown --do ${what} (score)`
+  if (what === 'ab') {
+    // --patch <makeover id | patch file> --judge A|B|C --deals 400
+    const name = c.a.patch ?? ''
+    const mk = MAKEOVERS.find(m => m.id === name)
+    const patch = mk ? mk.patch : name && existsSync(name) ? JSON.parse(readFileSync(name, 'utf8')) : null
+    if (!patch) return 'suite ab: give --patch <makeover id or patch file>'
+    const r = await abTest(judgeOf(c.a.judge ?? 'B'), patch, { out: join(c.out, 'ab', name.replace(/[^w.-]/g, '_')), workers: c.workers, seed: c.seed, deals: Math.round(Number(c.a.deals ?? 400) * c.scale), stop: () => existsSync(join(c.out, 'STOP')) })
+    const txt = JSON.stringify(r, null, 1)
+    writeFileSync(join(c.out, 'ab-' + name.replace(/[^w.-]/g, '_') + '.json'), txt)
+    return txt
+  }
+  return `suite: unknown --do ${what} (score, ab)`
 }
