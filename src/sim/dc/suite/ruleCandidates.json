@@ -5,5 +5,6 @@
  {"id":"rule.trailCut2","name":"Last place pays 2 less for a Victory Point","why":"A stronger catch-up.","patch":{"rules":{"trailCut":2}}},
  {"id":"rule.both1","name":"Leader pays 1 more, last place pays 1 less","why":"Both together.","patch":{"rules":{"leadTax":1,"trailCut":1}}},
  {"id":"rule.vpStep1","name":"Each extra Victory Point in a turn costs 1 more","why":"Slows a big turn from buying a pile of Victory Points.","patch":{"rules":{"vpStep":1}}},
- {"id":"rule.vpPerTurn2","name":"At most 2 Victory Points a turn","why":"Caps a runaway turn.","patch":{"rules":{"vpPerTurn":2}}}
+ {"id":"rule.vpPerTurn2","name":"At most 2 Victory Points a turn","why":"Caps a runaway turn.","patch":{"rules":{"vpPerTurn":2}}},
+ {"id":"rule.noDraw","name":"No card draw from effects","why":"What-if: only the end-of-turn hand refill draws.","patch":{"rules":{"drawCap":-1}}}
 ]

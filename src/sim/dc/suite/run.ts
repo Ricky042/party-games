@@ -85,7 +85,13 @@ export async function stageSuite(c: SuiteCtx): Promise<string> {
   const pool = balancedPool() ? 'balanced' : 'wol'
   if (what === 'score') {
     const dir = join(c.out, 'score')
-    const d = await playDesigns(c, dir, designTasks(c.seed, c.scale))
+    // --patch <makeover or rule id | file>: the whole scorecard of the game with that change (a what-if)
+    const pn = c.a.patch ?? ''
+    const pm = [...MAKEOVERS, ...rules].find(m => m.id === pn)
+    const pp = pm ? pm.patch : pn && existsSync(pn) ? JSON.parse(readFileSync(pn, 'utf8')) : undefined
+    const tk = designTasks(c.seed, c.scale)
+    if (pp) for (const k of Object.keys(tk) as (keyof Designs)[]) tk[k] = tk[k].map(t => ({ ...t, patch: pp as Patch }))
+    const d = await playDesigns(c, dir, tk)
     const sc = buildScorecard(d, pool)
     writeFileSync(join(c.out, 'scorecard.json'), JSON.stringify(sc, null, 1))
     const baseFile = c.a.base ? resolve(c.a.base) : ''

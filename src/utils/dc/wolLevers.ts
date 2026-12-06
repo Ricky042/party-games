@@ -37,7 +37,8 @@ export const vpBought = (st: DcState) => { if (st.turn && (WL_LEVERS.vpPerTurn >
 
 /** How many of `n` cards an effect may draw now (own turn), counted against the cap. */
 export function drawAllowed(st: DcState, pid: string, n: number): number {
-  if (WL_LEVERS.drawCap <= 0 || st.turn?.pid !== pid) return n
+  if (WL_LEVERS.drawCap === 0 || st.turn?.pid !== pid) return n
+  if (WL_LEVERS.drawCap < 0) return 0 // -1: no card draws from effects at all (the end-of-turn draw stays)
   const left = Math.max(0, WL_LEVERS.drawCap - bnMem(st, 'fxDraw'))
   const k = Math.min(n, left)
   if (k > 0) bnBump(st, 'fxDraw', k)
