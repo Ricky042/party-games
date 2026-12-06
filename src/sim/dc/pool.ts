@@ -8,7 +8,7 @@ import { baseId, cardOf } from '../../utils/dcLogic'
 import type { DcState } from '../../types/dc'
 import { ownedCards } from '../../utils/dc/core'
 import { mix, mulberry32 } from '../../utils/dc/bots/rng'
-import { AP_GAME, botOf, commitSpec, DECISIONS, type Decision } from './bots'
+import { AP_GAME, botOf, commitSpec, DECISIONS, loadNet, type Decision } from './bots'
 import { commitOf } from './plans'
 import { answerSigns } from './answerSearch'
 import { applyPatch, loadPatch, resetPatch, type Patch } from './patch'
@@ -36,6 +36,18 @@ export interface Task {
   heroFor?: Record<string, string>
   /** the rebalance tuner's early turns E: rows get `s[].e` = [Power made, Line-Up cost bought, cards bought] in each seat's first E own turns */
   early?: number
+  /** the balance suite's trace: 1: the Victory Points by round (Row.cv) and the opening deal (SeatRow.op, Row.lu); 2: and the win chance
+   *  from the net at this path (Row.od) */
+  curve?: 0 | 1 | 2
+  /** the net the win-chance curve reads (a weights file) */
+  oddsNet?: string
+  /** replay the deal with the bots' choices drawn differently (0: the plain game) */
+  salt?: number
+  /** the seat each bot takes (runGame's botAt): bots[botAt[seat]] */
+  botAt?: number[]
+  /** the same deal with the bots shifted this many seats round the table (`bots` has one per seat: seat s plays bots[(s + rot) % players]);
+   *  rows carry `ro`. Playing every shift of one deal separates the deal and seat from the players (suite/metrics.ts dealShares) */
+  rot?: number
 }
 
 export interface SeatRow {
@@ -66,6 +78,8 @@ export interface SeatRow {
   ap?: number[]
   /** a pcx bot's whole-game plan this game (plans.ts) */
   pc?: string
+  /** Task.curve: the opening deal: Punches in the first hand, and in the next five cards of the deck */
+  op?: [number, number]
 }
 export type ThinRow = Omit<ThinRec, 'pid'>
 const thinRow = ({ pid: _pid, ...r }: ThinRec): ThinRow => r
@@ -93,6 +107,16 @@ export interface Row {
   s: SeatRow[]
   off?: Record<string, number>
   d?: Decision[]
+  /** Task.curve: Victory Points by seat after each round (round 1 first) */
+  cv?: number[][]
+  /** Task.curve 2: win chance by seat after each round (3 places) */
+  od?: number[][]
+  /** the Line-Up as dealt: cards costing 3 or less, 5 or less */
+  lu?: [number, number]
+  /** Task.salt: the replay number */
+  sa?: number
+  /** Task.rot */
+  ro?: number
 }
 
 let patched = ''
@@ -160,7 +184,7 @@ export function playTask(t: Task): Row[] {
       }
       setup.heroes = heroes
     }
-    const rec = runGame({ set: t.set, players: t.players, seed: t.seed, game: g, bots, setup, roundTripEvery: 0, keepLog: false, keepEnd: true, stats: detail >= 2 || !!t.early, ...(t.early ? { early: t.early } : {}), trace: detail >= 3, moveCap: 6000 })
+    const rec = runGame({ set: t.set, players: t.players, seed: t.seed, game: g, bots, setup, roundTripEvery: 0, keepLog: false, keepEnd: true, stats: detail >= 2 || !!t.early, ...(t.curve ? { curve: true, keepStart: true, ...(t.curve > 1 && t.oddsNet ? { oddsNet: loadNet(t.oddsNet) } : {}) } : {}), ...(t.salt ? { salt: t.salt } : {}), ...(t.botAt ? { botAt: t.botAt } : t.rot !== undefined ? { botAt: Array.from({ length: t.players }, (_v, s) => (s + t.rot!) % t.players) } : {}), ...(t.early ? { early: t.early } : {}), trace: detail >= 3, moveCap: 6000 })
     const end = rec.end!
     const share = (pid: string) => (rec.winners.includes(pid) ? 1 / rec.winners.length : 0)
     const first = rec.firstSeat ?? 0
@@ -185,7 +209,11 @@ export function playTask(t: Task): Row[] {
         }
       }),
       ...(detail >= 2 && rec.offered ? { off: rec.offered } : {}),
+      ...(t.curve && rec.curve ? { cv: rec.curve, ...(rec.odds ? { od: rec.odds.map(r => r.map(x => Math.round(x * 1e3) / 1e3)) } : {}), ...(t.salt ? { sa: t.salt } : {}) } : {}),
+      ...(t.rot !== undefined ? { ro: t.rot } : {}),
+      ...(t.curve && rec.start ? { lu: [rec.start.lineUp.filter(c => c && cardOf(c).cost <= 3).length, rec.start.lineUp.filter(c => c && cardOf(c).cost <= 5).length] as [number, number] } : {}),
     }
+    if (t.curve && rec.start) rec.seats.forEach((pid, i) => { const q = rec.start!.players[pid]; const pn = (cs: string[]) => cs.filter(c => baseId(c) === 'punch').length; row.s[i].op = [pn(q.hand), pn(q.deck.slice(0, 5))] })
     if (DECISIONS.length) row.d = DECISIONS.map(d => ({ ...d, y: share(d.pid) }))
     rows.push(row)
   }

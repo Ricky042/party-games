@@ -16,6 +16,7 @@
 //   climb     the champion loop: self-play, fit, gate, hall of fame, promote; until <out>/STOP (climb.ts); climb-report
 //   endless   play the full read's tables until <out>/endless/STOP exists (or it's killed); report: the full read of them all
 //   rebalance the auto-balance tuner: rounds of candidate changes raced on paired deals under two judges (rebalance/run.ts; docs/sim.md); rebalance-report
+//   suite     the balance suite (suite/run.ts; docs/sim.md): --do score = the scorecard of the game as it stands (--pool balanced: Balanced)
 //   overnight every stage in turn, each resumable, with a status file
 // Common: --out <dir> --workers 12 --seed 1 --scale 1 --model <file|none|shipped> --nodes <cap> --counts 2,3,4,5
 // Nothing here writes to src/: a fitted model is a file under sim-out/ until someone copies it into tuned/wolExpert.json.
@@ -36,6 +37,7 @@ import type { ExpertModel } from '../../utils/dc/bots/expert'
 import { expertModel } from '../../utils/dc/bots/tuned'
 import { stageLineages, stageLineagesReport } from './leagueRun'
 import { stageRebalance, stageRebalanceReport } from './rebalance/run'
+import { stageSuite } from './suite/run'
 import type { SetKey } from './setups'
 
 /** The set the run plays (--game, default War of Light) and the field its candidates are measured against (--field:
@@ -928,7 +930,7 @@ async function stageThin(c: Ctx): Promise<string> {
 
 // ── overnight ────────────────────────────────────────────────────────────────────────────────────────────────────
 
-const STAGES: Record<string, (c: Ctx) => Promise<string>> = { play: stagePlay, endless: stageEndless, report: stageReport, climb: stageClimb, 'climb-report': stageClimbReport, lineages: stageLineages, 'lineages-report': stageLineagesReport, full: stageFull, thin: stageThin, league: stageLeague, exploit: stageExploit, fit: stageFit, score: stageScore, ablate: stageAblate, trials: stageTrials, pairs: stagePairs, patches: stagePatches, oracle: stageOracle, rebalance: stageRebalance, 'rebalance-report': stageRebalanceReport }
+const STAGES: Record<string, (c: Ctx) => Promise<string>> = { play: stagePlay, endless: stageEndless, report: stageReport, climb: stageClimb, 'climb-report': stageClimbReport, lineages: stageLineages, 'lineages-report': stageLineagesReport, full: stageFull, thin: stageThin, league: stageLeague, exploit: stageExploit, fit: stageFit, score: stageScore, ablate: stageAblate, trials: stageTrials, pairs: stagePairs, patches: stagePatches, oracle: stageOracle, rebalance: stageRebalance, 'rebalance-report': stageRebalanceReport, suite: stageSuite }
 
 async function overnight(c: Ctx): Promise<void> {
   mkdirSync(c.out, { recursive: true })
@@ -979,7 +981,7 @@ async function main() {
   const a = args(process.argv.slice(3))
   if (a.game) GAME = a.game as SetKey
   FIELD = a.field ?? (GAME === 'wol' ? 'hard-v0' : 'hard')
-  if ((stage === 'lineages' || stage === 'thin' || stage === 'patch' || stage === 'rebalance' || stage === 'rebalance-report') && GAME !== 'wol') { console.error(`${stage} is War of Light only`); process.exit(2) }
+  if ((stage === 'lineages' || stage === 'thin' || stage === 'patch' || stage === 'rebalance' || stage === 'rebalance-report' || stage === 'suite') && GAME !== 'wol') { console.error(`${stage} is War of Light only`); process.exit(2) }
   const out = resolve(a.out ?? 'sim-out/lab')
   let model = a.model ?? 'shipped'
   if (model !== 'none' && model !== 'shipped') model = resolve(model)

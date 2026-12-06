@@ -12,6 +12,8 @@ import { trimLog } from '../../utils/dc/trimLog'
 import { newTracker, type Behaviour } from './behaviour'
 import { applyMove, describeMove, legalMoves } from './moves'
 import { dealSeed, policyRng, type Rng } from './rng'
+import { winSharesOf } from '../../utils/dc/ml/odds'
+import type { Net } from '../../utils/dc/ml/net'
 import { lobbyFor, type SetKey, type SetupOptions } from './setups'
 import type { Bot, Move } from './types'
 import { viewOf } from './view'
@@ -67,6 +69,12 @@ export interface GameRecord {
   stats?: SeatStats[]
   /** the seat that took the first turn */
   firstSeat?: number
+  /** RunOptions.curve: Victory Points by seat after each round (round 1 first); the last entry is not the final score */
+  curve?: number[][]
+  /** RunOptions.keepStart: the room as the first turn begins */
+  start?: DcState
+  /** RunOptions.oddsNet: win chance by seat after each round */
+  odds?: number[][]
   /** card id → player-turns in which it lay in the Line-Up and the player could pay for it (RunOptions.stats) */
   offered?: Record<string, number>
   /** the room as it ended (RunOptions.keepEnd) */
@@ -157,6 +165,15 @@ export interface RunOptions {
   botAt?: number[]
   /** record the scores once this many rounds have been played (GameRecord.snap) */
   snapRound?: number
+  /** the balance suite's trace: every seat's Victory Points at the end of each round (GameRecord.curve). Reads the room, draws no
+   *  random numbers: the game is the same with it on or off */
+  curve?: boolean
+  /** with `curve`: also the win chance of each seat from this net at the end of each round (GameRecord.odds; ml/odds.ts) */
+  oddsNet?: Net
+  /** keep the room as dealt (GameRecord.start), for the opening features */
+  keepStart?: boolean
+  /** replay the same deal with the bots' own choices drawn differently (deal-luck measure): 0 is the plain game */
+  salt?: number
 }
 
 const REPRO_LOG = 20
@@ -285,7 +302,7 @@ function traceKeywords(log: readonly DcLogEntry[], seats: string[], stats: SeatS
 export function runGame(o: RunOptions): GameRecord {
   const game = o.game ?? 0
   const seed = dealSeed(o.seed, game)
-  const rng: Rng = policyRng(o.seed, game)
+  const rng: Rng = policyRng(o.seed + (o.salt ?? 0) * 104729, game)
   const bots = Array.isArray(o.bots) ? o.bots : [o.bots]
   const moveCap = o.moveCap ?? 12000
   const noBuyTurns = o.noBuyTurns ?? 80
@@ -297,6 +314,7 @@ export function runGame(o: RunOptions): GameRecord {
   // the bots' name for the set (Lantern Ages is War of Light's mode)
   const botSet: BotSet = o.set === 'wolAges' ? 'wol' : o.set
   let snap: DcScore[] | undefined
+  const curve: number[][] = [], odds: number[][] = []
   const seats = [...lobby.seatOrder]
   // the bots take turns at the seats, game by game, so the first seat's edge is shared out evenly between them
   // (more bots than seats: a seeded draw of who sits, so every pairing comes up in time)
@@ -320,6 +338,7 @@ export function runGame(o: RunOptions): GameRecord {
   if (!o.from && o.setup?.heroes) seats.forEach((pid, i) => { const h = o.setup!.heroes![i]; if (h) st.players[pid].hero = h })
   if (!o.from && o.prepare) st = o.prepare(st)
   const firstSeat = Math.max(0, seats.indexOf(st.turn?.pid ?? seats[0]))
+  const startState = st
   const startTurn = st.turnCount ?? 0
   const tr = !!o.trace
   const stats: SeatStats[] | null = o.stats ? seats.map(() => ({ turns: 0, peakPower: 0, peakDraws: 0, peakMoves: 0, powerTotal: 0, draws: 0, buys: [], called: -1, conds: {},
@@ -440,6 +459,11 @@ export function runGame(o: RunOptions): GameRecord {
     o.onState?.(st)
     take(st)
     if (o.snapRound && !snap && st.phase === 'playing' && (st.turnCount ?? 0) > o.snapRound * seats.length) snap = scoresOf(st)
+    if (o.curve && st.phase === 'playing' && (st.turnCount ?? 0) > (curve.length + 1) * seats.length) {
+      const sc = scoresOf(st)
+      curve.push(seats.map(pid => sc.find(x => x.pid === pid)?.vp ?? 0))
+      if (o.oddsNet) { const w = winSharesOf(o.oddsNet, st); odds.push(w ?? seats.map(() => 1 / seats.length)) }
+    }
 
     if (checkEvery && count === null && st.turn) count = allCards(st).length
     if (checkEvery && (moves % checkEvery === 0 || st.phase !== 'playing')) {
@@ -473,5 +497,7 @@ export function runGame(o: RunOptions): GameRecord {
     log: o.keepLog === false ? [] : log, lineUpSeen, issues, answerFallbacks, behaviour: track.behaviour, firstSeat,
     seatBehaviour: seats.map(pid => track.bySeat[pid] ?? {}),
     ...(stats ? { stats, offered } : {}), ...(o.keepEnd ? { end: st } : {}), ...(snap ? { snap } : {}),
+    ...(o.keepStart ? { start: startState } : {}),
+    ...(o.curve ? { curve, ...(o.oddsNet ? { odds } : {}) } : {}),
   }
 }
