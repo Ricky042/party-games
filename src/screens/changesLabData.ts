@@ -39,7 +39,33 @@ export interface CommitChanges {
 
 export const COMMIT_CHANGES: CommitChanges[] = [
   {
-    decision: 598, date: '2026-12-07',
+    decision: 599, date: '2026-12-08',
+    subject: 'War of Light: small fixes (news, the VP tab, what Agent Orange stole, Location pills)',
+    changes: [
+      {
+        title: 'What Agent Orange has stolen',
+        was: 'The cards under Agent Orange were only a count: there was no way to see what he had taken, or from whom.',
+        what: 'His card, opened while he is on top, lists every card under him, whose it was (yours in gold) and its cost.',
+        tries: [
+          { label: 'Four under him', lab: 'dc', entry: 'wl-pvd-agent-orange', look: 'Tap Agent Orange on top: UNDER HIM · 4 STOLEN, one row per card, You in gold.' },
+        ],
+      },
+      {
+        title: 'The VP tab counts everything outside your cards',
+        was: 'The VP tab counted only the Victory Points you had bought.',
+        what: 'It adds trophies and Super-Villain bonuses, and says which is which (“2 bought · 5 from trophies”).',
+        tries: [{ label: 'Your VP tab', lab: 'dc', entry: 'wl-vp', look: 'Open the Victory Points tab: the caption says what each VP is from, and the big number adds them all.' }],
+      },
+      {
+        title: 'The news says what it means',
+        was: 'Ryut’s card put on top of your deck read BACK IN YOUR HAND!; Dredge said how many cards it destroyed, not which; Sapphire Gaze’s mill came out as the Attack’s doing.',
+        what: 'A card put on top reads as put on top; Dredge names the cards destroyed to pay; a Defense’s own effect is told as the Defense’s.',
+        tries: [{ label: 'Dredge', lab: 'dc', entry: 'wl-dredge', look: 'After Skallox comes back, the news names Fear Gas and Arkillo as destroyed off your deck to pay.' }],
+      },
+    ],
+  },
+  {
+    decision: 598, hash: 'b49253c', date: '2026-12-07',
     subject: 'Hoard Rush: a dungeon builder prototype, in five looks',
     changes: [{
       title: 'Build a dungeon',

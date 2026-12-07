@@ -762,8 +762,9 @@ export function ownBanners(items: HappenedItem[]): OwnBanner[] {
     const first = back[0] ?? xs[0]
     const named = (back.length ? back : xs).filter(x => x.card)
     const names = [...new Set(named.map(x => dcCard(baseId(x.card!)).name))]
-    const cost = back.length ? xs.length - back.length : 0
-    const line = back.length ? andList(back.map(x => x.line.replace(/\.$/, ''))) + (cost ? `; ${cost} card${cost > 1 ? 's' : ''} off your deck destroyed to pay for it.` : '.')
+    // what it destroyed off your deck, named, not counted (the user: it said what came back, never what it destroyed)
+    const paid = back.length ? xs.filter(x => !back.includes(x) && x.card).map(x => dcCard(baseId(x.card!)).name) : []
+    const line = back.length ? andList(back.map(x => x.line.replace(/\.$/, ''))) + (paid.length ? `; destroyed off your deck to pay: ${andList(paid)}.` : '.')
       : xs.length <= 2 ? xs.map(x => x.line).join(' ') : `${first.line} And ${xs.length - 1} more.`
     const [title, a, b] = HEADS[fx]
     return {
@@ -782,6 +783,8 @@ export function happenedTo(st: DcState, me: string, from: number, picks: Readonl
   let srcCard = ''
   let fa = false
   let defended = false
+  // the Defense you just used: what it does to your own cards (Sapphire Gaze's mill) is its doing, not the Attack's
+  let defCard = ''
   const live = liveLog(st.log)
   // each Attack by its id: an entry written under one names that Attack, wherever it falls in the log (another may
   // have landed while it waited on a player)
@@ -790,11 +793,11 @@ export function happenedTo(st: DcState, me: string, from: number, picks: Readonl
   const shownMine = new Map<string, string>()
   for (const e0 of live) {
     let e = e0
-    if (e.kind === 'turn') { turnPid = e.by; between = false; source = ''; by = ''; srcCard = ''; fa = false; defended = false; shownMine.clear(); continue }
+    if (e.kind === 'turn') { turnPid = e.by; between = false; source = ''; by = ''; srcCard = ''; fa = false; defended = false; defCard = ''; shownMine.clear(); continue }
     if (e.kind === 'show' && e.by === me && e.card && e.source) shownMine.set(e.card, e.source)
     const lentTo = e.kind === 'play' && e.by !== me && !!e.card && shownMine.has(e.card) ? shownMine.get(e.card)! : ''
     if (lentTo) { e = { ...e, victim: me }; shownMine.delete(e.card!) } // (once: a replay of it is not a second borrow)
-    if (e.kind === 'defend' && e.by === me) defended = true
+    if (e.kind === 'defend' && e.by === me) { defended = true; defCard = e.card ?? '' }
     else if (e.kind === 'attack' || e.kind === 'play' || (e.kind === 'reveal' && !e.by)) defended = false
     if (e.kind === 'cleanup' || (e.kind === 'reveal' && !e.by)) between = true
     if (e.kind === 'reveal' && !e.by && e.card) { source = `${dcCard(baseId(e.card)).name} appeared`; by = ''; srcCard = e.card; fa = true }
@@ -818,12 +821,13 @@ export function happenedTo(st: DcState, me: string, from: number, picks: Readonl
     let line = happenedLine(st, e, me)
     // an effect of your own card names it, never the last card played (Dredge came out as a foe's Attack)
     const own = e.by === me && !!e.source && (e.kind === 'take' || e.kind === 'destroy')
+    const byDefense = !own && defended && !!defCard && e.by === me && e.atk === undefined && (e.kind === 'discard' || e.kind === 'topdeck' || e.kind === 'destroy')
     const fx = fxOf(e, me)
     const mad = fx === 'madness' && !!e.card
-    const eSource = own ? `Your ${dcCard(baseId(e.source!)).name}` : mad ? `${dcCard(baseId(e.card!)).name} · Madness` : ownTurn && srcCard ? `Your ${dcCard(baseId(srcCard)).name}` : at.source
-    const eSrcCard = own ? e.source! : mad ? e.card! : at.srcCard
-    const eBy = own ? me : mad ? '' : at.by
-    const meant = own || mad || lentTo ? '' : eSrcCard ? meantOf(eSrcCard, at.fa) : ''
+    const eSource = byDefense ? `Your ${dcCard(baseId(defCard)).name}` : own ? `Your ${dcCard(baseId(e.source!)).name}` : mad ? `${dcCard(baseId(e.card!)).name} · Madness` : ownTurn && srcCard ? `Your ${dcCard(baseId(srcCard)).name}` : at.source
+    const eSrcCard = byDefense ? defCard : own ? e.source! : mad ? e.card! : at.srcCard
+    const eBy = own || byDefense ? me : mad ? '' : at.by
+    const meant = own || byDefense || mad || lentTo ? '' : eSrcCard ? meantOf(eSrcCard, at.fa) : ''
     // a swap's card, and anything of yours, you may read; so the row carries it
     // W5b: a knocked-out commander says its new price (it was cost - 2 before, it's cost now)
     const ko = e.kind === 'destroy' && e.by === me && e.card && wlCommander(baseId(e.card)) ? wolCallCost(st, me) : null

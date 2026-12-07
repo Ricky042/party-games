@@ -161,7 +161,9 @@ export function DcGameScreen({ game, lab, onSettled }: { game: GameHook; lab?: D
   if (watch && seenGs.current !== gs) { seenGs.current = gs; monitor.room() }
   // the screen says when a takeover or a choice is up, so the news waits for it; and which cards you picked yourself
   const takeover = useRef(false)
-  const picks = useRef(new Set<string>())
+  // the cards you picked yourself, each with the log count when you answered: only what that answer did is left out of
+  // the news (a card picked once was left out for good, so a later mill or Dredge of it went unsaid)
+  const picks = useRef(new Map<string, number>())
   // Defenses you've just played on an Attack, so NOT A SCRATCH! shows at once and not when the last foe has answered
   const blocks = useRef<{ attack: string; defense: string; by: string }[]>([])
   const [logOpen, setLogOpen] = useState(false)
@@ -324,7 +326,7 @@ function TableShown({ gs, me, takeover, motionLeft, onUp, behind }: { gs: DcStat
  *  what the last player took (a recap that goes by itself). Neither shows over a takeover or a choice, or cards being
  *  shown; the panel also waits, briefly, for the motion that did it (whenClear). Both start from now on loading, so a
  *  reload replays nothing. */
-function TableNews({ gs, me, takeover, picks, blocks, motionLeft, hold }: { hold: boolean; blocks: React.MutableRefObject<{ attack: string; defense: string; by: string }[]>; gs: DcState; me: string; takeover: React.MutableRefObject<boolean>; picks: React.MutableRefObject<Set<string>>; motionLeft: () => number }) {
+function TableNews({ gs, me, takeover, picks, blocks, motionLeft, hold }: { hold: boolean; blocks: React.MutableRefObject<{ attack: string; defense: string; by: string }[]>; gs: DcState; me: string; takeover: React.MutableRefObject<boolean>; picks: React.MutableRefObject<Map<string, number>>; motionLeft: () => number }) {
   const seen = useRef(gs.logCount)
   const lastTurn = useRef(lastN(gs, e => e.kind === 'turn'))
   const [items, setItems] = useState<HappenedItem[]>([])
@@ -345,7 +347,9 @@ function TableNews({ gs, me, takeover, picks, blocks, motionLeft, hold }: { hold
   const shown = useRef(new Set<string>())
   const bannerAt = useRef(new Map<string, number>())
   useEffect(() => {
-    const fresh = happenedTo(gs, me, seen.current, picks.current)
+    const fresh = happenedTo(gs, me, seen.current, new Set(picks.current.keys()))
+    // an answer's results land in one write: once the log has moved past it, its picks are spent
+    for (const [c, at] of picks.current) if (gs.logCount > at) picks.current.delete(c)
     const own = ownBanners(ownTurnNews(gs, me, seen.current)).filter(b => !shown.current.has(b.key))
     for (const b of own) { shown.current.add(b.key); bannerAt.current.set(b.key, Date.now()) }
     if (own.length) setBanners(x => [...x, ...own])
@@ -464,7 +468,7 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
   playAllOnly?: boolean
   /** a sheet covers the game (the menu, your hero, piles, a player): table talk's layer hides under it */
   onCovered?: (covered: boolean) => void
-  takeover: React.MutableRefObject<boolean>; picks: React.MutableRefObject<Set<string>>; onLog: (open: boolean) => void }) {
+  takeover: React.MutableRefObject<boolean>; picks: React.MutableRefObject<Map<string, number>>; onLog: (open: boolean) => void }) {
   const { dcGameState: gs, myPlayerId: me, dcAmHost, updateRoomPaths, leaveGame } = game
   const isAway = useIsAway()
   const pvDraft = usePassiveDraft()
@@ -721,7 +725,7 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
   const spoilsQ = !!gs?.wol && mine?.pending.cont.card === '_wl' && mine.pending.cont.step === 'spoils'
   // your answer: a card you picked yourself isn't news to you
   const answerMe = (a: DcAnswer) => {
-    a.cards.forEach(c => picks.current.add(c))
+    a.cards.forEach(c => picks.current.set(c, gs?.logCount ?? 0))
     if (mine) sent.current = { id: mine.pending.id, a, tries: 0 }
     return save(s => answerDc(s, me, a))
   }
@@ -1819,14 +1823,18 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
       { id: 'discard', label: 'Discard', cards: group(p.discard), note: p.discard.length ? `Top card: ${cardOf(p.discard[p.discard.length - 1]).name}. Others see only that one.` : undefined },
       { id: 'deck', label: 'Deck', cards: group(p.deck), note: 'Your deck, in no order: what’s left to draw before the next shuffle.' },
       // War of Light: the Victory Points you have bought (the user, 2026-11-14: a count of them in the game)
-      ...(gs.wol ? [{ id: 'vp', label: 'VP', cards: group(p.wlVp ?? []), note: 'Bought with 3 Power each and kept in front of you, never in your deck. Each is worth 1 VP at the end.',
+      // ... and every VP you hold outside your cards (the user, 2026-12-08): trophies, Nekron's Crypt buys, the Raid Boss's bonus
+      ...(gs.wol ? [(() => {
+        const bought = (p.wlVp ?? []).length, trophy = vpOf(p.wlTrophies ?? []), bonus = p.wlPassVp ?? 0
+        const parts = [bought ? `${bought} bought` : '', trophy ? `${trophy} from trophies` : '', bonus ? `${bonus} Super-Villain bonus` : ''].filter(Boolean)
+        return { id: 'vp', label: 'VP', cards: group(p.wlVp ?? []), note: 'Bought with 3 Power each and kept in front of you, never in your deck. Each is worth 1 VP at the end. Trophies and Super-Villain bonuses are counted here too.',
         caption: (
           <div style={{ flex: 'none', display: 'flex', alignItems: 'center', gap: 10, padding: '8px 10px', background: color.white, border: '2px solid ' + color.ink, boxShadow: '3px 3px 0 ' + color.ink }}>
             <VpMark size={24} />
-            <span style={{ flex: 1, fontFamily: font.body, fontWeight: 700, fontSize: 13, lineHeight: 1.25 }}>{(p.wlVp ?? []).length ? 'In front of you. These count at the end.' : 'None bought yet. 3 Power buys one.'}</span>
-            <span style={{ display: 'flex', alignItems: 'center', gap: 4, fontFamily: font.display, fontSize: 24 }}><VpMark size={20} />{(p.wlVp ?? []).length}</span>
+            <span style={{ flex: 1, fontFamily: font.body, fontWeight: 700, fontSize: 13, lineHeight: 1.25 }}>{parts.length ? `In front of you: ${parts.join(' · ')}. These count at the end.` : 'None yet. 3 Power buys one.'}</span>
+            <span style={{ display: 'flex', alignItems: 'center', gap: 4, fontFamily: font.display, fontSize: 24 }}><VpMark size={20} />{bought + trophy + bonus}</span>
           </div>
-        ) }] : []),
+        ) } })()] : []),
       // the Super-Villains kept as trophies (the user, 2026-11-27: trophy or weapon), once one has been beaten
       ...(gs.wol && p.wlBeat ? [{ id: 'trophies', label: 'Trophies', cards: group(p.wlTrophies ?? []), note: 'Kept in front of you, never in your deck: nothing can touch them.',
         caption: (

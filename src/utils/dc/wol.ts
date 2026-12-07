@@ -1230,9 +1230,10 @@ export function wolStep(st: DcState, cont: DcCont, answers?: Record<string, DcAn
       for (const c of got) {
         const moved = op.from === 'pile' ? (remove(p.discard, c) ? c : null) : fromCrypt(st, by, c)
         if (!moved) continue
-        if (op.to === 'hand') p.hand.push(moved)
-        else toTop(st, by, moved)
-        log(st, 'take', by, moved, undefined, { from: op.from === 'pile' ? 'discard' : 'crypt' })
+        // Ryut and the like: a card put on top of your deck logs a topdeck, not a take (a take reads BACK IN YOUR HAND!)
+        const from = op.from === 'pile' ? 'discard' : 'crypt'
+        if (op.to === 'hand') { p.hand.push(moved); log(st, 'take', by, moved, undefined, { from }) }
+        else { toTop(st, by, moved); log(st, 'topdeck', by, moved, undefined, { from }) }
       }
       goOn()
       return true

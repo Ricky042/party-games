@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import type { DcLogEntry, DcState } from '../../types/dc'
 import { answerNext, buildDcPlayer, buildInitialDcState, setDcBaseOptions, startDc, WL_RULES } from '../../utils/dcLogic'
 import { wolTantrumPick } from '../../utils/dc/wolPassives'
-import { amDamageLine, PASSIVE_NAME, passiveBanner, passiveIntro, passiveMoment, passiveMoments } from './passiveView'
+import { amDamageLine, aoHoardRows, PASSIVE_NAME, passiveBanner, passiveIntro, passiveMoment, passiveMoments } from './passiveView'
 
 const ALL = ['wlSvNekron#0', 'wlSvButcher#0', 'wlSvAtrocitus#0', 'wlSvSuperboyPrime#0', 'wlSvAgentOrange#0', 'wlSvAntiMonitor#0', 'wlSvParallax#0', 'wlSvKrona#0', 'wlSvRelic#0', 'wlSvVolthoom#0']
 
@@ -210,5 +210,21 @@ describe('passiveIntro', () => {
     }
     expect(passiveIntro('wlSvKrona#0')!.body).toContain(`${WL_RULES.kronaClock}th`)
     expect(passiveIntro('punch#1')).toBeNull()
+  })
+})
+
+describe('aoHoardRows (what Agent Orange has stolen, 2026-12-08)', () => {
+  it('lists each card under him, whose it was, and its cost; yours says You', () => {
+    const st = table('wlSvAgentOrange#0')
+    st.wlHoard = ['punch#1', 'vulnerability#2', 'weakness#3']
+    st.wlHoardFrom = ['p1', 'p0', 'p2']
+    const rows = aoHoardRows(st, 'p0')
+    expect(rows.map(r => r.from)).toEqual(['Ben', 'You', 'Cat'])
+    expect(rows.map(r => r.me)).toEqual([false, true, false])
+    expect(rows[0]).toMatchObject({ name: 'Punch', cost: 0 })
+    expect(rows[2].cost).toBeNull()
+  })
+  it('nothing under him: no rows', () => {
+    expect(aoHoardRows(table('wlSvAgentOrange#0'), 'p0')).toEqual([])
   })
 })

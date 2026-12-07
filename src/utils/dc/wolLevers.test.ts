@@ -60,7 +60,7 @@ describe('rule levers (default off)', () => {
     expect(play()).toBe(1)
   })
   it('all three are off as shipped', () => {
-    expect(WL_LEVERS).toEqual({ vpPerTurn: 0, vpStep: 0, drawCap: 0 })
+    expect(WL_LEVERS).toEqual({ vpPerTurn: 0, vpStep: 0, drawCap: 0, leadTax: 0, trailCut: 0 })
     const st = table([])
     st.turn!.power = 12
     expect(priceOf(st, { from: 'kick' })).toBe(3)

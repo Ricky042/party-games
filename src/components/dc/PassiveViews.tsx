@@ -11,7 +11,7 @@ import { faceOf } from './view'
 import { color, dcSkin, font, radius } from './tokens'
 import { BONE, CORPS, CORPS_HEX, SALT_GOLD, SALT_NIGHT, type WlCorps } from './wlLook'
 import { CommanderMark } from './wlMarks'
-import { amDamageRows, passiveIntro, passiveMoments, PASSIVE_NAME, type PassiveBanner, type PassiveMoment } from './passiveView'
+import { amDamageRows, aoHoardRows, passiveIntro, passiveMoments, PASSIVE_NAME, type PassiveBanner, type PassiveMoment } from './passiveView'
 import { wolAmHealth, wolAmMax, wolPassive } from '../../utils/dc/wolPassives'
 
 /** A Super-Villain's card read while he is on top: a loud strip in his colour saying his passive is live right now,
@@ -25,6 +25,9 @@ export function OnTopPanel({ gs, me, sv }: { gs: DcState; me: string; sv: string
   const rows = am ? amDamageRows(gs, me) : []
   const hp = am ? wolAmHealth(gs) : 0, max = am ? wolAmMax(gs) : 0
   const top = rows[0]?.dmg ?? 0
+  // Agent Orange: what is under him, and whose it was (the user, 2026-12-08: a way to see what he has stolen from everyone)
+  const ao = pv === 'agentOrange'
+  const hoard = ao ? aoHoardRows(gs, me) : []
   return (
     <div data-dc="onTopPanel" style={{ flex: 'none', margin: '2px -11px 0', display: 'flex', flexDirection: 'column', borderTop: '2.5px solid ' + color.ink, borderBottom: '2.5px solid ' + color.ink }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '5px 11px', background: g.bg, color: g.ink }}>
@@ -48,6 +51,17 @@ export function OnTopPanel({ gs, me, sv }: { gs: DcState; me: string; sv: string
               <span style={{ flex: 'none', width: 30, textAlign: 'right', fontFamily: font.display, fontSize: 20, lineHeight: 1 }}>{r.dmg}</span>
             </div>
           )) : <div style={{ fontFamily: font.body, fontWeight: 700, fontSize: 13 }}>No one has struck him yet.</div>}
+        </div>
+      ) : null}
+      {ao ? (
+        <div data-dc="aoHoard" style={{ padding: '5px 11px 7px', background: color.ink, color: color.card, display: 'flex', flexDirection: 'column', gap: 3 }}>
+          <div style={{ fontFamily: font.body, fontWeight: 700, fontSize: 10.5, letterSpacing: '.1em', color: color.mutedOnInk }}>UNDER HIM · {hoard.length} STOLEN</div>
+          {hoard.length ? hoard.map(r => (
+            <div key={r.inst} style={{ display: 'flex', alignItems: 'baseline', gap: 8 }}>
+              <span style={{ flex: 'none', width: 74, fontFamily: font.body, fontWeight: r.me ? 800 : 700, fontSize: 12, color: r.me ? color.gold : color.mutedOnInk, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{r.from}</span>
+              <span style={{ flex: 1, minWidth: 0, fontFamily: font.body, fontWeight: 700, fontSize: 13, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{r.name}{r.cost !== null ? <span style={{ opacity: 0.6, fontWeight: 700 }}> · costs {r.cost}</span> : null}</span>
+            </div>
+          )) : <div style={{ fontFamily: font.body, fontWeight: 700, fontSize: 13 }}>Nothing under him.</div>}
         </div>
       ) : null}
     </div>

@@ -952,3 +952,18 @@ describe('Volthoom: Stolen Rings', () => {
     expect(crown()).toMatchObject({ name: nameOf('wlhKyle'), inPlay: true })
   })
 })
+
+describe('put on top is news of its own (2026-12-08)', () => {
+  it('Ryut logs a topdeck, not a take (a take reads BACK IN YOUR HAND)', () => {
+    let st = table(KRONA, 3, 0)
+    st.players.p0.discard = ['punch#pd', 'vulnerability#v']
+    st.players.p0.locations = ['wlRyut#r']
+    const n0 = st.logCount
+    st = activateDcAbility(st, 'p0', 'use:wlRyut#r')!
+    if (waitingOn(st).length) st = answerNext(st, pr => ({ cards: [pr.cards[0]] })) as DcState
+    const fresh = st.log.filter(e => e.n > n0)
+    expect(fresh.some(e => e.kind === 'topdeck' && e.by === 'p0')).toBe(true)
+    expect(fresh.some(e => e.kind === 'take')).toBe(false)
+    expect(st.players.p0.deck.length).toBeGreaterThan(0)
+  })
+})

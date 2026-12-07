@@ -91,6 +91,18 @@ export function amDamageRows(st: DcState, me: string): AmRow[] {
   return [...ids].sort((a, b) => d[b] - d[a] || st.seatOrder.indexOf(a) - st.seatOrder.indexOf(b)).map(id => ({ id, name: who(st, me, id), dmg: d[id], me: id === me }))
 }
 
+/** Agent Orange's The Hoard: the cards under him and whose each was, in the order taken (Saltroad's swallowed cards are the
+ *  Road's), for his card's detail view. */
+export interface AoRow { inst: string; name: string; cost: number | null; from: string; me: boolean }
+export function aoHoardRows(st: DcState, me: string): AoRow[] {
+  const from = st.wlHoardFrom ?? []
+  return (st.wlHoard ?? []).map((inst, i) => {
+    const o = from[i]
+    const c = cardOf(inst)
+    return { inst, name: c.name, cost: c.type === 'weakness' ? null : c.cost, from: o === '_road' ? 'The Road' : o === me ? 'You' : nameOf(st, o) || '?', me: o === me }
+  })
+}
+
 export function amDamageLine(st: DcState, me: string): string {
   const d = st.wlDamage ?? {}
   const ids = st.seatOrder.filter(id => st.players[id] && !st.kicked?.includes(id) && (d[id] ?? 0) > 0)
