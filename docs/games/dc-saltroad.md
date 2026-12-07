@@ -133,7 +133,7 @@ Each keyword has a hook a neighbouring House uses. That makes 4 pure shells and 
 
 ## Less random
 
-- **Stash.** At your clean-up, you may keep one card from your hand for your next turn. You then draw back up to five.
+- **Stash.** At your clean-up, you may keep one card from your hand for your next turn. You then draw back up to five. The question shows a Waterskin as the card asking. War of Light's Mill chip is not shown (Saltroad has no Mill).
 - **Reserve.** Once each turn, you may set a Bazaar card aside in your Reserve (at most 2) at no cost. The Bazaar refills. RESERVE is in a Bazaar card's bottom bar, between Back and BUY (short of Water, the bar
   says how much more; the user, 2026-12-06).
   You can buy it later, from the Reserve, at its cost. Your Reserve is face up.

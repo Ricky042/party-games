@@ -66,6 +66,8 @@ export const PROMPT = {
   /** the ids, as the choices; their labels are prose */
   options: 'own',
   text: 'irrelevant',
+  /** the picture on an end-of-turn question; follows from the turn */
+  from: 'irrelevant',
 } as const satisfies Record<keyof DcPrompt, Cls>
 
 /** Another seat's answer (the seat's own never waits while it is asked). Whether a seat has answered is public. */

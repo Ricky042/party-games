@@ -82,7 +82,8 @@ function withBlackLantern(t: string, on: boolean): string {
 
 export function faceOf(instOrId: string, short = true): CardFaceData {
   const id = baseId(instOrId)
-  if (!jldCardOrNull(id) && JLD_CHARACTERS.some(x => x.id === id)) {
+  // a character as the card asking: a Justice League Dark character, or a base hero (Aquaman's end-of-turn question)
+  if (!jldCardOrNull(id) && (JLD_CHARACTERS.some(x => x.id === id) || SUPER_HEROES.some(x => x.id === id))) {
     const h = dcHero(id)
     return { id, name: h.name, type: 'hero', cost: 0, vp: '', text: h.text, character: true }
   }
@@ -187,9 +188,9 @@ export function actOf(pr: DcPrompt): { stamp: string; verb: string } {
 
 const VERB_WORD: Record<string, string> = { BOTTOM: 'PUT UNDER', TOP: 'PUT ON TOP', SHUFFLE: 'SHUFFLE IN', 'LOSE 1': 'TAKE A COUNTER FROM' }
 
-/** The card asking, for the top of a choice: the Super-Villain or card's id ('_turn' has none; a choice of characters
- *  shows the first). */
-export const askingCardOf = (pr: DcPrompt) => (pr.cardId === '_turn' ? 'aquamansTrident' : pr.cardId === '_characters' ? (pr.options?.[0]?.id ?? '')
+/** The card asking, for the top of a choice: the Super-Villain or card's id (the end of a turn, '_turn', names the card
+ *  or hero behind it in `from`; a choice of characters shows the first). */
+export const askingCardOf = (pr: DcPrompt) => (pr.cardId === '_turn' ? (pr.from ?? 'aquamansTrident') : pr.cardId === '_characters' ? (pr.options?.[0]?.id ?? '')
   // Saltroad's full Caravan (SEND AWAY) and Lantern Forge's full Battery (DISCHARGE) have no card asking: the card just
   // hitched or charged, the last
   : pr.cardId === '_sr' || pr.cardId === '_fg' ? (pr.cards[pr.cards.length - 1] ?? '') : pr.cardId)

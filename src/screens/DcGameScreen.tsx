@@ -1081,9 +1081,11 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
     return price === null ? faceOf(inst, false) : { ...faceOf(inst, false), cost: price }
   }
 
-  // War of Light: Mill's chip on the table, only you, on your turn; gold when a Mill in your hand is met (W7)
-  const millN = gs.wol && myTurn ? wolMillCount(gs) : 0
-  const millChip = gs.wol && myTurn ? { n: millN, on: p.hand.some(c => { const m = /Mill (\d) —/.exec(cardOf(c).text); return !!m && millN >= Number(m[1]) }) } : null
+  // War of Light: Mill's chip on the table, only you, on your turn; gold when a Mill in your hand is met (W7). Saltroad
+  // runs on the same engine but has no Mill: no chip
+  const millOn = gs.wol && myTurn && gs.wlPool !== 'saltroad'
+  const millN = millOn ? wolMillCount(gs) : 0
+  const millChip = millOn ? { n: millN, on: p.hand.some(c => { const m = /Mill (\d) —/.exec(cardOf(c).text); return !!m && millN >= Number(m[1]) }) } : null
 
   // War of Light, Atrocitus: the Weaknesses passed on this turn, each to whom (their place on the table says so)
   const passedNow = new Map(gs.wol ? gs.log.filter(e => e.n > lastN(gs, x => x.kind === 'turn') && e.kind === 'pass' && e.by === t.pid && e.card && e.to).map(e => [e.card!, gs.players[e.to!]?.name ?? '']) : [])

@@ -12,6 +12,7 @@ import { baseId, cardOf, vpGroups } from './core'
 import { SR_BOONS, SR_CALAMITIES } from '../../data/dcSaltroadCards'
 import { passiveKindOf, passiveSvBase, wolAmMax, wolPassive, wolShareTo } from './wolPassives'
 import { wolSweep } from './wol'
+import { askingCardOf } from '../../components/dc/view'
 
 describe('Saltroad: whole games', () => {
   it('whole games finish: random and greedy, 2 to 5 players', () => {
@@ -68,6 +69,14 @@ describe('Saltroad: the Caravan', () => {
     // p1's turn end asks which card to Stash first
     for (let g = 0; g < 6 && done.pending; g++) done = answerNext(done, pr => ({ cards: [], option: pr.options?.[0]?.id })) ?? done
     expect(done.phase).toBe('ended')
+  })
+
+  it("Stash's end-of-turn question is drawn as a Waterskin, not Aquaman's Trident", () => {
+    const s = endTurn(table(['srWellMason#90', 'srCaravanserai#90']), 'p0') as DcState
+    const pr = s.pending?.prompts.p0
+    expect(pr?.cardId).toBe('_turn')
+    expect(pr?.verb).toBe('KEEP')
+    expect(askingCardOf(pr!)).toBe('srWaterskin')
   })
 
   it('hitching puts a card in the Caravan and plays nothing; Well-Mason fires for another card, not itself', () => {

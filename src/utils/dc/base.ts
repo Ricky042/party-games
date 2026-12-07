@@ -756,7 +756,7 @@ function turnStep(st: DcState, cont: DcCont, answers?: Record<string, DcAnswer>)
     case 'stash': {
       const cands = p.hand.filter(c => !isMirage(c))
       return ask(st, '_turn', pid, { [pid]: {
-        kind: 'choose', min: 0, max: 1, cards: cands, verb: 'KEEP',
+        kind: 'choose', min: 0, max: 1, cards: cands, verb: 'KEEP', from: 'srWaterskin',
         text: 'Stash: you may keep one card from your hand for your next turn. You then draw up to five.',
       } }, { card: '_turn', step: 'stashed', by: pid })
     }
@@ -767,8 +767,10 @@ function turnStep(st: DcState, cont: DcCont, answers?: Record<string, DcAnswer>)
     }
     case 'topDeck': {
       const cands = topDeckChoices(st)
+      // the card or hero behind the question: a Trident played, else Grundy's own line, else Aquaman
+      const from = t.topDeck > 0 ? 'aquamansTrident' : cands.some(c => baseId(c) === 'solomonGrundy') && !heroOn(st, pid, 'aquaman') ? 'solomonGrundy' : 'aquaman'
       return ask(st, '_turn', pid, { [pid]: {
-        kind: 'choose', min: 0, max: cands.length, cards: cands,
+        kind: 'choose', min: 0, max: cands.length, cards: cands, from,
         text: 'Put any of the cards you bought or gained this turn on top of your deck? The first you pick ends up on top.',
       } }, { card: '_turn', step: 'cleanUp', by: pid })
     }

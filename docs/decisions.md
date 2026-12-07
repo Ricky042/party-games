@@ -1441,3 +1441,10 @@ Rule: a player-noticeable change to Tend, DC or War of Light bumps that game's c
      budget the tests hold (at most 2 Power a time, limits to 3, draws of 1, no VP, no gain, steal or attack). Built as its
      own module hooking `fire()`, not on Saltroad's Caravan, so Saltroad can't break. Expert sim: about 1.5 rounds longer than
      plain War of Light, no stalls. Rule: every design call here is Claude's, listed in `dc-war-of-light-forge.md` for the user to overturn.
+
+596. **The end-of-turn questions name their own card; Saltroad drops Mill's chip** (2026-12-07). The end of a turn has no
+     card asking, so its questions were all drawn as Aquaman's Trident, Saltroad's Stash included (players read it as a
+     put-on-top card in a set with no Trident). A prompt now says where it comes from (`from`): a Trident played, else
+     Solomon Grundy, else the Aquaman hero; Stash shows a Waterskin. Saltroad also stops showing War of Light's Mill chip
+     (the two waves under Power), which the shared engine drew though Saltroad has no Mill. Rule: a prompt with no card
+     asking names one in `from`, and a War of Light table piece is checked against Saltroad before it shows there.

@@ -181,6 +181,9 @@ export interface DcPrompt {
   verb?: string
   /** for an option prompt about cards (a Transform, a look at a deck): the cards to show beside the question */
   show?: string[]
+  /** an end-of-turn prompt ('_turn'): the card or hero it comes from, drawn as the card asking (Aquaman's Trident,
+   *  Solomon Grundy, Aquaman; Saltroad's Stash shows a Waterskin) */
+  from?: string
 }
 
 export interface DcAnswer {

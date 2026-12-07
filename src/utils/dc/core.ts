@@ -1302,6 +1302,7 @@ function normalizePrompt(v: unknown): DcPrompt {
     ...(p.distinct ? { distinct: p.distinct } : {}),
     ...(p.verb ? { verb: p.verb } : {}),
     ...(p.show ? { show: arr<string>(p.show) } : {}),
+    ...(p.from ? { from: p.from } : {}),
   }
 }
 
