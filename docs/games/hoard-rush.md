@@ -1,146 +1,191 @@
 # Hoard Rush
 
-A light party game for 2–8+ players in crews, about 20 minutes. Each crew secretly builds a monster's lair on a
-small grid, then sends three explorers into **another crew's** lair, blind, with one shared torch. While you fumble
-through their dark, they watch you on their phones and laugh, and you do the same to them. Grab the hoard, get out
-before the torch dies.
+A light party game for 2–8 players in two teams, about 25 minutes. Everyone drafts rooms and gear; each team builds
+a hidden dungeon from its rooms on a blocky grid and kits out its hero; then the two heroes run each other's
+dungeons **turn by turn, one room per turn**, each team steering its own hero together. You score for every point of
+damage your dungeon deals the enemy hero and for every treasure your own hero grabs. The best moment: watching the
+other team walk into your spike pit.
 
-**Where it comes from (user, 2026-12-07):** take Lairs' idea (secret dungeons, explored blind) and make it a party
-game: "a light and fun party game which has like a tiny bit of depth around it"; teams; "functional no matter the
-team size"; "more interesting rooms ... more stuff going on"; "more satisfying to build something cool"; monsters
-and bosses guarding lairs. A first draft styled on Magical Athlete (drafted heroes racing a track) was dropped the
-same day: the user wanted Magical Athlete's lightness, not its shape.
+## Where it comes from
 
-**State (2026-12-07):** designed, nothing built. More games shelf when it is. All numbers are Claude's first calls.
+The user and a friend talked it through (2026-12-07, screenshots in the chat). What they settled, in their words
+where it matters:
 
-## Why it's fun, and where the bit of depth is
+- A party game, 2–8 players, **two teams**. "Each team builds a little hidden dungeon with traps, treasure,
+  monsters", and "you take turns running the others' dungeon".
+- **An MTG-style draft**: "a pack of 10 cards or whatever and you take one and pass to the next player". **Every
+  player drafts.** Cards are **rooms** ("rooms are better" than loose traps), plus gear for your hero.
+- **Prebuilt rooms, your own shape**: "a minecraft dungeon ... got the prebuilt rooms but not the shape", on "a
+  blocky grid".
+- **The run is played, not automated**: "the whole team controls one dude and you take 1 turn to move 1 step".
+- **Gear counters**, kept simple: a sword, a shield, a key, a mirror. Matching gear to a monster is "more of a bonus
+  interaction", not a hard lock, so a team without the right item takes the damage and moves on.
+- **Damage you deal is your score** (the friend's "hp taken is stored as" points).
+- "I don't want it to be too heavy." "You build your little dungeon and it's hype with your boys", "hype when a
+  brother falls into your spike pit".
 
-- **Fun:** building a nasty little lair is fast and creative; the raids run at the same time, so nobody waits;
-  watching another crew walk into your pit live on your phone is the party moment; the end replays every raid.
-- **Depth, a little:** when building, where to hide the hoard, how long to make the path, where to bait with gems,
-  where to put the boss. When raiding, reading the walls you've bumped to guess the layout, whether to split up
-  (faster, riskier), and push-your-luck: one more gem, or get out while the torch lasts?
+Left out to stay light: the friend's second currency ("blood gold", 5 HP to 1 gold, to buy cards). Drafting does that
+job. It could come back as a variant.
 
-## Crews (any size works)
+Two earlier drafts the same day (a Magical Athlete-style race, then a real-time crew raid) were dropped.
 
-- Players split into **crews**. At 2 players it's 1 v 1; at 3 it can be three crews of one; at 8 it might be two
-  crews of four or four crews of two. Uneven crews are fine.
-- **Every crew raids with exactly 3 explorers and one torch**, whatever its size, so a big crew isn't stronger,
-  just louder. The explorers are shared out between the crew's phones (a crew of 1 steers all three; in a crew of 5
-  the two without an explorer are **Lookouts**, who mark the shared map and get the Echo results first).
-- **Who raids whom:** in a ring. Crew A raids B, B raids C, C raids A. With 2 crews they raid each other. The ring
-  turns each round, so with 3+ crews you meet different lairs.
+**State (2026-12-07):** designed, nothing built. More games shelf when it is. Every number is Claude's first call.
 
 ## A game: 3 rounds
 
-Each round: **Build** (90 s) → **Raid** (3 min, everyone at once) → **Replay and score**. Lairs grow: round 1 is a
-5×5 grid, rounds 2 and 3 are 6×6 with one more room card.
+Each round: **Draft → Build → Run → Score.** Your dungeon **stays and grows**: after round 1 you keep it, add the new
+rooms and may rearrange anything, which matters because the other team has now seen part of it.
 
-### Build (90 seconds, together on your crew's phones)
+### Teams
 
-- Your lair is a grid with the **Entrance** on one edge. Place the **Hoard** anywhere, your **boss** next to it or
-  anywhere you like, **walls** (up to 10 on 5×5, 14 on 6×6) and the **rooms** from your hand.
-- **The hand:** each crew is dealt 6 room cards and builds with 4 (5 in rounds 2 and 3). A short draft adds a small
-  choice: the crew passes the 2 it didn't use to the next crew in the ring before the next round.
-- **One rule:** there must be a way from the Entrance to the Hoard. The phone checks and won't lock an unfair lair.
-- Every crewmate edits the same lair live; a timer runs out and locks it.
+Two teams, any split: 1 v 1, 2 v 1, 4 v 4. Uneven is fine because each team drafts the same number of cards and
+builds with the same caps; a bigger team is just more voices.
 
-### Raid (3 minutes, all crews at once)
+### 1. Draft (MTG style, every player)
 
-- Your three explorers start at the target lair's Entrance. Everything is dark. The torch has **30 steps**, shared.
-- **Move:** tap a square next to an explorer. That costs 1 step. Walls aren't shown until you bump one; bumping
-  costs the step and reveals the wall. A square you enter is lit for good, and whatever is there happens.
-- **Explorers move freely.** Anyone in the crew can move their explorer whenever they like; the torch is the
-  limit, not turns. Splitting up covers more ground but each loss hurts.
-- **The Hoard:** an explorer who steps on it picks it up. **Gems** are picked up the same way. Loot only counts if
-  the explorer carrying it gets back out through the Entrance.
-- **Lost explorers:** an explorer the boss catches or a pit swallows is lost, with whatever it carried.
-- **The raid ends** when the torch runs out (anyone still inside is lost), when all explorers are out or lost, or
-  at 3 minutes.
-- **Defenders watch live** on the other half of the screen: your lair, the raiders' pawns, every bump. Each crew
-  also gets **2 Scares** per raid to spend on its own lair (below), so watching is playing.
+- Packs are dealt and passed around **the whole table, both teams mixed**, so you can take the card that would wreck
+  you. Each pick goes into your team's pool.
+- **Each team takes 8 cards a round.** Each player picks 8 ÷ team size (rounded up); with a smaller team, its
+  players pick more often. A pack is 8 cards; when a player's picks are done, packs skip them.
+- Cards are **Rooms** (traps, monsters, treasure, tricks) and **Gear** (for your hero). Each card shows its door
+  shape, its effect and a tiny picture.
 
-### Score
+### 2. Build (2 minutes, the whole team on its phones at once)
 
-| | Points |
+- **The grid:** 5 × 5 in round 1, 6 × 6 in round 2, 7 × 7 in round 3. The **Entrance** is fixed on one edge. Place the
+  **Vault** (the Hoard) anywhere.
+- **Rooms** are square tiles with doors on some sides (dead end, corridor, corner, T, cross). Tap a room, tap a
+  square, tap again to rotate. Doors only connect where both sides have one.
+- **Plain corridors are free and unlimited**, so any drafted room can be fitted in.
+- **Up to 6 rooms** in round 1, 9 in round 2, 12 in round 3 (unused room cards are kept for later rounds).
+- **One rule:** the Vault must be reachable from the Entrance. The phone lights the route and won't lock a dungeon
+  without one.
+- **Kit your hero:** choose your **hero** (round 1: one of 2 dealt) and carry **up to 3 gear**. Spare gear is kept.
+
+### 3. Run (turn by turn, both runs at once)
+
+- The two heroes enter the enemy dungeons. Turns **alternate**: Team A's hero moves one room, then Team B's, and so on.
+  Everyone watches both runs.
+- **On your turn,** you see the room you're in and its doors. Choose one: walk through into the next room. It flips,
+  and what's there happens. Rooms you've seen stay on your map.
+- **Steering together:** every teammate can tap a door to suggest it (arrows show who wants what). The **Torchbearer**,
+  who changes every turn, makes the final tap. 20-second clock; if it runs out, the most-voted door is taken.
+- **Using gear** is a tap before or as you enter a room ("use the Torch to peek", "raise the Shield").
+- **The run ends** when the hero reaches the Vault (grab the Hoard), dies (0 HP), or after 12 moves.
+
+### 4. Score
+
+| Your team scores | Points |
 | --- | --- |
-| The Hoard carried out | 5 |
-| Each gem carried out | 1 |
-| Each explorer who got out | 1 |
-| **Defending:** each raider lost in your lair | 2 |
-| **Defending:** your Hoard never taken | 3 |
+| Each point of damage **your dungeon** deals the enemy hero | 1 |
+| The enemy hero dies in your dungeon | +5 |
+| Each treasure **your hero** carries (from rooms, kills and bonuses) | as shown |
+| Your hero reaches the Vault | +10 |
 
-Most points after 3 rounds wins. Every crew raids with three explorers, so crew size never changes scoring.
+Heroes have **20 HP** and heal fully each round. Most points after 3 rounds wins.
 
-### The Replay
+## Heroes (6)
 
-After each raid, every lair plays back fast with the raiders' paths drawn on it: each bump, each trap, the best
-moment flagged ("lost two explorers to one Pit"). The lair's builders take a bow. This is where building something
-cool pays off.
+Each team picks one of 2 dealt in round 1 and keeps it.
 
-## Rooms (12)
-
-| Room | When an explorer steps in |
+| Hero | Perk |
 | --- | --- |
-| **Pit** | The explorer is lost. (Max 1 per lair.) |
-| **Spikes** | The torch loses 3 steps. |
-| **Web** | This explorer can't move for 10 seconds. |
-| **Gem** | +1 gem to carry (bait). |
-| **Mimic** | Looks like a Gem when lit from next door. Stepping in: the torch loses 3 and the explorer drops its loot. |
-| **Secret Door** | Shows as a wall when bumped. Bump it a second time and it opens. |
-| **Portal** (a pair) | Step in one, come out the other. |
-| **Sconce** | The torch gains 4 steps (once). |
-| **Collapse** | Fine the first time. The second time anyone steps in, it falls: that explorer is lost. |
-| **Bell** | Wakes the boss: it moves 3 squares toward the bell. |
-| **Lock and Key** | A locked door that opens only for an explorer carrying the Key, placed elsewhere. |
-| **Echo** | Reveals every wall next to the squares around this one. |
+| Knight | Starts each round with a free Shield. |
+| Rogue | Sees what kind of room (trap, monster, treasure, trick) is behind each door before choosing. |
+| Barbarian | 28 HP instead of 20. |
+| Wizard | One Fireball a round: kill any monster before entering its room. |
+| Cleric | Heals 2 HP every time she enters an empty corridor. |
+| Treasure Hunter | +1 to every treasure she picks up. |
 
-## Bosses (one per lair; each crew picks from 2 dealt)
+## Gear (9)
 
-The boss sits on its square, and catches any explorer who steps on it, or that it steps onto.
+Gear counters are bonuses: without the right item you take the hit and move on.
 
-| Boss | How it behaves |
+| Gear | What it does |
 | --- | --- |
-| **Old Ember** (dragon) | Never moves. Breathes down its row once per raid when an explorer enters the row: everything in the row is lost. |
-| **The Bone King** | Asleep. A Bell or a Scare wakes him; then he steps one square toward the nearest explorer every 2 of the raiders' steps. |
-| **Mother Web** | Never moves. Every square next to her is a Web. |
-| **The Great Jelly** | Moves one square every 10 seconds along a loop you draw when building. |
-| **The Horned One** | Walls next to him can't be bumped open; he charges in a straight line when an explorer enters his line of sight (once). |
-| **The Mimic Lord** | Hides as the Hoard. The real Hoard is under a Gem somewhere else. |
+| Sword | Kill a monster you meet: you still take its hit, but take its bounty. 3 uses a round. |
+| Shield | Block the next hit completely. 2 uses a round. |
+| Torch | Peek into the room behind a door before choosing. 3 uses. |
+| Key | Opens Locked Doors and Treasure Chests; makes a Mimic harmless (and you keep its loot). |
+| Mirror | Medusa can't hurt you, and you take her gaze: your next monster is turned to stone (killed). |
+| Rope | Pits and falling floors do no damage. |
+| Potion | Heal 6. One use. |
+| Boots | Once a round, move two rooms in one turn. |
+| Lucky Charm | The first trap each round misses you. |
 
-## Scares (2 per raid, defenders only)
+## Rooms (24)
 
-Tap one while you watch your lair being raided:
+**Traps** (damage scores for the owner):
 
-- **Slam:** add a wall on any empty unlit square.
-- **Gust:** the torch loses 2 steps.
-- **Wake:** your boss moves 2 squares now.
-- **Shift:** swap any two unlit squares of your lair.
+| Room | Effect | Countered by |
+| --- | --- | --- |
+| Spike Pit | 5 damage. | Rope: none. |
+| Arrow Hall | 3 damage. | Shield. |
+| Rolling Boulder | 4 damage, and you're pushed back to the last room. | Shield. |
+| Flame Jets | 4 damage. Shields don't work. | — |
+| Poison Gas | 2 damage now and 1 at the start of each of your next 3 turns. | Potion ends it. |
+| Collapsing Floor | **The owner chooses live:** 3 damage, or drop back to the Entrance. | Rope: none. |
+| Blade Corridor | 2 damage each time you walk through it (it stays dangerous). | Shield. |
 
-## On the phone
+**Monsters** (a hit when you enter; a Sword kills it for its bounty):
 
-- **Lobby:** crews (drag names between crews, or Shuffle), round count, timers on or off, bots fill empty crews.
-- **Build:** the grid fills the screen; the room hand along the bottom; tap a card, tap a square. The path check
-  lights the Entrance-to-Hoard route green when the lair is legal.
-- **Raid:** the target lair's dark grid on top, your torch bar huge, explorers as big pawns you tap and then tap a
-  square. A small window (or a swipe) shows your own lair being raided, with the Scare buttons.
-- **Replay and score:** each lair in turn, paths drawn, the best moment banner, points ticking up.
-- Its own world and look: torchlit dungeon, chunky and a bit silly; not Home's.
+| Room | Hit | Bounty | Bonus |
+| --- | --- | --- | --- |
+| Goblin | 2 | 2 | — |
+| Skeleton | 3 | 3 | — |
+| Ogre | 6 | 5 | — |
+| Mimic | 3, and steals 2 of your treasure | 4 | Key: no hit, and you take its loot. |
+| Medusa | 5 | 5 | Mirror (above). |
+| Slime | 2, and 1 more in the next room you enter | 2 | — |
+| Dragon (max 1 per dungeon) | 8 | 10 | Sword kills it only if you also blocked with a Shield. |
+| Vampire | 4, and the owner scores double for it | 4 | — |
+
+**Treasure:**
+
+| Room | Effect |
+| --- | --- |
+| Gold Chest | 3 treasure (needs a Key, or 2 damage to bash it open). |
+| Gem Pile | 2 treasure. |
+| Fountain | Heal 5. |
+| Armoury | Draw a random gear for this run. |
+
+**Tricks:**
+
+| Room | Effect |
+| --- | --- |
+| Locked Door | Can't pass without a Key, or take 3 damage to break it. |
+| Portal | Takes you to a random room of the dungeon you haven't seen. |
+| Dark Room | Its doors don't show; you pick a side blind. |
+| Gamble Room | **The owner secretly picks** one of two chests: one holds 4 treasure, the other 4 damage. You choose. |
+| Mirror Maze | You come out a random door. |
+
+Packs are dealt from all 24 rooms (two copies of each, one Dragon) and the 9 gear (two copies each), shuffled.
+
+## The fun bits to get right on the phone
+
+- **Reveals:** each room flip is a moment: a quick blocky animation, the damage number in big type, the owner team's
+  phones cheering ("Spike Pit got them for 5!").
+- **Owner choices live** (Collapsing Floor, Gamble Room): the defending team gets a 10-second pick, which keeps them
+  playing while they watch.
+- **The dungeon map** is the whole screen, blocky and chunky (a voxel/tile look), with your hero as a big figure.
+  Defenders see their whole dungeon with the enemy hero walking through; runners see only what they've revealed.
+- **End of round:** both dungeons shown fully lit, with each hero's path traced and the biggest hit flagged.
+- Its own world and look: torchlit, chunky, a bit silly; not Home's.
 
 ## Building it
 
-1. **Rules engine** (`src/utils/hoardRush/`): grid, path check, rooms, bosses, Scares, torch, scoring, the ring.
-   Pure functions with a test per room and boss. Real-time bits (Web, the Jelly, the 3-minute clock) run on the
-   host's phone, which writes the results.
-2. **Screens:** lobby, build, raid (with the own-lair view), replay, end. Visual-check at 430/390/375.
-3. **Bots:** a builder that makes legal lairs from templates plus room placement; a raider that explores
-   wall-following with a simple gem greed.
-4. **Tuning:** torch length and grid size so a good raid gets the Hoard about half the time.
+1. **Rules engine** (`src/utils/hoardRush/`): draft (pack passing at uneven team sizes), the grid and door matching,
+   the path check, the run (moves, rooms, gear, heroes, owner choices), scoring. Pure functions, tests per card.
+2. **Screens:** lobby (teams), draft, build, run, round end, game end. Visual-check at 430/390/375.
+3. **Bots:** a drafter (by card rating), a builder (Vault far, traps on choke points, a treasure as bait), a runner
+   (peeks, prefers the unseen side, uses gear on matching cards).
+4. **Tuning:** room counts, HP, damage and bounties so a good run reaches the Vault about half the time.
 5. Tutorial and Helper tips later.
 
 ## Open (Claude's calls, the user may overturn)
 
-- The name **Hoard Rush** and the fantasy-dungeon world.
-- Real-time raids (fast, loud) rather than turns; a "calm" switch could make them turn-based.
-- Three explorers per crew whatever its size, so scoring needs no division.
-- All numbers: torch 30, grid sizes, wall counts, points, timers.
+- The name **Hoard Rush** and the fantasy world.
+- 3 rounds with the dungeon growing (vs one long round).
+- Both runs at once, alternating turns (vs one team running while the other watches).
+- 8 cards a team a round; room caps 6/9/12; 20 HP; the Torchbearer rotating with a 20-second vote.
+- The friend's "blood gold" shop, left out to keep it light; a possible variant.
