@@ -92,6 +92,7 @@ task unrelated to the session so far and the context is large, say once that `/c
 | War of Light Balanced (`wlPool: 'balanced'`, the balance suite's target) and the suite | `docs/games/dc-wol-balanced.md`, then `docs/sim.md` |
 | Lantern Forge (`forge` pool: War of Light as an engine builder, a Battery of charged cards; prototype, a lobby switch) | `docs/games/dc-war-of-light-forge.md`, then `docs/games/dc-war-of-light.md` |
 | Lantern Ages (`wolAges`, a War of Light mode drafted from Ages' structures; prototype, More games shelf) | `docs/games/wol-ages.md`, then `docs/games/dc-war-of-light.md` |
+| Hoard Rush (`hoardRush`: a Magical Athlete-weight party race through secretly rigged lairs; designed, not built) | `docs/games/hoard-rush.md` |
 | Skull | no doc; `src/utils/skullLogic.ts`, `src/screens/SkullGameScreen.tsx` |
 | Joining, rejoining, hosts, rooms closing, solo test mode, app updates | `docs/rooms.md` |
 | Anything visual, Home, lobbies, safe areas, phone sizes | `docs/design-system.md` |

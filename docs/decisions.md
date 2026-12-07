@@ -1448,3 +1448,5 @@ Rule: a player-noticeable change to Tend, DC or War of Light bumps that game's c
      Solomon Grundy, else the Aquaman hero; Stash shows a Waterskin. Saltroad also stops showing War of Light's Mill chip
      (the two waves under Power), which the shared engine drew though Saltroad has no Mill. Rule: a prompt with no card
      asking names one in `from`, and a War of Light table piece is checked against Saltroad before it shows there.
+
+597. **Hoard Rush designed: a light party race through hidden, player-rigged lairs (2026-12-07).** The user asked to take Lairs' idea (secret dungeons explored blind) to a party game at Magical Athlete's weight, "whatever works". Each race, everyone picks a drafted hero and rigs face-down rooms into a shared lair with a boss; heroes race to the Vault for podium gold plus trap bounties. Own name, world and cards; free-for-all with Crews (any size, gold ÷ size) as a switch. Rule: the rules stay one page; complexity lives on hero, room and boss cards. `docs/games/hoard-rush.md`.
