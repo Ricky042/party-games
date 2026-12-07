@@ -16,6 +16,7 @@ import { MAKEOVERS } from './makeovers'
 import rules from './ruleCandidates.json'
 import { abTest } from './abrun'
 import { stageCorps } from './corps'
+import { BUNDLES } from './bundles'
 import type { Patch } from '../patch'
 import { judgeOf } from './judges'
 
@@ -117,8 +118,8 @@ export async function stageSuite(c: SuiteCtx): Promise<string> {
     // every makeover not rejected through the A/B under judge B; passers are re-tried under A and C. Resumable (screen.json), STOP-able.
     const f = join(c.out, 'screen.json')
     const res: Record<string, unknown> = existsSync(f) ? JSON.parse(readFileSync(f, 'utf8')) : {}
-    const cands = (c.a.set === 'rules' ? rules.map(r => ({ ...r, status: 'proposed' })) : MAKEOVERS) as { id: string; status: string; patch: Patch }[]
-    const goal = c.a.set === 'rules' ? 'snow' as const : undefined
+    const cands = (c.a.set === 'bundles' ? BUNDLES.map(b => ({ id: b.id, status: 'proposed', patch: b.patch() })) : c.a.set === 'rules' ? rules.map(r => ({ ...r, status: 'proposed' })) : MAKEOVERS) as { id: string; status: string; patch: Patch }[]
+    const goal = c.a.set === 'rules' || c.a.set === 'bundles' ? 'snow' as const : undefined
     const todo = cands.filter(m => m.status !== 'rejected' && !res[m.id])
     let i = 0
     for (const m of todo) {
