@@ -1,205 +1,146 @@
 # Hoard Rush
 
-A light party race for 2–8 players, about 20 minutes. Everyone sends a hero sprinting into a monster's lair for its
-hoard, and everyone has also secretly rigged that lair with rooms. Rooms are face down until someone lands on one,
-so you never know whether the next space is a spring, a chest or a pit. The fun comes from the heroes' powers, the
-other players' rooms and laughing at each other.
+A light party game for 2–8+ players in crews, about 20 minutes. Each crew secretly builds a monster's lair on a
+small grid, then sends three explorers into **another crew's** lair, blind, with one shared torch. While you fumble
+through their dark, they watch you on their phones and laugh, and you do the same to them. Grab the hoard, get out
+before the torch dies.
 
-**Where it comes from (user, 2026-12-07):** "make a Magical Athlete like style and difficulty game out of" the
-Lairs idea (players secretly build dungeons that others explore blind), "come up with whatever works". So:
-Magical Athlete's weight and shape (draft a few odd characters, race one per round, powers do the work, a rules
-page you learn in one go), with Lairs' hidden rooms. It is our own game with its own name, world, heroes, rooms and
-art. Earlier answers kept: a party game for 2–8, "functional no matter the team size" (the Crews variant), "more
-interesting rooms ... more stuff going on", "more satisfying to build something cool", monsters and bosses guarding
-lairs (each race's lair has a boss).
+**Where it comes from (user, 2026-12-07):** take Lairs' idea (secret dungeons, explored blind) and make it a party
+game: "a light and fun party game which has like a tiny bit of depth around it"; teams; "functional no matter the
+team size"; "more interesting rooms ... more stuff going on"; "more satisfying to build something cool"; monsters
+and bosses guarding lairs. A first draft styled on Magical Athlete (drafted heroes racing a track) was dropped the
+same day: the user wanted Magical Athlete's lightness, not its shape.
 
-**State (2026-12-07):** designed, nothing built. More games shelf when it is. Every number below is Claude's
-first call, to be tuned by playing.
+**State (2026-12-07):** designed, nothing built. More games shelf when it is. All numbers are Claude's first calls.
 
-## The whole game on one page
+## Why it's fun, and where the bit of depth is
 
-1. **Draft.** Everyone drafts **4 heroes** (3 at 7–8 players) in a snake draft. Each has one power.
-2. **Races.** You run one race per hero, so 4 races (3 at 7–8). Each race happens in a different **lair**: a track
-   with two forks, and a **boss** whose one rule changes that race.
-3. **Each race:**
-   - **Pick:** everyone secretly picks one unused hero. All are revealed at once.
-   - **Rig:** everyone is dealt room cards and secretly places some face down on empty **room slots** (table
-     below). Everyone sees that a slot has a room, but not whose it is or what it does.
-   - **Run:** take turns. On your turn, roll a die and move forward that many spaces. At a fork, choose a branch.
-     If you **stop** on a room, it flips and happens to you. Passing over a room does nothing. A flipped room stays
-     face up and works on anyone who stops there later.
-   - **Your own rooms never hit you.** If you stop on one, you may set it off or leave it hidden.
-   - **The Vault:** you don't need an exact roll to get in. The race ends when the podium is full: 1st and 2nd
-     (and 3rd at 6+ players).
-4. **Gold:** 1st **4**, 2nd **2**, 3rd **1**. Each **trap** of yours (skull icon) that catches another player's
-   hero earns you **1**. Some rooms and powers move gold too.
-5. **After the last race,** the most gold wins. Ties go to the most 1st places, then to the most traps sprung.
+- **Fun:** building a nasty little lair is fast and creative; the raids run at the same time, so nobody waits;
+  watching another crew walk into your pit live on your phone is the party moment; the end replays every raid.
+- **Depth, a little:** when building, where to hide the hoard, how long to make the path, where to bait with gems,
+  where to put the boss. When raiding, reading the walls you've bumped to guess the layout, whether to split up
+  (faster, riskier), and push-your-luck: one more gem, or get out while the torch lasts?
 
-That's all the rules. Everything else is written on a card.
+## Crews (any size works)
 
-### Rigging numbers
+- Players split into **crews**. At 2 players it's 1 v 1; at 3 it can be three crews of one; at 8 it might be two
+  crews of four or four crews of two. Uneven crews are fine.
+- **Every crew raids with exactly 3 explorers and one torch**, whatever its size, so a big crew isn't stronger,
+  just louder. The explorers are shared out between the crew's phones (a crew of 1 steers all three; in a crew of 5
+  the two without an explorer are **Lookouts**, who mark the shared map and get the Echo results first).
+- **Who raids whom:** in a ring. Crew A raids B, B raids C, C raids A. With 2 crews they raid each other. The ring
+  turns each round, so with 3+ crews you meet different lairs.
 
-| Players | Rooms dealt | Rooms placed |
-| --- | --- | --- |
-| 2 | 5 | 4 |
-| 3–4 | 4 | 3 |
-| 5–6 | 3 | 2 |
-| 7–8 | 2 | 1 |
+## A game: 3 rounds
 
-That makes 8–12 rooms across the ~18 slots of a lair. Rigging is simultaneous, with a 45-second timer that can be
-turned off. If two players take the same slot at the same moment, the first write wins and the second player picks
-again.
+Each round: **Build** (90 s) → **Raid** (3 min, everyone at once) → **Replay and score**. Lairs grow: round 1 is a
+5×5 grid, rounds 2 and 3 are 6×6 with one more room card.
 
-### The lair track
+### Build (90 seconds, together on your crew's phones)
 
-Every lair has the same bones: **Start → hall → Fork 1 → join → hall → Fork 2 → join → hall → Vault.** At each fork:
+- Your lair is a grid with the **Entrance** on one edge. Place the **Hoard** anywhere, your **boss** next to it or
+  anywhere you like, **walls** (up to 10 on 5×5, 14 on 6×6) and the **rooms** from your hand.
+- **The hand:** each crew is dealt 6 room cards and builds with 4 (5 in rounds 2 and 3). A short draft adds a small
+  choice: the crew passes the 2 it didn't use to the next crew in the ring before the next round.
+- **One rule:** there must be a way from the Entrance to the Hoard. The phone checks and won't lock an unfair lair.
+- Every crewmate edits the same lair live; a timer runs out and locks it.
 
-- the **short path** is about 5 spaces with **4 room slots** (fast and dangerous);
-- the **long path** is about 8 spaces with **1–2 slots** (slow and safe).
+### Raid (3 minutes, all crews at once)
 
-The shortest way through is about 28 spaces, about 8 turns each. Each lair moves these numbers a little and adds its
-boss.
+- Your three explorers start at the target lair's Entrance. Everything is dark. The torch has **30 steps**, shared.
+- **Move:** tap a square next to an explorer. That costs 1 step. Walls aren't shown until you bump one; bumping
+  costs the step and reveals the wall. A square you enter is lit for good, and whatever is there happens.
+- **Explorers move freely.** Anyone in the crew can move their explorer whenever they like; the torch is the
+  limit, not turns. Splitting up covers more ground but each loss hurts.
+- **The Hoard:** an explorer who steps on it picks it up. **Gems** are picked up the same way. Loot only counts if
+  the explorer carrying it gets back out through the Entrance.
+- **Lost explorers:** an explorer the boss catches or a pit swallows is lost, with whatever it carried.
+- **The raid ends** when the torch runs out (anyone still inside is lost), when all explorers are out or lost, or
+  at 3 minutes.
+- **Defenders watch live** on the other half of the screen: your lair, the raiders' pawns, every bump. Each crew
+  also gets **2 Scares** per raid to spend on its own lair (below), so watching is playing.
 
-### Crews (teams, any size)
+### Score
 
-A lobby switch. Players split into crews of any size; uneven crews are fine. Crewmates see each other's hidden
-rooms and can plan out loud. A crew's score is its **gold divided by its size** (shown to one decimal), so a crew of 1
-can beat a crew of 3. A crewmate's trap catching you scores nothing. Everything else is the same.
-
-## Rooms (16)
-
-**Traps** (skull: catching another player's hero pays the owner 1 gold):
-
-| Room | When you stop here |
+| | Points |
 | --- | --- |
-| Pit | Back to the start of the path you're on (the last fork's split, or Start). |
-| Spikes | Back 3. |
-| Net | Skip your next turn. |
-| Slime | Your next roll is halved (round up). |
-| Boulder | You and every hero up to 3 spaces behind you go back 2. |
-| Mimic | Back 1, and you give 1 gold to the owner (on top of the bounty). |
-| Cage | Stuck here until another hero passes you or stops here. |
+| The Hoard carried out | 5 |
+| Each gem carried out | 1 |
+| Each explorer who got out | 1 |
+| **Defending:** each raider lost in your lair | 2 |
+| **Defending:** your Hoard never taken | 3 |
 
-**Boons** (no bounty; good for whoever stops there, so put them on the path you plan to take, and hope nobody else
-does):
+Most points after 3 rounds wins. Every crew raids with three explorers, so crew size never changes scoring.
 
-| Room | When you stop here |
+### The Replay
+
+After each raid, every lair plays back fast with the raiders' paths drawn on it: each bump, each trap, the best
+moment flagged ("lost two explorers to one Pit"). The lair's builders take a bow. This is where building something
+cool pays off.
+
+## Rooms (12)
+
+| Room | When an explorer steps in |
 | --- | --- |
-| Spring | Forward 4. |
-| Chest | Take 1 gold. |
-| Fountain | Roll again. |
-| Secret Door | Jump to the next room slot ahead, and it triggers. |
+| **Pit** | The explorer is lost. (Max 1 per lair.) |
+| **Spikes** | The torch loses 3 steps. |
+| **Web** | This explorer can't move for 10 seconds. |
+| **Gem** | +1 gem to carry (bait). |
+| **Mimic** | Looks like a Gem when lit from next door. Stepping in: the torch loses 3 and the explorer drops its loot. |
+| **Secret Door** | Shows as a wall when bumped. Bump it a second time and it opens. |
+| **Portal** (a pair) | Step in one, come out the other. |
+| **Sconce** | The torch gains 4 steps (once). |
+| **Collapse** | Fine the first time. The second time anyone steps in, it falls: that explorer is lost. |
+| **Bell** | Wakes the boss: it moves 3 squares toward the bell. |
+| **Lock and Key** | A locked door that opens only for an explorer carrying the Key, placed elsewhere. |
+| **Echo** | Reveals every wall next to the squares around this one. |
 
-**Tricks:**
+## Bosses (one per lair; each crew picks from 2 dealt)
 
-| Room | When you stop here |
+The boss sits on its square, and catches any explorer who steps on it, or that it steps onto.
+
+| Boss | How it behaves |
 | --- | --- |
-| Mirror Hall | Swap places with any hero. |
-| Portal | Go to any other room slot; that room triggers. |
-| Echo | Secretly look at 2 hidden rooms. |
-| Lever | Close one branch of a fork for the rest of this race. Heroes already on it carry on. |
-| Shrine | Choose one: take 2 gold and go back 3, or nothing. |
+| **Old Ember** (dragon) | Never moves. Breathes down its row once per raid when an explorer enters the row: everything in the row is lost. |
+| **The Bone King** | Asleep. A Bell or a Scare wakes him; then he steps one square toward the nearest explorer every 2 of the raiders' steps. |
+| **Mother Web** | Never moves. Every square next to her is a Web. |
+| **The Great Jelly** | Moves one square every 10 seconds along a loop you draw when building. |
+| **The Horned One** | Walls next to him can't be bumped open; he charges in a straight line when an explorer enters his line of sight (once). |
+| **The Mimic Lord** | Hides as the Hoard. The real Hoard is under a Gem somewhere else. |
 
-The room deck: 3 copies of each trap, 2 of each boon and trick (39 cards), shuffled each race.
+## Scares (2 per raid, defenders only)
 
-## Lairs and their bosses (6; 4 drawn per game, none repeated)
+Tap one while you watch your lair being raided:
 
-| Lair | Boss | The boss's rule this race |
-| --- | --- | --- |
-| Emberdeep | Old Ember, a dragon | Whenever anyone rolls a 1, she breathes: every hero within 6 of the Vault goes back 3. |
-| The Ossuary | The Bone King | A hero in last place at the start of their turn rolls two dice and keeps the higher. |
-| Webwood Hollow | Mother Web | Passing over a face-up room costs 1 movement. |
-| The Labyrinth | The Horned One | At the start of each round, one branch of each fork is blocked (random, shown to all). |
-| Jelly Caves | The Great Jelly | Starts at Start and moves 3 each round. A hero it reaches is swallowed and spat out 2 behind it. |
-| Mirror Vaults | The Mimic Lord | When the first hero reaches Fork 2, every hidden room swaps to a random empty slot. Owners still see theirs. |
-
-## Heroes (30)
-
-One power each, readable in a sentence. Grouped for the designer, not shown to players that way.
-
-**Rolls and movement**
-
-- **Grub, Barbarian:** +1 to every roll, but anything that sends him back sends him back double.
-- **Snig & Snag, Goblin Twins:** roll two dice and pick one.
-- **Tock, Clockwork Knight:** never rolls; moves exactly 3.
-- **Zeph, Wind Monk:** on a 1, roll again and add.
-- **Lark, Acrobat:** may stop short (move fewer than rolled).
-- **Yara, Merchant:** may pay 1 gold to add 2 to a roll.
-- **Hob, Hermit:** ending a turn with no hero within 3 spaces, move 2 more.
-
-**Catching up**
-
-- **Wisp, Ghost:** starting her turn in last place, she moves 5 instead of rolling.
-- **Morwen, Necromancer:** whenever another hero is sent back, she moves 1.
-- **Lute, Bard:** whenever anyone rolls a 6, he moves 2.
-- **Kit, Squire:** picks a hero at the start of the race. Whenever that hero ends a turn ahead of Kit, Kit moves 1.
-
-**Rooms**
-
-- **Ruff, Kobold Scout:** always sees the next 2 hidden rooms ahead of him.
-- **Nim, Lockpick:** hidden traps she stops on are disarmed: flipped, no effect, no bounty.
-- **Vesk, Bat-Rider:** never triggers rooms; a 5 or 6 counts as 4.
-- **Pip, Gnome Sapper:** once per race, move any hidden room to an empty slot.
-- **Thorn, Ranger:** at a fork, look at every hidden room on one branch before choosing.
-- **Quill, Cartographer:** sees who owns every hidden room.
-- **Ember, Fire Mage:** once per race, flip every hidden room on one branch.
-- **Gromp, Troll:** rooms he stops on trigger, then he smashes them (removed). His owner gets no bounty from them.
-- **Bog, Swamp Hag:** rooms she flips become her player's (their bounties go to her player).
-- **Bram, Dwarf Miner:** once per race, dig straight to the next fork's join.
-
-**Building** (these heroes matter during Rig)
-
-- **Hesk, Trapsmith:** her player rigs 2 extra rooms this race.
-- **Dunk, Mimic:** Dunk is a room too. A hero who stops on his space goes back 2, and his player gets 1 gold.
-- **Ozzie, Illusionist:** once per race, swap places with the hero directly ahead.
-
-**Gold and shoving**
-
-- **Tansy, Burglar:** passing a hero takes 1 gold from that hero's player (once per player per race).
-- **Marigold, Treasure Hunter:** +1 gold whenever she flips a hidden room.
-- **Sable, Assassin:** stopping on a space with another hero sends that hero back 3.
-- **Fen, Witch:** once per race, curse a hero: their next roll is 1.
-
-**Protecting**
-
-- **Sir Oswin, Paladin:** heroes sharing his space can't be hit by rooms. His player gets 1 gold each time this saves
-  someone.
-- **Brunhild, Shieldmaiden:** the first time each race she would be sent back, she isn't.
-
-Powers that would fight resolve in turn order from the active player. "Sent back" means any move backward from a room,
-boss or power.
+- **Slam:** add a wall on any empty unlit square.
+- **Gust:** the torch loses 2 steps.
+- **Wake:** your boss moves 2 squares now.
+- **Shift:** swap any two unlit squares of your lair.
 
 ## On the phone
 
-- **Lobby:** players, Crews switch, the rig timer switch, bots (host fills seats).
-- **Draft:** the offer is 2× the player count +2 heroes, picked in a snake. Big cards with art and the power in one line.
-- **Pick:** your unused heroes; tap one and lock. The reveal flips everyone's at once.
-- **Rig:** the lair map with slots glowing, your dealt rooms in a hand below. Drag or tap-tap to place. You see your
-  own rooms face up and everyone else's as "?" (Quill sees owners).
-- **Race:** the whole lair fits the screen. Big Roll button on your turn, otherwise you watch (the host's phone
-  auto-rolls after 10 s of idling). A room flipping gets a card-flip moment, and the owner's phone gets a cheer for
-  their trap. Forks ask "short or long?" with two big buttons. Powers that need a choice pop a sheet.
-- **Between races:** the podium, gold earned, the "Trap of the race" (the room that caught the most heroes) credited
-  to its builder, standings.
-- **End:** final gold, best trap, the hero who won most.
-
-Its own world and look (fantasy, colourful, chunky, a bit silly), not Home's.
+- **Lobby:** crews (drag names between crews, or Shuffle), round count, timers on or off, bots fill empty crews.
+- **Build:** the grid fills the screen; the room hand along the bottom; tap a card, tap a square. The path check
+  lights the Entrance-to-Hoard route green when the lair is legal.
+- **Raid:** the target lair's dark grid on top, your torch bar huge, explorers as big pawns you tap and then tap a
+  square. A small window (or a swipe) shows your own lair being raided, with the Scare buttons.
+- **Replay and score:** each lair in turn, paths drawn, the best moment banner, points ticking up.
+- Its own world and look: torchlit dungeon, chunky and a bit silly; not Home's.
 
 ## Building it
 
-1. **Rules engine** (`src/utils/hoardRush/`): state, draft, rig, turn, room and power resolution, boss rules,
-   scoring, Crews. Pure functions, a test per room, hero and boss.
-2. **Lairs data:** six track graphs (spaces, forks, slots) and the hero, room and boss data.
-3. **Screens:** lobby, draft, pick, rig, race, between-races, end. Visual-check at 430/390/375.
-4. **Bots:** pick heroes by a simple rating, rig traps on short paths and boons on their own planned path, take short
-   paths when few hidden rooms are there.
-5. **Sim** to tune numbers (gold values, deck mix, room counts): is any hero above a 35% race win rate at 4 players?
-6. **Tutorial and Helper tips** later.
+1. **Rules engine** (`src/utils/hoardRush/`): grid, path check, rooms, bosses, Scares, torch, scoring, the ring.
+   Pure functions with a test per room and boss. Real-time bits (Web, the Jelly, the 3-minute clock) run on the
+   host's phone, which writes the results.
+2. **Screens:** lobby, build, raid (with the own-lair view), replay, end. Visual-check at 430/390/375.
+3. **Bots:** a builder that makes legal lairs from templates plus room placement; a raider that explores
+   wall-following with a simple gem greed.
+4. **Tuning:** torch length and grid size so a good raid gets the Hoard about half the time.
+5. Tutorial and Helper tips later.
 
 ## Open (Claude's calls, the user may overturn)
 
 - The name **Hoard Rush** and the fantasy-dungeon world.
-- Free-for-all by default, with Crews as a switch (the user had picked teams for the heavier version).
-- Gold values 4/2/1 and a 1-gold trap bounty; whether bounties swamp racing at 2 players.
-- Turns are taken one after another, as in a race game, not simultaneously.
-- The 30 heroes, 16 rooms and 6 bosses are first drafts; expect a balance pass after the sim.
+- Real-time raids (fast, loud) rather than turns; a "calm" switch could make them turn-based.
+- Three explorers per crew whatever its size, so scoring needs no division.
+- All numbers: torch 30, grid sizes, wall counts, points, timers.
