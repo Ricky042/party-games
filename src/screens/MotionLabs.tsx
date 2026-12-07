@@ -2,6 +2,7 @@
 import { LabPage, btn, small } from './LabPage'
 
 const LABS: { label: string; note: string; hash: string }[] = [
+  { label: 'Dungeon Builder (Hoard Rush prototype)', note: 'Dig a dungeon, fill it with traps, monsters and treasure, in five looks. No rules yet.', hash: '#/dungeon-lab' },
   { label: 'Duel for Middle-earth', note: 'Pick a move, play it, watch it from either seat.', hash: '#/lotr-lab' },
   { label: '7 Wonders Duel', note: 'Pick a move, play it, watch it from either seat.', hash: '#/duel-lab' },
   { label: 'DC Deck-Building Game', note: 'The base set and Blackest Night: each situation Claude Design animated.', hash: '#/dc-lab' },

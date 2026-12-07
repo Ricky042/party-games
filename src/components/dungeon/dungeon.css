@@ -1,0 +1,64 @@
+/* The dungeon builder's motion: idle life on the props, the drop and dig moments, and the air. */
+.dg-bob, .dg-sway, .dg-squish, .dg-flick, .dg-spin, .dg-ripple, .dg-drop, .dg-raise, .dg-debris, .dg-ring, .dg-rise {
+  transform-box: fill-box;
+}
+.dg-bob { animation: dg-bob 1.8s ease-in-out infinite; }
+@keyframes dg-bob { 50% { transform: translateY(-3px); } }
+.dg-sway { transform-origin: 50% 100%; animation: dg-sway 2.4s ease-in-out infinite; }
+@keyframes dg-sway { 0%, 100% { transform: rotate(-3deg); } 50% { transform: rotate(3deg); } }
+.dg-squish { transform-origin: 50% 100%; animation: dg-squish 1.3s ease-in-out infinite; }
+@keyframes dg-squish { 0%, 100% { transform: scale(1.06, 0.94); } 50% { transform: scale(0.95, 1.07); } }
+.dg-flick { transform-origin: 50% 100%; animation: dg-flick 0.32s ease-in-out infinite alternate; }
+@keyframes dg-flick { from { transform: scale(1, 1); opacity: 1; } to { transform: scale(0.9, 1.12) skewX(3deg); opacity: 0.88; } }
+.dg-twinkle { animation: dg-twinkle 1.6s ease-in-out infinite; }
+@keyframes dg-twinkle { 0%, 100% { opacity: 0.25; } 50% { opacity: 1; } }
+.dg-pulse { animation: dg-pulse 2.6s ease-in-out infinite; }
+@keyframes dg-pulse { 0%, 100% { opacity: 0.78; } 50% { opacity: 1; } }
+.dg-spin { transform-origin: 50% 50%; animation: dg-spin 3.2s linear infinite; }
+@keyframes dg-spin { to { transform: rotate(360deg); } }
+.dg-rise { animation: dg-rise 2.6s ease-out infinite; }
+@keyframes dg-rise { from { transform: translateY(0); opacity: 0; } 20% { opacity: 1; } to { transform: translateY(-26px); opacity: 0; } }
+.dg-ripple { transform-origin: 50% 50%; animation: dg-ripple 2s ease-out infinite; }
+@keyframes dg-ripple { from { transform: scale(0.5); opacity: 0.9; } to { transform: scale(1.5); opacity: 0; } }
+
+/* placing: a prop drops in with a bounce, rock rises, dug rock flies off, a ring spreads */
+.dg-drop { transform-origin: 50% 100%; animation: dg-drop 0.55s cubic-bezier(0.3, 1.5, 0.5, 1) both; }
+@keyframes dg-drop { from { transform: translateY(-70px) scale(0.6); opacity: 0; } 55% { opacity: 1; } 75% { transform: translateY(0) scale(1.08, 0.9); } to { transform: none; } }
+.dg-raise { animation: dg-raise 0.45s cubic-bezier(0.2, 1.4, 0.5, 1) both; }
+@keyframes dg-raise { from { transform: translateY(26px); opacity: 0.2; } to { transform: none; opacity: 1; } }
+.dg-debris { transform-origin: 50% 50%; animation: dg-debris 0.75s cubic-bezier(0.2, 0.6, 0.4, 1) both; }
+@keyframes dg-debris {
+  from { transform: translate(0, 0) rotate(0); opacity: 1; }
+  45% { transform: translate(var(--dx), var(--dy)) rotate(140deg); opacity: 1; }
+  to { transform: translate(calc(var(--dx) * 1.4), 34px) rotate(260deg); opacity: 0; }
+}
+.dg-ring { transform-origin: 50% 50%; animation: dg-ring 0.6s ease-out both; }
+@keyframes dg-ring { from { transform: scale(0.3); opacity: 1; } to { transform: scale(1.35); opacity: 0; } }
+
+/* the air over the board */
+.dg-air { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+.dg-air i { position: absolute; display: block; border-radius: 50%; }
+.dg-air.embers i { width: 4px; height: 4px; background: #ffb35c; box-shadow: 0 0 8px 2px #ff8a2a; animation: dg-up 7s linear infinite; }
+.dg-air.ash i { width: 3px; height: 3px; background: #ff9a3c; box-shadow: 0 0 6px 2px #ff5a1f; animation: dg-up 5.5s linear infinite; }
+.dg-air.motes i { width: 5px; height: 5px; background: #bff8ff; box-shadow: 0 0 10px 3px #6ff0ff; animation: dg-float 9s ease-in-out infinite; }
+.dg-air.fireflies i { width: 4px; height: 4px; background: #f4ff9a; box-shadow: 0 0 10px 4px #d6ff5a; animation: dg-float 8s ease-in-out infinite, dg-blink 2.2s ease-in-out infinite; }
+.dg-air.snow i { width: 5px; height: 5px; background: #fff; opacity: 0.85; animation: dg-down 9s linear infinite; }
+@keyframes dg-up { from { transform: translate(0, 0); opacity: 0; } 15% { opacity: 1; } to { transform: translate(30px, -70vh); opacity: 0; } }
+@keyframes dg-down { from { transform: translate(0, -10vh); } to { transform: translate(-40px, 90vh); } }
+@keyframes dg-float { 0%, 100% { transform: translate(0, 0); } 33% { transform: translate(22px, -30px); } 66% { transform: translate(-18px, -12px); } }
+@keyframes dg-blink { 0%, 100% { opacity: 0.15; } 50% { opacity: 1; } }
+
+/* the tray */
+.dg-scroll { overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch;
+  /* a fade at the right edge says the row scrolls */
+  -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 36px), transparent);
+  mask-image: linear-gradient(90deg, #000 calc(100% - 36px), transparent); }
+.dg-scroll > :last-child { margin-right: 28px; }
+.dg-scroll::-webkit-scrollbar { display: none; }
+.dg-card { transition: transform 0.18s cubic-bezier(0.3, 1.5, 0.5, 1), box-shadow 0.18s; }
+.dg-card:active { transform: scale(0.94); }
+.dg-btn:active { transform: translateY(2px); filter: brightness(0.92); }
+
+@media (prefers-reduced-motion: reduce) {
+  .dg-bob, .dg-sway, .dg-squish, .dg-flick, .dg-twinkle, .dg-pulse, .dg-spin, .dg-rise, .dg-ripple, .dg-air i { animation: none !important; }
+}

@@ -39,7 +39,18 @@ export interface CommitChanges {
 
 export const COMMIT_CHANGES: CommitChanges[] = [
   {
-    decision: 595, date: '2026-12-06',
+    decision: 598, date: '2026-12-07',
+    subject: 'Hoard Rush: a dungeon builder prototype, in five looks',
+    changes: [{
+      title: 'Build a dungeon',
+      was: 'Hoard Rush was only a design doc.',
+      what: 'A dungeon builder lab: dig rooms out of rock and fill them with traps, monsters, treasure and decor on an isometric board, in five looks (Torchlit Keep, Crystal Caverns, Overgrown Ruins, Molten Forge, Frozen Crypt). No rules yet.',
+      tries: [],
+      links: [{ label: 'Dungeon Builder', href: '#/dungeon-lab', look: 'Drag across rock to dig; pick Beasts › Goblin and tap a floor; tap each look swatch; turn the view; then Surprise me.' }],
+    }],
+  },
+  {
+    decision: 595, hash: 'a69c556', date: '2026-12-06',
     subject: 'War of Light: Lantern Forge, an engine-builder mode with a Battery',
     changes: [
       {

@@ -92,7 +92,7 @@ task unrelated to the session so far and the context is large, say once that `/c
 | War of Light Balanced (`wlPool: 'balanced'`, the balance suite's target) and the suite | `docs/games/dc-wol-balanced.md`, then `docs/sim.md` |
 | Lantern Forge (`forge` pool: War of Light as an engine builder, a Battery of charged cards; prototype, a lobby switch) | `docs/games/dc-war-of-light-forge.md`, then `docs/games/dc-war-of-light.md` |
 | Lantern Ages (`wolAges`, a War of Light mode drafted from Ages' structures; prototype, More games shelf) | `docs/games/wol-ages.md`, then `docs/games/dc-war-of-light.md` |
-| Hoard Rush (`hoardRush`: a light team party game: draft rooms and gear, build hidden dungeons, run each other's turn by turn; designed, not built) | `docs/games/hoard-rush.md` |
+| Hoard Rush (`hoardRush`: a light team party game, rules being thought through; the dungeon builder prototype is at `/#/dungeon-lab`) | `docs/games/hoard-rush.md` |
 | Skull | no doc; `src/utils/skullLogic.ts`, `src/screens/SkullGameScreen.tsx` |
 | Joining, rejoining, hosts, rooms closing, solo test mode, app updates | `docs/rooms.md` |
 | Anything visual, Home, lobbies, safe areas, phone sizes | `docs/design-system.md` |
@@ -127,7 +127,7 @@ When a change lands, the docs change in the same commit (the `doc-keeper` agent 
   Tests sit beside them (Vitest). New rules get tests.
 - **Routing has no router**: `src/App.tsx` picks the screen from the game's state and `phase`; `src/main.tsx` splits
   off the dev pages (`/#/devices`, `/#/design`, the labs at `/#/dc-lab` (and `/dc-lab/wol`), `/#/lotr-lab`, `/#/duel-lab`,
-  `/#/harmonies-lab`, `/#/wingspan-lab`, `/#/wingspan-table`, `/#/changes`).
+  `/#/harmonies-lab`, `/#/wingspan-lab`, `/#/wingspan-table`, `/#/changes`, `/#/dungeon-lab`).
 - **The host's phone runs the clocks** (night timers, turn timers, bots) and writes the result.
 
 ## Rules that have each cost a bug

@@ -29,7 +29,29 @@ job. It could come back as a variant.
 
 Two earlier drafts the same day (a Magical Athlete-style race, then a real-time crew raid) were dropped.
 
-**State (2026-12-07):** designed, nothing built. More games shelf when it is. Every number is Claude's first call.
+**State (2026-12-07):** the rules are not settled: the user is thinking the full game through ("these were just thoughts", keep
+it simple; a cut-down version is in the chat). What is built is a **dungeon builder prototype** (below). Every number
+in the design is Claude's first call.
+
+## The dungeon builder prototype (/#/dungeon-lab)
+
+The user asked for "a prototype dungeon builder ... very visual and very detailed and beautiful, feeling more like a
+mobile game ... no rules, just build", as a stepping stone to the game. Reached from Development tools › Motion labs.
+
+- **The board:** a 7 × 7 isometric diorama on a floating earth slab. Every cell is rock or dug out; a dug cell holds
+  one prop. Rock standing in front of a room is cut down (a dollhouse cutaway) so rooms stay in view; the walls
+  button raises them all. Walls facing a room are brick and some carry a torch; floors are flagstones with shading
+  under walls; lights (torches, braziers, crystals, the hoard, portals…) glow over the board.
+- **Tools** (the tray): Shape (Dig, Rock, Clear), Traps (Spike Floor, Pit, Flame Vent), Beasts (Goblin, Skeleton,
+  Slime, Ogre, Spider), Loot (Chest, Mimic, The Hoard, Crystals), Magic (Entrance, Portal, Fountain, Altar),
+  Decor (Brazier, Barrels, Bones, Pillar, Banner, Mushrooms). Drag to paint; placing on rock digs it too. Each
+  placement drops in with a bounce and a ring; digging throws rubble.
+- **Five looks:** Torchlit Keep, Crystal Caverns, Overgrown Ruins, Molten Forge, Frozen Crypt: stone, light, top
+  dressing (crystals, moss and vines, lava seams, snow) and the air (embers, motes, fireflies, ash, snow).
+- **Buttons:** turn the view (four quarter turns), walls up/cut, undo (per stroke), Surprise me (a random connected
+  dungeon, cascading in), Start over (the hand-laid starter dungeon).
+- Saved on the phone only (localStorage `dungeon-lab-v1`). Code: `src/components/dungeon/` (model with tests,
+  looks, props, Board) and `src/screens/DungeonLab.tsx`.
 
 ## A game: 3 rounds
 
