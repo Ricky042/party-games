@@ -15,6 +15,7 @@ import { renderScorecardMd } from './report'
 import { MAKEOVERS } from './makeovers'
 import rules from './ruleCandidates.json'
 import { abTest } from './abrun'
+import { stageCorps } from './corps'
 import type { Patch } from '../patch'
 import { judgeOf } from './judges'
 
@@ -111,6 +112,7 @@ export async function stageSuite(c: SuiteCtx): Promise<string> {
     writeFileSync(join(c.out, 'ab-' + name.replace(/[^\w.-]/g, '_') + '.json'), txt)
     return txt
   }
+  if (what === 'corps') return stageCorps(c)
   if (what === 'screen') {
     // every makeover not rejected through the A/B under judge B; passers are re-tried under A and C. Resumable (screen.json), STOP-able.
     const f = join(c.out, 'screen.json')
