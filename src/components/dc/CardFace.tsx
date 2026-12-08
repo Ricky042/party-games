@@ -233,7 +233,9 @@ export function WholeLines({ style, children }: { style: React.CSSProperties; ch
 /** A card's text as printed: each line its own paragraph with a gap between, the Power line first (the user asked for
  *  "+2 Power" apart from "Attack: …"), an ability's opening word set off. Blackest Night's keywords are tags
  *  (keywordTags). */
-export function CardText({ text, gap = '0.45em', style, threshold, met, stays }: {
+export function CardText({ text, gap = '0.45em', style, threshold, met, stays, compact }: {
+  /** a small face: a Delve ladder is one line of inline rungs, which can be clamped like any other */
+  compact?: boolean
   text: string; gap?: string; style?: React.CSSProperties; threshold?: CardFaceData['threshold']
   /** War of Light: Mill and Delirium met on your own hand (gold ✓) */
   met?: CardFaceData['wlMet']
@@ -244,6 +246,10 @@ export function CardText({ text, gap = '0.45em', style, threshold, met, stays }:
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap, ...style }}>
       {lines.map((line, i) => {
+        const steps = delveSteps(line)
+        if (steps) return <DelveLadder key={i} or={steps.or} steps={steps.steps} compact={compact} />
+        const will = /^Or (spend \d+ Will — )(.+)$/.exec(line)
+        if (will) return <div key={i}><OrWord />{keywordTags(will[1].trim(), threshold, met)} <b style={{ fontWeight: 800 }}>{keywordTags(will[2].replace(/ Power\b/g, ' Power'), threshold, met)}</b></div>
         const m = KEYWORD.exec(line)
         return (
           <div key={i}>
@@ -251,6 +257,41 @@ export function CardText({ text, gap = '0.45em', style, threshold, met, stays }:
           </div>
         )
       })}
+    </div>
+  )
+}
+
+/** War of Light Balanced: a "Delve — 3+: X; 6+: Y." line as its steps, or null for any other line. */
+export function delveSteps(line: string): { or: boolean; steps: { need: number; text: string }[] } | null {
+  const m = /^(Or )?Delve — (.+)$/.exec(line)
+  if (!m) return null
+  const parts = m[2].split(/;\s*/).map(p => /^(\d+)\+: (.+?)\.?$/.exec(p))
+  if (parts.some(p => !p)) return null
+  return { or: !!m[1], steps: parts.map(p => ({ need: Number(p![1]), text: p![2] })) }
+}
+
+/** A rung's words on a small face: the number says Power by itself. */
+const shortStep = (t: string) => t.replace(/ Power\b/g, '').replace(/ and draw a card/, ', +1 card').replace(/ and draw two cards/, ', +2 cards').replace(/^draw a card$/, '+1 card').replace(/^draw two cards$/, '+2 cards')
+
+const OrWord = () => <span style={{ fontSize: '.8em', fontWeight: 800, letterSpacing: '.08em', opacity: 0.6, marginRight: 4 }}>OR</span>
+
+/** The DELVE tag, then a rung for each step: the total cost to destroy in a red block, what it gives beside it. */
+function DelveLadder({ or, steps, compact }: { or: boolean; steps: { need: number; text: string }[]; compact?: boolean }) {
+  if (compact) return (
+    <div data-dc="delveLadder">
+      <span aria-label="Delve" style={{ display: 'inline-flex', verticalAlign: 'middle', background: WL_TAG.delve, color: color.white, borderRadius: 3, padding: 1 }}><DelveMark size={11} /></span>
+      {steps.map(s => <span key={s.need}> <span style={{ background: WL_TAG.delve, color: color.white, borderRadius: 3, padding: '0 3px', fontFamily: font.display, fontWeight: 400, whiteSpace: 'nowrap' }}>{s.need}+</span>{' '}{keywordTags(shortStep(s.text))}</span>)}
+    </div>
+  )
+  return (
+    <div data-dc="delveLadder" style={{ display: 'flex', flexDirection: 'column', alignItems: 'stretch', width: 'fit-content', maxWidth: '100%', gap: '0.2em' }}>
+      <div>{or ? <OrWord /> : null}{keywordTags('Delve —')}</div>
+      {steps.map(s => (
+        <div key={s.need} style={{ display: 'flex', alignItems: 'stretch', maxWidth: '100%', border: '1.5px solid ' + WL_TAG.delve, borderRadius: 4, overflow: 'hidden' }}>
+          <span style={{ flex: 'none', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', minWidth: '2.1em', padding: '0 3px', background: WL_TAG.delve, color: color.white, fontFamily: font.display, fontWeight: 400, fontVariantNumeric: 'tabular-nums' }}>{s.need}+</span>
+          <span style={{ minWidth: 0, padding: '1px 5px' }}>{keywordTags(s.text)}</span>
+        </div>
+      ))}
     </div>
   )
 }
@@ -437,7 +478,7 @@ export function CardFace(p: CardFaceProps) {
           </div>
           <div style={{ position: 'relative', flex: 1, minWidth: 0, padding: '5px 7px', display: 'flex', flexDirection: 'column', gap: 3, overflow: 'hidden' }}>
             {card.revised ? <RevisedFold /> : null}
-            <WholeLines style={{ fontFamily: font.body, fontWeight: 700, fontSize: 'clamp(' + size.rulesTile + 'px, 9cqh, 19px)', lineHeight: 1.15, color: L.ink, minHeight: 0, overflow: 'hidden' }}><CardText text={card.text} gap="0.35em" threshold={card.threshold} met={card.wlMet} stays={constructFace(card) ? 'construct' : stays} /></WholeLines>
+            <WholeLines style={{ fontFamily: font.body, fontWeight: 700, fontSize: 'clamp(' + size.rulesTile + 'px, 9cqh, 19px)', lineHeight: 1.15, color: L.ink, minHeight: 0, overflow: 'hidden' }}><CardText compact text={card.text} gap="0.35em" threshold={card.threshold} met={card.wlMet} stays={constructFace(card) ? 'construct' : stays} /></WholeLines>
             <div style={{ flex: 'none', marginTop: 'auto', display: 'flex', alignItems: 'center', gap: 4, fontFamily: font.body, fontWeight: 600, fontSize: 'clamp(' + size.meta + 'px, 7cqh, 14px)', lineHeight: 1, color: L.meta, whiteSpace: 'nowrap', overflow: 'hidden' }}>
               {houseMark ? <HouseMark house={houseMark} size={12} /> : <TypeMark type={card.type} />}
               {/* a two-sided card's tile has no room for both: its type mark says Hero or Villain, the words say ↻ 2 sides */}
@@ -486,7 +527,7 @@ export function CardFace(p: CardFaceProps) {
           ) : <div style={{ fontFamily: font.display, fontSize: 'clamp(' + size.rowName + 'px, 24cqh, 27px)', lineHeight: 1, letterSpacing: '.02em', ...(dark ? { whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' } : {}),
             // a Black Lantern side's long name keeps to one line, shrinking first
             ...(back ? oneLine(card.name, '100cqw - 190px', 27, 13) : {}) }}>{card.name}</div>}
-          <div style={{ fontFamily: font.body, fontWeight: 700, fontSize: 'clamp(12.5px, 14cqh, 16px)', lineHeight: 1.15, ...(p.wrap ? clamp(2) : { whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }) }}>{keywordTags((stays ? withStays(card.text) : card.text).split('\n').join('  ·  '), card.threshold, card.wlMet, constructFace(card))}</div>
+          <div style={{ fontFamily: font.body, fontWeight: 700, fontSize: 'clamp(12.5px, 14cqh, 16px)', lineHeight: 1.15, ...(p.wrap || /Delve —/.test(card.text) ? clamp(2) : { whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }) }}>{keywordTags((stays ? withStays(card.text) : card.text).split('\n').map(l => { const d = delveSteps(l); return d ? 'Delve — ' + d.steps.map(x => x.need + '+ ' + shortStep(x.text)).join(' / ') : l }).join('  ·  '), card.threshold, card.wlMet, constructFace(card))}</div>
           {readOnly ? null : (
             <div className="dc-row-meta" style={{ display: 'flex', alignItems: 'center', gap: 4, fontFamily: font.body, fontWeight: 600, fontSize: size.meta, lineHeight: 1, color: back ? color.mutedOnInk : L.meta, whiteSpace: 'nowrap', overflow: 'hidden' }}>
               {card.surged ? <span style={{ background: night.mysticDeep, color: color.white, padding: '2px 5px 1px', borderRadius: 3, fontWeight: 700, fontSize: 9.5, letterSpacing: '.07em', flex: 'none' }}>SURGED</span> : null}

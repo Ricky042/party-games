@@ -39,7 +39,21 @@ export interface CommitChanges {
 
 export const COMMIT_CHANGES: CommitChanges[] = [
   {
-    decision: 608, date: '2026-12-09',
+    decision: 609, date: '2026-12-09',
+    subject: 'War of Light Balanced: Delve reads as a ladder',
+    changes: [
+      {
+        title: 'Delve steps, one rung each',
+        was: 'Delve was one run of text: "Or Delve — 4+: +4 Power; 8+: +6 Power".',
+        what: 'Full size, each step is its own rung: the cost in a red block, what it gives beside it. Small cards show a compact one-line form.',
+        tries: [
+          { label: 'Delve cards', lab: 'dc', entry: 'wlb-delve-card', look: 'Tap Wrath of the Red: two rungs of equal width. On the small cards, the red marks and numbers.' },
+        ],
+      },
+    ],
+  },
+  {
+    decision: 608, date: '2026-12-09', hash: 'a3d7a00',
     subject: 'War of Light Balanced: Will off the top bar corners, into the pile rail',
     changes: [
       {
@@ -53,7 +67,7 @@ export const COMMIT_CHANGES: CommitChanges[] = [
     ],
   },
   {
-    decision: 607, date: '2026-12-09', hash: '3fdd3a1b',
+    decision: 607, date: '2026-12-09', hash: '3fdd3a1',
     subject: 'War of Light Balanced: no hero draft, no cut-keyword gauges, and Recall shows as your own',
     changes: [
       {

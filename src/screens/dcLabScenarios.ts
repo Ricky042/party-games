@@ -2093,6 +2093,11 @@ export const SCENARIOS: LabScenario[] = [
     build: () => wlbTable(),
     steps: [{ wait: 800, run: s => playCard(s, 'p0', 'wlCarol#60') ?? s }],
   },
+  {
+    id: 'wlb-delve-card', title: '192 · War of Light Balanced: the Delve ladder', me: 'p0',
+    note: 'Delve lines show as a ladder: the total cost to destroy in a red block, what it gives beside it. Tap a card to read it full size.',
+    build: () => { const s = wlbTable(); P(s, 'p0').hand = ['wlBloodRage#60', 'wlAtrocitusFury#60', 'wlWrath#60', 'wlRazer#60', 'wlCarol#60']; s.lineUp = ['wlBleez#50', 'wlBloodPact#50', 'wlGuyRed#50', 'wlDexStarr#50', 'wlRageEternal#50']; return s }, steps: [],
+  },
   // ── War of Light Balanced: the Super-Villains rework (2026-12-09): Menace, owned villains, the twelve new commanders ──
   {
     id: 'wlb-menace', title: '187 · War of Light Balanced: Menace on the Super-Villain', me: 'p0', view: 'rack',
