@@ -103,7 +103,7 @@ export type WlOp =
   | { k: 'devour'; n: number; then: WlOp[]; /** Saltroad: from your Caravan (a card holding no Water) instead */ from?: 'caravan' }
   /** Resurrect N: you may put a card costing N or less from any player's Crypt into your hand. A foe's goes back to
    *  their Crypt at the end of the turn unless `keep`; `foe`: only a foe's Crypt; `evolve`: N plus this card's Evolves */
-  | { k: 'resurrect'; n: number; foe?: true; keep?: true; evolve?: true }
+  | { k: 'resurrect'; n: number; foe?: true; keep?: true; evolve?: true; /** War of Light Balanced: not this card, nor one Entombed this turn */ other?: true }
   | { k: 'discard'; n: number; may?: true; then?: WlOp[] }
   | { k: 'destroy'; from: 'hand' | 'pile' | 'both'; n: number; may?: true; exact?: true; then?: WlOp[] }
   | { k: 'take'; from: 'pile' | 'crypt'; n: number; to: 'hand' | 'top'; type?: DcCardType; may?: true }

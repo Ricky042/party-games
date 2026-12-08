@@ -119,7 +119,7 @@ const isCommander = (inst: string) => !!wlCommander(baseId(inst))
 /** pid's commander card, called or not: one instance, named for its owner. */
 const commanderOf = (st: DcState, pid: string): string | undefined => {
   // War of Light Balanced, commanders open to everyone: the one pid called (none until they call one)
-  if (wlb(st, 'wlbCmdOpen')) { const c = st.players[pid]?.wlbCmd; return c ? `${c}#${pid}` : undefined }
+  if (wlb(st, 'wlbCmdOpen')) { const c = st.players[wolStolenFrom(st, pid) ?? pid]?.wlbCmd; return c ? `${c}#${pid}` : undefined }
   // the ONE place a commander is chosen (Volthoom on top: the commander of the player on your left); the instance stays named for the user
   const h = ALL_WL_HEROES.find(x => x.id === P(st, wolStolenFrom(st, pid) ?? pid).hero)
   return h ? `${h.cmd}#${pid}` : undefined
@@ -340,9 +340,9 @@ function runOps(st: DcState, pid: string, src: string, ops: WlOp[], ctx: Ctx = {
       }
       case 'resurrect': {
         const most = op.n + (op.evolve ? wolEvolve(st, src) : 0)
-        const pool = resurrectable(st, pid, most, op)
+        const pool = resurrectable(st, pid, most, op, src)
         if (!pool.length) break
-        choose(pool, 0, 1, `${nm}: Resurrect ${most}. You may put a card costing ${most} or less from ${op.foe ? 'a foe\'s Crypt' : 'any player\'s Crypt'} into your hand. ${op.keep ? 'A foe\'s card stays yours.' : 'A foe\'s card goes back to their Crypt at the end of the turn.'}`, 'resurrected', 'RESURRECT', { op })
+        choose(pool, 0, 1, `${nm}: Resurrect ${most}${op.other ? ' another card' : ''}. You may put a card costing ${most} or less from ${op.foe ? 'a foe\'s Crypt' : 'any player\'s Crypt'} into your hand. ${op.keep ? 'A foe\'s card stays yours.' : 'A foe\'s card goes back to their Crypt at the end of the turn.'}`, 'resurrected', 'RESURRECT', { op })
         return
       }
       case 'take': {
@@ -418,7 +418,7 @@ function runOps(st: DcState, pid: string, src: string, ops: WlOp[], ctx: Ctx = {
         const pool = st.seatOrder.flatMap(id => P(st, id).locations).filter(c => !isCommander(c) && !wlbSafe(st, c))
         if (!pool.length) break
         // a "may" (the user, 2026-11-23): you are never forced to destroy your own cards; commanders can't be destroyed
-        choose(pool, 0, 1, `${nm}: you may discard an Ongoing card or a Location in play (it goes to its owner's discard pile).`, 'unmade', 'DISCARD')
+        choose(pool, 0, 1, `${nm}: you may discard ${wlbOn(st) ? 'a Construct' : 'an Ongoing card or a Location'} in play (it goes to its owner's discard pile).`, 'unmade', 'DISCARD')
         return
       }
       case 'destroySelf': if (remove(p.discard, src)) destroy(st, pid, src, 'discard'); break
@@ -500,7 +500,7 @@ function runFoe(st: DcState, by: string, src: string, hits: string[], ops: WlFoe
           else discardRandom(f, 1)
         }
         break
-      case 'weaknessPerOngoing': for (const f of hits) for (let n = P(st, f).locations.filter(x => !wlbSafe(st, x)).length; n > 0; n--) gainWeakness(st, f); break
+      case 'weaknessPerOngoing': for (const f of hits) for (let n = P(st, f).locations.filter(x => (wlbOn(st) ? isConstruct(x) : !wlbSafe(st, x))).length; n > 0; n--) gainWeakness(st, f); break
       // commanders can't be destroyed (the user, 2026-11-23): Relic's First Appearance now weighs on a commander in play
       case 'weaknessIfCommander':
         for (const f of hits) if (P(st, f).locations.some(isCommander)) gainWeakness(st, f)
@@ -647,8 +647,9 @@ function resurrected(st: DcState, pid: string) {
 }
 /** The cards a Resurrect N may take: costing N or less, from pid's own Crypt (unless `foe`) and, on their own turn, from
  *  a foe's: never a foe's card that stays in play (it's only borrowed), unless it's kept. */
-function resurrectable(st: DcState, pid: string, most: number, op: { foe?: true; keep?: true }): string[] {
-  const fits = (c: string) => cardOf(c).cost <= most
+function resurrectable(st: DcState, pid: string, most: number, op: { foe?: true; keep?: true; other?: true }, src?: string): string[] {
+  // Balanced, `other`: never the card that is resurrecting, nor one Entombed this turn (Entomb is no free gain to hand)
+  const fits = (c: string) => cardOf(c).cost <= most && !(op.other && (c === src || mem(st, 'wlbEnt:' + c) > 0))
   const own = op.foe ? [] : (P(st, pid).crypt ?? []).filter(fits)
   const foes = ownTurn(st, pid) ? foesOf(st, pid).flatMap(f => P(st, f).crypt ?? []).filter(c => fits(c) && (op.keep || !staysInPlay(c, st))) : []
   return [...new Set([...own, ...foes])]
@@ -1107,6 +1108,14 @@ function wlbCalls(st: DcState, pid: string): DcAbility[] {
   const p = P(st, pid)
   if (p.locations.some(isCommander)) return []
   const power = turnOf(st).power
+  // Volthoom on top: the commander the player on your left has called (none if they've called none), whatever you've unlocked
+  const from = wolStolenFrom(st, pid)
+  if (from !== undefined) {
+    const lc = st.players[from]?.wlbCmd
+    if (!lc) return []
+    const c = `${lc}#${pid}`
+    return [{ key: `call:${c}`, source: c, label: `Call ${cardOf(c).name}: ${wlbCallCost(st, pid, c)} Power`, ready: power >= wlbCallCost(st, pid, c) }]
+  }
   if (p.wlbCmd) {
     const c = `${p.wlbCmd}#${pid}`, cost = wlbCallCost(st, pid, c)
     return [{ key: `call:${c}`, source: c, label: `Call ${cardOf(c).name}: ${cost} Power`, ready: power >= cost }]
@@ -1143,9 +1152,12 @@ export function activateWolAbility(st: DcState, pid: string, key: string): DcSta
     // Balanced: any commander pid has unlocked (wlbCalls says which are ready); their first call clears their starters
     const cost = wlbCallCost(s, pid, a.source)
     if (turnOf(s).power < cost || p.locations.some(isCommander)) return null
+    const stolen = wolStolenFrom(s, pid) !== undefined
+    // Volthoom: the commander borrowed from your left; your own pick stays unmade (wolPassives.ts sends it home with him)
+    if (stolen && baseId(a.source) !== s.players[wolStolenFrom(s, pid)!]?.wlbCmd) return null
     const first = !p.wlbCmd
     spend(s, cost)
-    p.wlbCmd = baseId(a.source)
+    if (!stolen) p.wlbCmd = baseId(a.source)
     p.locations.push(a.source)
     log(s, 'play', pid, a.source)
     if (first && wlb(s, 'wlbCallClears')) {
@@ -1464,6 +1476,7 @@ export function wolStep(st: DcState, cont: DcCont, answers?: Record<string, DcAn
       const slot = c ? takeFromLineUp(st, c) : -1
       if (c && slot >= 0) {
         log(st, 'keyword', by, src, undefined, { note: 'entomb' })
+        bump(st, 'wlbEnt:' + c)
         // into pid's Crypt as their own card, destroyed (wolBuried: no `from`, so not the destroyed pile)
         wlbBatch(() => destroy(st, by, c, undefined, slot, src))
         fire(st, by, 'entomb')

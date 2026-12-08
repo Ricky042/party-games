@@ -84,12 +84,14 @@ export const wlbDelveSteps = (d: WlDelve): string => arr<{ min: number }>(d.step
 export const wlbRecallNeed = (st: DcState, pid: string, inst: string): number => Math.max(1, (info(inst)?.recall ?? 0) - inPlaySum(st, pid, 'recallLess'))
 /** How many cards pid may Recall at one draw (Odym: one more). */
 export const wlbRecallMost = (st: DcState, pid: string): number => 1 + inPlaySum(st, pid, 'recallPlus')
+/** Relic: a card whose colour went dark has no colour keywords (wolPassives.ts wolDark, which this module can't import). */
+const dark = (st: DcState, inst: string): boolean => { const col = info(inst)?.colour; return !!st.wol && !!col && !!st.wlDark?.includes(col) }
 /** The Recall cards in pid's discard pile they could take back now: the deck must hold the cards to discard (it's never
  *  reshuffled for it). */
 export function wlbRecallCards(st: DcState, pid: string): string[] {
   if (!wlbOn(st) || !st.players[pid]) return []
   const p = P(st, pid)
-  return [...new Set(p.discard)].filter(c => !!info(c)?.recall && p.deck.length >= wlbRecallNeed(st, pid, c))
+  return [...new Set(p.discard)].filter(c => !!info(c)?.recall && p.deck.length >= wlbRecallNeed(st, pid, c) && !dark(st, c))
 }
 
 // ── The return at a reshuffle ───────────────────────────────────────────────────────────────────────────────────

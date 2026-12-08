@@ -350,7 +350,15 @@ export const PASSIVES: Record<string, Passive> = {
   volthoom: {
     onLeave: st => {
       // War of Light Balanced: commanders are everyone's (wol.ts commanderOf asks no one on the left)
-      if (srOn(st) || wlb(st, 'wlbCmdOpen')) return
+      if (srOn(st)) return
+      if (wlb(st, 'wlbCmdOpen')) {
+        // Balanced: a commander borrowed from the left goes home with him (the one a player called themselves stays)
+        for (const id of st.seatOrder) {
+          const p = st.players[id]
+          if (p) for (const c of [...p.locations]) if (wlCommander(baseId(c)) && baseId(c) !== p.wlbCmd) remove(p.locations, c)
+        }
+        return
+      }
       for (const id of st.seatOrder) {
         const p = st.players[id]
         if (!p) continue

@@ -369,3 +369,80 @@ describe('War of Light Balanced: the commanders, open to everyone', () => {
     expect(cardOf(CMD).wl?.unlock).toBeUndefined()
   })
 })
+
+describe('War of Light Balanced: review fixes', () => {
+  const cmdIds = WL_COMMANDERS.map(c => c.id)
+  const OPEN = Object.fromEntries(cmdIds.map(id => [id, { wl: { unlock: null } }]))
+  const weaknesses = (st: DcState, pid: string) => [...st.players[pid].deck, ...st.players[pid].hand, ...st.players[pid].discard].filter(c => c.startsWith('weakness')).length
+
+  it("Volthoom on top: each player calls the commander of the player on their left, none if they've called none", () => {
+    const st = table(OPEN)
+    st.svFaceUp = true
+    st.superVillains = ['wlSvVolthoom#0', ...st.superVillains.slice(1)]
+    st.turn!.power = 20
+    st.players.p1.wlbCmd = cmdIds[2]
+    const calls = (pid: string) => dcAbilities(st, pid).filter(a => a.key.startsWith('call:')).map(a => a.key)
+    expect(calls('p0')).toEqual([`call:${cmdIds[2]}#p0`])
+    expect(calls("p2")).toEqual([])
+    // p2's left is p0, who has called none
+    const s = must(activateDcAbility(st, 'p0', `call:${cmdIds[2]}#p0`))
+    expect(s.players.p0.locations).toEqual([`${cmdIds[2]}#p0`])
+    expect(s.players.p0.wlbCmd).toBeUndefined()
+    // without him, the open choice is back
+    st.superVillains = ['wlSvButcher#0', ...st.superVillains.slice(1)]
+    expect(calls('p0').length).toBe(WL_COMMANDERS.length)
+  })
+  it('a borrowed commander goes home when Volthoom is beaten; one a player called themselves stays', async () => {
+    const { passiveLeave } = await import('./wolPassives')
+    const st = table(OPEN)
+    st.players.p0.wlbCmd = cmdIds[0]
+    st.players.p0.locations = [`${cmdIds[0]}#p0`]
+    st.players.p1.locations = [`${cmdIds[2]}#p1`]
+    passiveLeave(st, 'p0', 'wlSvVolthoom#0')
+    expect(st.players.p0.locations).toEqual([`${cmdIds[0]}#p0`])
+    expect(st.players.p1.locations).toEqual([])
+  })
+  it('an Ember Resurrect cannot take its own card; Entomb is no free gain to hand', () => {
+    const cards = { ...mk(A, { fx: [{ k: 'destroy', from: 'hand', n: 1 }] }), ...mk(F, { ember: [{ k: 'resurrect', n: 9, other: true }] }), ...mk(B, {}, { cost: 2 }) }
+    const st = table(cards, { p0: [`${A}#h`, `${F}#h`] })
+    st.players.p0.crypt = [`${B}#c`]
+    const s = answer(play(st, `${A}#h`), { cards: [`${F}#h`] })
+    expect(s.players.p0.crypt).toContain(`${F}#h`)
+    expect(asked(s)?.cards).toEqual([`${B}#c`])
+    // Book of Life: the card just Entombed is not offered
+    const book = { ...mk(A, { fx: [{ k: 'entomb', n: 20 }] }), ...mk(K1, { on: [{ when: 'entomb', ops: [{ k: 'resurrect', n: 9, other: true }] }] }, { ongoing: true }), ...mk(B, {}, { cost: 2 }), ...mk(C, {}, { cost: 2 }) }
+    const t = table(book, { p0: [`${A}#h`] })
+    t.players.p0.locations = [`${K1}#a`]
+    t.players.p0.crypt = [`${B}#c`]
+    t.lineUp[0] = `${C}#L`
+    let u = answer(play(t, `${A}#h`), { cards: [`${C}#L`] })
+    expect(u.players.p0.crypt).toContain(`${C}#L`)
+    expect(asked(u)?.cards).toEqual([`${B}#c`])
+    u = answer(u, { cards: [] })
+    expect(u.players.p0.hand).not.toContain(`${C}#L`)
+  })
+  it("a First Appearance's Weakness per Construct counts Constructs only (no commander, no Location)", () => {
+    const cards = { ...mk(K1, {}, { ongoing: true }), ...mk(L1, {}, { type: 'location' }), ...mk(A, { fx: [{ k: 'eachFoe', foe: [{ k: 'weaknessPerOngoing' }] }] }), ...OPEN }
+    const st = table(cards, { p0: [`${A}#h`] })
+    st.players.p1.locations = [`${cmdIds[0]}#p1`, `${K1}#a`, `${L1}#a`]
+    const s = settle(play(st, `${A}#h`))
+    expect(weaknesses(s, 'p1')).toBe(1)
+  })
+  it("Recall never takes a card whose colour went dark (Relic)", async () => {
+    const { wlbRecallCards } = await import('./wolb')
+    const st = table(mk(A, { recall: 1 }))
+    st.players.p0.discard = [`${A}#r`]
+    expect(wlbRecallCards(st, 'p0')).toEqual([`${A}#r`])
+    st.wlDark = [cardOf(A).wl!.colour]
+    expect(wlbRecallCards(st, 'p0')).toEqual([])
+  })
+  it('the discard prompt says Construct in Balanced and the old words in War of Light', () => {
+    const cards = { ...mk(K1, {}, { ongoing: true }), ...mk(H, { fx: [{ k: 'destroyInPlay' }] }) }
+    const st = table(cards, { p0: [`${H}#h`] })
+    st.players.p1.locations = [`${K1}#a`]
+    expect(asked(play(st, `${H}#h`))?.text).toContain('a Construct in play')
+    const wol = table(cards, { p0: [`${H}#h`] }, { wol: true })
+    wol.players.p1.locations = [`${K1}#a`]
+    expect(asked(play(wol, `${H}#h`))?.text).toContain('an Ongoing card or a Location in play')
+  })
+})
