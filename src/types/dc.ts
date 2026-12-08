@@ -478,6 +478,11 @@ export interface DcState {
   wlClock?: number
   /** War of Light: the Power each player made in their last turn (Parallax's Possession reads the highest) */
   wlLastPower?: Record<string, number>
+  /** War of Light Balanced, Menace: what the face-up Super-Villain costs over its tier, for every player in the game when it
+   *  turned up; it falls 1 at every turn's end that reveals none (wolPassives.ts). Absent outside Balanced. */
+  wlbMenace?: number
+  /** War of Light Balanced, Brainiac: the cards bottled under him while he is on top; whoever beats him takes them */
+  wlbBottle?: string[]
   /** War of Light, Relic's Draining the Spectrum: the colours the last player played; dark for the player now on turn */
   wlDark?: string[]
   /** War of Light: who took the game's first turn (equal turns: the last round ends on the seat before them) */

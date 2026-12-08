@@ -7,6 +7,7 @@
 
 import type { DcCard, DcCardType, DcSuperHero } from '../types/dc'
 import { SR_ALL, SR_BOONS, SR_MASTERS } from './dcSaltroadCards'
+import { WLB_VILLAINS } from './wolbVillains'
 
 export type WlColour = 'yellow' | 'black' | 'red' | 'white' | 'blue' | 'violet' | 'orange' | 'indigo' | 'green'
   /** Saltroad's four Houses (data/dcSaltroadCards.ts), a ring: Wardens, Dunerunners, Embers, Ledgers */
@@ -141,6 +142,8 @@ export type WlOp =
   | { k: 'entomb'; n: number }
   /** War of Light Balanced: gain N Will (at most WLB_RULES.willMax) */
   | { k: 'will'; n: number }
+  /** War of Light Balanced: discard N random cards from your own hand (a Super-Villain's passive) */
+  | { k: 'discardRandom'; n: number }
 /** When an Ongoing card's, a commander's or a pile card's passive goes off; `limit` times a turn (default 1), counted
  *  under `key` when triggers share a limit. `type` / `notType` check the card that set it off. */
 export type WlWhen = 'turnStart' | 'discard' | 'destroyed' | 'resurrect' | 'mill' | 'pilePlay' | 'madness' | 'firstPlay' | 'play' | 'typesPlayed3'
@@ -152,6 +155,8 @@ export type WlWhen = 'turnStart' | 'discard' | 'destroyed' | 'resurrect' | 'mill
   | 'charge' | 'devour' | 'dredge' | 'met'
   /** War of Light Balanced: you gain Will (n: how much); you Delve (n: the cost destroyed); you Entomb */
   | 'will' | 'delve' | 'entomb'
+  /** War of Light Balanced: you play a Construct */
+  | 'construct'
 export interface WlTrigger { when: WlWhen; ops: WlOp[]; limit?: number; type?: DcCardType; notType?: DcCardType[]; min?: number; key?: string
   /** Lantern Forge, `met`: which keyword */
   kw?: 'mill' | 'delirium' | 'tithe' | 'evolved'
@@ -235,6 +240,11 @@ export interface WlInfo {
   ember?: WlOp[]
   /** a commander: called only once you own `n` cards outside your Crypt carrying `kw` */
   unlock?: { kw: WlbKw; n: number }
+  /** War of Light Balanced, a Super-Villain: what it does for whoever's turn it is while it is the face-up top one
+   *  (the same lines as `on`; its other passives are hooks in wolPassives.ts) */
+  top?: WlTrigger[]
+  /** in play (an owned Super-Villain too): the Battery holds this many more Constructs */
+  slotsPlus?: number
 }
 /** Every key a WlInfo may hold: the overlay (wolPatch.ts) refuses any other. */
 const WL_INFO_KEY_SET: Record<keyof WlInfo, true> = {
@@ -242,6 +252,7 @@ const WL_INFO_KEY_SET: Record<keyof WlInfo, true> = {
   pile: true, use: true, undying: true, undyingPlus: true, undyingGrant: true, fa: true, vp: true, double: true, role: true, pair: true,
   caravan: true, caravanOnly: true, camels: true, toll: true, risen: true,
   recall: true, recallPlus: true, recallLess: true, delve: true, delvePlus: true, will: true, ember: true, unlock: true,
+  top: true, slotsPlus: true,
 }
 export const WL_INFO_KEYS: readonly string[] = Object.keys(WL_INFO_KEY_SET)
 /** A hero: drafted or dealt, it waits beside you as a commander (`cmd`, a card in WL_COMMANDERS) until called. */
@@ -558,7 +569,7 @@ export const WL_HEROES: WlHero[] = [
 export const ALL_WL_HEROES: WlHero[] = [...WL_HEROES, ...SR_MASTERS]
 
 // Saltroad's cards resolve here too (their ids all start sr), so every War of Light path runs them
-const BY_ID = new Map<string, DcCard>([...WL_MAIN_DECK, ...WL_BACKS, ...WL_SUPER_VILLAINS, ...WL_COMMANDERS, WL_VP, ...SR_ALL].map(c => [c.id, c]))
+const BY_ID = new Map<string, DcCard>([...WL_MAIN_DECK, ...WL_BACKS, ...WL_SUPER_VILLAINS, ...WL_COMMANDERS, WL_VP, ...SR_ALL, ...WLB_VILLAINS].map(c => [c.id, c]))
 export const wlCardOrNull = (id: string): DcCard | undefined => BY_ID.get(id)
 export const wlInfo = (id: string): WlInfo | undefined => BY_ID.get(id)?.wl
 export const WL_COLOURS: Record<WlColour, { name: string; corps: string; emotion: string }> = {

@@ -9,6 +9,7 @@
 // the bots' caches register themselves (`bindWlRules`, `onWlPatchChange`).
 import { WL_BACKS, WL_COMMANDERS, WL_HEROES, WL_INFO_KEYS, WL_MAIN_DECK, WL_SUPER_VILLAINS, WL_VP, heroText, type WlColour } from '../../data/dcWolCards'
 import { WOLB } from '../../data/wolBalanced'
+import { WLB_VILLAINS } from '../../data/wolbVillains'
 import type { DcCard } from '../../types/dc'
 import { WLB_RULES, type WlbRule } from './wolbRules'
 
@@ -32,7 +33,7 @@ export interface WlPatch {
   test?: { hero?: string; card?: string }
 }
 
-const ALL: DcCard[] = [...WL_MAIN_DECK, ...WL_BACKS, ...WL_SUPER_VILLAINS, ...WL_COMMANDERS, WL_VP]
+const ALL: DcCard[] = [...WL_MAIN_DECK, ...WL_BACKS, ...WL_SUPER_VILLAINS, ...WLB_VILLAINS, ...WL_COMMANDERS, WL_VP]
 const BY_ID = new Map(ALL.map(c => [c.id, c]))
 const PRISTINE = JSON.stringify(ALL)
 const PRISTINE_BY_ID = new Map((JSON.parse(PRISTINE) as DcCard[]).map(c => [c.id, c]))

@@ -25,5 +25,26 @@ export const WLB_RULES = {
   wlbCmdOpen: 0,
   /** calling a commander clears your Punches and Vulnerabilities out of the game */
   wlbCallClears: 0,
+  // ── the Super-Villains (src/data/wolbVillains.ts) ──
+  /** the Balanced Super-Villains: dealt in tier order, no First Appearance, beaten without a question into the Battery's
+   *  villain row (outside its slots), where they work every turn and nothing can take them */
+  wlbSv: 0,
+  /** Menace, the anti-chain rule: a Super-Villain turned face up costs this much more for each player in the game, and the
+   *  extra falls by 1 at every turn's end that reveals none (0: no Menace) */
+  wlbMenace: 0,
+  // numbers the villains' passives read (0 as shipped, like every rule here: wolBalanced.json sets them), only while that villain is up
+  /** Ranx on top: the Battery holds this many Constructs */
+  ranxSlots: 0,
+  /** Sinestro on top: the end-of-turn draw is this many cards */
+  sinestroHand: 0,
+  /** Kanjar Ro on top: spending Will costs this much more */
+  kanjarTax: 0,
+  /** Lex Luthor on top: a Victory Point costs this much more */
+  lexVp: 0,
+  /** Brainiac on top: a swept card costing this or more is bottled, up to `brainiacMax` of them */
+  brainiacCost: 0,
+  brainiacMax: 0,
+  /** Trigon: beating him destroys this many cards from your hand or discard pile */
+  trigonDestroy: 0,
 }
 export type WlbRule = keyof typeof WLB_RULES

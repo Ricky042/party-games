@@ -8,9 +8,11 @@
 import type { DcLogEntry, DcState } from '../../types/dc'
 import { baseId, cardOf } from '../../utils/dc/core'
 import { WL_RULES } from '../../utils/dc/wol'
-import { cardColours, passiveKindOf, passiveNum, wolAmHealth, wolAmMax, wolMade, wolShareTo, wolLeftSeat, wolPassive, wolRightSeat, wolStolenFrom, wolTantrumPick, zahirHouses } from '../../utils/dc/wolPassives'
+import { cardColours, passiveChips, passiveKindOf, passiveNum, wolAmHealth, wolMenace, wolAmMax, wolMade, wolShareTo, wolLeftSeat, wolPassive, wolRightSeat, wolStolenFrom, wolTantrumPick, zahirHouses } from '../../utils/dc/wolPassives'
 import { bnMem } from '../../utils/dc/bn'
 import { srOn } from '../../utils/dc/saltroad'
+import { wlbOn } from '../../utils/dc/wolPatch'
+import { WLB_RULES } from '../../utils/dc/wolbRules'
 import type { WlCorps } from './wlLook'
 import { SALT_WORDS } from './tokens'
 
@@ -18,9 +20,44 @@ import { SALT_WORDS } from './tokens'
 export const PASSIVE_NAME: Record<string, string> = {
   nekron: 'THE OPEN GRAVES', butcher: 'FEED THE BEAST', atrocitus: 'BLOOD PLAGUE', superboyPrime: 'TANTRUM', agentOrange: 'THE HOARD',
   antiMonitor: 'RAID BOSS', parallax: 'POSSESSION', krona: 'THE SHARED CLOCK', relic: 'DRAINING THE SPECTRUM', volthoom: 'STOLEN RINGS',
+  // War of Light Balanced's eighteen (src/data/wolbVillains.ts), by card id
+  wlbSvPsychoPirate: 'EMOTION CONTROL', wlbSvRanx: 'THE SENTIENT CITY', wlbSvSinestro: 'A SHORT HAND',
+  wlbSvAbraKadabra: 'SLEIGHT OF HAND', wlbSvGrodd: 'MIND CONTROL', wlbSvBrainiac: 'THE BOTTLED CITIES',
+  wlbSvBlackHand: 'DEATH’S TOUCH', wlbSvBlackRacer: 'THE FINAL RACE', wlbSvDarkseid: 'OMEGA TOLL',
+  wlbSvLobo: 'THE LAST CZARNIAN', wlbSvDoomsday: 'RAGE UNLEASHED', wlbSvTrigon: 'THE BLOOD PRICE',
+  wlbSvKanjarRo: 'THE WILL TAX', wlbSvCyborgSuperman: 'THE MACHINE MIND', wlbSvControllers: 'STANDSTILL',
+  wlbSvVandalSavage: 'ETERNAL LIFE', wlbSvEclipso: 'THE DEAD STAY DEAD', wlbSvLexLuthor: 'THE PRICE OF POWER',
+}
+/** The banner's one live line for each Balanced villain (his "While on top" line, short); a villain not here falls back to that line on his card. */
+const WLB_LINE: Record<string, (st: DcState) => string> = {
+  wlbSvPsychoPirate: () => 'Your turn starts: a random card from your hand is discarded, then draw 1',
+  wlbSvRanx: () => `Every Battery holds ${WLB_RULES.ranxSlots} Constructs, not ${WLB_RULES.constructSlots}`,
+  wlbSvSinestro: () => `Your new hand is ${WLB_RULES.sinestroHand} cards, not 5`,
+  wlbSvAbraKadabra: () => 'Cards you buy from the Line-Up go on top of your deck',
+  wlbSvGrodd: () => 'Your turn starts: a card from your hand to your deck’s top, then surveil 2',
+  wlbSvBrainiac: st => { const n = st.wlbBottle?.length ?? 0; return n ? `${n} of ${WLB_RULES.brainiacMax} bottled under him · beat him to take them` : `Swept cards costing ${WLB_RULES.brainiacCost}+ are bottled under him` },
+  wlbSvBlackHand: () => '1st card you play from your pile each turn: +1 Power, surveil 1',
+  wlbSvBlackRacer: () => 'The oldest card swept each turn is destroyed, not recycled',
+  wlbSvDarkseid: () => 'Your turn starts: discard a card',
+  wlbSvLobo: () => 'Your turn starts: Entomb 3',
+  wlbSvDoomsday: () => 'Every Ember goes off twice',
+  wlbSvTrigon: () => `Beat him and destroy ${WLB_RULES.trigonDestroy} cards from your hand or pile too`,
+  wlbSvKanjarRo: () => `Spending Will costs ${WLB_RULES.kanjarTax} more`,
+  wlbSvCyborgSuperman: () => '1st Construct you play each turn: +1 Power, +1 Will',
+  wlbSvControllers: () => 'The Line-Up does not move on at the end of a turn',
+  wlbSvVandalSavage: () => 'Your turn starts: Resurrect 2',
+  wlbSvEclipso: () => 'Nothing comes back: no Undying, no Resurrect, no Ember return',
+  wlbSvLexLuthor: () => `Victory Points cost ${WLB_RULES.lexVp} more`,
+}
+/** A Balanced villain's "While on top" line, as printed on his card. */
+const onTopLine = (sv: string): string => (cardOf(sv).text.split('\n').find(l => l.startsWith('While on top: ')) ?? '').replace(/^While on top: /, '')
+/** What a Super-Villain's tile shows as small chips: Menace (Balanced, while it is on his price) and what his passive is counting. */
+export function svChips(st: DcState, withPassive: boolean): { text: string; warn?: boolean }[] {
+  const m = wlbOn(st) && st.svFaceUp ? wolMenace(st) : 0
+  return [...(m > 0 ? [{ text: `MENACE +${m}` }] : []), ...(withPassive ? passiveChips(st) : [])]
 }
 /** The villain's short name for the banner (Atrocitus Unbound reads ATROCITUS). */
-const SHORT: Record<string, string> = { atrocitus: 'ATROCITUS', antiMonitor: 'ANTI-MONITOR', superboyPrime: 'SUPERBOY-PRIME', butcher: 'THE BUTCHER' }
+const SHORT: Record<string, string> = { atrocitus: 'ATROCITUS', antiMonitor: 'ANTI-MONITOR', superboyPrime: 'SUPERBOY-PRIME', butcher: 'THE BUTCHER', wlbSvRanx: 'RANX' }
 /** Saltroad: each Calamity's passive's name, by its card id (the engine's kind is shared with a War of Light villain). */
 export const SR_PV: Record<string, string> = {
   srcSphinx: 'THE RIDDLE', srcGhulrath: 'THE SWALLOWED ROAD', srcThirstMother: 'BLOOD OF THE WELL', srcGluttonSands: 'THE GLUTTONY',
@@ -126,6 +163,13 @@ function bannerOf(st: DcState, me: string): PassiveBanner | null {
   const base = { pv, sv, corps: corpsOf(sv), title: sr ? cardOf(sv).name.toUpperCase() : SHORT[pv] ?? cardOf(sv).name.toUpperCase(), passive: (sr ? SR_PV[baseId(sv)] : PASSIVE_NAME[pv]) ?? '' }
   const t = st.turn
   const turnWho = t ? who(st, me, t.pid) : ''
+  // War of Light Balanced: a villain's own line, and Menace (or what he has bottled) in the box on the right
+  if (pv.startsWith('wlbSv')) {
+    const m = wolMenace(st)
+    const bottled = pv === 'wlbSvBrainiac' ? st.wlbBottle?.length ?? 0 : 0
+    return { ...base, line: WLB_LINE[pv]?.(st) || onTopLine(sv),
+      ...(bottled ? { count: { text: `${bottled}/${WLB_RULES.brainiacMax}`, label: 'BOTTLED', warn: bottled >= WLB_RULES.brainiacMax } } : m > 0 ? { count: { text: '+' + m, label: 'MENACE', warn: m >= 4 } } : {}) }
+  }
   switch (pv) {
     case 'nekron': {
       const n = st.seatOrder.reduce((k, id) => k + (st.players[id]?.crypt ?? []).filter(c => !cardOf(c).superVillain).length, 0)
@@ -266,6 +310,7 @@ function rawMoment(st: DcState, e: DcLogEntry, me: string, pv: string | undefine
       return { key: 'log:' + e.n, pv: 'final', sv: top, corps: corpsOf(top), shout: `AGE ${age} BEGINS`, big: age,
         line: (e.count ?? 2) === 3 ? 'The last Age: the dearest cards. When it runs out, the round plays out and the game ends.' : 'A new structure is dealt: dearer cards, the bottom row face up.' }
     }
+    if (e.note === 'bottled' && e.card) return at('wlbSvBrainiac', { shout: 'BOTTLED!', line: `Brainiac bottles ${cardOf(e.card).name} from the Line-Up. Beat him to take it.` })
     if (e.note === 'riddle') return at('riddle', { shout: e.by === me ? 'YOU ANSWER THE RIDDLE' : `${P.toUpperCase()} ANSWERS THE RIDDLE`, big: '+' + n,
       line: `The Sphinx: ${e.by === me ? 'your' : 'their'} first Align this turn gives +${n} Water.` })
     if (e.note === 'swallowed') return at('agentOrange', { shout: 'THE ROAD IS SWALLOWED',
@@ -358,6 +403,8 @@ export function passiveIntro(svId: string): { pv: string; title: string; passive
   const sr = SR_PV[baseId(svId)]
   if (sr) return { pv, title: cardOf(svId).name.toUpperCase(), passive: sr, body: cardOf(svId).wl?.risen ?? '' }
   const R = WL_RULES
+  // War of Light Balanced: his "While on top" line, and what beating him gives
+  if (pv.startsWith('wlbSv')) return { pv, title: SHORT[pv] ?? cardOf(svId).name.toUpperCase(), passive: PASSIVE_NAME[pv], body: onTopLine(svId) }
   const body: Record<string, string> = {
     nekron: `Buy any card out of any player’s Crypt, for its cost, into your discard pile. Its owner gets ${R.graveVp} VP.`,
     butcher: `Once a turn, destroy a card from your hand for +${R.feedPower} Power. Each feeding makes him cost 1 more.`,

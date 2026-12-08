@@ -21,7 +21,7 @@ import { dcCard, dcHero } from '../../data/dcCards'
 import { BASE_RULES } from './base'
 import { JLD_RULES } from './jld'
 import { WL_RULES, wlWhy, wlWorth, wolLineUpOpen, wolNextIn } from './wol'
-import { wolCryptBuy, wolRedirect, wolTithe } from './wolPassives'
+import { passiveBuyToTop, wolCryptBuy, wolRedirect, wolTithe } from './wolPassives'
 import { agesSync, agesTook } from './wolAges'
 import { syncWlPool, wlb } from './wolPatch'
 import { wlbPlayerFields } from './wolb'
@@ -1043,7 +1043,11 @@ export function buyCard(st: DcState, pid: string, b: DcBuy): DcState | null {
   const s: DcState = clone(st)
   spend(s, price)
   if (b.from === 'kick') gain(s, pid, s.kicks.pop() as string, 'buy', { from: 'kick' })
-  else if (b.from === 'lineUp') { const slot = takeFromLineUp(s, b.inst); agesTook(s); gain(s, pid, b.inst, 'buy', { from: 'lineUp', slot }) }
+  else if (b.from === 'lineUp') {
+    const slot = takeFromLineUp(s, b.inst); agesTook(s); gain(s, pid, b.inst, 'buy', { from: 'lineUp', slot })
+    // War of Light Balanced, Abra Kadabra on top: the card bought goes on top of your deck, not into your pile
+    if (s.wol && passiveBuyToTop(s) && remove(P(s, pid).discard, b.inst)) toTop(s, pid, b.inst)
+  }
   else if (b.from === 'crypt') { if (!wolCryptBuy(s, pid, b.owner, b.inst)) return null }
   else if (b.from === 'reserve') {
     const p = P(s, pid)
@@ -1397,6 +1401,9 @@ export function normalizeDc(raw: unknown): DcState {
       ...(Object.keys(rec(g.wlDamage)).length ? { wlDamage: { ...rec<number>(g.wlDamage) } } : {}),
       ...(g.wlFed ? { wlFed: g.wlFed } : {}),
       ...(g.wlClock ? { wlClock: g.wlClock } : {}),
+      // War of Light Balanced: Menace, and the cards bottled under Brainiac (rebuilt: Firebase drops them empty)
+      ...(typeof g.wlbMenace === 'number' ? { wlbMenace: g.wlbMenace } : {}),
+      ...(arr<string>(g.wlbBottle).length ? { wlbBottle: arr<string>(g.wlbBottle) } : {}),
       ...(typeof g.wlFirst === 'string' && g.wlFirst ? { wlFirst: g.wlFirst } : {}),
       ...(g.wlFinal ? { wlFinal: true as const } : {}),
       // Lantern Ages: the structure (each slot's cover list rebuilt: the bottom row's are empty) and the later Ages

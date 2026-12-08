@@ -12,7 +12,17 @@ import { wlb, wlbOn } from './wolPatch'
 const info = (inst: string): WlInfo | undefined => (inst ? cardOf(inst).wl : undefined)
 /** The most any of pid's cards in play gives of a number (the in-play keys add up: two Odyms Recall two more). */
 const inPlaySum = (st: DcState, pid: string, k: 'recallPlus' | 'recallLess' | 'delvePlus') =>
-  (st.players[pid]?.locations ?? []).reduce((t, l) => t + (info(l)?.[k] ?? 0), 0)
+  wlbInPlay(st, pid).reduce((t, l) => t + (info(l)?.[k] ?? 0), 0)
+
+/** The Super-Villains pid has beaten, in a Balanced room with the new villains: they work every turn like Constructs, outside
+ *  the Battery's slots, and nothing can destroy, move or steal them (they are not in `locations`, which every pool reads). */
+export const wlbTrophies = (st: DcState, pid: string): string[] => (wlb(st, 'wlbSv') ? st.players[pid]?.wlTrophies ?? [] : [])
+/** Every card of pid's working in play: their locations and their beaten Super-Villains. */
+export const wlbInPlay = (st: DcState, pid: string): string[] => {
+  const t = wlbTrophies(st, pid)
+  const l = st.players[pid]?.locations ?? []
+  return t.length ? [...l, ...t] : l
+}
 
 // ── The Battery and the Locations ───────────────────────────────────────────────────────────────────────────────
 

@@ -19,7 +19,7 @@ export const STATE = {
   // another set's switches (a War of Light room has wol and nothing else); the lobby's hint switch
   set: 'irrelevant', length: 'irrelevant', bn: 'irrelevant', wol: 'irrelevant', bnPrinted: 'irrelevant', champHints: 'irrelevant', champGrades: 'irrelevant', transformZone: 'irrelevant',
   wlOrder: 'public', wlEvolve: 'public', wlWeapons: 'public', wlHoard: 'public', wlHoardFrom: 'public', wlDamage: 'public',
-  wlFed: 'public', wlClock: 'public', wlLastPower: 'public', wlDark: 'public', wlFirst: 'public', wlFinal: 'public', draft: 'public',
+  wlFed: 'public', wlClock: 'public', wlbMenace: 'irrelevant', wlbBottle: 'irrelevant', wlLastPower: 'public', wlDark: 'public', wlFirst: 'public', wlFinal: 'public', draft: 'public',
   /** Lantern Ages: the structure (a face-down card's identity is hidden in the game; the nets don't play the mode) */
   wlAges: 'irrelevant', wlAge: 'irrelevant', wlPyr: 'irrelevant', wlAgeNext: 'irrelevant',
   /** the dice */
@@ -117,7 +117,7 @@ export const CARD = {
 export const WL = {
   colour: 'public', fx: 'public', madness: 'public', dredge: 'public', devourLess: 'public', deliriumLess: 'public',
   millPlus: 'public', defend: 'public', on: 'public', pile: 'public', use: 'public', undying: 'public', undyingPlus: 'public',
-  undyingGrant: 'public', fa: 'public', vp: 'public', double: 'public',
+  undyingGrant: 'public', top: 'public', slotsPlus: 'public', fa: 'public', vp: 'public', double: 'public',
   pair: 'public', caravan: 'public', caravanOnly: 'public', camels: 'public', toll: 'public',
   // War of Light Balanced's keywords (cards.ts hashes every wl key)
   recall: 'public', recallPlus: 'public', recallLess: 'public', delve: 'public', delvePlus: 'public', will: 'public', ember: 'public', unlock: 'public',

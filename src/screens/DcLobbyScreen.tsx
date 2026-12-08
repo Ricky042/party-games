@@ -115,8 +115,8 @@ export function DcLobbyScreen({ game }: { game: GameHook }) {
       void updateRoomPaths({ [`players/${id}`]: buildDcBot(id, name, 'medium', seats.length), seatOrder: [...seats, id] })
     },
     onLevel: id => {
-      const levels = levelsFor(lobbySetOf(gs), !!gs.wlAges || gs.wlPool === 'forge')
-      const at = levels.indexOf(levelIn(gs.players[id]?.bot ?? 'medium', lobbySetOf(gs), !!gs.wlAges || gs.wlPool === 'forge'))
+      const levels = levelsFor(lobbySetOf(gs), !!gs.wlAges || gs.wlPool === 'forge', gs.wlPool === 'balanced')
+      const at = levels.indexOf(levelIn(gs.players[id]?.bot ?? 'medium', lobbySetOf(gs), !!gs.wlAges || gs.wlPool === 'forge', gs.wlPool === 'balanced'))
       void updateRoomPaths({ [`players/${id}/bot`]: levels[(at + 1) % levels.length] })
     },
     onRemove: id => { void updateRoomPaths({ [`players/${id}`]: null, seatOrder: seats.filter(x => x !== id) }) },
@@ -157,7 +157,7 @@ export function DcLobbyScreen({ game }: { game: GameHook }) {
       <DcFrame>
         <PlayersFirstLobby code={gs.roomCode} max={max} g={g} host={dcAmHost} listed={listed} onChange={() => setSetupOpen(true)} bots={botControls}
           challenge={dcAmHost && alone ? <ChallengeEntry ladder={ladder} daily={daily} today={today} onOpen={openChallenges} /> : undefined}
-          seats={seats.map(id => ({ id, name: gs.players[id].name, you: id === myPlayerId, host: !!gs.players[id].isHost, via: !!gs.players[id].viaList, away: gs.players[id].connected === false && !gs.players[id].bot, ...(gs.players[id].bot ? { bot: levelIn(gs.players[id].bot!, lobbySetOf(gs), !!gs.wlAges || gs.wlPool === 'forge') } : {}) }))} />
+          seats={seats.map(id => ({ id, name: gs.players[id].name, you: id === myPlayerId, host: !!gs.players[id].isHost, via: !!gs.players[id].viaList, away: gs.players[id].connected === false && !gs.players[id].bot, ...(gs.players[id].bot ? { bot: levelIn(gs.players[id].bot!, lobbySetOf(gs), !!gs.wlAges || gs.wlPool === 'forge', gs.wlPool === 'balanced') } : {}) }))} />
         {error ? <div role="alert" style={{ flex: 'none', fontFamily: font.body, fontWeight: 700, fontSize: 13, color: color.stamp }}>{error}</div> : null}
         {setupOpen && dcAmHost ? (
           <SetupSheet g={g} jld={false} revisedCount={Object.keys(BN_REVISED).length} wlStats={WL_SET_STATS} openLine={openLine} onClose={() => setSetupOpen(false)}
@@ -289,7 +289,7 @@ export function DcLobbyScreen({ game }: { game: GameHook }) {
               </div>
               {p.bot && dcAmHost ? (
                 <>
-                  <button type="button" data-sfx="press" aria-label={`${p.name}: change level, now ${levelIn(p.bot, lobbySetOf(gs), !!gs.wlAges || gs.wlPool === 'forge')}`} onClick={() => botControls.onLevel(id)} style={{ flex: 'none', minHeight: 30, padding: '0 5px', cursor: 'pointer', border: '1.5px solid ' + color.ink, background: color.gold, color: color.ink, fontFamily: font.body, fontWeight: 800, fontSize: 9 }}>{levelIn(p.bot, lobbySetOf(gs), !!gs.wlAges || gs.wlPool === 'forge').toUpperCase()} ›</button>
+                  <button type="button" data-sfx="press" aria-label={`${p.name}: change level, now ${levelIn(p.bot, lobbySetOf(gs), !!gs.wlAges || gs.wlPool === 'forge', gs.wlPool === 'balanced')}`} onClick={() => botControls.onLevel(id)} style={{ flex: 'none', minHeight: 30, padding: '0 5px', cursor: 'pointer', border: '1.5px solid ' + color.ink, background: color.gold, color: color.ink, fontFamily: font.body, fontWeight: 800, fontSize: 9 }}>{levelIn(p.bot, lobbySetOf(gs), !!gs.wlAges || gs.wlPool === 'forge', gs.wlPool === 'balanced').toUpperCase()} ›</button>
                   <button type="button" data-sfx="leave" aria-label={`Remove ${p.name}`} onClick={() => botControls.onRemove(id)} style={{ flex: 'none', minHeight: 30, minWidth: 28, cursor: 'pointer', border: '1.5px solid ' + color.ink, background: color.white, color: color.ink, fontFamily: font.body, fontWeight: 800, fontSize: 11 }}>✕</button>
                 </>
               ) : p.bot ? <div style={{ flex: 'none', border: '1.5px solid ' + color.ink, fontFamily: font.body, fontWeight: 700, fontSize: 9, padding: '2px 3px' }}>BOT</div> : p.isHost || p.viaList || away ? (

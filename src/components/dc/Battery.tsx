@@ -18,7 +18,11 @@ export interface BatterySlotData { inst: string; id: string; name: string; fx: s
   lit: boolean
   /** a button on it is ready (it's in TAP too) */
   ready: boolean; used: boolean }
+/** A Super-Villain you have beaten (Balanced): it works every turn outside the slots; lit when its line went off, ready when a button is live. */
+export interface BatteryVillain { inst: string; id: string; name: string; vp: number; corps: WlCorps; lit: boolean; ready: boolean; used: boolean }
 export interface BatteryData { slots: BatterySlotData[]; max: number; locations: { inst: string; id: string; name: string; type: CardType }[]
+  /** the beaten Super-Villains, in the order beaten (a row of their own: "VILLAINS · no slot") */
+  villains?: BatteryVillain[]
   /** commanders you could call now (the crown's count) */
   callable: number; called: boolean
   /** your Will (0-10), the green chip */
@@ -29,6 +33,8 @@ const GREEN = '#1e8a3c'
 /** The Battery: a label (BATTERY n/3), the three slots, and a crown that opens the commanders; the Locations under it. */
 export function Battery({ b, onOpen, onCommanders }: { b: BatteryData; onOpen: (inst: string) => void; onCommanders?: () => void }) {
   const full = b.slots.length >= b.max
+  // a Ranx on top can leave more Constructs than slots: every one still shows (the next play asks which to destroy)
+  const shown = Math.max(b.max, b.slots.length)
   return (
     <div data-dc="battery" style={{ flex: 'none', display: 'flex', flexDirection: 'column', gap: 4, marginRight: -12, paddingRight: 12 }}>
       <div style={{ display: 'flex', alignItems: 'stretch', gap: 5, height: 50 }}>
@@ -36,7 +42,7 @@ export function Battery({ b, onOpen, onCommanders }: { b: BatteryData; onOpen: (
           BATT
           <small style={{ fontFamily: font.body, fontWeight: 700, fontSize: 10, color: full ? color.gold : color.white }}>{b.slots.length}/{b.max}</small>
         </span>
-        {Array.from({ length: b.max }, (_, i) => b.slots[i] ? <Slot key={b.slots[i].inst} s={b.slots[i]} onOpen={() => onOpen(b.slots[i].inst)} /> : <EmptySlot key={'e' + i} n={i + 1} />)}
+        {Array.from({ length: shown }, (_, i) => b.slots[i] ? <Slot key={b.slots[i].inst} s={b.slots[i]} onOpen={() => onOpen(b.slots[i].inst)} /> : <EmptySlot key={'e' + i} n={i + 1} />)}
         {onCommanders ? (
           <button type="button" data-sfx="select" data-dc="cmdOpen" onClick={onCommanders} aria-label={b.called ? 'Commanders' : `Commanders, ${b.callable} ready to call`}
             style={{ flex: 'none', width: 40, boxSizing: 'border-box', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 1, cursor: 'pointer', padding: 0, position: 'relative',
@@ -59,7 +65,29 @@ export function Battery({ b, onOpen, onCommanders }: { b: BatteryData; onOpen: (
           ))}
         </div>
       )}
+      {b.villains?.length ? (
+        <div className="pg-noscroll" data-dc="villains" style={{ display: 'flex', alignItems: 'center', gap: 5, overflowX: 'auto', height: 24, scrollbarWidth: 'none' }}>
+          <span style={{ flex: 'none', fontFamily: font.body, fontWeight: 700, fontSize: 9.5, letterSpacing: '.08em', color: color.muted, whiteSpace: 'nowrap' }}>VILLAINS · no slot</span>
+          {b.villains.map(v => <VillainPill key={v.inst} v={v} onOpen={() => onOpen(v.inst)} />)}
+        </div>
+      ) : null}
     </div>
+  )
+}
+
+/** A beaten Super-Villain in the Location pill's style: its corps colour, name, and what it is worth; a gold dot when a button on it is live. */
+function VillainPill({ v, onOpen }: { v: BatteryVillain; onOpen: () => void }) {
+  const co = CORPS[v.corps]
+  return (
+    <button type="button" data-sfx="cardOpen" data-dc={'villain:' + v.id} onClick={onOpen} aria-label={`${v.name}, Super-Villain you beat, ${v.vp} VP, works every turn outside the Battery's slots${v.lit ? '. Went off' : v.used ? '. Used' : v.ready ? '. Ready' : ''}`}
+      className={v.lit ? 'dc-anim dc-pop dc-ease-snap' : undefined}
+      style={{ ['--d' as string]: '240ms', flex: 'none', height: 22, display: 'inline-flex', alignItems: 'center', gap: 4, padding: '0 8px 0 7px', boxSizing: 'border-box', cursor: 'pointer', position: 'relative',
+        background: v.lit ? color.lanternLight : `color-mix(in oklch, ${co.cc} 55%, ${color.card})`, border: '1.5px ' + (v.used ? 'dashed' : 'solid') + ' ' + color.ink, borderRadius: 11, color: color.ink, opacity: v.used ? 0.75 : 1,
+        boxShadow: v.lit ? '0 0 0 2px rgba(155,230,173,.7)' : v.ready ? '1.5px 1.5px 0 ' + color.ink : 'none' }}>
+      <b style={{ fontFamily: font.display, fontWeight: 400, fontSize: 12, letterSpacing: '.03em', whiteSpace: 'nowrap' }}>{v.name.toUpperCase()}</b>
+      <span style={{ fontFamily: font.body, fontWeight: 700, fontSize: 10, whiteSpace: 'nowrap' }}>★{v.vp}</span>
+      {v.ready ? <span aria-hidden style={{ width: 7, height: 7, borderRadius: 4, background: color.gold, border: '1.5px solid ' + color.ink, marginLeft: 1 }} /> : null}
+    </button>
   )
 }
 

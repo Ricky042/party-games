@@ -101,14 +101,30 @@ export const PILL_WLB: Record<string, string> = {
   wlFearLantern: '1st Madness: +1', wlRageLantern: '1st Delve: +2', wlBookOfLife: 'Entomb: Resurrect 2', wlHopeLantern: 'Recalled: turn +2',
   wlOdym: 'Recall 1 more', wlBlueBattery: 'Recall 1 fewer', wlFatalDevotion: 'Spend 1 Will: +2', wlUnrequited: 'Gain Will: +1 (2)',
   wlZamaron: 'Turn start: destroy 1', wlChamber: 'Spend 2 Will: draw', wlVioletBattery: '1st Will: 1 more',
+  // the eighteen Super-Villains' Owned lines (src/data/wolbVillains.ts): what a beaten one does every turn, outside the slots
+  wlbSvPsychoPirate: '1st discard: +1', wlbSvRanx: 'Battery +1 slot', wlbSvSinestro: 'Madness: +1 (2)',
+  wlbSvAbraKadabra: 'Turn start: surveil 1', wlbSvGrodd: 'Recall 1 more', wlbSvBrainiac: 'Recall 1 fewer',
+  wlbSvBlackHand: 'Undying: 1 more', wlbSvBlackRacer: '1st from pile: draw', wlbSvDarkseid: 'Discard 1: +2, surveil',
+  wlbSvLobo: '1st Entomb: +2', wlbSvDoomsday: 'Destroyed: +1 (2)', wlbSvTrigon: 'Delve counts 2 more',
+  wlbSvKanjarRo: 'Turn start: +1 Will', wlbSvCyborgSuperman: 'Construct: +1 Will (2)', wlbSvControllers: 'Spend 2 Will: Entomb 4',
+  wlbSvVandalSavage: '1st Resurrect: +1', wlbSvEclipso: 'Turn start: destroy, +1', wlbSvLexLuthor: 'Resurrect 3',
 }
-/** A Balanced commander's short name and pill words where the overlay changed them (Mera, the Atom, Aquaman, Hal, John). */
+/** A Balanced commander's short name and pill words (all twelve were remade). */
 export const CMD_SHORT_WLB: Record<string, [string, string]> = {
-  ...CMD_SHORT,
-  wlcMera: ['MERA', 'Delve counts 3 more'], wlcAtom: ['THE ATOM', '1st card: surveil 1'], wlcAquaman: ['AQUAMAN', 'Recall 1 more'],
-  wlcStarSapphire: ['HAL J.', 'Spend 2 Will: +3'], wlcWonderWoman: ['J. STEWART', 'Will: +1 Power (3)'],
+  // the twelve were remade for the Super-Villain rework (2026-12-09): two a colour, on the same twelve ids
+  wlcPsychoPirate: ['KARU-SIL', 'Turn start: discard, draw'], wlcSinestro: ['NATROMO', 'Madness: +1, surveil (3)'],
+  wlcAtom: ['BOOSTER G.', 'Turn start: surveil 2'], wlcAquaman: ['BART ALLEN', 'Recall 1 more, 1 fewer'],
+  wlcHawkman: ['RA’S GHUL', '1st from pile: +1, surveil'], wlcBlackHand: ['DEATHSTORM', 'Undying +1 · pile: +1 (3)'],
+  wlcBlackRacer: ['RANKORR', '1st Delve: +2'], wlcMera: ['SUPERGIRL', 'Delve +2 · Entomb: +1 (2)'],
+  wlcStarSapphire: ['J. CRUZ', '1st destroyed: gain Will'], wlcWonderWoman: ['SIMON BAZ', 'Spend 3 Will: draw, +2'],
+  wlcChampion: ['BOOMERANG', 'Turn start: Resurrect 2'], wlcKyle: ['ISIS', 'Entomb 3 · Resurrect: +1 (2)'],
 }
-export const CMD_WORDS_WLB: Record<string, [string, string]> = { ...CMD_WORDS, wlcStarSapphire: ['him', 'he'], wlcWonderWoman: ['him', 'he'] }
+/** [object, subject] pronouns: her for Karu-Sil, Supergirl, Jessica Cruz and Isis. */
+export const CMD_WORDS_WLB: Record<string, [string, string]> = {
+  wlcPsychoPirate: ['her', 'she'], wlcSinestro: ['him', 'he'], wlcAtom: ['him', 'he'], wlcAquaman: ['him', 'he'],
+  wlcHawkman: ['him', 'he'], wlcBlackHand: ['him', 'he'], wlcBlackRacer: ['him', 'he'], wlcMera: ['her', 'she'],
+  wlcStarSapphire: ['her', 'she'], wlcWonderWoman: ['him', 'he'], wlcChampion: ['him', 'he'], wlcKyle: ['her', 'she'],
+}
 const balanced = () => wlPoolKey() === 'balanced'
 /** A commander's short name and pill words, in this room's pool. */
 export const cmdShort = (id: string): [string, string] | undefined => (balanced() ? CMD_SHORT_WLB : CMD_SHORT)[id]

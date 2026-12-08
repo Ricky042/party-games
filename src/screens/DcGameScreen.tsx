@@ -68,6 +68,7 @@ import { HowTag, PillBars, PillNote } from '../components/dc/PillBars'
 import { barsOf, batteryOf2, wlbCommanderRows } from '../components/dc/barsData'
 import { Battery, CommandersSheet } from '../components/dc/Battery'
 import { wlbOn } from '../utils/dc/wolPatch'
+import { wolMenace } from '../utils/dc/wolPassives'
 import { wlbModeOptions } from '../components/dc/view'
 import { wlbReturnCards } from '../utils/dc/wolb'
 import { wlInfo } from '../data/dcWolCards'
@@ -77,12 +78,12 @@ import { BatteryMark } from '../components/dc/wlMarks'
 import { batteryOf, batterySlots, forgeMoves } from '../utils/dc/forge'
 import { PassiveDraft, usePassiveDraft } from '../components/dc/passiveDraft'
 import { OnTopPanel, PassiveBannerBar, PassiveMoments } from '../components/dc/PassiveViews'
-import { passiveBanner } from '../components/dc/passiveView'
+import { passiveBanner, svChips } from '../components/dc/passiveView'
 import { dcCard } from '../data/dcCards'
 import {
   answerDc, answerForAway, kickNeed, voteKick, attackOn, baseId, hauntWent, wolCallCost, wolCommanderInst, buyCard, canAct, undoTo, undoable, UNDO_MAX, cardOf, dcPatch, endTurn, foesOf, nextPlayAll, nextToPlay, passAway, playCard, promptOf, riddlerGain,
   settleDc, superVillainCost, trackSettler, dcAbilities, activateDcAbility, transformReady, transformSource, vpIn, vpOf, waitingOn, WL_RULES, wolSvExtra,
-  priceOf, passiveChips, passiveCryptPrice, wolPassive, draftOf, draftPool, playsNth, hasRise, risesFree, threshold, thresholdLine, wolPileTypeList, wolDeliriumLess, wolMillCount, wolTithe, wolWorksFromPile, wolCanCycle, wolCycle, WL_CYCLE_COST, WL_SWEEP, wolUndyingPlayable, wolUndyingCards, wolUndyingLeft, wolLocked, wolPlagueTo,
+  priceOf, passiveCryptPrice, wolPassive, draftOf, draftPool, playsNth, hasRise, risesFree, threshold, thresholdLine, wolPileTypeList, wolDeliriumLess, wolMillCount, wolTithe, wolWorksFromPile, wolCanCycle, wolCycle, WL_CYCLE_COST, WL_SWEEP, wolUndyingPlayable, wolUndyingCards, wolUndyingLeft, wolLocked, wolPlagueTo,
   hintsOn, gradesOn,
 } from '../utils/dcLogic'
 import { forgetGradesAfter, markAt, noteGradeMove, seedGallery, turnMarkAt, useMoveGrades } from '../components/dc/moveGrades'
@@ -132,7 +133,9 @@ export interface DcLabOptions { view?: 'hand' | 'rack'; reduced?: boolean; monit
   /** a card read in full as the situation opens, with its rulings up when `rulings` (the card lookup) */
   zoom?: DcLabZoom
   /** Play several: the hand in pick mode with these cards picked, or (`run`) these being played in this order */
-  pickPlay?: DcLabPickPlay }
+  pickPlay?: DcLabPickPlay
+  /** War of Light Balanced: the commanders' sheet open as the situation starts */
+  cmds?: boolean }
 /** The lab's Play several: the order picked, and whether it's already being played. */
 export interface DcLabPickPlay { order: string[]; run?: boolean }
 
@@ -238,9 +241,9 @@ export function DcGameScreen({ game, lab, onSettled }: { game: GameHook; lab?: D
         {/* React's own timing of the screen's redraw, for the monitor (reported by development builds only) */}
         {watch ? (
           <Profiler id="dc" onRender={(_id, _phase, ms) => monitor.rendered(ms)}>
-            <DcGameBody game={game} motion={motion.api} initialView={lab?.view} hintFixed={lab?.hints} whyFixed={lab?.hintWhy} zoomFixed={lab?.zoom} pickFixed={lab?.pickPlay} playAllOnly={!!onSettled} takeover={takeover} picks={picks} blocks={blocks} onLog={openLog} onCovered={setCovered} />
+            <DcGameBody game={game} motion={motion.api} initialView={lab?.view} hintFixed={lab?.hints} whyFixed={lab?.hintWhy} zoomFixed={lab?.zoom} pickFixed={lab?.pickPlay} cmdsFixed={lab?.cmds} playAllOnly={!!onSettled} takeover={takeover} picks={picks} blocks={blocks} onLog={openLog} onCovered={setCovered} />
           </Profiler>
-        ) : <DcGameBody game={game} motion={motion.api} initialView={lab?.view} hintFixed={lab?.hints} whyFixed={lab?.hintWhy} zoomFixed={lab?.zoom} pickFixed={lab?.pickPlay} playAllOnly={!!onSettled} takeover={takeover} picks={picks} blocks={blocks} onLog={openLog} onCovered={setCovered} />}
+        ) : <DcGameBody game={game} motion={motion.api} initialView={lab?.view} hintFixed={lab?.hints} whyFixed={lab?.hintWhy} zoomFixed={lab?.zoom} pickFixed={lab?.pickPlay} cmdsFixed={lab?.cmds} playAllOnly={!!onSettled} takeover={takeover} picks={picks} blocks={blocks} onLog={openLog} onCovered={setCovered} />}
         {/* Blackest Night's flips: inside the motion root, whose animations they use */}
         {(gs?.bn || gs?.wol) ? <BnFlips gs={gs} me={me} wait={shownUp || momentUp} onUp={setFlipUp} /> : null}
         {(lab?.pvDraft ?? true) && gs?.wol && !gs.draft ? <PassiveMoments gs={gs} me={me} wait={shownUp || flipUp} takeover={takeover} motionLeft={motion.api.timeLeft} onUp={setMomentUp} /> : null}
@@ -462,11 +465,13 @@ function whenClear(on: boolean, set: (v: boolean) => void, takeover: React.Mutab
 
 /** The screen itself; DcGameScreen wraps it in the motion layer (components/dc/motion). */
 /** Memoised: it re-renders when the room (`game`) or its own state changes, not when a beat starts or ends. */
-const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand', hintFixed, whyFixed, zoomFixed, pickFixed, playAllOnly, takeover, picks, blocks, onLog, onCovered }: { game: GameHook; blocks: React.MutableRefObject<{ attack: string; defense: string; by: string }[]>; motion: DcMotionApi; initialView?: 'hand' | 'rack'
+const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand', hintFixed, whyFixed, zoomFixed, pickFixed, cmdsFixed, playAllOnly, takeover, picks, blocks, onLog, onCovered }: { game: GameHook; blocks: React.MutableRefObject<{ attack: string; defense: string; by: string }[]>; motion: DcMotionApi; initialView?: 'hand' | 'rack'
   hintFixed?: HintState
   whyFixed?: { row: number; lines: WhyLines }
   /** the lab: a card read in full from the start (and its rulings up) */
   zoomFixed?: DcLabZoom
+  /** the lab: the commanders' sheet open from the start */
+  cmdsFixed?: boolean
   /** the lab: Play several picking, or playing, from the start */
   pickFixed?: DcLabPickPlay
   /** the tutorial: the button plays every card that needs no answer, as PLAY ALL did (its steps say "Tap PLAY ALL") */
@@ -489,7 +494,7 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
   const longZoom = (z: DcZoom) => { setZoom(z); setRulingsZoom(z) }
   // a pill in the TAP or ON bar (or War of Light's commander) tapped: its note is open (Round B 16p, W4a)
   const [pillSel, setPillSel] = useState<{ kind: 'tap' | 'on' | 'cmd'; key: string } | null>(null)
-  const [sheet, setSheet] = useState<{ kind: 'piles'; tab: string } | { kind: 'player'; pid: string } | { kind: 'zone'; tab: string } | { kind: 'cmds' } | null>(null)
+  const [sheet, setSheet] = useState<{ kind: 'piles'; tab: string } | { kind: 'player'; pid: string } | { kind: 'zone'; tab: string } | { kind: 'cmds' } | null>(cmdsFixed ? { kind: 'cmds' } : null)
   // Blackest Night: the discard pile opened over the hand (3b), and Rise's pay step (3c)
   const [pileOpen, setPileOpen] = useState(false)
   // Round B 15b: the list of your Haunts, from the Crypt's badge
@@ -1166,7 +1171,7 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
       superVillain: top ? {
         count: gs.superVillains.length, cost: svCost ?? cardOf(top).cost, faceDown: !gs.svFaceUp,
         ...(gs.svFaceUp ? { card: { ...faceOf(top), cost: svCost ?? cardOf(top).cost } } : {}),
-        ...(gs.wol ? { weaponVp: WL_RULES.weaponVp, surcharge: wolSvExtra(gs, t.pid).n, chips: pvDraft ? [] : passiveChips(gs) } : {}),
+        ...(gs.wol ? { ...(wlbOn(gs) ? { ...(wolMenace(gs) > 0 ? { menace: wolMenace(gs) } : {}) } : { weaponVp: WL_RULES.weaponVp }), surcharge: wolSvExtra(gs, t.pid).n, chips: svChips(gs, !pvDraft) } : {}),
         affordable: mine && svCost !== null && svCost <= t.power, need: (svCost ?? 0) - t.power,
         // War of Light, the Anti-Monitor's Raid Boss: short of his price he can still be struck, so he isn't greyed
         ...(mine && gs.wol && gs.svFaceUp && dcAbilities(gs, me).some(a => a.key === 'pv:strike' && a.ready) ? { strike: true } : {}),
@@ -1327,7 +1332,7 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
     takeover.current = true
     // data-dc-reveal: the shown screen (Round A 5) waits for it, so a First Appearance's hands come after its card
     return (
-      <div data-dc-reveal="" style={{ display: 'contents' }}><ScreenFx enter={false}><RevealView card={faceOf(sv, false)} left={gs.superVillains.length} firstAppearance={attackText(baseId(sv), true)} chips={chips} compact={compact}
+      <div data-dc-reveal="" style={{ display: 'contents' }}><ScreenFx enter={false}><RevealView card={faceOf(sv, false)} left={gs.superVillains.length} firstAppearance={attackText(baseId(sv), true)} chips={wlbOn(gs) ? [] : chips} compact={compact}
         reward={cardOf(sv).reward} unavoidable={!!cardOf(sv).unavoidable}
         track={jld ? (() => {
           const defeated = gs.seatOrder.reduce((n, id) => n + gs.players[id].scorePile.filter(c => cardOf(c).superVillain).length, 0)
@@ -1683,7 +1688,7 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
         : x.ready && myTurn ? { label: pressLabelOf(name, fx), onPress: () => { motion.finish(); setZoom(null); void save(s => activateDcAbility(s, me, x.ability)) } }
         : { label: myTurn ? 'Nothing to use it on yet' : 'Use it on your turn', disabled: true, onPress: () => {} }
       : null
-    const where = `${(c.type === 'location' ? 'LOCATION' : 'ONGOING')} · ${x ? (x.kind === 'pile' ? 'IN YOUR PILE' : 'IN PLAY') : o?.icon === 'haunt' ? 'HAUNT, IN YOUR CRYPT' : o?.icon === 'pile' ? 'IN YOUR PILE' : 'IN PLAY'}`
+    const where = `${(c.superVillain ? 'SUPER-VILLAIN' : c.type === 'location' ? 'LOCATION' : 'ONGOING')} · ${c.superVillain ? 'OWNED, OUTSIDE THE SLOTS' : x ? (x.kind === 'pile' ? 'IN YOUR PILE' : 'IN PLAY') : o?.icon === 'haunt' ? 'HAUNT, IN YOUR CRYPT' : o?.icon === 'pile' ? 'IN YOUR PILE' : 'IN PLAY'}`
     const note = !x ? (o?.kind === 'lit' ? 'It went off this turn.' : 'It works by itself: nothing to press.') : ''
     return withHint('turn', { on: 'zoom', zoom, slot: -1 },
       <CardView card={faceOf(zoom.inst, false)} where={where} power={myTurn ? t.power : 0} onBack={closeZoom} action={action}
@@ -1835,8 +1840,8 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
       // ... and every VP you hold outside your cards (the user, 2026-12-08): trophies, Nekron's Crypt buys, the Raid Boss's bonus
       ...(gs.wol ? [(() => {
         const bought = (p.wlVp ?? []).length, trophy = vpOf(p.wlTrophies ?? []), bonus = p.wlPassVp ?? 0
-        const parts = [bought ? `${bought} bought` : '', trophy ? `${trophy} from trophies` : '', bonus ? `${bonus} Super-Villain bonus` : ''].filter(Boolean)
-        return { id: 'vp', label: 'VP', cards: group(p.wlVp ?? []), note: 'Bought with 3 Power each and kept in front of you, never in your deck. Each is worth 1 VP at the end. Trophies and Super-Villain bonuses are counted here too.',
+        const parts = [bought ? `${bought} bought` : '', trophy ? `${trophy} from ${wlbOn(gs) ? 'owned villains' : 'trophies'}` : '', bonus ? `${bonus} Super-Villain bonus` : ''].filter(Boolean)
+        return { id: 'vp', label: 'VP', cards: group(p.wlVp ?? []), note: 'Bought with 3 Power each and kept in front of you, never in your deck. Each is worth 1 VP at the end. ' + (wlbOn(gs) ? 'Owned villains' : 'Trophies') + ' and Super-Villain bonuses are counted here too.',
         caption: (
           <div style={{ flex: 'none', display: 'flex', alignItems: 'center', gap: 10, padding: '8px 10px', background: color.white, border: '2px solid ' + color.ink, boxShadow: '3px 3px 0 ' + color.ink }}>
             <VpMark size={24} />
@@ -1845,11 +1850,12 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
           </div>
         ) } })()] : []),
       // the Super-Villains kept as trophies (the user, 2026-11-27: trophy or weapon), once one has been beaten
-      ...(gs.wol && p.wlBeat ? [{ id: 'trophies', label: 'Trophies', cards: group(p.wlTrophies ?? []), note: 'Kept in front of you, never in your deck: nothing can touch them.',
+      ...(gs.wol && p.wlBeat ? [{ id: 'trophies', label: wlbOn(gs) ? 'Owned villains' : 'Trophies', cards: group(p.wlTrophies ?? []),
+        note: wlbOn(gs) ? 'Owned villains: work every turn, outside the Battery’s slots; nothing can touch them.' : 'Kept in front of you, never in your deck: nothing can touch them.',
         caption: (
           <div style={{ flex: 'none', display: 'flex', alignItems: 'center', gap: 10, padding: '8px 10px', background: color.white, border: '2px solid ' + color.ink, boxShadow: '3px 3px 0 ' + color.ink }}>
             <VpMark size={24} />
-            <span style={{ flex: 1, fontFamily: font.body, fontWeight: 700, fontSize: 13, lineHeight: 1.25 }}>{`Super-Villains beaten: ${p.wlBeat}${p.wlBeat > (p.wlTrophies ?? []).length ? ` · ${p.wlBeat - (p.wlTrophies ?? []).length === 1 ? '1 taken as a weapon' : `${p.wlBeat - (p.wlTrophies ?? []).length} taken as weapons`}` : ''}.`}</span>
+            <span style={{ flex: 1, fontFamily: font.body, fontWeight: 700, fontSize: 13, lineHeight: 1.25 }}>{`${wlbOn(gs) ? 'Owned villains' : 'Super-Villains beaten'}: ${p.wlBeat}${!wlbOn(gs) && p.wlBeat > (p.wlTrophies ?? []).length ? ` · ${p.wlBeat - (p.wlTrophies ?? []).length === 1 ? '1 taken as a weapon' : `${p.wlBeat - (p.wlTrophies ?? []).length} taken as weapons`}` : ''}.`}</span>
             <span style={{ display: 'flex', alignItems: 'center', gap: 4, fontFamily: font.display, fontSize: 24 }}><VpMark size={20} />{vpOf(p.wlTrophies ?? [])}</span>
           </div>
         ) }] : []),
@@ -1937,7 +1943,7 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
         deck={q.deck.length} hand={q.hand.length} discard={q.discard.length} locations={q.locations.map(l => faceOf(l))} discardTop={top ? faceOf(top) : null}
         scorePile={jld ? { cards: q.scorePile.map(c => faceOf(c)), vp: vpOf(q.scorePile) } : undefined}
         {...((gs.bn || gs.wol) ? { bn: { crypt: (q.crypt ?? []).map(c => faceOf(c)), line: thresholdLine(gs, sheet.pid), ...(gs.wol ? { types: wolPileTypeList(gs, sheet.pid) } : {}) } } : {})}
-        {...(gs.wol ? { trophies: { cards: (q.wlTrophies ?? []).map(c => faceOf(c)), beaten: q.wlBeat ?? 0 } } : {})}
+        {...(gs.wol ? { trophies: { cards: (q.wlTrophies ?? []).map(c => faceOf(c)), beaten: q.wlBeat ?? 0, ...(wlbOn(gs) ? { owned: true } : {}) } } : {})}
         onCard={id => { const inst = [...q.locations, ...q.discard, ...q.scorePile, ...(q.crypt ?? []), ...(q.wlTrophies ?? [])].find(c => baseId(c) === id); if (inst) setZoom((q.crypt ?? []).includes(inst) && passiveCryptPrice(gs, sheet.pid, inst) !== null ? { inst, from: 'crypt', owner: sheet.pid } : { inst, from: 'look' }) }}
         onBack={() => setSheet(null)} mute={muteRow(sheet.pid)}
         {...(sheet.pid !== me && gs.phase === 'playing' ? { kick: { mine: (gs.kickVotes?.[sheet.pid] ?? []).includes(me), votes: (gs.kickVotes?.[sheet.pid] ?? []).length, need: kickNeed(gs, sheet.pid), out: (gs.kicked ?? []).includes(sheet.pid),

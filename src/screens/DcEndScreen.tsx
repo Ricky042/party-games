@@ -15,6 +15,7 @@ import { ms } from '../components/dc/motion/timing'
 import type { PileTab } from '../components/dc/Views'
 import { useTableTalk } from '../components/dc/emotes/useTableTalk'
 import { TalkLayer } from '../components/dc/emotes/TalkLayer'
+import { wlbOn } from '../utils/dc/wolPatch'
 import { baseId, cardOf, dcPatch, dcToLobby, fivesOf, ownedCards, startDcRandomOrder, vpGroups, vpIn } from '../utils/dcLogic'
 import { CryptMark } from '../components/dc/bnMarks'
 import { revisedIn, setRevisedView } from '../data/dcBnRevised'
@@ -158,6 +159,8 @@ export function DcEndScreen({ game }: { game: GameHook }) {
     const q = gs.players[pid]
     if (!gs.wol || !q?.wlBeat) return ''
     const t = q.wlTrophies?.length ?? 0, w = q.wlBeat - t
+    // Balanced: no weapons; every villain beaten is owned and works every turn
+    if (wlbOn(gs)) return `${t} owned ${t === 1 ? 'villain' : 'villains'}`
     return [t ? `${t} ${t === 1 ? 'trophy' : 'trophies'}` : '', w ? `${w} ${w === 1 ? 'weapon' : 'weapons'}` : ''].filter(Boolean).join(' · ')
   }
   /** "+5s 1 of 2" for a row: how many of the player's +5 cards paid (copies, not kinds) */
@@ -339,6 +342,7 @@ export function DcEndScreen({ game }: { game: GameHook }) {
       {review.shown && scores.length >= 5 && viewH() < 700 ? null : <div style={{ flex: 'none', fontFamily: font.body, fontWeight: 600, fontSize: 12, color: onGround.muted, lineHeight: 1.3 }}>
         {jld
           ? 'VP counts every card in each deck and score pile, Weaknesses −2 each. Ties: more Super-Villains, then more cards in the deck. Tap a player to see their cards.'
+          : gs.wol && wlbOn(gs) ? 'Crypt cards count like the rest of your cards. Weaknesses −1 each. Owned villains work every turn, outside the Battery’s slots, and count their printed VP. A tie goes to whoever beat more Super-Villains.'
           : gs.wol ? 'Crypt cards count like the rest of your cards. Weaknesses −1 each. A Super-Villain weapon counts 1 VP. A tie goes to whoever beat more Super-Villains.'
           : gs.bn ? 'Crypt cards count like the rest of your cards. Weaknesses −1 each. A destroyed Weakness went back to its stack and isn’t counted.'
           : 'VP counts every card in each deck, Weaknesses −1 each. A tie goes to whoever defeated more Super-Villains. Tap a player to see their cards.'}
@@ -358,7 +362,7 @@ export function DcEndScreen({ game }: { game: GameHook }) {
         const score = scores.find(x => x.pid === viewing)
         const kinds: [string, string, (c: string) => boolean][] = [
           ...(gs.wol ? [['wlvp', 'VP cards', (c: string) => baseId(c) === 'wlVp'] as [string, string, (c: string) => boolean]] : []),
-          ...(gs.wol ? [['trophies', 'Trophies', (c: string) => !!gs.players[viewing].wlTrophies?.includes(c)] as [string, string, (c: string) => boolean]] : []),
+          ...(gs.wol ? [['trophies', wlbOn(gs) ? 'Owned villains' : 'Trophies', (c: string) => !!gs.players[viewing].wlTrophies?.includes(c)] as [string, string, (c: string) => boolean]] : []),
           ['sv', gs.wol ? 'Weapons' : 'Super-Villains', c => !!cardOf(c).superVillain && !gs.players[viewing].wlTrophies?.includes(c)],
           ...(['hero', 'villain', 'equipment', 'superPower', 'location', 'starter', 'weakness', 'none'] as const).map(t => [t, typeLabel[t] || 'No type', (c: string) => cardOf(c).type === t && !cardOf(c).superVillain && baseId(c) !== 'wlVp'] as [string, string, (c: string) => boolean]),
         ]

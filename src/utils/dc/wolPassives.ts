@@ -11,7 +11,8 @@
 // everything here runs inside functions; the numbers live in wolPassiveRules.ts, which imports nothing.
 import type { DcAnswer, DcCont, DcLogEntry, DcState } from '../../types/dc'
 import { WL_VP, WL_HEROES, wlCommander } from '../../data/dcWolCards'
-import { P, ask, baseId, cardOf, destroy, foesOf, gain as gainCard, log, picked, remove, optionOf, turnOf } from './core'
+import { WLB_VILLAINS } from '../../data/wolbVillains'
+import { P, ask, baseId, cardOf, destroy, foesOf, gain as gainCard, log, picked, remove, optionOf, takeFromPlayer, turnOf } from './core'
 import { bnBump, bnMem } from './bn'
 import type { DcAbility } from './jld'
 import { SR_RING } from '../../data/dcSaltroadCards'
@@ -20,7 +21,8 @@ import { SR_TRACE, alignCount, isMirage, srLeftCaravan, srLegend, srOn } from '.
 
 import { passiveNum } from './wolPassiveRules'
 import { wlb } from './wolPatch'
-import { wlbSafe } from './wolb'
+import { wlbBatch, wlbSafe } from './wolb'
+import { WLB_RULES } from './wolbRules'
 export { SR_PASSIVE_RULES, WL_PASSIVE_RULES, passiveNum, wolPassiveRulesFrom } from './wolPassiveRules'
 
 const num = passiveNum
@@ -58,6 +60,23 @@ export interface Passive {
   resolve?: (st: DcState, pid: string, inst: string) => boolean
   /** chips for the Super-Villain's tile on the screen */
   chips?: (st: DcState) => { text: string; warn?: boolean }[]
+  // ── War of Light Balanced's villains: rules they twist while on top (docs/games/dc-war-of-light-balanced.md) ──
+  /** every Battery holds this many Constructs (Ranx) */
+  slots?: (st: DcState) => number
+  /** the end-of-turn draw is this many cards (Sinestro) */
+  handSize?: (st: DcState) => number
+  /** a card bought from the Line-Up goes on top of its buyer's deck (Abra Kadabra) */
+  buyToTop?: true
+  /** spending Will costs this much more (Kanjar Ro) */
+  willTax?: (st: DcState) => number
+  /** nothing comes back: no Undying plays, no Resurrect, no return at a reshuffle (Eclipso) */
+  sealed?: true
+  /** every Ember goes off twice (Doomsday) */
+  emberTwice?: true
+  /** the Line-Up isn't swept at the end of a turn (the Controllers) */
+  noSweep?: true
+  /** a Victory Point costs this much more (Lex Luthor) */
+  vpPlus?: (st: DcState) => number
 }
 
 /** Which passive each Super-Villain has, by card id. */
@@ -67,6 +86,8 @@ const PASSIVE_OF: Record<string, string> = {
   // Saltroad's Calamities: most reuse a War of Light engine (docs/games/dc-saltroad.md); the Sphinx and Zahir are new
   srcSphinx: 'riddle', srcGhulrath: 'agentOrange', srcThirstMother: 'atrocitus', srcGluttonSands: 'butcher', srcSethakar: 'nekron',
   srcTollDjinn: 'parallax', srcZahir: 'zahir', srcHathrax: 'superboyPrime', srcUlQamar: 'volthoom', srcSimoom: 'antiMonitor',
+  // War of Light Balanced's eighteen (src/data/wolbVillains.ts): each its own entry in PASSIVES (empty when its passive is data: `wl.top`)
+  ...Object.fromEntries(WLB_VILLAINS.map(c => [c.id, c.id])),
 }
 /** The passive's kind of a Super-Villain or Calamity card (id or instance), on top or not. */
 export const passiveKindOf = (id: string): string | undefined => PASSIVE_OF[baseId(id ?? '')]
@@ -386,6 +407,75 @@ export const PASSIVES: Record<string, Passive> = {
   },
 }
 
+// ── War of Light Balanced's villains ──
+// Their "While on top" lines are `wl.top` triggers (wol.ts fire) where they are plain effects; the ones that twist a rule are
+// hooks here, asked by the engine through the functions at the bottom (wolSlotsTop, passiveHandSize, ...).
+const WLB_PASSIVES: Record<string, Passive> = {
+  // Ranx: every Battery holds 2 Constructs
+  wlbSvRanx: { slots: () => WLB_RULES.ranxSlots },
+  // Sinestro: the new hand is 4 cards
+  wlbSvSinestro: { handSize: () => WLB_RULES.sinestroHand },
+  // Abra Kadabra: what you buy from the Line-Up goes on top of your deck
+  wlbSvAbraKadabra: { buyToTop: true },
+  // Brainiac: the dear cards swept are bottled under him; whoever beats him takes them into their discard pile
+  wlbSvBrainiac: {
+    claimSwept: (st, inst) => {
+      if (cardOf(inst).cost < WLB_RULES.brainiacCost || (st.wlbBottle?.length ?? 0) >= WLB_RULES.brainiacMax) return false
+      st.wlbBottle = [...(st.wlbBottle ?? []), inst]
+      log(st, 'keyword', '', inst, undefined, { note: 'bottled' })
+      return true
+    },
+    onLeave: (st, by) => {
+      const bottle = st.wlbBottle ?? []
+      delete st.wlbBottle
+      for (const c of bottle) { P(st, by).discard.push(c); log(st, 'take', by, c, undefined, { note: 'bottle' }) }
+    },
+  },
+  // The Black Racer: the oldest card swept each turn is destroyed, not put under the main deck
+  wlbSvBlackRacer: {
+    claimSwept: (st, inst, how) => {
+      if (how !== 'sweep' || bnMem(st, 'pv:racer')) return false
+      bnBump(st, 'pv:racer')
+      st.destroyed.push(inst)
+      log(st, 'destroy', '', inst, undefined, { from: 'lineUp' })
+      return true
+    },
+  },
+  // Doomsday: every Ember goes off twice
+  wlbSvDoomsday: { emberTwice: true },
+  // Trigon: beating him costs two more cards from your hand or discard pile, destroyed once he is beaten
+  wlbSvTrigon: {
+    onLeave: (st, by) => { st.queue.unshift({ k: 'cont', cont: { card: '_wl', step: 'pv:trigon', by, data: { pv: 'wlbSvTrigon' } } }) },
+    step: (st, cont, answers) => {
+      if (cont.step !== 'pv:trigon' && cont.step !== 'pv:trigon:pay') return false
+      const by = cont.by
+      const p = P(st, by)
+      if (cont.step === 'pv:trigon') {
+        const cards = [...p.hand, ...p.discard]
+        const n = Math.min(WLB_RULES.trigonDestroy, cards.length)
+        if (n > 0) choose(st, 'wlbSvTrigon', by, cards, n, `Trigon's blood price: destroy ${n === 1 ? 'a card' : `${n} cards`} from your hand or discard pile.`, 'DESTROY', 'pv:trigon:pay', { pv: 'wlbSvTrigon' })
+        return true
+      }
+      wlbBatch(() => {
+        for (const c of picked(cont, answers, by).slice(0, WLB_RULES.trigonDestroy)) {
+          const from = takeFromPlayer(p, c)
+          if (from === 'hand' || from === 'discard') destroy(st, by, c, from)
+        }
+      })
+      return true
+    },
+  },
+  // Kanjar Ro: spending Will costs 1 more
+  wlbSvKanjarRo: { willTax: () => WLB_RULES.kanjarTax },
+  // The Controllers: the Line-Up doesn't move on
+  wlbSvControllers: { noSweep: true },
+  // Eclipso: nothing comes back
+  wlbSvEclipso: { sealed: true },
+  // Lex Luthor: Victory Points cost 2 more
+  wlbSvLexLuthor: { vpPlus: () => WLB_RULES.lexVp },
+}
+for (const c of WLB_VILLAINS) PASSIVES[c.id] = WLB_PASSIVES[c.id] ?? {}
+
 /** Zahir: the Houses that have met Align zahirAlign this turn. */
 export const zahirHouses = (st: DcState): number => SR_RING.filter(h => alignCount(st, h) >= num(st, 'zahirAlign')).length
 
@@ -415,6 +505,20 @@ const strikeCap = (st: DcState) => Math.max(0, Math.min(st.turn?.power ?? 0, wol
 
 // ── What the engine calls ───────────────────────────────────────────────────────────────────────────────────────
 
+// ── Menace (War of Light Balanced) ──
+
+/** The Menace on the face-up villain's price: what turning it up set, less 1 for every turn's end since that revealed none. */
+export const wolMenace = (st: DcState): number => (wlb(st, 'wlbMenace') ? st.wlbMenace ?? 0 : 0)
+/** A villain turned face up (or the game began): Menace is the players still in, times the rule. */
+export function wolMenaceSet(st: DcState) {
+  if (!wlb(st, 'wlbMenace')) return
+  st.wlbMenace = WLB_RULES.wlbMenace * Math.max(1, st.seatOrder.filter(id => st.players[id] && !st.kicked?.includes(id)).length)
+}
+/** A turn's end that revealed no villain: Menace falls by 1, never below 0. */
+export function wolMenaceFall(st: DcState) {
+  if (wlb(st, 'wlbMenace') && (st.wlbMenace ?? 0) > 0) st.wlbMenace = (st.wlbMenace ?? 0) - 1
+}
+
 /** The passive of a Super-Villain card, whether or not it is on top. */
 const passiveOfCard = (sv: string): Passive | undefined => PASSIVES[PASSIVE_OF[baseId(sv)] ?? '']
 
@@ -424,6 +528,17 @@ export function wolPassive(st: DcState): string | undefined {
   return PASSIVE_OF[topId(st)]
 }
 const active = (st: DcState): Passive | undefined => PASSIVES[wolPassive(st) ?? '']
+
+/** The rules the villain on top twists (War of Light Balanced); null / false / 0 when none does. */
+export const passiveSlots = (st: DcState): number | null => active(st)?.slots?.(st) ?? null
+export const passiveHandSize = (st: DcState): number | null => active(st)?.handSize?.(st) ?? null
+export const passiveBuyToTop = (st: DcState): boolean => !!active(st)?.buyToTop
+export const passiveWillTax = (st: DcState): number => active(st)?.willTax?.(st) ?? 0
+/** Eclipso on top: nothing comes back. */
+export const wolSealed = (st: DcState): boolean => !!active(st)?.sealed
+export const passiveEmberTwice = (st: DcState): boolean => !!active(st)?.emberTwice
+export const passiveNoSweep = (st: DcState): boolean => !!active(st)?.noSweep
+export const passiveVpPlus = (st: DcState): number => active(st)?.vpPlus?.(st) ?? 0
 
 /** The top Super-Villain's price before the surcharge, when his passive sets it; null: the printed cost. */
 export const passiveSvBase = (st: DcState): number | null => active(st)?.svBase?.(st) ?? null

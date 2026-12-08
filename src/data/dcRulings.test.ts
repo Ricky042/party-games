@@ -5,11 +5,12 @@ import { BN_BACKS, BN_MAIN_DECK, BN_SUPER_VILLAINS } from './dcBnCards'
 import { JLD_MAIN_DECK, JLD_NEMESES, JLD_STARTERS, JLD_TRANSFORMED, JLD_WEAKNESS, MYSTIC_RITUAL } from './dcJldCards'
 import { WL_BACKS, WL_COMMANDERS, WL_MAIN_DECK, WL_SUPER_VILLAINS, WL_VP } from './dcWolCards'
 import { SR_ALL } from './dcSaltroadCards'
+import { WLB_VILLAINS } from './wolbVillains'
 import { FORGE_IDS, forgeLineText } from './dcForgeLines'
 
 const ALL = [...MAIN_DECK, ...SUPER_VILLAINS, PUNCH, VULNERABILITY, KICK, WEAKNESS, ...BN_MAIN_DECK, ...BN_BACKS, ...BN_SUPER_VILLAINS,
   ...JLD_MAIN_DECK, ...JLD_TRANSFORMED, ...JLD_STARTERS, MYSTIC_RITUAL, JLD_WEAKNESS, ...JLD_NEMESES,
-  ...WL_MAIN_DECK, ...WL_BACKS, WL_VP, ...WL_SUPER_VILLAINS, ...WL_COMMANDERS, ...SR_ALL]
+  ...WL_MAIN_DECK, ...WL_BACKS, WL_VP, ...WL_SUPER_VILLAINS, ...WL_COMMANDERS, ...WLB_VILLAINS, ...SR_ALL]
 
 const terms = (id: string, game?: Parameters<typeof rulingsFor>[1]) => rulingsFor({ id }, game).keywords.map(k => k.term)
 

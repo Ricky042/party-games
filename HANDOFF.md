@@ -5,7 +5,7 @@ open rulings, what to play-test) is in `docs/games/`; the history is in `docs/de
 Keep this file to one page: replace a line when it changes, remove it when it's done, and keep only the last five
 "Most recent work" lines.
 
-Last updated 2026-12-08.
+Last updated 2026-12-09.
 
 ## The games
 
@@ -18,11 +18,11 @@ the DC Deck-Building Game (#192). Spyfall, Two Rooms, Wingspan Pocket (Pokémon-
 
 ## Most recent work
 
+- **2026-12-09:** War of Light Balanced gets 18 new Super-Villains (owned in the Battery, outside the slots; Menace stops chain kills) and 12 remade commanders (#606); Balanced bots are Easy and Medium, 30 new pictures, lab 187 to 191.
 - **2026-12-08:** War of Light Balanced plays the keyword rework (#604, #605; `docs/games/dc-wol-balanced.md`): Green, one keyword a colour, the Battery, open commanders, new cards and art, Battery and Will visuals (lab 184 to 186), a Balanced artifact tab. Bots ready, not training.
 - **2026-12-06:** Lantern Forge (#595): War of Light as an engine builder, a Battery of charged cards (54 lines; lab 179 to 183; `docs/games/dc-war-of-light-forge.md`). Claude's design calls are for the user to overturn; needs real-table play, a charge-heuristic pass, Sinestro and Helper tips.
 - **2026-12-06:** Rulings off the card (#594): a RULINGS pill in the card view's top row (every set), and Saltroad's keywords (Cache, Mirage, Align…) explained in it (lab 178).
 - **2026-12-05:** Saltroad P4 round 4 (#589): the Vizier's Vow is now "Cache 4 times in the game" and its Boon a free Unearth each turn; a Cache from the bank sets off "When you Cache"; seven Ember and Ledger cards retuned; the Expert waits to Unearth. Never-kept Vows 16% (the Vizier 49% to 16%); two refits dropped, the Expert's table stays. Claude's rulings are in the doc.
-- **2026-12-05:** Saltroad P4 round 3 and P6 Helper (#588): Funeral Procession built (a sent-away Caravan card may be Offered), Tamun, Sefa and the Vizier's Vows smaller, Ishkar's Boon up to +2, and the Expert plays no-House cards first and starts in its Master's House. Never-kept Vows 46% to 19%; rounds 16-18; no stalls. Saltroad has its own Helper tips. Claude's rulings are in the doc.
 
 ## Roadmap: make it a real app (#320; free plan, friends and the odd stranger)
 
@@ -61,7 +61,7 @@ Issues #99 Infamy (rules `docs/games/infamy.md`, brief `docs/briefs/infamy.md`);
 
 ## Next
 
-- **War of Light Balanced rework (#604, #605):** the user tweaks numbers on a phone, then bots train (`ml/wolml/configs/ppo7b.json`, pool balanced). Waiting on the user: War of Light #601 to #603 (Conquest; Nekron, Parallax, Anti-Monitor and Champion reworks) is stashed (`git stash list`) until they approve.
+- **War of Light Balanced rework (#604 to #606):** the user tweaks numbers and tries the new villains and commanders on a phone, then bots train (`ml/wolml/configs/ppo7b.json`, pool balanced). #606 supersedes the stashed Conquest idea (#601) for Balanced only (villains and commanders are remade); waiting on the user's approval: War of Light #601 to #603 (Conquest; Nekron, Parallax, Anti-Monitor and Champion reworks) is stashed (`git stash list`) until they approve.
 - **Hoard Rush (#597, #598, `docs/games/hoard-rush.md`):** the user is thinking the rules through (keep it simple). Built: the dungeon builder prototype at `/#/dungeon-lab` (five looks, awaiting the user's look on a phone). Next comes from the user.
 - **Saltroad P4 round 5 (`docs/games/dc-saltroad.md`, "Build phases"):** length, margin, spread, the leader and stalls are met (#589; never-kept Vows down to 16%, the Vizier fixed); next, Merit (0.74) and Old Tamun (0.81) low, Ilun (1.27) and Kesh (1.23) high, Sefa's Vow never kept in 40%, the Embers + Dunerunners pair, the engine online earlier and the Caravan share; a refit uses `--model shipped` (`docs/sim.md`); check with `src/sim/dc/srBalance.ts`, and read a Vow miss against the bot's play order first. Not re-checked on screen: the Sphinx tile at 390, Waterskin at 375. P5's art is in on Claude's provisional picks (`tools/dc-art/picks-sr.txt`; the user may swap, Hitching Post and Smuggler's Map first); the audio set hook. P6: tutorial (#587) and Helper tips (#588) built; left, a Master league and a Champion net. Publishing the artifact's Saltroad tab waits on the user (the server can't find artifact 3sARj9cqDHgmgw53kNXPvG).
 - **Last Light (#564, `docs/games/last-light.md`):** play it on a phone, then on two phones; Slice 2 Super-Villains (Parallax, Nekron, the Butcher, Agent Orange); switch on the 6-fight run; tune the numbers (villains escape often).

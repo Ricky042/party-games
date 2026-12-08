@@ -181,7 +181,7 @@ const REPRO_LOG = 20
 /** Every card in the room wherever it is, a War of Light commander aside (it waits beside its player until called). */
 export function allCards(st: DcState): string[] {
   const out = [...st.mainDeck, ...st.lineUp.filter(Boolean), ...st.kicks, ...st.weaknesses, ...st.superVillains, ...st.destroyed,
-    ...(st.transformZone ?? []), ...(st.wlHoard ?? []), ...agesCards(st), ...(st.srMirages ?? [])]
+    ...(st.transformZone ?? []), ...(st.wlHoard ?? []), ...agesCards(st), ...(st.srMirages ?? []), ...(st.wlbBottle ?? [])]
   for (const id of st.seatOrder) {
     const p = st.players[id]
     out.push(...ownedCards(p), ...(p.dealt ?? []).filter(c => c.includes('#')), ...(p.srReserve ?? []))

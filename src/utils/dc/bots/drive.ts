@@ -17,6 +17,7 @@ import { agesBotSalvage } from '../wolAges'
 import { srBotKey } from '../saltroad'
 import { forgeBotKey } from '../forge'
 import { priceOf } from '../core'
+import { wlbOn } from '../wolPatch'
 export { BOT_LEVELS, type BotLevel } from './levels'
 
 
@@ -85,13 +86,19 @@ export function botStep(st: DcState, pid: string, tick = 0): BotStep | null {
   const set = botSetOf(st)
   // Lantern Ages: the Champion net was trained on the five-card Line-Up; a Champion seat plays as Master
   // Lantern Ages and Lantern Forge: the net doesn't know the structure or the Battery, so a Champion seat plays as Master
-  const bot = botFor(level === 'champion' && (st.wlAges || st.wlPool === 'forge') ? 'master' : level, set)
+  // War of Light Balanced: the stronger bots were trained on the original set, so a Balanced room offers Easy and Medium and any
+  // other level plays as Medium (a room switched to Balanced with a stronger seat)
+  const bot = botFor(wlbOn(st) && level !== 'easy' ? 'medium' : level === 'champion' && (st.wlAges || st.wlPool === 'forge') ? 'master' : level, set)
   const rng = mulberry32(mix(st.seed, st.logCount, tick, 91))
   const found = promptOf(st, pid)
   if (found && waitingOn(st).includes(pid)) {
-    const move: Move = { kind: 'answer', pid, answer: bot.answerAt?.(st, pid, found.prompt, rng) ?? bot.answer(viewOf(st, pid, set), found.prompt, rng) }
+    // a bot that throws on a prompt it doesn't know answers plainly instead of stopping the room
+    let answer = defaultAnswer(found.prompt)
+    let threw = false
+    try { answer = bot.answerAt?.(st, pid, found.prompt, rng) ?? bot.answer(viewOf(st, pid, set), found.prompt, rng) } catch { threw = true }
+    const move: Move = { kind: 'answer', pid, answer }
     const next = applyMove(st, move)
-    if (next) return { next, what: 'answered' }
+    if (next) return threw ? { next, what: 'answered plainly (the bot threw)', fallback: true } : { next, what: 'answered' }
     // the engine refused the answer: the plainest one that is allowed
     const plain = applyMove(st, { kind: 'answer', pid, answer: defaultAnswer(found.prompt) })
     return plain ? { next: plain, what: 'answered plainly', fallback: true } : null
@@ -112,9 +119,12 @@ export function botStep(st: DcState, pid: string, tick = 0): BotStep | null {
   const planned = bot.plan?.(st, pid, legal, rng) ?? null
   // it wants nothing more but can't end yet (its Attack is still being answered): stand still, the room moves on an answer
   if (planned === 'wait' && waitingOn(st).some(id => id !== pid)) return { next: st, what: 'waiting', wait: true }
-  const move = agesBotMove(st, pid, planned && planned !== 'wait' ? planned : bot.move(viewOf(st, pid, set), legal, rng))
+  let chosen: Move
+  let threw = false
+  try { chosen = planned && planned !== 'wait' ? planned : bot.move(viewOf(st, pid, set), legal, rng) } catch { threw = true; chosen = GREEDY.move(viewOf(st, pid, set), legal, rng) }
+  const move = agesBotMove(st, pid, chosen)
   const next = applyMove(st, move)
-  if (next) return { next, what: describeMove(move) }
+  if (next) return threw ? { next, what: `${describeMove(move)} (the bot threw, played greedy)`, fallback: true } : { next, what: describeMove(move) }
   // a legal move refused: end the turn rather than stand still
   const end = applyMove(st, { kind: 'end', pid })
   return end ? { next: end, what: `${describeMove(move)} refused, ended the turn`, fallback: true } : null

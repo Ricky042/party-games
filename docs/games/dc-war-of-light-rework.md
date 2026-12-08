@@ -1,6 +1,6 @@
 # War of Light: the keyword rework (built in Balanced only)
 
-Settled with the user in one long talk on 2026-12-08. **Built the same day in War of Light Balanced only** (#604, #605; see `dc-wol-balanced.md`); original War of Light is untouched (`dc-war-of-light.md`).
+Settled with the user in one long talk on 2026-12-08. **Built the same day in War of Light Balanced only** (#604, #605; see `dc-wol-balanced.md`); original War of Light is untouched (`dc-war-of-light.md`). Since 2026-12-09 (#606) Balanced also has 18 new Super-Villains (owned in the Battery, Menace) and 12 remade commanders, which supersede the villain and commander parts of this rework there.
 The aim: the set runs on discarding and destroying, but destroying was rare, one-way and felt bad on good cards,
 Madness was the only way to have a long combo turn (fed by draw-and-discard), and the Crypt keywords (Tithe,
 Delirium) switched on for good and fed the runaway leader.

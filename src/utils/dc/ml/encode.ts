@@ -76,6 +76,8 @@ const cardIndexOr0 = (id: string, space: CardSpace = WOL_SPACE) => space.index.g
 export function cardIndex(id: string | null | undefined, space: CardSpace = WOL_SPACE): number {
   if (!id) return 0
   const i = space.index.get(baseOf(id))
+  // War of Light Balanced's new Super-Villains are not in the trained nets' card space (those nets play the original set): blank
+  if (i === undefined && baseOf(id).startsWith('wlbSv')) return 0
   if (i === undefined) throw new Error(`ml: card ${id} is not in the ${space.set} card space`)
   return i
 }

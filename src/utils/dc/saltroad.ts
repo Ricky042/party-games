@@ -16,6 +16,7 @@ import type { SrHouse, SrMaster } from '../../data/dcSaltroadCards'
 import { SR_MASTERS, SR_NO_HOUSE, SR_RING, SR_CALAMITIES_IN_GAME } from '../../data/dcSaltroadCards'
 import { P, ask, baseId, buyCard, canAct, cardOf, clone, log, ownedCards, picked, priceOf, remove, run, vpIn } from './core'
 import { bnBump, bnMem } from './bn'
+import { wlbInPlay } from './wolb'
 import { srOffer, wolFire, wolLineUpOrder, wolNextIn, wolSvExtra } from './wol'
 import { passiveSvBase, wolStolenFrom } from './wolPassives'
 
@@ -98,7 +99,8 @@ export function srInPlay(st: DcState, pid: string): string[] {
   const p = st.players[pid]
   if (!p) return []
   const from = srOn(st) ? wolStolenFrom(st, pid) : undefined
-  if (!from || !st.players[from]) return p.locations
+  // War of Light Balanced: the Super-Villains pid has beaten work in play too (wolb.ts wlbInPlay)
+  if (!from || !st.players[from]) return p.wlTrophies?.length ? wlbInPlay(st, pid) : p.locations
   return [...caravanOf(st, pid), ...st.players[from].locations.filter(isBoon)]
 }
 /** A card that may go into the Caravan (a Caravan line), and one that can go nowhere else. */

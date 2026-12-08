@@ -42,6 +42,8 @@ export interface LabScenario {
   zoom?: DcLabZoom
   /** Play several: the hand in pick mode with these cards numbered, or (`run`) these being played in order */
   pickPlay?: DcLabPickPlay
+  /** War of Light Balanced: the commanders' sheet open as it starts */
+  cmds?: boolean
   /** this phone's own records (the move grades, the win-chance readings) set before the screen draws */
   seed?: (st: DcState) => void
   build: () => DcState
@@ -2091,6 +2093,37 @@ export const SCENARIOS: LabScenario[] = [
     build: () => wlbTable(),
     steps: [{ wait: 800, run: s => playCard(s, 'p0', 'wlCarol#60') ?? s }],
   },
+  // ── War of Light Balanced: the Super-Villains rework (2026-12-09): Menace, owned villains, the twelve new commanders ──
+  {
+    id: 'wlb-menace', title: '187 · War of Light Balanced: Menace on the Super-Villain', me: 'p0', view: 'rack',
+    note: 'Lobo is on top and face up. His tile shows 15: 11 printed, +1 surcharge (gold: you have beaten one more than the fewest) and +3 Menace (red: the players still in, minus a turn at a time since he turned over). A gold MENACE +3 chip sits over the tile, and the banner under the player strip says "Your turn starts: Entomb 3", with the Menace box on its right. Tap the tile: the card says While on top, Owned and Beaten, with no First Appearance.',
+    build: () => { const s = wlbVillainTable('wlbSvLobo#0'); s.wlbMenace = 3; P(s, 'p0').wlBeat = 1; P(s, 'p0').wlTrophies = ['wlbSvKanjarRo#0']; s.turn!.power = 12; return s }, steps: [],
+  },
+  {
+    id: 'wlb-owned', title: '188 · War of Light Balanced: your owned villains', me: 'p0',
+    note: 'Four Super-Villains beaten, all in your Battery strip under the three slots: a VILLAINS · no slot row of pills (corps colour, name, ★VP; Darkseid has a gold dot: his button is live). Owned Ranx makes the Battery hold 4 (two filled, two EMPTY). Darkseid is also in the TAP bar. Tap a pill to read the card: SUPER-VILLAIN · OWNED, OUTSIDE THE SLOTS, with its button under it. Open YOUR CARDS (menu): the Owned villains tab says "work every turn, outside the Battery’s slots; nothing can touch them", no weapon wording.',
+    build: () => {
+      const s = wlbVillainTable('wlbSvEclipso#0'); const p = P(s, 'p0')
+      p.wlTrophies = ['wlbSvLobo#0', 'wlbSvDarkseid#0', 'wlbSvRanx#0', 'wlbSvCyborgSuperman#0']; p.wlBeat = 4
+      p.locations = ['wlRageLantern#60', 'wlOdym#60', 'wlLazarusPit#60']
+      s.wlbMenace = 0; s.turn!.power = 6; return s
+    }, steps: [],
+  },
+  {
+    id: 'wlb-ranx', title: '189 · War of Light Balanced: Ranx on top, two slots', me: 'p0',
+    note: 'Ranx the Sentient City is on top: the Battery shows 2 slots (BATT 2/2, gold: full), and a third Construct would ask which to destroy. The banner reads RANX · THE SENTIENT CITY, "Every Battery holds 2 Constructs, not 3", with MENACE +2. Check the two wide slots hold their names at 375.',
+    build: () => { const s = wlbVillainTable('wlbSvRanx#0'); const p = P(s, 'p0'); p.locations = ['wlOdym#60', 'wlRageLantern#60', 'wlLazarusPit#60']; s.wlbMenace = 2; return s }, steps: [],
+  },
+  {
+    id: 'wlb-brainiac', title: '190 · War of Light Balanced: Brainiac’s bottle', me: 'p0', view: 'rack',
+    note: 'Brainiac is on top with three cards bottled under him. The banner counts 3/4 BOTTLED (in place of Menace) and says "3 of 4 bottled under him · beat him to take them". The tile shows his price with the Menace badge and chip. Tap the banner to read him: the passive panel says the swept cards are his until he is beaten.',
+    build: () => { const s = wlbVillainTable('wlbSvBrainiac#0'); s.wlbBottle = ['wlRedRing#71', 'wlSaintWalker#72', 'wlDexStarr#73']; s.wlbMenace = 1; s.turn!.power = 9; return s }, steps: [],
+  },
+  {
+    id: 'wlb-commanders', title: '191 · War of Light Balanced: the twelve new commanders', me: 'p0',
+    note: 'The commanders sheet, open: Karu-Sil, Natromo (Yellow), Booster Gold, Bart Allen (Blue), Ra’s al Ghul, Deathstorm (Black), Rankorr, Supergirl, Red Lantern (Red), Jessica Cruz, Simon Baz (Green), Captain Boomerang, Isis (White): each with new art, its words, its unlock ("DELVE 2/4") and a CALL button live only when unlocked and paid for (4 or 6). Scroll the list: all twelve rows fit and no name is cut. Tap a row to read the card.',
+    build: () => { const s = wlbVillainTable('wlbSvLobo#0'); s.wlbMenace = 2; s.turn!.power = 5; return s }, cmds: true, steps: [],
+  },
   {
     id: 'wl-forge-table', title: '180 · Lantern Forge: your turn, two cards charged', me: 'p0',
     note: 'Two Battery pills in ON (green, a battery mark): Veon and Yellow Central Battery. Tap Lyssa Drak in hand: her face ends with a green BATTERY line, and under it “Charged, it goes into your Battery (2 of 5)” and a dashed green CHARGE INTO YOUR BATTERY button; the bottom bar keeps PLAY IT. The RULINGS pill has Battery. (The ON bar scrolls sideways for the second pill at 375.)',
@@ -2313,6 +2346,15 @@ function wlbTable(): DcState {
   p.discard = ['punch#60', 'wlArkillo#60', 'wlKryb#60', 'wlCocoon#60']
   p.locations = ['wlRageLantern#60', 'wlHopeLantern#60', 'wlOdym#60', 'wlLazarusPit#60']
   s.turn!.power = 5
+  return s
+}
+
+/** Balanced's table with the new Super-Villains: `top` face up with the next ones behind it (Menace is the game's own, 4 at the start). */
+function wlbVillainTable(top: string): DcState {
+  const s = wlbTable()
+  s.superVillains = [top, 'wlbSvDoomsday#0', 'wlbSvVandalSavage#0', 'wlbSvBlackRacer#0'].filter((c, i) => !i || c !== top)
+  s.svFaceUp = true
+  s.wlbMenace = 4
   return s
 }
 

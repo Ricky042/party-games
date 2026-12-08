@@ -14,7 +14,7 @@ import { BN_MAIN_DECK, BN_SUPER_VILLAINS } from '../../data/dcBnCards'
 import { BN_DEFENSES, BN_SIMPLE, bnBegan, bnBump, bnBuried, bnDestroyed, bnDiscarded, bnMem, bnPlayed, bnStays, bnStep, startDraft } from './bn'
 import { revisedPlayed, revisedPrice, revisedStep } from './bnRevised'
 import { revisedIn } from '../../data/dcBnRevised'
-import { passiveCryptPrice, passivePlayed, passiveSvBase, wolLocked, wolMade, wolTithe, wolTurnEnded } from './wolPassives'
+import { passiveCryptPrice, passiveHandSize, passivePlayed, passiveSvBase, passiveVpPlus, wolLocked, wolMade, wolMenace, wolMenaceFall, wolMenaceSet, wolSealed, wolTithe, wolTurnEnded } from './wolPassives'
 import { agesEndTurn, agesTakesLeft } from './wolAges'
 import { vpPriceNow } from './wolLevers'
 import { wolBegan, wolBuried, wolDefeated, wolGameOver, wolSvExtra, wolDefends, wolDestroyed, wolDiscarded, wolDredgeAsk, wolDredgeTake, wolGained, wolPlayed, wolReturnBorrowed, wolSetup, wolStep, wolSweep, wolLineUpOrder } from './wol'
@@ -819,7 +819,7 @@ function turnStep(st: DcState, cont: DcCont, answers?: Record<string, DcAnswer>)
       p.hand = keep ? [keep] : []
       t.played = []
       p.deck.push(...ras)
-      const n = HAND_SIZE - (keep ? 1 : 0) + t.villains * (heroOn(st, pid, 'wonderWoman') ? 1 : 0)
+      const n = (st.wol ? passiveHandSize(st) ?? HAND_SIZE : HAND_SIZE) - (keep ? 1 : 0) + t.villains * (heroOn(st, pid, 'wonderWoman') ? 1 : 0)
       // War of Light Balanced: Recall, then the return at a reshuffle, then the draw (wlbDraw)
       if (st.wol && wlbOn(st)) return turnStep(st, { card: '_turn', step: 'wlbRecall', by: pid, data: { n } })
       return endDraw(st, pid, n)
@@ -860,7 +860,8 @@ function turnStep(st: DcState, cont: DcCont, answers?: Record<string, DcAnswer>)
     // the draw will reshuffle: Ember cards and Black Lantern sides may go back from the Crypt into the deck first
     case 'wlbReturn': {
       const n = (cont.data?.n as number) ?? HAND_SIZE
-      const cards = p.deck.length < n && p.discard.length ? wlbReturnCards(st, pid) : []
+      // Eclipso on top: the Crypt stays shut, nothing comes back from it
+      const cards = p.deck.length < n && p.discard.length && !wolSealed(st) ? wlbReturnCards(st, pid) : []
       if (!cards.length) return endDraw(st, pid, n)
       return ask(st, '_turn', pid, { [pid]: {
         kind: 'choose', min: 0, max: cards.length, cards, verb: 'RETURN',
@@ -888,11 +889,13 @@ function turnStep(st: DcState, cont: DcCont, answers?: Record<string, DcAnswer>)
         const top = st.superVillains[0]
         if (!top) return over() ? endGame(st) : next()
         st.svFaceUp = true
+        wolMenaceSet(st)
         log(st, 'reveal', '', top)
         st.queue.unshift({ k: 'cont', cont: { card: '_turn', step: 'next', by: pid } })
         if (cardOf(top).firstAppearance) attack(st, '', baseId(top), everyoneFrom(st, pid), 'fa')
         return
       }
+      wolMenaceFall(st)
       return void st.queue.unshift({ k: 'cont', cont: { card: '_turn', step: 'next', by: pid } })
     }
   }
@@ -965,6 +968,9 @@ export function fivesOf(cards: string[]): { id: string; copies: number; others: 
   })
 }
 
+/** A Victory Point's price with Lex Luthor's extra while he's on top (null stays null: not for sale). */
+const vpPlus = (st: DcState, n: number | null): number | null => (n === null ? null : n + passiveVpPlus(st))
+
 /** What a buy costs: as printed (core.ts's own sums), but for the revised Lasso of Truth in a Blackest Night game. */
 function price(st: DcState, b: DcBuy): number | null {
   const lasso = revisedPrice(st, b)
@@ -972,7 +978,7 @@ function price(st: DcState, b: DcBuy): number | null {
   // Lantern Ages: no Victory Points, and no more than the turn's takes from the structure
   if (st.wlAges && b.from === 'kick') return null
   if (st.wlAges && b.from === 'lineUp' && agesTakesLeft(st) <= 0) return null
-  if (b.from === 'kick') return st.kicks.length ? (st.wol ? vpPriceNow(st, cardOf(st.kicks[st.kicks.length - 1]).cost) : cardOf(st.kicks[st.kicks.length - 1]).cost) : null
+  if (b.from === 'kick') return st.kicks.length ? (st.wol ? vpPlus(st, vpPriceNow(st, cardOf(st.kicks[st.kicks.length - 1]).cost)) : cardOf(st.kicks[st.kicks.length - 1]).cost) : null
   // War of Light, Nekron's Open Graves: a card out of any Crypt
   if (b.from === 'crypt') return st.wol ? passiveCryptPrice(st, b.owner, b.inst) : null
   // Saltroad: a card from your own Reserve, at its cost
@@ -982,7 +988,7 @@ function price(st: DcState, b: DcBuy): number | null {
     // Saltroad: a Calamity also takes its Omen toll; without the Omens it can't be beaten
     if (top && st.turn && (P(st, st.turn.pid).srOmen ?? 0) < srToll(st, top)) return null
     const extra = st.wol && st.turn ? wolSvExtra(st, st.turn.pid).n : 0
-    return top && st.svFaceUp ? Math.max(0, ((st.wol ? passiveSvBase(st) : null) ?? cardOf(top).cost) + extra - (st.turn?.svDiscount ?? 0)) : null
+    return top && st.svFaceUp ? Math.max(0, ((st.wol ? passiveSvBase(st) : null) ?? cardOf(top).cost) + extra + (st.wol ? wolMenace(st) : 0) - (st.turn?.svDiscount ?? 0)) : null
   }
   return st.lineUp.includes(b.inst) && b.inst ? cardOf(b.inst).cost : null
 }

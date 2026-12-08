@@ -326,7 +326,7 @@ function logLineOf(st: DcState, e: DcState['log'][number]): string {
     case 'play': return `${who} played ${card}.`
     case 'buy': return e.from === 'crypt' ? `${who} bought ${card} out of ${e.victim && e.victim !== e.by ? (st.players[e.victim]?.name ?? 'a foe') + '’s' : 'their'} Crypt.` : `${who} bought ${card}.`
     case 'gain': return `${who} gained ${card}.`
-    case 'defeat': return `${who} defeated ${card}!`
+    case 'defeat': return e.note === 'battery' ? `${who} defeated ${card}! It joins their Battery, outside its slots.` : `${who} defeated ${card}!`
     case 'spoils': return `${who} ${e.note === 'weapon' ? 'took' : 'kept'} ${card} as a ${e.note === 'weapon' ? 'weapon' : 'trophy'} · ${e.count ?? 0} VP.`
     case 'destroy': return e.note === 'salvage' ? `${who} salvaged ${card}.` : `${who} destroyed ${card}.`
     case 'attack': return `${who} attacked with ${card}.`
@@ -369,6 +369,7 @@ function logLineOf(st: DcState, e: DcState['log'][number]): string {
     // `to` is the foe the card came from (a player id, never a card: #347)
     case 'take': if (e.note === 'hoard') return `${who} took ${card} from under Agent Orange.`
       if (e.note === 'hoardBack') return `${card} went back from under Agent Orange to ${who}'s discard pile.`
+      if (e.note === 'bottle') return `${who} took ${card} from under Brainiac into their discard pile.`
       return `${who} ${e.from === 'crypt' ? 'Resurrected' : 'took'} ${card} from ${e.to && e.to !== e.by ? (st.players[e.to]?.name ?? 'a foe') + '’s' : 'their'} ${e.from === 'crypt' ? 'Crypt' : e.from === 'scorePile' ? 'score pile' : e.from === 'played' || e.from === 'locations' ? 'cards in play' : e.from === 'deck' ? 'deck' : 'discard pile'}.`
     // a card out of a hand is private: the log doesn't name it
     case 'bottom': return e.to === 'mainDeck' ? `${who} put ${card} from their score pile on the bottom of the main deck.` : `${who} put ${e.from === 'hand' ? 'a card from their hand' : card} on the bottom of their deck.`
@@ -402,6 +403,7 @@ function logLineOf(st: DcState, e: DcState['log'][number]): string {
       if (e.note === 'returned') return `${who} shuffled ${card} back from their Crypt.`
       if (e.note === 'cleared') return `${who} called a commander: ${e.count ?? 0} Punches and Vulnerabilities cleared out of the game.`
       if (e.note === 'madHeld') return `${card} (Madness) waits for the start of ${who}'s next turn.`
+      if (e.note === 'bottled') return `${card} was bottled under Brainiac.`
       if (e.note === 'clock') return `CLOCK STRUCK: ${who}'s card was the ${WL_RULES.kronaClock}th. They can play no more cards this turn.`
       return `${card} · ${(e.note ?? '').replace(/^./, m => m.toUpperCase())}.`
     }
@@ -434,7 +436,7 @@ function logNews(st: DcState, e: DcState['log'][number], turnPid: string, source
     }
     if (e.kind === 'buy' && e.card) return { src: 'BOUGHT', text: `${name} · ${dcCard(baseId(e.card)).cost} Power`, tag: ['▲ BOUGHT', 'gain'] }
     // War of Light: what it's worth waits on the trophy-or-weapon choice (the last one is a trophy at once)
-    if (e.kind === 'defeat' && e.card) { const vp = wolShown && e.note !== 'trophy' ? 0 : dcCard(baseId(e.card)).vp; return { src: 'DEFEATED', text: vp ? `${name} · ${vp} VP` : name, tag: ['★ DEFEATED', 'gain'] } }
+    if (e.kind === 'defeat' && e.card) { const vp = wolShown && e.note !== 'trophy' && e.note !== 'battery' ? 0 : dcCard(baseId(e.card)).vp; return { src: 'DEFEATED', text: vp ? `${name} · ${vp} VP` : name, tag: ['★ DEFEATED', 'gain'] } }
     if (e.kind === 'spoils') return { src: e.note === 'weapon' ? 'WEAPON' : 'TROPHY', text: `${name} · ${e.count ?? 0} VP`, tag: [e.note === 'weapon' ? '▲ WEAPON' : '★ TROPHY', 'gain'] }
     if (e.kind === 'gain' && e.from !== 'weakness') return { src: 'GAINED', text: name, tag: ['▲ GAINED', 'gain'] }
     return { src: source ? source.toUpperCase() : 'THEIR TURN', text: logRowLine(st, e) }

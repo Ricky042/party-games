@@ -964,7 +964,9 @@ export function PlayerView(p: {
     /** War of Light: the card types in their pile, for Delirium in Threshold's place */
     types?: CardType[] }
   /** War of Light: the Super-Villains they've beaten, and the ones kept as trophies (public: they sit in front) */
-  trophies?: { cards: CardFaceData[]; beaten: number }
+  trophies?: { cards: CardFaceData[]; beaten: number
+    /** War of Light Balanced: no weapons; every villain beaten is owned (works every turn, outside the Battery's slots) */
+    owned?: boolean }
 }) {
   const [tab, setTab] = useState<'locations' | 'discard' | 'crypt'>('crypt')
   const count = (label: string, n: number) => (
@@ -1030,7 +1032,7 @@ export function PlayerView(p: {
                 )}
                 {p.trophies?.beaten ? (
                   <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 6, fontFamily: font.body, fontWeight: 600, fontSize: 12.5 }}>
-                    <span>{`★ Super-Villains beaten: ${p.trophies.beaten} · ${spoilsWords(p.trophies.beaten - p.trophies.cards.length, p.trophies.cards.length)}`}</span>
+                    <span>{p.trophies.owned ? `★ Owned villains: ${p.trophies.beaten} · work every turn, outside the Battery’s slots` : `★ Super-Villains beaten: ${p.trophies.beaten} · ${spoilsWords(p.trophies.beaten - p.trophies.cards.length, p.trophies.cards.length)}`}</span>
                     {p.trophies.cards.map(c => (
                       <button key={c.id} data-sfx="cardOpen" onClick={() => p.onCard(c.id)} style={{ minHeight: 44, padding: '2px 10px', background: color.gold, color: color.ink, border: '2px solid ' + color.ink, borderRadius: radius.tile,
                         fontFamily: font.display, fontSize: 14, letterSpacing: '.03em', cursor: 'pointer' }}>{c.name.toUpperCase()} · {c.vp} VP</button>

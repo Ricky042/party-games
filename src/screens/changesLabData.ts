@@ -39,7 +39,46 @@ export interface CommitChanges {
 
 export const COMMIT_CHANGES: CommitChanges[] = [
   {
-    decision: 600, date: '2026-12-08',
+    decision: 606, date: '2026-12-09',
+    subject: 'War of Light Balanced: 18 new Super-Villains you keep in your Battery, Menace, and 12 new commanders',
+    changes: [
+      {
+        title: 'Menace on the Super-Villain',
+        was: 'Villains could be beaten turn after turn, so their effects hardly showed.',
+        what: 'When a villain turns face up, its price rises by the players still in. It falls 1 at each turn-end without a reveal, so a big turn is never walled off for long.',
+        tries: [
+          { label: 'Menace', lab: 'dc', entry: 'wlb-menace', look: 'The villain tile shows a +N badge, the MENACE chip is lit and the banner box explains it.' },
+        ],
+      },
+      {
+        title: 'Owned villains in your Battery',
+        was: 'A beaten villain asked trophy or weapon, and gave little back.',
+        what: "It goes straight into your Battery, outside the 3 slots, works every turn, scores its VP and can't be touched.",
+        tries: [
+          { label: 'Owned villains', lab: 'dc', entry: 'wlb-owned', look: 'The "VILLAINS · no slot" row sits under the Battery; TAP a pill to see its ability.' },
+        ],
+      },
+      {
+        title: 'Villain passives that change the table',
+        was: 'The old passives were few and mostly the same.',
+        what: 'Each of the 18 villains twists a rule while on top (Ranx: two slots; Brainiac: a bottle of swept cards) and gives an Owned ability.',
+        tries: [
+          { label: 'Ranx on top', lab: 'dc', entry: 'wlb-ranx', look: 'The Battery shows two slots, not three.' },
+          { label: "Brainiac's bottle", lab: 'dc', entry: 'wlb-brainiac', look: 'The bottle count shows the swept cards under him.' },
+        ],
+      },
+      {
+        title: 'Twelve new commanders',
+        was: 'The commanders were the old ones with the old effects.',
+        what: "Two a colour, cost 4 (unlock 2) and cost 6 (unlock 4), each with a new ongoing in its colour's keyword.",
+        tries: [
+          { label: 'The commanders', lab: 'dc', entry: 'wlb-commanders', look: 'Twelve commanders with new names, pictures and ongoing lines.' },
+        ],
+      },
+    ],
+  },
+  {
+    decision: 600, hash: 'fb359bf', date: '2026-12-08',
     subject: 'War of Light: a drawn card turns over once, the Crypt stays put after READ, and repeated cards stack',
     changes: [
       {

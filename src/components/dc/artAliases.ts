@@ -25,7 +25,7 @@ const balancedFile = (id: string): string | undefined => {
   return undefined
 }
 /** The heroes the Balanced overlay remade (wolBalanced.json patch.heroes): the old Star Sapphire pictures never show there */
-const REMADE_HEROES = new Set(['wlhStarSapphire', 'wlhWonderWoman'])
+const REMADE_HEROES = new Set(['wlhPsychoPirate', 'wlhSinestro', 'wlhAtom', 'wlhAquaman', 'wlhHawkman', 'wlhBlackHand', 'wlhBlackRacer', 'wlhMera', 'wlhStarSapphire', 'wlhWonderWoman', 'wlhDeadEarth', 'wlhKyle'])
 
 /** The picture file a card or hero shows (its own id, or the one it borrows), or undefined when it has none. In a
  *  Balanced room a remade card never shows the old picture: its new one, or the type drawing. */

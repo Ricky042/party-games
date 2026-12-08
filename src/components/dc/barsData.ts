@@ -13,7 +13,8 @@ import { cmdShort, pillWords } from './pills'
 import { batteryOf, forgeOn, forgeWent } from '../../utils/dc/forge'
 import { forgeLineText } from '../../data/dcForgeLines'
 import { wlbOn } from '../../utils/dc/wolPatch'
-import { isConstruct, wlbCommanderIds, wlbCallCost, wlbUnlock, wlbWill } from '../../utils/dc/wolb'
+import { isConstruct, wlbCommanderIds, wlbCallCost, wlbTrophies, wlbUnlock, wlbWill } from '../../utils/dc/wolb'
+import { wolSlots } from '../../utils/dc/wol'
 import type { BatteryData, CommanderRow } from './Battery'
 import { SR_RULES, cachedOn, camelsOf, caravanOf, isBoon, masterOf, srOn } from '../../utils/dc/saltroad'
 
@@ -130,6 +131,16 @@ export function barsOf(gs: DcState, me: string, myTurn: boolean, power: number):
     else if (wlInfo(id)?.on && wolWent(gs, inst)) on.unshift({ key: inst, inst, name, fx: fx + ' ✓ went off', icon: 'type', type: c.type, kind: 'lit', ...(house ? { house } : {}) })
     else on.push({ key: inst, inst, name, fx, icon: 'type', type: c.type, kind: 'plain', ...(house ? { house } : {}) })
   }
+  // War of Light Balanced, a beaten Super-Villain's button (Darkseid, the Controllers, Lex Luthor) works from your trophies, outside the Battery's slots
+  if (wlbOn(gs)) for (const inst of wlbTrophies(gs, me)) {
+    const id = baseId(inst)
+    const kind = tapKind(id)
+    if (!kind) continue
+    const c = cardOf(inst)
+    const [name, fx] = pillWords(id, c.name, c.text)
+    const a = abilities.find(x => x.source === inst && x.key.startsWith('use:'))
+    tap.push({ key: inst, inst, name, fx, kind: kind !== 'any' && abilityUsed(gs, inst) ? 'used' : kind, ability: a?.key ?? 'use:' + inst, ready: !!a?.ready })
+  }
   // Lantern Forge: the cards in your Battery, lit once their line has gone off this turn
   if (forgeOn(gs)) for (const inst of batteryOf(gs, me)) {
     const c = cardOf(inst)
@@ -189,8 +200,14 @@ export function batteryOf2(gs: DcState, me: string, myTurn: boolean, power: numb
       lit: !!wlInfo(baseId(inst))?.on && wolWent(gs, inst), ready: !!a?.ready, used: !!kind && kind !== 'any' && abilityUsed(gs, inst) }
   })
   const locations = (p?.locations ?? []).filter(l => cardOf(l).type === 'location').map(inst => ({ inst, id: baseId(inst), name: cardOf(inst).name, type: cardOf(inst).type }))
+  // the Super-Villains you have beaten: they work every turn outside the slots (a ready dot when a button is live, lit when a line went off)
+  const villains = wlbTrophies(gs, me).map(inst => {
+    const id = baseId(inst), kind = tapKind(id), a = abilities.find(x => x.source === inst && x.key.startsWith('use:'))
+    return { inst, id, name: cardOf(inst).name, vp: cardOf(inst).vp ?? 0, corps: (wlCardOrNull(id)?.wl?.colour ?? 'black') as BatteryData['slots'][0]['corps'],
+      lit: !!wlInfo(id)?.on && wolWent(gs, inst), ready: !!a?.ready, used: !!kind && kind !== 'any' && abilityUsed(gs, inst) }
+  })
   const rows = wlbCommanderRows(gs, me, myTurn, power)
-  return { slots, max: 3, locations, will: wlbWill(gs, me), called: !!p?.wlbCmd, callable: rows.filter(r => r.state === 'open' && r.unlocked && r.cost <= power && myTurn).length }
+  return { slots, max: wolSlots(gs, me), locations, villains, will: wlbWill(gs, me), called: !!p?.wlbCmd, callable: rows.filter(r => r.state === 'open' && r.unlocked && r.cost <= power && myTurn).length }
 }
 
 /** War of Light Balanced: every commander with its unlock's progress, the cost to call it and whether CALL is live. */

@@ -2,10 +2,12 @@
 // no cut keyword anywhere a Balanced room plays, what each card's text says against what its data does, no Violet, every
 // commander unlocked by a keyword, and whole games with the real cards.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { WL_BACKS, WL_COMMANDERS, WL_HEROES, WL_MAIN_DECK, WL_SUPER_VILLAINS, type WlbKw, type WlColour } from '../../data/dcWolCards'
+import { WL_BACKS, WL_COMMANDERS, WL_HEROES, WL_MAIN_DECK, type WlbKw, type WlColour } from '../../data/dcWolCards'
+import { WLB_SV_TIERS, WLB_VILLAINS, wlbSvTier } from '../../data/wolbVillains'
 import type { DcCard } from '../../types/dc'
 import { GREEDY } from './bots/greedy'
 import { botFor } from './bots/drive'
+import { PASSIVES, passiveKindOf } from './wolPassives'
 import type { Bot } from './bots/types'
 import { RANDOM } from '../../sim/dc/policies/random'
 import { runGame } from '../../sim/dc/runGame'
@@ -19,8 +21,9 @@ const COLOURS: WlColour[] = ['yellow', 'blue', 'black', 'red', 'white', 'green']
 const SHAPE: Record<string, [number, number]> = { yellow: [25, 30], blue: [27, 30], black: [25, 29], red: [26, 30], white: [25, 29], green: [26, 29] }
 const inDeck = () => WL_MAIN_DECK.filter(c => c.copies > 0)
 /** every card a Balanced room plays or shows: the main deck, the Black Lantern sides, the Super-Villains, the commanders */
-const played = (): DcCard[] => [...inDeck(), ...WL_BACKS, ...WL_SUPER_VILLAINS, ...WL_COMMANDERS]
-const dataOf = (c: DcCard) => { const { unlock: _u, ...rest } = (c.wl ?? {}) as Record<string, unknown>; return JSON.stringify(rest) }
+const played = (): DcCard[] => [...inDeck(), ...WL_BACKS, ...WLB_VILLAINS, ...WL_COMMANDERS]
+// (`top`, a villain's While on top, has its own line in the text)
+const dataOf = (c: DcCard) => { const { unlock: _u, top: _t, ...rest } = (c.wl ?? {}) as Record<string, unknown>; return JSON.stringify(rest) }
 
 describe('War of Light Balanced: the cards', () => {
   it('each colour keeps War of Light\'s shape, within one design and one copy', () => {
@@ -60,9 +63,14 @@ describe('War of Light Balanced: the cards', () => {
       expect(big(c.wl?.fx), `${c.id} draws 2+ for nothing`).toBe(false)
       for (const t of c.wl?.on ?? []) expect(big(t.ops), `${c.id} Ongoing draws 2+`).toBe(false)
     }
+    // the new villains and commanders too: on, top and use
+    for (const c of [...WLB_VILLAINS, ...WL_COMMANDERS]) {
+      for (const t of [...(c.wl?.on ?? []), ...(c.wl?.top ?? [])]) expect(big(t.ops), `${c.id} trigger draws 2+`).toBe(false)
+      expect(big(c.wl?.use?.ops), `${c.id} use draws 2+`).toBe(false)
+    }
   })
   it('Entomb is 3 or more everywhere (the user\'s ruling: every Entomb 1 higher)', () => {
-    for (const c of played()) for (const m of dataOf(c).matchAll(/"k":"entomb","n":(\d+)/g)) expect(+m[1], c.id).toBeGreaterThanOrEqual(3)
+    for (const c of played()) for (const m of JSON.stringify(c.wl ?? {}).matchAll(/"k":"entomb","n":(\d+)/g)) expect(+m[1], c.id).toBeGreaterThanOrEqual(3)
   })
   it('every colour has its Black Lantern sides, linked both ways', () => {
     for (const col of COLOURS) expect(inDeck().filter(c => c.wl?.colour === col && c.blBack), col).toHaveLength(3)
@@ -101,7 +109,27 @@ describe('War of Light Balanced: the cards', () => {
   it('no Violet: no card, hero or Super-Villain of that colour', () => {
     for (const c of played()) expect(c.wl?.colour, c.id).not.toBe('violet')
     for (const h of WL_HEROES) expect(h.wl.colour, h.id).not.toBe('violet')
-    expect(WL_SUPER_VILLAINS.find(c => c.id === 'wlSvAntiMonitor')!.wl?.colour).toBe('orange')
+    for (const c of WLB_VILLAINS) expect(COLOURS, c.id).toContain(c.wl!.colour)
+  })
+  it('eighteen Super-Villains: three a colour, one a tier, priced and worth by tier, no First Appearance and no strike effect', () => {
+    expect(WLB_VILLAINS).toHaveLength(18)
+    for (const col of COLOURS) {
+      const own = WLB_VILLAINS.filter(c => c.wl?.colour === col)
+      expect(own.map(c => wlbSvTier(c.id)).sort(), col).toEqual([1, 2, 3])
+    }
+    for (const c of WLB_VILLAINS) {
+      const t = WLB_SV_TIERS[wlbSvTier(c.id)!]
+      expect([c.cost, c.vp], c.id).toEqual([t.cost, t.vp])
+      expect(c.superVillain, c.id).toBe(true)
+      expect(c.firstAppearance, c.id).toBeUndefined()
+      expect(c.wl?.fx, c.id).toBeUndefined()
+      // it works on top (data or a hook) and once owned (an in-play key, `on` or `use`)
+      expect(c.text, c.id).toContain('While on top:')
+      expect(passiveKindOf(c.id), c.id).toBe(c.id)
+      const w = c.wl as unknown as Record<string, unknown>
+      expect(!!(w.on || w.use || w.slotsPlus || w.recallPlus || w.recallLess || w.undyingPlus || w.delvePlus), `${c.id} owned`).toBe(true)
+      if (w.top) expect(PASSIVES[c.id] ?? {}, c.id).toBeDefined()
+    }
   })
   it('every commander is unlocked by a keyword; Green has two', () => {
     const kws: WlbKw[] = ['madness', 'undying', 'recall', 'delve', 'will', 'resurrect', 'construct', 'ember', 'entomb']
@@ -111,8 +139,10 @@ describe('War of Light Balanced: the cards', () => {
       expect(kws).toContain(c.wl!.unlock!.kw)
       expect(c.wl!.unlock!.n, c.id).toBeGreaterThan(0)
     }
-    expect(WL_COMMANDERS.filter(c => c.wl?.colour === 'green').map(c => c.name).sort()).toEqual(['Hal Jordan', 'John Stewart'])
-    expect(WL_HEROES.filter(h => h.wl.colour === 'green').map(h => h.name).sort()).toEqual(['Hal Jordan', 'John Stewart'])
+    // two a colour, one unlocked by 2 of its keyword and one by 4
+    for (const col of COLOURS) expect(WL_COMMANDERS.filter(c => c.wl?.colour === col).map(c => c.wl!.unlock!.n).sort(), col).toEqual([2, 4])
+    expect(WL_COMMANDERS.filter(c => c.wl?.colour === 'green').map(c => c.name).sort()).toEqual(['Jessica Cruz', 'Simon Baz'])
+    expect(WL_HEROES.filter(h => h.wl.colour === 'green').map(h => h.name).sort()).toEqual(['Jessica Cruz', 'Simon Baz'])
     for (const h of WL_HEROES) expect(h.text, h.id).toContain(`call for ${WL_COMMANDERS.find(c => c.id === h.cmd)!.cost} Power`)
   })
   it('a card\'s Attack and Defense flags match what its data does', () => {
