@@ -31,6 +31,8 @@ const { MAIN_DECK: BASE_DECK } = await s.ssrLoadModule('/src/data/dcCards.ts')
 // the Saltroad tab (tools/wol/saltroad.mjs): our own world on this engine
 const { saltroadData } = await import('./saltroad.mjs')
 const SALTROAD = await saltroadData(s, art)
+// the Balanced tab: the overlay (src/utils/dc/wolPatch.ts) flips the live cards to War of Light Balanced while it is read
+const { syncWlPool, wlbRemade, pristineCard } = await s.ssrLoadModule('/src/utils/dc/wolPatch.ts')
 await s.close()
 const readJson = p => JSON.parse(readFileSync(new URL('../../' + p, import.meta.url), 'utf8'))
 const champ = f => readJson('src/data/ml/' + f)
@@ -218,6 +220,63 @@ const data = {
     ],
   },
 }
+// The Balanced tab (the keyword rework, docs/games/dc-war-of-light-rework.md): the whole Balanced set beside War of Light's
+// text. The live cards are flipped to Balanced, copied as plain data, then flipped back (pictures: art() follows the pool,
+// so a remade card shows its own wlb<Id> picture).
+function balanced() {
+  let remade = new Set()
+  const pristine = id => { try { return pristineCard(id) } catch { return null } }
+  const bKeywords = c => {
+    const w = c.wl ?? {}, t = c.text, k = []
+    if (w.madness) k.push('Madness')
+    if (w.undying) k.push('Undying')
+    if (w.recall) k.push('Recall')
+    if (w.delve) k.push('Delve')
+    if (w.will || /\bWill\b/.test(t)) k.push('Will')
+    if (/Resurrect [\dX]/.test(t)) k.push('Resurrect')
+    if (/Entomb \d/.test(t)) k.push('Entomb')
+    if (w.ember || /Ember —/.test(t)) k.push('Ember')
+    if (/[Ss]urveil/.test(t)) k.push('Surveil')
+    if (c.ongoing && c.type !== 'location') k.push('Construct')
+    return k
+  }
+  const bcard = c => {
+    const o = pristine(c.id)
+    const was = o ? { name: o.name, text: o.text, cost: o.cost, copies: o.copies, type: o.type, colour: o.wl?.colour, fa: o.firstAppearance || '' } : null
+    const differs = was && (was.text !== c.text || was.cost !== c.cost || was.copies !== c.copies || was.type !== c.type || was.colour !== c.wl?.colour || was.name !== c.name || was.fa !== (c.firstAppearance || ''))
+    const status = !was ? 'new' : remade.has(c.id) ? 'new' : differs ? 'changed' : 'kept'
+    return {
+      id: c.id, name: c.name, type: c.type, cost: c.cost, vp: c.vp, copies: c.copies, text: c.text, colour: c.wl?.colour,
+      attack: !!c.attack, defense: !!c.defense, ongoing: !!c.ongoing, construct: !!c.ongoing && c.type !== 'location', location: c.type === 'location',
+      bl: !!(c.blBack || c.blFront), blFront: c.blFront || '', keywords: bKeywords(c), endVp: c.vp === null, fa: c.firstAppearance || '',
+      status, was: status === 'kept' ? null : was, art: art(c.id),
+    }
+  }
+  syncWlPool({ wol: true, wlPool: 'balanced' })
+  try {
+    remade = wlbRemade()
+    const rules = readJson('src/data/wolBalanced.json').patch.rules ?? {}
+    const cards = WL_MAIN_DECK.filter(c => c.copies > 0).map(bcard)
+    const inDeck = new Set(cards.map(c => c.id))
+    const backs = WL_BACKS.filter(c => !c.blFront || inDeck.has(c.blFront)).map(bcard)
+    const villains = WL_SUPER_VILLAINS.map(bcard)
+    const commanders = WL_HEROES.map(h => {
+      const c = WL_COMMANDERS.find(x => x.id === h.cmd), o = pristine(c.id), oh = pristine(h.id)
+      const lines = c.text.split('\n'), olines = o ? o.text.split('\n') : lines
+      const text = lines.slice(1).join('\n'), wasText = olines.slice(1).join('\n')
+      const wasColour = oh?.wl?.colour ?? o?.wl?.colour
+      const renamed = !!oh && oh.name !== h.name
+      const moved = wasText !== text || (o && o.cost !== c.cost) || (wasColour && wasColour !== h.wl.colour)
+      return { id: h.id, name: h.name, colour: h.wl.colour, cost: c.cost, text, unlock: c.wl.unlock ?? null, art: art(h.id) || art(h.cmd), keywords: bKeywords({ ...c, text }),
+        status: !o ? 'new' : renamed ? 'new' : moved ? 'changed' : 'kept',
+        was: o && (renamed || moved) ? { name: oh?.name ?? o.name, text: wasText, cost: o.cost, colour: wasColour } : null }
+    })
+    // cards that left the set: in War of Light's main deck, not in Balanced's
+    const cut = WL_MAIN_DECK.filter(c => !(c.copies > 0)).map(c => { const o = pristine(c.id); return { id: c.id, name: o?.name ?? c.name, colour: o?.wl?.colour, cost: o?.cost, type: o?.type, text: o?.text ?? '' } })
+    return { rules, cards, backs, villains, commanders, cut, colours: ['yellow', 'blue', 'black', 'red', 'green', 'white'] }
+  } finally { syncWlPool({ wol: true, wlPool: 'wol' }) }
+}
+data.balanced = balanced()
 const page = readFileSync(new URL('./page.html', import.meta.url), 'utf8').replace('__DATA__', JSON.stringify(data).replace(/</g, '\\u003c'))
 mkdirSync(dirname(out), { recursive: true })
 writeFileSync(out, page)

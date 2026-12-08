@@ -202,11 +202,27 @@ dialog.tsheet::backdrop { background: rgb(0 0 0 / .6) }
 .tstats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px }
 .tstats div { background: var(--chip); border-radius: 6px; padding: 8px 9px; min-width: 0 }
 .tstats b { display: block; font-size: 17px }
+/* Balanced tab: the keyword rework */
+.st { font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; padding: 2px 6px; border-radius: 3px; border: 1px solid var(--rule); color: var(--muted) }
+.st.changed { color: var(--orange); border-color: var(--orange) } .st.new { color: var(--green); border-color: var(--green) }
+.bsides { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px }
+@media (max-width: 640px) { .bsides { grid-template-columns: 1fr } }
+.bsides .macro h3 { display: flex; align-items: center; gap: 8px }
+.brow { display: flex; align-items: center; gap: 8px; flex-wrap: wrap }
+.bkwgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr)); gap: 0 28px }
+.bkwgrid > div { display: flex; flex-direction: column; gap: 2px; padding-block: 9px; border-top: 1px solid var(--rule); min-width: 0 }
+.bkwgrid .kw { display: flex; align-items: center; gap: 8px }
+.bkwgrid span.d { font-size: 14px }
+.bkwgrid .where { font-size: 12px; color: var(--muted) }
+.bfilters .row > .label { min-width: 62px }
+#bNumbers td, #bSides td { white-space: nowrap }
+.bunlock { font-weight: 700; font-size: 13px }
 </style>
 
 <main>
   <nav class="tabs" role="tablist" aria-label="Pages">
     <button type="button" role="tab" id="tabBtnSet" aria-selected="true" aria-controls="tabSet">The set</button>
+    <button type="button" role="tab" id="tabBtnBal" aria-selected="false" aria-controls="tabBal">Balanced</button>
     <button type="button" role="tab" id="tabBtnRework" aria-selected="false" aria-controls="tabRework">Rework</button>
     <button type="button" role="tab" id="tabBtnIdeas" aria-selected="false" aria-controls="tabIdeas">Proposed changes</button>
     <button type="button" role="tab" id="tabBtnTiers" aria-selected="false" aria-controls="tabTiers">Card tiers</button>
@@ -336,6 +352,56 @@ dialog.tsheet::backdrop { background: rgb(0 0 0 / .6) }
       <li><b>Unique cards.</b> Keywords grow with new single designs, never more copies; the main deck is 177 cards, the six colours about 30 each.</li>
     </ol>
   </section>
+  </div>
+  <div id="tabBal" class="tabpane" role="tabpanel" aria-labelledby="tabBtnBal" hidden>
+    <header style="display:flex;flex-direction:column;gap:14px">
+      <div class="label">The keyword rework · played from the Balanced lobby switch</div>
+      <h1>Balanced</h1>
+      <p class="lede">War of Light rebuilt around two sides: three colours that discard and three that destroy. Green’s Green Lanterns replace Violet’s Star Sapphires, every colour has its own keyword, and Constructs live in a three-slot Battery. Same cards, same ids as War of Light; here is the whole set, what was kept, what changed and what is new.</p>
+      <div class="spectrum" id="bSpectrum" aria-hidden="true"></div>
+      <div class="stats" id="bStats"></div>
+    </header>
+    <section>
+      <h2>Two sides</h2>
+      <div class="bsides" id="bSidesBox"></div>
+    </section>
+    <section>
+      <h2>The keywords</h2>
+      <p class="note">One main keyword a colour; the shared ones are each side’s way in (and, on the destroy side, its payoff and slow way back).</p>
+      <div class="bkwgrid" id="bKwGloss"></div>
+    </section>
+    <section>
+      <h2>The rules</h2>
+      <ol class="principles" id="bRules"></ol>
+      <h3>What was cut</h3>
+      <p id="bCut"></p>
+    </section>
+    <section>
+      <h2>The numbers</h2>
+      <p class="note">Designs are different cards; copies count every card in the deck. Constructs are Ongoing cards (they sit in the Battery); Locations are separate and safe. Card types count designs, Constructs included.</p>
+      <div class="scroll"><table id="bNumbers"></table></div>
+      <h3>Cost curve</h3>
+      <p class="note">Copies by cost, main deck.</p>
+      <div class="scroll"><table id="bCurve"></table></div>
+      <h3>Keyword by colour, designs</h3>
+      <div class="scroll"><table id="bKwD"></table></div>
+      <h3>Keyword by colour, copies</h3>
+      <div class="scroll"><table id="bKwC"></table></div>
+      <h3>The two sides</h3>
+      <div class="scroll"><table id="bSides"></table></div>
+    </section>
+    <section>
+      <h2>Every card</h2>
+      <div class="filters bfilters">
+        <div class="row"><span class="label">Colour</span><span class="row" id="bColourChips"></span></div>
+        <div class="row"><span class="label">Keyword</span><span class="row" id="bKwChips"></span></div>
+        <div class="row"><span class="label">Status</span><span class="row" id="bStChips"></span><input id="bQ" type="search" placeholder="Search names and text" aria-label="Search Balanced cards"><span class="count" id="bCount" aria-live="polite"></span></div>
+      </div>
+      <div id="bCards" style="display:flex;flex-direction:column;gap:22px"></div>
+    </section>
+    <section><h2>Black Lantern sides</h2><p class="note">Three a colour. The front, destroyed, flips and goes into your Crypt as this side with an Evolve counter; Resurrect brings it back with its counters, each death adds one (up to 5), and at a reshuffle you may shuffle it back into your deck.</p><div class="grid" id="bBacks"></div></section>
+    <section><h2>Super-Villains</h2><p class="note">Changes are marked. Where a Super-Villain’s text or First Appearance moved, the War of Light version is struck through.</p><div class="grid" id="bVillains"></div></section>
+    <section><h2>Commanders</h2><p class="note">Open to everyone: no draft or deal. Call any commander whose unlock your deck meets (cards you own outside your Crypt), once a game, paying its call cost. Calling clears your Punches and Vulnerabilities from the game.</p><div class="grid" id="bCommanders"></div></section>
   </div>
   <div id="tabRework" class="tabpane" role="tabpanel" aria-labelledby="tabBtnRework" hidden>
     <header style="display:flex;flex-direction:column;gap:14px">
@@ -732,6 +798,156 @@ if (DATA.rework) {
   document.getElementById('rwVillains').append(...R.villains.map(r => rwItem(r, 'rework super-villain')))
 }
 
+// ── the Balanced tab (DATA.balanced, tools/wol/build.mjs): the keyword rework ──
+if (DATA.balanced) {
+  const B = DATA.balanced, BC = B.colours
+  const bname = c => DATA.colours[c]?.name ?? c[0].toUpperCase() + c.slice(1)
+  const KEYS = ['Madness', 'Recall', 'Undying', 'Delve', 'Will', 'Resurrect', 'Surveil', 'Entomb', 'Ember', 'Construct']
+  const MAIN = { yellow: 'Madness', blue: 'Recall', black: 'Undying', red: 'Delve', green: 'Will', white: 'Resurrect' }
+  const KWNAME = { madness: 'Madness', undying: 'Undying', recall: 'Recall', delve: 'Delve', will: 'Will', resurrect: 'Resurrect', construct: 'Construct', ember: 'Ember', entomb: 'Entomb' }
+  const SIDES = [['Discard', ['yellow', 'blue', 'black'], 'Surveil', 'Look at the top N cards of your deck. Put any into your discard pile and the rest back on top in any order.'],
+    ['Destroy', ['red', 'green', 'white'], 'Entomb and Ember', 'Entomb puts cards from the Line-Up into your Crypt; Ember pays off when they, or your own cards, are destroyed, and returns at the reshuffle.']]
+  const GL = [
+    ['Madness', 'yellow', 'When this is discarded from your hand or the top of your deck during your turn, its effect happens. Madness set off while you draw your new hand at the end of your turn waits and happens at the start of your next turn.'],
+    ['Recall N', 'blue', 'When you draw your new hand at the end of your turn, you may discard the top N cards of your deck instead of drawing one card; if you do, put this card from your discard pile into your hand. Asked once a turn, at that draw only.'],
+    ['Undying', 'black', 'Once each turn you may play this from your discard pile, as if from your hand. Each time you discard a card on your own turn, you may play one more Undying card from your pile. Each Undying card plays at most once a turn.'],
+    ['Delve', 'red', 'Choose one: the card’s plain effect, or Delve. Delve: destroy any number of cards costing 1 or more from your discard pile; the effect goes by their total cost, in the steps printed on the card, the top step the most it can give. Starters and Weaknesses can’t be Delved. Never lowers a cost.'],
+    ['Will', 'green', 'Each time one or more of your cards are destroyed, gain 1 Will (at most ' + (B.rules.willMax ?? 10) + '). It stays from turn to turn. A Green card is its plain effect, or spend Will for a bigger one (Will 3: +4 Power). One Will per destroy, not per card.'],
+    ['Resurrect N', 'white', 'Put a card costing N or less from a Crypt into your hand. A foe’s card goes back to their Crypt at the end of the turn, played or not.'],
+    ['Surveil N', null, 'Yellow, Blue and Black’s shared keyword: look at the top N cards of your deck. Put any into your discard pile and the rest back on top in any order.'],
+    ['Entomb N', null, 'Red, Green and White’s shared keyword: put a card costing N or less from the Line-Up into your Crypt; it counts as destroyed (Will, Ember). Never a Super-Villain or Victory Point card.'],
+    ['Ember', null, 'Shared with Entomb: when this card is destroyed, its effect happens (its Power only on your own turn). At a reshuffle you may shuffle it back from your Crypt into your deck.'],
+    ['Black Lantern', null, 'Every colour has three. The first time the front is destroyed it flips and goes into your Crypt as its Black Lantern side with an Evolve counter; each later destruction adds one (up to 5). At your next reshuffle you may shuffle it back.'],
+  ]
+  const slots = B.rules.constructSlots ?? 3
+  const RULES = [
+    ['The Battery', 'Constructs, the Ongoing cards, stay in play and work every turn. You have ' + slots + ' slots: playing another destroys one of the ' + slots + ' (a destroy: it gives Will and sets off Ember).'],
+    ['Locations are separate and safe', 'They sit outside the Battery, last all game, and nothing can destroy them.'],
+    ['No reshuffle in the middle of a turn', 'An empty deck draws nothing until your new hand. No loops inside a turn; long turns come from Constructs, Undying and saved Will.'],
+    ['Madness waits at the draw', 'Madness set off while you draw your new hand (Recall’s discards) is held until the start of your next turn.'],
+    ['Undying counts discards', 'Each card you discard on your own turn lets you play one more Undying card from your pile, once each.'],
+    ['Less draw-and-discard', 'Fewer cards that draw and discard in a loop; every card of a colour carries its keyword where it can.'],
+    ['Commanders open to all', 'No commander draft. Each is unlocked by what your deck holds (cards you own outside the Crypt), e.g. Sinestro: 4 Madness cards. Any player may call any unlocked one, once a game; several players may call the same one; each pays the call cost.'],
+    ['Calling clears', 'Calling a commander clears all your Punches and Vulnerabilities out of the game (not to the Crypt, so no Will). Weaknesses stay.'],
+    ['Scoring', 'Victory Points, Super-Villain Trophies and Weapons score as they do in War of Light.'],
+  ]
+  const pill = (c, kids) => el('span', { class: 'who', style: 'display:inline-flex;align-items:center;gap:8px' }, [ring(c), kids])
+  const cp = l => l.reduce((n, c) => n + c.copies, 0)
+  const cardsBy = c => B.cards.filter(x => x.colour === c)
+  const kwOf = (l, k) => l.filter(x => x.keywords.includes(k))
+  const un = u => u ? u.n + ' ' + (KWNAME[u.kw] ?? u.kw) + ' card' + (u.n === 1 ? '' : 's') : ''
+  const cnt = (st) => B.cards.filter(c => c.status === st).length
+
+  // header
+  for (const c of BC) document.getElementById('bSpectrum').append(ring(c, true))
+  document.getElementById('bStats').append(...[[cp(B.cards), 'cards in the main deck'], [B.cards.length, 'designs'], [cnt('kept'), 'kept'], [cnt('changed'), 'changed'], [cnt('new'), 'new'],
+    [B.villains.length, 'Super-Villains'], [B.commanders.length, 'commanders'], [B.backs.length, 'Black Lantern sides']].map(([n, w]) => el('span', {}, [el('b', { text: String(n) }), ' ' + w])))
+
+  // the two sides
+  document.getElementById('bSidesBox').append(...SIDES.map(([name, cols, shared, desc]) => el('div', { class: 'macro' }, [
+    el('h3', {}, [el('span', { text: name + ' side' }), ...cols.map(c => ring(c, true))]),
+    ...cols.map(c => el('div', { class: 'side' }, [el('div', { class: 'who' }, [ring(c), bname(c), el('span', { class: 'kw', text: MAIN[c] })]), el('p', { text: DATA.colours[c]?.corps + ' · ' + cp(cardsBy(c)) + ' cards' })])),
+    el('div', { class: 'side' }, [el('div', { class: 'who' }, [el('span', { class: 'label', text: 'Shared' }), el('span', { class: 'kw', text: shared })]), el('p', { text: desc })]),
+  ])))
+  // keywords
+  document.getElementById('bKwGloss').append(...GL.map(([k, c, t]) => el('div', {}, [
+    el('span', { class: 'kw' }, c ? [ring(c), k] : [k]), el('span', { class: 'd', text: t }), el('span', { class: 'where', text: c ? bname(c) + '’s keyword · ' + cp(kwOf(cardsBy(c), k.split(' ')[0])) + ' copies' : '' })])))
+  // rules
+  document.getElementById('bRules').append(...RULES.map(([h, t]) => el('li', {}, [el('b', { text: h + '. ' }), t])))
+  document.getElementById('bCut').textContent = 'Mill, Delirium, Devour, Dredge (as it was) and Tithe are cut, and with them Violet and the Star Sapphires: Green takes their place. No card in a Balanced room carries a cut keyword; where a kept card did, it was converted to its colour’s new keyword.' + (B.cut.length ? ' Dropped from the deck: ' + B.cut.map(c => c.name).join(', ') + '.' : '')
+
+  // the numbers
+  const frame = l => [l.filter(x => x.construct).length, l.filter(x => x.location).length, l.filter(x => x.attack).length, l.filter(x => x.defense).length, l.filter(x => x.bl).length]
+  const types = l => ['hero', 'villain', 'superPower', 'equipment'].map(t => l.filter(x => x.type === t).length)
+  const whoCell = c => el('span', { class: 'who' }, [ring(c), bname(c)])
+  rwTable('bNumbers', ['Colour', 'Designs', 'Copies', 'Constructs', 'Locations', 'Attacks', 'Defenses', 'Black Lanterns', 'Heroes', 'Villains', 'Super Powers', 'Equipment'], [
+    ...BC.map(c => { const l = cardsBy(c); return [whoCell(c), l.length, cp(l), ...frame(l), ...types(l)] }),
+    [el('b', { text: 'All' }), B.cards.length, cp(B.cards), ...frame(B.cards), ...types(B.cards)],
+  ])
+  const costs = [...new Set(B.cards.map(c => Math.min(c.cost, 8)))].sort((a, b) => a - b)
+  const curve = l => costs.map(k => cp(l.filter(x => Math.min(x.cost, 8) === k)))
+  rwTable('bCurve', ['Colour', ...costs.map(k => k === 8 ? '8+' : String(k)), 'Copies'], [
+    ...BC.map(c => { const l = cardsBy(c); return [whoCell(c), ...curve(l), cp(l)] }),
+    [el('b', { text: 'All' }), ...curve(B.cards), cp(B.cards)],
+  ])
+  const ringHead = ['Keyword', ...BC.map(c => el('span', { class: 'who', title: bname(c) }, [ring(c), bname(c)])), 'All']
+  rwTable('bKwD', ringHead, KEYS.map(k => [el('span', { class: 'kw', text: k }), ...BC.map(c => kwOf(cardsBy(c), k).length), kwOf(B.cards, k).length]))
+  rwTable('bKwC', ringHead, KEYS.map(k => [el('span', { class: 'kw', text: k }), ...BC.map(c => cp(kwOf(cardsBy(c), k))), cp(kwOf(B.cards, k))]))
+  const sideRow = (label, cols) => {
+    const l = B.cards.filter(x => cols.includes(x.colour))
+    return [label, l.length, cp(l), ...frame(l), cp(kwOf(l, 'Surveil')), cp(kwOf(l, 'Entomb')), cp(kwOf(l, 'Ember')), cp(kwOf(l, 'Will')), cp(l.filter(x => x.colour && x.keywords.includes(MAIN[x.colour])))]
+  }
+  rwTable('bSides', ['Side', 'Designs', 'Copies', 'Constructs', 'Locations', 'Attacks', 'Defenses', 'Black Lanterns', 'Surveil', 'Entomb', 'Ember', 'Will', 'Main keyword'], [
+    sideRow(el('span', { class: 'who' }, [...['yellow', 'blue', 'black'].map(c => ring(c)), 'Discard']), ['yellow', 'blue', 'black']),
+    sideRow(el('span', { class: 'who' }, [...['red', 'green', 'white'].map(c => ring(c)), 'Destroy']), ['red', 'green', 'white']),
+    sideRow(el('b', { text: 'All' }), BC),
+  ])
+
+  // a card, with its status and what War of Light said
+  function bItem(c, o = {}) {
+    const tags = [...c.keywords.filter(k => k !== 'Construct')]
+    if (c.construct) tags.push('Construct')
+    if (c.location) tags.push('Location')
+    if (c.attack) tags.push('Attack')
+    if (c.defense) tags.push('Defense')
+    if (c.bl) tags.push('Black Lantern')
+    if (c.endVp) tags.push('VP at the end')
+    const w = c.was
+    const diffs = w ? [w.name !== c.name ? w.name : null, w.colour && w.colour !== c.colour ? bname(w.colour) : null, w.cost !== c.cost ? 'cost ' + w.cost : null, w.copies !== undefined && w.copies !== c.copies ? '×' + w.copies : null].filter(Boolean) : []
+    const meta = [ring(c.colour), el('span', { text: bname(c.colour) + (o.commander ? ' · Commander' : TYPE[c.type] ? ' · ' + TYPE[c.type] : '') + (c.copies > 1 ? ' · ×' + c.copies : '') }), el('span', { class: 'st ' + c.status, text: c.status })]
+    const wasText = w ? (o.commander ? w.text : w.text) : ''
+    const fa = c.fa
+    return el('article', { class: 'item' }, [
+      c.art ? el('div', { class: 'pic' }, el('img', { src: 'art/' + c.art + '.webp', alt: '', loading: 'lazy', decoding: 'async' })) : null,
+      el('div', { class: 'top' }, [el('div', { class: 'name', text: c.name }), el('div', { class: 'cost', text: String(c.cost), 'aria-label': (o.commander ? 'Call for ' : 'Cost ') + c.cost })]),
+      el('div', { class: 'meta' }, meta),
+      o.commander ? el('div', { class: 'bunlock', text: 'Unlock: ' + (c.unlock ? un(c.unlock) : 'none') + ' · Call: ' + c.cost + ' Power' }) : null,
+      el('div', { class: 'text', text: c.text }),
+      fa ? el('div', { class: 'fa' }, [el('b', { text: 'First Appearance: ' }), fa]) : null,
+      tags.length ? el('div', { class: 'tags' }, tags.map(t => el('span', { class: 'tag', text: t }))) : null,
+      c.blFront ? el('div', { class: 'fa' }, [el('b', { text: 'Front: ' }), B.cards.find(x => x.id === c.blFront)?.name ?? c.blFront]) : null,
+      w && (w.text !== c.text || w.fa !== (c.fa || '') || diffs.length) ? el('div', {}, [
+        el('div', { class: 'lbl', text: 'War of Light' + (diffs.length ? ' · ' + diffs.join(' · ') : '') }),
+        w.text !== c.text ? el('div', { class: 'was', text: wasText }) : null,
+        w.fa !== (c.fa || '') && w.fa ? el('div', { class: 'was', text: 'First Appearance: ' + w.fa }) : null]) : null,
+    ])
+  }
+
+  // every card: filters by colour, keyword and status
+  const f = { colour: new Set(), kw: new Set(), st: new Set() }
+  const chipRow = (id, list, set, label) => {
+    const box = document.getElementById(id)
+    const all = el('button', { class: 'chip', type: 'button', 'aria-pressed': 'true', text: 'All' })
+    box.append(all)
+    const btns = list.map(([v, kids]) => { const b = el('button', { class: 'chip', type: 'button', 'aria-pressed': 'false', 'data-v': v }, kids); box.append(b); return b })
+    const sync = () => { all.setAttribute('aria-pressed', String(!set.size)); for (const b of btns) b.setAttribute('aria-pressed', String(set.has(b.dataset.v))) }
+    all.addEventListener('click', () => { set.clear(); sync(); bRender() })
+    for (const b of btns) b.addEventListener('click', () => { set.has(b.dataset.v) ? set.delete(b.dataset.v) : set.add(b.dataset.v); sync(); bRender() })
+  }
+  chipRow('bColourChips', BC.map(c => [c, [ring(c), bname(c)]]), f.colour)
+  chipRow('bKwChips', [...KEYS, 'Black Lantern', 'Attack', 'Defense', 'Location'].map(k => [k, k]), f.kw)
+  chipRow('bStChips', ['kept', 'changed', 'new'].map(s => [s, s[0].toUpperCase() + s.slice(1)]), f.st)
+  const hasTag = (c, k) => k === 'Black Lantern' ? c.bl : k === 'Attack' ? c.attack : k === 'Defense' ? c.defense : k === 'Location' ? c.location : c.keywords.includes(k)
+  function bRender() {
+    const q = document.getElementById('bQ').value.trim().toLowerCase()
+    const list = B.cards.filter(c => (!f.colour.size || f.colour.has(c.colour)) && (!f.kw.size || [...f.kw].some(k => hasTag(c, k))) && (!f.st.size || f.st.has(c.status)) && (!q || (c.name + ' ' + c.text).toLowerCase().includes(q)))
+    const box = document.getElementById('bCards')
+    box.replaceChildren()
+    document.getElementById('bCount').textContent = list.length + ' of ' + B.cards.length
+    if (!list.length) { box.append(el('p', { class: 'empty', text: 'No card matches. Clear a filter to see more.' })); return }
+    for (const c of BC) {
+      const cs = list.filter(x => x.colour === c).sort((a, b) => a.cost - b.cost || a.name.localeCompare(b.name))
+      if (!cs.length) continue
+      box.append(el('div', { class: 'group' }, [el('h3', {}, [ring(c, true), bname(c), el('small', { text: DATA.colours[c]?.corps + ' · ' + MAIN[c] + ' · ' + cp(cs) + ' cards' })]), el('div', { class: 'grid' }, cs.map(x => bItem(x)))]))
+    }
+  }
+  document.getElementById('bQ').addEventListener('input', bRender)
+  bRender()
+  document.getElementById('bBacks').append(...BC.flatMap(c => B.backs.filter(x => x.colour === c)).map(x => bItem(x)))
+  document.getElementById('bVillains').append(...B.villains.map(x => bItem(x)))
+  document.getElementById('bCommanders').append(...BC.flatMap(c => B.commanders.filter(x => x.colour === c)).map(x => bItem({ ...x, type: 'hero', copies: 1, attack: false, defense: false, bl: false, endVp: false, fa: '', keywords: x.keywords.filter(k => k !== 'Construct') }, { commander: true })))
+}
+
 // the Ideas tab (tools/wol/ideas.mjs): proposals worded as they would print
 function ideaItem(r, sid) {
   const kw = r.kind === 'keyword'
@@ -1027,7 +1243,7 @@ if (DATA.ideas) {
     }
   }
 }
-const tabs = [['tabBtnSet', 'tabSet'], ['tabBtnRework', 'tabRework'], ['tabBtnIdeas', 'tabIdeas'], ['tabBtnTiers', 'tabTiers'], ['tabBtnChamp', 'tabChamp'], ['tabBtnSalt', 'tabSalt']]
+const tabs = [['tabBtnSet', 'tabSet'], ['tabBtnBal', 'tabBal'], ['tabBtnRework', 'tabRework'], ['tabBtnIdeas', 'tabIdeas'], ['tabBtnTiers', 'tabTiers'], ['tabBtnChamp', 'tabChamp'], ['tabBtnSalt', 'tabSalt']]
 function showTab(id) {
   for (const [b, p] of tabs) { document.getElementById(b).setAttribute('aria-selected', String(p === id)); document.getElementById(p).hidden = p !== id }
   try { localStorage.setItem('wolTab', id) } catch { /* private window */ }
@@ -1035,7 +1251,8 @@ function showTab(id) {
 for (const [b, p] of tabs) document.getElementById(b).addEventListener('click', () => { showTab(p); window.scrollTo(0, 0) })
 // no Rework proposal now: its tab is hidden
 if (!DATA.rework) document.getElementById('tabBtnRework').hidden = true
+if (!DATA.balanced) document.getElementById('tabBtnBal').hidden = true
 // no Ideas tab now either (the proposals stay in tools/wol/ideas.mjs; pass them as `ideas` in build.mjs to show them again)
 if (!DATA.ideas && !DATA.proposed) document.getElementById('tabBtnIdeas').hidden = true
-try { const t = localStorage.getItem('wolTab'); if ((t === 'tabIdeas' && (DATA.ideas || DATA.proposed)) || (t === 'tabRework' && DATA.rework) || (t === 'tabTiers' && DATA.tiers?.length) || (t === 'tabChamp' && DATA.champ) || (t === 'tabSalt' && DATA.saltroad)) showTab(t) } catch { /* private window */ }
+try { const t = localStorage.getItem('wolTab'); if ((t === 'tabIdeas' && (DATA.ideas || DATA.proposed)) || (t === 'tabRework' && DATA.rework) || (t === 'tabBal' && DATA.balanced) || (t === 'tabTiers' && DATA.tiers?.length) || (t === 'tabChamp' && DATA.champ) || (t === 'tabSalt' && DATA.saltroad)) showTab(t) } catch { /* private window */ }
 </script>
