@@ -964,6 +964,8 @@ export function PlayerView(p: {
     /** War of Light: the card types in their pile, for Delirium in Threshold's place */
     types?: CardType[] }
   /** War of Light: the Super-Villains they've beaten, and the ones kept as trophies (public: they sit in front) */
+  /** War of Light Balanced: their Will and the commander they've called ('' until then); no Threshold */
+  balanced?: { will: number; commander: string }
   trophies?: { cards: CardFaceData[]; beaten: number
     /** War of Light Balanced: no weapons; every villain beaten is owned (works every turn, outside the Battery's slots) */
     owned?: boolean }
@@ -982,10 +984,10 @@ export function PlayerView(p: {
         <div role="dialog" aria-label={p.name} style={{ color: color.ink, flex: '1 1 0', minHeight: 0, margin: '0 -12px', background: color.card, borderTop: '2.5px solid ' + color.ink, borderRadius: '12px 12px 0 0',
           boxShadow: '0 -4px 0 rgba(43,33,25,.18)', padding: 14, display: 'flex', flexDirection: 'column', gap: 12, overflowY: 'auto' }}>
           <div style={{ display: 'flex', gap: 12, alignItems: 'flex-start' }}>
-            <HeroDisc hero={p.hero} size={60} faceDown={p.frozen} />
+            <HeroDisc hero={p.hero} initial={p.balanced ? p.name.trim()[0]?.toUpperCase() : undefined} size={60} faceDown={p.frozen} />
             <div style={{ flex: 1, minWidth: 0 }}>
               <div style={{ fontFamily: font.display, fontSize: 32, lineHeight: 0.9, letterSpacing: '.03em' }}>{p.name.toUpperCase()}</div>
-              <div style={{ fontFamily: font.display, fontSize: 17, letterSpacing: '.04em', color: color.muted }}>{p.frozen ? 'FROZEN' : p.heroName.toUpperCase()}</div>
+              <div style={{ fontFamily: font.display, fontSize: 17, letterSpacing: '.04em', color: color.muted }}>{p.frozen ? 'FROZEN' : p.balanced ? (p.balanced.commander ? p.balanced.commander.toUpperCase() : 'NO COMMANDER YET') : p.heroName.toUpperCase()}</div>
               <div style={{ fontFamily: font.body, fontWeight: 700, fontSize: 14, lineHeight: 1.25 }}>{p.ability}</div>
             </div>
             <button data-sfx="sheetClose" onClick={p.onBack} aria-label="Close" style={{ width: 44, height: 44, flex: 'none', border: '2px solid ' + color.ink, borderRadius: '50%', background: 'transparent', fontFamily: font.body, fontWeight: 700, fontSize: 20, color: color.ink }}>✕</button>
@@ -1007,7 +1009,7 @@ export function PlayerView(p: {
           ) : null}
           {p.bn ? (() => {
             // Blackest Night: HAND / DECK / DISCARD (gold while their Threshold is on) / CRYPT, the pips, then tabs
-            const on = p.discard >= p.bn.line
+            const on = !p.balanced && p.discard >= p.bn.line
             const cell = (label: string, n: number, gold = false) => (
               <div style={{ flex: 1, textAlign: 'center', padding: '6px 0', background: gold ? color.gold : 'transparent' }}>
                 <div style={{ fontFamily: font.display, fontSize: 30, lineHeight: 1 }}>{n}</div>
@@ -1017,8 +1019,8 @@ export function PlayerView(p: {
             const shown = tab === 'locations' ? p.locations : tab === 'discard' ? (p.discardTop ? [p.discardTop] : []) : p.bn.crypt
             return (
               <>
-                <div style={{ flex: 'none', display: 'flex', border: '2px solid ' + color.ink, borderRadius: radius.tile, overflow: 'hidden' }}>{cell('HAND', p.hand)}{cell('DECK', p.deck)}{cell('DISCARD', p.discard, on)}{cell('CRYPT', p.bn.crypt.length)}</div>
-                {p.bn.types ? (
+                <div style={{ flex: 'none', display: 'flex', border: '2px solid ' + color.ink, borderRadius: radius.tile, overflow: 'hidden' }}>{cell('HAND', p.hand)}{cell('DECK', p.deck)}{cell('DISCARD', p.discard, on)}{cell('CRYPT', p.bn.crypt.length)}{p.balanced ? cell('WILL', p.balanced.will) : null}</div>
+                {p.balanced ? null : p.bn.types ? (
                   // War of Light: Delirium, not Threshold (the user, 2026-11-08)
                   <div style={{ display: 'flex', alignItems: 'center', gap: 10, fontFamily: font.body, fontWeight: 600, fontSize: 12.5 }}>
                     <span style={{ display: 'flex', gap: 2 }}>{PILE_TYPES.map(t => <TypeMark key={t} type={t} size={14} missing={!p.bn!.types!.includes(t)} />)}</span>

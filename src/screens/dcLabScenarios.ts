@@ -2338,7 +2338,7 @@ function wlTable(turn = 'p0'): DcState {
 function wlbTable(): DcState {
   const s: DcState = { ...wlTable(), wlPool: 'balanced' }
   syncWlPool(s)
-  s.seatOrder.forEach((id, i) => { P(s, id).hero = ['wlhSinestro', 'wlhBlackHand', 'wlhMera', 'wlhStarSapphire'][i]; if (i) P(s, id).wlbWill = [0, 3, 7, 10][i] })
+  s.seatOrder.forEach((id, i) => { P(s, id).hero = ''; if (i) P(s, id).wlbWill = [0, 3, 7, 10][i] })
   const p = P(s, 'p0')
   p.wlbWill = 4
   s.lineUp = ['wlScarecrow#50', 'wlSaintWalker#50', 'wlRedRing#50', 'wlDexStarr#50', 'wlCarol#50']

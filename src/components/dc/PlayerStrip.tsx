@@ -1,8 +1,9 @@
 import { CryptMark } from './bnMarks';
-import { CommanderMark, WillMark } from './wlMarks';
+import { CommanderMark } from './wlMarks';
 import React, { useEffect, useLayoutEffect, useRef } from 'react';
 import type { HeroId } from './types';
 import { HeroDisc, VpMark } from './marks';
+import { WL_TAG } from './wlLook';
 import { color, dcWord, font, night } from './tokens';
 import { LegendMark, VowBadge } from './srMarks';
 import { useDcNight } from './night';
@@ -67,7 +68,8 @@ export interface Seat {
   /** War of Light: their commander's crown on their token (W3), filled in its Corps colour in play, dashed waiting */
   cmd?: { hex: string; light: boolean; inPlay: boolean; name: string };
   /** War of Light Balanced: their Will (0-10), a green chip on the token's upper left */
-  will?: number;
+  /** War of Light Balanced: their Will as ten notches under the disc */
+  willBar?: number;
   /** Saltroad: their Legend (in the Victory Points' place) */
   legend?: number;
   /** Saltroad: their Master's Vow (in the crown's place): the House, kept or locked, its progress */
@@ -93,10 +95,21 @@ function OddsMeter({ odds, onInk, style }: { odds: number; onInk?: boolean; styl
   );
 }
 
-/** War of Light: a foe's commander as a 17 crown badge on the token's lower right (W3). */
-function CmdCrown({ c }: { c: NonNullable<Seat['cmd']> }) {
+/** War of Light Balanced: a seat's Will, ten notches under its disc (public), in the Crypt and Will chips' place. */
+function WillTicks({ n, onInk, style }: { n: number; onInk?: boolean; style: React.CSSProperties }) {
   return (
-    <span key={c.inPlay ? 'in' : 'wait'} className="dc-anim dc-pop dc-ease-snap" data-dc="cmdb" aria-label={c.name + (c.inPlay ? ' in play' : ' waiting')} style={{ ['--d' as string]: '160ms', position: 'absolute', right: -5, bottom: -5, width: 17, height: 17, borderRadius: '50%', boxSizing: 'border-box',
+    <span data-dc="willCount" aria-hidden style={{ position: 'absolute', height: 7, display: 'flex', gap: 1, pointerEvents: 'none', zIndex: 3, padding: 1, borderRadius: 2, background: n >= 10 ? color.gold : onInk ? color.ink : color.card, ...style }}>
+      {Array.from({ length: 10 }, (_, i) => <span key={i} style={{ flex: 1, background: i < n ? WL_TAG.will : onInk ? 'rgba(246,238,219,.3)' : 'rgba(43,33,25,.22)' }} />)}
+    </span>
+  );
+}
+
+/** War of Light: a foe's commander as a 17 crown badge on the token's lower right (W3). */
+function CmdCrown({ c, up }: { c: NonNullable<Seat['cmd']>;
+  /** a Will bar is under the disc: the crown sits above it */
+  up?: boolean }) {
+  return (
+    <span key={c.inPlay ? 'in' : 'wait'} className="dc-anim dc-pop dc-ease-snap" data-dc="cmdb" aria-label={c.name + (c.inPlay ? ' in play' : ' waiting')} style={{ ['--d' as string]: '160ms', position: 'absolute', right: -5, bottom: up ? 1 : -5, width: 17, height: 17, borderRadius: '50%', boxSizing: 'border-box',
       display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 2, background: c.inPlay ? c.hex : color.card, border: '1.5px ' + (c.inPlay ? 'solid' : 'dashed') + ' ' + color.ink }}>
       <CommanderMark size={10} fill={c.inPlay ? color.white : 'transparent'} />
     </span>
@@ -115,7 +128,7 @@ function CryptCount({ n }: { n: number }) {
 /** War of Light: the Victory Point cards a seat has bought, a gold star and the number on the disc's upper right. */
 function VpCount({ n }: { n: number }) {
   return (
-    <span key={n} className="dc-anim dc-pop dc-ease-snap" data-dc="vpCount" aria-label={n + ' Victory Points bought'} style={{ ['--d' as string]: '160ms', position: 'absolute', right: -7, top: -5, minWidth: 18, height: 16, padding: '0 3px 0 2px', borderRadius: 8, background: color.gold, color: color.ink,
+    <span key={n} className="dc-anim dc-pop dc-ease-snap" data-dc="vpCount" aria-label={n + ' Victory Points bought'} style={{ ['--d' as string]: '160ms', position: 'absolute', right: -7, top: -3, minWidth: 18, height: 16, padding: '0 3px 0 2px', borderRadius: 8, background: color.gold, color: color.ink,
       border: '1.5px solid ' + color.ink, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 1, fontFamily: font.display, fontSize: 11.5, lineHeight: 1, boxSizing: 'border-box', zIndex: 2 }}><VpMark size={10} />{n}</span>
   );
 }
@@ -123,16 +136,8 @@ function VpCount({ n }: { n: number }) {
 /** Saltroad: a seat's Legend, a sun-disc and the number on the disc's upper right (the Victory Points' place). */
 function LegendCount({ n }: { n: number }) {
   return (
-    <span key={n} className="dc-anim dc-pop dc-ease-snap" data-dc="legendCount" aria-label={n + ' Legend'} style={{ ['--d' as string]: '160ms', position: 'absolute', right: -7, top: -5, minWidth: 18, height: 16, padding: '0 3px 0 2px', borderRadius: 8, background: color.gold, color: color.ink,
+    <span key={n} className="dc-anim dc-pop dc-ease-snap" data-dc="legendCount" aria-label={n + ' Legend'} style={{ ['--d' as string]: '160ms', position: 'absolute', right: -7, top: -3, minWidth: 18, height: 16, padding: '0 3px 0 2px', borderRadius: 8, background: color.gold, color: color.ink,
       border: '1.5px solid ' + color.ink, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 1, fontFamily: font.display, fontSize: 11.5, lineHeight: 1, boxSizing: 'border-box', zIndex: 2 }}><LegendMark size={10} color={color.card} />{n}</span>
-  );
-}
-
-/** War of Light Balanced: a seat's Will, a green flame and the number on the disc's upper left (public). */
-function WillCount({ n }: { n: number }) {
-  return (
-    <span key={n} className="dc-anim dc-pop dc-ease-snap" data-dc="willCount" aria-label={n + ' Will'} style={{ ['--d' as string]: '160ms', position: 'absolute', left: -7, top: -5, minWidth: 18, height: 16, padding: '0 3px 0 2px', borderRadius: 8, background: '#1e8a3c', color: color.white,
-      border: '1.5px solid ' + color.ink, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 1, fontFamily: font.display, fontSize: 11.5, lineHeight: 1, boxSizing: 'border-box', zIndex: 2 }}><WillMark size={10} color={color.white} />{n}</span>
   );
 }
 
@@ -287,12 +292,13 @@ function DayStrip({ seats, note, onSeatPress, onLog, selected }: PlayerStripProp
             <div key={s.id} data-dc={'seat:' + s.id} data-sfx={press ? 'menuOpen' : 'none'} style={{ ...hit, ...(hold ? noCallout : {}) }} onClick={press} {...hold} aria-label={'You' + (s.isTurn ? ', your turn' : '') + oddsWords(s) + ': menu' + (hold ? '; hold to react' : '')}>
               <div style={{ position: 'relative', display: 'flex', alignItems: 'center', gap: 7, background: color.ink, color: color.card, borderRadius: 20, padding: '3px 12px 3px 3px', border: s.lending ? '2px dashed ' + night.mystic : undefined,
                 boxShadow: hold && talk?.you === 'open' ? '0 0 0 3px ' + color.gold + ', 0 0 0 5px ' + color.ink : undefined }}>
-                <div data-dc={'disc:' + s.id} data-talk-disc={s.id} style={{ position: 'relative', width: 30, height: 30, borderRadius: '50%', background: color.gold, color: color.ink, display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: font.display, fontSize: 18 }}>{s.hero ? <HeroDisc hero={s.hero} initial={s.initial} size={30} faceDown={s.heroFaceDown} /> : s.initial}{s.sealed !== undefined ? <SealCount n={s.sealed} /> : null}{s.crypt !== undefined ? <CryptCount n={s.crypt} /> : null}{s.will !== undefined ? <WillCount n={s.will} /> : null}{s.vp !== undefined && (s.vp > 0 || s.isYou) ? <VpCount n={s.vp} /> : null}{s.legend !== undefined ? <LegendCount n={s.legend} /> : null}{s.vow ? <VowBadge house={s.vow.house} kept={s.vow.kept} label={s.vow.kept ? 'Vow kept' : `Vow locked, ${s.vow.at} of ${s.vow.n}`} /> : null}{s.cmd ? <CmdCrown c={s.cmd} /> : null}
+                <div data-dc={'disc:' + s.id} data-talk-disc={s.id} style={{ position: 'relative', width: 30, height: 30, borderRadius: '50%', background: color.gold, color: color.ink, display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: font.display, fontSize: 18 }}>{s.hero ? <HeroDisc hero={s.hero} initial={s.initial} size={30} faceDown={s.heroFaceDown} /> : s.initial}{s.sealed !== undefined ? <SealCount n={s.sealed} /> : null}{s.crypt !== undefined ? <CryptCount n={s.crypt} /> : null}{s.vp !== undefined && (s.vp > 0 || s.isYou) ? <VpCount n={s.vp} /> : null}{s.legend !== undefined ? <LegendCount n={s.legend} /> : null}{s.vow ? <VowBadge house={s.vow.house} kept={s.vow.kept} label={s.vow.kept ? 'Vow kept' : `Vow locked, ${s.vow.at} of ${s.vow.n}`} /> : null}{s.cmd ? <CmdCrown c={s.cmd} up={s.willBar !== undefined} /> : null}
                   {hold && talk ? <YouRing state={talk.you} disc={30} coolLeft={talk.coolLeft} dark={false} /> : null}</div>
                 <div style={{ fontFamily: font.display, fontSize: 17, letterSpacing: '.04em' }}>{s.isTurn ? '▶ YOU' : 'YOU'}</div>
                 {/* the menu (room code, your cards, your hero, leave) is behind YOU */}
                 {tight && seats.length >= 5 ? null : <div aria-hidden style={{ fontSize: 14, lineHeight: 1, opacity: 0.85 }}>☰</div>}
                 {s.odds !== undefined ? <OddsMeter odds={s.odds} style={under(3, 30, -6)} /> : null}
+                {s.willBar !== undefined ? <WillTicks n={s.willBar} onInk style={{ left: 3, width: 30, bottom: -3 }} /> : null}
               </div>
             </div>
           );
@@ -302,17 +308,19 @@ function DayStrip({ seats, note, onSeatPress, onLog, selected }: PlayerStripProp
           return (
             <div key={s.id} data-dc={'seat:' + s.id} data-sfx={press ? 'seatTap' : 'none'} style={{ ...hit, flex: '0 1 auto', minWidth: 0 }} onClick={press} aria-label={s.name + "'s turn" + oddsWords(s)}>
               <div style={{ position: 'relative', minWidth: 0, color: color.ink, display: 'flex', alignItems: 'center', gap: 6, background: color.gold, border: '2px ' + (s.lending ? 'dashed' : 'solid') + ' ' + color.ink, borderRadius: 20, padding: '1px 10px 1px 1px' }}>
-                <span data-dc={'disc:' + s.id} data-talk-disc={s.id} style={{ position: 'relative', display: 'inline-flex', flex: 'none' }}><HeroDisc hero={s.hero} initial={s.initial} size={30} faceDown={s.heroFaceDown} away={s.away} />{s.sealed !== undefined ? <SealCount n={s.sealed} /> : null}{s.crypt !== undefined ? <CryptCount n={s.crypt} /> : null}{s.will !== undefined ? <WillCount n={s.will} /> : null}{s.vp !== undefined && (s.vp > 0 || s.isYou) ? <VpCount n={s.vp} /> : null}{s.legend !== undefined ? <LegendCount n={s.legend} /> : null}{s.vow ? <VowBadge house={s.vow.house} kept={s.vow.kept} label={s.vow.kept ? 'Vow kept' : `Vow locked, ${s.vow.at} of ${s.vow.n}`} /> : null}{s.cmd && !s.isYou ? <CmdCrown c={s.cmd} /> : null}{talk?.muted.has(s.id) ? <MuteMark /> : null}</span>
+                <span data-dc={'disc:' + s.id} data-talk-disc={s.id} style={{ position: 'relative', display: 'inline-flex', flex: 'none' }}><HeroDisc hero={s.hero} initial={s.initial} size={30} faceDown={s.heroFaceDown} away={s.away} />{s.sealed !== undefined ? <SealCount n={s.sealed} /> : null}{s.crypt !== undefined ? <CryptCount n={s.crypt} /> : null}{s.vp !== undefined && (s.vp > 0 || s.isYou) ? <VpCount n={s.vp} /> : null}{s.legend !== undefined ? <LegendCount n={s.legend} /> : null}{s.vow ? <VowBadge house={s.vow.house} kept={s.vow.kept} label={s.vow.kept ? 'Vow kept' : `Vow locked, ${s.vow.at} of ${s.vow.n}`} /> : null}{s.cmd && !s.isYou ? <CmdCrown c={s.cmd} up={s.willBar !== undefined} /> : null}{talk?.muted.has(s.id) ? <MuteMark /> : null}</span>
                 <FitName size={17} min={12} style={{ fontFamily: font.display, letterSpacing: '.04em' }}>▶ {s.name.toUpperCase()}</FitName>
                 {s.odds !== undefined ? <OddsMeter odds={s.odds} style={under(1, 30, -8)} /> : null}
+                {s.willBar !== undefined ? <WillTicks n={s.willBar} style={{ left: 1, width: 30, bottom: -4 }} /> : null}
               </div>
               {selected === s.id ? <SelectedBar dark={false} /> : null}
             </div>
           );
         }
         return (
-          <div key={s.id} data-dc={'seat:' + s.id} data-sfx={press ? 'seatTap' : 'none'} style={{ ...hit, width: seats.length >= 5 ? 32 : 44, justifyContent: 'center', margin: seats.length >= 5 ? '-4px 0' : '-4px -5px' }} onClick={press} aria-label={s.name + (s.heroName ? ', ' + s.heroName : '') + (s.away ? ', away' : '') + oddsWords(s)}>
-            <span data-dc={'disc:' + s.id} style={{ position: 'relative', display: 'inline-flex', borderRadius: '50%', outline: s.lending ? '2px dashed ' + night.mystic : undefined, outlineOffset: 1 }} data-talk-disc={s.id}><HeroDisc hero={s.hero} initial={s.initial} size={seats.length >= 5 ? 30 : 34} faceDown={s.heroFaceDown} away={s.away} />{s.sealed !== undefined ? <SealCount n={s.sealed} /> : null}{s.crypt !== undefined ? <CryptCount n={s.crypt} /> : null}{s.will !== undefined ? <WillCount n={s.will} /> : null}{s.vp !== undefined && (s.vp > 0 || s.isYou) ? <VpCount n={s.vp} /> : null}{s.legend !== undefined ? <LegendCount n={s.legend} /> : null}{s.vow ? <VowBadge house={s.vow.house} kept={s.vow.kept} label={s.vow.kept ? 'Vow kept' : `Vow locked, ${s.vow.at} of ${s.vow.n}`} /> : null}{s.cmd && !s.isYou ? <CmdCrown c={s.cmd} /> : null}{talk?.muted.has(s.id) ? <MuteMark /> : null}
+          <div key={s.id} data-dc={'seat:' + s.id} data-sfx={press ? 'seatTap' : 'none'} style={{ ...hit, width: seats.length >= 5 ? 32 : 44, justifyContent: 'center', margin: seats.length >= 5 ? '-4px 0' : '-4px -5px' }} onClick={press} aria-label={s.name + (s.willBar !== undefined ? `, ${s.willBar} Will` : '') + (s.heroName ? ', ' + s.heroName : '') + (s.away ? ', away' : '') + oddsWords(s)}>
+            <span data-dc={'disc:' + s.id} style={{ position: 'relative', display: 'inline-flex', borderRadius: '50%', outline: s.lending ? '2px dashed ' + night.mystic : undefined, outlineOffset: 1 }} data-talk-disc={s.id}><HeroDisc hero={s.hero} initial={s.initial} size={seats.length >= 5 ? 30 : 34} faceDown={s.heroFaceDown} away={s.away} />{s.sealed !== undefined ? <SealCount n={s.sealed} /> : null}{s.crypt !== undefined ? <CryptCount n={s.crypt} /> : null}{s.vp !== undefined && (s.vp > 0 || s.isYou) ? <VpCount n={s.vp} /> : null}{s.legend !== undefined ? <LegendCount n={s.legend} /> : null}{s.vow ? <VowBadge house={s.vow.house} kept={s.vow.kept} label={s.vow.kept ? 'Vow kept' : `Vow locked, ${s.vow.at} of ${s.vow.n}`} /> : null}{s.cmd && !s.isYou ? <CmdCrown c={s.cmd} up={s.willBar !== undefined} /> : null}{talk?.muted.has(s.id) ? <MuteMark /> : null}
+              {s.willBar !== undefined ? <WillTicks n={s.willBar} style={{ left: 1, right: 1, bottom: -5 }} /> : null}
               {/* under the disc, clear of the corner chips; on a seat being looked at, the underline has that place and the meter rides the disc's edge */}
               {s.odds !== undefined ? <OddsMeter odds={s.odds} style={selected === s.id ? { ...under(0, seats.length >= 5 ? 30 : 34, 1), boxShadow: '0 0 0 1px ' + color.card } : under(0, seats.length >= 5 ? 30 : 34, seats.length >= 5 ? -9 : -7)} /> : null}</span>
             {selected === s.id ? <SelectedBar dark={false} /> : null}

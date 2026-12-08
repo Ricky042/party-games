@@ -3,7 +3,7 @@
 // twelve are open to everyone: each shows what unlocks it). Same look as the TAP and ON bars it sits above.
 import { CardArt } from './CardArt'
 import { TypeMark } from './marks'
-import { CommanderMark, ConstructPips, WillMark } from './wlMarks'
+import { CommanderMark, ConstructPips } from './wlMarks'
 import { CORPS, CORPS_HEX } from './wlLook'
 import type { WlCorps } from './wlLook'
 import type { CardType } from './types'
@@ -24,9 +24,7 @@ export interface BatteryData { slots: BatterySlotData[]; max: number; locations:
   /** the beaten Super-Villains, in the order beaten (a row of their own: "VILLAINS · no slot") */
   villains?: BatteryVillain[]
   /** commanders you could call now (the crown's count) */
-  callable: number; called: boolean
-  /** your Will (0-10), the green chip */
-  will: number }
+  callable: number; called: boolean }
 
 const GREEN = '#1e8a3c'
 
@@ -42,7 +40,7 @@ export function Battery({ b, onOpen, onCommanders }: { b: BatteryData; onOpen: (
           BATT
           <small style={{ fontFamily: font.body, fontWeight: 700, fontSize: 10, color: full ? color.gold : color.white }}>{b.slots.length}/{b.max}</small>
         </span>
-        {Array.from({ length: shown }, (_, i) => b.slots[i] ? <Slot key={b.slots[i].inst} s={b.slots[i]} onOpen={() => onOpen(b.slots[i].inst)} /> : <EmptySlot key={'e' + i} n={i + 1} />)}
+        {Array.from({ length: shown }, (_, i) => b.slots[i] ? <Slot key={b.slots[i].inst} s={b.slots[i]} onOpen={() => onOpen(b.slots[i].inst)} /> : <EmptySlot key={'e' + i} n={i + 1} tight={shown > 3} />)}
         {onCommanders ? (
           <button type="button" data-sfx="select" data-dc="cmdOpen" onClick={onCommanders} aria-label={b.called ? 'Commanders' : `Commanders, ${b.callable} ready to call`}
             style={{ flex: 'none', width: 40, boxSizing: 'border-box', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 1, cursor: 'pointer', padding: 0, position: 'relative',
@@ -52,10 +50,9 @@ export function Battery({ b, onOpen, onCommanders }: { b: BatteryData; onOpen: (
           </button>
         ) : null}
       </div>
-      {(
+      {b.locations.length ? (
         <div className="pg-noscroll" data-dc="locchips" style={{ display: 'flex', alignItems: 'center', gap: 5, overflowX: 'auto', height: 24, scrollbarWidth: 'none' }}>
-          <WillChip n={b.will} big />
-          {b.locations.length ? <span style={{ flex: 'none', fontFamily: font.body, fontWeight: 700, fontSize: 9.5, letterSpacing: '.08em', color: color.muted }}>LOCATIONS</span> : null}
+          <span style={{ flex: 'none', fontFamily: font.body, fontWeight: 700, fontSize: 9.5, letterSpacing: '.08em', color: color.muted }}>LOCATIONS</span>
           {b.locations.map(l => (
             <button key={l.inst} type="button" data-sfx="cardOpen" data-dc={'locpill:' + l.id} onClick={() => onOpen(l.inst)} aria-label={l.name + ', Location, permanent'}
               style={{ flex: 'none', height: 22, display: 'inline-flex', alignItems: 'center', gap: 4, padding: '0 8px 0 5px', boxSizing: 'border-box', cursor: 'pointer', background: color.card, border: '1.5px solid ' + color.ink, borderRadius: 11, color: color.ink }}>
@@ -64,7 +61,7 @@ export function Battery({ b, onOpen, onCommanders }: { b: BatteryData; onOpen: (
             </button>
           ))}
         </div>
-      )}
+      ) : null}
       {b.villains?.length ? (
         <div className="pg-noscroll" data-dc="villains" style={{ display: 'flex', alignItems: 'center', gap: 5, overflowX: 'auto', height: 24, scrollbarWidth: 'none' }}>
           <span style={{ flex: 'none', fontFamily: font.body, fontWeight: 700, fontSize: 9.5, letterSpacing: '.08em', color: color.muted, whiteSpace: 'nowrap' }}>VILLAINS · no slot</span>
@@ -108,10 +105,10 @@ function Slot({ s, onOpen }: { s: BatterySlotData; onOpen: () => void }) {
   )
 }
 
-function EmptySlot({ n }: { n: number }) {
+function EmptySlot({ n, tight }: { n: number; tight?: boolean }) {
   return (
     <span data-dc={'slot:empty' + n} aria-label="Empty Battery slot" style={{ flex: 1, minWidth: 0, boxSizing: 'border-box', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 5, border: '2px dashed ' + color.muted, borderRadius: 7, color: color.muted, background: 'rgba(43,33,25,.05)' }}>
-      <ConstructPips on={0} size={7} off="currentColor" />
+      {tight ? null : <ConstructPips on={0} size={7} off="currentColor" />}
       <span style={{ fontFamily: font.body, fontWeight: 700, fontSize: 10, letterSpacing: '.06em' }}>EMPTY</span>
     </span>
   )
@@ -184,10 +181,3 @@ function Row({ r, myTurn, onCall, onRead }: { r: CommanderRow; myTurn: boolean; 
   )
 }
 
-/** A seat's Will, the green chip on the player token (and the number in your own bar). */
-export function WillChip({ n, big }: { n: number; big?: boolean }) {
-  return (
-    <span key={n} className="dc-anim dc-pop dc-ease-snap" data-dc="willChip" aria-label={n + ' Will'} style={{ ['--d' as string]: '160ms', display: 'inline-flex', alignItems: 'center', gap: 2, height: big ? 22 : 16, padding: '0 ' + (big ? 6 : 4) + 'px 0 2px', boxSizing: 'border-box', borderRadius: 11,
-      background: GREEN, color: color.white, border: '1.5px solid ' + color.ink, fontFamily: font.display, fontSize: big ? 14 : 11.5, lineHeight: 1 }}><WillMark size={big ? 15 : 11} color={color.white} />{n}<small style={{ fontFamily: font.body, fontWeight: 700, fontSize: big ? 9.5 : 8, opacity: 0.8 }}>/10</small></span>
-  )
-}

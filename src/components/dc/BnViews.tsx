@@ -13,6 +13,8 @@ import { BottomBar, PrimaryButton, SecondaryButton, WaitingButton } from './Bott
 import { DcFrame, RaysLayer, Shout } from './Frame'
 import { ChoicePills } from './Views'
 import { CryptMark, DiscardPileMark, HauntMark, RiseMark, SurveilMark, TwoSidesMark } from './bnMarks'
+import { WillMark } from './wlMarks'
+import { WL_TAG } from './wlLook'
 import { revisedView } from '../../data/dcBnRevised'
 import { PowerBurst, TypeMark } from './marks'
 import { color, font, radius, space, typeLabel } from './tokens'
@@ -80,6 +82,28 @@ function RiseBadge({ n, word = 'RISE', stacked }: { n: number; word?: string
   )
 }
 
+/** War of Light Balanced: your Will out of ten. A new cell pops as it's gained; a full bar gets a gold rim. */
+function WillBox({ n, tight }: { n: number; tight: boolean }) {
+  const full = n >= 10
+  return (
+    <div data-dc="willBox" role="meter" aria-label="Will" aria-valuenow={n} aria-valuemin={0} aria-valuemax={10}
+      style={{ flex: 'none', height: 46, boxSizing: 'border-box', display: 'flex', flexDirection: 'column', justifyContent: 'center', gap: 4, padding: '0 6px', border: '2px solid ' + color.ink, borderRadius: 5,
+        background: full ? color.gold : color.card, boxShadow: '2px 2px 0 ' + color.ink, color: color.ink }}>
+      <span style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
+        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 2, fontFamily: font.body, fontWeight: 700, fontSize: 9.5, letterSpacing: '.08em', lineHeight: 1 }}><WillMark size={11} color={WL_TAG.will} />WILL</span>
+        <span style={{ fontFamily: font.display, fontSize: 18, lineHeight: 1, fontVariantNumeric: 'tabular-nums' }}>{n}<small style={{ fontSize: 11, opacity: 0.6 }}>/10</small></span>
+      </span>
+      <span aria-hidden style={{ display: 'flex', gap: 1.5 }}>
+        {Array.from({ length: 10 }, (_, i) => {
+          const on = i < n
+          return <span key={i + (on ? '+' : '-')} className={on ? 'dc-anim dc-pop dc-ease-snap' : undefined}
+            style={{ ['--d' as string]: 100 + i * 30 + 'ms', width: tight ? 6 : 7, height: 11, boxSizing: 'border-box', borderRadius: 1.5, border: '1.5px solid ' + color.ink, background: on ? WL_TAG.will : 'transparent' } as React.CSSProperties} />
+        })}
+      </span>
+    </div>
+  )
+}
+
 /** The pile rail (46): the discard gauge (tap: the discard pile) and the Crypt count (tap: Your cards › Crypt).
  *  `delirium`: War of Light's gauge in Threshold's place: the seven card types, filled for each type in your pile,
  *  with its words above them and RISE N › beside them (README_ROUND_W.md W6). */
@@ -93,7 +117,9 @@ export function PileRail(props: { discard: number; line: number; rise: number; c
   /** Round B 15a: the Haunts in your Crypt: a ghost badge, N HAUNTS, which opens their list */
   haunts?: number; onHaunts?: () => void
   /** War of Light: what the cards in your Crypt cost in all, which Tithe N cards are checked against (the user, 2026-11-14) */
-  tithe?: number }) {
+  tithe?: number
+  /** War of Light Balanced: your Will, a ten-cell bar in the Tithe's old place */
+  will?: number }) {
   const types = props.delirium
   const p = { ...props, ...(types ? { discard: types.length, line: 4 } : {}), cards: props.discard }
   const on = !p.plain && p.discard >= p.line
@@ -140,7 +166,7 @@ export function PileRail(props: { discard: number; line: number; rise: number; c
         ) : p.plain ? null : <Pips n={p.discard} line={p.line} small={tight} live />}
         <span key={on && flip?.on ? 'on' + flip.k : 'still'} className={on && flip?.on ? 'dc-anim dc-slam dc-ease-snap' : undefined}
           style={{ ['--d' as string]: '180ms', ['--t' as string]: '440ms', ['--k' as string]: 1.6, flex: 1, minWidth: 0, ...(p.unburied ? { visibility: 'hidden' as const } : {}), fontFamily: font.body, fontWeight: 700, fontSize: 9.5, lineHeight: 1.1, letterSpacing: 0, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', marginLeft: 4, ...(types ? { display: 'none' } : {}) }}>{a}<br />{b}</span>
-        {p.plain && p.riseWord ? <RiseBadge n={p.rise} word={p.riseWord} /> : p.rise && !types ? (
+        {p.plain && p.riseWord ? <RiseBadge n={p.rise} word={p.riseWord} stacked={viewW() < 390} /> : p.rise && !types ? (
           <span style={{ flex: 'none', display: 'inline-flex', alignItems: 'center', gap: 3, background: color.lantern, color: color.white, border: '1.5px solid ' + color.ink, borderRadius: 12,
             padding: '2px 6px', fontFamily: font.display, fontSize: 16, lineHeight: 1 }}><RiseMark size={11} />{p.rise}</span>
         ) : null}
@@ -160,6 +186,7 @@ export function PileRail(props: { discard: number; line: number; rise: number; c
         ) : null}
         {p.haunts ? <span key={p.haunts} className="dc-anim dc-pop dc-ease-snap" data-dc="haunts" style={{ ['--d' as string]: '160ms', flex: 'none', display: 'inline-flex', alignItems: 'center', gap: 3, height: 26, padding: '0 8px', background: color.lanternLight, color: color.ink, border: '2px solid ' + color.lantern, borderRadius: 13, fontFamily: font.display, fontSize: 14, letterSpacing: '.03em', whiteSpace: 'nowrap' }}><HauntMark size={13} />{p.haunts} HAUNT{p.haunts > 1 ? 'S' : ''}</span> : null}
       </button>
+      {p.will !== undefined ? <WillBox n={p.will} tight={tight} /> : null}
     </div>
   )
 }

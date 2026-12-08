@@ -13,7 +13,7 @@ import { cmdShort, pillWords } from './pills'
 import { batteryOf, forgeOn, forgeWent } from '../../utils/dc/forge'
 import { forgeLineText } from '../../data/dcForgeLines'
 import { wlbOn } from '../../utils/dc/wolPatch'
-import { isConstruct, wlbCommanderIds, wlbCallCost, wlbTrophies, wlbUnlock, wlbWill } from '../../utils/dc/wolb'
+import { isConstruct, wlbCommanderIds, wlbCallCost, wlbTrophies, wlbUnlock } from '../../utils/dc/wolb'
 import { wolSlots } from '../../utils/dc/wol'
 import type { BatteryData, CommanderRow } from './Battery'
 import { SR_RULES, cachedOn, camelsOf, caravanOf, isBoon, masterOf, srOn } from '../../utils/dc/saltroad'
@@ -207,7 +207,7 @@ export function batteryOf2(gs: DcState, me: string, myTurn: boolean, power: numb
       lit: !!wlInfo(id)?.on && wolWent(gs, inst), ready: !!a?.ready, used: !!kind && kind !== 'any' && abilityUsed(gs, inst) }
   })
   const rows = wlbCommanderRows(gs, me, myTurn, power)
-  return { slots, max: wolSlots(gs, me), locations, villains, will: wlbWill(gs, me), called: !!p?.wlbCmd, callable: rows.filter(r => r.state === 'open' && r.unlocked && r.cost <= power && myTurn).length }
+  return { slots, max: wolSlots(gs, me), locations, villains, called: !!p?.wlbCmd, callable: rows.filter(r => r.state === 'open' && r.unlocked && r.cost <= power && myTurn).length }
 }
 
 /** War of Light Balanced: every commander with its unlock's progress, the cost to call it and whether CALL is live. */

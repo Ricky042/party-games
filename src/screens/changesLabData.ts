@@ -39,7 +39,21 @@ export interface CommitChanges {
 
 export const COMMIT_CHANGES: CommitChanges[] = [
   {
-    decision: 607, date: '2026-12-09',
+    decision: 608, date: '2026-12-09',
+    subject: 'War of Light Balanced: Will off the top bar corners, into the pile rail',
+    changes: [
+      {
+        title: 'A cleaner top bar, and a WILL box',
+        was: 'Each seat in the top bar carried Will, Victory Point and Crypt chips on its disc, and your own Will was also a chip under the Battery.',
+        what: "Seats show Will as ten notches under the disc and no Crypt chip. Your Will is a box in the pile rail, where the Tithe was. A player's sheet shows HAND, DECK, DISCARD, CRYPT, WILL and their commander.",
+        tries: [
+          { label: 'The table', lab: 'dc', entry: 'wl-balanced-table', look: 'Top bar: a notch bar under each disc, no green or Crypt corner chips. Under your hand: DISCARD, CRYPT, then WILL 4/10 with ten cells. Tap an opponent: CRYPT and WILL counts and NO COMMANDER YET, no Threshold or Delirium.' },
+        ],
+      },
+    ],
+  },
+  {
+    decision: 607, date: '2026-12-09', hash: '3fdd3a1b',
     subject: 'War of Light Balanced: no hero draft, no cut-keyword gauges, and Recall shows as your own',
     changes: [
       {

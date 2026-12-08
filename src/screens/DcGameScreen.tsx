@@ -1939,10 +1939,11 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
     const q = gs.players[sheet.pid]
     const top = q.discard[q.discard.length - 1]
     return (
-      <PlayerView seats={seats} name={q.name} hero={(q.hero || undefined) as HeroId | undefined} heroName={heroName(q.hero)} ability={heroText(q.hero)} frozen={!!q.heroDown}
+      <PlayerView seats={seats} name={q.name} hero={(q.hero || undefined) as HeroId | undefined} heroName={heroName(q.hero)} ability={wlbOn(gs) ? (q.wlbCmd ? faceOf(q.wlbCmd).text : '') : heroText(q.hero)} frozen={!!q.heroDown}
         deck={q.deck.length} hand={q.hand.length} discard={q.discard.length} locations={q.locations.map(l => faceOf(l))} discardTop={top ? faceOf(top) : null}
         scorePile={jld ? { cards: q.scorePile.map(c => faceOf(c)), vp: vpOf(q.scorePile) } : undefined}
-        {...((gs.bn || gs.wol) ? { bn: { crypt: (q.crypt ?? []).map(c => faceOf(c)), line: thresholdLine(gs, sheet.pid), ...(gs.wol ? { types: wolPileTypeList(gs, sheet.pid) } : {}) } } : {})}
+        {...((gs.bn || gs.wol) ? { bn: { crypt: (q.crypt ?? []).map(c => faceOf(c)), line: thresholdLine(gs, sheet.pid), ...(gs.wol && !wlbOn(gs) ? { types: wolPileTypeList(gs, sheet.pid) } : {}) } } : {})}
+        {...(wlbOn(gs) ? { balanced: { will: q.wlbWill ?? 0, commander: q.wlbCmd ? faceOf(q.wlbCmd).name : '' } } : {})}
         {...(gs.wol ? { trophies: { cards: (q.wlTrophies ?? []).map(c => faceOf(c)), beaten: q.wlBeat ?? 0, ...(wlbOn(gs) ? { owned: true } : {}) } } : {})}
         onCard={id => { const inst = [...q.locations, ...q.discard, ...q.scorePile, ...(q.crypt ?? []), ...(q.wlTrophies ?? [])].find(c => baseId(c) === id); if (inst) setZoom((q.crypt ?? []).includes(inst) && passiveCryptPrice(gs, sheet.pid, inst) !== null ? { inst, from: 'crypt', owner: sheet.pid } : { inst, from: 'look' }) }}
         onBack={() => setSheet(null)} mute={muteRow(sheet.pid)}
@@ -2097,7 +2098,7 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
         underHero={underCards} onUnder={readUnder} handScroll={handScroll}
         // (Saltroad has no Undying, Delirium or Tithe: no pile rail)
         pileRail={(gs.bn || (gs.wol && gs.wlPool !== 'saltroad')) ? <PileRail discard={p.discard.length} line={thresholdLine(gs, me)} rise={gs.wol ? (myTurn && wolLocked(gs) ? 0 : wolUndyingCards(gs, me).length) : p.discard.filter(c => hasRise(gs, c, me)).length} crypt={(p.crypt ?? []).length}
-          {...(gs.wol ? { riseWord: 'UNDYING', ...(wlbOn(gs) ? { plain: true } : { delirium: wolPileTypeList(gs, me), tithe: wolTithe(gs, me) }) } : {})}
+          {...(gs.wol ? { riseWord: 'UNDYING', ...(wlbOn(gs) ? { plain: true, will: p.wlbWill ?? 0 } : { delirium: wolPileTypeList(gs, me), tithe: wolTithe(gs, me) }) } : {})}
           unburied={gs.bn ? p.discard.some(c => baseId(c) === 'bnUnburied') : false}
           haunts={gs.bn ? (p.crypt ?? []).filter(c => /Haunt —/.test(cardOf(c).text)).length : 0} onHaunts={() => setHauntsOpen(true)}
           onPile={() => setPileOpen(true)} onCrypt={() => setSheet({ kind: 'piles', tab: 'crypt' })} /> : undefined} />

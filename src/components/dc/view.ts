@@ -153,11 +153,11 @@ export function seatsOf(st: DcState, me: string, isAway: (id: string) => boolean
       isYou: id === me, isTurn: st.turn?.pid === id, away: isAway(id), heroFaceDown: !!p.heroDown,
       ...(st.set === 'jld' ? { sealed: p.scorePile.length, ...(lentBy(st, id).length ? { lending: true } : {}) } : {}),
       // Blackest Night: every seat shows its Crypt (Saltroad's Tomb only once it holds a card: the Legend and Vow come first)
-      ...((st.bn || st.wol) && !(srOn(st) && !(p.crypt ?? []).length) ? { crypt: (p.crypt ?? []).length } : {}),
+      ...((st.bn || (st.wol && !wlbOn(st))) && !(srOn(st) && !(p.crypt ?? []).length) ? { crypt: (p.crypt ?? []).length } : {}),
       // War of Light: the Victory Points they have bought (every seat shows it)
       ...(st.wol && !srOn(st) ? { vp: (p.wlVp ?? []).length } : {}),
-      // War of Light Balanced: their Will (public)
-      ...(wlbOn(st) ? { will: p.wlbWill ?? 0 } : {}),
+      // War of Light Balanced: their Will (public), a bar under the disc; the Crypt count is in their sheet
+      ...(wlbOn(st) ? { willBar: p.wlbWill ?? 0 } : {}),
       // War of Light: their commander's crown (W3)
       ...(st.wol && !srOn(st) ? crownOf(st, id) : {}),
       // Saltroad: their Legend (Raids go by it, so every seat shows it) and their Vow, kept or locked, in the crown's place
