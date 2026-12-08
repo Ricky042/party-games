@@ -13,6 +13,9 @@ import type { Rng } from '../bots/rng'
 import type { Bot, Move, View } from '../bots/types'
 import { viewOf } from '../bots/view'
 import { wolAmHealth, wolAmMax } from '../wolPassives'
+import { wlbOn } from '../wolPatch'
+import { wlbCallCost, wlbCommanderIds, wlbConstructs, wlbWill } from '../wolb'
+import { wlbUnlockBest } from '../bots/wlb'
 import { cardSpaceFor, decision, moveOpt, optionOpt, optKey, pickOpt, stopOpt, type Ask, type Decision, type Opt, type Public } from './encode'
 import { softmax, type Net } from './net'
 
@@ -81,6 +84,19 @@ export function publicOf(st: DcState, pid: string): Public {
     })),
     commander: wolCommanderInst(st, pid) || null, callCost: wolCallCost(st, pid),
     final: !!st.wlFinal, moreTurn: !!st.wlFinal && mine >= 1 && mine <= seatsLeft, seatsLeft,
+    ...(wlbOn(st) ? wlbPublic(st, pid) : {}),
+  }
+}
+
+/** War of Light Balanced's public facts: each seat's Will, held Madness, Constructs, best unlock and Recall; and what
+ *  each commander costs pid to call. */
+function wlbPublic(st: DcState, pid: string): Pick<Public, 'wlb' | 'callCosts'> {
+  return {
+    wlb: Object.fromEntries(st.seatOrder.map(id => {
+      const p = st.players[id]
+      return [id, { will: wlbWill(st, id), mad: p.wlbMad?.length ?? 0, constructs: wlbConstructs(st, id).length, unlock: wlbUnlockBest(st, id), recalled: (p.wlbRecalled ?? 0) > 0 }]
+    })),
+    callCosts: Object.fromEntries(wlbCommanderIds().map(id => [id, wlbCallCost(st, pid, id)])),
   }
 }
 

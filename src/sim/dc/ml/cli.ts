@@ -2,6 +2,7 @@
 //   npx esbuild src/sim/dc/ml/cli.ts --bundle --platform=node --format=esm --outfile=sim-out/bundle/ml.mjs --log-level=warning
 // Every command that plays games takes --set wol|base (War of Light by default): the set its games are of, Master's set,
 // and the card space its nets and shards read (actors write that set's meta.json and cards.bin in the run's folder).
+// --pool balanced deals War of Light as War of Light Balanced (the rework's rules and cards).
 //   node sim-out/bundle/ml.mjs actors --run <name> --mode self|bc|dagger [--games 1000] [--players 2,3,4] [--workers 18]
 //        [--weights <file> | --net-seed 1] [--beta 0.5] [--temp 1] [--no-write] [--seed 1] [--chunk 10]
 //     writes sim-out/ml/<run>/traj/*.wls, status.json and progress.md; one pool of workers takes the chunks in order,
@@ -57,6 +58,13 @@ function setArg(): MlSet {
   const s = arg('set', 'wol')
   if (s !== 'wol' && s !== 'base') throw new Error(`ml: --set wol or base, not ${s}`)
   return s
+}
+/** --pool balanced: War of Light's games dealt as War of Light Balanced (setups.ts reads it, and the workers inherit it
+ *  through WOL_POOL); meta.json says so, and the league checks it against its config's "pool" */
+{
+  const pool = arg('pool', 'wol')
+  if (pool !== 'wol' && pool !== 'balanced') throw new Error(`ml: --pool wol or balanced, not ${pool}`)
+  if (pool === 'balanced' && setArg() !== 'wol') throw new Error('ml: --pool balanced deals War of Light only')
 }
 
 // before any net is made, here and in each worker (they run this file too)

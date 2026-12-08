@@ -14,7 +14,7 @@ OUT_DIR = os.environ.get('COMFY_OUT', r'A:\ComfyUI\ComfyUI\output\dc')
 DEST = os.path.join(ROOT, 'public', 'dc-art')
 SIZE = 512
 
-SHEETS = {'base': 'prompts.json', 'jld': 'prompts-jld.json', 'bn': 'prompts-bn.json', 'wl': 'prompts-wl.json', 'sr': 'prompts-sr.json'}
+SHEETS = {'base': 'prompts.json', 'jld': 'prompts-jld.json', 'bn': 'prompts-bn.json', 'wl': 'prompts-wl.json', 'wlb': 'prompts-wlb.json', 'sr': 'prompts-sr.json'}
 only_set = next((a.split('=', 1)[1] for a in sys.argv[1:] if a.startswith('--set=')), None)
 ids, aliases = [], {}
 for key, name in SHEETS.items():

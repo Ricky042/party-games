@@ -49,7 +49,7 @@ describe('az net v5: layout and manifest', () => {
     expect(new Set(SHAPES.map(([n]) => n)).size).toBe(SHAPES.length)
     expect(SHAPES.reduce((t, [, s]) => t + s.reduce((a, b) => a * b, 1), 0)).toBe(PARAMS)
     // a change here is a new layout: model.py reads it from the manifest, but no saved weights would load
-    expect(PARAMS).toBe(2_336_817)
+    expect(PARAMS).toBe(2_343_217)
     expect(SHAPES.find(([n]) => n === 'U')![1]).toEqual([EC, EC])
     expect(SHAPES.find(([n]) => n === 'C1')![1]).toEqual([256, CARD_DIM])
     expect(SHAPES.find(([n]) => n === 'Wz')![1]).toEqual([Z, H, EC])
@@ -64,7 +64,7 @@ describe('az net v5: layout and manifest', () => {
 
   it('has a manifest: the encoder, the cards, the rules, the layout and the count', () => {
     const m = netManifest()
-    expect(m).toMatchObject({ encoder: 5, net: 5, G, SEATS, S, K, E, Z, cards: NCARDS, cardDim: CARD_DIM, cardHash: CARD_HASH, rulesHash: rulesHash(), params: PARAMS })
+    expect(m).toMatchObject({ encoder: 6, net: 5, G, SEATS, S, K, E, Z, cards: NCARDS, cardDim: CARD_DIM, cardHash: CARD_HASH, rulesHash: rulesHash(), params: PARAMS })
     expect(m.layout.map(([n]) => n)).toEqual(SHAPES.map(([n]) => n))
     expect(JSON.parse(JSON.stringify(m))).toEqual(m)
   })

@@ -11,6 +11,9 @@ import { pick } from './rng'
 import { sensibleAnswer } from './answers'
 import { cryptGain } from './crypt'
 import { DEFAULT_WEIGHTS, type BotWeights } from './weights'
+import { bestCall, heroOfCommander, unlockKw } from './wlb'
+import { isConstruct } from '../wolb'
+import { WLB_RULES } from '../wolbRules'
 import type { Bot, Move, Policy, View } from './types'
 
 /** A plan fixed from the first buy (a kind of bot), instead of one read off the deck. */
@@ -38,6 +41,20 @@ const HERO_TAGS: Record<string, string[]> = {
   wlhStarSapphire: ['discard', 'surveil'], wlhWonderWoman: ['delirium'],
 }
 
+/** What a hero's commander rewards in this room: War of Light Balanced's unlock keyword when the overlay gives it one
+ *  (the commanders are open to all there, so the seat's plan is the commander it builds toward: View.wlb.target), else
+ *  HERO_TAGS. */
+export function heroTags(hero: string): string[] {
+  const cmd = WL_HEROES.find(h => h.id === hero)?.cmd
+  const kw = cmd ? unlockKw(cmd) : undefined
+  return kw ? [kw, kw] : HERO_TAGS[hero] ?? []
+}
+/** The hero a seat's plan follows: in War of Light Balanced the hero of the commander it builds toward, else its own. */
+export const planHero = (v: View): string => {
+  const target = v.wlb?.target
+  return (target && heroOfCommander(target)) || (v.players.find(p => p.pid === v.me)?.hero ?? '')
+}
+
 const KEYS = new Set(['mill', 'delirium', 'mem', 'evolved', 'tithe', 'cryptMin', 'handEmpty'])
 /** What a card is about: its op kinds and the conditions it asks for ('madness', 'undying', 'mill', 'devour'…). */
 export function tagsOf(c: DcCard): Set<string> {
@@ -48,17 +65,23 @@ export function tagsOf(c: DcCard): Set<string> {
   if (w.undying || w.undyingPlus || w.undyingGrant) tags.add('undying')
   if (w.dredge) tags.add('dredge')
   if (w.deliriumLess) tags.add('delirium')
+  // War of Light Balanced's keywords
+  if (w.recall || w.recallPlus || w.recallLess) tags.add('recall')
+  if (w.delve || w.delvePlus) tags.add('delve')
+  if (w.will) tags.add('will')
+  if (w.ember) tags.add('ember')
+  if (WLB_RULES.constructSlots && c.ongoing && isConstruct(c.id)) tags.add('construct')
   const walk = (x: unknown) => {
     if (Array.isArray(x)) x.forEach(walk)
     else if (x && typeof x === 'object') {
       for (const [k, v] of Object.entries(x)) {
-        if (k === 'k' && typeof v === 'string' && ['discard', 'devour', 'resurrect', 'mill', 'surveil', 'destroy', 'take'].includes(v)) tags.add(v)
+        if (k === 'k' && typeof v === 'string' && ['discard', 'devour', 'resurrect', 'mill', 'surveil', 'destroy', 'take', 'will', 'entomb'].includes(v)) tags.add(v)
         else if (KEYS.has(k)) tags.add(k === 'mem' ? 'discard' : k)
         else walk(v)
       }
     }
   }
-  walk([w.fx, w.madness, w.on, w.use, w.defend])
+  walk([w.fx, w.madness, w.on, w.use, w.defend, w.will?.ops, w.ember, w.delve?.steps.map(s => s.ops)])
   return tags
 }
 
@@ -75,6 +98,9 @@ function opValue(ops: WlOp[] | undefined, w: BotWeights, weight = 1): number {
       case 'attack': v += w.attack; break
       case 'if': v += 0.6 * opValue(o.then, w); break
       case 'devour': v += 0.6 * opValue(o.then, w); break
+      // War of Light Balanced's
+      case 'will': v += 0.5 * o.n; break
+      case 'entomb': v += 0.8; break
       default: break
     }
   }
@@ -85,7 +111,11 @@ function opValue(ops: WlOp[] | undefined, w: BotWeights, weight = 1): number {
 export function rawValue(c: DcCard, bw: BotWeights = DEFAULT_WEIGHTS): number {
   const w = c.wl
   if (w) {
-    return opValue(w.fx, bw) + opValue(w.madness, bw, 0.5) + (w.use ? bw.use + opValue(w.use.ops, bw) : 0) + (w.on?.length ? 1.5 : 0) + (w.undying ? bw.undying : 0) + (c.vp ?? 1) * 0.3
+    // War of Light Balanced: a Will or Delve card's better way counts at half over its plain one, Ember at half, Recall a little
+    const extra = (w.will ? 0.5 * Math.max(0, opValue(w.will.ops, bw) - opValue(w.fx, bw)) : 0)
+      + (w.delve ? 0.5 * Math.max(0, ...w.delve.steps.map(s => opValue(s.ops, bw) - opValue(w.fx, bw))) : 0)
+      + opValue(w.ember, bw, 0.5) + (w.recall ? 0.5 : 0)
+    return opValue(w.fx, bw) + opValue(w.madness, bw, 0.5) + (w.use ? bw.use + opValue(w.use.ops, bw) : 0) + (w.on?.length ? 1.5 : 0) + (w.undying ? bw.undying : 0) + (c.vp ?? 1) * 0.3 + extra
   }
   return c.cost * 0.9 + (c.attack ? 1 : 0) + (c.defense ? 0.5 : 0) + (c.vp ?? 2) * 0.3
 }
@@ -104,10 +134,12 @@ export function planOf(v: View, owned: DcCard[], bw: BotWeights = DEFAULT_WEIGHT
     types.set(c.type, (types.get(c.type) ?? 0) + (c.cost > 1 ? 1 : 0))
     for (const t of tagsOf(c)) tags.set(t, (tags.get(t) ?? 0) + 1)
   }
-  const hero = WL_HEROES.find(h => h.id === v.players.find(p => p.pid === v.me)?.hero)
+  // (War of Light Balanced: the hero of the commander the seat builds toward)
+  const heroId = planHero(v)
+  const hero = WL_HEROES.find(h => h.id === heroId)
   if (hero) colours.set(hero.wl.colour, (colours.get(hero.wl.colour) ?? 0) + bw.heroColour)
   // the hero's own commander pulls the deck toward what it rewards (the user, 2026-11-14: hero-aware play)
-  for (const t of HERO_TAGS[v.players.find(p => p.pid === v.me)?.hero ?? ''] ?? []) tags.set(t, (tags.get(t) ?? 0) + bw.heroTag)
+  for (const t of heroTags(heroId)) tags.set(t, (tags.get(t) ?? 0) + bw.heroTag)
   const top = (m: Map<string, number>) => [...m.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? null
   return { colour: top(colours), type: top(types), tags }
 }
@@ -216,7 +248,8 @@ export function plannerMoveFor(spec?: PlanSpec, bw: BotWeights = DEFAULT_WEIGHTS
     // Use a card's ability while the hand still has something to pay with (Blood Altar, Book of Parallax, Precognition,
     // a commander asking for a discard): after the hand is played there is nothing left to pay. Calling the commander
     // is first of all: it is a card for its cost.
-    const call = abilities.find(m => m.key.startsWith('call:'))
+    // (War of Light Balanced: of the commanders open to me, the one my deck suits best)
+    const call = bestCall(view.owned, abilities.filter(m => m.key.startsWith('call:')))
     if (call) return call
     // Undying is a free card each turn: the best one first, with the hand's feeders (it costs nothing and is never worse than waiting)
     const undyings = abilities.filter(m => m.key.startsWith('undying:'))

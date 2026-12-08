@@ -9,9 +9,12 @@ import type { DcAbility } from '../../utils/dc/jld'
 import { wlCardOrNull, wlInfo } from '../../data/dcWolCards'
 import { SR_NO_HOUSE } from '../../data/dcSaltroadCards'
 import type { CmdPlaceData, OnPillData, TapKind, TapPillData } from './PillBars'
-import { CMD_SHORT, pillWords } from './pills'
+import { cmdShort, pillWords } from './pills'
 import { batteryOf, forgeOn, forgeWent } from '../../utils/dc/forge'
 import { forgeLineText } from '../../data/dcForgeLines'
+import { wlbOn } from '../../utils/dc/wolPatch'
+import { isConstruct, wlbCommanderIds, wlbCallCost, wlbUnlock, wlbWill } from '../../utils/dc/wolb'
+import type { BatteryData, CommanderRow } from './Battery'
 import { SR_RULES, cachedOn, camelsOf, caravanOf, isBoon, masterOf, srOn } from '../../utils/dc/saltroad'
 
 /** Blackest Night's (and the revised base set's) Ongoing cards with a button: what it costs (✕ destroys the card). */
@@ -114,7 +117,7 @@ export function barsOf(gs: DcState, me: string, myTurn: boolean, power: number):
     if (srOn(gs) && isBoon(inst) && wolStolenFrom(gs, me)) continue
     const id = baseId(inst)
     const c = cardOf(inst)
-    const [name, fx0] = pillWords(id, c.name)
+    const [name, fx0] = pillWords(id, c.name, c.text)
     // Saltroad: the Water Cached on a Caravan card
     const fx = srOn(gs) && cachedOn(gs, inst) ? `${fx0} · ${cachedOn(gs, inst)} Water cached` : fx0
     const kind = tapKind(id)
@@ -123,13 +126,14 @@ export function barsOf(gs: DcState, me: string, myTurn: boolean, power: number):
       const a = abilities.find(x => x.source === inst && x.key.startsWith('use:'))
       const used = kind !== 'any' && abilityUsed(gs, inst)
       tap.push({ key: inst, inst, name, fx, kind: used ? 'used' : kind, ability: a?.key ?? 'use:' + inst, ready: !!a?.ready })
-    } else if (wlInfo(id)?.on && wolWent(gs, inst)) on.unshift({ key: inst, inst, name, fx: fx + ' ✓ went off', icon: 'type', type: c.type, kind: 'lit', ...(house ? { house } : {}) })
+    } else if (wlbOn(gs)) continue
+    else if (wlInfo(id)?.on && wolWent(gs, inst)) on.unshift({ key: inst, inst, name, fx: fx + ' ✓ went off', icon: 'type', type: c.type, kind: 'lit', ...(house ? { house } : {}) })
     else on.push({ key: inst, inst, name, fx, icon: 'type', type: c.type, kind: 'plain', ...(house ? { house } : {}) })
   }
   // Lantern Forge: the cards in your Battery, lit once their line has gone off this turn
   if (forgeOn(gs)) for (const inst of batteryOf(gs, me)) {
     const c = cardOf(inst)
-    const name = pillWords(baseId(inst), c.name)[0]
+    const name = pillWords(baseId(inst), c.name, c.text)[0]
     const fx = forgeLineText(baseId(inst)).replace(/[.]$/, '')
     if (forgeWent(gs, inst)) on.unshift({ key: 'b:' + inst, inst, name, fx: fx + ' ✓ went off', icon: 'battery', type: c.type, kind: 'lit' })
     else on.push({ key: 'b:' + inst, inst, name, fx, icon: 'battery', type: c.type, kind: 'plain' })
@@ -162,7 +166,7 @@ export function barsOf(gs: DcState, me: string, myTurn: boolean, power: number):
     const active = !!card?.wl?.use
     const state: CmdPlaceData['state'] = !inPlay ? 'wait' : !active ? 'on' : abilityUsed(gs, lender ? `${id}#${lender}` : cmdInst) ? 'used' : 'once'
     cmd = {
-      inst: cmdInst, cardId: id, short: CMD_SHORT[id]?.[0] ?? (srOn(gs) ? srShort(card?.name ?? '') : (card?.name ?? '').toUpperCase()), corps: card?.wl?.colour ?? 'yellow', state, cost,
+      inst: cmdInst, cardId: id, short: cmdShort(id)?.[0] ?? (srOn(gs) ? srShort(card?.name ?? '') : (card?.name ?? '').toUpperCase()), corps: card?.wl?.colour ?? 'yellow', state, cost,
       ko: p.cmdKo ?? 0, can: myTurn && power >= cost, need: Math.max(0, cost - power),
       // Volthoom: the commander of the player on your left (Stolen Rings); Ul-Qamar: the Boon on your left
       ...(stolen ? { stolen: gs.players[stolen]?.name ?? '' } : {}),
@@ -170,4 +174,39 @@ export function barsOf(gs: DcState, me: string, myTurn: boolean, power: number):
     }
   }
   return { tap, on, cmd }
+}
+
+/** War of Light Balanced: the Battery's three slots (your Constructs, oldest first, lit when their line went off, used when
+ *  their button has been pressed), your Locations as chips, your Will and the commanders you could call now. */
+export function batteryOf2(gs: DcState, me: string, myTurn: boolean, power: number): BatteryData {
+  const p = gs.players[me]
+  const abilities = myTurn ? dcAbilities(gs, me) : []
+  const slots = (p?.locations ?? []).filter(isConstruct).map(inst => {
+    const c = cardOf(inst)
+    const kind = tapKind(baseId(inst))
+    const a = abilities.find(x => x.source === inst && x.key.startsWith('use:'))
+    return { inst, id: baseId(inst), name: c.name, fx: pillWords(baseId(inst), c.name, c.text)[1], corps: (wlCardOrNull(baseId(inst))?.wl?.colour ?? 'green') as BatteryData['slots'][0]['corps'], type: c.type,
+      lit: !!wlInfo(baseId(inst))?.on && wolWent(gs, inst), ready: !!a?.ready, used: !!kind && kind !== 'any' && abilityUsed(gs, inst) }
+  })
+  const locations = (p?.locations ?? []).filter(l => cardOf(l).type === 'location').map(inst => ({ inst, id: baseId(inst), name: cardOf(inst).name, type: cardOf(inst).type }))
+  const rows = wlbCommanderRows(gs, me, myTurn, power)
+  return { slots, max: 3, locations, will: wlbWill(gs, me), called: !!p?.wlbCmd, callable: rows.filter(r => r.state === 'open' && r.unlocked && r.cost <= power && myTurn).length }
+}
+
+/** War of Light Balanced: every commander with its unlock's progress, the cost to call it and whether CALL is live. */
+export function wlbCommanderRows(gs: DcState, me: string, myTurn: boolean, power: number): CommanderRow[] {
+  const p = gs.players[me]
+  if (!p) return []
+  const abilities = myTurn ? dcAbilities(gs, me) : []
+  const ids = p.wlbCmd ? [p.wlbCmd, ...wlbCommanderIds().filter(id => id !== p.wlbCmd)] : wlbCommanderIds()
+  return ids.map(id => {
+    const inst = id + '#' + me
+    const card = wlCardOrNull(id)
+    const u = wlbUnlock(gs, me, inst)
+    const cost = wlbCallCost(gs, me, inst)
+    const ready = !!abilities.find(a => a.key === 'call:' + inst)?.ready
+    const state: CommanderRow['state'] = !p.wlbCmd ? 'open' : p.wlbCmd === id ? 'mine' : 'shut'
+    return { id, inst, name: card?.name ?? id, short: cmdShort(id)?.[0] ?? (card?.name ?? '').toUpperCase(), corps: card?.wl?.colour ?? 'green', words: cmdShort(id)?.[1] ?? '', kw: u.kw, have: u.have, need: u.need,
+      unlocked: u.have >= u.need, cost, ready, short_: Math.max(0, cost - power), state, inPlay: p.locations.includes(inst) }
+  })
 }

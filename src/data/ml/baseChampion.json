@@ -3,8 +3,9 @@
   "name": "c011",
   "label": "B11",
   "iteration": 4600,
-  "featureVersion": 4,
+  "featureVersion": 5,
+  "padded": "v4→v5 Balanced globals padded with zeros",
   "cardHash": "b48fb3283f0f93bb",
   "masterElo": 366,
-  "weightsSha": "0874066a54bd0492"
+  "weightsSha": "610d1ce1f1dd1c73"
 }

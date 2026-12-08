@@ -1,0 +1,8 @@
+{
+ "pool": "balanced",
+ "seats": {"learner": 0.5, "snapshot": 0.42, "master": 0.08},
+ "beta_anchor": [0.05, 0.005, 150],
+ "rivals": {"enabled": false},
+ "tapes": {"enabled": false, "user_rival": false},
+ "yardstick": {"field_init": ["c000", "master"], "games": "60,90,150,120"}
+}

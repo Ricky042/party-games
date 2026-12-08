@@ -20,7 +20,7 @@ from . import caretaker, procs, reports, tapes
 from . import league as looping
 from .engines import summary as engines_summary
 from .gates import field_refusal, paired
-from .league import CODE, DEFAULTS, SPEED_FIRST, League, NodeRun, Paused, boosted, lr_scale, merged, missing_model, meta_changes, refused_streak, sha, speed_check
+from .league import CODE, DEFAULTS, SPEED_FIRST, League, NodeRun, Paused, boosted, lr_scale, merged, missing_model, meta_changes, refused_streak, sha, speed_check, with_set
 from .model import Meta, WolNet
 from .order import costs_of, longest_first
 from .patch import apply as apply_patch
@@ -30,7 +30,7 @@ from .reports import Reports
 from .rivals import DEFAULTS as RIVALS, Rivals, discovery, elo_between, next_style, offered, settings, stale, style_name, unseated
 from .saves import copy_atomic, damaged, load_ckpt, read_jsonl, rewind, rewind_metrics, rewind_yardstick, rotate_log, save_ckpt, thin_snaps, write_atomic
 from .shards import PER_DECISION, PER_OPTION, PER_TOKEN, Data, segment_log_softmax
-from .surgery import surgery
+from .surgery import pad, surgery
 
 CONFIGS = Path(__file__).parent / "configs"
 
@@ -442,7 +442,33 @@ def check_surgery():
             raise AssertionError("a net that doesn't fit was operated on")
         except ValueError:
             pass
+    # version 4 to 5: Wg (out x in) grows from 144 inputs to 176, the new columns zero, everything else in place
+    v5 = [["W1", [3, 5]], ["Wg", [4, 176]], ["bg", [4]], ["Bn", [3, 12]], ["wob", [1]]]
+    grown = pad(flat, v5)
+    assert grown.size == flat.size + 4 * 32
+    wg = grown[15:15 + 4 * 176].reshape(4, 176)
+    assert np.array_equal(wg[:, :144], flat[15:15 + 576].reshape(4, 144)) and not wg[:, 144:].any()
+    assert np.array_equal(grown[:15], flat[:15]) and np.array_equal(grown[15 + 704:], flat[15 + 576:])
+    for wrong in (flat[:-1], grown):
+        try:
+            pad(wrong, v5)
+            raise AssertionError("a net that isn't version 4 was padded")
+        except ValueError:
+            pass
     print("surgery: ok")
+
+
+def check_with_set():
+    """--set and --pool reach the commands that play games, only those, once, and War of Light's are as they were."""
+    assert with_set(["actors", "--plan", "p"], "wol") == ["actors", "--plan", "p"]
+    assert with_set(["eval", "x"], "base") == ["eval", "x", "--set", "base"]
+    assert with_set(["actors", "--plan", "p"], "wol", "balanced") == ["actors", "--plan", "p", "--pool", "balanced"]
+    assert with_set(["habits", "--pool", "balanced"], "wol", "balanced") == ["habits", "--pool", "balanced"]
+    assert with_set(["style", "--rows", "r"], "wol", "balanced") == ["style", "--rows", "r"]
+    assert with_set([], "wol", "balanced") == []
+    cfg = merged(DEFAULTS, json.loads((CONFIGS / "ppo7b.json").read_text(encoding="utf-8")))
+    assert cfg["pool"] == "balanced" and cfg["set"] == "wol" and DEFAULTS["pool"] == "wol"
+    print("with_set: ok")
 
 
 def check_priority():
@@ -2206,6 +2232,7 @@ def main():
         check_meta(tmp)
         check_speed()
         check_surgery()
+        check_with_set()
         check_ppo_gae()
         check_ppo_unforced()
         check_ppo_forced()

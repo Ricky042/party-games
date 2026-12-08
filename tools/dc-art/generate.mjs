@@ -16,7 +16,7 @@ import { readFileSync, readdirSync, existsSync } from 'node:fs'
 const HOST = process.env.COMFY ?? 'http://127.0.0.1:8188'
 const CHECKPOINT = process.env.CKPT ?? 'sd_xl_base_1.0.safetensors'
 const read = name => JSON.parse(readFileSync(new URL(name, import.meta.url), 'utf8'))
-const sheets = { base: read('./prompts.json'), jld: read('./prompts-jld.json'), bn: read('./prompts-bn.json'), wl: read('./prompts-wl.json'), sr: read('./prompts-sr.json') }
+const sheets = { base: read('./prompts.json'), jld: read('./prompts-jld.json'), bn: read('./prompts-bn.json'), wl: read('./prompts-wl.json'), wlb: read('./prompts-wlb.json'), sr: read('./prompts-sr.json') }
 
 const args = process.argv.slice(2)
 let variants = 2

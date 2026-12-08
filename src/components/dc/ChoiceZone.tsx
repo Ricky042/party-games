@@ -10,7 +10,7 @@ import { RaysLayer } from './Frame'
 import { color, dcSkin, dcWord, font, radius, typeColor } from './tokens'
 import { corpsLook } from './wlLook'
 import { MadnessMark } from './bnMarks'
-import { viewH } from '../../design/simulate'
+import { viewH, viewW } from '../../design/simulate'
 
 /** A card's Madness payoff from its text ("Madness — Draw two cards."), short: DRAW 2, +3 POWER. */
 export function madnessOf(card: CardFaceData): string | null {
@@ -102,12 +102,12 @@ function PickTile({ card, compact, anchor, onPress, onRead, sfx }: { card: CardF
     // data-dc: the motion's anchor (a card turned over lands here, a discard flies from here), as the hand's tiles
     <div role="button" aria-label={card.name} onClick={onPress} data-sfx={sfx ?? 'select'} data-dc={anchor} style={{ position: 'relative', minHeight: 0, display: 'flex', flexDirection: 'column', overflow: 'hidden', cursor: 'pointer',
       background: color.card, color: color.ink, border: '2px solid ' + color.ink, borderRadius: radius.tile, boxShadow: '3px 3px 0 #000' }}>
-      <div style={{ flex: 'none', height: compact ? 22 : 26, display: 'flex', alignItems: 'center', gap: 4, paddingRight: 4, borderBottom: '2px solid ' + color.ink, background: co ? co.bar : `color-mix(in oklch, ${a} 40%, ${color.card})`, ...(co ? { color: co.barInk } : {}) }}>
-        <span style={{ width: compact ? 20 : 24, height: '100%', flex: 'none', display: 'flex', alignItems: 'center', justifyContent: 'center', borderRight: '2px solid ' + color.ink, background: color.white, color: color.ink, fontFamily: font.display, fontSize: compact ? 15 : 17 }}>{card.cost}</span>
-        <span style={{ flex: 1, minWidth: 0, fontFamily: font.display, fontSize: compact ? 12 : 14, letterSpacing: '.02em', lineHeight: 0.9, overflow: 'hidden', whiteSpace: 'nowrap', textOverflow: 'ellipsis', ...(co?.barShadow ? { textShadow: co.barShadow } : {}) }}>{card.name.toUpperCase()}</span>
+      <div style={{ flex: 'none', minHeight: compact ? 22 : 26, display: 'flex', alignItems: 'stretch', gap: 4, paddingRight: 4, borderBottom: '2px solid ' + color.ink, background: co ? co.bar : `color-mix(in oklch, ${a} 40%, ${color.card})`, ...(co ? { color: co.barInk } : {}) }}>
+        <span style={{ width: compact ? 20 : 24, flex: 'none', display: 'flex', alignItems: 'center', justifyContent: 'center', borderRight: '2px solid ' + color.ink, background: color.white, color: color.ink, fontFamily: font.display, fontSize: compact ? 15 : 17 }}>{card.cost}</span>
+        <span style={{ flex: 1, minWidth: 0, alignSelf: 'center', padding: '2px 0', fontFamily: font.display, fontSize: compact || viewH() < 700 || viewW() < 400 ? 11.5 : 13.5, letterSpacing: '0', lineHeight: 0.95, overflow: 'hidden', display: '-webkit-box', WebkitBoxOrient: 'vertical', WebkitLineClamp: compact ? 1 : 3, overflowWrap: 'anywhere', ...(co?.barShadow ? { textShadow: co.barShadow } : {}) }}>{card.name.toUpperCase()}</span>
       </div>
       <CardArt cardId={card.id} type={card.type} iconSize={34} style={{ flex: '1 1 0', minHeight: 24, borderBottom: compact ? 0 : '2px solid ' + color.ink }} />
-      {compact ? null : <div style={{ flex: 'none', maxHeight: 68, overflow: 'hidden', padding: '4px 5px 30px', fontFamily: font.body, fontWeight: 700, fontSize: 11.5, lineHeight: 1.25 }}>{card.text ? card.text.replace(/\n/g, ' ').split(/Madness\s*[—-]\s*/).flatMap((part, i, all) => i === 0 ? [<span key={i}>{part} </span>] : [<span key={'m' + i} style={{ display: 'inline-flex', verticalAlign: 'middle', padding: '1px 3px', marginRight: 3, background: color.madness, borderRadius: 2 }}><MadnessMark size={10} /></span>, <span key={i}>{part}{i < all.length - 1 ? ' ' : ''}</span>]) : '(No effect)'}</div>}
+      {compact ? null : <div style={{ flex: '0 1 auto', minHeight: 40, maxHeight: '62%', overflowY: 'auto', padding: '4px 5px 30px', fontFamily: font.body, fontWeight: 700, fontSize: viewH() < 700 ? 10.5 : 11.5, lineHeight: 1.25 }}>{card.text ? card.text.replace(/\n/g, ' ').split(/Madness\s*[—-]\s*/).flatMap((part, i, all) => i === 0 ? [<span key={i}>{part} </span>] : [<span key={'m' + i} style={{ display: 'inline-flex', verticalAlign: 'middle', padding: '1px 3px', marginRight: 3, background: color.madness, borderRadius: 2 }}><MadnessMark size={10} /></span>, <span key={i}>{part}{i < all.length - 1 ? ' ' : ''}</span>]) : '(No effect)'}</div>}
       {onRead ? <button data-sfx="read" onClick={e => { e.stopPropagation(); onRead() }} style={{ position: 'absolute', right: -2, bottom: -2, width: compact ? 44 : 48, height: compact ? 26 : 28, zIndex: 3, border: 0, borderRadius: '6px 0 4px 0', background: color.ink, color: color.card, fontFamily: font.display, fontSize: compact ? 13 : 14, letterSpacing: '.04em', cursor: 'pointer' }}>READ</button> : null}
     </div>
   )
@@ -167,7 +167,7 @@ export function PickGrid({ cards, selected, ghost, onToggle, onRead, destroy }: 
   const tight = viewH() < 700
   const rowMin = compact ? (tight ? 100 : 118) : tight ? 150 : 170
   // the rows share the height (they grow on a tall phone), at most this tall each
-  const rowMax = compact ? 200 : 290
+  const rowMax = compact ? 200 : n <= 3 ? 760 : 290
   const rows = Math.ceil(n / cols)
   return (
     <div style={{ flex: '1 1 0', minHeight: 0, overflowY: 'auto', display: 'flex', flexDirection: 'column' }}>

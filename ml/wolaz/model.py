@@ -21,7 +21,7 @@ import torch
 from torch import nn
 
 NET_VERSION = 5
-ENCODER_VERSION = 5
+ENCODER_VERSION = 6
 # the value logit of a seat that isn't in the game: its share is exactly 0, and unlike -inf a plain cross-entropy
 # (0 * log share) stays a number, in half precision too
 ABSENT = -1e4

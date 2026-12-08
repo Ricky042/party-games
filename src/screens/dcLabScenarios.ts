@@ -6,6 +6,7 @@
 // Robin, The Watchtower, Utility Belt. The Super-Villain on top: Black Manta.
 import type { DcEmoteMood, DcPlayer, DcState } from '../types/dc'
 import { WL_HEROES, WL_MAIN_DECK, WL_VP } from '../data/dcWolCards'
+import { syncWlPool } from '../utils/dc/wolPatch'
 import type { LabSay } from './labTalk'
 import type { HintState } from '../components/dc/useChampionHints'
 import type { WhyLines } from '../components/dc/ChampionHint'
@@ -2074,6 +2075,23 @@ export const SCENARIOS: LabScenario[] = [
     build: () => lobbyOf({ forge: true }), steps: [],
   },
   {
+    id: 'wl-balanced-table', title: '184 · War of Light Balanced: your Battery, Will and the commanders', me: 'p0',
+    note: 'Balanced rework: the Battery above the bars is your three Construct slots (two filled, one empty), your Locations as chips under it, your Will (green chip, 0-10) and the crown that opens the COMMANDERS sheet: all twelve, each with its unlock ("MADNESS 2/4"), CALL live only when unlocked and paid for. Every seat shows its Will on its token. Tap Arisia: PLAIN · +2 POWER vs SPEND 3 WILL · +4 POWER, DRAW A CARD.',
+    build: () => wlbTable(), steps: [],
+  },
+  {
+    id: 'wl-balanced-full', title: '185 · War of Light Balanced: the Battery is full, a 4th Construct', me: 'p0',
+    note: 'Three Constructs in the Battery. Playing a 4th asks which of the three to DESTROY (they show as cards); it goes to your Crypt and you gain Will.',
+    build: () => { const s = wlbTable(); const p = P(s, 'p0'); p.locations = [...p.locations.filter(l => !/^wlOdym|^wlHopeLantern/.test(l)), 'wlOdym#60', 'wlHopeLantern#60', 'wlFatalDevotion#60']; p.hand = ['wlBookOfLife#60', ...p.hand]; return s },
+    steps: [{ wait: 800, run: s => playCard(s, 'p0', 'wlBookOfLife#60') ?? s }],
+  },
+  {
+    id: 'wl-balanced-modes', title: '186 · War of Light Balanced: PLAIN or SPEND WILL', me: 'p0',
+    note: 'Arisia asks how to play: the two options each say what they give.',
+    build: () => wlbTable(),
+    steps: [{ wait: 800, run: s => playCard(s, 'p0', 'wlCarol#60') ?? s }],
+  },
+  {
     id: 'wl-forge-table', title: '180 · Lantern Forge: your turn, two cards charged', me: 'p0',
     note: 'Two Battery pills in ON (green, a battery mark): Veon and Yellow Central Battery. Tap Lyssa Drak in hand: her face ends with a green BATTERY line, and under it “Charged, it goes into your Battery (2 of 5)” and a dashed green CHARGE INTO YOUR BATTERY button; the bottom bar keeps PLAY IT. The RULINGS pill has Battery. (The ON bar scrolls sideways for the second pill at 375.)',
     build: () => fgTable(), steps: [],
@@ -2280,6 +2298,21 @@ function wlTable(turn = 'p0'): DcState {
   s.lineUp = ['wlScarecrow#50', 'wlSaintWalker#50', 'wlRedRing#50', 'wlLazarusPit#50', 'wlCarol#50']
   s.superVillains = ['wlSvNekron#0', 'wlSvParallax#0', 'wlSvKrona#0', 'wlSvRelic#0']
   s.mainDeck = WL_MAIN_DECK.flatMap(c => Array.from({ length: c.copies }, (_, i) => `${c.id}#${i}`))
+  return s
+}
+
+/** Balanced's table: three Constructs (two in the Battery, a Location chip), Will, cards that carry its keywords and the commanders' unlocks. */
+function wlbTable(): DcState {
+  const s: DcState = { ...wlTable(), wlPool: 'balanced' }
+  syncWlPool(s)
+  s.seatOrder.forEach((id, i) => { P(s, id).hero = ['wlhSinestro', 'wlhBlackHand', 'wlhMera', 'wlhStarSapphire'][i]; if (i) P(s, id).wlbWill = [0, 3, 7, 10][i] })
+  const p = P(s, 'p0')
+  p.wlbWill = 4
+  s.lineUp = ['wlScarecrow#50', 'wlSaintWalker#50', 'wlRedRing#50', 'wlDexStarr#50', 'wlCarol#50']
+  p.hand = ['wlCarol#60', 'wlSapphireRing#60', 'wlBloodRage#60', 'wlDove#60', 'wlBlueRing#60']
+  p.discard = ['punch#60', 'wlArkillo#60', 'wlKryb#60', 'wlCocoon#60']
+  p.locations = ['wlRageLantern#60', 'wlHopeLantern#60', 'wlOdym#60', 'wlLazarusPit#60']
+  s.turn!.power = 5
   return s
 }
 

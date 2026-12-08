@@ -237,7 +237,7 @@ function engineSha(): string {
 }
 
 describe('War of Light ML feature version 4', () => {
-  it.runIf(FEATURE_VERSION === 4 && engineSha() === V3_ENGINE)('with its new inputs taken out, says and plays what version 3 did', () => {
+  it.runIf((FEATURE_VERSION as number) === 4 && engineSha() === V3_ENGINE)('with its new inputs taken out, says and plays what version 3 did', () => {
     expect(v3Trace()).toEqual(V3_GOLDEN)
   }, 120_000)
 

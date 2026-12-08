@@ -69,6 +69,9 @@ DEFAULTS = {
     # the set the run's games are of: "wol" (War of Light) or "base" (the base set, configs/base.json). Passed to every
     # Node command that plays games (--set), so Master, the card space and the shards are that set's
     "set": "wol",
+    # War of Light's card pool: "wol", or "balanced" (War of Light Balanced, the keyword rework). Passed to the same
+    # commands as --pool balanced, recorded in the run's meta.json and checked against it
+    "pool": "wol",
     # the number the run's c000 is called: a run that starts from B11 says 11, so its c001 is B12 (decision 583)
     "label_from": 0,
     "decisions": 300_000,
@@ -134,9 +137,12 @@ DEFAULTS = {
 PLAYS = ("actors", "eval", "habits")
 
 
-def with_set(args: list[str], game_set: str) -> list[str]:
-    """`args` for the bundle, with --set when the run isn't War of Light's (its commands are as they always were)."""
-    return [*args, "--set", game_set] if game_set != "wol" and args and args[0] in PLAYS and "--set" not in args else list(args)
+def with_set(args: list[str], game_set: str, pool: str = "wol") -> list[str]:
+    """`args` for the bundle, with --set when the run isn't War of Light's, and --pool when its War of Light is dealt as
+    Balanced (War of Light's commands are as they always were)."""
+    plays = bool(args) and args[0] in PLAYS
+    out = [*args, "--set", game_set] if game_set != "wol" and plays and "--set" not in args else list(args)
+    return [*out, "--pool", pool] if pool != "wol" and plays and "--pool" not in args else out
 
 
 def missing_model(root: Path, spec: str) -> str | None:
@@ -284,6 +290,8 @@ class League(Agent):
         card = sha(self.meta_dir / "cards.bin")
         assert self.state["card_hash"] in (None, card), "the card features changed: start a new run with --init <champion> (a warm start)"
         assert read_json(self.meta_dir / "meta.json").get("set", "wol") == self.config()["set"], "the run's meta is of another set than league.json's"
+        assert self.config()["pool"] in ("wol", "balanced") and (self.config()["pool"] == "wol" or self.config()["set"] == "wol"), "pool: wol or balanced, of War of Light"
+        assert read_json(self.meta_dir / "meta.json").get("pool", "wol") == self.config()["pool"], "the run's meta is of another pool than league.json's"
         self.state["card_hash"] = card
         self.save_state()
         self.meta = Meta.load(self.meta_dir)
@@ -445,7 +453,7 @@ class League(Agent):
         """The bundle started on `args`, its output added to `log`, and not waited for."""
         log.parent.mkdir(parents=True, exist_ok=True)
         rotate_log(log, self.config()["saves"]["log_mb"])
-        args = with_set(args, self.config()["set"])
+        args = with_set(args, self.config()["set"], self.config()["pool"])
         with open(log, "ab") as f:  # (the child holds the file by itself once it is started)
             p = spawn(["node", str(self.bundle), *args], cwd=self.root, stdout=f, stderr=subprocess.STDOUT)
         return NodeRun(p, " ".join(args[:3]), log)

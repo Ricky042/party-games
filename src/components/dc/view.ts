@@ -12,9 +12,10 @@ import { JLD_CHARACTERS, JLD_MAIN_DECK, JLD_STARTERS, jldCardOrNull } from '../.
 import { BN_REVISED_HERO_TEXT, revisedCard, revisedView, revisionOf } from '../../data/dcBnRevised'
 import { BN_HEROES, BN_REVISED_HEROES } from '../../data/dcBnCards'
 import { wlCardOrNull, wlCommander } from '../../data/dcWolCards'
-import type { WlFoeOp } from '../../data/dcWolCards'
+import type { WlFoeOp, WlOp } from '../../data/dcWolCards'
 import { SR_NO_HOUSE } from '../../data/dcSaltroadCards'
 import { masterOf, srLegend, srOn } from '../../utils/dc/saltroad'
+import { wlbOn } from '../../utils/dc/wolPatch'
 
 // The screens draw one game at a time and say whether it's a War of Light game (DcGameScreen, DcEndScreen), as they do
 // for Blackest Night's revised cards: there, a card with no Corps (Punch, Vulnerability, Weakness) is the plain cream
@@ -151,6 +152,8 @@ export function seatsOf(st: DcState, me: string, isAway: (id: string) => boolean
       ...((st.bn || st.wol) && !(srOn(st) && !(p.crypt ?? []).length) ? { crypt: (p.crypt ?? []).length } : {}),
       // War of Light: the Victory Points they have bought (every seat shows it)
       ...(st.wol && !srOn(st) ? { vp: (p.wlVp ?? []).length } : {}),
+      // War of Light Balanced: their Will (public)
+      ...(wlbOn(st) ? { will: p.wlbWill ?? 0 } : {}),
       // War of Light: their commander's crown (W3)
       ...(st.wol && !srOn(st) ? crownOf(st, id) : {}),
       // Saltroad: their Legend (Raids go by it, so every seat shows it) and their Vow, kept or locked, in the crown's place
@@ -252,6 +255,33 @@ export function takeItLine(cardId: string, fa: boolean, st: DcState): string {
     case 'starro': return 'DISCARD YOUR TOP CARD'
   }
   return ''
+}
+
+/** War of Light Balanced: a card's ops in capitals for an option's label (+2 POWER, DRAW A CARD). */
+const opsWords = (ops: WlOp[] | undefined): string => (ops ?? []).flatMap(o => {
+  switch (o.k) {
+    case 'power': return [`+${o.n ?? 1} POWER`]
+    case 'draw': return [o.n === 1 ? 'DRAW A CARD' : `DRAW ${o.n}`]
+    case 'surveil': return [`SURVEIL ${o.n}`]
+    case 'resurrect': return [`RESURRECT ${o.n}`]
+    case 'entomb': return [`ENTOMB ${o.n}`]
+    default: return []
+  }
+}).join(', ')
+/** War of Light Balanced: the play-mode options of a Delve or Will card, each with what it gives. */
+export function wlbModeOptions(inst: string, options: { id: string; label: string }[]): { id: string; label: string }[] {
+  const wl = inst ? wlCardOrNull(baseId(inst))?.wl : undefined
+  if (!wl) return options
+  return options.map(o => {
+    if (o.id === 'plain') { const w = opsWords(wl.fx as WlOp[] | undefined); return { ...o, label: w ? `PLAIN · ${w}` : 'PLAIN' } }
+    if (o.id === 'will' && wl.will) { const w = opsWords(wl.will.ops as WlOp[]); return { ...o, label: `SPEND ${wl.will.n} WILL${w ? ' · ' + w : ''}` } }
+    if (o.id === 'delve' && wl.delve) {
+      const steps = wl.delve.steps as { min: number; ops: WlOp[] }[]
+      const top = [...steps].sort((a, b) => b.min - a.min)[0]
+      return { ...o, label: `DELVE ${steps.map(s => s.min + '+').join(' / ')}${top ? ' · UP TO ' + (opsWords(top.ops as WlOp[]) || '…') : ''}` }
+    }
+    return o
+  })
 }
 
 /** War of Light: what taking a hit costs, for TAKE IT. */
@@ -362,6 +392,16 @@ function logLineOf(st: DcState, e: DcState['log'][number]): string {
       // Saltroad: Omens say where they came from (the user, 2026-12-06: "i feel like im randomly getting omen")
       if (e.note === 'lowSun') return `Low Sun: ${who} has the fewest Legend: +${e.count ?? 2} Omens.`
       if (e.note === 'omen') return `${card ? card + ': ' : ''}+${e.count ?? 1} Omen${(e.count ?? 1) === 1 ? '' : 's'} for ${who}.`
+      // War of Light Balanced's keywords (docs/games/dc-war-of-light-rework.md)
+      if (e.note === 'delve') return `${who} Delved with ${card}: ${e.count ?? 0} cost destroyed from their discard pile.`
+      if (e.note === 'will') return `${who} spent ${e.count ?? 0} Will on ${card}.`
+      if (e.note === 'willGain') return `${who} gained ${e.count ?? 1} Will${card ? ' (' + card + ')' : ''}.`
+      if (e.note === 'entomb') return `${who} Entombed ${card || 'a card'} from the Line-Up into their Crypt.`
+      if (e.note === 'ember') return `${card} was destroyed: Ember. Its effect happens.`
+      if (e.note === 'recall') return `${who} Recalled ${card}: ${e.count ?? 1} off their deck into the discard pile.`
+      if (e.note === 'returned') return `${who} shuffled ${card} back from their Crypt.`
+      if (e.note === 'cleared') return `${who} called a commander: ${e.count ?? 0} Punches and Vulnerabilities cleared out of the game.`
+      if (e.note === 'madHeld') return `${card} (Madness) waits for the start of ${who}'s next turn.`
       if (e.note === 'clock') return `CLOCK STRUCK: ${who}'s card was the ${WL_RULES.kronaClock}th. They can play no more cards this turn.`
       return `${card} · ${(e.note ?? '').replace(/^./, m => m.toUpperCase())}.`
     }

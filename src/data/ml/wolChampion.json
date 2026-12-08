@@ -2,9 +2,9 @@
   "run": "ppo4",
   "name": "c000",
   "iteration": 0,
-  "featureVersion": 4,
-  "surgery": "v3→v4 new inputs zeroed",
+  "featureVersion": 5,
+  "surgery": "v3→v4 new inputs zeroed, v4→v5 padded",
   "cardHash": "7501b734d07d8fe8",
-  "weightsSha": "1107ffd58126a27f",
+  "weightsSha": "fcfc305eededc9db",
   "masterElo": 543
 }

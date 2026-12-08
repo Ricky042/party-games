@@ -273,7 +273,38 @@ function balanced() {
     })
     // cards that left the set: in War of Light's main deck, not in Balanced's
     const cut = WL_MAIN_DECK.filter(c => !(c.copies > 0)).map(c => { const o = pristine(c.id); return { id: c.id, name: o?.name ?? c.name, colour: o?.wl?.colour, cost: o?.cost, type: o?.type, text: o?.text ?? '' } })
-    return { rules, cards, backs, villains, commanders, cut, colours: ['yellow', 'blue', 'black', 'red', 'green', 'white'] }
+    // the user's rulings (8 Dec), counted as src/utils/dc/wolBalancedCards.test.ts counts them
+    const live = WL_MAIN_DECK.filter(c => c.copies > 0)
+    const own = c => { const { unlock: _u, ...r } = c.wl ?? {}; return JSON.stringify(r) }
+    const has = {
+      Madness: c => !!c.wl?.madness?.length, Recall: c => !!c.wl?.recall, Undying: c => !!c.wl?.undying, Delve: c => !!c.wl?.delve,
+      Resurrect: c => /"k":"resurrect"/.test(own(c)), Will: c => !!c.wl?.will || /"cost":\{"k":"will"/.test(own(c)),
+      Surveil: c => /"k":"surveil"/.test(own(c)), Entomb: c => /"k":"entomb"/.test(own(c)), Ember: c => !!c.wl?.ember?.length,
+    }
+    const NAME = { yellow: 'Yellow', blue: 'Blue', black: 'Black', red: 'Red', green: 'Green', white: 'White' }
+    const copiesOf = (cols, f) => live.filter(c => cols.includes(c.wl?.colour) && f(c)).reduce((t, c) => t + c.copies, 0)
+    const checks = []
+    for (const col of Object.keys(NAME)) { const n = copiesOf([col], c => c.ongoing && c.type !== 'location'); checks.push({ rule: '9 Construct copies a colour', where: NAME[col], n, target: '9', ok: n === 9 }) }
+    for (const [col, kw] of [['yellow', 'Madness'], ['blue', 'Recall'], ['black', 'Undying'], ['red', 'Delve'], ['green', 'Will'], ['white', 'Resurrect']]) {
+      const n = copiesOf([col], has[kw]); checks.push({ rule: '20+ copies of ' + kw, where: NAME[col], n, target: '20+', ok: n >= 20 })
+    }
+    for (const [kw, cols, side] of [['Surveil', ['yellow', 'blue', 'black'], 'Discard side'], ['Entomb', ['red', 'green', 'white'], 'Destroy side'], ['Ember', ['red', 'green', 'white'], 'Destroy side']]) {
+      const n = copiesOf(cols, has[kw]); checks.push({ rule: '20+ copies of ' + kw, where: side, n, target: '20+', ok: n >= 20 })
+    }
+    const big = ops => /"k":"draw","n":[2-9]/.test(JSON.stringify(ops ?? []))
+    const free2 = live.filter(c => big(c.wl?.fx) || (c.wl?.on ?? []).some(t => big(t.ops)))
+    checks.push({ rule: 'Draw 2+ only behind a keyword', where: 'Every card', n: free2.length, target: '0 free', ok: !free2.length })
+    const ent = [...live, ...WL_BACKS, ...WL_SUPER_VILLAINS, ...WL_COMMANDERS].flatMap(c => [...own(c).matchAll(/"k":"entomb","n":(\d+)/g)].map(m => +m[1]))
+    checks.push({ rule: 'Every Entomb 1 higher (3 or more)', where: 'Every card', n: Math.min(...ent), target: 'lowest 3+', ok: Math.min(...ent) >= 3 })
+    const state = [
+      ['Playable', 'Built into War of Light Balanced: in a DC lobby pick War of Light, then the Balanced switch. Every rule, card, picture and table piece here is in the game.'],
+      ['Pictures', 'Every card has its art; the ' + cards.filter(c => c.status === 'new').length + ' new cards and the Green Lanterns have pictures of their own.'],
+      ['Bots', 'The bots play Balanced: whole games at 2, 3 and 5 players finish without a stall. Training the net on it is ready but not started: on your word, after the numbers are tuned.'],
+      ['Waiting on you', 'War of Light #601–603 (Conquest, the Nekron, Parallax, Anti-Monitor and Champion reworks) is set aside for your approval; it is not in this.'],
+    ]
+    const shots = [['wl-balanced-table', 'The table: the Battery (2 of 3 slots) and the Will chip'], ['wl-balanced-full', 'A fourth Construct: the Battery is full, destroy one'], ['wl-balanced-modes', 'A Will card: its plain effect, or spend Will']]
+      .map(([f, caption]) => ({ src: 'art/screens/' + f + '.png', caption }))
+    return { rules, cards, backs, villains, commanders, cut, checks, state, shots, colours: ['yellow', 'blue', 'black', 'red', 'green', 'white'] }
   } finally { syncWlPool({ wol: true, wlPool: 'wol' }) }
 }
 data.balanced = balanced()

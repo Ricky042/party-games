@@ -126,7 +126,7 @@ describe('az actor: determinism and replay', () => {
   it('plays the same game, rows and all, from the same seed and nets, and another from another seed', () => {
     const two = playGame({ current: azBrain(azNetWith(randomWeights(1))) }, GAME)
     expect(one.error).toBeUndefined()
-    expect(one.rows.length).toBeGreaterThan(20)
+    expect(one.rows.length).toBeGreaterThan(15) // a whole game's searches (19 since the v5 inputs moved the random net)
     expect(two.tape).toEqual(one.tape)
     expect(two.rows.map(rowText)).toEqual(one.rows.map(rowText))
     expect(two.end.scores).toEqual(one.end.scores)

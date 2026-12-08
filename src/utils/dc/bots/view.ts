@@ -3,10 +3,15 @@ import type { DcState } from '../../../types/dc'
 import { knownTopOf, ownedCards, scoresOf } from '../core'
 import { wolMillCount } from '../wol'
 import type { View, BotSet } from './types'
+import { wlbOn } from '../wolPatch'
+import { wlbTarget } from './wlb'
 
 export function viewOf(st: DcState, pid: string, set: BotSet): View {
   const p = st.players[pid]
   let scores: Map<string, number> | null = null
+  // War of Light Balanced: Will, the commander called, the one built toward
+  let target: string | undefined | null = null
+  const wlb = wlbOn(st) ? { will: p.wlbWill ?? 0, cmd: p.wlbCmd ?? null, get target() { return target === null ? (target = wlbTarget(st, pid)) : target } } : undefined
   const vpOfSeat = (id: string) => (scores ??= new Map(scoresOf(st).map(s => [s.pid, s.vp]))).get(id) ?? 0
   return {
     me: pid,
@@ -40,5 +45,6 @@ export function viewOf(st: DcState, pid: string, set: BotSet): View {
     }),
     get nextOut() { const live = new Set(st.lineUp); return (st.wlOrder ?? []).filter(c => live.has(c)).slice(0, st.wlAges ? 1 : 2) },
     log: st.log,
+    ...(wlb ? { wlb } : {}),
   }
 }

@@ -19,7 +19,8 @@ import { wolCallCostOf } from '../wol'
 import { baseId, cardOf, knownTopOf, staysInPlay } from '../core'
 import { deckOf, nextCards } from './deck'
 import { applyMove, legalMoves } from './moves'
-import { holdOf, keepOf, madnessGain, plannerFor, scoreOf, tagsOf, madnessEdge } from './planner'
+import { heroTags, holdOf, keepOf, madnessGain, plannerFor, scoreOf, tagsOf, madnessEdge } from './planner'
+import { bestCall, heroOfCommander, wlbTarget } from './wlb'
 import { cryptGain } from './crypt'
 import { clampAnswers, DEFAULT_ANSWER_PARAMS, sensibleAnswer, type AnswerParams } from './answers'
 import { mix, mulberry32, type Rng } from './rng'
@@ -100,11 +101,6 @@ export interface BuyCtx {
 /** A card's effect words: War of Light's own, or the base set's description (baseOps.ts). */
 export const fxOf = (c: DcCard): WlOp[] | undefined => c.wl?.fx ?? BASE_OPS[c.id]
 
-const HERO_TAGS: Record<string, string[]> = {
-  wlhPsychoPirate: ['discard', 'madness'], wlhSinestro: ['madness', 'discard'], wlhHawkman: ['undying'], wlhBlackHand: ['undying'],
-  wlhBlackRacer: ['devour', 'destroy'], wlhMera: ['devour', 'destroy'], wlhDeadEarth: ['resurrect'], wlhKyle: ['resurrect'],
-  wlhAtom: ['mill', 'mill'], wlhAquaman: ['mill', 'mill'], wlhStarSapphire: ['discard', 'surveil'], wlhWonderWoman: ['delirium'],
-}
 const isStarter = (c: DcCard) => c.type === 'starter' || c.type === 'weakness'
 const hasOp = (ops: WlOp[] | undefined, k: string): boolean => JSON.stringify(ops ?? []).includes(`"k":"${k}"`)
 
@@ -127,7 +123,7 @@ export function buyFeatures(o: BuyOption, x: BuyCtx): Partial<Record<SlopeKey, n
   let fit = 0
   for (const q of mine) { const t = tagsOf(q); for (const k of tags) if (t.has(k)) { fit += 1; break } }
   f.tagFit = Math.min(6, fit) / 6
-  if ((HERO_TAGS[x.hero] ?? []).some(t => tags.has(t))) f.heroTag = 1
+  if (heroTags(x.hero).some(t => tags.has(t))) f.heroTag = 1
   if (hasOp(c.wl.fx, 'draw')) f.drawNeed = Math.min(30, x.owned.length) / 30
   const same = x.owned.filter(q => q.id === c.id).length
   if (same) f.dupes = same
@@ -309,7 +305,7 @@ export function extFeatures(o: BuyOption, x: BuyCtx): Record<string, number> {
   if (x.owned.length && CRYPT.some(k => t.has(k))) { const j = x.owned.filter(isJunk).length / x.owned.length; if (j) f[`junk@${x.phase}`] = j }
   const hero = WL_HEROES.find(h => h.id === x.hero)
   if (hero) {
-    const heroTag = (HERO_TAGS[hero.id] ?? []).some(k => t.has(k))
+    const heroTag = heroTags(hero.id).some(k => t.has(k))
     if (heroTag) f[`tag:${hero.id}`] = 1
     if (hero.wl.colour === c.wl.colour) f[`col:${hero.id}`] = 1
     if (heroTag && link) f[`hlink@${x.phase}`] = curved(link)
@@ -445,9 +441,18 @@ export function buyOptions(st: DcState, pid: string, legal: readonly Move[]): Bu
     else if (m.kind === 'riddler') out.push({ id: 'riddler', move: m, price: 3 })
     else if (m.kind === 'end') out.push({ id: 'stop', move: m, price: 0 })
   }
+  // War of Light Balanced, commanders open to everyone: only the one my deck suits best is weighed
+  const calls = out.filter(o => o.id.startsWith('call:'))
+  if (calls.length > 1) {
+    const best = bestCall(viewOwned(st, pid), calls.map(o => ({ key: (o.move as Extract<Move, { kind: 'ability' }>).key, o })))?.o
+    for (const o of calls) if (o !== best) out.splice(out.indexOf(o), 1)
+  }
   // one copy of a card is enough
   return out.filter((o, i) => out.findIndex(q => q.id === o.id) === i)
 }
+
+/** The cards a seat owns outside its Crypt (View.owned's). */
+const viewOwned = (st: DcState, pid: string): string[] => { const p = st.players[pid]; return [...p.deck, ...p.hand, ...p.discard, ...p.locations, ...(st.turn?.pid === pid ? st.turn.played : [])] }
 
 /** The leading foe from what my seat can see: the most VP, ties to the more non-starter cards. */
 function leaderOf(view: View): { leader?: DcCard[] } {
@@ -459,6 +464,11 @@ function leaderOf(view: View): { leader?: DcCard[] } {
   }
   return best ? { leader: best.owned.map(cardOf) } : {}
 }
+/** War of Light Balanced: the hero of the commander pid calls or builds toward (wlb.ts wlbTarget); undefined elsewhere. */
+function balancedHero(st: DcState, pid: string): string | undefined {
+  const target = wlbTarget(st, pid)
+  return target ? heroOfCommander(target) : undefined
+}
 export function buyCtxOf(st: DcState, pid: string, view: View): BuyCtx {
   const svLeft = st.superVillains.length
   const scores = scoresOf(st)
@@ -467,7 +477,8 @@ export function buyCtxOf(st: DcState, pid: string, view: View): BuyCtx {
   const top = st.svFaceUp ? st.superVillains[0] : undefined
   return {
     phase: view.set === 'saltroad' ? srPhaseOf(st) : phaseOf(svLeft), players: st.seatOrder.length, power: st.turn?.power ?? 0, svLeft,
-    owned: view.owned.map(cardOf), hero: st.players[pid].hero, ...leaderOf(view), nextOut: view.nextOut,
+    // (War of Light Balanced: the hero of the commander the seat builds toward, whose keyword its buys lean to)
+    owned: view.owned.map(cardOf), hero: balancedHero(st, pid) ?? st.players[pid].hero, ...leaderOf(view), nextOut: view.nextOut,
     ...(view.set === 'base' ? { set: 'base' as const } : {}),
     ...(view.set === 'saltroad' ? { set: 'saltroad' as const, vowKept: !!st.players[pid].srVowKept, camelsFree: Math.max(0, camelsOf(st, pid) - caravanOf(st, pid).length) } : {}),
     lead: Math.max(-1, Math.min(1, (mine - foe) / 10)),
@@ -504,6 +515,9 @@ function opsWorth(ops: WlOp[] | undefined, holds?: (c: WlCond) => boolean): numb
       case 'mirage': v += 0.8 * o.n; break
       case 'cache': v += 0.7 * o.n; break
       case 'unearth': v += 1.5; break
+      // War of Light Balanced's
+      case 'will': v += 0.5 * o.n; break
+      case 'entomb': v += 0.8; break
       default: break
     }
   }

@@ -217,6 +217,11 @@ dialog.tsheet::backdrop { background: rgb(0 0 0 / .6) }
 .bfilters .row > .label { min-width: 62px }
 #bNumbers td, #bSides td { white-space: nowrap }
 .bunlock { font-weight: 700; font-size: 13px }
+  .bshots{display:flex;gap:16px;flex-wrap:wrap;margin-top:14px}
+  .bshots figure{margin:0;flex:1 1 220px;max-width:300px}
+  .bshots img{width:100%;border-radius:14px;border:1px solid rgba(255,255,255,.12);display:block}
+  .bshots figcaption{font-size:13px;opacity:.75;margin-top:6px}
+  .ok{color:#7fdc8a;font-weight:600}.no{color:#ff7a7a;font-weight:600}
 </style>
 
 <main>
@@ -361,6 +366,20 @@ dialog.tsheet::backdrop { background: rgb(0 0 0 / .6) }
       <div class="spectrum" id="bSpectrum" aria-hidden="true"></div>
       <div class="stats" id="bStats"></div>
     </header>
+    <section>
+      <h2>Where it stands</h2>
+      <ul class="principles" id="bState"></ul>
+    </section>
+    <section>
+      <h2>Your rulings, checked</h2>
+      <p class="note">Your card rulings of 8 December, counted from the cards as the game plays them (the same counts the tests enforce).</p>
+      <div class="scroll"><table id="bChecks"></table></div>
+    </section>
+    <section>
+      <h2>On the phone</h2>
+      <p class="note">The new table pieces, from the DC lab at 390 × 844: the Battery and the Will chip, the full-Battery prompt, and a Will card asking plain or spend.</p>
+      <div class="bshots" id="bShots"></div>
+    </section>
     <section>
       <h2>Two sides</h2>
       <div class="bsides" id="bSidesBox"></div>
@@ -826,6 +845,7 @@ if (DATA.balanced) {
     ['No reshuffle in the middle of a turn', 'An empty deck draws nothing until your new hand. No loops inside a turn; long turns come from Constructs, Undying and saved Will.'],
     ['Madness waits at the draw', 'Madness set off while you draw your new hand (Recall’s discards) is held until the start of your next turn.'],
     ['Undying counts discards', 'Each card you discard on your own turn lets you play one more Undying card from your pile, once each.'],
+    ['Undying Constructs come back', 'A Construct with Undying can be played from your discard pile; it goes back into the Battery (and a fourth Construct destroys one as usual).'],
     ['Less draw-and-discard', 'Fewer cards that draw and discard in a loop; every card of a colour carries its keyword where it can.'],
     ['Commanders open to all', 'No commander draft. Each is unlocked by what your deck holds (cards you own outside the Crypt), e.g. Sinestro: 4 Madness cards. Any player may call any unlocked one, once a game; several players may call the same one; each pays the call cost.'],
     ['Calling clears', 'Calling a commander clears all your Punches and Vulnerabilities out of the game (not to the Crypt, so no Will). Weaknesses stay.'],
@@ -842,6 +862,11 @@ if (DATA.balanced) {
   for (const c of BC) document.getElementById('bSpectrum').append(ring(c, true))
   document.getElementById('bStats').append(...[[cp(B.cards), 'cards in the main deck'], [B.cards.length, 'designs'], [cnt('kept'), 'kept'], [cnt('changed'), 'changed'], [cnt('new'), 'new'],
     [B.villains.length, 'Super-Villains'], [B.commanders.length, 'commanders'], [B.backs.length, 'Black Lantern sides']].map(([n, w]) => el('span', {}, [el('b', { text: String(n) }), ' ' + w])))
+
+  // where it stands, the rulings, the screens
+  document.getElementById('bState').append(...(B.state ?? []).map(([h, t]) => el('li', {}, [el('b', { text: h + '. ' }), t])))
+  if (B.checks) rwTable('bChecks', ['Ruling', 'Where', 'Count', 'Target', ''], B.checks.map(r => [r.rule, r.where, String(r.n), r.target, el('span', { class: r.ok ? 'ok' : 'no', text: r.ok ? 'met' : 'short' })]))
+  document.getElementById('bShots').append(...(B.shots ?? []).map(s => el('figure', {}, [el('img', { src: s.src, alt: s.caption, loading: 'lazy' }), el('figcaption', { text: s.caption })])))
 
   // the two sides
   document.getElementById('bSidesBox').append(...SIDES.map(([name, cols, shared, desc]) => el('div', { class: 'macro' }, [

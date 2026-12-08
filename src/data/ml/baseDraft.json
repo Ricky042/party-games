@@ -1,7 +1,7 @@
 {
   "run": "bppo1",
   "name": "c011",
-  "weightsSha": "0874066a54bd0492",
+  "weightsSha": "610d1ce1f1dd1c73",
   "cardHash": "b48fb3283f0f93bb",
   "seatsPerCell": 4000,
   "games": {

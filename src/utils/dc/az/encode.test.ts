@@ -1,7 +1,7 @@
 // Encoder v5 (docs/az.md, S4). Every public or own field changes the input; nothing hidden does (the room dealt again
 // encodes byte for byte the same); every legal option encodes apart from the others unless the two are true lookalikes;
 // every count of players; the card rows read every field of a card; the rules' numbers are all there.
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it } from 'vitest'
 import type { DcCard, DcOp, DcState } from '../../../types/dc'
 import { dcCard } from '../../../data/dcCards'
 import { WL_BACKS, WL_HEROES, WL_SUPER_VILLAINS } from '../../../data/dcWolCards'
@@ -10,6 +10,7 @@ import { applyMove } from '../bots/moves'
 import type { Move } from '../bots/types'
 import { pickLimits } from '../ml/netBot'
 import { WL_RULES } from '../wol'
+import { syncWlPool } from '../wolPatch'
 import type { Choice } from './brain'
 import { CARD_DIM, CARD_IDS, CARD_TABLE, NCARDS, cardIdx, cardRow } from './cards'
 import { COVERAGE, type Cls } from './coverage'
@@ -21,7 +22,7 @@ const byPlayers = new Map([2, 3, 4, 5].map(n => [n, pointsOf(n, 0)]))
 const all: Point[] = [...byPlayers.values()].flat()
 const bytes = (pt: Point, st = pt.st, choices = pt.choices) => encBytes(encode(st, pt.pid, pt.ask, choices).enc)
 
-describe('az encoder v5: shape', () => {
+describe('az encoder v6: shape', () => {
   it('encodes every decision of 2 to 5 players, within its sizes, the same each time', () => {
     for (const [n, pts] of byPlayers) {
       expect(pts.length).toBeGreaterThan(200)
@@ -60,7 +61,7 @@ describe('az encoder v5: shape', () => {
 
   it('has a manifest', () => {
     const m = manifest()
-    expect(m.encoder).toBe(5)
+    expect(m.encoder).toBe(6)
     expect(m.cardHash).toMatch(/^[0-9a-f]{8}$/)
     expect(m.rulesHash).toMatch(/^[0-9a-f]{8}$/)
     const was = WL_RULES.koTax
@@ -103,6 +104,9 @@ const fresh = (id: string) => `${id}#9${Math.floor(Math.random() * 1e6)}`
 const newCard = (not: string) => CARD_IDS.find(id => id && id !== not.split('#')[0] && dcCard(id).type === 'hero')!
 const swapCard = (inst: string) => `${newCard(inst)}#900`
 const T = (st: DcState) => st.turn!
+/** The room made a War of Light Balanced one, its overlay laid on the cards (afterEach lifts it). */
+const balanced = (st: DcState) => { st.wlPool = 'balanced'; syncWlPool(st) }
+afterEach(() => syncWlPool(null))
 const live = (st: DcState) => st.lineUp.filter(Boolean)
 const opPrep = (op: DcOp) => (st: DcState) => { st.queue = [structuredClone(op)] }
 const onOp = (op: DcOp, f: (o: DcOp & Record<string, unknown>, x: Ctx) => void): Mut => ({ prep: opPrep(op), go: (st, x) => f(st.queue[0] as DcOp & Record<string, unknown>, x) })
@@ -155,6 +159,12 @@ const MUT: Record<string, Record<string, Mut>> = {
     heroDown: { go: (st, x) => { st.players[x.foe].heroDown = true } },
     cmdTax: { go: (st, x) => { st.players[x.pid].cmdTax = (st.players[x.pid].cmdTax ?? 0) + 2 } },
     cmdKo: { go: (st, x) => { st.players[x.pid].cmdKo = (st.players[x.pid].cmdKo ?? 0) + 2 } },
+    // War of Light Balanced's (encoder v6): read only in a Balanced room
+    wlbWill: { prep: balanced, go: (st, x) => { st.players[x.foe].wlbWill = 4 } },
+    wlbMad: { prep: balanced, go: (st, x) => { st.players[x.pid].wlbMad = [`${WL_BACKS[0].id}#91`] } },
+    wlbRecalled: { prep: balanced, go: (st, x) => { st.players[x.foe].wlbRecalled = 2 } },
+    // a foe who owns nothing has unlocked no commander; one called counts as unlocked
+    wlbCmd: { prep: (st, x) => { balanced(st); Object.assign(st.players[x.foe], { hand: [], deck: [], discard: [], locations: [] }) }, go: (st, x) => { st.players[x.foe].wlbCmd = WL_HEROES[0].cmd } },
   },
   turn: {
     pid: { go: (st, x) => { T(st).pid = x.foe } },
@@ -267,7 +277,7 @@ function baseAnswer(mv: Point): Point {
   return { st, pid: mv.pid, ask: { kind: 'answer', prompt, picked: [] }, choices: [...prompt.cards.map(c => ({ card: c })), { card: null }] }
 }
 
-describe('az encoder v5: what is public', () => {
+describe('az encoder v6: what is public', () => {
   const mv = baseMove()
   const ans = baseAnswer(mv)
   const ctx = (st: DcState, pid: string): Ctx => ({ pid, foe: st.seatOrder[(st.seatOrder.indexOf(pid) + 1) % st.seatOrder.length], other: id => st.seatOrder.find(x => x !== id)! })

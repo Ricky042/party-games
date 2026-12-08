@@ -65,8 +65,13 @@ import { CryptMark, HauntMark } from '../components/dc/bnMarks'
 import { CardFace } from '../components/dc/CardFace'
 import { TypeMark, VpMark } from '../components/dc/marks'
 import { HowTag, PillBars, PillNote } from '../components/dc/PillBars'
-import { barsOf } from '../components/dc/barsData'
-import { CMD_SHORT, CMD_WORDS } from '../components/dc/pills'
+import { barsOf, batteryOf2, wlbCommanderRows } from '../components/dc/barsData'
+import { Battery, CommandersSheet } from '../components/dc/Battery'
+import { wlbOn } from '../utils/dc/wolPatch'
+import { wlbModeOptions } from '../components/dc/view'
+import { wlbReturnCards } from '../utils/dc/wolb'
+import { wlInfo } from '../data/dcWolCards'
+import { cmdShort, cmdWords } from '../components/dc/pills'
 import { BONE, CORPS, WL_TAG } from '../components/dc/wlLook'
 import { BatteryMark } from '../components/dc/wlMarks'
 import { batteryOf, batterySlots, forgeMoves } from '../utils/dc/forge'
@@ -484,7 +489,7 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
   const longZoom = (z: DcZoom) => { setZoom(z); setRulingsZoom(z) }
   // a pill in the TAP or ON bar (or War of Light's commander) tapped: its note is open (Round B 16p, W4a)
   const [pillSel, setPillSel] = useState<{ kind: 'tap' | 'on' | 'cmd'; key: string } | null>(null)
-  const [sheet, setSheet] = useState<{ kind: 'piles'; tab: string } | { kind: 'player'; pid: string } | { kind: 'zone'; tab: string } | null>(null)
+  const [sheet, setSheet] = useState<{ kind: 'piles'; tab: string } | { kind: 'player'; pid: string } | { kind: 'zone'; tab: string } | { kind: 'cmds' } | null>(null)
   // Blackest Night: the discard pile opened over the hand (3b), and Rise's pay step (3c)
   const [pileOpen, setPileOpen] = useState(false)
   // Round B 15b: the list of your Haunts, from the Crypt's badge
@@ -717,9 +722,12 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
   const mine = asked && sent.current?.id !== asked.pending.id ? asked : null
   // Saltroad: the engine's trophy-or-weapon words say VP; the table says Legend
   const saltVp = (s: string, word = 'Legend') => s.replace(/\bVP\b/g, word)
-  const prompt: DcPrompt | undefined = mine?.prompt && gs?.wlPool === 'saltroad' && mine.pending.cont.card === '_wl' && mine.pending.cont.step === 'spoils'
+  const prompt0: DcPrompt | undefined = mine?.prompt && gs?.wlPool === 'saltroad' && mine.pending.cont.card === '_wl' && mine.pending.cont.step === 'spoils'
     ? { ...mine.prompt, text: saltVp(mine.prompt.text), ...(mine.prompt.options ? { options: mine.prompt.options.map(o => ({ ...o, label: saltVp(o.label, 'LEGEND') })) } : {}) }
     : mine?.prompt
+  // War of Light Balanced: how to play a Delve or Will card, each way with what it gives (PLAIN · +2 POWER)
+  const prompt: DcPrompt | undefined = prompt0 && mine && gs && wlbOn(gs) && mine.pending.cont.card === '_wl' && mine.pending.cont.step === 'wlbMode' && prompt0.options
+    ? { ...prompt0, options: wlbModeOptions(String(mine.pending.cont.data?.src ?? ''), prompt0.options) } : prompt0
   const promptKey = mine ? `${mine.pending.id}` : ''
   // War of Light: the trophy-or-weapon question for a Super-Villain you just beat
   const spoilsQ = !!gs?.wol && mine?.pending.cont.card === '_wl' && mine.pending.cont.step === 'spoils'
@@ -1638,9 +1646,9 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
   if (zoom?.from === 'cmd' && !jld) {
     const m = barsOf(gs, me, myTurn && can && !busy, t.power).cmd
     if (m && m.inst === zoom.inst) {
-      const [obj, subj] = CMD_WORDS[m.cardId] ?? ['it', 'it']
+      const [obj, subj] = cmdWords(m.cardId) ?? ['it', 'it']
       const active = m.state === 'once' || m.state === 'used' || !!cardOf(m.inst).wl?.use
-      const short = CMD_SHORT[m.cardId] ?? [cardOf(m.inst).name.toUpperCase(), '']
+      const short = cmdShort(m.cardId) ?? [cardOf(m.inst).name.toUpperCase(), '']
       const press = (key: string) => { motion.finish(); setZoom(null); void save(s => activateDcAbility(s, me, key)) }
       const action = m.sr && m.state === 'wait' ? { label: `VOW ${m.sr.at} OF ${m.sr.n} · LOCKED`, disabled: true, onPress: () => {} }
         : m.state === 'wait'
@@ -1851,6 +1859,7 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
       // Blackest Night (frame 8a): your Crypt, as it died, and its VP
       ...((gs.bn || gs.wol) ? [{ id: 'crypt', label: 'Crypt', cards: group(p.crypt ?? []),
         note: gs.wlPool === 'saltroad' ? `A Thirst you destroy goes back to its stack, not here. Your Tomb's cards still count at the end.${wolPassive(gs) === 'nekron' ? ` ${cardOf(gs.superVillains[0]).name} is risen: tap a card to buy it back, for its cost. Your own Tomb pays you no Legend.` : ''}`
+          : gs.wol && wlbOn(gs) ? `A Weakness you destroy goes back to its stack, not here. Resurrect takes a card from any player’s Crypt. Ember cards and Black Lantern sides here may shuffle back into your deck at a reshuffle${wlbReturnCards(gs, me).length ? ': ' + [...new Set(wlbReturnCards(gs, me).map(c => cardOf(c).name))].join(', ') + ' return at the next one' : ''}.`
           : gs.wol ? `A Weakness you destroy goes back to its stack, not here. Resurrect takes a card from any player’s Crypt. Tithe: your Crypt’s cards cost ${wolTithe(gs, me)} in all.${wolPassive(gs) === 'nekron' ? ' Nekron is on top: tap a card to buy it back, for its cost.' : ''}`
           : 'A Weakness you destroy goes back to its stack, not here. Kid Eternity, Book of the Black and Nekron can play from any player’s Crypt.',
         caption: (
@@ -1892,6 +1901,11 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
           onCard={key => setZoom((p.crypt ?? []).includes(key) && passiveCryptPrice(gs, me, key) !== null ? { inst: key, from: 'crypt', owner: me } : { inst: key, from: 'look' })} />
       </>
     )
+  }
+  if (sheet?.kind === 'cmds' && wlbOn(gs)) {
+    const rows = wlbCommanderRows(gs, me, myTurn && can && !busy, t.power)
+    return <CommandersSheet seats={seats} rows={rows} myTurn={myTurn && can && !busy} onClose={() => setSheet(null)} onRead={r => setZoom({ inst: r.inst, from: 'look' })}
+      onCall={r => { setSheet(null); motion.finish(); void save(s => activateDcAbility(s, me, 'call:' + r.inst)) }} />
   }
   if (sheet?.kind === 'zone') {
     // where every copy of each Transformed card is: in the zone, with a player (hand, deck, play), in a score pile, destroyed
@@ -2026,7 +2040,7 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
         pillTray = <>{notNow}<PrimaryButton onPress={() => readIt(x.inst)}>READ THE CARD</PrimaryButton></>
       }
     }
-    const barsEl = barData ? (
+    const pillBarsEl = barData ? (
       <PillBars tap={barData.tap} on={barData.on} cmd={barData.cmd} sel={pillSel ? (pillSel.kind === 'cmd' ? 'cmd' : pillSel.kind + ':' + pillSel.key) : null}
         // a Location (or any card on the bars) opens in full like the commander, its USE under it; the Super-Villain's passive keeps its note
         onTap={x => { if (x.passive) { setPicking(null); setPillSel({ kind: 'tap', key: x.key }); return } setPillSel(null); motion.finish(); setZoom({ inst: x.inst, from: 'loc' }) }}
@@ -2034,6 +2048,14 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
         // the commander opens in full, short of Power too: it can be read, its CALL greyed (the user, 2026-11-28)
         onCmd={() => { const m = barData.cmd; if (!m) return; setPillSel(null); motion.finish(); setZoom({ inst: m.inst, from: 'cmd' }) }} />
     ) : undefined
+    // War of Light Balanced: your Battery (three Construct slots, Locations as chips, your Will) in the place of the Ongoing chips
+    const barsEl = barData && wlbOn(gs) ? (
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
+        <Battery b={batteryOf2(gs, me, myTurn && can && !busy, t.power)} onOpen={inst => { setPillSel(null); motion.finish(); setZoom({ inst, from: 'loc' }) }}
+          onCommanders={() => { setPillSel(null); setSheet({ kind: 'cmds' }) }} />
+        {pillBarsEl}
+      </div>
+    ) : pillBarsEl
     // Play several: the cards that can be played now (not a Justice League Dark Weakness, nothing Krona's clock locks),
     // and the pick, of cards still in your hand
     const playable = myTurn ? p.hand.filter(c => nextToPlay(gs, me, [c]) === c) : []
@@ -2090,7 +2112,7 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
           {view === 'rack' ? rackEl : handWithNote}
         </div>
         {pileOpen && (gs.bn || gs.wol) ? (
-          <DiscardSheet takes={Object.fromEntries((myTurn && can ? dcAbilities(gs, me) : []).filter(a => a.key.startsWith('dredge:')).map(a => [a.source, { ready: a.ready, onPress: () => { setPileOpen(false); motion.finish(); void save(s => activateDcAbility(s, me, a.key)) } }]))}
+          <DiscardSheet recall={wlbOn(gs) ? (key: string) => !!wlInfo(baseId(key))?.recall : undefined} takes={Object.fromEntries((myTurn && can ? dcAbilities(gs, me) : []).filter(a => a.key.startsWith('dredge:')).map(a => [a.source, { ready: a.ready, onPress: () => { setPileOpen(false); motion.finish(); void save(s => activateDcAbility(s, me, a.key)) } }]))}
             cards={[...p.discard].map(c => ({ key: c, card: faceOf(c) }))} line={thresholdLine(gs, me)} {...(gs.wol ? { types: wolPileTypeList(gs, me), works: wolWorksFromPile, undying: { left: wolUndyingLeft(gs, me), ...(myTurn && wolLocked(gs) ? { locked: KRONA_LOCK } : {}) } } : {})} mine canRise={myTurn && can} handCount={p.hand.length} free={key => risesFree(key, gs)} rises={key => (gs.wol ? wolUndyingPlayable(gs, key, me) : hasRise(gs, key, me))}
             onRise={key => {
               // War of Light's Undying (#306): free, played at once

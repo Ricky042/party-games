@@ -58,6 +58,8 @@ export interface SideEnv { panelDir: string; repo: string }
 
 /** The champion the panel froze (src/data/ml/wolChampion.json weightsSha): a first freeze of other weights is refused. */
 export const E0_SHA = '1107ffd58126a27f'
+/** The same champion zero-padded for the v5 inputs (War of Light Balanced's Will, Battery and keywords): it plays alike. */
+export const E0_PADDED_SHA = 'fcfc305eededc9db'
 export const FROZEN_FILES: Readonly<Record<string, string>> = {
   'wolChampion.bin': 'src/data/ml/wolChampion.bin',
   'wolMaster.json': 'src/utils/dc/bots/tuned/wolMaster.json',
@@ -93,7 +95,7 @@ export function frozen(env: SideEnv, name: string): Buffer {
   const dir = join(env.panelDir, 'frozen'), file = join(dir, name)
   if (!existsSync(file)) {
     const from = join(env.repo, FROZEN_FILES[name])
-    if (name.endsWith('.bin') && sha16(readFileSync(from)) !== E0_SHA) {
+    if (name.endsWith('.bin') && ![E0_SHA, E0_PADDED_SHA].includes(sha16(readFileSync(from)))) {
       throw new Error(`az: ${from} is not the champion the panel froze (${E0_SHA}); put that file at ${file} by hand`)
     }
     mkdirSync(dir, { recursive: true })

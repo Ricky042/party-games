@@ -107,3 +107,65 @@ export function BatteryMark({ size = 12, color: f = '#9be6ad' }: MarkProps) {
     </svg>
   )
 }
+
+// ── War of Light Balanced's keyword marks (docs/games/dc-war-of-light-rework.md): Will, Recall, Delve, Entomb, Ember and
+// the Construct's three pips, drawn like the rest: 24 × 24, an ink line, a filled shape.
+
+/** Will: a ring's flame, a green teardrop on a lantern ring. */
+export function WillMark({ size = 12, color: f = '#9be6ad' }: MarkProps) {
+  return (
+    <svg {...svg(size)}>
+      <circle cx="12" cy="12" r="9" fill="none" stroke={f} strokeWidth={2.4} />
+      <path d="M12 5.5c3 3.2 4.6 5.4 4.6 8a4.6 4.6 0 0 1-9.2 0c0-2.6 1.6-4.8 4.6-8z" fill={f} stroke={color.ink} strokeWidth={1.4} strokeLinejoin="round" />
+    </svg>
+  )
+}
+
+/** Recall: a card pulled back up out of a pile (a curved arrow under a card). */
+export function RecallMark({ size = 12, color: f = color.white }: MarkProps) {
+  return (
+    <svg {...svg(size)}>
+      <rect x="8" y="3" width="9" height="12" rx="1.6" fill={f} stroke={color.ink} strokeWidth={1.6} />
+      <path d="M4 20c0-3 2.4-5.4 6-5.4" fill="none" stroke={f} strokeWidth={2.4} strokeLinecap="round" />
+      <path d="M4 20h12" fill="none" stroke={f} strokeWidth={2.4} strokeLinecap="round" />
+    </svg>
+  )
+}
+
+/** Delve: a pickaxe-like chevron cutting down into a pile. */
+export function DelveMark({ size = 12, color: f = color.white }: MarkProps) {
+  return (
+    <svg {...svg(size)}>
+      <path d="M4 5h16M7 5l5 14 5-14" fill="none" stroke={f} strokeWidth={2.6} strokeLinecap="round" strokeLinejoin="round" />
+      <path d="M4 21h16" stroke={f} strokeWidth={2} strokeLinecap="round" />
+    </svg>
+  )
+}
+
+/** Entomb: a card sinking into a slab (the Crypt's lid). */
+export function EntombMark({ size = 12, color: f = color.white }: MarkProps) {
+  return (
+    <svg {...svg(size)}>
+      <rect x="7" y="2.5" width="10" height="11" rx="1.6" fill={f} stroke={color.ink} strokeWidth={1.6} />
+      <path d="M3 15.5h18v5.5H3z" fill={color.ink} stroke={f} strokeWidth={1.6} strokeLinejoin="round" />
+    </svg>
+  )
+}
+
+/** Ember: a spark, a flame that still glows after the card is gone. */
+export function EmberMark({ size = 12, color: f = '#ffb44a' }: MarkProps) {
+  return (
+    <svg {...svg(size)}>
+      <path d="M12 2.5c1 4 6 6 6 11.2A6 6 0 0 1 6 13.7c0-2.2 1.2-3.6 2.6-5 .2 1.6.9 2.4 1.8 2.8C10 8.4 10.6 5.4 12 2.5z" fill={f} stroke={color.ink} strokeWidth={1.6} strokeLinejoin="round" />
+    </svg>
+  )
+}
+
+/** Construct: three pips (the Battery's three slots), `on` of them lit. */
+export function ConstructPips({ on = 0, size = 8, lit = '#9be6ad', off = 'rgba(255,255,255,.35)' }: { on?: number; size?: number; lit?: string; off?: string }) {
+  return (
+    <span aria-hidden style={{ display: 'inline-flex', gap: 2, flex: 'none' }}>
+      {[0, 1, 2].map(i => <span key={i} style={{ width: size, height: size, borderRadius: 2, boxSizing: 'border-box', background: i < on ? lit : 'transparent', border: '1.5px solid ' + (i < on ? color.ink : off) }} />)}
+    </span>
+  )
+}

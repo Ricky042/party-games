@@ -70,7 +70,7 @@ describe('TapeRecorder on real games', () => {
     }
     expect(bought).toBeGreaterThan(50)
     expect(fed).toBeGreaterThan(0)
-  }, 120_000)
+  }, 240_000) // six whole games with the shipped net: about two minutes on this machine
 })
 
 const entry = (n: number, kind: DcLogEntry['kind'], by: string, extra: Partial<DcLogEntry> = {}): DcLogEntry => ({ n, kind, by, ...extra })

@@ -55,6 +55,9 @@ export interface View {
   readonly nextOut: readonly string[]
   /** the log's latest entries (public) */
   log: readonly DcLogEntry[]
+  /** War of Light Balanced (absent elsewhere): my Will, the commander I called, and the one I build toward (the called
+   *  one, else the nearest unlock: bots/wlb.ts wlbTarget; worked out when first read) */
+  wlb?: { will: number; cmd: string | null; readonly target: string | undefined }
 }
 
 /** Picks a move on the player's turn from the legal ones (never empty). */

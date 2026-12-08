@@ -151,6 +151,16 @@ describe('War of Light Balanced: Undying', () => {
     st.players.p0.locations = [`${D}#l`]
     expect(wolUndyingLeft(st, 'p0')).toBe(1)
   })
+  it('a Construct with Undying comes back from the pile into the Battery; a Location with it does not', () => {
+    const more = { ...mk(D, { undying: true, on: [{ when: 'turnStart', ops: [P(1)] }] }, { ongoing: true }),
+      ...mk(E, { undying: true, on: [{ when: 'turnStart', ops: [P(1)] }] }, { ongoing: true, type: 'location' }) }
+    const st = table(more)
+    st.players.p0.discard = [`${D}#u`, `${E}#u`]
+    expect(wolUndyingCards(st, 'p0')).toEqual([`${D}#u`])
+    const s = must(activateDcAbility(st, 'p0', `undying:${D}#u`))
+    expect(s.players.p0.locations).toContain(`${D}#u`)
+    expect(s.players.p0.discard).not.toContain(`${D}#u`)
+  })
   it('War of Light: once a turn whatever is discarded', () => {
     const st = table(cards, { p0: ['punch#a', 'punch#b', `${C}#h`] }, { wol: true })
     st.players.p0.discard = [`${A}#u`]

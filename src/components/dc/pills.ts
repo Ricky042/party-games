@@ -2,6 +2,8 @@
 // (and each Haunt in your Crypt, and a card that works from your pile) as a short name and what it does, in a few
 // words. Design's own words where its frames have them (dcp-g.js, dcp-w2.js); the rest written the same way.
 
+import { wlPoolKey } from '../../utils/dc/wolPatch'
+
 /** [short name, what it does] by card id. A card not here shows its name in capitals and no words. */
 export const PILL: Record<string, [string, string]> = {
   // the base set's Locations
@@ -93,4 +95,34 @@ export const CMD_WORDS: Record<string, [string, string]> = {
   wlcAtom: ['him', 'he'], wlcAquaman: ['him', 'he'], wlcStarSapphire: ['her', 'she'], wlcWonderWoman: ['her', 'she'],
 }
 
-export const pillWords = (id: string, name: string): [string, string] => PILL[id] ?? [name.toUpperCase(), '']
+// ── War of Light Balanced (docs/games/dc-war-of-light-rework.md): the cards were remade, so the old pill words never show.
+/** What a Balanced card does, in a few words, by card id; a card not here gets its Ongoing line cut short (pillWords). */
+export const PILL_WLB: Record<string, string> = {
+  wlFearLantern: '1st Madness: +1', wlRageLantern: '1st Delve: +2', wlBookOfLife: 'Entomb: Resurrect 2', wlHopeLantern: 'Recalled: turn +2',
+  wlOdym: 'Recall 1 more', wlBlueBattery: 'Recall 1 fewer', wlFatalDevotion: 'Spend 1 Will: +2', wlUnrequited: 'Gain Will: +1 (2)',
+  wlZamaron: 'Turn start: destroy 1', wlChamber: 'Spend 2 Will: draw', wlVioletBattery: '1st Will: 1 more',
+}
+/** A Balanced commander's short name and pill words where the overlay changed them (Mera, the Atom, Aquaman, Hal, John). */
+export const CMD_SHORT_WLB: Record<string, [string, string]> = {
+  ...CMD_SHORT,
+  wlcMera: ['MERA', 'Delve counts 3 more'], wlcAtom: ['THE ATOM', '1st card: surveil 1'], wlcAquaman: ['AQUAMAN', 'Recall 1 more'],
+  wlcStarSapphire: ['HAL J.', 'Spend 2 Will: +3'], wlcWonderWoman: ['J. STEWART', 'Will: +1 Power (3)'],
+}
+export const CMD_WORDS_WLB: Record<string, [string, string]> = { ...CMD_WORDS, wlcStarSapphire: ['him', 'he'], wlcWonderWoman: ['him', 'he'] }
+const balanced = () => wlPoolKey() === 'balanced'
+/** A commander's short name and pill words, in this room's pool. */
+export const cmdShort = (id: string): [string, string] | undefined => (balanced() ? CMD_SHORT_WLB : CMD_SHORT)[id]
+/** How the call note names a commander, in this room's pool. */
+export const cmdWords = (id: string): [string, string] | undefined => (balanced() ? CMD_WORDS_WLB : CMD_WORDS)[id]
+/** The words of a card's Ongoing line, cut to a pill's size. */
+const shorten = (text: string): string => {
+  const line = text.split('\n').find(l => /^Ongoing:/.test(l)) ?? text.split('\n').find(l => !/^When you play this card/.test(l)) ?? ''
+  const s = line.replace(/^Ongoing:\s*/, '').replace(/^The first time you/i, '1st time you').replace(/^At the start of your turn,\s*/i, 'Turn start: ')
+    .replace(/^Once each turn,\s*/i, '').replace(/ this turn/g, '').replace(/\.$/, '')
+  return s.length > 30 ? s.slice(0, 29).trimEnd() + '…' : s
+}
+
+export const pillWords = (id: string, name: string, text?: string): [string, string] => {
+  if (balanced() && id.startsWith('wl') && !id.startsWith('wlc')) return [name.toUpperCase(), PILL_WLB[id] ?? (text ? shorten(text) : '')]
+  return PILL[id] ?? [name.toUpperCase(), '']
+}

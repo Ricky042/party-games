@@ -9,7 +9,8 @@
 // 'hero:<id>' (encode.ts's base card space): its id alone.
 import { dcCard } from '../../../data/dcCards'
 import type { DcCard, DcCardType } from '../../../types/dc'
-import type { WlColour } from '../../../data/dcWolCards'
+import { wlCommander, type WlColour, type WlbKw } from '../../../data/dcWolCards'
+import { WLB_RULES } from '../wolbRules'
 import { BASE_OPS } from '../bots/baseOps'
 import { onWlPatchChange } from '../wolPatch'
 
@@ -18,8 +19,10 @@ import { onWlPatchChange } from '../wolPatch'
  *  passives and the turn's counts are in the globals; options carry Evolve counters and dark colours. 4: the last round,
  *  the seats still to play and the deck's fit with the commander are in the globals; options say whether their card
  *  suits the commander. A version 3 net plays the same once its weights on those inputs are zeroed
- *  (ml/wolml/surgery.py). */
-export const FEATURE_VERSION = 4
+ *  (ml/wolml/surgery.py). 5: War of Light Balanced's seat facts (Will, held Madness, Constructs, the best commander
+ *  unlock, Recall) are 32 more globals, 0 in War of Light; the keywords gain Balanced's (Recall, Delve, Will, Entomb,
+ *  Ember, Construct). A version 4 net plays the same once its global weights are padded with zero columns. */
+export const FEATURE_VERSION = 5
 
 const TYPES: DcCardType[] = ['hero', 'villain', 'superPower', 'equipment', 'location', 'starter', 'weakness', 'none']
 export const COLOURS: WlColour[] = ['yellow', 'black', 'red', 'white', 'blue', 'violet', 'orange', 'indigo', 'green']
@@ -107,6 +110,13 @@ function build(c: DcCard): Float32Array {
 
 export type Kw = 'Madness' | 'Undying' | 'Devour' | 'Resurrect' | 'Mill' | 'Delirium' | 'Dredge' | 'Tithe' | 'Surveil'
   | 'Black Lantern' | 'Attack' | 'Defense' | 'Ongoing' | 'Discard' | 'PilePlay' | 'Destroy'
+  /** War of Light Balanced's (docs/games/dc-war-of-light-rework.md): none of War of Light's cards has one */
+  | 'Recall' | 'Delve' | 'Will' | 'Entomb' | 'Ember' | 'Construct'
+
+/** A commander's unlock keyword (War of Light Balanced) as the Kw it rewards. */
+const UNLOCK_KW: Record<WlbKw, Kw> = {
+  madness: 'Madness', undying: 'Undying', recall: 'Recall', delve: 'Delve', will: 'Will', resurrect: 'Resurrect', construct: 'Construct', ember: 'Ember', entomb: 'Entomb',
+}
 
 const baseOf = (id: string) => (id.includes('#') ? id.slice(0, id.indexOf('#')) : id)
 
@@ -140,6 +150,8 @@ export function cardKeywords(id: string): ReadonlySet<Kw> {
     const counted = o.mem ?? (o.of === 'mem' ? o.key : undefined)
     if (o.k === 'discard' || o.when === 'discard' || counted === 'discHand') kw.add('Discard')
     if ((o.k === 'play' && o.from === 'pile') || o.k === 'undying' || o.when === 'pilePlay' || counted === 'pilePlay') kw.add('PilePlay')
+    if (o.k === 'will' || o.of === 'will' || 'will' in o) kw.add('Will')
+    if (o.k === 'entomb') kw.add('Entomb')
     if (o.k === 'destroy' || o.k === 'destroySelf' || o.k === 'destroyHand' || o.k === 'destroyPile' || o.after === 'destroy' || o.when === 'destroyed' || counted === 'destroyed') kw.add('Destroy')
   })
   if (wl?.madness) kw.add('Madness')
@@ -152,6 +164,11 @@ export function cardKeywords(id: string): ReadonlySet<Kw> {
   if (d.attack) kw.add('Attack')
   if (d.defense) kw.add('Defense')
   if (d.ongoing) kw.add('Ongoing')
+  if (wl?.recall || wl?.recallPlus || wl?.recallLess) kw.add('Recall')
+  if (wl?.delve || wl?.delvePlus) kw.add('Delve')
+  if (wl?.ember) kw.add('Ember')
+  // a Construct: an Ongoing card in a Battery slot (only where there is a Battery: War of Light Balanced)
+  if (WLB_RULES.constructSlots && d.ongoing && d.type !== 'location' && !wlCommander(base)) kw.add('Construct')
   keys = kw
   KEYS.set(base, keys)
   return keys
@@ -182,6 +199,16 @@ export function commanderKeys(cmdId: string): readonly Kw[] {
   }
   if (wl?.use && does(wl.use, 'resurrect')) add('Resurrect')
   if (wl?.use && does(wl.use, 'discard')) add('Madness', 'Discard')
+  // War of Light Balanced's: the keyword that unlocks it, and what it does with Recall, Delve and Will
+  if (wl?.unlock) add(UNLOCK_KW[wl.unlock.kw])
+  if (wl?.recallPlus || wl?.recallLess) add('Recall')
+  if (wl?.delvePlus) add('Delve')
+  if (wl?.use?.cost.k === 'will') add('Will')
+  for (const t of wl?.on ?? []) {
+    if (t.when === 'will') add('Will')
+    if (t.when === 'delve') add('Delve')
+    if (t.when === 'entomb') add('Entomb')
+  }
   const out = [...keys]
   COMMANDER_KEYS.set(base, out)
   return out

@@ -6,7 +6,8 @@ import { CardArt } from './CardArt';
 import { Flourish, LevelBadgeMark, TransformReadyMark } from './jldMarks';
 import { useDcNight } from './night';
 import { HauntMark, LanternRingMark, MadnessMark, RiseMark, SurveilMark, TwoSidesMark, WhenDiscardedMark } from './bnMarks';
-import { BatteryMark, DeliriumMark, FallenMark, StaysMark, MillMark, WolSetMark } from './wlMarks';
+import { BatteryMark, ConstructPips, DelveMark, DeliriumMark, EmberMark, EntombMark, FallenMark, RecallMark, StaysMark, MillMark, WillMark, WolSetMark } from './wlMarks';
+import { wlPoolKey } from '../../utils/dc/wolPatch';
 import { BONE, SALT_GOLD, WL_TAG, corpsLook } from './wlLook';
 import { AlignMark, CacheMark, HOUSE_PATH, HouseMark, LegendMark, MirageMark, OfferMark, SR_TAG, SaltSetMark, TrailMark } from './srMarks';
 
@@ -237,7 +238,7 @@ export function CardText({ text, gap = '0.45em', style, threshold, met, stays }:
   /** War of Light: Mill and Delirium met on your own hand (gold ✓) */
   met?: CardFaceData['wlMet']
   /** the stays-in-play sentence (and its "Ongoing:") becomes the STAYS tag: War of Light's and Blackest Night's cards */
-  stays?: boolean
+  stays?: boolean | 'construct'
 }) {
   const lines = (stays ? withStays(text) : text).split('\n').filter(Boolean)
   return (
@@ -246,7 +247,7 @@ export function CardText({ text, gap = '0.45em', style, threshold, met, stays }:
         const m = KEYWORD.exec(line)
         return (
           <div key={i}>
-            {m ? <><span style={{ fontFamily: font.display, fontWeight: 400, letterSpacing: '.04em' }}>{m[1]}{m[2]}</span>{keywordTags(line.slice(m[0].length), threshold, met)}</> : keywordTags(line, threshold, met)}
+            {m ? <><span style={{ fontFamily: font.display, fontWeight: 400, letterSpacing: '.04em' }}>{m[1]}{m[2]}</span>{keywordTags(line.slice(m[0].length), threshold, met, stays === 'construct')}</> : keywordTags(line, threshold, met, stays === 'construct')}
           </div>
         )
       })}
@@ -256,6 +257,8 @@ export function CardText({ text, gap = '0.45em', style, threshold, met, stays }:
 
 /** STAYS replaces "When you play this card, leave it in front of you for the rest of the game." and the "Ongoing:"
  *  after it (or a leading "Ongoing:"), so the card's lines go to its effect (README_ROUND_W.md W2, W12). */
+/** War of Light Balanced: an Ongoing card that is not a Location or a commander is a Construct (it sits in the Battery). */
+export const constructFace = (card: CardFaceData) => wlPoolKey() === 'balanced' && card.id.startsWith('wl') && !card.id.startsWith('wlc') && !card.id.startsWith('wlh') && card.type !== 'location' && /leave it in front|^Ongoing:/m.test(card.text)
 const STAYS_TOKEN = '§ST§'
 export const withStays = (text: string) => text
   .replace(/When you play this card, leave it in front of you for the rest of the game\.\s*(?:Ongoing:\s*)?/g, STAYS_TOKEN)
@@ -268,11 +271,11 @@ export const withStays = (text: string) => text
 // War of Light's tags (README_ROUND_W.md W2): MILL N, DELIRIUM and STAYS, each a mark and a word; Mill and Delirium turn
 // gold with ✓ when met on your own hand. The whole-set rework's (#310, our own, no design round): DEVOUR N (Fallen's
 // mark), RESURRECT N (Reborn's), DREDGE N, TITHE N (gold with ✓ when met) and EVOLVE N on a Black Lantern side.
-const BN_TOKEN = /(When you discard this from your hand,|Threshold —|Madness —|Haunt —|\bRise\.|\bUndying\.(?=\n|$)|Black Lantern\.|[Ss]urveil \d\.?|\b(?:Attack|Defense|Ongoing):|Devour \d —|Resurrect [\dX]\.?|Dredge \d\.|Tithe \d+ —|Evolves: \d|Mill \d —|Delirium \d —|Battery —|§ST§)/
+const BN_TOKEN = /(When you discard this from your hand,|Threshold —|Madness —|Haunt —|\bRise\.|\bUndying\.(?=\n|$)|Black Lantern\.|[Ss]urveil \d\.?|\b(?:Attack|Defense|Ongoing):|Devour \d —|Resurrect [\dX]\.?|Dredge \d\.|Tithe \d+ —|Evolves: \d|Mill \d —|Delirium \d —|Battery —|Delve —|Ember —|Entomb \d\.?|Recall \d\.?|spend \d+ Will —|§ST§)/
 // Saltroad's keywords (docs/games/dc-saltroad.md "Keywords"), tags only while its skin is on screen: ALIGN N, TRAIL,
 // OFFER N, MIRAGE N and CACHE N, each a mark and a word (srMarks.tsx)
 const SR_TOKEN = new RegExp('(' + BN_TOKEN.source.slice(1, -1) + '|Align \\d —|Trail —|Offer \\d —|Mirage \\d\\b|Cache \\d\\b)')
-function keywordTags(line: string, th?: CardFaceData['threshold'], met?: CardFaceData['wlMet']): React.ReactNode {
+function keywordTags(line: string, th?: CardFaceData['threshold'], met?: CardFaceData['wlMet'], construct?: boolean): React.ReactNode {
   const tokens = dcSkin() === 'salt' ? SR_TOKEN : BN_TOKEN
   if (!tokens.test(line)) return line
   const tag = (bg: string, fg: string, extra: React.CSSProperties = {}): React.CSSProperties => ({
@@ -322,6 +325,14 @@ function keywordTags(line: string, th?: CardFaceData['threshold'], met?: CardFac
     if (/^Offer \d —$/.test(part)) return <span key={i} style={tag(SR_TAG.offer, color.white)}><OfferMark size={11} />{word('OFFER ' + part.slice(6, 7))}</span>
     if (/^Mirage \d$/.test(part)) return <span key={i} style={tag(SR_TAG.mirage, color.white)}><MirageMark size={11} />{word('MIRAGE ' + part.slice(7, 8))}</span>
     if (/^Cache \d$/.test(part)) return <span key={i} style={tag(SR_TAG.cache, color.white)}><CacheMark size={11} />{word('CACHE ' + part.slice(6, 7))}</span>
+    // War of Light Balanced's keywords (docs/games/dc-war-of-light-rework.md)
+    if (part === 'Delve —') return <span key={i} style={tag(WL_TAG.delve, color.white)}><DelveMark size={11} />{word('DELVE')}</span>
+    if (part === 'Ember —') return <span key={i} style={tag(WL_TAG.ember, color.ink)}><EmberMark size={11} />{word('EMBER')}</span>
+    if (/^Entomb \d\.?$/.test(part)) return <span key={i} style={tag(WL_TAG.entomb, color.white)}><EntombMark size={11} />{word('ENTOMB ' + part.slice(7, 8))}</span>
+    if (/^Recall \d\.?$/.test(part)) return <span key={i} style={tag(WL_TAG.recall, color.white)}><RecallMark size={11} />{word('RECALL ' + part.slice(7, 8))}</span>
+    if (/^spend \d+ Will —$/.test(part)) return <span key={i} style={tag(WL_TAG.will, color.white)}><WillMark size={11} color={color.white} />{word('WILL ' + /\d+/.exec(part)![0])}</span>
+    // a Construct stays in your Battery: its band, three pips (one lit)
+    if (part === STAYS_TOKEN && construct) return <span key={i}><span data-dc="constructTag" style={tag(WL_TAG.will, color.white)}><ConstructPips on={1} size={6} lit={color.white} off="rgba(255,255,255,.5)" />{word('CONSTRUCT')}</span> </span>
     if (part === STAYS_TOKEN) return <span key={i}><span style={tag(WL_TAG.stays, color.card)}><StaysMark size={11} />{word('STAYS')}</span> </span>
     if (/^Mill \d —$/.test(part)) {
       const n = Number(part.slice(5, 6))
@@ -355,6 +366,13 @@ function Reminders({ card }: { card: CardFaceData }) {
   if (/Resurrect [\dX]/.test(t)) lines.push(['Resurrect N:', 'you may put a card costing N or less from any player’s Crypt into your hand. A foe’s card goes back to their Crypt at the end of the turn.'])
   if (/Dredge \d/.test(t)) lines.push(['Dredge N:', 'when you would draw a card, you may instead destroy the top N cards of your deck and put this card from your discard pile into your hand.'])
   if (/Tithe \d/.test(t)) lines.push(['Tithe N:', 'if the cards in your Crypt cost N or more in total, this also happens.'])
+  // War of Light Balanced's keywords
+  if (/Recall \d/.test(t)) lines.push(['Recall N:', 'at your end-of-turn draw, you may discard the top N cards of your deck instead of drawing one: this card comes from your discard pile into your hand. Once a turn.'])
+  if (/Delve —/.test(t)) lines.push(['Delve:', 'play it plain, or destroy any cards costing 1 or more from your discard pile; the effect goes by their total cost, the top step met.'])
+  if (/Entomb \d/.test(t)) lines.push(['Entomb N:', 'put a card costing N or less from the Line-Up into your Crypt. It counts as destroyed.'])
+  if (/Ember —/.test(t)) lines.push(['Ember:', 'when this is destroyed, its effect happens. At a reshuffle you may shuffle it back from your Crypt.'])
+  if (/\bWill\b/.test(t) && wlPoolKey() === 'balanced') lines.push(['Will:', 'gain 1 each time your cards are destroyed (up to 10). It stays from turn to turn; spend it for the bigger effect.'])
+  if (constructFace(card)) lines.push(['Construct:', 'stays in your Battery, three slots. Playing a fourth destroys one of the three.'])
   if (wl && card.bl?.side === 'front') lines.push(['Black Lantern:', 'destroyed, this card flips to its Black Lantern side and goes into your discard pile.'])
   if (wl && card.bl?.side === 'back') lines.push(['Evolve:', 'each time this side is destroyed it goes to the Crypt with an Evolve counter (up to 5). Resurrect brings it back with them.'])
   if (/Mill \d —/.test(t)) lines.push(['Mill N:', 'if N or more cards went from your deck or your hand into your discard pile this turn, this also happens.'])
@@ -419,7 +437,7 @@ export function CardFace(p: CardFaceProps) {
           </div>
           <div style={{ position: 'relative', flex: 1, minWidth: 0, padding: '5px 7px', display: 'flex', flexDirection: 'column', gap: 3, overflow: 'hidden' }}>
             {card.revised ? <RevisedFold /> : null}
-            <WholeLines style={{ fontFamily: font.body, fontWeight: 700, fontSize: 'clamp(' + size.rulesTile + 'px, 9cqh, 19px)', lineHeight: 1.15, color: L.ink, minHeight: 0, overflow: 'hidden' }}><CardText text={card.text} gap="0.35em" threshold={card.threshold} met={card.wlMet} stays={stays} /></WholeLines>
+            <WholeLines style={{ fontFamily: font.body, fontWeight: 700, fontSize: 'clamp(' + size.rulesTile + 'px, 9cqh, 19px)', lineHeight: 1.15, color: L.ink, minHeight: 0, overflow: 'hidden' }}><CardText text={card.text} gap="0.35em" threshold={card.threshold} met={card.wlMet} stays={constructFace(card) ? 'construct' : stays} /></WholeLines>
             <div style={{ flex: 'none', marginTop: 'auto', display: 'flex', alignItems: 'center', gap: 4, fontFamily: font.body, fontWeight: 600, fontSize: 'clamp(' + size.meta + 'px, 7cqh, 14px)', lineHeight: 1, color: L.meta, whiteSpace: 'nowrap', overflow: 'hidden' }}>
               {houseMark ? <HouseMark house={houseMark} size={12} /> : <TypeMark type={card.type} />}
               {/* a two-sided card's tile has no room for both: its type mark says Hero or Villain, the words say ↻ 2 sides */}
@@ -468,7 +486,7 @@ export function CardFace(p: CardFaceProps) {
           ) : <div style={{ fontFamily: font.display, fontSize: 'clamp(' + size.rowName + 'px, 24cqh, 27px)', lineHeight: 1, letterSpacing: '.02em', ...(dark ? { whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' } : {}),
             // a Black Lantern side's long name keeps to one line, shrinking first
             ...(back ? oneLine(card.name, '100cqw - 190px', 27, 13) : {}) }}>{card.name}</div>}
-          <div style={{ fontFamily: font.body, fontWeight: 700, fontSize: 'clamp(12.5px, 14cqh, 16px)', lineHeight: 1.15, ...(p.wrap ? clamp(2) : { whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }) }}>{keywordTags((stays ? withStays(card.text) : card.text).split('\n').join('  ·  '), card.threshold, card.wlMet)}</div>
+          <div style={{ fontFamily: font.body, fontWeight: 700, fontSize: 'clamp(12.5px, 14cqh, 16px)', lineHeight: 1.15, ...(p.wrap ? clamp(2) : { whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }) }}>{keywordTags((stays ? withStays(card.text) : card.text).split('\n').join('  ·  '), card.threshold, card.wlMet, constructFace(card))}</div>
           {readOnly ? null : (
             <div className="dc-row-meta" style={{ display: 'flex', alignItems: 'center', gap: 4, fontFamily: font.body, fontWeight: 600, fontSize: size.meta, lineHeight: 1, color: back ? color.mutedOnInk : L.meta, whiteSpace: 'nowrap', overflow: 'hidden' }}>
               {card.surged ? <span style={{ background: night.mysticDeep, color: color.white, padding: '2px 5px 1px', borderRadius: 3, fontWeight: 700, fontSize: 9.5, letterSpacing: '.07em', flex: 'none' }}>SURGED</span> : null}
@@ -579,7 +597,7 @@ export function CardFace(p: CardFaceProps) {
         {card.revised ? <RevisedSticker /> : null}
         {back ? null : <div style={{ fontFamily: font.display, fontSize: card.name.length > 18 ? 28 : size.fullName, lineHeight: 0.9, letterSpacing: '.03em', ...(dark ? oneLine(card.name, '280px', 30, 16) : {}) }}>{card.name}</div>}
         {card.banner ? <Banner text={card.banner} /> : null}
-        <div style={{ fontFamily: font.body, fontWeight: 700, fontSize: fullTextSize(card.text), lineHeight: 1.2, ...(L.tf ? { background: night.tfBox, border: '1.5px solid ' + night.mystic, borderRadius: 4, padding: '8px 10px 9px' } : {}) }}><CardText text={card.text} threshold={card.threshold} met={card.wlMet} stays={stays} /></div>
+        <div style={{ fontFamily: font.body, fontWeight: 700, fontSize: fullTextSize(card.text), lineHeight: 1.2, ...(L.tf ? { background: night.tfBox, border: '1.5px solid ' + night.mystic, borderRadius: 4, padding: '8px 10px 9px' } : {}) }}><CardText text={card.text} threshold={card.threshold} met={card.wlMet} stays={constructFace(card) ? 'construct' : stays} /></div>
         <Reminders card={card} />
         {p.footer}
         {card.character ? null : (

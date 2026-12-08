@@ -1,6 +1,6 @@
-# War of Light: the keyword rework (design, not built)
+# War of Light: the keyword rework (built in Balanced only)
 
-Settled with the user in one long talk on 2026-12-08. Nothing here is built; the live set is `dc-war-of-light.md`.
+Settled with the user in one long talk on 2026-12-08. **Built the same day in War of Light Balanced only** (#604, #605; see `dc-wol-balanced.md`); original War of Light is untouched (`dc-war-of-light.md`).
 The aim: the set runs on discarding and destroying, but destroying was rare, one-way and felt bad on good cards,
 Madness was the only way to have a long combo turn (fed by draw-and-discard), and the Crypt keywords (Tithe,
 Delirium) switched on for good and fed the runaway leader.
@@ -77,8 +77,5 @@ score", paying 1 Power to clear a Weakness, twist cards (for now).
 
 ## Open
 
-- The cards themselves: every colour, Green from scratch.
-- Delve's and Will's step numbers; Entomb's N; how many cards carry each keyword.
-- Which commander unlocks from what.
-- Bots: new weights and a training run before their play means anything.
-- Twist cards per keyword (e.g. *Resurrect every card costing 2 or less*): later, the user's call.
+- Built (#604, #605): the cards (every colour, Green from scratch), the step numbers, Entomb's N, the keyword counts, which commander unlocks from what.
+- Still open: bots (encoder ready, not training: the user will tweak numbers first); play on phones; twist cards per keyword (later, the user's call).

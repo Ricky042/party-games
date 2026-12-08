@@ -695,7 +695,7 @@ export function ChoiceView(p: {
             <div style={{ flex: '1 1 0', minHeight: 0, position: 'relative', overflow: 'hidden', margin: '0 -12px', background: color.ink, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 8, padding: 12 }}>
               <RaysLayer a="#2b2119" b="#3a2e24" />
               {/* the card that asked, on the corner: tap to read */}
-              {p.showAsk ? null : (
+              {p.showAsk || !p.cards.length ? null : (
                 <div role={p.onRead ? 'button' : undefined} aria-label={'Read ' + p.source.name} onClick={p.onRead ? () => p.onRead!('source') : undefined}
                   style={{ position: 'absolute', right: 14, top: 12, zIndex: 2, transform: 'rotate(4deg)', cursor: p.onRead ? 'pointer' : undefined }}>
                   <CardFace card={p.source} variant="mini" riseBand={false} nameSize={12.5} style={{ width: 70, height: 98, boxShadow: '3px 3px 0 #000' }} />
@@ -710,11 +710,17 @@ export function ChoiceView(p: {
                       style={{ width: p.showAsk ? Math.min(p.compact ? 300 : 270, viewW() - 48) : p.compact ? 150 : 180, maxHeight: '100%', boxShadow: '5px 5px 0 #000' }} />
                   </div>
                 </>
+              ) : !p.cards.length ? (
+                // no card to show: the card that asked stands in the middle, the question under it (a mode to pick)
+                <div style={{ position: 'relative', flex: '0 1 auto', minHeight: 0, display: 'flex', justifyContent: 'center', transform: 'rotate(-3deg)' }}>
+                  <CardFace card={p.source} anchor="asking" variant="full" sfx={false} {...(p.onRead ? { onPress: () => p.onRead!('source') } : {})}
+                    style={{ width: p.compact ? 150 : 180, maxHeight: '100%', boxShadow: '5px 5px 0 #000' }} />
+                </div>
               ) : p.cards.length ? (
                 <Hand align="start" maxRow={112} cards={p.cards.map(c => ({ key: c.key, card: c.card }))} onCardPress={p.onRead} onCardRead={p.onRead} style={{ flex: 'none', position: 'relative', alignSelf: 'stretch' }} />
               ) : null}
               {/* with no card to show, the question says what's asked */}
-              {p.cards.length !== 1 || p.showAsk ? <div style={{ position: 'relative', flex: 'none', fontFamily: font.body, fontWeight: 700, fontSize: p.showAsk ? (p.compact ? 13 : 14.5) : 16, lineHeight: 1.3, textAlign: 'center', color: color.card, padding: p.showAsk ? '2px 6px 0' : '0 86px 0 6px' }}>{p.ask}</div> : null}
+              {p.cards.length !== 1 || p.showAsk ? <div style={{ position: 'relative', flex: 'none', fontFamily: font.body, fontWeight: 700, fontSize: p.showAsk ? (p.compact ? 13 : 14.5) : 16, lineHeight: 1.3, textAlign: 'center', color: color.card, padding: p.showAsk || !p.cards.length ? '2px 6px 0' : '0 86px 0 6px' }}>{p.ask}</div> : null}
             </div>
             <div style={{ flex: 'none', display: 'flex', flexDirection: 'column', gap: 8 }}>
               {p.options.map(o => <OptionRow key={o.id} id={o.id} label={o.label} on={chosen === o.id} compact={p.compact} onPress={() => setChosen(o.id)} />)}

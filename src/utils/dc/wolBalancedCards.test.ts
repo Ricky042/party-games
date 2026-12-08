@@ -32,11 +32,37 @@ describe('War of Light Balanced: the cards', () => {
     }
     expect(inDeck().filter(c => !COLOURS.includes(c.wl!.colour))).toEqual([])
   })
-  it('three Constructs a colour, none of them a Location', () => {
+  it('nine Construct copies a colour (the user\'s ruling), none of them a Location', () => {
     for (const col of COLOURS) {
       const k = inDeck().filter(c => c.wl?.colour === col && c.ongoing && c.type !== 'location')
-      expect(k.map(c => c.id), col).toHaveLength(3)
+      expect(k.reduce((t, c) => t + c.copies, 0), col).toBe(9)
     }
+  })
+  it('20 or more copies of each colour\'s keyword, and of Surveil, Entomb and Ember across their side (the user\'s ruling)', () => {
+    // a card has a keyword when its own data does it (an Ongoing too), not when it only reacts to it ("each time you Entomb": `when`)
+    const ops = (c: DcCard) => { const { unlock: _u, ...rest } = (c.wl ?? {}) as Record<string, unknown>; return JSON.stringify(rest) }
+    const has: Record<string, (c: DcCard) => boolean> = {
+      madness: c => !!c.wl?.madness?.length, recall: c => !!(c.wl as { recall?: number })?.recall, undying: c => !!c.wl?.undying,
+      delve: c => !!(c.wl as { delve?: unknown })?.delve, resurrect: c => /"k":"resurrect"/.test(ops(c)),
+      // Green's keyword is spending Will (a plain effect, or Will N for a bigger one; an Ongoing that spends it), not gaining it
+      will: c => !!(c.wl as { will?: unknown })?.will || /"cost":\{"k":"will"/.test(ops(c)),
+      surveil: c => /"k":"surveil"/.test(ops(c)), entomb: c => /"k":"entomb"/.test(ops(c)), ember: c => !!(c.wl as { ember?: unknown[] })?.ember?.length,
+    }
+    const copies = (cols: WlColour[], kw: string) => inDeck().filter(c => cols.includes(c.wl!.colour) && has[kw](c)).reduce((t, c) => t + c.copies, 0)
+    const main: [WlColour, string][] = [['yellow', 'madness'], ['blue', 'recall'], ['black', 'undying'], ['red', 'delve'], ['green', 'will'], ['white', 'resurrect']]
+    for (const [col, kw] of main) expect.soft(copies([col], kw), `${col} ${kw}`).toBeGreaterThanOrEqual(20)
+    expect.soft(copies(['yellow', 'blue', 'black'], 'surveil'), 'surveil').toBeGreaterThanOrEqual(20)
+    for (const kw of ['entomb', 'ember']) expect.soft(copies(['red', 'green', 'white'], kw), kw).toBeGreaterThanOrEqual(20)
+  })
+  it('draw two or more only behind a keyword (Madness, Delve, Will, Ember, Recall…), never as a card\'s plain effect', () => {
+    const big = (ops: unknown) => /"k":"draw","n":([2-9])/.test(JSON.stringify(ops ?? []))
+    for (const c of inDeck()) {
+      expect(big(c.wl?.fx), `${c.id} draws 2+ for nothing`).toBe(false)
+      for (const t of c.wl?.on ?? []) expect(big(t.ops), `${c.id} Ongoing draws 2+`).toBe(false)
+    }
+  })
+  it('Entomb is 3 or more everywhere (the user\'s ruling: every Entomb 1 higher)', () => {
+    for (const c of played()) for (const m of dataOf(c).matchAll(/"k":"entomb","n":(\d+)/g)) expect(+m[1], c.id).toBeGreaterThanOrEqual(3)
   })
   it('every colour has its Black Lantern sides, linked both ways', () => {
     for (const col of COLOURS) expect(inDeck().filter(c => c.wl?.colour === col && c.blBack), col).toHaveLength(3)

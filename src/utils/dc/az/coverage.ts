@@ -47,8 +47,9 @@ export const PLAYER = {
   wlBank: 'public', heroDown: 'public', cmdTax: 'public', cmdKo: 'public',
   srOmen: 'irrelevant', srInscribed: 'irrelevant', srReserve: 'irrelevant', srHitches: 'irrelevant', srTrails: 'irrelevant', srCaches: 'irrelevant', srVow: 'irrelevant', srVowKept: 'irrelevant',
   wlBattery: 'irrelevant', wlCharges: 'irrelevant', wlDredged: 'irrelevant',
-  // War of Light Balanced's: public in play, read by encoder v6 (the rework's step 10); until then the nets don't play Balanced
-  wlbWill: 'irrelevant', wlbMad: 'irrelevant', wlbRecalled: 'irrelevant', wlbCmd: 'irrelevant',
+  // War of Light Balanced's, public, read by encoder v6's seat facts (Will, held Madness, recalled; the commander called
+  // as the best unlock, 1)
+  wlbWill: 'public', wlbMad: 'public', wlbRecalled: 'public', wlbCmd: 'public',
   // the base set's and Justice League Dark's
   hero2: 'irrelevant', dealt: 'irrelevant', underHero: 'irrelevant', scorePile: 'irrelevant', sealedFrom: 'irrelevant',
 } as const satisfies Record<keyof DcPlayer, Cls>

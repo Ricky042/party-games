@@ -1,4 +1,4 @@
-// War of Light "az" encoder v5 (docs/az.md, "S4 as built"): one decision as the net's inputs, from what the deciding
+// War of Light "az" encoder v6 (docs/az.md, "S4 as built"; v6 adds War of Light Balanced's seat facts): one decision as the net's inputs, from what the deciding
 // seat may know and nothing else. A decision point is the room, the seat, what is asked (a turn move, or a part-made
 // answer to a prompt) and the legal choices. Out come
 //   - globals (G): the game, the turn and its memory, the Super-Villain and his passive's counters, the supply, the
@@ -15,14 +15,17 @@ import { knownTopOf, priceOf, promptOf, scoresOf } from '../core'
 import { WL_RULES, wolCallCost, wolDeliriumLess, wolLineUpOpen, wolMillCount, wolSvExtra, wolUndyingLeft } from '../wol'
 import { wolAmHealth, wolAmMax, wolMade, wolPassive, wolShareTo, wolStolenFrom } from '../wolPassives'
 import type { Ask } from '../ml/encode'
+import { wlbUnlockBest } from '../bots/wlb'
+import { wlbConstructs, wlbWill } from '../wolb'
+import { wlbOn } from '../wolPatch'
 import type { Choice, Read } from './brain'
 import { CARD_BACK, CARD_COLOUR, CARD_COST, CARD_HASH, CARD_TYPE, COLOURS, HERO_CMD, NCARDS, SV_IDX, TYPES, cardIdx, fnv, isCardId, rulesHash } from './cards'
 
-export const ENCODER_VERSION = 5
+export const ENCODER_VERSION = 6
 /** globals; per-seat facts; option numbers; token extras; zones; option kinds */
 export const G = 256
 export const SEATS = 5
-export const S = 40
+export const S = 45
 export const K = 16
 export const E = 13
 export const Z = 64
@@ -59,6 +62,8 @@ export const SEAT = {
   beat: 19, passVp: 20, bank: 21, cmdTax: 22, cmdKo: 23, heroDown: 24, cmdInPlay: 25, callCost: 26, damage: 27,
   lastPower: 28, knownTop: 29, svExtra: 30, draftPos: 31, hasHero: 32, waiting: 33, waitingDefend: 34, answered: 35,
   targeted: 36, cmdStolen: 37,
+  // v6, War of Light Balanced (0 in War of Light): Will, held Madness, Constructs, the best commander unlock, recalled
+  will: 38, heldMad: 39, constructs: 40, unlockBest: 41, recalled: 42,
 } as const
 
 /** Zones. Per seat (s = 0 the deciding seat, then clockwise), 9 each at s × 9; then the shared ones. */
@@ -544,6 +549,7 @@ export function encode(st: DcState, pid: string, ask: Ask, choices: readonly Cho
   const order0 = draft && Array.isArray(draft.order) ? (draft.order as string[]) : []
   const targeted = new Set<string>()
   for (const ops of [st.queue, st.bg?.queue ?? []]) for (const op of ops) if (op.k === 'attack') for (const x of op.targets) targeted.add(x)
+  const balanced = wlbOn(st)
   for (let s = 0; s < n && s < SEATS; s++) {
     const id = seatAt(s)
     const p = st.players[id]
@@ -599,6 +605,13 @@ export function encode(st: DcState, pid: string, ask: Ask, choices: readonly Cho
     }
     seat[o + SEAT.targeted] = targeted.has(id) ? 1 : 0
     seat[o + SEAT.cmdStolen] = wolStolenFrom(st, id) ? 1 : 0
+    if (balanced) {
+      seat[o + SEAT.will] = wlbWill(st, id) / 10
+      seat[o + SEAT.heldMad] = (p.wlbMad?.length ?? 0) / 3
+      seat[o + SEAT.constructs] = wlbConstructs(st, id).length / 3
+      seat[o + SEAT.unlockBest] = wlbUnlockBest(st, id)
+      seat[o + SEAT.recalled] = (p.wlbRecalled ?? 0) > 0 ? 1 : 0
+    }
   }
 
   // ── options

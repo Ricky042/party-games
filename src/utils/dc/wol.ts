@@ -714,7 +714,9 @@ export function wolDredgeTake(st: DcState, pid: string, cards: string[], n: numb
 /** Play a card from pid's discard pile; afterwards it's destroyed or goes to the bottom of the deck. The ops to queue. */
 function fromPile(st: DcState, pid: string, inst: string, after: 'destroy' | 'bottom' | 'stay'): DcOp[] {
   if (!remove(P(st, pid).discard, inst)) return []
-  turnOf(st).played.push(inst)
+  // War of Light Balanced: a Construct (Undying) goes into the Battery, not the played cards
+  if (after === 'stay' && staysInPlay(inst, st)) P(st, pid).locations.push(inst)
+  else turnOf(st).played.push(inst)
   log(st, 'replay', pid, inst)
   bump(st, 'pilePlay')
   fire(st, pid, 'pilePlay')
@@ -759,8 +761,10 @@ export function wolUndyingCards(st: DcState, pid: string): string[] {
   const once = wlb(st, 'wlbUndying')
   return wolUndyingLeft(st, pid) ? [...new Set(P(st, pid).discard)].filter(c => wolUndyingPlayable(st, c, pid) && !(once && mem(st, 'ud:' + c) > 0)) : []
 }
-/** A card in pid's pile the pile sheet lists under UNDYING (used up this turn or not). */
-export const wolUndyingPlayable = (st: DcState, inst: string, pid: string) => wolHasUndying(st, inst, pid) && !staysInPlay(inst, st) && cardOf(inst).type !== 'weakness'
+/** A card in pid's pile the pile sheet lists under UNDYING (used up this turn or not). War of Light Balanced: a Construct
+ *  with Undying may come back too, into the Battery (a Location still can't). */
+export const wolUndyingPlayable = (st: DcState, inst: string, pid: string) => wolHasUndying(st, inst, pid)
+  && (!staysInPlay(inst, st) || (wlbOn(st) && isConstruct(inst))) && cardOf(inst).type !== 'weakness'
 
 // ── The hooks base.ts calls ─────────────────────────────────────────────────────────────────────────────────────
 

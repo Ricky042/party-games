@@ -12,12 +12,17 @@ import { BASE_HEROES } from '../bots/baseOps'
 import type { BotSet, View } from '../bots/types'
 import { COLOURS, fnv, suits } from './features'
 
-export const G = 144
+export const G = 176
 export const K = 12
 /** Where the inputs added by feature version 4 begin, among the globals and among an option's numbers: a version 3 net
  *  never saw anything there (ml/wolml/surgery.py zeroes those weights). */
 export const V3_GLOBALS = 136
 export const V3_NUMS = 10
+/** Where feature version 5's globals begin (War of Light Balanced's seat facts, 0 elsewhere): a version 4 net has no
+ *  columns there (ml/wolml/surgery.py pads them with zeros). */
+export const V4_GLOBALS = 144
+/** Balanced's facts per seat, from mine on: Will, held Madness, Constructs, the best commander unlock, recalled. */
+export const WLB_SEAT = 5
 export const NK = 32
 export const SEATS = 5
 /** me: hand, deck (unknown order), deck top I know, discard, crypt, locations, played, the commander I call;
@@ -124,6 +129,10 @@ export interface Public {
   seatsLeft: number
   /** the base set: the seats whose hero is face down (Captain Cold), not shown in the commander zones */
   down?: readonly string[]
+  /** War of Light Balanced only: each seat's Will, held Madness, Constructs in play, best commander unlock (0..1, 1 once
+   *  called) and whether it has recalled this turn; and what each commander this seat could call costs it, by card id */
+  wlb?: Readonly<Record<string, { will: number; mad: number; constructs: number; unlock: number; recalled: boolean }>>
+  callCosts?: Readonly<Record<string, number>>
 }
 
 export type Ask = { kind: 'move' } | { kind: 'answer'; prompt: DcPrompt; picked: readonly string[] }
@@ -261,6 +270,17 @@ function context(v: View, pub: Public, ask: Ask): { glob: Float32Array; zones: n
   glob[g++] = pub.moreTurn ? 1 : 0
   glob[g++] = deckFit(v, pub)
   glob[g++] = pub.seatsLeft / 4
+  // feature version 5, from V4_GLOBALS on: War of Light Balanced's seat facts, from mine on (0 in War of Light)
+  g = V4_GLOBALS
+  for (let s = 0; s < SEATS; s++, g += WLB_SEAT) {
+    const x = pub.wlb && s < seats.length ? pub.wlb[rel(s).pid] : undefined
+    if (!x) continue
+    glob[g] = x.will / 10
+    glob[g + 1] = x.mad / 3
+    glob[g + 2] = x.constructs / 3
+    glob[g + 3] = x.unlock
+    glob[g + 4] = x.recalled ? 1 : 0
+  }
   if (g > G) throw new Error(`ml: ${g} globals, room for ${G}`)
   return { glob, zones, cards }
 }
@@ -340,7 +360,8 @@ function suited(o: Opt, card: string | null | undefined, pub: Public, space: Car
 
 /** A turn move as an option. `price`: what a buy costs now (public), else null. */
 export function moveOpt(m: import('../bots/types').Move, v: View, pub: Public, price: number | null): Opt {
-  if (m.kind === 'ability' && m.key.startsWith('call:')) price = pub.callCost
+  // Balanced: any unlocked commander can be called, each at its own price
+  if (m.kind === 'ability' && m.key.startsWith('call:')) price = pub.callCosts?.[m.key.slice(5).split('#')[0]] ?? pub.callCost
   const after = price === null ? v.power : v.power - price
   const n = [price === null ? 0 : price / 10, after / 10]
   const space = spaceOf(v)

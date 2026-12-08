@@ -16,6 +16,9 @@ import type { Forcer, Item } from '../../../utils/dc/ml/netBot'
 import { passiveMove, type PassiveRules } from '../../../utils/dc/ml/rules'
 import { thinkingBot } from '../../../utils/dc/ml/search'
 import { STYLE_BETA, engineWeight, isEngine, type EngineName } from '../../../utils/dc/ml/styles'
+import { suits } from '../../../utils/dc/ml/features'
+import { WL_HEROES } from '../../../data/dcWolCards'
+import { wlbOn } from '../../../utils/dc/wolPatch'
 
 export type PracticeKind = 'commander' | 'passive' | 'opening' | 'user' | 'search' | 'engine' | 'hero'
 
@@ -139,7 +142,10 @@ export function practiceForcer(p: Practice, net?: Net): Forcer {
       const card = (x: Item<Move>) => CARD_IDS[x.opt.c1]
       const fit = (x: Item<Move>) => engineWeight(p.engine!, card(x))
       const mine = p.kind === 'hero' ? ownedCards(st.players[pid]).map(cardOf) : []
-      const at = p.kind === 'commander' ? buysWhere(items, x => x.opt.num[V3_NUMS] === 1)
+      // War of Light Balanced: no commander is the seat's until it calls one, so it works toward its hero's
+      const toward = p.kind === 'commander' && wlbOn(st) ? WL_HEROES.find(h => h.id === p.hero)?.cmd : undefined
+      const at = toward ? buysWhere(items, x => x.opt.c1 > 0 && suits(card(x), toward) === 1)
+        : p.kind === 'commander' ? buysWhere(items, x => x.opt.num[V3_NUMS] === 1)
         // (a base game's card indexes are the base card space's)
         : p.kind === 'hero' ? buysWhere(items, x => baseHeroFit(p.hero!, cardOf(BASE_CARD_IDS[x.opt.c1]), mine))
         : p.kind === 'user' ? buysWhere(items, x => wanted.includes(card(x)))

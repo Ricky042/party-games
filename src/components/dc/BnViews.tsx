@@ -175,6 +175,8 @@ export function DiscardSheet(p: {
   works?: (key: string) => boolean
   /** Round B 17b: a card that works from the pile with a button (The Unburied): TAKE › · pay 1 card */
   takes?: Record<string, { ready: boolean; onPress: () => void }>
+  /** War of Light Balanced: a card with Recall, listed on its own (you may take one back at your end-of-turn draw) */
+  recall?: (key: string) => boolean
   /** a card that rises without a discard (Gentleman Ghost, #276) */
   free?: (key: string) => boolean
   /** a card that can rise (its own Rise, or Central Power Battery's, #279); by default, the card's text */
@@ -187,7 +189,8 @@ export function DiscardSheet(p: {
 }) {
   const rise = p.cards.filter(c => (p.rises ? p.rises(c.key) : /\bRise\./.test(c.card.text) && (c.card.id.startsWith('bn') || c.card.id.startsWith('wl') || !!c.card.revised?.rise)))
   const works = p.cards.filter(c => !rise.includes(c) && ((p.types && p.works?.(c.key)) || !!p.takes?.[c.key]))
-  const rest = p.cards.filter(c => !rise.includes(c) && !works.includes(c))
+  const recalls = p.cards.filter(c => !rise.includes(c) && !works.includes(c) && !!p.recall?.(c.key))
+  const rest = p.cards.filter(c => !rise.includes(c) && !works.includes(c) && !recalls.includes(c))
   const n = p.cards.length
   const line = p.line
   const on = n >= line
@@ -255,6 +258,12 @@ export function DiscardSheet(p: {
                     {...(p.canRise ? { rise: { ready: p.handCount > 0 || !!p.free?.(c.key), onPress: () => p.onRise(c.key) } } : {})} />
                 </div>
               ))}
+            </> : null}
+            {recalls.length ? <>
+              {label(`RECALL · ${recalls.length}`, 'At your end-of-turn draw you may take one back')}
+              <div data-dc="recallList" style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+                {recalls.map(c => <CardFace key={c.key} card={c.card} variant="mini" riseBand={false} nameSize={9} onPress={() => p.onRead(c.key)} style={{ width: 50, height: 66, cursor: 'pointer' }} />)}
+              </div>
             </> : null}
             {label(p.types ? `THE REST, BY TYPE · ${rest.length}` : `THE REST · ${rest.length}`, p.types ? 'Top card last' : 'Top card last · tap to read')}
             {p.types && rest.length ? PILE_TYPES.filter(t => rest.some(c => c.card.type === t)).map(t => {
