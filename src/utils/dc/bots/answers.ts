@@ -140,6 +140,8 @@ export function sensibleAnswer(_view: View, pr: DcPrompt, rng: Rng, v: AnswerVal
         if (even !== odd) return { cards: [], option: even > odd ? 'even' : 'odd' }
       }
     }
+    // War of Light Balanced, a Construct: build it while a slot is free, else play it once and keep what's built
+    if (opts.some(o => o.id === 'build') && opts.some(o => o.id === 'playit')) return { cards: [], option: pr.text.includes('(full') ? 'playit' : 'build' }
     // War of Light Balanced: how a Delve or Will card is played (bots/wlb.ts). Spending Will when what it adds pays for the
     // Will (or the Will would be wasted at the top); Delve when cards I'd give up (worth at most the Devour line, an Ember
     // card cheaper: it goes off) reach a step worth more than they are; else plain (a Delve meeting no step is wasted)

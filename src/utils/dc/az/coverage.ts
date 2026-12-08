@@ -115,7 +115,7 @@ export const CARD = {
 } as const satisfies Record<keyof DcCard, Cls>
 
 export const WL = {
-  colour: 'public', fx: 'public', madness: 'public', dredge: 'public', devourLess: 'public', deliriumLess: 'public',
+  colour: 'public', fx: 'public', play: 'public', madness: 'public', dredge: 'public', devourLess: 'public', deliriumLess: 'public',
   millPlus: 'public', defend: 'public', on: 'public', pile: 'public', use: 'public', undying: 'public', undyingPlus: 'public',
   undyingGrant: 'public', top: 'public', slotsPlus: 'public', fa: 'public', vp: 'public', double: 'public',
   pair: 'public', caravan: 'public', caravanOnly: 'public', camels: 'public', toll: 'public',

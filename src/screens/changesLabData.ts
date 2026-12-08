@@ -39,6 +39,20 @@ export interface CommitChanges {
 
 export const COMMIT_CHANGES: CommitChanges[] = [
   {
+    decision: 610, date: '2026-12-09',
+    subject: 'War of Light Balanced: every Construct can be played instead of built',
+    changes: [
+      {
+        title: 'BUILD IT or PLAY IT',
+        was: 'A Construct with no effect on the way in could only go into the Battery.',
+        what: '23 Constructs gained a smaller "Or play it" effect. Playing one asks BUILD IT or PLAY IT; a Construct played once takes no slot. With the Battery full, any Construct asks.',
+        tries: [
+          { label: 'A full Battery', lab: 'dc', entry: 'wl-balanced-full', look: 'The 4th Construct asks BUILD IT or PLAY IT.' },
+        ],
+      },
+    ],
+  },
+  {
     decision: 609, date: '2026-12-09',
     subject: 'War of Light Balanced: Delve reads as a ladder',
     changes: [

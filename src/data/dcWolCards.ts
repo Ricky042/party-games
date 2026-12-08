@@ -232,6 +232,8 @@ export interface WlInfo {
   recallLess?: number
   /** Delve: the card's plain effect (fx), or Delve (see WlDelve) */
   delve?: WlDelve
+  /** War of Light Balanced, a Construct: what it does if you play it once instead of building it */
+  play?: WlOp[]
   /** in play: your Delve counts this much more cost */
   delvePlus?: number
   /** Will N: the card's plain effect (fx), or spend N Will for these ops instead */
@@ -248,7 +250,7 @@ export interface WlInfo {
 }
 /** Every key a WlInfo may hold: the overlay (wolPatch.ts) refuses any other. */
 const WL_INFO_KEY_SET: Record<keyof WlInfo, true> = {
-  colour: true, fx: true, madness: true, dredge: true, devourLess: true, deliriumLess: true, millPlus: true, defend: true, on: true,
+  colour: true, fx: true, play: true, madness: true, dredge: true, devourLess: true, deliriumLess: true, millPlus: true, defend: true, on: true,
   pile: true, use: true, undying: true, undyingPlus: true, undyingGrant: true, fa: true, vp: true, double: true, role: true, pair: true,
   caravan: true, caravanOnly: true, camels: true, toll: true, risen: true,
   recall: true, recallPlus: true, recallLess: true, delve: true, delvePlus: true, will: true, ember: true, unlock: true,

@@ -312,6 +312,12 @@ describe('War of Light Balanced: the Battery and the Locations', () => {
     const st = table(cards, { p0: [`${K4}#h`] })
     st.players.p0.locations = [`${K1}#a`, `${K2}#a`, `${K3}#a`]
     let s = play(st, `${K4}#h`)
+    // full: it asks BUILD or PLAY IT first
+    const once = answer(s, { option: 'playit' })
+    expect(once.players.p0.locations).toEqual([`${K1}#a`, `${K2}#a`, `${K3}#a`])
+    expect(once.turn!.played).toContain(`${K4}#h`)
+    expect(once.pending).toBeFalsy()
+    s = answer(s, { option: 'build' })
     expect(s.turn!.power).toBe(1)
     expect(asked(s)?.verb).toBe('DESTROY')
     expect(asked(s)?.cards).toEqual([`${K1}#a`, `${K2}#a`, `${K3}#a`])

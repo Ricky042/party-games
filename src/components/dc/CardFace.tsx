@@ -248,6 +248,8 @@ export function CardText({ text, gap = '0.45em', style, threshold, met, stays, c
       {lines.map((line, i) => {
         const steps = delveSteps(line)
         if (steps) return <DelveLadder key={i} or={steps.or} steps={steps.steps} compact={compact} />
+        const once = /^Or play it — (.+)$/.exec(line)
+        if (once) return <div key={i}><OrWord /><span style={{ display: 'inline-block', background: color.ink, color: color.card, borderRadius: 3, padding: '1px 4px', fontSize: '.8em', letterSpacing: '.05em', whiteSpace: 'nowrap' }}>PLAY IT</span> {keywordTags(once[1], threshold, met)}</div>
         const will = /^Or (spend \d+ Will — )(.+)$/.exec(line)
         if (will) return <div key={i}><OrWord />{keywordTags(will[1].trim(), threshold, met)} <b style={{ fontWeight: 800 }}>{keywordTags(will[2].replace(/ Power\b/g, ' Power'), threshold, met)}</b></div>
         const m = KEYWORD.exec(line)
@@ -413,7 +415,7 @@ function Reminders({ card }: { card: CardFaceData }) {
   if (/Entomb \d/.test(t)) lines.push(['Entomb N:', 'put a card costing N or less from the Line-Up into your Crypt. It counts as destroyed.'])
   if (/Ember —/.test(t)) lines.push(['Ember:', 'when this is destroyed, its effect happens. At a reshuffle you may shuffle it back from your Crypt.'])
   if (/\bWill\b/.test(t) && wlPoolKey() === 'balanced') lines.push(['Will:', 'gain 1 each time your cards are destroyed (up to 10). It stays from turn to turn; spend it for the bigger effect.'])
-  if (constructFace(card)) lines.push(['Construct:', 'stays in your Battery, three slots. Playing a fourth destroys one of the three.'])
+  if (constructFace(card)) lines.push(['Construct:', 'build it into your Battery (three slots; a fourth destroys one of the three), or, where it says so, play it once for the smaller effect.'])
   if (wl && card.bl?.side === 'front') lines.push(['Black Lantern:', 'destroyed, this card flips to its Black Lantern side and goes into your discard pile.'])
   if (wl && card.bl?.side === 'back') lines.push(['Evolve:', 'each time this side is destroyed it goes to the Crypt with an Evolve counter (up to 5). Resurrect brings it back with them.'])
   if (/Mill \d —/.test(t)) lines.push(['Mill N:', 'if N or more cards went from your deck or your hand into your discard pile this turn, this also happens.'])

@@ -4,6 +4,8 @@ War of Light's cards and rules with the balance suite's proven changes laid over
 WAR OF LIGHT, beside Lantern Ages). The original set (`src/data/dcWolCards.ts`, `WL_RULES`, `WL_LEVERS`'s defaults) is never edited.
 Balanced is where the bots train, the suite tests and the proven changes land; the user plays it on their phone to judge it.
 
+**Constructs, build or play (#610).** A Construct with no effect on entry has an "Or play it" effect: playing it asks BUILD IT (into the Battery) or PLAY IT (once, no slot, goes to the discard pile with the played cards). A full Battery asks for any Construct. Deeds that count a built Construct fire only on BUILD IT.
+
 ## How it works
 
 - **One overlay, same card ids.** `src/data/wolBalanced.json` holds a `WlPatch` (`src/utils/dc/wolPatch.ts`): card cost/copies/vp/name/text,

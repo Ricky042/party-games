@@ -165,3 +165,11 @@ describe('War of Light Balanced: whole games with the real cards', () => {
     }, 90000)
   }
 })
+
+describe('War of Light Balanced: every Construct can be played', () => {
+  it('has an effect on the way in, or one to play it once for', () => {
+    for (const c of inDeck().filter(c => c.ongoing && c.type !== 'location')) {
+      expect((c.wl?.fx?.length ?? 0) + (c.wl?.play?.length ?? 0), c.id).toBeGreaterThan(0)
+    }
+  })
+})

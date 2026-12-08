@@ -873,7 +873,8 @@ export function wolPlayed(st: DcState, pid: string, inst: string) {
   if (!t.playedIds.length) fire(st, pid, 'firstPlay')
   if (isMirage(inst)) bump(st, 'miragePlayed')
   fire(st, pid, 'play', { type, inst })
-  if (wlbOn(st) && isConstruct(inst)) fire(st, pid, 'construct', { inst })
+  // (one that asks BUILD or PLAY IT fires once it's built: wlbBuilt)
+  if (wlbOn(st) && isConstruct(inst) && !wlbAsksBuild(st, pid, inst)) fire(st, pid, 'construct', { inst })
   if (type === 'hero') fire(st, pid, 'playHero')
   if (type === 'villain') fire(st, pid, 'playVillain')
   if (typed(type) && !t.types.includes(type) && typesPlayed(st).length === 2) fire(st, pid, 'typesPlayed3')
@@ -1255,6 +1256,24 @@ export function activateWolAbility(st: DcState, pid: string, key: string): DcSta
 
 /** War of Light Balanced: a card with Delve or Will asks how it's played (its plain effect, Delve, or spending Will) when
  *  there's more than the plain way. True: asked. */
+/** War of Light Balanced: whether playing this Construct asks BUILD or PLAY IT: it has nothing to do on the way into the
+ *  Battery (it can be played once instead), or the Battery is full. */
+function wlbAsksBuild(st: DcState, pid: string, inst: string): boolean {
+  const wl = info(inst)
+  if (!wlb(st, 'constructSlots') || !wl || !isConstruct(inst) || wolDark(st, inst) || !ownTurn(st, pid) || !st.players[pid].locations.includes(inst)) return false
+  if (!arr<WlOp>(wl.play ?? wl.fx).length) return false
+  return !arr<WlOp>(wl.fx).length || wlbConstructs(st, pid).length > wolSlots(st, pid)
+}
+
+function wlbAskBuild(st: DcState, pid: string, inst: string): boolean {
+  if (!wlbAsksBuild(st, pid, inst)) return false
+  const full = wlbConstructs(st, pid).length > wolSlots(st, pid)
+  ask(st, baseId(inst), pid, { [pid]: { kind: 'option', min: 1, max: 1, cards: [], options: [{ id: 'build', label: 'BUILD IT' }, { id: 'playit', label: 'PLAY IT' }],
+    text: `${cardOf(inst).name}: build it into your Battery${full ? ' (full: one of the others goes)' : ''}, or play it once for the smaller effect?` } },
+    { card: '_wl', step: 'wlbBuilt', by: pid, data: { src: inst, ops: [], ctx: {} } })
+  return true
+}
+
 function wlbPlayMode(st: DcState, pid: string, inst: string): boolean {
   const wl = info(inst)
   if (!wlbOn(st) || !wl || (!wl.delve && !wl.will) || wolDark(st, inst) || !ownTurn(st, pid)) return false
@@ -1277,6 +1296,7 @@ export function wolStep(st: DcState, cont: DcCont, answers?: Record<string, DcAn
   const card = wlCardOrNull(cont.card)
   // a played card the Super-Villain's passive takes over (Atrocitus: a Weakness)
   if (cont.step === 'play' && passiveResolve(st, by, (d.inst as string) ?? '')) return true
+  if (card && cont.step === 'play' && wlbAskBuild(st, by, (d.inst as string) ?? `${card.id}#0`)) return true
   if (card && cont.step === 'play' && wlbPlayMode(st, by, (d.inst as string) ?? `${card.id}#0`)) return true
   if (card && cont.step === 'play') { runOps(st, by, (d.inst as string) ?? `${card.id}#0`, arr<WlOp>(card.wl?.fx)); return true }
   if (card && cont.step === 'fa') { runFoe(st, '', `${card.id}#0`, dataList(cont, 'hits'), arr<WlFoeOp>(card.wl?.fa)); return true }
@@ -1474,6 +1494,18 @@ export function wolStep(st: DcState, cont: DcCont, answers?: Record<string, DcAn
       return true
     }
     // ── War of Light Balanced's ──
+    case 'wlbBuilt': {
+      const mine = P(st, by)
+      if (optionOf(cont, answers, by) === 'playit') {
+        // played once: it goes with the played cards, takes no slot, and the Battery asks nothing for it
+        if (remove(mine.locations, src)) turnOf(st).played.push(src)
+        runOps(st, by, src, arr<WlOp>(info(src)?.play ?? info(src)?.fx))
+        return true
+      }
+      fire(st, by, 'construct', { inst: src })
+      if (!wlbPlayMode(st, by, src)) runOps(st, by, src, arr<WlOp>(info(src)?.fx))
+      return true
+    }
     case 'wlbMode': {
       // how a Delve or Will card is played: plain (its fx), Delve (destroy from the pile, the step met), or spending Will
       const wl = info(src)
@@ -1529,7 +1561,8 @@ export function wolStep(st: DcState, cont: DcCont, answers?: Record<string, DcAn
     case 'wlbBattery': {
       // the Battery is full: one of the other Constructs goes (still full when asked: one may have left meanwhile)
       const inst = d.inst as string
-      const others = p ? wlbConstructs(st, by).filter(c => c !== inst) : []
+      // (played once instead of built: nothing to make room for)
+      const others = p?.locations.includes(inst) ? wlbConstructs(st, by).filter(c => c !== inst) : []
       const slots = wolSlots(st, by)
       const excess = others.length + 1 - slots
       if (excess < 1) return true
