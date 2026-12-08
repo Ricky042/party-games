@@ -15,6 +15,17 @@
 //   Madness    a cackle: frantic xylophone, "ha ha ha", a crunched brass stab
 //   Surveil    a harpsichord peeking and a far bell
 //
+// War of Light Balanced:
+//   Recall     a tape pulled backwards and a rising harpsichord: it comes back to your hand
+//   Delve      three shovels going down, each lower
+//   Entomb     a stone slab dragged shut
+//   Ember      a crackle catching, one warm bell
+//   Returned   the bell, then bones putting themselves back together
+//   Will       a bright music box up (gained) or down (spent)
+//   Construct  a charge winding up and a ring locking in; slotDestroyed shatters it
+//   Cleared    a long sweep, cards bursting, a major chord
+//   Owned      a gate clanging and the brass claiming it
+//
 // The game writes a 'keyword' log entry when one goes off (utils/dc/wol.ts) and the motion plays its sound on every phone.
 
 import type { CueFn } from '../types'
@@ -43,7 +54,8 @@ const theremin = (s: Synth, m: number, to: number, at: number, dur: number, g = 
 }
 
 /** The keyword cues: moments, budgeted like a score (they're meant to stand out). */
-export const DC_WOL_KEYWORD_CUES = ['devour', 'resurrect', 'dredge', 'undying', 'mill', 'delirium', 'tithe', 'evolve', 'madness@wol', 'surveil@wol']
+export const DC_WOL_KEYWORD_CUES = ['devour', 'resurrect', 'dredge', 'undying', 'mill', 'delirium', 'tithe', 'evolve', 'madness@wol', 'surveil@wol',
+  'recall', 'delve', 'entomb', 'ember', 'returned', 'willGain', 'willSpend', 'construct', 'slotDestroyed', 'cleared', 'owned']
 
 const CUES: Record<string, CueFn> = {
   devour: s => {
@@ -118,6 +130,70 @@ const CUES: Record<string, CueFn> = {
     ;[N.D5, N.Bb4, N.G4].forEach((m, i) => vox(s, [m], 0.38 + i * 0.12, { dur: 0.09, vowel: 'a', gain: 0.07, wet: 0.3 }))
     scratch(s, 0.36, { dur: 0.15, gain: 0.03 })
     kick(s, 0, 0.3)
+  },
+  recall: s => {
+    tapeStop(s, [N.D4, N.G4], 0, { dur: 0.25, gain: 0.03 })
+    whoosh(s, 0, { dur: 0.35, gain: 0.04, from: 3000, to: 400 })
+    ;[N.D4, N.G4, N.B4, N.D5, N.G5].forEach((m, i) => c(s, 'harpsi', m, 0.18 + i * 0.05, 0.12, { pan: 0.5 - i * 0.25 }))
+    kick(s, 0.42, 0.25)
+  },
+  delve: s => {
+    ;[N.G3, N.D3, N.G2].forEach((m, i) => {
+      shovel(s, i * 0.17, 0.08, i % 2 ? 0.4 : -0.4)
+      c(s, 'tomLo', 45 - i * 4, i * 0.17 + 0.02, 0.22)
+      c(s, 'harpsi', m, i * 0.17 + 0.03, 0.12)
+    })
+    sub808(s, N.G2, 0.45, 0.45, 0.16, N.G1)
+  },
+  entomb: s => {
+    hiss(s, { at: 0, dur: 0.45, filter: 'bandpass', freq: 500, to: 160, q: 3, gain: 0.12, attack: 0.1, release: 0.1 })
+    lid(s, 0.45, 0.45)
+    c(s, 'choirOo', N.G3, 0.45, 0.16, { dur: 0.5, release: 0.5, wet: 0.55 })
+  },
+  ember: s => {
+    ;[0, 0.04, 0.11, 0.15, 0.24].forEach((t, i) => hiss(s, { at: t, dur: 0.05, filter: 'highpass', freq: 3500 + i * 400, gain: 0.05, release: 0.03, pan: i % 2 ? 0.5 : -0.5 }))
+    whoosh(s, 0.1, { dur: 0.4, gain: 0.03, from: 200, to: 1600 })
+    c(s, 'tubBell', N.B4, 0.32, 0.12, { wet: 0.45 })
+    chord(s, 'choirAh', [N.G4, N.B4], 0.32, 0.14, { dur: 0.45, attack: 0.1, release: 0.4, wet: 0.45 })
+  },
+  returned: s => {
+    c(s, 'tubBell', N.D4, 0, 0.14, { wet: 0.45 })
+    ;[N.G4, N.Bb4, N.D5, N.G5].forEach((m, i) => c(s, 'xylo', m, 0.12 + i * 0.07, 0.11, { pan: -0.45 + i * 0.3 }))
+    c(s, 'choirOo', N.D5, 0.2, 0.12, { dur: 0.5, attack: 0.12, release: 0.4, wet: 0.5 })
+  },
+  willGain: s => {
+    ;[N.G5, N.B5, N.D6].forEach((m, i) => c(s, 'musicBox', m, i * 0.07, 0.11, { wet: 0.35 }))
+    osc(s, { m: N.G4, to: N.G5, glide: 0.2, at: 0, dur: 0.3, gain: 0.04, attack: 0.03, release: 0.12 })
+  },
+  willSpend: s => {
+    ;[N.D6, N.B5, N.G5].forEach((m, i) => c(s, 'musicBox', m, i * 0.06, 0.1, { wet: 0.3 }))
+    osc(s, { m: N.G5, to: N.G3, glide: 0.25, at: 0, dur: 0.32, gain: 0.045, release: 0.12 })
+    kick(s, 0.24, 0.2)
+  },
+  construct: s => {
+    riser(s, N.G3, 0, 0.3, { gain: 0.03 })
+    lid(s, 0.3, 0.3)
+    chord(s, 'harpsi', [N.G3, N.D4, N.G4], 0.3, 0.24)
+    c(s, 'tubBell', N.G5, 0.31, 0.13, { wet: 0.4 })
+  },
+  slotDestroyed: s => {
+    crash(s, 0, 0.4, 0.05)
+    ;[N.G6, N.Db6, N.Ab5, N.D5].forEach((m, i) => c(s, 'xylo', m, i * 0.04, 0.1, { pan: i % 2 ? 0.5 : -0.5 }))
+    sub808(s, N.G2, 0.05, 0.4, 0.16, N.G1)
+  },
+  cleared: s => {
+    whoosh(s, 0, { dur: 0.5, gain: 0.05, from: 200, to: 4000 })
+    ;[0.1, 0.19, 0.28, 0.37].forEach((t, i) => { c(s, 'tomLo', 41 + i * 3, t, 0.2); hiss(s, { at: t, dur: 0.08, filter: 'highpass', freq: 3000, gain: 0.04, release: 0.05 }) })
+    lid(s, 0.5, 0.4)
+    crash(s, 0.5, 0.8, 0.035)
+    brass(s, [N.G3, N.B3, N.D4], 0.5, { dur: 0.45, gain: 0.08 })
+    c(s, 'tubBell', N.G4, 0.52, 0.14, { wet: 0.45 })
+  },
+  owned: s => {
+    c(s, 'tubBell', N.G3, 0, 0.18, { wet: 0.35 })
+    snare(crunch(s, 4, 2), 0, 0.1)
+    lid(s, 0, 0.35)
+    ;[[N.D3, N.G3], [N.G3, N.D4]].forEach((ch, i) => brass(s, ch, 0.18 + i * 0.16, { dur: i ? 0.4 : 0.12, gain: 0.08 }))
   },
   'surveil@wol': s => {
     ;[N.G4, N.D5, N.G5].forEach((m, i) => c(s, 'harpsi', m, i * 0.09, 0.12, { pan: -0.3 + i * 0.3 }))

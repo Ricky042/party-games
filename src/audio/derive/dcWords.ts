@@ -22,6 +22,7 @@ const WORDS: Record<string, string> = {
   'KNOCKED OUT': 'knockedOut', CALLED: 'called', REBORN: 'reborn', RESTORED: 'restored',
   // War of Light's keywords (each its own sound: packs/dcWolKeywords.ts)
   DEVOUR: 'devour', RESURRECT: 'resurrect', DREDGE: 'dredge', MILL: 'mill', DELIRIUM: 'delirium', TITHE: 'tithe', EVOLVE: 'evolve',
+  RECALL: 'recall', DELVE: 'delve', ENTOMB: 'entomb', EMBER: 'ember', 'IT RETURNS': 'returned', '+WILL': 'willGain', 'WILL SPENT': 'willSpend', CRACK: 'slotDestroyed',
 }
 
 /** The word with its count and its ×2 taken off: "3 SEALED!" -> "SEALED", "MADNESS! ×2" -> "MADNESS", "SURGE! SURGE!" -> "SURGE". */

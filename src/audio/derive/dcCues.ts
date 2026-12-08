@@ -22,7 +22,8 @@ export const DC_NEWS_CUES = [
 
 export const DC_BN_CUES = ['rise', 'madness', 'haunt', 'fallen', 'reborn', 'restored', 'surveil', 'toPile', 'risePay', 'cryptOpen'] as const
 export const DC_JLD_CUES = ['ommm', 'seal', 'surge', 'returned', 'blegh', 'sealToast', 'zone'] as const
-export const DC_WOL_CUES = ['called', 'knockedOut', 'lineupSweep', 'undying', 'crownPop', 'mill', 'delirium', 'devour', 'resurrect', 'dredge', 'tithe', 'evolve'] as const
+export const DC_WOL_CUES = ['called', 'knockedOut', 'lineupSweep', 'undying', 'crownPop', 'mill', 'delirium', 'devour', 'resurrect', 'dredge', 'tithe', 'evolve',
+  'recall', 'delve', 'entomb', 'ember', 'returned', 'willGain', 'willSpend', 'construct', 'slotDestroyed', 'cleared', 'owned'] as const
 export const DC_COUNT_CUES = ['countGroup', 'countPaid', 'leadChange', 'countVillains', 'win', 'lose', 'draw'] as const
 
 /** Whole scenes: they play on the scene bus and fade when the screen closes (`scenes` in the pack). The villains' themes

@@ -39,7 +39,22 @@ export interface CommitChanges {
 
 export const COMMIT_CHANGES: CommitChanges[] = [
   {
-    decision: 611, date: '2026-12-09',
+    decision: 612, date: '2026-12-09',
+    subject: 'War of Light Balanced: sounds and animations for the new keywords',
+    changes: [
+      {
+        title: 'You can see and hear it happen',
+        was: 'The new keywords showed only a word, mostly in silence.',
+        what: 'Recall, Delve, Entomb, Ember, Will, building and losing a Construct, claiming a villain and a commander clearing your starters each have their own sound and effect.',
+        tries: [
+          { label: 'Call a commander', lab: 'dc', entry: 'wlb-motion-call', look: 'Starters fly into the commander and burn.' },
+          { label: 'Build a Construct', lab: 'dc', entry: 'wlb-motion-construct', look: 'The slot rings; a destroyed one cracks.' },
+        ],
+      },
+    ],
+  },
+  {
+    decision: 611, date: '2026-12-09', hash: '6847a8a',
     subject: 'War of Light Balanced: each commander asks for its own things',
     changes: [
       {

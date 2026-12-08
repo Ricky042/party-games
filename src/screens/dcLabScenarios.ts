@@ -2125,6 +2125,21 @@ export const SCENARIOS: LabScenario[] = [
     build: () => { const s = wlbVillainTable('wlbSvBrainiac#0'); s.wlbBottle = ['wlRedRing#71', 'wlSaintWalker#72', 'wlDexStarr#73']; s.wlbMenace = 1; s.turn!.power = 9; return s }, steps: [],
   },
   {
+    id: 'wlb-motion-call', title: '194 · War of Light Balanced: calling a commander clears your starters', me: 'p0',
+    note: 'Karu-Sil is called: your Punches and Vulnerabilities fly out of the deck and discard pile into the commander and burn, under "N STARTERS CLEARED!", with its own sound.',
+    build: () => { const s = wlbVillainTable('wlbSvLobo#0'); s.turn!.power = 9; const p = P(s, 'p0'); p.discard = [...p.discard, 'punch#71', 'punch#72', 'vulnerability#73', 'wlcSinestro#9', 'wlbSvLobo#7', 'wlbSvLobo#8', 'wlbSvLobo#9']; p.deck = [...p.deck, 'punch#74', 'punch#75']; p.wlbDid = { madness: 1 }; return s },
+    steps: [{ wait: 900, run: s => activateDcAbility(s, 'p0', 'call:wlcPsychoPirate#p0') ?? s }],
+  },
+  {
+    id: 'wlb-motion-construct', title: '195 · War of Light Balanced: a Construct built, then one knocked out', me: 'p0',
+    note: 'Book of Life goes into the empty slot (the slot rings). The Battery is then full, so a 4th Construct asks which to destroy: that slot cracks.',
+    build: () => { const s = wlbTable(); const p = P(s, 'p0'); p.locations = [...p.locations.filter(x => !/^wlOdym|^wlHopeLantern/.test(x)), 'wlOdym#60', 'wlHopeLantern#60']; p.hand = ['wlBookOfLife#60', 'wlFatalDevotion#60', ...p.hand]; return s },
+    steps: [
+      { wait: 900, run: s => playCard(s, 'p0', 'wlBookOfLife#60') ?? s }, answer('p0', [], 1400, 'build'),
+      { wait: 1600, run: s => playCard(s, 'p0', 'wlFatalDevotion#60') ?? s }, answer('p0', [], 1400, 'build'), answer('p0', ['wlHopeLantern#60']),
+    ],
+  },
+  {
     id: 'wlb-commanders', title: '191 · War of Light Balanced: the twelve new commanders', me: 'p0',
     note: 'The commanders sheet, open: two cards to a row, each colour’s 4 beside its 6. A card is its art, name and cost, then a checklist of what it asks (each line with its own pips, a tick when met) and one button: n TO GO, n MORE POWER or CALL. Scroll for all twelve; no name or line is cut. Tap the art to read the card.',
     build: () => { const s = wlbVillainTable('wlbSvLobo#0'); s.wlbMenace = 2; s.turn!.power = 5; return s }, cmds: true, steps: [],

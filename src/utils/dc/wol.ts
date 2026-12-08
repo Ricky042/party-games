@@ -214,7 +214,8 @@ function playable(st: DcState, pid: string, src: string, op: Extract<WlOp, { k: 
  *  default), after the step under way. `n` is the count a `min` checks; `type` the card type a `type` checks. */
 function fire(st: DcState, pid: string, when: WlWhen, o: FireOpts = {}) {
   if (!st.wol || !ownTurn(st, pid)) return
-  wlbDid(st, pid, when)
+  // ('destroyed' is counted in wolDestroyed, on anyone's turn)
+  if (when !== 'destroyed') wlbDid(st, pid, when)
   const p = P(st, pid)
   const sources: [string, NonNullable<WlInfo['on']>][] = [
     ...srInPlay(st, pid).flatMap(l => (info(l)?.on ? [[l, info(l)!.on!] as [string, NonNullable<WlInfo['on']>]] : [])),
@@ -847,11 +848,15 @@ export function wolBuried(st: DcState, pid: string, inst: string, from?: DcLogEn
   return true
 }
 
-/** pid's card was destroyed: it counts on their turn. */
+/** An Entomb destroys a Line-Up card into your Crypt: it was never yours, so no commander counts it. */
+let entombing = false
+
+/** pid's card was destroyed: it counts on their turn (a Balanced commander's unlock counts it on anyone's). */
 export function wolDestroyed(st: DcState, pid: string, inst: string, from?: DcLogEntry['from']) {
   if (!st.wol || !pid || from === 'lineUp' || from === 'mainDeck' || isCommander(inst)) return
   if (ownTurn(st, pid)) { bump(st, 'destroyed'); fire(st, pid, 'destroyed') }
   if (!wlbOn(st)) return
+  if (!entombing) wlbDid(st, pid, 'destroyed')
   // War of Light Balanced: Will (one for a batch of destroys), then Ember (on a foe's turn its Power is lost: gainPower)
   const n = wlbWillOnDestroy(st, pid)
   if (n) { log(st, 'keyword', pid, inst, undefined, { note: 'willGain', count: n }); fire(st, pid, 'will', { n }) }
@@ -1555,7 +1560,9 @@ export function wolStep(st: DcState, cont: DcCont, answers?: Record<string, DcAn
         log(st, 'keyword', by, src, undefined, { note: 'entomb' })
         bump(st, 'wlbEnt:' + c)
         // into pid's Crypt as their own card, destroyed (wolBuried: no `from`, so not the destroyed pile)
+        entombing = true
         wlbBatch(() => destroy(st, by, c, undefined, slot, src))
+        entombing = false
         fire(st, by, 'entomb')
       }
       goOn()

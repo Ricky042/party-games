@@ -59,6 +59,7 @@ export function useDcMotion(input: DcMotionInput) {
   const gate = useRef(new SfxGate())
   // when each card dealt into your hand turns face up (Play All plays a drawn card then, not after the whole deal)
   const readyAt = useRef(new Map<string, number>())
+  const battery = useRef<ReturnType<typeof snapshot> | undefined>(undefined)
   const { markShown, shownUpTo } = useLogEvents(input.log as never)
   const seq = useSequencer(() => ref.current?.skip())
   const inRef = useRef(input)
@@ -107,7 +108,9 @@ export function useDcMotion(input: DcMotionInput) {
         // a card shown from a deck under a takeover (an attack on you) waits for it to close, and what follows with it
         else if (i < 0) { const s = evs.findIndex(x => x.kind === 'show'); if (s >= 0) { deferred.current = evs.slice(s); evs = evs.slice(0, s) } }
       }
-      const changed = evs.length || before.current.hand.join() !== inp.hand.join() || before.current.lineUp.join() !== inp.lineUp.join()
+      const slots = (s: ReturnType<typeof snapshot>) => [...s.keys()].filter(k => k.startsWith('slot:')).sort().join()
+      const rebuilt = !!battery.current && now.has('battery') && slots(now) !== slots(battery.current)
+      const changed = evs.length || rebuilt || before.current.hand.join() !== inp.hand.join() || before.current.lineUp.join() !== inp.lineUp.join()
       if (events.length) markShown(events[events.length - 1].n)
       if (changed && !pendingPage.current) {
         // kept boxes (a few seconds old at most) stand in for the last snapshot's
@@ -129,7 +132,7 @@ export function useDcMotion(input: DcMotionInput) {
         // a beat's sound goes through the gate (a busy moment thins out), and is quieter when it isn't your turn
         const sfx = (n: string, o?: CueOpts) => gate.current.offer(n, o, () => dcCue(n, { ...o, gain: (o?.gain ?? 1) * (inRef.current.turn === inRef.current.me ? 1 : 0.6) }))
         const plan = planBatch(evs, {
-          root, sfx, firstQuick, dealtAt, quick: overlap, prev: prevBoxes, now, me: inp.me, seats: inp.seats, face: inp.face, isWeakness: inp.isWeakness,
+          root, sfx, firstQuick, dealtAt, quick: overlap, prev: prevBoxes, now, battery: battery.current, me: inp.me, seats: inp.seats, face: inp.face, isWeakness: inp.isWeakness,
           lineUpBefore: before.current.lineUp, lineUpNow: inp.lineUp, handBefore: before.current.hand, handNow: inp.hand,
           turnBefore: before.current.turn, ghosts: h.ghosts, heroName: inp.heroName, heroOf: inp.heroOf, nameOf: inp.nameOf, copies, night: inp.night, cryptOf: inp.cryptOf,
         })
@@ -152,6 +155,7 @@ export function useDcMotion(input: DcMotionInput) {
     pendingZoom.current = null
     pendingClose.current = null
     prev.current = snapshot(root)
+    if (prev.current.has('battery')) battery.current = prev.current
     before.current = { lineUp: inp.lineUp, hand: inp.hand, turn: inp.turn }
     monitor.sync(performance.now() - t0)
   }

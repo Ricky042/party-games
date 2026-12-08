@@ -27,6 +27,8 @@ export interface PlanCtx {
   /** anchors as drawn before this commit, and now */
   prev: Snapshot
   now: Snapshot
+  /** War of Light Balanced: the anchors the last time your Battery was on screen (a choice page covers it) */
+  battery?: Snapshot
   me: string
   /** every seat, in order */
   seats: string[]
@@ -1028,11 +1030,11 @@ export function planBatch(events: DcMotionEntry[], c: PlanCtx): Plan {
       }
       case 'buy': len = events.some(x => x.kind === 'defeat' && x.card === e.card) ? 0 : e.from === 'crypt' ? gain(b, e) : buy(b, e); break
       case 'gain': len = gain(b, e); break
-      case 'destroy': len = e.card && wlCommander(e.card.split('#')[0]) ? knockedOut(b, e) : destroy(b, e, risenLanded.has(e.card ?? '')); break
+      case 'destroy': len = e.card && wlCommander(e.card.split('#')[0]) ? knockedOut(b, e) : destroy(b, e, risenLanded.has(e.card ?? '')); slotBrokenBeat(b, e); break
       case 'attack': len = attack(b, e); break
       case 'defend': len = defend(b, e); break
       case 'hit': len = hitBeat(b, e); break
-      case 'defeat': len = defeat(b, e); break
+      case 'defeat': len = defeat(b, e); if (e.note === 'battery') len = ownedBeat(b, e, len); break
       case 'reveal': len = reveal(b, e); break
       case 'turn': len = turn(b, e, dealt); break
       case 'cleanup': len = sweepToDiscard(b, e.by); swept = true; break
@@ -1090,11 +1092,12 @@ export function planBatch(events: DcMotionEntry[], c: PlanCtx): Plan {
   // a slot a Surge filled has had its own slide and flip
   const surged = new Set(events.filter(e => e.kind === 'surge' && e.slot !== undefined).map(e => e.slot!))
   const len2 = refilled ? 0 : refillFlip(b, gapsFilled(c).filter(i => !surged.has(i)))
+  const len3 = builtBeat(b)
   reflow(b)
   regrid(b)
   steps.push(...b.steps)
   cues.push(...b.cues)
-  end = Math.max(end, b.t0 + Math.max(len0, len1, len2, b.end))
+  end = Math.max(end, b.t0 + Math.max(len0, len1, len2, len3, b.end))
   if (len0 || len1 || len2) beats.push({ n: 0, kind: '(unlogged: ' + [len0 && 'sweep', len1 && 'deal', len2 && 'refill'].filter(Boolean).join(', ') + ')', by: '', at: b.t0, len: Math.max(len0, len1, len2) })
   return { steps, total: ms(end + 60), lockUntil: ms(lockUntil), beats, cues: cues.sort((a, z) => a.at - z.at) }
 }
@@ -1131,7 +1134,7 @@ function overHand(c: PlanCtx): Box | undefined {
 const KEYWORD_LEAD = 320
 
 /** Log notes that aren't the keyword's own word, and ones that are bookkeeping with nothing to say. */
-const NOTE_WORD: Record<string, string> = { willGain: '+WILL', madHeld: 'MADNESS' }
+const NOTE_WORD: Record<string, string> = { willGain: '+WILL', will: 'WILL SPENT', returned: 'IT RETURNS', madHeld: 'MADNESS' }
 const NOTE_SKIP = new Set(['final', 'bottled'])
 
 /** War of Light: a keyword went off. DEVOUR!, MILL!, RESURRECT! slams over the player's discard pile (yours) or their
@@ -1139,10 +1142,112 @@ const NOTE_SKIP = new Set(['final', 'bottled'])
 function keywordBeat(b: Beat, e: DcMotionEntry) {
   if (!e.note || NOTE_SKIP.has(e.note)) return 0
   const word = (NOTE_WORD[e.note] ?? e.note.toUpperCase()) + '!'
-  const at = discardOf(b.c, e.by)
-  if (at) b.ghost(0, 900, <Sfx text={word} at={top(at)} size={e.by === b.c.me ? 36 : 28} rb={-8} />)
-  else b.sfx(0, e.note)
+  if (e.note === 'cleared') return clearedBeat(b, e)
+  const c = b.c, mine = e.by === c.me
+  const will = e.note === 'will' || e.note === 'willGain'
+  // Will's word sits on your Will box; the others over the pile (or the foe's seat)
+  const at = (will && mine ? c.now.get('willBox') : undefined) ?? discardOf(c, e.by)
+  if (at) b.ghost(0, 900, <Sfx text={word} at={top(at)} size={will ? 26 : mine ? 36 : 28} rb={-8} />)
+  else b.sfx(0, wordCue(word) ?? e.note)
+  if (at) keywordMotion(b, e, at)
   return KEYWORD_LEAD
+}
+
+/** What a War of Light Balanced keyword does, drawn: cards moving where they go, sparks where something happens. */
+function keywordMotion(b: Beat, e: DcMotionEntry, at: Box) {
+  const c = b.c, mine = e.by === c.me
+  const pile = mine ? c.now.get(A.discard) : undefined
+  const hand = mine ? c.now.get(A.yourHand) : undefined
+  const crypt = mine ? c.now.get('crypt') : seatOf(c, e.by)
+  switch (e.note) {
+    case 'returned':
+      // back out of your Crypt, into the pile being reshuffled
+      if (e.card && pile && crypt) b.ghost(80, 640, <FlyingCard card={c.face(e.card)} from={small(crypt)} to={small(pile)} mode="out" dur={600} lift={80} r0={18} ease="out" />)
+      b.ghost(0, 620, <Motes at={centre(crypt ?? at)} n={12} spread={46} tone="#e9e4d6" />)
+      return
+    case 'recall':
+      if (e.card && pile && hand) {
+        b.ghost(80, 640, <FlyingCard card={c.face(e.card)} from={small(pile)} to={boxAt(centre(hand), 62, 88)} mode="out" dur={600} lift={80} r0={-18} ease="out" />)
+        b.ghost(0, 600, <Ring at={centre(pile)} size={80} tone="gold" dur={480} />)
+      } else b.ghost(0, 600, <Ring at={centre(at)} size={70} tone="gold" dur={480} />)
+      return
+    case 'delve':
+      if (pile && crypt) for (let i = 0; i < Math.min(4, e.count ?? 3); i++) b.ghost(i * 90, 520, <GlyphFlight from={centre(pile)} to={centre(crypt)} dur={380} size={18} />)
+      if (crypt) b.ghost(420, 500, <Motes at={centre(crypt)} n={10} spread={34} tone="#8a6d4b" />)
+      return
+    case 'entomb':
+      if (!crypt) return
+      b.ghost(0, 600, <Ring at={centre(crypt)} size={90} tone="puff" dur={520} />)
+      b.ghost(200, 520, <Motes at={centre(crypt)} n={12} spread={40} tone="#6f655a" />)
+      b.kick(200, mine ? 'crypt' : A.seat(e.by), 'squash', 180, 'snap')
+      return
+    case 'ember':
+      b.ghost(0, 800, <Motes at={centre(at)} n={14} spread={56} tone="#ff8a2a" dur={760} />)
+      b.ghost(140, 700, <Motes at={centre(at)} n={9} spread={30} tone="#ffd23f" dur={640} />)
+      return
+    case 'will': case 'willGain':
+      b.ghost(0, 620, <Motes at={centre(at)} n={10} spread={e.note === 'will' ? 52 : 30} tone="#3fae52" />)
+      if (mine && c.now.has('willBox')) b.kick(80, 'willBox', 'pop', 260, 'snap', { '--kp': 1.25 })
+  }
+}
+
+/** Calling a commander: your Punches and Vulnerabilities leave the game. They're pulled out of your deck and pile into
+ *  the commander and burn there, under the number cleared. */
+function clearedBeat(b: Beat, e: DcMotionEntry) {
+  const c = b.c, mine = e.by === c.me, n = e.count ?? 0
+  b.sfx(0, 'cleared')
+  const chip = e.card ? c.now.get(A.location(e.card.split('#')[0])) : undefined
+  const mid = { x: viewW() / 2, y: viewH() * 0.42 }
+  const seat = seatOf(c, e.by)
+  const to = mine ? (chip ? centre(chip) : mid) : seat ? centre(seat) : undefined
+  if (!to) return 0
+  const from = mine ? [c.now.get(A.deck), c.now.get(A.discard)].filter((x): x is Box => !!x) : []
+  if (from.length) for (let i = 0; i < Math.min(8, n); i++) {
+    const card = c.face(i % 3 === 2 ? 'vulnerability#0' : 'punch#0')
+    b.ghost(i * 80, 520, <FlyingCard card={card} from={boxAt(centre(from[i % from.length]), 46, 64)} to={boxAt(to, 16, 22)} mode="out" dur={440} lift={110} r0={i % 2 ? 40 : -40} ease="in" />)
+    b.ghost(i * 80 + 420, 420, <Motes at={to} n={6} spread={30} tone="#ff8a2a" dur={360} />)
+  }
+  b.ghost(500, 700, <Ring at={to} size={150} tone="gold" dur={600} />)
+  b.ghost(300, 1300, <FloatTag text={`${n} STARTER${n === 1 ? '' : 'S'} CLEARED!`} at={mine ? { x: mid.x, y: viewH() * 0.78 } : { x: to.x, y: to.y + 60 }} dark />)
+  return 1300
+}
+
+/** A Construct has gone into a Battery slot: the slot rings. Read off the screen, not the log: a Construct that asks
+ *  BUILD IT first takes its slot on a later change than the one that played it. */
+function builtBeat(b: Beat) {
+  const c = b.c, was = c.battery ?? c.prev
+  if (!was.has('battery')) return 0
+  // back from a choice page: let it slide off first
+  const t = c.prev.has('battery') ? 0 : 280
+  let len = 0
+  c.now.forEach((slot, name) => {
+    if (!name.startsWith('slot:') || name.startsWith('slot:empty') || was.has(name)) return
+    b.sfx(t, 'construct')
+    b.ghost(t, 620, <Ring at={centre(slot)} size={slot.w * 1.1} tone="gold" dur={520} />)
+    b.ghost(t + 80, 520, <Motes at={centre(slot)} n={12} spread={slot.w * 0.5} tone="#3fae52" />)
+    b.kick(t, name, 'pop', 280, 'snap', { '--kp': 1.18 })
+    len = t + 600
+  })
+  return len
+}
+
+/** A Construct knocked out of the Battery: its slot cracks. */
+function slotBrokenBeat(b: Beat, e: DcMotionEntry) {
+  const slot = e.card ? (b.c.battery ?? b.c.prev).get('slot:' + e.card) : undefined
+  if (!slot) return
+  b.ghost(0, 800, <Sfx text="CRACK!" at={top(slot)} size={30} rb={7} />)
+  b.ghost(0, 620, <Motes at={centre(slot)} n={14} spread={slot.w * 0.6} tone="#2b2119" />)
+}
+
+/** Balanced: a beaten Super-Villain is yours, and flies to your villain row. */
+function ownedBeat(b: Beat, e: DcMotionEntry, after: number) {
+  const to = e.card ? b.c.now.get('villain:' + e.card.split('#')[0]) : undefined
+  if (!to || !e.card) return after
+  const from = b.c.prev.get(A.superVillain) ?? boxAt({ x: viewW() / 2, y: viewH() * 0.35 }, 90, 126)
+  b.ghost(after, 640, <FlyingCard card={b.c.face(e.card)} from={from} to={to} mode="out" dur={600} lift={70} r0={-10} />)
+  b.sfx(after + 560, 'owned')
+  b.ghost(after + 560, 560, <Ring at={centre(to)} size={to.w * 1.3} tone="gold" dur={480} />)
+  return after + 800
 }
 
 /** How long a risen card sits on the table, its effect done, before it goes to the Crypt. */

@@ -18,6 +18,7 @@ the DC Deck-Building Game (#192). Spyfall, Two Rooms, Wingspan Pocket (Pokémon-
 
 ## Most recent work
 
+- **2026-12-09 (the user's phone notes):** War of Light Balanced fixes and looks (#607 to #612): no hero dealt, Will as a bar, Delve as a ladder, every Construct playable, commanders with their own checklists, keyword sounds and animations. Needs a phone check, sound levels by ear included.
 - **2026-12-09:** War of Light Balanced gets 18 new Super-Villains (owned in the Battery, outside the slots; Menace stops chain kills) and 12 remade commanders (#606); Balanced bots are Easy and Medium, 30 new pictures, lab 187 to 191.
 - **2026-12-08:** War of Light Balanced plays the keyword rework (#604, #605; `docs/games/dc-wol-balanced.md`): Green, one keyword a colour, the Battery, open commanders, new cards and art, Battery and Will visuals (lab 184 to 186), a Balanced artifact tab. Bots ready, not training.
 - **2026-12-06:** Lantern Forge (#595): War of Light as an engine builder, a Battery of charged cards (54 lines; lab 179 to 183; `docs/games/dc-war-of-light-forge.md`). Claude's design calls are for the user to overturn; needs real-table play, a charge-heuristic pass, Sinestro and Helper tips.

@@ -9,7 +9,7 @@ import {
 import { WL_COMMANDERS, WL_MAIN_DECK } from '../../data/dcWolCards'
 import WOLB from '../../data/wolBalanced.json'
 import { setBalancedOverride, setWlSimExtra, syncWlPool, type WlPatch } from './wolPatch'
-import { wolEvolve, wolUndyingCards, wolUndyingLeft } from './wol'
+import { wolDestroyed, wolEvolve, wolUndyingCards, wolUndyingLeft } from './wol'
 import { wlbUnlock } from './wolb'
 import { topOfDeck } from './core'
 
@@ -360,6 +360,19 @@ describe('War of Light Balanced: the commanders, open to everyone', () => {
     st.players.p0.hand = [`${B}#3`]
     expect(wlbUnlock(st, 'p0', `${CMD}#p0`)).toMatchObject({ have: 2, need: 2, kw: 'madness' })
     expect(calls(st).find(a => a.key === `call:${CMD}#p0`)!.ready).toBe(true)
+  })
+  it('a commander with terms is ready only when every one is met; what you did is kept across a save', () => {
+    const st = table({ [CMD]: { wl: { unlock: { kw: 'madness', terms: [{ own: 'madness', n: 1 }, { did: 'destroyed', n: 1 }] } } }, ...mk(B, { madness: [P(1)] }) })
+    st.players.p0.hand = [`${B}#1`, `${B}#2`]
+    // two of the first don't stand in for the second
+    expect(wlbUnlock(st, 'p0', `${CMD}#p0`)).toMatchObject({ have: 1, need: 2 })
+    // a card destroyed on someone else's turn counts too
+    wolDestroyed(st, 'p1', `${A}#9`)
+    wolDestroyed(st, 'p0', `${A}#8`)
+    expect(st.players.p1.wlbDid).toMatchObject({ destroyed: 1 })
+    const back = roundTrip(st)!
+    expect(back.players.p0.wlbDid).toMatchObject({ destroyed: 1 })
+    expect(wlbUnlock(back, 'p0', `${CMD}#p0`)).toMatchObject({ have: 2, need: 2 })
   })
   it('several players call the same one; each calls once; the call clears Punches and Vulnerabilities, not Weaknesses, with no Will', () => {
     const st = table({ [CMD]: { wl: { unlock: null } } })

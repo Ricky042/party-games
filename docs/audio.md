@@ -86,3 +86,5 @@ the `AudioContext`; they call a cue by name.
 3. Generalise talk (`src/talk`): a rules change, so it needs `firebase deploy --only database`.
 4. Per-game emotes and chat. Planned levels: Clocktower, Prey, Fake Artist, What On Earth and Skull emotes only (Clocktower none at night); Spyfall and Two Rooms none while playing; board games emotes and chat.
 5. Then the What's new sheet, the tutorial engine, then bots (only in games where a bot can really play). Infamy stays on hold until after all of this.
+
+**War of Light Balanced keywords (#612).** `recall`, `delve`, `entomb`, `ember`, `returned`, `willGain`, `willSpend`, `construct`, `slotDestroyed`, `cleared`, `owned` live with War of Light's keyword cues (`packs/dcWolKeywords.ts`), under the same 48-source budget. They are not yet levelled by ear.
