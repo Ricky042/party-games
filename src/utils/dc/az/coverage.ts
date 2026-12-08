@@ -47,6 +47,8 @@ export const PLAYER = {
   wlBank: 'public', heroDown: 'public', cmdTax: 'public', cmdKo: 'public',
   srOmen: 'irrelevant', srInscribed: 'irrelevant', srReserve: 'irrelevant', srHitches: 'irrelevant', srTrails: 'irrelevant', srCaches: 'irrelevant', srVow: 'irrelevant', srVowKept: 'irrelevant',
   wlBattery: 'irrelevant', wlCharges: 'irrelevant', wlDredged: 'irrelevant',
+  // War of Light Balanced's: public in play, read by encoder v6 (the rework's step 10); until then the nets don't play Balanced
+  wlbWill: 'irrelevant', wlbMad: 'irrelevant', wlbRecalled: 'irrelevant', wlbCmd: 'irrelevant',
   // the base set's and Justice League Dark's
   hero2: 'irrelevant', dealt: 'irrelevant', underHero: 'irrelevant', scorePile: 'irrelevant', sealedFrom: 'irrelevant',
 } as const satisfies Record<keyof DcPlayer, Cls>
@@ -116,6 +118,8 @@ export const WL = {
   millPlus: 'public', defend: 'public', on: 'public', pile: 'public', use: 'public', undying: 'public', undyingPlus: 'public',
   undyingGrant: 'public', fa: 'public', vp: 'public', double: 'public',
   pair: 'public', caravan: 'public', caravanOnly: 'public', camels: 'public', toll: 'public',
+  // War of Light Balanced's keywords (cards.ts hashes every wl key)
+  recall: 'public', recallPlus: 'public', recallLess: 'public', delve: 'public', delvePlus: 'public', will: 'public', ember: 'public', unlock: 'public',
   /** a Calamity's passive in words, for the screen */
   risen: 'irrelevant',
   /** the workbook's label for a card: a designer's judgement, not a rule */

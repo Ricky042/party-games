@@ -1,13 +1,17 @@
 // War of Light Balanced (docs/games/dc-wol-balanced.md): the lobby switch, the overlay on War of Light's cards, and that the
 // original set is never touched.
 import { afterEach, describe, expect, it } from 'vitest'
-import { WL_MAIN_DECK, WL_VP } from '../../data/dcWolCards'
+import { WL_COMMANDERS, WL_MAIN_DECK, WL_VP } from '../../data/dcWolCards'
+import WOLB from '../../data/wolBalanced.json'
+import { GREEDY } from './bots/greedy'
+import { botFor } from './bots/drive'
+import type { Bot } from './bots/types'
 import { buildDcPlayer, buildInitialDcState, cardOf, dcToLobby, normalizeDc, setDcBaseOptions } from '../dcLogic'
 import { RANDOM } from '../../sim/dc/policies/random'
 import { runGame } from '../../sim/dc/runGame'
 import { WL_RULES } from './wol'
 import { WL_LEVERS } from './wolLevers'
-import { setBalancedOverride, setWlSimExtra, syncWlPool, activeWlPatch } from './wolPatch'
+import { setBalancedOverride, setWlSimExtra, syncWlPool, activeWlPatch, type WlPatch } from './wolPatch'
 import type { DcState } from '../../types/dc'
 
 const lobby = (n = 3): DcState => {
@@ -47,6 +51,7 @@ describe('War of Light Balanced: the lobby switch', () => {
 
 describe('War of Light Balanced: the overlay', () => {
   it('with nothing laid over it, plays the very same game as War of Light', () => {
+    setBalancedOverride({})
     const play = (balanced: boolean) => runGame({ set: 'wol', players: 3, seed: 7, game: 2, bots: RANDOM, roundTripEvery: 0, setup: { draft: false, balanced } })
     const a = play(false), b = play(true)
     expect(b.scores).toEqual(a.scores)
@@ -80,4 +85,35 @@ describe('War of Light Balanced: the overlay', () => {
     syncWlPool(b)
     expect(zam().copies).toBe(0)
   })
+})
+
+describe('War of Light Balanced: whole games with the rework on', () => {
+  // a handful of War of Light's cards given the rework's keywords (the cards themselves come later), the file's rules on
+  const ids = WL_MAIN_DECK.filter(c => !c.ongoing && c.type !== 'location' && c.wl?.fx).map(c => c.id)
+  const rework: WlPatch = {
+    rules: WOLB.patch.rules,
+    cards: {
+      [ids[0]]: { wl: { recall: 2 } },
+      [ids[1]]: { wl: { delve: { steps: [{ min: 3, ops: [{ k: 'power', n: 2 }] }, { min: 6, ops: [{ k: 'power', n: 3 }, { k: 'draw', n: 1 }] }] } } },
+      [ids[2]]: { wl: { will: { n: 3, ops: [{ k: 'power', n: 4 }] } } },
+      [ids[3]]: { wl: { ember: [{ k: 'draw', n: 1 }] } },
+      [ids[4]]: { wl: { fx: [{ k: 'entomb', n: 3 }] } },
+      [ids[5]]: { wl: { fx: [{ k: 'will', n: 1 }, { k: 'power', n: 1 }] } },
+      [ids[6]]: { ongoing: true, wl: { fx: [{ k: 'power', n: 1 }] } },
+      [ids[7]]: { ongoing: true, wl: { fx: [{ k: 'power', n: 1 }] } },
+      // every commander locked behind a keyword (an open one called on turn one would clear the whole starting deck)
+      ...Object.fromEntries(WL_COMMANDERS.map((c, i) => [c.id, { wl: { unlock: { kw: (['madness', 'undying', 'construct', 'will'] as const)[i % 4], n: 2 } } }])),
+    },
+  }
+  const bots: [string, Bot][] = [['random', RANDOM], ['greedy', GREEDY], ['expert', botFor('expert', 'wol') as Bot]]
+  for (const players of [2, 3, 4]) for (const [name, bot] of bots) {
+    it(`${players} players, ${name}: the game ends without a stall or a refused answer`, () => {
+      setBalancedOverride(rework)
+      const rec = runGame({ set: 'wol', players, seed: 900 + players, game: 0, bots: bot, roundTripEvery: 3, moveCap: 6000, setup: { balanced: true } })
+      expect(['superVillains', 'mainDeck']).toContain(rec.endReason)
+      expect(rec.answerFallbacks).toEqual([])
+      expect(rec.issues.map(i => `${i.kind}: ${i.message}`)).toEqual([])
+      expect(rec.log.some(e => e.kind === 'keyword')).toBe(true)
+    }, 60000)
+  }
 })

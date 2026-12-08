@@ -1,6 +1,23 @@
 {
-  "version": 1,
+  "version": 2,
   "name": "War of Light Balanced",
-  "patch": {},
-  "notes": ["v1: a copy of War of Light, nothing changed yet."]
+  "patch": {
+    "rules": {
+      "wlbHold": 1,
+      "wlbMadDelay": 1,
+      "wlbUndying": 1,
+      "constructSlots": 3,
+      "wlbLocSafe": 1,
+      "wlbBlCrypt": 1,
+      "willMax": 10,
+      "wlbReturn": 1,
+      "wlbCmdUnlock": 1,
+      "wlbCmdOpen": 1,
+      "wlbCallClears": 1
+    }
+  },
+  "notes": [
+    "v1: a copy of War of Light, nothing changed yet.",
+    "v2: the keyword rework's rules on (docs/games/dc-war-of-light-rework.md); the cards still War of Light's."
+  ]
 }

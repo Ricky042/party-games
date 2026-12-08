@@ -14,8 +14,13 @@
 // What it remembers of a turn is in `turn.mem` (bn.ts's): the counts named by WlMem, `t:<source>:<i>` for a passive's
 // uses, `u:<inst>` for an ability used, `seen` for a look at the deck.
 import type { DcAnswer, DcCont, DcLogEntry, DcOp, DcState } from '../../types/dc'
-import { bindWlRules, syncWlPool } from './wolPatch'
+import { bindWlRules, syncWlPool, wlb, wlbOn } from './wolPatch'
 import type { WlCond, WlCount, WlFoeOp, WlInfo, WlOp, WlUse, WlVp, WlWhen } from '../../data/dcWolCards'
+import {
+  isConstruct, wlbBatch, wlbCallCost, wlbClear, wlbCommanderIds, wlbConstructs, wlbDelveFodder, wlbDelvePlus, wlbDelveStep, wlbDelveSteps,
+  wlbGainWill, wlbSafe, wlbSpendWill, wlbUnlock, wlbWill, wlbWillOnDestroy,
+} from './wolb'
+import { WLB_RULES } from './wolbRules'
 import { ALL_WL_HEROES, WL_VP, WL_HEROES, WL_MAIN_DECK, WL_SUPER_VILLAINS, WL_SV_IN_GAME, WL_SV_SURCHARGE, WL_WEAPON_VP, wlCardOrNull, wlCommander } from '../../data/dcWolCards'
 import { SR_CALAMITIES, SR_DUST, SR_MAIN_DECK, SR_MASTERS, SR_MIRAGE, SR_RATION, SR_THIRST, SR_WATERSKIN } from '../../data/dcSaltroadCards'
 import {
@@ -25,7 +30,7 @@ import {
 import { PUNCH, VULNERABILITY, WEAKNESS, dcCard, dcHero } from '../../data/dcCards'
 import {
   HAND_SIZE, P, answersOf, arr, ask, attack, baseId, beginTurn, canAct, cardOf, clone, copiesOf, dataList, destroy,
-  LINE_UP_SIZE, discardCard, draw, drawRaw, foesOf, gain as gainCard, gainWeakness, log, noteGained, picked, rand, rec, refillLineUp,
+  LINE_UP_SIZE, discardCard, draw, drawRaw, foesOf, gain as gainCard, gainWeakness, log, noteGained, optionOf, picked, rand, rec, refillLineUp,
   remove, run, show, shuffle, staysInPlay, takeFromLineUp, takeFromPlayer, toTop, topCards, topOfDeck, turnOf,
   spend,
 } from './core'
@@ -113,6 +118,8 @@ bindWlRules(WL_RULES)
 const isCommander = (inst: string) => !!wlCommander(baseId(inst))
 /** pid's commander card, called or not: one instance, named for its owner. */
 const commanderOf = (st: DcState, pid: string): string | undefined => {
+  // War of Light Balanced, commanders open to everyone: the one pid called (none until they call one)
+  if (wlb(st, 'wlbCmdOpen')) { const c = st.players[pid]?.wlbCmd; return c ? `${c}#${pid}` : undefined }
   // the ONE place a commander is chosen (Volthoom on top: the commander of the player on your left); the instance stays named for the user
   const h = ALL_WL_HEROES.find(x => x.id === P(st, wolStolenFrom(st, pid) ?? pid).hero)
   return h ? `${h.cmd}#${pid}` : undefined
@@ -145,6 +152,9 @@ function count(st: DcState, pid: string, c: WlCount, ctx: Ctx, src = ''): number
     case 'evolve': return wolEvolve(st, src)
     case 'caravan': return caravanOf(st, pid).filter(x => x !== src || c.self).length
     case 'cachedCards': return cachedCards(st, pid)
+    // War of Light Balanced's
+    case 'will': return wlbWill(st, pid)
+    case 'pileRecall': return p.discard.filter(x => !!info(x)?.recall).length
   }
   return 0
 }
@@ -171,6 +181,9 @@ function holds(st: DcState, pid: string, src: string, c: WlCond): boolean {
   if ('align' in c) return srAligned(st, src, c.align)
   if ('trail' in c) return srTrailed(st, src)
   if ('caravan' in c) return caravanOf(st, pid).length >= c.caravan
+  // War of Light Balanced's
+  if ('will' in c) return wlbWill(st, pid) >= c.will
+  if ('recalled' in c) return (P(st, pid).wlbRecalled ?? 0) >= c.recalled
   return false
 }
 
@@ -179,7 +192,7 @@ function holds(st: DcState, pid: string, src: string, c: WlCond): boolean {
 /** For the bots: whether this condition on one of pid's cards holds now (Mill, Delirium, Tithe, "discarded two"…).
  *  Reads only what pid can see. */
 /** The conditions that are keywords (Mill, Delirium, Tithe, Evolve): met, they write a 'keyword' entry. */
-const KEYWORD_CONDS = ['mill', 'delirium', 'tithe', 'evolved', 'align', 'trail'] as const
+const KEYWORD_CONDS = ['mill', 'delirium', 'tithe', 'evolved', 'align', 'trail', 'will', 'recalled'] as const
 
 /** A Location's trigger ("the first time each turn…") has already gone off this turn. */
 export const wolWent = (st: DcState, inst: string): boolean => (info(inst)?.on ?? []).some((tr, i) => mem(st, `t:${inst}:${tr.key ?? i}`) > 0)
@@ -272,7 +285,7 @@ function runOps(st: DcState, pid: string, src: string, ops: WlOp[], ctx: Ctx = {
     const op = ops[i]
     const rest = ops.slice(i + 1)
     // Relic: a dark colour's Devour and Resurrect do nothing
-    if ((op.k === 'devour' || op.k === 'resurrect') && wolDark(st, src)) continue
+    if ((op.k === 'devour' || op.k === 'resurrect' || op.k === 'entomb') && wolDark(st, src)) continue
     const cont = (step: string, data: Record<string, unknown> = {}): DcCont => ({ card: '_wl', step, by: pid, data: { src, ops: rest, ctx, ...data } })
     const choose = (cards: string[], min: number, max: number, text: string, step: string, verb: string, data: Record<string, unknown> = {}) =>
       ask(st, asker(src), pid, { [pid]: { kind: 'choose', min: Math.min(min, cards.length), max: Math.min(max, cards.length), cards, text, verb } }, cont(step, data))
@@ -371,7 +384,7 @@ function runOps(st: DcState, pid: string, src: string, ops: WlOp[], ctx: Ctx = {
         if (aimed) {
           // pick the card first; only its owner is attacked (and can defend). Nothing in play: nobody is attacked
           // (Lantern Ages: only the foes this turn's Attacks haven't reached yet)
-          const pool = agesUnshot(st, pid, foesOf(st, pid)).flatMap(f => P(st, f).locations).filter(c => !isCommander(c))
+          const pool = agesUnshot(st, pid, foesOf(st, pid)).flatMap(f => P(st, f).locations).filter(c => !isCommander(c) && !wlbSafe(st, c))
           if (!pool.length) break
           choose(pool, 1, 1, aimed === 'destroyOngoing' ? `${nm}: pick the Ongoing card or Location to discard. Only its owner is attacked.` : `${nm}: pick the Ongoing card or Location to put on top of its owner's deck. Only its owner is attacked.`,
             'aim', aimed === 'destroyOngoing' ? 'DISCARD' : 'ON TOP', { foe })
@@ -402,7 +415,7 @@ function runOps(st: DcState, pid: string, src: string, ops: WlOp[], ctx: Ctx = {
         return
       case 'svDiscount': if (ownTurn(st, pid)) turnOf(st).svDiscount += op.n; break
       case 'destroyInPlay': {
-        const pool = st.seatOrder.flatMap(id => P(st, id).locations).filter(c => !isCommander(c))
+        const pool = st.seatOrder.flatMap(id => P(st, id).locations).filter(c => !isCommander(c) && !wlbSafe(st, c))
         if (!pool.length) break
         // a "may" (the user, 2026-11-23): you are never forced to destroy your own cards; commanders can't be destroyed
         choose(pool, 0, 1, `${nm}: you may discard an Ongoing card or a Location in play (it goes to its owner's discard pile).`, 'unmade', 'DISCARD')
@@ -446,6 +459,19 @@ function runOps(st: DcState, pid: string, src: string, ops: WlOp[], ctx: Ctx = {
         if (op.all) bump(st, 'undyingAll')
         for (let k = 0; k < (op.more ?? 0); k++) bump(st, 'undyingMore')
         break
+      // ── War of Light Balanced's ──
+      case 'entomb': {
+        // Entomb N: a Line-Up card costing N or less into your Crypt; it counts as destroyed (Will, Ember)
+        const pool = st.lineUp.filter((c): c is string => !!c && cardOf(c).cost <= op.n && !cardOf(c).superVillain)
+        if (!pool.length) break
+        choose(pool, 0, 1, `${nm}: Entomb ${op.n}. You may put a card costing ${op.n} or less from the Line-Up into your Crypt.`, 'wlbEntombed', 'ENTOMB')
+        return
+      }
+      case 'will': {
+        const n = wlbGainWill(st, pid, op.n)
+        if (n) { log(st, 'keyword', pid, src, undefined, { note: 'willGain', count: n }); fire(st, pid, 'will', { n }) }
+        break
+      }
     }
   }
 }
@@ -469,12 +495,12 @@ function runFoe(st: DcState, by: string, src: string, hits: string[], ops: WlFoe
         break
       case 'destroyRandomOngoing':
         for (const f of hits) {
-          const c = random(st, P(st, f).locations.filter(x => !isCommander(x)))
+          const c = random(st, P(st, f).locations.filter(x => !isCommander(x) && !wlbSafe(st, x)))
           if (c && remove(P(st, f).locations, c)) discardInPlay(st, f, c)
           else discardRandom(f, 1)
         }
         break
-      case 'weaknessPerOngoing': for (const f of hits) for (let n = P(st, f).locations.length; n > 0; n--) gainWeakness(st, f); break
+      case 'weaknessPerOngoing': for (const f of hits) for (let n = P(st, f).locations.filter(x => !wlbSafe(st, x)).length; n > 0; n--) gainWeakness(st, f); break
       // commanders can't be destroyed (the user, 2026-11-23): Relic's First Appearance now weighs on a commander in play
       case 'weaknessIfCommander':
         for (const f of hits) if (P(st, f).locations.some(isCommander)) gainWeakness(st, f)
@@ -503,7 +529,7 @@ function runFoe(st: DcState, by: string, src: string, hits: string[], ops: WlFoe
         break
       case 'destroyOngoing':
       case 'bounceOngoing': {
-        const pool = hits.flatMap(f => P(st, f).locations).filter(c => !isCommander(c))
+        const pool = hits.flatMap(f => P(st, f).locations).filter(c => !isCommander(c) && !wlbSafe(st, c))
         if (!pool.length || !by) break
         askBy(pool, 1, op.k === 'destroyOngoing' ? `${nm}: discard an Ongoing card or a Location a foe has in play.` : `${nm}: put an Ongoing card or a Location a foe has in play on top of its owner's deck.`,
           op.k, op.k === 'destroyOngoing' ? 'DISCARD' : 'ON TOP')
@@ -720,12 +746,16 @@ export function wolUndyingLeft(st: DcState, pid: string): number {
   if (!st.wol || !ownTurn(st, pid)) return 0
   const plus = P(st, pid).locations.map(l => info(l)?.undyingPlus ?? 0)
   if (mem(st, 'undyingAll') || plus.includes('all')) return Infinity
-  const most = 1 + mem(st, 'undyingMore') + plus.reduce<number>((a, b) => a + (typeof b === 'number' ? b : 0), 0)
+  // War of Light Balanced: one more for each card pid discarded on their turn (from the hand or the top of the deck)
+  const discarded = wlb(st, 'wlbUndying') ? mill(st) : 0
+  const most = 1 + discarded + mem(st, 'undyingMore') + plus.reduce<number>((a, b) => a + (typeof b === 'number' ? b : 0), 0)
   return Math.max(0, most - mem(st, 'undying'))
 }
-/** The Undying cards pid can play from their pile now (never a card that stays in play, nor a Weakness). */
+/** The Undying cards pid can play from their pile now (never a card that stays in play, nor a Weakness; in War of Light
+ *  Balanced, never one already played from the pile this turn). */
 export function wolUndyingCards(st: DcState, pid: string): string[] {
-  return wolUndyingLeft(st, pid) ? [...new Set(P(st, pid).discard)].filter(c => wolUndyingPlayable(st, c, pid)) : []
+  const once = wlb(st, 'wlbUndying')
+  return wolUndyingLeft(st, pid) ? [...new Set(P(st, pid).discard)].filter(c => wolUndyingPlayable(st, c, pid) && !(once && mem(st, 'ud:' + c) > 0)) : []
 }
 /** A card in pid's pile the pile sheet lists under UNDYING (used up this turn or not). */
 export const wolUndyingPlayable = (st: DcState, inst: string, pid: string) => wolHasUndying(st, inst, pid) && !staysInPlay(inst, st) && cardOf(inst).type !== 'weakness'
@@ -735,6 +765,13 @@ export const wolUndyingPlayable = (st: DcState, inst: string, pid: string) => wo
 /** A card went into pid's discard pile from their hand or the top of their deck. On their own turn it counts for Mill,
  *  and a card with Madness goes off from either (#306: the deck too, the same effect; never on a foe's turn). */
 export function wolDiscarded(st: DcState, pid: string, inst: string, from: 'hand' | 'deck') {
+  // War of Light Balanced: Madness set off during pid's own end-of-turn draw (Recall's discards) waits for their next turn
+  if (st.wol && st.turn?.pid === pid && st.turn.ending && wlb(st, 'wlbMadDelay') && arr<WlOp>(info(inst)?.madness).length && !wolDark(st, inst)) {
+    const p = P(st, pid)
+    p.wlbMad = [...(p.wlbMad ?? []), inst]
+    log(st, 'keyword', pid, inst, undefined, { note: 'madHeld' })
+    return
+  }
   if (!st.wol || !ownTurn(st, pid)) return
   if (from === 'deck') {
     bump(st, 'milled')
@@ -743,6 +780,10 @@ export function wolDiscarded(st: DcState, pid: string, inst: string, from: 'hand
     bump(st, 'discHand')
     fire(st, pid, 'discard', { type: cardOf(inst).type })
   }
+  madnessGoes(st, pid, inst)
+}
+/** A card's Madness goes off for pid (discarded on their turn, or held from their last end-of-turn draw). */
+function madnessGoes(st: DcState, pid: string, inst: string) {
   const madness = arr<WlOp>(info(inst)?.madness)
   if (!madness.length || wolDark(st, inst)) return
   bump(st, 'madness')
@@ -770,7 +811,9 @@ export function wolBuried(st: DcState, pid: string, inst: string, from?: DcLogEn
   // a Black Lantern card's front flips to its Black Lantern side, into the discard pile (#310)
   if (c.blBack) {
     const back = `${c.blBack}#${inst.split('#')[1]}`
-    p.discard.push(back)
+    // War of Light Balanced: into the Crypt (it comes back at a reshuffle, wlbReturnCards)
+    if (wlb(st, 'wlbBlCrypt')) p.crypt = [...(p.crypt ?? []), back]
+    else p.discard.push(back)
     // the first flip is its first Evolve (the user, 2026-11-14): each later destruction adds one
     st.wlEvolve = { ...(st.wlEvolve ?? {}), [evKey(back)]: Math.max(1, st.wlEvolve?.[evKey(back)] ?? 0) }
     log(st, 'rebirth', pid, inst, c.blBack)
@@ -790,6 +833,15 @@ export function wolBuried(st: DcState, pid: string, inst: string, from?: DcLogEn
 export function wolDestroyed(st: DcState, pid: string, inst: string, from?: DcLogEntry['from']) {
   if (!st.wol || !pid || from === 'lineUp' || from === 'mainDeck' || isCommander(inst)) return
   if (ownTurn(st, pid)) { bump(st, 'destroyed'); fire(st, pid, 'destroyed') }
+  if (!wlbOn(st)) return
+  // War of Light Balanced: Will (one for a batch of destroys), then Ember (on a foe's turn its Power is lost: gainPower)
+  const n = wlbWillOnDestroy(st, pid)
+  if (n) { log(st, 'keyword', pid, inst, undefined, { note: 'willGain', count: n }); fire(st, pid, 'will', { n }) }
+  const ember = arr<WlOp>(info(inst)?.ember)
+  if (ember.length && !wolDark(st, inst)) {
+    log(st, 'keyword', pid, inst, undefined, { note: 'ember' })
+    later(st, pid, inst, ember)
+  }
 }
 
 /** A card is played (base.ts's play, before it's noted): the first card, the card types. */
@@ -803,6 +855,9 @@ export function wolPlayed(st: DcState, pid: string, inst: string) {
   if (type === 'hero') fire(st, pid, 'playHero')
   if (type === 'villain') fire(st, pid, 'playVillain')
   if (typed(type) && !t.types.includes(type) && typesPlayed(st).length === 2) fire(st, pid, 'typesPlayed3')
+  // War of Light Balanced, the Battery: a Construct past its slots destroys one of the others (asked after the card's effect)
+  if (wlb(st, 'constructSlots') && isConstruct(inst) && wlbConstructs(st, pid).length > WLB_RULES.constructSlots)
+    st.queue.unshift({ k: 'cont', cont: { card: '_wl', step: 'wlbBattery', by: pid, data: { inst } } })
 }
 
 /** The start of pid's turn. */
@@ -814,6 +869,12 @@ export function wolBegan(st: DcState, pid: string) {
   srBegan(st, pid)
   fire(st, pid, 'turnStart')
   forgeBegan(st, pid)
+  // War of Light Balanced: the Madness held from the end-of-turn draw goes off now
+  const held = P(st, pid).wlbMad
+  if (held) {
+    delete P(st, pid).wlbMad
+    for (const inst of arr<string>(held)) madnessGoes(st, pid, inst)
+  }
 }
 
 /** Equal turns (the user, 2026-11-29): the game has reached its end after pid's turn (the last Super-Villain beaten, or
@@ -845,7 +906,8 @@ export function wolDefends(st: DcState, list: [string, string][], after: DcCont)
 export function wolSetup(s: DcState) {
   syncWlPool(s)
   const ids = s.seatOrder
-  const drafting = !!s.draft
+  // War of Light Balanced, commanders open to everyone: no draft (the heroes are still dealt, for the seats' colours)
+  const drafting = !!s.draft && !wlb(s, 'wlbCmdOpen')
   const salt = srOn(s)
   const heroes = shuffle(s, (salt ? SR_MASTERS : WL_HEROES).map(h => h.id))
   ids.forEach((id, i) => {
@@ -1001,6 +1063,7 @@ function payable(st: DcState, pid: string, u: WlUse, src: string): boolean {
     case 'topFromHand': return p.hand.length > 0
     case 'destroyPile': return p.discard.length >= u.cost.n
     case 'self': return true
+    case 'will': return wlbWill(st, pid) >= u.cost.n
     case 'none': {
       const first = u.ops[0]
       if (first?.k === 'take' && first.from === 'pile') return p.discard.length > 0
@@ -1028,7 +1091,7 @@ export function wolAbilities(st: DcState, pid: string): DcAbility[] {
   // the commander, waiting beside you: call it into play for its cost
   const cmd = commanderOf(st, pid)
   const cost = wolCallCost(st, pid)
-  const calls: DcAbility[] = cmd && cost !== null && !p.locations.some(isCommander)
+  const calls: DcAbility[] = wlb(st, 'wlbCmdOpen') ? wlbCalls(st, pid) : cmd && cost !== null && !p.locations.some(isCommander)
     ? [{ key: `call:${cmd}`, source: cmd, label: `Call ${cardOf(cmd).name}: ${cost} Power`, ready: turnOf(st).power >= cost }] : []
   // Lantern Ages: Salvage an uncovered card (offered on the structure's own cover; the bots ask agesBotSalvage)
   const salvage: DcAbility[] = st.wlAges ? st.lineUp.filter(c => c && agesCanSalvage(st, pid, c))
@@ -1036,6 +1099,25 @@ export function wolAbilities(st: DcState, pid: string): DcAbility[] {
   // Saltroad: hitch, reserve, Inscribe (saltroad.ts)
   return [...calls, ...undying, ...uses, ...passiveAbilities(st, pid), ...salvage, ...srMoves(st, pid), ...forgeMoves(st, pid)]
 }
+
+/** War of Light Balanced, commanders open to everyone: every commander, each with its unlock (`(MADNESS 2/3)`), until pid
+ *  calls one; then only that one, called back after a knock-out as in War of Light. */
+function wlbCalls(st: DcState, pid: string): DcAbility[] {
+  const p = P(st, pid)
+  if (p.locations.some(isCommander)) return []
+  const power = turnOf(st).power
+  if (p.wlbCmd) {
+    const c = `${p.wlbCmd}#${pid}`, cost = wlbCallCost(st, pid, c)
+    return [{ key: `call:${c}`, source: c, label: `Call ${cardOf(c).name}: ${cost} Power`, ready: power >= cost }]
+  }
+  return wlbCommanderIds().map(id => {
+    const c = `${id}#${pid}`, cost = wlbCallCost(st, pid, c), u = wlbUnlock(st, pid, c)
+    const progress = u.kw ? ` (${u.kw.toUpperCase()} ${Math.min(u.have, u.need)}/${u.need})` : ''
+    return { key: `call:${c}`, source: c, label: `Call ${cardOf(c).name}: ${cost} Power${progress}`, ready: u.have >= u.need && power >= cost }
+  })
+}
+/** What calling the commander `inst` costs pid now (War of Light: their own; Balanced: any of them). */
+export const wolCallCostOf = (st: DcState, pid: string, inst: string): number => (wlb(st, 'wlbCmdOpen') ? wlbCallCost(st, pid, inst) : wolCallCost(st, pid) ?? 0)
 
 /** `undying:<inst>` plays that card from the discard pile, as if from the hand. `use:<inst>` pays the ability's cost
  *  (asking what with), then runs it. */
@@ -1056,6 +1138,22 @@ export function activateWolAbility(st: DcState, pid: string, key: string): DcSta
   }
   const choose = (cards: string[], n: number, text: string, step: string, verb: string, data: Record<string, unknown>) =>
     ask(s, baseId(a.source), pid, { [pid]: { kind: 'choose', min: Math.min(n, cards.length), max: Math.min(n, cards.length), cards, text, verb } }, { card: '_wl', step, by: pid, data })
+  if (base.startsWith('call:') && wlb(s, 'wlbCmdOpen')) {
+    // Balanced: any commander pid has unlocked (wlbCalls says which are ready); their first call clears their starters
+    const cost = wlbCallCost(s, pid, a.source)
+    if (turnOf(s).power < cost || p.locations.some(isCommander)) return null
+    const first = !p.wlbCmd
+    spend(s, cost)
+    p.wlbCmd = baseId(a.source)
+    p.locations.push(a.source)
+    log(s, 'play', pid, a.source)
+    if (first && wlb(s, 'wlbCallClears')) {
+      const out = wlbClear(s, pid)
+      if (out.length) log(s, 'keyword', pid, a.source, undefined, { note: 'cleared', count: out.length })
+    }
+    run(s)
+    return s
+  }
   if (base.startsWith('call:')) {
     const cost = wolCallCost(s, pid)
     if (cost === null || turnOf(s).power < cost || p.locations.some(isCommander)) return null
@@ -1067,6 +1165,7 @@ export function activateWolAbility(st: DcState, pid: string, key: string): DcSta
   }
   if (base.startsWith('undying:')) {
     bump(s, 'undying')
+    if (wlb(s, 'wlbUndying')) bump(s, 'ud:' + a.source)
     log(s, 'keyword', pid, a.source, undefined, { note: 'undying' })
     s.queue.unshift(...fromPile(s, pid, a.source, 'stay'))
     run(s)
@@ -1089,9 +1188,28 @@ export function activateWolAbility(st: DcState, pid: string, key: string): DcSta
       runOps(s, pid, a.source, u.ops)
       break
     case 'none': runOps(s, pid, a.source, u.ops); break
+    case 'will':
+      if (!wlbSpendWill(s, pid, u.cost.n)) return null
+      log(s, 'keyword', pid, a.source, undefined, { note: 'will', count: u.cost.n })
+      runOps(s, pid, a.source, u.ops)
+      break
   }
   run(s)
   return s
+}
+
+/** War of Light Balanced: a card with Delve or Will asks how it's played (its plain effect, Delve, or spending Will) when
+ *  there's more than the plain way. True: asked. */
+function wlbPlayMode(st: DcState, pid: string, inst: string): boolean {
+  const wl = info(inst)
+  if (!wlbOn(st) || !wl || (!wl.delve && !wl.will) || wolDark(st, inst) || !ownTurn(st, pid)) return false
+  const options = [{ id: 'plain', label: 'PLAIN' }]
+  if (wl.delve && wlbDelveFodder(st, pid).length) options.push({ id: 'delve', label: `DELVE ${wlbDelveSteps(wl.delve)}` })
+  if (wl.will && wlb(st, 'willMax') && wlbWill(st, pid) >= wl.will.n) options.push({ id: 'will', label: `SPEND ${wl.will.n} WILL` })
+  if (options.length < 2) return false
+  ask(st, baseId(inst), pid, { [pid]: { kind: 'option', min: 1, max: 1, cards: [], options, text: `${cardOf(inst).name}: play it plain, or ${options.slice(1).map(o => o.id === 'delve' ? 'Delve' : 'spend Will').join(' or ')}?` } },
+    { card: '_wl', step: 'wlbMode', by: pid, data: { src: inst, ops: [], ctx: {} } })
+  return true
 }
 
 // ── Steps ───────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -1104,6 +1222,7 @@ export function wolStep(st: DcState, cont: DcCont, answers?: Record<string, DcAn
   const card = wlCardOrNull(cont.card)
   // a played card the Super-Villain's passive takes over (Atrocitus: a Weakness)
   if (cont.step === 'play' && passiveResolve(st, by, (d.inst as string) ?? '')) return true
+  if (card && cont.step === 'play' && wlbPlayMode(st, by, (d.inst as string) ?? `${card.id}#0`)) return true
   if (card && cont.step === 'play') { runOps(st, by, (d.inst as string) ?? `${card.id}#0`, arr<WlOp>(card.wl?.fx)); return true }
   if (card && cont.step === 'fa') { runFoe(st, '', `${card.id}#0`, dataList(cont, 'hits'), arr<WlFoeOp>(card.wl?.fa)); return true }
   if (cont.step === 'wlHit') {
@@ -1162,13 +1281,15 @@ export function wolStep(st: DcState, cont: DcCont, answers?: Record<string, DcAn
     }
     case 'destroyed': {
       let n = 0, cost = 0
-      for (const c of got) {
-        const from = p ? takeFromPlayer(p, c) : null
-        if (!from) continue
-        if (!n) cost = cardOf(c).cost
-        destroy(st, by, c, from)
-        n += 1
-      }
+      wlbBatch(() => {
+        for (const c of got) {
+          const from = p ? takeFromPlayer(p, c) : null
+          if (!from) continue
+          if (!n) cost = cardOf(c).cost
+          destroy(st, by, c, from)
+          n += 1
+        }
+      })
       goOn({ ...ctx, last: n, lastCost: cost }, n && op?.k === 'destroy' ? arr<WlOp>(op.then) : [])
       return true
     }
@@ -1282,17 +1403,85 @@ export function wolStep(st: DcState, cont: DcCont, answers?: Record<string, DcAn
     case 'use': {
       if (!p) return true
       let n = 0, cost = 0
-      for (const c of got) {
-        if (d.cost === 'discard' && p.hand.includes(c)) discardCard(st, by, c)
-        else if (d.cost === 'topFromHand' && remove(p.hand, c)) { toTop(st, by, c); log(st, 'topdeck', by, c, undefined, { from: 'hand' }) }
-        else if ((d.cost === 'destroyHand' && remove(p.hand, c)) || (d.cost === 'destroyPile' && remove(p.discard, c))) {
-          if (!n) cost = cardOf(c).cost
-          destroy(st, by, c, d.cost === 'destroyHand' ? 'hand' : 'discard')
-        } else continue
-        n += 1
-      }
+      wlbBatch(() => {
+        for (const c of got) {
+          if (d.cost === 'discard' && p.hand.includes(c)) discardCard(st, by, c)
+          else if (d.cost === 'topFromHand' && remove(p.hand, c)) { toTop(st, by, c); log(st, 'topdeck', by, c, undefined, { from: 'hand' }) }
+          else if ((d.cost === 'destroyHand' && remove(p.hand, c)) || (d.cost === 'destroyPile' && remove(p.discard, c))) {
+            if (!n) cost = cardOf(c).cost
+            destroy(st, by, c, d.cost === 'destroyHand' ? 'hand' : 'discard')
+          } else continue
+          n += 1
+        }
+      })
       // a cost not paid (nothing picked) does nothing
       if (n) goOn({ ...ctx, last: n, lastCost: cost })
+      return true
+    }
+    // ── War of Light Balanced's ──
+    case 'wlbMode': {
+      // how a Delve or Will card is played: plain (its fx), Delve (destroy from the pile, the step met), or spending Will
+      const wl = info(src)
+      const how = optionOf(cont, answers, by)
+      if (how === 'delve' && wl?.delve) {
+        const steps = wlbDelveSteps(wl.delve)
+        ask(st, baseId(src), by, { [by]: { kind: 'choose', min: 1, max: wlbDelveFodder(st, by).length, cards: wlbDelveFodder(st, by), verb: 'DELVE',
+          text: `${cardOf(src).name}: Delve ${steps}. Destroy any cards costing 1 or more from your discard pile; the effect goes by their total cost.` } },
+          { card: '_wl', step: 'wlbDelved', by, data: { src, ops: [], ctx: {} } })
+        return true
+      }
+      if (how === 'will' && wl?.will && wlbSpendWill(st, by, wl.will.n)) {
+        log(st, 'keyword', by, src, undefined, { note: 'will', count: wl.will.n })
+        runOps(st, by, src, arr<WlOp>(wl.will.ops))
+        return true
+      }
+      runOps(st, by, src, arr<WlOp>(wl?.fx))
+      return true
+    }
+    case 'wlbDelved': {
+      const wl = info(src)
+      if (!p || !wl?.delve) return true
+      let total = 0, n = 0
+      wlbBatch(() => {
+        for (const c of got) {
+          if (!wlbDelveFodder(st, by).includes(c) || !remove(p.discard, c)) continue
+          total += cardOf(c).cost
+          n += 1
+          destroy(st, by, c, 'discard')
+        }
+      })
+      if (n) total += wlbDelvePlus(st, by)
+      const step = wlbDelveStep(wl.delve, total)
+      log(st, 'keyword', by, src, undefined, { note: 'delve', count: total })
+      if (n) fire(st, by, 'delve', { n: total })
+      // nothing met: the cards are gone all the same (the user, 2026-12-08)
+      if (step) runOps(st, by, src, arr<WlOp>(step.ops), { last: n, lastCost: total })
+      return true
+    }
+    case 'wlbEntombed': {
+      const c = got[0]
+      const slot = c ? takeFromLineUp(st, c) : -1
+      if (c && slot >= 0) {
+        log(st, 'keyword', by, src, undefined, { note: 'entomb' })
+        // into pid's Crypt as their own card, destroyed (wolBuried: no `from`, so not the destroyed pile)
+        wlbBatch(() => destroy(st, by, c, undefined, slot, src))
+        fire(st, by, 'entomb')
+      }
+      goOn()
+      return true
+    }
+    case 'wlbBattery': {
+      // the Battery is full: one of the other Constructs goes (still full when asked: one may have left meanwhile)
+      const inst = d.inst as string
+      const others = p ? wlbConstructs(st, by).filter(c => c !== inst) : []
+      if (others.length < WLB_RULES.constructSlots) return true
+      ask(st, baseId(inst), by, { [by]: { kind: 'choose', min: 1, max: 1, cards: others, verb: 'DESTROY',
+        text: `Your Battery is full: destroy one of your ${others.length === 3 ? 'three' : others.length} other Constructs.` } }, { card: '_wl', step: 'wlbBatteryOut', by, data: { inst } })
+      return true
+    }
+    case 'wlbBatteryOut': {
+      const c = got[0]
+      if (c && p && isConstruct(c) && c !== d.inst && remove(p.locations, c)) wlbBatch(() => destroy(st, by, c, 'locations'))
       return true
     }
     case 'foe': {
@@ -1335,7 +1524,7 @@ export function wolStep(st: DcState, cont: DcCont, answers?: Record<string, DcAn
           }
           break
         case 'highest':
-          for (const [f, a] of Object.entries(all)) for (const c of a.cards) if (remove(P(st, f).hand, c)) destroy(st, f, c, 'hand')
+          wlbBatch(() => { for (const [f, a] of Object.entries(all)) for (const c of a.cards) if (remove(P(st, f).hand, c)) destroy(st, f, c, 'hand') })
           break
         case 'offerHand':
           for (const [f, a] of Object.entries(all)) { const c = a.cards[0]; if (c && hits.includes(f) && remove(P(st, f).hand, c)) srOffer(st, f, c, 'hand', src) }

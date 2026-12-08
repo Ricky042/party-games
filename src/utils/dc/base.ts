@@ -19,6 +19,8 @@ import { agesEndTurn, agesTakesLeft } from './wolAges'
 import { vpPriceNow } from './wolLevers'
 import { wolBegan, wolBuried, wolDefeated, wolGameOver, wolSvExtra, wolDefends, wolDestroyed, wolDiscarded, wolDredgeAsk, wolDredgeTake, wolGained, wolPlayed, wolReturnBorrowed, wolSetup, wolStep, wolSweep, wolLineUpOrder } from './wol'
 import { wlInfo } from '../../data/dcWolCards'
+import { wlbOn } from './wolPatch'
+import { wlbRecallCards, wlbRecallMost, wlbRecallNeed, wlbReturnCards } from './wolb'
 import { caravanOnly, isMirage, srOn, srReturnMirages, srToll } from './saltroad'
 import type { DcBuy } from './core'
 
@@ -747,6 +749,14 @@ function topDeckChoices(st: DcState): string[] {
   return t.gained.filter(c => p.discard.includes(c) && (t.topDeck > 0 || baseId(c) === 'solomonGrundy' || (aquaman && cardOf(c).cost <= 5)))
 }
 
+/** The end-of-turn draw: War of Light's Dredge asked first (a card in the pile may come back in a drawn card's place;
+ *  none in War of Light Balanced, whose cards have no Dredge), then the new hand, then the refill. */
+function endDraw(st: DcState, pid: string, n: number): void {
+  if (wolDredgeAsk(st, pid, n, { card: '_turn', step: 'drawn', by: pid, data: { n } }, true)) return
+  drawRaw(st, pid, n)
+  return turnStep(st, { card: '_turn', step: 'refill', by: pid })
+}
+
 function turnStep(st: DcState, cont: DcCont, answers?: Record<string, DcAnswer>) {
   const t = turnOf(st)
   const pid = t.pid
@@ -809,14 +819,59 @@ function turnStep(st: DcState, cont: DcCont, answers?: Record<string, DcAnswer>)
       t.played = []
       p.deck.push(...ras)
       const n = HAND_SIZE - (keep ? 1 : 0) + t.villains * (heroOn(st, pid, 'wonderWoman') ? 1 : 0)
-      // War of Light's Dredge: a card in the pile may come back in a drawn card's place (asked first)
-      if (wolDredgeAsk(st, pid, n, { card: '_turn', step: 'drawn', by: pid, data: { n } }, true)) return
-      drawRaw(st, pid, n)
-      return turnStep(st, { card: '_turn', step: 'refill', by: pid })
+      // War of Light Balanced: Recall, then the return at a reshuffle, then the draw (wlbDraw)
+      if (st.wol && wlbOn(st)) return turnStep(st, { card: '_turn', step: 'wlbRecall', by: pid, data: { n } })
+      return endDraw(st, pid, n)
     }
     case 'drawn':
       drawRaw(st, pid, wolDredgeTake(st, pid, picked(cont, answers, pid), (cont.data?.n as number) ?? HAND_SIZE))
       return turnStep(st, { card: '_turn', step: 'refill', by: pid })
+    // War of Light Balanced, Recall N: instead of drawing a card, discard the top N cards of your deck and put the Recall
+    // card from your pile into your hand (asked once, at this draw only; never a reshuffle for it)
+    case 'wlbRecall': {
+      const n = (cont.data?.n as number) ?? HAND_SIZE
+      delete p.wlbRecalled
+      const cards = wlbRecallCards(st, pid)
+      const most = Math.min(n, wlbRecallMost(st, pid), cards.length)
+      if (most <= 0) return turnStep(st, { card: '_turn', step: 'wlbReturn', by: pid, data: { n } })
+      return ask(st, '_turn', pid, { [pid]: {
+        kind: 'choose', min: 0, max: most, cards, verb: 'RECALL',
+        text: `Recall: instead of drawing a card, discard the top cards of your deck (the number on the card) and put it into your hand.${most > 1 ? ` Up to ${most}.` : ''}`,
+      } }, { card: '_turn', step: 'wlbRecalled', by: pid, data: { n } })
+    }
+    case 'wlbRecalled': {
+      let n = (cont.data?.n as number) ?? HAND_SIZE
+      let k = 0
+      for (const c of picked(cont, answers, pid).slice(0, wlbRecallMost(st, pid))) {
+        const need = wlbRecallNeed(st, pid, c)
+        if (n <= 0 || !p.discard.includes(c) || p.deck.length < need) continue
+        // the discards may set off Madness: it waits for the start of the next turn (wolDiscarded)
+        for (const top of p.deck.slice(0, need)) discardCard(st, pid, top, 'deck')
+        remove(p.discard, c)
+        p.hand.push(c)
+        log(st, 'keyword', pid, c, undefined, { note: 'recall', count: need })
+        n -= 1
+        k += 1
+      }
+      if (k) p.wlbRecalled = k
+      return turnStep(st, { card: '_turn', step: 'wlbReturn', by: pid, data: { n } })
+    }
+    // the draw will reshuffle: Ember cards and Black Lantern sides may go back from the Crypt into the deck first
+    case 'wlbReturn': {
+      const n = (cont.data?.n as number) ?? HAND_SIZE
+      const cards = p.deck.length < n && p.discard.length ? wlbReturnCards(st, pid) : []
+      if (!cards.length) return endDraw(st, pid, n)
+      return ask(st, '_turn', pid, { [pid]: {
+        kind: 'choose', min: 0, max: cards.length, cards, verb: 'RETURN',
+        text: 'Your deck is reshuffled for this draw: you may shuffle any of these back from your Crypt into it.',
+      } }, { card: '_turn', step: 'wlbReturned', by: pid, data: { n } })
+    }
+    case 'wlbReturned': {
+      const back = picked(cont, answers, pid).filter(c => wlbReturnCards(st, pid).includes(c) && remove(p.crypt ?? [], c))
+      p.discard.push(...back)
+      for (const c of back) log(st, 'keyword', pid, c, undefined, { note: 'returned' })
+      return endDraw(st, pid, (cont.data?.n as number) ?? HAND_SIZE)
+    }
     case 'refill': {
       // Lantern Ages: the structure erodes and the next Age is dealt in the sweep's and the refill's place
       const filled = st.wlAges ? agesEndTurn(st) : (wolSweep(st), refillLineUp(st))

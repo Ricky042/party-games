@@ -14,7 +14,8 @@
 // It reads only what its seat can see: its own hand and piles, what is face up, and the sizes of the rest.
 import { WL_HEROES, type WlCond, type WlOp } from '../../../data/dcWolCards'
 import type { DcAnswer, DcCard, DcPrompt, DcState } from '../../../types/dc'
-import { defaultAnswer, priceOf, promptOf, scoresOf, waitingOn, wolCallCost, wolHolds } from '../../dcLogic'
+import { defaultAnswer, priceOf, promptOf, scoresOf, waitingOn, wolHolds } from '../../dcLogic'
+import { wolCallCostOf } from '../wol'
 import { baseId, cardOf, knownTopOf, staysInPlay } from '../core'
 import { deckOf, nextCards } from './deck'
 import { applyMove, legalMoves } from './moves'
@@ -439,7 +440,7 @@ export function buyOptions(st: DcState, pid: string, legal: readonly Move[]): Bu
         else if (!st.bn && st.set !== 'jld') out.push({ id: 'kick', move: m, price, card: KICK })
       }
       else out.push({ id: 'sv', move: m, price })
-    } else if (m.kind === 'ability' && m.key.startsWith('call:')) out.push({ id: `call:${baseId(m.key.slice(5))}`, move: m, price: wolCallCost(st, pid) ?? 0 })
+    } else if (m.kind === 'ability' && m.key.startsWith('call:')) out.push({ id: `call:${baseId(m.key.slice(5))}`, move: m, price: wolCallCostOf(st, pid, m.key.slice(5)) })
     else if (m.kind === 'cycle') out.push({ id: 'cycle', move: m, price: 1 })
     else if (m.kind === 'riddler') out.push({ id: 'riddler', move: m, price: 3 })
     else if (m.kind === 'end') out.push({ id: 'stop', move: m, price: 0 })

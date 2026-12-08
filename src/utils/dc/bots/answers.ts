@@ -119,6 +119,14 @@ function spoilsAnswer(view: View, sv: string, v: AnswerValues): 'trophy' | 'weap
   return gain >= ((cardOf(sv).vp ?? 0) - WL_RULES.weaponVp) * P.weaponEdge ? 'weapon' : 'trophy'
 }
 
+/** War of Light Balanced: the cards of these a Delve may take that I'd give up (cost 1 or more, no starters or Weaknesses,
+ *  worth at most the Devour line), least valued first, an Ember card a point cheaper (it goes off when destroyed). */
+function delveFodder(cards: readonly string[], v: AnswerValues, P: AnswerParams): string[] {
+  const worth = (c: string) => v.keep(c) - (cardOf(c).wl?.ember ? 1 : 0)
+  return [...new Set(cards)].filter(c => { const k = cardOf(c); return k.cost >= 1 && k.type !== 'starter' && k.type !== 'weakness' && worth(c) <= P.devourFodder })
+    .sort((a, b) => worth(a) - worth(b))
+}
+
 export function sensibleAnswer(_view: View, pr: DcPrompt, rng: Rng, v: AnswerValues, junkLine = DEFAULT_JUNK): DcAnswer {
   const P = v.p ?? DEFAULT_ANSWER_PARAMS
   const JUNK = junkLine + P.junkShift
@@ -138,6 +146,14 @@ export function sensibleAnswer(_view: View, pr: DcPrompt, rng: Rng, v: AnswerVal
         for (const c of pool) { if (cardOf(c).cost % 2 === 0) even += worth(c); else odd += worth(c) }
         if (even !== odd) return { cards: [], option: even > odd ? 'even' : 'odd' }
       }
+    }
+    // War of Light Balanced: how a Delve or Will card is played. Spending Will when I can; Delve when the cards I'd give up
+    // (worth little to me) reach its first step; else plain (a Delve meeting no step is allowed, but wasted)
+    if (opts.some(o => o.id === 'plain') && opts.some(o => o.id === 'delve' || o.id === 'will')) {
+      if (opts.some(o => o.id === 'will')) return { cards: [], option: 'will' }
+      const first = Number(/DELVE (\d+)\+/.exec(opts.find(o => o.id === 'delve')?.label ?? '')?.[1] ?? 99)
+      const total = delveFodder(_view.discard ?? [], v, P).reduce((t, c) => t + cardOf(c).cost, 0)
+      return { cards: [], option: total >= first ? 'delve' : 'plain' }
     }
     // the best by label; ties by a coin, so a symmetric choice (even or odd) is not always the first
     const top = Math.max(...opts.map(o => optionScore(o.label)))
@@ -308,6 +324,25 @@ export function sensibleAnswer(_view: View, pr: DcPrompt, rng: Rng, v: AnswerVal
     const junk = order.filter(c => val(c) <= JUNK)
     return done(junk.length ? [junk[0]] : [])
   }
+
+  // War of Light Balanced. Delve: the cards worth least (an Ember card first: it goes off) until the highest step they can
+  // reach; Entomb: the best card, an Ember one first; Recall and the return at a reshuffle: every card worth having.
+  if (verb === 'DELVE') {
+    const steps = [...text.matchAll(/(\d+)\+/g)].map(m => Number(m[1])).sort((a, b) => a - b)
+    const cheap = delveFodder(pr.cards, v, P)
+    const all = cheap.reduce((t, c) => t + cardOf(c).cost, 0)
+    const goal = [...steps].reverse().find(s => s <= all)
+    if (goal === undefined) return done(take(cheap.length ? cheap : byKeep, nearest(pr.min)))
+    const out: string[] = []
+    let sum = 0
+    for (const c of cheap) { if (sum >= goal) break; out.push(c); sum += cardOf(c).cost }
+    return done(out)
+  }
+  if (verb === 'ENTOMB') {
+    const best = [...pr.cards].sort((a, b) => (v.keep(b) + (cardOf(b).wl?.ember ? 1 : 0)) - (v.keep(a) + (cardOf(a).wl?.ember ? 1 : 0)))
+    return done(best.filter(c => v.keep(c) > JUNK).slice(0, Math.max(pr.min, Math.min(1, pr.max))))
+  }
+  if (verb === 'RECALL' || verb === 'RETURN') return done([...byKeep].reverse().filter(c => v.keep(c) > JUNK).slice(0, pr.max))
 
   // Surveil: bin what I do not want to draw (junk, a cheap Madness card whose payoff is cheap to get later, an Undying card
   // that works from the pile); the rest go back on top. A Mill N line in my hand (or on the card resolving) that is short by

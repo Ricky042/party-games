@@ -23,7 +23,8 @@ import { JLD_RULES } from './jld'
 import { WL_RULES, wlWhy, wlWorth, wolLineUpOpen, wolNextIn } from './wol'
 import { wolCryptBuy, wolRedirect, wolTithe } from './wolPassives'
 import { agesSync, agesTook } from './wolAges'
-import { syncWlPool } from './wolPatch'
+import { syncWlPool, wlb } from './wolPatch'
+import { wlbPlayerFields } from './wolb'
 import { setVpReader } from './wolLevers'
 import { srOn, srPayToll, srPlayerFields, srSandsHold, srVows } from './saltroad'
 import { forgeOn, forgePlayerFields } from './forge'
@@ -246,12 +247,15 @@ export function toTop(st: DcState, pid: string, c: string) {
   p.deck.unshift(c)
 }
 
+/** War of Light Balanced: no reshuffle in the middle of a turn (as Saltroad's Sands Hold): only the end-of-turn draw reshuffles. */
+const wlbHold = (st: DcState) => wlb(st, 'wlbHold') && !!st.turn && !st.turn.ending && st.phase === 'playing'
+
 /** The top card of a player's deck, shuffling the discard pile into a new deck if the deck is empty. */
 export function topOfDeck(st: DcState, pid: string): string | null {
   const p = P(st, pid)
   setKnown(p, knownTopOf(st, pid))
-  // Saltroad, the Sands Hold: no reshuffle until the clean-up
-  if (!p.deck.length && p.discard.length && !srSandsHold(st)) {
+  // Saltroad, the Sands Hold: no reshuffle until the clean-up (War of Light Balanced the same)
+  if (!p.deck.length && p.discard.length && !srSandsHold(st) && !wlbHold(st)) {
     p.deck = shuffle(st, p.discard)
     p.discard = []
     log(st, 'shuffle', pid)
@@ -264,7 +268,7 @@ export function topOfDeck(st: DcState, pid: string): string | null {
 export function topCards(st: DcState, pid: string, n: number): string[] {
   const p = P(st, pid)
   setKnown(p, knownTopOf(st, pid))
-  if (p.deck.length < n && p.discard.length && !srSandsHold(st)) {
+  if (p.deck.length < n && p.discard.length && !srSandsHold(st) && !wlbHold(st)) {
     p.deck.push(...shuffle(st, p.discard))
     p.discard = []
     log(st, 'shuffle', pid)
@@ -1335,6 +1339,7 @@ export function normalizeDc(raw: unknown): DcState {
       ...(p.sealedFrom && Object.keys(rec(p.sealedFrom)).length ? { sealedFrom: { ...rec<string>(p.sealedFrom) } } : {}),
       ...(g.wol && g.wlPool === 'saltroad' ? srPlayerFields(p) : {}),
       ...(g.wol && g.wlPool === 'forge' ? forgePlayerFields(p) : {}),
+      ...(g.wol && g.wlPool === 'balanced' ? wlbPlayerFields(p) : {}),
     }
   }
   const t = g.turn

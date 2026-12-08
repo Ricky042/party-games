@@ -37,6 +37,10 @@ export type WlCount =
   | { of: 'caravan'; self?: true }
   /** Saltroad: your Caravan cards with Water Cached on them */
   | { of: 'cachedCards' }
+  /** War of Light Balanced: your Will */
+  | { of: 'will' }
+  /** War of Light Balanced: the cards with Recall in your discard pile */
+  | { of: 'pileRecall' }
 export type WlCond =
   /** Mill N: N or more cards went from your deck or your hand into your discard pile this turn */
   | { mill: number }
@@ -57,6 +61,10 @@ export type WlCond =
   | { trail: true }
   /** Saltroad: N or more cards in your Caravan */
   | { caravan: number }
+  /** War of Light Balanced: you hold N or more Will */
+  | { will: number }
+  /** War of Light Balanced: you Recalled N or more cards at your last end-of-turn draw */
+  | { recalled: number }
 export type WlFoeOp =
   | { k: 'discardRandom'; n: number }
   | { k: 'mill'; n: number }
@@ -128,6 +136,11 @@ export type WlOp =
   | { k: 'hitchSelf' }
   /** Saltroad, Kesh's Boon: another card of this House you played this turn back to your hand */
   | { k: 'recall'; house: WlColour }
+  /** War of Light Balanced, Entomb N: you may put a card costing N or less from the Line-Up into your Crypt (it counts as
+   *  destroyed: Will, Ember); its slot refills at the end of the turn */
+  | { k: 'entomb'; n: number }
+  /** War of Light Balanced: gain N Will (at most WLB_RULES.willMax) */
+  | { k: 'will'; n: number }
 /** When an Ongoing card's, a commander's or a pile card's passive goes off; `limit` times a turn (default 1), counted
  *  under `key` when triggers share a limit. `type` / `notType` check the card that set it off. */
 export type WlWhen = 'turnStart' | 'discard' | 'destroyed' | 'resurrect' | 'mill' | 'pilePlay' | 'madness' | 'firstPlay' | 'play' | 'typesPlayed3'
@@ -137,6 +150,8 @@ export type WlWhen = 'turnStart' | 'discard' | 'destroyed' | 'resurrect' | 'mill
   /** Lantern Forge (dcForgeLines.ts): you charge another card into your Battery; you Devour (n: the card's cost); you
    *  Dredge; a keyword (`kw`) is met on one of your cards */
   | 'charge' | 'devour' | 'dredge' | 'met'
+  /** War of Light Balanced: you gain Will (n: how much); you Delve (n: the cost destroyed); you Entomb */
+  | 'will' | 'delve' | 'entomb'
 export interface WlTrigger { when: WlWhen; ops: WlOp[]; limit?: number; type?: DcCardType; notType?: DcCardType[]; min?: number; key?: string
   /** Lantern Forge, `met`: which keyword */
   kw?: 'mill' | 'delirium' | 'tithe' | 'evolved'
@@ -145,11 +160,18 @@ export interface WlTrigger { when: WlWhen; ops: WlOp[]; limit?: number; type?: D
 /** An Ongoing card's (or a commander's) ability, used from the screen. */
 export interface WlUse {
   cost: { k: 'discard'; type?: DcCardType } | { k: 'destroyHand' } | { k: 'destroyPile'; n: number } | { k: 'self' } | { k: 'topFromHand' } | { k: 'none' }
+    /** War of Light Balanced: spend N Will */
+    | { k: 'will'; n: number }
   ops: WlOp[]
   /** any number of times on your turn (else once each turn) */
   any?: true
   label: string
 }
+/** War of Light Balanced: what a commander's unlock counts among the cards you own outside your Crypt. */
+export type WlbKw = 'madness' | 'undying' | 'recall' | 'delve' | 'will' | 'resurrect' | 'construct' | 'ember' | 'entomb'
+/** War of Light Balanced, Delve: the plain effect is `fx`; Delve destroys any number of cards costing 1 or more from your
+ *  discard pile (never a starter or a Weakness) and runs the top step whose `min` their total cost meets. */
+export interface WlDelve { steps: { min: number; ops: WlOp[] }[] }
 export type WlVp = 'madness' | 'undying' | 'mill' | 'delirium' | 'locations' | 'types'
 export interface WlInfo {
   colour: WlColour
@@ -195,7 +217,33 @@ export interface WlInfo {
   toll?: number
   /** Saltroad: what a Calamity's passive does while it is risen (on top, face up), for the screen */
   risen?: string
+  // ── War of Light Balanced (docs/games/dc-war-of-light-rework.md) ──
+  /** Recall N: at your end-of-turn draw you may discard the top N cards of your deck instead of drawing one card; if you
+   *  do, put this card from your discard pile into your hand */
+  recall?: number
+  /** in play: at your end-of-turn draw you may Recall this many more cards */
+  recallPlus?: number
+  /** in play: your Recall discards this many fewer cards (at least 1) */
+  recallLess?: number
+  /** Delve: the card's plain effect (fx), or Delve (see WlDelve) */
+  delve?: WlDelve
+  /** in play: your Delve counts this much more cost */
+  delvePlus?: number
+  /** Will N: the card's plain effect (fx), or spend N Will for these ops instead */
+  will?: { n: number; ops: WlOp[] }
+  /** Ember: when this card is destroyed, these ops happen (its Power only on your own turn) */
+  ember?: WlOp[]
+  /** a commander: called only once you own `n` cards outside your Crypt carrying `kw` */
+  unlock?: { kw: WlbKw; n: number }
 }
+/** Every key a WlInfo may hold: the overlay (wolPatch.ts) refuses any other. */
+const WL_INFO_KEY_SET: Record<keyof WlInfo, true> = {
+  colour: true, fx: true, madness: true, dredge: true, devourLess: true, deliriumLess: true, millPlus: true, defend: true, on: true,
+  pile: true, use: true, undying: true, undyingPlus: true, undyingGrant: true, fa: true, vp: true, double: true, role: true, pair: true,
+  caravan: true, caravanOnly: true, camels: true, toll: true, risen: true,
+  recall: true, recallPlus: true, recallLess: true, delve: true, delvePlus: true, will: true, ember: true, unlock: true,
+}
+export const WL_INFO_KEYS: readonly string[] = Object.keys(WL_INFO_KEY_SET)
 /** A hero: drafted or dealt, it waits beside you as a commander (`cmd`, a card in WL_COMMANDERS) until called. */
 export interface WlHero extends DcSuperHero { wl: { colour: WlColour; on: WlTrigger[] }; cmd: string }
 
@@ -483,9 +531,11 @@ const CMD_BY_ID = new Map<string, DcCard>([...WL_COMMANDERS, ...SR_BOONS].map(c 
 /** A commander card (War of Light's) or a Boon (Saltroad's: data/dcSaltroadCards.ts), by id. */
 export const wlCommander = (id: string): DcCard | undefined => CMD_BY_ID.get(id)
 
+/** A hero's text, from its commander's card (wolPatch.ts rebuilds it when an overlay changes the commander). */
+export const heroText = (c: DcCard): string => `Commander · call for ${c.cost} Power. ${c.text.split('\n').slice(1).join(' ').replace(/^Ongoing: /, 'In play: ')}`
 const hero = (id: string, name: string, colour: WlColour, cmdId: string): WlHero => {
   const c = WL_COMMANDERS.find(x => x.id === cmdId)!
-  return { id, name, text: `Commander · call for ${c.cost} Power. ${c.text.split('\n').slice(1).join(' ').replace(/^Ongoing: /, 'In play: ')}`, wl: { colour, on: [] }, cmd: cmdId }
+  return { id, name, text: heroText(c), wl: { colour, on: [] }, cmd: cmdId }
 }
 
 /** Twelve heroes, two for each main colour, each a commander; drafted (players + 1 on the rack) or dealt. */

@@ -19,6 +19,8 @@ import { SR_RING } from '../../data/dcSaltroadCards'
 import { SR_TRACE, alignCount, isMirage, srLeftCaravan, srLegend, srOn } from './saltroad'
 
 import { passiveNum } from './wolPassiveRules'
+import { wlb } from './wolPatch'
+import { wlbSafe } from './wolb'
 export { SR_PASSIVE_RULES, WL_PASSIVE_RULES, passiveNum, wolPassiveRulesFrom } from './wolPassiveRules'
 
 const num = passiveNum
@@ -185,7 +187,8 @@ export const PASSIVES: Record<string, Passive> = {
       // it goes from wherever it is (put on top of the deck, played); nothing if it has left your cards.
       const worst = wolTantrumPick(st)
       if (!worst) return
-      const from = remove(p.discard, worst) ? 'discard' : remove(p.hand, worst) ? 'hand' : remove(p.deck, worst) ? 'deck' : remove(p.locations, worst) ? 'locations' : null
+      // War of Light Balanced: a Location in play is safe
+      const from = remove(p.discard, worst) ? 'discard' : remove(p.hand, worst) ? 'hand' : remove(p.deck, worst) ? 'deck' : !wlbSafe(st, worst) && remove(p.locations, worst) ? 'locations' : null
       if (!from) return
       // a card hitched into the Caravan loses the Water Cached on it
       if (from === 'locations' && srOn(st)) srLeftCaravan(st, worst)
@@ -346,7 +349,8 @@ export const PASSIVES: Record<string, Passive> = {
   // nothing goes back when it falls.
   volthoom: {
     onLeave: st => {
-      if (srOn(st)) return
+      // War of Light Balanced: commanders are everyone's (wol.ts commanderOf asks no one on the left)
+      if (srOn(st) || wlb(st, 'wlbCmdOpen')) return
       for (const id of st.seatOrder) {
         const p = st.players[id]
         if (!p) continue

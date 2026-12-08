@@ -152,6 +152,15 @@ export interface DcPlayer {
   srVow?: number
   /** Saltroad: the Vow is kept; the Boon is in play */
   srVowKept?: true
+  /** War of Light Balanced: Will held (0 to WLB_RULES.willMax); absent: none */
+  wlbWill?: number
+  /** War of Light Balanced: cards whose Madness went off during this player's end-of-turn draw, waiting for the start of
+   *  their next turn */
+  wlbMad?: string[]
+  /** War of Light Balanced: the cards Recalled at this player's last end-of-turn draw; absent: none */
+  wlbRecalled?: number
+  /** War of Light Balanced: the commander this player called (its card id; once a game) */
+  wlbCmd?: string
 
 }
 
