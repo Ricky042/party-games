@@ -32,7 +32,7 @@ import {
   HAND_SIZE, P, answersOf, arr, ask, attack, baseId, beginTurn, canAct, cardOf, clone, copiesOf, dataList, destroy,
   LINE_UP_SIZE, discardCard, draw, drawRaw, foesOf, gain as gainCard, gainWeakness, log, noteGained, optionOf, picked, rand, rec, refillLineUp,
   remove, run, show, shuffle, staysInPlay, takeFromLineUp, takeFromPlayer, toTop, topCards, topOfDeck, turnOf,
-  spend,
+  spend, wlbInEndDraw
 } from './core'
 import type { PromptIn } from './core'
 import { bnBump, bnMem, bnSurveil, startDraft } from './bn'
@@ -747,7 +747,8 @@ export function wolUndyingLeft(st: DcState, pid: string): number {
   const plus = P(st, pid).locations.map(l => info(l)?.undyingPlus ?? 0)
   if (mem(st, 'undyingAll') || plus.includes('all')) return Infinity
   // War of Light Balanced: one more for each card pid discarded on their turn (from the hand or the top of the deck)
-  const discarded = wlb(st, 'wlbUndying') ? mill(st) : 0
+  // every card discarded on your own turn (not Aquaman's Mill bonus)
+  const discarded = wlb(st, 'wlbUndying') ? mem(st, 'milled') + mem(st, 'discHand') : 0
   const most = 1 + discarded + mem(st, 'undyingMore') + plus.reduce<number>((a, b) => a + (typeof b === 'number' ? b : 0), 0)
   return Math.max(0, most - mem(st, 'undying'))
 }
@@ -766,7 +767,7 @@ export const wolUndyingPlayable = (st: DcState, inst: string, pid: string) => wo
  *  and a card with Madness goes off from either (#306: the deck too, the same effect; never on a foe's turn). */
 export function wolDiscarded(st: DcState, pid: string, inst: string, from: 'hand' | 'deck') {
   // War of Light Balanced: Madness set off during pid's own end-of-turn draw (Recall's discards) waits for their next turn
-  if (st.wol && st.turn?.pid === pid && st.turn.ending && wlb(st, 'wlbMadDelay') && arr<WlOp>(info(inst)?.madness).length && !wolDark(st, inst)) {
+  if (st.wol && st.turn?.pid === pid && wlbInEndDraw() && wlb(st, 'wlbMadDelay') && arr<WlOp>(info(inst)?.madness).length && !wolDark(st, inst)) {
     const p = P(st, pid)
     p.wlbMad = [...(p.wlbMad ?? []), inst]
     log(st, 'keyword', pid, inst, undefined, { note: 'madHeld' })

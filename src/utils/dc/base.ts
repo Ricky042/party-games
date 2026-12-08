@@ -7,7 +7,7 @@ import {
   discardCard, draw, drawLogged, drawRaw, endGame, everyoneFrom, foesOf, gain, gainWeakness, heroOn, isType,
   log, logHit, optionOf, picked, playBorrowed, rand, rec, refillLineUp, remove, revealHands, show, shuffle, takeFromLineUp,
   takeFromPlayer, topOfDeck, topCards, turnOf, beginTurn,
-  spend,
+  spend, wlbEndDraw
 } from './core'
 import type { DcRules, PromptIn } from './core'
 import { BN_MAIN_DECK, BN_SUPER_VILLAINS } from '../../data/dcBnCards'
@@ -753,7 +753,8 @@ function topDeckChoices(st: DcState): string[] {
  *  none in War of Light Balanced, whose cards have no Dredge), then the new hand, then the refill. */
 function endDraw(st: DcState, pid: string, n: number): void {
   if (wolDredgeAsk(st, pid, n, { card: '_turn', step: 'drawn', by: pid, data: { n } }, true)) return
-  drawRaw(st, pid, n)
+  if (st.wol && wlbOn(st)) wlbEndDraw(() => drawRaw(st, pid, n))
+  else drawRaw(st, pid, n)
   return turnStep(st, { card: '_turn', step: 'refill', by: pid })
 }
 
@@ -846,7 +847,7 @@ function turnStep(st: DcState, cont: DcCont, answers?: Record<string, DcAnswer>)
         const need = wlbRecallNeed(st, pid, c)
         if (n <= 0 || !p.discard.includes(c) || p.deck.length < need) continue
         // the discards may set off Madness: it waits for the start of the next turn (wolDiscarded)
-        for (const top of p.deck.slice(0, need)) discardCard(st, pid, top, 'deck')
+        wlbEndDraw(() => { for (const top of p.deck.slice(0, need)) discardCard(st, pid, top, 'deck') })
         remove(p.discard, c)
         p.hand.push(c)
         log(st, 'keyword', pid, c, undefined, { note: 'recall', count: need })

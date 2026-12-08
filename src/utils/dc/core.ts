@@ -247,8 +247,18 @@ export function toTop(st: DcState, pid: string, c: string) {
   p.deck.unshift(c)
 }
 
-/** War of Light Balanced: no reshuffle in the middle of a turn (as Saltroad's Sands Hold): only the end-of-turn draw reshuffles. */
-const wlbHold = (st: DcState) => wlb(st, 'wlbHold') && !!st.turn && !st.turn.ending && st.phase === 'playing'
+/** War of Light Balanced: true only while the turn player draws their new hand (and Recall discards for it). */
+let wlbEndDrawing = false
+export const wlbInEndDraw = (): boolean => wlbEndDrawing
+/** Run the end-of-turn draw (or Recall's discards for it): the one time a Balanced deck may reshuffle, and Madness set off waits. */
+export function wlbEndDraw<T>(fn: () => T): T {
+  const was = wlbEndDrawing
+  wlbEndDrawing = true
+  try { return fn() } finally { wlbEndDrawing = was }
+}
+/** War of Light Balanced: no reshuffle in the middle of a turn (as Saltroad's Sands Hold): only the turn player's
+ *  end-of-turn draw reshuffles; never a foe's deck, and never in the refill's First Appearance. */
+const wlbHold = (st: DcState) => wlb(st, 'wlbHold') && !!st.turn && st.phase === 'playing' && !wlbEndDrawing
 
 /** The top card of a player's deck, shuffling the discard pile into a new deck if the deck is empty. */
 export function topOfDeck(st: DcState, pid: string): string | null {

@@ -11,6 +11,7 @@ import WOLB from '../../data/wolBalanced.json'
 import { setBalancedOverride, setWlSimExtra, syncWlPool, type WlPatch } from './wolPatch'
 import { wolEvolve, wolUndyingCards, wolUndyingLeft } from './wol'
 import { wlbUnlock } from './wolb'
+import { topOfDeck } from './core'
 
 const RULES = WOLB.patch.rules
 // every card's wl keys as printed, read before any patch: a test card clears them all but its colour
@@ -82,6 +83,14 @@ describe('War of Light Balanced: no reshuffle in the middle of a turn', () => {
     const e = settle(must(endTurn(s, 'p0')))
     expect(e.players.p0.hand).toHaveLength(5)
   })
+  it('not while the turn ends either: a foe deck (a First Appearance) nor the turn player after the draw', () => {
+    const st = table({})
+    st.turn!.ending = true
+    for (const pid of ['p0', 'p1']) { st.players[pid].deck = []; st.players[pid].discard = ['punch#z' + pid] }
+    expect(topOfDeck(st, 'p1')).toBeNull()
+    expect(topOfDeck(st, 'p0')).toBeNull()
+    expect(st.players.p1.discard).toHaveLength(1)
+  })
   it('War of Light still reshuffles', () => {
     const st = table(mk(A, { fx: [{ k: 'draw', n: 2 }] }), { p0: [`${A}#h`] }, { wol: true })
     st.players.p0.deck = []
@@ -135,6 +144,12 @@ describe('War of Light Balanced: Undying', () => {
     expect(wolUndyingLeft(s, 'p0')).toBe(2)
     expect(wolUndyingCards(s, 'p0')).not.toContain(`${A}#u`)
     expect(wolUndyingCards(s, 'p0')).toContain(`${B}#u`)
+  })
+  it('a Mill bonus in play (Aquaman) is not a discard', () => {
+    const st = table({ ...cards, ...mk(D, { millPlus: 2 }, { type: 'location' }) })
+    st.players.p0.discard = [`${A}#u`, `${B}#u`]
+    st.players.p0.locations = [`${D}#l`]
+    expect(wolUndyingLeft(st, 'p0')).toBe(1)
   })
   it('War of Light: once a turn whatever is discarded', () => {
     const st = table(cards, { p0: ['punch#a', 'punch#b', `${C}#h`] }, { wol: true })
