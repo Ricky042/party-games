@@ -8,6 +8,7 @@ import { dirname } from 'node:path'
 
 const out = process.argv[2] ?? 'A:/claude-work/wol-artifact/war-of-light.html'
 const s = await createServer({ root: 'A:/BloodOnTheClocktower', configFile: false, logLevel: 'error', server: { middlewareMode: true, hmr: false }, appType: 'custom', optimizeDeps: { noDiscovery: true, include: [] } })
+const { WLB_VILLAINS } = await s.ssrLoadModule('/src/data/wolbVillains.ts')
 const { WL_MAIN_DECK, WL_SUPER_VILLAINS, WL_HEROES, WL_BACKS, WL_COLOURS, WL_COMMANDERS, WL_VP, WL_SV_IN_GAME } = await s.ssrLoadModule('/src/data/dcWolCards.ts')
 // the live set (git HEAD), to show what the proposed pass changes
 writeFileSync('src/data/__wolHead.ts', execSync('git show HEAD:src/data/dcWolCards.ts', { maxBuffer: 1 << 26 }).toString())
@@ -259,7 +260,7 @@ function balanced() {
     const cards = WL_MAIN_DECK.filter(c => c.copies > 0).map(bcard)
     const inDeck = new Set(cards.map(c => c.id))
     const backs = WL_BACKS.filter(c => !c.blFront || inDeck.has(c.blFront)).map(bcard)
-    const villains = WL_SUPER_VILLAINS.map(bcard)
+    const villains = WLB_VILLAINS.map(bcard)
     const commanders = WL_HEROES.map(h => {
       const c = WL_COMMANDERS.find(x => x.id === h.cmd), o = pristine(c.id), oh = pristine(h.id)
       const lines = c.text.split('\n'), olines = o ? o.text.split('\n') : lines
@@ -299,10 +300,12 @@ function balanced() {
     const state = [
       ['Playable', 'Built into War of Light Balanced: in a DC lobby pick War of Light, then the Balanced switch. Every rule, card, picture and table piece here is in the game.'],
       ['Pictures', 'Every card has its art; the ' + cards.filter(c => c.status === 'new').length + ' new cards and the Green Lanterns have pictures of their own.'],
-      ['Bots', 'The bots play Balanced: whole games at 2, 3 and 5 players finish without a stall. Training the net on it is ready but not started: on your word, after the numbers are tuned.'],
+      ['Villains', 'Eighteen new Super-Villains, three a colour, with no First Appearance and no trophy: a beaten one sits beside your Battery outside its three slots, works every turn and can’t be destroyed. Seven are dealt a game, in tier order (I, I, II, II, II, III, III). Menace adds to the price: the players still in when he turns up, falling 1 each quiet turn.'],
+      ['Commanders', 'Twelve new commanders, two a colour, on the same seats.'],
+      ['Bots', 'Easy and Medium bots play Balanced to the end (a bot that throws plays the plain answer and says so). They are not good yet; training waits on your word.'],
       ['Waiting on you', 'War of Light #601–603 (Conquest, the Nekron, Parallax, Anti-Monitor and Champion reworks) is set aside for your approval; it is not in this.'],
     ]
-    const shots = [['wl-balanced-table', 'The table: the Battery (2 of 3 slots) and the Will chip'], ['wl-balanced-full', 'A fourth Construct: the Battery is full, destroy one'], ['wl-balanced-modes', 'A Will card: its plain effect, or spend Will']]
+    const shots = [['wl-balanced-table', 'The table: the Battery (2 of 3 slots) and the Will chip'], ['wl-balanced-full', 'A fourth Construct: the Battery is full, destroy one']]
       .map(([f, caption]) => ({ src: 'art/screens/' + f + '.png', caption }))
     return { rules, cards, backs, villains, commanders, cut, checks, state, shots, colours: ['yellow', 'blue', 'black', 'red', 'green', 'white'] }
   } finally { syncWlPool({ wol: true, wlPool: 'wol' }) }
