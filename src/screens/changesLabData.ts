@@ -39,7 +39,7 @@ export interface CommitChanges {
 
 export const COMMIT_CHANGES: CommitChanges[] = [
   {
-    decision: 606, date: '2026-12-09',
+    decision: 606, hash: '0b76d5e', date: '2026-12-09',
     subject: 'War of Light Balanced: 18 new Super-Villains you keep in your Battery, Menace, and 12 new commanders',
     changes: [
       {
