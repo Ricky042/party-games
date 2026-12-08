@@ -86,6 +86,8 @@ function RiseBadge({ n, word = 'RISE', stacked }: { n: number; word?: string
 export function PileRail(props: { discard: number; line: number; rise: number; crypt: number; onPile: () => void; onCrypt: () => void; delirium?: CardType[]
   /** War of Light (#306): the badge's word, UNDYING in Rise's place */
   riseWord?: string
+  /** War of Light Balanced: no Threshold or Delirium gauge, just the count and the badge */
+  plain?: boolean
   /** Round B 17a: The Unburied in your pile: a gold UNBURIED › on the gauge (it opens the pile, where TAKE › is) */
   unburied?: boolean
   /** Round B 15a: the Haunts in your Crypt: a ghost badge, N HAUNTS, which opens their list */
@@ -94,8 +96,8 @@ export function PileRail(props: { discard: number; line: number; rise: number; c
   tithe?: number }) {
   const types = props.delirium
   const p = { ...props, ...(types ? { discard: types.length, line: 4 } : {}), cards: props.discard }
-  const on = p.discard >= p.line
-  const [a, b] = types ? [deliriumWords(types.length), ''] : status(p.discard, p.line)
+  const on = !p.plain && p.discard >= p.line
+  const [a, b] = types ? [deliriumWords(types.length), ''] : p.plain ? ['', ''] : status(p.discard, p.line)
   const box: React.CSSProperties = { height: 46, display: 'flex', alignItems: 'center', gap: 6, padding: '0 7px', border: '2px solid ' + color.ink, borderRadius: 5,
     boxShadow: '2px 2px 0 ' + color.ink, color: color.ink, cursor: 'pointer', textAlign: 'left', minWidth: 0 }
   // a narrow or short phone: smaller pips, so the words beside them keep their room
@@ -114,7 +116,7 @@ export function PileRail(props: { discard: number; line: number; rise: number; c
   const gold = on || flip?.on === false
   return (
     <div style={{ flex: 'none', display: 'flex', gap: 8 }}>
-      <button type="button" data-sfx="sheetOpen" onClick={p.onPile} data-dc="discard" aria-label={`Your discard pile, ${p.cards} cards. ${a} ${b}.${p.rise ? ` ${p.rise} can Rise.` : ''}`}
+      <button type="button" data-sfx="sheetOpen" onClick={p.onPile} data-dc="discard" aria-label={`Your discard pile, ${p.cards} cards.${p.plain ? '' : ` ${a} ${b}.`}${p.rise ? ` ${p.rise} can Rise.` : ''}`}
         style={{ ...box, flex: 1, background: color.card, position: 'relative', isolation: 'isolate', overflow: 'hidden', ...(narrow ? { gap: 4, padding: '0 5px' } : {}) }}>
         {gold ? <span key={flip?.k ?? 0} aria-hidden className={flip ? `dc-anim ${flip.on ? 'dc-flood dc-ease-out' : 'dc-ebb dc-ease-in dc-fwd'}` : undefined}
           onAnimationEnd={() => { if (flip && !flip.on) setFlip(null) }}
@@ -135,10 +137,10 @@ export function PileRail(props: { discard: number; line: number; rise: number; c
             </span>
             <RiseBadge n={p.rise} stacked={narrow} {...(p.riseWord ? { word: p.riseWord } : {})} />
           </>
-        ) : <Pips n={p.discard} line={p.line} small={tight} live />}
+        ) : p.plain ? null : <Pips n={p.discard} line={p.line} small={tight} live />}
         <span key={on && flip?.on ? 'on' + flip.k : 'still'} className={on && flip?.on ? 'dc-anim dc-slam dc-ease-snap' : undefined}
           style={{ ['--d' as string]: '180ms', ['--t' as string]: '440ms', ['--k' as string]: 1.6, flex: 1, minWidth: 0, ...(p.unburied ? { visibility: 'hidden' as const } : {}), fontFamily: font.body, fontWeight: 700, fontSize: 9.5, lineHeight: 1.1, letterSpacing: 0, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', marginLeft: 4, ...(types ? { display: 'none' } : {}) }}>{a}<br />{b}</span>
-        {p.rise && !types ? (
+        {p.plain && p.riseWord ? <RiseBadge n={p.rise} word={p.riseWord} /> : p.rise && !types ? (
           <span style={{ flex: 'none', display: 'inline-flex', alignItems: 'center', gap: 3, background: color.lantern, color: color.white, border: '1.5px solid ' + color.ink, borderRadius: 12,
             padding: '2px 6px', fontFamily: font.display, fontSize: 16, lineHeight: 1 }}><RiseMark size={11} />{p.rise}</span>
         ) : null}

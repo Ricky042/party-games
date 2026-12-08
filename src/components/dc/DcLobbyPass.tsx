@@ -153,7 +153,7 @@ export function PlayersFirstLobby({ code, seats, max, g, host, listed, onChange,
       </div>
       <div style={{ flex: 'none', height: 22, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, color: color.ink }}>
         <span style={{ fontFamily: font.display, fontSize: 22, letterSpacing: '.04em', whiteSpace: 'nowrap' }}>AT THE TABLE · {seats.length} OF {max}</span>
-        <span style={{ fontFamily: font.body, fontWeight: 600, fontSize: 12, color: onGround.muted, whiteSpace: 'nowrap' }}>{`${who} are ${g.draft ? 'drafted' : 'dealt'} at Start`}</span>
+        <span style={{ fontFamily: font.body, fontWeight: 600, fontSize: 12, color: onGround.muted, whiteSpace: 'nowrap' }}>{g.wol && g.balanced ? 'Commanders are open to everyone' : `${who} are ${g.draft ? 'drafted' : 'dealt'} at Start`}</span>
       </div>
       <div style={{ flex: '1 1 0', minHeight: 0, display: 'flex', flexDirection: 'column', gap: tight ? 6 : 8, overflowY: 'auto', padding: '0 3px 3px 0' }}>
         {seats.map((s, i) => <Seat key={s.id} s={s} i={i} {...(bots && host ? { bots } : {})} />)}
@@ -247,7 +247,7 @@ export function SetupSheet({ g, jld, revisedCount, wlStats, openLine, onClose, o
           {onSalt ? <Row name={<><SaltSetMark size={15} />SALTROAD</>} line={g.bn ? 'Can’t be played with Blackest Night' : 'Prototype · our own world: desert caravans, Omens and Legend, on the War of Light engine'}
             right={<Check on={!!g.salt} />} off={g.bn} onPress={onSalt} sfx={g.salt ? 'toggle' : 'set:wol'} /> : null}
           <Header>THE TABLE</Header>
-          <Row name={g.salt ? 'MASTER DRAFT' : g.wol ? 'COMMANDER DRAFT' : 'HERO DRAFT'} line={g.salt ? 'Players + 1 Caravan Masters, pick in turn' : g.wol ? 'Players + 1 commanders, pick in turn' : 'Players + 1 heroes, pick in turn'} right={<Switch on={g.draft} />} onPress={onDraft} />
+          {g.wol && g.balanced ? null : <Row name={g.salt ? 'MASTER DRAFT' : g.wol ? 'COMMANDER DRAFT' : 'HERO DRAFT'} line={g.salt ? 'Players + 1 Caravan Masters, pick in turn' : g.wol ? 'Players + 1 commanders, pick in turn' : 'Players + 1 heroes, pick in turn'} right={<Switch on={g.draft} />} onPress={onDraft} />}
           {/* War of Light or the plain base set: the sets with a Champion net, each room's advice from its own set's */}
           {!jld && !g.bn && !g.ages && !g.salt && !g.balanced && !g.forge ? <Row name="CHAMPION HINTS" line="Everyone sees the Champion bot’s top 3 moves (tap one for why), and a bar of everyone’s chance to win" right={<Switch on={g.hints} />} onPress={onHints} /> : null}
           {!jld && !g.bn && !g.ages && !g.salt && !g.balanced && !g.forge && onGrades ? <Row name="MOVE GRADES" line="After each move you make, a mark like a chess bot’s: Best, Good, Mistake, Blunder…, and your 3 biggest mistakes when the game ends" right={<Switch on={!!g.grades} />} onPress={onGrades} /> : null}

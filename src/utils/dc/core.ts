@@ -347,11 +347,11 @@ export function destroy(st: DcState, pid: string, inst: string, from?: DcLogEntr
 }
 
 /** A card from a hand (or the top of a deck) into its owner's discard pile, logged. */
-export function discardCard(st: DcState, pid: string, inst: string, from: 'hand' | 'deck' = 'hand') {
+export function discardCard(st: DcState, pid: string, inst: string, from: 'hand' | 'deck' = 'hand', source?: string) {
   const p = P(st, pid)
   if (!remove(from === 'hand' ? p.hand : p.deck, inst)) return
   p.discard.push(inst)
-  log(st, 'discard', pid, inst, undefined, from === 'deck' ? { from } : {})
+  log(st, 'discard', pid, inst, undefined, { ...(from === 'deck' ? { from } : {}), ...(source ? { source } : {}) })
   rulesOf(st).discarded?.(st, pid, inst, from)
 }
 
@@ -508,8 +508,8 @@ export function setDcBaseOptions(st: DcState, o: { bn?: boolean; wol?: boolean; 
     s0.wlPool = 'balanced'
     delete s0.bn
     delete s0.wlAges
-    if (!(st.wol && st.wlPool === 'balanced')) s0.draft = true
-    return setDcBaseOptions(s0, { draft: o.draft, printed: o.printed, hints: o.hints, grades: o.grades })
+    delete s0.draft // never drafted or dealt: its commanders are open to everyone
+    return setDcBaseOptions(s0, { printed: o.printed, hints: o.hints, grades: o.grades })
   }
   const s: DcState = clone(st)
   if (srOn(s) && (o.saltroad === false || o.wol !== undefined || o.bn || o.ages)) {
@@ -524,7 +524,7 @@ export function setDcBaseOptions(st: DcState, o: { bn?: boolean; wol?: boolean; 
   const wol = o.wol ?? (o.bn ? false : !!s.wol)
   const bn = o.bn ?? (o.wol ? false : !!s.bn)
   // adding an expansion turns the draft on (its heroes are made to be drafted); the host can turn it off again
-  const draft = o.draft ?? ((o.bn && !s.bn) || (o.wol && !s.wol) || (o.ages && !s.wlAges) ? true : !!s.draft)
+  const draft = o.draft ?? (o.balanced === false || (o.bn && !s.bn) || (o.wol && !s.wol) || (o.ages && !s.wlAges) ? true : !!s.draft)
   if (bn) s.bn = true
   else delete s.bn
   if (wol) s.wol = true
@@ -537,7 +537,7 @@ export function setDcBaseOptions(st: DcState, o: { bn?: boolean; wol?: boolean; 
   const printed = o.printed ?? !!s.bnPrinted
   if (printed) s.bnPrinted = true
   else delete s.bnPrinted
-  if (draft) s.draft = true
+  if (draft && !(s.wol && s.wlPool === 'balanced')) s.draft = true
   else delete s.draft
   // kept while Blackest Night is in, so taking it out again brings the hints back
   const hints = o.hints ?? !!s.champHints

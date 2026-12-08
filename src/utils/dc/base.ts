@@ -836,7 +836,7 @@ function turnStep(st: DcState, cont: DcCont, answers?: Record<string, DcAnswer>)
       const most = Math.min(n, wlbRecallMost(st, pid), cards.length)
       if (most <= 0) return turnStep(st, { card: '_turn', step: 'wlbReturn', by: pid, data: { n } })
       return ask(st, '_turn', pid, { [pid]: {
-        kind: 'choose', min: 0, max: most, cards, verb: 'RECALL',
+        kind: 'choose', min: 0, max: most, cards, verb: 'RECALL', from: cards[0],
         text: `Recall: instead of drawing a card, discard the top cards of your deck (the number on the card) and put it into your hand.${most > 1 ? ` Up to ${most}.` : ''}`,
       } }, { card: '_turn', step: 'wlbRecalled', by: pid, data: { n } })
     }
@@ -847,10 +847,10 @@ function turnStep(st: DcState, cont: DcCont, answers?: Record<string, DcAnswer>)
         const need = wlbRecallNeed(st, pid, c)
         if (n <= 0 || !p.discard.includes(c) || p.deck.length < need) continue
         // the discards may set off Madness: it waits for the start of the next turn (wolDiscarded)
-        wlbEndDraw(() => { for (const top of p.deck.slice(0, need)) discardCard(st, pid, top, 'deck') })
+        log(st, 'keyword', pid, c, undefined, { note: 'recall', count: need })
+        wlbEndDraw(() => { for (const top of p.deck.slice(0, need)) discardCard(st, pid, top, 'deck', c) })
         remove(p.discard, c)
         p.hand.push(c)
-        log(st, 'keyword', pid, c, undefined, { note: 'recall', count: need })
         n -= 1
         k += 1
       }
@@ -864,7 +864,7 @@ function turnStep(st: DcState, cont: DcCont, answers?: Record<string, DcAnswer>)
       const cards = p.deck.length < n && p.discard.length && !wolSealed(st) ? wlbReturnCards(st, pid) : []
       if (!cards.length) return endDraw(st, pid, n)
       return ask(st, '_turn', pid, { [pid]: {
-        kind: 'choose', min: 0, max: cards.length, cards, verb: 'RETURN',
+        kind: 'choose', min: 0, max: cards.length, cards, verb: 'RETURN', from: cards[0],
         text: 'Your deck is reshuffled for this draw: you may shuffle any of these back from your Crypt into it.',
       } }, { card: '_turn', step: 'wlbReturned', by: pid, data: { n } })
     }

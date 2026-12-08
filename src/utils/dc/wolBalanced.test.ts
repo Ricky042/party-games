@@ -6,7 +6,8 @@ import WOLB from '../../data/wolBalanced.json'
 import { GREEDY } from './bots/greedy'
 import { botFor } from './bots/drive'
 import type { Bot } from './bots/types'
-import { buildDcPlayer, buildInitialDcState, cardOf, dcToLobby, normalizeDc, setDcBaseOptions } from '../dcLogic'
+import { buildDcPlayer, buildInitialDcState, cardOf, dcToLobby, normalizeDc, setDcBaseOptions, startDc } from '../dcLogic'
+import { askingCardOf, happenedTo } from '../../components/dc/view'
 import { RANDOM } from '../../sim/dc/policies/random'
 import { runGame } from '../../sim/dc/runGame'
 import { WL_RULES } from './wol'
@@ -25,9 +26,10 @@ const zam = () => WL_MAIN_DECK.find(c => c.id === 'wlZamaron')!
 afterEach(() => { setBalancedOverride(null); setWlSimExtra(null); syncWlPool(null) })
 
 describe('War of Light Balanced: the lobby switch', () => {
-  it('turns War of Light and the draft on, and Blackest Night, Ages and Saltroad off', () => {
+  it('turns War of Light on with no draft, and Blackest Night, Ages and Saltroad off', () => {
     const b = must(setDcBaseOptions(lobby(), { balanced: true }))
-    expect(b.wol).toBe(true); expect(b.wlPool).toBe('balanced'); expect(b.draft).toBe(true)
+    expect(b.wol).toBe(true); expect(b.wlPool).toBe('balanced'); expect(b.draft).toBeUndefined()
+    expect(must(setDcBaseOptions(b, { draft: true })).draft).toBeUndefined()
     expect(b.bn).toBeUndefined(); expect(b.wlAges).toBeUndefined()
     const fromBn = must(setDcBaseOptions(must(setDcBaseOptions(lobby(), { bn: true })), { balanced: true }))
     expect(fromBn.bn).toBeUndefined(); expect(fromBn.wlPool).toBe('balanced')
@@ -116,4 +118,22 @@ describe('War of Light Balanced: whole games with the rework on', () => {
       expect(rec.log.some(e => e.kind === 'keyword')).toBe(true)
     }, 60000)
   }
+})
+
+describe('War of Light Balanced: fixes from the first play', () => {
+  it('drafts and deals nobody a hero', () => {
+    const st = must(startDc(must(setDcBaseOptions(lobby(), { balanced: true }))))
+    expect(st.turn).toBeTruthy()
+    for (const id of st.seatOrder) expect(st.players[id].hero).toBe('')
+  })
+  it('does not report your own Recall discards as done to you', () => {
+    const st = must(startDc(must(setDcBaseOptions(lobby(), { balanced: true }))))
+    const mine = st.players.p0.deck[0]
+    st.log = [{ n: 1, kind: 'turn', by: 'p0' }, { n: 2, kind: 'cleanup', by: 'p0' }, { n: 3, kind: 'discard', by: 'p0', card: mine, from: 'deck', source: mine }] as DcState['log']
+    expect(happenedTo(st, 'p0', 0, new Set(), true)).toEqual([])
+    expect(happenedTo(st, 'p0', 0, new Set(), false)).toEqual([])
+  })
+  it('never shows the Trident for an end-of-turn question that is not its own', () => {
+    expect(askingCardOf({ kind: 'choose', cardId: '_turn', by: 'p0', cards: ['wlZamaron#1'], min: 0, max: 1, text: '' })).toBe('wlZamaron#1')
+  })
 })

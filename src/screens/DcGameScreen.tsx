@@ -845,7 +845,7 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
     for (const h of heroesNow) if (!heroesSeen.current.has(h)) { heroesSeen.current.add(h); if (drafting) dcAuto(heroCue(h), 'pick:' + h) }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [heroesNow.join(',')])
-  const dealtShown = !!gs?.turn && !!gs.players[me]?.hero
+  const dealtShown = !!gs?.turn && (!!gs.players[me]?.hero || wlbOn(gs))
   const [dealtSeenFirst] = useState(() => !gs || gs.logCount > 1)
   useEffect(() => {
     const room = gs?.roomCode ?? ''
@@ -1100,7 +1100,7 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
 
   // War of Light: Mill's chip on the table, only you, on your turn; gold when a Mill in your hand is met (W7). Saltroad
   // runs on the same engine but has no Mill: no chip
-  const millOn = gs.wol && myTurn && gs.wlPool !== 'saltroad'
+  const millOn = gs.wol && myTurn && gs.wlPool !== 'saltroad' && !wlbOn(gs)
   const millN = millOn ? wolMillCount(gs) : 0
   const millChip = millOn ? { n: millN, on: p.hand.some(c => { const m = /Mill (\d) —/.exec(cardOf(c).text); return !!m && millN >= Number(m[1]) }) } : null
 
@@ -1960,7 +1960,7 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
     const note = waitNames.length ? `Waiting for ${waitNames.join(' and ')}…`
       : risen?.card ? `${cardOf(risen.card).name} rose · after it resolves, it goes into your Crypt`
       : p.heroDown ? `No ${heroName(p.hero)} bonus: frozen`
-      : t.playedIds.length ? `${heroName(p.hero)} · ${heroText(p.hero)}` : undefined
+      : t.playedIds.length && p.hero ? `${heroName(p.hero)} · ${heroText(p.hero)}` : undefined
     // Undo: your last move, while it revealed nothing and touched no one else (dcLogic.ts, "Undo")
     const before = undoStack.current[undoStack.current.length - 1]
     // an undo ends Play several's run: the cards after the one taken back stay in hand
@@ -2097,7 +2097,7 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
         underHero={underCards} onUnder={readUnder} handScroll={handScroll}
         // (Saltroad has no Undying, Delirium or Tithe: no pile rail)
         pileRail={(gs.bn || (gs.wol && gs.wlPool !== 'saltroad')) ? <PileRail discard={p.discard.length} line={thresholdLine(gs, me)} rise={gs.wol ? (myTurn && wolLocked(gs) ? 0 : wolUndyingCards(gs, me).length) : p.discard.filter(c => hasRise(gs, c, me)).length} crypt={(p.crypt ?? []).length}
-          {...(gs.wol ? { delirium: wolPileTypeList(gs, me), riseWord: 'UNDYING', tithe: wolTithe(gs, me) } : {})}
+          {...(gs.wol ? { riseWord: 'UNDYING', ...(wlbOn(gs) ? { plain: true } : { delirium: wolPileTypeList(gs, me), tithe: wolTithe(gs, me) }) } : {})}
           unburied={gs.bn ? p.discard.some(c => baseId(c) === 'bnUnburied') : false}
           haunts={gs.bn ? (p.crypt ?? []).filter(c => /Haunt —/.test(cardOf(c).text)).length : 0} onHaunts={() => setHauntsOpen(true)}
           onPile={() => setPileOpen(true)} onCrypt={() => setSheet({ kind: 'piles', tab: 'crypt' })} /> : undefined} />
@@ -2119,7 +2119,7 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
         </div>
         {pileOpen && (gs.bn || gs.wol) ? (
           <DiscardSheet recall={wlbOn(gs) ? (key: string) => !!wlInfo(baseId(key))?.recall : undefined} takes={Object.fromEntries((myTurn && can ? dcAbilities(gs, me) : []).filter(a => a.key.startsWith('dredge:')).map(a => [a.source, { ready: a.ready, onPress: () => { setPileOpen(false); motion.finish(); void save(s => activateDcAbility(s, me, a.key)) } }]))}
-            cards={[...p.discard].map(c => ({ key: c, card: faceOf(c) }))} line={thresholdLine(gs, me)} {...(gs.wol ? { types: wolPileTypeList(gs, me), works: wolWorksFromPile, undying: { left: wolUndyingLeft(gs, me), ...(myTurn && wolLocked(gs) ? { locked: KRONA_LOCK } : {}) } } : {})} mine canRise={myTurn && can} handCount={p.hand.length} free={key => risesFree(key, gs)} rises={key => (gs.wol ? wolUndyingPlayable(gs, key, me) : hasRise(gs, key, me))}
+            cards={[...p.discard].map(c => ({ key: c, card: faceOf(c) }))} line={thresholdLine(gs, me)} {...(gs.wol ? { ...(wlbOn(gs) ? {} : { types: wolPileTypeList(gs, me) }), works: wolWorksFromPile, undying: { left: wolUndyingLeft(gs, me), ...(myTurn && wolLocked(gs) ? { locked: KRONA_LOCK } : {}) } } : {})} mine canRise={myTurn && can} handCount={p.hand.length} free={key => risesFree(key, gs)} rises={key => (gs.wol ? wolUndyingPlayable(gs, key, me) : hasRise(gs, key, me))}
             onRise={key => {
               // War of Light's Undying (#306): free, played at once
               if (gs.wol) { setPileOpen(false); motion.finish(); void save(s => activateDcAbility(s, me, 'undying:' + key)); return }

@@ -11,7 +11,7 @@ import { setDcSkin } from './tokens'
 import { JLD_CHARACTERS, JLD_MAIN_DECK, JLD_STARTERS, jldCardOrNull } from '../../data/dcJldCards'
 import { BN_REVISED_HERO_TEXT, revisedCard, revisedView, revisionOf } from '../../data/dcBnRevised'
 import { BN_HEROES, BN_REVISED_HEROES } from '../../data/dcBnCards'
-import { wlCardOrNull, wlCommander } from '../../data/dcWolCards'
+import { WL_HEROES, wlCardOrNull, wlCommander } from '../../data/dcWolCards'
 import type { WlFoeOp, WlOp } from '../../data/dcWolCards'
 import { SR_NO_HOUSE } from '../../data/dcSaltroadCards'
 import { masterOf, srLegend, srOn } from '../../utils/dc/saltroad'
@@ -140,12 +140,16 @@ export const anyName = (id: string) => { const b = baseId(id); return HERO_IDS.h
 export const heroText = (id: string) => (id ? ((revisedView() && BN_REVISED_HERO_TEXT[id]) || dcHero(id).text).replace(/^You go first\.\n/, '') : '')
 
 /** The seats for the player strip, from `me`'s point of view. */
+/** War of Light Balanced: the face a player's called commander wears. */
+const cmdFace = (cmd: string | undefined) => (cmd ? WL_HEROES.find(h => h.cmd === cmd)?.id ?? '' : '')
+
 export function seatsOf(st: DcState, me: string, isAway: (id: string) => boolean): Seat[] {
   return st.seatOrder.filter(id => st.players[id]).map(id => {
     const p = st.players[id]
     return {
       id, name: p.bot ? `${p.name} · bot` : p.name, initial: (p.name.trim()[0] ?? '?').toUpperCase(),
-      ...(p.hero ? { hero: p.hero as HeroId, heroName: heroName(p.hero) } : {}),
+      // War of Light Balanced: no hero is dealt; the disc takes the commander's face once one is called
+      ...(p.hero || cmdFace(p.wlbCmd) ? { hero: (p.hero || cmdFace(p.wlbCmd)) as HeroId, heroName: heroName(p.hero || cmdFace(p.wlbCmd)) } : {}),
       isYou: id === me, isTurn: st.turn?.pid === id, away: isAway(id), heroFaceDown: !!p.heroDown,
       ...(st.set === 'jld' ? { sealed: p.scorePile.length, ...(lentBy(st, id).length ? { lending: true } : {}) } : {}),
       // Blackest Night: every seat shows its Crypt (Saltroad's Tomb only once it holds a card: the Legend and Vow come first)
@@ -193,7 +197,7 @@ const VERB_WORD: Record<string, string> = { BOTTOM: 'PUT UNDER', TOP: 'PUT ON TO
 
 /** The card asking, for the top of a choice: the Super-Villain or card's id (the end of a turn, '_turn', names the card
  *  or hero behind it in `from`; a choice of characters shows the first). */
-export const askingCardOf = (pr: DcPrompt) => (pr.cardId === '_turn' ? (pr.from ?? 'aquamansTrident') : pr.cardId === '_characters' ? (pr.options?.[0]?.id ?? '')
+export const askingCardOf = (pr: DcPrompt) => (pr.cardId === '_turn' ? (pr.from ?? (pr.kind === 'choose' ? pr.cards[0] : '') ?? '') : pr.cardId === '_characters' ? (pr.options?.[0]?.id ?? '')
   // Saltroad's full Caravan (SEND AWAY) and Lantern Forge's full Battery (DISCHARGE) have no card asking: the card just
   // hitched or charged, the last
   : pr.cardId === '_sr' || pr.cardId === '_fg' ? (pr.cards[pr.cards.length - 1] ?? '') : pr.cardId)
@@ -862,7 +866,9 @@ export function happenedTo(st: DcState, me: string, from: number, picks: Readonl
     if (e.card && picks.has(e.card) && e.kind !== 'swap' && !forced && !(e.kind === 'take' && e.source)) continue
     let line = happenedLine(st, e, me)
     // an effect of your own card names it, never the last card played (Dredge came out as a foe's Attack)
-    const own = e.by === me && !!e.source && (e.kind === 'take' || e.kind === 'destroy')
+    const own = e.by === me && !!e.source && (e.kind === 'take' || e.kind === 'destroy' || e.kind === 'discard')
+    // Recall's discards off your own deck are its cost, chosen by you: nothing done to you
+    if (own && e.kind === 'discard') continue
     const byDefense = !own && defended && !!defCard && e.by === me && e.atk === undefined && (e.kind === 'discard' || e.kind === 'topdeck' || e.kind === 'destroy')
     const fx = fxOf(e, me)
     const mad = fx === 'madness' && !!e.card

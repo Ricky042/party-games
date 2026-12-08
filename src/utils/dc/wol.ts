@@ -928,13 +928,14 @@ export function wolDefends(st: DcState, list: [string, string][], after: DcCont)
 export function wolSetup(s: DcState) {
   syncWlPool(s)
   const ids = s.seatOrder
-  // War of Light Balanced, commanders open to everyone: no draft (the heroes are still dealt, for the seats' colours)
-  const drafting = !!s.draft && !wlb(s, 'wlbCmdOpen')
+  // War of Light Balanced, commanders open to everyone: nobody is drafted or dealt a hero
+  const open = !!wlb(s, 'wlbCmdOpen')
+  const drafting = !!s.draft && !open
   const salt = srOn(s)
   const heroes = shuffle(s, (salt ? SR_MASTERS : WL_HEROES).map(h => h.id))
   ids.forEach((id, i) => {
     const p = s.players[id]
-    p.hero = drafting ? '' : heroes[i]
+    p.hero = drafting || open ? '' : heroes[i]
     p.crypt = []
     p.wlVp = []
     p.wlTrophies = []

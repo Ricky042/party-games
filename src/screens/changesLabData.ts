@@ -39,6 +39,34 @@ export interface CommitChanges {
 
 export const COMMIT_CHANGES: CommitChanges[] = [
   {
+    decision: 607, date: '2026-12-09',
+    subject: 'War of Light Balanced: no hero draft, no cut-keyword gauges, and Recall shows as your own',
+    changes: [
+      {
+        title: 'No draft, no dealt hero',
+        was: 'Balanced still offered a draft and dealt each seat a hero it never used.',
+        what: "The lobby has no draft row. A seat shows the player's initial until they call a commander, then its face.",
+        tries: [],
+        links: [{ label: 'A real game', href: '/#/', look: 'Start DC with Balanced on: the lobby has no draft row and every seat shows an initial until a commander is called.' }],
+      },
+      {
+        title: 'No gauges for cut keywords',
+        was: 'The Mill chip, the Delirium gauge, threshold pips and Tithe still showed, though Balanced has none of them.',
+        what: 'The pile rail is just DISCARD, the UNDYING badge and CRYPT.',
+        tries: [
+          { label: 'The pile rail', lab: 'dc', entry: 'wlb-commanders', look: 'Close the commanders sheet. No Mill chip on the table; under your hand, DISCARD, UNDYING and CRYPT only.' },
+        ],
+      },
+      {
+        title: 'Recall reads as your own',
+        was: "Recall's discards off your deck were reported as done to you by the last card played, its prompts showed Aquaman's Trident, and notes like WILLGAIN! and FINAL! popped up.",
+        what: 'Your Recall discards are not reported against you, the Recall and Return prompts show their own card, and internal notes stay hidden.',
+        tries: [],
+        links: [{ label: 'A real game', href: '/#/', look: 'Start DC with Balanced on and end a turn with a Recall card in your discard pile: the prompt shows that card, and nothing says it was done to you.' }],
+      },
+    ],
+  },
+  {
     decision: 606, hash: '0b76d5e', date: '2026-12-09',
     subject: 'War of Light Balanced: 18 new Super-Villains you keep in your Battery, Menace, and 12 new commanders',
     changes: [

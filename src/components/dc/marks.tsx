@@ -53,7 +53,10 @@ export function ArtShapes({ art, size }: { art: CardArtData; size: number | stri
 }
 
 /** A hero as a disc: rays + emblem-free motif. faceDown shows the card back (Captain Cold, proposed). */
-export function HeroDisc({ hero, size = 34, faceDown = false, away = false }: { hero?: HeroId; size?: number; faceDown?: boolean; away?: boolean }) {
+export function HeroDisc({ hero, size = 34, faceDown = false, away = false, initial }: { hero?: HeroId; size?: number; faceDown?: boolean; away?: boolean;
+  /** a seat with no hero (War of Light Balanced, until a commander is called): the player's initial */
+  initial?: string }) {
+  if (!hero && !faceDown && initial) return <div style={{ width: size, height: size, flex: 'none', borderRadius: '50%', border: '2px ' + (away ? 'dashed' : 'solid') + ' ' + color.ink, background: color.card, color: color.ink, display: 'flex', alignItems: 'center', justifyContent: 'center', boxSizing: 'border-box', fontFamily: font.display, fontSize: size * 0.55, lineHeight: 1 }}>{initial}</div>;
   // Saltroad's Caravan Masters (no pictures yet): their House's disc with their initials
   if (hero && !faceDown && String(hero).startsWith('srm') && !artFile(hero)) return <SrMasterDisc id={hero} size={size} away={away} />;
   const art = hero ? heroArt[hero] : undefined;
