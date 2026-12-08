@@ -849,7 +849,8 @@ export function dealIn(b: Beat, keys: string[], t0: number, dealt: Set<string>) 
     // or under it, the back then turning over it: a card flipping more than once (the user, 2026-11-28). The step at
     // the back's end is for when it never draws (a skip, no motion): whichever comes first turns the card, once.
     const turnIn = once(() => { release(c.root, name); kick(c.root, name, 'flip-b', FLIP + 40, 0, 'out') })
-    b.ghost(t + DEAL, FLIP + DEAL_SLACK, () => <RefillFlip box={at()} dur={FLIP} onEnd={turnIn} />)
+    // ... and the back stays on the tile while it turns, wherever the screen moves it (the user, 2026-12-08)
+    b.ghost(t + DEAL, FLIP + DEAL_SLACK, () => <RefillFlip box={at()} follow={() => measure(c.root, name)} dur={FLIP} onEnd={turnIn} />)
     b.at(t + DEAL + FLIP + DEAL_SLACK, turnIn)
     c.dealtAt?.set(key, b.t0 + t + DEAL + FLIP * 2)
     b.ghost(t + DEAL + FLIP * 2 + 40, 460, () => <Glint box={at()} />)

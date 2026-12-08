@@ -39,7 +39,37 @@ export interface CommitChanges {
 
 export const COMMIT_CHANGES: CommitChanges[] = [
   {
-    decision: 599, date: '2026-12-08',
+    decision: 600, date: '2026-12-08',
+    subject: 'War of Light: a drawn card turns over once, the Crypt stays put after READ, and repeated cards stack',
+    changes: [
+      {
+        title: 'A drawn card turns over once',
+        was: 'In War of Light a drawn card could turn over twice: its back turned away where the card used to sit, and the card turned in a little higher or lower, when the hint strip or pill bars moved the hand.',
+        what: 'The back follows its card while it turns, so a draw turns over once, in one place, as in the base set.',
+        tries: [
+          { label: 'Draw a card', lab: 'dc', entry: 'wl-draw', look: 'The drawn card flies in face down and turns over once, where it lands.' },
+        ],
+      },
+      {
+        title: 'The Crypt stays put after READ',
+        was: 'Reading a card while choosing from the Crypts, then pressing Back, dealt every Crypt again from the start.',
+        what: 'The card opens over the Crypts; Back leaves them as they were, your pick kept.',
+        tries: [
+          { label: 'Read, then Back', lab: 'dc', entry: 'wl-crypt', look: 'At White Light, READ a card, then Back: no headstones rise again, nothing flies in.' },
+        ],
+      },
+      {
+        title: 'Repeated cards stack in a Crypt',
+        was: 'Three Punches in a Crypt were three cards side by side, squeezing everything else smaller.',
+        what: 'The same card lies as one stack, the cards under it peeking out, marked ×3 on its right edge; a tap takes one.',
+        tries: [
+          { label: 'Punch ×3', lab: 'dc', entry: 'wl-crypt', look: 'At White Light: your Punches are one stack ×3, Sam’s Vulnerabilities ×2.' },
+        ],
+      },
+    ],
+  },
+  {
+    decision: 599, hash: 'ca1449e', date: '2026-12-08',
     subject: 'War of Light: small fixes (news, the VP tab, what Agent Orange stole, Location pills)',
     changes: [
       {

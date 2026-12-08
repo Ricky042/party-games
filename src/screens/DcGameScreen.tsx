@@ -1528,11 +1528,12 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
     const toggle = (key: string) => setSelected(s => (s.includes(key) ? s.filter(k => k !== key) : prompt.max === 1 ? [key] : s.length >= prompt.max ? s : [...s, key]))
     // READ: the card asking, or a card in any Crypt, in full; Back returns to the yard with your pick kept
     const readStone = reading && reading !== 'source' ? stones.find(st => st.cards.some(c => c.key === reading)) : undefined
-    if (reading === 'source' || readStone) {
-      const where = reading === 'source' ? 'THE CARD ASKING' : readStone!.you ? 'YOUR CRYPT' : readStone!.name.toUpperCase() + '’S CRYPT'
-      return <div style={{ position: 'fixed', inset: 0, zIndex: 48 }}><CardView card={faceOf(reading === 'source' ? src : reading!, false)} power={t?.power ?? 0} onBack={() => setReading(null)} where={where} rulings={readRulings} /></div>
-    }
-    return answering(
+    // the card read lies over the yard, which stays mounted: replacing it dealt every Crypt again on Back
+    const where = reading === 'source' ? 'THE CARD ASKING' : readStone ? (readStone.you ? 'YOUR CRYPT' : readStone.name.toUpperCase() + '’S CRYPT') : ''
+    const reader = reading === 'source' || readStone
+      ? <div style={{ position: 'fixed', inset: 0, zIndex: 48 }}><CardView card={faceOf(reading === 'source' ? src : reading!, false)} power={t?.power ?? 0} onBack={() => setReading(null)} where={where} rulings={readRulings} /></div>
+      : null
+    return <>{answering(
       // keyed by the question: its `leaving` (set by RESURRECT / PLAY) must not carry into a second Crypt question that
       // arrives in the same write (Resurrect twice): the button did nothing and a tapped card sank away (#348)
       <CryptPickerView key={cryptQ.id} onReadCard={setReading} onLook={() => { setReading(null); setPeek(true) }} onUndo={undoAsk} source={faceOf(src, false)} max={prompt.max} stones={stones} can={key => prompt.cards.includes(key)}
@@ -1541,7 +1542,7 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
         waiting={wlRes ? 'TAKE NOTHING' : kid ? 'Pick a Hero to play' : res ? 'Pick a Rise card to play' : 'Pick a card to play'}
         {...(wlRes ? { verb: 'RESURRECT', onSkip: () => void answerMe({ cards: [] }) } : {})}
         selected={selected} onToggle={toggle} onRead={() => setReading('source')} onPlay={() => void answerMe({ cards: selected })} />,
-    )
+    )}{reader}</>
   }
 
   // ── S5 · A choice a card asks for ──

@@ -578,6 +578,29 @@ export function CryptPickerView(p: {
     if (stacked) { const c = Math.max(1, Math.min(n, Math.floor((ground.w - PAD + GAP) / (STACK + GAP)))); return { c, w: STACK } }
     return room.w ? fit(n, room.w - 8, room.h - 16) : { c: 1, w: 70 }
   }
+  // the same card more than once (three Punches) lies as one stack marked ×3 (the user, 2026-12-08); a tap takes one
+  type Stack = { key: string; card: CardFaceData; keys: string[] }
+  const stackOf = (cards: PileCard[]): Stack[] => {
+    const out: Stack[] = [], at = new Map<string, Stack>()
+    for (const c of cards) {
+      const id = c.card.name + '\n' + c.card.text + (p.can(c.key) ? '' : '\n-')
+      const s = at.get(id)
+      if (s) s.keys.push(c.key)
+      else { const n = { key: c.key, card: c.card, keys: [c.key] }; at.set(id, n); out.push(n) }
+    }
+    return out
+  }
+  const onOf = (s: Stack) => s.keys.find(k => p.selected.includes(k))
+  const tapStack = (s: Stack) => {
+    const k = onOf(s) ?? s.keys.find(x => !p.selected.includes(x))
+    if (k) p.onToggle(k)
+  }
+  const count = (n: number, small?: boolean) => n > 1 ? (
+    <span aria-hidden style={{ position: 'absolute', right: -8, top: '46%', zIndex: 4, padding: small ? '1px 4px' : '2px 6px', borderRadius: 10, background: color.ink, color: color.card,
+      border: '2px solid ' + color.card, fontFamily: font.body, fontWeight: 700, fontSize: small ? 10 : 12, lineHeight: 1.1 }}>×{n}</span>
+  ) : null
+  // a stack shows the cards under it as edges peeking out behind
+  const under = (n: number) => n > 1 ? '3px 3px 0 ' + color.ink + ', 4px 4px 0 ' + color.card + (n > 2 ? ', 7px 7px 0 ' + color.ink + ', 8px 8px 0 ' + color.card : '') : undefined
   const chosen = p.stones.flatMap(s => s.cards.filter(c => p.selected.includes(c.key)).map(c => ({ c, s })))
   // design 12: on a short phone the yard becomes shelves
   const shelves = viewH() < 700
@@ -623,12 +646,13 @@ export function CryptPickerView(p: {
                     <span style={{ fontFamily: font.body, fontWeight: 700, fontSize: 9.5, letterSpacing: '.06em' }}>{empty ? 'EMPTY' : 'CRYPT · ' + st.cards.length}</span>
                   </div>
                   <div style={{ flex: 1, minWidth: 0, display: 'flex', flexWrap: 'wrap', alignItems: 'center', alignContent: 'center', gap: 6, padding: 6 }}>
-                    {empty ? <span style={{ fontFamily: font.body, fontWeight: 600, fontSize: 12 }}>Nothing here yet</span> : st.cards.map(c => {
-                      const ok = p.can(c.key), on = p.selected.includes(c.key)
+                    {empty ? <span style={{ fontFamily: font.body, fontWeight: 600, fontSize: 12 }}>Nothing here yet</span> : stackOf(st.cards).map(c => {
+                      const ok = p.can(c.key), on = !!onOf(c)
                       return (
-                        <div key={c.key} data-hint={'hand:' + c.key} data-sfx={ok ? (on ? 'unselect' : 'select') : 'error'} role={ok ? 'button' : undefined} aria-pressed={ok ? on : undefined} aria-label={c.card.name + (ok ? '' : ': ' + p.why)} onClick={ok ? () => p.onToggle(c.key) : undefined}
-                          style={{ position: 'relative', flex: 'none', cursor: ok ? 'pointer' : 'default', opacity: ok ? 1 : 0.45, borderRadius: radius.mini, boxShadow: on ? '0 0 0 3px ' + color.gold : undefined, transform: on ? 'translateY(-3px)' : undefined }}>
+                        <div key={c.key} data-hint={'hand:' + c.key} data-sfx={ok ? (on ? 'unselect' : 'select') : 'error'} role={ok ? 'button' : undefined} aria-pressed={ok ? on : undefined} aria-label={c.card.name + (c.keys.length > 1 ? ', ' + c.keys.length + ' of them' : '') + (ok ? '' : ': ' + p.why)} onClick={ok ? () => tapStack(c) : undefined}
+                          style={{ position: 'relative', flex: 'none', cursor: ok ? 'pointer' : 'default', opacity: ok ? 1 : 0.45, borderRadius: radius.mini, boxShadow: on ? '0 0 0 3px ' + color.gold : under(c.keys.length), transform: on ? 'translateY(-3px)' : undefined }}>
                           <CardFace card={c.card} variant="mini" riseBand={false} nameSize={8} style={{ width: cw, height: ch }} />
+                          {count(c.keys.length, true)}
                         </div>
                       )
                     })}
@@ -644,7 +668,8 @@ export function CryptPickerView(p: {
           {p.stones.map((s, si) => {
             const empty = !s.cards.length
             const rot = (i: number, n: number) => (n <= 1 ? 0 : [-4, 3, -2, 4, -3, 2][i % 6])
-            const { c: per, w: mw } = layout(s.cards.length)
+            const stacks = stackOf(s.cards)
+            const { c: per, w: mw } = layout(stacks.length)
             const mh = Math.round(mw / 0.69)
             const small = mw < 80
             const lit = s.cards.some(c => p.selected.includes(c.key))
@@ -668,21 +693,22 @@ export function CryptPickerView(p: {
                 <div data-fan style={{ alignSelf: 'stretch', flex: stacked ? 'none' : 1, minHeight: 0, display: empty ? 'flex' : 'grid', gridTemplateColumns: `repeat(${per}, ${mw}px)`, gap: GAP,
                   justifyContent: 'center', alignContent: 'end', alignItems: 'flex-end', paddingTop: 8, zIndex: 2 }}>
                   {empty ? <span style={{ fontFamily: font.body, fontWeight: 600, fontSize: 12, lineHeight: 1.3, textAlign: 'center', padding: '0 8px 10px' }}>Nothing here yet</span>
-                    : s.cards.map((c, i) => {
+                    : stacks.map((c, i) => {
                       const ok = p.can(c.key)
-                      const on = p.selected.includes(c.key)
+                      const on = !!onOf(c)
                       return (
-                        <div key={c.key} data-hint={'hand:' + c.key} data-sfx={ok ? (on ? 'unselect' : 'select') : 'error'} role={ok ? 'button' : undefined} aria-pressed={ok ? on : undefined} aria-label={c.card.name + (ok ? '' : ': ' + p.why)} onClick={ok ? () => p.onToggle(c.key) : undefined}
-                          style={{ position: 'relative', transform: on ? 'translateY(-12px)' : `rotate(${rot(i, s.cards.length)}deg)`,
+                        <div key={c.key} data-hint={'hand:' + c.key} data-sfx={ok ? (on ? 'unselect' : 'select') : 'error'} role={ok ? 'button' : undefined} aria-pressed={ok ? on : undefined} aria-label={c.card.name + (c.keys.length > 1 ? ', ' + c.keys.length + ' of them' : '') + (ok ? '' : ': ' + p.why)} onClick={ok ? () => tapStack(c) : undefined}
+                          style={{ position: 'relative', transform: on ? 'translateY(-12px)' : `rotate(${rot(i, stacks.length)}deg)`,
                             transition: 'transform 240ms cubic-bezier(.2,.9,.3,1.25), opacity 150ms linear', zIndex: on ? 3 : 1, cursor: ok ? 'pointer' : 'default',
                             opacity: !ok ? 0.45 : !on && chosen.length ? 0.6 : 1, borderRadius: radius.mini }}>
                           {/* fans in as the yard opens; leaves upward on PLAY */}
                           <div className={on && leaving ? 'dc-anim dc-sink dc-ease-in' : 'dc-anim dc-fly dc-ease-snap'} style={{ position: 'relative', borderRadius: radius.mini,
-                            boxShadow: on ? '0 0 0 3px ' + color.gold + ', 0 0 24px ' + color.lanternLight : undefined,
+                            boxShadow: on ? '0 0 0 3px ' + color.gold + ', 0 0 24px ' + color.lanternLight : under(c.keys.length),
                             ...(on && leaving ? { ['--d' as string]: '420ms', ['--y' as string]: '-' + Math.round(viewH() * 0.6) + 'px' }
                               : { ['--d' as string]: '160ms', ['--t' as string]: 320 + si * 90 + i * 40 + 'ms', ['--k0' as string]: 0.6, ['--o0' as string]: 0, ['--r1' as string]: '0deg' }) } as React.CSSProperties}>
                           <CardFace card={c.card} variant="mini" riseBand={false} style={{ width: mw, height: mh }} />
                           {leaving ? null : <ReadButton name={c.card.name} onRead={() => p.onReadCard(c.key)} small={small} top={small ? 22 : 24} />}
+                          {count(c.keys.length, small)}
                           {on ? <span aria-hidden style={{ position: 'absolute', top: -8, right: -8, width: 22, height: 22, borderRadius: '50%', background: color.gold, border: '2px solid ' + color.ink,
                             display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: font.body, fontWeight: 700, fontSize: 13, color: color.ink }}>✓</span> : null}
                           {ok ? null : <span style={{ position: 'absolute', left: -2, right: -2, top: '34%', background: color.card, border: '2px solid ' + color.ink, fontFamily: font.body, fontWeight: 700, fontSize: 10.5,

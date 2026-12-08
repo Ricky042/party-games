@@ -821,12 +821,14 @@ export const SCENARIOS: LabScenario[] = [
   },
   {
     id: 'wl-crypt', title: '71 · War of Light: the Crypt deck (Devour into Resurrect), and an Attack on an Ongoing card', me: 'p0',
-    note: 'Red into White (#310). Blood Rage: Devour 3. It eats Bleez from your hand (cost 4): +1, and +3 for a card costing 3 or more (4); Bleez goes to your Crypt. White Light: Resurrect 3 opens the Crypts: Jason Todd can come back to your hand, Bleez costs too much. Then Relic: +3 (7), and it asks: you may discard Sam\'s Qward (the only card in play; since #454 it goes to Sam\'s discard pile, not the Crypt). (Kyle Rayner, your commander, waits beside you: not called.)',
+    note: 'Red into White (#310). Blood Rage: Devour 3. It eats Bleez from your hand (cost 4): +1, and +3 for a card costing 3 or more (4); Bleez goes to your Crypt. White Light: Resurrect 3 opens the Crypts: Jason Todd can come back to your hand, Bleez costs too much. Your three Punches lie as one stack marked ×3, Sam\'s two Vulnerabilities as ×2; READ a card and Back, and the yard stays as it was (no deal again). Then Relic: +3 (7), and it asks: you may discard Sam\'s Qward (the only card in play; since #454 it goes to Sam\'s discard pile, not the Crypt). (Kyle Rayner, your commander, waits beside you: not called.)',
     build: () => {
       const s = wlTable()
       P(s, 'p0').hero = 'wlhKyle'
       P(s, 'p0').hand = ['wlBloodRage#50', 'wlBleez#50', 'wlWhiteLight#50', 'wlSvRelic#50']
-      P(s, 'p0').crypt = ['wlJasonTodd#50']
+      // three Punches lie as one stack marked ×3, Sam's two Vulnerabilities as ×2 (2026-12-08)
+      P(s, 'p0').crypt = ['wlJasonTodd#50', 'punch#52', 'punch#53', 'punch#54']
+      P(s, 'p1').crypt = ['vulnerability#55', 'vulnerability#56']
       P(s, 'p1').locations = ['wlQward#51']
       return s
     },

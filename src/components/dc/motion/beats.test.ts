@@ -308,6 +308,39 @@ describe('DC motion: the deal follows the card', () => {
       if (!hadWindow) delete g.window
     }
   })
+
+  // "the draw a card animation still flipping multiple times it needs to be the same as base game" (the user,
+  // 2026-12-08): War of Light's hand screen moves while a card is dealt (the Champion hint's advice arriving over the
+  // bar), and the back turned away where the tile had been while the card turned in at its new place
+  it('a dealt card\'s back keeps to its tile when the screen moves under it', () => {
+    const g = globalThis as { window?: unknown }
+    const hadWindow = 'window' in g
+    if (!hadWindow) g.window = {}
+    try {
+      const noop = () => {}
+      const root = { offsetLeft: 0, offsetTop: 0, offsetParent: null, offsetWidth: 375, offsetHeight: 812, querySelector: (sel: string) => (sel.includes('hand:kidFlash#0') ? tile : null) }
+      const tile = { offsetLeft: 12, offsetTop: 550, offsetWidth: 172, offsetHeight: 118, offsetParent: root, parentElement: root,
+        style: { visibility: '', setProperty: noop }, classList: { add: noop, remove: noop, [Symbol.iterator]: function* () {} } }
+      const added: ReactNode[] = []
+      const c: PlanCtx = {
+        root: root as unknown as HTMLElement, prev: screen(), now: screen([handTile('kidFlash#0', 2)]), me: 'p0', seats: ['p0', 'p1', 'p2'],
+        face: inst => faceOf(inst), isWeakness: () => false, lineUpBefore: [], lineUpNow: [], handBefore: [], handNow: ['kidFlash#0'], turnBefore: 'p0',
+        ghosts: { add: n => { added.push(n); return added.length }, remove: () => {} },
+      }
+      const p = planBatch([{ n: 1, kind: 'draw', by: 'p0', count: 1 } as DcMotionEntry], c)
+      for (const s of [...p.steps].sort((a, b) => a.at - b.at)) s.run()
+      const flip = added.find(n => isValidElement(n) && (n.type as { name?: string }).name === 'RefillFlip')
+      expect(isValidElement(flip)).toBe(true)
+      const follow = isValidElement(flip) ? (flip.props as { follow?: () => { y: number } | null }).follow : undefined
+      expect(typeof follow).toBe('function')
+      expect(follow?.()?.y).toBe(550)
+      // the hint's strip comes in over the bar: the hand moves up
+      tile.offsetTop = 480
+      expect(follow?.()?.y).toBe(480)
+    } finally {
+      if (!hadWindow) delete g.window
+    }
+  })
 })
 
 describe('DC motion: the sounds each beat plays (names from audio/derive/dcCues.ts)', () => {

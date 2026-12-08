@@ -385,19 +385,39 @@ export function DiscFlip({ box, hero, faceDown, delay = 0 }: { box: Box; hero?: 
 }
 
 /** The back half of a Line-Up refill: a card back on the slot turning away (the real row turns in after it). */
-export function RefillFlip({ box, delay = 0, dur = 140, onEnd }: { box: Box; delay?: number; dur?: number
+export function RefillFlip({ box, delay = 0, dur = 140, onEnd, follow }: { box: Box; delay?: number; dur?: number
   /** the back has turned away (at once when reduced motion draws no turn): a dealt card's tile turns in on this, on
    *  the back's own clock, so a slow phone can't turn the card in before or under its back */
-  onEnd?: () => void }) {
+  onEnd?: () => void
+  /** where the card it stands for is drawn now, read every frame: the back stays on its tile if the screen moves
+   *  under it while it turns (a dealt card) */
+  follow?: () => Box | null }) {
   const turn = useRef<HTMLDivElement>(null)
+  const outer = useRef<HTMLDivElement>(null)
   const end = useRef(onEnd)
   end.current = onEnd
+  const track = useRef(follow)
+  track.current = follow
   useLayoutEffect(() => {
     const el = turn.current
     if (el && end.current && getComputedStyle(el).animationName === 'none') end.current()
   }, [])
+  // War of Light's hand screen can move while a card is dealt (the Champion hint's advice arriving over the bar, the
+  // pill bars or the pile rail changing height): a back left where the tile was turned away there while the card
+  // turned in at its new place, a card flipping twice (the user, 2026-12-08). The back keeps to the tile instead.
+  useLayoutEffect(() => {
+    if (!track.current || typeof requestAnimationFrame !== 'function') return
+    let id = 0
+    const step = () => {
+      const b = track.current?.(), el = outer.current
+      if (b && el) Object.assign(el.style, { left: b.x + 'px', top: b.y + 'px', width: b.w + 'px', height: b.h + 'px' })
+      id = requestAnimationFrame(step)
+    }
+    step()
+    return () => cancelAnimationFrame(id)
+  }, [])
   return (
-    <div style={{ ...place(box), perspective: 700, zIndex: 2 }}>
+    <div ref={outer} style={{ ...place(box), perspective: 700, zIndex: 2 }}>
       <div ref={turn} className={anim('flip-a', dur, delay, 'in', true)} onAnimationEnd={e => { if (e.target === e.currentTarget) end.current?.() }}
         style={{ width: '100%', height: '100%', ...timing(dur, delay) }}><CardBack style={{ borderRadius: radius.tile }} /></div>
     </div>
