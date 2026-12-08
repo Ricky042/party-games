@@ -117,6 +117,8 @@ function EmptySlot({ n, tight }: { n: number; tight?: boolean }) {
 // ── The commanders' sheet ───────────────────────────────────────────────────────────────────────────────────────
 
 export interface CommanderRow { id: string; inst: string; name: string; short: string; corps: WlCorps; words: string; kw: string | null; have: number; need: number; unlocked: boolean; cost: number
+  /** the unlock's lines, each with how far you are */
+  terms: { label: string; have: number; need: number }[]
   /** the call button is live: your turn, unlocked, enough Power */
   ready: boolean
   /** Power still short (0 when you can pay) */
@@ -140,8 +142,8 @@ export function CommandersSheet({ seats, rows, myTurn, onCall, onRead, onClose }
           <div style={{ flex: 'none', fontFamily: font.body, fontWeight: 600, fontSize: 12.5, lineHeight: 1.3, color: color.muted }}>
             Open to everyone: call any one whose unlock you meet, once a game. Calling clears your Punches and Vulnerabilities.
           </div>
-          <div style={{ flex: '1 1 0', minHeight: 0, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 6, paddingBottom: 12 }}>
-            {rows.map(r => <Row key={r.id} r={r} myTurn={myTurn} onCall={() => onCall(r)} onRead={() => onRead(r)} />)}
+          <div className="pg-noscroll" style={{ flex: '1 1 0', minHeight: 0, overflowY: 'auto', display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gridAutoRows: 'max-content', alignContent: 'start', gap: 9, padding: '0 2px 14px 0' }}>
+            {byColour(rows).map(r => <CommanderCard key={r.id} r={r} myTurn={myTurn} onCall={() => onCall(r)} onRead={() => onRead(r)} />)}
           </div>
         </div>
       </DcFrame>
@@ -149,34 +151,41 @@ export function CommandersSheet({ seats, rows, myTurn, onCall, onRead, onClose }
   )
 }
 
-function Row({ r, myTurn, onCall, onRead }: { r: CommanderRow; myTurn: boolean; onCall: () => void; onRead: () => void }) {
+/** Yours first, then the ones you can call now, then by colour, the cheaper before the dearer. */
+const byColour = (rows: CommanderRow[]) => [...rows].sort((a, b) => Number(b.state === 'mine') - Number(a.state === 'mine') || Number(b.ready) - Number(a.ready) || a.corps.localeCompare(b.corps) || a.cost - b.cost)
+
+function CommanderCard({ r, myTurn, onCall, onRead }: { r: CommanderRow; myTurn: boolean; onCall: () => void; onRead: () => void }) {
   const hx = CORPS_HEX[r.corps]
   const shut = r.state === 'shut'
-  const pct = r.need ? Math.min(1, r.have / r.need) : 1
-  const label = r.state === 'mine' ? (r.inPlay ? 'IN PLAY' : 'CALL AGAIN ' + r.cost) : shut ? 'CALLED ANOTHER' : !r.unlocked ? 'LOCKED' : r.ready ? 'CALL ' + r.cost : r.short_ > 0 ? r.short_ + ' MORE' : 'CALL ' + r.cost
+  const left = r.terms.reduce((n, t) => n + t.need - t.have, 0)
+  const label = r.state === 'mine' ? (r.inPlay ? 'IN PLAY' : 'CALL AGAIN ' + r.cost) : shut ? 'CALLED ANOTHER' : !r.unlocked ? left + ' TO GO' : r.ready ? 'CALL ' + r.cost : r.short_ > 0 ? r.short_ + ' MORE POWER' : 'CALL ' + r.cost
   const live = r.ready && myTurn
+  const mine = r.state === 'mine'
   return (
-    <div data-dc={'cmdrow:' + r.id} style={{ flex: 'none', display: 'flex', alignItems: 'stretch', gap: 8, minHeight: 56, boxSizing: 'border-box', background: shut ? 'rgba(43,33,25,.06)' : color.white, border: '2px ' + (r.unlocked && !shut ? 'solid' : 'dashed') + ' ' + color.ink, borderRadius: radius.tile, overflow: 'hidden', opacity: shut ? 0.6 : 1 }}>
-      <button type="button" data-sfx="cardOpen" onClick={onRead} aria-label={`${r.name}: ${r.words}`} style={{ flex: 1, minWidth: 0, display: 'flex', alignItems: 'stretch', gap: 8, padding: 0, background: 'transparent', border: 0, textAlign: 'left', cursor: 'pointer', color: color.ink }}>
-        <span style={{ flex: 'none', width: 46, position: 'relative', borderRight: '2px solid ' + color.ink, background: hx.hex, ...(r.unlocked ? {} : { filter: 'saturate(.35)' }) }}>
-          <CardArt cardId={r.id} type="hero" iconSize={20} dot={3} fit style={{ position: 'absolute', inset: 0 }} />
-        </span>
-        <span style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', justifyContent: 'center', gap: 2, padding: '4px 0' }}>
-          <b style={{ fontFamily: font.display, fontWeight: 400, fontSize: 17, letterSpacing: '.03em', lineHeight: 1, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{r.name}</b>
-          <span style={{ fontFamily: font.body, fontWeight: 600, fontSize: 11.5, lineHeight: 1.15, color: color.muted, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{r.words}</span>
-          {r.kw ? (
-            <span style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-              <span style={{ fontFamily: font.body, fontWeight: 700, fontSize: 10.5, letterSpacing: '.05em', color: r.unlocked ? GREEN : color.ink, whiteSpace: 'nowrap' }}>{r.kw.toUpperCase()} {Math.min(r.have, r.need)}/{r.need}</span>
-              <span aria-hidden style={{ flex: 1, minWidth: 18, maxWidth: 80, height: 6, borderRadius: 3, border: '1.5px solid ' + color.ink, boxSizing: 'border-box', background: 'rgba(43,33,25,.12)', overflow: 'hidden' }}>
-                <span style={{ display: 'block', height: '100%', width: pct * 100 + '%', background: r.unlocked ? GREEN : color.gold }} />
-              </span>
-            </span>
-          ) : null}
+    <div data-dc={'cmdrow:' + r.id} style={{ display: 'flex', flexDirection: 'column', minWidth: 0, background: color.white, border: '2px solid ' + color.ink, borderRadius: radius.tile, overflow: 'hidden', opacity: shut ? 0.55 : 1, boxShadow: live || mine ? '0 0 0 2.5px ' + color.gold + ', 2px 2px 0 2.5px ' + color.ink : '2px 2px 0 ' + color.ink }}>
+      <button type="button" data-sfx="cardOpen" onClick={onRead} aria-label={`${r.name}: ${r.words}`} style={{ display: 'block', position: 'relative', height: 84, padding: 0, border: 0, borderTop: '4px solid ' + hx.hex, background: hx.hex, cursor: 'pointer', textAlign: 'left' }}>
+        <CardArt cardId={r.id} type="hero" iconSize={28} dot={3} fit style={{ position: 'absolute', inset: 0 }} />
+        <span style={{ position: 'absolute', left: 0, right: 0, bottom: 0, padding: '12px 6px 4px', background: 'linear-gradient(transparent, rgba(20,14,8,.88))', display: 'flex', alignItems: 'flex-end', gap: 4 }}>
+          <b style={{ flex: 1, minWidth: 0, fontFamily: font.display, fontWeight: 400, fontSize: 14, letterSpacing: 0, lineHeight: 1, color: color.white, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{r.name}</b>
+          <span aria-label={r.cost + ' Power'} style={{ flex: 'none', width: 22, height: 22, borderRadius: '50%', background: color.gold, border: '1.5px solid ' + color.ink, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontFamily: font.display, fontSize: 15, color: color.ink }}>{r.cost}</span>
         </span>
       </button>
-      <button type="button" data-sfx="press" data-dc={'call:' + r.id} disabled={!live} onClick={onCall} aria-label={`${label} ${r.name}`}
-        style={{ flex: 'none', width: 78, margin: 5, boxSizing: 'border-box', borderRadius: 8, cursor: live ? 'pointer' : 'default', fontFamily: font.display, fontSize: 14, letterSpacing: '.03em', lineHeight: 1.05, padding: '0 4px', textAlign: 'center',
-          background: live ? color.gold : 'transparent', color: live ? color.ink : color.muted, border: '2px ' + (live ? 'solid' : 'dashed') + ' ' + (live ? color.ink : color.muted), boxShadow: live ? '2px 2px 0 ' + color.ink : 'none' }}>{label}</button>
+      <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: 5, padding: '6px 6px 7px' }}>
+        {r.terms.map(t => {
+          const done = t.have >= t.need
+          return (
+            <div key={t.label} aria-label={`${t.label}: ${t.have} of ${t.need}`} style={{ display: 'flex', flexDirection: 'column', gap: 2, opacity: done ? 0.6 : 1 }}>
+              <span style={{ fontFamily: font.body, fontWeight: 700, fontSize: 11, lineHeight: 1.1, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{done ? '✓ ' : ''}{t.label}</span>
+              <span aria-hidden style={{ display: 'flex', gap: 2 }}>
+                {Array.from({ length: t.need }, (_, i) => <span key={i} style={{ flex: 1, height: 6, borderRadius: 2, border: '1.5px solid ' + color.ink, background: i < t.have ? (done ? GREEN : color.gold) : 'transparent' }} />)}
+              </span>
+            </div>
+          )
+        })}
+        <button type="button" data-sfx="press" data-dc={'call:' + r.id} disabled={!live} onClick={onCall} aria-label={`${label} ${r.name}`}
+          style={{ marginTop: 'auto', height: 36, boxSizing: 'border-box', borderRadius: 8, cursor: live ? 'pointer' : 'default', fontFamily: font.display, fontSize: 14, letterSpacing: '.03em', padding: '0 4px', whiteSpace: 'nowrap', overflow: 'hidden',
+            background: live ? color.gold : 'transparent', color: live || mine ? color.ink : color.muted, border: '2px ' + (live ? 'solid' : 'dashed') + ' ' + (live ? color.ink : color.muted), boxShadow: live ? '2px 2px 0 ' + color.ink : 'none' }}>{label}</button>
+      </div>
     </div>
   )
 }

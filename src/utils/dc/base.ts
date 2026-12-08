@@ -20,7 +20,7 @@ import { vpPriceNow } from './wolLevers'
 import { wolBegan, wolBuried, wolDefeated, wolGameOver, wolSvExtra, wolDefends, wolDestroyed, wolDiscarded, wolDredgeAsk, wolDredgeTake, wolGained, wolPlayed, wolReturnBorrowed, wolSetup, wolStep, wolSweep, wolLineUpOrder } from './wol'
 import { wlInfo } from '../../data/dcWolCards'
 import { wlbOn } from './wolPatch'
-import { wlbRecallCards, wlbRecallMost, wlbRecallNeed, wlbReturnCards } from './wolb'
+import { wlbRecallCards, wlbDid, wlbRecallMost, wlbRecallNeed, wlbReturnCards } from './wolb'
 import { caravanOnly, isMirage, srOn, srReturnMirages, srToll } from './saltroad'
 import type { DcBuy } from './core'
 
@@ -848,6 +848,7 @@ function turnStep(st: DcState, cont: DcCont, answers?: Record<string, DcAnswer>)
         if (n <= 0 || !p.discard.includes(c) || p.deck.length < need) continue
         // the discards may set off Madness: it waits for the start of the next turn (wolDiscarded)
         log(st, 'keyword', pid, c, undefined, { note: 'recall', count: need })
+        wlbDid(st, pid, 'recall')
         wlbEndDraw(() => { for (const top of p.deck.slice(0, need)) discardCard(st, pid, top, 'deck', c) })
         remove(p.discard, c)
         p.hand.push(c)

@@ -49,7 +49,7 @@ export const PLAYER = {
   wlBattery: 'irrelevant', wlCharges: 'irrelevant', wlDredged: 'irrelevant',
   // War of Light Balanced's, public, read by encoder v6's seat facts (Will, held Madness, recalled; the commander called
   // as the best unlock, 1)
-  wlbWill: 'public', wlbMad: 'public', wlbRecalled: 'public', wlbCmd: 'public',
+  wlbWill: 'public', wlbMad: 'public', wlbRecalled: 'public', wlbDid: 'public', wlbCmd: 'public',
   // the base set's and Justice League Dark's
   hero2: 'irrelevant', dealt: 'irrelevant', underHero: 'irrelevant', scorePile: 'irrelevant', sealedFrom: 'irrelevant',
 } as const satisfies Record<keyof DcPlayer, Cls>

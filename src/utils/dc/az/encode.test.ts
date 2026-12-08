@@ -163,6 +163,8 @@ const MUT: Record<string, Record<string, Mut>> = {
     wlbWill: { prep: balanced, go: (st, x) => { st.players[x.foe].wlbWill = 4 } },
     wlbMad: { prep: balanced, go: (st, x) => { st.players[x.pid].wlbMad = [`${WL_BACKS[0].id}#91`] } },
     wlbRecalled: { prep: balanced, go: (st, x) => { st.players[x.foe].wlbRecalled = 2 } },
+    // (read through the commanders' unlocks)
+    wlbDid: { prep: (st, x) => { balanced(st); Object.assign(st.players[x.foe], { hand: [], deck: [], discard: [], locations: [] }) }, go: (st, x) => { st.players[x.foe].wlbDid = { madness: 3, construct: 3, surveil: 3, recall: 3, pilePlay: 3, delve: 3, entomb: 3, destroyed: 3, willSpent: 3, resurrect: 3 } } },
     // a foe who owns nothing has unlocked no commander; one called counts as unlocked
     wlbCmd: { prep: (st, x) => { balanced(st); Object.assign(st.players[x.foe], { hand: [], deck: [], discard: [], locations: [] }) }, go: (st, x) => { st.players[x.foe].wlbCmd = WL_HEROES[0].cmd } },
   },

@@ -137,10 +137,14 @@ describe('War of Light Balanced: the cards', () => {
     for (const c of WL_COMMANDERS) {
       expect(c.wl?.unlock, c.id).toBeDefined()
       expect(kws).toContain(c.wl!.unlock!.kw)
-      expect(c.wl!.unlock!.n, c.id).toBeGreaterThan(0)
+      // the 4-cost asks two different things, the 6-cost three
+      expect(c.wl!.unlock!.terms, c.id).toHaveLength(c.cost === 4 ? 2 : 3)
     }
-    // two a colour, one unlocked by 2 of its keyword and one by 4
-    for (const col of COLOURS) expect(WL_COMMANDERS.filter(c => c.wl?.colour === col).map(c => c.wl!.unlock!.n).sort(), col).toEqual([2, 4])
+    // the two of a colour ask for nothing alike
+    for (const col of COLOURS) {
+      const asks = WL_COMMANDERS.filter(c => c.wl?.colour === col).flatMap(c => c.wl!.unlock!.terms!.map(({ n: _n, ...t }) => JSON.stringify(t)))
+      expect(new Set(asks).size, col).toBe(asks.length)
+    }
     expect(WL_COMMANDERS.filter(c => c.wl?.colour === 'green').map(c => c.name).sort()).toEqual(['Jessica Cruz', 'Simon Baz'])
     expect(WL_HEROES.filter(h => h.wl.colour === 'green').map(h => h.name).sort()).toEqual(['Jessica Cruz', 'Simon Baz'])
     for (const h of WL_HEROES) expect(h.text, h.id).toContain(`call for ${WL_COMMANDERS.find(c => c.id === h.cmd)!.cost} Power`)

@@ -2126,8 +2126,13 @@ export const SCENARIOS: LabScenario[] = [
   },
   {
     id: 'wlb-commanders', title: '191 · War of Light Balanced: the twelve new commanders', me: 'p0',
-    note: 'The commanders sheet, open: Karu-Sil, Natromo (Yellow), Booster Gold, Bart Allen (Blue), Ra’s al Ghul, Deathstorm (Black), Rankorr, Supergirl, Red Lantern (Red), Jessica Cruz, Simon Baz (Green), Captain Boomerang, Isis (White): each with new art, its words, its unlock ("DELVE 2/4") and a CALL button live only when unlocked and paid for (4 or 6). Scroll the list: all twelve rows fit and no name is cut. Tap a row to read the card.',
+    note: 'The commanders sheet, open: two cards to a row, each colour’s 4 beside its 6. A card is its art, name and cost, then a checklist of what it asks (each line with its own pips, a tick when met) and one button: n TO GO, n MORE POWER or CALL. Scroll for all twelve; no name or line is cut. Tap the art to read the card.',
     build: () => { const s = wlbVillainTable('wlbSvLobo#0'); s.wlbMenace = 2; s.turn!.power = 5; return s }, cmds: true, steps: [],
+  },
+  {
+    id: 'wlb-commanders-ready', title: '193 · War of Light Balanced: a commander ready to call', me: 'p0',
+    note: 'The same sheet with Karu-Sil’s unlock met (3 Villains, Madness set off once): it sorts to the top with a gold ring and a live CALL 4.',
+    build: () => { const s = wlbVillainTable('wlbSvLobo#0'); s.turn!.power = 5; const p = s.players.p0; p.discard = [...(p.discard ?? []), 'wlcSinestro#9', 'wlbSvLobo#7', 'wlbSvLobo#8', 'wlbSvLobo#9']; p.wlbDid = { madness: 1, surveil: 1 }; return s }, cmds: true, steps: [],
   },
   {
     id: 'wl-forge-table', title: '180 · Lantern Forge: your turn, two cards charged', me: 'p0',

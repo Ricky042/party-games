@@ -358,7 +358,7 @@ describe('War of Light Balanced: the commanders, open to everyone', () => {
     expect(mine.ready).toBe(false)
     expect(calls(st).length).toBe(WL_COMMANDERS.filter(c => c.copies > 0).length)
     st.players.p0.hand = [`${B}#3`]
-    expect(wlbUnlock(st, 'p0', `${CMD}#p0`)).toEqual({ have: 2, need: 2, kw: 'madness' })
+    expect(wlbUnlock(st, 'p0', `${CMD}#p0`)).toMatchObject({ have: 2, need: 2, kw: 'madness' })
     expect(calls(st).find(a => a.key === `call:${CMD}#p0`)!.ready).toBe(true)
   })
   it('several players call the same one; each calls once; the call clears Punches and Vulnerabilities, not Weaknesses, with no Will', () => {

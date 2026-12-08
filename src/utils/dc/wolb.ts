@@ -4,7 +4,7 @@
 // overlay turns it on. Imports only core.ts, wolPatch.ts, wolbRules.ts and the data (wol.ts and wolPassives.ts import each
 // other in a cycle; this module stays out of it).
 import type { DcPlayer, DcState } from '../../types/dc'
-import { WL_COMMANDERS, wlCommander, type WlDelve, type WlInfo, type WlOp, type WlbKw } from '../../data/dcWolCards'
+import { WL_COMMANDERS, wlCommander, type WlDelve, type WlInfo, type WlOp, type WlbKw, type WlbTerm, type WlbDeed } from '../../data/dcWolCards'
 import { P, arr, baseId, cardOf, remove } from './core'
 import { WLB_RULES } from './wolbRules'
 import { wlb, wlbOn } from './wolPatch'
@@ -138,10 +138,31 @@ export function wlbOwned(st: DcState, pid: string): string[] {
   return [...p.deck, ...p.hand, ...p.discard, ...played, ...p.locations.filter(l => !wlCommander(baseId(l)))]
 }
 /** A commander's unlock for pid: the cards they own with its keyword, and how many it needs (need 0: open). */
-export function wlbUnlock(st: DcState, pid: string, cmd: string): { have: number; need: number; kw: WlbKw | null } {
+export function wlbUnlock(st: DcState, pid: string, cmd: string): { have: number; need: number; kw: WlbKw | null; terms: WlbProgress[] } {
   const u = wlCommander(baseId(cmd))?.wl?.unlock
-  if (!u || !wlb(st, 'wlbCmdUnlock')) return { have: 0, need: 0, kw: null }
-  return { have: wlbOwned(st, pid).filter(c => wlbHasKw(c, u.kw)).length, need: u.n, kw: u.kw }
+  if (!u || !wlb(st, 'wlbCmdUnlock')) return { have: 0, need: 0, kw: null, terms: [] }
+  const owned = wlbOwned(st, pid)
+  const p = st.players[pid]
+  const terms = (u.terms ?? [{ own: u.kw, n: u.n ?? 0 }]).map(t => {
+    const have = 'own' in t ? owned.filter(c => wlbHasKw(c, t.own)).length
+      : 'type' in t ? owned.filter(c => cardOf(c).type === t.type).length
+        : 'cost' in t ? owned.filter(c => cardOf(c).cost >= t.cost).length
+          : 'crypt' in t ? (p?.crypt ?? []).length
+            : p?.wlbDid?.[t.did] ?? 0
+    return { term: t, label: wlbTermLabel(t), have: Math.min(have, t.n), need: t.n }
+  })
+  // (each line counts only up to what it asks, so one can't stand in for another)
+  return { have: terms.reduce((n, t) => n + t.have, 0), need: terms.reduce((n, t) => n + t.need, 0), kw: u.kw, terms }
+}
+export interface WlbProgress { term: WlbTerm; label: string; have: number; need: number }
+const KW_WORD: Record<WlbKw, string> = { madness: 'Madness cards', undying: 'Undying cards', recall: 'Recall cards', delve: 'Delve cards', will: 'Will cards', resurrect: 'Resurrect cards', entomb: 'Entomb cards', ember: 'Ember cards', construct: 'Constructs' }
+const TYPE_WORD: Record<string, string> = { hero: 'Heroes', villain: 'Villains', superPower: 'Super Powers', equipment: 'Equipment', location: 'Locations' }
+const DEED_WORD: Record<WlbDeed, string> = { madness: 'Madness set off', construct: 'Constructs built', surveil: 'Surveils', recall: 'Cards Recalled', pilePlay: 'Played from discard', delve: 'Delves', entomb: 'Entombs', destroyed: 'Your cards destroyed', willSpent: 'Will spent', resurrect: 'Resurrects' }
+export const wlbTermLabel = (t: WlbTerm): string => ('own' in t ? KW_WORD[t.own] : 'type' in t ? TYPE_WORD[t.type] ?? t.type : 'cost' in t ? `Cards costing ${t.cost}+` : 'crypt' in t ? 'Cards in your Crypt' : DEED_WORD[t.did])
+/** pid did one of the things a commander may ask for. */
+export function wlbDid(st: DcState, pid: string, deed: string) {
+  const p = st.players[pid]
+  if (p && wlbOn(st)) p.wlbDid = { ...p.wlbDid, [deed]: (p.wlbDid?.[deed] ?? 0) + 1 }
 }
 export const wlbUnlocked = (st: DcState, pid: string, cmd: string): boolean => { const u = wlbUnlock(st, pid, cmd); return u.have >= u.need }
 /** Every commander a Balanced player may call (War of Light's twelve; a card cut by the overlay, copies 0, is not offered). */
@@ -172,5 +193,6 @@ export const wlbPlayerFields = (p: DcPlayer): Partial<DcPlayer> => {
     ...(mad.length ? { wlbMad: mad } : {}),
     ...(p.wlbRecalled ? { wlbRecalled: p.wlbRecalled } : {}),
     ...(p.wlbCmd ? { wlbCmd: p.wlbCmd } : {}),
+    ...(p.wlbDid && Object.keys(p.wlbDid).length ? { wlbDid: p.wlbDid } : {}),
   }
 }

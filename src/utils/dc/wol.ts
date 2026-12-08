@@ -17,7 +17,7 @@ import type { DcAnswer, DcCont, DcLogEntry, DcOp, DcState } from '../../types/dc
 import { bindWlRules, syncWlPool, wlb, wlbOn } from './wolPatch'
 import type { WlCond, WlCount, WlFoeOp, WlInfo, WlOp, WlUse, WlVp, WlWhen } from '../../data/dcWolCards'
 import {
-  isConstruct, wlbBatch, wlbCallCost, wlbInPlay, wlbClear, wlbCommanderIds, wlbConstructs, wlbDelveFodder, wlbDelvePlus, wlbDelveStep, wlbDelveSteps,
+  isConstruct, wlbDid, wlbBatch, wlbCallCost, wlbInPlay, wlbClear, wlbCommanderIds, wlbConstructs, wlbDelveFodder, wlbDelvePlus, wlbDelveStep, wlbDelveSteps,
   wlbGainWill, wlbSafe, wlbSpendWill, wlbUnlock, wlbWill, wlbWillOnDestroy,
 } from './wolb'
 import { WLB_RULES } from './wolbRules'
@@ -214,6 +214,7 @@ function playable(st: DcState, pid: string, src: string, op: Extract<WlOp, { k: 
  *  default), after the step under way. `n` is the count a `min` checks; `type` the card type a `type` checks. */
 function fire(st: DcState, pid: string, when: WlWhen, o: FireOpts = {}) {
   if (!st.wol || !ownTurn(st, pid)) return
+  wlbDid(st, pid, when)
   const p = P(st, pid)
   const sources: [string, NonNullable<WlInfo['on']>][] = [
     ...srInPlay(st, pid).flatMap(l => (info(l)?.on ? [[l, info(l)!.on!] as [string, NonNullable<WlInfo['on']>]] : [])),
@@ -1165,7 +1166,7 @@ function wlbCalls(st: DcState, pid: string): DcAbility[] {
   }
   return wlbCommanderIds().map(id => {
     const c = `${id}#${pid}`, cost = wlbCallCost(st, pid, c), u = wlbUnlock(st, pid, c)
-    const progress = u.kw ? ` (${u.kw.toUpperCase()} ${Math.min(u.have, u.need)}/${u.need})` : ''
+    const progress = u.terms.length === 1 && u.kw ? ` (${u.kw.toUpperCase()} ${u.have}/${u.need})` : u.kw ? ` (${u.have}/${u.need})` : ''
     return { key: `call:${c}`, source: c, label: `Call ${cardOf(c).name}: ${cost} Power${progress}`, ready: u.have >= u.need && power >= cost }
   })
 }
@@ -1247,6 +1248,7 @@ export function activateWolAbility(st: DcState, pid: string, key: string): DcSta
     case 'will':
       if (!wlbSpendWill(s, pid, u.cost.n + passiveWillTax(s))) return null
       log(s, 'keyword', pid, a.source, undefined, { note: 'will', count: u.cost.n + passiveWillTax(s) })
+      wlbDid(s, pid, 'willSpent')
       runOps(s, pid, a.source, u.ops)
       break
   }
@@ -1519,6 +1521,7 @@ export function wolStep(st: DcState, cont: DcCont, answers?: Record<string, DcAn
       }
       if (how === 'will' && wl?.will && wlbSpendWill(st, by, wl.will.n + passiveWillTax(st))) {
         log(st, 'keyword', by, src, undefined, { note: 'will', count: wl.will.n + passiveWillTax(st) })
+        wlbDid(st, by, 'willSpent')
         runOps(st, by, src, arr<WlOp>(wl.will.ops))
         return true
       }

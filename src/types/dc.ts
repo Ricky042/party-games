@@ -159,6 +159,8 @@ export interface DcPlayer {
   wlbMad?: string[]
   /** War of Light Balanced: the cards Recalled at this player's last end-of-turn draw; absent: none */
   wlbRecalled?: number
+  /** War of Light Balanced: how often you've done each thing this game, for the commanders' unlocks */
+  wlbDid?: Record<string, number>
   /** War of Light Balanced: the commander this player called (its card id; once a game) */
   wlbCmd?: string
 

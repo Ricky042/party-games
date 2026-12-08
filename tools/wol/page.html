@@ -855,7 +855,10 @@ if (DATA.balanced) {
   const cp = l => l.reduce((n, c) => n + c.copies, 0)
   const cardsBy = c => B.cards.filter(x => x.colour === c)
   const kwOf = (l, k) => l.filter(x => x.keywords.includes(k))
-  const un = u => u ? u.n + ' ' + (KWNAME[u.kw] ?? u.kw) + ' card' + (u.n === 1 ? '' : 's') : ''
+  const TYPES = { hero: 'Heroes', villain: 'Villains', superPower: 'Super Powers', equipment: 'Equipment' }
+  const DEEDS = { madness: 'set off Madness', construct: 'build a Construct', surveil: 'Surveil', recall: 'Recall a card', pilePlay: 'play a card from your discard pile', delve: 'Delve', entomb: 'Entomb', destroyed: 'have a card of yours destroyed', willSpent: 'spend Will', resurrect: 'Resurrect' }
+  const term = t => t.own ? t.n + ' ' + (KWNAME[t.own] ?? t.own) + ' card' + (t.n === 1 ? '' : 's') : t.type ? t.n + ' ' + TYPES[t.type] : t.cost ? t.n + ' card costing ' + t.cost + '+' : t.crypt ? t.n + ' cards in your Crypt' : DEEDS[t.did] + (t.n === 1 ? '' : ' ' + t.n + ' times')
+  const un = u => u ? u.terms.map(term).join(', ') : ''
   const cnt = (st) => B.cards.filter(c => c.status === st).length
 
   // header

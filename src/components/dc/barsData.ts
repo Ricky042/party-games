@@ -223,7 +223,7 @@ export function wlbCommanderRows(gs: DcState, me: string, myTurn: boolean, power
     const cost = wlbCallCost(gs, me, inst)
     const ready = !!abilities.find(a => a.key === 'call:' + inst)?.ready
     const state: CommanderRow['state'] = !p.wlbCmd ? 'open' : p.wlbCmd === id ? 'mine' : 'shut'
-    return { id, inst, name: card?.name ?? id, short: cmdShort(id)?.[0] ?? (card?.name ?? '').toUpperCase(), corps: card?.wl?.colour ?? 'green', words: cmdShort(id)?.[1] ?? '', kw: u.kw, have: u.have, need: u.need,
+    return { id, inst, name: card?.name ?? id, short: cmdShort(id)?.[0] ?? (card?.name ?? '').toUpperCase(), corps: card?.wl?.colour ?? 'green', words: cmdShort(id)?.[1] ?? '', kw: u.kw, have: u.have, need: u.need, terms: u.terms.map(({ label, have, need }) => ({ label, have, need })),
       unlocked: u.have >= u.need, cost, ready, short_: Math.max(0, cost - power), state, inPlay: p.locations.includes(inst) }
   })
 }

@@ -39,7 +39,22 @@ export interface CommitChanges {
 
 export const COMMIT_CHANGES: CommitChanges[] = [
   {
-    decision: 610, date: '2026-12-09',
+    decision: 611, date: '2026-12-09',
+    subject: 'War of Light Balanced: each commander asks for its own things',
+    changes: [
+      {
+        title: 'A checklist, not one count',
+        was: 'Every commander asked for 2 or 4 cards of one keyword, listed in rows.',
+        what: 'The 4-cost commanders ask two different things and the 6-cost three: card types, keywords, and things you have done. The sheet is two cards to a row, each with its checklist.',
+        tries: [
+          { label: 'The twelve', lab: 'dc', entry: 'wlb-commanders', look: 'Two to a row, every line with its pips.' },
+          { label: 'One ready', lab: 'dc', entry: 'wlb-commanders-ready', look: 'Karu-Sil on top with a live CALL 4.' },
+        ],
+      },
+    ],
+  },
+  {
+    decision: 610, date: '2026-12-09', hash: 'e80e58f',
     subject: 'War of Light Balanced: every Construct can be played instead of built',
     changes: [
       {
@@ -53,7 +68,7 @@ export const COMMIT_CHANGES: CommitChanges[] = [
     ],
   },
   {
-    decision: 609, date: '2026-12-09',
+    decision: 609, date: '2026-12-09', hash: 'af24d3d',
     subject: 'War of Light Balanced: Delve reads as a ladder',
     changes: [
       {

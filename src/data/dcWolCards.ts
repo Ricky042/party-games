@@ -172,6 +172,11 @@ export interface WlUse {
   any?: true
   label: string
 }
+/** One line of a Balanced commander's unlock: cards you own (with a keyword, of a type, costing at least so much, or
+ *  in your Crypt), or something you've done this game. */
+export type WlbTerm = { n: number } & ({ own: WlbKw } | { type: DcCardType } | { cost: number } | { crypt: true } | { did: WlbDeed })
+export type WlbDeed = 'madness' | 'construct' | 'surveil' | 'recall' | 'pilePlay' | 'delve' | 'entomb' | 'destroyed' | 'willSpent' | 'resurrect'
+
 /** War of Light Balanced: what a commander's unlock counts among the cards you own outside your Crypt. */
 export type WlbKw = 'madness' | 'undying' | 'recall' | 'delve' | 'will' | 'resurrect' | 'construct' | 'ember' | 'entomb'
 /** War of Light Balanced, Delve: the plain effect is `fx`; Delve destroys any number of cards costing 1 or more from your
@@ -241,7 +246,8 @@ export interface WlInfo {
   /** Ember: when this card is destroyed, these ops happen (its Power only on your own turn) */
   ember?: WlOp[]
   /** a commander: called only once you own `n` cards outside your Crypt carrying `kw` */
-  unlock?: { kw: WlbKw; n: number }
+  /** `kw`: the commander's keyword (the bots and encoders read it). `terms`: what it asks for; without them, `n` cards with `kw`. */
+  unlock?: { kw: WlbKw; n?: number; terms?: WlbTerm[] }
   /** War of Light Balanced, a Super-Villain: what it does for whoever's turn it is while it is the face-up top one
    *  (the same lines as `on`; its other passives are hooks in wolPassives.ts) */
   top?: WlTrigger[]
