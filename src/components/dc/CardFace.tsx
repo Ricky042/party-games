@@ -233,7 +233,11 @@ export function WholeLines({ style, children }: { style: React.CSSProperties; ch
 /** A card's text as printed: each line its own paragraph with a gap between, the Power line first (the user asked for
  *  "+2 Power" apart from "Attack: …"), an ability's opening word set off. Blackest Night's keywords are tags
  *  (keywordTags). */
-export function CardText({ text, gap = '0.45em', style, threshold, met, stays, compact }: {
+/** set while a CardText with `icons` renders: its keyword tags show the mark and the number, never the name */
+let ICON_ONLY = false
+export function CardText({ text, gap = '0.45em', style, threshold, met, stays, compact, icons }: {
+  /** keyword tags as icons: the choice tiles, where the name is only noise */
+  icons?: boolean
   /** a small face: a Delve ladder is one line of inline rungs, which can be clamped like any other */
   compact?: boolean
   text: string; gap?: string; style?: React.CSSProperties; threshold?: CardFaceData['threshold']
@@ -243,7 +247,8 @@ export function CardText({ text, gap = '0.45em', style, threshold, met, stays, c
   stays?: boolean | 'construct'
 }) {
   const lines = (stays ? withStays(text) : text).split('\n').filter(Boolean)
-  return (
+  ICON_ONLY = !!icons
+  const out = (
     <div style={{ display: 'flex', flexDirection: 'column', gap, ...style }}>
       {lines.map((line, i) => {
         const steps = delveSteps(line)
@@ -261,6 +266,8 @@ export function CardText({ text, gap = '0.45em', style, threshold, met, stays, c
       })}
     </div>
   )
+  ICON_ONLY = false
+  return out
 }
 
 /** War of Light Balanced: a "Delve — 3+: X; 6+: Y." line as its steps, or null for any other line. */
@@ -330,7 +337,7 @@ function keywordTags(line: string, th?: CardFaceData['threshold'], met?: CardFac
   })
   return line.split(tokens).map((part, i) => {
     if (i % 2 === 0) return part || null
-    if (part.startsWith('When you discard')) return <span key={i} style={tag(color.white, color.ink, { boxShadow: 'inset 0 0 0 1.5px ' + color.ink })}><WhenDiscardedMark size={11} /><span style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis' }}>WHEN DISCARDED</span></span>
+    if (part.startsWith('When you discard')) return <span key={i} style={tag(color.white, color.ink, { boxShadow: 'inset 0 0 0 1.5px ' + color.ink })}><WhenDiscardedMark size={11} /><span style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis' }}>{ICON_ONLY ? '' : 'WHEN DISCARDED'}</span></span>
     if (part === 'Threshold —') {
       const on = !!th?.on
       const n = th?.line && th.line !== 7 ? ' ' + th.line : ''
@@ -345,12 +352,12 @@ function keywordTags(line: string, th?: CardFaceData['threshold'], met?: CardFac
     }
     // #279: Madness takes When discarded's tag (it replaces it); Haunt is an ink tag with the Crypt's mark
     // Round B (final_A/dc-pass, 14, 15): Madness a crimson tag with its mask, Haunt a lantern-light tag with its ghost
-    if (part === 'Madness —') return <span key={i} style={tag(color.madness, color.white)}><MadnessMark size={11} /><span style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis' }}>MADNESS</span></span>
-    if (part === 'Haunt —') return <span key={i} style={tag(color.lanternLight, color.ink, { boxShadow: 'inset 0 0 0 1.5px ' + color.ink })}><HauntMark size={11} /><span style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis' }}>HAUNT</span></span>
-    if (part === 'Rise.') return <span key={i} style={tag(color.lantern, color.white)}><RiseMark size={10} />RISE</span>
-    if (part === 'Black Lantern.') return <span key={i} style={tag(color.ink, color.lanternLight, { boxShadow: 'inset 0 0 0 1.5px ' + color.lantern })}><LanternRingMark size={11} /><span style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis' }}>BLACK LANTERN</span></span>
-    if (part === 'Undying.') return <span key={i} style={tag(color.lantern, color.white)}><RiseMark size={10} />UNDYING</span>
-    const word = (w: string) => <span style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis' }}>{w}</span>
+    if (part === 'Madness —') return <span key={i} style={tag(color.madness, color.white)}><MadnessMark size={11} /><span style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis' }}>{ICON_ONLY ? '' : 'MADNESS'}</span></span>
+    if (part === 'Haunt —') return <span key={i} style={tag(color.lanternLight, color.ink, { boxShadow: 'inset 0 0 0 1.5px ' + color.ink })}><HauntMark size={11} /><span style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis' }}>{ICON_ONLY ? '' : 'HAUNT'}</span></span>
+    if (part === 'Rise.') return <span key={i} style={tag(color.lantern, color.white)}><RiseMark size={10} />{ICON_ONLY ? null : 'RISE'}</span>
+    if (part === 'Black Lantern.') return <span key={i} style={tag(color.ink, color.lanternLight, { boxShadow: 'inset 0 0 0 1.5px ' + color.lantern })}><LanternRingMark size={11} /><span style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis' }}>{ICON_ONLY ? '' : 'BLACK LANTERN'}</span></span>
+    if (part === 'Undying.') return <span key={i} style={tag(color.lantern, color.white)}><RiseMark size={10} />{ICON_ONLY ? null : 'UNDYING'}</span>
+    const word = (w: string) => <span style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis' }}>{ICON_ONLY ? w.replace(/^\D+/, '') : w}</span>
     const gold = tag(color.gold, color.ink, { boxShadow: 'inset 0 0 0 1.5px ' + color.ink })
     if (/^Devour \d —$/.test(part)) return <span key={i} style={tag(color.ink, color.white)}><FallenMark size={11} />{word('DEVOUR ' + part.slice(7, 8))}</span>
     // (no mark, tight letters: RESURRECT N is the longest tag and has to fit a tile's text column at 375 wide)

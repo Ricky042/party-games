@@ -5,7 +5,7 @@
 import type React from 'react'
 import type { CardFaceData } from './types'
 import { CardArt } from './CardArt'
-import { CardFace } from './CardFace'
+import { CardFace, CardText, constructFace } from './CardFace'
 import { RaysLayer } from './Frame'
 import { color, dcSkin, dcWord, font, radius, typeColor } from './tokens'
 import { corpsLook } from './wlLook'
@@ -118,7 +118,7 @@ function PickTile({ card, compact, anchor, onPress, onRead, sfx }: { card: CardF
         <span style={{ flex: 1, minWidth: 0, alignSelf: 'center', padding: '2px 0', fontFamily: font.display, fontSize: compact || viewH() < 700 || viewW() < 400 ? 11.5 : 13.5, letterSpacing: '0', lineHeight: 0.95, overflow: 'hidden', display: '-webkit-box', WebkitBoxOrient: 'vertical', WebkitLineClamp: compact ? 1 : 3, overflowWrap: 'anywhere', ...(co?.barShadow ? { textShadow: co.barShadow } : {}) }}>{card.name.toUpperCase()}</span>
       </div>
       <CardArt cardId={card.id} type={card.type} iconSize={34} style={{ flex: '1 1 0', minHeight: 24, borderBottom: compact ? 0 : '2px solid ' + color.ink }} />
-      {compact ? null : <div style={{ flex: '0 1 auto', minHeight: 40, maxHeight: '62%', overflowY: 'auto', padding: '4px 5px 30px', fontFamily: font.body, fontWeight: 700, fontSize: viewH() < 700 ? 10.5 : 11.5, lineHeight: 1.25 }}>{card.text ? card.text.replace(/\n/g, ' ').split(/Madness\s*[—-]\s*/).flatMap((part, i, all) => i === 0 ? [<span key={i}>{part} </span>] : [<span key={'m' + i} style={{ display: 'inline-flex', verticalAlign: 'middle', padding: '1px 3px', marginRight: 3, background: color.madness, borderRadius: 2 }}><MadnessMark size={10} /></span>, <span key={i}>{part}{i < all.length - 1 ? ' ' : ''}</span>]) : '(No effect)'}</div>}
+      {compact ? null : <div style={{ flex: '0 1 auto', minHeight: 40, maxHeight: '62%', overflowY: 'auto', padding: '4px 5px 30px', fontFamily: font.body, fontWeight: 700, fontSize: viewH() < 700 ? 10.5 : 11.5, lineHeight: 1.25 }}>{card.text ? <CardText icons compact text={card.text} gap="0.3em" threshold={card.threshold} met={card.wlMet} stays={constructFace(card) ? 'construct' : card.id.startsWith('wl') || card.id.startsWith('bn')} /> : '(No effect)'}</div>}
       {onRead ? <button data-sfx="read" onClick={e => { e.stopPropagation(); onRead() }} style={{ position: 'absolute', right: -2, bottom: -2, width: compact ? 44 : 48, height: compact ? 26 : 28, zIndex: 3, border: 0, borderRadius: '6px 0 4px 0', background: color.ink, color: color.card, fontFamily: font.display, fontSize: compact ? 13 : 14, letterSpacing: '.04em', cursor: 'pointer' }}>READ</button> : null}
     </div>
   )

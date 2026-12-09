@@ -52,6 +52,8 @@ import {
 } from '../components/dc/Views'
 import type { ChoiceCard, PileTab, TableCard } from '../components/dc/Views'
 import { EdCall } from '../components/dc/EdCall'
+// the flying commander call is off: it played on top of the original call takeover (the user, 2026-12-10: keep the one underneath)
+const ED_FLY_CALL = false
 import { EdIntro } from '../components/dc/EdIntro'
 import { MotionRoot, MotionMonitor, monitor, motionDebug, useDcMotion, useExit, EXIT, A, T, ms, ScreenFx } from '../components/dc/motion'
 import type { DcMotionApi } from '../components/dc/motion'
@@ -272,7 +274,7 @@ export function DcGameScreen({ game, lab, onSettled }: { game: GameHook; lab?: D
       {gs ? <TableNews gs={gs} me={me} takeover={takeover} picks={picks} blocks={blocks} motionLeft={motion.api.timeLeft} hold={shownUp || flipUp || momentUp} /> : null}
       {gradesHere ? <MoveGradePop marks={marks} {...(lab?.grades === 'gallery' && marks.length ? { pinned: marks[marks.length - 1] } : {})} /> : null}
       {introOn && gs?.turn ? <EdIntro seats={gs.seatOrder.filter(id => gs.players[id]).map(id => ({ id, name: gs.players[id].name }))} first={gs.players[gs.turn.pid]?.name ?? ''} onDone={() => setIntroOn(false)} /> : null}
-      {gs && wlbOn(gs) && gs.turn && !introOn ? <EdCall gs={gs} me={me} /> : null}
+      {ED_FLY_CALL && gs && wlbOn(gs) && gs.turn && !introOn ? <EdCall gs={gs} me={me} /> : null}
       {gs ? <TableShown gs={gs} me={me} takeover={takeover} motionLeft={motion.api.timeLeft} onUp={setShownUp} behind={flipUp || momentUp} /> : null}
       {/* not over the hero draft: it has no seats for the bubbles and the tip to point at */}
       {gs && gs.turn && talk.enabled ? <TalkLayer talk={talk} players={players} seatOrder={gs.seatOrder} me={me} covered={covered} /> : null}

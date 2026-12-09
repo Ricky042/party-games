@@ -84,11 +84,10 @@ export function EdChoiceBand({ verb, words, source, picked, limit, ordered, dest
         {Array.from({ length: places }, (_, i) => {
           const c = shown[i]
           return c ? (
-            <div key={c.key} className="dc-anim dc-slam dc-ease-snap" style={{ ['--d' as string]: '260ms', ['--k' as string]: 1.5, ['--ra' as string]: (i % 2 ? '6deg' : '-6deg'), ['--rb' as string]: (i % 2 ? '1.5deg' : '-1.5deg'), position: 'relative', flex: 'none', width: w, height: h } as React.CSSProperties}>
+            <div key={c.key} role="button" aria-label={'Put ' + c.card.name + ' back'} data-sfx="unselect" onClick={() => onBack(c.key)} className="dc-anim dc-slam dc-ease-snap" style={{ cursor: 'pointer',  ['--d' as string]: '260ms', ['--k' as string]: 1.5, ['--ra' as string]: (i % 2 ? '6deg' : '-6deg'), ['--rb' as string]: (i % 2 ? '1.5deg' : '-1.5deg'), position: 'relative', flex: 'none', width: w, height: h } as React.CSSProperties}>
               <CardFace card={c.card} variant="mini" riseBand={false} nameSize={Math.max(9, Math.round(w / 8))} style={{ width: w, height: h, boxShadow: '3px 3px 0 #000' }} />
               {ordered ? <span style={{ position: 'absolute', left: -6, top: -6, zIndex: 3, width: 22, height: 22, borderRadius: '50%', border: '2px solid ' + color.ink, background: color.gold, color: color.ink, display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: font.display, fontSize: 13 }}>{i + 1}</span> : null}
               {destroy ? <span aria-hidden style={{ position: 'absolute', left: '50%', top: '42%', transform: 'translate(-50%,-50%) rotate(-12deg)', fontFamily: font.display, fontSize: Math.max(14, w / 3.6), color: color.gold, WebkitTextStroke: '1.5px ' + color.ink, letterSpacing: '.04em', pointerEvents: 'none' }}>TORN</span> : null}
-              <button onClick={() => onBack(c.key)} data-sfx="unselect" aria-label={'Put ' + c.card.name + ' back'} style={{ position: 'absolute', right: -5, top: -9, zIndex: 4, width: 26, height: 26, borderRadius: '50%', border: '2px solid ' + color.ink, background: color.card, color: color.ink, fontFamily: font.body, fontWeight: 700, fontSize: 14, lineHeight: 1, cursor: 'pointer', padding: 0 }}>↩</button>
             </div>
           ) : (
             <div key={'e' + i} style={{ flex: 'none', width: w, height: h, border: '2.5px dashed ' + th.accent, borderRadius: 6, opacity: 0.75, display: 'flex', alignItems: 'center', justifyContent: 'center', color: th.accent, fontFamily: font.display, fontSize: Math.max(16, w / 3) }}>{i + 1}</div>

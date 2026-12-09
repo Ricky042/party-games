@@ -1515,3 +1515,5 @@ Rule: a player-noticeable change to Tend, DC or War of Light bumps that game's c
 631. Emerald Dawn: the pick prompts (Recall, Destroy, Discard, Devour, Surveil, Resurrect) get a cinematic band, one colour per keyword, a slamming shout, a big n/limit count, a rail of every place (never overlapping) and sweeping rays (edGround.tsx EdChoiceBand, edTheme); lab 185, 215-217. The news and avoided screens follow.
 
 632. Emerald Dawn: every takeover and pick is cinematic (edGround.tsx EdScene, EdBurst): INCOMING, CONFIRMED, hands shown, top card, the news sheet, NOT A SCRATCH (steel blue, starburst, bigger covers), Two-Face (CALL IT!), Rise (violet band), Relic/Warth (red PICK ONE! band), mode picks (CHOOSE ONE!, never a keyword colour). Lab 218-226.
+
+633. Emerald Dawn: the pick tiles show a card's text as separate lines with keyword tags as icon plus number (CardText icons); a picked card goes back when tapped anywhere on it (no back buttons); the flying commander call is off (ED_FLY_CALL in DcGameScreen) because it played over the original call takeover, which stays.
