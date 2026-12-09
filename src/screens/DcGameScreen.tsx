@@ -51,6 +51,7 @@ import {
   AttackView, ConfirmedView, CardView, ChoiceView, DeckPeek, DraftView, HandView, HeroView, MenuView, HeroesDealtView, PilesView, PlayerView, RackView, RevealView, WatchView, YourTurnBanner,
 } from '../components/dc/Views'
 import type { ChoiceCard, PileTab, TableCard } from '../components/dc/Views'
+import { EdIntro } from '../components/dc/EdIntro'
 import { MotionRoot, MotionMonitor, monitor, motionDebug, useDcMotion, useExit, EXIT, A, T, ms, ScreenFx } from '../components/dc/motion'
 import type { DcMotionApi } from '../components/dc/motion'
 import { StripTalkContext, TalkSettingsContext, useTableTalk, useTalkSettings } from '../components/dc/emotes/useTableTalk'
@@ -235,6 +236,15 @@ export function DcGameScreen({ game, lab, onSettled }: { game: GameHook; lab?: D
     roomKey: gs ? `${gs.roomCode}:${gs.createdAt}` : '', enabled: typeof window !== 'undefined' && !!gs && !onSettled && !game.isSoloMode && (!lab || /[?&]helper/.test(window.location?.hash ?? '')),
     settled: !motion.busy && !covered && !shownUp && !flipUp && !logOpen,
   })
+  // Emerald Dawn's opening: once, over the first turn, for a phone that stood in the lobby (or when the address says intro=1)
+  const [introOn, setIntroOn] = useState(false)
+  const introTried = useRef(false)
+  useEffect(() => {
+    if (introTried.current || !gs?.turn) return
+    introTried.current = true
+    if (wlbOn(gs) && (/[?&]intro=1/.test(window.location.hash) || (lobbySeen.has(gs.roomCode) && gs.logCount <= 1))) setIntroOn(true)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [!!gs?.turn])
   return (
     <DcNight.Provider value={gs?.set === 'jld'}>
     <PassiveDraft.Provider value={lab?.pvDraft ?? true}>
@@ -254,6 +264,7 @@ export function DcGameScreen({ game, lab, onSettled }: { game: GameHook; lab?: D
       </MotionRoot>
       {gs ? <TableNews gs={gs} me={me} takeover={takeover} picks={picks} blocks={blocks} motionLeft={motion.api.timeLeft} hold={shownUp || flipUp || momentUp} /> : null}
       {gradesHere ? <MoveGradePop marks={marks} {...(lab?.grades === 'gallery' && marks.length ? { pinned: marks[marks.length - 1] } : {})} /> : null}
+      {introOn && gs?.turn ? <EdIntro seats={gs.seatOrder.filter(id => gs.players[id]).map(id => ({ id, name: gs.players[id].name }))} first={gs.players[gs.turn.pid]?.name ?? ''} onDone={() => setIntroOn(false)} /> : null}
       {gs ? <TableShown gs={gs} me={me} takeover={takeover} motionLeft={motion.api.timeLeft} onUp={setShownUp} behind={flipUp || momentUp} /> : null}
       {/* not over the hero draft: it has no seats for the bubbles and the tip to point at */}
       {gs && gs.turn && talk.enabled ? <TalkLayer talk={talk} players={players} seatOrder={gs.seatOrder} me={me} covered={covered} /> : null}

@@ -2104,6 +2104,11 @@ export const SCENARIOS: LabScenario[] = [
     build: () => { const s = wlbTable(); P(s, 'p0').hero = ''; P(s, 'p1').discard = [...P(s, 'p1').discard, 'wlRedRing#81', 'wlBloodRage#82', 'wlBlueRing#83']; P(s, 'p2').discard = [...P(s, 'p2').discard, 'wlBlueRing#84', 'wlDove#85']; return s }, steps: [],
   },
   {
+    id: 'wlb-intro', title: '210 · Emerald Dawn: the opening', me: 'p0',
+    note: 'Open /#/ed-lab?s=wlb-intro&intro=1 (reload to replay): about 3.2 s: nine lights ring up, EMERALD DAWN rises, the seat rings fly in with names, FIRST UP names the first player. Tap to skip. Reduced motion shows it still for a moment. In a real game it plays once, for a phone that stood in the lobby.',
+    build: () => wlbTable(), steps: [],
+  },
+  {
     id: 'wlb-ready', title: '208 · Emerald Dawn: what is ready to use', me: 'p0',
     note: 'Scarecrow in your Battery has its once-a-turn use ready: the slot breathes a gold ring and reads ● READY. Your Madness and Surveil meet a commander’s unlock, so the commanders button breathes too and says READY. Under reduced motion both keep a steady gold outline.',
     build: () => { const s = wlbTable(); const p = P(s, 'p0'); p.locations = ['wlScarecrow#61', ...p.locations.filter(l => !/^wlScarecrow/.test(l))]; p.wlbDid = { madness: 1, surveil: 1 }; return s }, steps: [],
