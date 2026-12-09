@@ -2099,6 +2099,11 @@ export const SCENARIOS: LabScenario[] = [
     build: () => { const s = wlbTable(); s.turn = { ...s.turn!, pid: 'p1', power: 4 }; return s }, steps: [],
   },
   {
+    id: 'wlb-rings', title: '209 · Emerald Dawn: the seat rings before a commander', me: 'p0',
+    note: 'No commander is called yet, so no letters: each disc is a ring of the colours that player is collecting (Priya mostly red with some blue, Sam all blue, Jo nothing yet: an empty ring), a lantern in the middle in their leading colour. Check them on the strip at 430, 390 and 375, and that the active seat still pulses.',
+    build: () => { const s = wlbTable(); P(s, 'p0').hero = ''; P(s, 'p1').discard = [...P(s, 'p1').discard, 'wlRedRing#81', 'wlBloodRage#82', 'wlBlueRing#83']; P(s, 'p2').discard = [...P(s, 'p2').discard, 'wlBlueRing#84', 'wlDove#85']; return s }, steps: [],
+  },
+  {
     id: 'wlb-ready', title: '208 · Emerald Dawn: what is ready to use', me: 'p0',
     note: 'Scarecrow in your Battery has its once-a-turn use ready: the slot breathes a gold ring and reads ● READY. Your Madness and Surveil meet a commander’s unlock, so the commanders button breathes too and says READY. Under reduced motion both keep a steady gold outline.',
     build: () => { const s = wlbTable(); const p = P(s, 'p0'); p.locations = ['wlScarecrow#61', ...p.locations.filter(l => !/^wlScarecrow/.test(l))]; p.wlbDid = { madness: 1, surveil: 1 }; return s }, steps: [],

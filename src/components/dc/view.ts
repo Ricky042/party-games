@@ -16,6 +16,7 @@ import type { WlFoeOp, WlOp } from '../../data/dcWolCards'
 import { SR_NO_HOUSE } from '../../data/dcSaltroadCards'
 import { masterOf, srLegend, srOn } from '../../utils/dc/saltroad'
 import { wlbOn } from '../../utils/dc/wolPatch'
+import { wlbSpectrum } from '../../utils/dc/wol'
 
 // The screens draw one game at a time and say whether it's a War of Light game (DcGameScreen, DcEndScreen), as they do
 // for Blackest Night's revised cards: there, a card with no Corps (Punch, Vulnerability, Weakness) is the plain cream
@@ -150,6 +151,8 @@ export function seatsOf(st: DcState, me: string, isAway: (id: string) => boolean
       id, name: p.bot ? `${p.name} · bot` : p.name, initial: (p.name.trim()[0] ?? '?').toUpperCase(),
       // War of Light Balanced: no hero is dealt; the disc takes the commander's face once one is called
       ...(p.hero || cmdFace(p.wlbCmd) ? { hero: (p.hero || cmdFace(p.wlbCmd)) as HeroId, heroName: heroName(p.hero || cmdFace(p.wlbCmd)) } : {}),
+      // Emerald Dawn: until a commander is called, the disc is a ring of the colours they are collecting
+      ...(wlbOn(st) && !p.hero && !cmdFace(p.wlbCmd) ? { spectrum: wlbSpectrum(st, id) } : {}),
       isYou: id === me, isTurn: st.turn?.pid === id, away: isAway(id), heroFaceDown: !!p.heroDown,
       ...(st.set === 'jld' ? { sealed: p.scorePile.length, ...(lentBy(st, id).length ? { lending: true } : {}) } : {}),
       // Blackest Night: every seat shows its Crypt (Saltroad's Tomb only once it holds a card: the Legend and Vow come first)

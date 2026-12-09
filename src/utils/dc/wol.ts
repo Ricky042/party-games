@@ -1006,6 +1006,16 @@ function wlbSvDeal(s: DcState) {
 const stillIn = (st: DcState) => st.seatOrder.filter(id => st.players[id] && !st.kicked?.includes(id))
 const colourOf = (inst: string) => cardOf(inst).wl?.colour
 
+/** A player's colours so far, biggest share first (Emerald Dawn's seat ring, until a commander is called): each
+ *  coloured card they own counts once; starters and Weaknesses have no colour and are not in it. */
+export function wlbSpectrum(st: DcState, pid: string): { colour: string; n: number }[] {
+  const p = st.players[pid]
+  if (!p) return []
+  const tally: Record<string, number> = {}
+  for (const c of [...p.deck, ...p.hand, ...p.discard, ...p.locations, ...(p.wlBattery ?? [])]) { const k = colourOf(c); if (k) tally[k] = (tally[k] ?? 0) + 1 }
+  return Object.entries(tally).map(([colour, n]) => ({ colour, n })).sort((a, b) => b.n - a.n || a.colour.localeCompare(b.colour))
+}
+
 /** How much each colour matters to this table: each player's share of their own cards in it (Crypt apart), a little more
  *  for their commander's colour, and the trailing players count for more. */
 function wlbColourWeights(st: DcState): Record<string, number> {

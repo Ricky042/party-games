@@ -4,6 +4,7 @@ import { artFile } from './artAliases';
 import { RollingNumber } from './motion/RollingNumber';
 import { color, dcSkin, dcWord, font, typeColor } from './tokens';
 import { SrMasterDisc, WaterMark } from './srMarks';
+import { CORPS_HEX } from './wlLook';
 
 /** A card type's mark. `missing`: the same shape as a dashed outline (War of Light's Delirium gauge, a type not in the
  *  pile: README_ROUND_W.md W6). */
@@ -53,9 +54,12 @@ export function ArtShapes({ art, size }: { art: CardArtData; size: number | stri
 }
 
 /** A hero as a disc: rays + emblem-free motif. faceDown shows the card back (Captain Cold, proposed). */
-export function HeroDisc({ hero, size = 34, faceDown = false, away = false, initial }: { hero?: HeroId; size?: number; faceDown?: boolean; away?: boolean;
+export function HeroDisc({ hero, size = 34, faceDown = false, away = false, initial, spectrum }: { hero?: HeroId; size?: number; faceDown?: boolean; away?: boolean;
   /** a seat with no hero (War of Light Balanced, until a commander is called): the player's initial */
-  initial?: string }) {
+  initial?: string
+  /** Emerald Dawn, no commander yet: a ring of the colours they hold (empty at the start), a lantern in the middle */
+  spectrum?: { colour: string; n: number }[] }) {
+  if (!hero && !faceDown && spectrum) return <SpectrumDisc spectrum={spectrum} size={size} away={away} />;
   if (!hero && !faceDown && initial) return <div style={{ width: size, height: size, flex: 'none', borderRadius: '50%', border: '2px ' + (away ? 'dashed' : 'solid') + ' ' + color.ink, background: color.card, color: color.ink, display: 'flex', alignItems: 'center', justifyContent: 'center', boxSizing: 'border-box', fontFamily: font.display, fontSize: size * 0.55, lineHeight: 1 }}>{initial}</div>;
   // Saltroad's Caravan Masters (no pictures yet): their House's disc with their initials
   if (hero && !faceDown && String(hero).startsWith('srm') && !artFile(hero)) return <SrMasterDisc id={hero} size={size} away={away} />;
@@ -80,6 +84,26 @@ export function HeroDisc({ hero, size = 34, faceDown = false, away = false, init
       )}
     </div>
   );
+}
+
+/** A seat with no commander yet: its rim is split into arcs by the colours of the cards they own, the leading colour's
+ *  lantern in the middle; an empty ring waits at the start of a game. */
+function SpectrumDisc({ spectrum, size, away }: { spectrum: { colour: string; n: number }[]; size: number; away: boolean }) {
+  const total = spectrum.reduce((n, s) => n + s.n, 0)
+  const hex = (c: string) => CORPS_HEX[c as keyof typeof CORPS_HEX]?.hex ?? '#9c8f7c'
+  let at = 0
+  const stops = spectrum.map(s => { const from = at; at += (s.n / total) * 360; return hex(s.colour) + ' ' + from.toFixed(1) + 'deg ' + at.toFixed(1) + 'deg' }).join(', ')
+  const lead = spectrum[0] ? hex(spectrum[0].colour) : undefined
+  const rim = Math.max(4, Math.round(size * 0.17))
+  return (
+    <div data-dc="spectrum" style={{ width: size, height: size, flex: 'none', borderRadius: '50%', boxSizing: 'border-box', border: '2px ' + (away ? 'dashed' : 'solid') + ' ' + color.ink, background: total ? 'conic-gradient(from -90deg, ' + stops + ')' : color.card, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: rim }}>
+      <div style={{ width: '100%', height: '100%', borderRadius: '50%', background: color.ink, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+        <svg width="62%" height="62%" viewBox="0 0 24 24" aria-hidden>
+          <circle cx="12" cy="12" r="7" fill="none" stroke={lead ?? '#9c8f7c'} strokeWidth="3.4" strokeDasharray={lead ? undefined : '3 2.6'} />
+        </svg>
+      </div>
+    </div>
+  )
 }
 
 const VP_PATH = 'M12.00 2.30L14.59 9.24L21.99 9.56L16.18 14.16L18.17 21.29L12.00 17.20L5.83 21.29L7.82 14.16L2.01 9.56L9.41 9.24Z';
