@@ -207,7 +207,12 @@ export function batteryOf2(gs: DcState, me: string, myTurn: boolean, power: numb
       lit: !!wlInfo(id)?.on && wolWent(gs, inst), ready: !!a?.ready, used: !!kind && kind !== 'any' && abilityUsed(gs, inst) }
   })
   const rows = wlbCommanderRows(gs, me, myTurn, power)
-  return { slots, max: wolSlots(gs, me), locations, villains, called: !!p?.wlbCmd, callable: rows.filter(r => r.state === 'open' && r.unlocked && r.cost <= power && myTurn).length }
+  const cInst = p?.wlbCmd ? p.wlbCmd + '#' + me : ''
+  const cmdIn = !!cInst && (p?.locations ?? []).includes(cInst)
+  const cKind = cmdIn ? tapKind(baseId(cInst)) : undefined
+  const cmd = cmdIn ? { inst: cInst, id: baseId(cInst), name: cardOf(cInst).name, corps: (wlCardOrNull(baseId(cInst))?.wl?.colour ?? 'green') as BatteryData['slots'][0]['corps'],
+    ready: !!abilities.find(x => x.source === cInst && x.key.startsWith('use:'))?.ready, used: !!cKind && cKind !== 'any' && abilityUsed(gs, cInst), once: !!cKind } : undefined
+  return { slots, max: wolSlots(gs, me), locations, villains, ...(cmd ? { cmd } : {}), called: !!p?.wlbCmd, callable: rows.filter(r => r.state === 'open' && r.unlocked && r.cost <= power && myTurn).length }
 }
 
 /** War of Light Balanced: every commander with its unlock's progress, the cost to call it and whether CALL is live. */

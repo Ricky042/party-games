@@ -11,7 +11,7 @@ import type { Seat } from './PlayerStrip'
 import { PlayerStrip } from './PlayerStrip'
 import { DcFrame } from './Frame'
 import { color, font, radius } from './tokens'
-import { viewW } from '../../design/simulate'
+import { viewH, viewW } from '../../design/simulate'
 
 export interface BatterySlotData { inst: string; id: string; name: string; fx: string; corps: WlCorps; type: CardType
   /** its once-a-turn line has gone off this turn */
@@ -24,7 +24,9 @@ export interface BatteryData { slots: BatterySlotData[]; max: number; locations:
   /** the beaten Super-Villains, in the order beaten (a row of their own: "VILLAINS · no slot") */
   villains?: BatteryVillain[]
   /** commanders you could call now (the crown's count) */
-  callable: number; called: boolean }
+  callable: number; called: boolean
+  /** your called commander, in play: it takes the crown button's place */
+  cmd?: { inst: string; id: string; name: string; corps: WlCorps; ready: boolean; used: boolean; once: boolean } }
 
 const GREEN = '#1e8a3c'
 
@@ -32,21 +34,16 @@ const GREEN = '#1e8a3c'
 /** a ready thing breathes a gold ring: the one look for "you can use this now" (still under reduced motion) */
 const READY_CSS = '@keyframes ed-ready{0%,100%{box-shadow:0 0 0 0 rgba(255,200,40,0)}50%{box-shadow:0 0 0 4px rgba(255,200,40,.75)}}.ed-ready{animation:ed-ready 1.6s ease-in-out infinite}@media (prefers-reduced-motion: reduce){.ed-ready{animation:none;outline:3px solid #ffc828;outline-offset:1px}}'
 export function Battery({ b, onOpen, onCommanders }: { b: BatteryData; onOpen: (inst: string) => void; onCommanders?: () => void }) {
-  const full = b.slots.length >= b.max
   // a Ranx on top can leave more Constructs than slots: every one still shows (the next play asks which to destroy)
   const shown = Math.max(b.max, b.slots.length)
   return (
     <div data-dc="battery" style={{ flex: 'none', display: 'flex', flexDirection: 'column', gap: 4, marginRight: -12, paddingRight: 12 }}>
       <style>{READY_CSS}</style>
       <div style={{ display: 'flex', alignItems: 'stretch', gap: 5, height: 50 }}>
-        <span style={{ flex: 'none', width: 34, boxSizing: 'border-box', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 2, background: GREEN, color: color.white, border: '2px solid ' + color.ink, borderRadius: 5, fontFamily: font.display, fontSize: 10, letterSpacing: '.03em', lineHeight: 1 }}>
-          BATT
-          <small style={{ fontFamily: font.body, fontWeight: 700, fontSize: 10, color: full ? color.gold : color.white }}>{b.slots.length}/{b.max}</small>
-        </span>
         {Array.from({ length: shown }, (_, i) => b.slots[i] ? <Slot key={b.slots[i].inst} s={b.slots[i]} onOpen={() => onOpen(b.slots[i].inst)} /> : <EmptySlot key={'e' + i} n={i + 1} tight={shown > 3} />)}
-        {onCommanders ? (
+        {onCommanders && b.cmd ? <CmdSpot c={b.cmd} onPress={onCommanders} /> : onCommanders ? (
           <button type="button" className={b.callable && !b.called ? 'ed-ready' : undefined} data-sfx="select" data-dc="cmdOpen" onClick={onCommanders} aria-label={b.called ? 'Commanders' : `Commanders, ${b.callable} ready to call`}
-            style={{ flex: 'none', width: 40, boxSizing: 'border-box', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 1, cursor: 'pointer', padding: 0, position: 'relative',
+            style={{ flex: 'none', width: 72, boxSizing: 'border-box', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 1, cursor: 'pointer', padding: 0, position: 'relative',
               background: b.callable ? color.gold : color.card, color: color.ink, border: '2px ' + (b.callable ? 'solid' : 'dashed') + ' ' + color.ink, borderRadius: 5, boxShadow: b.callable ? '2px 2px 0 ' + color.ink : 'none' }}>
             <CommanderMark size={16} fill={b.callable ? color.ink : 'transparent'} />
             <span style={{ fontFamily: font.display, fontSize: 9.5, letterSpacing: '.03em', lineHeight: 1 }}>{b.called ? 'CMDR' : b.callable ? b.callable + ' READY' : 'CMDRS'}</span>
@@ -54,7 +51,7 @@ export function Battery({ b, onOpen, onCommanders }: { b: BatteryData; onOpen: (
         ) : null}
       </div>
       {b.locations.length || b.villains?.length ? (
-        <div className="pg-noscroll" data-dc="locchips" style={{ display: 'flex', alignItems: 'center', gap: 5, overflowX: 'auto', height: 24, scrollbarWidth: 'none' }}>
+        <div className="pg-noscroll" data-dc="locchips" style={{ display: 'flex', alignItems: 'center', gap: 5, overflowX: 'auto', height: 24, marginTop: viewH() >= 880 ? 6 : 0, scrollbarWidth: 'none' }}>
           {b.locations.length ? <span style={{ flex: 'none', fontFamily: font.body, fontWeight: 700, fontSize: 9.5, letterSpacing: '.08em', color: color.muted }}>LOC</span> : null}
           {b.locations.map(l => (
             <button key={l.inst} type="button" data-sfx="cardOpen" data-dc={'locpill:' + l.id} onClick={() => onOpen(l.inst)} aria-label={l.name + ', Location, permanent'}
@@ -67,6 +64,23 @@ export function Battery({ b, onOpen, onCommanders }: { b: BatteryData; onOpen: (
           {b.villains?.map(v => <VillainPill key={v.inst} v={v} onOpen={() => onOpen(v.inst)} />)}
         </div>
       ) : null}
+    </div>
+  )
+}
+
+/** Your called commander, in the crown button's place: its picture, its name and READY / ON / USED. */
+function CmdSpot({ c, onPress }: { c: NonNullable<BatteryData['cmd']>; onPress: () => void }) {
+  const hx = CORPS_HEX[c.corps]
+  return (
+    <div role="button" tabIndex={0} onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') onPress() }} className={c.ready ? 'ed-ready' : undefined} data-sfx="select" data-dc="cmd" onClick={onPress} aria-label={`${c.name}, your commander${c.ready ? ', ready' : c.used ? ', used' : ''}`}
+      style={{ flex: 'none', width: 72, height: 50, boxSizing: 'border-box', padding: 0, display: 'flex', flexDirection: 'column', overflow: 'hidden', cursor: 'pointer', background: color.card, color: color.ink,
+        border: '2px ' + (c.used ? 'dashed' : 'solid') + ' ' + color.ink, borderRadius: 5, boxShadow: c.ready ? '2px 2px 0 ' + color.ink : 'none', opacity: c.used ? 0.75 : 1 }}>
+      <span style={{ flex: 'none', height: 28, position: 'relative', background: hx.hex, display: 'block', overflow: 'hidden' }}>
+        <CardArt cardId={c.id} type="hero" iconSize={18} dot={2} fit style={{ position: 'absolute', inset: 0 }} />
+      </span>
+      <span style={{ flex: 'none', height: 16, display: 'flex', alignItems: 'center', justifyContent: 'center', borderTop: '2px solid ' + color.ink, background: c.ready ? color.gold : color.card, fontFamily: font.display, fontSize: 10, letterSpacing: '.03em', lineHeight: 1 }}>
+        {c.ready ? 'READY' : c.used ? 'USED ✓' : c.once ? '1× USE' : 'ON'}
+      </span>
     </div>
   )
 }
