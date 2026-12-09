@@ -401,7 +401,7 @@ function SurveilCard(p: { card: CardFaceData; n: number; h: number; left: boolea
   return (
     <div data-hint={p.hint} className={motion.className} style={{ position: 'relative', minWidth: 0, display: 'flex', flexDirection: 'column', gap: 6, ...motion.style } as React.CSSProperties}>
       {/* the order disc pops as it's dealt, and again when its number changes */}
-      <span key={p.n} aria-hidden className="dc-anim dc-pop dc-ease-snap" style={{ position: 'absolute', top: -12, left: -8, zIndex: 4, width: 38, height: 38, borderRadius: '50%', background: color.gold, border: '2.5px solid ' + color.ink,
+      <span key={p.n} aria-hidden className="dc-anim dc-pop dc-ease-snap" style={{ position: 'absolute', top: -12, ...(isEd() ? { right: -8 } : { left: -8 }), zIndex: 4, width: 38, height: 38, borderRadius: '50%', background: color.gold, border: '2.5px solid ' + color.ink,
         boxShadow: '2px 2px 0 ' + color.ink, display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: font.display, fontSize: 24, lineHeight: 1, color: color.ink,
         ['--d' as string]: '160ms', ['--t' as string]: (deal ? 360 + p.deal! * 110 + p.deal! * 60 : 300) + 'ms', ['--kp' as string]: 1.3 } as React.CSSProperties}>{p.n}</span>
       <button type="button" data-sfx="toPile" onClick={p.onTap} aria-label={`${p.card.name}, ${p.n === 1 ? 'top of your deck' : 'number ' + p.n}: tap to put it into your discard pile`}

@@ -1259,6 +1259,7 @@ export function RevealView(p: {
       </div>
       <div className="dc-anim dc-fade-in" style={{ position: 'absolute', inset: 0, ...mo({ '--d': '200ms', '--t': '600ms' }) }}>
         {dark ? <RaysLayer a={night.ground} b="#173b3f" /> : <RaysLayer a={color.villainBanner} b="#7a2a76" />}
+        {isEd() ? <EdScene label="New Super-Villain" fan="35%" /> : null}
       </div>
       {/* the Upside-Down Man: the whole takeover turns over (+700) and rights itself (by +1600) */}
       <div className={dark && p.unavoidable ? 'dc-anim dc-flipover dc-ease-inout' : undefined} style={{ position: 'absolute', inset: 0, ...(dark && p.unavoidable ? ownTiming(900, 700) : {}) }}>

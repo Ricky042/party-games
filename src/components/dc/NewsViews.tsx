@@ -323,7 +323,7 @@ export function NotAScratch({ item, heroOf, me, onDone }: { item: HappenedItem; 
   // the whole phone, over the seats and whatever takeover is under it (the user, 2026-11-14)
   return (
     <div role="alertdialog" aria-label="Not a scratch" data-dc-news="" style={{ position: 'fixed', inset: 0, zIndex: 58 }}>
-      <DcFrame style={{ height: '100%', gap: tight ? 8 : 12, paddingTop: 0 }}>
+      <DcFrame topBand={!isEd()} style={{ height: '100%', gap: tight ? 8 : 12, paddingTop: 0 }}>
         <div style={{ flex: '1 1 0', minHeight: 0, position: 'relative', overflow: 'hidden', margin: '0 -12px', background: color.ink, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: tight ? 8 : 14, padding: 'calc(var(--dc-safe-top, var(--pg-safe-top, env(safe-area-inset-top, 0px))) + 12px) 12px 12px' }}>
           <RaysLayer a={isEd() ? '#0f2c3f' : '#2b2119'} b={isEd() ? '#1f5a78' : '#3a2e24'} />
           {isEd() ? <EdScene label="Avoided" tag="NO EFFECT" fan="30%" /> : null}
@@ -484,7 +484,7 @@ export function ShownScreen({ source, sourceBy, firstAppearance, cards, me, name
   const button = <BottomBar><PrimaryButton sfx="ok" onPress={onDone}>{choice ? choice + ' →' : 'OK · CARRY ON'}</PrimaryButton></BottomBar>
   const frame = (body: React.ReactNode) => (
     <div role="alertdialog" aria-label={hands ? 'Hands shown' : 'Top card'} data-dc-show="" style={{ position: 'fixed', inset: 0, zIndex: 60 }}>
-      <DcFrame style={{ height: '100%', gap: tight ? 8 : 10, paddingTop: 0 }}>{body}{button}</DcFrame>
+      <DcFrame topBand={!isEd()} style={{ height: '100%', gap: tight ? 8 : 10, paddingTop: 0 }}>{body}{button}</DcFrame>
     </div>
   )
   if (hands) {

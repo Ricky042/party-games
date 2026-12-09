@@ -351,7 +351,7 @@ function logLineOf(st: DcState, e: DcState['log'][number]): string {
     case 'freeze': return 'Captain Cold froze every hero.'
     case 'thaw': return 'The heroes thawed.'
     case 'undo': return `${who} took a move back.`
-    case 'show': return `${e.source ? anyName(e.source) + ': ' : ''}${who}'s top card is ${card}${e.note ? ' (' + e.note.toLowerCase() + ')' : ''}.`
+    case 'show': return `${e.source ? anyName(e.source) + ': ' : ''}${who === 'You' ? 'Your' : who + '’s'} top card is ${card}${e.note ? ' (' + e.note.toLowerCase() + ')' : ''}.`
     case 'tuck': return `Atrocitus put a card from ${who}'s hand under their hero.`
     case 'untuck': return `${who}'s card from under their hero went back on top of their deck.`
     case 'seal': return `${who} Sealed ${card}.`

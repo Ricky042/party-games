@@ -2195,15 +2195,9 @@ export const SCENARIOS: LabScenario[] = [
   },
   {
     id: 'wlb-knock', title: '225 · Emerald Dawn: Relic, pick a card in play', me: 'p0',
-    note: 'Relic asks which Ongoing or Location to discard: a red band with a PICK ONE! headline, ribbons, then the rows to pick from.',
+    note: 'Relic asks which Ongoing or Location to discard: a charcoal DISCARD! band with a slot, ribbons, then the cards in play to pick from.',
     build: () => { const s = wlbTable(); P(s, 'p0').hand = ['wlSvRelic#50', 'punch#80']; P(s, 'p1').locations = [...P(s, 'p1').locations, 'wlQward#51']; P(s, 'p2').locations = [...P(s, 'p2').locations, 'wlLazarusPit#52']; return s },
     steps: [play('p0', 'wlSvRelic#50', 500)],
-  },
-  {
-    id: 'wlb-rise', title: '226 · Emerald Dawn: pay for Rise', me: 'p0',
-    note: 'Martian Manhunter is in your discard pile. Tap RISE on his chip: the violet cinematic band (RISE!, pick a card to discard, one place) over your hand.',
-    build: () => { const s = wlbTable(); P(s, 'p0').hand = ['punch#50', 'kick#50']; P(s, 'p0').discard = ['bnMartianManhunter#50']; return s },
-    steps: [],
   },
   {
     id: 'wlb-crypts', title: '214 · Emerald Dawn: Crypt and Will under every seat', me: 'p0',
