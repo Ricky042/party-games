@@ -2112,7 +2112,7 @@ export const SCENARIOS: LabScenario[] = [
   },
   {
     id: 'wlb-intro', title: '210 · Emerald Dawn: the opening', me: 'p0',
-    note: 'Plays by itself when this situation loads (press Run or pick it again to replay): about 3.3 s: nine lights ring up, EMERALD DAWN rises, the seat rings fly in with names, FIRST UP names the first player. Tap to skip. Reduced motion shows it still for a moment. In a real game it plays once, for a phone that stood in the lobby.',
+    note: 'Plays by itself when this situation loads (press Run or pick it again to replay): about 3.8 s: nine lights ring up, EMERALD DAWN rises, the seat rings fly in with names, FIRST UP names the first player. Tap to skip. Reduced motion shows it still for a moment. In a real game it plays once, for a phone that stood in the lobby.',
     build: () => wlbTable(), steps: [], intro: true,
   },
   {
