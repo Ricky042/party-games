@@ -1476,3 +1476,5 @@ Rule: a player-noticeable change to Tend, DC or War of Light bumps that game's c
 612. **Every Balanced keyword has a sound and a motion (2026-12-09, the user).** "Ember and all of the new keywords need sound effects and animations", and the clear-out "needs some kind of animation": eleven cues (`dcWolKeywords.ts`), per-keyword effects, and beats for the commander clearing starters, a Construct built or cracked, and a villain claimed (`motion/beats.tsx`). Rule: a new keyword note needs a word in `dcWords.ts`, a cue and a motion.
 
 613. **War of Light Balanced is its own set, Emerald Dawn (2026-12-09, the user).** "It should sit next to war of light not under it": a row of its own in the DC lobby (internal ids stay `balanced`; "Brightest Day" is a card's name). Its Undying wording is now its real rule, and its 18 villains borrow the ten War of Light scores as scenes.
+
+614. **Emerald Dawn gets some draw back (2026-12-09, the user).** With no mid-turn reshuffle, draw 1 is safe again: Scarecrow (once a turn, draw then discard), Resurrection Man (draw then discard), Slushh (discard to draw), Undying Will (draw). Draw 2 or more still sits behind a keyword.
