@@ -137,7 +137,9 @@ export interface DcLabOptions { view?: 'hand' | 'rack'; reduced?: boolean; monit
   /** Play several: the hand in pick mode with these cards picked, or (`run`) these being played in this order */
   pickPlay?: DcLabPickPlay
   /** War of Light Balanced: the commanders' sheet open as the situation starts */
-  cmds?: boolean }
+  cmds?: boolean
+  /** Emerald Dawn: play the opening as the situation starts (and again on each Run) */
+  intro?: boolean }
 /** The lab's Play several: the order picked, and whether it's already being played. */
 export interface DcLabPickPlay { order: string[]; run?: boolean }
 
@@ -243,7 +245,7 @@ export function DcGameScreen({ game, lab, onSettled }: { game: GameHook; lab?: D
   useEffect(() => {
     if (introTried.current || !gs?.turn) return
     introTried.current = true
-    if (wlbOn(gs) && (/[?&]intro=1/.test(window.location.hash) || (lobbySeen.has(gs.roomCode) && gs.logCount <= 1))) setIntroOn(true)
+    if (wlbOn(gs) && (lab?.intro || /[?&]intro=1/.test(window.location.hash) || (lobbySeen.has(gs.roomCode) && gs.logCount <= 1))) setIntroOn(true)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [!!gs?.turn])
   return (

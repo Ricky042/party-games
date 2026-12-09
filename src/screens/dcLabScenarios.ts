@@ -44,6 +44,8 @@ export interface LabScenario {
   pickPlay?: DcLabPickPlay
   /** War of Light Balanced: the commanders' sheet open as it starts */
   cmds?: boolean
+  /** Emerald Dawn: the opening plays as the situation starts */
+  intro?: boolean
   /** this phone's own records (the move grades, the win-chance readings) set before the screen draws */
   seed?: (st: DcState) => void
   build: () => DcState
@@ -2104,9 +2106,14 @@ export const SCENARIOS: LabScenario[] = [
     build: () => { const s = wlbTable(); P(s, 'p0').hero = ''; P(s, 'p1').discard = [...P(s, 'p1').discard, 'wlRedRing#81', 'wlBloodRage#82', 'wlBlueRing#83']; P(s, 'p2').discard = [...P(s, 'p2').discard, 'wlBlueRing#84', 'wlDove#85']; return s }, steps: [],
   },
   {
+    id: 'wl-balanced-lobby', title: '206 · Emerald Dawn: the lobby', me: 'p0', listing: 'on',
+    note: 'EMERALD DAWN is its own row beside WAR OF LIGHT in the DC lobby (ticked here); the game card says EMERALD DAWN, there is no commander draft and no Ages or Forge sub-row. Open CHANGE ›.',
+    build: () => lobbyOf({ balanced: true }), steps: [],
+  },
+  {
     id: 'wlb-intro', title: '210 · Emerald Dawn: the opening', me: 'p0',
-    note: 'Open /#/ed-lab?s=wlb-intro&intro=1 (reload to replay): about 3.2 s: nine lights ring up, EMERALD DAWN rises, the seat rings fly in with names, FIRST UP names the first player. Tap to skip. Reduced motion shows it still for a moment. In a real game it plays once, for a phone that stood in the lobby.',
-    build: () => wlbTable(), steps: [],
+    note: 'Plays by itself when this situation loads (press Run or pick it again to replay): about 3.3 s: nine lights ring up, EMERALD DAWN rises, the seat rings fly in with names, FIRST UP names the first player. Tap to skip. Reduced motion shows it still for a moment. In a real game it plays once, for a phone that stood in the lobby.',
+    build: () => wlbTable(), steps: [], intro: true,
   },
   {
     id: 'wlb-cine-defeat', title: '211 · Emerald Dawn cinema: a villain is beaten', me: 'p0',
@@ -2367,7 +2374,7 @@ function cryptTable(card: string): DcState {
 }
 
 /** A lobby of four, Kit joined from Open rooms, with these options (frames 1a–1c). */
-function lobbyOf(o: { bn?: boolean; wol?: boolean; draft?: boolean; jld?: boolean; saltroad?: boolean; forge?: boolean }): DcState {
+function lobbyOf(o: { bn?: boolean; wol?: boolean; draft?: boolean; jld?: boolean; saltroad?: boolean; forge?: boolean; balanced?: boolean }): DcState {
   let s = buildInitialDcState('KQZD42', 'p0', 'You')
   for (const [id, name] of [['p1', 'Sam'], ['p2', 'Jo'], ['p3', 'Kit']] as const) {
     s.players[id] = buildDcPlayer(id, name, false, s.seatOrder.length)
@@ -2377,6 +2384,7 @@ function lobbyOf(o: { bn?: boolean; wol?: boolean; draft?: boolean; jld?: boolea
   if (o.jld) s = setDcOptions(s, 'jld') as DcState
   else if (o.saltroad) s = setDcBaseOptions(s, { saltroad: true }) as DcState
   else if (o.forge) s = setDcBaseOptions(s, { forge: true }) as DcState
+  else if (o.balanced) s = setDcBaseOptions(s, { balanced: true }) as DcState
   else s = setDcBaseOptions(s, { bn: o.bn, wol: o.wol, draft: o.draft }) as DcState
   return s
 }
