@@ -17,6 +17,8 @@ export interface DcHelperInput {
   black?: boolean
   /** War of Light: your next Super-Villain costs more than printed */
   surcharge?: boolean
+  /** Emerald Dawn (War of Light Balanced): its own tips, in place of the old keywords' */
+  ed?: boolean
   /** War of Light: the Super-Villain on top's passive (its id), for the tip that explains it */
   passive?: string
   /** War of Light or the plain base set: the room has the Champion's hints on */
@@ -41,6 +43,7 @@ export function dcHelperCtx(i: DcHelperInput): HelperCtx {
       crypt: i.crypt > 0,
       black: !!i.black,
       surcharge: !!i.surcharge,
+      ed: !!i.ed,
       hints: !!i.hints,
       grades: !!i.grades,
       ...(i.sr ? { sr_hitch: i.sr.hitch, sr_full: i.sr.full, sr_omens: i.sr.omens, sr_inscribe: i.sr.inscribe, sr_reserve: i.sr.reserve } : {}),

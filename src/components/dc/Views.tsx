@@ -37,6 +37,7 @@ import type { DcRulesSet } from '../../data/dcRulings'
 import { color, dcSkin, dcWord, font, night, onGround, radius, shadow, typeLabel, typeTint } from './tokens'
 import { DcHelperContext } from './helperContext'
 import { Caption, DcFrame, Label, Pill, RaysLayer, Shout, mo } from './Frame'
+import { ED_A, ED_B, EdDots, EdKicker, isEd } from './edGround'
 import { viewH, viewW } from '../../design/simulate'
 import { RollingNumber } from './motion/RollingNumber'
 import { useShownPower } from './motion/powerGate'
@@ -688,8 +689,10 @@ export function ChoiceView(p: {
           </>
         ) : p.options ? (
           <>
-            <div style={{ flex: '1 1 0', minHeight: 0, position: 'relative', overflow: 'hidden', margin: '0 -12px', background: color.ink, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 8, padding: 12 }}>
-              <RaysLayer a="#2b2119" b="#3a2e24" />
+            <div style={{ flex: '1 1 0', minHeight: 0, position: 'relative', overflow: 'hidden', margin: '0 -12px', background: isEd() ? ED_A : color.ink, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 8, padding: 12 }}>
+              <RaysLayer a={isEd() ? ED_A : '#2b2119'} b={isEd() ? ED_B : '#3a2e24'} />
+              {isEd() ? <EdDots /> : null}
+              {isEd() ? <EdKicker label={p.verb || 'Choose'} /> : null}
               {/* the card that asked, on the corner: tap to read */}
               {p.showAsk || !p.cards.length ? null : (
                 <div role={p.onRead ? 'button' : undefined} aria-label={'Read ' + p.source.name} onClick={p.onRead ? () => p.onRead!('source') : undefined}
@@ -987,6 +990,80 @@ export function PilesView(p: { title: string; tabs: PileTab[]; tab: string; onTa
 const spoilsWords = (weapons: number, trophies: number) => !trophies ? 'all taken as weapons'
   : (weapons ? `${weapons} ${weapons === 1 ? 'weapon' : 'weapons'} · ` : '') + (trophies === 1 ? 'trophy:' : 'trophies:')
 
+/** Emerald Dawn's player sheet (the user, 2026-12-09: "clicking on another players piles is designed poorly"): a green masthead
+ *  with who they are, one counts row (Crypt and Will in it), what they have in play, their Crypt always open as big cards,
+ *  and mute / kick as two small pills at the foot instead of a block at the top. */
+function EdPlayerSheet(p: Parameters<typeof PlayerView>[0]) {
+  const b = p.balanced!
+  const crypt = p.bn?.crypt ?? []
+  const cell = (label: string, n: number | string, hi = false) => (
+    <div style={{ flex: 1, textAlign: 'center', padding: '6px 0', background: hi ? color.gold : 'transparent' }}>
+      <div style={{ fontFamily: font.display, fontSize: 28, lineHeight: 1 }}>{n}</div>
+      <div style={{ fontFamily: font.body, fontWeight: 700, fontSize: 10.5, letterSpacing: '.08em', color: color.muted }}>{label}</div>
+    </div>
+  )
+  const grid = (cards: CardFaceData[], h: number) => (
+    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gridAutoRows: h + 4, gap: 8 }}>
+      {cards.map((c, i) => <CardFace key={c.id + i} card={c} variant="mini" onPress={() => p.onCard(c.id)} style={{ width: '100%', height: h }} />)}
+    </div>
+  )
+  const pill = (on: boolean, danger: boolean, label: string, sfx: string, onPress: () => void) => (
+    <button data-sfx={sfx} onClick={onPress} aria-pressed={on} style={{ flex: 1, minHeight: 40, padding: '0 10px', cursor: 'pointer', border: '2px solid ' + color.ink, borderRadius: 20, background: on ? (danger ? color.alarm : color.ink) : 'transparent',
+      color: on ? color.white : color.ink, fontFamily: font.display, fontSize: 14, letterSpacing: '.04em', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{label}</button>
+  )
+  const head = (label: string, note?: string) => (
+    <div style={{ display: 'flex', alignItems: 'baseline', gap: 8, borderBottom: '2px solid ' + color.ink, paddingBottom: 3 }}>
+      <span style={{ fontFamily: font.display, fontSize: 17, letterSpacing: '.06em' }}>{label}</span>
+      {note ? <span style={{ fontFamily: font.body, fontWeight: 600, fontSize: 11.5, color: color.muted }}>{note}</span> : null}
+    </div>
+  )
+  return (
+    <div style={{ position: 'fixed', inset: 0, zIndex: 43 }}>
+      <DcFrame>
+        <PlayerStrip seats={p.seats} />
+        <div role="dialog" aria-label={p.name} style={{ color: color.ink, flex: '1 1 0', minHeight: 0, margin: '0 -12px', background: color.card, borderTop: '2.5px solid ' + color.ink, borderRadius: '12px 12px 0 0',
+          boxShadow: '0 -4px 0 rgba(43,33,25,.18)', overflowY: 'auto', display: 'flex', flexDirection: 'column' }}>
+          <div style={{ flex: 'none', position: 'relative', overflow: 'hidden', display: 'flex', alignItems: 'center', gap: 12, padding: '22px 12px 12px 14px', background: ED_A, color: color.card, borderBottom: '2.5px solid ' + color.ink }}>
+            <RaysLayer a={ED_A} b={ED_B} spin={false} />
+            <EdDots />
+            <EdKicker label="Player" />
+            <span style={{ position: 'relative', flex: 'none' }}><HeroDisc hero={p.hero} initial={p.name.trim()[0]?.toUpperCase()} size={60} faceDown={p.frozen} /></span>
+            <div style={{ position: 'relative', flex: 1, minWidth: 0 }}>
+              <div style={{ fontFamily: font.display, fontSize: 32, lineHeight: 0.95, letterSpacing: '.03em', color: color.gold, textShadow: '2px 2px 0 ' + color.ink, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{p.name.toUpperCase()}</div>
+              <div style={{ fontFamily: font.body, fontWeight: 700, fontSize: 12.5, letterSpacing: '.08em', marginTop: 3, color: color.mutedOnInk }}>{p.frozen ? 'FROZEN' : b.commander ? 'COMMANDER · ' + b.commander.toUpperCase() : 'NO COMMANDER YET'}</div>
+            </div>
+            <button data-sfx="sheetClose" onClick={p.onBack} aria-label="Close" style={{ position: 'relative', width: 44, height: 44, flex: 'none', border: '2px solid ' + color.card, borderRadius: '50%', background: 'transparent', color: color.card, fontFamily: font.body, fontWeight: 700, fontSize: 20, cursor: 'pointer' }}>✕</button>
+          </div>
+          <div style={{ flex: 'none', padding: 14, display: 'flex', flexDirection: 'column', gap: 12, minHeight: 'min-content' }}>
+            <div style={{ display: 'flex', border: '2px solid ' + color.ink, borderRadius: radius.tile, overflow: 'hidden' }}>
+              {cell('HAND', p.hand)}{cell('DECK', p.deck)}{cell('DISCARD', p.discard)}{cell('CRYPT', crypt.length)}{cell('WILL', b.will + '/10', b.will >= 10)}
+            </div>
+            {p.locations.length ? <>{head('IN PLAY', p.locations.length + ' · stay for the whole game')}{grid(p.locations, 128)}</> : null}
+            {p.trophies?.beaten ? (
+              <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 6, fontFamily: font.body, fontWeight: 600, fontSize: 12.5 }}>
+                <span>★ Owned villains: {p.trophies.beaten}</span>
+                {p.trophies.cards.map(c => (
+                  <button key={c.id} data-sfx="cardOpen" onClick={() => p.onCard(c.id)} style={{ minHeight: 40, padding: '2px 10px', background: color.gold, color: color.ink, border: '2px solid ' + color.ink, borderRadius: radius.tile, fontFamily: font.display, fontSize: 14, letterSpacing: '.03em', cursor: 'pointer' }}>{c.name.toUpperCase()} · {c.vp} VP</button>
+                ))}
+              </div>
+            ) : null}
+            {head('CRYPT · ' + crypt.length, 'face up for everyone · Resurrect can take from it')}
+            {crypt.length ? grid(crypt, 140) : <div style={{ fontFamily: font.body, fontWeight: 600, fontSize: 13, color: color.muted }}>Nothing in their Crypt yet.</div>}
+            {p.discardTop ? <>{head('TOP OF THEIR DISCARD')}<div style={{ width: '33%' }}><CardFace card={p.discardTop} variant="mini" onPress={() => p.onCard(p.discardTop!.id)} style={{ width: '100%', height: 128 }} /></div></> : null}
+            {p.kick?.out ? <div style={{ fontFamily: font.body, fontWeight: 700, fontSize: 13, color: color.alarm }}>{p.name} was voted out: their turns pass.</div> : null}
+            {p.mute || (p.kick && !p.kick.out) ? (
+              <div style={{ display: 'flex', gap: 8, marginTop: 4 }}>
+                {p.mute ? pill(p.mute.on, false, p.mute.on ? '✓ MUTED' : 'MUTE', 'toggle', p.mute.onToggle) : null}
+                {p.kick && !p.kick.out ? pill(p.kick.mine, true, (p.kick.mine ? '✓ KICK ' : 'VOTE KICK ') + p.kick.votes + '/' + p.kick.need, 'toggle', p.kick.onToggle) : null}
+              </div>
+            ) : null}
+          </div>
+        </div>
+      </DcFrame>
+    </div>
+  )
+}
+
 export function PlayerView(p: {
   seats: Seat[]; name: string; hero: HeroId | undefined; heroName: string; ability: string; frozen: boolean
   deck: number; hand: number; discard: number; locations: CardFaceData[]; discardTop: CardFaceData | null; onCard: (id: string) => void; onBack: () => void
@@ -1008,6 +1085,8 @@ export function PlayerView(p: {
     owned?: boolean }
 }) {
   const [tab, setTab] = useState<'locations' | 'discard' | 'crypt'>('crypt')
+  const edBal = p.balanced
+  if (edBal) return <EdPlayerSheet {...p} />
   const count = (label: string, n: number) => (
     <div style={{ flex: 1, textAlign: 'center' }}>
       <div style={{ fontFamily: font.body, fontWeight: 700, fontSize: 11, letterSpacing: '.08em', color: color.muted }}>{label}</div>

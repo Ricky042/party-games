@@ -11,6 +11,7 @@ import { CardArt } from './CardArt'
 import { Hand } from './Hand'
 import { BottomBar, PrimaryButton, SecondaryButton, WaitingButton } from './BottomBar'
 import { DcFrame, RaysLayer, Shout } from './Frame'
+import { ED_A, ED_B, EdDots, EdKicker, isEd } from './edGround'
 import { ChoicePills } from './Views'
 import { CryptMark, DiscardPileMark, HauntMark, RiseMark, SurveilMark, TwoSidesMark } from './bnMarks'
 import { WillMark } from './wlMarks'
@@ -475,8 +476,9 @@ export function SurveilView(p: {
           </div>
         </div>
         {/* the eye band: SURVEIL N, the hint, the payoff */}
-        <div style={{ flex: 'none', position: 'relative', overflow: 'hidden', height: 56, display: 'flex', alignItems: 'center', gap: 10, background: color.ink, color: color.card, borderRadius: 6, padding: '6px 12px 6px 8px' }}>
-          <RaysLayer a={color.ink} b="#3d3127" spin={false} style={{ opacity: 0.5 }} />
+        <div style={{ flex: 'none', position: 'relative', overflow: 'hidden', height: 56, display: 'flex', alignItems: 'center', gap: 10, background: isEd() ? ED_A : color.ink, color: color.card, borderRadius: 6, padding: '6px 12px 6px 8px' }}>
+          <RaysLayer a={isEd() ? ED_A : color.ink} b={isEd() ? ED_B : '#3d3127'} spin={false} style={{ opacity: isEd() ? 1 : 0.5 }} />
+          {isEd() ? <EdDots /> : null}
           <span style={{ position: 'relative', display: 'flex' }}><SurveilMark size={38} /></span>
           <div style={{ position: 'relative', flex: 1, minWidth: 0 }}>
             <Shout size={30}>SURVEIL {p.n}</Shout>
@@ -658,8 +660,10 @@ export function CryptPickerView(p: {
     window.setTimeout(p.onPlay, 440)
   }
   return (
-    <div data-dc="page" style={{ position: 'fixed', inset: 0, zIndex: 45, overflow: 'hidden', background: color.ink }}>
-      <RaysLayer a={color.ink} b="#2f2433" spin={false} />
+    <div data-dc="page" style={{ position: 'fixed', inset: 0, zIndex: 45, overflow: 'hidden', background: isEd() ? ED_A : color.ink }}>
+      <RaysLayer a={isEd() ? ED_A : color.ink} b={isEd() ? ED_B : '#2f2433'} spin={false} />
+      {isEd() ? <EdDots /> : null}
+      {isEd() ? <EdKicker label={p.verb ?? 'Resurrect'} /> : null}
       <div aria-hidden style={{ position: 'absolute', left: '50%', top: '58%', width: 520, height: 520, margin: '-260px 0 0 -260px', borderRadius: '50%', background: 'radial-gradient(circle, rgba(185,166,240,.42), transparent 62%)', pointerEvents: 'none' }} />
       <DcFrame on="none" style={{ color: color.card }}>
         {leaving ? null : <ChoicePills dark onLook={p.onLook} onUndo={p.onUndo} />}

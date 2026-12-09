@@ -73,6 +73,10 @@ import { Battery, CommandersSheet } from '../components/dc/Battery'
 import { wlbOn } from '../utils/dc/wolPatch'
 import { wlbModeOptions } from '../components/dc/view'
 import { wlbReturnCards } from '../utils/dc/wolb'
+import { EdDeckCaption } from '../components/dc/EdDeck'
+import type { DeckCardLite } from '../components/dc/EdDeck'
+import { knownTopOf } from '../utils/dc/core'
+import { wlCardOrNull } from '../data/dcWolCards'
 import { wlInfo } from '../data/dcWolCards'
 import { cmdShort, cmdWords } from '../components/dc/pills'
 import { BONE, CORPS, WL_TAG } from '../components/dc/wlLook'
@@ -225,7 +229,7 @@ export function DcGameScreen({ game, lab, onSettled }: { game: GameHook; lab?: D
     defending: !!gs && promptOf(gs, me)?.prompt.kind === 'defend', hasWeakness: !!myP?.hand.some(c => baseId(c).startsWith('weakness') || baseId(c) === 'srThirst'),
     wol: !!gs?.wol, crypt: myP?.crypt?.length ?? 0,
     black: Object.keys(gs?.wlEvolve ?? {}).length > 0,
-    surcharge: !!gs?.wol && !!gs.players[me] && wolSvExtra(gs, me).n > 0,
+    surcharge: !!gs?.wol && !!gs.players[me] && wolSvExtra(gs, me).n > 0, ed: !!gs && wlbOn(gs),
     passive: gs?.wol ? wolPassive(gs) : undefined,
     hints: !!gs && hintsOn(gs),
     grades: !!gs && gradesOn(gs),
@@ -1859,7 +1863,8 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
     const tabs: PileTab[] = [
       ...(playing ? [{ id: 'played', label: 'Played', cards: group(t.played) }] : [{ id: 'hand', label: 'Hand', cards: group(p.hand) }]),
       { id: 'discard', label: 'Discard', cards: group(p.discard), note: p.discard.length ? `Top card: ${cardOf(p.discard[p.discard.length - 1]).name}. Others see only that one.` : undefined },
-      { id: 'deck', label: 'Deck', cards: group(p.deck), note: 'Your deck, in no order: what’s left to draw before the next shuffle.' },
+      { id: 'deck', label: 'Deck', cards: group(p.deck), note: wlbOn(gs) ? undefined : 'Your deck, in no order: what’s left to draw before the next shuffle.',
+        ...(wlbOn(gs) ? { caption: <EdDeckCaption deck={p.deck.map(c => ({ name: cardOf(c).name, corps: (wlCardOrNull(baseId(c))?.wl?.colour ?? null) as DeckCardLite['corps'] }))} known={knownTopOf(gs, me).map(c => cardOf(c).name)} discard={p.discard.length} returning={wlbReturnCards(gs, me).length} /> } : {}) },
       // War of Light: the Victory Points you have bought (the user, 2026-11-14: a count of them in the game)
       // ... and every VP you hold outside your cards (the user, 2026-12-08): trophies, Nekron's Crypt buys, the Raid Boss's bonus
       ...(gs.wol ? [(() => {
