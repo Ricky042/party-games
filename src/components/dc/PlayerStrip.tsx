@@ -99,24 +99,19 @@ function OddsMeter({ odds, onInk, style }: { odds: number; onInk?: boolean; styl
   );
 }
 
-/** War of Light Balanced: a seat's Will, ten notches under its disc (public), in the Crypt and Will chips' place. */
-function WillTicks({ n, crypt, onInk, style }: { n: number; crypt?: number; onInk?: boolean; style: React.CSSProperties }) {
-  // Emerald Dawn's plinth (the user, 2026-12-09: "crypt numbers on players ... at a glance"): the Crypt's headstone and number
-  // on the left, the Will as a ten-notch fill on the right, one 11 px strip under the disc
-  const ink = onInk ? color.card : color.ink
-  const track = onInk ? 'rgba(246,238,219,.3)' : 'rgba(43,33,25,.22)'
-  const notches = `repeating-linear-gradient(90deg, transparent 0 calc(10% - 1px), ${onInk ? color.ink : color.card} calc(10% - 1px) 10%)`
+/** War of Light Balanced: a seat's Crypt and Will as two small badges on its disc (the user, 2026-12-09: the strip under every seat
+ *  "looks bad"): a headstone and the Crypt count on the lower left, the Will on the lower right (gold at ten). Public. */
+function WillTicks({ n, crypt, onInk, style }: { n: number; crypt?: number; onInk?: boolean; style?: React.CSSProperties }) {
+  const badge: React.CSSProperties = { position: 'absolute', top: 0, height: 14, minWidth: 15, padding: '0 3px', borderRadius: 8, boxSizing: 'border-box', zIndex: 2, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 1,
+    border: '1.5px solid ' + color.ink, fontFamily: font.display, fontSize: 10.5, lineHeight: 1, letterSpacing: 0, pointerEvents: 'none' }
   return (
-    <span data-dc="willCount" aria-label={(crypt !== undefined ? crypt + ' in Crypt, ' : '') + n + ' Will'} style={{ position: 'absolute', height: crypt !== undefined ? 13 : 7, display: 'flex', gap: 2, alignItems: 'stretch', pointerEvents: 'none', zIndex: 3, padding: 1, borderRadius: 2, background: n >= 10 ? color.gold : onInk ? color.ink : color.card, ...style }}>
+    <span data-dc="willCount" aria-label={(crypt !== undefined ? crypt + ' in Crypt, ' : '') + n + ' Will'} style={{ position: 'absolute', height: 14, pointerEvents: 'none', ...style }}>
       {crypt !== undefined ? (
-        <span data-dc="cryptN" style={{ flex: 'none', display: 'inline-flex', alignItems: 'center', gap: 1, color: n >= 10 ? color.ink : ink, fontFamily: font.display, fontSize: 11, lineHeight: 1, letterSpacing: 0 }}>
+        <span data-dc="cryptN" style={{ ...badge, left: -3, background: onInk ? color.card : color.white, color: color.ink }}>
           <svg width="7" height="9" viewBox="0 0 12 16" aria-hidden><path d="M1 15V6a5 5 0 0 1 10 0v9z" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinejoin="round" /></svg>{crypt}
         </span>
       ) : null}
-      <span style={{ flex: 1, minWidth: 0, position: 'relative', background: track, overflow: 'hidden' }}>
-        <span style={{ position: 'absolute', inset: 0, width: Math.min(100, n * 10) + '%', background: WL_TAG.will }} />
-        <span style={{ position: 'absolute', inset: 0, background: notches }} />
-      </span>
+      <span data-dc="willN" style={{ ...badge, right: -3, background: n >= 10 ? color.gold : WL_TAG.will, color: n >= 10 ? color.ink : color.white }}>{n}</span>
     </span>
   );
 }
@@ -126,7 +121,7 @@ function CmdCrown({ c, up }: { c: NonNullable<Seat['cmd']>;
   /** a Will bar is under the disc: the crown sits above it */
   up?: boolean }) {
   return (
-    <span key={c.inPlay ? 'in' : 'wait'} className="dc-anim dc-pop dc-ease-snap" data-dc="cmdb" aria-label={c.name + (c.inPlay ? ' in play' : ' waiting')} style={{ ['--d' as string]: '160ms', position: 'absolute', right: -5, bottom: up ? 1 : -5, width: 17, height: 17, borderRadius: '50%', boxSizing: 'border-box',
+    <span key={c.inPlay ? 'in' : 'wait'} className="dc-anim dc-pop dc-ease-snap" data-dc="cmdb" aria-label={c.name + (c.inPlay ? ' in play' : ' waiting')} style={{ ['--d' as string]: '160ms', position: 'absolute', ...(up ? { left: -6, top: -5 } : { right: -5, bottom: -5 }), width: 17, height: 17, borderRadius: '50%', boxSizing: 'border-box',
       display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 2, background: c.inPlay ? c.hex : color.card, border: '1.5px ' + (c.inPlay ? 'solid' : 'dashed') + ' ' + color.ink }}>
       <CommanderMark size={10} fill={c.inPlay ? color.white : 'transparent'} />
     </span>

@@ -1630,7 +1630,7 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
         const need = prompt.verb === 'DREDGE' ? 'A Dredge takes the top cards of this deck into your Crypt; which ones is not known. ' : ''
         return <DeckPeek cards={[...m.values()].sort((a, b) => a.card.cost - b.card.cost)} total={gs.players[me].deck.length} note={need + 'In no order.'} onBack={() => setDeckPeek(false)} />
       })() : null}
-      {answering(<ChoiceView compact={compact} {...(spoilsQ ? { showAsk: true } : {})} onRead={setReading} onLook={() => { setReading(null); setPeek(true) }} {...(gs.wol && prompt.verb === 'DREDGE' ? { onDeck: () => setDeckPeek(true) } : {})} onUndo={undoAsk} source={askFace(askingCardOf(prompt))} ask={prompt.text} verb={act.verb} stamp={act.stamp}
+      {answering(<ChoiceView compact={compact} {...(spoilsQ ? { showAsk: true } : {})} onRead={setReading} onLook={() => { setReading(null); setPeek(true) }} {...(gs.wol && (prompt.verb === 'DREDGE' || prompt.verb === 'RECALL') ? { onDeck: () => setDeckPeek(true) } : {})} onUndo={undoAsk} source={askFace(askingCardOf(prompt))} ask={prompt.text} verb={act.verb} stamp={act.stamp}
         min={prompt.min} max={prompt.max} counts={prompt.counts} cards={cards} selected={selected} tab={tab} onTab={setChoiceTab}
         onToggle={key => motion.finish() ?? setSelected(s => s.includes(key) ? s.filter(k => k !== key) : s.length >= (prompt.counts ? Math.max(...prompt.counts) : prompt.max) ? (prompt.max === 1 ? [key] : s) : [...s, key])}
         onConfirm={() => answer(selected)}

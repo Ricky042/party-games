@@ -11,6 +11,7 @@ import { color, dcSkin, dcWord, font, radius, typeColor } from './tokens'
 import { corpsLook } from './wlLook'
 import { MadnessMark } from './bnMarks'
 import { viewH, viewW } from '../../design/simulate'
+import { wlPoolKey } from '../../utils/dc/wolPatch'
 
 /** A card's Madness payoff from its text ("Madness — Draw two cards."), short: DRAW 2, +3 POWER. */
 export function madnessOf(card: CardFaceData): string | null {
@@ -38,6 +39,7 @@ export function zoneWords(verb: string, limit: number, may: boolean): string {
   // War of Light (#310): what eating a card and dredging one do
   if (v === 'DEVOUR') return 'DEVOUR · INTO YOUR CRYPT'
   if (v === 'DREDGE') return 'DREDGE · BACK TO YOUR HAND'
+  if (v === 'RECALL') return 'RECALL · BACK TO YOUR HAND'
   if (v.startsWith('DESTROY')) return (may ? 'DESTROY UP TO ' : 'DESTROY ') + limit + ' · GONE FOR GOOD'
   if (v.includes('TOP')) return 'BACK ON TOP OF YOUR DECK'
   if (v.includes('HAND')) return 'INTO YOUR HAND'
@@ -51,15 +53,20 @@ export function DropZone({ source, verb, words, picked, limit, onBack, onReadSou
   ordered?: boolean
 }) {
   const tight = viewH() < 700
-  const w = tight ? 70 : 84, h = tight ? 100 : 118
+  // Emerald Dawn: the pick gets a green newsroom ground, a kicker ribbon and larger cards, the art first
+  const ed = wlPoolKey() === 'balanced' && !destroy
+  const big = ed && !tight && viewW() >= 420
+  const w = big ? 92 : tight ? 70 : 84, h = big ? 130 : tight ? 100 : 118
   // two places at most (design 6a, 6d): the cards placed last and the next empty one
   const shown = picked.slice(picked.length < limit ? -1 : -2)
   const empty = Math.max(0, Math.min(limit, 2) - shown.length)
   const mini = (card: CardFaceData, st?: React.CSSProperties) => <CardFace card={card} variant="mini" riseBand={false} nameSize={12.5} style={{ width: w, height: h, boxShadow: '3px 3px 0 #000', ...st }} />
   return (
-    <div style={{ flex: 'none', position: 'relative', overflow: 'hidden', margin: '0 -12px', padding: destroy ? '12px 12px 38px' : '12px 12px 34px', display: 'flex', alignItems: 'center', gap: 12,
-      background: destroy ? color.alarm : color.ink, color: color.card, ...(destroy ? { clipPath: TORN } : {}) }}>
-      <RaysLayer a={destroy ? '#c51f1c' : '#2b2119'} b={destroy ? '#d8392f' : '#3a2e24'} />
+    <div style={{ flex: 'none', position: 'relative', overflow: 'hidden', margin: '0 -12px', padding: destroy ? '12px 12px 38px' : ed ? '22px 12px 34px' : '12px 12px 34px', display: 'flex', alignItems: 'center', gap: 12,
+      background: destroy ? color.alarm : ed ? '#12372a' : color.ink, color: color.card, ...(destroy ? { clipPath: TORN } : {}) }}>
+      <RaysLayer a={destroy ? '#c51f1c' : ed ? '#12372a' : '#2b2119'} b={destroy ? '#d8392f' : ed ? '#1b4d39' : '#3a2e24'} />
+      {ed ? <span aria-hidden style={{ position: 'absolute', inset: 0, backgroundImage: 'radial-gradient(rgba(255,255,255,.08) 1px, transparent 1.6px)', backgroundSize: '6px 6px', pointerEvents: 'none' }} /> : null}
+      {ed ? <span aria-hidden style={{ position: 'absolute', left: 0, top: 0, height: 15, padding: '0 10px 0 8px', background: color.ink, color: color.gold, borderBottomRightRadius: 6, fontFamily: font.display, fontSize: 11, letterSpacing: '.12em', lineHeight: '15px', zIndex: 2 }}>★ {verb.toUpperCase()}</span> : null}
       <div style={{ position: 'relative', display: 'flex', gap: 6, flex: 'none' }}>
         {shown.map((c, i) => (
           <div key={c.key} style={{ position: 'relative', transform: `rotate(${[-4, 3, -2][i]}deg)` }}>
@@ -72,7 +79,7 @@ export function DropZone({ source, verb, words, picked, limit, onBack, onReadSou
         {Array.from({ length: empty }, (_, i) => (
           <div key={'e' + i} style={{ width: w, height: h, flex: 'none', border: '2.5px dashed ' + color.mutedOnInk, borderRadius: 6, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 4, color: color.mutedOnInk, fontFamily: font.body, fontWeight: 700, fontSize: 12, lineHeight: 1.25, textAlign: 'center', padding: 4, boxSizing: 'border-box' }}>
             <span style={{ width: 28, height: 28, borderRadius: '50%', border: '2px dashed currentColor', display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: font.display, fontSize: 17 }}>{picked.length + i + 1}</span>
-            {i === 0 ? (ordered && picked.length ? 'Under it' : verb.toUpperCase() === 'SEND AWAY' ? 'Tap a Caravan card to send away' : verb.toUpperCase() === 'DREDGE' ? 'Tap a card from your pile' : verb.toUpperCase() === 'DEVOUR' ? 'Tap a card: hand or pile' : ordered || verb.toUpperCase().endsWith('ON TOP') ? 'Tap a card' : 'Tap a card in your hand') : null}
+            {i === 0 ? (ordered && picked.length ? 'Under it' : verb.toUpperCase() === 'SEND AWAY' ? 'Tap a Caravan card to send away' : verb.toUpperCase() === 'DREDGE' || verb.toUpperCase() === 'RECALL' ? 'Tap a card from your pile' : verb.toUpperCase() === 'DEVOUR' ? 'Tap a card: hand or pile' : ordered || verb.toUpperCase().endsWith('ON TOP') ? 'Tap a card' : 'Tap a card in your hand') : null}
           </div>
         ))}
       </div>

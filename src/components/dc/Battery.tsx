@@ -76,7 +76,7 @@ function CmdSpot({ c, onPress }: { c: NonNullable<BatteryData['cmd']>; onPress: 
       style={{ flex: 'none', width: 72, height: 50, boxSizing: 'border-box', padding: 0, display: 'flex', flexDirection: 'column', overflow: 'hidden', cursor: 'pointer', background: color.card, color: color.ink,
         border: '2px ' + (c.used ? 'dashed' : 'solid') + ' ' + color.ink, borderRadius: 5, boxShadow: c.ready ? '2px 2px 0 ' + color.ink : 'none', opacity: c.used ? 0.75 : 1 }}>
       <span style={{ flex: 'none', height: 28, position: 'relative', background: hx.hex, display: 'block', overflow: 'hidden' }}>
-        <CardArt cardId={c.id} type="hero" iconSize={18} dot={2} fit style={{ position: 'absolute', inset: 0 }} />
+        <CardArt cardId={c.id} type="hero" iconSize={18} dot={2} fit focus="50% 8%" style={{ position: 'absolute', inset: 0 }} />
       </span>
       <span style={{ flex: 'none', height: 16, display: 'flex', alignItems: 'center', justifyContent: 'center', borderTop: '2px solid ' + color.ink, background: c.ready ? color.gold : color.card, fontFamily: font.display, fontSize: 10, letterSpacing: '.03em', lineHeight: 1 }}>
         {c.ready ? 'READY' : c.used ? 'USED ✓' : c.once ? '1× USE' : 'ON'}
@@ -177,7 +177,7 @@ function CommanderCard({ r, myTurn, onCall, onRead }: { r: CommanderRow; myTurn:
   return (
     <div data-dc={'cmdrow:' + r.id} style={{ display: 'flex', flexDirection: 'column', minWidth: 0, background: color.white, border: '2px solid ' + color.ink, borderRadius: radius.tile, overflow: 'hidden', opacity: shut ? 0.55 : 1, boxShadow: live || mine ? '0 0 0 2.5px ' + color.gold + ', 2px 2px 0 2.5px ' + color.ink : '2px 2px 0 ' + color.ink }}>
       <button type="button" data-sfx="cardOpen" onClick={onRead} aria-label={`${r.name}: ${r.words}`} style={{ display: 'block', position: 'relative', height: 84, padding: 0, border: 0, borderTop: '4px solid ' + hx.hex, background: hx.hex, cursor: 'pointer', textAlign: 'left' }}>
-        <CardArt cardId={r.id} type="hero" iconSize={28} dot={3} fit style={{ position: 'absolute', inset: '7px 0 -7px 0' }} />
+        <CardArt cardId={r.id} type="hero" iconSize={28} dot={3} fit focus="50% 8%" style={{ position: 'absolute', inset: 0 }} />
         <span style={{ position: 'absolute', left: 0, right: 0, bottom: 0, padding: '12px 6px 4px', background: 'linear-gradient(transparent, rgba(20,14,8,.88))', display: 'flex', alignItems: 'flex-end', gap: 4 }}>
           <b style={{ flex: 1, minWidth: 0, fontFamily: font.display, fontWeight: 400, fontSize: 14, letterSpacing: 0, lineHeight: 1, color: color.white, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{r.name}</b>
           <span aria-label={r.cost + ' Power'} style={{ flex: 'none', width: 22, height: 22, borderRadius: '50%', background: color.gold, border: '1.5px solid ' + color.ink, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontFamily: font.display, fontSize: 15, color: color.ink }}>{r.cost}</span>

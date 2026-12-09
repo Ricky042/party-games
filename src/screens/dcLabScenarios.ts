@@ -2134,6 +2134,18 @@ export const SCENARIOS: LabScenario[] = [
     steps: [{ wait: 900, run: s => activateDcAbility(s, 'p0', 'call:wlcPsychoPirate#p0') ?? s }],
   },
   {
+    id: 'wlb-recall', title: '215 · Emerald Dawn: Recall, pick a card from your pile', me: 'p0',
+    note: 'You end the turn and Recall asks which cards in your pile come back to your hand: a green ground with a ★ RECALL ribbon, bigger cards, "from your pile" on the empty place and a pill to look at your deck.',
+    build: () => { const s = wlbTable(); const p = P(s, 'p0'); p.hand = []; p.discard = ['wlBlueRing#61', 'wlHopeFlare#61', 'wlRisingHope#61', 'punch#60', 'wlArkillo#60']; p.locations = [...p.locations, 'wlOdym#61']; return s },
+    steps: [end('p0', 800)],
+  },
+  {
+    id: 'wlb-surveil', title: '216 · Emerald Dawn: Surveil 2', me: 'p0',
+    note: 'Blue Ring: Surveil 2 shows the top two cards of your deck: keep or send each away.',
+    build: () => wlbTable(),
+    steps: [{ wait: 800, run: s => playCard(s, 'p0', 'wlBlueRing#60') ?? s }],
+  },
+  {
     id: 'wlb-crypts', title: '214 · Emerald Dawn: Crypt and Will under every seat', me: 'p0',
     note: 'Under each disc a plinth: the headstone and the Crypt number on the left, the Will as a ten-notch fill on the right (gold at 10). Here Crypts are 2, 0, 7 and 12 and Will 4, 0, 10 and 6. Check it reads at 375 and that LOG stays on screen.',
     build: () => { const s = wlbTable(); const cr = (n: number) => Array.from({ length: n }, (_, i) => 'wlDove#' + (100 + i)); s.seatOrder.forEach((id, i) => { P(s, id).crypt = cr([2, 0, 7, 12][i]); P(s, id).wlbWill = [4, 0, 10, 6][i] }); return s }, steps: [],

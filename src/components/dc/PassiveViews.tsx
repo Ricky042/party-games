@@ -114,7 +114,7 @@ export function PassiveBannerBar({ b, onOpen }: { b: PassiveBanner; onOpen: () =
       className="dc-anim dc-rise dc-ease-out"
       style={{ flex: 'none', margin: '-4px -12px 0', minHeight: compact ? 40 : 44, boxSizing: 'border-box', display: 'flex', alignItems: 'center', gap: 8, cursor: 'pointer',
         padding: '4px max(12px, env(safe-area-inset-right, 0px)) 4px max(12px, env(safe-area-inset-left, 0px))', background: g.bg, color: g.ink,
-        borderTop: b.corps === 'white' ? '2.5px solid ' + color.ink : undefined, borderBottom: '2.5px solid ' + color.ink, ['--d' as string]: '240ms', ['--y' as string]: '-12px' } as React.CSSProperties}>
+        borderTop: '2.5px solid ' + color.ink, borderBottom: '2.5px solid ' + color.ink, ['--d' as string]: '240ms', ['--y' as string]: '-12px' } as React.CSSProperties}>
       <Face sv={b.sv} size={compact ? 28 : 30} />
       <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 1 }}>
         <div style={{ fontFamily: font.display, fontSize: compact ? 15 : 16, letterSpacing: '.04em', lineHeight: 1, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
