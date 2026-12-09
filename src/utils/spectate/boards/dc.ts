@@ -1,3 +1,4 @@
+import { wlbSvReigns } from '../../dc/wol'
 // The DC Deck-Building Game, as a watcher sees the table (docs/spectate-leaderboards-plan.md, step 6): what lies face up
 // at a real table goes in the public view. That is the Line-Up, the Super-Villain on top once it is turned over, the
 // size of each stack, and for each seat its hero, its Locations, how many cards are in the hand, deck and discard pile,
@@ -10,7 +11,7 @@ import { dcCard, dcHero } from '../../../data/dcCards'
 import { superVillainCost } from '../../dc/core'
 import { wolSvExtra } from '../../dc/wol'
 import { wlbOn } from '../../dc/wolPatch'
-import { PASSIVES, wolMenace, wolPassive } from '../../dc/wolPassives'
+import { PASSIVES, wolPassive } from '../../dc/wolPassives'
 
 /** What the view carries. Lists that can be empty are left out (Firebase drops them) and rebuilt on decode. */
 export interface DcBoard {
@@ -27,9 +28,9 @@ export interface DcBoard {
   svCost?: number
   /** War of Light: the surcharge in that price (a discount can hide it in the price) */
   svExtra?: number
-  /** War of Light Balanced: its Super-Villains are kept in the Battery (no weapon), and the Menace on the price now */
+  /** War of Light Balanced: its Super-Villains are kept in the Battery (no weapon), and the turns of his Reign */
   balanced?: true
-  svMenace?: number
+  svReigns?: number
   /** War of Light: the Super-Villains taken as weapons, by card id (there is one copy of each) */
   weapons?: string[]
   /** War of Light: the top Super-Villain's passive, with what it counts (the hoard's size, the damage by seat, the cards fed) */
@@ -101,7 +102,7 @@ export function encodeDc(st: DcState, key: Record<string, string>): DcBoard {
     if (cost !== null) board.svCost = int(cost, 0, 99)
     const extra = wolSvExtra(st, st.turn.pid).n
     if (extra) board.svExtra = int(extra, 0, 99)
-    if (wlbOn(st)) { board.balanced = true; const m = wolMenace(st); if (m) board.svMenace = int(m, 0, 99) }
+    if (wlbOn(st)) { board.balanced = true; const m = wlbSvReigns(st); if (m) board.svReigns = int(m, 0, 99) }
   }
   const pv = st.wol === true ? wolPassive(st) : undefined
   if (pv) {
@@ -182,9 +183,9 @@ export interface DcWatch {
   sv?: string
   svCost?: number
   svExtra: number
-  /** Balanced: no weapons, and the Menace on the price */
+  /** Balanced: no weapons, and the turns of his Reign */
   balanced: boolean
-  svMenace: number
+  svReigns: number
   weapons: string[]
   passive?: { id: string; hoard: number; damage: [string, number][]; fed: number; clock?: number; possessed?: string; dark?: string[] }
   svLeft: number
@@ -234,7 +235,7 @@ export function decodeDc(view: {
       lineUp: b.lineUp.map(c => (typeof c === 'string' && knownCard(c) ? c : '')),
       svLeft: int(b.svLeft, 0, 50), kicks: int(b.kicks, 0, 200), weaknesses: int(b.weaknesses, 0, 200), mainDeck: int(b.mainDeck, 0, 400),
       zone: int(b.zone, 0, 100), power: int(b.power, 0, 99), turn: view.turn, round: Math.max(1, int(view.round, 0, 999)), order, seats,
-      svExtra: int(b.svExtra, 0, 99), balanced: b.balanced === true, svMenace: int(b.svMenace, 0, 99), weapons: idList(b.weapons, 20),
+      svExtra: int(b.svExtra, 0, 99), balanced: b.balanced === true, svReigns: int(b.svReigns, 0, 99), weapons: idList(b.weapons, 20),
     }
     if (typeof b.sv === 'string' && knownCard(b.sv)) w.sv = b.sv
     if (typeof b.svCost === 'number') w.svCost = int(b.svCost, 0, 99)

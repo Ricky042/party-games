@@ -233,15 +233,15 @@ export const KEYWORDS: KeywordDef[] = [
     term: 'While on top', on: has(/While on top/), sets: ['wol'],
     text: { any: 'This Super-Villain’s passive works while he’s the face-up top of the stack. It ends the moment he’s beaten, and the next one’s starts when he’s turned over at the refill.' },
   },
-  // War of Light Balanced's eighteen Super-Villains (src/data/wolbVillains.ts): no First Appearance, no weapon, Menace on the price
+  // War of Light Balanced's eighteen Super-Villains (src/data/wolbVillains.ts): no First Appearance, no weapon; priced at the table
   {
-    term: 'Menace', on: c => c.id.startsWith('wlbSv'), sets: ['wol'],
-    text: { any: 'A Balanced villain’s price grows with Menace: when he turns face up it is the number of players still in, and it falls by 1 at the end of every turn that turns no villain up (never below 0). It adds to his cost with the leader’s surcharge, so villains beaten on back-to-back turns are dearer, while a big turn is never walled off for long.' },
-    rulings: { any: ['Menace is the red +N on the Super-Villain’s tile; the gold +N beside it is the surcharge.'] },
+    term: 'Reign', on: c => c.id.startsWith('wlbSv'), sets: ['wol'],
+    text: { any: 'As he turns face up his price is set from the Power the table has been making (9 to 21) and he is worth a third of it in VP. He can’t be beaten until everyone has had a turn at him; after that his price falls by 1 a turn, 3 at most. Who turns up next leans toward the colours the table is building.' },
+    rulings: { any: ['The gold +N on his tile is the leader’s surcharge, on top of his price.'] },
   },
   {
     term: 'Owned villain', on: c => c.id.startsWith('wlbSv'), sets: ['wol'],
-    text: { any: 'Beat him and he asks nothing: he joins your Battery, outside its Construct slots. His Owned line works every turn like a Construct’s (a button, if it has one, is in your TAP bar), nothing can destroy, move or steal him, and he scores his printed VP at the end.' },
+    text: { any: 'Beat him and he asks nothing: he joins your Battery, outside its Construct slots. His Owned line works every turn like a Construct’s (a button, if it has one, is in your TAP bar), nothing can destroy, move or steal him, and he scores the VP he was priced at.' },
     rulings: { any: ['There are no weapons and no First Appearances in War of Light Balanced.', 'A tie on VP goes to whoever beat more Super-Villains.'] },
   },
   {

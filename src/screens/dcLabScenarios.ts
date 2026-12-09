@@ -2102,7 +2102,7 @@ export const SCENARIOS: LabScenario[] = [
   {
     id: 'wlb-menace', title: '187 · War of Light Balanced: Menace on the Super-Villain', me: 'p0', view: 'rack',
     note: 'Lobo is on top and face up. His tile shows 15: 11 printed, +1 surcharge (gold: you have beaten one more than the fewest) and +3 Menace (red: the players still in, minus a turn at a time since he turned over). A gold MENACE +3 chip sits over the tile, and the banner under the player strip says "Your turn starts: Entomb 3", with the Menace box on its right. Tap the tile: the card says While on top, Owned and Beaten, with no First Appearance.',
-    build: () => { const s = wlbVillainTable('wlbSvLobo#0'); s.wlbMenace = 3; P(s, 'p0').wlBeat = 1; P(s, 'p0').wlTrophies = ['wlbSvKanjarRo#0']; s.turn!.power = 12; return s }, steps: [],
+    build: () => { const s = wlbVillainTable('wlbSvLobo#0'); s.wlbReign = 3; s.wlbSvPrice = 12; P(s, 'p0').wlBeat = 1; P(s, 'p0').wlTrophies = ['wlbSvKanjarRo#0']; s.turn!.power = 12; return s }, steps: [],
   },
   {
     id: 'wlb-owned', title: '188 · War of Light Balanced: your owned villains', me: 'p0',
@@ -2111,18 +2111,18 @@ export const SCENARIOS: LabScenario[] = [
       const s = wlbVillainTable('wlbSvEclipso#0'); const p = P(s, 'p0')
       p.wlTrophies = ['wlbSvLobo#0', 'wlbSvDarkseid#0', 'wlbSvRanx#0', 'wlbSvCyborgSuperman#0']; p.wlBeat = 4
       p.locations = ['wlRageLantern#60', 'wlOdym#60', 'wlLazarusPit#60']
-      s.wlbMenace = 0; s.turn!.power = 6; return s
+      s.wlbReign = 1; s.wlbSvPrice = 11; s.turn!.power = 6; return s
     }, steps: [],
   },
   {
     id: 'wlb-ranx', title: '189 · War of Light Balanced: Ranx on top, two slots', me: 'p0',
     note: 'Ranx the Sentient City is on top: the Battery shows 2 slots (BATT 2/2, gold: full), and a third Construct would ask which to destroy. The banner reads RANX · THE SENTIENT CITY, "Every Battery holds 2 Constructs, not 3", with MENACE +2. Check the two wide slots hold their names at 375.',
-    build: () => { const s = wlbVillainTable('wlbSvRanx#0'); const p = P(s, 'p0'); p.locations = ['wlOdym#60', 'wlRageLantern#60', 'wlLazarusPit#60']; s.wlbMenace = 2; return s }, steps: [],
+    build: () => { const s = wlbVillainTable('wlbSvRanx#0'); const p = P(s, 'p0'); p.locations = ['wlOdym#60', 'wlRageLantern#60', 'wlLazarusPit#60']; s.wlbReign = 2; s.wlbSvPrice = 12; return s }, steps: [],
   },
   {
     id: 'wlb-brainiac', title: '190 · War of Light Balanced: Brainiac’s bottle', me: 'p0', view: 'rack',
     note: 'Brainiac is on top with three cards bottled under him. The banner counts 3/4 BOTTLED (in place of Menace) and says "3 of 4 bottled under him · beat him to take them". The tile shows his price with the Menace badge and chip. Tap the banner to read him: the passive panel says the swept cards are his until he is beaten.',
-    build: () => { const s = wlbVillainTable('wlbSvBrainiac#0'); s.wlbBottle = ['wlRedRing#71', 'wlSaintWalker#72', 'wlDexStarr#73']; s.wlbMenace = 1; s.turn!.power = 9; return s }, steps: [],
+    build: () => { const s = wlbVillainTable('wlbSvBrainiac#0'); s.wlbBottle = ['wlRedRing#71', 'wlSaintWalker#72', 'wlDexStarr#73']; s.wlbReign = 1; s.wlbSvPrice = 12; s.turn!.power = 9; return s }, steps: [],
   },
   {
     id: 'wlb-motion-call', title: '194 · War of Light Balanced: calling a commander clears your starters', me: 'p0',
@@ -2142,7 +2142,7 @@ export const SCENARIOS: LabScenario[] = [
   {
     id: 'wlb-commanders', title: '191 · War of Light Balanced: the twelve new commanders', me: 'p0',
     note: 'The commanders sheet, open: two cards to a row, each colour’s 4 beside its 6. A card is its art, name and cost, then a checklist of what it asks (each line with its own pips, a tick when met) and one button: n TO GO, n MORE POWER or CALL. Scroll for all twelve; no name or line is cut. Tap the art to read the card.',
-    build: () => { const s = wlbVillainTable('wlbSvLobo#0'); s.wlbMenace = 2; s.turn!.power = 5; return s }, cmds: true, steps: [],
+    build: () => { const s = wlbVillainTable('wlbSvLobo#0'); s.wlbReign = 2; s.wlbSvPrice = 12; s.turn!.power = 5; return s }, cmds: true, steps: [],
   },
   {
     id: 'wlb-commanders-ready', title: '193 · War of Light Balanced: a commander ready to call', me: 'p0',
@@ -2379,7 +2379,7 @@ function wlbVillainTable(top: string): DcState {
   const s = wlbTable()
   s.superVillains = [top, 'wlbSvDoomsday#0', 'wlbSvVandalSavage#0', 'wlbSvBlackRacer#0'].filter((c, i) => !i || c !== top)
   s.svFaceUp = true
-  s.wlbMenace = 4
+  s.wlbReign = 4; s.wlbSvPrice = 12
   return s
 }
 

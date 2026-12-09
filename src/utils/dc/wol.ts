@@ -33,6 +33,7 @@ import {
   LINE_UP_SIZE, discardCard, draw, drawRaw, foesOf, gain as gainCard, gainWeakness, log, noteGained, optionOf, picked, rand, rec, refillLineUp,
   remove, run, show, shuffle, staysInPlay, takeFromLineUp, takeFromPlayer, toTop, topCards, topOfDeck, turnOf,
   spend, wlbInEndDraw
+  , ownedCards, vpIn,
 } from './core'
 import type { PromptIn } from './core'
 import { bnBump, bnMem, bnSurveil, startDraft } from './bn'
@@ -42,8 +43,8 @@ import { WL_PASSIVE_RULES, wolPassiveRulesFrom } from './wolPassiveRules'
 import { drawAllowed, vpBought } from './wolLevers'
 import { forgeLineText } from '../../data/dcForgeLines'
 import { FORGE_RULES, forgeBegan, forgeDredged, forgeMove, forgeMoves, forgeOn, forgeSources, forgeStep } from './forge'
-import { WLB_VILLAINS, wlbSvTier } from '../../data/wolbVillains'
-import { wolDark, wolLocked, wolStolenFrom, passiveAbilities, passiveEmberTwice, passiveNoSweep, passiveSlots, passiveWillTax, wolMenaceSet, wolSealed, passiveActivate, passiveClaimSwept, passiveKeyword, passiveLeave, passiveLineUp, passiveResolve, passiveStep, wolTurnStart } from './wolPassives'
+import { WLB_SV_OPENERS, WLB_VILLAINS } from '../../data/wolbVillains'
+import { wolDark, wolLocked, wolStolenFrom, passiveAbilities, passiveEmberTwice, passiveNoSweep, passiveSlots, passiveWillTax, wolSealed, passiveActivate, passiveClaimSwept, passiveKeyword, passiveLeave, passiveLineUp, passiveResolve, passiveStep, wolTurnStart } from './wolPassives'
 
 type Ctx = { last?: number; lastCost?: number }
 
@@ -960,8 +961,8 @@ export function wolSetup(s: DcState) {
   const [top, ...others] = salt ? SR_CALAMITIES : WL_SUPER_VILLAINS
   const svIn = salt ? SR_RULES.svInGame : s.wlAges ? AGES_RULES.svInGame : WL_RULES.svInGame
   s.superVillains = [`${top.id}#0`, ...shuffle(s, others.map(c => `${c.id}#0`)).slice(0, svIn - 1)]
-  // War of Light Balanced: its own seven (tier order, a spread of colours), all face up, with Menace on the first
-  if (wlb(s, 'wlbSv')) { s.superVillains = wlbSvDeal(s); wolMenaceSet(s) }
+  // War of Light Balanced: its own seven (tier order, a spread of colours), the first face up and priced
+  if (wlb(s, 'wlbSv')) { wlbSvDeal(s); wlbSvReveal(s) }
   // Lantern Ages: the three Ages' structures in the Line-Up's place (wolAges.ts); no Victory Points to buy
   if (s.wlAges) agesDeal(s)
   else {
@@ -987,15 +988,83 @@ export function wolSvExtra(st: DcState, pid: string): { n: number; beat: number;
   return { n: Math.max(0, beat - least) * WL_RULES.svSurcharge, beat, least, fewest: field.filter(id => beaten(id) === least) }
 }
 
-/** War of Light Balanced's seven Super-Villains: six colours shuffled; the first two give the Tier I villains, the next three
- *  the Tier II, the sixth a Tier III, and the seventh (another Tier III) is any other colour, so no colour comes up three times. */
-function wlbSvDeal(s: DcState): string[] {
-  const colours = shuffle(s, [...new Set(WLB_VILLAINS.map(c => c.wl?.colour).filter((c): c is NonNullable<typeof c> => !!c))])
-  const pick = (colour: string, tier: number) => WLB_VILLAINS.find(c => c.wl?.colour === colour && wlbSvTier(c.id) === tier)?.id
-  const first = pick(colours[5], 3)
-  const second = shuffle(s, colours.slice(0, 5)).map(c => pick(c, 3))[0]
-  return [pick(colours[0], 1), pick(colours[1], 1), pick(colours[2], 2), pick(colours[3], 2), pick(colours[4], 2), first, second]
-    .filter((c): c is string => !!c).map(c => `${c}#0`)
+/** War of Light Balanced's Super-Villains: one of the openers face up, the places under it filled from the other seventeen,
+ *  which stay in the pool; each is only really chosen as it turns face up (wlbSvPick). */
+function wlbSvDeal(s: DcState) {
+  const first = shuffle(s, [...WLB_SV_OPENERS])[0]
+  const rest = shuffle(s, WLB_VILLAINS.map(c => c.id).filter(id => id !== first))
+  const n = Math.max(0, WLB_RULES.svCount - 1)
+  s.superVillains = [first, ...rest.slice(0, n)].map(id => `${id}#0`)
+  s.wlbSvPool = rest.slice(n).map(id => `${id}#0`)
+  delete s.wlbSvLast
+}
+
+const stillIn = (st: DcState) => st.seatOrder.filter(id => st.players[id] && !st.kicked?.includes(id))
+const colourOf = (inst: string) => cardOf(inst).wl?.colour
+
+/** How much each colour matters to this table: each player's share of their own cards in it (Crypt apart), a little more
+ *  for their commander's colour, and the trailing players count for more. */
+function wlbColourWeights(st: DcState): Record<string, number> {
+  const ids = stillIn(st)
+  const vp = new Map(ids.map(id => [id, vpIn(st, ownedCards(st.players[id]))]))
+  const best = Math.max(0, ...vp.values())
+  const out: Record<string, number> = {}
+  for (const id of ids) {
+    const p = st.players[id]
+    const w = 1 + 0.5 * (best - (vp.get(id) ?? 0)) / Math.max(1, best)
+    const cards = [...p.deck, ...p.hand, ...p.discard, ...p.locations, ...(p.wlBattery ?? [])].map(colourOf).filter((c): c is NonNullable<typeof c> => !!c)
+    for (const c of cards) out[c] = (out[c] ?? 0) + w / cards.length
+    const cmd = p.wlbCmd ? cardOf(`${p.wlbCmd}#0`).wl?.colour : undefined
+    if (cmd) out[cmd] = (out[cmd] ?? 0) + 0.35 * w
+  }
+  return out
+}
+
+/** Choose who turns face up next and put him on top: the villain whose colour the table is building (never the last
+ *  one's colour, never a colour a third time), ties and near-ties by the game's own dice. */
+export function wlbSvPick(st: DcState) {
+  if (!wlb(st, 'wlbSvAdapt') || !st.superVillains.length) return
+  const candidates = [...st.superVillains, ...(st.wlbSvPool ?? [])]
+  const used = st.seatOrder.flatMap(id => st.players[id]?.wlTrophies ?? []).map(colourOf)
+  const last = st.wlbSvLast ? colourOf(st.wlbSvLast) : undefined
+  const fresh = candidates.filter(c => colourOf(c) !== last && used.filter(u => u === colourOf(c)).length < 2)
+  const weights = wlbColourWeights(st)
+  const scored = shuffle(st, fresh.length ? fresh : candidates).map((c, i, all) => ({ c, score: (weights[colourOf(c) ?? ''] ?? 0) + 0.15 * i / all.length }))
+  const pick = scored.sort((a, b) => b.score - a.score)[0].c
+  const at = st.superVillains.indexOf(pick)
+  if (at >= 0) st.superVillains[at] = st.superVillains[0]
+  else st.wlbSvPool = (st.wlbSvPool ?? []).map(c => (c === pick ? st.superVillains[0] : c))
+  st.superVillains[0] = pick
+}
+
+/** The villain on top turns face up: his price, his VP, and his Reign begins. */
+export function wlbSvReveal(st: DcState) {
+  const top = st.superVillains[0]
+  if (!top || !wlb(st, 'wlbSv')) return
+  const made = stillIn(st).map(id => st.wlLastPower?.[id] ?? 0).filter(n => n > 0).sort((a, b) => a - b)
+  const mid = made.length ? (made[Math.floor((made.length - 1) / 2)] + made[Math.ceil((made.length - 1) / 2)]) / 2 : 6
+  const beaten = st.seatOrder.reduce((n, id) => n + (st.players[id]?.wlBeat ?? 0), 0)
+  const price = Math.max(WLB_RULES.svPriceMin, Math.min(WLB_RULES.svPriceMax, Math.round(mid * WLB_RULES.svPriceMul / 10) + beaten))
+  st.wlbSvPrice = price
+  st.wlbSvWear = 0
+  st.wlbSvVp = { ...(st.wlbSvVp ?? {}), [top.replace(/#/g, '_')]: Math.ceil(price / 3) }
+  st.wlbReign = wlb(st, 'wlbReign') ? stillIn(st).length : 0
+  st.wlbSvLast = top
+}
+
+/** The turns his Reign still has to run; 0 once he can be beaten. */
+export const wlbSvReigns = (st: DcState): number => (wlb(st, 'wlbReign') && st.svFaceUp && (st.wlbReign ?? 0) > 1 ? (st.wlbReign ?? 0) - 1 : 0)
+export const wlbSvLocked = (st: DcState): boolean => wlbSvReigns(st) > 0
+/** The face-up villain's price before the surcharge, Reigning or not; null outside War of Light Balanced. */
+export const wlbSvPriceNow = (st: DcState): number | null => (wlb(st, 'wlbSv') && st.svFaceUp && st.wlbSvPrice ? st.wlbSvPrice - (st.wlbSvWear ?? 0) : null)
+/** What this villain is worth in this game (set as he turned face up); undefined: as printed. */
+export const wlbSvVp = (st: DcState, inst: string): number | undefined => st.wlbSvVp?.[inst.replace(/#/g, '_')]
+
+/** A turn ended with no villain turned up: the Reign counts down; once it is over his price wears down. */
+export function wlbSvTick(st: DcState) {
+  if (!wlb(st, 'wlbSv') || !st.svFaceUp) return
+  if ((st.wlbReign ?? 0) > 1) st.wlbReign = (st.wlbReign ?? 0) - 1
+  else st.wlbSvWear = Math.min(WLB_RULES.svWearMax, (st.wlbSvWear ?? 0) + 1)
 }
 
 /** pid beat a Super-Villain: it waits among their trophies while they choose. A trophy stays there; a weapon goes to

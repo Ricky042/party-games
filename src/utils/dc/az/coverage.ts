@@ -19,7 +19,7 @@ export const STATE = {
   // another set's switches (a War of Light room has wol and nothing else); the lobby's hint switch
   set: 'irrelevant', length: 'irrelevant', bn: 'irrelevant', wol: 'irrelevant', bnPrinted: 'irrelevant', champHints: 'irrelevant', champGrades: 'irrelevant', transformZone: 'irrelevant',
   wlOrder: 'public', wlEvolve: 'public', wlWeapons: 'public', wlHoard: 'public', wlHoardFrom: 'public', wlDamage: 'public',
-  wlFed: 'public', wlClock: 'public', wlbMenace: 'irrelevant', wlbBottle: 'irrelevant', wlLastPower: 'public', wlDark: 'public', wlFirst: 'public', wlFinal: 'public', draft: 'public',
+  wlFed: 'public', wlClock: 'public', wlbSvPool: 'irrelevant', wlbSvPrice: 'irrelevant', wlbSvWear: 'irrelevant', wlbReign: 'irrelevant', wlbSvVp: 'irrelevant', wlbSvLast: 'irrelevant', wlbBottle: 'irrelevant', wlLastPower: 'public', wlDark: 'public', wlFirst: 'public', wlFinal: 'public', draft: 'public',
   /** Lantern Ages: the structure (a face-down card's identity is hidden in the game; the nets don't play the mode) */
   wlAges: 'irrelevant', wlAge: 'irrelevant', wlPyr: 'irrelevant', wlAgeNext: 'irrelevant',
   /** the dice */

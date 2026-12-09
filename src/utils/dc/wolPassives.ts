@@ -443,6 +443,18 @@ const WLB_PASSIVES: Record<string, Passive> = {
   },
   // Doomsday: every Ember goes off twice
   wlbSvDoomsday: { emberTwice: true },
+  // Lobo: the top card of your deck goes at the start of your turn (a starter or a Weakness is only discarded)
+  wlbSvLobo: {
+    onTurnStart: (st, pid) => {
+      const p = P(st, pid)
+      const c = p.deck[0]
+      if (!c) return
+      p.deck.shift()
+      const card = cardOf(c)
+      if (card.type === 'starter' || card.type === 'weakness') { p.discard.push(c); log(st, 'keyword', pid, c, undefined, { note: 'fragged' }); return }
+      destroy(st, pid, c, 'deck')
+    },
+  },
   // Trigon: beating him costs two more cards from your hand or discard pile, destroyed once he is beaten
   wlbSvTrigon: {
     onLeave: (st, by) => { st.queue.unshift({ k: 'cont', cont: { card: '_wl', step: 'pv:trigon', by, data: { pv: 'wlbSvTrigon' } } }) },
@@ -504,20 +516,6 @@ const rightSeat = (st: DcState, pid: string) => {
 const strikeCap = (st: DcState) => Math.max(0, Math.min(st.turn?.power ?? 0, wolAmHealth(st) - 1))
 
 // ── What the engine calls ───────────────────────────────────────────────────────────────────────────────────────
-
-// ── Menace (War of Light Balanced) ──
-
-/** The Menace on the face-up villain's price: what turning it up set, less 1 for every turn's end since that revealed none. */
-export const wolMenace = (st: DcState): number => (wlb(st, 'wlbMenace') ? st.wlbMenace ?? 0 : 0)
-/** A villain turned face up (or the game began): Menace is the players still in, times the rule. */
-export function wolMenaceSet(st: DcState) {
-  if (!wlb(st, 'wlbMenace')) return
-  st.wlbMenace = WLB_RULES.wlbMenace * Math.max(1, st.seatOrder.filter(id => st.players[id] && !st.kicked?.includes(id)).length)
-}
-/** A turn's end that revealed no villain: Menace falls by 1, never below 0. */
-export function wolMenaceFall(st: DcState) {
-  if (wlb(st, 'wlbMenace') && (st.wlbMenace ?? 0) > 0) st.wlbMenace = (st.wlbMenace ?? 0) - 1
-}
 
 /** The passive of a Super-Villain card, whether or not it is on top. */
 const passiveOfCard = (sv: string): Passive | undefined => PASSIVES[PASSIVE_OF[baseId(sv)] ?? '']

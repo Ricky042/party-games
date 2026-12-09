@@ -1,3 +1,4 @@
+import { wlbSvPriceNow, wlbSvReigns } from '../../utils/dc/wol'
 // War of Light's Super-Villain passives on the screen (the passive draft, lab only: the user, 2026-11-28, "the visuals of the
 // passives were kind of mid, it was sort of hard to tell what was going on"). Pure: state in, words out.
 // - passiveBanner: the strip under the player strip while a passive is active: the villain, the passive's name, one live line
@@ -8,10 +9,9 @@
 import type { DcLogEntry, DcState } from '../../types/dc'
 import { baseId, cardOf } from '../../utils/dc/core'
 import { WL_RULES } from '../../utils/dc/wol'
-import { cardColours, passiveChips, passiveKindOf, passiveNum, wolAmHealth, wolMenace, wolAmMax, wolMade, wolShareTo, wolLeftSeat, wolPassive, wolRightSeat, wolStolenFrom, wolTantrumPick, zahirHouses } from '../../utils/dc/wolPassives'
+import { cardColours, passiveChips, passiveKindOf, passiveNum, wolAmHealth, wolAmMax, wolMade, wolShareTo, wolLeftSeat, wolPassive, wolRightSeat, wolStolenFrom, wolTantrumPick, zahirHouses } from '../../utils/dc/wolPassives'
 import { bnMem } from '../../utils/dc/bn'
 import { srOn } from '../../utils/dc/saltroad'
-import { wlbOn } from '../../utils/dc/wolPatch'
 import { WLB_RULES } from '../../utils/dc/wolbRules'
 import type { WlCorps } from './wlLook'
 import { SALT_WORDS } from './tokens'
@@ -51,10 +51,10 @@ const WLB_LINE: Record<string, (st: DcState) => string> = {
 }
 /** A Balanced villain's "While on top" line, as printed on his card. */
 const onTopLine = (sv: string): string => (cardOf(sv).text.split('\n').find(l => l.startsWith('While on top: ')) ?? '').replace(/^While on top: /, '')
-/** What a Super-Villain's tile shows as small chips: Menace (Balanced, while it is on his price) and what his passive is counting. */
+/** What a Super-Villain's tile shows as small chips: his Reign or wear (Balanced) and what his passive is counting. */
 export function svChips(st: DcState, withPassive: boolean): { text: string; warn?: boolean }[] {
-  const m = wlbOn(st) && st.svFaceUp ? wolMenace(st) : 0
-  return [...(m > 0 ? [{ text: `MENACE +${m}` }] : []), ...(withPassive ? passiveChips(st) : [])]
+  const r = wlbSvReigns(st), worn = wlbSvPriceNow(st) !== null ? st.wlbSvWear ?? 0 : 0
+  return [...(r > 0 ? [{ text: `REIGNS ${r}`, warn: true }] : worn > 0 ? [{ text: `WORN −${worn}` }] : []), ...(withPassive ? passiveChips(st) : [])]
 }
 /** The villain's short name for the banner (Atrocitus Unbound reads ATROCITUS). */
 const SHORT: Record<string, string> = { atrocitus: 'ATROCITUS', antiMonitor: 'ANTI-MONITOR', superboyPrime: 'SUPERBOY-PRIME', butcher: 'THE BUTCHER', wlbSvRanx: 'RANX' }
@@ -163,12 +163,12 @@ function bannerOf(st: DcState, me: string): PassiveBanner | null {
   const base = { pv, sv, corps: corpsOf(sv), title: sr ? cardOf(sv).name.toUpperCase() : SHORT[pv] ?? cardOf(sv).name.toUpperCase(), passive: (sr ? SR_PV[baseId(sv)] : PASSIVE_NAME[pv]) ?? '' }
   const t = st.turn
   const turnWho = t ? who(st, me, t.pid) : ''
-  // War of Light Balanced: a villain's own line, and Menace (or what he has bottled) in the box on the right
+  // War of Light Balanced: a villain's own line, and his Reign (or what he has bottled) in the box on the right
   if (pv.startsWith('wlbSv')) {
-    const m = wolMenace(st)
+    const r = wlbSvReigns(st)
     const bottled = pv === 'wlbSvBrainiac' ? st.wlbBottle?.length ?? 0 : 0
     return { ...base, line: WLB_LINE[pv]?.(st) || onTopLine(sv),
-      ...(bottled ? { count: { text: `${bottled}/${WLB_RULES.brainiacMax}`, label: 'BOTTLED', warn: bottled >= WLB_RULES.brainiacMax } } : m > 0 ? { count: { text: '+' + m, label: 'MENACE', warn: m >= 4 } } : {}) }
+      ...(bottled ? { count: { text: `${bottled}/${WLB_RULES.brainiacMax}`, label: 'BOTTLED', warn: bottled >= WLB_RULES.brainiacMax } } : r > 0 ? { count: { text: String(r), label: 'REIGNS', warn: true } } : {}) }
   }
   switch (pv) {
     case 'nekron': {

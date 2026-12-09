@@ -29,9 +29,19 @@ export const WLB_RULES = {
   /** the Balanced Super-Villains: dealt in tier order, no First Appearance, beaten without a question into the Battery's
    *  villain row (outside its slots), where they work every turn and nothing can take them */
   wlbSv: 0,
-  /** Menace, the anti-chain rule: a Super-Villain turned face up costs this much more for each player in the game, and the
-   *  extra falls by 1 at every turn's end that reveals none (0: no Menace) */
-  wlbMenace: 0,
+  /** the Reign, the anti-chain rule: a Super-Villain turned face up can't be beaten until everyone has had a turn at him */
+  wlbReign: 0,
+  /** how many Super-Villains a game has */
+  svCount: 0,
+  /** the next Super-Villain is picked to suit what the table is building (wol.ts wlbSvPick) */
+  wlbSvAdapt: 0,
+  /** his price is set as he turns face up: this many tenths of the middle Power made last turn, plus the villains beaten,
+   *  kept between svPriceMin and svPriceMax; he is worth a third of it in VP, rounded up */
+  svPriceMul: 0,
+  svPriceMin: 0,
+  svPriceMax: 0,
+  /** once his Reign is over, the price falls 1 a turn, this far at most */
+  svWearMax: 0,
   // numbers the villains' passives read (0 as shipped, like every rule here: wolBalanced.json sets them), only while that villain is up
   /** Ranx on top: the Battery holds this many Constructs */
   ranxSlots: 0,

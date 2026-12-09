@@ -482,7 +482,14 @@ export interface DcState {
   wlLastPower?: Record<string, number>
   /** War of Light Balanced, Menace: what the face-up Super-Villain costs over its tier, for every player in the game when it
    *  turned up; it falls 1 at every turn's end that reveals none (wolPassives.ts). Absent outside Balanced. */
-  wlbMenace?: number
+  /** War of Light Balanced's Super-Villains (wol.ts wlbSvReveal): those not in the stack, the one on top's price, how far it
+   *  has worn down, the turns of his Reign, what each revealed one is worth (keys with _ for #) and who was last revealed */
+  wlbSvPool?: string[]
+  wlbSvPrice?: number
+  wlbSvWear?: number
+  wlbReign?: number
+  wlbSvVp?: Record<string, number>
+  wlbSvLast?: string
   /** War of Light Balanced, Brainiac: the cards bottled under him while he is on top; whoever beats him takes them */
   wlbBottle?: string[]
   /** War of Light, Relic's Draining the Spectrum: the colours the last player played; dark for the player now on turn */

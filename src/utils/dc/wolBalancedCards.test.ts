@@ -3,7 +3,7 @@
 // commander unlocked by a keyword, and whole games with the real cards.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { WL_BACKS, WL_COMMANDERS, WL_HEROES, WL_MAIN_DECK, type WlbKw, type WlColour } from '../../data/dcWolCards'
-import { WLB_SV_TIERS, WLB_VILLAINS, wlbSvTier } from '../../data/wolbVillains'
+import { WLB_SV_NOMINAL, WLB_VILLAINS } from '../../data/wolbVillains'
 import type { DcCard } from '../../types/dc'
 import { GREEDY } from './bots/greedy'
 import { botFor } from './bots/drive'
@@ -111,15 +111,14 @@ describe('War of Light Balanced: the cards', () => {
     for (const h of WL_HEROES) expect(h.wl.colour, h.id).not.toBe('violet')
     for (const c of WLB_VILLAINS) expect(COLOURS, c.id).toContain(c.wl!.colour)
   })
-  it('eighteen Super-Villains: three a colour, one a tier, priced and worth by tier, no First Appearance and no strike effect', () => {
+  it('eighteen Super-Villains: three a colour, priced at the table, no First Appearance and no strike effect', () => {
     expect(WLB_VILLAINS).toHaveLength(18)
     for (const col of COLOURS) {
       const own = WLB_VILLAINS.filter(c => c.wl?.colour === col)
-      expect(own.map(c => wlbSvTier(c.id)).sort(), col).toEqual([1, 2, 3])
+      expect(own, col).toHaveLength(3)
     }
     for (const c of WLB_VILLAINS) {
-      const t = WLB_SV_TIERS[wlbSvTier(c.id)!]
-      expect([c.cost, c.vp], c.id).toEqual([t.cost, t.vp])
+      expect([c.cost, c.vp], c.id).toEqual([WLB_SV_NOMINAL.cost, WLB_SV_NOMINAL.vp])
       expect(c.superVillain, c.id).toBe(true)
       expect(c.firstAppearance, c.id).toBeUndefined()
       expect(c.wl?.fx, c.id).toBeUndefined()

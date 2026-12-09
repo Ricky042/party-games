@@ -30,8 +30,6 @@ export interface LineUpProps {
     weaponVp?: number
     /** War of Light: what the price includes because the player on turn has beaten the most */
     surcharge?: number
-    /** War of Light Balanced: the Menace on the price (it falls a turn at a time), beside the surcharge */
-    menace?: number
     /** War of Light: what the Super-Villain's passive is counting (Krona's CLOCK 7/12, a POSSESSED seat) */
     chips?: { text: string; warn?: boolean }[]
     /** War of Light, the Anti-Monitor: short of his price but he can be struck; not greyed, STRIKE in place of NEEDED */
@@ -116,7 +114,6 @@ export function LineUp(p: LineUpProps) {
             style={{ height: 66, background: color.ink, color: color.card, border: '2px solid ' + color.ink, borderRadius: radius.tile, boxShadow: shadow.stack, display: 'flex', alignItems: 'stretch', overflow: 'hidden', opacity: !p.readOnly && !sv.affordable && !sv.strike && (sv.need ?? 0) > 0 ? 0.6 : 1 }}>
             <div style={{ width: 32, flex: 'none', background: color.white, color: color.ink, borderRight: '2px solid ' + color.ink, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 2, fontFamily: font.display, fontSize: 23, lineHeight: 1 }}>{sv.faceDown || !sv.card ? '?' : sv.card.cost}
               {sv.surcharge && sv.card && !sv.faceDown ? <span aria-label={'Includes ' + sv.surcharge + ' extra'} style={{ background: color.gold, border: '1.5px solid ' + color.ink, borderRadius: 3, padding: '1px 3px 0', fontSize: 12, lineHeight: 1 }}>+{sv.surcharge}</span> : null}
-              {sv.menace && sv.card && !sv.faceDown ? <span data-dc="menace" aria-label={'Includes ' + sv.menace + ' Menace'} style={{ background: color.alarm, color: color.white, border: '1.5px solid ' + color.ink, borderRadius: 3, padding: '1px 3px 0', fontSize: 12, lineHeight: 1 }}>+{sv.menace}</span> : null}
             </div>
             {sv.card && !sv.faceDown ? <CardArt cardId={sv.card.id} type="villain" iconSize={58} style={{ width: viewW() < 375 ? 44 : 66, flex: 'none', borderRight: '2px solid ' + color.ink }} /> : <div style={{ width: viewW() < 375 ? 44 : 66, flex: 'none', borderRight: '2px solid ' + color.ink, backgroundImage: 'radial-gradient(circle, rgba(244,205,75,.4) 1.4px, transparent 1.8px)', backgroundSize: '6px 6px', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
               <svg viewBox="0 0 24 24" aria-hidden style={{ width: 34, height: 34 }}><path d={STAR_PATH} fill={color.gold} stroke={color.card} strokeWidth={1.2} strokeLinejoin="round" /></svg>

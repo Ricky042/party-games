@@ -1478,3 +1478,5 @@ Rule: a player-noticeable change to Tend, DC or War of Light bumps that game's c
 613. **War of Light Balanced is its own set, Emerald Dawn (2026-12-09, the user).** "It should sit next to war of light not under it": a row of its own in the DC lobby (internal ids stay `balanced`; "Brightest Day" is a card's name). Its Undying wording is now its real rule, and its 18 villains borrow the ten War of Light scores as scenes.
 
 614. **Emerald Dawn gets some draw back (2026-12-09, the user).** With no mid-turn reshuffle, draw 1 is safe again: Scarecrow (once a turn, draw then discard), Resurrection Man (draw then discard), Slushh (discard to draw), Undying Will (draw). Draw 2 or more still sits behind a keyword.
+
+615. **Emerald Dawn's Super-Villains are flexible (2026-12-09, the user).** "Still getting combo killed… no fixed stages… or fixed costs and vp", "ones that coincide with the decks people are taking", "Lobo should never be first". Price and VP are set as one turns up, a Reign replaces Menace, the next is picked to suit the table, and Lobo now destroys your top card instead of handing out Entombs. The harsher passives are next.

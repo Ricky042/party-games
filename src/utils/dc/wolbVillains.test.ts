@@ -2,7 +2,7 @@
 // price, what beating one does, what owning one does, each "While on top" hook, and whole games with each on top.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import type { DcState } from '../../types/dc'
-import { WLB_SV_STACK, WLB_VILLAINS, wlbSvTier } from '../../data/wolbVillains'
+import { WLB_SV_OPENERS, WLB_VILLAINS } from '../../data/wolbVillains'
 import { WL_MAIN_DECK } from '../../data/dcWolCards'
 import {
   answerNext, buildDcBot, buildDcPlayer, buildInitialDcState, buyCard, cardOf, endTurn, normalizeDc, ownedCards, priceOf, promptOf,
@@ -14,10 +14,10 @@ import { levelsFor, levelIn } from './bots/levels'
 import { RANDOM } from '../../sim/dc/policies/random'
 import { GREEDY } from '../../sim/dc/policies/greedy'
 import { runGame } from '../../sim/dc/runGame'
-import { wolBegan, wolDefeated, wolSlots, wolSweep, wolUndyingCards, wolWent } from './wol'
+import { wlbSvLocked, wlbSvPick, wlbSvPriceNow, wlbSvReveal, wolBegan, wolDefeated, wolSlots, wolSweep, wolUndyingCards, wolWent } from './wol'
 import {
   passiveBuyToTop, passiveClaimSwept, passiveEmberTwice, passiveHandSize, passiveNoSweep, passiveSlots, passiveVpPlus, passiveWillTax,
-  wolMenace, wolSealed,
+  wolSealed,
 } from './wolPassives'
 import { syncWlPool } from './wolPatch'
 import { WLB_RULES } from './wolbRules'
@@ -44,8 +44,10 @@ function topped(st: DcState, id: string): DcState {
   const inst = `${id}#0`
   const i = st.superVillains.indexOf(inst)
   if (i > 0) st.superVillains[i] = st.superVillains[0]
+  else if (i < 0 && st.wlbSvPool?.includes(inst)) st.wlbSvPool = st.wlbSvPool.map(c => (c === inst ? st.superVillains[0] : c))
   st.superVillains[0] = inst
   st.svFaceUp = true
+  st.wlbReign = 1 // past his Reign: beatable
   return st
 }
 const plain = (st: DcState): DcState => {
@@ -57,56 +59,76 @@ const plain = (st: DcState): DcState => {
 const pass = (st: DcState): DcState => plain(must(endTurn(st, st.turn!.pid)))
 
 describe('Balanced Super-Villains: the deal', () => {
-  it('seven villains in tier order, the first six all of different colours, no colour three times', () => {
+  it('six villains, an opener (never Lobo) face up and priced, the rest waiting in the pool', () => {
     for (const n of [2, 3, 4, 5]) for (let seed = 1; seed <= 12; seed++) {
       const st = game(n, seed)
-      const list = st.superVillains.map(c => c.split('#')[0])
-      expect(list, `${n}p seed ${seed}`).toHaveLength(7)
-      expect(list.every(c => ids.includes(c))).toBe(true)
-      expect(list.map(c => wlbSvTier(c))).toEqual(WLB_SV_STACK)
-      const colours = list.map(c => cardOf(`${c}#0`).wl!.colour)
-      expect(new Set(colours.slice(0, 6)).size).toBe(6)
-      for (const col of colours) expect(colours.filter(x => x === col).length).toBeLessThanOrEqual(2)
+      expect(st.superVillains).toHaveLength(6)
+      expect(st.wlbSvPool).toHaveLength(12)
+      expect(WLB_SV_OPENERS).toContain(st.superVillains[0].split('#')[0])
+      expect(WLB_SV_OPENERS).not.toContain('wlbSvLobo')
+      expect(new Set([...st.superVillains, ...st.wlbSvPool!]).size).toBe(18)
       expect(st.svFaceUp).toBe(true)
+      expect(st.wlbSvPrice).toBe(9)
     }
   })
 })
 
-describe('Balanced Super-Villains: Menace and the price', () => {
-  it('starts at the players still in, falls 1 a turn and stops at 0', () => {
+describe('Balanced Super-Villains: the price, the Reign and the pick', () => {
+  it('is priced from the table and worth a third of it', () => {
+    const st = game(2)
+    st.wlLastPower = { p0: 10, p1: 12 }
+    st.players.p0.wlBeat = 1
+    wlbSvReveal(st)
+    expect(st.wlbSvPrice).toBe(16)
+    expect(st.wlbSvVp![st.superVillains[0].replace('#', '_')]).toBe(6)
+    st.wlLastPower = { p0: 40, p1: 40 }
+    wlbSvReveal(st)
+    expect(st.wlbSvPrice).toBe(21)
+  })
+  it('cannot be beaten while he Reigns, then wears down 3 at most', () => {
     let st = game(3)
-    topped(st, 'wlbSvPsychoPirate')
-    st.wlbMenace = 3
-    const base = cardOf(st.superVillains[0]).cost
-    expect(priceOf(st, { from: 'superVillain' })).toBe(base + 3 + (st.players.p0.wlBeat ?? 0) * 0)
-    st = pass(st)
-    expect(st.wlbMenace).toBe(2)
-    st = pass(st); st = pass(st); st = pass(st)
-    expect(st.wlbMenace).toBe(0)
-    expect(wolMenace(st)).toBe(0)
+    st.turn!.power = 99
+    expect(wlbSvLocked(st)).toBe(true)
+    expect(buyCard(st, 'p0', { from: 'superVillain' })).toBeNull()
+    expect(wlbSvPriceNow(st)).toBe(9)
+    st = pass(st); st = pass(st)
+    expect(wlbSvLocked(st)).toBe(false)
+    for (let i = 0; i < 6; i++) st = pass(st)
+    expect(wlbSvPriceNow(st)).toBe(6)
   })
-  it('the first villain starts with Menace = the seats', () => {
-    for (const n of [2, 4]) expect(game(n).wlbMenace).toBe(n)
-  })
-  it('a villain turned face up sets it again; the price is null after a defeat', () => {
+  it('scores what he was priced at, and the next one only turns up at the turn end, Reigning', () => {
     let st = game(2)
+    st.wlbReign = 1
     st.turn!.power = 99
     const top = st.superVillains[0]
+    const before = scoresOf(st).find(x => x.pid === 'p0')!.vp
     st = must(buyCard(st, 'p0', { from: 'superVillain' }))
+    expect(scoresOf(st).find(x => x.pid === 'p0')!.vp).toBe(before + 3)
     expect(st.players.p0.wlTrophies).toContain(top)
-    expect(priceOf(st, { from: 'superVillain' })).toBeNull()
-    st.wlbMenace = 0
+    st = plain(st)
     st = pass(st)
     expect(st.svFaceUp).toBe(true)
-    expect(st.wlbMenace).toBe(2)
+    expect(wlbSvLocked(st)).toBe(true)
+    expect(cardOf(st.superVillains[0]).wl!.colour).not.toBe(cardOf(top).wl!.colour)
   })
-  it('survives the Firebase round trip only when set', () => {
+  it('picks the colour the table is building, the same way from the same state', () => {
+    for (const colour of ['red', 'white', 'blue'] as const) {
+      const st = game(2)
+      const cards = WL_MAIN_DECK.filter(c => c.wl?.colour === colour && c.copies > 0).map(c => `${c.id}#90`)
+      for (const id of st.seatOrder) st.players[id].discard = [...cards]
+      delete st.wlbSvLast
+      const twin = JSON.parse(JSON.stringify(st)) as DcState
+      wlbSvPick(st); wlbSvPick(twin)
+      expect(cardOf(st.superVillains[0]).wl!.colour).toBe(colour)
+      expect(twin.superVillains).toEqual(st.superVillains)
+      expect(new Set([...st.superVillains, ...st.wlbSvPool!]).size).toBe(18)
+    }
+  })
+  it('survives the Firebase round trip', () => {
     const st = game(2)
     const back = normalizeDc(JSON.parse(JSON.stringify(st)))
-    expect(back.wlbMenace).toBe(st.wlbMenace)
-    delete st.wlbMenace
-    expect('wlbMenace' in normalizeDc(JSON.parse(JSON.stringify(st)))).toBe(false)
-    expect('wlbBottle' in normalizeDc(JSON.parse(JSON.stringify(st)))).toBe(false)
+    for (const k of ['wlbSvPool', 'wlbSvPrice', 'wlbSvWear', 'wlbReign', 'wlbSvVp', 'wlbSvLast'] as const) expect(back[k], k).toEqual(st[k])
+    expect('wlbBottle' in back).toBe(false)
   })
 })
 
@@ -142,17 +164,17 @@ describe('Balanced Super-Villains: beaten', () => {
     st = pass(st)
     expect(st.players.p1.wlTrophies).toEqual(['wlbSvDoomsday#0'])
   })
-  it('a line that went off while he waited on top does not use up his Owned line the turn he is beaten (Lobo)', () => {
-    let st = topped(game(2), 'wlbSvLobo')
+  it('a line that went off while he waited on top does not use up his Owned line the turn he is beaten (Psycho-Pirate)', () => {
+    let st = topped(game(2), 'wlbSvPsychoPirate')
     wolBegan(st, 'p0')
     run(st)
     st = plain(st)
-    expect(bnMem(st, 't:wlbSvLobo#0:top0')).toBe(1)
-    expect(wolWent(st, 'wlbSvLobo#0')).toBe(false)
+    expect(bnMem(st, 't:wlbSvPsychoPirate#0:top0')).toBe(1)
+    expect(wolWent(st, 'wlbSvPsychoPirate#0')).toBe(false)
     st.turn!.power = 99
     st = plain(must(buyCard(st, 'p0', { from: 'superVillain' })))
-    expect(st.players.p0.wlTrophies).toContain('wlbSvLobo#0')
-    expect(wolWent(st, 'wlbSvLobo#0')).toBe(false)
+    expect(st.players.p0.wlTrophies).toContain('wlbSvPsychoPirate#0')
+    expect(wolWent(st, 'wlbSvPsychoPirate#0')).toBe(false)
   })
   it('its Owned line works: Controllers of the Universe spends Will, Entombs', () => {
     const st = game(2)

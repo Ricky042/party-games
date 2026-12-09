@@ -1,3 +1,4 @@
+import { wlbSvLocked, wlbSvPriceNow, wlbSvReigns, wlbSvVp } from '../utils/dc/wol'
 import { HelperLayer } from '../helper/HelperLayer'
 import { useHelper } from '../helper/useHelper'
 import { DC_HELP } from '../helper/content/dc'
@@ -68,7 +69,6 @@ import { HowTag, PillBars, PillNote } from '../components/dc/PillBars'
 import { barsOf, batteryOf2, wlbCommanderRows } from '../components/dc/barsData'
 import { Battery, CommandersSheet } from '../components/dc/Battery'
 import { wlbOn } from '../utils/dc/wolPatch'
-import { wolMenace } from '../utils/dc/wolPassives'
 import { wlbModeOptions } from '../components/dc/view'
 import { wlbReturnCards } from '../utils/dc/wolb'
 import { wlInfo } from '../data/dcWolCards'
@@ -141,6 +141,10 @@ export interface DcLabPickPlay { order: string[]; run?: boolean }
 
 /** A card read in full (S6a): the instance, where it was opened from, and for the lab whether its rulings are up. */
 export interface DcLabZoom { inst: string; from: DcZoomFrom; index?: number; owner?: string; rulings?: boolean }
+/** The Super-Villain on top: the price to show (War of Light Balanced shows it even while he Reigns) and his VP this game. */
+const svShown = (gs: DcState, sv: string): number => superVillainCost(gs) ?? wlbSvPriceNow(gs) ?? cardOf(sv).cost
+const svWorth = (gs: DcState, sv: string): { vp?: number } => { const vp = wlbSvVp(gs, sv); return vp === undefined ? {} : { vp } }
+
 type DcZoomFrom = 'hand' | 'lineUp' | 'kick' | 'superVillain' | 'look' | 'crypt' | 'cmd' | 'loc'
 type DcZoom = { inst: string; from: DcZoomFrom; index?: number; owner?: string }
 
@@ -1121,7 +1125,7 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
   // Justice League Dark's rack: the stacks row (also under Seal mode), and how far Surges have grown the Line-Up
   const rackStacks = () => ({
     sv: gs.superVillains[0] ? {
-      card: gs.svFaceUp ? faceOf(gs.superVillains[0]) : undefined, faceDown: !gs.svFaceUp, cost: superVillainCost(gs) ?? cardOf(gs.superVillains[0]).cost,
+      card: gs.svFaceUp ? { ...faceOf(gs.superVillains[0]), cost: svShown(gs, gs.superVillains[0]), ...svWorth(gs, gs.superVillains[0]) } : undefined, faceDown: !gs.svFaceUp, cost: svShown(gs, gs.superVillains[0]),
       count: gs.superVillains.length, affordable: can && (superVillainCost(gs) ?? 99) <= t.power,
     } : null,
     ritual: gs.kicks.length ? { face: faceOf(gs.kicks[gs.kicks.length - 1]), count: gs.kicks.length, affordable: can && t.power >= 3 } : null,
@@ -1169,9 +1173,9 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
       }),
       kick: { count: gs.kicks.length, cost: 3, affordable: mine && t.power >= 3, need: 3 - t.power },
       superVillain: top ? {
-        count: gs.superVillains.length, cost: svCost ?? cardOf(top).cost, faceDown: !gs.svFaceUp,
-        ...(gs.svFaceUp ? { card: { ...faceOf(top), cost: svCost ?? cardOf(top).cost } } : {}),
-        ...(gs.wol ? { ...(wlbOn(gs) ? { ...(wolMenace(gs) > 0 ? { menace: wolMenace(gs) } : {}) } : { weaponVp: WL_RULES.weaponVp }), surcharge: wolSvExtra(gs, t.pid).n, chips: svChips(gs, !pvDraft) } : {}),
+        count: gs.superVillains.length, cost: svShown(gs, top), faceDown: !gs.svFaceUp,
+        ...(gs.svFaceUp ? { card: { ...faceOf(top), cost: svShown(gs, top), ...svWorth(gs, top) } } : {}),
+        ...(gs.wol ? { ...(wlbOn(gs) ? {} : { weaponVp: WL_RULES.weaponVp }), surcharge: wolSvExtra(gs, t.pid).n, chips: svChips(gs, !pvDraft) } : {}),
         affordable: mine && svCost !== null && svCost <= t.power, need: (svCost ?? 0) - t.power,
         // War of Light, the Anti-Monitor's Raid Boss: short of his price he can still be struck, so he isn't greyed
         ...(mine && gs.wol && gs.svFaceUp && dcAbilities(gs, me).some(a => a.key === 'pv:strike' && a.ready) ? { strike: true } : {}),
@@ -1709,9 +1713,9 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
     const cryptPrice = cryptOwner && (gs.players[cryptOwner]?.crypt ?? []).includes(c) ? passiveCryptPrice(gs, cryptOwner, c) : null
     const isKick = zoom.from === 'kick'
     const isSv = zoom.from === 'superVillain' && gs.superVillains[0] === c && gs.svFaceUp
-    const price = isSv ? superVillainCost(gs) ?? cost : cost
+    const price = isSv ? svShown(gs, c) : cost
     const buy = (b: Parameters<typeof buyCard>[2]) => ({ label: `${isSv ? 'DEFEAT' : 'BUY'} FOR ${price}`, onPress: () => { motion.finish(); setZoom(null); void save(s => buyCard(s, me, b)) } })
-    const affordable = can && price <= t.power
+    const affordable = can && price <= t.power && !(isSv && wlbSvLocked(gs))
     // War of Light, Atrocitus on top: who a Weakness played from the hand goes to
     const plagueTo = inHand ? wolPlagueTo(gs, me, c) : undefined
     const pw = plagueTo ? WL_RULES.plaguePower : faceOf(c).power
@@ -1732,6 +1736,7 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
       : cryptOwner && cryptPrice !== null && can && cryptPrice <= t.power ? { label: `BUY FOR ${cryptPrice}`, onPress: () => { motion.finish(); setZoom(null); void save(s => buyCard(s, me, { from: 'crypt', owner: cryptOwner, inst: c })) } }
       : isKick && affordable && gs.kicks.length ? buy({ from: 'kick' })
       : isSv && srTollShort > 0 ? { label: `${srTollShort} MORE OMEN${srTollShort === 1 ? '' : 'S'} FOR THE TOLL`, disabled: true, onPress: () => {} }
+      : isSv && wlbSvLocked(gs) ? { label: `HE REIGNS · ${wlbSvReigns(gs)} MORE ${wlbSvReigns(gs) === 1 ? 'TURN' : 'TURNS'}`, disabled: true, onPress: () => {} }
       : isSv && affordable ? buy({ from: 'superVillain' })
       : pvUse ? { label: pvUse.key === 'pv:strike' ? 'STRIKE HIM WITH POWER' : `FEED HIM · +${WL_RULES.feedPower} POWER`, onPress: () => { motion.finish(); setZoom(null); void save(s => activateDcAbility(s, me, pvUse.key)) } }
       // Nekron's Open Graves, short of Power: the button is there, greyed
@@ -1784,7 +1789,7 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
     const agesNote = pyrSlot >= 0 ? 'Still covered: it can be bought once every card over it has gone.' : salvage ? `Salvage uses one of your ${AGES_RULES.takes} takes; the card is destroyed.` : ''
     const note = jld ? zoomNote(gs, me, c, isSv) : [srLook, srNote, fgNote, agesNote, plagueNote, strikeNote, graveNote, surchargeNote, fa ? `${dcWord('First Appearance')} (already happened): ${attackText(baseId(c), true)}` : ''].filter(Boolean).join('\n')
     return withHint('turn', { on: 'zoom', zoom, slot: gs.lineUp.indexOf(c) },
-      <CardView card={isSv ? { ...faceOf(c, false), cost: price, ...(onTop && gs.wlPool === 'saltroad' ? { text: faceOf(c, false).text.replace(/\n?While risen: .*$/m, '') } : {}) } : faceOf(c, false)} where={where} power={myTurn ? t.power : 0} onBack={closeZoom} action={action ?? (srReserve && inLine && can && price > t.power ? { label: `${price - t.power} MORE ${dcWord('POWER')} TO BUY`, disabled: true, onPress: () => {} } : null)} second={srReserve}
+      <CardView card={isSv ? { ...faceOf(c, false), cost: price, ...svWorth(gs, c), ...(onTop && gs.wlPool === 'saltroad' ? { text: faceOf(c, false).text.replace(/\n?While risen: .*$/m, '') } : {}) } : faceOf(c, false)} where={where} power={myTurn ? t.power : 0} onBack={closeZoom} action={action ?? (srReserve && inLine && can && price > t.power ? { label: `${price - t.power} MORE ${dcWord('POWER')} TO BUY`, disabled: true, onPress: () => {} } : null)} second={srReserve}
         rulings={zoomRulings} footer={(note || onTop || salvageButton || srButton || fgButton ? <>
           {onTop ? <OnTopPanel gs={gs} me={me} sv={c} /> : null}
           {note ? <div style={{ whiteSpace: 'pre-line', fontFamily: font.body, fontWeight: 600, fontSize: 13, lineHeight: 1.25, color: cardOf(c).transformed ? color.mutedOnInk : dcSkin() === 'salt' && cardOf(c).superVillain ? BONE : color.muted }}>{note}</div> : null}
@@ -1839,7 +1844,7 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
       // War of Light: the Victory Points you have bought (the user, 2026-11-14: a count of them in the game)
       // ... and every VP you hold outside your cards (the user, 2026-12-08): trophies, Nekron's Crypt buys, the Raid Boss's bonus
       ...(gs.wol ? [(() => {
-        const bought = (p.wlVp ?? []).length, trophy = vpOf(p.wlTrophies ?? []), bonus = p.wlPassVp ?? 0
+        const bought = (p.wlVp ?? []).length, trophy = vpIn(gs, p.wlTrophies ?? []), bonus = p.wlPassVp ?? 0
         const parts = [bought ? `${bought} bought` : '', trophy ? `${trophy} from ${wlbOn(gs) ? 'owned villains' : 'trophies'}` : '', bonus ? `${bonus} Super-Villain bonus` : ''].filter(Boolean)
         return { id: 'vp', label: 'VP', cards: group(p.wlVp ?? []), note: 'Bought with 3 Power each and kept in front of you, never in your deck. Each is worth 1 VP at the end. ' + (wlbOn(gs) ? 'Owned villains' : 'Trophies') + ' and Super-Villain bonuses are counted here too.',
         caption: (
@@ -1856,7 +1861,7 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
           <div style={{ flex: 'none', display: 'flex', alignItems: 'center', gap: 10, padding: '8px 10px', background: color.white, border: '2px solid ' + color.ink, boxShadow: '3px 3px 0 ' + color.ink }}>
             <VpMark size={24} />
             <span style={{ flex: 1, fontFamily: font.body, fontWeight: 700, fontSize: 13, lineHeight: 1.25 }}>{`${wlbOn(gs) ? 'Owned villains' : 'Super-Villains beaten'}: ${p.wlBeat}${!wlbOn(gs) && p.wlBeat > (p.wlTrophies ?? []).length ? ` · ${p.wlBeat - (p.wlTrophies ?? []).length === 1 ? '1 taken as a weapon' : `${p.wlBeat - (p.wlTrophies ?? []).length} taken as weapons`}` : ''}.`}</span>
-            <span style={{ display: 'flex', alignItems: 'center', gap: 4, fontFamily: font.display, fontSize: 24 }}><VpMark size={20} />{vpOf(p.wlTrophies ?? [])}</span>
+            <span style={{ display: 'flex', alignItems: 'center', gap: 4, fontFamily: font.display, fontSize: 24 }}><VpMark size={20} />{vpIn(gs, p.wlTrophies ?? [])}</span>
           </div>
         ) }] : []),
       // your Ongoing cards, Locations and commander in play, on any turn (the user, 2026-11-08: off-turn there was no way to see them)
@@ -2154,7 +2159,7 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
     const readPlayed = (key: string) => setZoom({ inst: key.split('@')[0], from: 'look' })
     const sv = gs.superVillains[0]
     const icons = {
-      sv: sv ? { card: gs.svFaceUp ? faceOf(sv) : undefined, faceDown: !gs.svFaceUp, cost: gs.svFaceUp ? (superVillainCost(gs) ?? cardOf(sv).cost) : '?',
+      sv: sv ? { card: gs.svFaceUp ? { ...faceOf(sv), cost: svShown(gs, sv), ...svWorth(gs, sv) } : undefined, faceDown: !gs.svFaceUp, cost: gs.svFaceUp ? svShown(gs, sv) : '?',
         ...(gs.svFaceUp ? { onOpen: () => { motion.finish(); setZoom({ inst: sv, from: 'superVillain' }) } } : {}) } : null,
       ritual: gs.kicks.length ? { face: faceOf(gs.kicks[gs.kicks.length - 1]), count: gs.kicks.length, onOpen: () => { motion.finish(); setZoom({ inst: gs.kicks[gs.kicks.length - 1], from: 'kick' }) } } : null,
       zone: { count: gs.transformZone?.length ?? 0, onOpen: () => setSheet({ kind: 'zone', tab: 'zone' }) },

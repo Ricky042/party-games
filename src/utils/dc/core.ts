@@ -714,6 +714,8 @@ export function vpOf(cards: string[], weapons?: readonly string[]): number {
 
 /** vpOf in this game: War of Light's weapons are worth less than printed. */
 export const vpIn = (st: DcState, cards: string[]) => vpOf(cards, st.wlWeapons)
+  // War of Light Balanced: a villain is worth what he was priced at, not what his card carries
+  + (st.wlbSvVp ? cards.reduce((n, c) => { const v = st.wlbSvVp?.[c.replace(/#/g, '_')]; return v === undefined ? n : n + v - (cardOf(c).vp ?? 0) }, 0) : 0)
 
 const isWeakness = (inst: string) => cardOf(inst).type === 'weakness'
 
@@ -1402,7 +1404,12 @@ export function normalizeDc(raw: unknown): DcState {
       ...(g.wlFed ? { wlFed: g.wlFed } : {}),
       ...(g.wlClock ? { wlClock: g.wlClock } : {}),
       // War of Light Balanced: Menace, and the cards bottled under Brainiac (rebuilt: Firebase drops them empty)
-      ...(typeof g.wlbMenace === 'number' ? { wlbMenace: g.wlbMenace } : {}),
+      ...(arr<string>(g.wlbSvPool).length ? { wlbSvPool: arr<string>(g.wlbSvPool) } : {}),
+      ...(typeof g.wlbSvPrice === 'number' ? { wlbSvPrice: g.wlbSvPrice } : {}),
+      ...(typeof g.wlbSvWear === 'number' ? { wlbSvWear: g.wlbSvWear } : {}),
+      ...(typeof g.wlbReign === 'number' ? { wlbReign: g.wlbReign } : {}),
+      ...(g.wlbSvVp ? { wlbSvVp: g.wlbSvVp } : {}),
+      ...(g.wlbSvLast ? { wlbSvLast: g.wlbSvLast } : {}),
       ...(arr<string>(g.wlbBottle).length ? { wlbBottle: arr<string>(g.wlbBottle) } : {}),
       ...(typeof g.wlFirst === 'string' && g.wlFirst ? { wlFirst: g.wlFirst } : {}),
       ...(g.wlFinal ? { wlFinal: true as const } : {}),

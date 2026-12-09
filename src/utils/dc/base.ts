@@ -14,10 +14,10 @@ import { BN_MAIN_DECK, BN_SUPER_VILLAINS } from '../../data/dcBnCards'
 import { BN_DEFENSES, BN_SIMPLE, bnBegan, bnBump, bnBuried, bnDestroyed, bnDiscarded, bnMem, bnPlayed, bnStays, bnStep, startDraft } from './bn'
 import { revisedPlayed, revisedPrice, revisedStep } from './bnRevised'
 import { revisedIn } from '../../data/dcBnRevised'
-import { passiveCryptPrice, passiveHandSize, passivePlayed, passiveSvBase, passiveVpPlus, wolLocked, wolMade, wolMenace, wolMenaceFall, wolMenaceSet, wolSealed, wolTithe, wolTurnEnded } from './wolPassives'
+import { passiveCryptPrice, passiveHandSize, passivePlayed, passiveSvBase, passiveVpPlus, wolLocked, wolMade, wolSealed, wolTithe, wolTurnEnded } from './wolPassives'
 import { agesEndTurn, agesTakesLeft } from './wolAges'
 import { vpPriceNow } from './wolLevers'
-import { wolBegan, wolBuried, wolDefeated, wolGameOver, wolSvExtra, wolDefends, wolDestroyed, wolDiscarded, wolDredgeAsk, wolDredgeTake, wolGained, wolPlayed, wolReturnBorrowed, wolSetup, wolStep, wolSweep, wolLineUpOrder } from './wol'
+import { wolBegan, wolBuried, wolDefeated, wolGameOver, wolSvExtra, wolDefends, wolDestroyed, wolDiscarded, wolDredgeAsk, wolDredgeTake, wolGained, wolPlayed, wolReturnBorrowed, wolSetup, wolStep, wolSweep, wolLineUpOrder , wlbSvLocked, wlbSvPick, wlbSvPriceNow, wlbSvReveal, wlbSvTick } from './wol'
 import { wlInfo } from '../../data/dcWolCards'
 import { wlbOn } from './wolPatch'
 import { wlbRecallCards, wlbDid, wlbRecallMost, wlbRecallNeed, wlbReturnCards } from './wolb'
@@ -887,16 +887,17 @@ function turnStep(st: DcState, cont: DcCont, answers?: Record<string, DcAnswer>)
       if (st.wlFinal ? over() : (!filled || roadOut) && over()) return endGame(st)
       if (!st.wlAges) wolLineUpOrder(st)
       if (!st.svFaceUp) {
+        if (!st.superVillains[0]) return over() ? endGame(st) : next()
+        wlbSvPick(st)
         const top = st.superVillains[0]
-        if (!top) return over() ? endGame(st) : next()
         st.svFaceUp = true
-        wolMenaceSet(st)
+        wlbSvReveal(st)
         log(st, 'reveal', '', top)
         st.queue.unshift({ k: 'cont', cont: { card: '_turn', step: 'next', by: pid } })
         if (cardOf(top).firstAppearance) attack(st, '', baseId(top), everyoneFrom(st, pid), 'fa')
         return
       }
-      wolMenaceFall(st)
+      wlbSvTick(st)
       return void st.queue.unshift({ k: 'cont', cont: { card: '_turn', step: 'next', by: pid } })
     }
   }
@@ -989,7 +990,9 @@ function price(st: DcState, b: DcBuy): number | null {
     // Saltroad: a Calamity also takes its Omen toll; without the Omens it can't be beaten
     if (top && st.turn && (P(st, st.turn.pid).srOmen ?? 0) < srToll(st, top)) return null
     const extra = st.wol && st.turn ? wolSvExtra(st, st.turn.pid).n : 0
-    return top && st.svFaceUp ? Math.max(0, ((st.wol ? passiveSvBase(st) : null) ?? cardOf(top).cost) + extra + (st.wol ? wolMenace(st) : 0) - (st.turn?.svDiscount ?? 0)) : null
+    // War of Light Balanced: while he Reigns he can't be beaten
+    if (wlbSvLocked(st)) return null
+    return top && st.svFaceUp ? Math.max(0, (wlbSvPriceNow(st) ?? (st.wol ? passiveSvBase(st) : null) ?? cardOf(top).cost) + extra - (st.turn?.svDiscount ?? 0)) : null
   }
   return st.lineUp.includes(b.inst) && b.inst ? cardOf(b.inst).cost : null
 }
