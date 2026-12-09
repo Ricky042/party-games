@@ -417,20 +417,15 @@ export function WatchView(p: {
   onLog?: () => void
 }) {
   // a short phone: the seats and the ribbon say whose turn it is, so the words give their height to the rack
-  const short = viewH() < 740
   return (
     <DcFrame>
       <PlayerStrip seats={p.seats} note={p.note} onSeatPress={p.onSeat} onLog={p.onLog} />
       {p.passive}
       {p.chipRow}
       {/* their hero's (or commander's) text under the title went for room (the user, 2026-11-28): their seat opens it */}
-      {short && !p.away ? null : <div style={{ flex: 'none', display: 'flex', flexDirection: 'column', justifyContent: 'center', minHeight: p.away ? 54 : 38 }}>
-        <div style={{ fontFamily: font.display, fontSize: 32, letterSpacing: '.04em', lineHeight: 1 }}>▶ {p.name.toUpperCase()}’S TURN{p.away ? ' · AWAY' : ''}</div>
-        {p.away ? <div style={{ fontFamily: font.body, fontWeight: 600, fontSize: 12.5, color: onGround.muted, lineHeight: 1.2 }}>{p.name}’s phone is closed.</div> : null}
-      </div>}
+      {p.away ? <div style={{ flex: 'none', fontFamily: font.body, fontWeight: 700, fontSize: 13, color: onGround.muted, lineHeight: 1.2, minHeight: 20 }}>{p.name}’s phone is closed · away.</div> : null}
       <Ribbon name={p.name} power={p.power} played={p.played} live={p.live} latest={p.latest} onRibbon={p.onRibbon} bought={p.bought} />
       <UnderHero cards={p.underHero} onOpen={p.onUnder} />
-      {short ? null : <Label note="Watching · you can’t buy now">THE RACK</Label>}
       {/* TODO(DC Q12): S3 draws the three stacks as small tiles; 5c's rack has Kick and Super-Villain tiles and a
           Weakness count line. Both screens use the rack's row here. */}
       <LineUp {...p.lineUp} readOnly rowsOnly={!!p.medal} />
@@ -444,7 +439,7 @@ export function WatchView(p: {
         <button data-sfx="cardOpen" onClick={p.onHero} aria-label="Your hero: read its ability"
           style={{ flex: 1, minWidth: 0, minHeight: 44, padding: 0, background: 'transparent', border: 0, textAlign: 'left', cursor: 'pointer' }}>
           {/* the Rework has no heroes */}
-          <div style={{ fontFamily: font.body, fontWeight: 700, fontSize: 10.5, letterSpacing: '.08em', color: color.mutedOnInk }}>{p.youHero ? 'UP NEXT · TAP FOR YOUR ' + (dcSkin() === 'salt' ? 'MASTER' : 'HERO') : 'UP NEXT'}</div>
+          <div style={{ fontFamily: font.body, fontWeight: 700, fontSize: 10.5, letterSpacing: '.08em', color: color.mutedOnInk }}>{p.youHero ? 'TAP FOR YOUR ' + (dcSkin() === 'salt' ? 'MASTER' : 'HERO') : ''}</div>
           <div style={{ fontFamily: font.display, fontSize: 19, letterSpacing: '.04em', color: color.card }}>YOU{p.youHero ? ' · ' + p.youHero.toUpperCase() : ''}</div>
         </button>
         {p.onSkip ? <SecondaryButton sfx="skip" onPress={p.onSkip}>Skip {p.name} now</SecondaryButton> : null}

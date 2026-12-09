@@ -1482,3 +1482,5 @@ Rule: a player-noticeable change to Tend, DC or War of Light bumps that game's c
 615. **Emerald Dawn's Super-Villains are flexible (2026-12-09, the user).** "Still getting combo killed… no fixed stages… or fixed costs and vp", "ones that coincide with the decks people are taking", "Lobo should never be first". Price and VP are set as one turns up, a Reign replaces Menace, the next is picked to suit the table, and Lobo now destroys your top card instead of handing out Entombs. The harsher passives are next.
 
 616. **Emerald Dawn's passives bite (2026-12-09, the user).** "They should feel more like slay the spire boss passives": fifteen "While on top" lines rewritten to warp the turn (Ranx, Lobo and Eclipso already did). The Reign now covers a full round, so beating one villain gives no first shot at the next.
+
+617. **Watching a turn gives space back (2026-12-09, the user).** The "NAME'S TURN" header, the "THE RACK · Watching" label and the "UP NEXT" text are gone from the watch view (an away line stays). Whose turn it is now rides the player strip: the active seat's gold capsule pulses (still under reduced motion), waiting seats dim to 72

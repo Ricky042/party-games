@@ -282,6 +282,7 @@ function DayStrip({ seats, note, onSeatPress, onLog, selected }: PlayerStripProp
   const under = (x: number, d: number, bottom: number): React.CSSProperties => ({ left: x + (d - oddsW) / 2, width: oddsW, bottom });
   return (
     <div data-talk-strip style={{ display: 'flex', alignItems: 'center', gap: tight ? 5 : 8, flex: 'none', minHeight: 36, minWidth: 0 }}>
+      <style>{'@keyframes dc-turn-glow{0%,100%{box-shadow:0 0 0 0 rgba(255,200,40,.0)}50%{box-shadow:0 0 0 5px rgba(255,200,40,.55)}}@media (prefers-reduced-motion: reduce){[data-talk-strip] *{animation:none!important}}'}</style>
       {seats.map(s => {
         const press = onSeatPress ? () => onSeatPress(s.id) : undefined;
         const hit: React.CSSProperties = { ...(selected === s.id ? { position: 'relative' as const } : {}), minHeight: 44, display: 'flex', alignItems: 'center', margin: '-4px 0', cursor: press ? 'pointer' : undefined };
@@ -307,7 +308,7 @@ function DayStrip({ seats, note, onSeatPress, onLog, selected }: PlayerStripProp
           // the one seat that gives way: a long name ends in … rather than pushing "You're next" and LOG off the screen
           return (
             <div key={s.id} data-dc={'seat:' + s.id} data-sfx={press ? 'seatTap' : 'none'} style={{ ...hit, flex: '0 1 auto', minWidth: 0 }} onClick={press} aria-label={s.name + "'s turn" + oddsWords(s)}>
-              <div style={{ position: 'relative', minWidth: 0, color: color.ink, display: 'flex', alignItems: 'center', gap: 6, background: color.gold, border: '2px ' + (s.lending ? 'dashed' : 'solid') + ' ' + color.ink, borderRadius: 20, padding: '1px 10px 1px 1px' }}>
+              <div style={{ position: 'relative', minWidth: 0, color: color.ink, display: 'flex', alignItems: 'center', gap: 6, background: color.gold, border: '2px ' + (s.lending ? 'dashed' : 'solid') + ' ' + color.ink, borderRadius: 20, padding: '1px 10px 1px 1px', animation: 'dc-turn-glow 2.4s ease-in-out infinite' }}>
                 <span data-dc={'disc:' + s.id} data-talk-disc={s.id} style={{ position: 'relative', display: 'inline-flex', flex: 'none' }}><HeroDisc hero={s.hero} initial={s.initial} size={30} faceDown={s.heroFaceDown} away={s.away} />{s.sealed !== undefined ? <SealCount n={s.sealed} /> : null}{s.crypt !== undefined ? <CryptCount n={s.crypt} /> : null}{s.vp !== undefined && (s.vp > 0 || s.isYou) ? <VpCount n={s.vp} /> : null}{s.legend !== undefined ? <LegendCount n={s.legend} /> : null}{s.vow ? <VowBadge house={s.vow.house} kept={s.vow.kept} label={s.vow.kept ? 'Vow kept' : `Vow locked, ${s.vow.at} of ${s.vow.n}`} /> : null}{s.cmd && !s.isYou ? <CmdCrown c={s.cmd} up={s.willBar !== undefined} /> : null}{talk?.muted.has(s.id) ? <MuteMark /> : null}</span>
                 <FitName size={17} min={12} style={{ fontFamily: font.display, letterSpacing: '.04em' }}>▶ {s.name.toUpperCase()}</FitName>
                 {s.odds !== undefined ? <OddsMeter odds={s.odds} style={under(1, 30, -8)} /> : null}
@@ -318,7 +319,7 @@ function DayStrip({ seats, note, onSeatPress, onLog, selected }: PlayerStripProp
           );
         }
         return (
-          <div key={s.id} data-dc={'seat:' + s.id} data-sfx={press ? 'seatTap' : 'none'} style={{ ...hit, width: seats.length >= 5 ? 32 : 44, justifyContent: 'center', margin: seats.length >= 5 ? '-4px 0' : '-4px -5px' }} onClick={press} aria-label={s.name + (s.willBar !== undefined ? `, ${s.willBar} Will` : '') + (s.heroName ? ', ' + s.heroName : '') + (s.away ? ', away' : '') + oddsWords(s)}>
+          <div key={s.id} data-dc={'seat:' + s.id} data-sfx={press ? 'seatTap' : 'none'} style={{ ...hit, opacity: seats.some(x => x.isTurn) ? 0.72 : 1, width: seats.length >= 5 ? 32 : 44, justifyContent: 'center', margin: seats.length >= 5 ? '-4px 0' : '-4px -5px' }} onClick={press} aria-label={s.name + (s.willBar !== undefined ? `, ${s.willBar} Will` : '') + (s.heroName ? ', ' + s.heroName : '') + (s.away ? ', away' : '') + oddsWords(s)}>
             <span data-dc={'disc:' + s.id} style={{ position: 'relative', display: 'inline-flex', borderRadius: '50%', outline: s.lending ? '2px dashed ' + night.mystic : undefined, outlineOffset: 1 }} data-talk-disc={s.id}><HeroDisc hero={s.hero} initial={s.initial} size={seats.length >= 5 ? 30 : 34} faceDown={s.heroFaceDown} away={s.away} />{s.sealed !== undefined ? <SealCount n={s.sealed} /> : null}{s.crypt !== undefined ? <CryptCount n={s.crypt} /> : null}{s.vp !== undefined && (s.vp > 0 || s.isYou) ? <VpCount n={s.vp} /> : null}{s.legend !== undefined ? <LegendCount n={s.legend} /> : null}{s.vow ? <VowBadge house={s.vow.house} kept={s.vow.kept} label={s.vow.kept ? 'Vow kept' : `Vow locked, ${s.vow.at} of ${s.vow.n}`} /> : null}{s.cmd && !s.isYou ? <CmdCrown c={s.cmd} up={s.willBar !== undefined} /> : null}{talk?.muted.has(s.id) ? <MuteMark /> : null}
               {s.willBar !== undefined ? <WillTicks n={s.willBar} style={{ left: 1, right: 1, bottom: -5 }} /> : null}
               {/* under the disc, clear of the corner chips; on a seat being looked at, the underline has that place and the meter rides the disc's edge */}
