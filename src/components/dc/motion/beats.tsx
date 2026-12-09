@@ -651,7 +651,7 @@ function tuck(b: Beat, e: DcMotionEntry) {
 }
 
 /** War of Light's Super-Villains: their arrivals and defeats are whole scores (audio/packs/dcWolVillains.ts). */
-const WOL_VILLAIN = /^wlSv[A-Z]/
+const WOL_VILLAIN = /^wlb?Sv[A-Z]/
 
 function defeat(b: Beat, e: DcMotionEntry) {
   const c = b.c, inst = e.card!

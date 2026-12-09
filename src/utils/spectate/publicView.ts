@@ -568,7 +568,7 @@ function dcView(game: 'dc', st: DcState, now: number): SpectateView {
     : !st.turn ? 'Choosing Super Heroes'
     : `Turn ${st.turnCount ?? 1} · ${plural(left, 'Super-Villain')} left`
   const view = start(game, st.phase, t, now, status)
-  view.variant = st.set ?? (st.wol ? 'wol' : st.bn ? 'bn' : 'base')
+  view.variant = st.set ?? (st.wol ? (st.wlPool === 'balanced' ? 'wlb' : 'wol') : st.bn ? 'bn' : 'base')
   if (st.phase === 'playing' && st.turn) { setTurn(view, t, st.turn.pid); if (st.turnCount) view.round = st.turnCount; view.board = encodeDc(st, t.key) }
   const kicked = st.kicked ?? []
   for (const id of t.ids) {

@@ -1,3 +1,4 @@
+import { WLB_VILLAINS } from '../../data/wolbVillains'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import dcPack from '../packs/dc'
 import { DC_ALL_CUES, DC_BEDS, DC_SCORE_CUES, commanderCue, defeatCue, heroCue, villainCue } from './dcCues'
@@ -19,6 +20,9 @@ const makeSynth = () => {
   return new Synth(ctx, out, 1, 0, out, 0.22)
 }
 
+/** Emerald Dawn's villains live in a file of their own, outside WL_SUPER_VILLAINS. */
+const edIds = WLB_VILLAINS.map(v => v.id)
+
 describe('the DC pack', () => {
   afterEach(() => { vi.restoreAllMocks(); vi.useRealTimers(); vi.unstubAllGlobals() })
 
@@ -29,7 +33,7 @@ describe('the DC pack', () => {
 
   it('gives every cue a category and keeps scenes to the scores and the villains', () => {
     expect(Object.keys(dcPack.cues).filter(n => !dcPack.categories?.[n])).toEqual([])
-    expect([...(dcPack.scenes ?? [])].sort()).toEqual([...DC_SCORE_CUES, ...villainIds.map(villainCue), ...villainIds.filter(id => /^wlSv/.test(id)).map(defeatCue)].sort())
+    expect([...(dcPack.scenes ?? [])].sort()).toEqual([...DC_SCORE_CUES, ...[...villainIds, ...edIds].map(villainCue), ...[...villainIds.filter(id => /^wlSv/.test(id)), ...edIds].map(defeatCue)].sort())
   })
 
   it('has a call for every War of Light commander and none for a card that is not one', () => {

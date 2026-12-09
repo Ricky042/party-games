@@ -4,6 +4,7 @@
 // docs (docs/games/dc*.md, docs/decisions.md) or the engine's own comments (Clayface's official ruling in base.ts). Never
 // add an "official FAQ" ruling that isn't written down there.
 
+import { wlPoolKey } from '../utils/dc/wolPatch'
 import type { DcCard } from '../types/dc'
 import { dcCard } from './dcCards'
 import { jldCardOrNull } from './dcJldCards'
@@ -171,7 +172,10 @@ export const KEYWORDS: KeywordDef[] = [
   },
   {
     term: 'Undying', on: has(/\bUndying\b/), sets: ['wol'],
-    text: { any: 'Once each turn you may play one card with Undying from your discard pile, as if it were in your hand. It stays played; nothing is destroyed.' },
+    // read when shown: Emerald Dawn's rule is its own
+    text: { get any() { return wlPoolKey() === 'balanced'
+      ? 'Once each turn you may play one Undying card from your discard pile, and one more for each card you discarded this turn. Each card once a turn; a Construct may return to your Battery.'
+      : 'Once each turn you may play one card with Undying from your discard pile, as if it were in your hand. It stays played; nothing is destroyed.' } },
   },
   {
     term: 'Devour', on: has(/\bDevour \d/), sets: ['wol'],

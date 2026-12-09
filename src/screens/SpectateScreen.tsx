@@ -31,7 +31,7 @@ const DuelWatch = lazy(() => import('./watch/DuelWatch').then(m => ({ default: m
 
 const VARIANT: Record<string, string> = {
   troubleBrewing: 'Trouble Brewing', badMoonRising: 'Bad Moon Rising',
-  bn: 'Blackest Night', wol: 'War of Light', jld: 'Justice League Dark',
+  bn: 'Blackest Night', wol: 'War of Light', wlb: 'Emerald Dawn', jld: 'Justice League Dark',
 }
 
 /** The lamp a watched game is lit by (Prey has its own). */

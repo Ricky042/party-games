@@ -227,7 +227,15 @@ export const DC_WOL_VILLAINS: Record<string, Villain> = {
   },
 }
 
-export const DC_WOL_VILLAIN_CUES: Record<string, CueFn> = Object.fromEntries(Object.entries(DC_WOL_VILLAINS).flatMap(([id, v]) => [
+/** Emerald Dawn's eighteen play one of the ten scores each, the nearest in temper (their own come with its cinematics). */
+const ED_SCORES: Record<string, string[]> = {
+  Nekron: ['BlackHand', 'BlackRacer'], AgentOrange: ['Brainiac', 'LexLuthor'], Butcher: ['Lobo', 'Doomsday'], Relic: ['CyborgSuperman', 'Controllers'],
+  Atrocitus: ['Trigon', 'KanjarRo'], Parallax: ['Sinestro', 'PsychoPirate'], Krona: ['AbraKadabra', 'Grodd'], SuperboyPrime: ['VandalSavage'],
+  Volthoom: ['Eclipso'], AntiMonitor: ['Darkseid', 'Ranx'],
+}
+const ED_VILLAINS: [string, Villain][] = Object.entries(ED_SCORES).flatMap(([from, ids]) => ids.map((id): [string, Villain] => ['wlbSv' + id, DC_WOL_VILLAINS['wlSv' + from]]))
+
+export const DC_WOL_VILLAIN_CUES: Record<string, CueFn> = Object.fromEntries([...Object.entries(DC_WOL_VILLAINS), ...ED_VILLAINS].flatMap(([id, v]) => [
   [villainCue(id), (s: Synth) => arrival(s, v)],
   [defeatCue(id), (s: Synth) => fall(s, v)],
 ]))

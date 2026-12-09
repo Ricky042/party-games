@@ -1,6 +1,7 @@
 // The DC screens, as plain views (HANDOFF_DC.md §3, §5): everything comes in as props, the game screen decides.
 // S2 hand and rack, S3 watching, S4 attack, S5 choice, S6 card / piles / player, S7 Super-Villain revealed, 1c heroes
 // dealt. Motion classes (motion-dc.css) are applied here on mount; the screen remounts a view (by key) to replay one.
+import { wlPoolKey } from '../../utils/dc/wolPatch'
 import type React from 'react'
 import { useContext, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useWatch } from '../../design/roomCodeContext'
@@ -1359,7 +1360,7 @@ function DraftCover({ h, width, odds }: { h: DraftHero; width: number; odds?: nu
         <TypeMark type="hero" size={20} /><span>HERO</span>
         {/* with Champion hints, its figure takes the set's name's place */}
         {odds === undefined
-          ? <span style={{ marginLeft: 'auto', display: 'flex', alignItems: 'center', gap: 4, fontSize: 11, letterSpacing: '.08em' }}>{h.bn ? <><LanternRingMark size={12} />BLACKEST NIGHT</> : h.wl ? 'WAR OF LIGHT' : 'BASE SET'}</span>
+          ? <span style={{ marginLeft: 'auto', display: 'flex', alignItems: 'center', gap: 4, fontSize: 11, letterSpacing: '.08em' }}>{h.bn ? <><LanternRingMark size={12} />BLACKEST NIGHT</> : h.wl ? (wlPoolKey() === 'balanced' ? 'EMERALD DAWN' : 'WAR OF LIGHT') : 'BASE SET'}</span>
           : <span style={{ marginLeft: 'auto', background: color.hint, color: color.ink, border: '2px solid ' + color.ink, borderRadius: 4, padding: '3px 7px 1px', fontFamily: font.display, fontSize: 17, letterSpacing: '.04em', lineHeight: 1, whiteSpace: 'nowrap' }}>CHAMPION WINS {percent(odds)}</span>}
       </div>
       <div style={{ position: 'relative', flex: '1 1 0', minHeight: 40, borderBottom: '3px solid ' + color.ink, overflow: 'hidden' }}>

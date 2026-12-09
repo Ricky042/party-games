@@ -301,6 +301,8 @@ function DelveLadder({ or, steps, compact }: { or: boolean; steps: { need: numbe
 /** STAYS replaces "When you play this card, leave it in front of you for the rest of the game." and the "Ongoing:"
  *  after it (or a leading "Ongoing:"), so the card's lines go to its effect (README_ROUND_W.md W2, W12). */
 /** War of Light Balanced: an Ongoing card that is not a Location or a commander is a Construct (it sits in the Battery). */
+/** Emerald Dawn's Undying: one a turn, and one more for each card you discarded (wolUndyingPlayable). */
+const UNDYING_ED = 'once each turn, play one Undying card from your discard pile; each card you discarded this turn lets you play one more. Each card once a turn; a Construct may return to your Battery.'
 export const constructFace = (card: CardFaceData) => wlPoolKey() === 'balanced' && card.id.startsWith('wl') && !card.id.startsWith('wlc') && !card.id.startsWith('wlh') && card.type !== 'location' && /leave it in front|^Ongoing:/m.test(card.text)
 const STAYS_TOKEN = '§ST§'
 export const withStays = (text: string) => text
@@ -403,7 +405,7 @@ function Reminders({ card }: { card: CardFaceData }) {
   if (/[Ss]urveil/.test(t)) lines.push(['Surveil N:', 'look at the top N cards of your deck. Put any into your discard pile, the rest back on top in any order.'])
   if (/Threshold/.test(t)) lines.push(['Threshold:', wl ? 'if your discard pile has more cards than your deck, this also happens.' : `if your discard pile has ${card.threshold?.line ?? 7} or more cards, this also happens.`])
   if (/\bRise\./.test(t)) lines.push(['Rise:', 'on your turn, discard a card from your hand to play this from your discard pile. Then destroy it.'])
-  if (/\bUndying\.(?=\n|$)/.test(t)) lines.push(['Undying:', 'once each turn, you may play one card with Undying from your discard pile, as if it were in your hand.'])
+  if (/\bUndying\.(?=\n|$)/.test(t)) lines.push(['Undying:', wlPoolKey() === 'balanced' ? UNDYING_ED : 'once each turn, you may play one card with Undying from your discard pile, as if it were in your hand.'])
   if (/Madness —/.test(t)) lines.push(['Madness:', 'when this is discarded from your hand or the top of your deck during your turn, this happens.'])
   if (/Devour \d/.test(t)) lines.push(['Devour N:', 'you may destroy a card from your hand or discard pile. If it cost N or more, this happens.'])
   if (/Resurrect [\dX]/.test(t)) lines.push(['Resurrect N:', 'you may put a card costing N or less from any player’s Crypt into your hand. A foe’s card goes back to their Crypt at the end of the turn.'])
@@ -649,7 +651,7 @@ export function CardFace(p: CardFaceProps) {
             {/* Blackest Night's set mark: full covers only */}
             {card.id.startsWith('bn') ? <span style={{ marginLeft: 'auto', display: 'inline-flex', alignItems: 'center', gap: 4, fontWeight: 700, fontSize: 11, letterSpacing: '.08em', color: color.ink }}><LanternRingMark size={12} />BLACKEST NIGHT</span> : null}
             {/* War of Light's set line: its mark, WAR OF LIGHT (W1c, W9) */}
-            {card.id.startsWith('wl') ? <span style={{ marginLeft: 'auto', display: 'inline-flex', alignItems: 'center', gap: 4, fontWeight: 700, fontSize: 11, letterSpacing: '.08em', color: color.ink }}><WolSetMark size={12} />WAR OF LIGHT</span> : null}
+            {card.id.startsWith('wl') ? <span style={{ marginLeft: 'auto', display: 'inline-flex', alignItems: 'center', gap: 4, fontWeight: 700, fontSize: 11, letterSpacing: '.08em', color: color.ink }}><WolSetMark size={12} />{wlPoolKey() === 'balanced' ? 'EMERALD DAWN' : 'WAR OF LIGHT'}</span> : null}
             {/* Saltroad's set line: its mark (a sun-disc over a dune), SALTROAD */}
             {card.id.startsWith('sr') ? <span style={{ marginLeft: 'auto', display: 'inline-flex', alignItems: 'center', gap: 4, fontWeight: 700, fontSize: 11, letterSpacing: '.08em', color: card.superVillain ? SALT_GOLD : color.ink }}><SaltSetMark size={12} onInk={!!card.superVillain} />SALTROAD</span> : null}
           </div>

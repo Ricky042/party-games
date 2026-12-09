@@ -116,11 +116,10 @@ function GameCard({ g, host, onChange }: { g: GameChoices; host: boolean; onChan
           : <span style={{ fontFamily: font.body, fontWeight: 600, fontSize: 12, color: color.mutedOnInk }}>The host sets this</span>}
       </div>
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 5 }}>
-        {g.salt ? <Tag look="wl"><SaltSetMark size={13} />SALTROAD · PROTOTYPE</Tag> : g.wol ? <Tag look="wl"><WolSetMark size={13} />WAR OF LIGHT</Tag> : <Tag>BASE GAME</Tag>}
+        {g.salt ? <Tag look="wl"><SaltSetMark size={13} />SALTROAD · PROTOTYPE</Tag> : g.wol ? <Tag look="wl"><WolSetMark size={13} />{g.balanced ? 'EMERALD DAWN' : 'WAR OF LIGHT'}</Tag> : <Tag>BASE GAME</Tag>}
         {g.bn ? <Tag look="bn"><LanternRingMark size={13} />+ BLACKEST NIGHT</Tag> : null}
         {g.bn ? (g.printed ? <Tag>PRINTED CARDS</Tag> : <Tag look="rv"><RevisedMark size={13} />REVISED CARDS</Tag>) : null}
         {g.wol && g.ages ? <Tag look="wl">LANTERN AGES</Tag> : null}
-        {g.wol && g.balanced ? <Tag look="wl">BALANCED</Tag> : null}
         {g.wol && g.forge ? <Tag look="wl"><BatteryMark size={12} />LANTERN FORGE · PROTOTYPE</Tag> : null}
         {g.draft ? <Tag>{g.salt ? 'MASTER DRAFT' : g.wol ? 'COMMANDER DRAFT' : 'HERO DRAFT'}</Tag> : null}
         {!g.bn && !g.ages && !g.salt && !g.balanced && !g.forge && g.hints ? <Tag>CHAMPION HINTS</Tag> : null}
@@ -241,9 +240,10 @@ export function SetupSheet({ g, jld, revisedCount, wlStats, openLine, onClose, o
           ) : null}
           <Row name={<><WolSetMark size={15} />WAR OF LIGHT</>} line={g.bn ? 'Can’t be played with Blackest Night' : 'Every Corps at war. Played on its own · ' + wlStats}
             right={<Check on={g.wol && !g.salt && !g.balanced && !g.forge} />} off={g.bn} onPress={onWol} sfx={g.wol ? 'toggle' : 'set:wol'} />
-          {g.wol && !g.salt && onAges ? <Row sub name="LANTERN AGES" line="Prototype · drafted from a pyramid in three Ages: take 2 a turn, or burn one for +2 Power" right={<Switch on={!!g.ages} />} onPress={onAges} /> : null}
-          {g.wol && !g.salt && onBalanced ? <Row sub name="BALANCED" line="Our tuned copy: the balance suite’s proven changes land here" right={<Switch on={!!g.balanced} />} onPress={onBalanced} /> : null}
-          {g.wol && !g.salt && onForge ? <Row sub name={<><BatteryMark size={15} />LANTERN FORGE</>} line="Prototype · an engine builder: charge cards into your Power Battery, and your keywords run it every turn" right={<Switch on={!!g.forge} />} onPress={onForge} /> : null}
+          {onBalanced ? <Row name={<><WolSetMark size={15} />EMERALD DAWN</>} line={g.bn ? 'Can’t be played with Blackest Night' : 'The war after: Batteries, Will and Super-Villains of its own. Played on its own'}
+            right={<Check on={g.wol && !!g.balanced} />} off={g.bn} onPress={onBalanced} sfx={g.balanced ? 'toggle' : 'set:wol'} /> : null}
+          {g.wol && !g.salt && !g.balanced && onAges ? <Row sub name="LANTERN AGES" line="Prototype · drafted from a pyramid in three Ages: take 2 a turn, or burn one for +2 Power" right={<Switch on={!!g.ages} />} onPress={onAges} /> : null}
+          {g.wol && !g.salt && !g.balanced && onForge ? <Row sub name={<><BatteryMark size={15} />LANTERN FORGE</>} line="Prototype · an engine builder: charge cards into your Power Battery, and your keywords run it every turn" right={<Switch on={!!g.forge} />} onPress={onForge} /> : null}
           {onSalt ? <Row name={<><SaltSetMark size={15} />SALTROAD</>} line={g.bn ? 'Can’t be played with Blackest Night' : 'Prototype · our own world: desert caravans, Omens and Legend, on the War of Light engine'}
             right={<Check on={!!g.salt} />} off={g.bn} onPress={onSalt} sfx={g.salt ? 'toggle' : 'set:wol'} /> : null}
           <Header>THE TABLE</Header>

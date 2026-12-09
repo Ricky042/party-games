@@ -311,7 +311,7 @@ const WORDS = ['zap', 'wham', 'zrakk', 'klik', 'fwump', 'punch', 'kaChing', 'sta
 
 const baseCues: Record<string, CueFn> = { ...ui, ...table, ...news, ...bn, ...jld, ...count, ...score, ...variants }
 const cues: Record<string, CueFn> = { ...baseCues, ...DC_THEME_CUES, ...DC_WOL }
-const villainIds = Object.keys(DC_THEME_CUES).filter(k => k.startsWith('villain:'))
+const villainIds = Object.keys({ ...DC_THEME_CUES, ...DC_WOL }).filter(k => k.startsWith('villain:'))
 /** War of Light's Super-Villain defeats: scores, like the arrivals */
 const defeatIds = Object.keys(DC_WOL).filter(k => k.startsWith('defeat:'))
 const commanderIds = Object.keys(DC_WOL).filter(k => k.startsWith('commander:'))

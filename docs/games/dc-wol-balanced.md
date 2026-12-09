@@ -1,7 +1,6 @@
-# DC: War of Light Balanced (`wlPool: 'balanced'`)
+# DC: Emerald Dawn, once War of Light Balanced (`wlPool: 'balanced'`)
 
-War of Light's cards and rules with the balance suite's proven changes laid over them, and (since 2026-12-08) the keyword rework (`dc-war-of-light-rework.md`). A lobby switch (BALANCED, a sub-row under
-WAR OF LIGHT, beside Lantern Ages). The original set (`src/data/dcWolCards.ts`, `WL_RULES`, `WL_LEVERS`'s defaults) is never edited.
+War of Light's cards and rules with the balance suite's proven changes laid over them, and (since 2026-12-08) the keyword rework (`dc-war-of-light-rework.md`). Players see it as **Emerald Dawn** (#613): a row of its own in the DC lobby, beside War of Light. "Balanced" below means this set. The original set (`src/data/dcWolCards.ts`, `WL_RULES`, `WL_LEVERS`'s defaults) is never edited.
 Balanced is where the bots train, the suite tests and the proven changes land; the user plays it on their phone to judge it.
 
 **Constructs, build or play (#610).** A Construct with no effect on entry has an "Or play it" effect: playing it asks BUILD IT (into the Battery) or PLAY IT (once, no slot, goes to the discard pile with the played cards). A full Battery asks for any Construct. Deeds that count a built Construct fire only on BUILD IT.
