@@ -47,14 +47,15 @@ export const WLB_RULES = {
   ranxSlots: 0,
   /** Sinestro on top: the end-of-turn draw is this many cards */
   sinestroHand: 0,
-  /** Kanjar Ro on top: spending Will costs this much more */
-  kanjarTax: 0,
-  /** Lex Luthor on top: a Victory Point costs this much more */
-  lexVp: 0,
-  /** Brainiac on top: a swept card costing this or more is bottled, up to `brainiacMax` of them */
-  brainiacCost: 0,
+  /** Black Racer on top: the most cards a turn can play */
+  racerPlays: 0,
+  /** Lex Luthor on top: a Victory Point costs 1 more for each you own, this much at most */
+  lexVpMax: 0,
+  /** Brainiac on top: the first card bought each turn is bottled under him, this many at most */
   brainiacMax: 0,
-  /** Trigon: beating him destroys this many cards from your hand or discard pile */
-  trigonDestroy: 0,
+  /** The Controllers on top: a Line-Up card costs 1 more for each turn it has sat there, this much at most */
+  ageMax: 0,
+  /** Trigon on top: Line-Up cards cost this much less, and each buy destroys a card from your discard pile */
+  trigonOff: 0,
 }
 export type WlbRule = keyof typeof WLB_RULES

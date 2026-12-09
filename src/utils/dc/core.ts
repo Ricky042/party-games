@@ -21,7 +21,7 @@ import { dcCard, dcHero } from '../../data/dcCards'
 import { BASE_RULES } from './base'
 import { JLD_RULES } from './jld'
 import { WL_RULES, wlWhy, wlWorth, wolLineUpOpen, wolNextIn } from './wol'
-import { passiveBuyToTop, wolCryptBuy, wolRedirect, wolTithe } from './wolPassives'
+import { passiveBuy, passiveLinePlus, wolCryptBuy, wolRedirect, wolTithe } from './wolPassives'
 import { agesSync, agesTook } from './wolAges'
 import { syncWlPool, wlb } from './wolPatch'
 import { wlbPlayerFields } from './wolb'
@@ -1035,7 +1035,7 @@ export function priceOf(st: DcState, b: DcBuy): number | null {
   if (b.from === 'kick') return st.kicks.length ? cardOf(st.kicks[st.kicks.length - 1]).cost : null
   if (b.from === 'superVillain') return superVillainCost(st)
   if (b.from === 'crypt' || b.from === 'reserve') return null
-  return st.lineUp.includes(b.inst) && b.inst ? cardOf(b.inst).cost : null
+  return st.lineUp.includes(b.inst) && b.inst ? Math.max(0, cardOf(b.inst).cost + (st.wol ? passiveLinePlus(st, b.inst) : 0)) : null
 }
 
 export function buyCard(st: DcState, pid: string, b: DcBuy): DcState | null {
@@ -1047,8 +1047,8 @@ export function buyCard(st: DcState, pid: string, b: DcBuy): DcState | null {
   if (b.from === 'kick') gain(s, pid, s.kicks.pop() as string, 'buy', { from: 'kick' })
   else if (b.from === 'lineUp') {
     const slot = takeFromLineUp(s, b.inst); agesTook(s); gain(s, pid, b.inst, 'buy', { from: 'lineUp', slot })
-    // War of Light Balanced, Abra Kadabra on top: the card bought goes on top of your deck, not into your pile
-    if (s.wol && passiveBuyToTop(s) && remove(P(s, pid).discard, b.inst)) toTop(s, pid, b.inst)
+    // War of Light Balanced: what the villain on top does to a buy (Brainiac, Trigon)
+    if (s.wol) passiveBuy(s, pid, b.inst)
   }
   else if (b.from === 'crypt') { if (!wolCryptBuy(s, pid, b.owner, b.inst)) return null }
   else if (b.from === 'reserve') {
@@ -1410,6 +1410,7 @@ export function normalizeDc(raw: unknown): DcState {
       ...(typeof g.wlbReign === 'number' ? { wlbReign: g.wlbReign } : {}),
       ...(g.wlbSvVp ? { wlbSvVp: g.wlbSvVp } : {}),
       ...(g.wlbSvLast ? { wlbSvLast: g.wlbSvLast } : {}),
+      ...(g.wlbAge ? { wlbAge: g.wlbAge } : {}),
       ...(arr<string>(g.wlbBottle).length ? { wlbBottle: arr<string>(g.wlbBottle) } : {}),
       ...(typeof g.wlFirst === 'string' && g.wlFirst ? { wlFirst: g.wlFirst } : {}),
       ...(g.wlFinal ? { wlFinal: true as const } : {}),

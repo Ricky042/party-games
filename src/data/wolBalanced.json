@@ -1,8 +1,8 @@
 {
-  "version": 7,
+  "version": 8,
   "name": "War of Light Balanced",
   "patch": {
-    "rules": {"wlbHold":1,"wlbMadDelay":1,"wlbUndying":1,"constructSlots":3,"wlbLocSafe":1,"wlbBlCrypt":1,"willMax":10,"wlbReturn":1,"wlbCmdUnlock":1,"wlbCmdOpen":1,"wlbCallClears":1,"wlbSv":1,"wlbReign":1,"svCount":6,"wlbSvAdapt":1,"svPriceMul":14,"svPriceMin":9,"svPriceMax":21,"svWearMax":3,"ranxSlots":2,"sinestroHand":4,"kanjarTax":1,"lexVp":2,"brainiacCost":4,"brainiacMax":4,"trigonDestroy":2},
+    "rules": {"wlbHold":1,"wlbMadDelay":1,"wlbUndying":1,"constructSlots":3,"wlbLocSafe":1,"wlbBlCrypt":1,"willMax":10,"wlbReturn":1,"wlbCmdUnlock":1,"wlbCmdOpen":1,"wlbCallClears":1,"wlbSv":1,"wlbReign":1,"svCount":6,"wlbSvAdapt":1,"svPriceMul":14,"svPriceMin":9,"svPriceMax":21,"svWearMax":3,"ranxSlots":2,"sinestroHand":4,"racerPlays":6,"lexVpMax":3,"brainiacMax":6,"ageMax":3,"trigonOff":1},
     "heroes": {"wlhPsychoPirate":{"name":"Karu-Sil","colour":"yellow"},"wlhSinestro":{"name":"Natromo","colour":"yellow"},"wlhAtom":{"name":"Booster Gold","colour":"blue"},"wlhAquaman":{"name":"Bart Allen","colour":"blue"},"wlhHawkman":{"name":"Ra's al Ghul","colour":"black"},"wlhBlackHand":{"name":"Deathstorm","colour":"black"},"wlhBlackRacer":{"name":"Rankorr","colour":"red"},"wlhMera":{"name":"Supergirl, Red Lantern","colour":"red"},"wlhStarSapphire":{"name":"Jessica Cruz","colour":"green"},"wlhWonderWoman":{"name":"Simon Baz","colour":"green"},"wlhDeadEarth":{"name":"Captain Boomerang","colour":"white"},"wlhKyle":{"name":"Isis","colour":"white"}},
     "set": [],
     "cards": {

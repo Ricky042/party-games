@@ -5,7 +5,7 @@ import type { DcState } from '../../types/dc'
 import { WLB_SV_OPENERS, WLB_VILLAINS } from '../../data/wolbVillains'
 import { WL_MAIN_DECK } from '../../data/dcWolCards'
 import {
-  answerNext, buildDcBot, buildDcPlayer, buildInitialDcState, buyCard, cardOf, endTurn, normalizeDc, ownedCards, priceOf, promptOf,
+  answerNext, buildDcBot, buildDcPlayer, buildInitialDcState, buyCard, cardOf, endTurn, normalizeDc, ownedCards, playCard, priceOf, promptOf,
   scoresOf, setDcBaseOptions, startDc,
 } from '../dcLogic'
 import { run } from './core'
@@ -14,9 +14,9 @@ import { levelsFor, levelIn } from './bots/levels'
 import { RANDOM } from '../../sim/dc/policies/random'
 import { GREEDY } from '../../sim/dc/policies/greedy'
 import { runGame } from '../../sim/dc/runGame'
-import { wlbSvLocked, wlbSvPick, wlbSvPriceNow, wlbSvReveal, wolBegan, wolDefeated, wolSlots, wolSweep, wolUndyingCards, wolWent } from './wol'
+import { wlbSvLocked, wlbSvPick, wlbSvPriceNow, wlbSvReveal, wolBegan, wolDefeated, wolGoMad, wolSlots, wolSweep, wolUndyingCards, wolWent } from './wol'
 import {
-  passiveBuyToTop, passiveClaimSwept, passiveEmberTwice, passiveHandSize, passiveNoSweep, passiveSlots, passiveVpPlus, passiveWillTax,
+  passiveHandSize, passiveLinePlus, passiveNoSweep, passivePileExile, passiveResToPile, passiveSlots, passiveVpPlus,
   wolSealed,
 } from './wolPassives'
 import { syncWlPool } from './wolPatch'
@@ -47,7 +47,7 @@ function topped(st: DcState, id: string): DcState {
   else if (i < 0 && st.wlbSvPool?.includes(inst)) st.wlbSvPool = st.wlbSvPool.map(c => (c === inst ? st.superVillains[0] : c))
   st.superVillains[0] = inst
   st.svFaceUp = true
-  st.wlbReign = 1 // past his Reign: beatable
+  st.wlbReign = 0 // past his Reign: beatable
   return st
 }
 const plain = (st: DcState): DcState => {
@@ -92,13 +92,15 @@ describe('Balanced Super-Villains: the price, the Reign and the pick', () => {
     expect(buyCard(st, 'p0', { from: 'superVillain' })).toBeNull()
     expect(wlbSvPriceNow(st)).toBe(9)
     st = pass(st); st = pass(st)
+    expect(wlbSvLocked(st)).toBe(true)
+    st = pass(st)
     expect(wlbSvLocked(st)).toBe(false)
     for (let i = 0; i < 6; i++) st = pass(st)
     expect(wlbSvPriceNow(st)).toBe(6)
   })
   it('scores what he was priced at, and the next one only turns up at the turn end, Reigning', () => {
     let st = game(2)
-    st.wlbReign = 1
+    st.wlbReign = 0
     st.turn!.power = 99
     const top = st.superVillains[0]
     const before = scoresOf(st).find(x => x.pid === 'p0')!.vp
@@ -164,17 +166,17 @@ describe('Balanced Super-Villains: beaten', () => {
     st = pass(st)
     expect(st.players.p1.wlTrophies).toEqual(['wlbSvDoomsday#0'])
   })
-  it('a line that went off while he waited on top does not use up his Owned line the turn he is beaten (Psycho-Pirate)', () => {
-    let st = topped(game(2), 'wlbSvPsychoPirate')
-    wolBegan(st, 'p0')
+  it('a line that went off while he waited on top does not use up his Owned line the turn he is beaten (Sinestro)', () => {
+    let st = topped(game(2), 'wlbSvSinestro')
+    wolGoMad(st, 'p0', `${WL_MAIN_DECK.find(c => c.wl?.madness && c.copies > 0)!.id}#80`)
     run(st)
     st = plain(st)
-    expect(bnMem(st, 't:wlbSvPsychoPirate#0:top0')).toBe(1)
-    expect(wolWent(st, 'wlbSvPsychoPirate#0')).toBe(false)
+    expect(bnMem(st, 't:wlbSvSinestro#0:top0')).toBe(1)
+    expect(wolWent(st, 'wlbSvSinestro#0')).toBe(false)
     st.turn!.power = 99
     st = plain(must(buyCard(st, 'p0', { from: 'superVillain' })))
-    expect(st.players.p0.wlTrophies).toContain('wlbSvPsychoPirate#0')
-    expect(wolWent(st, 'wlbSvPsychoPirate#0')).toBe(false)
+    expect(st.players.p0.wlTrophies).toContain('wlbSvSinestro#0')
+    expect(wolWent(st, 'wlbSvSinestro#0')).toBe(false)
   })
   it('its Owned line works: Controllers of the Universe spends Will, Entombs', () => {
     const st = game(2)
@@ -196,61 +198,77 @@ describe('Balanced Super-Villains: while on top', () => {
     const p = pass(st)
     expect(p.players.p0.hand).toHaveLength(WLB_RULES.sinestroHand)
   })
-  it('Abra Kadabra: what you buy goes on top of your deck', () => {
-    let st = topped(game(2), 'wlbSvAbraKadabra')
-    expect(passiveBuyToTop(st)).toBe(true)
-    st.turn!.power = 99
-    const card = st.lineUp.find(Boolean)!
-    st = must(buyCard(st, 'p0', { from: 'lineUp', inst: card }))
-    expect(st.players.p0.deck[0]).toBe(card)
-    expect(st.players.p0.discard).not.toContain(card)
+  it('Abra Kadabra: your discard pile is shuffled into your deck as your turn starts', () => {
+    const st = topped(game(2), 'wlbSvAbraKadabra')
+    const p = st.players.p0
+    p.discard = [p.hand.pop()!]
+    const deck = p.deck.length
+    wolBegan(st, 'p0')
+    run(st)
+    expect(p.discard).toEqual([])
+    expect(p.deck).toHaveLength(deck + 1)
   })
-  it('Brainiac: swept cards of 4 or more are bottled, up to 4, and go to whoever beats him', () => {
-    const st = topped(game(2), 'wlbSvBrainiac')
-    const dear = WL_MAIN_DECK.filter(c => c.cost >= WLB_RULES.brainiacCost && c.copies > 0)
-    const cheap = WL_MAIN_DECK.find(c => c.cost < WLB_RULES.brainiacCost && c.copies > 0)!
-    expect(passiveClaimSwept(st, `${cheap.id}#0`, 'sweep')).toBe(false)
-    for (let i = 0; i < WLB_RULES.brainiacMax; i++) expect(passiveClaimSwept(st, `${dear[i].id}#0`, 'sweep'), `${i}`).toBe(true)
-    expect(st.wlbBottle).toHaveLength(WLB_RULES.brainiacMax)
-    expect(passiveClaimSwept(st, `${dear[5].id}#0`, 'sweep')).toBe(false)
+  it('Brainiac: the first buy each turn is bottled, and goes to whoever beats him', () => {
+    let st = topped(game(2), 'wlbSvBrainiac')
+    st.turn!.power = 99
+    const [a, b] = st.lineUp.filter(Boolean)
+    st = plain(must(buyCard(st, 'p0', { from: 'lineUp', inst: a })))
+    st = plain(must(buyCard(st, 'p0', { from: 'lineUp', inst: b })))
+    expect(st.wlbBottle).toEqual([a])
+    expect(st.players.p0.discard).toContain(b)
     st.superVillains.shift()
     wolDefeated(st, 'p1', 'wlbSvBrainiac#0')
     expect(st.wlbBottle).toBeUndefined()
-    expect(st.players.p1.discard).toEqual(expect.arrayContaining(dear.slice(0, 4).map(c => `${c.id}#0`)))
+    expect(st.players.p1.discard).toContain(a)
   })
-  it('Black Racer: the first card swept each turn is destroyed', () => {
-    const st = topped(game(2), 'wlbSvBlackRacer')
-    const a = st.lineUp.find(Boolean)!
-    expect(passiveClaimSwept(st, a, 'sweep')).toBe(true)
-    expect(st.destroyed).toContain(a)
-    const b = st.lineUp.filter(Boolean)[1]
-    expect(passiveClaimSwept(st, b, 'sweep')).toBe(false)
+  it('Black Racer: six cards and no more', () => {
+    let st = topped(game(2), 'wlbSvBlackRacer')
+    const p = st.players.p0
+    p.hand = Array.from({ length: 7 }, (_, i) => `punch#${80 + i}`)
+    for (let i = 0; i < 6; i++) st = plain(must(playCard(st, 'p0', p.hand[i])))
+    expect(playCard(st, 'p0', p.hand[6])).toBeNull()
   })
-  it('Doomsday: Ember goes off twice', () => {
-    expect(passiveEmberTwice(topped(game(2), 'wlbSvDoomsday'))).toBe(true)
-    expect(passiveEmberTwice(topped(game(2), 'wlbSvLobo'))).toBe(false)
+  it('Psycho-Pirate: the first card each turn does nothing', () => {
+    let st = topped(game(2), 'wlbSvPsychoPirate')
+    st.players.p0.hand = ['punch#80', 'punch#81']
+    st = plain(must(playCard(st, 'p0', 'punch#80')))
+    expect(st.turn!.power).toBe(0)
+    st = plain(must(playCard(st, 'p0', 'punch#81')))
+    expect(st.turn!.power).toBe(1)
   })
-  it('Trigon: when beaten, the beater destroys 2 cards from their hand or pile', () => {
+  it('Grodd: the dearest card in hand goes back on the deck', () => {
+    const st = topped(game(2), 'wlbSvGrodd')
+    const dear = `${WL_MAIN_DECK.find(c => c.cost >= 6 && c.copies > 0)!.id}#80`
+    st.players.p0.hand = ['punch#80', dear]
+    wolBegan(st, 'p0')
+    run(st)
+    expect(st.players.p0.deck[0]).toBe(dear)
+  })
+  it('Trigon: Line-Up cards cost 1 less and each buy destroys one from your pile', () => {
     let st = topped(game(2), 'wlbSvTrigon')
     st.turn!.power = 99
-    st = must(buyCard(st, 'p0', { from: 'superVillain' }))
-    const pr = promptOf(st, 'p0')
-    expect(pr).not.toBeNull()
-    expect(pr!.prompt.verb).toBe('DESTROY')
-    expect(pr!.prompt.min).toBeLessThanOrEqual(pr!.prompt.cards.length)
-    expect(pr!.prompt.min).toBe(WLB_RULES.trigonDestroy)
-    const mine = (s: DcState) => s.players.p0.hand.length + s.players.p0.discard.length
-    const before = mine(st)
-    st = must(answerNext(st, p => ({ cards: p.cards.slice(0, p.min) })))
-    expect(mine(st)).toBe(before - WLB_RULES.trigonDestroy)
+    const card = st.lineUp.find(c => c && cardOf(c).cost > 1)!
+    expect(priceOf(st, { from: 'lineUp', inst: card })).toBe(cardOf(card).cost - 1)
+    const spare = `${WL_MAIN_DECK.find(c => c.cost >= 2 && c.copies > 0)!.id}#80`
+    st.players.p0.discard = [spare]
+    st = must(buyCard(st, 'p0', { from: 'lineUp', inst: card }))
+    st = plain(st)
+    expect(st.players.p0.discard).toEqual([card])
   })
-  it('Kanjar Ro: Will costs 1 more', () => {
-    expect(passiveWillTax(topped(game(2), 'wlbSvKanjarRo'))).toBe(WLB_RULES.kanjarTax)
-    expect(passiveWillTax(topped(game(2), 'wlbSvLobo'))).toBe(0)
+  it('Kanjar Ro and Doomsday take their toll at the end of your turn', () => {
+    const will = topped(game(2), 'wlbSvKanjarRo')
+    will.players.p0.wlbWill = 7
+    expect(pass(will).players.p0.wlbWill).toBe(4)
+    const doom = topped(game(2), 'wlbSvDoomsday')
+    const built = WL_MAIN_DECK.filter(c => c.copies > 0 && c.ongoing).slice(0, 2).map(c => `${c.id}#80`)
+    doom.players.p0.locations = [...built]
+    expect(pass(doom).players.p0.locations).toEqual([built[1]])
   })
   it('Controllers of the Universe: no sweep', () => {
     const st = topped(game(2), 'wlbSvControllers')
     expect(passiveNoSweep(st)).toBe(true)
+    st.wlbAge = { [st.lineUp[0].replace('#', '_')]: 2 }
+    expect(passiveLinePlus(st, st.lineUp[0])).toBe(2)
     const line = [...st.lineUp]
     const deck = st.mainDeck.length
     wolSweep(st)
@@ -263,22 +281,18 @@ describe('Balanced Super-Villains: while on top', () => {
     st.players.p0.discard = ['wlAnyUndying#0']
     expect(wolUndyingCards(st, 'p0')).toEqual([])
   })
-  it('Lex Luthor: Victory Points cost 2 more', () => {
-    const plainTop = topped(game(2), 'wlbSvLobo')
-    const lex = topped(game(2), 'wlbSvLexLuthor')
-    expect(passiveVpPlus(lex)).toBe(WLB_RULES.lexVp)
-    expect(priceOf(lex, { from: 'kick' })).toBe(must(priceOf(plainTop, { from: 'kick' })) + WLB_RULES.lexVp)
+  it('Black Hand, Darkseid, Cyborg Superman, Sinestro: their lines fire', () => {
+    for (const id of ['wlbSvDarkseid', 'wlbSvCyborgSuperman', 'wlbSvSinestro']) expect(cardOf(`${id}#0`).wl!.top?.length, id).toBe(1)
+    expect(passivePileExile(topped(game(2), 'wlbSvBlackHand'))).toBe(true)
+    expect(passiveResToPile(topped(game(2), 'wlbSvVandalSavage'))).toBe(true)
   })
-  it('Psycho-Pirate: a random card discarded and one drawn at the start of every turn', () => {
-    const st = topped(game(2), 'wlbSvPsychoPirate')
-    st.turn!.pid = 'p1'
-    const p = st.players.p1
-    const hand = p.hand.length
-    const disc = p.discard.length
-    wolBegan(st, 'p1')
-    run(st)
-    expect(p.hand.length).toBe(hand)
-    expect(p.discard.length).toBeGreaterThanOrEqual(disc + 1)
+  it('Lex Luthor: each VP you own makes the next dearer, 3 at most', () => {
+    const lex = topped(game(2), 'wlbSvLexLuthor')
+    const base = priceOf(lex, { from: 'kick' })!
+    lex.players.p0.wlVp = ['wlVp#80', 'wlVp#81']
+    expect(priceOf(lex, { from: 'kick' })).toBe(base + 2)
+    lex.players.p0.wlVp = ['wlVp#80', 'wlVp#81', 'wlVp#82', 'wlVp#83']
+    expect(passiveVpPlus(lex, 'p0')).toBe(WLB_RULES.lexVpMax)
   })
 })
 

@@ -490,6 +490,8 @@ export interface DcState {
   wlbReign?: number
   wlbSvVp?: Record<string, number>
   wlbSvLast?: string
+  /** the Controllers on top: how many turns each Line-Up card has sat (keys with _ for #) */
+  wlbAge?: Record<string, number>
   /** War of Light Balanced, Brainiac: the cards bottled under him while he is on top; whoever beats him takes them */
   wlbBottle?: string[]
   /** War of Light, Relic's Draining the Spectrum: the colours the last player played; dark for the player now on turn */

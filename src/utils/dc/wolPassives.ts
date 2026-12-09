@@ -12,7 +12,7 @@
 import type { DcAnswer, DcCont, DcLogEntry, DcState } from '../../types/dc'
 import { WL_VP, WL_HEROES, wlCommander } from '../../data/dcWolCards'
 import { WLB_VILLAINS } from '../../data/wolbVillains'
-import { P, ask, baseId, cardOf, destroy, foesOf, gain as gainCard, log, picked, remove, optionOf, takeFromPlayer, turnOf } from './core'
+import { P, ask, baseId, cardOf, destroy, foesOf, gain as gainCard, log, picked, remove, optionOf, shuffle, turnOf } from './core'
 import { bnBump, bnMem } from './bn'
 import type { DcAbility } from './jld'
 import { SR_RING } from '../../data/dcSaltroadCards'
@@ -21,7 +21,8 @@ import { SR_TRACE, alignCount, isMirage, srLeftCaravan, srLegend, srOn } from '.
 
 import { passiveNum } from './wolPassiveRules'
 import { wlb } from './wolPatch'
-import { wlbBatch, wlbSafe } from './wolb'
+import { isConstruct, wlbConstructs, wlbSafe } from './wolb'
+import { wolGoMad } from './wol'
 import { WLB_RULES } from './wolbRules'
 export { SR_PASSIVE_RULES, WL_PASSIVE_RULES, passiveNum, wolPassiveRulesFrom } from './wolPassiveRules'
 
@@ -65,18 +66,20 @@ export interface Passive {
   slots?: (st: DcState) => number
   /** the end-of-turn draw is this many cards (Sinestro) */
   handSize?: (st: DcState) => number
-  /** a card bought from the Line-Up goes on top of its buyer's deck (Abra Kadabra) */
-  buyToTop?: true
-  /** spending Will costs this much more (Kanjar Ro) */
-  willTax?: (st: DcState) => number
   /** nothing comes back: no Undying plays, no Resurrect, no return at a reshuffle (Eclipso) */
   sealed?: true
-  /** every Ember goes off twice (Doomsday) */
-  emberTwice?: true
   /** the Line-Up isn't swept at the end of a turn (the Controllers) */
   noSweep?: true
-  /** a Victory Point costs this much more (Lex Luthor) */
-  vpPlus?: (st: DcState) => number
+  /** a Victory Point costs pid this much more (Lex Luthor) */
+  vpPlus?: (st: DcState, pid: string) => number
+  /** what a Line-Up card costs over (or under) its printed price */
+  linePlus?: (st: DcState, inst: string) => number
+  /** pid has just bought `inst` from the Line-Up (it is in their discard pile) */
+  onBuy?: (st: DcState, pid: string, inst: string) => void
+  /** a card played from the discard pile is destroyed once it resolves (Black Hand) */
+  pileExile?: true
+  /** a Resurrected card goes to the discard pile (Vandal Savage) */
+  resToPile?: true
 }
 
 /** Which passive each Super-Villain has, by card id. */
@@ -413,17 +416,45 @@ export const PASSIVES: Record<string, Passive> = {
 const WLB_PASSIVES: Record<string, Passive> = {
   // Ranx: every Battery holds 2 Constructs
   wlbSvRanx: { slots: () => WLB_RULES.ranxSlots },
-  // Sinestro: the new hand is 4 cards
-  wlbSvSinestro: { handSize: () => WLB_RULES.sinestroHand },
-  // Abra Kadabra: what you buy from the Line-Up goes on top of your deck
-  wlbSvAbraKadabra: { buyToTop: true },
-  // Brainiac: the dear cards swept are bottled under him; whoever beats him takes them into their discard pile
-  wlbSvBrainiac: {
-    claimSwept: (st, inst) => {
-      if (cardOf(inst).cost < WLB_RULES.brainiacCost || (st.wlbBottle?.length ?? 0) >= WLB_RULES.brainiacMax) return false
-      st.wlbBottle = [...(st.wlbBottle ?? []), inst]
-      log(st, 'keyword', '', inst, undefined, { note: 'bottled' })
+  // Psycho-Pirate: your first card each turn does nothing but go mad
+  wlbSvPsychoPirate: {
+    resolve: (st, pid, inst) => {
+      // a Construct is already on the table as it is played, so the first card that isn't one is muted
+      if (!ownTurn(st, pid) || isConstruct(inst) || st.turn?.playedInsts.find(c => !isConstruct(c)) !== inst) return false
+      log(st, 'keyword', pid, inst, undefined, { note: 'muted' })
+      wolGoMad(st, pid, inst)
       return true
+    },
+  },
+  // Sinestro: the new hand is 4 cards (and Madness draws: his `top` line)
+  wlbSvSinestro: { handSize: () => WLB_RULES.sinestroHand },
+  // Abra Kadabra: your discard pile goes back into your deck as your turn starts
+  wlbSvAbraKadabra: {
+    onTurnStart: (st, pid) => {
+      const p = P(st, pid)
+      if (!p.discard.length) return
+      p.deck = shuffle(st, [...p.deck, ...p.discard])
+      p.discard = []
+      log(st, 'keyword', pid, st.superVillains[0], undefined, { note: 'misdirect' })
+    },
+  },
+  // Grodd: your dearest card goes back where it came from
+  wlbSvGrodd: {
+    onTurnStart: (st, pid) => {
+      const p = P(st, pid)
+      const c = [...p.hand].sort((a, b) => cardOf(b).cost - cardOf(a).cost)[0]
+      if (!c || !remove(p.hand, c)) return
+      p.deck.unshift(c)
+      log(st, 'keyword', pid, c, undefined, { note: 'mindControl' })
+    },
+  },
+  // Brainiac: your first buy each turn is bottled under him; whoever beats him takes the lot
+  wlbSvBrainiac: {
+    onBuy: (st, pid, inst) => {
+      if (bnMem(st, 'pv:bottle') || (st.wlbBottle?.length ?? 0) >= WLB_RULES.brainiacMax || !remove(P(st, pid).discard, inst)) return
+      bnBump(st, 'pv:bottle')
+      st.wlbBottle = [...(st.wlbBottle ?? []), inst]
+      log(st, 'keyword', pid, inst, undefined, { note: 'bottled' })
     },
     onLeave: (st, by) => {
       const bottle = st.wlbBottle ?? []
@@ -431,18 +462,21 @@ const WLB_PASSIVES: Record<string, Passive> = {
       for (const c of bottle) { P(st, by).discard.push(c); log(st, 'take', by, c, undefined, { note: 'bottle' }) }
     },
   },
-  // The Black Racer: the oldest card swept each turn is destroyed, not put under the main deck
+  // Black Hand: what you raise from your pile doesn't survive it
+  wlbSvBlackHand: { pileExile: true },
+  // The Black Racer: the turn ends for your hand after so many cards
   wlbSvBlackRacer: {
-    claimSwept: (st, inst, how) => {
-      if (how !== 'sweep' || bnMem(st, 'pv:racer')) return false
-      bnBump(st, 'pv:racer')
-      st.destroyed.push(inst)
-      log(st, 'destroy', '', inst, undefined, { from: 'lineUp' })
-      return true
+    onPlay: (st, pid) => { if (ownTurn(st, pid) && (st.turn?.playedIds.length ?? 0) + 1 >= WLB_RULES.racerPlays) turnOf(st).wlLocked = true },
+    chips: st => [{ text: `PLAYS ${st.turn?.playedIds.length ?? 0}/${WLB_RULES.racerPlays}`, warn: (st.turn?.playedIds.length ?? 0) >= WLB_RULES.racerPlays - 1 }],
+  },
+  // Doomsday: your oldest Construct goes at the end of your turn
+  wlbSvDoomsday: {
+    onTurnEnd: (st, pid) => {
+      const p = P(st, pid)
+      const c = wlbConstructs(st, pid)[0]
+      if (c && remove(p.locations, c)) destroy(st, pid, c, 'locations')
     },
   },
-  // Doomsday: every Ember goes off twice
-  wlbSvDoomsday: { emberTwice: true },
   // Lobo: the top card of your deck goes at the start of your turn (a starter or a Weakness is only discarded)
   wlbSvLobo: {
     onTurnStart: (st, pid) => {
@@ -455,36 +489,50 @@ const WLB_PASSIVES: Record<string, Passive> = {
       destroy(st, pid, c, 'deck')
     },
   },
-  // Trigon: beating him costs two more cards from your hand or discard pile, destroyed once he is beaten
+  // Trigon: the Line-Up is cheap, and each buy is paid for in blood out of your discard pile
   wlbSvTrigon: {
-    onLeave: (st, by) => { st.queue.unshift({ k: 'cont', cont: { card: '_wl', step: 'pv:trigon', by, data: { pv: 'wlbSvTrigon' } } }) },
+    linePlus: () => -WLB_RULES.trigonOff,
+    onBuy: (st, pid, inst) => { st.queue.unshift({ k: 'cont', cont: { card: '_wl', step: 'pv:trigon', by: pid, data: { pv: 'wlbSvTrigon', inst } } }) },
     step: (st, cont, answers) => {
       if (cont.step !== 'pv:trigon' && cont.step !== 'pv:trigon:pay') return false
       const by = cont.by
       const p = P(st, by)
       if (cont.step === 'pv:trigon') {
-        const cards = [...p.hand, ...p.discard]
-        const n = Math.min(WLB_RULES.trigonDestroy, cards.length)
-        if (n > 0) choose(st, 'wlbSvTrigon', by, cards, n, `Trigon's blood price: destroy ${n === 1 ? 'a card' : `${n} cards`} from your hand or discard pile.`, 'DESTROY', 'pv:trigon:pay', { pv: 'wlbSvTrigon' })
+        const cards = p.discard.filter(c => c !== cont.data?.inst && cardOf(c).cost >= 1)
+        if (cards.length) choose(st, 'wlbSvTrigon', by, cards, 1, 'Trigon\'s blood price: destroy a card from your discard pile.', 'DESTROY', 'pv:trigon:pay', { pv: 'wlbSvTrigon' })
         return true
       }
-      wlbBatch(() => {
-        for (const c of picked(cont, answers, by).slice(0, WLB_RULES.trigonDestroy)) {
-          const from = takeFromPlayer(p, c)
-          if (from === 'hand' || from === 'discard') destroy(st, by, c, from)
-        }
-      })
+      for (const c of picked(cont, answers, by).slice(0, 1)) if (remove(p.discard, c)) destroy(st, by, c, 'discard')
       return true
     },
   },
-  // Kanjar Ro: spending Will costs 1 more
-  wlbSvKanjarRo: { willTax: () => WLB_RULES.kanjarTax },
-  // The Controllers: the Line-Up doesn't move on
-  wlbSvControllers: { noSweep: true },
+  // Kanjar Ro: half your Will is his at the end of your turn
+  wlbSvKanjarRo: {
+    onTurnEnd: (st, pid) => {
+      const p = P(st, pid)
+      const taken = Math.floor((p.wlbWill ?? 0) / 2)
+      if (!taken) return
+      p.wlbWill = (p.wlbWill ?? 0) - taken
+      log(st, 'keyword', pid, st.superVillains[0], undefined, { note: 'drained', count: taken })
+    },
+  },
+  // The Controllers: the Line-Up stands still and grows dearer
+  wlbSvControllers: {
+    noSweep: true,
+    linePlus: (st, inst) => st.wlbAge?.[inst.replace(/#/g, '_')] ?? 0,
+    onTurnEnd: st => {
+      const age: Record<string, number> = {}
+      for (const c of st.lineUp) if (c) { const k = c.replace(/#/g, '_'); age[k] = Math.min(WLB_RULES.ageMax, (st.wlbAge?.[k] ?? 0) + 1) }
+      st.wlbAge = age
+    },
+    onLeave: st => { delete st.wlbAge },
+  },
+  // Vandal Savage: nothing raised comes straight to hand
+  wlbSvVandalSavage: { resToPile: true },
   // Eclipso: nothing comes back
   wlbSvEclipso: { sealed: true },
-  // Lex Luthor: Victory Points cost 2 more
-  wlbSvLexLuthor: { vpPlus: () => WLB_RULES.lexVp },
+  // Lex Luthor: every Victory Point you own makes the next dearer
+  wlbSvLexLuthor: { vpPlus: (st, pid) => Math.min(WLB_RULES.lexVpMax, P(st, pid).wlVp?.length ?? 0) },
 }
 for (const c of WLB_VILLAINS) PASSIVES[c.id] = WLB_PASSIVES[c.id] ?? {}
 
@@ -530,13 +578,14 @@ const active = (st: DcState): Passive | undefined => PASSIVES[wolPassive(st) ?? 
 /** The rules the villain on top twists (War of Light Balanced); null / false / 0 when none does. */
 export const passiveSlots = (st: DcState): number | null => active(st)?.slots?.(st) ?? null
 export const passiveHandSize = (st: DcState): number | null => active(st)?.handSize?.(st) ?? null
-export const passiveBuyToTop = (st: DcState): boolean => !!active(st)?.buyToTop
-export const passiveWillTax = (st: DcState): number => active(st)?.willTax?.(st) ?? 0
 /** Eclipso on top: nothing comes back. */
 export const wolSealed = (st: DcState): boolean => !!active(st)?.sealed
-export const passiveEmberTwice = (st: DcState): boolean => !!active(st)?.emberTwice
 export const passiveNoSweep = (st: DcState): boolean => !!active(st)?.noSweep
-export const passiveVpPlus = (st: DcState): number => active(st)?.vpPlus?.(st) ?? 0
+export const passiveVpPlus = (st: DcState, pid: string): number => active(st)?.vpPlus?.(st, pid) ?? 0
+export const passiveLinePlus = (st: DcState, inst: string): number => active(st)?.linePlus?.(st, inst) ?? 0
+export const passiveBuy = (st: DcState, pid: string, inst: string) => { active(st)?.onBuy?.(st, pid, inst) }
+export const passivePileExile = (st: DcState): boolean => !!active(st)?.pileExile
+export const passiveResToPile = (st: DcState): boolean => !!active(st)?.resToPile
 
 /** The top Super-Villain's price before the surcharge, when his passive sets it; null: the printed cost. */
 export const passiveSvBase = (st: DcState): number | null => active(st)?.svBase?.(st) ?? null

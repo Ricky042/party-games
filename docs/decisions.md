@@ -1480,3 +1480,5 @@ Rule: a player-noticeable change to Tend, DC or War of Light bumps that game's c
 614. **Emerald Dawn gets some draw back (2026-12-09, the user).** With no mid-turn reshuffle, draw 1 is safe again: Scarecrow (once a turn, draw then discard), Resurrection Man (draw then discard), Slushh (discard to draw), Undying Will (draw). Draw 2 or more still sits behind a keyword.
 
 615. **Emerald Dawn's Super-Villains are flexible (2026-12-09, the user).** "Still getting combo killed… no fixed stages… or fixed costs and vp", "ones that coincide with the decks people are taking", "Lobo should never be first". Price and VP are set as one turns up, a Reign replaces Menace, the next is picked to suit the table, and Lobo now destroys your top card instead of handing out Entombs. The harsher passives are next.
+
+616. **Emerald Dawn's passives bite (2026-12-09, the user).** "They should feel more like slay the spire boss passives": fifteen "While on top" lines rewritten to warp the turn (Ranx, Lobo and Eclipso already did). The Reign now covers a full round, so beating one villain gives no first shot at the next.

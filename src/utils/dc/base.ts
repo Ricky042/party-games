@@ -14,7 +14,7 @@ import { BN_MAIN_DECK, BN_SUPER_VILLAINS } from '../../data/dcBnCards'
 import { BN_DEFENSES, BN_SIMPLE, bnBegan, bnBump, bnBuried, bnDestroyed, bnDiscarded, bnMem, bnPlayed, bnStays, bnStep, startDraft } from './bn'
 import { revisedPlayed, revisedPrice, revisedStep } from './bnRevised'
 import { revisedIn } from '../../data/dcBnRevised'
-import { passiveCryptPrice, passiveHandSize, passivePlayed, passiveSvBase, passiveVpPlus, wolLocked, wolMade, wolSealed, wolTithe, wolTurnEnded } from './wolPassives'
+import { passiveCryptPrice, passiveHandSize, passiveLinePlus, passivePlayed, passiveSvBase, passiveVpPlus, wolLocked, wolMade, wolSealed, wolTithe, wolTurnEnded } from './wolPassives'
 import { agesEndTurn, agesTakesLeft } from './wolAges'
 import { vpPriceNow } from './wolLevers'
 import { wolBegan, wolBuried, wolDefeated, wolGameOver, wolSvExtra, wolDefends, wolDestroyed, wolDiscarded, wolDredgeAsk, wolDredgeTake, wolGained, wolPlayed, wolReturnBorrowed, wolSetup, wolStep, wolSweep, wolLineUpOrder , wlbSvLocked, wlbSvPick, wlbSvPriceNow, wlbSvReveal, wlbSvTick } from './wol'
@@ -971,7 +971,7 @@ export function fivesOf(cards: string[]): { id: string; copies: number; others: 
 }
 
 /** A Victory Point's price with Lex Luthor's extra while he's on top (null stays null: not for sale). */
-const vpPlus = (st: DcState, n: number | null): number | null => (n === null ? null : n + passiveVpPlus(st))
+const vpPlus = (st: DcState, n: number | null): number | null => (n === null ? null : n + (st.turn ? passiveVpPlus(st, st.turn.pid) : 0))
 
 /** What a buy costs: as printed (core.ts's own sums), but for the revised Lasso of Truth in a Blackest Night game. */
 function price(st: DcState, b: DcBuy): number | null {
@@ -994,7 +994,7 @@ function price(st: DcState, b: DcBuy): number | null {
     if (wlbSvLocked(st)) return null
     return top && st.svFaceUp ? Math.max(0, (wlbSvPriceNow(st) ?? (st.wol ? passiveSvBase(st) : null) ?? cardOf(top).cost) + extra - (st.turn?.svDiscount ?? 0)) : null
   }
-  return st.lineUp.includes(b.inst) && b.inst ? cardOf(b.inst).cost : null
+  return st.lineUp.includes(b.inst) && b.inst ? Math.max(0, cardOf(b.inst).cost + (st.wol ? passiveLinePlus(st, b.inst) : 0)) : null
 }
 
 export const BASE_RULES: DcRules = {

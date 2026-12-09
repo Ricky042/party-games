@@ -44,7 +44,7 @@ import { drawAllowed, vpBought } from './wolLevers'
 import { forgeLineText } from '../../data/dcForgeLines'
 import { FORGE_RULES, forgeBegan, forgeDredged, forgeMove, forgeMoves, forgeOn, forgeSources, forgeStep } from './forge'
 import { WLB_SV_OPENERS, WLB_VILLAINS } from '../../data/wolbVillains'
-import { wolDark, wolLocked, wolStolenFrom, passiveAbilities, passiveEmberTwice, passiveNoSweep, passiveSlots, passiveWillTax, wolSealed, passiveActivate, passiveClaimSwept, passiveKeyword, passiveLeave, passiveLineUp, passiveResolve, passiveStep, wolTurnStart } from './wolPassives'
+import { wolDark, wolLocked, wolStolenFrom, passiveAbilities, passiveNoSweep, passivePileExile, passiveResToPile, passiveSlots, wolSealed, passiveActivate, passiveClaimSwept, passiveKeyword, passiveLeave, passiveLineUp, passiveResolve, passiveStep, wolTurnStart } from './wolPassives'
 
 type Ctx = { last?: number; lastCost?: number }
 
@@ -728,6 +728,8 @@ export function wolDredgeTake(st: DcState, pid: string, cards: string[], n: numb
 /** Play a card from pid's discard pile; afterwards it's destroyed or goes to the bottom of the deck. The ops to queue. */
 function fromPile(st: DcState, pid: string, inst: string, after: 'destroy' | 'bottom' | 'stay'): DcOp[] {
   if (!remove(P(st, pid).discard, inst)) return []
+  // Black Hand on top: what is raised from the pile is destroyed after it resolves
+  if (passivePileExile(st) && !staysInPlay(inst, st)) after = 'destroy'
   // War of Light Balanced: a Construct (Undying) goes into the Battery, not the played cards
   if (after === 'stay' && staysInPlay(inst, st)) P(st, pid).locations.push(inst)
   else turnOf(st).played.push(inst)
@@ -802,6 +804,8 @@ export function wolDiscarded(st: DcState, pid: string, inst: string, from: 'hand
   }
   madnessGoes(st, pid, inst)
 }
+/** Psycho-Pirate: a muted card still goes mad. */
+export const wolGoMad = (st: DcState, pid: string, inst: string) => madnessGoes(st, pid, inst)
 /** A card's Madness goes off for pid (discarded on their turn, or held from their last end-of-turn draw). */
 function madnessGoes(st: DcState, pid: string, inst: string) {
   const madness = arr<WlOp>(info(inst)?.madness)
@@ -864,7 +868,7 @@ export function wolDestroyed(st: DcState, pid: string, inst: string, from?: DcLo
   const ember = arr<WlOp>(info(inst)?.ember)
   if (ember.length && !wolDark(st, inst)) {
     log(st, 'keyword', pid, inst, undefined, { note: 'ember' })
-    later(st, pid, inst, passiveEmberTwice(st) ? [...ember, ...ember] : ember)
+    later(st, pid, inst, ember)
   }
 }
 
@@ -1053,7 +1057,7 @@ export function wlbSvReveal(st: DcState) {
 }
 
 /** The turns his Reign still has to run; 0 once he can be beaten. */
-export const wlbSvReigns = (st: DcState): number => (wlb(st, 'wlbReign') && st.svFaceUp && (st.wlbReign ?? 0) > 1 ? (st.wlbReign ?? 0) - 1 : 0)
+export const wlbSvReigns = (st: DcState): number => (wlb(st, 'wlbReign') && st.svFaceUp && (st.wlbReign ?? 0) > 0 ? st.wlbReign! : 0)
 export const wlbSvLocked = (st: DcState): boolean => wlbSvReigns(st) > 0
 /** The face-up villain's price before the surcharge, Reigning or not; null outside War of Light Balanced. */
 export const wlbSvPriceNow = (st: DcState): number | null => (wlb(st, 'wlbSv') && st.svFaceUp && st.wlbSvPrice ? st.wlbSvPrice - (st.wlbSvWear ?? 0) : null)
@@ -1063,7 +1067,7 @@ export const wlbSvVp = (st: DcState, inst: string): number | undefined => st.wlb
 /** A turn ended with no villain turned up: the Reign counts down; once it is over his price wears down. */
 export function wlbSvTick(st: DcState) {
   if (!wlb(st, 'wlbSv') || !st.svFaceUp) return
-  if ((st.wlbReign ?? 0) > 1) st.wlbReign = (st.wlbReign ?? 0) - 1
+  if ((st.wlbReign ?? 0) > 0) st.wlbReign = (st.wlbReign ?? 0) - 1
   else st.wlbSvWear = Math.min(WLB_RULES.svWearMax, (st.wlbSvWear ?? 0) + 1)
 }
 
@@ -1183,7 +1187,7 @@ function payable(st: DcState, pid: string, u: WlUse, src: string): boolean {
     case 'topFromHand': return p.hand.length > 0
     case 'destroyPile': return p.discard.length >= u.cost.n
     case 'self': return true
-    case 'will': return wlbWill(st, pid) >= u.cost.n + passiveWillTax(st)
+    case 'will': return wlbWill(st, pid) >= u.cost.n
     case 'none': {
       const first = u.ops[0]
       if (first?.k === 'take' && first.from === 'pile') return p.discard.length > 0
@@ -1320,8 +1324,8 @@ export function activateWolAbility(st: DcState, pid: string, key: string): DcSta
       break
     case 'none': runOps(s, pid, a.source, u.ops); break
     case 'will':
-      if (!wlbSpendWill(s, pid, u.cost.n + passiveWillTax(s))) return null
-      log(s, 'keyword', pid, a.source, undefined, { note: 'will', count: u.cost.n + passiveWillTax(s) })
+      if (!wlbSpendWill(s, pid, u.cost.n)) return null
+      log(s, 'keyword', pid, a.source, undefined, { note: 'will', count: u.cost.n })
       wlbDid(s, pid, 'willSpent')
       runOps(s, pid, a.source, u.ops)
       break
@@ -1355,7 +1359,7 @@ function wlbPlayMode(st: DcState, pid: string, inst: string): boolean {
   if (!wlbOn(st) || !wl || (!wl.delve && !wl.will) || wolDark(st, inst) || !ownTurn(st, pid)) return false
   const options = [{ id: 'plain', label: 'PLAIN' }]
   if (wl.delve && wlbDelveFodder(st, pid).length) options.push({ id: 'delve', label: `DELVE ${wlbDelveSteps(wl.delve)}` })
-  if (wl.will && wlb(st, 'willMax') && wlbWill(st, pid) >= wl.will.n + passiveWillTax(st)) options.push({ id: 'will', label: `SPEND ${wl.will.n + passiveWillTax(st)} WILL` })
+  if (wl.will && wlb(st, 'willMax') && wlbWill(st, pid) >= wl.will.n) options.push({ id: 'will', label: `SPEND ${wl.will.n} WILL` })
   if (options.length < 2) return false
   ask(st, baseId(inst), pid, { [pid]: { kind: 'option', min: 1, max: 1, cards: [], options, text: `${cardOf(inst).name}: play it plain, or ${options.slice(1).map(o => o.id === 'delve' ? 'Delve' : 'spend Will').join(' or ')}?` } },
     { card: '_wl', step: 'wlbMode', by: pid, data: { src: inst, ops: [], ctx: {} } })
@@ -1488,7 +1492,7 @@ export function wolStep(st: DcState, cont: DcCont, answers?: Record<string, DcAn
       const c = got[0]
       const owner = c ? st.seatOrder.find(id => (P(st, id).crypt ?? []).includes(c)) : undefined
       if (!c || !owner || !p || op?.k !== 'resurrect' || !remove(P(st, owner).crypt ?? [], c)) { goOn(); return true }
-      p.hand.push(c)
+      ;(passiveResToPile(st) && owner === by ? p.discard : p.hand).push(c)
       // a foe's card is only borrowed: back to their Crypt at the end of the turn, unless it's kept (Hal Jordan Reborn)
       if (owner !== by && !op.keep) turnOf(st).wlBorrowed = [...(turnOf(st).wlBorrowed ?? []), `${c}|${owner}`]
       log(st, 'keyword', by, c, undefined, { note: 'resurrect' })
@@ -1593,8 +1597,8 @@ export function wolStep(st: DcState, cont: DcCont, answers?: Record<string, DcAn
           { card: '_wl', step: 'wlbDelved', by, data: { src, ops: [], ctx: {} } })
         return true
       }
-      if (how === 'will' && wl?.will && wlbSpendWill(st, by, wl.will.n + passiveWillTax(st))) {
-        log(st, 'keyword', by, src, undefined, { note: 'will', count: wl.will.n + passiveWillTax(st) })
+      if (how === 'will' && wl?.will && wlbSpendWill(st, by, wl.will.n)) {
+        log(st, 'keyword', by, src, undefined, { note: 'will', count: wl.will.n })
         wlbDid(st, by, 'willSpent')
         runOps(st, by, src, arr<WlOp>(wl.will.ops))
         return true

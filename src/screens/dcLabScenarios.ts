@@ -2111,7 +2111,7 @@ export const SCENARIOS: LabScenario[] = [
       const s = wlbVillainTable('wlbSvEclipso#0'); const p = P(s, 'p0')
       p.wlTrophies = ['wlbSvLobo#0', 'wlbSvDarkseid#0', 'wlbSvRanx#0', 'wlbSvCyborgSuperman#0']; p.wlBeat = 4
       p.locations = ['wlRageLantern#60', 'wlOdym#60', 'wlLazarusPit#60']
-      s.wlbReign = 1; s.wlbSvPrice = 11; s.turn!.power = 6; return s
+      s.wlbReign = 0; s.wlbSvPrice = 11; s.turn!.power = 6; return s
     }, steps: [],
   },
   {
