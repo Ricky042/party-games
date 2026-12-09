@@ -60,4 +60,4 @@ Balanced only; original War of Light is unchanged (the golden test still passes)
 
 **Lab:** `/#/ed-lab` on the live site holds every Emerald Dawn situation (table, Battery, Reign, villains, the watch view); add a situation there for each new screen.
 
-**Opening and cinema:** `EdIntro` (about 3.3 s, once, over the first turn) and `EdCinema` (villain rises, villain defeated, commander answers) are the set's own full-screen moments; labs 210 to 213. Seats without a commander wear a ring of their card colours (`wlbSpectrum`). Ready things breathe a gold ring (`ed-ready`).
+**Opening:** `EdIntro` (about 3.8 s, once, over the first turn). Defeating, turning over and calling a commander use the original takeover screens (the cinema built for them was dropped, decision 626). The table has no TAP or ON rows: a slot, Location or villain that can be used breathes gold and says READY.
