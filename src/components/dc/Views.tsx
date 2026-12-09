@@ -859,7 +859,9 @@ export function CardView(p: {
 
 export function MenuView(p: { roomCode: string; onCards: () => void; onHero: () => void; onLeave: () => void; onBack: () => void; onSound: () => void
   /** table talk's two switches (final_A/dc-chat §6) */
-  talk?: { emotes: boolean; bubbles: boolean; onEmotes: () => void; onBubbles: () => void } }) {
+  talk?: { emotes: boolean; bubbles: boolean; onEmotes: () => void; onBubbles: () => void }
+  /** Emerald Dawn: you at a glance (Will, Crypt, VP, who you lean towards), and four tiles for your piles and commander */
+  you?: YouData }) {
   const watch = useWatch()
   const helper = useContext(DcHelperContext)
   const item = (label: string, note: string, onPress: () => void, danger = false, sfx?: string) => (
@@ -885,13 +887,14 @@ export function MenuView(p: { roomCode: string; onCards: () => void; onHero: () 
             <TalkSetRow title="CHAT BUBBLES" note="Short messages over the sender’s seat. Off: messages only land in CHAT, with the badge on LOG." on={p.talk.bubbles} onToggle={p.talk.onBubbles} top />
           </div>
         ) : null}
+        {p.you ? <YouCard y={p.you} /> : null}
         <div style={{ color: color.ink, flex: 'none', background: color.white, border: '2.5px solid ' + color.ink, boxShadow: '4px 4px 0 ' + color.ink, transform: 'rotate(-1deg)', padding: '8px 12px 10px', textAlign: 'center' }}>
           <div style={{ fontFamily: font.body, fontWeight: 700, fontSize: 12, letterSpacing: '.12em' }}>ROOM CODE</div>
-          <div style={{ fontFamily: font.display, fontSize: 56, lineHeight: 1, letterSpacing: '.14em', paddingLeft: '.14em' }}>{p.roomCode}</div>
+          <div style={{ fontFamily: font.display, fontSize: p.you ? 40 : 56, lineHeight: 1, letterSpacing: '.14em', paddingLeft: '.14em' }}>{p.roomCode}</div>
         </div>
         <div style={{ flex: 'none', display: 'flex', flexDirection: 'column', gap: 10, paddingTop: 6 }}>
-          {item('YOUR CARDS', 'What you played, your discard pile and your deck.', p.onCards)}
-          {item('YOUR HERO', 'Read your hero\'s ability.', p.onHero)}
+          {p.you ? null : item('YOUR CARDS', 'What you played, your discard pile and your deck.', p.onCards)}
+          {p.you ? null : item('YOUR HERO','Read your hero\'s ability.', p.onHero)}
           {item('SOUND', 'Volumes, music, ambience, vibration.', p.onSound, false, 'sheetOpen')}
           {helper && item(helper.on ? 'TIPS: ON' : 'TIPS: OFF', 'Pointers as you play. Tap to turn them ' + (helper.on ? 'off.' : 'on.'), () => helper.setOn(!helper.on))}
           {helper && item('SHOW TIPS AGAIN', 'Start the first-game tips over.', () => { helper.replay(); p.onBack() })}
@@ -905,7 +908,45 @@ export function MenuView(p: { roomCode: string; onCards: () => void; onHero: () 
   )
 }
 
-// ── S6b · Your piles; S6c · a player ────────────────────────────────────────────────────────────────────────────
+export interface YouData { name: string; lean: string; will: number; crypt: number; vp: number; deck: number; discard: number; commander: string
+  onDeck: () => void; onDiscard: () => void; onCrypt: () => void; onCommander: () => void }
+
+/** Emerald Dawn's YOU card: who you are at a glance, then DECK / DISCARD / CRYPT / COMMANDER as four tiles. */
+function YouCard({ y }: { y: YouData }) {
+  const stat = (n: number | string, label: string) => (
+    <span style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', flex: 1, lineHeight: 1 }}>
+      <b style={{ fontFamily: font.display, fontWeight: 400, fontSize: 30 }}>{n}</b>
+      <small style={{ fontFamily: font.body, fontWeight: 700, fontSize: 10, letterSpacing: '.1em', marginTop: 3 }}>{label}</small>
+    </span>
+  )
+  const tile = (label: string, big: string | number, note: string, on: () => void, gold?: boolean) => (
+    <button data-sfx="sheetOpen" onClick={on} style={{ minHeight: 78, display: 'flex', flexDirection: 'column', alignItems: 'flex-start', justifyContent: 'center', gap: 3, padding: '8px 12px', cursor: 'pointer', textAlign: 'left',
+      background: gold ? color.gold : color.card, color: color.ink, border: '2.5px solid ' + color.ink, borderRadius: radius.tile, boxShadow: shadow.major }}>
+      <span style={{ fontFamily: font.body, fontWeight: 700, fontSize: 11, letterSpacing: '.1em' }}>{label}</span>
+      <span style={{ fontFamily: font.display, fontSize: 28, letterSpacing: '.02em', lineHeight: 1, maxWidth: '100%', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{big}</span>
+      <span style={{ fontFamily: font.body, fontWeight: 600, fontSize: 12, opacity: 0.8 }}>{note}</span>
+    </button>
+  )
+  return (
+    <div data-dc="you" style={{ flex: 'none', display: 'flex', flexDirection: 'column', gap: 10 }}>
+      <div style={{ background: color.white, color: color.ink, border: '2.5px solid ' + color.ink, boxShadow: '4px 4px 0 ' + color.ink, padding: '10px 12px', display: 'flex', flexDirection: 'column', gap: 8 }}>
+        <div style={{ display: 'flex', alignItems: 'baseline', gap: 8 }}>
+          <span style={{ fontFamily: font.display, fontSize: 26, letterSpacing: '.04em', lineHeight: 1 }}>{y.name.toUpperCase()}</span>
+          <span style={{ fontFamily: font.body, fontWeight: 700, fontSize: 12, color: color.muted }}>{y.lean}</span>
+        </div>
+        <div style={{ display: 'flex' }}>{stat(y.will, 'WILL')}{stat(y.crypt, 'CRYPT')}{stat(y.vp, 'VP')}</div>
+      </div>
+      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
+        {tile('DECK', y.deck, 'what is coming', y.onDeck)}
+        {tile('DISCARD', y.discard, 'Undying and Recall', y.onDiscard)}
+        {tile('CRYPT', y.crypt, 'Resurrect pool', y.onCrypt)}
+        {tile('COMMANDER', y.commander, y.commander === 'None yet' ? 'tap to see all twelve' : 'tap to read it', y.onCommander, true)}
+      </div>
+    </div>
+  )
+}
+
+// ── S6b · Your piles; S6c · a player────────────────────────────────────────────────────────────────────────────
 
 export interface PileTab { id: string; label: string; cards: { key: string; card: CardFaceData; count: number }[]; note?: string
   /** a line over the grid (Blackest Night's Crypt: what it is, and its VP) */

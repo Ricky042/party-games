@@ -1,4 +1,4 @@
-import { wlbSvLocked, wlbSvPriceNow, wlbSvReigns, wlbSvVp } from '../utils/dc/wol'
+import { wlbSpectrum, wlbSvLocked, wlbSvPriceNow, wlbSvReigns, wlbSvVp } from '../utils/dc/wol'
 import { HelperLayer } from '../helper/HelperLayer'
 import { useHelper } from '../helper/useHelper'
 import { DC_HELP } from '../helper/content/dc'
@@ -1649,7 +1649,11 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
           talk={talkSettings ? { emotes: talkSettings.prefs.emotes, bubbles: talkSettings.prefs.bubbles,
             onEmotes: () => talkSettings.setPrefs(x => ({ ...x, emotes: !x.emotes })), onBubbles: () => talkSettings.setPrefs(x => ({ ...x, bubbles: !x.bubbles })) } : undefined}
           onCards={() => { setMenuOpen(false); setSheet({ kind: 'piles', tab: playing ? 'played' : 'hand' }) }}
-          onHero={() => { setMenuOpen(false); setHeroOpen(true) }} onLeave={() => setLeaving(true)} />
+          onHero={() => { setMenuOpen(false); setHeroOpen(true) }} onLeave={() => setLeaving(true)}
+          {...(wlbOn(gs) ? { you: { name: p.name, lean: (() => { const sp = wlbSpectrum(gs, me); return p.wlbCmd ? faceOf(p.wlbCmd).name : sp.length ? 'Leaning ' + sp[0].colour : 'No colour yet' })(),
+            will: p.wlbWill ?? 0, crypt: (p.crypt ?? []).length, vp: p.wlVp?.length ?? 0, deck: p.deck.length, discard: p.discard.length, commander: p.wlbCmd ? faceOf(p.wlbCmd).name : 'None yet',
+            onDeck: () => { setMenuOpen(false); setSheet({ kind: 'piles', tab: 'deck' }) }, onDiscard: () => { setMenuOpen(false); setPileOpen(true) },
+            onCrypt: () => { setMenuOpen(false); setSheet({ kind: 'piles', tab: 'crypt' }) }, onCommander: () => { setMenuOpen(false); setSheet({ kind: 'cmds' }) } } } : {})} />
         {leaving && (
           <ConfirmRoomExit kind="leave" onCancel={() => setLeaving(false)} onConfirm={async () => { setLeaving(false); setMenuOpen(false); await leaveGame() }} />
         )}
