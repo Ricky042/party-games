@@ -2094,6 +2094,11 @@ export const SCENARIOS: LabScenario[] = [
     steps: [{ wait: 800, run: s => playCard(s, 'p0', 'wlCarol#60') ?? s }],
   },
   {
+    id: 'wlb-watch', title: '207 · Emerald Dawn: watching someone else’s turn', me: 'p0',
+    note: 'Priya’s turn, your phone: no NAME’S TURN header and no rack label; the gold capsule on the top strip pulses and the other seats dim. Check the rack fills the room at 430, 390 and 375.',
+    build: () => { const s = wlbTable(); return endTurn(s, 'p0') ?? s }, steps: [],
+  },
+  {
     id: 'wlb-delve-card', title: '192 · War of Light Balanced: the Delve ladder', me: 'p0',
     note: 'Delve lines show as a ladder: the total cost to destroy in a red block, what it gives beside it. Tap a card to read it full size.',
     build: () => { const s = wlbTable(); P(s, 'p0').hand = ['wlBloodRage#60', 'wlAtrocitusFury#60', 'wlWrath#60', 'wlRazer#60', 'wlCarol#60']; s.lineUp = ['wlBleez#50', 'wlBloodPact#50', 'wlGuyRed#50', 'wlDexStarr#50', 'wlRageEternal#50']; return s }, steps: [],

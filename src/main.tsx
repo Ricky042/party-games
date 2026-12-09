@@ -99,7 +99,7 @@ function Root() {
   if (hash.startsWith('#/launch')) return <LaunchScreen ready={false} preview />
   if (hash.startsWith('#/viewport')) return <Suspense fallback={null}><ViewportProbe /></Suspense>
   if (hash.startsWith('#/devices')) return <Suspense fallback={null}><DevicePreview /></Suspense>
-  if (hash.startsWith('#/dc-lab')) return <Suspense fallback={null}><DcMotionLab /></Suspense>
+  if (hash.startsWith('#/dc-lab') || hash.startsWith('#/ed-lab')) return <Suspense fallback={null}><DcMotionLab /></Suspense>
   if (hash.startsWith('#/lotr-lab')) return <Suspense fallback={null}><LotrLab /></Suspense>
   if (hash.startsWith('#/duel-lab')) return <Suspense fallback={null}><DuelLab /></Suspense>
   if (hash.startsWith('#/harmonies-lab')) return <Suspense fallback={null}><HarmoniesLab /></Suspense>

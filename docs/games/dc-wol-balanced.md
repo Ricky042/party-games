@@ -57,3 +57,5 @@ Balanced only; original War of Light is unchanged (the golden test still passes)
 - **Art:** 30 new pictures (18 villains, 12 commanders) via `tools/dc-art` (`prompts-wlb.json`, `picks-wlb.txt`).
 
 **Claude's calls the user may overturn:** the Reign and the price formula; 6 villains a game and the adaptive pick; owned villains as untouchable trophies shown in the Battery; the villain and commander rosters; passives that help everyone versus twist the rules; Trigon's blood price paid as a destroy; Balanced bots Easy and Medium only.
+
+**Lab:** `/#/ed-lab` on the live site holds every Emerald Dawn situation (table, Battery, Reign, villains, the watch view); add a situation there for each new screen.

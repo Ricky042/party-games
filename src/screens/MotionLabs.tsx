@@ -8,6 +8,7 @@ const LABS: { label: string; note: string; hash: string }[] = [
   { label: 'DC Deck-Building Game', note: 'The base set and Blackest Night: each situation Claude Design animated.', hash: '#/dc-lab' },
   { label: 'DC: Justice League Dark', note: 'The same, for the second set.', hash: '#/dc-lab/jld' },
   { label: 'DC: War of Light', note: 'Our Lantern Corps set: the draft, the Super-Villains, the Champion hints and move grades.', hash: '#/dc-lab/wol' },
+  { label: 'DC: Emerald Dawn', note: 'War of Light Balanced: the table, Battery, Reign, villains and the watch view. Built for checking from a phone.', hash: '#/ed-lab' },
   { label: 'Harmonies', note: 'Every major moment of a game, from the deal to the count, from either seat.', hash: '#/harmonies-lab' },
   { label: 'Heat', note: 'Every animation as a situation to replay: deals, flips, driving, spin outs, with slow motion and frame times.', hash: '#/heat-motion' },
   { label: 'Tend', note: 'The lobby at every size and fill, on pretend data.', hash: '#/tend-lab' },
