@@ -52,6 +52,7 @@ import {
 } from '../components/dc/Views'
 import type { ChoiceCard, PileTab, TableCard } from '../components/dc/Views'
 import { EdIntro } from '../components/dc/EdIntro'
+import { EdCinema } from '../components/dc/EdCinema'
 import { MotionRoot, MotionMonitor, monitor, motionDebug, useDcMotion, useExit, EXIT, A, T, ms, ScreenFx } from '../components/dc/motion'
 import type { DcMotionApi } from '../components/dc/motion'
 import { StripTalkContext, TalkSettingsContext, useTableTalk, useTalkSettings } from '../components/dc/emotes/useTableTalk'
@@ -264,6 +265,7 @@ export function DcGameScreen({ game, lab, onSettled }: { game: GameHook; lab?: D
       </MotionRoot>
       {gs ? <TableNews gs={gs} me={me} takeover={takeover} picks={picks} blocks={blocks} motionLeft={motion.api.timeLeft} hold={shownUp || flipUp || momentUp} /> : null}
       {gradesHere ? <MoveGradePop marks={marks} {...(lab?.grades === 'gallery' && marks.length ? { pinned: marks[marks.length - 1] } : {})} /> : null}
+      {gs && wlbOn(gs) && gs.turn && !introOn ? <EdCinema gs={gs} /> : null}
       {introOn && gs?.turn ? <EdIntro seats={gs.seatOrder.filter(id => gs.players[id]).map(id => ({ id, name: gs.players[id].name }))} first={gs.players[gs.turn.pid]?.name ?? ''} onDone={() => setIntroOn(false)} /> : null}
       {gs ? <TableShown gs={gs} me={me} takeover={takeover} motionLeft={motion.api.timeLeft} onUp={setShownUp} behind={flipUp || momentUp} /> : null}
       {/* not over the hero draft: it has no seats for the bubbles and the tip to point at */}
@@ -1334,7 +1336,8 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
 
   // ── S7 · A Super-Villain revealed (every phone) ──
   const reveal = [...gs.log].reverse().find(e => e.kind === 'reveal' && !e.by)
-  if (reveal && reveal.n > seenReveal && reveal.card) {
+  // (Emerald Dawn's cinema, EdCinema, turns him over in its own full-screen moment)
+  if (reveal && reveal.n > seenReveal && reveal.card && !wlbOn(gs)) {
     const sv = reveal.card
     const pend = gs.pending
     const chips = gs.seatOrder.map(id => {

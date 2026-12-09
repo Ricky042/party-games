@@ -2109,6 +2109,24 @@ export const SCENARIOS: LabScenario[] = [
     build: () => wlbTable(), steps: [],
   },
   {
+    id: 'wlb-cine-defeat', title: '211 · Emerald Dawn cinema: a villain is beaten', me: 'p0',
+    note: 'You pay for Lobo: the screen darkens, the card shakes and breaks, a white flash, DEFEATED!, who beat him and +VP. Tap skips it.',
+    build: () => { const s = wlbVillainTable('wlbSvLobo#0'); s.wlbReign = 0; s.turn!.power = 14; return s },
+    steps: [{ wait: 700, run: s => buyCard(s, 'p0', { from: 'superVillain' }) }],
+  },
+  {
+    id: 'wlb-cine-chain', title: '212 · Emerald Dawn cinema: beaten, then the next rises', me: 'p0',
+    note: 'The defeat plays, then you end the turn and the next villain turns over: the card rises with his price, VP and Reign. Two moments queue; a third would be dropped so bots never stall the table.',
+    build: () => { const s = wlbVillainTable('wlbSvLobo#0'); s.wlbReign = 0; s.turn!.power = 14; const p = P(s, 'p0'); p.locations = p.locations.filter(l => !/^wlHopeLantern/.test(l)); p.hand = ['punch#61', 'punch#62', 'punch#63']; p.discard = ['punch#64', 'punch#65']; return s },
+    steps: [{ wait: 700, run: s => buyCard(s, 'p0', { from: 'superVillain' }) }, end('p0', 3200)],
+  },
+  {
+    id: 'wlb-cine-call', title: '213 · Emerald Dawn cinema: a commander answers', me: 'p0',
+    note: 'Karu-Sil is called: the commander’s face rises in its Corps glow with who called it. The starters clearing follows on the table.',
+    build: () => { const s = wlbVillainTable('wlbSvLobo#0'); s.turn!.power = 9; const p = P(s, 'p0'); p.discard = [...p.discard, 'punch#71', 'punch#72', 'vulnerability#73', 'wlcSinestro#9', 'wlbSvLobo#7', 'wlbSvLobo#8', 'wlbSvLobo#9']; p.deck = [...p.deck, 'punch#74', 'punch#75']; p.wlbDid = { madness: 1 }; return s },
+    steps: [{ wait: 900, run: s => activateDcAbility(s, 'p0', 'call:wlcPsychoPirate#p0') ?? s }],
+  },
+  {
     id: 'wlb-ready', title: '208 · Emerald Dawn: what is ready to use', me: 'p0',
     note: 'Scarecrow in your Battery has its once-a-turn use ready: the slot breathes a gold ring and reads ● READY. Your Madness and Surveil meet a commander’s unlock, so the commanders button breathes too and says READY. Under reduced motion both keep a steady gold outline.',
     build: () => { const s = wlbTable(); const p = P(s, 'p0'); p.locations = ['wlScarecrow#61', ...p.locations.filter(l => !/^wlScarecrow/.test(l))]; p.wlbDid = { madness: 1, surveil: 1 }; return s }, steps: [],

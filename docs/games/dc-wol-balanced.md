@@ -59,3 +59,5 @@ Balanced only; original War of Light is unchanged (the golden test still passes)
 **Claude's calls the user may overturn:** the Reign and the price formula; 6 villains a game and the adaptive pick; owned villains as untouchable trophies shown in the Battery; the villain and commander rosters; passives that help everyone versus twist the rules; Trigon's blood price paid as a destroy; Balanced bots Easy and Medium only.
 
 **Lab:** `/#/ed-lab` on the live site holds every Emerald Dawn situation (table, Battery, Reign, villains, the watch view); add a situation there for each new screen.
+
+**Opening and cinema:** `EdIntro` (about 3.3 s, once, over the first turn) and `EdCinema` (villain rises, villain defeated, commander answers) are the set's own full-screen moments; labs 210 to 213. Seats without a commander wear a ring of their card colours (`wlbSpectrum`). Ready things breathe a gold ring (`ed-ready`).
