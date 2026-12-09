@@ -155,7 +155,7 @@ export const COMMIT_CHANGES: CommitChanges[] = [
         was: 'A beaten villain asked trophy or weapon, and gave little back.',
         what: "It goes straight into your Battery, outside the 3 slots, works every turn, scores its VP and can't be touched.",
         tries: [
-          { label: 'Owned villains', lab: 'dc', entry: 'wlb-owned', look: 'The "VILLAINS · no slot" row sits under the Battery; TAP a pill to see its ability.' },
+          { label: 'Owned villains', lab: 'dc', entry: 'wlb-owned', look: 'Beaten villains share one row with your Locations under the Battery (a divider between); a villain with a live button breathes a gold ring. TAP a pill to see its ability.' },
         ],
       },
       {

@@ -2095,8 +2095,13 @@ export const SCENARIOS: LabScenario[] = [
   },
   {
     id: 'wlb-watch', title: '207 · Emerald Dawn: watching someone else’s turn', me: 'p0',
-    note: 'Priya’s turn, your phone: no NAME’S TURN header and no rack label; the gold capsule on the top strip pulses and the other seats dim. Check the rack fills the room at 430, 390 and 375.',
-    build: () => { const s = wlbTable(); return endTurn(s, 'p0') ?? s }, steps: [],
+    note: 'Sam’s turn, your phone: no NAME’S TURN header and no rack label; the gold capsule on the top strip pulses and the other seats dim. Check the rack fills the room at 430, 390 and 375.',
+    build: () => { const s = wlbTable(); s.turn = { ...s.turn!, pid: 'p1', power: 4 }; return s }, steps: [],
+  },
+  {
+    id: 'wlb-ready', title: '208 · Emerald Dawn: what is ready to use', me: 'p0',
+    note: 'Scarecrow in your Battery has its once-a-turn use ready: the slot breathes a gold ring and reads ● READY. Your Madness and Surveil meet a commander’s unlock, so the commanders button breathes too and says READY. Under reduced motion both keep a steady gold outline.',
+    build: () => { const s = wlbTable(); const p = P(s, 'p0'); p.locations = ['wlScarecrow#61', ...p.locations.filter(l => !/^wlScarecrow/.test(l))]; p.wlbDid = { madness: 1, surveil: 1 }; return s }, steps: [],
   },
   {
     id: 'wlb-delve-card', title: '192 · War of Light Balanced: the Delve ladder', me: 'p0',
@@ -2111,7 +2116,7 @@ export const SCENARIOS: LabScenario[] = [
   },
   {
     id: 'wlb-owned', title: '188 · War of Light Balanced: your owned villains', me: 'p0',
-    note: 'Four Super-Villains beaten, all in your Battery strip under the three slots: a VILLAINS · no slot row of pills (corps colour, name, ★VP; Darkseid has a gold dot: his button is live). Owned Ranx makes the Battery hold 4 (two filled, two EMPTY). Darkseid is also in the TAP bar. Tap a pill to read the card: SUPER-VILLAIN · OWNED, OUTSIDE THE SLOTS, with its button under it. Open YOUR CARDS (menu): the Owned villains tab says "work every turn, outside the Battery’s slots; nothing can touch them", no weapon wording.',
+    note: 'Four Super-Villains beaten, all in your Battery strip under the three slots: pills in the one row with your Locations, after a divider (corps colour, name, ★VP; Darkseid breathes a gold ring: his button is live). Owned Ranx makes the Battery hold 4 (two filled, two EMPTY). Darkseid is also in the TAP bar. Tap a pill to read the card: SUPER-VILLAIN · OWNED, OUTSIDE THE SLOTS, with its button under it. Open YOUR CARDS (menu): the Owned villains tab says "work every turn, outside the Battery’s slots; nothing can touch them", no weapon wording.',
     build: () => {
       const s = wlbVillainTable('wlbSvEclipso#0'); const p = P(s, 'p0')
       p.wlTrophies = ['wlbSvLobo#0', 'wlbSvDarkseid#0', 'wlbSvRanx#0', 'wlbSvCyborgSuperman#0']; p.wlBeat = 4

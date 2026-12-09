@@ -1,6 +1,6 @@
 import React from 'react';
 import type { CardFaceData } from './types';
-import { viewW } from '../../design/simulate';
+import { viewH, viewW } from '../../design/simulate';
 import { CardFace } from './CardFace';
 import { CardArt } from './CardArt';
 import { RollingNumber } from './motion/RollingNumber';
@@ -67,7 +67,7 @@ export function LineUp(p: LineUpProps) {
     <div style={{ flex: '1 1 0', minHeight: 0, display: 'flex', flexDirection: 'column', gap: space.row, overflowY: 'auto', overflowX: 'hidden', scrollbarWidth: 'none' }}>
       {p.note ? <div style={{ flex: 'none', fontFamily: font.body, fontWeight: 600, fontSize: 11.5, lineHeight: 1.25, color: onGround.muted }}>{p.note}</div> : null}
       {p.slots.map((s, i) => s.kind === 'gap' ? (
-        <div key={'g' + i} data-dc={'lineUp:' + i} style={{ ...dashed, flex: '1 1 0', minHeight: 44, ...(p.readOnly ? { maxHeight: 84 } : {}) }}>{s.note ?? 'Refills at end of turn'}</div>
+        <div key={'g' + i} data-dc={'lineUp:' + i} style={{ ...dashed, flex: '1 1 0', minHeight: 44, ...(p.readOnly ? { maxHeight: viewH() >= 880 ? 106 : 84 } : {}) }}>{s.note ?? 'Refills at end of turn'}</div>
       ) : (
         <LongPress key={s.card.id + i} onLong={long(i)}>{p.seal ? (
           <CardFace anchor={'lineUp:' + i} card={s.card} variant="row" onPress={() => p.onOpen?.(i)}
