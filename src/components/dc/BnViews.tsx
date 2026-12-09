@@ -11,7 +11,7 @@ import { CardArt } from './CardArt'
 import { Hand } from './Hand'
 import { BottomBar, PrimaryButton, SecondaryButton, WaitingButton } from './BottomBar'
 import { DcFrame, RaysLayer, Shout } from './Frame'
-import { ED_A, ED_B, EdDots, EdKicker, isEd } from './edGround'
+import { EdDots, EdKicker, isEd } from './edGround'
 import { ChoicePills } from './Views'
 import { CryptMark, DiscardPileMark, HauntMark, RiseMark, SurveilMark, TwoSidesMark } from './bnMarks'
 import { WillMark } from './wlMarks'
@@ -476,12 +476,13 @@ export function SurveilView(p: {
           </div>
         </div>
         {/* the eye band: SURVEIL N, the hint, the payoff */}
-        <div style={{ flex: 'none', position: 'relative', overflow: 'hidden', height: 56, display: 'flex', alignItems: 'center', gap: 10, background: isEd() ? ED_A : color.ink, color: color.card, borderRadius: 6, padding: '6px 12px 6px 8px' }}>
-          <RaysLayer a={isEd() ? ED_A : color.ink} b={isEd() ? ED_B : '#3d3127'} spin={false} style={{ opacity: isEd() ? 1 : 0.5 }} />
+        <div style={{ flex: 'none', position: 'relative', overflow: 'hidden', height: isEd() ? 86 : 56, display: 'flex', alignItems: 'center', gap: 10, background: isEd() ? '#1a2350' : color.ink, color: color.card, borderRadius: 6, padding: '6px 12px 6px 8px' }}>
+          <RaysLayer a={isEd() ? '#1a2350' : color.ink} b={isEd() ? '#33407a' : '#3d3127'} spin={isEd()} style={{ opacity: isEd() ? 1 : 0.5 }} />
           {isEd() ? <EdDots /> : null}
-          <span style={{ position: 'relative', display: 'flex' }}><SurveilMark size={38} /></span>
+          {isEd() ? <EdKicker label="Surveil" /> : null}
+          <span style={{ position: 'relative', display: 'flex', ...(isEd() ? { marginTop: 8 } : {}) }}><SurveilMark size={isEd() ? 52 : 38} /></span>
           <div style={{ position: 'relative', flex: 1, minWidth: 0 }}>
-            <Shout size={30}>SURVEIL {p.n}</Shout>
+            {isEd() ? <div className="dc-anim dc-slam dc-ease-snap" style={{ ['--d' as string]: '380ms', ['--k' as string]: 1.8, ['--ra' as string]: '-8deg', ['--rb' as string]: '-2deg', transformOrigin: '0 60%', marginTop: 8 } as React.CSSProperties}><Shout size={42} style={{ color: '#d8d4ff' }}>SURVEIL {p.n}!</Shout></div> : <Shout size={30}>SURVEIL {p.n}</Shout>}
             <div style={{ fontFamily: font.body, fontWeight: 600, fontSize: 11.5, color: color.mutedOnInk, marginTop: 2 }}>{p.n > 1 ? 'Tap a card to move it · ◀ ▶ sets the order' : 'Tap the card to move it'}</div>
           </div>
           {p.per ? <span key={pay} className={dealing ? undefined : 'dc-anim dc-pop dc-ease-snap'} style={{ position: 'relative', ['--d' as string]: '200ms', ['--t' as string]: '560ms', ['--kp' as string]: 1.2 } as React.CSSProperties}>
@@ -660,16 +661,17 @@ export function CryptPickerView(p: {
     window.setTimeout(p.onPlay, 440)
   }
   return (
-    <div data-dc="page" style={{ position: 'fixed', inset: 0, zIndex: 45, overflow: 'hidden', background: isEd() ? ED_A : color.ink }}>
-      <RaysLayer a={isEd() ? ED_A : color.ink} b={isEd() ? ED_B : '#2f2433'} spin={false} />
+    <div data-dc="page" style={{ position: 'fixed', inset: 0, zIndex: 45, overflow: 'hidden', background: isEd() ? '#1c1e24' : color.ink }}>
+      <RaysLayer a={isEd() ? '#1c1e24' : color.ink} b={isEd() ? '#3c3f4a' : '#2f2433'} spin={isEd()} />
       {isEd() ? <EdDots /> : null}
       {isEd() ? <EdKicker label={p.verb ?? 'Resurrect'} /> : null}
-      <div aria-hidden style={{ position: 'absolute', left: '50%', top: '58%', width: 520, height: 520, margin: '-260px 0 0 -260px', borderRadius: '50%', background: 'radial-gradient(circle, rgba(185,166,240,.42), transparent 62%)', pointerEvents: 'none' }} />
+      <div aria-hidden style={{ position: 'absolute', left: '50%', top: '58%', width: 520, height: 520, margin: '-260px 0 0 -260px', borderRadius: '50%', background: isEd() ? 'radial-gradient(circle, rgba(255,255,255,.34), transparent 62%)' : 'radial-gradient(circle, rgba(185,166,240,.42), transparent 62%)', pointerEvents: 'none' }} />
       <DcFrame on="none" style={{ color: color.card }}>
         {leaving ? null : <ChoicePills dark onLook={p.onLook} onUndo={p.onUndo} />}
         {/* Round A's choice banner (design 12): what to do, the count, the rule; the card that asks on the corner */}
         <div style={{ flex: 'none', position: 'relative', display: 'flex', flexDirection: 'column', gap: 3, padding: '10px 96px 10px 0', minHeight: shelves ? 84 : 100, justifyContent: 'center' }}>
           <span style={{ fontFamily: font.body, fontWeight: 700, fontSize: 12, letterSpacing: '.05em' }}>{p.verb ? `${p.verb} 1 FROM A CRYPT · INTO YOUR HAND` : p.max > 1 ? `PLAY UP TO ${p.max} FROM ANY CRYPT` : 'PLAY 1 FROM ANY CRYPT'}</span>
+          {isEd() ? <div className="dc-anim dc-slam dc-ease-snap" style={{ ['--d' as string]: '380ms', ['--k' as string]: 1.8, ['--ra' as string]: '-8deg', ['--rb' as string]: '-2deg', transformOrigin: '0 60%' } as React.CSSProperties}><Shout size={shelves ? 34 : 42} style={{ color: '#ffffff' }}>{(p.verb ?? 'RESURRECT').toUpperCase()}!</Shout></div> : null}
           <span style={{ fontFamily: font.display, fontSize: shelves ? 28 : 34, lineHeight: 1, letterSpacing: '.03em', color: color.gold }}>{p.selected.length} OF {p.max}</span>
           <span style={{ fontFamily: font.body, fontWeight: 600, fontSize: 11.5, color: color.mutedOnInk }}>{p.rule}{p.verb ? '' : ` · ${p.max > 1 ? 'they go' : 'it goes'} back after`}</span>
           <button type="button" onClick={p.onRead} aria-label={'Read ' + p.source.name} style={{ position: 'absolute', right: 2, top: 4, padding: 0, border: 0, background: 'none', cursor: 'pointer', transform: 'rotate(4deg)' }}>

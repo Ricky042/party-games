@@ -12,6 +12,7 @@ import { corpsLook } from './wlLook'
 import { MadnessMark } from './bnMarks'
 import { viewH, viewW } from '../../design/simulate'
 import { wlPoolKey } from '../../utils/dc/wolPatch'
+import { EdChoiceBand } from './edGround'
 
 /** A card's Madness payoff from its text ("Madness — Draw two cards."), short: DRAW 2, +3 POWER. */
 export function madnessOf(card: CardFaceData): string | null {
@@ -52,6 +53,8 @@ export function DropZone({ source, verb, words, picked, limit, onBack, onReadSou
   /** 6d: put in order: each placed card numbered (1 is drawn first) */
   ordered?: boolean
 }) {
+  // Emerald Dawn: its own cinematic band, every place shown (edGround.tsx)
+  if (wlPoolKey() === 'balanced') return <EdChoiceBand verb={verb} words={words} source={source} picked={picked} limit={limit} {...(ordered ? { ordered } : {})} destroy={destroy} onBack={onBack} {...(onReadSource ? { onReadSource } : {})} />
   const tight = viewH() < 700
   // Emerald Dawn: the pick gets a green newsroom ground, a kicker ribbon and larger cards, the art first
   const ed = wlPoolKey() === 'balanced' && !destroy
