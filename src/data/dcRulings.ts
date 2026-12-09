@@ -154,7 +154,10 @@ export const KEYWORDS: KeywordDef[] = [
     term: 'Crypt', on: has(/\bCrypts?\b/), sets: ['bn', 'wol'],
     text: {
       bn: 'Each player’s destroyed cards stay theirs, face up in front of them, and still count for VP. A card played from a Crypt goes back there afterwards, and its owner keeps its VP.',
-      wol: 'Each player’s destroyed cards stay theirs, face up in front of them, and still count for VP. Tithe counts what’s in it, Delirium counts its types and Resurrect takes from it.',
+      // read when shown: Emerald Dawn has no Tithe or Delirium
+      get wol() { return wlPoolKey() === 'balanced'
+        ? 'Each player’s destroyed cards stay theirs, face up in front of them, and still count for VP. Resurrect takes from it.'
+        : 'Each player’s destroyed cards stay theirs, face up in front of them, and still count for VP. Tithe counts what’s in it, Delirium counts its types and Resurrect takes from it.' },
     },
   },
   {
@@ -185,7 +188,7 @@ export const KEYWORDS: KeywordDef[] = [
   {
     term: 'Resurrect', on: has(/\bResurrect\b/), sets: ['wol'],
     text: { any: 'Put a card costing N or less from any player’s Crypt into your hand. Your own is yours again; a foe’s is borrowed and goes back to their Crypt at the end of the turn, played or not.' },
-    rulings: { any: ['Never a foe’s card that stays in play (a Location or Ongoing card).', 'Taking your own card out of your Crypt lowers your Tithe.'] },
+    rulings: { get any() { return ['Never a foe’s card that stays in play (a Location or Ongoing card).', ...(wlPoolKey() === 'balanced' ? [] : ['Taking your own card out of your Crypt lowers your Tithe.'])] } },
   },
   {
     term: 'Dredge', on: has(/\bDredge \d/), sets: ['wol'],
@@ -453,7 +456,7 @@ export const CARD_RULINGS: Record<string, string[]> = {
   enchantressDzamor: ['She Transforms as a Defense, not when played.', 'The attacker Seals the Attack card, unless it was a Nemesis’s.'],
 
   // ── War of Light (docs/games/dc-war-of-light.md) ──
-  wlAtrocitus: ['The Attack happens only when his Devour is met.'],
+  get wlAtrocitus() { return wlPoolKey() === 'balanced' ? [] : ['The Attack happens only when his Devour is met.'] },
   wlcWonderWoman: ['It counts the card types in your discard pile alone, not your Crypt.'],
   wlSvVolthoom: [
     'His Power counts the card types in your discard pile alone, not your Crypt.',

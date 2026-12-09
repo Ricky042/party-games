@@ -200,6 +200,8 @@ export function DiscardSheet(p: {
   /** War of Light (README_ROUND_W.md W6c): the card types in the pile, counted toward Delirium in Threshold's place;
    *  then the cards that work from the pile (WORKS FROM HERE), CAN RISE, and the rest grouped by type */
   types?: CardType[]
+  /** Emerald Dawn: no Threshold or Delirium here; a line on what plays from the pile instead */
+  plain?: boolean
   /** War of Light: a card that's always on while it's in your pile (Sapphire Crystal) */
   works?: (key: string) => boolean
   /** Round B 17b: a card that works from the pile with a button (The Unburied): TAKE › · pay 1 card */
@@ -242,7 +244,9 @@ export function DiscardSheet(p: {
             <div style={{ flex: 1, fontFamily: font.display, fontSize: 26, letterSpacing: '.03em', lineHeight: 1 }}>{p.mine ? 'YOUR DISCARD PILE' : 'THE DISCARD PILE'} · {n}</div>
             <button data-sfx="sheetClose" onClick={p.onClose} aria-label="Close" style={{ width: 44, height: 44, flex: 'none', border: 0, background: 'transparent', fontFamily: font.body, fontWeight: 700, fontSize: 22, color: color.ink, cursor: 'pointer' }}>✕</button>
           </div>
-          {p.types ? (
+          {p.plain ? (
+            <div style={{ flex: 'none', fontFamily: font.body, fontWeight: 700, fontSize: 12.5, lineHeight: 1.3 }}>Undying cards play from here once a turn, one more for each card you discard. Recall cards come back to your hand.</div>
+          ) : p.types ? (
             // War of Light: the seven card types, filled for each in the pile, and how far Delirium is
             <div style={{ flex: 'none', display: 'flex', alignItems: 'center', gap: 8, fontFamily: font.body, fontWeight: 700, fontSize: 12 }}>
               <span style={{ display: 'flex', gap: 3 }}>{PILE_TYPES.map(t => <TypeMark key={t} type={t} size={17} missing={!p.types!.includes(t)} />)}</span>

@@ -1893,7 +1893,7 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
           <div style={{ flex: 'none', display: 'flex', alignItems: 'center', gap: 10, padding: '8px 10px', background: color.white, border: '2px solid ' + color.ink, boxShadow: '3px 3px 0 ' + color.ink }}>
             <CryptMark size={24} />
             <span style={{ flex: 1, fontFamily: font.body, fontWeight: 700, fontSize: 13, lineHeight: 1.25 }}>{(p.crypt ?? []).length ? 'Face up in front of you. These still count at the end.' : 'Nothing in your Crypt yet.'}</span>
-            {gs.wol ? <span aria-label={`Tithe ${wolTithe(gs, me)}`} style={{ flex: 'none', display: 'flex', flexDirection: 'column', alignItems: 'center', padding: '2px 8px', background: color.gold, border: '2px solid ' + color.ink, lineHeight: 1 }}>
+            {gs.wol && !wlbOn(gs) ? <span aria-label={`Tithe ${wolTithe(gs, me)}`} style={{ flex: 'none', display: 'flex', flexDirection: 'column', alignItems: 'center', padding: '2px 8px', background: color.gold, border: '2px solid ' + color.ink, lineHeight: 1 }}>
               <span style={{ fontFamily: font.body, fontWeight: 700, fontSize: 9.5, letterSpacing: '.08em' }}>TITHE</span>
               <span style={{ fontFamily: font.display, fontSize: 24 }}>{wolTithe(gs, me)}</span></span> : null}
             <span style={{ display: 'flex', alignItems: 'center', gap: 4, fontFamily: font.display, fontSize: 24 }}><VpMark size={20} />{vpIn(gs, p.crypt ?? [])}</span>
@@ -2141,7 +2141,7 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
         </div>
         {pileOpen && (gs.bn || gs.wol) ? (
           <DiscardSheet recall={wlbOn(gs) ? (key: string) => !!wlInfo(baseId(key))?.recall : undefined} takes={Object.fromEntries((myTurn && can ? dcAbilities(gs, me) : []).filter(a => a.key.startsWith('dredge:')).map(a => [a.source, { ready: a.ready, onPress: () => { setPileOpen(false); motion.finish(); void save(s => activateDcAbility(s, me, a.key)) } }]))}
-            cards={[...p.discard].map(c => ({ key: c, card: faceOf(c) }))} line={thresholdLine(gs, me)} {...(gs.wol ? { ...(wlbOn(gs) ? {} : { types: wolPileTypeList(gs, me) }), works: wolWorksFromPile, undying: { left: wolUndyingLeft(gs, me), ...(myTurn && wolLocked(gs) ? { locked: KRONA_LOCK } : {}) } } : {})} mine canRise={myTurn && can} handCount={p.hand.length} free={key => risesFree(key, gs)} rises={key => (gs.wol ? wolUndyingPlayable(gs, key, me) : hasRise(gs, key, me))}
+            cards={[...p.discard].map(c => ({ key: c, card: faceOf(c) }))} line={thresholdLine(gs, me)} {...(gs.wol ? { ...(wlbOn(gs) ? { plain: true } : { types: wolPileTypeList(gs, me) }), works: wolWorksFromPile, undying: { left: wolUndyingLeft(gs, me), ...(myTurn && wolLocked(gs) ? { locked: KRONA_LOCK } : {}) } } : {})} mine canRise={myTurn && can} handCount={p.hand.length} free={key => risesFree(key, gs)} rises={key => (gs.wol ? wolUndyingPlayable(gs, key, me) : hasRise(gs, key, me))}
             onRise={key => {
               // War of Light's Undying (#306): free, played at once
               if (gs.wol) { setPileOpen(false); motion.finish(); void save(s => activateDcAbility(s, me, 'undying:' + key)); return }
