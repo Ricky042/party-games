@@ -11,7 +11,7 @@ import { CardArt } from './CardArt'
 import { Hand } from './Hand'
 import { BottomBar, PrimaryButton, SecondaryButton, WaitingButton } from './BottomBar'
 import { DcFrame, RaysLayer, Shout } from './Frame'
-import { EdDots, EdKicker, isEd } from './edGround'
+import { EdChoiceBand, EdDots, EdKicker, isEd } from './edGround'
 import { ChoicePills } from './Views'
 import { CryptMark, DiscardPileMark, HauntMark, RiseMark, SurveilMark, TwoSidesMark } from './bnMarks'
 import { WillMark } from './wlMarks'
@@ -351,7 +351,8 @@ export function RisePayView(p: {
   return (
     <div data-dc="page" data-tut="risePay" style={{ position: 'fixed', inset: 0, zIndex: 47 }}>
       <DcFrame>
-        <div style={{ flex: 'none', display: 'flex', gap: 10, alignItems: 'center', minHeight: 58 }}>
+        {isEd() ? (() => { const sel = p.hand.find(h => h.key === p.selected); return <EdChoiceBand verb="RISE" words={p.does + ' · pile stays at ' + p.pile} source={p.source} picked={sel ? [{ key: sel.key, card: sel.card }] : []} limit={1} onBack={p.onToggle} /> })() : null}
+        {isEd() ? null : <div style={{ flex: 'none', display: 'flex', gap: 10, alignItems: 'center', minHeight: 58 }}>
           <CardArt cardId={p.source.id} type={p.source.type} iconSize={50} style={{ width: 58, height: 58, flex: 'none', border: '2px solid ' + color.ink, borderRadius: radius.tile }} />
           <div style={{ flex: 1, minWidth: 0 }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
@@ -360,15 +361,15 @@ export function RisePayView(p: {
             </div>
             <div style={{ fontFamily: font.body, fontWeight: 600, fontSize: 12.5, lineHeight: 1.25, marginTop: 3 }}>{p.does}</div>
           </div>
-        </div>
+        </div>}
         {/* Round B 11 step 2: a violet banner, PAY FOR RISE */}
-        <div style={{ flex: 'none', display: 'flex', alignItems: 'center', gap: 12, minHeight: 55, margin: '0 -12px', padding: '6px 12px', background: color.lantern, color: color.white, borderTop: '2px solid ' + color.ink, borderBottom: '2px solid ' + color.ink }}>
+        {isEd() ? null : <div style={{ flex: 'none', display: 'flex', alignItems: 'center', gap: 12, minHeight: 55, margin: '0 -12px', padding: '6px 12px', background: color.lantern, color: color.white, borderTop: '2px solid ' + color.ink, borderBottom: '2px solid ' + color.ink }}>
           <div style={{ flex: 1, minWidth: 0 }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontFamily: font.display, fontSize: 22, letterSpacing: '.05em', lineHeight: 1 }}><RiseMark size={16} color={color.white} />PAY FOR RISE · DISCARD 1</div>
             <div style={{ fontFamily: font.body, fontWeight: 600, fontSize: 12, lineHeight: 1.2, marginTop: 2 }}>Pile stays at {p.pile}: {p.source.name} leaves, this card goes in</div>
           </div>
           <div style={{ fontFamily: font.display, fontSize: 26, color: color.gold }}>{p.selected ? 1 : 0} / 1</div>
-        </div>
+        </div>}
         <Hand fit={tight ? 150 : Math.round(Math.max(190, viewH() * 0.26))} cards={cards} onCardPress={p.onToggle} onCardRead={p.onRead} />
         <BottomBar>
           <SecondaryButton sfx="back" onPress={p.onBack}>Back</SecondaryButton>
@@ -466,7 +467,7 @@ export function SurveilView(p: {
     <div ref={page} data-dc="page" style={{ position: 'fixed', inset: 0, zIndex: 45 }}>
       <DcFrame>
         {leaving ? null : <ChoicePills onLook={p.onLook} />}
-        <div style={{ flex: 'none', display: 'flex', gap: 10, alignItems: 'center', minHeight: 58 }}>
+        <div style={{ flex: 'none', display: isEd() && viewH() < 700 ? 'none' : 'flex', gap: 10, alignItems: 'center', minHeight: 58 }}>
           <button type="button" data-sfx="read" onClick={() => p.onRead('source')} aria-label={'Read ' + p.source.name} style={{ padding: 0, border: 0, background: 'none', flex: 'none', cursor: 'pointer' }}>
             <CardArt cardId={p.source.id} type={p.source.type} iconSize={50} style={{ width: 58, height: 58, border: '2px solid ' + color.ink, borderRadius: radius.tile }} />
           </button>
@@ -476,14 +477,14 @@ export function SurveilView(p: {
           </div>
         </div>
         {/* the eye band: SURVEIL N, the hint, the payoff */}
-        <div style={{ flex: 'none', position: 'relative', overflow: 'hidden', height: isEd() ? 86 : 56, display: 'flex', alignItems: 'center', gap: 10, background: isEd() ? '#1a2350' : color.ink, color: color.card, borderRadius: 6, padding: '6px 12px 6px 8px' }}>
+        <div style={{ flex: 'none', position: 'relative', overflow: 'hidden', height: isEd() ? (viewH() < 700 ? 74 : 86) : 56, display: 'flex', alignItems: 'center', gap: 10, background: isEd() ? '#1a2350' : color.ink, color: color.card, borderRadius: 6, padding: '6px 12px 6px 8px' }}>
           <RaysLayer a={isEd() ? '#1a2350' : color.ink} b={isEd() ? '#33407a' : '#3d3127'} spin={isEd()} style={{ opacity: isEd() ? 1 : 0.5 }} />
           {isEd() ? <EdDots /> : null}
           {isEd() ? <EdKicker label="Surveil" /> : null}
           <span style={{ position: 'relative', display: 'flex', ...(isEd() ? { marginTop: 8 } : {}) }}><SurveilMark size={isEd() ? 52 : 38} /></span>
           <div style={{ position: 'relative', flex: 1, minWidth: 0 }}>
             {isEd() ? <div className="dc-anim dc-slam dc-ease-snap" style={{ ['--d' as string]: '380ms', ['--k' as string]: 1.8, ['--ra' as string]: '-8deg', ['--rb' as string]: '-2deg', transformOrigin: '0 60%', marginTop: 8 } as React.CSSProperties}><Shout size={42} style={{ color: '#d8d4ff' }}>SURVEIL {p.n}!</Shout></div> : <Shout size={30}>SURVEIL {p.n}</Shout>}
-            <div style={{ fontFamily: font.body, fontWeight: 600, fontSize: 11.5, color: color.mutedOnInk, marginTop: 2 }}>{p.n > 1 ? 'Tap a card to move it · ◀ ▶ sets the order' : 'Tap the card to move it'}</div>
+            <div style={{ fontFamily: font.body, fontWeight: 600, fontSize: isEd() ? 12 : 11.5, color: isEd() ? '#d8d4ff' : color.mutedOnInk, marginTop: 2 }}>{p.n > 1 ? 'Tap a card to move it · ◀ ▶ sets the order' : 'Tap the card to move it'}</div>
           </div>
           {p.per ? <span key={pay} className={dealing ? undefined : 'dc-anim dc-pop dc-ease-snap'} style={{ position: 'relative', ['--d' as string]: '200ms', ['--t' as string]: '560ms', ['--kp' as string]: 1.2 } as React.CSSProperties}>
             <PowerBurst value={'+' + pay} size={52} noTag once /></span> : null}

@@ -10,7 +10,9 @@ import { BottomBar, PrimaryButton, WaitingButton } from './BottomBar'
 import { CommanderMark } from './wlMarks'
 import { color, font } from './tokens'
 import { KO_TAX } from '../../utils/dcLogic'
-import { viewW } from '../../design/simulate'
+import { viewH, viewW } from '../../design/simulate'
+import { EdScene, edTheme, isEd } from './edGround'
+import { RaysLayer, Shout, mo } from './Frame'
 
 export interface KnockFoe {
   pid: string; name: string
@@ -51,8 +53,20 @@ export function KnockSheet({ title, rule, foes, onTop, onPick, onRead }: {
       <div style={{ position: 'absolute', inset: 0, background: 'rgba(43,33,25,.6)' }} />
       <div className="dc-anim dc-rise dc-ease-out" style={{ position: 'absolute', left: 0, right: 0, bottom: 0, top, display: 'flex', flexDirection: 'column', background: color.card, color: color.ink,
         padding: 'calc(var(--dc-safe-top, var(--pg-safe-top, env(safe-area-inset-top, 0px))) + 14px) 12px 0' }}>
+        {isEd() ? (() => {
+          const th = edTheme(onTop ? 'ON TOP' : 'DESTROY')
+          return (
+            <div style={{ flex: 'none', position: 'relative', overflow: 'hidden', margin: '-14px -12px 0', padding: (viewH() < 700 ? 26 : 30) + 'px 14px 12px', background: th.a, color: color.card, borderBottom: '2.5px solid ' + color.ink, display: 'flex', flexDirection: 'column', gap: 4 }}>
+              <RaysLayer a={th.a} b={th.b} />
+              <EdScene label={title + ' · Attack'} fan="55%" />
+              <Shout size={viewH() < 700 ? 34 : 44} className="dc-anim dc-slam dc-ease-snap" style={{ position: 'relative', color: th.accent, ...mo({ '--d': '240ms', '--t': '60ms', '--k': 1.9, '--ra': '-5deg', '--rb': '-1deg' }) }}>{onTop ? 'ON TOP!' : 'PICK ONE!'}</Shout>
+              <div style={{ position: 'relative', fontFamily: font.body, fontWeight: 700, fontSize: 12.5, color: th.accent, lineHeight: 1.3 }}>{rule}</div>
+            </div>
+          )
+        })() : <>
         <div style={{ flex: 'none', fontFamily: font.display, fontSize: 26, letterSpacing: '.03em', lineHeight: 1 }}>{title.toUpperCase()} · ATTACK</div>
         <div style={{ flex: 'none', fontFamily: font.body, fontWeight: 600, fontSize: 12.5, marginTop: 4, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{rule}</div>
+        </>}
         <div role="tablist" style={{ flex: 'none', display: 'flex', gap: 6, marginTop: 10 }}>
           {foes.map(f => {
             const n = f.cards.length + (f.commander ? 1 : 0)

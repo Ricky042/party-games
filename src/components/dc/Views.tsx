@@ -37,7 +37,7 @@ import type { DcRulesSet } from '../../data/dcRulings'
 import { color, dcSkin, dcWord, font, night, onGround, radius, shadow, typeLabel, typeTint } from './tokens'
 import { DcHelperContext } from './helperContext'
 import { Caption, DcFrame, Label, Pill, RaysLayer, Shout, mo } from './Frame'
-import { ED_A, ED_B, EdDots, EdKicker, isEd } from './edGround'
+import { ED_A, ED_B, EdDots, EdKicker, EdScene, edTheme, isEd } from './edGround'
 import { viewH, viewW } from '../../design/simulate'
 import { RollingNumber } from './motion/RollingNumber'
 import { useShownPower } from './motion/powerGate'
@@ -475,11 +475,12 @@ export function AttackView(p: {
       <div className={layer} style={{ position: 'absolute', inset: 0, overflow: 'hidden', background: color.alarm, ...mo(layerVars as Record<string, string>) }}>
         {p.exit === 'taken' ? <div aria-hidden className="dc-anim dc-desat dc-ease-out" style={{ position: 'absolute', inset: 0, zIndex: 5, background: '#6f655a', opacity: 0, ...mo({ '--d': '240ms' }) }} /> : null}
         <RaysLayer a={color.alarm} b={color.alarmDark} />
+        {isEd() && !p.exit ? <EdScene label="Incoming" tag="EMERALD DAWN" /> : null}
         <div className={inn('dc-anim dc-shake dc-ease-shake')} style={{ position: 'absolute', inset: 0, ...mo({ '--d': '300ms', '--t': '360ms' }) }}>
           <DcFrame on="none">
             {p.onLook && !p.exit ? <div style={{ flex: 'none', display: 'flex', margin: '-4px 0 -8px' }}><Pill sfx="look" onPress={p.onLook}>← Look at the table</Pill></div> : null}
             <div style={{ flex: 'none', display: 'flex', flexDirection: 'column', gap: 6 }}>
-              <Shout size={p.compact ? 46 : 60} className={inn('dc-anim dc-slam dc-ease-snap')} style={mo({ '--d': '240ms', '--t': '40ms', '--k': 2.2, '--ra': '-12deg', '--rb': '-3deg' })}>INCOMING!</Shout>
+              <Shout size={p.compact ? 46 : 60} className={inn('dc-anim dc-slam dc-ease-snap')} style={mo({ '--d': '240ms', '--t': '40ms', '--k': 2.2, '--ra': '-12deg', '--rb': '-3deg', ...(isEd() ? { textShadow: '5px 5px 0 #000, 0 0 28px rgba(255,80,60,.8)' } : {}) })}>INCOMING!</Shout>
               <div className={inn('dc-anim dc-rise dc-ease-out')} style={mo({ '--d': '200ms', '--t': '240ms', '--y': '-12px' })}><Caption>{p.caption}</Caption></div>
             </div>
             <div className={inn('dc-anim dc-rise dc-ease-out')} style={{ color: color.ink, flex: 'none', display: 'flex', position: 'relative', minHeight: p.compact ? 92 : 112, background: typeTint[p.attackCard.type], border: '2.5px solid ' + color.ink, borderRadius: radius.cover, boxShadow: '4px 4px 0 ' + color.ink, overflow: 'hidden', ...mo({ '--d': '240ms', '--t': '200ms' }) }}>
@@ -543,7 +544,8 @@ export function AttackView(p: {
 export function ConfirmedView({ what, waiting, onLook }: { what: string; waiting: string[]; onLook: () => void }) {
   return (
     <div role="status" aria-live="polite" data-dc="confirmed" style={{ position: 'fixed', inset: 0, zIndex: 49, overflow: 'hidden', background: color.ink }}>
-      <RaysLayer a="#2b2119" b="#3a2e24" />
+      <RaysLayer a={isEd() ? ED_A : '#2b2119'} b={isEd() ? ED_B : '#3a2e24'} />
+      {isEd() ? <EdScene label="Confirmed" fan="40%" /> : null}
       <DcFrame on="none" style={{ color: color.card, justifyContent: 'center', alignItems: 'center', textAlign: 'center' }}>
         <Shout size={viewH() < 700 ? 40 : 54} className="dc-anim dc-slam dc-ease-snap" style={mo({ '--d': '240ms', '--t': '0ms', '--k': 1.8, '--ra': '-6deg', '--rb': '-1deg' })}>CONFIRMED</Shout>
         <div className="dc-anim dc-rise dc-ease-out" style={{ fontFamily: font.body, fontWeight: 700, fontSize: 15, ...mo({ '--d': '220ms', '--t': '160ms', '--y': '-10px' }) }}>{what}</div>
@@ -690,9 +692,9 @@ export function ChoiceView(p: {
         ) : p.options ? (
           <>
             <div style={{ flex: '1 1 0', minHeight: 0, position: 'relative', overflow: 'hidden', margin: '0 -12px', background: isEd() ? ED_A : color.ink, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 8, padding: 12 }}>
-              <RaysLayer a={isEd() ? ED_A : '#2b2119'} b={isEd() ? ED_B : '#3a2e24'} />
-              {isEd() ? <EdDots /> : null}
-              {isEd() ? <EdKicker label={p.verb || 'Choose'} /> : null}
+              <RaysLayer a={isEd() ? edTheme('Choose one').a : '#2b2119'} b={isEd() ? edTheme('Choose one').b : '#3a2e24'} />
+              {isEd() ? <EdScene label="Choose one" fan="40%" /> : null}
+              {isEd() ? <Shout size={p.compact ? 30 : 38} className="dc-anim dc-slam dc-ease-snap" style={{ position: 'relative', flex: 'none', color: edTheme('Choose one').accent, marginTop: 10, ...mo({ '--d': '240ms', '--t': '60ms', '--k': 1.9, '--ra': '-5deg', '--rb': '-1deg' }) }}>{edTheme('Choose one').word}</Shout> : null}
               {/* the card that asked, on the corner: tap to read */}
               {p.showAsk || !p.cards.length ? null : (
                 <div role={p.onRead ? 'button' : undefined} aria-label={'Read ' + p.source.name} onClick={p.onRead ? () => p.onRead!('source') : undefined}

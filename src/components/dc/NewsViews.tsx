@@ -14,6 +14,7 @@ import type { HeroId } from './types'
 import { DiscardPileMark } from './bnMarks'
 import { viewH, viewW } from '../../design/simulate'
 import { DcFrame, Pill, RaysLayer, Shout, mo } from './Frame'
+import { EdBurst, EdScene, isEd } from './edGround'
 import { color, dcWord, font, night } from './tokens'
 import { useDcNight } from './night'
 import { baseId } from '../../utils/dcLogic'
@@ -250,9 +251,10 @@ export function NewsSheet({ items, heroOf, counts, onDone }: {
     <div role="alertdialog" aria-label="What happened to you" data-dc-news="" style={{ position: 'fixed', inset: 0, zIndex: 58 }}>
       <DcFrame style={{ height: '100%', gap: tight ? 8 : 12 }}>
         <div style={{ flex: 'none', display: 'flex', margin: '2px 0 0' }}><Pill sfx="look" onPress={() => setAway(true)}>← Look at the table</Pill></div>
-        <div style={{ flex: 'none', position: 'relative', overflow: 'hidden', margin: '0 -12px', minHeight: tight ? 112 : tall ? 150 : 136, display: 'flex', alignItems: 'center', gap: 14, padding: '10px 14px', background: color.ink, color: color.card }}>
+        <div style={{ flex: 'none', position: 'relative', overflow: 'hidden', margin: '0 -12px', minHeight: (tight ? 112 : tall ? 150 : 136) + (isEd() ? 24 : 0), display: 'flex', alignItems: 'center', gap: 14, padding: isEd() ? '24px 14px 14px' : '10px 14px', background: color.ink, color: color.card }}>
           <RaysLayer a={head.a} b={head.b} />
-          {first?.srcCard ? <div style={{ position: 'relative', flex: 'none' }}><Thumb card={faceOf(first.srcCard)} w={tight ? 62 : tall ? 82 : 72} h={tight ? 88 : tall ? 116 : 102} style={{ transform: 'rotate(-5deg)', boxShadow: '4px 4px 0 #000' }} /></div> : null}
+          {isEd() ? <EdScene label={head.own ? 'What you did' : 'What happened to you'} tag={items.length > 1 ? items.length + ' THINGS' : ''} fan="50%" /> : null}
+          {first?.srcCard ? <div style={{ position: 'relative', flex: 'none' }}><Thumb card={faceOf(first.srcCard)} w={(tight ? 62 : tall ? 82 : 72) + (isEd() ? 14 : 0)} h={(tight ? 88 : tall ? 116 : 102) + (isEd() ? 20 : 0)} style={{ transform: 'rotate(-5deg)', boxShadow: '4px 4px 0 #000' }} /></div> : null}
           <div style={{ position: 'relative', flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 6 }}>
             <Shout size={shoutSize}>{head.title}</Shout>
             <div style={{ fontFamily: font.body, fontWeight: 700, fontSize: 14, lineHeight: 1.3, color: color.card }}>
@@ -315,7 +317,7 @@ export function NotAScratch({ item, heroOf, me, onDone }: { item: HappenedItem; 
   useEffect(() => { if (has) dcAuto('notAScratch', 'scratch:' + item.n) }, [has, item.n])
   if (!item.scratch) return null
   const tight = viewH() < 700
-  const cw = tight ? 120 : 146, ch = tight ? 172 : 204
+  const cw = (tight ? 120 : 146) + (isEd() && !tight ? 14 : 0), ch = Math.round(cw * 1.4)
   const { attack, defense, meant, why } = item.scratch
   const attacker = item.by
   // the whole phone, over the seats and whatever takeover is under it (the user, 2026-11-14)
@@ -323,9 +325,10 @@ export function NotAScratch({ item, heroOf, me, onDone }: { item: HappenedItem; 
     <div role="alertdialog" aria-label="Not a scratch" data-dc-news="" style={{ position: 'fixed', inset: 0, zIndex: 58 }}>
       <DcFrame style={{ height: '100%', gap: tight ? 8 : 12, paddingTop: 0 }}>
         <div style={{ flex: '1 1 0', minHeight: 0, position: 'relative', overflow: 'hidden', margin: '0 -12px', background: color.ink, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: tight ? 8 : 14, padding: 'calc(var(--dc-safe-top, var(--pg-safe-top, env(safe-area-inset-top, 0px))) + 12px) 12px 12px' }}>
-          <RaysLayer a="#2b2119" b="#3a2e24" />
+          <RaysLayer a={isEd() ? '#0f2c3f' : '#2b2119'} b={isEd() ? '#1f5a78' : '#3a2e24'} />
+          {isEd() ? <EdScene label="Avoided" tag="NO EFFECT" fan="30%" /> : null}
           <div style={{ position: 'relative', textAlign: 'center' }}>
-            <Shout size={tight ? 40 : 50} className="dc-anim dc-slam dc-ease-snap" style={{ color: '#9fd0f5', ...mo({ '--d': '260ms', '--t': '120ms', '--k': 1.8, '--ra': '-6deg', '--rb': '-1deg' }) }}>NOT A SCRATCH!</Shout>
+            {isEd() ? <EdBurst pad={tight ? 8 : 12} fill="rgba(8,30,48,.75)" ring="#9fd0f5"><Shout size={tight ? 40 : 50} className="dc-anim dc-slam dc-ease-snap" style={{ color: '#9fd0f5', ...mo({ '--d': '260ms', '--t': '120ms', '--k': 1.8, '--ra': '-6deg', '--rb': '-1deg' }) }}>NOT A SCRATCH!</Shout></EdBurst> : <Shout size={tight ? 40 : 50} className="dc-anim dc-slam dc-ease-snap" style={{ color: '#9fd0f5', ...mo({ '--d': '260ms', '--t': '120ms', '--k': 1.8, '--ra': '-6deg', '--rb': '-1deg' }) }}>NOT A SCRATCH!</Shout>}
             <div style={{ fontFamily: font.body, fontWeight: 700, fontSize: 14, color: color.card, marginTop: 4 }}><b style={{ color: color.gold }}>{item.source}</b> didn’t affect you</div>
             {meant ? (
               <div style={{ margin: '8px auto 0', maxWidth: 330, fontFamily: font.body, fontWeight: 600, fontSize: tight ? 12 : 13.5, lineHeight: 1.3, color: color.mutedOnInk }}>
@@ -492,7 +495,8 @@ export function ShownScreen({ source, sourceBy, firstAppearance, cards, me, name
     return frame(
       <>
         <div style={{ flex: 'none', position: 'relative', overflow: 'hidden', margin: '0 -12px', minHeight: tight ? 92 : 112, background: color.ink, color: color.card, padding: 'calc(var(--dc-safe-top, var(--pg-safe-top, env(safe-area-inset-top, 0px))) + 12px) 12px 12px', display: 'flex', gap: 12, alignItems: 'center' }}>
-          <RaysLayer a="#2b2119" b="#3a2e24" />
+          <RaysLayer a={isEd() ? '#12372a' : '#2b2119'} b={isEd() ? '#1b4d39' : '#3a2e24'} />
+          {isEd() ? <EdScene label="Shown" fan="50%" /> : null}
           <Thumb card={src} w={tight ? 52 : 62} h={tight ? 74 : 88} style={{ position: 'relative', transform: 'rotate(-5deg)', boxShadow: '4px 4px 0 #000' }} />
           <div style={{ position: 'relative', flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 6 }}>
             <Shout size={tight ? 36 : 44}>HANDS SHOWN!</Shout>
@@ -538,7 +542,8 @@ export function ShownScreen({ source, sourceBy, firstAppearance, cards, me, name
   return frame(
     <>
       <div style={{ flex: '1 1 0', minHeight: 0, position: 'relative', overflow: 'hidden', margin: '0 -12px', background: color.ink, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 12, padding: 'calc(var(--dc-safe-top, var(--pg-safe-top, env(safe-area-inset-top, 0px))) + 12px) 12px 12px' }}>
-        <RaysLayer a="#2b2119" b="#3a2e24" />
+        <RaysLayer a={isEd() ? '#12372a' : '#2b2119'} b={isEd() ? '#1b4d39' : '#3a2e24'} />
+        {isEd() ? <EdScene label="Top card" fan="30%" /> : null}
         <div style={{ position: 'relative', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 4, textAlign: 'center' }}>
           <Shout size={tight ? 38 : 44}>{n > 1 ? 'TOP CARDS!' : 'TOP CARD!'}</Shout>
           <div style={{ fontFamily: font.body, fontWeight: 700, fontSize: 14, color: color.card }}>{srcName} turned over the top of {deck}</div>

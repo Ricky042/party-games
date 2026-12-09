@@ -12,7 +12,8 @@ import { corpsLook } from './wlLook'
 import { MadnessMark } from './bnMarks'
 import { viewH, viewW } from '../../design/simulate'
 import { wlPoolKey } from '../../utils/dc/wolPatch'
-import { EdChoiceBand } from './edGround'
+import { EdChoiceBand, EdScene } from './edGround'
+import { Shout } from './Frame'
 
 /** A card's Madness payoff from its text ("Madness — Draw two cards."), short: DRAW 2, +3 POWER. */
 export function madnessOf(card: CardFaceData): string | null {
@@ -156,6 +157,7 @@ export function TwoFaceCoins({ source, call, onCall, deckCosts, onReadSource }: 
       background: 'linear-gradient(100deg, #efe0bf 0 50%, ' + color.ink + ' 50% 100%)' }}>
       {coin('even', [0, 2, 4, 6, 8], false)}
       {coin('odd', [1, 3, 5, 7, 9], true)}
+      {wlPoolKey() === 'balanced' ? <><EdScene label="Two-Face" fan="45%" /><Shout size={tight ? 26 : 32} className="dc-anim dc-slam dc-ease-snap" style={{ position: 'absolute', left: 10, top: 22, zIndex: 2, transform: 'rotate(-4deg)' }}>CALL IT!</Shout></> : null}
       <div role={onReadSource ? 'button' : undefined} aria-label={'Read ' + source.name} onClick={onReadSource}
         style={{ position: 'absolute', left: '50%', top: 14, transform: 'translateX(-50%) rotate(-4deg)', zIndex: 2, cursor: onReadSource ? 'pointer' : undefined }}>
         <CardFace card={source} variant="mini" riseBand={false} nameSize={12.5} style={{ width: tight ? 62 : 74, height: tight ? 88 : 104, boxShadow: '3px 3px 0 #000' }} />
