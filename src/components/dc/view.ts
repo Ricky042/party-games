@@ -160,7 +160,7 @@ export function seatsOf(st: DcState, me: string, isAway: (id: string) => boolean
       // War of Light: the Victory Points they have bought (every seat shows it)
       ...(st.wol && !srOn(st) ? { vp: (p.wlVp ?? []).length } : {}),
       // War of Light Balanced: their Will (public), a bar under the disc; the Crypt count is in their sheet
-      ...(wlbOn(st) ? { willBar: p.wlbWill ?? 0 } : {}),
+      ...(wlbOn(st) ? { willBar: p.wlbWill ?? 0, cryptN: (p.crypt ?? []).length } : {}),
       // War of Light: their commander's crown (W3)
       ...(st.wol && !srOn(st) ? crownOf(st, id) : {}),
       // Saltroad: their Legend (Raids go by it, so every seat shows it) and their Vow, kept or locked, in the crown's place

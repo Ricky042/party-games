@@ -72,6 +72,8 @@ export interface Seat {
   /** War of Light Balanced: their Will (0-10), a green chip on the token's upper left */
   /** War of Light Balanced: their Will as ten notches under the disc */
   willBar?: number;
+  /** Emerald Dawn: their Crypt, a number on the plinth under the disc (Resurrect makes it matter) */
+  cryptN?: number;
   /** Saltroad: their Legend (in the Victory Points' place) */
   legend?: number;
   /** Saltroad: their Master's Vow (in the crown's place): the House, kept or locked, its progress */
@@ -98,10 +100,23 @@ function OddsMeter({ odds, onInk, style }: { odds: number; onInk?: boolean; styl
 }
 
 /** War of Light Balanced: a seat's Will, ten notches under its disc (public), in the Crypt and Will chips' place. */
-function WillTicks({ n, onInk, style }: { n: number; onInk?: boolean; style: React.CSSProperties }) {
+function WillTicks({ n, crypt, onInk, style }: { n: number; crypt?: number; onInk?: boolean; style: React.CSSProperties }) {
+  // Emerald Dawn's plinth (the user, 2026-12-09: "crypt numbers on players ... at a glance"): the Crypt's headstone and number
+  // on the left, the Will as a ten-notch fill on the right, one 11 px strip under the disc
+  const ink = onInk ? color.card : color.ink
+  const track = onInk ? 'rgba(246,238,219,.3)' : 'rgba(43,33,25,.22)'
+  const notches = `repeating-linear-gradient(90deg, transparent 0 calc(10% - 1px), ${onInk ? color.ink : color.card} calc(10% - 1px) 10%)`
   return (
-    <span data-dc="willCount" aria-hidden style={{ position: 'absolute', height: 7, display: 'flex', gap: 1, pointerEvents: 'none', zIndex: 3, padding: 1, borderRadius: 2, background: n >= 10 ? color.gold : onInk ? color.ink : color.card, ...style }}>
-      {Array.from({ length: 10 }, (_, i) => <span key={i} style={{ flex: 1, background: i < n ? WL_TAG.will : onInk ? 'rgba(246,238,219,.3)' : 'rgba(43,33,25,.22)' }} />)}
+    <span data-dc="willCount" aria-label={(crypt !== undefined ? crypt + ' in Crypt, ' : '') + n + ' Will'} style={{ position: 'absolute', height: crypt !== undefined ? 13 : 7, display: 'flex', gap: 2, alignItems: 'stretch', pointerEvents: 'none', zIndex: 3, padding: 1, borderRadius: 2, background: n >= 10 ? color.gold : onInk ? color.ink : color.card, ...style }}>
+      {crypt !== undefined ? (
+        <span data-dc="cryptN" style={{ flex: 'none', display: 'inline-flex', alignItems: 'center', gap: 1, color: n >= 10 ? color.ink : ink, fontFamily: font.display, fontSize: 11, lineHeight: 1, letterSpacing: 0 }}>
+          <svg width="7" height="9" viewBox="0 0 12 16" aria-hidden><path d="M1 15V6a5 5 0 0 1 10 0v9z" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinejoin="round" /></svg>{crypt}
+        </span>
+      ) : null}
+      <span style={{ flex: 1, minWidth: 0, position: 'relative', background: track, overflow: 'hidden' }}>
+        <span style={{ position: 'absolute', inset: 0, width: Math.min(100, n * 10) + '%', background: WL_TAG.will }} />
+        <span style={{ position: 'absolute', inset: 0, background: notches }} />
+      </span>
     </span>
   );
 }
@@ -301,7 +316,7 @@ function DayStrip({ seats, note, onSeatPress, onLog, selected }: PlayerStripProp
                 {/* the menu (room code, your cards, your hero, leave) is behind YOU */}
                 {tight && seats.length >= 5 ? null : <div aria-hidden style={{ fontSize: 14, lineHeight: 1, opacity: 0.85 }}>☰</div>}
                 {s.odds !== undefined ? <OddsMeter odds={s.odds} style={under(3, 30, -6)} /> : null}
-                {s.willBar !== undefined ? <WillTicks n={s.willBar} onInk style={{ left: 3, width: 30, bottom: -3 }} /> : null}
+                {s.willBar !== undefined ? <WillTicks n={s.willBar} crypt={s.cryptN} onInk style={{ left: 3, width: 30, bottom: -3 }} /> : null}
               </div>
             </div>
           );
@@ -314,7 +329,7 @@ function DayStrip({ seats, note, onSeatPress, onLog, selected }: PlayerStripProp
                 <span data-dc={'disc:' + s.id} data-talk-disc={s.id} style={{ position: 'relative', display: 'inline-flex', flex: 'none' }}><HeroDisc hero={s.hero} initial={s.initial} spectrum={s.spectrum} size={30} faceDown={s.heroFaceDown} away={s.away} />{s.sealed !== undefined ? <SealCount n={s.sealed} /> : null}{s.crypt !== undefined ? <CryptCount n={s.crypt} /> : null}{s.vp !== undefined && (s.vp > 0 || s.isYou) ? <VpCount n={s.vp} /> : null}{s.legend !== undefined ? <LegendCount n={s.legend} /> : null}{s.vow ? <VowBadge house={s.vow.house} kept={s.vow.kept} label={s.vow.kept ? 'Vow kept' : `Vow locked, ${s.vow.at} of ${s.vow.n}`} /> : null}{s.cmd && !s.isYou ? <CmdCrown c={s.cmd} up={s.willBar !== undefined} /> : null}{talk?.muted.has(s.id) ? <MuteMark /> : null}</span>
                 <FitName size={17} min={12} style={{ fontFamily: font.display, letterSpacing: '.04em' }}>▶ {s.name.toUpperCase()}</FitName>
                 {s.odds !== undefined ? <OddsMeter odds={s.odds} style={under(1, 30, -8)} /> : null}
-                {s.willBar !== undefined ? <WillTicks n={s.willBar} style={{ left: 1, width: 30, bottom: -4 }} /> : null}
+                {s.willBar !== undefined ? <WillTicks n={s.willBar} crypt={s.cryptN} style={{ left: 1, width: 30, bottom: -4 }} /> : null}
               </div>
               {selected === s.id ? <SelectedBar dark={false} /> : null}
             </div>
@@ -323,7 +338,7 @@ function DayStrip({ seats, note, onSeatPress, onLog, selected }: PlayerStripProp
         return (
           <div key={s.id} data-dc={'seat:' + s.id} data-sfx={press ? 'seatTap' : 'none'} style={{ ...hit, opacity: seats.some(x => x.isTurn) ? 0.72 : 1, width: seats.length >= 5 ? 32 : 44, justifyContent: 'center', margin: seats.length >= 5 ? '-4px 0' : '-4px -5px' }} onClick={press} aria-label={s.name + (s.willBar !== undefined ? `, ${s.willBar} Will` : '') + (s.heroName ? ', ' + s.heroName : '') + (s.away ? ', away' : '') + oddsWords(s)}>
             <span data-dc={'disc:' + s.id} style={{ position: 'relative', display: 'inline-flex', borderRadius: '50%', outline: s.lending ? '2px dashed ' + night.mystic : undefined, outlineOffset: 1 }} data-talk-disc={s.id}><HeroDisc hero={s.hero} initial={s.initial} spectrum={s.spectrum} size={seats.length >= 5 ? 30 : 34} faceDown={s.heroFaceDown} away={s.away} />{s.sealed !== undefined ? <SealCount n={s.sealed} /> : null}{s.crypt !== undefined ? <CryptCount n={s.crypt} /> : null}{s.vp !== undefined && (s.vp > 0 || s.isYou) ? <VpCount n={s.vp} /> : null}{s.legend !== undefined ? <LegendCount n={s.legend} /> : null}{s.vow ? <VowBadge house={s.vow.house} kept={s.vow.kept} label={s.vow.kept ? 'Vow kept' : `Vow locked, ${s.vow.at} of ${s.vow.n}`} /> : null}{s.cmd && !s.isYou ? <CmdCrown c={s.cmd} up={s.willBar !== undefined} /> : null}{talk?.muted.has(s.id) ? <MuteMark /> : null}
-              {s.willBar !== undefined ? <WillTicks n={s.willBar} style={{ left: 1, right: 1, bottom: -5 }} /> : null}
+              {s.willBar !== undefined ? <WillTicks n={s.willBar} crypt={s.cryptN} style={{ left: 1, right: 1, bottom: -5 }} /> : null}
               {/* under the disc, clear of the corner chips; on a seat being looked at, the underline has that place and the meter rides the disc's edge */}
               {s.odds !== undefined ? <OddsMeter odds={s.odds} style={selected === s.id ? { ...under(0, seats.length >= 5 ? 30 : 34, 1), boxShadow: '0 0 0 1px ' + color.card } : under(0, seats.length >= 5 ? 30 : 34, seats.length >= 5 ? -9 : -7)} /> : null}</span>
             {selected === s.id ? <SelectedBar dark={false} /> : null}

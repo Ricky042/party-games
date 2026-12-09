@@ -2134,6 +2134,11 @@ export const SCENARIOS: LabScenario[] = [
     steps: [{ wait: 900, run: s => activateDcAbility(s, 'p0', 'call:wlcPsychoPirate#p0') ?? s }],
   },
   {
+    id: 'wlb-crypts', title: '214 · Emerald Dawn: Crypt and Will under every seat', me: 'p0',
+    note: 'Under each disc a plinth: the headstone and the Crypt number on the left, the Will as a ten-notch fill on the right (gold at 10). Here Crypts are 2, 0, 7 and 12 and Will 4, 0, 10 and 6. Check it reads at 375 and that LOG stays on screen.',
+    build: () => { const s = wlbTable(); const cr = (n: number) => Array.from({ length: n }, (_, i) => 'wlDove#' + (100 + i)); s.seatOrder.forEach((id, i) => { P(s, id).crypt = cr([2, 0, 7, 12][i]); P(s, id).wlbWill = [4, 0, 10, 6][i] }); return s }, steps: [],
+  },
+  {
     id: 'wlb-ready', title: '208 · Emerald Dawn: what is ready to use', me: 'p0',
     note: 'Scarecrow in your Battery has its once-a-turn use ready: the slot breathes a gold ring and reads ● READY. Your Madness and Surveil meet a commander’s unlock, so the commanders button breathes too and says READY. Under reduced motion both keep a steady gold outline.',
     build: () => { const s = wlbTable(); const p = P(s, 'p0'); p.locations = ['wlScarecrow#61', ...p.locations.filter(l => !/^wlScarecrow/.test(l))]; p.wlbDid = { madness: 1, surveil: 1 }; return s }, steps: [],
