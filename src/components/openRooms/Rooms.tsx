@@ -8,7 +8,7 @@ import { getGame, flavorForBotc } from '../../design/games'
 import type { GameFlavor } from '../../design/games'
 import { TICKET_PART, ticketBodyPath, ticketFoldPath } from '../../design/tabletop'
 import { IconButton, PrimaryButton, Screen, Toast, HangingLamp } from '../../design/components'
-import { LEFT_LINE, joinable, listable, openedAgo, roomOrder, playingText, seatsText } from '../../utils/openRooms'
+import { LEFT_LINE, listable, openedAgo, roomOrder, playingText, seatsText } from '../../utils/openRooms'
 import type { LeftReason, ListedRoom } from '../../utils/openRooms'
 import { whyDead, whyLeft } from '../../hooks/openRoomsStore'
 import { checkWatchable } from '../../hooks/spectateStore'
@@ -52,7 +52,7 @@ function Count({ n }: { n: number }) {
     const t = window.setTimeout(() => setShown(s => ({ ...s, old: null })), 260)
     return () => window.clearTimeout(t)
   }, [shown.old])
-  const text = (k: number) => (k ? `${k} open` : 'Open rooms')
+  const text = (k: number) => (k ? `${k} listed` : 'Listed rooms')
   return (
     <span style={{ position: 'relative', display: 'inline-grid', overflow: 'hidden' }}>
       <span key={`n${shown.n}`} className={shown.old !== null ? 'pg-or-count-in' : undefined} style={{ gridArea: '1 / 1', ...T.small, fontWeight: 600, color: C.chalk, whiteSpace: 'nowrap' }}>{text(shown.n)}</span>
@@ -63,12 +63,13 @@ function Count({ n }: { n: number }) {
 
 /** Home's helper line: "Your host can read it out." and the Open rooms pill (28 high, a 44 tap area). Always there. */
 export function OpenRoomsLink({ rooms, onOpen }: { rooms: ListedRoom[]; onOpen: () => void }) {
-  const list = joinable(rooms)
+  // every listed room counts, a watch-only one too
+  const list = rooms
   const n = list.length
   return (
     <div style={{ display: 'flex', alignItems: 'center', gap: 8, height: '100%' }}>
       <span style={{ ...T.small, color: C.smoke, flex: 1, minWidth: 0, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>Your host can read it out.</span>
-      <button type="button" className="pg-focus" onClick={onOpen} aria-label={n ? `Open rooms, ${n} open` : 'Open rooms, none open'}
+      <button type="button" className="pg-focus" onClick={onOpen} aria-label={n ? `Listed rooms, ${n} listed` : 'Listed rooms, none'}
         style={{ position: 'relative', flex: 'none', border: 0, padding: 0, background: 'none', color: C.chalk, cursor: 'pointer', height: 44, margin: '-13px -6px -13px 0', display: 'flex', alignItems: 'center', touchAction: 'manipulation' }}>
         <span style={{ display: 'flex', alignItems: 'center', gap: 6, height: 28, padding: n ? '0 4px' : '0 4px 0 10px', borderRadius: 14, background: TABLETOP.codeBox, boxShadow: `0 2px 0 ${TABLETOP.woodUnder}` }}>
           {n ? <MiniTokens rooms={list} /> : null}
@@ -150,7 +151,7 @@ function EmptyTicket({ w }: { w: number }) {
         <path d={ticketBodyPath(w - 2, bh - 2)} transform={`translate(1 ${FOLD + 1})`} fill="none" stroke={C.smoke} strokeOpacity=".5" strokeWidth="2" strokeDasharray="5 5" />
       </svg>
       <div style={{ position: 'absolute', left: 28, right: 28, top: FOLD, height: bh, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', textAlign: 'center', gap: 8 }}>
-        <h2 style={{ ...T.heading, margin: 0, color: C.chalk }}>No open rooms</h2>
+        <h2 style={{ ...T.heading, margin: 0, color: C.chalk }}>No listed rooms</h2>
         <p style={{ ...T.body, margin: 0, color: C.smoke, textWrap: 'pretty' } as CSSProperties}>When a host lists their lobby, its ticket appears here by itself.</p>
       </div>
     </div>
@@ -249,8 +250,8 @@ export function OpenRoomsView({ rooms, width, onBack, onPick, onEnterCode, onWat
       <div aria-hidden style={{ position: 'absolute', right: -60, top: 30, width: 260, height: 220, background: 'radial-gradient(closest-side, rgba(255,204,130,.12), rgba(255,204,130,0))', pointerEvents: 'none' }} />
       <div style={{ height: 52, flex: 'none', display: 'flex', alignItems: 'center', gap: 4, padding: '0 118px 0 4px', position: 'relative', zIndex: 2 }}>
         <IconButton icon="back" label="Back" onClick={onBack} />
-        <h1 style={{ ...T.heading, color: C.chalk, margin: 0, flex: 1 }}>Open rooms</h1>
-        <span role="status" style={{ ...T.label, color: C.smoke }}>{inPlay && !count ? `${inPlay} to watch` : `${count} open`}</span>
+        <h1 style={{ ...T.heading, color: C.chalk, margin: 0, flex: 1 }}>Listed rooms</h1>
+        <span role="status" style={{ ...T.label, color: C.smoke }}>{`${shown.length} listed`}</span>
       </div>
       {empty ? (
         <div key="none" className={changedOnce.current ? 'pg-or-fade' : undefined} style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', position: 'relative', zIndex: 1 }}>

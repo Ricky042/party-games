@@ -2323,7 +2323,7 @@ export const SCENARIOS: LabScenario[] = [
   // ── Watching (decision 637): a spectator sees the real screens of the seat whose turn it is, and writes nothing ──
   {
     id: 'watcher-turn', title: '85 · Watching: Sam plays and buys, then Priya is up', me: 'p1', watching: true,
-    note: 'A watcher beside the table, on Sam (the seat whose turn it is). The strip on top has the seats (tap one to look from it, FOLLOW goes back) and Stop. Sam plays Utility Belt and buys, then ends the turn: the view moves on to Priya once the screen has settled. Try PLAY, BUY and END TURN: nothing happens. "Writes by the watcher" in the panel stays 0.',
+    note: 'A watcher beside the table, on Sam (the first person at the table): the screen is Sam’s own, with a bar over the bottom bar (who is watched, Stop). The view stays on Sam. Sam plays Utility Belt and buys, then ends the turn: the screen shows Priya’s turn from Sam’s seat. Try PLAY, BUY and END TURN: nothing happens. "Writes by the watcher" in the panel stays 0.',
     build: () => { const s = table('p1'); P(s, 'p1').hand = ['utilityBelt#51', 'punch#51', 'punch#52', 'kick#51', 'kick#52']; s.lineUp[0] = 'kidFlash#51'; return s },
     steps: [play('p1', 'punch#51', 700), play('p1', 'utilityBelt#51', 1100), buyLine('p1', 'kidFlash#51', 1200), end('p1', 1400)],
   },
