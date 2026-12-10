@@ -39,7 +39,18 @@ export interface CommitChanges {
 
 export const COMMIT_CHANGES: CommitChanges[] = [
   {
-    decision: 638, date: '2026-12-10',
+    decision: 640, date: '2026-12-10',
+    subject: 'Champion trash talk, round two: harder lines, an opening monologue, and bots that take turns',
+    changes: [{
+      title: 'Well well well',
+      was: 'A Champion opened with one line, and two Champions could talk over each other.',
+      tries: [],
+      what: 'About 100 more (and harder) lines. The game opens with one Champion’s monologue, a bubble at a time ("well well well… if it isn’t Ricky… back for more?"); with two Champions, the other heckles it. Everything the bots say now waits its turn at the table, and a reaction that would come too late is dropped.',
+      links: [{ label: 'A real game', href: '/#/', look: 'Start DC with two Champion bots: the monologue plays line by line, the other bot heckles, and lines never land on top of each other.' }],
+    }],
+  },
+  {
+    decision: 638, hash: '21008b0', date: '2026-12-10',
     subject: 'Champion bots trash-talk: emotes and chat lines about the game, on the host’s phone',
     changes: [{
       title: 'Champion seats talk back',

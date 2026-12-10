@@ -372,8 +372,11 @@ ported as written to `components/dc/emotes/emoteArt.ts`).
   without a name gets one put on it 40% of the time ("Ricky, that's it?"), and the bot's own moments aim at a human at the table. `emotes/useBotTrashTalk.ts`,
   mounted in `useGame` beside `dcTalk` (so it lives through lobby, game and end screen), runs on the host's phone only
   and sends through `useDcTalk`'s `emoteAs(pid, mood)` and `sayAs(pid, text, turn)` (mirrored in `labTalk.ts`). One
-  moment per write (biggest first), after a 0.7-2 s beat; gaps of 4 s an emote and 14 s a chat line per bot (start and
-  end exempt); the idle tease once a human turn. On in rooms and solo challenges. Lower levels stay quiet. In War of
+  moment per write (biggest first), after a 0.7-2 s beat; gaps of 4 s an emote and 10 s a chat line per bot (the
+  result exempt); the idle tease once a human turn. Everything the bots say goes through one queue for the table (#640,
+  "not all dropping lines at once"): a line holds the floor 4.5 s, an emote alone 1.5 s, and a reaction that would wait
+  over 12 s is dropped (the result never is). The game opens with a Champion's monologue (`emotes/trashMonologues.ts`,
+  "well well well… if it isn't {name}"), a line at a time, every line bubble-sized; a second Champion heckles it. On in rooms and solo challenges. Lower levels stay quiet. In War of
   Light Balanced, Lantern Ages and Forge a Champion seat plays as a lower level but still talks. No rules change.
 - **LOG | CHAT** (`NewsViews.tsx` `LogSheet`, `emotes/ChatPane.tsx`): tabs, opening on CHAT when anything is unread;
   by day the sheet is the card colour and the LOG rows ink (`LogRows light`). Its scrim starts under the strip, which

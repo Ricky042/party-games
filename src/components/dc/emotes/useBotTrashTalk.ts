@@ -1,20 +1,49 @@
 // The host's phone speaks for the Champion seats (trashTalk.ts): it watches the room, and the table talk the humans send,
-// and has a bot emote and chat back after a beat, as a person would. Held back so it stays funny: one emote per bot every
-// few seconds, one line per bot every LINE_GAP_MS (the start and end of the game excepted), a human kept waiting teased once.
+// and has a bot emote and chat back after a beat, as a person would. Everything the bots say goes through one queue for
+// the whole table (the user, 2026-12-10: "make sure that they're not all dropping lines at once if there's multiple
+// bots"): a line holds the floor for LINE_FLOOR_MS, an emote alone for EMOTE_FLOOR_MS, and a reaction that would wait
+// longer than STALE_MS is dropped rather than said late. Each bot also keeps its own gaps. The game opens with a
+// Champion's monologue (trashMonologues.ts).
 import { useEffect, useRef } from 'react'
 import type { DcTalk } from '../../../hooks/useDcTalk'
 import type { DcState } from '../../../types/dc'
-import { trashFor, trashMoments, trashTalkers, type TrashEvent } from './trashTalk'
+import { DC_EMOTE_COOLDOWN_MS } from '../../../types/dc'
+import { monologueFor, trashFor, trashMoments, trashTalkers, type TrashEvent, type TrashSay } from './trashTalk'
 
 const EMOTE_GAP_MS = 4000
-const LINE_GAP_MS = 14_000
+const LINE_GAP_MS = 10_000
 const IDLE_MS = 45_000
+/** the table's floor: after a line, after an emote alone */
+export const LINE_FLOOR_MS = 4500
+export const EMOTE_FLOOR_MS = 1500
+/** a reaction later than this is old news */
+export const STALE_MS = 12_000
+
+/** When each thing in a row is said, from `now`, with the table free from `floor`: emote first, the line after a moment
+ *  to type it. Returns the times and when the table is free again; null when the first would be stale. */
+export function scheduleSays(says: TrashSay[], now: number, floor: number, beat: number, urgent: boolean, emoteFree: Record<string, number> = {}) {
+  let at = Math.max(now + beat, floor)
+  if (!urgent && at - now > STALE_MS) return null
+  const free = { ...emoteFree }
+  const out: { say: TrashSay; emoteAt?: number; lineAt?: number }[] = []
+  for (const say of says) {
+    // the server refuses a bot's second emote inside its cooldown
+    const emoteAt = say.mood ? Math.max(at, free[say.pid] ?? 0) : undefined
+    if (emoteAt !== undefined) free[say.pid] = emoteAt + DC_EMOTE_COOLDOWN_MS + 200
+    const lineAt = say.line ? (emoteAt ?? at) + (say.mood ? 900 : 0) + 500 + say.line.length * 35 : undefined
+    out.push({ say, ...(emoteAt !== undefined ? { emoteAt } : {}), ...(lineAt !== undefined ? { lineAt } : {}) })
+    at = lineAt !== undefined ? lineAt + LINE_FLOOR_MS : (emoteAt ?? at) + EMOTE_FLOOR_MS
+  }
+  return { out, floor: at, emoteFree: free }
+}
 
 export function useBotTrashTalk(gs: DcState | null | undefined, talk: DcTalk | undefined, on: boolean) {
   const prev = useRef<DcState | null>(null)
   const used = useRef(new Set<string>())
   const lastEmote = useRef<Record<string, number>>({})
   const lastLine = useRef<Record<string, number>>({})
+  const floor = useRef(0)
+  const emoteFree = useRef<Record<string, number>>({})
   const timers = useRef<ReturnType<typeof setTimeout>[]>([])
   const talkRef = useRef(talk)
   talkRef.current = talk
@@ -23,23 +52,37 @@ export function useBotTrashTalk(gs: DcState | null | undefined, talk: DcTalk | u
   const bots = gs && on ? trashTalkers(gs) : []
   const active = bots.length > 0 && !!talk
 
-  // say it after a beat (a person needs a moment to type), inside the gaps
+  const humansOf = (st: DcState) => st.seatOrder.filter(id => st.players[id] && !st.players[id].bot).map(id => st.players[id].name).filter(Boolean)
+
+  // put a row of things on the table's queue
+  const queue = useRef((says: TrashSay[], urgent: boolean) => {
+    const now = Date.now()
+    const plan = scheduleSays(says, now, floor.current, 700 + Math.random() * 1300, urgent, emoteFree.current)
+    if (!plan) return false
+    floor.current = plan.floor
+    emoteFree.current = plan.emoteFree
+    for (const { say, emoteAt, lineAt } of plan.out) {
+      if (emoteAt !== undefined && say.mood) { const mood = say.mood; timers.current.push(setTimeout(() => { void talkRef.current?.emoteAs(say.pid, mood) }, emoteAt - now)) }
+      if (lineAt !== undefined && say.line) { const line = say.line; timers.current.push(setTimeout(() => { void talkRef.current?.sayAs(say.pid, line, gsRef.current?.turn?.pid) }, lineAt - now)) }
+    }
+    return true
+  })
+
+  // one moment: what a bot says about it, inside its own gaps
   const speak = useRef((m: Parameters<typeof trashFor>[0]) => {
     const st = gsRef.current
-    const t = talkRef.current
-    if (!st || !t) return
-    const humans = st.seatOrder.filter(id => st.players[id] && !st.players[id].bot).map(id => st.players[id].name).filter(Boolean)
-    const said = trashFor(m, trashTalkers(st), Math.random, used.current, humans)
+    if (!st || !talkRef.current) return
+    const bots = trashTalkers(st)
+    if (m.event === 'start') { queue.current(monologueFor(bots, humansOf(st), Math.random), true); return }
+    const said = trashFor(m, bots, Math.random, used.current, humansOf(st))
     if (!said) return
     const now = Date.now()
-    const always = m.event === 'botWins' || m.event === 'botLoses' || m.event === 'start'
-    if (!always && now < (lastEmote.current[said.pid] ?? 0) + EMOTE_GAP_MS) return
+    const urgent = m.event === 'botWins' || m.event === 'botLoses'
+    if (!urgent && now < (lastEmote.current[said.pid] ?? 0) + EMOTE_GAP_MS) return
+    const line = said.line && (urgent || now >= (lastLine.current[said.pid] ?? 0) + LINE_GAP_MS) ? said.line : undefined
+    if (!queue.current([{ pid: said.pid, mood: said.mood, ...(line ? { line } : {}) }], urgent)) return
     lastEmote.current[said.pid] = now
-    const line = said.line && (always || now >= (lastLine.current[said.pid] ?? 0) + LINE_GAP_MS) ? said.line : undefined
     if (line) lastLine.current[said.pid] = now
-    const wait = 700 + Math.random() * 1300
-    timers.current.push(setTimeout(() => { void talkRef.current?.emoteAs(said.pid, said.mood) }, wait))
-    if (line) timers.current.push(setTimeout(() => { void talkRef.current?.sayAs(said.pid, line, gsRef.current?.turn?.pid) }, wait + 900 + line.length * 35))
   })
 
   // the room: what just happened

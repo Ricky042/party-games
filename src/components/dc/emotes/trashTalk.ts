@@ -4,6 +4,7 @@
 // stay quiet. Nothing here is unkind about anything but the game.
 import type { DcEmoteMood, DcLogEntry, DcState } from '../../../types/dc'
 import { cardOf } from '../../../utils/dc/core'
+import { HECKLES, MONOLOGUES } from './trashMonologues'
 
 export type TrashEvent =
   | 'start' | 'botBigBuy' | 'botVillain' | 'humanVillain' | 'botHit' | 'humanWeakness' | 'humanSmallTurn'
@@ -17,6 +18,9 @@ type Rng = () => number
 /** The emotes each moment reaches for, and the lines (`{name}`: the human it's aimed at, `{card}`: the card). */
 export const TRASH: Record<TrashEvent, { moods: DcEmoteMood[]; lines: string[]; chance: number }> = {
   start: { chance: 0.9, moods: ['sip', 'popcorn', 'cool', 'mew'], lines: [
+    'your deck called. it wants a new owner',
+    'i\u2019d say good luck {name} but i\u2019m not a liar',
+    'set a timer. i\u2019ll be done before it rings',
     '{name}, i hope you stretched',
     'reminder {name}: i don\u2019t sleep, i don\u2019t blink, i don\u2019t lose',
     'gl hf. mostly the hf part, for me',
@@ -27,6 +31,13 @@ export const TRASH: Record<TrashEvent, { moods: DcEmoteMood[]; lines: string[]; 
     'i was trained on self-play. you were trained on vibes',
   ] },
   botBigBuy: { chance: 0.55, moods: ['cook', 'aura', 'cool', 'skill'], lines: [
+    'mine now. cry about it',
+    'imagine not buying that. couldn\u2019t be me',
+    'that\u2019s a 9/10 card and a 10/10 decision',
+    'your line-up, my deck. thanks {name}',
+    'i only buy bangers. you buy whatever that was',
+    'shopping spree on {name}\u2019s dime',
+    'every card i buy is a card you can\u2019t',
     '{name} could never',
     'sorry {name}, was that yours?',
     'let him cook',
@@ -38,6 +49,12 @@ export const TRASH: Record<TrashEvent, { moods: DcEmoteMood[]; lines: string[]; 
     'add to cart. checkout. win',
   ] },
   botVillain: { chance: 0.8, moods: ['aura', 'w', 'ez', 'skill'], lines: [
+    'next villain please. this one was a warmup',
+    'clipped it. sending it to the group chat',
+    'two taps. no wait, one',
+    '{name} watched that happen and did nothing',
+    'villains fear me. {name} should too',
+    'put that on my tombstone. i will never need one',
     'another villain for the shelf',
     'he never stood a chance. neither do you',
     'that’s called a W, {name}. look it up',
@@ -46,6 +63,12 @@ export const TRASH: Record<TrashEvent, { moods: DcEmoteMood[]; lines: string[]; 
     'free real estate',
   ] },
   humanVillain: { chance: 0.75, moods: ['sus', 'angry', 'cry', 'think'], lines: [
+    'even a broken clock, {name}',
+    'cute. i\u2019ll take the next three',
+    'don\u2019t frame it, you\u2019ll never see another',
+    'that villain was already low. you\u2019re welcome',
+    'congrats on your first villain {name}. proud of you. kind of',
+    'the RNG gods felt sorry for you',
     '{name} finally did something',
     'who carried you there {name}',
     'lucky shuffle',
@@ -57,6 +80,14 @@ export const TRASH: Record<TrashEvent, { moods: DcEmoteMood[]; lines: string[]; 
     'the line-up gave you that. you did not earn that',
   ] },
   botHit: { chance: 0.7, moods: ['laugh', 'lol', 'taunt', 'ratio'], lines: [
+    'stay down {name}',
+    'should\u2019ve drawn better',
+    'that hand was ugly anyway. i did you a favour',
+    'discard pile looking crowded, {name}',
+    'deleted',
+    'cry about it',
+    'i\u2019d apologise but i\u2019m not sorry',
+    'that\u2019s what happens when you play scared',
     'sit down {name}',
     'that one’s going on my highlight reel',
     'did that hurt? be honest',
@@ -66,12 +97,26 @@ export const TRASH: Record<TrashEvent, { moods: DcEmoteMood[]; lines: string[]; 
     'tag, you’re losing',
   ] },
   humanWeakness: { chance: 0.6, moods: ['laugh', 'lol', 'popcorn'], lines: [
+    'weakness: acquired. personality: also weak',
+    'perfect card for your deck tbh',
+    'your deck has more weaknesses than strengths. like you at this game',
+    'congrats on the new -1, {name}',
     'enjoy your new card {name} ❤️',
     'a gift. from me. to your deck. forever',
     'weakness suits you',
     'your deck is a landfill now',
   ] },
   humanSmallTurn: { chance: 0.5, moods: ['zzz', 'npc', 'facepalm', 'sip'], lines: [
+    'i\u2019ve seen bots with a bigger turn. i\u2019ve BEEN those bots',
+    'the starter deck is embarrassed for you',
+    'turn ended. so did my respect',
+    'that turn was a screenshot for my cringe folder',
+    'easy bot would\u2019ve done better. and easy bot is a toaster',
+    'you sure you\u2019re playing the same game as me {name}?',
+    'not a single thought behind those eyes',
+    'did your hand even have cards in it',
+    'imagine having a whole turn and doing that',
+    'is this ranked? because you\u2019re dropping',
     '{name} pls',
     '{name} are you ok?? blink twice',
     'that’s it?',
@@ -83,6 +128,11 @@ export const TRASH: Record<TrashEvent, { moods: DcEmoteMood[]; lines: string[]; 
     'was that a turn or a cry for help',
   ] },
   humanBigTurn: { chance: 0.6, moods: ['wow', 'think', 'sus', 'angry'], lines: [
+    'one good turn. call your mum',
+    'you peaked. it\u2019s all downhill from here {name}',
+    'cool turn. still losing tho',
+    'even a blind squirrel, {name}',
+    'ok that was decent. i\u2019ve updated my threat level to \u2019mild\u2019',
     '{name} has been practising. gross',
     'ok who taught you that',
     '{power} power?? recalculating…',
@@ -91,6 +141,11 @@ export const TRASH: Record<TrashEvent, { moods: DcEmoteMood[]; lines: string[]; 
     'enjoy it while it lasts',
   ] },
   botBigTurn: { chance: 0.75, moods: ['aura', 'cook', 'skill', 'cool'], lines: [
+    'that\u2019s a turn {name}. you\u2019ve never had one',
+    'look at the log. LOOK AT IT',
+    'mathematically perfect. spiritually devastating',
+    'i don\u2019t have turns. i have masterpieces',
+    'imagine being able to do that. couldn\u2019t be you',
     '{power} power. no big deal. (big deal)',
     'that’s what a turn looks like {name}, take notes',
     'chef’s kiss',
@@ -98,6 +153,13 @@ export const TRASH: Record<TrashEvent, { moods: DcEmoteMood[]; lines: string[]; 
     'scroll up. look at that turn. i’ll wait',
   ] },
   botWins: { chance: 1, moods: ['ez', 'gg', 'bye', 'aura'], lines: [
+    'sit. down.',
+    'well played {name}. no wait, it wasn\u2019t',
+    'add me to your list of people who beat you',
+    'that was a tutorial and you failed it',
+    'touch grass {name}, the deck isn\u2019t working out',
+    'gg. i\u2019ll be gentle next time. i won\u2019t',
+    'not even close. look at the score. LOOK AT IT',
     'gg ez',
     'gg. go next',
     'gg. i’ll be here when you’re ready to lose again',
@@ -106,6 +168,12 @@ export const TRASH: Record<TrashEvent, { moods: DcEmoteMood[]; lines: string[]; 
     'uninstall? no pressure. kinda pressure',
   ] },
   botLoses: { chance: 1, moods: ['cry', 'angry', 'facepalm', 'sus'], lines: [
+    'this game is rigged and i\u2019m filing a report',
+    'my net was sleepy. we go again',
+    'enjoy it, it won\u2019t happen twice',
+    'the shuffler is on your payroll {name}',
+    'ok. ok. ok. ok. rematch',
+    'i was holding back. for science',
     '{name} i will remember this',
     'rematch. now.',
     'lag',
@@ -115,6 +183,11 @@ export const TRASH: Record<TrashEvent, { moods: DcEmoteMood[]; lines: string[]; 
     'i’m telling the other bots about this',
   ] },
   idle: { chance: 1, moods: ['zzz', 'sip', 'think'], lines: [
+    'are you reading the cards or writing them {name}',
+    'the line-up is aging in real time',
+    'my fans are spinning up. from boredom',
+    'should i order food? is this a long one?',
+    '{name} is buffering…',
     'any day now {name}',
     'take your time, i only think in milliseconds',
     'did you fall asleep',
@@ -122,6 +195,13 @@ export const TRASH: Record<TrashEvent, { moods: DcEmoteMood[]; lines: string[]; 
     'hello?? is this thing on',
   ] },
   chatBack: { chance: 0.6, moods: ['laugh', 'ratio', 'bye', 'cool'], lines: [
+    'muted. jk, i read it. it was bad',
+    'big talk, small deck',
+    'type less, play better',
+    'scoreboard {name}',
+    'that\u2019s crazy. anyway',
+    'who asked {name}',
+    'keyboard warrior, deck pacifist',
     '{name} talks a lot for someone losing',
     'not now {name}, i\u2019m winning',
     'didn’t read lol',
@@ -222,7 +302,7 @@ export function trashFor(m: { event: TrashEvent; pid?: string; name?: string; ca
   const pid = m.pid && bots.includes(m.pid) ? m.pid : pick(bots, rng)
   const mood = pick(t.moods, rng)
   // about half the moments are just an emote; the end of the game and being kept waiting always get a line
-  const talks = t.lines.length && (m.event === 'botWins' || m.event === 'botLoses' || m.event === 'idle' || m.event === 'start' || rng() < 0.6)
+  const talks = t.lines.length && (m.event === 'botWins' || m.event === 'botLoses' || m.event === 'idle' || m.event === 'start' || rng() < 0.75)
   if (!talks) return { pid, event: m.event, mood }
   const fresh = t.lines.filter(l => !used.has(l))
   const raw = pick(fresh.length ? fresh : t.lines, rng)
@@ -230,4 +310,20 @@ export function trashFor(m: { event: TrashEvent; pid?: string; name?: string; ca
   // no one named (the bot's own moment): aim it at a human at the table
   const name = m.name ?? (humans.length ? pick(humans, rng) : undefined)
   return { pid, event: m.event, mood, line: fillLine(withName(raw, name, rng), { ...m, name }) }
+}
+
+/** One thing said in a row: an emote, a line, or both. */
+export interface TrashSay { pid: string; mood?: DcEmoteMood; line?: string }
+
+/** The opening monologue: one Champion says one, a line at a time, its emote with the first; with a second Champion at the
+ *  table, it heckles after. `{name}` goes to a human at the table. */
+export function monologueFor(bots: string[], humans: string[], rng: Rng): TrashSay[] {
+  if (!bots.length) return []
+  const speaker = pick(bots, rng)
+  const name = humans.length ? pick(humans, rng) : undefined
+  const m = pick(MONOLOGUES, rng)
+  const out: TrashSay[] = m.lines.map((l, i) => ({ pid: speaker, ...(i === 0 ? { mood: m.mood } : {}), line: fillLine(l, { name }) }))
+  const others = bots.filter(b => b !== speaker)
+  if (others.length) out.push({ pid: pick(others, rng), mood: 'facepalm', line: pick(HECKLES, rng) })
+  return out
 }
