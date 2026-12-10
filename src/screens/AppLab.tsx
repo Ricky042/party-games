@@ -24,6 +24,7 @@ import { buildDcPlayer, buildInitialDcState, setDcOptions, startDc } from '../ut
 import { duelSituation } from './duelLabScenarios'
 import { WatchHost } from '../components/WatchChip'
 import { OpenRoomsView } from '../components/openRooms/Rooms'
+import { roomOrder } from '../utils/openRooms'
 import type { ListedRoom } from '../utils/openRooms'
 import { viewW } from '../design/simulate'
 import { WhatsNewSheet } from '../components/whatsNew/WhatsNewSheet'
@@ -40,6 +41,8 @@ const LAB_ROOMS: ListedRoom[] = [
   { code: 'LAB333', game: 'botc', script: 'badMoonRising', host: 'Maximilian', players: 9, max: 15, at: Date.now() - 14 * 60_000, live: true },
   { code: 'LAB444', game: 'dc', host: 'Felix', players: 3, max: 5, at: Date.now() - 31 * 60_000, live: true },
   { code: 'LAB555', game: 'harmonies', host: 'Greta', players: 2, max: 4, at: Date.now() - 40 * 60_000 },
+  { code: 'LAB666', game: 'spyfall', host: 'Omar', players: 3, at: Date.now() - 5 * 60_000, watchOnly: true },
+  { code: 'LAB777', game: 'dc', host: 'Ines', players: 2, max: 5, at: Date.now() - 50 * 60_000, live: true, watchOnly: true },
 ]
 
 // ── Watching: pretend public views ─────────────────────────────────────────────
@@ -336,7 +339,7 @@ export default function AppLab() {
       )}
       {show?.k === 'rooms' && (
         <div style={{ position: 'fixed', inset: 0, zIndex: 100 }}>
-          <OpenRoomsView rooms={LAB_ROOMS.filter(r => !show.only || r.live)} width={Math.min(viewW(), 480)} onBack={close} onPick={close} onEnterCode={close} onWatch={close} />
+          <OpenRoomsView rooms={[...LAB_ROOMS].sort(roomOrder).filter(r => !show.only || r.live)} width={Math.min(viewW(), 480)} onBack={close} onPick={close} onEnterCode={close} onWatch={close} />
         </div>
       )}
       {show?.k === 'wn' && (

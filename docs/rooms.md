@@ -34,13 +34,14 @@ Home, the list and Join, `Open Rooms.html` §3–4 for the lobby).
   the pill, as does Clocktower's séance (and Prey's). DC, The Rework, 7 Wonders Duel and Middle-earth place them
   themselves, in their own face (`ListingSkin`). Design's rule puts the chip after the room code in the top strip; no
   lobby's strip shows the code, so it follows the lobby's name there.
+- **Every room is on the list (decision 636).** The host's phone writes an entry for every non-solo room. Only a lobby the host listed can be joined; every other room carries `watchOnly: true` and its ticket shows "Private · getting ready" (a lobby) or "In play" with "Watch only"; its watch screen hides "Take a seat" (`useListedForJoin`). A room with `watch: false` has no entry, unless it is a lobby listed for joining, which stays joinable and carries `noWatch: true`. `at` is when it was listed, else `createdAt`. Order (`roomOrder`): joinable lobbies, then games in play, then private lobbies; each newest first. The list reads `orderByChild('at')`, `limitToLast(60)`. A tap on a watch-only ticket checks `checkWatchable` (a lobby can be watched). The rules need `.indexOn: ["at"]` and the two new fields: deploy `database.rules.json` before the client ships (a refused watch-only write removes the old entry).
 - **The index.** While the room is listed, in its lobby and not solo, the host's phone keeps `openRooms/<code>`: game,
   Clocktower script, host's name, players, most players (`listingMax`: the join limit, Clocktower 15), when listed
   (`openRoomEntry`, written by `useGame` through `hooks/openRoomsStore.ts`). A room that starts stays on the list as `live: true` (an "In play" ticket with Watch, unless the host turned watching off) until it is back in its lobby; `joinable` leaves it out, `listable` keeps it. Firebase removes it when the host's phone
   drops and it's written again on reconnect. A full room's entry stays, marked `full` by `listOpenRooms`; the list
   hides it (`joinable`).
 - **Home.** The place card's helper line ends in the Open rooms pill: the newest three hosts' tokens, "N open" (or
-  "Open rooms"), a chevron. It opens `OpenRoomsView` (`components/openRooms/Rooms.tsx`): tickets, newest first, live;
+  "Open rooms"), a chevron. It opens `OpenRoomsView` (`components/openRooms/Rooms.tsx`): tickets in the order above, live;
   times refresh every 30 s. A room that leaves shows why ("Just filled · leaving the list", "Just started", "No longer
   listed": a gone room's phase is read once to tell), holds 1.2 s and collapses. A tap reads the room's phase, listing
   and seats first (`whyDead`); a dead one is marked the same way with a toast, and Join never opens. Otherwise Join

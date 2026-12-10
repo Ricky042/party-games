@@ -42,11 +42,12 @@
     },
     "openRooms": {
       ".read": "auth != null",
+      ".indexOn": ["at"],
       "$roomCode": {
         ".write": "auth != null",
-        ".validate": "$roomCode.matches(/^[A-HJ-NP-Z2-9]{6}$/) && newData.hasChildren(['game', 'host', 'players', 'at']) && newData.child('game').isString() && newData.child('game').val().length <= 32 && newData.child('host').isString() && newData.child('host').val().length <= 40 && newData.child('players').isNumber() && newData.child('at').isNumber() && (!newData.child('max').exists() || newData.child('max').isNumber()) && (!newData.child('script').exists() || (newData.child('script').isString() && newData.child('script').val().length <= 32)) && (!newData.child('live').exists() || newData.child('live').val() === true)",
+        ".validate": "$roomCode.matches(/^[A-HJ-NP-Z2-9]{6}$/) && newData.hasChildren(['game', 'host', 'players', 'at']) && newData.child('game').isString() && newData.child('game').val().length <= 32 && newData.child('host').isString() && newData.child('host').val().length <= 40 && newData.child('players').isNumber() && newData.child('at').isNumber() && (!newData.child('max').exists() || newData.child('max').isNumber()) && (!newData.child('script').exists() || (newData.child('script').isString() && newData.child('script').val().length <= 32)) && (!newData.child('live').exists() || newData.child('live').val() === true) && (!newData.child('watchOnly').exists() || newData.child('watchOnly').val() === true) && (!newData.child('noWatch').exists() || newData.child('noWatch').val() === true)",
         "$other": {
-          ".validate": "$other === 'game' || $other === 'script' || $other === 'host' || $other === 'players' || $other === 'max' || $other === 'at' || $other === 'live'"
+          ".validate": "$other === 'game' || $other === 'script' || $other === 'host' || $other === 'players' || $other === 'max' || $other === 'at' || $other === 'live' || $other === 'watchOnly' || $other === 'noWatch'"
         }
       }
     },

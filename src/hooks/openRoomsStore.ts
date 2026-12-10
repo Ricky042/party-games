@@ -1,7 +1,7 @@
 // Reading and writing the open rooms list (`openRooms/…`, see utils/openRooms.ts and database.rules.json).
 // Best-effort: the list never gets in the way of a room.
 import { useEffect, useState } from 'react'
-import { ref, onValue, set, update, get, onDisconnect } from 'firebase/database'
+import { ref, onValue, set, update, get, onDisconnect, query, orderByChild, limitToLast } from 'firebase/database'
 import { db } from '../firebase'
 import { deadReason, listOpenRooms } from '../utils/openRooms'
 import type { LeftReason, ListedRoom, OpenRoom } from '../utils/openRooms'
@@ -9,8 +9,8 @@ import type { LeftReason, ListedRoom, OpenRoom } from '../utils/openRooms'
 /** The host keeps their room's entry; if the host's phone drops, Firebase removes it, and it's written again on return. */
 export function publishOpenRoom(code: string, entry: OpenRoom): void {
   const r = ref(db, `openRooms/${code}`)
-  // a started room's entry that is refused (rules from before watching) must not leave its old lobby ticket behind
-  set(r, entry).catch(() => { if (entry.live) update(ref(db), { [`openRooms/${code}`]: null }).catch(() => {}) })
+  // a started or private room's entry that is refused (rules from before watching) must not leave its old lobby ticket behind
+  set(r, entry).catch(() => { if (entry.live || entry.watchOnly) update(ref(db), { [`openRooms/${code}`]: null }).catch(() => {}) })
   onDisconnect(r).remove().catch(() => {})
 }
 
@@ -25,11 +25,24 @@ export function unpublishOpenRoom(code: string): void {
   update(ref(db), { [`openRooms/${code}`]: null }).catch(() => {})
 }
 
-/** Every listed room, live, newest first (full ones marked: see utils/openRooms.joinable). */
+/** The most rooms the list reads (the newest by `at`). */
+export const OPEN_ROOMS_LIMIT = 60
+
+/** Every room on the list, live, in list order (full ones marked: see utils/openRooms.joinable). */
 export function useOpenRooms(): ListedRoom[] {
   const [rooms, setRooms] = useState<ListedRoom[]>([])
-  useEffect(() => onValue(ref(db, 'openRooms'), snap => setRooms(listOpenRooms(snap.val())), () => setRooms([])), [])
+  useEffect(() => onValue(query(ref(db, 'openRooms'), orderByChild('at'), limitToLast(OPEN_ROOMS_LIMIT)), snap => setRooms(listOpenRooms(snap.val())), () => setRooms([])), [])
   return rooms
+}
+
+/** Whether a room is listed for joining right now (a watcher of its lobby may take a seat only then). False until known. */
+export function useListedForJoin(code: string): boolean {
+  const [open, setOpen] = useState(false)
+  useEffect(() => {
+    setOpen(false)
+    return onValue(ref(db, `openRooms/${code}`), snap => { const v = snap.val() as { watchOnly?: boolean } | null; setOpen(!!v && v.watchOnly !== true) }, () => setOpen(false))
+  }, [code])
+  return open
 }
 
 /** Whether this phone is connected to Firebase (true until it hears otherwise). */

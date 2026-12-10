@@ -8,7 +8,7 @@ import { getGame, flavorForBotc } from '../../design/games'
 import type { GameFlavor } from '../../design/games'
 import { TICKET_PART, ticketBodyPath, ticketFoldPath } from '../../design/tabletop'
 import { IconButton, PrimaryButton, Screen, Toast, HangingLamp } from '../../design/components'
-import { LEFT_LINE, joinable, listable, openedAgo, playingText, seatsText } from '../../utils/openRooms'
+import { LEFT_LINE, joinable, listable, openedAgo, roomOrder, playingText, seatsText } from '../../utils/openRooms'
 import type { LeftReason, ListedRoom } from '../../utils/openRooms'
 import { whyDead, whyLeft } from '../../hooks/openRoomsStore'
 import { checkWatchable } from '../../hooks/spectateStore'
@@ -93,16 +93,17 @@ export function RoomTicket({ r, w, now, leaving, onTap }: { r: ListedRoom; w: nu
   const l = g?.lamp
   const clip = `pg-or-clip-${r.code}`
   const script = scriptOf(r)
-  const live = !!r.live
-  const sub = leaving ? LEFT_LINE[leaving] : `${live ? 'In play · ' : script ? `${script} · ` : ''}${r.host}’s room`
-  const seats = live ? playingText(r.players) : seatsText(r.players, r.max)
+  const priv = !!r.watchOnly && !r.live
+  const live = !!r.live || priv
+  const sub = leaving ? LEFT_LINE[leaving] : priv ? 'Private · getting ready' : `${live ? 'In play · ' : script ? `${script} · ` : ''}${r.host}’s room`
+  const seats = priv ? seatsText(r.players) : live ? playingText(r.players) : seatsText(r.players, r.max)
   const display: CSSProperties = l?.display === 'cinzel'
     ? { fontFamily: "'Cinzel', Georgia, serif", fontWeight: 600, fontSize: 17, lineHeight: '24px' }
     : { ...T.heading, fontWeight: 600, fontSize: 19, lineHeight: '24px' }
   const night = l?.night ?? TABLETOP.wall, raised = l?.raised ?? TABLETOP.codeBox
   return (
     <button type="button" className={`pg-focus pg-or-ticket${leaving ? ' pg-or-leaving' : ''}`} onClick={leaving ? undefined : onTap} disabled={!!leaving}
-      aria-label={`${g?.shortName ?? r.game}${script ? `, ${script}` : ''}, ${r.host}’s room, ${live ? `in play, ${seats}` : `${seats}, listed ${openedAgo(r.at, now)}`}${leaving ? `. ${LEFT_LINE[leaving]}` : live ? '. Watch' : ''}`}
+      aria-label={`${g?.shortName ?? r.game}${script ? `, ${script}` : ''}, ${r.host}’s room, ${priv ? `private, ${seats}` : live ? `in play, ${seats}` : `${seats}, listed ${openedAgo(r.at, now)}`}${leaving ? `. ${LEFT_LINE[leaving]}` : live ? (r.watchOnly ? '. Watch only' : '. Watch') : ''}`}
       style={{ position: 'relative', display: 'block', width: w, height: FOLD + BODY, flex: 'none', padding: 0, border: 0, background: 'none', textAlign: 'left', color: C.chalk,
         filter: leaving ? 'none' : 'drop-shadow(0 6px 8px rgba(10,8,6,.5))', cursor: leaving ? 'default' : 'pointer', touchAction: 'manipulation' }}>
       <svg aria-hidden width={w} height={FOLD + BODY} style={{ position: 'absolute', inset: 0 }}>
@@ -129,7 +130,7 @@ export function RoomTicket({ r, w, now, leaving, onTap }: { r: ListedRoom; w: nu
         <span style={{ flex: 'none', textAlign: 'right', display: 'flex', flexDirection: 'column' }}>
           {live && !leaving ? (
             <span style={{ ...T.label, fontWeight: 640, lineHeight: '24px', color: C.chalk, display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: 5 }}>
-              <Icon name="eye" size={17} strokeWidth={2} color={l?.accent} />Watch
+              <Icon name="eye" size={17} strokeWidth={2} color={l?.accent} />{r.watchOnly ? 'Watch only' : 'Watch'}
             </span>
           ) : <span style={{ ...T.label, fontWeight: 640, lineHeight: '24px', color: leaving ? C.smoke : C.chalk, textDecoration: leaving ? 'line-through' : 'none' }}>{seats}</span>}
           <span style={{ ...T.small, color: C.smoke }}>{live ? (leaving ? '' : seats) : openedAgo(r.at, now)}</span>
@@ -185,7 +186,7 @@ function useRows(rooms: ListedRoom[]) {
         else { next.push(x); if (x.state === 'in' || x.state === 'arriving') gone.push(x.r) }
       }
       for (const r of live.values()) if (!rs.some(x => x.r.code === r.code)) next.push({ r, state: 'arriving' })
-      return next.sort((a, b) => b.r.at - a.r.at)
+      return next.sort((a, b) => roomOrder(a.r, b.r))
     })
     for (const r of gone) {
       if (all.get(r.code)?.full) leave(r.code, 'filled')
@@ -214,8 +215,8 @@ export function OpenRoomsView({ rooms, width, onBack, onPick, onEnterCode, onWat
   const [toast, setToast] = useState<{ title: string; key: number } | null>(null)
   const checking = useRef(false)
   const shown = rows.filter(x => x.state === 'in' || x.state === 'arriving')
-  const inPlay = shown.filter(x => x.r.live).length
-  const count = shown.length - inPlay
+  const count = shown.filter(x => !x.r.live && !x.r.watchOnly).length
+  const inPlay = shown.length - count
   const empty = rows.length === 0
   // the crossfade between the list and none open plays only on a change, not on arrival
   const [first] = useState(empty)
@@ -226,11 +227,11 @@ export function OpenRoomsView({ rooms, width, onBack, onPick, onEnterCode, onWat
   async function tap(r: ListedRoom) {
     if (checking.current) return
     checking.current = true
-    if (r.live) {
-      // a started room: watch it, unless it has closed, gone back to its lobby or had watching turned off since
+    if (r.live || r.watchOnly) {
+      // a started or private room: watch it, unless it has closed, or had watching turned off since (a lobby can be watched)
       const can = await checkWatchable(r.code)
       checking.current = false
-      if (can === 'ok' || can === null) { onWatch(r); return }
+      if (can === 'ok' || can === 'lobby' || can === null) { onWatch(r); return }
       leave(r.code, 'unlisted')
       setToast({ title: TOAST_TITLE.unlisted(r.host), key: Date.now() })
       return
@@ -249,7 +250,7 @@ export function OpenRoomsView({ rooms, width, onBack, onPick, onEnterCode, onWat
       <div style={{ height: 52, flex: 'none', display: 'flex', alignItems: 'center', gap: 4, padding: '0 118px 0 4px', position: 'relative', zIndex: 2 }}>
         <IconButton icon="back" label="Back" onClick={onBack} />
         <h1 style={{ ...T.heading, color: C.chalk, margin: 0, flex: 1 }}>Open rooms</h1>
-        <span role="status" style={{ ...T.label, color: C.smoke }}>{inPlay && !count ? `${inPlay} in play` : `${count} open`}</span>
+        <span role="status" style={{ ...T.label, color: C.smoke }}>{inPlay && !count ? `${inPlay} to watch` : `${count} open`}</span>
       </div>
       {empty ? (
         <div key="none" className={changedOnce.current ? 'pg-or-fade' : undefined} style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', position: 'relative', zIndex: 1 }}>
@@ -269,7 +270,7 @@ export function OpenRoomsView({ rooms, width, onBack, onPick, onEnterCode, onWat
             </div>
           ))}
           <p style={{ ...T.small, color: C.smoke, textAlign: 'center', margin: '6px 0 0', textWrap: 'pretty' } as CSSProperties}>
-            {inPlay ? (count ? 'Newest first. Tap one to join, or one in play to watch.' : 'Tap a game in play to watch it. Open rooms appear here by themselves.')
+            {inPlay ? (count ? 'Open rooms first. Tap one to join, or any other to watch.' : 'Tap a room to watch it. Open rooms appear here by themselves.')
               : count === 1 ? 'Only one room is open. New ones appear here by themselves.' : 'Newest first. Tap one to join.'}
           </p>
         </div>

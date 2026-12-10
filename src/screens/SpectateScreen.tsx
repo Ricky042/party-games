@@ -14,6 +14,7 @@ import { Screen, TopStrip, Token, PrimaryButton, SecondaryButton, EmptyState, Er
 import { initialsFor } from '../design/utils'
 import { RoomCodeContext } from '../design/roomCodeContext'
 import { MAX_WATCHERS, useSpectate } from '../hooks/spectateStore'
+import { useListedForJoin } from '../hooks/openRoomsStore'
 import type { SpectateStatus } from '../hooks/spectateStore'
 import type { SpectateSeat, SpectateView } from '../utils/spectate/publicView'
 import { decodeHarmonies } from '../utils/spectate/boards/harmonies'
@@ -209,5 +210,7 @@ export function SpectateTable(p: { view: SpectateView | null; code: string; stat
 
 export function SpectateScreen({ code, onLeave, onSit }: { code: string; onLeave: () => void; onSit?: () => Promise<boolean> }) {
   const { view, status, watchers } = useSpectate(code)
-  return <SpectateTable view={view} code={code} status={status} watchers={watchers} onLeave={onLeave} onSit={onSit} />
+  // a lobby that isn't listed for joining is watch only: no seat to take (decision 636)
+  const listed = useListedForJoin(code)
+  return <SpectateTable view={view} code={code} status={status} watchers={watchers} onLeave={onLeave} onSit={listed ? onSit : undefined} />
 }

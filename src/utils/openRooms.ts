@@ -17,10 +17,18 @@ export interface OpenRoom {
   at: number
   /** the game has started: the room can't be joined from the list, but it can be watched */
   live?: true
+  /** not listed for joining: the ticket reads "Private" and offers Watch only (decision 636) */
+  watchOnly?: true
+  /** a lobby listed for joining whose host turned watching off */
+  noWatch?: true
 }
 
 /** A listed lobby as the list reads it. `full`: every seat is taken, so it's off the list until one frees. */
 export interface ListedRoom extends OpenRoom { code: string; full?: boolean }
+
+/** Joinable lobbies first, then games in play, then private lobbies; each newest first. */
+const rank = (r: OpenRoom): number => (r.live ? 1 : r.watchOnly ? 2 : 0)
+export const roomOrder = (a: OpenRoom, b: OpenRoom): number => rank(a) - rank(b) || b.at - a.at
 
 /** What the lobby shows about its listing. 'full' and 'offline' keep the switch on: the room comes back by itself. */
 export type ListingState = 'off' | 'on' | 'full' | 'offline'
@@ -33,19 +41,25 @@ export function listingMax(game: string, joinMax?: number): number | undefined {
   return joinMax ?? LIST_MAX[game]
 }
 
-/** What the host's phone should keep at `openRooms/<code>`, or null when the room shouldn't be listed. */
+/**
+ * What the host's phone should keep at `openRooms/<code>`, or null when the room has no entry. Every room but a solo
+ * one has one: a lobby the host listed can be joined; every other room is `watchOnly`. A room with watching off has
+ * none, unless it is a lobby listed for joining (it carries `noWatch`).
+ */
 export function openRoomEntry(room: Room & { script?: string }, game: string, max?: number): OpenRoom | null {
-  // a started game stays on the list, to watch, if it was listed when it began and the host hasn't turned watching off
-  // (`open` still set on a started game: the moment between the start and the host's phone moving it to `live`)
-  const liveAt = room.phase !== 'lobby' && room.watch !== false ? room.live ?? room.open : null
-  const live = !!liveAt
-  const listed = live ? liveAt : room.phase === 'lobby' ? room.open : null
-  if (!listed || room.solo) return null
+  if (room.solo) return null
   const seats = Object.values(room.players ?? {})
   const host = seats.find(p => p.isHost)
   if (!host) return null
-  const entry: OpenRoom = { game, host: host.name, players: seats.length, at: listed }
-  if (live) entry.live = true
+  const lobby = room.phase === 'lobby'
+  const noWatch = room.watch === false
+  // a started game keeps the time it was listed (`open` still set on a started game: the moment before the host's phone moves it to `live`)
+  const listed = lobby ? room.open : room.live ?? room.open
+  if (noWatch && !(lobby && listed)) return null
+  const entry: OpenRoom = { game, host: host.name, players: seats.length, at: listed || room.createdAt || 0 }
+  if (!lobby) entry.live = true
+  if (!listed) entry.watchOnly = true
+  if (lobby && noWatch) entry.noWatch = true
   if (room.script) entry.script = room.script
   if (max) entry.max = max
   return entry
@@ -69,15 +83,17 @@ export function listOpenRooms(raw: unknown): ListedRoom[] {
     if (v.max) r.max = v.max
     if (v.script) r.script = v.script
     if (v.live === true) r.live = true
-    else if (v.max && v.players >= v.max) r.full = true
+    if (v.watchOnly === true) r.watchOnly = true
+    if (v.noWatch === true) r.noWatch = true
+    if (!r.live && !r.watchOnly && v.max && v.players >= v.max) r.full = true
     out.push(r)
   }
-  return out.sort((a, b) => b.at - a.at)
+  return out.sort(roomOrder)
 }
 
-/** The rooms someone can join: in their lobby, not full. */
-export const joinable = (rooms: ListedRoom[]): ListedRoom[] => rooms.filter(r => !r.full && !r.live)
-/** The rooms the list shows: those to join, and the started ones to watch. */
+/** The rooms someone can join: a lobby the host listed, not full. */
+export const joinable = (rooms: ListedRoom[]): ListedRoom[] => rooms.filter(r => !r.full && !r.live && !r.watchOnly)
+/** The rooms the list shows: those to join, and every other one to watch. */
 export const listable = (rooms: ListedRoom[]): ListedRoom[] => rooms.filter(r => !r.full)
 
 /** "5 playing" */
