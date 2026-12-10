@@ -1,24 +1,26 @@
-// The crowd rail (decision 639): what the people watching send, a column of chips on the right edge of every player's
-// screen, in the band between the seat strip and the bottom bar. Each chip slides in, stays 2.4 s, and fades; a repeat of
-// the same emote merges as "x3". It never takes a tap and sits just under TalkLayer. DC draws newsstand bursts (Bangers);
-// every other game its own lamp. Drawn once by WatchHost (players) and by the watcher's screen.
+// The crowd's emotes (decision 639, restyled): what the people watching send, as chunky glossy stickers (crowdSticker.ts)
+// that pop up at random spots on the left and right edges of every player's screen, in the band between the seat strip
+// and the bottom bar, each a little tilted and a little in from the edge (railPlace.ts). Each one pops in with a squash,
+// wobbles, stays 2.4 s and pops away; a repeat of the same emote merges as "x3". It never takes a tap and sits just under
+// TalkLayer. The word is DC's Bangers in DC, a heavy sans elsewhere. Drawn once by WatchHost (players) and by the
+// watcher's screen.
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { subscribeCrowd } from '../../hooks/talkStore'
 import type { CrowdBurst, CrowdEmote } from '../../hooks/talkStore'
-import { useGameTheme } from '../../design/theme'
-import { C, chalkA } from '../../design/tokens'
 import { viewH } from '../../design/simulate'
 import { cue } from '../../audio/useSound'
 import { color, font } from '../dc/tokens'
 import { CROWD_ART } from './crowdArt'
+import { OUT, stickerSvg, stickerUid } from './crowdSticker'
 import { useCrowdOn } from './crowdPrefs'
-import { CHIP_MS, pushChip, railPlace } from './railPlace'
-import type { Chip, RailPlace, RailView } from './railPlace'
+import { BURST_H, BURST_W, CHIP_MS, pushBurst } from './railPlace'
+import type { Burst, RailView } from './railPlace'
 
 /** at most one crowd sound in this many ms */
 export const SOUND_GAP_MS = 1500
 const EASE = 'cubic-bezier(.2,.9,.3,1.2)'
-const INK = '#2b2119'
+/** the word's outline: a ring of dark shadows, then a drop */
+const OUTLINE = [[-2, 0], [2, 0], [0, -2], [0, 2], [-1.5, -1.5], [1.5, -1.5], [-1.5, 1.5], [1.5, 1.5]].map(([x, y]) => `${x}px ${y}px 0 ${OUT}`).join(',') + `, 0 3px 0 ${OUT}`
 
 const probe = (v: string, side: 'top' | 'bottom'): number => {
   const el = document.createElement('div')
@@ -42,75 +44,81 @@ export function readRailView(): RailView {
 
 const reduced = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches
 
-function ChipView({ chip, dc }: { chip: Chip; dc: boolean }) {
+function BurstView({ b, dc }: { b: Burst; dc: boolean }) {
   const el = useRef<HTMLDivElement>(null)
-  const { lamp } = useGameTheme()
-  const art = CROWD_ART[chip.e]
-  // slides in from the right edge once
+  const art = useRef<HTMLDivElement>(null)
+  const uid = useRef('')
+  if (!uid.current) uid.current = stickerUid()
+  const from = b.side === 'left' ? -1 : 1
+  // pops in from its edge with a squash and an overshoot, then wobbles while it stays
   useLayoutEffect(() => {
-    const e = el.current
-    if (!e) return
-    if (reduced()) e.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 120, fill: 'both' })
-    else e.animate([{ opacity: 0, transform: 'translateX(70px) scale(.8)' }, { opacity: 1, transform: 'translateX(0) scale(1)' }], { duration: 260, easing: EASE, fill: 'both' })
-  }, [])
-  // stays, then fades to 70% and out; a merge restarts it with a small bump
+    const e = el.current, a = art.current
+    if (!e || !a) return
+    if (reduced()) { e.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 120, fill: 'both' }); return }
+    const T = (x: number, s: number, sy: number, r: number) => `translateX(${x}px) rotate(${r}deg) scale(${s}, ${sy})`
+    e.animate([
+      { opacity: 0, transform: T(from * 46, 0.2, 0.2, b.tilt + from * 30) },
+      { opacity: 1, transform: T(0, 1.28, 0.86, b.tilt - from * 6), offset: 0.45 },
+      { opacity: 1, transform: T(0, 0.9, 1.1, b.tilt + from * 3), offset: 0.7 },
+      { opacity: 1, transform: T(0, 1, 1, b.tilt) },
+    ], { duration: 420, easing: 'cubic-bezier(.25,.8,.3,1)', fill: 'both' })
+    a.animate([{ transform: 'rotate(-4deg) translateY(0)' }, { transform: 'rotate(4deg) translateY(-3px)' }], { duration: 520 + (b.id % 5) * 60, delay: 420, iterations: Infinity, direction: 'alternate', easing: 'ease-in-out' })
+  }, []) // eslint-disable-line react-hooks/exhaustive-deps
+  // stays, then pops away; a merge bumps it and starts its time again
   useEffect(() => {
     const e = el.current
     if (!e) return
-    const fade = e.animate([{ opacity: 1, offset: 0 }, { opacity: 1, offset: 0.62 }, { opacity: 0.7, offset: 0.8 }, { opacity: 0, offset: 1 }], { duration: CHIP_MS, fill: 'forwards' })
-    const bump = chip.touch > 0 && !reduced() ? e.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.14)', offset: 0.4 }, { transform: 'scale(1)' }], { duration: 220, easing: EASE }) : null
-    return () => { fade.cancel(); bump?.cancel() }
-  }, [chip.touch])
-  const face = dc
-    ? { background: art.color, color: INK, border: `2.5px solid ${INK}`, boxShadow: `2px 2px 0 ${INK}`, borderRadius: 10, word: { fontFamily: font.display, fontSize: 13, letterSpacing: '.04em', lineHeight: 1 }, fill: '#fff', ink: INK, count: { background: INK, color: color.gold, fontFamily: font.display } }
-    : { background: lamp.raised, color: C.chalk, border: `1px solid ${chalkA(0.28)}`, boxShadow: '0 3px 6px rgba(10,8,6,.4)', borderRadius: 14, word: { fontFamily: 'inherit', fontSize: 10, fontWeight: 700, letterSpacing: '.03em', lineHeight: 1 }, fill: lamp.accent, ink: '#1f1a15', count: { background: lamp.accent, color: '#1f1a15', fontFamily: 'inherit', fontWeight: 800 } }
+    const r = reduced()
+    const out = e.animate(r ? [{ opacity: 1 }, { opacity: 0 }] : [{ opacity: 1, scale: '1' }, { opacity: 1, scale: '1.14', offset: 0.35 }, { opacity: 0, scale: '0' }],
+      { duration: r ? 160 : 300, delay: CHIP_MS - (r ? 160 : 300), easing: 'cubic-bezier(.5,0,.8,.4)', fill: 'forwards' })
+    const bump = b.touch > 0 && !r ? e.animate([{ scale: '1' }, { scale: '1.22', offset: 0.4 }, { scale: '1' }], { duration: 260, easing: EASE, composite: 'add' }) : null
+    return () => { out.cancel(); bump?.cancel() }
+  }, [b.touch])
   return (
-    <div ref={el} data-crowd-chip={chip.e} style={{ position: 'relative', width: 52, height: 58, boxSizing: 'border-box', padding: '5px 2px 4px', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'space-between',
-      background: face.background, color: face.color, border: face.border, boxShadow: face.boxShadow, borderRadius: face.borderRadius, opacity: 0 }}>
-      <svg width="30" height="30" viewBox="0 0 24 24" aria-hidden dangerouslySetInnerHTML={{ __html: art.glyph(face.fill, face.ink) }} />
-      <span style={{ ...face.word, whiteSpace: 'nowrap' }}>{art.word}</span>
-      {chip.n > 1 && <span aria-hidden style={{ position: 'absolute', top: -7, left: -7, minWidth: 22, height: 18, padding: '0 5px', boxSizing: 'border-box', borderRadius: 9, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 12, lineHeight: 1, border: dc ? `2px solid ${color.gold}` : 'none', ...face.count }}>{`x${chip.n}`}</span>}
+    <div ref={el} data-crowd-chip={b.e} style={{ position: 'absolute', top: b.y, [b.side]: b.x, width: BURST_W, height: BURST_H, display: 'flex', flexDirection: 'column', alignItems: 'center', transformOrigin: '50% 60%', opacity: 0 }}>
+      <div ref={art} style={{ width: 66, height: 66, filter: 'drop-shadow(0 3px 0 rgba(29,20,48,.35))' }}>
+        <svg width="66" height="66" viewBox="0 0 64 64" aria-hidden style={{ overflow: 'visible' }} dangerouslySetInnerHTML={{ __html: stickerSvg(b.e, uid.current) }} />
+      </div>
+      <span style={{ marginTop: -4, color: '#fff', whiteSpace: 'nowrap', lineHeight: 1, textShadow: OUTLINE,
+        ...(dc ? { fontFamily: font.display, fontSize: 19, letterSpacing: '.05em' } : { fontFamily: "'Arial Black', system-ui, sans-serif", fontWeight: 900, fontSize: 14, letterSpacing: '.02em' }) }}>{CROWD_ART[b.e].word}</span>
+      {b.n > 1 && <span aria-hidden key={b.touch} style={{ position: 'absolute', top: -12, [b.side === 'left' ? 'right' : 'left']: -6, minWidth: 26, height: 22, padding: '0 6px', boxSizing: 'border-box', borderRadius: 11,
+        display: 'flex', alignItems: 'center', justifyContent: 'center', background: color.gold, color: OUT, border: `2.5px solid ${OUT}`, fontFamily: dc ? font.display : "'Arial Black', system-ui, sans-serif",
+        fontWeight: 900, fontSize: dc ? 15 : 12, lineHeight: 1, transform: 'rotate(-8deg)', boxShadow: `0 2px 0 ${OUT}` }}>{`x${b.n}`}</span>}
     </div>
   )
 }
 
-/** The rail. `feed` is for the lab: a stand-in for the room's crowd node. */
+/** The crowd's emotes. `feed` is for the lab: a stand-in for the room's crowd node. */
 export function CrowdRail({ room, dc = false, feed, onPlay }: { room: string; dc?: boolean
   feed?: (on: (b: CrowdBurst) => void) => () => void
   /** the lab and tests: told when a burst is shown */
   onPlay?: (e: CrowdEmote) => void }) {
   const [on] = useCrowdOn()
-  const [chips, setChips] = useState<Chip[]>([])
-  const [place, setPlace] = useState<RailPlace | null>(null)
+  const [bursts, setBursts] = useState<Burst[]>([])
   const id = useRef(1)
   const lastSound = useRef(0)
-  const timer = useRef(0)
   useEffect(() => {
-    if (!on || !room) { setChips([]); return }
+    if (!on || !room) { setBursts([]); return }
     const sub = feed ?? ((cb: (b: CrowdBurst) => void) => subscribeCrowd(room, cb))
     const off = sub(b => {
-      const p = railPlace(readRailView())
-      setPlace(p)
-      if (p.slots === 0) return
+      const v = readRailView()
       const now = Date.now()
-      setChips(list => pushChip(list, b.e, now, p.slots, id.current++))
-      window.clearTimeout(timer.current)
-      timer.current = window.setTimeout(() => setChips([]), CHIP_MS + 60)
+      setBursts(list => pushBurst(list, b.e, now, v, id.current++))
       onPlay?.(b.e)
       if (now - lastSound.current >= SOUND_GAP_MS) { lastSound.current = now; cue('shared', 'crowd') }
     })
-    return () => { off(); window.clearTimeout(timer.current) }
+    return () => { off() }
   }, [on, room, feed, onPlay])
-  // a chip that has had its time goes (each merge restarts the one clock for the whole stack: the newest chip's)
+  // one that has had its time goes
   useEffect(() => {
-    if (!chips.length) return
-    const t = window.setInterval(() => setChips(list => { const now = Date.now(); const keep = list.filter(c => now - c.at < CHIP_MS); return keep.length === list.length ? list : keep }), 300)
+    if (!bursts.length) return
+    const t = window.setInterval(() => setBursts(list => { const now = Date.now(); const keep = list.filter(c => now - c.at < CHIP_MS); return keep.length === list.length ? list : keep }), 300)
     return () => window.clearInterval(t)
-  }, [chips.length])
-  if (!on || !place || !chips.length) return null
+  }, [bursts.length])
+  if (!on || !bursts.length) return null
   return (
-    <div aria-hidden data-crowd-rail style={{ position: 'fixed', zIndex: 61, right: place.right, top: place.top, width: place.width, display: 'flex', flexDirection: 'column', gap: place.gap, pointerEvents: 'none' }}>
-      {chips.map(c => <ChipView key={c.id} chip={c} dc={dc} />)}
+    <div aria-hidden data-crowd-rail style={{ position: 'fixed', zIndex: 61, inset: 0, overflow: 'hidden', pointerEvents: 'none' }}>
+      {bursts.map(b => <BurstView key={b.id} b={b} dc={dc} />)}
     </div>
   )
 }

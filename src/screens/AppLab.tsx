@@ -374,8 +374,8 @@ function CrowdStage({ dc, auto, onClose }: { dc: boolean; auto: boolean; onClose
   const fire = useCallback((e: CrowdEmote) => cb.current?.({ from: 'lab', e, at: Date.now() }), [])
   useEffect(() => {
     if (!auto) return
-    const seq: CrowdEmote[] = ['pow', 'gg', 'gg', 'gg', 'popcorn']
-    const ts = seq.map((e, i) => window.setTimeout(() => fire(e), 500 + i * 450))
+    const seq: CrowdEmote[] = ['pow', 'haha', 'gg', 'gg', 'gg', 'wow', 'oof', 'clutch', 'boo', 'popcorn']
+    const ts = seq.map((e, i) => window.setTimeout(() => fire(e), 500 + i * 350))
     return () => ts.forEach(clearTimeout)
   }, [auto, fire])
   const top = 'calc(var(--pg-safe-top, env(safe-area-inset-top, 0px)) + 10px)'

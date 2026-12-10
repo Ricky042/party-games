@@ -1,16 +1,21 @@
-// Where the crowd rail goes (decision 639): a column of chips on the right edge, in the band between the seat strip and the
-// bottom bar, centred in it. Pure numbers in, numbers out, so it can be tested at the three phone sizes.
+// Where the crowd's emotes go (decision 639, then the user's call: "random positions on both sides, each time a little
+// different"): each one pops up at the left or right edge, at a random height in the band between the seat strip and the
+// bottom bar, a little in from the edge and a little tilted, clear of the others on its side when it can be. Pure numbers
+// in, numbers out (the dice passed in), so it can be tested at the three phone sizes.
 import type { CrowdEmote } from '../../hooks/talkStore'
 
-export const CHIP_W = 52
-export const CHIP_H = 58
-export const CHIP_GAP = 8
-/** the rail's gap from the strip, the bar, and the right edge */
+/** a sticker and its word */
+export const BURST_W = 78
+export const BURST_H = 86
+/** the band's gap from the strip and the bar; the least gap from the screen's edge, and how much further in it may sit */
 export const PAD = 10
-export const EDGE = 6
-/** how long a chip stays, and how long a repeat of the same emote still merges into it ("x3") */
+export const EDGE = 4
+export const JITTER = 14
+/** the most tilt either way, in degrees */
+export const TILT = 12
+/** how long one stays, and how long a repeat of the same emote still merges into it ("x3") */
 export const CHIP_MS = 2400
-/** short phones (375 × 667) get two slots, the rest three */
+/** short phones (375 × 667) hold two a side, the rest three */
 export const SHORT_H = 700
 
 export interface RailView {
@@ -21,24 +26,52 @@ export interface RailView {
   /** the top of the bottom bar (or the safe area's top edge, when a game has none) */
   barTop: number
 }
-export interface RailPlace { slots: number; top: number; right: number; width: number; chipH: number; gap: number }
-
-/** How many chips fit between the strip and the bar (at most 3; at most 2 on a short phone), and where the stack of them starts. */
-export function railPlace(v: RailView): RailPlace {
-  const avail = v.barTop - v.stripBottom - PAD * 2
-  const fit = Math.floor((avail + CHIP_GAP) / (CHIP_H + CHIP_GAP))
-  const slots = Math.max(0, Math.min(v.h < SHORT_H ? 2 : 3, fit))
-  const full = slots * CHIP_H + Math.max(0, slots - 1) * CHIP_GAP
-  return { slots, top: Math.round(v.stripBottom + PAD + (avail - full) / 2), right: EDGE, width: CHIP_W, chipH: CHIP_H, gap: CHIP_GAP }
+export type Side = 'left' | 'right'
+export interface Burst {
+  id: number; e: CrowdEmote; n: number
+  /** when it last arrived (ms) */
+  at: number
+  /** goes up on each merge, to restart its time with a bump */
+  touch: number
+  side: Side
+  /** from its own edge, and from the top of the window */
+  x: number; y: number
+  tilt: number
 }
 
-export interface Chip { id: number; e: CrowdEmote; n: number; /** when it last arrived (ms) */ at: number; /** goes up on each merge, to restart the fade */ touch: number }
+export const perSide = (h: number) => (h < SHORT_H ? 2 : 3)
 
-/** A new emote joins the stack: the same emote still up merges into its chip ("x3"), otherwise a new chip at the bottom.
- *  Chips past their time are dropped, and only the newest `slots` stay. */
-export function pushChip(chips: Chip[], e: CrowdEmote, now: number, slots: number, nextId: number): Chip[] {
-  const live = chips.filter(c => now - c.at < CHIP_MS)
-  const same = live.find(c => c.e === e)
-  const out = same ? live.map(c => (c === same ? { ...c, n: c.n + 1, at: now, touch: c.touch + 1 } : c)) : [...live, { id: nextId, e, n: 1, at: now, touch: 0 }]
-  return slots > 0 ? out.slice(-slots) : []
+/** The band a burst's top may sit in; null when not even one fits. */
+export function band(v: RailView): { top: number; bottom: number } | null {
+  const top = v.stripBottom + PAD, bottom = v.barTop - PAD - BURST_H
+  return bottom >= top ? { top: Math.round(top), bottom: Math.round(bottom) } : null
+}
+
+/** A new emote among those up: the same emote still up merges into it ("x3"); otherwise it goes to the side with fewer
+ *  (either, at even), at a random height clear of that side's others if one of a few tries is, else the clearest; the
+ *  oldest on a full side makes room. Those past their time are dropped. */
+export function pushBurst(list: Burst[], e: CrowdEmote, now: number, v: RailView, nextId: number, rand: () => number = Math.random): Burst[] {
+  const live = list.filter(b => now - b.at < CHIP_MS)
+  const same = live.find(b => b.e === e)
+  if (same) return live.map(b => (b === same ? { ...b, n: b.n + 1, at: now, touch: b.touch + 1 } : b))
+  const room = band(v)
+  if (!room) return []
+  const count = (s: Side) => live.filter(b => b.side === s).length
+  const l = count('left'), r = count('right')
+  const side: Side = l < r ? 'left' : r < l ? 'right' : rand() < 0.5 ? 'left' : 'right'
+  let keep = live
+  const mine = live.filter(b => b.side === side)
+  if (mine.length >= perSide(v.h)) keep = live.filter(b => b !== mine[0])
+  const others = keep.filter(b => b.side === side)
+  const gap = (y: number) => others.reduce((m, b) => Math.min(m, Math.abs(b.y - y)), Infinity)
+  let y = room.top, best = -1
+  for (let i = 0; i < 10; i++) {
+    const cand = Math.round(room.top + rand() * (room.bottom - room.top))
+    const g = gap(cand)
+    if (g > best) { best = g; y = cand }
+    if (g >= BURST_H * 0.9) break
+  }
+  const x = Math.round(EDGE + rand() * JITTER)
+  const tilt = Math.round((rand() * 2 - 1) * TILT)
+  return [...keep, { id: nextId, e, n: 1, at: now, touch: 0, side, x, y, tilt }]
 }

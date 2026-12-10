@@ -10,6 +10,7 @@ import { useGameTheme } from '../../design/theme'
 import { C, chalkA } from '../../design/tokens'
 import { color, font } from '../dc/tokens'
 import { CROWD_ART } from './crowdArt'
+import { stickerSvg } from './crowdSticker'
 
 const BOT = 'var(--pg-safe-bottom, env(safe-area-inset-bottom, 0px))'
 const INK = '#2b2119'
@@ -56,19 +57,19 @@ export function CrowdPicker({ room, dc = false, inline = false, send }: { room: 
   }
 
   const label = cool ? `React, ${secs} seconds` : 'React to the game'
-  const glyph = CROWD_ART.pow.glyph(dc ? color.gold : lamp.accent, INK)
+  const glyph = stickerSvg('pow', 'cpt')
   const trigger = inline
     ? (
       <button type="button" className="pg-focus" aria-label={label} aria-expanded={open} onClick={() => setOpen(o => !o)}
         style={{ flex: 'none', minWidth: 40, height: 40, padding: 0, borderRadius: 20, boxSizing: 'border-box', cursor: 'pointer', border: '1.5px solid rgba(238,224,196,.35)', background: 'transparent', color: color.newsprint,
           display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: font.display, fontSize: 15, opacity: cool ? 0.6 : 1, touchAction: 'manipulation' }}>
-        {cool ? secs : <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden dangerouslySetInnerHTML={{ __html: glyph }} />}
+        {cool ? secs : <svg width="22" height="22" viewBox="0 0 64 64" aria-hidden style={{ overflow: 'visible' }} dangerouslySetInnerHTML={{ __html: glyph }} />}
       </button>
     ) : (
       <button type="button" className="pg-focus" aria-label={label} aria-expanded={open} onClick={() => setOpen(o => !o)}
         style={{ position: 'fixed', zIndex: 40, right: 8, bottom: `calc(${BOT} + 112px)`, width: 44, height: 44, borderRadius: 22, boxSizing: 'border-box', cursor: 'pointer', border: `1px solid ${chalkA(0.28)}`, background: lamp.raised, color: C.chalk,
           display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 800, fontSize: 16, boxShadow: '0 3px 6px rgba(10,8,6,.4)', opacity: cool ? 0.6 : 1, touchAction: 'manipulation' }}>
-        {cool ? secs : <svg width="26" height="26" viewBox="0 0 24 24" aria-hidden dangerouslySetInnerHTML={{ __html: glyph }} />}
+        {cool ? secs : <svg width="26" height="26" viewBox="0 0 64 64" aria-hidden style={{ overflow: 'visible' }} dangerouslySetInnerHTML={{ __html: glyph }} />}
       </button>
     )
   const dark = !dc
@@ -89,9 +90,9 @@ export function CrowdPicker({ room, dc = false, inline = false, send }: { room: 
                 const a = CROWD_ART[e]
                 return (
                   <button key={e} type="button" className="pg-focus" aria-label={a.label} disabled={cool} onClick={() => { void go(e) }}
-                    style={{ minHeight: 64, minWidth: 0, padding: '6px 2px 5px', boxSizing: 'border-box', borderRadius: dc ? 10 : 12, cursor: cool ? 'default' : 'pointer', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'space-between', gap: 2,
-                      background: dc ? a.color : lamp.table, color: dc ? INK : C.chalk, border: dc ? `2.5px solid ${INK}` : `1px solid ${chalkA(0.22)}`, boxShadow: dc ? `2px 2px 0 ${INK}` : 'none', opacity: cool ? 0.4 : 1, touchAction: 'manipulation' }}>
-                    <svg width="30" height="30" viewBox="0 0 24 24" aria-hidden dangerouslySetInnerHTML={{ __html: a.glyph(dc ? '#fff' : lamp.accent, dc ? INK : '#1f1a15') }} />
+                    style={{ minHeight: 74, minWidth: 0, padding: '6px 2px 5px', boxSizing: 'border-box', borderRadius: dc ? 10 : 12, cursor: cool ? 'default' : 'pointer', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'space-between', gap: 2,
+                      background: dc ? '#fffaf0' : lamp.table, color: dc ? INK : C.chalk, border: dc ? `2.5px solid ${INK}` : `1px solid ${chalkA(0.22)}`, boxShadow: dc ? `2px 2px 0 ${INK}` : 'none', opacity: cool ? 0.4 : 1, touchAction: 'manipulation' }}>
+                    <svg width="40" height="40" viewBox="0 0 64 64" aria-hidden style={{ overflow: 'visible' }} dangerouslySetInnerHTML={{ __html: stickerSvg(e, 'cp' + e) }} />
                     <span style={dc ? { fontFamily: font.display, fontSize: 13, letterSpacing: '.04em', lineHeight: 1 } : { fontSize: 10.5, fontWeight: 700, lineHeight: 1 }}>{a.word}</span>
                   </button>
                 )

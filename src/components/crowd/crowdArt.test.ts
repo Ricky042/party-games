@@ -16,3 +16,15 @@ describe('the crowd emotes', () => {
     }
   })
 })
+
+describe('the crowd stickers', () => {
+  it('draws each of the eight, its gradients its own', async () => {
+    const { stickerSvg } = await import('./crowdSticker')
+    for (const e of CROWD_EMOTES) {
+      const a = stickerSvg(e, 'u1'), b = stickerSvg(e, 'u2')
+      expect(a.length).toBeGreaterThan(300)
+      expect(a).not.toMatch(/undefined|NaN/)
+      if (a.includes('id="')) expect(b).not.toContain('id="u1')
+    }
+  })
+})
