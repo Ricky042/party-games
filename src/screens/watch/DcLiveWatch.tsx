@@ -15,6 +15,7 @@ import { color, font, night } from '../../components/dc/tokens'
 import { spectatorGame } from './spectatorGame'
 import { DcGameScreen } from '../DcGameScreen'
 import { DcEndScreen } from '../DcEndScreen'
+import { CrowdPicker } from '../../components/crowd/CrowdPicker'
 
 const BAR = 44
 const TOP = 'var(--pg-safe-top, env(safe-area-inset-top, 0px))'
@@ -34,7 +35,9 @@ const chip = (on: boolean): CSSProperties => ({
 })
 
 /** The room as it is, from one seat at a time: the part that needs no Firebase (the lab and the tests use it on a local table). */
-export function DcLiveWatchView({ gs, onLeave, write }: { gs: DcState; onLeave: () => void
+export function DcLiveWatchView({ gs, onLeave, write, room }: { gs: DcState; onLeave: () => void
+  /** the room's code: with it the strip has the crowd emote button (watchers only send there) */
+  room?: string
   /** the lab's and tests' spy on what the screens write (always nothing) */
   write?: (paths: Record<string, unknown>) => Promise<void> }) {
   const order = useMemo(() => gs.seatOrder.filter(id => gs.players[id]), [gs.seatOrder, gs.players])
@@ -73,6 +76,7 @@ export function DcLiveWatchView({ gs, onLeave, write }: { gs: DcState; onLeave: 
           })}
         </div>
         {!following && <button type="button" className="pg-focus" onClick={() => { setFollowing(true); setCalm(false); setSeat(turn) }} style={{ ...chip(false), borderColor: color.gold, color: color.gold, fontSize: 13 }}>Follow</button>}
+        {room && <CrowdPicker room={room} dc inline />}
         <button type="button" className="pg-focus" aria-label="Stop watching" onClick={onLeave} style={{ ...chip(false), minWidth: 32, padding: 0, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
           <Icon name="leave" size={18} strokeWidth={2} />
         </button>
@@ -92,11 +96,11 @@ export function DcLiveWatchView({ gs, onLeave, write }: { gs: DcState; onLeave: 
 }
 
 /** The watcher's table in a live room (the room's state read by useDcWatchFeed): the sound bed, and the table. */
-export function DcLiveWatch({ gs, onLeave }: { gs: DcState; onLeave: () => void }) {
+export function DcLiveWatch({ gs, onLeave, room }: { gs: DcState; onLeave: () => void; room?: string }) {
   return (
     <>
       <DcAudio bed={dcBed(gs)} flavour={dcFlavour(gs)} />
-      <DcLiveWatchView gs={gs} onLeave={onLeave} />
+      <DcLiveWatchView gs={gs} onLeave={onLeave} room={room} />
     </>
   )
 }

@@ -167,6 +167,7 @@ export default function App() {
             <WatchHost active={!!game.room && game.room.phase !== 'lobby' && (game.isSoloMode || !!game.room.players?.[game.myPlayerId])}
               watchers={game.watchers} off={game.watchOff} isHost={game.isSoloMode || (game.room && hostOf(game.room)?.id) === game.myPlayerId}
               onSet={on => { game.setRoomWatch(on).catch(() => {}) }}
+              crowd={game.roomCode && !game.isSoloMode ? { room: game.roomCode, dc: !!game.dcGameState } : undefined}
               hands={game.dcGameState ? { on: !game.watchHandsOff, onSet: on => { game.setRoomWatchHands(on).catch(() => {}) } } : undefined}>
             <ErrorBoundary>
               {/* each game's screens are separate chunks; the fallback shows only while one downloads */}

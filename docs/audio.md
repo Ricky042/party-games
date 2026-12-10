@@ -26,6 +26,7 @@ the `AudioContext`; they call a cue by name.
 
 - No two games share a sound. A game with its own pack has its own version of every name it plays (DC has its own sheetIn, sheetOut, toast, countdown, tick, win, lose and draw); the shared pack is only for games with none.
 - No sound or haptic may depend on secret role information. In a hidden-role game the same cue plays on every phone.
+- **Crowd cue.** The shared pack has a quiet `crowd` cue (a watcher's emote landing on a player's screen, decision 639): at most once per 1.5 s, no haptic for players; the sender gets a light tap haptic. DC plays it from the shared pack too. Muted by the Crowd switch (`pg_crowd`).
 - Write no sound code in a screen: add a cue to the game's pack.
 - A cue inside an animated show is timed from that show's own times (`derive/duelShow.ts`), never a second set of guesses; its timers are cleared on unmount so a skip stops them.
 - A turn cue plays only once the last move has played out and the table is idle, never on a reload.

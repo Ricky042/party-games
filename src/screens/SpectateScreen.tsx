@@ -13,6 +13,8 @@ import type { GameFlavor } from '../design/games'
 import { Screen, TopStrip, Token, PrimaryButton, SecondaryButton, EmptyState, ErrorState } from '../design/components'
 import { initialsFor } from '../design/utils'
 import { RoomCodeContext } from '../design/roomCodeContext'
+import { CrowdRail } from '../components/crowd/CrowdRail'
+import { CrowdPicker } from '../components/crowd/CrowdPicker'
 import { MAX_WATCHERS, useSpectate } from '../hooks/spectateStore'
 import { useListedForJoin } from '../hooks/openRoomsStore'
 import { useDcWatchFeed } from '../hooks/useDcWatchFeed'
@@ -187,7 +189,9 @@ function Table({ view, code, status, watchers, onLeave, onBoard, onSit }: { view
 /** The watcher's screen for a given view and state (no Firebase): the app lab uses it on pretend data. */
 export function SpectateTable(p: { view: SpectateView | null; code: string; status: SpectateStatus; watchers: number; onLeave: () => void; onSit?: () => Promise<boolean>
   /** a DC game's room as read from Firebase (SpectateScreen): its real screens are drawn from it unless the host hides hands */
-  dcFeed?: DcWatchFeed }) {
+  dcFeed?: DcWatchFeed
+  /** a real room (SpectateScreen): the crowd rail and the react button, which read and write Firebase; off in the app lab */
+  crowd?: boolean }) {
   const flavor = flavorOfView(p.status === 'live' ? p.view : null)
   // a game with a real board in the view gets it; the generic table (scores, log) stays one tap away, and is what
   // shows for a lobby, a finished game, or a board that doesn't decode
@@ -207,7 +211,7 @@ export function SpectateTable(p: { view: SpectateView | null; code: string; stat
           <ErrorBoundary fallback={<Table {...p} />}>
             <Suspense fallback={<Screen fixedHeight><div role="status" style={{ ...T.lead, color: C.smoke, padding: 24 }}>Loading the table…</div></Screen>}>
               {dcLoading ? <Screen fixedHeight><div role="status" style={{ ...T.lead, color: C.smoke, padding: 24 }}>Loading the table…</div></Screen>
-                : dcLive ? <DcLiveWatch gs={dcLive} onLeave={p.onLeave} />
+                : dcLive ? <DcLiveWatch gs={dcLive} onLeave={p.onLeave} room={p.code} />
                 : lotr ? <LotrWatch w={lotr} code={p.code} watchers={p.watchers} onLeave={p.onLeave} onTable={() => setGeneric(true)} />
                 : duel ? <DuelWatch w={duel} code={p.code} watchers={p.watchers} onLeave={p.onLeave} onTable={() => setGeneric(true)} />
                 : dc ? <DcWatch w={dc} code={p.code} watchers={p.watchers} onLeave={p.onLeave} onTable={() => setGeneric(true)} />
@@ -215,6 +219,9 @@ export function SpectateTable(p: { view: SpectateView | null; code: string; stat
             </Suspense>
           </ErrorBoundary>
         ) : <Table {...p} onBoard={board ? () => setGeneric(false) : undefined} />}
+        {/* the crowd: every watcher sees the rail; the generic screens get the react button (a DC table has it in its strip) */}
+        {p.crowd && p.status === 'live' && p.view && p.view.phase !== 'lobby' && <CrowdRail room={p.code} dc={!!dcLive} />}
+        {p.crowd && p.status === 'live' && p.view && p.view.phase !== 'lobby' && !dcLive && <CrowdPicker room={p.code} />}
       </RoomCodeContext.Provider>
     </GameThemeProvider>
   )
@@ -226,5 +233,5 @@ export function SpectateScreen({ code, onLeave, onSit }: { code: string; onLeave
   const listed = useListedForJoin(code)
   // a DC game in play: its room is read too, to draw the player's own screens (unless the host hides hands)
   const dcFeed = useDcWatchFeed(code, status === 'live' && view?.game === 'dc' && view.phase !== 'lobby')
-  return <SpectateTable view={view} code={code} status={status} watchers={watchers} onLeave={onLeave} onSit={listed ? onSit : undefined} dcFeed={dcFeed} />
+  return <SpectateTable view={view} code={code} status={status} watchers={watchers} onLeave={onLeave} onSit={listed ? onSit : undefined} dcFeed={dcFeed} crowd />
 }

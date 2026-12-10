@@ -60,6 +60,7 @@ import type { DcMotionApi } from '../components/dc/motion'
 import { StripTalkContext, TalkSettingsContext, useTableTalk, useTalkSettings } from '../components/dc/emotes/useTableTalk'
 import { EmotePicker, TalkLayer } from '../components/dc/emotes/TalkLayer'
 import { ChatPane, TalkSetRow } from '../components/dc/emotes/ChatPane'
+import { useCrowdOn } from '../components/crowd/crowdPrefs'
 import {
   actOf, andList, askingCardOf, attackText, defenseLine, faceOf, happenedTo, heroName, heroText, logLine, logTurns, playerLabel, seatsOf, takeItLine,
   ownBanners, ownTurnNews, promptWaitsForPlay, scratchItem, setForgeView, setWolView, shownItem, turnRecap, unmovedBy, untouchedBy, zonesHash,
@@ -567,6 +568,7 @@ const DcGameBody = memo(function DcGameBody({ game, motion: motionApi, initialVi
   const shownLast = useRef('')
   // table talk: its layer hides under a sheet; MUTE in a player's view and TABLE TALK in the menu
   const talkSettings = useTalkSettings()
+  const [crowdShown, setCrowdShown] = useCrowdOn()
   useEffect(() => { onCovered?.(menuOpen || heroOpen || !!sheet) }, [menuOpen, heroOpen, sheet, onCovered])
   const muteRow = (pid: string) => talkSettings ? { on: talkSettings.prefs.muted.includes(pid), onToggle: () => talkSettings.toggleMute(pid) } : undefined
   useEffect(() => { setSpellOpen(false) }, [gs?.turn?.pid])
@@ -1676,6 +1678,7 @@ const DcGameBody = memo(function DcGameBody({ game, motion: motionApi, initialVi
       <>
         <MenuView roomCode={gs.roomCode} onBack={() => setMenuOpen(false)} onSound={() => setSoundOpen(true)}
           talk={talkSettings ? { emotes: talkSettings.prefs.emotes, bubbles: talkSettings.prefs.bubbles,
+            ...(spectator ? {} : { crowd: crowdShown, onCrowd: () => setCrowdShown(!crowdShown) }),
             onEmotes: () => talkSettings.setPrefs(x => ({ ...x, emotes: !x.emotes })), onBubbles: () => talkSettings.setPrefs(x => ({ ...x, bubbles: !x.bubbles })) } : undefined}
           onCards={() => { setMenuOpen(false); setSheet({ kind: 'piles', tab: playing ? 'played' : 'hand' }) }}
           onHero={() => { setMenuOpen(false); setHeroOpen(true) }} onLeave={() => (spectator ? void leaveGame() : setLeaving(true))}

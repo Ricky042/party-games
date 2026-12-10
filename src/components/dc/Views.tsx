@@ -864,7 +864,9 @@ export function CardView(p: {
 
 export function MenuView(p: { roomCode: string; onCards: () => void; onHero: () => void; onLeave: () => void; onBack: () => void; onSound: () => void
   /** table talk's two switches (final_A/dc-chat §6) */
-  talk?: { emotes: boolean; bubbles: boolean; onEmotes: () => void; onBubbles: () => void }
+  talk?: { emotes: boolean; bubbles: boolean; onEmotes: () => void; onBubbles: () => void
+    /** the crowd rail (what watchers send); not offered to a watcher */
+    crowd?: boolean; onCrowd?: () => void }
   /** Emerald Dawn: you at a glance (Will, Crypt, VP, who you lean towards), and four tiles for your piles and commander */
   you?: YouData }) {
   const watch = useWatch()
@@ -890,6 +892,7 @@ export function MenuView(p: { roomCode: string; onCards: () => void; onHero: () 
             <div style={{ fontFamily: font.body, fontWeight: 700, fontSize: 11, letterSpacing: '.1em', opacity: 0.75, paddingTop: 2 }}>TABLE TALK</div>
             <TalkSetRow title="EMOTES" note="Other players’ emotes over their seats. You can still send yours." on={p.talk.emotes} onToggle={p.talk.onEmotes} />
             <TalkSetRow title="CHAT BUBBLES" note="Short messages over the sender’s seat. Off: messages only land in CHAT, with the badge on LOG." on={p.talk.bubbles} onToggle={p.talk.onBubbles} top />
+            {p.talk.onCrowd ? <TalkSetRow title="CROWD" note="Emotes from the people watching, at the edge of the screen. Off: hidden and silent." on={p.talk.crowd !== false} onToggle={p.talk.onCrowd} top /> : null}
           </div>
         ) : null}
         {p.you ? <YouCard y={p.you} /> : null}

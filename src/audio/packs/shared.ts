@@ -12,6 +12,7 @@ export const sharedPack: SoundPack = {
     { label: 'Interface: buttons and sheets', cues: ['tap', 'toggle', 'sheetIn', 'sheetOut', 'error', 'toast'] },
     { label: 'The room: joining and leaving', cues: ['join', 'leave', 'playAgain'] },
     { label: 'Turns and timers', cues: ['yourTurn', 'call', 'countdown', 'tick'] },
+    { label: 'Watchers: the crowd', cues: ['crowd'] },
     { label: 'Endings', cues: ['win', 'lose', 'draw'] },
   ],
   cues: {
@@ -34,6 +35,11 @@ export const sharedPack: SoundPack = {
       s.tone({ freq: 190, type: 'sawtooth', dur: 0.18, gain: 0.08, at: 0.1, to: 140 })
     },
     toast: s => s.tone({ freq: N.E5, type: 'sine', dur: 0.2, gain: 0.1 }),
+    // The crowd: a watcher's emote lands on every player's screen. Quiet and brief (a soft pop and a bright blink), no haptic.
+    crowd: s => {
+      s.tone({ freq: 392 * s.vary(), type: 'sine', dur: 0.09, gain: 0.07, to: 540 })
+      s.tone({ freq: N.C6, type: 'triangle', dur: 0.12, gain: 0.035, at: 0.05 })
+    },
     // Your turn: warm and rising; the first sound a player learns to trust.
     yourTurn: s => s.run([N.C5, N.E5, N.G5], 0.11, { type: 'triangle', dur: 0.32, gain: 0.18 }),
     call: s => s.run([880, 1174.66], 0.09, { type: 'triangle', dur: 0.3, gain: 0.18 }),

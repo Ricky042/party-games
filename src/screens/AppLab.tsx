@@ -1,7 +1,7 @@
 // The app lab at /#/app-lab: the things that aren't a game's screen, shown on pretend data so they can be seen without
 // playing: the You sheet (games, empty, loading, error, developer), the recap after a game, the connection bar, the error
 // and loading looks, and a small simulator run in the browser. Nothing here reads or writes the live database.
-import { useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { LabPage, btn, small } from './LabPage'
 import { GameThemeProvider } from '../design/theme'
@@ -23,6 +23,10 @@ import { buildInitialHarmoniesState, buildHarmoniesPlayer, buildHarmoniesBot, st
 import { buildDcPlayer, buildInitialDcState, setDcOptions, startDc } from '../utils/dcLogic'
 import { duelSituation } from './duelLabScenarios'
 import { WatchHost } from '../components/WatchChip'
+import { CrowdRail } from '../components/crowd/CrowdRail'
+import { CrowdPicker } from '../components/crowd/CrowdPicker'
+import { CROWD_EMOTES } from '../hooks/talkStore'
+import type { CrowdBurst, CrowdEmote } from '../hooks/talkStore'
 import { OpenRoomsView } from '../components/openRooms/Rooms'
 import { roomOrder } from '../utils/openRooms'
 import type { ListedRoom } from '../utils/openRooms'
@@ -197,6 +201,7 @@ type Show =
   | { k: 'watch'; view: keyof typeof WATCH_VIEWS | null; status: SpectateStatus }
   | { k: 'rooms'; only: boolean }
   | { k: 'chip'; watchers: number; off: boolean; isHost: boolean }
+  | { k: 'crowd'; dc: boolean; auto: boolean }
   | { k: 'wn'; mode: 'popup' | 'history'; releases: Release[]; game: string }
 
 // What's new fixtures. ?wn=popup|behind3|history|historylong|long (and &game=dc) opens a case straight from the URL for the visual check.
@@ -216,6 +221,8 @@ const LONG: Release = {
 }
 function wnFromUrl(): Show | null {
   const q = new URLSearchParams(window.location.hash.split('?')[1] ?? '')
+  const crowd = q.get('crowd')
+  if (crowd) return { k: 'crowd', dc: crowd === 'dc', auto: true }
   const wn = q.get('wn'); if (!wn) return null
   const game = q.get('game') ?? 'all'
   if (wn === 'popup') return { k: 'wn', mode: 'popup', releases: RELEASES.slice(0, 1), game }
@@ -308,6 +315,13 @@ export default function AppLab() {
         {b('Host: watching off', { k: 'chip', watchers: 0, off: true, isHost: true })}
       </Section>
 
+      <Section title="The crowd rail" what="What watchers send: chips on the right edge of every player’s screen, between the seat strip and the bottom bar, up to three (two at 375 × 667). The same emote again merges as x2, x3. The picker is what a watcher sees. Pretend room: nothing is sent.">
+        {b('In a DC game', { k: 'crowd', dc: true, auto: false })}
+        {b('In another game (lamp)', { k: 'crowd', dc: false, auto: false })}
+        {b('Plays a burst by itself (DC)', { k: 'crowd', dc: true, auto: true })}
+        {b('Plays a burst by itself (lamp)', { k: 'crowd', dc: false, auto: true })}
+      </Section>
+
       <Section title="What’s new" what="The app-wide changelog: the pop-up on Home when a phone is behind, and the history from Home’s star button. Pretend storage: nothing is written.">
         {b('Pop-up (one behind)', { k: 'wn', mode: 'popup', releases: RELEASES.slice(0, 1), game: 'all' })}
         {b('Pop-up (three behind)', { k: 'wn', mode: 'popup', releases: RELEASES, game: 'all' })}
@@ -347,8 +361,39 @@ export default function AppLab() {
           onSeeAll={() => setShow({ k: 'wn', mode: 'history', releases: RELEASES, game: 'all' })} />
       )}
       {show?.k === 'chip' && <ChipStage show={show} onClose={close} />}
+      {show?.k === 'crowd' && <CrowdStage dc={show.dc} auto={show.auto} onClose={close} />}
       {show?.k === 'loading' && <Stage onClose={close}><div style={{ padding: '40vh 24px 0', textAlign: 'center', ...T.lead, color: C.smoke }} role="status">Loading…</div></Stage>}
     </LabPage>
+  )
+}
+
+/** The rail over a pretend table: a seat strip on top, a bar at the bottom, and buttons that send each emote into it. */
+function CrowdStage({ dc, auto, onClose }: { dc: boolean; auto: boolean; onClose: () => void }) {
+  const cb = useRef<((b: CrowdBurst) => void) | null>(null)
+  const feed = useCallback((on: (b: CrowdBurst) => void) => { cb.current = on; return () => { cb.current = null } }, [])
+  const fire = useCallback((e: CrowdEmote) => cb.current?.({ from: 'lab', e, at: Date.now() }), [])
+  useEffect(() => {
+    if (!auto) return
+    const seq: CrowdEmote[] = ['pow', 'gg', 'gg', 'gg', 'popcorn']
+    const ts = seq.map((e, i) => window.setTimeout(() => fire(e), 500 + i * 450))
+    return () => ts.forEach(clearTimeout)
+  }, [auto, fire])
+  const top = 'calc(var(--pg-safe-top, env(safe-area-inset-top, 0px)) + 10px)'
+  return (
+    <GameThemeProvider flavor={dc ? null : getGame('skull')!}>
+      <div style={{ position: 'fixed', inset: 0, zIndex: 100, background: dc ? '#2b2119' : '#241c16', color: C.chalk }}>
+        <div data-talk-strip style={{ position: 'absolute', left: 12, right: 12, top, height: 36, borderRadius: 18, background: 'rgba(255,255,255,.12)' }} />
+        <div data-dc={dc ? 'bottomBar' : undefined} style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: 102, background: dc ? '#1d1712' : '#191511' }} />
+        <CrowdRail room="LAB" dc={dc} feed={feed} />
+        <div style={{ position: 'absolute', left: 16, bottom: 'calc(var(--pg-safe-bottom, env(safe-area-inset-bottom, 0px)) + 120px)', display: 'flex', flexWrap: 'wrap', gap: 6, maxWidth: 240 }}>
+          {CROWD_EMOTES.map(e => <button key={e} style={{ ...btn, minHeight: 44 }} onClick={() => fire(e)}>{e}</button>)}
+        </div>
+        <div style={{ position: 'absolute', left: 16, top: `calc(${top} + 52px)` }}><CrowdPicker room="LAB" dc={dc} inline={dc} send={() => undefined} /></div>
+        <div style={{ position: 'absolute', left: 16, right: 16, bottom: 'calc(var(--pg-safe-bottom, env(safe-area-inset-bottom, 0px)) + 16px)', display: 'flex', justifyContent: 'center' }}>
+          <button style={{ ...btn, minWidth: 140 }} onClick={onClose}>Close</button>
+        </div>
+      </div>
+    </GameThemeProvider>
   )
 }
 

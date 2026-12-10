@@ -28,6 +28,15 @@
             }
           }
         },
+        "crowd": {
+          "$uid": {
+            ".write": "auth != null && auth.uid === $uid && newData.exists() && (!data.exists() || now >= data.child('at').val() + 3000) && root.child('spectate').child($roomCode).child('watchers').child(auth.uid).exists() && root.child('games').child($roomCode).child('watch').val() !== false",
+            ".validate": "newData.hasChildren(['e', 'at']) && newData.child('at').val() === now && newData.child('e').val().matches(/^(pow|wow|haha|oof|gg|clutch|boo|popcorn)$/) && (!newData.child('name').exists() || (newData.child('name').isString() && newData.child('name').val().length <= 20))",
+            "$other": {
+              ".validate": "$other === 'e' || $other === 'at' || $other === 'name'"
+            }
+          }
+        },
         "chat": {
           ".write": "auth != null && !newData.exists()",
           "$msgId": {

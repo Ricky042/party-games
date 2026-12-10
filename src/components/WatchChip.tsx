@@ -10,6 +10,8 @@ import { Icon } from '../design/icons'
 import { Sheet, Segmented } from '../design/components'
 import { WatchContext, useWatch } from '../design/roomCodeContext'
 import type { WatchInfo } from '../design/roomCodeContext'
+import { CrowdRail } from './crowd/CrowdRail'
+import { useCrowdOn } from './crowd/crowdPrefs'
 
 const TOP = 'var(--pg-safe-top, env(safe-area-inset-top, 0px))'
 
@@ -50,6 +52,7 @@ export function WatchMark() {
 }
 
 function WatchSheet({ watchers, off, isHost, onSet, hands, onClose }: WatchChipProps & { onClose: () => void }) {
+  const [crowd, setCrowd] = useCrowdOn()
   const count = off ? 'Watching is off.' : watchers === 0 ? 'Nobody is watching right now.'
     : watchers === 1 ? 'One person is watching this game.' : `${watchers} people are watching this game.`
   return (
@@ -84,6 +87,17 @@ function WatchSheet({ watchers, off, isHost, onSet, hands, onClose }: WatchChipP
             )}
           </>
         ) : <p style={{ ...T.small, color: C.smoke, margin: 0 }}>The host can turn watching off.</p>}
+        {!off && (
+          <>
+            <div style={{ borderRadius: 12, boxShadow: `0 0 0 1px ${chalkA(0.22)}` }}>
+              <Segmented label="Crowd" value={crowd ? 'on' : 'off'} onChange={v => setCrowd(v === 'on')}
+                options={[{ value: 'on', label: 'Crowd shown' }, { value: 'off', label: 'Crowd hidden' }]} />
+            </div>
+            <p style={{ ...T.small, color: C.smoke, margin: 0 }}>
+              {crowd ? 'Emotes from the people watching slide in at the edge of your screen, with a soft sound. Saved on this phone.' : 'Emotes from the people watching are hidden and silent on this phone.'}
+            </p>
+          </>
+        )}
       </div>
     </Sheet>
   )
@@ -113,7 +127,9 @@ function WatchToast({ watchers, off }: { watchers: number; off: boolean }) {
 }
 
 /** Drawn once in App (and in the app lab) around a started game: provides the context and owns the sheet and toast. */
-export function WatchHost({ watchers, off, isHost, onSet, hands, active, children }: WatchChipProps & { active: boolean; children: ReactNode }) {
+export function WatchHost({ watchers, off, isHost, onSet, hands, active, crowd, children }: WatchChipProps & { active: boolean; children: ReactNode
+  /** the room, for the crowd rail (what the watchers send): drawn here once for every game; absent in the lab and solo play */
+  crowd?: { room: string; dc: boolean } }) {
   const [open, setOpen] = useState(false)
   const show = active && showsWatchChip({ watchers, off, isHost })
   const value: WatchInfo | null = active ? { watchers, off, isHost, show, open: () => setOpen(true) } : null
@@ -121,6 +137,7 @@ export function WatchHost({ watchers, off, isHost, onSet, hands, active, childre
     <WatchContext.Provider value={value}>
       {children}
       {active && <WatchToast watchers={watchers} off={off} />}
+      {active && crowd && !off && <CrowdRail room={crowd.room} dc={crowd.dc} />}
       {active && open && <WatchSheet watchers={watchers} off={off} isHost={isHost} onSet={onSet} hands={hands} onClose={() => setOpen(false)} />}
     </WatchContext.Provider>
   )
