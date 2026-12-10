@@ -359,8 +359,15 @@ ported as written to `components/dc/emotes/emoteArt.ts`).
   takes a tap): placement is `emotes/place.ts` (the handoff's `place()`, tested), two rows at most, at 75% of the
   handoff's size (`EMOTE_SCALE`, the user's call, #239). Your own come from your hero's disc while the strip shows it
   (your turn, by day), else from YOU; a strip scrolled out of view (the keyboard up) keeps the last seats seen. Each emote and
-  bubble is placed as it arrives, from the seats on the strip on screen (`data-talk-strip`, `data-talk-disc`); when a
-  takeover covers the strip it plays where the seats last were, without the seat rings. The end screen plays them too.
+  bubble is placed as it arrives, from the seats on the strip on screen (`data-talk-strip`, `data-talk-disc`). Seat
+  rings and the tails of emotes and bubbles follow the seat's disc every frame (the turn player's pill grows and
+  shrinks and moves the discs). The layer hides while anything covers the game: a sheet, a shown card, a flip, a
+  passive moment, the LOG, the Emerald Dawn intro, any takeover (the takeover ref), or anything that takes taps over
+  the strip's middle (an `elementsFromPoint` check; the emote picker's scrim is marked `data-talk-pass`). While
+  covered, others' emotes are skipped and chat bubbles wait (newest per seat, shown when the game is back if under
+  20 s old, `HELD_FRESH_MS`): the text is kept for the main screen (#643). When an emote goes, the ones left are
+  placed again in arrival order (`replaceEmotes` in `place.ts`) and slide (260 ms) back up to row 1; bubbles re-place
+  too. Emotes fly home to where their seat is at that moment. The end screen plays them too.
 - **The strip** (`PlayerStrip.tsx`, through `StripTalkContext`): hold YOU 400 ms for the picker (a tap still does what
   it did); the hold, open and cooldown rings; LOG's unread badge (chat only, 9+); a muted mark on a muted seat.
 - **Bot trash talk (#638, the user's ask, 2026-12-10):** Champion seats (`bot: 'champion'`) emote and chat about the game.

@@ -45,6 +45,14 @@ export function placeEmote(from: string, seat: SeatPoint, size: number, placed: 
   return { from, row, left, top: stripBottom + 16 + row * Math.round(z * 0.9), size: z, h, tail: seat.cx - left }
 }
 
+/** The emotes still up, placed again in the order they arrived, each at its own size, so one pushed to row 2 goes back
+ *  up to the top once the one above it has gone (the user's call). */
+export function replaceEmotes(items: { from: string; seat: SeatPoint; size: number; h: number }[], w: number, stripBottom: number): PlacedEmote[] {
+  const out: PlacedEmote[] = []
+  for (const it of items) out.push(placeEmote(it.from, it.seat, it.size, out, w, stripBottom, it.h))
+  return out
+}
+
 /** A bubble `width` wide, given the emotes up. */
 export function placeBubble(from: string, seat: SeatPoint, width: number, emotes: PlacedEmote[], w: number, stripBottom: number): PlacedBubble {
   const cx = clamp(seat.cx, 12 + width / 2, w - 12 - width / 2)

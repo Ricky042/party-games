@@ -24,6 +24,8 @@ export const EMOTE_MS = 2700
 export const BUBBLE_MS = 3400
 /** How long you hold YOU to open the picker. */
 export const HOLD_MS = 400
+/** A bubble that arrived while the game was covered still shows if the game is back within this long. */
+export const HELD_FRESH_MS = 20000
 
 /** What the seat strip draws of it: LOG's badge, the muted marks, the YOU disc's ring, the hold that opens the picker. */
 export interface StripTalk {
@@ -78,6 +80,7 @@ export function useTableTalk({ talk, me, turn, chatOnScreen, noTip }: {
   const timers = useRef<number[]>([])
   useEffect(() => () => timers.current.forEach(clearTimeout), [])
   const later = (ms: number, f: () => void) => { timers.current.push(window.setTimeout(f, ms)) }
+  const coveredNow = useRef(false)
   useEffect(() => {
     for (const e of talk?.emotes ?? []) {
       const key = e.from + ':' + e.at
@@ -85,7 +88,7 @@ export function useTableTalk({ talk, me, turn, chatOnScreen, noTip }: {
       seenEmotes.current.add(key)
       const p = prefsRef.current
       // your own always plays; others' unless muted, or Emotes is off
-      if (e.from !== me && (!p.emotes || p.muted.includes(e.from))) continue
+      if (e.from !== me && (!p.emotes || p.muted.includes(e.from) || coveredNow.current)) continue
       setEmotes(list => [...list, { key, from: e.from, mood: e.mood }])
       later(prefersReduced() ? 2300 : EMOTE_MS, () => setEmotes(list => list.filter(x => x.key !== key)))
     }
@@ -95,6 +98,22 @@ export function useTableTalk({ talk, me, turn, chatOnScreen, noTip }: {
   const [bubbles, setBubbles] = useState<ActiveBubble[]>([])
   const [unread, setUnread] = useState(0)
   const [kick, setKick] = useState(0)
+  // something is over the game (an attack, a shown card, a sheet): others' emotes are skipped, and bubbles wait for
+  // the game to be back (the newest per seat, if still fresh). The layer says when (TalkLayer).
+  const waiting = useRef<(ActiveBubble & { at: number })[]>([])
+  const showBubble = useCallback((b: ActiveBubble) => {
+    // a newer bubble from the same seat replaces the old one
+    setBubbles(list => [...list.filter(x => x.from !== b.from), b])
+    timers.current.push(window.setTimeout(() => setBubbles(list => list.filter(x => x.key !== b.key)), prefersReduced() ? 3240 : BUBBLE_MS))
+  }, [])
+  const setHeld = useCallback((on: boolean) => {
+    if (coveredNow.current === on) return
+    coveredNow.current = on
+    if (on) return
+    const fresh = waiting.current.filter(b => Date.now() - b.at < HELD_FRESH_MS)
+    waiting.current = []
+    for (const b of fresh) showBubble({ key: b.key, from: b.from, text: b.text })
+  }, [showBubble])
   const seenChat = useRef<Set<string> | null>(null)
   const onScreen = useRef(chatOnScreen)
   onScreen.current = chatOnScreen
@@ -108,13 +127,12 @@ export function useTableTalk({ talk, me, turn, chatOnScreen, noTip }: {
       const isMuted = m.from !== me && p.muted.includes(m.from)
       if (m.from !== me && !isMuted && !onScreen.current) { setUnread(n => n + 1); setKick(k => k + 1) }
       if (m.text.length <= DC_BUBBLE_MAX && (m.from === me || (p.bubbles && !isMuted))) {
-        const key = m.id
-        // a newer bubble from the same seat replaces the old one
-        setBubbles(list => [...list.filter(b => b.from !== m.from), { key, from: m.from, text: m.text }])
-        later(prefersReduced() ? 3240 : BUBBLE_MS, () => setBubbles(list => list.filter(x => x.key !== key)))
+        const b = { key: m.id, from: m.from, text: m.text }
+        if (coveredNow.current) waiting.current = [...waiting.current.filter(x => x.from !== m.from), { ...b, at: Date.now() }]
+        else showBubble(b)
       }
     }
-  }, [talk?.chat, talk?.chatReady, me])
+  }, [talk?.chat, talk?.chatReady, me, showBubble])
   useEffect(() => { if (chatOnScreen) setUnread(0) }, [chatOnScreen, talk?.chat])
 
   // ── the picker, its cooldown, the hold on YOU ──
@@ -187,7 +205,7 @@ export function useTableTalk({ talk, me, turn, chatOnScreen, noTip }: {
     hold,
   }
   return {
-    enabled: !!talk, strip, emotes, bubbles, unread, tip,
+    enabled: !!talk, strip, emotes, bubbles, unread, tip, setHeld,
     chat: (talk?.chat ?? []) as DcChatMsg[], sendChat,
     picker: { open: pickerOpen, close: () => setPickerOpen(false), coolLeft, send: sendEmote, tab: pickerTab, setTab: setPickerTab },
     prefs, setPrefs, toggleMute, settings,

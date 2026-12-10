@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { emoteSize, placeBubble, placeEmote } from './place'
+import { emoteSize, placeBubble, placeEmote, replaceEmotes } from './place'
 
 describe('DC table talk: where emotes and bubbles go', () => {
   it('sizes an emote at 75% of min(40% of the width, 20% of the height), 80% of that from three at once', () => {
@@ -28,5 +28,14 @@ describe('DC table talk: where emotes and bubbles go', () => {
     expect(placeBubble('p1', { cx: 100, cy: 70, r: 15 }, 120, [e], 390, 88).top).toBe(e.top + 156 + 14)
     expect(placeBubble('p2', { cx: 140, cy: 70, r: 15 }, 120, [e], 390, 88).top).toBe(e.top + 156 + 14)
     expect(placeBubble('p3', { cx: 330, cy: 70, r: 15 }, 100, [e], 390, 88).top).toBe(104)
+  })
+  it('moves an emote pushed to row 2 back to the top once the one above it has gone', () => {
+    const seat = { cx: 150, cy: 70, r: 15 }
+    const a = placeEmote('p1', seat, 125, [], 390, 88)
+    const b = placeEmote('p1', seat, 125, [a], 390, 88)
+    expect(b.row).toBe(1)
+    const [again] = replaceEmotes([{ from: 'p1', seat, size: 125, h: 125 }], 390, 88)
+    expect(again.row).toBe(0)
+    expect(again.top).toBe(104)
   })
 })

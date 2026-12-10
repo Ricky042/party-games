@@ -289,7 +289,7 @@ export function DcGameScreen({ game, lab, onSettled, spectator, onCalm }: { game
       {ED_FLY_CALL && gs && wlbOn(gs) && gs.turn && !introOn ? <EdCall gs={gs} me={me} /> : null}
       {gs ? <TableShown gs={gs} me={me} takeover={takeover} motionLeft={motion.api.timeLeft} onUp={setShownUp} behind={flipUp || momentUp} /> : null}
       {/* not over the hero draft: it has no seats for the bubbles and the tip to point at */}
-      {gs && gs.turn && talk.enabled ? <TalkLayer talk={talk} players={players} seatOrder={gs.seatOrder} me={me} covered={covered} /> : null}
+      {gs && gs.turn && talk.enabled ? <TalkLayer talk={talk} players={players} seatOrder={gs.seatOrder} me={me} covered={covered || shownUp || flipUp || momentUp || logOpen || introOn} takeover={takeover} /> : null}
       {talk.enabled && talk.picker.open ? <EmotePicker hero={myHero} heroName={heroName(myHero ?? '')} coolLeft={talk.picker.coolLeft} onSend={talk.picker.send} onClose={talk.picker.close}
         tab={talk.picker.tab} onTab={talk.picker.setTab} /> : null}
       {logOpen && gs ? <LogSheet turns={logAll.slice(0, logShown)} onClose={() => setLogOpen(false)} set={gs.wol ? 'wol' : gs.set === 'jld' ? 'jld' : gs.bn ? 'bn' : 'base'} heroOf={pid => gs.players[pid]?.hero || undefined} mark={logMark}
