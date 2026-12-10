@@ -57,7 +57,7 @@ export default async function handler(req, res) {
     return
   }
 
-  const { id, text } = req.body ?? {}
+  const { id, text, by } = req.body ?? {}
   if (!id || typeof text !== 'string' || !text.trim()) {
     res.status(400).json({ error: 'Missing id or text' })
     return
@@ -88,7 +88,11 @@ export default async function handler(req, res) {
   }
 
   const title = trimmed.length > TITLE_MAX ? `${trimmed.slice(0, TITLE_MAX - 1)}…` : trimmed
-  const body = `${trimmed}\n\n---\n🎮 Reported from the in-app issue tracker (Dev Tools).`
+  // Who sent it goes only into this private GitHub issue (the owner's phone reads it back through approve-github-issue.js)
+  const who = by && typeof by === 'object'
+    ? [String(by.name ?? '').replace(/[\r\n]+/g, ' ').trim().slice(0, 30), by.device ? 'device ' + String(by.device).slice(-6) : ''].filter(Boolean).join(' · ')
+    : ''
+  const body = `${trimmed}\n\n---\n🎮 Reported from the in-app issue tracker (Dev Tools).${who ? `\nReported by: ${who}` : ''}`
 
   let ghIssue
   try {

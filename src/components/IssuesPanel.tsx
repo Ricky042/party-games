@@ -12,7 +12,7 @@ const APPROVE_NOTE: Record<Exclude<ApproveResult, 'approved'>, string> = {
 }
 
 export function IssuesPanel() {
-  const { issues, approved, addIssue, resolveIssue, approveIssue, hasApproveKey } = useIssues()
+  const { issues, approved, reporters, addIssue, resolveIssue, approveIssue, hasApproveKey } = useIssues()
   const { lamp } = useGameTheme()
   const [text, setText] = useState('')
   const [focused, setFocused] = useState(false)
@@ -92,6 +92,9 @@ export function IssuesPanel() {
               <div style={{ display: 'flex', gap: 10, alignItems: 'flex-start' }}>
                 <div style={{ flex: 1, minWidth: 0 }}>
                   <p style={{ ...T.small, color: C.chalk, margin: 0, overflowWrap: 'anywhere' }}>{issue.text}</p>
+                  {hasApproveKey && number !== undefined && reporters[number] && (
+                    <p style={{ ...T.small, color: C.smoke, margin: 0 }}>From {reporters[number]}</p>
+                  )}
                   {issue.githubIssueUrl && (
                     <a href={issue.githubIssueUrl} target="_blank" rel="noreferrer" className="pg-focus"
                       style={{ ...T.small, color: C.smoke, textDecoration: 'underline', textUnderlineOffset: 3 }}>

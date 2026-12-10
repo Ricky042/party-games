@@ -35,9 +35,9 @@ export default async function handler(req, res) {
     return
   }
 
-  const { number, password, check } = req.body ?? {}
+  const { number, password, check, reporters } = req.body ?? {}
   const n = Number.parseInt(number, 10)
-  if ((!check && (!Number.isInteger(n) || n <= 0)) || typeof password !== 'string' || !password) {
+  if ((!check && !Array.isArray(reporters) && (!Number.isInteger(n) || n <= 0)) || typeof password !== 'string' || !password) {
     res.status(400).json({ error: 'Missing number or password' })
     return
   }
@@ -70,6 +70,26 @@ export default async function handler(req, res) {
   }
   if (check) {
     res.status(200).json({ ok: true })
+    return
+  }
+  // Who reported each issue (the owner's phone only): read from the "Reported by" line create-github-issue.js writes
+  // into the private GitHub issue, never kept in Firebase, where every signed-in phone could read it
+  if (Array.isArray(reporters)) {
+    const out = {}
+    await Promise.all(reporters.slice(0, 50).map(async r => {
+      const num = Number.parseInt(r, 10)
+      if (!Number.isInteger(num) || num <= 0) return
+      try {
+        const ghRes = await fetch(`https://api.github.com/repos/${GITHUB_REPO}/issues/${num}`, {
+          headers: { Authorization: `Bearer ${token}`, Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28' },
+        })
+        if (!ghRes.ok) return
+        const m = /Reported by: ([^\n]+)/.exec((await ghRes.json()).body ?? '')
+        if (m) out[num] = m[1].trim()
+      } catch { /* unknown: left out */ }
+    }))
+    res.setHeader('Cache-Control', 'no-store')
+    res.status(200).json({ reporters: out })
     return
   }
 

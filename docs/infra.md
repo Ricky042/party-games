@@ -60,6 +60,7 @@ Decisions: #321, #320, #60, #63–72, #88, #91, #100, #101, #242, #243, #250.
      from approving an issue with it or from **Owner's tools** at the foot of the page, which posts `{ check: true }` to
      the same endpoint (the password checked alone, same limit). "Hide the owner's tools" forgets it (`useApproveKey`).
 4. Each PR writes `docs/changes/issue-<N>.md` instead of touching shared docs. Fold those into `docs/decisions.md` when working locally and delete them.
+   - **Who reported it (#634):** the app sends the reporter's saved name and the last 6 characters of the device id with the report. `create-github-issue.js` writes them as a `Reported by:` line in the private GitHub issue only, never into Firebase (where any signed-in phone could read it). A phone with the owner password asks `api/approve-github-issue` with `{ password, reporters: [numbers] }` (same wrong-password limit) and shows "From <name>" under each issue in Development tools; other phones see nothing. Issues filed before this have no line.
 5. `api/github-issue-states` tells the app which issues are closed, so they leave the in-app list (the repo is private, so the browser can't ask GitHub itself).
 
 ## Clocktower stats (#91)
