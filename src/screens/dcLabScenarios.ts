@@ -46,6 +46,8 @@ export interface LabScenario {
   cmds?: boolean
   /** Emerald Dawn: the opening plays as the situation starts */
   intro?: boolean
+  /** a watcher's screen (decision 637): the real screens, read only, from seat `me` (and the next turn's, followed). The lab counts what the screens write: always 0 */
+  watching?: boolean
   /** this phone's own records (the move grades, the win-chance readings) set before the screen draws */
   seed?: (st: DcState) => void
   build: () => DcState
@@ -2317,6 +2319,25 @@ export const SCENARIOS: LabScenario[] = [
       { wait: 1200, run: s => activateDcAbility(s, 'p1', `salvage:${agesBottom(s)[2]}`) },
       { wait: 1400, run: s => buyCard(s, 'p1', { from: 'lineUp', inst: agesBottom(s)[0] }) },
     ],
+  },
+  // ── Watching (decision 637): a spectator sees the real screens of the seat whose turn it is, and writes nothing ──
+  {
+    id: 'watcher-turn', title: '85 · Watching: Sam plays and buys, then Priya is up', me: 'p1', watching: true,
+    note: 'A watcher beside the table, on Sam (the seat whose turn it is). The strip on top has the seats (tap one to look from it, FOLLOW goes back) and Stop. Sam plays Utility Belt and buys, then ends the turn: the view moves on to Priya once the screen has settled. Try PLAY, BUY and END TURN: nothing happens. "Writes by the watcher" in the panel stays 0.',
+    build: () => { const s = table('p1'); P(s, 'p1').hand = ['utilityBelt#51', 'punch#51', 'punch#52', 'kick#51', 'kick#52']; s.lineUp[0] = 'kidFlash#51'; return s },
+    steps: [play('p1', 'punch#51', 700), play('p1', 'utilityBelt#51', 1100), buyLine('p1', 'kidFlash#51', 1200), end('p1', 1400)],
+  },
+  {
+    id: 'watcher-attack', title: '86 · Watching: an attack, with the answers coming in', me: 'p1', watching: true,
+    note: 'Watching Sam. Sam plays Bane: the others answer (the lab answers for them). The watcher sees Sam’s screen; switch to Priya to see her own attack takeover. Pressing BLOCK or TAKE IT on a takeover does nothing for a watcher, and the takeover stays until the others answer. "Writes by the watcher" stays 0.',
+    build: () => { const s = table('p1'); P(s, 'p1').hand = ['bane#51', 'punch#51']; P(s, 'p2').hand = ['lassoOfTruth#52', 'punch#54']; return s },
+    steps: [play('p1', 'bane#51', 700)],
+  },
+  {
+    id: 'watcher-bot', title: '87 · Watching: a bot’s turn (nobody drives it here)', me: 'p1', watching: true,
+    note: 'Sam is a bot, and the host’s phone is who plays for a bot, not a watcher: the watcher’s screen never moves it, so the table stays on Sam’s turn with nothing written. (Run plays the moves for it.)',
+    build: () => { const s = table('p1'); P(s, 'p1').bot = 'master'; P(s, 'p1').hand = ['punch#51', 'kick#51', 'superStrength#51', 'kidFlash#52', 'vulnerability#51']; return s },
+    steps: [play('p1', 'punch#51', 800), play('p1', 'kick#51', 800)],
   },
 ]
 

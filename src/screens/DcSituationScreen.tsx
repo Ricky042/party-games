@@ -13,6 +13,7 @@ import { getGame } from '../design/games'
 import { DcLobbyScreen } from './DcLobbyScreen'
 import { DcGameScreen } from './DcGameScreen'
 import { DcEndScreen } from './DcEndScreen'
+import { DcLiveWatchView } from './watch/DcLiveWatch'
 import { LAB_SEATS, SCENARIOS } from './dcLabScenarios'
 import { JLD_SCENARIOS } from './dcJldLabScenarios'
 import { applyPaths } from './labPaths'
@@ -48,7 +49,8 @@ export function DcScreen({ situation }: { situation: string }) {
     updateRoomPaths: async (paths: Record<string, unknown>) => { setSt(s => applyPaths(s, paths, normalizeDc)) },
     leaveGame: async () => {}, closeRoom: async () => {},
   }) as unknown as GameHook, [st, me])
-  const screen = st.phase === 'lobby' ? <DcLobbyScreen game={game} />
+  const screen = sc?.watching ? <DcLiveWatchView gs={st} onLeave={() => {}} />
+    : st.phase === 'lobby' ? <DcLobbyScreen game={game} />
     : st.phase === 'playing' ? <DcGameScreen key={me} game={game} lab={{ view: sc?.view, monitor: false }} />
     : <DcEndScreen key={me} game={game} />
   return <GameThemeProvider flavor={getGame('dc') ?? null}><DcAudio bed={dcBed(st)} flavour={dcFlavour(st)} />{screen}</GameThemeProvider>

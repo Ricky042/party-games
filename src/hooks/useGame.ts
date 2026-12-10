@@ -647,6 +647,7 @@ export function useGame() {
     const was = roomRef.current
     const keep: Record<string, unknown> = {}
     if (was?.watch === false) keep.watch = false
+    if (was?.watchHands === false) keep.watchHands = false
     const listed = was?.live ?? was?.open
     if (listed && state.phase !== 'lobby') keep.live = listed
     await set(gamesRef(roomCode), { ...state, ...keep })
@@ -693,6 +694,7 @@ export function useGame() {
   // On unless the host turns it off. Every phone in a started game counts the watchers (the eye chip); the phone
   // that runs the room writes them the public view, only while there is one.
   const watchOff = room?.watch === false
+  const watchHandsOff = room?.watchHands === false
   const watchers = useWatcherCount(roomCode, present && !watchOff && !!room)
   const runsRoom = !!room && (isSoloMode || !!room.players?.[myPlayerId]?.isHost)
   useSpectateMirror(roomCode, runsRoom, openKey, states, watchOff, watchers)
@@ -700,6 +702,11 @@ export function useGame() {
   const setRoomWatch = useCallback(async (on: boolean) => {
     if (!roomCode) return
     await update(gamesRef(roomCode), { watch: on ? null : false })
+  }, [roomCode])
+  /** The host of a DC game lets watchers see the shown player's hand and screen (the default), or only the open board. */
+  const setRoomWatchHands = useCallback(async (on: boolean) => {
+    if (!roomCode) return
+    await update(gamesRef(roomCode), { watchHands: on ? null : false })
   }, [roomCode])
 
   // The game record's stamp (docs/phase1-plan.md): when the game first ends the host writes `rec: { id, at }` on the room,
@@ -772,7 +779,7 @@ export function useGame() {
     setError, setRoomClosed,
     createGame, createSoloGame, createFAGame, createSkullGame, createWOEGame, createWOESoloGame,
     createSpyfallGame, createSpyfallSoloGame, createTRBGame, createTRBSoloGame, joinGame, leaveGame, closeRoom,
-    room, setRoomOpen, watchers, watchOff, setRoomWatch, seatChoice, dismissSeatChoice: () => setSeatChoice(null), claimSeat, joinLate, takeOverHost,
+    room, setRoomOpen, watchers, watchOff, setRoomWatch, watchHandsOff, setRoomWatchHands, seatChoice, dismissSeatChoice: () => setSeatChoice(null), claimSeat, joinLate, takeOverHost,
     rejoinOffer, dismissRejoinOffer: () => { clearLastRoom(); setRejoinOffer(null) },
     setGame, updateGame, updateRoom, switchSoloPlayer,
     faGameState, faMyPlayer, faAmHost,

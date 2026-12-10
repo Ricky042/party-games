@@ -166,7 +166,8 @@ export default function App() {
             {/* someone is watching: a mark in the top strip, a menu row where there's no strip, the host's switch in a sheet */}
             <WatchHost active={!!game.room && game.room.phase !== 'lobby' && (game.isSoloMode || !!game.room.players?.[game.myPlayerId])}
               watchers={game.watchers} off={game.watchOff} isHost={game.isSoloMode || (game.room && hostOf(game.room)?.id) === game.myPlayerId}
-              onSet={on => { game.setRoomWatch(on).catch(() => {}) }}>
+              onSet={on => { game.setRoomWatch(on).catch(() => {}) }}
+              hands={game.dcGameState ? { on: !game.watchHandsOff, onSet: on => { game.setRoomWatchHands(on).catch(() => {}) } } : undefined}>
             <ErrorBoundary>
               {/* each game's screens are separate chunks; the fallback shows only while one downloads */}
               <Suspense fallback={<Screen contentStyle={{ alignItems: 'center', justifyContent: 'center' }}><div role="status" style={{ ...T.lead, color: C.smoke }}>Loading…</div></Screen>}>

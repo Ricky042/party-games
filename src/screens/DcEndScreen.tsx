@@ -41,7 +41,9 @@ const CONFETTI = ['#1c7abb', '#da4339', '#f4cd4b', '#8c3287']
  * Weaknesses). Rows rise lowest first and count up, so the winner lands last; a tie names everyone tied. The host can
  * deal again with the same seats or close the room.
  */
-export function DcEndScreen({ game }: { game: GameHook }) {
+export function DcEndScreen({ game, spectator }: { game: GameHook
+  /** a watcher (screens/watch/DcLiveWatch.tsx): keeps no archive and no challenge result; nothing it presses writes */
+  spectator?: boolean }) {
   const { dcGameState: gs, myPlayerId: me, dcAmHost, updateRoomPaths, leaveGame, closeRoom } = game
   // the faces read the revised base set in a Blackest Night game (data/dcBnRevised.ts)
   setRevisedView(revisedIn(gs))
@@ -86,7 +88,7 @@ export function DcEndScreen({ game }: { game: GameHook }) {
   // kept on this phone so the review and the log open again from You → Game history (archiveSave.ts)
   const reviewMarks = useMoveGrades(reviewSt)
   const { points: reviewOdds } = useWinOdds(reviewSt, false)
-  useSaveArchive(game, reviewSt, me, { marks: reviewMarks, odds: reviewOdds, log: fullLog })
+  useSaveArchive(spectator ? { isSoloMode: true } : game, reviewSt, me, { marks: reviewMarks, odds: reviewOdds, log: fullLog })
   // a solo challenge (docs/games/dc.md): its result kept on this phone once (the ladder's badge, the day's deal)
   const challenge = gs?.challenge
   const chResult = gs ? challengeResult(gs, me) : null
@@ -95,7 +97,7 @@ export function DcEndScreen({ game }: { game: GameHook }) {
   const champNarrow = (pid: string) => (gs?.bn || gs?.wol) && viewW() < 400 && (gs?.players[pid]?.name ?? '').toUpperCase() === 'THE CHAMPION'
   const chNoted = useRef('')
   useEffect(() => {
-    if (!gs || !challenge || !chResult || !gs.players[me] || gs.players[me].bot) return
+    if (spectator || !gs || !challenge || !chResult || !gs.players[me] || gs.players[me].bot) return
     const key = gameKeyOf(gs)
     if (chNoted.current === key) return
     chNoted.current = key
@@ -110,7 +112,7 @@ export function DcEndScreen({ game }: { game: GameHook }) {
       // a ranked deal is counted by the server: reported now, retried on failure and whenever the lobby opens
       void reportPendingDaily()
     }
-  }, [gs, challenge, chResult, me])
+  }, [gs, challenge, chResult, me, spectator])
   const [chBusy, setChBusy] = useState<string | null>(null)
   const [chError, setChError] = useState<string | undefined>()
   const scores = gs?.scores ?? []

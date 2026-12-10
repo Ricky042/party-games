@@ -19,6 +19,8 @@ export interface WatchChipProps {
   off: boolean
   isHost: boolean
   onSet: (on: boolean) => void
+  /** DC only: the host's "Watchers see hands" switch (decision 637); absent in every other game */
+  hands?: { on: boolean; onSet: (on: boolean) => void }
 }
 
 /** Whether the mark shows at all: someone is watching, or this is the host (who needs the switch). */
@@ -47,7 +49,7 @@ export function WatchMark() {
   )
 }
 
-function WatchSheet({ watchers, off, isHost, onSet, onClose }: WatchChipProps & { onClose: () => void }) {
+function WatchSheet({ watchers, off, isHost, onSet, hands, onClose }: WatchChipProps & { onClose: () => void }) {
   const count = off ? 'Watching is off.' : watchers === 0 ? 'Nobody is watching right now.'
     : watchers === 1 ? 'One person is watching this game.' : `${watchers} people are watching this game.`
   return (
@@ -68,6 +70,18 @@ function WatchSheet({ watchers, off, isHost, onSet, onClose }: WatchChipProps & 
               {off ? 'Nobody can watch this room, and it is off the Open rooms list while you play.'
                 : 'Anyone with the room code can watch once the game has started. A room you listed stays in Open rooms, to watch, while you play.'}
             </p>
+            {hands && !off && (
+              <>
+                <div style={{ borderRadius: 12, boxShadow: `0 0 0 1px ${chalkA(0.22)}` }}>
+                  <Segmented label="Watchers see hands" value={hands.on ? 'on' : 'off'} onChange={v => hands.onSet(v === 'on')}
+                    options={[{ value: 'on', label: 'Hands shown' }, { value: 'off', label: 'Board only' }]} />
+                </div>
+                <p style={{ ...T.small, color: C.smoke, margin: 0 }}>
+                  {hands.on ? 'Watchers see the screen of the player whose turn it is, hand included, and can switch seats. Fine for friends; turn it off if players might peek.'
+                    : 'Watchers see only the open board: the Line-Up, what is played, and card counts.'}
+                </p>
+              </>
+            )}
           </>
         ) : <p style={{ ...T.small, color: C.smoke, margin: 0 }}>The host can turn watching off.</p>}
       </div>
@@ -99,7 +113,7 @@ function WatchToast({ watchers, off }: { watchers: number; off: boolean }) {
 }
 
 /** Drawn once in App (and in the app lab) around a started game: provides the context and owns the sheet and toast. */
-export function WatchHost({ watchers, off, isHost, onSet, active, children }: WatchChipProps & { active: boolean; children: ReactNode }) {
+export function WatchHost({ watchers, off, isHost, onSet, hands, active, children }: WatchChipProps & { active: boolean; children: ReactNode }) {
   const [open, setOpen] = useState(false)
   const show = active && showsWatchChip({ watchers, off, isHost })
   const value: WatchInfo | null = active ? { watchers, off, isHost, show, open: () => setOpen(true) } : null
@@ -107,7 +121,7 @@ export function WatchHost({ watchers, off, isHost, onSet, active, children }: Wa
     <WatchContext.Provider value={value}>
       {children}
       {active && <WatchToast watchers={watchers} off={off} />}
-      {active && open && <WatchSheet watchers={watchers} off={off} isHost={isHost} onSet={onSet} onClose={() => setOpen(false)} />}
+      {active && open && <WatchSheet watchers={watchers} off={off} isHost={isHost} onSet={onSet} hands={hands} onClose={() => setOpen(false)} />}
     </WatchContext.Provider>
   )
 }

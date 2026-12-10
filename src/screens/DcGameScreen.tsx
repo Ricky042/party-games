@@ -158,9 +158,16 @@ const svWorth = (gs: DcState, sv: string): { vp?: number } => { const vp = wlbSv
 type DcZoomFrom = 'hand' | 'lineUp' | 'kick' | 'superVillain' | 'look' | 'crypt' | 'cmd' | 'loc'
 type DcZoom = { inst: string; from: DcZoomFrom; index?: number; owner?: string }
 
-export function DcGameScreen({ game, lab, onSettled }: { game: GameHook; lab?: DcLabOptions
+export function DcGameScreen({ game, lab, onSettled, spectator, onCalm }: { game: GameHook; lab?: DcLabOptions
   /** the tutorial (/#/tutorials/dc) waits for this: no beat playing */
-  onSettled?: (settled: boolean) => void }) {
+  onSettled?: (settled: boolean) => void
+  /** A watcher looking at one seat (screens/watch/DcLiveWatch.tsx, decision 637): read only, in this one place. Nothing is
+   *  written (save returns at once; the bots, the settlers and every answer are skipped), the Helper is off, personal sounds
+   *  and haptics are off, and action buttons do nothing. Look-only taps (hand and rack, reading a card, LOG) still work.
+   *  The room it is given has the Champion hints and grades switched off. */
+  spectator?: boolean
+  /** a watcher: true while nothing is moving and no takeover, sheet or card is up, so a followed turn may move the view */
+  onCalm?: (calm: boolean) => void }) {
   const { dcGameState: gs, myPlayerId: me } = game
   // the faces read the revised base set in a Blackest Night game (data/dcBnRevised.ts), before anything is drawn
   setRevisedView(revisedIn(gs))
@@ -177,7 +184,7 @@ export function DcGameScreen({ game, lab, onSettled }: { game: GameHook; lab?: D
     cryptOf: inst => ((gs?.bn || gs?.wol) ? Object.keys(gs.players).find(pid => (gs.players[pid].crypt ?? []).includes(inst)) : undefined),
   })
   // The motion monitor (components/dc/motion/monitor.tsx): in solo test mode, the lab, or with ?dcmotion
-  const [watch] = useState(() => (!!lab && lab.monitor !== false) || game.isSoloMode || motionDebug())
+  const [watch] = useState(() => (!!lab && lab.monitor !== false && !spectator) || game.isSoloMode || motionDebug())
   // noted as the new room renders (before the screen's layout effect plans its beats), so the move's timeline is in order
   const seenGs = useRef(gs)
   if (watch && seenGs.current !== gs) { seenGs.current = gs; monitor.room() }
@@ -223,6 +230,10 @@ export function DcGameScreen({ game, lab, onSettled }: { game: GameHook; lab?: D
   const players = useMemo(() => Object.fromEntries((gs?.seatOrder ?? []).map(id => [id, { name: gs?.players[id]?.name ?? '', hero: gs?.players[id]?.hero || undefined }])), [gs?.seatOrder, gs?.players])
   const myHero = gs?.players[me]?.hero || undefined
   useEffect(() => { onSettled?.(!motion.busy) }, [motion.busy]) // eslint-disable-line react-hooks/exhaustive-deps
+  // a watcher's follow waits for this: no motion, no takeover, no sheet or shown card, no flip or moment, no LOG
+  const calm = !motion.busy && !covered && !shownUp && !flipUp && !momentUp && !logOpen && !takeover.current
+  const calmSent = useRef<boolean | null>(null)
+  useEffect(() => { if (onCalm && calmSent.current !== calm) { calmSent.current = calm; onCalm(calm) } })
   // The Helper (src/helper): first-game tips and what's new, never in a lab, the tutorial or solo test mode
   const myP = gs?.players[me]
   const salt = gs?.wlPool === 'saltroad'
@@ -242,7 +253,7 @@ export function DcGameScreen({ game, lab, onSettled }: { game: GameHook; lab?: D
     } } : {}),
   })
   const helper = useHelper(salt ? SR_HELP : gs?.wol ? WOL_HELP : DC_HELP, helperCtx, {
-    roomKey: gs ? `${gs.roomCode}:${gs.createdAt}` : '', enabled: typeof window !== 'undefined' && !!gs && !onSettled && !game.isSoloMode && (!lab || /[?&]helper/.test(window.location?.hash ?? '')),
+    roomKey: gs ? `${gs.roomCode}:${gs.createdAt}` : '', enabled: typeof window !== 'undefined' && !!gs && !onSettled && !spectator && !game.isSoloMode && (!lab || /[?&]helper/.test(window.location?.hash ?? '')),
     settled: !motion.busy && !covered && !shownUp && !flipUp && !logOpen,
   })
   // Emerald Dawn's opening: once, over the first turn, for a phone that stood in the lobby (or when the address says intro=1)
@@ -264,9 +275,9 @@ export function DcGameScreen({ game, lab, onSettled }: { game: GameHook; lab?: D
         {/* React's own timing of the screen's redraw, for the monitor (reported by development builds only) */}
         {watch ? (
           <Profiler id="dc" onRender={(_id, _phase, ms) => monitor.rendered(ms)}>
-            <DcGameBody game={game} motion={motion.api} initialView={lab?.view} hintFixed={lab?.hints} whyFixed={lab?.hintWhy} zoomFixed={lab?.zoom} pickFixed={lab?.pickPlay} cmdsFixed={lab?.cmds} playAllOnly={!!onSettled} takeover={takeover} picks={picks} blocks={blocks} onLog={openLog} onCovered={setCovered} />
+            <DcGameBody game={game} motion={motion.api} initialView={lab?.view} hintFixed={lab?.hints} whyFixed={lab?.hintWhy} zoomFixed={lab?.zoom} pickFixed={lab?.pickPlay} cmdsFixed={lab?.cmds} playAllOnly={!!onSettled} spectator={!!spectator} takeover={takeover} picks={picks} blocks={blocks} onLog={openLog} onCovered={setCovered} />
           </Profiler>
-        ) : <DcGameBody game={game} motion={motion.api} initialView={lab?.view} hintFixed={lab?.hints} whyFixed={lab?.hintWhy} zoomFixed={lab?.zoom} pickFixed={lab?.pickPlay} cmdsFixed={lab?.cmds} playAllOnly={!!onSettled} takeover={takeover} picks={picks} blocks={blocks} onLog={openLog} onCovered={setCovered} />}
+        ) : <DcGameBody game={game} motion={motion.api} initialView={lab?.view} hintFixed={lab?.hints} whyFixed={lab?.hintWhy} zoomFixed={lab?.zoom} pickFixed={lab?.pickPlay} cmdsFixed={lab?.cmds} playAllOnly={!!onSettled} spectator={!!spectator} takeover={takeover} picks={picks} blocks={blocks} onLog={openLog} onCovered={setCovered} />}
         {/* Blackest Night's flips: inside the motion root, whose animations they use */}
         {(gs?.bn || gs?.wol) ? <BnFlips gs={gs} me={me} wait={shownUp || momentUp} onUp={setFlipUp} /> : null}
         {(lab?.pvDraft ?? true) && gs?.wol && !gs.draft ? <PassiveMoments gs={gs} me={me} wait={shownUp || flipUp} takeover={takeover} motionLeft={motion.api.timeLeft} onUp={setMomentUp} /> : null}
@@ -490,7 +501,7 @@ function whenClear(on: boolean, set: (v: boolean) => void, takeover: React.Mutab
 
 /** The screen itself; DcGameScreen wraps it in the motion layer (components/dc/motion). */
 /** Memoised: it re-renders when the room (`game`) or its own state changes, not when a beat starts or ends. */
-const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand', hintFixed, whyFixed, zoomFixed, pickFixed, cmdsFixed, playAllOnly, takeover, picks, blocks, onLog, onCovered }: { game: GameHook; blocks: React.MutableRefObject<{ attack: string; defense: string; by: string }[]>; motion: DcMotionApi; initialView?: 'hand' | 'rack'
+const DcGameBody = memo(function DcGameBody({ game, motion: motionApi, initialView = 'hand', hintFixed, whyFixed, zoomFixed, pickFixed, cmdsFixed, playAllOnly, spectator, takeover, picks, blocks, onLog, onCovered }: { game: GameHook; blocks: React.MutableRefObject<{ attack: string; defense: string; by: string }[]>; motion: DcMotionApi; initialView?: 'hand' | 'rack'
   hintFixed?: HintState
   whyFixed?: { row: number; lines: WhyLines }
   /** the lab: a card read in full from the start (and its rulings up) */
@@ -501,10 +512,16 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
   pickFixed?: DcLabPickPlay
   /** the tutorial: the button plays every card that needs no answer, as PLAY ALL did (its steps say "Tap PLAY ALL") */
   playAllOnly?: boolean
+  /** a watcher (see DcGameScreen): nothing is written, no personal sounds */
+  spectator?: boolean
   /** a sheet covers the game (the menu, your hero, piles, a player): table talk's layer hides under it */
   onCovered?: (covered: boolean) => void
   takeover: React.MutableRefObject<boolean>; picks: React.MutableRefObject<Map<string, number>>; onLog: (open: boolean) => void }) {
-  const { dcGameState: gs, myPlayerId: me, dcAmHost, updateRoomPaths, leaveGame } = game
+  const { dcGameState: gs, myPlayerId: me, dcAmHost: hostSeat, updateRoomPaths, leaveGame } = game
+  // a watcher is never the host: no bots, no settling, no passing for the away
+  const dcAmHost = hostSeat && !spectator
+  // a watcher's taps start no flight that waits for a move that will never be made
+  const motion = useMemo(() => (spectator ? { ...motionApi, keepFrom: () => {} } : motionApi), [motionApi, spectator])
   const isAway = useIsAway()
   const pvDraft = usePassiveDraft()
   const gsRef = useRef(gs)
@@ -610,6 +627,8 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
   useEffect(() => { if (gs?.turn?.pid !== me) undoStack.current = [] }, [gs?.turn?.pid, me])
 
   async function save(make: (st: DcState) => DcState | null, undoing = false) {
+    // the one place a watcher is kept from writing: every move, answer, bot step and settle goes through here
+    if (spectator) return
     const cur = gsRef.current
     if (!cur) return
     if (acting.current) { monitor.dropped(); return }
@@ -703,12 +722,12 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
   // Every phone carries on once the last answer is in (whoever answered last may have been on another phone).
   useEffect(() => {
     const pend = gs?.pending
-    if (!gs || !pend || settling.current === pend.id) return
+    if (spectator || !gs || !pend || settling.current === pend.id) return
     const next = settleDc(gs)
     if (!next) return
     settling.current = pend.id
     void updateRoomPaths(dcPatch(gs, next))
-  }, [gs, updateRoomPaths])
+  }, [gs, updateRoomPaths, spectator])
   // An attack of the turn's, once it's answered: only the turn's phone carries it on (core.ts, "The attack track"), so it
   // never crosses a move of that player's. `busy`: a write of theirs was under way when the last answer came in.
   useEffect(() => {
@@ -724,14 +743,14 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
     const myTurn = lastN(gs, e => e.kind === 'turn' && e.by === me)
     if (myTurn > lastTurnSeen.current) {
       lastTurnSeen.current = myTurn
-      dcCue('yourTurn')
+      if (!spectator) dcCue('yourTurn')
       setView('hand'); setZoom(null); setSheet(null)
       handScroll.current = 0
       setTurnBanner(myTurn)
       const t = setTimeout(() => setTurnBanner(0), 1400)
       return () => clearTimeout(t)
     }
-  }, [gs, me])
+  }, [gs, me, spectator])
   // a hit of an attack you've closed: seen
   useEffect(() => {
     if (!gs) return
@@ -763,6 +782,7 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
   const spoilsQ = !!gs?.wol && mine?.pending.cont.card === '_wl' && mine.pending.cont.step === 'spoils'
   // your answer: a card you picked yourself isn't news to you
   const answerMe = (a: DcAnswer) => {
+    if (spectator) return Promise.resolve()
     a.cards.forEach(c => picks.current.set(c, gs?.logCount ?? 0))
     if (mine) sent.current = { id: mine.pending.id, a, tries: 0 }
     return save(s => answerDc(s, me, a))
@@ -789,7 +809,7 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
     // an attack on you has its own sound (incoming, below), so a call is for what you're asked that isn't one
     const atk = gsRef.current ? attackOn(gsRef.current, me) : null
     const attacked = !!atk?.by && atk.pending.id === Number(promptKey)
-    if (!(t?.pid === me && !t.ending) && !attacked && prompt?.kind !== 'defend') dcCue('call')
+    if (!(t?.pid === me && !t.ending) && !attacked && prompt?.kind !== 'defend' && !spectator) dcCue('call')
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [promptKey, me])
   // the last Seal mode's prompt: a Seal from the Line-Up keeps you on the rack (design: the card flies into the pill on the
@@ -845,6 +865,7 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
   const alertAttack = (id: number) => {
     if (!id || alerted.current.has(id)) return
     alerted.current.add(id)
+    if (spectator) return
     if (dcAuto('incoming', 'atk:' + id)) buzz('alert')
   }
   useEffect(() => { if (prompt?.kind === 'defend' && mine) alertAttack(mine.pending.id) },
@@ -867,20 +888,20 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
   const heroesSeen = useRef(new Set(heroesNow))
   const drafting = !!gs && !gs.set && !gs.turn
   useEffect(() => {
-    for (const h of heroesNow) if (!heroesSeen.current.has(h)) { heroesSeen.current.add(h); if (drafting) dcAuto(heroCue(h), 'pick:' + h) }
+    for (const h of heroesNow) if (!heroesSeen.current.has(h)) { heroesSeen.current.add(h); if (drafting && !spectator) dcAuto(heroCue(h), 'pick:' + h) }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [heroesNow.join(',')])
   const dealtShown = !!gs?.turn && (!!gs.players[me]?.hero || wlbOn(gs))
   const [dealtSeenFirst] = useState(() => !gs || gs.logCount > 1)
   useEffect(() => {
     const room = gs?.roomCode ?? ''
-    if (!lobbySeen.has(room)) return
+    if (spectator || !lobbySeen.has(room)) return
     if (drafting) dcAuto('draftOpen', 'draftOpen:' + room)
     else if (dealtShown && !dealtSeenFirst) dcAuto(gs?.draft ? 'heroesDealt' : 'gameStart:' + (gs?.wol ? 'wol' : gs?.set === 'jld' ? 'jld' : gs?.bn ? 'bn' : 'base'), 'start:' + room)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [drafting, dealtShown])
   // your hero opened to read: its leitmotif
-  useEffect(() => { if (heroOpen && gs?.players[me]?.hero) dcCue(heroCue(gs.players[me].hero)) },
+  useEffect(() => { if (heroOpen && !spectator && gs?.players[me]?.hero) dcCue(heroCue(gs.players[me].hero)) },
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [heroOpen])
   const [soundOpen, setSoundOpen] = useState(false)
@@ -1657,7 +1678,7 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
           talk={talkSettings ? { emotes: talkSettings.prefs.emotes, bubbles: talkSettings.prefs.bubbles,
             onEmotes: () => talkSettings.setPrefs(x => ({ ...x, emotes: !x.emotes })), onBubbles: () => talkSettings.setPrefs(x => ({ ...x, bubbles: !x.bubbles })) } : undefined}
           onCards={() => { setMenuOpen(false); setSheet({ kind: 'piles', tab: playing ? 'played' : 'hand' }) }}
-          onHero={() => { setMenuOpen(false); setHeroOpen(true) }} onLeave={() => setLeaving(true)}
+          onHero={() => { setMenuOpen(false); setHeroOpen(true) }} onLeave={() => (spectator ? void leaveGame() : setLeaving(true))}
           {...(wlbOn(gs) ? { you: { name: p.name, lean: (() => { const sp = wlbSpectrum(gs, me); return p.wlbCmd ? faceOf(p.wlbCmd).name : sp.length ? 'Leaning ' + sp[0].colour : 'No colour yet' })(),
             will: p.wlbWill ?? 0, crypt: (p.crypt ?? []).length, vp: p.wlVp?.length ?? 0, deck: p.deck.length, discard: p.discard.length, commander: p.wlbCmd ? faceOf(p.wlbCmd).name : 'None yet',
             onDeck: () => { setMenuOpen(false); setSheet({ kind: 'piles', tab: 'deck' }) }, onDiscard: () => { setMenuOpen(false); setPileOpen(true) },
@@ -2115,7 +2136,7 @@ const DcGameBody = memo(function DcGameBody({ game, motion, initialView = 'hand'
         {...(barData ? { bars: barsEl ?? null } : {})}
         {...(myTurn && wolLocked(gs) ? { locked: KRONA_LOCK } : {})}
         {...(pillTray ? { tray: pillTray } : {})}
-        playingAll={playingAll} onPlayAll={playingAll ? () => setPlayingAll(false) : can && !busy && playable.length >= 2 ? () => { setPillSel(null); if (playAllOnly) startPlayAll(); else setPicking([]) } : undefined}
+        playingAll={playingAll} onPlayAll={playingAll ? () => setPlayingAll(false) : can && !busy && !spectator && playable.length >= 2 ? () => { setPillSel(null); if (playAllOnly) startPlayAll(); else setPicking([]) } : undefined}
         {...(playAllOnly ? { playAllOnly } : {})}
         {...(pickOrder ? { pick: { order: pickOrder, off: p.hand.filter(c => !playable.includes(c)), onCancel: () => setPicking(null),
           onConfirm: () => { if (!pickOrder.length) return; playQueue.current = [...pickOrder]; playAllLast.current = 0; setPicking(null); setPlayingAll(true) } } } : {})}

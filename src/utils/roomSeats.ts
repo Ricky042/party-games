@@ -31,6 +31,8 @@ export interface Room {
   live?: number | null
   /** false once the host has turned watching off; absent (watching is on) otherwise */
   watch?: boolean | null
+  /** false once the host has hidden hands from watchers of a DC game (they see the board only); absent = they see the player's screen */
+  watchHands?: boolean | null
 }
 
 /** A phone has to be away this long before others are offered the host's seat. */

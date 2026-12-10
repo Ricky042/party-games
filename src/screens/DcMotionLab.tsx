@@ -6,11 +6,12 @@
 // situation, tap ▶: the steps play through the real engine. Everything also works by hand, from any seat.
 // Neither lab draws the motion monitor unless asked for (?dcmotion, or localStorage.dcMotionDebug = '1'): it sits over the
 // top of the screen and takes the taps meant for what's under it (#219, #229).
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import type { DcAnswer, DcState } from '../types/dc'
 import type { useGame } from '../hooks/useGame'
 import { DcGameScreen } from './DcGameScreen'
+import { DcLiveWatchView } from './watch/DcLiveWatch'
 import { DcEndScreen } from './DcEndScreen'
 import { DcLobbyScreen } from './DcLobbyScreen'
 import { ListingContext } from '../components/openRooms/Listing'
@@ -56,6 +57,9 @@ export function DcMotionLabView({ set, initial, guide, notes, shot }: { set: DcL
   const [round, setRound] = useState(0)
   const [listed, setListed] = useState<'on' | 'off'>(sc.listing ?? 'off')
   const [msg, setMsg] = useState('')
+  // a watching situation: what the watcher's screens tried to write (the answer is always 0)
+  const [wrote, setWrote] = useState(0)
+  const spyWrite = useCallback(async () => { setWrote(n => n + 1); (window as unknown as { __dcWatchWrites?: number }).__dcWatchWrites = ((window as unknown as { __dcWatchWrites?: number }).__dcWatchWrites ?? 0) + 1 }, [])
   const stRef = useRef(st)
   stRef.current = st
   // table talk on this one phone (labTalk.ts): your own emotes and messages, and the other seats' from the steps
@@ -129,6 +133,8 @@ export function DcMotionLabView({ set, initial, guide, notes, shot }: { set: DcL
         ? <ListingContext.Provider value={{ state: listed, isHost: me === 'p0', hostName: 'You', toggle: () => setListed(l => (l === 'on' ? 'off' : 'on')) }}>
             <DcLobbyScreen key={`${round}-${me}`} game={game} />
           </ListingContext.Provider>
+        : sc.watching
+        ? <DcLiveWatchView key={round} gs={st} onLeave={() => { window.location.hash = '#/labs' }} write={spyWrite} />
         : st.phase === 'ended'
         ? <DcEndScreen key={`${round}-${me}`} game={game} />
         : <DcGameScreen key={`${round}-${me}`} game={game} lab={{ view: sc.view, reduced, monitor: false, pvDraft, ...(sc.grades ? { grades: sc.grades } : {}), ...(sc.hints ? { hints: sc.hints } : {}), ...(sc.hintWhy ? { hintWhy: sc.hintWhy } : {}), ...(sc.zoom ? { zoom: sc.zoom } : {}), ...(sc.pickPlay ? { pickPlay: sc.pickPlay } : {}), ...(sc.cmds ? { cmds: true } : {}), ...(sc.intro ? { intro: true } : {}) }} />}
@@ -158,6 +164,7 @@ export function DcMotionLabView({ set, initial, guide, notes, shot }: { set: DcL
           </select>
           <div style={{ fontSize: 13, lineHeight: 1.35 }}>{sc.note}</div>
           {msg ? <div style={{ fontSize: 13, color: '#b30006', fontWeight: 700 }}>{msg}</div> : null}
+          {sc.watching ? <div data-testid="watch-writes" style={{ fontSize: 13, fontWeight: 700 }}>Writes by the watcher: {wrote}</div> : null}
           {!guide && runRow}
           <div style={{ display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap', fontSize: 13 }}>
             <span>Watch as</span>
