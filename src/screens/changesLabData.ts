@@ -39,7 +39,37 @@ export interface CommitChanges {
 
 export const COMMIT_CHANGES: CommitChanges[] = [
   {
-    decision: 612, date: '2026-12-09',
+    decision: 633, date: '2026-12-10', also: ['0eb1cf5', 'c07bf3f', 'e0c4831', '2bdbef1'],
+    subject: 'Emerald Dawn: a cinematic look for every choice, news, avoided and attack screen',
+    changes: [
+      {
+        title: 'Every pick is a scene',
+        was: 'Recall, Surveil, Destroy and the rest all looked alike, and a Select 4 showed two places that overlapped.',
+        what: 'Each keyword has its own colour and slamming shout, a big count, and a rail showing every place. A picked card goes back when you tap it. The pick tiles show the card text as lines, with keyword icons.',
+        tries: [
+          { label: 'Recall', lab: 'dc', entry: 'wlb-recall', look: 'Blue band, RECALL!, three places; tap a picked card to put it back.' },
+          { label: 'Surveil', lab: 'dc', entry: 'wlb-surveil', look: 'Indigo band, SURVEIL 2!, the order disc off the cost.' },
+          { label: 'Resurrect', lab: 'dc', entry: 'wlb-resurrect', look: 'Slate ground, every Crypt on its stone.' },
+          { label: 'Two-Face', lab: 'dc', entry: 'wlb-twoface', look: 'CALL IT! over the split coins.' },
+          { label: 'Relic', lab: 'dc', entry: 'wlb-knock', look: 'A discard pick among the cards in play.' },
+        ],
+      },
+      {
+        title: 'What happened to you, avoided, incoming',
+        was: 'These takeovers were plain rays on a flat ground.',
+        what: 'The same layouts now sit on a dotted, vignetted ground with black ribbons; NOT A SCRATCH gets a starburst and bigger cards.',
+        tries: [
+          { label: 'Incoming', lab: 'dc', entry: 'wlb-incoming', look: 'Take it or block it.' },
+          { label: 'Not a scratch', lab: 'dc', entry: 'wlb-avoided', look: 'Take it, then OK through the top card.' },
+          { label: 'What happened', lab: 'dc', entry: 'wlb-hit', look: 'The news sheet after a hit.' },
+          { label: 'Hands shown', lab: 'dc', entry: 'wlb-shown', look: 'Green ground with its ribbon.' },
+          { label: 'Confirmed', lab: 'dc', entry: 'wlb-reveal-confirmed', look: 'Answer the reveal and wait.' },
+        ],
+      },
+    ],
+  },
+  {
+    decision: 612, date: '2026-12-09', hash: 'a2e5d26',
     subject: 'War of Light Balanced: sounds and animations for the new keywords',
     changes: [
       {
