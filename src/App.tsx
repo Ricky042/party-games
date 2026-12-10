@@ -2,6 +2,7 @@ import React, { Suspense, useCallback, useEffect, useMemo, useRef, useState } fr
 import { useGame } from './hooks/useGame'
 import { useGameRecord } from './hooks/useGameRecord'
 import { useConnectionNotice } from './hooks/useConnectionNotice'
+import { usePresence } from './hooks/usePresence'
 import { ErrorBoundary }            from './components/ErrorBoundary'
 import {
   FakeArtistLobbyScreen, FakeArtistDrawScreen, FakeArtistRevealScreen,
@@ -136,6 +137,7 @@ export default function App() {
   const game = useGame()
   const { recap, clearRecap } = useGameRecord(game)
   const conn = useConnectionNotice(!!game.room)
+  usePresence()
   const executing = useExecutionMoment(game)
   const { flavor, lightsDown, skyPhase } = themeFor(game, !!executing)
   // The top strip shows the room code during a game (lobbies show it large already; solo test rooms aren't joinable).

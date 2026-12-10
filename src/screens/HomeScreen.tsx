@@ -27,6 +27,7 @@ import { StatsView } from '../components/botc/Stats'
 import { ProfileSheet } from '../components/profile/ProfileSheet'
 import { WhatsNewSheet } from '../components/whatsNew/WhatsNewSheet'
 import { useWhatsNew } from '../hooks/useWhatsNew'
+import { useOnlineCount } from '../hooks/usePresence'
 import { useOpenRooms } from '../hooks/openRoomsStore'
 import { seatsText } from '../utils/openRooms'
 import type { ListedRoom } from '../utils/openRooms'
@@ -722,6 +723,7 @@ function HomeView({ rawErr, onDismissErr, rejoin, rejoining, onRejoin, onDismiss
   const youName = getStoredName()
   // What's new: pops once when this phone is behind, after the entrance and with nothing else asking for attention.
   const wn = useWhatsNew()
+  const onlineCount = useOnlineCount()
   const [entranceDone, setEntranceDone] = useState(!entrance)
   const [wnView, setWnView] = useState<'popup' | 'history' | null>(null)
   const popupReady = wn.popupReleases.length > 0 && entranceDone && !rejoin && !rawErr && !youOpen
@@ -737,7 +739,19 @@ function HomeView({ rawErr, onDismissErr, rejoin, rejoining, onRejoin, onDismiss
         width={w} height={h} safeTop={safeTop} safeBottom={safeBottom} compact={compact}
         codeError={!!homeCodeErr}
         placeCard={{
-          heading: <h2 style={{ ...T.heading, color: C.chalk, margin: 0 }}>Got a room code?</h2>,
+          heading: (
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+              <h2 style={{ ...T.heading, color: C.chalk, margin: 0 }}>Got a room code?</h2>
+              {onlineCount !== null && onlineCount > 0 && (
+                <span role="status" aria-label={`${onlineCount} ${onlineCount === 1 ? 'player' : 'players'} online`}
+                  style={{ flex: 'none', height: 28, display: 'flex', alignItems: 'center', gap: 5, padding: '0 10px 0 8px', borderRadius: 14, background: TABLETOP.codeBox, color: C.chalk, ...T.label }}>
+                  <span aria-hidden style={{ width: 8, height: 8, borderRadius: '50%', background: '#5fd08a', boxShadow: '0 0 6px #5fd08a' }} />
+                  <Icon name="person" size={15} color={C.chalk} />
+                  <span>{onlineCount}</span>
+                </span>
+              )}
+            </div>
+          ),
           code: <CodeEntry value={homeCode} onChange={onCode} onComplete={onCodeComplete} error={!!homeCodeErr}
                   boxWidth={codeBoxWidth(w)} boxHeight={58} autoFocus={autoFocus || focusCode} />,
           helper: homeCodeErr

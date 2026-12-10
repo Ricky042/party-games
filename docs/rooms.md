@@ -63,6 +63,10 @@ Anyone can watch a started game; nobody at the table needs to do anything. Rules
 - **The crowd (decision 639).** Watchers can send one of eight emotes (3 s cooldown, `talk/<code>/crowd/<uid>`); every player's screen shows them in a rail on the right edge, drawn once by `WatchHost` while watching is on (`components/crowd/`). Each phone can hide it ("Crowd" in the eye sheet and DC's TABLE TALK, `pg_crowd`).
 - **Limits.** Two Rooms never shows roles; Skull shows only total coasters once a round is over; DC victory points stay hidden until the end; Harmonies scores follow the room's running-scores setting. The rules need `firebase deploy --only database`; until then watchers see "Can't reach the table". Anyone signed in can still read a raw room if they have its code.
 
+## Players online (decision 642)
+
+Home's top-left chip counts `presence/<uid>` children. `usePresence` (App) writes the mark while the app is visible and connected, with `onDisconnect().remove()`; hidden tabs remove it. `useOnlineCount` reads it. Rules: read any signed-in phone, write only your own uid, value `true`.
+
 ## Solo test mode
 
 Home → Development tools → Solo test mode (shown only on a phone with the approval password, #263): one phone plays every seat. Available for Clocktower, What On Earth,
