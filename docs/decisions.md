@@ -1519,3 +1519,5 @@ Rule: a player-noticeable change to Tend, DC or War of Light bumps that game's c
 633. Emerald Dawn: the pick tiles show a card's text as separate lines with keyword tags as icon plus number (CardText icons); a picked card goes back when tapped anywhere on it (no back buttons); the flying commander call is off (ED_FLY_CALL in DcGameScreen) because it played over the original call takeover, which stays.
 
 634. Issue reporters: a report carries the reporter's name and a short device id into the private GitHub issue (a Reported by line), not into Firebase; only a phone with the owner password can read it back (approve-github-issue, reporters) and sees "From <name>" in Development tools. Why: Firebase reads are open to every signed-in phone, so a field there is not hidden.
+
+635. Issue reports also carry context (room, game, phase, build, screen, window, device, last 3 errors) as Context and Errors lines in the private GitHub issue, so the owner and the auto-fix can see likely causes. Rooms close when empty, so the room code can be stale; the game and phase are read at report time.

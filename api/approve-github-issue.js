@@ -84,8 +84,10 @@ export default async function handler(req, res) {
           headers: { Authorization: `Bearer ${token}`, Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28' },
         })
         if (!ghRes.ok) return
-        const m = /Reported by: ([^\n]+)/.exec((await ghRes.json()).body ?? '')
-        if (m) out[num] = m[1].trim()
+        const text = (await ghRes.json()).body ?? ''
+        const line = key => new RegExp(key + ': ([^\n]+)').exec(text)?.[1].trim()
+        const by = line('Reported by')
+        if (by) out[num] = { by, ...(line('Context') ? { ctx: line('Context') } : {}), ...(line('Errors') ? { errors: line('Errors') } : {}) }
       } catch { /* unknown: left out */ }
     }))
     res.setHeader('Cache-Control', 'no-store')

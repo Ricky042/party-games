@@ -57,7 +57,7 @@ export default async function handler(req, res) {
     return
   }
 
-  const { id, text, by } = req.body ?? {}
+  const { id, text, by, ctx } = req.body ?? {}
   if (!id || typeof text !== 'string' || !text.trim()) {
     res.status(400).json({ error: 'Missing id or text' })
     return
@@ -92,7 +92,13 @@ export default async function handler(req, res) {
   const who = by && typeof by === 'object'
     ? [String(by.name ?? '').replace(/[\r\n]+/g, ' ').trim().slice(0, 30), by.device ? 'device ' + String(by.device).slice(-6) : ''].filter(Boolean).join(' · ')
     : ''
-  const body = `${trimmed}\n\n---\n🎮 Reported from the in-app issue tracker (Dev Tools).${who ? `\nReported by: ${who}` : ''}`
+  // Where the app was (room, game, phase, build, screen, window, last errors): the owner reads it, and so does the Claude fix
+  const clean = v => String(v ?? '').replace(/[\r\n]+/g, ' ').trim().slice(0, 80)
+  const where = ctx && typeof ctx === 'object'
+    ? [ctx.room ? 'room ' + clean(ctx.room) : '', ctx.game ? clean(ctx.game) : '', ctx.phase ? 'phase ' + clean(ctx.phase) : '', ctx.build ? 'build ' + clean(ctx.build) : '', ctx.screen ? clean(ctx.screen) : '', ctx.size ? clean(ctx.size) : '', ctx.device ? clean(ctx.device) : ''].filter(Boolean).join(' · ')
+    : ''
+  const errs = ctx && Array.isArray(ctx.errors) ? ctx.errors.slice(0, 3).map(clean).join(' | ') : ''
+  const body = `${trimmed}\n\n---\n🎮 Reported from the in-app issue tracker (Dev Tools).${who ? `\nReported by: ${who}` : ''}${where ? `\nContext: ${where}` : ''}${errs ? `\nErrors: ${errs}` : ''}`
 
   let ghIssue
   try {

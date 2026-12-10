@@ -93,7 +93,7 @@ export function IssuesPanel() {
                 <div style={{ flex: 1, minWidth: 0 }}>
                   <p style={{ ...T.small, color: C.chalk, margin: 0, overflowWrap: 'anywhere' }}>{issue.text}</p>
                   {hasApproveKey && number !== undefined && reporters[number] && (
-                    <p style={{ ...T.small, color: C.smoke, margin: 0 }}>From {reporters[number]}</p>
+                    <p style={{ ...T.small, color: C.smoke, margin: 0, overflowWrap: 'anywhere' }}>From {reporters[number].by}{reporters[number].ctx ? ' · ' + reporters[number].ctx : ''}{reporters[number].errors ? ' · errors: ' + reporters[number].errors : ''}</p>
                   )}
                   {issue.githubIssueUrl && (
                     <a href={issue.githubIssueUrl} target="_blank" rel="noreferrer" className="pg-focus"

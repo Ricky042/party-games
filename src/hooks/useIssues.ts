@@ -3,6 +3,7 @@ import { ref, onValue, push, update } from 'firebase/database'
 import { db } from '../firebase'
 import { getStoredName } from '../utils/roomCode'
 import { getDeviceId } from '../utils/statsStore'
+import { collectIssueContext } from '../utils/issueContext'
 
 export interface Issue {
   id: string
@@ -12,6 +13,9 @@ export interface Issue {
   githubIssueUrl?: string
   githubIssueNumber?: number
 }
+
+/** The owner's view of one report: who sent it, and where the app was (room, game, phase, build, screen, errors) */
+export interface ReporterInfo { by: string; ctx?: string; errors?: string }
 
 export type ApproveResult = 'approved' | 'wrongPassword' | 'failed'
 
@@ -23,7 +27,7 @@ export function useIssues() {
   /** GitHub issue numbers approved for a Claude fix (read from GitHub's `approved` label, not stored in Firebase) */
   const [approved, setApproved] = useState<Set<number>>(new Set())
   /** the owner's phone only: who sent each linked issue, by GitHub issue number (never in Firebase) */
-  const [reporters, setReporters] = useState<Record<number, string>>({})
+  const [reporters, setReporters] = useState<Record<number, ReporterInfo>>({})
 
   useEffect(() => {
     const r = ref(db, 'issues')
@@ -64,11 +68,11 @@ export function useIssues() {
     const trimmed = text.trim()
     const newRef = push(ref(db, 'issues'), { text: trimmed, resolved: false, createdAt: Date.now() })
     // Best-effort bridge to a real GitHub issue — never blocks the in-app tracker if it fails.
-    fetch('/api/create-github-issue', {
+    void collectIssueContext().then(ctx => fetch('/api/create-github-issue', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ id: newRef.key, text: trimmed, by: { name: getStoredName(), device: getDeviceId() } }),
-    }).catch(() => {})
+      body: JSON.stringify({ id: newRef.key, text: trimmed, by: { name: getStoredName(), device: getDeviceId() }, ctx }),
+    })).catch(() => {})
   }
 
   function resolveIssue(id: string) {
@@ -119,7 +123,7 @@ export function useApproveKey() {
 }
 
 /** The owner's phone (it has the approval password) asks who reported each linked issue; any other phone gets nothing. */
-function loadReporters(list: Issue[], set: (r: Record<number, string>) => void) {
+function loadReporters(list: Issue[], set: (r: Record<number, ReporterInfo>) => void) {
   const key = savedApproveKey()
   const numbers = list.map(i => i.githubIssueNumber).filter((n): n is number => !!n)
   if (!key || !numbers.length) { set({}); return }
@@ -127,7 +131,7 @@ function loadReporters(list: Issue[], set: (r: Record<number, string>) => void) 
     method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ password: key, reporters: numbers }),
   })
     .then(res => (res.ok ? res.json() : null))
-    .then((data: { reporters?: Record<string, string> } | null) => { if (data?.reporters) set(Object.fromEntries(Object.entries(data.reporters).map(([k, v]) => [Number(k), v]))) })
+    .then((data: { reporters?: Record<string, ReporterInfo> } | null) => { if (data?.reporters) set(Object.fromEntries(Object.entries(data.reporters).map(([k, v]) => [Number(k), v]))) })
     .catch(() => {})
 }
 

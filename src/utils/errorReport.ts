@@ -10,11 +10,16 @@ declare const __BUILD_HASH__: string
 const MAX_PER_SESSION = 5
 let sent = 0
 const seen = new Set<string>()
+const recent: string[] = []
+
+/** The last few errors this visit, short, for an issue report's context. */
+export function recentErrors(): string[] { return [...recent] }
 
 /** Fire-and-forget: reporting must never throw, never repeat itself, and never send more than a handful per visit. */
 export function reportError(e: ErrorReport) {
   try {
     const key = `${e.where}:${e.message}`
+    recent.push(e.message.slice(0, 120)); if (recent.length > 3) recent.shift()
     if (sent >= MAX_PER_SESSION || seen.has(key)) return
     seen.add(key)
     sent++
