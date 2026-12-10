@@ -29,6 +29,7 @@ import { publishOpenRoom, releaseOpenRoom, unpublishOpenRoom } from './openRooms
 import { listingMax, openRoomEntry } from '../utils/openRooms'
 import { useWatcherCount } from './spectateStore'
 import { useSpectateMirror } from './useSpectateMirror'
+import { useBotTrashTalk } from '../components/dc/emotes/useBotTrashTalk'
 import { SOLO_NAMES, gamesRef, removeRoom, generateUniqueRoomCode, cleanupStaleRooms, sweepEmptyRooms, clearOrphanSoloRoom, loadSoloIds, clearSoloStorage, flattenForFirebase } from './roomStore'
 
 // One hook for every game: it follows the room in Firebase and hands each screen the state and the room actions
@@ -759,6 +760,8 @@ export function useGame() {
   const dcAmHost   = dcMyPlayer?.isHost ?? false
   // table talk (emotes, chat) beside the room, while a DC game is open
   const dcTalk = useDcTalk(roomCode, myPlayerId, !!dcGameState)
+  // the Champion bots talk trash (2026-12-10): the host's phone speaks for them, as it plays them
+  useBotTrashTalk(dcGameState, dcTalk, dcAmHost)
   const lotrMyPlayer = lotrGameState?.players?.[myPlayerId] ?? null
   const lotrAmHost   = lotrMyPlayer?.isHost ?? false
   const wingspanMyPlayer = wingspanGameState?.players?.[myPlayerId] ?? null

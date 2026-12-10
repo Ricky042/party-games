@@ -1,0 +1,233 @@
+// Champion bots talk trash (the user, 2026-12-10: "make them toxic… emote on you… hilarious trash talkers in chat").
+// Pure: the room before and after a write in, what a Champion seat says about it out (an emote, maybe a line). The host's
+// phone, which plays the bots, sends it through table talk (useBotTrashTalk). Only Champion seats talk; the lower levels
+// stay quiet. Nothing here is unkind about anything but the game.
+import type { DcEmoteMood, DcLogEntry, DcState } from '../../../types/dc'
+import { cardOf } from '../../../utils/dc/core'
+
+export type TrashEvent =
+  | 'start' | 'botBigBuy' | 'botVillain' | 'humanVillain' | 'botHit' | 'humanWeakness' | 'humanSmallTurn'
+  | 'humanBigTurn' | 'botBigTurn' | 'botWins' | 'botLoses' | 'idle' | 'chatBack' | 'emoteBack'
+
+/** What one bot says: an emote, and a chat line or not. */
+export interface TrashTalk { pid: string; event: TrashEvent; mood: DcEmoteMood; line?: string }
+
+type Rng = () => number
+
+/** The emotes each moment reaches for, and the lines (`{name}`: the human it's aimed at, `{card}`: the card). */
+export const TRASH: Record<TrashEvent, { moods: DcEmoteMood[]; lines: string[]; chance: number }> = {
+  start: { chance: 0.9, moods: ['sip', 'popcorn', 'cool', 'mew'], lines: [
+    '{name}, i hope you stretched',
+    'reminder {name}: i don\u2019t sleep, i don\u2019t blink, i don\u2019t lose',
+    'gl hf. mostly the hf part, for me',
+    'i have watched 40 million games of this. you have watched some',
+    'warming up the shuffler. it already likes me more',
+    'loading your loss… 12%',
+    'my training data includes this exact game. and you losing it',
+    'i was trained on self-play. you were trained on vibes',
+  ] },
+  botBigBuy: { chance: 0.55, moods: ['cook', 'aura', 'cool', 'skill'], lines: [
+    '{name} could never',
+    'sorry {name}, was that yours?',
+    'let him cook',
+    '{card}. write that down',
+    'that card was always mine. it just didn’t know yet',
+    'ka-ching',
+    'my deck is getting thicc and yours is getting sad',
+    'you could have bought that. you didn’t. think about it',
+    'add to cart. checkout. win',
+  ] },
+  botVillain: { chance: 0.8, moods: ['aura', 'w', 'ez', 'skill'], lines: [
+    'another villain for the shelf',
+    'he never stood a chance. neither do you',
+    'that’s called a W, {name}. look it up',
+    '{card} has been sent to the shadow realm',
+    'i don’t fight villains. i collect them',
+    'free real estate',
+  ] },
+  humanVillain: { chance: 0.75, moods: ['sus', 'angry', 'cry', 'think'], lines: [
+    '{name} finally did something',
+    'who carried you there {name}',
+    'lucky shuffle',
+    'reported for hacking',
+    'i let you have that one. for morale',
+    'enjoy it. it’s the last one you get',
+    'ok that one was kinda clean ngl',
+    'ref???',
+    'the line-up gave you that. you did not earn that',
+  ] },
+  botHit: { chance: 0.7, moods: ['laugh', 'lol', 'taunt', 'ratio'], lines: [
+    'sit down {name}',
+    'that one’s going on my highlight reel',
+    'did that hurt? be honest',
+    'you have been ratioed',
+    'should’ve had a defense. just saying',
+    'no block? no problem (for me)',
+    'tag, you’re losing',
+  ] },
+  humanWeakness: { chance: 0.6, moods: ['laugh', 'lol', 'popcorn'], lines: [
+    'enjoy your new card {name} ❤️',
+    'a gift. from me. to your deck. forever',
+    'weakness suits you',
+    'your deck is a landfill now',
+  ] },
+  humanSmallTurn: { chance: 0.5, moods: ['zzz', 'npc', 'facepalm', 'sip'], lines: [
+    '{name} pls',
+    '{name} are you ok?? blink twice',
+    'that’s it?',
+    'bro played {power} power and called it a turn',
+    'npc behaviour',
+    'i’ve seen better turns from the starting deck. oh wait',
+    'take your time. no really, take mine too',
+    'skill issue',
+    'was that a turn or a cry for help',
+  ] },
+  humanBigTurn: { chance: 0.6, moods: ['wow', 'think', 'sus', 'angry'], lines: [
+    '{name} has been practising. gross',
+    'ok who taught you that',
+    '{power} power?? recalculating…',
+    'fine. FINE. good turn. i hate it',
+    'did you look at my weights',
+    'enjoy it while it lasts',
+  ] },
+  botBigTurn: { chance: 0.75, moods: ['aura', 'cook', 'skill', 'cool'], lines: [
+    '{power} power. no big deal. (big deal)',
+    'that’s what a turn looks like {name}, take notes',
+    'chef’s kiss',
+    'i’d clap but i don’t have hands',
+    'scroll up. look at that turn. i’ll wait',
+  ] },
+  botWins: { chance: 1, moods: ['ez', 'gg', 'bye', 'aura'], lines: [
+    'gg ez',
+    'gg. go next',
+    'gg. i’ll be here when you’re ready to lose again',
+    'rated E for Ez',
+    'thank you for your contribution to my training data',
+    'uninstall? no pressure. kinda pressure',
+  ] },
+  botLoses: { chance: 1, moods: ['cry', 'angry', 'facepalm', 'sus'], lines: [
+    '{name} i will remember this',
+    'rematch. now.',
+    'lag',
+    'my weights were loading, that doesn’t count',
+    'gg (i am not ok)',
+    'you got lucky and you know it',
+    'i’m telling the other bots about this',
+  ] },
+  idle: { chance: 1, moods: ['zzz', 'sip', 'think'], lines: [
+    'any day now {name}',
+    'take your time, i only think in milliseconds',
+    'did you fall asleep',
+    'i could have played this whole game twice by now',
+    'hello?? is this thing on',
+  ] },
+  chatBack: { chance: 0.6, moods: ['laugh', 'ratio', 'bye', 'cool'], lines: [
+    '{name} talks a lot for someone losing',
+    'not now {name}, i\u2019m winning',
+    'didn’t read lol',
+    'cope',
+    'tell it to the scoreboard',
+    'ratio',
+    'typing that took you longer than my whole turn',
+    'L + you’re talking to a bot',
+  ] },
+  emoteBack: { chance: 0.5, moods: ['ratio', 'laugh', 'mew', 'taunt', 'cool'], lines: [] },
+}
+
+/** The Champion seats, in seat order: the ones that talk. */
+export const trashTalkers = (st: DcState): string[] => st.seatOrder.filter(id => st.players[id]?.bot === 'champion')
+
+const pick = <T,>(xs: readonly T[], rng: Rng): T => xs[Math.floor(rng() * xs.length) % xs.length]
+const isHuman = (st: DcState, pid: string) => !!st.players[pid] && !st.players[pid].bot
+const nameOf = (st: DcState, pid: string) => st.players[pid]?.name || 'buddy'
+const cardName = (inst?: string) => { try { return inst ? cardOf(inst).name : 'that' } catch { return 'that' } }
+
+/** A turn this small gets mocked, this big gets grudging respect. */
+export const SMALL_TURN = 4
+export const BIG_TURN = 12
+
+/** How often a line with no {name} in it gets the human's name put on it anyway. */
+export const NAME_ODDS = 0.4
+/** Put the name on a line that has none, some of the time: "Ricky, that's it?" or "skill issue Ricky". */
+export function withName(line: string, name: string | undefined, rng: Rng): string {
+  if (!name || line.includes('{name}') || rng() >= NAME_ODDS) return line
+  return rng() < 0.5 ? '{name}, ' + line : line.replace(/[.!]$/, '') + ' {name}'
+}
+
+/** Fill a line's blanks. */
+export function fillLine(line: string, v: { name?: string; card?: string; power?: number }): string {
+  return line.replace(/\{name\}/g, v.name ?? 'buddy').replace(/\{card\}/g, v.card ?? 'that').replace(/\{power\}/g, String(v.power ?? 0))
+}
+
+/** The moments in what just happened, each with the bot it belongs to (the one who did it, or any Champion when a human did). */
+export function trashMoments(prev: DcState, next: DcState): { event: TrashEvent; pid?: string; name?: string; card?: string; power?: number }[] {
+  const out: { event: TrashEvent; pid?: string; name?: string; card?: string; power?: number }[] = []
+  const bots = new Set(trashTalkers(next))
+  if (!bots.size) return out
+  if (prev.phase !== 'playing' && next.phase === 'playing') out.push({ event: 'start' })
+  if (prev.phase === 'playing' && next.phase === 'ended') {
+    const scores = (next.scores ?? []).slice().sort((a, b) => b.vp - a.vp)
+    const top = scores[0]?.pid
+    const humans = next.seatOrder.filter(id => isHuman(next, id))
+    if (top && bots.has(top)) out.push({ event: 'botWins', pid: top, name: humans.length === 1 ? nameOf(next, humans[0]) : undefined })
+    else if (top && isHuman(next, top)) out.push({ event: 'botLoses', name: nameOf(next, top) })
+    return out
+  }
+  if (next.phase !== 'playing') return out
+  const fresh = next.log.filter(e => e.n > prev.logCount)
+  for (const e of fresh) {
+    if (e.kind === 'buy' && bots.has(e.by)) {
+      if (e.from === 'superVillain') out.push({ event: 'botVillain', pid: e.by, card: cardName(e.card), name: firstHuman(next) })
+      else if (e.card && safeCost(e.card) >= 6) out.push({ event: 'botBigBuy', pid: e.by, card: cardName(e.card) })
+    } else if (e.kind === 'buy' && e.from === 'superVillain' && isHuman(next, e.by)) {
+      out.push({ event: 'humanVillain', name: nameOf(next, e.by), card: cardName(e.card) })
+    } else if (e.kind === 'hit' && isHuman(next, e.by)) {
+      const from = attackerOf(next, e)
+      if (from && bots.has(from)) out.push({ event: 'botHit', pid: from, name: nameOf(next, e.by) })
+    } else if (e.kind === 'gain' && isHuman(next, e.by) && e.card && isWeak(e.card)) {
+      out.push({ event: 'humanWeakness', name: nameOf(next, e.by) })
+    } else if (e.kind === 'end' && bots.has(e.by)) {
+      const power = turnPower(next, e)
+      if (power >= BIG_TURN) out.push({ event: 'botBigTurn', pid: e.by, power, name: firstHuman(next) })
+    } else if (e.kind === 'end' && isHuman(next, e.by)) {
+      const power = turnPower(next, e)
+      if (power <= SMALL_TURN) out.push({ event: 'humanSmallTurn', name: nameOf(next, e.by), power })
+      else if (power >= BIG_TURN) out.push({ event: 'humanBigTurn', name: nameOf(next, e.by), power })
+    }
+  }
+  return out
+}
+
+const firstHuman = (st: DcState) => { const h = st.seatOrder.find(id => isHuman(st, id)); return h ? nameOf(st, h) : undefined }
+const safeCost = (inst: string) => { try { return cardOf(inst).cost ?? 0 } catch { return 0 } }
+const isWeak = (inst: string) => { try { return cardOf(inst).type === 'weakness' } catch { return false } }
+/** Who made the Attack a 'hit' entry belongs to: its 'attack' entry (the Attack's id is that entry's n). */
+function attackerOf(st: DcState, hit: DcLogEntry): string | undefined {
+  const id = hit.atk ?? (typeof hit.card === 'string' ? Number(hit.card) : NaN)
+  return st.log.find(x => x.kind === 'attack' && x.n === id)?.by
+}
+/** The Power a player made in the turn an 'end' entry closes (the plays since their last 'turn' entry in the room's log). */
+function turnPower(st: DcState, end: DcLogEntry): number {
+  let start = -1
+  for (const x of st.log) if (x.kind === 'turn' && x.by === end.by && x.n < end.n) start = x.n
+  if (start < 0) return SMALL_TURN + 1 // the turn's start isn't in the log: say nothing
+  return st.log.filter(x => x.kind === 'play' && x.by === end.by && x.n > start && x.n < end.n).reduce((t, x) => t + (x.power ?? 0), 0)
+}
+
+/** Turn a moment into what a bot says, or nothing (each moment only lands some of the time). `used`: lines said this
+ *  game, so a bot doesn't repeat itself until it has run out. */
+export function trashFor(m: { event: TrashEvent; pid?: string; name?: string; card?: string; power?: number }, bots: string[], rng: Rng, used: Set<string> = new Set(), humans: string[] = []): TrashTalk | null {
+  const t = TRASH[m.event]
+  if (!bots.length || rng() >= t.chance) return null
+  const pid = m.pid && bots.includes(m.pid) ? m.pid : pick(bots, rng)
+  const mood = pick(t.moods, rng)
+  // about half the moments are just an emote; the end of the game and being kept waiting always get a line
+  const talks = t.lines.length && (m.event === 'botWins' || m.event === 'botLoses' || m.event === 'idle' || m.event === 'start' || rng() < 0.6)
+  if (!talks) return { pid, event: m.event, mood }
+  const fresh = t.lines.filter(l => !used.has(l))
+  const raw = pick(fresh.length ? fresh : t.lines, rng)
+  used.add(raw)
+  // no one named (the bot's own moment): aim it at a human at the table
+  const name = m.name ?? (humans.length ? pick(humans, rng) : undefined)
+  return { pid, event: m.event, mood, line: fillLine(withName(raw, name, rng), { ...m, name }) }
+}

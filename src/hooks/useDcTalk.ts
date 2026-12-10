@@ -16,6 +16,9 @@ export interface DcTalk {
   sendEmote: (mood: DcEmoteMood) => Promise<boolean>
   sendChat: (text: string, turn?: string) => Promise<void>
   clearChat: () => Promise<void>
+  /** the host's phone, for a bot's seat (Champion trash talk): an emote, a message */
+  emoteAs: (pid: string, mood: DcEmoteMood) => Promise<boolean>
+  sayAs: (pid: string, text: string, turn?: string) => Promise<void>
 }
 
 export function useDcTalk(roomCode: string, myPlayerId: string, active: boolean): DcTalk {
@@ -33,5 +36,7 @@ export function useDcTalk(roomCode: string, myPlayerId: string, active: boolean)
   const emote = useCallback((mood: DcEmoteMood) => sendEmote(roomCode, myPlayerId, mood).then(() => true, () => false), [roomCode, myPlayerId])
   const say = useCallback((text: string, turn?: string) => sendChat(roomCode, myPlayerId, text, turn), [roomCode, myPlayerId])
   const clear = useCallback(() => clearChat(roomCode), [roomCode])
-  return useMemo(() => ({ chat, chatReady, emotes, sendEmote: emote, sendChat: say, clearChat: clear }), [chat, chatReady, emotes, emote, say, clear])
+  const emoteAs = useCallback((pid: string, mood: DcEmoteMood) => sendEmote(roomCode, pid, mood).then(() => true, () => false), [roomCode])
+  const sayAs = useCallback((pid: string, text: string, turn?: string) => sendChat(roomCode, pid, text, turn), [roomCode])
+  return useMemo(() => ({ chat, chatReady, emotes, sendEmote: emote, sendChat: say, clearChat: clear, emoteAs, sayAs }), [chat, chatReady, emotes, emote, say, clear, emoteAs, sayAs])
 }

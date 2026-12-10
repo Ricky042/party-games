@@ -30,6 +30,8 @@ export function useLabTalk(me: string, turn: () => string) {
     sendEmote: async (mood: DcEmoteMood) => emote(me, mood),
     sendChat: async (text: string) => say(me, text),
     clearChat: async () => setChat([]),
+    emoteAs: async (pid: string, mood: DcEmoteMood) => emote(pid, mood),
+    sayAs: async (pid: string, text: string) => say(pid, text),
   }), [chat, emotes, emote, say, me])
   const inject = useCallback((s: LabSay) => { if (s.mood) emote(s.from, s.mood); if (s.text) say(s.from, s.text) }, [emote, say])
   const reset = useCallback(() => { setChat([]); setEmotes([]); last.current = {} }, [])

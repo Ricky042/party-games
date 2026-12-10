@@ -363,6 +363,18 @@ ported as written to `components/dc/emotes/emoteArt.ts`).
   takeover covers the strip it plays where the seats last were, without the seat rings. The end screen plays them too.
 - **The strip** (`PlayerStrip.tsx`, through `StripTalkContext`): hold YOU 400 ms for the picker (a tap still does what
   it did); the hold, open and cooldown rings; LOG's unread badge (chat only, 9+); a muted mark on a muted seat.
+- **Bot trash talk (#638, the user's ask, 2026-12-10):** Champion seats (`bot: 'champion'`) emote and chat about the game.
+  `emotes/trashTalk.ts` (pure, tested) compares the room before and after each write and finds moments: game start, a
+  bot's big buy (cost 6+), a bot or a human beating a Super-Villain, a bot's Attack landing on a human, a human taking
+  a Weakness, a human's small turn (4 Power or less) or big turn (12 or more), the bot winning or losing; also a human
+  idle 45 s on their turn, a human's chat message or emote, and the bot's own big turn (12 or more). Each moment has emote moods (from the 24) and a pool of lines
+  (the game only, nothing personal) that don't repeat in a game until the pool is spent. Many name the player; a line
+  without a name gets one put on it 40% of the time ("Ricky, that's it?"), and the bot's own moments aim at a human at the table. `emotes/useBotTrashTalk.ts`,
+  mounted in `useGame` beside `dcTalk` (so it lives through lobby, game and end screen), runs on the host's phone only
+  and sends through `useDcTalk`'s `emoteAs(pid, mood)` and `sayAs(pid, text, turn)` (mirrored in `labTalk.ts`). One
+  moment per write (biggest first), after a 0.7-2 s beat; gaps of 4 s an emote and 14 s a chat line per bot (start and
+  end exempt); the idle tease once a human turn. On in rooms and solo challenges. Lower levels stay quiet. In War of
+  Light Balanced, Lantern Ages and Forge a Champion seat plays as a lower level but still talks. No rules change.
 - **LOG | CHAT** (`NewsViews.tsx` `LogSheet`, `emotes/ChatPane.tsx`): tabs, opening on CHAT when anything is unread;
   by day the sheet is the card colour and the LOG rows ink (`LogRows light`). Its scrim starts under the strip, which
   stays above every scrim. The picker has none (#239, the user's call: it greyed the game); a tap outside still closes it.

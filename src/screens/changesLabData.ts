@@ -39,7 +39,18 @@ export interface CommitChanges {
 
 export const COMMIT_CHANGES: CommitChanges[] = [
   {
-    decision: 633, date: '2026-12-10', also: ['0eb1cf5', 'c07bf3f', 'e0c4831', '2bdbef1'],
+    decision: 638, date: '2026-12-10',
+    subject: 'Champion bots trash-talk: emotes and chat lines about the game, on the host’s phone',
+    changes: [{
+      title: 'Champion seats talk back',
+      was: 'Bots never said or emoted anything.',
+      tries: [],
+      what: 'A Champion bot reacts to the game: a big buy, beating a Super-Villain, an Attack landing on you, you taking a Weakness, your small or big turn, taking too long, the win or the loss, and your own chat and emotes. Playful lines about the game only, never repeating until a pool runs out. Lower levels stay quiet. Mute a seat or turn emotes off in TABLE TALK as before.',
+      links: [{ label: 'A real game', href: '/#/', look: 'Start DC alone with a Champion bot (base set or War of Light), buy and attack, and let a turn sit for 45 s. Emotes and CHAT lines come from the bot; a lower-level bot says nothing.' }],
+    }],
+  },
+  {
+    decision: 633, hash: 'd3fd455', date: '2026-12-10', also: ['0eb1cf5', 'c07bf3f', 'e0c4831', '2bdbef1'],
     subject: 'Emerald Dawn: a cinematic look for every choice, news, avoided and attack screen',
     changes: [
       {
