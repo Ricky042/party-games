@@ -368,7 +368,7 @@ ported as written to `components/dc/emotes/emoteArt.ts`).
   bot's big buy (cost 6+), a bot or a human beating a Super-Villain, a bot's Attack landing on a human, a human taking
   a Weakness, a human's small turn (4 Power or less) or big turn (12 or more), the bot winning or losing; also a human
   idle 45 s on their turn, a human's chat message or emote, and the bot's own big turn (12 or more). Each moment has emote moods (from the 24) and a pool of lines
-  (the game only, nothing personal) that don't repeat in a game until the pool is spent. Many name the player; a line
+  (the game only, nothing personal; many casual, with emoji, #641) that don't repeat in a game until the pool is spent. Many name the player; a line
   without a name gets one put on it 40% of the time ("Ricky, that's it?"), and the bot's own moments aim at a human at the table. `emotes/useBotTrashTalk.ts`,
   mounted in `useGame` beside `dcTalk` (so it lives through lobby, game and end screen), runs on the host's phone only
   and sends through `useDcTalk`'s `emoteAs(pid, mood)` and `sayAs(pid, text, turn)` (mirrored in `labTalk.ts`). One
