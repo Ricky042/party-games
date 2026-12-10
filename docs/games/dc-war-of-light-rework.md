@@ -79,3 +79,11 @@ score", paying 1 Power to clear a Weakness, twist cards (for now).
 
 - Built (#604, #605): the cards (every colour, Green from scratch), the step numbers, Entomb's N, the keyword counts, which commander unlocks from what.
 - Still open: bots (encoder ready, not training: the user will tweak numbers first); play on phones; twist cards per keyword (later, the user's call).
+
+## Next: Brightest Day (2026-12-11, a proposal)
+
+The user's next rulings, drawn up as a brand new set to vote on (`tools/wol/brightest.mjs`, the artifact's Brightest Day tab, decision 646); not built:
+
+- **Mid-turn reshuffles come back** ("it just makes the game more fun; we'll balance more later").
+- **Recall N, reworded:** at your end-of-turn draw you may put this from your discard pile into your hand instead of drawing one card; if you do, at the **start of your next turn** discard the top N of your deck. (Madness no longer needs to wait.)
+- **Each colour self-contained:** the same kit of roles in every colour (Enabler, Outlet, Payoff, Fuel, Engine, Finisher), each filled its own way; **Fuel feeds the keyword** (Delve wants a full pile, Will wants destroys), not plain draw. Payoffs count this turn only.

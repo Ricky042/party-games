@@ -1,4 +1,6 @@
 <title>War of Light</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="claude:search" content="A reference page for War of Light, a fan-made Lantern Corps set for a deck-building card game: every card, keyword, deck and balance table, with tabs for its Emerald Dawn rework and Brightest Day, a brand new set where each card can be voted yes or no with a comment.">
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -95,6 +97,22 @@ td .who { display: inline-flex; align-items: center; gap: 8px; font-weight: 600 
 #reviewList div { font-size: 14px; color: var(--muted) }
 .vtag { font-size: 11px; font-weight: 700; letter-spacing: .08em; margin-left: 6px }
 .vtag.buff { color: var(--green) } .vtag.nerf { color: var(--red) } .vtag.leave { color: var(--muted) } .vtag.adjust { color: var(--violet) }
+/* Brightest Day: a new set to vote on, YES / NO and a comment on each card */
+.bd-kit { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px }
+@media (max-width: 820px) { .bd-kit { grid-template-columns: 1fr } }
+.bd-col { background: var(--panel); border: 1px solid var(--rule); border-top: 4px solid var(--c); border-radius: 6px; padding: 14px; display: flex; flex-direction: column; gap: 6px; min-width: 0 }
+.bd-col h3 { display: flex; align-items: center; gap: 8px }
+.bd-col p { font-size: 14px; color: var(--muted) }
+.bd-col p b { color: var(--ink) }
+.bd-item { border-top: 4px solid var(--c) }
+.bd-note { font-size: 13px; color: var(--muted); font-style: italic }
+.vbtn.yes[aria-pressed="true"] { background: var(--green); border-color: var(--green); color: #fff }
+.vbtn.no[aria-pressed="true"] { background: var(--red); border-color: var(--red); color: #fff }
+.item:has(.verdict[data-vote="yes"]) { box-shadow: inset 4px 0 0 var(--green) }
+.item:has(.verdict[data-vote="no"]) { box-shadow: inset 4px 0 0 var(--red) }
+#bdList { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 8px; max-width: 76ch }
+#bdList div { font-size: 14px; color: var(--muted) }
+.vtag.yes { color: var(--green) } .vtag.no { color: var(--red) }
 .btn { font: inherit; font-size: 14px; font-weight: 700; padding: 8px 14px; border-radius: 6px; border: 1px solid var(--ink); background: var(--ink); color: var(--bg); cursor: pointer; align-self: flex-start }
 .tags { display: flex; flex-wrap: wrap; gap: 4px }
 .tag { font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; padding: 2px 6px; border-radius: 3px; background: var(--chip); color: var(--ink) }
@@ -227,7 +245,8 @@ dialog.tsheet::backdrop { background: rgb(0 0 0 / .6) }
 <main>
   <nav class="tabs" role="tablist" aria-label="Pages">
     <button type="button" role="tab" id="tabBtnSet" aria-selected="true" aria-controls="tabSet">The set</button>
-    <button type="button" role="tab" id="tabBtnBal" aria-selected="false" aria-controls="tabBal">Balanced</button>
+    <button type="button" role="tab" id="tabBtnBal" aria-selected="false" aria-controls="tabBal">Emerald Dawn</button>
+    <button type="button" role="tab" id="tabBtnBd" aria-selected="false" aria-controls="tabBd">Brightest Day</button>
     <button type="button" role="tab" id="tabBtnRework" aria-selected="false" aria-controls="tabRework">Rework</button>
     <button type="button" role="tab" id="tabBtnIdeas" aria-selected="false" aria-controls="tabIdeas">Proposed changes</button>
     <button type="button" role="tab" id="tabBtnTiers" aria-selected="false" aria-controls="tabTiers">Card tiers</button>
@@ -360,8 +379,8 @@ dialog.tsheet::backdrop { background: rgb(0 0 0 / .6) }
   </div>
   <div id="tabBal" class="tabpane" role="tabpanel" aria-labelledby="tabBtnBal" hidden>
     <header style="display:flex;flex-direction:column;gap:14px">
-      <div class="label">The keyword rework · played from the Balanced lobby switch</div>
-      <h1>Balanced</h1>
+      <div class="label">The keyword rework · played from its own row in the DC lobby</div>
+      <h1>Emerald Dawn</h1>
       <p class="lede">War of Light rebuilt around two sides: three colours that discard and three that destroy. Green’s Green Lanterns replace Violet’s Star Sapphires, every colour has its own keyword, and Constructs live in a three-slot Battery. Same cards, same ids as War of Light; here is the whole set, what was kept, what changed and what is new.</p>
       <div class="spectrum" id="bSpectrum" aria-hidden="true"></div>
       <div class="stats" id="bStats"></div>
@@ -414,13 +433,41 @@ dialog.tsheet::backdrop { background: rgb(0 0 0 / .6) }
       <div class="filters bfilters">
         <div class="row"><span class="label">Colour</span><span class="row" id="bColourChips"></span></div>
         <div class="row"><span class="label">Keyword</span><span class="row" id="bKwChips"></span></div>
-        <div class="row"><span class="label">Status</span><span class="row" id="bStChips"></span><input id="bQ" type="search" placeholder="Search names and text" aria-label="Search Balanced cards"><span class="count" id="bCount" aria-live="polite"></span></div>
+        <div class="row"><span class="label">Status</span><span class="row" id="bStChips"></span><input id="bQ" type="search" placeholder="Search names and text" aria-label="Search Emerald Dawn cards"><span class="count" id="bCount" aria-live="polite"></span></div>
       </div>
       <div id="bCards" style="display:flex;flex-direction:column;gap:22px"></div>
     </section>
     <section><h2>Black Lantern sides</h2><p class="note">Three a colour. The front, destroyed, flips and goes into your Crypt as this side with an Evolve counter; Resurrect brings it back with its counters, each death adds one (up to 5), and at a reshuffle you may shuffle it back into your deck.</p><div class="grid" id="bBacks"></div></section>
     <section><h2>Super-Villains</h2><p class="note">All new: no First Appearances. Once beaten he stays with you, beside the Battery, and works every turn.</p><div class="grid" id="bVillains"></div></section>
     <section><h2>Commanders</h2><p class="note">Open to everyone: no draft or deal. Call any commander whose unlock your deck meets (cards you own outside your Crypt), once a game, paying its call cost. Calling clears your Punches and Vulnerabilities from the game.</p><div class="grid" id="bCommanders"></div></section>
+  </div>
+  <div id="tabBd" class="tabpane" role="tabpanel" aria-labelledby="tabBtnBd" hidden>
+    <header style="display:flex;flex-direction:column;gap:14px">
+      <div class="label">A brand new set · a proposal to vote on, not in the game</div>
+      <h1 id="bdTitle">Brightest Day</h1>
+      <p class="lede" id="bdLede"></p>
+      <div class="spectrum" id="bdSpectrum" aria-hidden="true"></div>
+      <div class="stats" id="bdStats"></div>
+    </header>
+    <section><h2>What changes</h2><ol class="decisions" id="bdRules"></ol></section>
+    <section><h2>Keywords</h2><div class="glossary" id="bdKeywords"></div></section>
+    <section><h2>The kit</h2><p class="note">Every colour fills the same roles, its own way. Each card is tagged with its role.</p><div class="glossary" id="bdRoles"></div><div class="bd-kit" id="bdKit"></div></section>
+    <section>
+      <h2>The cards</h2>
+      <div class="filters bfilters">
+        <div class="row"><span class="label">Colour</span><span class="row" id="bdColourChips"></span></div>
+        <div class="row"><span class="label">Role</span><span class="row" id="bdRoleChips"></span></div>
+        <div class="row"><span class="label">Vote</span><span class="row" id="bdVoteChips"></span><input id="bdQ" type="search" placeholder="Search names and text" aria-label="Search Brightest Day cards"><span class="count" id="bdCount" aria-live="polite"></span></div>
+      </div>
+      <div id="bdCards" style="display:flex;flex-direction:column;gap:22px"></div>
+    </section>
+    <section>
+      <h2>Your votes</h2>
+      <p class="note" id="bdNote">Tap YES or NO on a card and add a comment. Votes are saved to this page for Claude to read back.</p>
+      <div class="stats"><span id="bdCounts"></span></div>
+      <button type="button" class="btn" id="bdCopy">Copy as text</button>
+      <ol id="bdList"></ol>
+    </section>
   </div>
   <div id="tabRework" class="tabpane" role="tabpanel" aria-labelledby="tabBtnRework" hidden>
     <header style="display:flex;flex-direction:column;gap:14px">
@@ -882,7 +929,7 @@ if (DATA.balanced) {
     el('span', { class: 'kw' }, c ? [ring(c), k] : [k]), el('span', { class: 'd', text: t }), el('span', { class: 'where', text: c ? bname(c) + '’s keyword · ' + cp(kwOf(cardsBy(c), k.split(' ')[0])) + ' copies' : '' })])))
   // rules
   document.getElementById('bRules').append(...RULES.map(([h, t]) => el('li', {}, [el('b', { text: h + '. ' }), t])))
-  document.getElementById('bCut').textContent = 'Mill, Delirium, Devour, Dredge (as it was) and Tithe are cut, and with them Violet and the Star Sapphires: Green takes their place. No card in a Balanced room carries a cut keyword; where a kept card did, it was converted to its colour’s new keyword.' + (B.cut.length ? ' Dropped from the deck: ' + B.cut.map(c => c.name).join(', ') + '.' : '')
+  document.getElementById('bCut').textContent = 'Mill, Delirium, Devour, Dredge (as it was) and Tithe are cut, and with them Violet and the Star Sapphires: Green takes their place. No card in an Emerald Dawn room carries a cut keyword; where a kept card did, it was converted to its colour’s new keyword.' + (B.cut.length ? ' Dropped from the deck: ' + B.cut.map(c => c.name).join(', ') + '.' : '')
 
   // the numbers
   const frame = l => [l.filter(x => x.construct).length, l.filter(x => x.location).length, l.filter(x => x.attack).length, l.filter(x => x.defense).length, l.filter(x => x.bl).length]
@@ -1271,7 +1318,125 @@ if (DATA.ideas) {
     }
   }
 }
-const tabs = [['tabBtnSet', 'tabSet'], ['tabBtnBal', 'tabBal'], ['tabBtnRework', 'tabRework'], ['tabBtnIdeas', 'tabIdeas'], ['tabBtnTiers', 'tabTiers'], ['tabBtnChamp', 'tabChamp'], ['tabBtnSalt', 'tabSalt']]
+// ── Brightest Day (tools/wol/brightest.mjs): a brand new set, YES / NO and a comment on every card, kept in the
+// artifact's database (collection "brightest", a document a card id) so Claude can read them back.
+if (DATA.brightest) {
+  const BD = DATA.brightest
+  const VOTES = {}
+  let bdb = null
+  const boxes = new Map()
+  const cards = BD.colours.flatMap(col => col.cards.map(c => ({ ...c, colour: col.id, cname: col.name })))
+  const f = { colour: '', role: '', vote: '', q: '' }
+  const note = document.getElementById('bdNote')
+  document.getElementById('bdTitle').textContent = BD.title
+  document.getElementById('bdLede').textContent = BD.lede
+  for (const col of BD.colours) document.getElementById('bdSpectrum').append(ring(col.id, true))
+  const cp = l => l.reduce((n, c) => n + c.copies, 0)
+  const stats = document.getElementById('bdStats')
+  const paintStats = () => {
+    const v = cards.map(c => VOTES[c.id]).filter(Boolean)
+    stats.replaceChildren(...[[cards.length, 'designs'], [cp(cards), 'cards'], [v.filter(x => x.vote === 'yes').length, 'yes'], [v.filter(x => x.vote === 'no').length, 'no'], [cards.length - v.filter(x => x.vote).length, 'to vote on']]
+      .map(([n, w]) => el('span', {}, [el('b', { text: String(n) }), ' ' + w])))
+  }
+  document.getElementById('bdRules').append(...BD.rules.map(([h, t]) => el('li', {}, [el('b', { text: h + '. ' }), t])))
+  const SIDE = { discard: 'Discard side: Yellow, Blue, Black', destroy: 'Destroy side: Red, Green, White' }
+  document.getElementById('bdKeywords').append(...BD.keywords.map(([k, c, t]) => el('div', {}, [
+    el('span', { class: 'kw' }, SIDE[c] ? [k] : [ring(c), ' ' + k]), el('span', { class: 'd', text: t }), el('span', { class: 'where', text: SIDE[c] ?? BD.colours.find(x => x.id === c)?.name ?? '' })])))
+  document.getElementById('bdRoles').append(...BD.kit.map(([k, t]) => el('div', {}, [el('span', { class: 'kw', text: k }), el('span', { class: 'd', text: t })])))
+  document.getElementById('bdKit').append(...BD.colours.map(col => el('div', { class: 'bd-col', style: '--c:var(--' + col.id + ')' }, [
+    el('h3', {}, [ring(col.id, true), col.name + ' · ' + col.keyword]),
+    el('p', {}, [el('b', { text: col.corps + '. ' }), 'Its tally: ' + col.tally + '.']),
+    el('p', {}, [el('b', { text: 'Eats: ' }), col.eats + '.']),
+    el('p', {}, [el('b', { text: 'Fuel: ' }), col.fuel]),
+    el('p', { text: col.cards.length + ' designs · ' + cp(col.cards) + ' cards · ' + cp(col.cards.filter(c => c.construct)) + ' Construct copies' }),
+  ])))
+  function paint(id) {
+    const v = VOTES[id] ?? {}
+    for (const box of boxes.get(id) ?? []) {
+      for (const b of box.querySelectorAll('button[data-v]')) b.setAttribute('aria-pressed', String(v.vote === b.dataset.v))
+      const t = box.querySelector('textarea')
+      if (t && document.activeElement !== t) t.value = v.comment ?? ''
+      box.dataset.vote = v.vote ?? ''
+    }
+  }
+  async function save(c, patch) {
+    VOTES[c.id] = { ...(VOTES[c.id] ?? {}), ...patch, name: c.name, colour: c.colour, at: Date.now() }
+    paint(c.id); paintList(); paintStats()
+    if (!bdb) return
+    try { await bdb.collection('brightest').doc(c.id).set(VOTES[c.id]) } catch (e) { note.textContent = 'Couldn’t save just now (' + (e?.code ?? 'error') + '). Your last change is shown but not kept.' }
+  }
+  function voteBox(c) {
+    const t = el('textarea', { rows: '2', placeholder: 'Comments', 'aria-label': 'Comments on ' + c.name })
+    t.addEventListener('change', () => save(c, { comment: t.value.trim() }))
+    const box = el('div', { class: 'verdict' }, [
+      el('div', { class: 'vrow', role: 'group', 'aria-label': 'Vote on ' + c.name }, [['yes', '✓ Yes'], ['no', '✕ No']].map(([v, label]) => {
+        const b = el('button', { type: 'button', class: 'vbtn ' + v, 'data-v': v, 'aria-pressed': 'false', text: label })
+        b.addEventListener('click', () => save(c, { vote: VOTES[c.id]?.vote === v ? '' : v }))
+        return b
+      })),
+      t,
+    ])
+    boxes.set(c.id, [box])
+    return box
+  }
+  const card = c => el('article', { class: 'item bd-item', style: '--c:var(--' + c.colour + ')' }, [
+    el('div', { class: 'top' }, [el('div', { class: 'name', text: c.name }), el('div', { class: 'cost', text: String(c.cost), 'aria-label': 'Cost ' + c.cost })]),
+    el('div', { class: 'meta' }, [ring(c.colour), el('span', { text: c.cname + ' · ' + (TYPE[c.type] ?? c.type) + (c.copies > 1 ? ' · ×' + c.copies : '') })]),
+    el('div', { class: 'text', text: c.text }),
+    el('div', { class: 'tags' }, [el('span', { class: 'tag role', text: c.role }), c.construct ? el('span', { class: 'tag', text: 'Construct' }) : null, c.attack ? el('span', { class: 'tag', text: 'Attack' }) : null, c.defense ? el('span', { class: 'tag', text: 'Defense' }) : null]),
+    c.note ? el('div', { class: 'bd-note', text: c.note }) : null,
+    voteBox(c),
+  ])
+  const built = new Map(cards.map(c => [c.id, card(c)]))
+  const ROLES = [...new Set(cards.map(c => c.role))]
+  function chipRow(id, opts, key) {
+    const all = [['', 'All'], ...opts]
+    const bs = all.map(([v, kids]) => {
+      const b = el('button', { class: 'chip', type: 'button', 'aria-pressed': String(f[key] === v) }, kids)
+      b.addEventListener('click', () => { f[key] = v; bs.forEach((x, i) => x.setAttribute('aria-pressed', String(all[i][0] === v))); render() })
+      return b
+    })
+    document.getElementById(id).append(...bs)
+  }
+  chipRow('bdColourChips', BD.colours.map(c => [c.id, [ring(c.id), c.name]]), 'colour')
+  chipRow('bdRoleChips', ROLES.map(r => [r, r]), 'role')
+  chipRow('bdVoteChips', [['yes', 'Yes'], ['no', 'No'], ['none', 'Not voted'], ['comment', 'With comments']], 'vote')
+  document.getElementById('bdQ').addEventListener('input', e => { f.q = e.target.value.trim().toLowerCase(); render() })
+  function render() {
+    const keep = c => (!f.colour || c.colour === f.colour) && (!f.role || c.role === f.role) && (!f.q || (c.name + ' ' + c.text).toLowerCase().includes(f.q))
+      && (!f.vote || (f.vote === 'none' ? !VOTES[c.id]?.vote : f.vote === 'comment' ? !!VOTES[c.id]?.comment : VOTES[c.id]?.vote === f.vote))
+    let n = 0
+    document.getElementById('bdCards').replaceChildren(...BD.colours.map(col => {
+      const l = cards.filter(c => c.colour === col.id && keep(c)).sort((a, b) => a.cost - b.cost || a.name.localeCompare(b.name))
+      n += l.length
+      return l.length ? el('div', { class: 'group' }, [el('h3', {}, [ring(col.id, true), col.name + ' · ' + col.keyword, el('small', { text: l.length + ' shown' })]), el('div', { class: 'grid' }, l.map(c => built.get(c.id)))]) : null
+    }).filter(Boolean))
+    document.getElementById('bdCount').textContent = n + ' of ' + cards.length
+  }
+  function paintList() {
+    const all = cards.filter(c => VOTES[c.id]?.vote || VOTES[c.id]?.comment)
+    const n = v => all.filter(c => VOTES[c.id].vote === v).length
+    document.getElementById('bdCounts').textContent = '✓ ' + n('yes') + ' yes · ✕ ' + n('no') + ' no · ' + all.filter(c => VOTES[c.id].comment).length + ' with comments'
+    document.getElementById('bdList').replaceChildren(...(all.length ? all.map(c => { const v = VOTES[c.id]; return el('li', {}, [el('b', { text: c.name }), el('span', { class: 'vtag ' + (v.vote ?? ''), text: v.vote ? ' ' + v.vote.toUpperCase() : '' }), v.comment ? el('div', { text: v.comment }) : null]) })
+      : [el('li', { class: 'empty', text: 'Nothing voted on yet.' })]))
+  }
+  document.getElementById('bdCopy').addEventListener('click', async () => {
+    const lines = cards.filter(c => VOTES[c.id]?.vote || VOTES[c.id]?.comment).map(c => { const v = VOTES[c.id]; return c.name + (v.vote ? ' — ' + v.vote.toUpperCase() : '') + (v.comment ? '\n  ' + v.comment : '') })
+    try { await navigator.clipboard.writeText(lines.join('\n') || 'Nothing voted on yet.'); note.textContent = 'Copied.' } catch { note.textContent = 'Couldn’t copy: select the list instead.' }
+  })
+  render(); paintList(); paintStats()
+  ;(async () => {
+    const d = await (window.claude?.use?.('db') ?? Promise.resolve(null))
+    if (!d) { note.textContent = 'Saving isn’t available here (sign in on claude.ai to keep your votes).'; return }
+    bdb = d
+    d.collection('brightest').onSnapshot(snap => {
+      for (const doc of snap.docs) VOTES[doc.id] = doc.data() ?? {}
+      for (const id of boxes.keys()) paint(id)
+      paintList(); paintStats(); if (f.vote) render()
+    }, e => { note.textContent = 'Lost the connection to your votes (' + (e?.code ?? 'error') + '): reload to try again.' })
+  })()
+}
+const tabs = [['tabBtnSet', 'tabSet'], ['tabBtnBal', 'tabBal'], ['tabBtnBd', 'tabBd'], ['tabBtnRework', 'tabRework'], ['tabBtnIdeas', 'tabIdeas'], ['tabBtnTiers', 'tabTiers'], ['tabBtnChamp', 'tabChamp'], ['tabBtnSalt', 'tabSalt']]
 function showTab(id) {
   for (const [b, p] of tabs) { document.getElementById(b).setAttribute('aria-selected', String(p === id)); document.getElementById(p).hidden = p !== id }
   try { localStorage.setItem('wolTab', id) } catch { /* private window */ }
@@ -1280,7 +1445,8 @@ for (const [b, p] of tabs) document.getElementById(b).addEventListener('click', 
 // no Rework proposal now: its tab is hidden
 if (!DATA.rework) document.getElementById('tabBtnRework').hidden = true
 if (!DATA.balanced) document.getElementById('tabBtnBal').hidden = true
+if (!DATA.brightest) document.getElementById('tabBtnBd').hidden = true
 // no Ideas tab now either (the proposals stay in tools/wol/ideas.mjs; pass them as `ideas` in build.mjs to show them again)
 if (!DATA.ideas && !DATA.proposed) document.getElementById('tabBtnIdeas').hidden = true
-try { const t = localStorage.getItem('wolTab'); if ((t === 'tabIdeas' && (DATA.ideas || DATA.proposed)) || (t === 'tabRework' && DATA.rework) || (t === 'tabBal' && DATA.balanced) || (t === 'tabTiers' && DATA.tiers?.length) || (t === 'tabChamp' && DATA.champ) || (t === 'tabSalt' && DATA.saltroad)) showTab(t) } catch { /* private window */ }
+try { const t = localStorage.getItem('wolTab'); if ((t === 'tabIdeas' && (DATA.ideas || DATA.proposed)) || (t === 'tabRework' && DATA.rework) || (t === 'tabBal' && DATA.balanced) || (t === 'tabBd' && DATA.brightest) || (t === 'tabTiers' && DATA.tiers?.length) || (t === 'tabChamp' && DATA.champ) || (t === 'tabSalt' && DATA.saltroad)) showTab(t) } catch { /* private window */ }
 </script>

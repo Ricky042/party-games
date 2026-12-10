@@ -298,11 +298,13 @@ function balanced() {
     const ent = [...live, ...WL_BACKS, ...WL_SUPER_VILLAINS, ...WL_COMMANDERS].flatMap(c => [...own(c).matchAll(/"k":"entomb","n":(\d+)/g)].map(m => +m[1]))
     checks.push({ rule: 'Every Entomb 1 higher (3 or more)', where: 'Every card', n: Math.min(...ent), target: 'lowest 3+', ok: Math.min(...ent) >= 3 })
     const state = [
-      ['Playable', 'Built into War of Light Balanced: in a DC lobby pick War of Light, then the Balanced switch. Every rule, card, picture and table piece here is in the game.'],
+      ['Playable', 'Emerald Dawn (once War of Light Balanced) has a row of its own in the DC lobby, beside War of Light, with its own lab at /#/ed-lab. Every rule, card, picture and table piece here is in the game.'],
       ['Pictures', 'Every card has its art; the ' + cards.filter(c => c.status === 'new').length + ' new cards and the Green Lanterns have pictures of their own.'],
-      ['Villains', 'Eighteen new Super-Villains, three a colour, with no First Appearance and no trophy: a beaten one sits beside your Battery outside its three slots, works every turn and can’t be destroyed. Seven are dealt a game, in tier order (I, I, II, II, II, III, III). Menace adds to the price: the players still in when he turns up, falling 1 each quiet turn.'],
-      ['Commanders', 'Twelve new commanders, two a colour, on the same seats.'],
-      ['Bots', 'Easy and Medium bots play Balanced to the end (a bot that throws plays the plain answer and says so). They are not good yet; training waits on your word.'],
+      ['Villains', 'Eighteen new Super-Villains, three a colour, with no First Appearance and no trophy. Six a game, no tiers: the first is one of Psycho-Pirate, Sinestro, Grodd, Black Racer, Trigon or the Controllers (never Lobo), and each later one is picked as he turns face up to suit the colours the table is building. His price and VP are set then: 1.4 × the median Power made last turn plus villains beaten, kept 9 to 21; VP a third of it. A Reign stops him being beaten until everyone has had a turn at him, then the price wears down 1 a turn, 3 at most. While on top his passive warps the turn for whoever is up (Ranx: Batteries hold 2; Sinestro: a hand of 4; Kanjar Ro: Will costs 1 more; Eclipso: nothing comes back). A beaten one sits beside your Battery outside its three slots, works every turn and can’t be destroyed.'],
+      ['Commanders', 'Twelve new commanders, two a colour. Nobody is dealt a hero: a seat shows a ring of the colours you own until you call a commander, once a game, by a checklist of its own (cards you own by keyword, type or cost, cards in your Crypt, things you have done).'],
+      ['Draw', 'With no mid-turn reshuffle, draw 1 is safe again (Scarecrow, Resurrection Man, Slushh, Undying Will); draw 2 or more still sits behind a keyword.'],
+      ['Constructs', 'A Construct with no effect on entry asks BUILD IT (into the Battery) or PLAY IT (once, no slot).'],
+      ['Bots', 'Easy and Medium bots play it to the end (a bot that throws plays the plain answer and says so). They are not good yet; training waits on your word.'],
       ['Waiting on you', 'War of Light #601–603 (Conquest, the Nekron, Parallax, Anti-Monitor and Champion reworks) is set aside for your approval; it is not in this.'],
     ]
     const shots = [['wl-balanced-table', 'The table: the Battery (2 of 3 slots) and the Will chip'], ['wl-balanced-full', 'A fourth Construct: the Battery is full, destroy one']]
@@ -311,6 +313,8 @@ function balanced() {
   } finally { syncWlPool({ wol: true, wlPool: 'wol' }) }
 }
 data.balanced = balanced()
+// the Brightest Day tab (tools/wol/brightest.mjs): a brand new set to vote on, YES / NO and a comment a card
+data.brightest = (await import('./brightest.mjs')).brightestData()
 const page = readFileSync(new URL('./page.html', import.meta.url), 'utf8').replace('__DATA__', JSON.stringify(data).replace(/</g, '\\u003c'))
 mkdirSync(dirname(out), { recursive: true })
 writeFileSync(out, page)
