@@ -13,10 +13,13 @@ import { commitOf } from './plans'
 import { answerSigns } from './answerSearch'
 import { applyPatch, loadPatch, resetPatch, type Patch } from './patch'
 import { THIN_LOG, type ThinRec } from './policies/thin'
+import type { GameLedger } from './value/ledger'
 import { runGame, type SeatStats } from './runGame'
 import type { SetKey, SetupOptions } from './setups'
 
 export interface Task {
+  /** the card value ledger (value/ledger.ts): each row carries its game's ledger (Row.lv) */
+  value?: boolean
   id?: number
   set: SetKey
   players: number
@@ -97,6 +100,8 @@ export interface SeatEnd {
   deckEnd: string[]
 }
 export interface Row {
+  /** Task.value: what each card did (value/ledger.ts) */
+  lv?: GameLedger
   g: number
   n: number
   seed: number
@@ -184,7 +189,7 @@ export function playTask(t: Task): Row[] {
       }
       setup.heroes = heroes
     }
-    const rec = runGame({ set: t.set, players: t.players, seed: t.seed, game: g, bots, setup, roundTripEvery: 0, keepLog: false, keepEnd: true, stats: detail >= 2 || !!t.early, ...(t.curve ? { curve: true, keepStart: true, ...(t.curve > 1 && t.oddsNet ? { oddsNet: loadNet(t.oddsNet) } : {}) } : {}), ...(t.salt ? { salt: t.salt } : {}), ...(t.botAt ? { botAt: t.botAt } : t.rot !== undefined ? { botAt: Array.from({ length: t.players }, (_v, s) => (s + t.rot!) % t.players) } : {}), ...(t.early ? { early: t.early } : {}), trace: detail >= 3, moveCap: 6000 })
+    const rec = runGame({ set: t.set, players: t.players, seed: t.seed, game: g, bots, setup, roundTripEvery: 0, keepLog: false, keepEnd: true, stats: detail >= 2 || !!t.early, ...(t.value ? { ledger: true } : {}), ...(t.curve ? { curve: true, keepStart: true, ...(t.curve > 1 && t.oddsNet ? { oddsNet: loadNet(t.oddsNet) } : {}) } : {}), ...(t.salt ? { salt: t.salt } : {}), ...(t.botAt ? { botAt: t.botAt } : t.rot !== undefined ? { botAt: Array.from({ length: t.players }, (_v, s) => (s + t.rot!) % t.players) } : {}), ...(t.early ? { early: t.early } : {}), trace: detail >= 3, moveCap: 6000 })
     const end = rec.end!
     const share = (pid: string) => (rec.winners.includes(pid) ? 1 / rec.winners.length : 0)
     const first = rec.firstSeat ?? 0
@@ -211,6 +216,7 @@ export function playTask(t: Task): Row[] {
       ...(detail >= 2 && rec.offered ? { off: rec.offered } : {}),
       ...(t.curve && rec.curve ? { cv: rec.curve, ...(rec.odds ? { od: rec.odds.map(r => r.map(x => Math.round(x * 1e3) / 1e3)) } : {}), ...(t.salt ? { sa: t.salt } : {}) } : {}),
       ...(t.rot !== undefined ? { ro: t.rot } : {}),
+      ...(rec.ledger ? { lv: rec.ledger } : {}),
       ...(t.curve && rec.start ? { lu: [rec.start.lineUp.filter(c => c && cardOf(c).cost <= 3).length, rec.start.lineUp.filter(c => c && cardOf(c).cost <= 5).length] as [number, number] } : {}),
     }
     if (t.curve && rec.start) rec.seats.forEach((pid, i) => { const q = rec.start!.players[pid]; const pn = (cs: string[]) => cs.filter(c => baseId(c) === 'punch').length; row.s[i].op = [pn(q.hand), pn(q.deck.slice(0, 5))] })

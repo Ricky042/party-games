@@ -4,6 +4,7 @@
 // --policy: random | greedy | heuristic | planner | plans (every plan kind: a colour, a keyword, attack, power) | a kind by name, or a list dealt to the seats in turn (planner,greedy: seat 1 plays
 //   the planner, seat 2 greedy, …), and the table's "by policy" line says who wins
 // --balance (with --set wol): the balance scorecard on --games games a count (balance.ts), the expert in every seat
+// --value (with --set base): the card value ledger, PE per play by phase and against a cost curve (value/; docs/sim.md)
 // --full (with --set wol): the full read of the expert's games (analysis.ts: cards, timing, archetypes, keywords, deck size, Power)
 // --behaviour: also print what each bot did and was offered (keywords, abilities, Defenses…) and what it never did
 // --set: dc (the base set) | base | bn | bnPrinted | wol | jld | all
@@ -25,6 +26,9 @@ import { AGES_RULES } from '../../utils/dc/wolAges'
 import type { BotSet } from '../../utils/dc/bots/types'
 import { RANDOM } from './policies/random'
 import { chunks, playTask } from './pool'
+import { valuate } from './value/valuate'
+import { valueMd } from './value/report'
+import type { GameLedger } from './value/ledger'
 import { runGame, type GameRecord } from './runGame'
 import { PLAYERS, SET_KEYS, setKeyOf, type SetKey } from './setups'
 import type { Bot } from './types'
@@ -132,6 +136,24 @@ if (a.full) {
   const res = full.result()
   console.log(fullMd(res))
   if (a.json) { mkdirSync(dirname(a.json), { recursive: true }); writeFileSync(a.json, JSON.stringify(res, null, 1)) }
+  process.exit(0)
+}
+
+// --value: the card value ledger (value/) on --games a count, one process (the lab plays the real numbers on many cores:
+// npm run sim:lab -- value --game base)
+if (a.value) {
+  if (sets[0] !== 'base') die('--value is the base set for now: --set base')
+  const gs: GameLedger[] = []
+  const counts = a.players ? playersFor('base') : [2, 3, 4, 5]
+  const bots = a.policy ?? 'expert'
+  for (const t of chunks({ set: 'base', seed, bots: [bots], value: true }, counts, Number(a.games ?? 40))) for (const r of playTask(t)) if (r.lv && !r.issue) gs.push(r.lv)
+  const res = valuate(gs)
+  const md = valueMd(res, { bots })
+  console.log(md)
+  const out = a.out ?? `sim-out/value/base-seed${seed}`
+  mkdirSync(dirname(out + '.md'), { recursive: true })
+  writeFileSync(out + '.md', md)
+  writeFileSync(a.json ?? out + '.json', JSON.stringify(res, null, 1))
   process.exit(0)
 }
 

@@ -11,6 +11,7 @@ import type { BotSet } from '../../utils/dc/bots/types'
 import { trimLog } from '../../utils/dc/trimLog'
 import { newTracker, type Behaviour } from './behaviour'
 import { applyMove, describeMove, legalMoves } from './moves'
+import { Ledger, type GameLedger } from './value/ledger'
 import { dealSeed, policyRng, type Rng } from './rng'
 import { winSharesOf } from '../../utils/dc/ml/odds'
 import type { Net } from '../../utils/dc/ml/net'
@@ -39,6 +40,8 @@ export interface Issue {
 export type EndReason = 'superVillains' | 'mainDeck' | 'other' | 'stall' | 'error'
 
 export interface GameRecord {
+  /** RunOptions.ledger: what each card did when played (value/ledger.ts) */
+  ledger?: GameLedger
   set: SetKey
   players: number
   seed: number
@@ -122,6 +125,9 @@ export interface SeatStats {
 }
 
 export interface RunOptions {
+  /** the card value ledger (value/ledger.ts): credit each logged effect and the Power made to the card that did it.
+   *  Base-engine sets only; the game plays the same. */
+  ledger?: boolean
   set: SetKey
   players: number
   /** the run's seed; with `game` it makes the deal seed and the bots' generator */
@@ -392,6 +398,8 @@ export function runGame(o: RunOptions): GameRecord {
     for (const c of s.lineUp) if (c && lineUpSeen[c] === undefined) lineUpSeen[c] = turn
   }
   take(st)
+  const led = o.ledger ? new Ledger(seats) : null
+  led?.begin(st)
   if (o.trimLog) st = trimLog(st)
 
   while (st.phase === 'playing' && !ended) {
@@ -400,8 +408,8 @@ export function runGame(o: RunOptions): GameRecord {
     if (quietTurns > noBuyTurns) { fail('noBuy', `${quietTurns} turns with nothing bought or defeated`); break }
     // every answer is in but nothing has carried on (an attack answered while the turn's player was busy): the turn's
     // phone settles it, as the screen does
-    const settled = waitingOn(st).length ? null : settleDc(st)
-    if (settled) { lastMoves.push('settle'); st = settled; moves += 1; take(st); o.onState?.(st); if (o.trimLog) st = trimLog(st); continue }
+    const settled = waitingOn(st).length ? null : led ? led.during(() => settleDc(st)) : settleDc(st)
+    if (settled) { lastMoves.push('settle'); st = settled; moves += 1; take(st); led?.after(st); o.onState?.(st); if (o.trimLog) st = trimLog(st); continue }
     const waiting = waitingOn(st)
     const turnPid = st.turn?.pid
     const turnCan = !!turnPid && canAct(st, turnPid)
@@ -442,12 +450,14 @@ export function runGame(o: RunOptions): GameRecord {
     lastMoves.push(describeMove(move))
     let next: DcState | null
     try {
-      next = applyMove(st, move)
+      const cur0 = st
+      next = led ? led.during(() => applyMove(cur0, move)) : applyMove(st, move)
       // a policy's answer the engine refused: the plainest answer instead (the policy's fault, not the engine's)
       if (!next && move.kind === 'answer') {
         const found = promptOf(st, move.pid)!
         answerFallbacks.push(move.pid)
-        next = applyMove(st, { ...move, answer: defaultAnswer(found.prompt) })
+        const fb: Move = { ...move, answer: defaultAnswer(found.prompt) }
+        next = led ? led.during(() => applyMove(cur0, fb)) : applyMove(st, fb)
         if (!next) { fail('answerRefused', `even the default answer was refused: ${JSON.stringify(found.prompt).slice(0, 300)}`); break }
       }
     } catch (e) { fail('throw', e instanceof Error ? e.message : String(e)); break }
@@ -458,6 +468,7 @@ export function runGame(o: RunOptions): GameRecord {
     if (stats && st.turn && st.turn.pid === cur.pid) { cur.moves += 1; cur.power = Math.max(cur.power, st.turn.power + (st.turn.spent ?? 0)) }
     o.onState?.(st)
     take(st)
+    led?.after(st)
     if (o.snapRound && !snap && st.phase === 'playing' && (st.turnCount ?? 0) > o.snapRound * seats.length) snap = scoresOf(st)
     if (o.curve && st.phase === 'playing' && (st.turnCount ?? 0) > (curve.length + 1) * seats.length) {
       const sc = scoresOf(st)
@@ -499,5 +510,6 @@ export function runGame(o: RunOptions): GameRecord {
     ...(stats ? { stats, offered } : {}), ...(o.keepEnd ? { end: st } : {}), ...(snap ? { snap } : {}),
     ...(o.keepStart ? { start: startState } : {}),
     ...(o.curve ? { curve, ...(o.oddsNet ? { odds } : {}) } : {}),
+    ...(led ? { ledger: led.finish(st, st.phase === 'ended' ? st.winners ?? [] : [], scores) } : {}),
   }
 }

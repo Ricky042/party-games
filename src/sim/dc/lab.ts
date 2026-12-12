@@ -17,6 +17,9 @@
 //   endless   play the full read's tables until <out>/endless/STOP exists (or it's killed); report: the full read of them all
 //   rebalance the auto-balance tuner: rounds of candidate changes raced on paired deals under two judges (rebalance/run.ts; docs/sim.md); rebalance-report
 //   suite     the balance suite (suite/run.ts; docs/sim.md): --do score = the scorecard of the game as it stands (--pool balanced: Balanced)
+//   value     the card value ledger (base set): what each card makes when played, in Power-equivalents, by phase and
+//             against a cost curve (value/; docs/sim.md), written to <out>/value/{summary.md,result.json,rows.jsonl};
+//             --reread values the saved rows again without playing
 //   overnight every stage in turn, each resumable, with a status file
 // Common: --out <dir> --workers 12 --seed 1 --scale 1 --model <file|none|shipped> --nodes <cap> --counts 2,3,4,5
 // Nothing here writes to src/: a fitted model is a file under sim-out/ until someone copies it into tuned/wolExpert.json.
@@ -38,6 +41,9 @@ import { expertModel } from '../../utils/dc/bots/tuned'
 import { stageLineages, stageLineagesReport } from './leagueRun'
 import { stageRebalance, stageRebalanceReport } from './rebalance/run'
 import { stageSuite } from './suite/run'
+import { valuate } from './value/valuate'
+import { valueMd } from './value/report'
+import type { GameLedger } from './value/ledger'
 import type { SetKey } from './setups'
 
 /** The set the run plays (--game, default War of Light) and the field its candidates are measured against (--field:
@@ -930,7 +936,30 @@ async function stageThin(c: Ctx): Promise<string> {
 
 // ── overnight ────────────────────────────────────────────────────────────────────────────────────────────────────
 
-const STAGES: Record<string, (c: Ctx) => Promise<string>> = { play: stagePlay, endless: stageEndless, report: stageReport, climb: stageClimb, 'climb-report': stageClimbReport, lineages: stageLineages, 'lineages-report': stageLineagesReport, full: stageFull, thin: stageThin, league: stageLeague, exploit: stageExploit, fit: stageFit, score: stageScore, ablate: stageAblate, trials: stageTrials, pairs: stagePairs, patches: stagePatches, oracle: stageOracle, rebalance: stageRebalance, 'rebalance-report': stageRebalanceReport, suite: stageSuite }
+// ── the card value ledger ──────────────────────────────────────────────────────────────────────────────────────
+
+async function stageValue(c: Ctx): Promise<string> {
+  if (GAME !== 'base') throw new Error('value: the base set only for now (--game base)')
+  const dir = join(c.out, 'value')
+  mkdirSync(dir, { recursive: true })
+  const G = Number(c.a.games ?? 2000)
+  const bots = c.a.bots ?? X(c)
+  const gs: GameLedger[] = []
+  const t0 = Date.now()
+  // every game's ledger is kept in rows.jsonl: --reread values them again without playing (after a change to valuate.ts)
+  const jsonl = join(dir, 'rows.jsonl')
+  if (c.a.reread && existsSync(jsonl)) {
+    for (const line of readFileSync(jsonl, 'utf8').split('\n')) { if (!line) continue; const r = JSON.parse(line) as Row; if (r.lv && !r.issue) gs.push(r.lv) }
+  } else {
+    writeFileSync(jsonl, '')
+    const tasks = mix(c, G).flatMap(([p, n]) => chunks({ set: GAME, seed: c.seed + 700, bots: [bots], value: true }, [p], n))
+    await play(c, 'value', tasks, (_t, rows) => { for (const r of rows) if (r.lv && !r.issue) gs.push(r.lv) }, jsonl)
+  }
+  const res = valuate(gs)
+  return finish(dir, valueMd(res, { bots, minutes: (Date.now() - t0) / 60000 }), res)
+}
+
+const STAGES: Record<string, (c: Ctx) => Promise<string>> = { value: stageValue, play: stagePlay, endless: stageEndless, report: stageReport, climb: stageClimb, 'climb-report': stageClimbReport, lineages: stageLineages, 'lineages-report': stageLineagesReport, full: stageFull, thin: stageThin, league: stageLeague, exploit: stageExploit, fit: stageFit, score: stageScore, ablate: stageAblate, trials: stageTrials, pairs: stagePairs, patches: stagePatches, oracle: stageOracle, rebalance: stageRebalance, 'rebalance-report': stageRebalanceReport, suite: stageSuite }
 
 async function overnight(c: Ctx): Promise<void> {
   mkdirSync(c.out, { recursive: true })
