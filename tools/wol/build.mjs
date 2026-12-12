@@ -21,14 +21,14 @@ const SHOW_REWORK = false
 const SHOW_IDEAS = false
 const PR = await import('./proposed.mjs')
 import { execSync } from 'node:child_process'
-import { unlinkSync } from 'node:fs'
+import { existsSync, statSync, unlinkSync } from 'node:fs'
 // each card's picture (the app's own, public/dc-art/<file>.webp), published beside the page as art/<file>.webp
 const { artFile } = await s.ssrLoadModule('/src/components/dc/artAliases.ts')
 const arts = new Set()
 const art = id => { const a = artFile(id); if (a) arts.add(a); return a ?? '' }
 // the Card tiers tab: each set's cards as its shipped Champion rates them (tools/ml/card-tiers.ts, tools/ml/buy-menu.ts)
 const { tierCards } = await s.ssrLoadModule('/src/utils/dc/ml/tiers.ts')
-const { MAIN_DECK: BASE_DECK } = await s.ssrLoadModule('/src/data/dcCards.ts')
+const { MAIN_DECK: BASE_DECK, dcCard } = await s.ssrLoadModule('/src/data/dcCards.ts')
 // the Saltroad tab (tools/wol/saltroad.mjs): our own world on this engine
 const { saltroadData } = await import('./saltroad.mjs')
 const SALTROAD = await saltroadData(s, art)
@@ -55,6 +55,26 @@ const TIERS = [
   tierSet('wol', 'War of Light', 'src/data/wolTiers.json', WL_MAIN_DECK, 'E0', readJson('src/data/wolBuyMenu.json')),
   tierSet('base', 'Base set', 'src/data/baseTiers.json', BASE_DECK, champ('baseChampion.json').label ?? 'B'),
 ]
+// the base set by the card value ledger (docs/sim.md, "The card value ledger"): a copy's whole worth over par for its
+// cost, from the latest valuation of the sim's pile (npm run sim:lab -- value --game base); left out when there is none
+function valueSet() {
+  const f = 'sim-out/value/base/value/result.json'
+  if (!existsSync(f)) return null
+  const r = JSON.parse(readFileSync(f, 'utf8'))
+  const r1 = n => (typeof n === 'number' && Number.isFinite(n) ? Math.round(n * 10) / 10 : null)
+  const rated = r.cards.filter(c => c.tier && c.tier !== '—' && typeof c.rating === 'number').sort((a, b) => b.rating - a.rating)
+  const cards = rated.map((c, i) => {
+    const d = dcCard(c.id), tier = { all: c.tier, str: c.tier, take: c.tier }, order = { all: i + 1, str: i + 1, take: i + 1 }
+    return { id: c.id, name: d.name, text: d.text, type: c.type, sv: !!c.sv, cost: c.cost, colour: '', art: art(c.id), tier, order, take: 0, win: c.lift,
+      rating: Math.round(c.rating), value: r1(c.valuePerCopy), play: r1(c.pePerCopy), def: r1(c.defPerCopy) ?? 0, vp: r1(c.vpEnd), vpPe: r1(c.vpPe),
+      plays: r1(c.playsPerCopy), turn: r1(c.acqTurn), lift: Math.round(c.lift * 100) / 100,
+      early: r1(c.pe.early?.m), mid: r1(c.pe.mid?.m), late: r1(c.pe.late?.m), par: r1(r.copyCurve.a + r.copyCurve.b * c.cost) }
+  })
+  return { id: 'baseValue', name: 'Base set: value', kind: 'value', games: r.games, players: Object.keys(r.byN).map(Number).sort(), champion: '', cards, menu: null,
+    par: { a: r1(r.copyCurve.a), b: Math.round(r.copyCurve.b * 100) / 100 }, at: statSync(f).mtime.toISOString().slice(0, 16).replace('T', ' ') }
+}
+const VALUE = valueSet()
+if (VALUE) TIERS.push(VALUE)
 for (const t of TIERS) if (t.menu) for (const p of Object.values(t.menu.power)) for (const pick of p.picks) art(pick[0])
 
 function keywords(c) {

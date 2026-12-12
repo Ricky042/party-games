@@ -1109,7 +1109,31 @@ if (DATA.ideas) {
   const sheet = document.getElementById('tSheet')
   sheet.addEventListener('click', e => { if (e.target === sheet) sheet.close() })
 
+  function openValue(c) {
+    const S = cur(), letter = c.tier.all, f = x => (x === null || x === undefined ? '—' : String(x))
+    const line = (label, value, note) => el('div', { style: 'display:flex;justify-content:space-between;gap:12px;border-top:1px solid var(--rule);padding-top:6px' }, [
+      el('div', {}, [el('div', { text: label }), note ? el('div', { class: 'note', text: note }) : null]), el('b', { text: value, style: 'font-family:var(--mono);white-space:nowrap' })])
+    sheet.setAttribute('aria-label', c.name)
+    sheet.replaceChildren(el('div', { class: 'in', style: tv(letter) }, [
+      pic(c),
+      el('div', { style: 'display:flex;align-items:flex-start;gap:10px' }, [el('h3', { text: c.name, style: 'flex:1;font-size:28px' }), el('span', { class: 'badge', text: 'Tier ' + letter })]),
+      el('div', { class: 'meta note', text: (c.sv ? 'Super-Villain' : TYPE[c.type] ?? c.type) + ' · cost ' + c.cost + ' · #' + c.order.all + ' of ' + S.cards.length }),
+      c.text ? el('div', { style: 'white-space:pre-line;font-size:14px', text: c.text }) : null,
+      line('Rating', String(c.rating), `a copy made ${c.value}; par for cost ${c.cost} is ${c.par} (100 is par)`),
+      line('Made when played', f(c.play), `over ${f(c.plays)} plays a copy`),
+      c.def ? line('Attacks stopped', f(c.def), 'as a defence') : null,
+      line('VP at the end', f(c.vp) + ' VP', `worth ${f(c.vpPe)} at the market's price of VP`),
+      line('A play early / mid / late', `${f(c.early)} / ${f(c.mid)} / ${f(c.late)}`, 'thirds of each player\'s own turns'),
+      line('Bought on own turn', f(c.turn), 'on average'),
+      line('Owners\' win share', c.lift.toFixed(2) + '×', '1.00 is a fair share'),
+      (() => { const b = el('button', { type: 'button', class: 'btn', text: 'Close' }); b.addEventListener('click', () => sheet.close()); return b })(),
+    ]))
+    sheet.showModal()
+    sheet.scrollTop = 0
+  }
+
   function open(c) {
+    if (cur().kind === 'value') return openValue(c)
     const S = cur(), n = S.cards.length, letter = c.tier[st.mode]
     const avgTake = S.cards.reduce((a, x) => a + x.take, 0) / n
     const bar = (label, big, value, max, mark, note) => el('div', { class: 'bar' }, [
@@ -1136,6 +1160,15 @@ if (DATA.ideas) {
 
   function tile(c, on) {
     const letter = c.tier[st.mode]
+    if (cur().kind === 'value') {
+      const v = el('button', { type: 'button', class: 'tile' + (on ? '' : ' dim'), style: tv(letter), 'aria-label': `${c.name}, tier ${letter}: rating ${c.rating}, ${c.value} Power-equivalents a copy`, tabindex: on ? '0' : '-1' }, [
+        pic(c),
+        el('div', { class: 'tn' }, [el('b', { text: c.name }), el('span', { class: 'c', text: String(c.cost) })]),
+        el('div', { class: 'nums' }, [el('span', { class: 'big', text: String(c.rating) }), el('small', { text: c.value + ' a copy' })]),
+      ])
+      v.addEventListener('click', () => open(c))
+      return v
+    }
     const first = st.mode === 'take' ? pct(c.take) : times(c.win)
     const second = st.mode === 'take' ? 'wins ' + times(c.win) : 'buys ' + pct(c.take)
     const b = el('button', { type: 'button', class: 'tile' + (on ? '' : ' dim'), style: tv(letter), 'aria-label': `${c.name}, tier ${letter}: bot buys it ${pct(c.take)}, owners win ${times(c.win)}`, tabindex: on ? '0' : '-1' }, [
@@ -1153,14 +1186,19 @@ if (DATA.ideas) {
     if (!S) return
     save()
     document.getElementById('tSets').replaceChildren(...SETS.map(x => { const b = el('button', { type: 'button', 'aria-pressed': String(x.id === st.set), text: x.name }); b.addEventListener('click', () => { st.set = x.id; st.colours.clear(); st.types.clear(); st.costs.clear(); if (!x.menu) st.view = 'tiers'; draw() }); return b }))
-    document.getElementById('tLede').textContent = `Every main-deck card, as ${S.name === 'Base set' ? 'the base set’s' : 'War of Light’s'} Champion (${S.champion}) rates it, from ${S.games.toLocaleString()} games of it playing itself at ${S.players.join(', ').replace(/, (\d+)$/, ' and $1')} players. Under each card: the first number follows the ranking, the second is the other measure. Tap a card for its stats.`
+    if (S.kind === 'value') document.getElementById('tLede').textContent = `Every base card the bots acquired, by what one copy was worth over the game it was bought in, from ${S.games.toLocaleString()} games at ${S.players.join(', ').replace(/, (\d+)$/, ' and $1')} players: Power and cards it made when played (counted in Power-equivalents), the attacks it stopped as a defence, and the VP it was worth at the end as its deck made it (Green Arrow, Utility Belt, Suicide Squad, Bizarro). The number on each card is its rating: that worth over par for its cost, × 100. Par is ${S.par.a} + ${S.par.b} × cost; 130 made 30% more than par. Under it, what a copy made. Tap a card for the breakdown.`
+    else document.getElementById('tLede').textContent = `Every main-deck card, as ${S.name === 'Base set' ? 'the base set’s' : 'War of Light’s'} Champion (${S.champion}) rates it, from ${S.games.toLocaleString()} games of it playing itself at ${S.players.join(', ').replace(/, (\d+)$/, ' and $1')} players. Under each card: the first number follows the ranking, the second is the other measure. Tap a card for its stats.`
     const colours = S.id === 'wol' ? ORDER.filter(c => S.cards.some(x => x.colour === c)) : []
     const types = Object.keys(TYPE).filter(t => S.cards.some(x => x.type === t))
     const row = (label, kids) => el('div', { class: 'row' }, [el('span', { class: 'label', text: label }), ...kids])
     const filtering = st.colours.size + st.costs.size + st.types.size > 0
     const ctrls = []
     if (S.menu) ctrls.push(row('Show', [['tiers', 'Tier list'], ['menu', 'What it buys']].map(([v, l]) => chipBtn(l, st.view === v, () => { st.view = v; draw() }))))
-    if (st.view === 'tiers') {
+    if (st.view === 'tiers' && S.kind === 'value') {
+      ctrls.push(row('Cost', BANDS.map(b => chipBtn(b, st.costs.has(b), () => toggle(st.costs, b)))))
+      ctrls.push(row('Type', [...types.map(t => chipBtn(TYPE[t], st.types.has(t), () => toggle(st.types, t))),
+        ...(filtering ? [chipBtn('Clear', false, () => { st.colours.clear(); st.costs.clear(); st.types.clear(); draw() })] : [])]))
+    } else if (st.view === 'tiers') {
       ctrls.push(row('Rank by', MODES.map(([m, l]) => chipBtn(l, st.mode === m, () => { st.mode = m; draw() }))))
       ctrls.push(el('p', { class: 'note', text: MODES.find(m => m[0] === st.mode)[2] + ' Strength is rough: a seat that is winning buys more, and cheap filler reads low because seats that are behind buy it. Compare cards of one cost.' }))
       if (colours.length) ctrls.push(row('Colour', colours.map(c => chipBtn('', st.colours.has(c), () => toggle(st.colours, c), [ring(c), cname(c)]))))
@@ -1199,6 +1237,7 @@ if (DATA.ideas) {
         el('div', { class: 'tgrid' }, list.map(c => tile(c, passes(c)))),
       ])
     }))
+    if (S.kind === 'value') { document.getElementById('tFoot').textContent = `Tiers by rating: S 140 and up, A 120, B 105, C 95, D 80, F below. Expert bots playing each other; valued ${S.at}. A copy bought late plays fewer times, so a card the bots buy late for its cost reads lower (the late Super-Villains). Not priced: peeks (X-Ray Vision, Nth Metal), Zatanna's bottom-decking, Cheetah taking a card a foe wanted. Rebuilt from the sim's card value ledger (docs/sim.md).`; return }
     document.getElementById('tFoot').textContent = `Tiers are set over all ${S.cards.length} cards (the best 6 in 100 are S, the worst 6 F), so a filter only dims cards. This is the Champion playing itself${S.id === 'wol' ? ' with random commanders, without its look-ahead' : ' with random heroes'}: a card it undervalues stays undervalued here. Rebuilt with tools/ml/card-tiers.ts after each new Champion.`
   }
   if (SETS.length) draw()
