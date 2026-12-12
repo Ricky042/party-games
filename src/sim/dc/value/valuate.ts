@@ -17,7 +17,7 @@ import type { Atom, GameLedger, PlayRec } from './ledger'
 
 export interface Ms { m: number; se: number; n: number }
 export interface CardValue {
-  id: string; name: string; cost: number; type: string
+  id: string; name: string; cost: number; type: string; sv: boolean
   plays: number
   /** PE per play: overall, by third of the game, and by own turn 1-4, 5-9, 10+ */
   pe: Record<Phase | 'all' | Bucket, Ms>
@@ -27,11 +27,18 @@ export interface CardValue {
   borrowed: number
   copies: number
   playsPerCopy: number
-  /** PE made per copy acquired, its printed VP in PE, both together, and that over the cost */
+  /** per copy acquired: PE made in play, PE of the attacks it avoided as a defence, the VP it was worth at the end
+   *  (as the deck made it: Green Arrow, Utility Belt, Suicide Squad, Bizarro) and that VP in PE; all of it, and that over
+   *  the cost */
   pePerCopy: number
+  defPerCopy: number
+  vpEnd: number
   vpPe: number
   valuePerCopy: number
   valuePerCost: number
+  /** the one number: value per copy over the value-per-copy cost curve's, × 100 (100 is par for its cost) */
+  rating: number
+  tier: Tier
   acqTurn: number
   /** against the cost curve of PE per play */
   curve: { fit: number; surplus: number; z: number }
@@ -42,6 +49,7 @@ export interface CardValue {
   lift: number
   flag?: string
 }
+export type Tier = 'S' | 'A' | 'B' | 'C' | 'D' | 'F' | '—'
 export type Phase = 'early' | 'mid' | 'late'
 export type Bucket = 't1_4' | 't5_9' | 't10'
 export type Part = 'pw' | 'dr' | 'gain' | 'thin' | 'foe' | 'via' | 'other'
@@ -58,6 +66,10 @@ export interface ValueResult {
   rates: Rates
   cards: CardValue[]
   curve: Record<Phase | 'all', { a: number; b: number; r2: number; n: number }>
+  /** value per copy on cost (market cards and Locations) */
+  copyCurve: { a: number; b: number; r2: number; n: number }
+  /** Spearman rank correlation of rating with lift (a check: should be positive) */
+  ratingLift: number
   hero: { pw: number; dr: number }
   /** win share by tenth of the seat's total PE (validation) */
   deciles: { pe: number; w: number }[]
@@ -74,6 +86,22 @@ const key = (n: number, t: number) => `${n}:${Math.min(t, 25)}`
 const card = (id: string) => { try { return dcCard(id) } catch { return null } }
 const costOf = (id: string) => card(id)?.cost ?? 0
 const vpOf = (id: string) => card(id)?.vp ?? 0
+/** What one copy of a card is worth at the end of the game in a deck of these cards (ids), as the engine counts it
+ *  (core.ts vpOf, the base set's cards). */
+export function endVpOf(id: string, all: string[]): number {
+  const c = card(id)
+  if (!c) return 0
+  if (c.vp !== null) return c.vp
+  const n = (pred: (x: string) => boolean) => all.filter(pred).length
+  if (id === 'greenArrow') return n(x => card(x)?.type === 'hero') - 1 >= 4 ? 5 : 0
+  if (id === 'utilityBelt') return n(x => card(x)?.type === 'equipment') - 1 >= 4 ? 5 : 0
+  if (id === 'bizarro') return 2 * n(x => x === 'weakness')
+  if (id === 'suicideSquad') return n(x => x === 'suicideSquad')
+  return 0
+}
+/** Tiers by rating (value per copy over par for its cost). */
+export const TIERS: [Tier, number][] = [['S', 140], ['A', 120], ['B', 105], ['C', 95], ['D', 80], ['F', -Infinity]]
+export const tierOf = (rating: number): Tier => (Number.isFinite(rating) ? TIERS.find(([, lo]) => rating >= lo)![0] : '—')
 const isMarket = (id: string) => { const c = card(id); return !!c && c.type !== 'starter' && c.type !== 'weakness' && !c.superVillain }
 
 /** Rates measured from the games. */
@@ -245,6 +273,8 @@ export function valuate(src: Games): ValueResult {
   const acc = new Map<string, CardAcc>()
   const newAcc = (): CardAcc => ({ all: new Acc(), ph: { early: new Acc(), mid: new Acc(), late: new Acc() }, b: { t1_4: new Acc(), t5_9: new Acc(), t10: new Acc() }, parts: Object.fromEntries(PARTS.map(p => [p, 0])) as Record<Part, number> })
   const borrowed: Record<string, number> = {}
+  const defPe: Record<string, number> = {}
+  const endVp: Record<string, number> = {}
   const copies: Record<string, number> = {}
   const acq: Record<string, [number, number]> = {}
   const lift: Record<string, [number, number]> = {}
@@ -259,7 +289,7 @@ export function valuate(src: Games): ValueResult {
     for (const x of gameRecs(g, r, v, harm)) {
       if (x.k !== 'b' && x.s >= 0) per[x.s] += x.pe
       if (x.k === 'b') { borrowed[x.c] = (borrowed[x.c] ?? 0) + 1; continue }
-      if (x.k === 'd') continue
+      if (x.k === 'd') { defPe[x.c] = (defPe[x.c] ?? 0) + x.pe; continue }
       let a = acc.get(x.c)
       if (!a) acc.set(x.c, (a = newAcc()))
       a.all.add(x.pe); a.ph[x.ph].add(x.pe); a.b[x.b].add(x.pe)
@@ -268,25 +298,31 @@ export function valuate(src: Games): ValueResult {
     g.w.forEach((w, s) => seatPe.push({ pe: per[s] / Math.max(1, g.T[s]), w: w * g.n }))
     for (const [, t, id] of g.cp) { copies[id] = (copies[id] ?? 0) + 1; const q = (acq[id] ??= [0, 0]); q[0] += t; q[1] += 1 }
     // lift: win share × players for seats ending with a copy
+    for (const ids of g.own) for (const id of ids) endVp[id] = (endVp[id] ?? 0) + endVpOf(id, ids)
     g.own.forEach((ids, s) => { for (const id of new Set(ids)) { const q = (lift[id] ??= [0, 0]); q[0] += g.w[s] * g.n; q[1] += 1 } })
   }
 
   const cards: CardValue[] = []
-  for (const [id, a] of acc) {
+  // every card played or acquired: a copy that never got played still counts (its defences, its VP)
+  for (const id of new Set([...acc.keys(), ...Object.keys(copies)])) {
     const c = card(id)
     if (!c) continue
+    const a = acc.get(id) ?? newAcc()
     const all = a.all.get()
     const pe = { all } as CardValue['pe']
     for (const ph of PHASES) pe[ph] = a.ph[ph].get()
     for (const b of BUCKETS) pe[b] = a.b[b].get()
-    const parts = Object.fromEntries(PARTS.map(p => [p, a.parts[p] / all.n])) as Record<Part, number>
+    const parts = Object.fromEntries(PARTS.map(p => [p, all.n ? a.parts[p] / all.n : 0])) as Record<Part, number>
     const cp = copies[id] ?? 0
-    const vpPe = Math.max(0, c.vp ?? 0) * r.vp.late
+    const vpEnd = cp ? (endVp[id] ?? 0) / cp : NaN
+    const vpPe = vpEnd * r.vp.late
     const perCopy = cp ? a.all.s / cp : NaN
+    const def = cp ? (defPe[id] ?? 0) / cp : NaN
+    const value = perCopy + def + vpPe
     cards.push({
-      id, name: c.name, cost: c.cost, type: c.type, plays: all.n, pe, parts, borrowed: borrowed[id] ?? 0, copies: cp,
-      playsPerCopy: cp ? all.n / cp : NaN, pePerCopy: perCopy, vpPe, valuePerCopy: perCopy + vpPe,
-      valuePerCost: c.cost ? (perCopy + vpPe) / c.cost : NaN,
+      id, name: c.name, cost: c.cost, type: c.type, sv: !!c.superVillain, plays: all.n, pe, parts, borrowed: borrowed[id] ?? 0, copies: cp,
+      playsPerCopy: cp ? all.n / cp : NaN, pePerCopy: perCopy, defPerCopy: def, vpEnd, vpPe, valuePerCopy: value,
+      valuePerCost: c.cost ? value / c.cost : NaN, rating: NaN, tier: '—',
       acqTurn: acq[id] ? acq[id][0] / acq[id][1] : NaN,
       curve: { fit: NaN, surplus: NaN, z: NaN }, late: { fit: NaN, surplus: NaN },
       ramp: pe.late.m - pe.early.m,
@@ -309,6 +345,17 @@ export function valuate(src: Games): ValueResult {
   }
   cards.sort((a, b) => (b.curve.surplus || 0) - (a.curve.surplus || 0))
 
+  // the one number: everything a copy did (play, defence, end-game VP) against what a copy at that cost does on average
+  const rated = (c: CardValue) => c.type !== 'starter' && c.type !== 'weakness' && c.copies >= 50 && Number.isFinite(c.valuePerCopy)
+  const copyCurve = fitLine(cards.filter(c => rated(c) && isMarket(c.id)).map(c => ({ x: c.cost, y: c.valuePerCopy, w: Math.sqrt(c.copies) })))
+  for (const c of cards) {
+    if (!rated(c)) continue
+    c.rating = (100 * c.valuePerCopy) / Math.max(0.5, copyCurve.a + copyCurve.b * c.cost)
+    c.tier = tierOf(c.rating)
+  }
+  const ranked = cards.filter(c => Number.isFinite(c.rating) && Number.isFinite(c.lift) && isMarket(c.id))
+  const ratingLift = spearman(ranked.map(c => c.rating), ranked.map(c => c.lift))
+
   // validation: win share by tenth of a seat's PE per own turn
   seatPe.sort((a, b) => a.pe - b.pe)
   const deciles = Array.from({ length: 10 }, (_v, i) => {
@@ -317,16 +364,23 @@ export function valuate(src: Games): ValueResult {
   })
   return {
     games, byN, coverage: total ? 1 - loose / total : 1, trunc, leak,
-    rates: r, cards, curve, hero: { pw: heroPw / Math.max(1, seatGames), dr: heroDr / Math.max(1, seatGames) }, deciles, drift,
+    rates: r, cards, curve, copyCurve, ratingLift, hero: { pw: heroPw / Math.max(1, seatGames), dr: heroDr / Math.max(1, seatGames) }, deciles, drift,
   }
+}
+
+function spearman(a: number[], b: number[]): number {
+  const rank = (xs: number[]) => { const o = xs.map((x, i) => [x, i]).sort((p, q) => p[0] - q[0]); const r = new Array<number>(xs.length); o.forEach(([, i], k) => { r[i] = k }); return r }
+  const ra = rank(a), rb = rank(b), n = a.length
+  if (n < 3) return NaN
+  const d2 = ra.reduce((s, x, i) => s + (x - rb[i]) ** 2, 0)
+  return 1 - (6 * d2) / (n * (n * n - 1))
 }
 
 /** Effects the ledger counts but can't price: these cards read low for it, not for being weak. */
 export const UNVALUED: Record<string, string> = {
   xRayVision: 'its peek at foes\' decks', nthMetal: 'its peek and the choice to destroy', twoFace: 'its guess (information)',
   zatannaZatara: 'putting cards on the bottom of the deck', antiMonitor: 'cleaning the Line-Up', cheetah: 'taking a card a foe wanted',
-  poisonIvy: 'the discards from foes\' decks', starro: 'the discards from foes\' decks', aquamansTrident: 'putting a card bought on top',
-  greenArrow: 'its end-game VP', utilityBelt: 'its end-game VP', bizarro: 'its end-game VP', suicideSquad: 'its end-game VP',
+  aquamansTrident: 'putting a card bought on top',
 }
 
 function flagOf(c: CardValue): string | undefined {

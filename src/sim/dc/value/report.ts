@@ -1,7 +1,7 @@
 // The card value ledger written up (docs/sim.md, "The card value ledger"): rates, every card's PE per play by phase and
 // against the cost curve, the ramp, what each card's value is made of, and the checks.
 import { table } from '../stats'
-import { UNVALUED, type CardValue, type ValueResult } from './valuate'
+import { TIERS, UNVALUED, type CardValue, type ValueResult } from './valuate'
 
 const f = (x: number, d = 2) => (Number.isFinite(x) ? x.toFixed(d) : '—')
 const sg = (x: number, d = 2) => (Number.isFinite(x) ? (x >= 0 ? '+' : '') + x.toFixed(d) : '—')
@@ -16,6 +16,26 @@ export function valueMd(r: ValueResult, meta: { bots?: string; minutes?: number 
     'this one, each priced at rates measured from these games (below). A draw counts its marginal worth (that turn\'s Power per ' +
     'card); the drawn card is also credited for its own play. Foes\' losses count 1/(players − 1). Phases are thirds of each ' +
     'seat\'s own turns.', '')
+
+  // the tier list
+  const rated = r.cards.filter(c => c.tier !== '—').sort((a, b) => b.rating - a.rating)
+  const cc = r.copyCurve
+  out.push('## Tier list', '',
+    'One number per card: everything a copy did over the game it was acquired in — PE made when played (and by the cards it ' +
+    'played), PE of the attacks it stopped as a defence, and the VP it was worth at the end as that deck made it (Green Arrow, ' +
+    'Utility Belt, Suicide Squad, Bizarro), at the market\'s late Power per VP — over what an average copy at that cost made ' +
+    `(par: ${f(cc.a)} + ${f(cc.b)} × cost, R² ${f(cc.r2)}). 100 is par; 130 made 30% more than par. ` +
+    `Tiers: ${TIERS.map(([t, lo], i) => (i === 0 ? `${t} ≥ ${lo}` : Number.isFinite(lo) ? `${t} ${lo}–${TIERS[i - 1][1]}` : `${t} < ${TIERS[i - 1][1]}`)).join(', ')}. ` +
+    'Cards with at least 50 copies acquired. A copy bought late plays fewer times, so a card the bots buy late for its cost reads ' +
+    `lower. Rating vs lift (win share of seats that owned it), rank correlation ${f(r.ratingLift)}.`, '')
+  for (const [t] of TIERS) {
+    const row = rated.filter(c => c.tier === t)
+    if (!row.length) continue
+    out.push(`### ${t}`, '', table(['card', 'cost', 'rating', 'value/copy', 'in play', 'defence', 'VP at end', 'plays/copy', 'bought turn', 'lift'],
+      row.map(c => [c.name + (c.type === 'location' ? ' (Location)' : c.sv ? ' (Super-Villain)' : ''),
+        `${c.cost}`, f(c.rating, 0), f(c.valuePerCopy, 1), f(c.pePerCopy, 1), c.defPerCopy ? f(c.defPerCopy, 1) : '', c.vpEnd ? `${f(c.vpEnd, 1)} (${f(c.vpPe, 1)})` : '',
+        f(c.playsPerCopy, 1), f(c.acqTurn, 1), f(c.lift)])), '')
+  }
 
   // rates
   out.push('## Rates', '')

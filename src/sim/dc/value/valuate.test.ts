@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { GameLedger, PlayRec } from './ledger'
-import { bucketOf, fitLine, phaseOf, ratesOf, valuate } from './valuate'
+import { vpOf } from '../../../utils/dc/core'
+import { bucketOf, endVpOf, fitLine, phaseOf, ratesOf, tierOf, valuate } from './valuate'
 
 /** A 2-player game of `turns` own turns each: every seat-turn makes P Power from h cards; recs as given. */
 function game(recs: Omit<PlayRec, 'inst'>[], turns = 9, P = 6, h = 5): GameLedger {
@@ -50,5 +51,33 @@ describe('the value ledger: valuation', () => {
     expect(fit.a).toBeCloseTo(0.5)
     expect(fit.b).toBeCloseTo(0.6)
     expect(fit.r2).toBeCloseTo(1)
+  })
+
+  it('end-game VP per copy is what the engine counts for the deck', () => {
+    const heroes = ['greenArrow', 'greenArrow', 'robin', 'kidFlash', 'harleyQuinn', 'catwoman'].filter((_x, i) => i !== 5)
+    const decks = [
+      ['greenArrow', 'robin', 'kidFlash', 'catwoman', 'mera', 'punch', 'kick', 'weakness'],
+      ['greenArrow', 'robin', 'kidFlash', 'punch'],
+      ['utilityBelt', 'batmobile', 'powerRing', 'nthMetal', 'batSignal', 'vulnerability'],
+      ['suicideSquad', 'suicideSquad', 'suicideSquad', 'bizarro', 'weakness', 'weakness'],
+      heroes,
+    ]
+    for (const d of decks) expect(d.reduce((n, id) => n + endVpOf(id, d), 0)).toBe(vpOf(d))
+  })
+
+  it('a card\'s value per copy counts its defences and its VP at the end; tiers come from the rating', () => {
+    const g = game([
+      { c: 'kidFlash', s: 0, t: 3, k: 'h', a: [{ k: 'dr', s: 0, n: 1 }] },
+      { c: 'xRayVision', s: 0, t: 3, k: 'h', a: [{ k: 'pw', n: 1 }] },
+    ])
+    g.cp.push([0, 2, 'bulletproof', 1]); g.own[0].push('bulletproof')
+    g.recs.push({ c: 'bane', inst: 'bane#0', s: 1, t: 4, k: 'h', a: [{ k: 'hit', s: 0 }, { k: 'di', s: 0, c: 'punch', f: 'h' }] })
+    g.recs.push({ c: 'bulletproof', inst: 'bulletproof#0', s: 0, t: 4, k: 'd', vs: 'bane', a: [{ k: 'av', s: 1 }] })
+    const res = valuate([g])
+    const bp = res.cards.find(c => c.id === 'bulletproof')!
+    expect(bp.defPerCopy).toBeGreaterThan(0)
+    expect(bp.vpEnd).toBe(1)
+    expect(bp.valuePerCopy).toBeCloseTo(bp.pePerCopy + bp.defPerCopy + bp.vpPe)
+    expect([150, 130, 110, 100, 85, 50, NaN].map(tierOf)).toEqual(['S', 'A', 'B', 'C', 'D', 'F', '—'])
   })
 })

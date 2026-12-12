@@ -948,6 +948,15 @@ function* valueGames(dir: string): Generator<GameLedger> {
   }
 }
 
+/** Games in the pile, counted without parsing them. */
+const valueCount = (dir: string): number => {
+  const bd = join(dir, 'batches')
+  if (!existsSync(bd)) return 0
+  let n = 0
+  for (const f of readdirSync(bd).filter(x => x.endsWith('.jsonl.gz'))) { const b = gunzipSync(readFileSync(join(bd, f))); for (let i = 0; i < b.length; i++) if (b[i] === 10) n++ }
+  return n
+}
+
 /** The card value ledger, base set: batches of games (--games n a batch, mixed over the player counts), each saved and
  *  added to the pile, until <out>/value/STOP exists, --hours run out or --batches are done (default 1). The report is
  *  re-valued over every game kept once the pile has grown by a quarter since the last time, and at the end. --reread
@@ -971,7 +980,8 @@ async function stageValue(c: Ctx): Promise<string> {
     unlinkSync(old)
   }
   const t0 = Date.now()
-  let kept = [...valueGames(dir)].length
+  // counted by lines, not parsed: the whole pile never fits in memory
+  let kept = valueCount(dir)
   let valuedAt = 0
   let md = ''
   const revalue = () => {
