@@ -77,7 +77,7 @@ const vpOf = (id: string) => card(id)?.vp ?? 0
 const isMarket = (id: string) => { const c = card(id); return !!c && c.type !== 'starter' && c.type !== 'weakness' && !c.superVillain }
 
 /** Rates measured from the games. */
-export function ratesOf(gs: GameLedger[]): Rates {
+export function ratesOf(gs: Iterable<GameLedger>): Rates {
   const P: Record<string, [number, number]> = {}
   const R: Record<string, [number, number]> = {}
   const H: Record<string, [number, number]> = {}
@@ -163,40 +163,37 @@ function atomPe(a: Atom, rec: PlayRec, x: Ctx): [Part, number] {
   }
 }
 
-interface RecVal { c: string; k: PlayRec['k']; pe: number; parts: Record<Part, number>; ph: Phase; b: Bucket; g: number; s: number }
+interface RecVal { c: string; k: PlayRec['k']; pe: number; parts: Record<Part, number>; ph: Phase; b: Bucket; s: number }
 
-/** Every record's PE (children rolled into their roots), at card values v. */
-function valueRecs(gs: GameLedger[], r: Rates, v: Val, harm: Val): RecVal[] {
-  const out: RecVal[] = []
-  gs.forEach((g, gi) => {
-    const st = new Map(g.st.map(x => [`${x.s}:${x.t}`, x]))
-    const x: Ctx = { g, r, v, st }
-    const own = g.recs.map(rec => {
-      const parts = Object.fromEntries(PARTS.map(p => [p, 0])) as Record<Part, number>
-      for (const a of rec.a) { const [p, n] = atomPe(a, rec, x); parts[p] += n }
-      if (rec.k === 'd') parts.foe += harm[rec.vs ?? ''] ?? 0
-      return parts
-    })
-    // children's PE rolls up to their parents, deepest first (a child comes after its parent)
-    const tot = own.map(p => PARTS.reduce((s, k) => s + p[k], 0))
-    for (let i = g.recs.length - 1; i >= 0; i--) {
-      const p = g.recs[i].p
-      if (p !== undefined && p >= 0) { own[p].via += tot[i]; tot[p] += tot[i] }
-    }
-    g.recs.forEach((rec, i) => {
-      const T = g.T[rec.s] || 1
-      out.push({ c: rec.c, k: rec.k, pe: tot[i], parts: own[i], ph: phaseOf(Math.max(1, rec.t), T), b: bucketOf(Math.max(1, rec.t)), g: gi, s: rec.s })
-    })
+/** One game's records priced (children rolled into their roots), at card values v. */
+function gameRecs(g: GameLedger, r: Rates, v: Val, harm: Val): RecVal[] {
+  const st = new Map(g.st.map(x => [`${x.s}:${x.t}`, x]))
+  const x: Ctx = { g, r, v, st }
+  const own = g.recs.map(rec => {
+    const parts = Object.fromEntries(PARTS.map(p => [p, 0])) as Record<Part, number>
+    for (const a of rec.a) { const [p, n] = atomPe(a, rec, x); parts[p] += n }
+    if (rec.k === 'd') parts.foe += harm[rec.vs ?? ''] ?? 0
+    return parts
   })
-  return out
+  // children's PE rolls up to their parents, deepest first (a child comes after its parent)
+  const tot = own.map(p => PARTS.reduce((s, k) => s + p[k], 0))
+  for (let i = g.recs.length - 1; i >= 0; i--) {
+    const p = g.recs[i].p
+    if (p !== undefined && p >= 0) { own[p].via += tot[i]; tot[p] += tot[i] }
+  }
+  return g.recs.map((rec, i) => ({ c: rec.c, k: rec.k, pe: tot[i], parts: own[i], ph: phaseOf(Math.max(1, rec.t), g.T[rec.s] || 1), b: bucketOf(Math.max(1, rec.t)), s: rec.s }))
 }
 
-const ms = (xs: number[]): Ms => {
-  const n = xs.length
-  if (!n) return { m: NaN, se: NaN, n: 0 }
-  const m = xs.reduce((s, a) => s + a, 0) / n
-  const v = xs.reduce((s, a) => s + (a - m) ** 2, 0) / Math.max(1, n - 1)
-  return { m, se: Math.sqrt(v / n), n }
+/** A running mean and spread. */
+class Acc {
+  n = 0; s = 0; s2 = 0
+  add(x: number) { this.n += 1; this.s += x; this.s2 += x * x }
+  get(): Ms {
+    if (!this.n) return { m: NaN, se: NaN, n: 0 }
+    const m = this.s / this.n
+    const v = Math.max(0, (this.s2 - this.n * m * m) / Math.max(1, this.n - 1))
+    return { m, se: Math.sqrt(v / this.n), n: this.n }
+  }
 }
 
 /** Weighted least squares y = a + b·x. */
@@ -214,68 +211,83 @@ export function fitLine(pts: { x: number; y: number; w: number }[]): { a: number
   return { a, b, r2: sst ? 1 - ssr / sst : NaN, n: pts.length }
 }
 
-/** The whole valuation. */
-export function valuate(gs: GameLedger[]): ValueResult {
-  const r = ratesOf(gs)
+/** The games to value: an array, or a function that reads them again on each pass (many games from files, never all in
+ *  memory at once). */
+export type Games = GameLedger[] | (() => Iterable<GameLedger>)
+
+/** The whole valuation: a pass for the rates, a few for the fixed point, one to sum it all up. */
+export function valuate(src: Games): ValueResult {
+  const each = typeof src === 'function' ? src : () => src
+  const r = ratesOf(each())
   let v: Val = {}
   let harm: Val = {}
-  let recs: RecVal[] = []
   let drift = Infinity
   for (let pass = 0; pass < 6 && drift > 0.01; pass++) {
-    recs = valueRecs(gs, r, v, harm)
-    const by: Record<string, number[]> = {}
-    for (const x of recs) if (x.k === 'h' || x.k === 'b') (by[x.c] ??= []).push(x.pe)
-    const next: Val = Object.fromEntries(Object.entries(by).map(([c, xs]) => [c, xs.reduce((s, a) => s + a, 0) / xs.length]))
+    const by: Record<string, [number, number]> = {}
     // an attack's harm per foe hit, for the defences that avoid it
-    // (recs are every game's records in order, so record i of game g is at that game's offset + i)
     const hits: Record<string, [number, number]> = {}
-    let off = 0
-    for (const g of gs) {
-      g.recs.forEach((rec, i) => {
-        const n = rec.a.filter(a => a.k === 'hit').length
-        if (n) { (hits[rec.c] ??= [0, 0])[0] += recs[off + i].parts.foe * (g.n - 1); hits[rec.c][1] += n }
+    for (const g of each()) {
+      const recs = gameRecs(g, r, v, harm)
+      recs.forEach((x, i) => {
+        if (x.k === 'h' || x.k === 'b') { const t = (by[x.c] ??= [0, 0]); t[0] += x.pe; t[1] += 1 }
+        const n = g.recs[i].a.filter(a => a.k === 'hit').length
+        if (n) { const t = (hits[x.c] ??= [0, 0]); t[0] += x.parts.foe * (g.n - 1); t[1] += n }
       })
-      off += g.recs.length
     }
+    const next: Val = Object.fromEntries(Object.entries(by).map(([c, [s, n]]) => [c, s / n]))
     harm = Object.fromEntries(Object.entries(hits).map(([c, [a, b]]) => [c, b ? a / b : 0]))
     drift = Math.max(0, ...Object.keys(next).map(c => Math.abs((v[c] ?? r.mAll) - next[c])))
     v = next
   }
 
-  // by card
-  const byCard = new Map<string, RecVal[]>()
+  // the last pass: everything summed by card
+  interface CardAcc { all: Acc; ph: Record<Phase, Acc>; b: Record<Bucket, Acc>; parts: Record<Part, number> }
+  const acc = new Map<string, CardAcc>()
+  const newAcc = (): CardAcc => ({ all: new Acc(), ph: { early: new Acc(), mid: new Acc(), late: new Acc() }, b: { t1_4: new Acc(), t5_9: new Acc(), t10: new Acc() }, parts: Object.fromEntries(PARTS.map(p => [p, 0])) as Record<Part, number> })
   const borrowed: Record<string, number> = {}
-  for (const x of recs) {
-    if (x.k === 'b') { borrowed[x.c] = (borrowed[x.c] ?? 0) + 1; continue }
-    if (x.k === 'd') continue
-    const list = byCard.get(x.c) ?? []
-    list.push(x)
-    byCard.set(x.c, list)
-  }
   const copies: Record<string, number> = {}
-  const acq: Record<string, number[]> = {}
-  for (const g of gs) for (const [, t, id] of g.cp) { copies[id] = (copies[id] ?? 0) + 1; (acq[id] ??= []).push(t) }
-  // lift: win share × players for seats ending with a copy
+  const acq: Record<string, [number, number]> = {}
   const lift: Record<string, [number, number]> = {}
-  for (const g of gs) g.own.forEach((ids, s) => { for (const id of new Set(ids)) { (lift[id] ??= [0, 0])[0] += g.w[s] * g.n; lift[id][1] += 1 } })
+  const seatPe: { pe: number; w: number }[] = []
+  const byN: Record<number, number> = {}
+  let games = 0, loose = 0, total = 0, trunc = 0, leak = 0, heroPw = 0, heroDr = 0, seatGames = 0
+  for (const g of each()) {
+    games += 1; byN[g.n] = (byN[g.n] ?? 0) + 1
+    loose += g.loose; total += g.total; trunc += g.trunc; leak += g.leak; seatGames += g.n
+    for (const h of g.hero) { heroPw += h.pw; heroDr += h.dr }
+    const per = g.w.map(() => 0)
+    for (const x of gameRecs(g, r, v, harm)) {
+      if (x.k !== 'b' && x.s >= 0) per[x.s] += x.pe
+      if (x.k === 'b') { borrowed[x.c] = (borrowed[x.c] ?? 0) + 1; continue }
+      if (x.k === 'd') continue
+      let a = acc.get(x.c)
+      if (!a) acc.set(x.c, (a = newAcc()))
+      a.all.add(x.pe); a.ph[x.ph].add(x.pe); a.b[x.b].add(x.pe)
+      for (const p of PARTS) a.parts[p] += x.parts[p]
+    }
+    g.w.forEach((w, s) => seatPe.push({ pe: per[s] / Math.max(1, g.T[s]), w: w * g.n }))
+    for (const [, t, id] of g.cp) { copies[id] = (copies[id] ?? 0) + 1; const q = (acq[id] ??= [0, 0]); q[0] += t; q[1] += 1 }
+    // lift: win share × players for seats ending with a copy
+    g.own.forEach((ids, s) => { for (const id of new Set(ids)) { const q = (lift[id] ??= [0, 0]); q[0] += g.w[s] * g.n; q[1] += 1 } })
+  }
 
   const cards: CardValue[] = []
-  for (const [id, xs] of byCard) {
+  for (const [id, a] of acc) {
     const c = card(id)
     if (!c) continue
-    const pe = { all: ms(xs.map(x => x.pe)) } as CardValue['pe']
-    for (const ph of PHASES) pe[ph] = ms(xs.filter(x => x.ph === ph).map(x => x.pe))
-    for (const b of BUCKETS) pe[b] = ms(xs.filter(x => x.b === b).map(x => x.pe))
-    const parts = Object.fromEntries(PARTS.map(p => [p, xs.reduce((s, x) => s + x.parts[p], 0) / xs.length])) as Record<Part, number>
-    const total = xs.reduce((s, x) => s + x.pe, 0)
+    const all = a.all.get()
+    const pe = { all } as CardValue['pe']
+    for (const ph of PHASES) pe[ph] = a.ph[ph].get()
+    for (const b of BUCKETS) pe[b] = a.b[b].get()
+    const parts = Object.fromEntries(PARTS.map(p => [p, a.parts[p] / all.n])) as Record<Part, number>
     const cp = copies[id] ?? 0
     const vpPe = Math.max(0, c.vp ?? 0) * r.vp.late
-    const perCopy = cp ? total / cp : NaN
+    const perCopy = cp ? a.all.s / cp : NaN
     cards.push({
-      id, name: c.name, cost: c.cost, type: c.type, plays: xs.length, pe, parts, borrowed: borrowed[id] ?? 0, copies: cp,
-      playsPerCopy: cp ? xs.length / cp : NaN, pePerCopy: perCopy, vpPe, valuePerCopy: perCopy + vpPe,
+      id, name: c.name, cost: c.cost, type: c.type, plays: all.n, pe, parts, borrowed: borrowed[id] ?? 0, copies: cp,
+      playsPerCopy: cp ? all.n / cp : NaN, pePerCopy: perCopy, vpPe, valuePerCopy: perCopy + vpPe,
       valuePerCost: c.cost ? (perCopy + vpPe) / c.cost : NaN,
-      acqTurn: acq[id] ? acq[id].reduce((s, a) => s + a, 0) / acq[id].length : NaN,
+      acqTurn: acq[id] ? acq[id][0] / acq[id][1] : NaN,
       curve: { fit: NaN, surplus: NaN, z: NaN }, late: { fit: NaN, surplus: NaN },
       ramp: pe.late.m - pe.early.m,
       lift: lift[id] ? lift[id][0] / lift[id][1] : NaN,
@@ -297,27 +309,14 @@ export function valuate(gs: GameLedger[]): ValueResult {
   }
   cards.sort((a, b) => (b.curve.surplus || 0) - (a.curve.surplus || 0))
 
-  // validation: win share by tenth of a seat's total PE
-  const seatPe: { pe: number; w: number }[] = []
-  const per = new Map<string, number>()
-  for (const x of recs) if (x.k !== 'b') per.set(`${x.g}:${x.s}`, (per.get(`${x.g}:${x.s}`) ?? 0) + x.pe)
-  gs.forEach((g, gi) => g.w.forEach((w, s) => seatPe.push({ pe: (per.get(`${gi}:${s}`) ?? 0) / Math.max(1, g.T[s]), w: w * g.n })))
+  // validation: win share by tenth of a seat's PE per own turn
   seatPe.sort((a, b) => a.pe - b.pe)
   const deciles = Array.from({ length: 10 }, (_v, i) => {
     const part = seatPe.slice(Math.floor((i * seatPe.length) / 10), Math.floor(((i + 1) * seatPe.length) / 10))
     return { pe: part.length ? part.reduce((s, a) => s + a.pe, 0) / part.length : NaN, w: part.length ? part.reduce((s, a) => s + a.w, 0) / part.length : NaN }
   })
-
-  const byN: Record<number, number> = {}
-  for (const g of gs) byN[g.n] = (byN[g.n] ?? 0) + 1
-  const loose = gs.reduce((s, g) => s + g.loose, 0)
-  const total = gs.reduce((s, g) => s + g.total, 0)
-  const heroPw = gs.reduce((s, g) => s + g.hero.reduce((a, h) => a + h.pw, 0), 0)
-  const heroDr = gs.reduce((s, g) => s + g.hero.reduce((a, h) => a + h.dr, 0), 0)
-  const seatGames = gs.reduce((s, g) => s + g.n, 0)
   return {
-    games: gs.length, byN, coverage: total ? 1 - loose / total : 1,
-    trunc: gs.reduce((s, g) => s + g.trunc, 0), leak: gs.reduce((s, g) => s + g.leak, 0),
+    games, byN, coverage: total ? 1 - loose / total : 1, trunc, leak,
     rates: r, cards, curve, hero: { pw: heroPw / Math.max(1, seatGames), dr: heroDr / Math.max(1, seatGames) }, deciles, drift,
   }
 }

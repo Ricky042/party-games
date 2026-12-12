@@ -18,12 +18,13 @@
 //   rebalance the auto-balance tuner: rounds of candidate changes raced on paired deals under two judges (rebalance/run.ts; docs/sim.md); rebalance-report
 //   suite     the balance suite (suite/run.ts; docs/sim.md): --do score = the scorecard of the game as it stands (--pool balanced: Balanced)
 //   value     the card value ledger (base set): what each card makes when played, in Power-equivalents, by phase and
-//             against a cost curve (value/; docs/sim.md), written to <out>/value/{summary.md,result.json,rows.jsonl};
-//             --reread values the saved rows again without playing
+//             against a cost curve (value/; docs/sim.md), written to <out>/value/{summary.md,result.json,batches/};
+//             --endless [--hours h] keeps adding batches until <out>/value/STOP; --reread values the pile without playing
 //   overnight every stage in turn, each resumable, with a status file
 // Common: --out <dir> --workers 12 --seed 1 --scale 1 --model <file|none|shipped> --nodes <cap> --counts 2,3,4,5
 // Nothing here writes to src/: a fitted model is a file under sim-out/ until someone copies it into tuned/wolExpert.json.
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync, appendFileSync, copyFileSync, unlinkSync } from 'node:fs'
+import { gunzipSync, gzipSync } from 'node:zlib'
 import { createHash } from 'node:crypto'
 import { join, resolve } from 'node:path'
 import { PLAN_KINDS } from '../../utils/dc/bots/planner'
@@ -938,25 +939,60 @@ async function stageThin(c: Ctx): Promise<string> {
 
 // ── the card value ledger ──────────────────────────────────────────────────────────────────────────────────────
 
+/** The value ledger's games, kept as gzipped batches of one GameLedger a line (value/batches/b0001.jsonl.gz …). */
+function* valueGames(dir: string): Generator<GameLedger> {
+  const bd = join(dir, 'batches')
+  if (!existsSync(bd)) return
+  for (const f of readdirSync(bd).filter(x => x.endsWith('.jsonl.gz')).sort()) {
+    for (const line of gunzipSync(readFileSync(join(bd, f))).toString('utf8').split('\n')) if (line) yield JSON.parse(line) as GameLedger
+  }
+}
+
+/** The card value ledger, base set: batches of games (--games n a batch, mixed over the player counts), each saved and
+ *  added to the pile, until <out>/value/STOP exists, --hours run out or --batches are done (default 1). The report is
+ *  re-valued over every game kept once the pile has grown by a quarter since the last time, and at the end. --reread
+ *  values the pile again without playing. */
 async function stageValue(c: Ctx): Promise<string> {
   if (GAME !== 'base') throw new Error('value: the base set only for now (--game base)')
   const dir = join(c.out, 'value')
-  mkdirSync(dir, { recursive: true })
-  const G = Number(c.a.games ?? 2000)
+  const bd = join(dir, 'batches')
+  mkdirSync(bd, { recursive: true })
   const bots = c.a.bots ?? X(c)
-  const gs: GameLedger[] = []
-  const t0 = Date.now()
-  // every game's ledger is kept in rows.jsonl: --reread values them again without playing (after a change to valuate.ts)
-  const jsonl = join(dir, 'rows.jsonl')
-  if (c.a.reread && existsSync(jsonl)) {
-    for (const line of readFileSync(jsonl, 'utf8').split('\n')) { if (!line) continue; const r = JSON.parse(line) as Row; if (r.lv && !r.issue) gs.push(r.lv) }
-  } else {
-    writeFileSync(jsonl, '')
-    const tasks = mix(c, G).flatMap(([p, n]) => chunks({ set: GAME, seed: c.seed + 700, bots: [bots], value: true }, [p], n))
-    await play(c, 'value', tasks, (_t, rows) => { for (const r of rows) if (r.lv && !r.issue) gs.push(r.lv) }, jsonl)
+  const G = Number(c.a.games ?? 800)
+  const maxBatches = c.a.endless ? Infinity : Number(c.a.batches ?? 1)
+  const until = c.a.hours ? Date.now() + Number(c.a.hours) * 3600e3 : Infinity
+  const stopFile = join(dir, 'STOP')
+  if (existsSync(stopFile)) unlinkSync(stopFile)
+  // an older run's rows.jsonl becomes the first batch
+  const old = join(dir, 'rows.jsonl')
+  if (existsSync(old)) {
+    const lvs = readFileSync(old, 'utf8').split('\n').filter(Boolean).map(l => JSON.parse(l) as Row).filter(r => r.lv && !r.issue).map(r => JSON.stringify(r.lv))
+    writeFileSync(join(bd, 'b0000.jsonl.gz'), gzipSync(lvs.join('\n') + '\n'))
+    unlinkSync(old)
   }
-  const res = valuate(gs)
-  return finish(dir, valueMd(res, { bots, minutes: (Date.now() - t0) / 60000 }), res)
+  const t0 = Date.now()
+  let kept = [...valueGames(dir)].length
+  let valuedAt = 0
+  let md = ''
+  const revalue = () => {
+    const res = valuate(() => valueGames(dir))
+    md = finish(dir, valueMd(res, { bots, minutes: (Date.now() - t0) / 60000 }), res)
+    valuedAt = res.games
+  }
+  if (c.a.reread) { revalue(); return md }
+  for (let k = 0; k < maxBatches && Date.now() < until && !existsSync(stopFile); k++) {
+    const n = readdirSync(bd).filter(x => x.endsWith('.jsonl.gz')).length
+    const seed = c.seed + 700 + 7919 * n
+    const lvs: string[] = []
+    const tasks = mix(c, G).flatMap(([p, m]) => chunks({ set: GAME, seed, bots: [bots], value: true }, [p], m))
+    await play(c, `value batch ${n} (${kept} games kept)`, tasks, (_t, rows) => { for (const r of rows) if (r.lv && !r.issue) lvs.push(JSON.stringify(r.lv)) })
+    writeFileSync(join(bd, `b${String(n).padStart(4, '0')}.jsonl.gz`), gzipSync(lvs.join('\n') + '\n'))
+    kept += lvs.length
+    if (kept >= valuedAt * 1.25) revalue()
+    c.status?.({ what: 'value', kept, valuedAt, batches: n + 1, minutes: +((Date.now() - t0) / 60000).toFixed(1) })
+  }
+  if (valuedAt < kept) revalue()
+  return md
 }
 
 const STAGES: Record<string, (c: Ctx) => Promise<string>> = { value: stageValue, play: stagePlay, endless: stageEndless, report: stageReport, climb: stageClimb, 'climb-report': stageClimbReport, lineages: stageLineages, 'lineages-report': stageLineagesReport, full: stageFull, thin: stageThin, league: stageLeague, exploit: stageExploit, fit: stageFit, score: stageScore, ablate: stageAblate, trials: stageTrials, pairs: stagePairs, patches: stagePatches, oracle: stageOracle, rebalance: stageRebalance, 'rebalance-report': stageRebalanceReport, suite: stageSuite }
