@@ -3,7 +3,7 @@
 // The page is tools/wol/page.html with the data in place of __DATA__.
 /* global console, process, URL */
 import { createServer } from 'vite'
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import { dirname } from 'node:path'
 
 const out = process.argv[2] ?? 'A:/claude-work/wol-artifact/war-of-light.html'
@@ -335,9 +335,14 @@ function balanced() {
 data.balanced = balanced()
 // the Brightest Day tab (tools/wol/brightest.mjs): a brand new set to vote on, YES / NO and a comment a card
 data.brightest = (await import('./brightest.mjs')).brightestData()
+// An artifact holds at most 512 files and the page shows more pictures than that: the ones in tools/wol/inline-art
+// (small copies, 256 px) go inside the page as data URLs instead of beside it.
+const INLINE = new URL('./inline-art/', import.meta.url)
+data.inlineArt = Object.fromEntries(readdirSync(INLINE).filter(f => f.endsWith('.webp')).map(f => f.slice(0, -5)).filter(a => arts.has(a))
+  .map(a => [a, 'data:image/webp;base64,' + readFileSync(new URL(a + '.webp', INLINE)).toString('base64')]))
 const page = readFileSync(new URL('./page.html', import.meta.url), 'utf8').replace('__DATA__', JSON.stringify(data).replace(/</g, '\\u003c'))
 mkdirSync(dirname(out), { recursive: true })
 writeFileSync(out, page)
 // the pictures to publish with it: { "art/<file>.webp": "public/dc-art/<file>.webp" }
-writeFileSync(dirname(out) + '/art-files.json', JSON.stringify(Object.fromEntries([...arts].sort().map(a => ['art/' + a + '.webp', 'public/dc-art/' + a + '.webp'])), null, 1))
+writeFileSync(dirname(out) + '/art-files.json', JSON.stringify(Object.fromEntries([...arts].filter(a => !data.inlineArt[a]).sort().map(a => ['art/' + a + '.webp', 'public/dc-art/' + a + '.webp'])), null, 1))
 console.log('wrote', out, (page.length / 1024).toFixed(0) + ' KB', data.cards.length, 'designs')

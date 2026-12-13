@@ -558,6 +558,8 @@ dialog.tsheet::backdrop { background: rgb(0 0 0 / .6) }
 
 <script>
 const DATA = __DATA__
+// a card's picture: beside the page, or inside it (DATA.inlineArt) when the artifact's 512 files are full
+const artSrc = a => DATA.inlineArt?.[a] ?? 'art/' + a + '.webp'
 // the six colours of the main deck (the general cards were cut, #307)
 const ORDER = ['yellow', 'black', 'red', 'white', 'blue', 'violet']
 const TYPE = { hero: 'Hero', villain: 'Villain', superPower: 'Super Power', equipment: 'Equipment', location: 'Location' }
@@ -726,7 +728,7 @@ function item(c, o = {}) {
   if (c.copies > 1) meta.push(el('span', { text: '· ×' + c.copies }))
   if (!o.hero && c.vp !== undefined && c.vp !== null) meta.push(el('span', { text: '· ' + c.vp + ' VP' }))
   return el('article', { class: 'item' }, [
-    c.art ? el('div', { class: 'pic' }, el('img', { src: 'art/' + c.art + '.webp', alt: '', loading: 'lazy', decoding: 'async' })) : null,
+    c.art ? el('div', { class: 'pic' }, el('img', { src: artSrc(c.art), alt: '', loading: 'lazy', decoding: 'async' })) : null,
     el('div', { class: 'top' }, [el('div', { class: 'name', text: c.name }), el('div', { class: 'cost', text: String(c.cost), 'aria-label': (o.hero ? 'Call for ' : 'Cost ') + c.cost })]),
     el('div', { class: 'meta' }, meta),
     el('div', { class: 'text', text: c.text }),
@@ -799,7 +801,7 @@ function rwItem(r, kind) {
   const tags = [...kws, ...(/Attack:/.test(r.text) ? ['Attack'] : []), ...(/Defense:/.test(r.text) ? ['Defense'] : []), ...(r.blBack ? ['Black Lantern'] : [])]
   const state = r.cut ? 'cut' : r.isNew ? 'new' : same ? 'unchanged' : 'changed'
   return el('article', { class: 'item', style: r.cut ? 'opacity:.62' : '' }, [
-    r.art ? el('div', { class: 'pic' }, el('img', { src: 'art/' + r.art + '.webp', alt: '', loading: 'lazy', decoding: 'async' })) : null,
+    r.art ? el('div', { class: 'pic' }, el('img', { src: artSrc(r.art), alt: '', loading: 'lazy', decoding: 'async' })) : null,
     el('div', { class: 'top' }, [el('div', { class: 'name', text: r.name }), el('div', { class: 'cost', text: String(r.cost) })]),
     el('div', { class: 'meta' }, [ring(r.colour), el('span', { text: (r.type === 'commander' ? 'Commander' : TYPE[r.type] ?? '') + (r.copies > 1 ? ' · ×' + r.copies : '') }),
       r.role || r.kind ? el('span', { class: 'role ' + (r.role ?? r.kind), text: r.role ?? r.kind }) : null, el('span', { class: 'unchanged', text: state })]),
@@ -973,7 +975,7 @@ if (DATA.balanced) {
     const wasText = w ? (o.commander ? w.text : w.text) : ''
     const fa = c.fa
     return el('article', { class: 'item' }, [
-      c.art ? el('div', { class: 'pic' }, el('img', { src: 'art/' + c.art + '.webp', alt: '', loading: 'lazy', decoding: 'async' })) : null,
+      c.art ? el('div', { class: 'pic' }, el('img', { src: artSrc(c.art), alt: '', loading: 'lazy', decoding: 'async' })) : null,
       el('div', { class: 'top' }, [el('div', { class: 'name', text: c.name }), el('div', { class: 'cost', text: String(c.cost), 'aria-label': (o.commander ? 'Call for ' : 'Cost ') + c.cost })]),
       el('div', { class: 'meta' }, meta),
       o.commander ? el('div', { class: 'bunlock', text: 'Unlock: ' + (c.unlock ? un(c.unlock) : 'none') + ' · Call: ' + c.cost + ' Power' }) : null,
@@ -1041,7 +1043,7 @@ function propItem(r) {
   const costChanged = r.cost !== r.wasCost
   const textChanged = r.text !== r.was || r.fa !== r.wasFa
   return el('article', { class: 'item' }, [
-    r.art ? el('div', { class: 'pic' }, el('img', { src: 'art/' + r.art + '.webp', alt: '', loading: 'lazy', decoding: 'async' })) : null,
+    r.art ? el('div', { class: 'pic' }, el('img', { src: artSrc(r.art), alt: '', loading: 'lazy', decoding: 'async' })) : null,
     el('div', { class: 'top' }, [el('div', { class: 'name', text: r.name }), el('div', { class: 'cost', text: String(r.cost) })]),
     el('div', { class: 'meta' }, [ring(r.colour), el('span', { text: label + (r.colour === 'orange' ? ' · Super-Villains' : ' · ' + cname(r.colour)) })]),
     el('div', { class: 'text', text: r.text }),
@@ -1105,7 +1107,7 @@ if (DATA.ideas) {
   const cur = () => SETS.find(x => x.id === st.set)
   const chipBtn = (label, on, onClick, kids) => { const b = el('button', { type: 'button', class: 'chip', 'aria-pressed': String(on) }, kids ?? label); b.addEventListener('click', onClick); return b }
   const toggle = (set, k) => { if (set.has(k)) set.delete(k); else set.add(k); draw() }
-  const pic = c => c.art ? el('div', { class: 'pic' }, el('img', { src: 'art/' + c.art + '.webp', alt: '', loading: 'lazy', decoding: 'async' })) : el('div', { class: 'pic' })
+  const pic = c => c.art ? el('div', { class: 'pic' }, el('img', { src: artSrc(c.art), alt: '', loading: 'lazy', decoding: 'async' })) : el('div', { class: 'pic' })
   const sheet = document.getElementById('tSheet')
   sheet.addEventListener('click', e => { if (e.target === sheet) sheet.close() })
 
@@ -1265,7 +1267,7 @@ if (DATA.ideas) {
       if (c.copies > 1) meta.push(el('span', { text: '· ×' + c.copies }))
       if (c.vp) meta.push(el('span', { text: '· ' + c.vp + ' Legend' }))
       return el('article', { class: 'item' }, [
-        c.art ? el('div', { class: 'pic' }, el('img', { src: 'art/' + c.art + '.webp', alt: '', loading: 'lazy', decoding: 'async' })) : null,
+        c.art ? el('div', { class: 'pic' }, el('img', { src: artSrc(c.art), alt: '', loading: 'lazy', decoding: 'async' })) : null,
         el('div', { class: 'top' }, [el('div', { class: 'name', text: c.name }), c.cost !== undefined ? el('div', { class: 'cost', text: String(c.cost) + (c.toll ? '+' + c.toll : ''), 'aria-label': 'Cost ' + c.cost + (c.toll ? ' Water and ' + c.toll + ' Omens' : '') }) : null]),
         el('div', { class: 'meta' }, meta),
         el('div', { class: 'text', text: c.text }),
