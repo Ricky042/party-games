@@ -96,4 +96,11 @@ describe('the value ledger: valuation', () => {
     expect(other.cards.find(c => c.id === 'kidFlash')!.impact.all.n).toBe(0)
     expect([90, 75, 60, 45, 25, 5, NaN].map(scoreTierOf)).toEqual(['S', 'A', 'B', 'C', 'D', 'F', '—'])
   })
+
+  it("Zatanna's card to the bottom of the deck is worth its edge over an average draw, if the deck gets that far", () => {
+    // turn 3 of 9: 6 turns left × 5 cards ≥ a 15-card cycle, so it's reached; a Kick (worth 2 a play) over 6/5 a card
+    const kick = { c: 'kick', s: 0, t: 3, k: 'h' as const, a: [{ k: 'pw' as const, n: 2 }] }
+    const res = valuate([game([kick, { c: 'zatannaZatara', s: 0, t: 3, k: 'h', a: [{ k: 'bo', s: 0, c: 'kick' }] }])])
+    expect(res.cards.find(c => c.id === 'zatannaZatara')!.pe.all.m).toBeCloseTo(2 - 6 / 5)
+  })
 })

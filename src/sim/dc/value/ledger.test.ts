@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { DcState } from '../../../types/dc'
 import { answerDc, buildDcPlayer, buildInitialDcState, playCard, settleDc, startDc } from '../../../utils/dcLogic'
 import { BASE_RULES } from '../../../utils/dc/base'
+import { buyCard, endTurn } from '../../../utils/dc/core'
 import { Ledger, type GameLedger, type PlayRec } from './ledger'
 import { runGame } from '../runGame'
 import { botOf } from '../bots'
@@ -83,6 +84,15 @@ describe('the value ledger', () => {
     const { g } = drive(table(2, { p0: ['highTechHero#0', 'superStrength#0'] }), s => playCard(s, 'p0', 'highTechHero#0'), s => playCard(s, 'p0', 'superStrength#0'))
     expect(pwOf(recOf(g, 'highTechHero'))).toBe(3)
     expect(pwOf(recOf(g, 'superStrength'))).toBe(5)
+  })
+
+  it("Aquaman's Trident is credited the bought card it puts on top of the deck", () => {
+    const st0 = table(2, { p0: ['aquamansTrident#0'] })
+    st0.lineUp[0] = 'robin#90'
+    st0.turn!.power = 10
+    const { g } = drive(st0, s => playCard(s, 'p0', 'aquamansTrident#0'), s => buyCard(s, 'p0', { from: 'lineUp', inst: 'robin#90' }),
+      s => endTurn(s, 'p0'), s => answerDc(s, 'p0', { cards: ['robin#90'] }))
+    expect(recOf(g, 'aquamansTrident')!.a).toContainEqual({ k: 'tp', s: 0, c: 'robin' })
   })
 
   it('a Location draws on its own record', () => {

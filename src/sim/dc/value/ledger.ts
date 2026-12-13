@@ -6,7 +6,7 @@
 // nothing random is drawn, and the wrappers are restored after every move: a game plays the same with the ledger on.
 import type { DcCont, DcLogEntry, DcState } from '../../../types/dc'
 import { BASE_RULES } from '../../../utils/dc/base'
-import { baseId, cardOf, type DcBuy } from '../../../utils/dc/core'
+import { baseId, cardOf, heroOn, type DcBuy } from '../../../utils/dc/core'
 
 /** Raw effect quantities, valued in valuate.ts. `s`: the seat it happened to (an index in seatOrder). */
 export type Atom =
@@ -294,6 +294,15 @@ export class Ledger {
       this.here(st)
       const d = this.turnRecs().reverse().find(([r]) => r.k === 'd' && r.s === s && r.vs === f.atk)
       if (d) rec = d[1]
+    }
+    // the turn's clean-up puts cards bought or gained on top of the deck: one per Aquaman's Trident played (#652);
+    // Solomon Grundy, and Aquaman's own (cost 5 or less), are free and not a card's
+    if (rec === null && f?.sys && e.kind === 'topdeck' && e.card && e.by === st.turn?.pid) {
+      const free = baseId(e.card) === 'solomonGrundy' || (heroOn(st, e.by, 'aquaman') && cardOf(e.card).cost <= 5)
+      const tridents = free ? [] : this.turnRecs().filter(([r]) => r.c === 'aquamansTrident' && (r.k === 'h' || r.k === 'b'))
+      const used = (r: PlayRec) => r.a.filter(a => a.k === 'tp').length
+      const tr = tridents.sort(([a], [b]) => used(a) - used(b))[0]
+      if (tr) { this.m.recs[tr[1]].a.push({ k: 'tp', s, c: baseId(e.card) }); return }
     }
     if (rec === null) {
       // a system frame (the turn's clean-up, a First Appearance): not a card's; the clean-up draw is not counted

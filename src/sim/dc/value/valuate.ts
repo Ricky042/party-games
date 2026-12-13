@@ -195,6 +195,14 @@ function atomPe(a: Atom, rec: PlayRec, x: Ctx): [Part, number] {
     }
     case 'pa': return foe(a.s) ? ['foe', wf * vc(a.c)] : ['other', -vc(a.c)]
     case 'tk': return ['other', vc(a.c)]
+    case 'bo': {
+      // a card from the discard pile to the bottom of the deck (Zatanna, #652): drawn before the reshuffle instead of
+      // lost in it, if the seat gets through its deck before the game ends: (its worth − an average draw) × that chance
+      if (foe(a.s)) return ['other', 0]
+      const q = at(a.s, tNext(a.s))
+      const reach = Math.min(1, Math.max(0, (q.R * q.h) / Math.max(1, q.D)))
+      return ['other', reach * (vc(a.c) - q.m)]
+    }
     case 'tp': {
       const m = mAt(tNext(a.s))
       return foe(a.s) ? ['foe', wf * (m - vc(a.c))] : ['other', vc(a.c) - m]
@@ -437,8 +445,7 @@ function spearman(a: number[], b: number[]): number {
 /** Effects the ledger counts but can't price: these cards read low for it, not for being weak. */
 export const UNVALUED: Record<string, string> = {
   xRayVision: 'its peek at foes\' decks', nthMetal: 'its peek and the choice to destroy', twoFace: 'its guess (information)',
-  zatannaZatara: 'putting cards on the bottom of the deck', antiMonitor: 'cleaning the Line-Up', cheetah: 'taking a card a foe wanted',
-  aquamansTrident: 'putting a card bought on top',
+  antiMonitor: 'cleaning the Line-Up', cheetah: 'taking a card a foe wanted',
 }
 
 function flagOf(c: CardValue): string | undefined {
