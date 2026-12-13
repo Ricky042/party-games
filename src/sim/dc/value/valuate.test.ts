@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { GameLedger, PlayRec } from './ledger'
 import { vpOf } from '../../../utils/dc/core'
-import { bucketOf, endVpOf, fitLine, phaseOf, ratesOf, tierOf, valuate } from './valuate'
+import { bucketOf, endVpOf, fitLine, phaseOf, ratesOf, scoreTierOf, tierOf, valuate } from './valuate'
 
 /** A 2-player game of `turns` own turns each: every seat-turn makes P Power from h cards; recs as given. */
 function game(recs: Omit<PlayRec, 'inst'>[], turns = 9, P = 6, h = 5): GameLedger {
@@ -79,5 +79,21 @@ describe('the value ledger: valuation', () => {
     expect(bp.vpEnd).toBe(1)
     expect(bp.valuePerCopy).toBeCloseTo(bp.pePerCopy + bp.defPerCopy + bp.vpPe)
     expect([150, 130, 110, 100, 85, 50, NaN].map(tierOf)).toEqual(['S', 'A', 'B', 'C', 'D', 'F', '—'])
+  })
+
+  it('win impact compares the buyers who took a card with those who passed it in the same spot', () => {
+    // seat 0 wins: it took Kid Flash over Robin on turn 2 with 3 Power; seat 1 loses, took Robin over Kid Flash in the same spot
+    const g = (flip: boolean): GameLedger => ({ ...game([]), w: flip ? [0, 1] : [1, 0], bx: [[0, 2, 3, 'kidFlash', ['robin']], [1, 2, 3, 'robin', ['kidFlash']]] })
+    const res = valuate([g(false), g(false), g(false), g(true)])
+    const kf = res.cards.find(c => c.id === 'kidFlash')!
+    // took it: won 3 of 4 (×2 players = 1.5); passed it: won 1 of 4 (0.5): +100
+    expect(kf.impact.all.m).toBeCloseTo(100)
+    expect(kf.impact.t1_4.n).toBe(4)
+    expect(Number.isNaN(kf.impact.t10.m)).toBe(true)
+    expect(kf.pick).toBeCloseTo(0.5)
+    // a different spot (more Power) is not compared
+    const other = valuate([{ ...game([]), bx: [[0, 2, 3, 'kidFlash', []], [1, 2, 5, 'robin', ['kidFlash']]] }])
+    expect(other.cards.find(c => c.id === 'kidFlash')!.impact.all.n).toBe(0)
+    expect([90, 75, 60, 45, 25, 5, NaN].map(scoreTierOf)).toEqual(['S', 'A', 'B', 'C', 'D', 'F', '—'])
   })
 })

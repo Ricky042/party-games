@@ -428,6 +428,7 @@ export function runGame(o: RunOptions): GameRecord {
       if (!legal.length) { fail('stuck', `${turnPid} can act but has no legal move (attack track: ${JSON.stringify(st.bg).slice(0, 200)})`); break }
       move = agesBotMove(st, turnPid, planned && planned !== 'wait' ? planned : botOf(turnPid).move(viewOf(st, turnPid, botSet), legal, rng))
       track.decided(botOf(turnPid).name, botSet, legal, move, turnPid)
+      if (led && move.kind === 'buy') led.chose(st, turnPid, move.buy, legal.flatMap(m => (m.kind === 'buy' ? [m.buy] : [])))
       if (stats) {
         for (const m of legal) if (m.kind === 'buy' && m.buy.from === 'lineUp') cur.seen.add(baseId(m.buy.inst))
         const x = stats[seats.indexOf(turnPid)]

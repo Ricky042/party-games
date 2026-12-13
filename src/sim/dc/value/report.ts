@@ -1,7 +1,7 @@
 // The card value ledger written up (docs/sim.md, "The card value ledger"): rates, every card's PE per play by phase and
 // against the cost curve, the ramp, what each card's value is made of, and the checks.
 import { table } from '../stats'
-import { TIERS, UNVALUED, type CardValue, type ValueResult } from './valuate'
+import { SCORE_TIERS, TIERS, UNVALUED, type CardValue, type ValueResult } from './valuate'
 
 const f = (x: number, d = 2) => (Number.isFinite(x) ? x.toFixed(d) : '—')
 const sg = (x: number, d = 2) => (Number.isFinite(x) ? (x >= 0 ? '+' : '') + x.toFixed(d) : '—')
@@ -18,7 +18,8 @@ export function valueMd(r: ValueResult, meta: { bots?: string; minutes?: number 
     'seat\'s own turns.', '')
 
   // the tier list
-  const rated = r.cards.filter(c => c.tier !== '—').sort((a, b) => b.rating - a.rating)
+  const blended = r.cards.some(c => Number.isFinite(c.score))
+  const rated = r.cards.filter(c => c.tier !== '—').sort((a, b) => (blended ? (b.score || -1) - (a.score || -1) : 0) || b.rating - a.rating)
   const cc = r.copyCurve
   out.push('## Tier list', '',
     'One number per card: everything a copy did over the game it was acquired in — PE made when played (and by the cards it ' +
@@ -27,13 +28,20 @@ export function valueMd(r: ValueResult, meta: { bots?: string; minutes?: number 
     `(par: ${f(cc.a)} + ${f(cc.b)} × cost, R² ${f(cc.r2)}). 100 is par; 130 made 30% more than par. ` +
     `Tiers: ${TIERS.map(([t, lo], i) => (i === 0 ? `${t} ≥ ${lo}` : Number.isFinite(lo) ? `${t} ${lo}–${TIERS[i - 1][1]}` : `${t} < ${TIERS[i - 1][1]}`)).join(', ')}. ` +
     'Cards with at least 50 copies acquired. A copy bought late plays fewer times, so a card the bots buy late for its cost reads ' +
-    `lower. Rating vs lift (win share of seats that owned it), rank correlation ${f(r.ratingLift)}.`, '')
+    `lower. Rating vs lift (win share of seats that owned it), rank correlation ${f(r.ratingLift)}.`, '',
+    ...(blended ? ['**The tiers blend two measures** (#651). The rating above (what a copy makes for its cost) and **win impact**: at every buy ' +
+      'where the card was affordable, how much more the players who took it won than those who took something else in the same spot ' +
+      '(same player count, own turn 1-4 / 5-9 / 10+, same Power before the buy); +10 is a tenth more wins than a fair share. ' +
+      'Win impact catches what the pricing can\'t (tempo, milling, denial) and what owning a card says about the deck. ' +
+      'Score = the mean of the card\'s rank (0-100) on each; ' +
+      `tiers: ${SCORE_TIERS.map(([t, lo], i) => (i === 0 ? `${t} ≥ ${lo}` : Number.isFinite(lo) ? `${t} ${lo}–${SCORE_TIERS[i - 1][1]}` : `${t} < ${SCORE_TIERS[i - 1][1]}`)).join(', ')}. ` +
+      'Impact early / mid / late: bought on own turn 1-4, 5-9, 10+. Pick: of the buys where it was affordable, the share that took it.', ''] : []))
   for (const [t] of TIERS) {
     const row = rated.filter(c => c.tier === t)
     if (!row.length) continue
-    out.push(`### ${t}`, '', table(['card', 'cost', 'rating', 'value/copy', 'in play', 'defence', 'VP at end', 'plays/copy', 'bought turn', 'lift'],
+    out.push(`### ${t}`, '', table(['card', 'cost', ...(blended ? ['score', 'win impact', 'early', 'mid', 'late', 'pick'] : []), 'rating', 'value/copy', 'in play', 'defence', 'VP at end', 'plays/copy', 'bought turn', 'lift'],
       row.map(c => [c.name + (c.type === 'location' ? ' (Location)' : c.sv ? ' (Super-Villain)' : ''),
-        `${c.cost}`, f(c.rating, 0), f(c.valuePerCopy, 1), f(c.pePerCopy, 1), c.defPerCopy ? f(c.defPerCopy, 1) : '', c.vpEnd ? `${f(c.vpEnd, 1)} (${f(c.vpPe, 1)})` : '',
+        `${c.cost}`, ...(blended ? [f(c.score, 0), `${sg(c.impact.all.m, 1)} ±${f(c.impact.all.se, 1)}`, sg(c.impact.t1_4.m, 0), sg(c.impact.t5_9.m, 0), sg(c.impact.t10.m, 0), f(100 * c.pick, 0) + '%'] : []), f(c.rating, 0), f(c.valuePerCopy, 1), f(c.pePerCopy, 1), c.defPerCopy ? f(c.defPerCopy, 1) : '', c.vpEnd ? `${f(c.vpEnd, 1)} (${f(c.vpPe, 1)})` : '',
         f(c.playsPerCopy, 1), f(c.acqTurn, 1), f(c.lift)])), '')
   }
 

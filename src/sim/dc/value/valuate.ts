@@ -47,6 +47,15 @@ export interface CardValue {
   ramp: number
   /** win share × players of seats that ended owning one (1.00 is even) */
   lift: number
+  /** win impact (#651): at each buy where this card was affordable, how much more the buyers who took it won than those
+   *  who took something else, in the same spot (players, own turn 1-4/5-9/10+, Power before the buy). ×100 of a fair
+   *  share: +10 is a tenth more wins. Overall and by when it was bought; NaN before games recorded the buys. */
+  impact: { all: Ms; t1_4: Ms; t5_9: Ms; t10: Ms }
+  /** of the buys where it was affordable, the share that took it */
+  pick: number
+  /** the rating's own tier, and the blended score (the mean of its rank on rating and on win impact, 0-100) */
+  ratingTier: Tier
+  score: number
   flag?: string
 }
 export type Tier = 'S' | 'A' | 'B' | 'C' | 'D' | 'F' | '—'
@@ -101,6 +110,9 @@ export function endVpOf(id: string, all: string[]): number {
 }
 /** Tiers by rating (value per copy over par for its cost). */
 export const TIERS: [Tier, number][] = [['S', 140], ['A', 120], ['B', 105], ['C', 95], ['D', 80], ['F', -Infinity]]
+/** Tiers by the blended score (#651): a card's mean rank, 0-100, on rating and on win impact. */
+export const SCORE_TIERS: [Tier, number][] = [['S', 88], ['A', 72], ['B', 56], ['C', 40], ['D', 22], ['F', -Infinity]]
+export const scoreTierOf = (score: number): Tier => (Number.isFinite(score) ? SCORE_TIERS.find(([, lo]) => score >= lo)![0] : '—')
 export const tierOf = (rating: number): Tier => (Number.isFinite(rating) ? TIERS.find(([, lo]) => rating >= lo)![0] : '—')
 const isMarket = (id: string) => { const c = card(id); return !!c && c.type !== 'starter' && c.type !== 'weakness' && !c.superVillain }
 
@@ -279,6 +291,16 @@ export function valuate(src: Games): ValueResult {
   const acq: Record<string, [number, number]> = {}
   const lift: Record<string, [number, number]> = {}
   const seatPe: { pe: number; w: number }[] = []
+  // win impact: by card, by stratum (players | turn bucket | Power before), [n, Σy, Σy²] of buyers who took it and passed it
+  const took = new Map<string, Map<string, [number, number, number]>>()
+  const passed = new Map<string, Map<string, [number, number, number]>>()
+  const tally = (m: Map<string, Map<string, [number, number, number]>>, id: string, k: string, y: number) => {
+    let byK = m.get(id)
+    if (!byK) m.set(id, (byK = new Map()))
+    const q = byK.get(k) ?? [0, 0, 0]
+    q[0] += 1; q[1] += y; q[2] += y * y
+    byK.set(k, q)
+  }
   const byN: Record<number, number> = {}
   let games = 0, loose = 0, total = 0, trunc = 0, leak = 0, heroPw = 0, heroDr = 0, seatGames = 0
   for (const g of each()) {
@@ -296,6 +318,12 @@ export function valuate(src: Games): ValueResult {
       for (const p of PARTS) a.parts[p] += x.parts[p]
     }
     g.w.forEach((w, s) => seatPe.push({ pe: per[s] / Math.max(1, g.T[s]), w: w * g.n }))
+    for (const [s, t, pw, c, alts] of g.bx ?? []) {
+      const y = g.w[s] * g.n
+      const k = `${g.n}|${bucketOf(Math.max(1, t))}|${Math.min(pw, 14)}`
+      tally(took, c, k, y)
+      for (const a of alts) tally(passed, a, k, y)
+    }
     for (const [, t, id] of g.cp) { copies[id] = (copies[id] ?? 0) + 1; const q = (acq[id] ??= [0, 0]); q[0] += t; q[1] += 1 }
     // lift: win share × players for seats ending with a copy
     for (const ids of g.own) for (const id of ids) endVp[id] = (endVp[id] ?? 0) + endVpOf(id, ids)
@@ -327,6 +355,7 @@ export function valuate(src: Games): ValueResult {
       curve: { fit: NaN, surplus: NaN, z: NaN }, late: { fit: NaN, surplus: NaN },
       ramp: pe.late.m - pe.early.m,
       lift: lift[id] ? lift[id][0] / lift[id][1] : NaN,
+      impact: impactOf(took.get(id), passed.get(id)), pick: pickOf(took.get(id), passed.get(id)), ratingTier: '—', score: NaN,
     })
   }
 
@@ -351,7 +380,14 @@ export function valuate(src: Games): ValueResult {
   for (const c of cards) {
     if (!rated(c)) continue
     c.rating = (100 * c.valuePerCopy) / Math.max(0.5, copyCurve.a + copyCurve.b * c.cost)
-    c.tier = tierOf(c.rating)
+    c.tier = c.ratingTier = tierOf(c.rating)
+  }
+  // the blended score: the mean of a card's rank on rating and on win impact (cards with both, 200+ buys measured)
+  const both = cards.filter(c => Number.isFinite(c.rating) && Number.isFinite(c.impact.all.m) && c.impact.all.n >= 200)
+  if (both.length >= 3) {
+    const pct = (xs: number[]) => { const o = [...xs].sort((a, b) => a - b); return (x: number) => (100 * (o.filter(v => v < x).length + 0.5 * (o.filter(v => v === x).length - 1))) / Math.max(1, o.length - 1) }
+    const pr = pct(both.map(c => c.rating)), pi = pct(both.map(c => c.impact.all.m))
+    for (const c of both) { c.score = (pr(c.rating) + pi(c.impact.all.m)) / 2; c.tier = scoreTierOf(c.score) }
   }
   const ranked = cards.filter(c => Number.isFinite(c.rating) && Number.isFinite(c.lift) && isMarket(c.id))
   const ratingLift = spearman(ranked.map(c => c.rating), ranked.map(c => c.lift))
@@ -366,6 +402,28 @@ export function valuate(src: Games): ValueResult {
     games, byN, coverage: total ? 1 - loose / total : 1, trunc, leak,
     rates: r, cards, curve, copyCurve, ratingLift, hero: { pw: heroPw / Math.max(1, seatGames), dr: heroDr / Math.max(1, seatGames) }, deciles, drift,
   }
+}
+
+type Strata = Map<string, [number, number, number]>
+/** took − passed, by stratum, weighted by the buys that took it; ×100 */
+function impactOf(t: Strata | undefined, p: Strata | undefined): CardValue['impact'] {
+  const one = (keep: (k: string) => boolean): Ms => {
+    let W = 0, d = 0, v = 0, n = 0
+    for (const [k, a] of t ?? []) {
+      const b = p?.get(k)
+      if (!keep(k) || !b || a[0] < 2 || b[0] < 2) continue
+      const ma = a[1] / a[0], mb = b[1] / b[0]
+      const va = Math.max(0, (a[2] - a[0] * ma * ma) / (a[0] - 1)), vb = Math.max(0, (b[2] - b[0] * mb * mb) / (b[0] - 1))
+      W += a[0]; d += a[0] * (ma - mb); v += a[0] * a[0] * (va / a[0] + vb / b[0]); n += a[0]
+    }
+    return W ? { m: (100 * d) / W, se: (100 * Math.sqrt(v)) / W, n } : { m: NaN, se: NaN, n: 0 }
+  }
+  return { all: one(() => true), t1_4: one(k => k.includes('|t1_4|')), t5_9: one(k => k.includes('|t5_9|')), t10: one(k => k.includes('|t10|')) }
+}
+function pickOf(t: Strata | undefined, p: Strata | undefined): number {
+  const sum = (m: Strata | undefined) => [...(m ?? new Map()).values()].reduce((s, q) => s + q[0], 0)
+  const a = sum(t), b = sum(p)
+  return a + b ? a / (a + b) : NaN
 }
 
 function spearman(a: number[], b: number[]): number {

@@ -6,7 +6,7 @@
 // nothing random is drawn, and the wrappers are restored after every move: a game plays the same with the ledger on.
 import type { DcCont, DcLogEntry, DcState } from '../../../types/dc'
 import { BASE_RULES } from '../../../utils/dc/base'
-import { baseId, cardOf } from '../../../utils/dc/core'
+import { baseId, cardOf, type DcBuy } from '../../../utils/dc/core'
 
 /** Raw effect quantities, valued in valuate.ts. `s`: the seat it happened to (an index in seatOrder). */
 export type Atom =
@@ -55,6 +55,9 @@ export interface GameLedger {
   hero: { pw: number; dr: number }[]
   /** cards acquired: [seat, own turn, card id, 1 bought or defeated / 2 gained by an effect] */
   cp: [number, number, string, 1 | 2][]
+  /** each buy (Super-Villains and Kicks too): [seat, own turn, Power before it, card id bought, the other card ids it could
+   *  have bought then]. Win impact compares the two (valuate.ts). Absent in games recorded before #651. */
+  bx?: Buy[]
   /** card ids each seat owned at the end */
   own: string[][]
   /** effect entries not credited to a card / all effect entries; frames that lost entries to the log's cap */
@@ -64,6 +67,8 @@ export interface GameLedger {
   /** seat-turns whose credited Power didn't add up to the Power made (should be 0) */
   leak: number
 }
+
+export type Buy = [number, number, number, string, string[]]
 
 const EFFECT = new Set<DcLogEntry['kind']>(['draw', 'gain', 'destroy', 'discard', 'take', 'topdeck', 'bottom', 'pass', 'hit', 'defend'])
 const HERO_SRC = new Set(['flash', 'cyborg', 'bnBlackCanary'])
@@ -77,6 +82,7 @@ interface Mut {
   st: SeatTurn[]
   hero: { pw: number; dr: number }[]
   cp: [number, number, string, 1 | 2][]
+  bx: Buy[]
   ownT: number[]
   /** turnCount → [seat, own turn] */
   turnOf: Record<number, [number, number]>
@@ -102,7 +108,18 @@ export class Ledger {
 
   constructor(seats: string[]) {
     this.seats = seats
-    this.m = { cursor: 0, recs: [], st: [], hero: seats.map(() => ({ pw: 0, dr: 0 })), cp: [], ownT: seats.map(() => 0), turnOf: {}, cur: -1, curTurn: -1, turnStart: 0, bow: 0, credited: 0, loose: 0, total: 0, trunc: 0, leak: 0 }
+    this.m = { cursor: 0, recs: [], st: [], hero: seats.map(() => ({ pw: 0, dr: 0 })), cp: [], bx: [], ownT: seats.map(() => 0), turnOf: {}, cur: -1, curTurn: -1, turnStart: 0, bow: 0, credited: 0, loose: 0, total: 0, trunc: 0, leak: 0 }
+  }
+
+  /** The turn's player chose to buy b out of the buys open to them (runGame, before the move is applied). */
+  chose(st: DcState, pid: string, b: DcBuy, open: DcBuy[]) {
+    const s = this.seat(pid)
+    if (s < 0 || !st.turn) return
+    const id = (x: DcBuy) => x.from === 'kick' ? 'kick' : x.from === 'superVillain' ? (st.superVillains[0] ? baseId(st.superVillains[0]) : '') : 'inst' in x && x.inst ? baseId(x.inst) : ''
+    const c = id(b)
+    if (!c) return
+    const alts = [...new Set(open.map(id))].filter(x => x && x !== c)
+    this.m.bx.push([s, this.here(st)[1], st.turn.power, c, alts])
   }
 
   /** Start reading from the room as it is now (the deal's log is not an effect). */
@@ -341,7 +358,7 @@ export class Ledger {
       n: this.seats.length, T: [...this.m.ownT],
       w: this.seats.map(pid => (winners.includes(pid) ? 1 / winners.length : 0)),
       vp: this.seats.map(pid => scores.find(x => x.pid === pid)?.vp ?? 0),
-      recs: this.m.recs, st: this.m.st, hero: this.m.hero, cp: this.m.cp, own,
+      recs: this.m.recs, st: this.m.st, hero: this.m.hero, cp: this.m.cp, bx: this.m.bx, own,
       loose: this.m.loose, total: this.m.total, trunc: this.m.trunc, leak: this.m.leak,
     }
   }

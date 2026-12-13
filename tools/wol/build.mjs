@@ -58,19 +58,24 @@ const TIERS = [
 // the base set by the card value ledger (docs/sim.md, "The card value ledger"): a copy's whole worth over par for its
 // cost, from the latest valuation of the sim's pile (npm run sim:lab -- value --game base); left out when there is none
 function valueSet() {
-  const f = 'sim-out/value/base/value/result.json'
+  const f = process.env.WOL_VALUE ?? 'sim-out/value/base/value/result.json'
   if (!existsSync(f)) return null
   const r = JSON.parse(readFileSync(f, 'utf8'))
   const r1 = n => (typeof n === 'number' && Number.isFinite(n) ? Math.round(n * 10) / 10 : null)
-  const rated = r.cards.filter(c => c.tier && c.tier !== '—' && typeof c.rating === 'number').sort((a, b) => b.rating - a.rating)
+  const blended = r.cards.some(c => typeof c.score === 'number')
+  const rated = r.cards.filter(c => c.tier && c.tier !== '—' && typeof c.rating === 'number').sort((a, b) => (blended ? (b.score ?? -1) - (a.score ?? -1) : 0) || b.rating - a.rating)
+  const im = m => (m && typeof m.m === 'number' && m.n >= 50 ? Math.round(m.m) : null)
   const cards = rated.map((c, i) => {
     const d = dcCard(c.id), tier = { all: c.tier, str: c.tier, take: c.tier }, order = { all: i + 1, str: i + 1, take: i + 1 }
     return { id: c.id, name: d.name, text: d.text, type: c.type, sv: !!c.sv, cost: c.cost, colour: '', art: art(c.id), tier, order, take: 0, win: c.lift,
       rating: Math.round(c.rating), value: r1(c.valuePerCopy), play: r1(c.pePerCopy), def: r1(c.defPerCopy) ?? 0, vp: r1(c.vpEnd), vpPe: r1(c.vpPe),
       plays: r1(c.playsPerCopy), turn: r1(c.acqTurn), lift: Math.round(c.lift * 100) / 100,
+      score: typeof c.score === 'number' ? Math.round(c.score) : null, ratingTier: c.ratingTier ?? c.tier,
+      impact: im(c.impact?.all), impactSe: c.impact?.all?.se != null ? r1(c.impact.all.se) : null, buys: c.impact?.all?.n ?? 0,
+      impEarly: im(c.impact?.t1_4), impMid: im(c.impact?.t5_9), impLate: im(c.impact?.t10), pick: typeof c.pick === 'number' ? Math.round(100 * c.pick) : null,
       early: r1(c.pe.early?.m), mid: r1(c.pe.mid?.m), late: r1(c.pe.late?.m), par: r1(r.copyCurve.a + r.copyCurve.b * c.cost) }
   })
-  return { id: 'baseValue', name: 'Base set: value', kind: 'value', games: r.games, players: Object.keys(r.byN).map(Number).sort(), champion: '', cards, menu: null,
+  return { id: 'baseValue', name: 'Base set: value', kind: 'value', blended, games: r.games, players: Object.keys(r.byN).map(Number).sort(), champion: '', cards, menu: null,
     par: { a: r1(r.copyCurve.a), b: Math.round(r.copyCurve.b * 100) / 100 }, at: statSync(f).mtime.toISOString().slice(0, 16).replace('T', ' ') }
 }
 const VALUE = valueSet()
