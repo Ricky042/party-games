@@ -7,6 +7,7 @@
 // turns) read 0 there. The commander zones hold the heroes instead (a pseudo-card 'hero:<id>', features.ts).
 import { KICK, MAIN_DECK, PUNCH, SUPER_VILLAINS, VULNERABILITY, WEAKNESS, dcCard } from '../../../data/dcCards'
 import { WL_BACKS, WL_COMMANDERS, WL_HEROES, WL_MAIN_DECK, WL_SUPER_VILLAINS, WL_VP } from '../../../data/dcWolCards'
+import { WLB_VILLAINS } from '../../../data/wolbVillains'
 import type { DcPrompt } from '../../../types/dc'
 import { BASE_HEROES } from '../bots/baseOps'
 import type { BotSet, View } from '../bots/types'
@@ -46,9 +47,11 @@ export interface CardSpace {
   cmdOf: ReadonlyMap<string, string>
 }
 
-/** Every card id a War of Light game can hold, in a fixed order (the index the shards store). 0 is "none". */
+/** Every card id a War of Light game can hold, in a fixed order (the index the shards store). 0 is "none". Emerald Dawn's
+ *  eighteen Super-Villains come last (decision 654): appended, so every older index stays, and a net reads them through
+ *  their card features like any other card. */
 export const CARD_IDS: readonly string[] = ['', PUNCH.id, VULNERABILITY.id, WEAKNESS.id, WL_VP.id,
-  ...WL_MAIN_DECK.map(c => c.id), ...WL_BACKS.map(c => c.id), ...WL_SUPER_VILLAINS.map(c => c.id), ...WL_COMMANDERS.map(c => c.id)]
+  ...WL_MAIN_DECK.map(c => c.id), ...WL_BACKS.map(c => c.id), ...WL_SUPER_VILLAINS.map(c => c.id), ...WL_COMMANDERS.map(c => c.id), ...WLB_VILLAINS.map(c => c.id)]
 const INDEX = new Map(CARD_IDS.map((id, i) => [id, i]))
 // a hero (the draft offers them) is its commander's card
 for (const h of WL_HEROES) INDEX.set(h.id, INDEX.get(h.cmd)!)
@@ -76,8 +79,6 @@ const cardIndexOr0 = (id: string, space: CardSpace = WOL_SPACE) => space.index.g
 export function cardIndex(id: string | null | undefined, space: CardSpace = WOL_SPACE): number {
   if (!id) return 0
   const i = space.index.get(baseOf(id))
-  // War of Light Balanced's new Super-Villains are not in the trained nets' card space (those nets play the original set): blank
-  if (i === undefined && baseOf(id).startsWith('wlbSv')) return 0
   if (i === undefined) throw new Error(`ml: card ${id} is not in the ${space.set} card space`)
   return i
 }
@@ -242,7 +243,7 @@ function context(v: View, pub: Public, ask: Ask): { glob: Float32Array; zones: n
   put(ZONE.deckTop, v.deckTop)
   put(ZONE.discard, v.discard)
   put(ZONE.crypt, v.crypt)
-  put(ZONE.locations, v.locations)
+  put(ZONE.locations, v.trophies?.length ? [...v.locations, ...v.trophies] : v.locations)
   put(ZONE.played, v.played)
   // War of Light: the commander I call and each foe's; the base set: each seat's hero while it is face up
   const cmd = (p: { pid: string; hero: string }) => { const c = space.cmdOf.get(p.hero); return c && !pub.down?.includes(p.pid) ? [c] : [] }
@@ -253,7 +254,7 @@ function context(v: View, pub: Public, ask: Ask): { glob: Float32Array; zones: n
     put(base + FOE.owned, p.owned)
     put(base + FOE.discard, p.discard)
     put(base + FOE.crypt, p.crypt)
-    put(base + FOE.locations, p.locations)
+    put(base + FOE.locations, p.trophies?.length ? [...p.locations, ...p.trophies] : p.locations)
     put(base + FOE.cmd, cmd(p))
   }
   put(ZONE.lineUp, v.lineUp.filter(Boolean))

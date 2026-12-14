@@ -1001,6 +1001,14 @@ The user asked whether B11 plays optimally. No: the yardstick is weak (B11 beats
 - **Launch** (from `bppo1`'s `c011`, letter B, about 20 hours): `cd ml && . ./env.sh && A:/claude-work/ml-venv/Scripts/python.exe -m wolml.league --run bppo2 --init ../sim-out/ml/bppo1/champions/c011/weights.bin --config wolml/configs/base2.json --letter B --hours 20 >> ../sim-out/base/bppo2.log 2>&1`. It reads `bppo1`'s champion files: don't move `sim-out/ml/bppo1/champions`.
 - **Success:** a new champion must beat B11 head to head (sequential test). To ship: at least +25 Elo over 2000 games with the lower bound above 0; then rerun draft-table and hero-report; Batman's vsEven above 0.70. Stop rule: two shake-ups with no champion, then stop and keep B11.
 
+## Emerald Dawn's champion run `ppo7b` (2026-12-15, decision 654)
+
+- The user (2026-12-15): "train some bots to get good at emerald dawn please, make a champion bot for it, you can skip hard expert and master for it". So one PPO Champion for Emerald Dawn (`wlPool: 'balanced'`); no tuned Hard, Expert or Master for it.
+- Before it, two blind spots closed (feature version unchanged, shapes unchanged): Emerald Dawn's eighteen Super-Villains are appended to `CARD_IDS` (`encode.ts`; they used to read as card 0, so the net couldn't tell which one reigns), and in an Emerald Dawn room owned villains (`wlTrophies`, a `View`'s `trophies`) go into the locations zone, mine and each foe's (War of Light's trophies stay unread, as the shipped nets and the az search expect). Heuristic bots don't read `trophies`. The card hash changes, so the run starts warm from a champion. The Reign and its wear-down are still not inputs.
+- Started from the repo with `tools/ml/start-run.ps1 -Root A:\BloodOnTheClocktower -Run ppo7b -Letter G -Init sim-out/ml/surgery/f1-v5.bin -Config wolml/configs/ppo7b.json` (F1 padded to version 5). Its champions are **G0, G1, …**. The sim's `master` seats are the Expert search with War of Light's buy values playing Balanced cards: weaker than on War of Light, still a yardstick; the champion rule is unchanged.
+- It trains on the 3080 with ComfyUI stopped (they shouldn't share the card).
+- Shipping one into the app needs a Balanced slot: `wolbChampion.{bin,json}` (`ship-champion.mjs` writes War of Light's only), `championWeights` in `weights.ts`, the Champion seat in `drive.ts` (Balanced now plays Medium for any level above it) and `levelsFor` in `levels.ts`. Not built: a new champion goes into the app only with a new yes.
+
 ## Next steps
 
 New training work follows `docs/az.md`'s build order. What came before:

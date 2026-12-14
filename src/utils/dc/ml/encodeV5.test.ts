@@ -10,7 +10,8 @@ import { viewOf } from '../bots/view'
 import { clone } from '../core'
 import { syncWlPool } from '../wolPatch'
 import { isConstruct, wlbCommanderIds } from '../wolb'
-import { G, V4_GLOBALS, WLB_SEAT, decision, moveOpt } from './encode'
+import { CARD_IDS, G, V4_GLOBALS, WLB_SEAT, ZONE, cardIndex, decision, moveOpt } from './encode'
+import { WLB_VILLAINS } from '../../../data/wolbVillains'
 import { publicOf } from './netBot'
 
 afterEach(() => syncWlPool(null))
@@ -85,5 +86,20 @@ describe('War of Light ML feature version 5', () => {
       expect(o.num[0], id).toBeCloseTo(pub.callCosts![id] / 10)
     }
     expect(costs.size).toBeGreaterThan(1)
+  })
+
+  it('knows Emerald Dawn\'s Super-Villains by name and shows owned ones with the locations (decision 654)', () => {
+    for (const c of WLB_VILLAINS) expect(cardIndex(c.id), c.id).toBeGreaterThan(0)
+    expect(CARD_IDS.slice(-WLB_VILLAINS.length)).toEqual(WLB_VILLAINS.map(c => c.id))
+    const st = room(true)
+    syncWlPool(st)
+    const me = st.seatOrder[0]
+    const sv = WLB_VILLAINS[0].id
+    const zonesOf = (s: DcState) => { const d = decision(viewOf(s, me, 'wol'), publicOf(s, me), { kind: 'move' }, []); return Array.from(d.zones).filter((_, i) => d.cards[i] === cardIndex(sv)) }
+    const s = clone(st)
+    for (const p of s.seatOrder) s.players[p].wlTrophies = []
+    expect(zonesOf(s)).not.toContain(ZONE.locations)
+    s.players[me].wlTrophies = [sv]
+    expect(zonesOf(s)).toContain(ZONE.locations)
   })
 })

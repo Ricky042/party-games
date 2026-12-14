@@ -1,0 +1,13 @@
+{
+  "style": "franco-belgian comic art, Marcinelle school cartoon caricature, rubbery exaggerated proportions, huge expressive nose and teeth, thick tapering brush ink lines, large solid black spot shadows hiding half the face, flat colour fills with only two or three colours per figure, bold readable silhouette, plain flat warm orange background, hand-inked comic panel, slightly rough ink edges",
+  "negative": "text, letters, words, speech bubble, caption, logo, watermark, signature, panel border, multiple panels, tintin, small boy with quiff, white dog, photo, photorealistic, realistic anatomy, 3d render, gradient shading, airbrush, glossy, anime, manga, halftone dots, crosshatching, fine sketch lines, busy background, blurry, deformed hands, extra limbs",
+  "size": [1024, 1024],
+  "negatives": {},
+  "cards": {
+    "bdAtrocitus": "a hulking scarred red-skinned alien warlord with a huge jutting jaw and tiny furious eyes, roaring with a mouth full of jagged teeth, blood-red light spilling from his lips, black and red armour, his shadow a solid black mass",
+    "bdWeatherWizard": "a scrawny cackling villain in a green cape with a long pointed nose, waving a silver wand, a little black storm cloud raining over his own head, lightning bolts zig-zagging around him",
+    "bdOa": "a small round green planet seen from space with a giant green lantern battery tower sticking out of it like a lighthouse, tiny cartoon spires around it, glowing green, deep black space with a few big white stars",
+    "bdBloodRage": "a squat furious warrior with steam blasting out of his ears, face purple with rage, veins popping, red flames boiling off his clenched fists, teeth gritted",
+    "bdPhantomStranger": "a tall mysterious man in a wide fedora and long dark cape, his whole face a solid black shadow except a thin white smile, wisps of pale ghost mist curling around him, a medallion on his chest"
+  }
+}

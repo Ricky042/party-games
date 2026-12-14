@@ -16,7 +16,7 @@ import { readFileSync, readdirSync, existsSync } from 'node:fs'
 const HOST = process.env.COMFY ?? 'http://127.0.0.1:8188'
 const CHECKPOINT = process.env.CKPT ?? 'sd_xl_base_1.0.safetensors'
 const read = name => JSON.parse(readFileSync(new URL(name, import.meta.url), 'utf8'))
-const sheets = { base: read('./prompts.json'), jld: read('./prompts-jld.json'), bn: read('./prompts-bn.json'), wl: read('./prompts-wl.json'), wlb: read('./prompts-wlb.json'), sr: read('./prompts-sr.json') }
+const sheets = { base: read('./prompts.json'), jld: read('./prompts-jld.json'), bn: read('./prompts-bn.json'), wl: read('./prompts-wl.json'), wlb: read('./prompts-wlb.json'), sr: read('./prompts-sr.json'), wleu: read('./prompts-wleu.json'), wlbd: read('./prompts-wlbd.json') }
 
 const args = process.argv.slice(2)
 let variants = 2
@@ -24,6 +24,9 @@ let set = null
 let one = false
 let tiled = false
 let skipDone = false
+let lora = null // --lora file.safetensors:0.8 — a style add-on from ComfyUI's models/loras
+let tag = '' // --tag x — save as dc/x/<id>, so runs with different add-ons sit apart
+let trigger = '' // --trigger 'words' — put before every prompt (an add-on's trigger words)
 const only = []
 for (let i = 0; i < args.length; i++) {
   if (args[i] === '--variants') variants = Number(args[++i])
@@ -31,6 +34,9 @@ for (let i = 0; i < args.length; i++) {
   else if (args[i] === '--one') { one = true; tiled = true }
   else if (args[i] === '--tiled') tiled = true
   else if (args[i] === '--skip-done') skipDone = true
+  else if (args[i] === '--lora') lora = args[++i]
+  else if (args[i] === '--tag') tag = args[++i]
+  else if (args[i] === '--trigger') trigger = args[++i]
   else only.push(args[i])
 }
 const jobs = Object.entries(sheets)
@@ -42,20 +48,24 @@ const made = id => (existsSync(OUT) ? readdirSync(OUT).filter(f => f.startsWith(
 if (skipDone) jobs.splice(0, jobs.length, ...jobs.filter(j => made(j.id) < variants))
 
 function workflow(id, scene, seed, sheet, batch = variants) {
+  const [loraName, loraStrength = '0.8'] = lora ? lora.split(':') : []
+  const m = lora ? ['10', 0] : ['4', 0]
+  const c = lora ? ['10', 1] : ['4', 1]
   return {
+    ...(lora ? { 10: { class_type: 'LoraLoader', inputs: { model: ['4', 0], clip: ['4', 1], lora_name: loraName, strength_model: Number(loraStrength), strength_clip: Number(loraStrength) } } } : {}),
     4: { class_type: 'CheckpointLoaderSimple', inputs: { ckpt_name: CHECKPOINT } },
-    5: { class_type: 'EmptyLatentImage', inputs: { width: 1024, height: 1024, batch_size: batch } },
-    6: { class_type: 'CLIPTextEncode', inputs: { text: `${scene}, ${sheet.style}`, clip: ['4', 1] } },
-    7: { class_type: 'CLIPTextEncode', inputs: { text: [sheet.negative, sheet.negatives?.[id]].filter(Boolean).join(', '), clip: ['4', 1] } },
+    5: { class_type: 'EmptyLatentImage', inputs: { width: sheet.size?.[0] ?? 1024, height: sheet.size?.[1] ?? 1024, batch_size: batch } },
+    6: { class_type: 'CLIPTextEncode', inputs: { text: `${trigger ? trigger + ', ' : ''}${scene}, ${sheet.style}`, clip: c } },
+    7: { class_type: 'CLIPTextEncode', inputs: { text: [sheet.negative, sheet.negatives?.[id]].filter(Boolean).join(', '), clip: c } },
     3: {
       class_type: 'KSampler',
-      inputs: { seed, steps: 30, cfg: 7, sampler_name: 'dpmpp_2m', scheduler: 'karras', denoise: 1, model: ['4', 0], positive: ['6', 0], negative: ['7', 0], latent_image: ['5', 0] },
+      inputs: { seed, steps: 30, cfg: 7, sampler_name: 'dpmpp_2m', scheduler: 'karras', denoise: 1, model: m, positive: ['6', 0], negative: ['7', 0], latent_image: ['5', 0] },
     },
     // tiled: a whole 1024 decode can stall a 10 GB card with the model loaded (--tiled, on by default with --one)
     8: tiled
       ? { class_type: 'VAEDecodeTiled', inputs: { samples: ['3', 0], vae: ['4', 2], tile_size: 512, overlap: 64, temporal_size: 64, temporal_overlap: 8 } }
       : { class_type: 'VAEDecode', inputs: { samples: ['3', 0], vae: ['4', 2] } },
-    9: { class_type: 'SaveImage', inputs: { filename_prefix: `dc/${id}`, images: ['8', 0] } },
+    9: { class_type: 'SaveImage', inputs: { filename_prefix: tag ? `dc/${tag}/${id}` : `dc/${id}`, images: ['8', 0] } },
   }
 }
 

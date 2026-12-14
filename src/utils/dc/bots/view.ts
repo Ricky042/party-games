@@ -25,6 +25,7 @@ export function viewOf(st: DcState, pid: string, set: BotSet): View {
     played: st.turn?.pid === pid ? st.turn.played : [],
     discard: p.discard,
     locations: p.locations,
+    trophies: wlbOn(st) ? p.wlTrophies ?? [] : [],
     power: st.turn?.pid === pid ? st.turn.power : 0,
     myTurn: st.turn?.pid === pid,
     lineUp: st.lineUp,
@@ -36,7 +37,7 @@ export function viewOf(st: DcState, pid: string, set: BotSet): View {
       const q = st.players[id]
       let owned: string[] | null = null
       return {
-        pid: id, hero: q.hero, handSize: q.hand.length, deckSize: q.deck.length, discard: q.discard, locations: q.locations,
+        pid: id, hero: q.hero, handSize: q.hand.length, deckSize: q.deck.length, discard: q.discard, locations: q.locations, trophies: wlbOn(st) ? q.wlTrophies ?? [] : [],
         // sorted: the set of cards only, never which are in the hand or the order of the deck
         get owned() { return (owned ??= [...ownedCards(q), ...(st.turn?.pid === id ? st.turn.played : [])].sort()) },
         crypt: q.crypt ?? [],

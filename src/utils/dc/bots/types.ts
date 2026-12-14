@@ -40,6 +40,8 @@ export interface View {
   played: readonly string[]
   discard: readonly string[]
   locations: readonly string[]
+  /** Emerald Dawn: Super-Villains owned (outside the Battery's slots, they work every turn); the net reads them with the locations */
+  trophies?: readonly string[]
   power: number
   myTurn: boolean
   lineUp: readonly string[]
@@ -50,7 +52,7 @@ export interface View {
   kicksLeft: number
   /** each seat's public face. `owned`, `crypt` and `vp` are what a player with a perfect memory knows (every buy, gain and
    *  destroy is seen): the cards a seat has, sorted, so no order or hand/deck split shows. Built when first read. */
-  players: { pid: string; hero: string; handSize: number; deckSize: number; discard: readonly string[]; locations: readonly string[]; readonly owned: readonly string[]; readonly crypt: readonly string[]; readonly vp: number }[]
+  players: { pid: string; hero: string; handSize: number; deckSize: number; discard: readonly string[]; locations: readonly string[]; trophies?: readonly string[]; readonly owned: readonly string[]; readonly crypt: readonly string[]; readonly vp: number }[]
   /** the two oldest Line-Up cards (War of Light's NEXT OUT: swept at the end of the turn when nothing was bought), oldest first */
   readonly nextOut: readonly string[]
   /** the log's latest entries (public) */

@@ -340,6 +340,12 @@ function balanced() {
 data.balanced = balanced()
 // the Brightest Day tab (tools/wol/brightest.mjs): a brand new set to vote on, YES / NO and a comment a card
 data.brightest = (await import('./brightest.mjs')).brightestData()
+// the Art & Skywharf tab (tools/wol/skywharf.mjs): the house art style, full-art cards and a world of our own
+{
+  const houseFile = 'A:/claude-work/art-klein/cards10.json'
+  const house = existsSync(houseFile) ? JSON.parse(readFileSync(houseFile, 'utf8')).styles?.house : null
+  data.skywharf = (await import('./skywharf.mjs')).skywharfData(house)
+}
 // An artifact holds at most 512 files and the page shows more pictures than that: the ones in tools/wol/inline-art
 // (small copies, 256 px) go inside the page as data URLs instead of beside it.
 const INLINE = new URL('./inline-art/', import.meta.url)

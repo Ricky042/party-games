@@ -1,0 +1,29 @@
+{
+  "style": "cartoon character portrait, european comic album style, Marcinelle school cartoon, bold simplified shapes, chunky thick black outlines, large solid black shadow shapes, flat saturated colour fills, big caricatured nose and features, expressive cartoon eyes, head and shoulders, plain flat warm orange background panel, clean inked comic art",
+  "negative": "text, letters, words, speech bubble, caption, logo, watermark, signature, panel border, multiple panels, photo, photorealistic, realistic face, 3d render, sketch, pencil, crosshatching, hatching, fine lines, wrinkles, gradient shading, airbrush, anime, manga, halftone dots, busy background, ornate, blurry, deformed hands, extra limbs",
+  "size": [
+    832,
+    1152
+  ],
+  "negatives": {},
+  "cards": {
+    "euSinestro": "a tall gaunt magenta-skinned alien man with a thin pencil moustache and widow's peak, high black and yellow collar, cold proud stare down his long nose, a yellow ring on his raised finger",
+    "euSinestroGloat": "a gaunt magenta-skinned alien man with a pencil moustache, smug sneer, polishing a glowing yellow ring on his black and yellow lapel, eyes half closed in satisfaction",
+    "euSinestroCrit": "a gaunt magenta-skinned alien man with a pencil moustache, wide-eyed and sweating, his yellow ring cracked and sputtering, collar askew",
+    "euPsychoPirate": "a lanky villain with a pale blank theatre mask for a face, one half smiling and one half weeping, purple and red cape with a tall stiff collar, swirling coloured ribbons of emotion around his head",
+    "euPsychoPirateGloat": "a lanky villain in a red cape juggling three little theatre masks, his own mask grinning wide, swirls of colour",
+    "euPsychoPirateCrit": "a lanky villain in a red cape, his theatre mask split down the middle with a crack, a frightened eye peeking through the gap",
+    "euBlackHand": "a pale hollow-cheeked young man with dark rings under his eyes and lank black hair, black and grey uniform with a white skull hand emblem, holding a black ring, morbid little smile",
+    "euBlackHandGloat": "a pale hollow-cheeked young man with lank black hair cuddling a human skull like a pet, delighted grin, black ring on his finger",
+    "euBlackHandCrit": "a pale hollow-cheeked young man with lank black hair, gasping, his black ring slipping off a bony finger, hair standing up",
+    "euMera": "a regal woman with a huge sweep of red hair like a wave, green scale bodice, a small gold crown, raised eyebrow, water droplets around her",
+    "euMeraGloat": "a regal red-haired sea queen laughing with her head thrown back, a jet of water bursting from her fist",
+    "euMeraCrit": "a regal red-haired sea queen soaked and furious, hair plastered flat over one eye, a fish caught in her crown",
+    "euAtom": "a cheerful scientist hero with a round blue visor pushed up on his forehead, red and blue costume, holding a tiny glowing atom between finger and thumb, bright curious eyes",
+    "euAtomGloat": "a cheerful scientist hero in red and blue with a round visor, winking and tipping a microscope towards the viewer, sparkles",
+    "euAtomCrit": "a tiny scientist hero in red and blue with a round visor, cowering under a giant pointing finger, shocked face",
+    "euStarSapphire": "a haughty woman with a black bob haircut and a violet crystal tiara, high violet collar, heavy eyelids and painted lips, a glowing pink gem at her throat",
+    "euStarSapphireGloat": "a haughty woman with a black bob and a violet tiara blowing a kiss, a big pink crystal heart floating from her lips",
+    "euStarSapphireCrit": "a woman with a black bob and a violet tiara, tears streaking her mascara, her pink crystal heart shattered in her hands"
+  }
+}
