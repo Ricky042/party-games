@@ -1,10 +1,10 @@
 {
   "run": "ppo7b",
-  "name": "c011",
-  "label": "G11",
-  "iteration": 425,
+  "name": "c012",
+  "label": "G12",
+  "iteration": 550,
   "featureVersion": 5,
   "cardHash": "ff0a80ba27e27a5c",
-  "weightsSha": "753a30ea0beab24c",
-  "masterElo": 955
+  "weightsSha": "75140ec7ba6e6fb3",
+  "masterElo": 1011
 }
