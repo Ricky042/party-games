@@ -1,42 +1,57 @@
-<!-- Written for G12 (ppo7b c012), 600 games of self-play, 2026-12-16. Rewrite when a new champion changes the picture. -->
+<!-- Written 2026-12-16 for G12 (ppo7b c012) on overlay v9, before it retrained on v9. Rewrite when a new champion changes the picture. -->
 <div class="sw">
-<p><b>Written for G12</b>, from 600 games of it playing itself at 2 to 5 players. The tables under this are rebuilt for each new champion; this text is rewritten when the picture changes. Its card tiers are on the <b>Card tiers</b> tab (pick <b>Emerald Dawn</b>).</p>
+<p><b>Rules: overlay v9</b> (2026-12-16, decision 659), made from this report’s first findings. <b>Champion: G12</b>, which learned on the old rules (v8) and has not yet played the new ones in training. The tables under this are G12 playing v9, 600 games at 2 to 5 players; they are rebuilt for each new champion. Its card tiers are on the <b>Card tiers</b> tab (pick <b>Emerald Dawn</b>).</p>
 
-<h2>The strongest strategy it has found</h2>
-<p><b>A black and white graveyard engine that turns Power into Victory Points.</b></p>
+<h2>What G12 found on the old rules</h2>
+<p><b>A black and white graveyard engine, called under Ra’s al Ghul, that cashes Power into Victory Points.</b> Half of all seats called Ra’s (fair share 1.24×). Winners played twice as many cards from their discard pile as everyone else, and a 2-player winner bought about 35 Victory Points a game. It bought 15% of the red cards and 19% of the green ones it could afford, against half of the black. It barely used Delve, Recall or spare Will. The 6-Power commanders and Locations went nearly unused, and some Super-Villains came up in 1 game in 20.</p>
+
+<h2>Was that a real weakness, or the bot’s habit?</h2>
+<p>A colour-lock test answers it: one seat may buy only some colours, or never some colours, and the others play freely (3 players, the old rules). It ran twice, once with the Champion and once with the hand-written planner bot, which never learned from self-play and so carries no habit.</p>
+<table class="sw"><thead><tr><th>Planner, 3 players</th><th>Old rules</th><th>v9</th></tr></thead><tbody>
+<tr><td>Plays freely</td><td>31%</td><td>30%</td></tr>
+<tr><td>Never buys red or green</td><td><b>33.5%</b></td><td>23%</td></tr>
+<tr><td>Never buys black or white</td><td>14%</td><td>22%</td></tr>
+<tr><td>Held to red and green</td><td>8% (50 VP)</td><td>14% (49 VP)</td></tr>
+<tr><td>Held to black and white</td><td>9% (44 VP)</td><td>9% (42 VP)</td></tr>
+</tbody></table>
 <ul>
-<li><b>Black and white cards, plus some yellow.</b> Of the turns it could afford them, it buys about half of the black cards and 42% of the white ones, but only 15% of the red and 19% of the green. Its S tier is mostly black and white: Hal Jordan Reborn, The Blackest Night, the White and Black Power Batteries, Book of the Black and Phantom Stranger. Cheap recursion heroes (Resurrection Man, Martian Manhunter, Superboy, Deadman) sit just under them.</li>
-<li><b>Playing out of the discard pile and the Crypt.</b> Undying is taken 41% of the times it is on offer. Winners play twice as many cards from their discard pile as everyone else (1.9×), and set off Madness 1.8× as often. They also Resurrect, Entomb and destroy about 1.6× as much.</li>
-<li><b>Ra’s al Ghul as commander.</b> Half of all seats call him (1,036 of 2,100), on about turn 6. His seats win 1.24× an even share. His Ongoing (+1 Power and surveil 1 the first time you play from your discard pile) is exactly the engine above.</li>
-<li><b>Then it buys Victory Points.</b> A winner at 2 players buys about 35 of them a game at 3 Power each, more than one a turn, and it buys VP on 17% of the decisions where it can. Line-Up cards are bought on 18%. Once the engine runs, Power mostly goes straight into VP and Super-Villains, not into more cards.</li>
-<li><b>Beating Super-Villains.</b> Winners beat about twice as many as everyone else (4.1 against 1.9 at 2 players, 2.4 against 0.8 at 5). 92% of games end when the last villain falls; only 8% when the main deck runs out.</li>
+<li><b>It was real.</b> On the old rules the planner lost nothing by never buying red or green, and fell from 31% to 14% wins without black and white. Their cards were the weaker picks whoever plays.</li>
+<li><b>But not as a deck.</b> Held to two colours, red and green did as well as black and white, for both bots. The colours could carry a game; their single cards were just worse buys next to the black and white ones.</li>
+<li><b>On v9 they matter about equally.</b> Losing red and green now costs as much as losing black and white (23% and 22% against 30%), and a red and green deck wins more than a black and white one.</li>
+<li><b>Buying at all was a trap for the Champion.</b> Made to buy the most expensive card it could each time it would rather spend or pass, it fell from 34% to 5% wins, whatever the colour. Its plan was to buy few cards and many Victory Points.</li>
 </ul>
 
-<h2>What it hardly ever does</h2>
+<h2>What v9 changed</h2>
 <ul>
-<li><b>Red and green.</b> Their cards average a 15% and 19% take rate. Many are bought only around turn 17 to 20, when everything else is gone: Atrocitus’s Fury, Blood Altar, Bleez, Book of Parallax, The Manhunters, Katma Tui and Emerald Will. Their high win numbers come from rich seats buying them late, not from the cards being good. A take rate that low means it simply doesn’t want them.</li>
-<li><b>Delve and Recall.</b> About 3 Delves and 5 Recalls a seat a game, and winners do barely more of either than losers (1.17× and 1.20×), the smallest gaps of any keyword. Blood Rage is always played for its Delve when it is played, but it is bought only 20% of the time.</li>
-<li><b>Spending Will.</b> About 7 cards a game are played the SPEND WILL way by winners, 4 by the rest. Seats end the game holding about 5 Will they never spent, and the cap is 10. Arisia and Salaak are always played for Will, but they are cheap and rarely bought.</li>
-<li><b>The 6-Power commanders.</b> Natromo, Deathstorm, Supergirl Red Lantern, Isis, Bart Allen and Simon Baz are called by 108 seats between them, out of 2,100. All six of the 4-Power commanders are called far more often. Jessica Cruz is called sometimes but wins only 0.16× an even share.</li>
-<li><b>Locations.</b> A 20% take rate as a type. Odym and Ryut are in the F and D tiers, and Oa, Qward, Ysmault and The Life Entity are bought under 10% of the time.</li>
-<li><b>Cycling.</b> Offered on most decisions, used on 9% of them.</li>
-<li><b>Some Super-Villains hardly appear.</b> Each villain is picked as it turns face up, to suit the colours on the table, and nobody builds red or green. So Kanjar Ro (30 of 600 games), Cyborg Superman (33), Doomsday (35), Lobo (48), Brainiac and Abra Kadabra seldom come up. The Black Racer, Black Hand and Darkseid come up in over half of all games.</li>
+<li><b>Delve:</b> every threshold lower (3+ to 2+, 4+ to 3+, 6+ to 4+, 8+ to 6+) and every step +1 Power.</li>
+<li><b>Will:</b> spending Will also draws a card. No cap change.</li>
+<li><b>Ra’s al Ghul:</b> 5 to call, and pays on the <i>second</i> card played from the discard pile each turn. Undying itself is untouched.</li>
+<li><b>Victory Points:</b> each one bought in a turn costs 1 more than the last (3, 4, 5…).</li>
+<li><b>Commanders:</b> the six 6-Power ones cost 5. Jessica Cruz gains Will on each destroy, up to 2 a turn.</li>
+<li><b>Locations</b> cost 4.</li>
+<li><b>Super-Villains:</b> the 3rd and 6th are drawn at random rather than to suit the table.</li>
 </ul>
 
-<h2>What could make it better</h2>
-<ol>
-<li><b>Make red and green worth building.</b> Delve should pay off sooner: lower its thresholds (3+ to 2+), or have every Delve card give +1 Power on top. Green’s Will should turn into Power reliably: spending Will could draw a card, or the cap could drop to 6 so Will gets spent rather than banked. Then check that the champion starts buying red and green.</li>
-<li><b>Rein in the discard-pile engine.</b> Allow one Undying play a turn unless a card says more, or make Undying cards exile after a second return. Move Ra’s al Ghul’s bonus to “the second time” you play from your discard pile, or make him cost 5.</li>
-<li><b>Make Victory Points a worse deal over time.</b> Raise the price for each one you buy in a turn (3, then 4, then 5), or cap it at two a turn. That keeps Power going into cards and villains, and makes games less of a race to cash in.</li>
-<li><b>Price commanders by how good they are, not one flat 6.</b> Drop the six 6-Power commanders to 5, or give each a small on-call effect, so a commander that comes down later still matters. Buff Jessica Cruz: gain 1 Will each time a card is destroyed (up to 2 a turn), not just the first time.</li>
-<li><b>Locations.</b> Make them cost 4, or let a Location score 1 VP at the end, so a permanent effect is worth a turn’s buy.</li>
-<li><b>Let every villain appear.</b> Pick 1 villain in 3 at random rather than to suit the table, so Kanjar Ro, Doomsday and Lobo turn up and break the colours people build around.</li>
-</ol>
+<h2>What already shows, before retraining</h2>
+<ul>
+<li><b>Every villain turns up.</b> The rarest now come up in about 1 game in 6 (Cyborg Superman 100 of 600, Lobo 103, Doomsday 108), up from 1 in 20.</li>
+<li><b>Fewer Victory Points bought:</b> a 2-player winner buys about 29 a game, down from 35, and games end on the villains more often (96%).</li>
+<li><b>Ra’s al Ghul is less of a must:</b> still the most called (932 of 2,100 seats), but his fair share is down from 1.24 to 1.10. Captain Boomerang and Karu-Sil now do as well (1.02 and 1.14).</li>
+<li><b>Jessica Cruz is called twice as often</b> (84 seats), though still at 0.21 of a fair share. She may need more.</li>
+<li><b>G12 still buys like before:</b> 12% of red cards, 21% of green. That is its learned habit, not the rules: the planner test above says red and green are now worth buying. The test is whether the next champions, trained on v9, start to.</li>
+</ul>
+
+<h2>What to watch as it retrains</h2>
+<ul>
+<li>The take rate of red and green cards. If it stays under 20% after a few champions, red and green need more, or black and white need less: Hal Jordan Reborn, the Black and White Power Batteries and The Blackest Night lead every list.</li>
+<li>Jessica Cruz’s fair share. Below 0.5 she needs a stronger Ongoing.</li>
+<li>Victory Points bought by winners. Under about 20 a game at 2 players, the step may be too steep.</li>
+</ul>
 
 <h2>How far to trust this</h2>
 <ul>
-<li><b>It is one bot.</b> It learned by playing itself, starting from War of Light’s champion, so a strategy it never tried may still be strong. A colour it ignores could be a habit carried over rather than proof the colour is weak.</li>
-<li><b>Win figures are confounded.</b> A card owned by winning seats isn’t necessarily what made them win: seats that are ahead buy more of everything, and late cards look strong for that reason.</li>
-<li><b>Treat the suggestions as experiments.</b> Each one is worth trying in the simulator and checking against the next champion. A change that moves the take rates, the commander table and the keyword gaps toward even is a good sign.</li>
+<li><b>The tables are one bot playing itself.</b> A strategy it never tried may still be strong. The planner test is the check on that, and the planner is a much weaker player than the Champion.</li>
+<li><b>Win figures are skewed.</b> Seats that are ahead buy more of everything, so late cards look strong.</li>
+<li><b>Until a champion has trained on v9,</b> its card choices say more about the old rules than the new.</li>
 </ul>
 </div>
