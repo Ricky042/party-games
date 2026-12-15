@@ -136,9 +136,9 @@ describe('War of Light Balanced: the cards', () => {
     for (const c of WL_COMMANDERS) {
       expect(c.wl?.unlock, c.id).toBeDefined()
       expect(kws).toContain(c.wl!.unlock!.kw)
-      // the 4-cost asks two different things, the 6-cost three
-      expect(c.wl!.unlock!.terms, c.id).toHaveLength(c.cost === 4 ? 2 : 3)
     }
+    // of a colour's two, one asks two different things and the other three (decision 659: the costs are no longer 4 and 6)
+    for (const col of COLOURS) expect(WL_COMMANDERS.filter(c => c.wl?.colour === col).map(c => c.wl!.unlock!.terms!.length).sort(), col).toEqual([2, 3])
     // the two of a colour ask for nothing alike
     for (const col of COLOURS) {
       const asks = WL_COMMANDERS.filter(c => c.wl?.colour === col).flatMap(c => c.wl!.unlock!.terms!.map(({ n: _n, ...t }) => JSON.stringify(t)))

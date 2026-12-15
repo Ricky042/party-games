@@ -39,6 +39,20 @@ Balanced plays the user's rework; original War of Light is untouched (`src/utils
 - **Bots:** encoder bumped (inputs for Will, Battery, keywords; shipped nets zero-padded so they play as before), bot heuristics answer the new prompts, the league takes a `pool` setting (`ml/wolml/configs/ppo7b.json`). **Not training**: the user will tweak numbers first. The tape test's cap is 240 s.
 - The War of Light artifact has a Balanced tab (`tools/wol/build.mjs`).
 
+## The G12 study's changes (#659, overlay v9)
+
+From the Emerald Dawn report (#658) and a colour check (`tools/ml/wolb-colour-test.ts`): the hand-written planner, which learned nothing from self-play, loses nothing when it never buys red or green and drops from 31% to 14% wins when it never buys black or white, so red and green cards really are the weaker picks (though a deck held to red and green does as well as one held to black and white). The user's picks, 2026-12-16:
+
+- **Delve:** every threshold lower (3+ and 4+ to 2+ and 3+, 5 to 4, 6 to 4, 8 to 6, 10 to 7) and every step +1 Power (a step with no Power gets +1).
+- **Will:** spending Will also draws a card (one more card on cards that already drew). The cap stays at 10.
+- **Ra's al Ghul:** 5 to call, and his bonus comes on the *second* play from the discard pile each turn (a trigger's `nth`). Undying stays uncapped.
+- **Victory Points:** each one bought in a turn costs 1 more than the last (3, 4, 5…; War of Light's `vpStep` lever). The VP pile and its BUY button show the price now.
+- **Commanders:** the six that cost 6 cost 5. Jessica Cruz gains 1 Will each time a card of hers is destroyed on her turn, up to 2 a turn.
+- **Locations:** every one costs 4.
+- **Super-Villains:** every third one (the 3rd and the 6th) is picked at random instead of to suit the table (`svWildEvery`), so the ones nobody builds for come up.
+
+Tests: `src/utils/dc/wolbV9.test.ts`.
+
 ## New commanders and Super-Villains (#606)
 
 Balanced only; original War of Light is unchanged (the golden test still passes). Design and plan: `A:\claude-work\wolb-villains-plan.md`. Overlay v5. The user's asks: no relic or trophy question and no First Appearances, more interesting passives, villains harder to chain-kill (so their effects last) without stonewalling a big power turn, villains as Construct-like cards that go straight into your Battery without using one of the 3 slots, 2 commanders and 3 villains a colour, and a bot that simply plays.

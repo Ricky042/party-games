@@ -239,6 +239,8 @@ function fire(st: DcState, pid: string, when: WlWhen, o: FireOpts = {}) {
       if (tr.costMax !== undefined && !(o.inst && cardOf(o.inst).cost <= tr.costMax)) return
       const key = charged ? `tb:${src}:${i}` : tr.key ? `t:${src}:${tr.key}` : `t:${src}:${i}`
       // the trigger lever reaches Caravan lines only: a Boon's "the first time each turn" stays once
+      // "the second time … each turn": count every time it is set off, and go off only on the nth
+      if (tr.nth) { bump(st, key + ':seen'); if (mem(st, key + ':seen') !== tr.nth) return }
       const limit = tr.limit ?? (charged ? FORGE_RULES.trigLimit : srOn(st) && !isBoon(src) ? SR_RULES.trigLimit : 1)
       if (mem(st, key) >= limit) return
       bump(st, key)
@@ -1043,7 +1045,10 @@ export function wlbSvPick(st: DcState) {
   const last = st.wlbSvLast ? colourOf(st.wlbSvLast) : undefined
   const fresh = candidates.filter(c => colourOf(c) !== last && used.filter(u => u === colourOf(c)).length < 2)
   const weights = wlbColourWeights(st)
-  const scored = shuffle(st, fresh.length ? fresh : candidates).map((c, i, all) => ({ c, score: (weights[colourOf(c) ?? ''] ?? 0) + 0.15 * i / all.length }))
+  // every svWildEvery-th villain (the 3rd, the 6th) is drawn at random, not to suit the table: villains nobody builds for come up too
+  const nth = st.seatOrder.reduce((n, id) => n + (st.players[id]?.wlBeat ?? 0), 0) + 1
+  const wild = WLB_RULES.svWildEvery > 0 && nth % WLB_RULES.svWildEvery === 0
+  const scored = shuffle(st, fresh.length ? fresh : candidates).map((c, i, all) => ({ c, score: wild ? i : (weights[colourOf(c) ?? ''] ?? 0) + 0.15 * i / all.length }))
   const pick = scored.sort((a, b) => b.score - a.score)[0].c
   const at = st.superVillains.indexOf(pick)
   if (at >= 0) st.superVillains[at] = st.superVillains[0]

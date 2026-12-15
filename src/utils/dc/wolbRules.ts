@@ -35,6 +35,8 @@ export const WLB_RULES = {
   svCount: 0,
   /** the next Super-Villain is picked to suit what the table is building (wol.ts wlbSvPick) */
   wlbSvAdapt: 0,
+  /** every this-many-th villain (counting the first) is picked at random instead (decision 659); 0: none */
+  svWildEvery: 0,
   /** his price is set as he turns face up: this many tenths of the middle Power made last turn, plus the villains beaten,
    *  kept between svPriceMin and svPriceMax; he is worth a third of it in VP, rounded up */
   svPriceMul: 0,

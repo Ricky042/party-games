@@ -39,7 +39,22 @@ export interface CommitChanges {
 
 export const COMMIT_CHANGES: CommitChanges[] = [
   {
-    decision: 657, date: '2026-12-16',
+    decision: 659, date: '2026-12-16',
+    subject: 'Emerald Dawn v9: Delve and Will buffed, Ra’s al Ghul nerfed, each VP in a turn dearer, cheaper commanders and Locations',
+    changes: [{
+      title: 'Victory Points get dearer within a turn',
+      was: 'Every Victory Point cost 3 Power, as many as you liked; the pile always showed 3, even when Lex Luthor made it dearer.',
+      what: 'In Emerald Dawn each Victory Point bought in a turn costs 1 more than the last: 3, then 4, then 5. The pile and its BUY button show the price as it is now.',
+      tries: [{ label: 'Emerald Dawn table', lab: 'dc', entry: 'wlb-hints', look: 'Open the RACK: the VP pile says cost 3. Buy one and it says cost 4.' }],
+    }, {
+      title: 'Card changes',
+      was: 'Red’s Delve and Green’s Will cards were rarely worth buying; Ra’s al Ghul was called in half of all games.',
+      what: 'Delve thresholds are lower and every Delve step gives 1 more Power; spending Will also draws a card. Ra’s al Ghul costs 5 and pays on the second card played from your discard pile. The 6-Power commanders cost 5, Jessica Cruz gains Will on each destroy (2 a turn), and every Location costs 4. Every third Super-Villain is drawn at random.',
+      tries: [{ label: 'Emerald Dawn hand', lab: 'dc', entry: 'wlb-hints', look: 'Blood Rage reads “Or Delve — 2+: +4 Power; 4+: +5 Power.”' }],
+    }],
+  },
+  {
+    decision: 657, hash: 'ebfd87f', date: '2026-12-16',
     subject: 'Champion hints show each move’s win chance: WIN after the first choice, and the others against it',
     changes: [{
       title: 'Win chance on each hint',

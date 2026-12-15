@@ -1215,7 +1215,8 @@ const DcGameBody = memo(function DcGameBody({ game, motion: motionApi, initialVi
         const then = refills ? ' · refills at the end of the turn' : ''
         return { kind: 'gap' as const, ...(!gs.mainDeck.length ? { note: 'Main deck is empty · this slot stays empty' } : sealedSlots.has(i) ? { note: 'Sealed' + then } : jld ? { note: 'Bought' + then } : {}) }
       }),
-      kick: { count: gs.kicks.length, cost: 3, affordable: mine && t.power >= 3, need: 3 - t.power },
+      // War of Light: the Victory Point's price now (Emerald Dawn: 1 more for each bought this turn; Lex Luthor)
+      kick: (vp => ({ count: gs.kicks.length, cost: vp, affordable: mine && t.power >= vp, need: vp - t.power }))(gs.wol ? priceOf(gs, { from: 'kick' }) ?? 3 : 3),
       superVillain: top ? {
         count: gs.superVillains.length, cost: svShown(gs, top), faceDown: !gs.svFaceUp,
         ...(gs.svFaceUp ? { card: { ...faceOf(top), cost: svShown(gs, top), ...svWorth(gs, top) } } : {}),
@@ -1762,7 +1763,8 @@ const DcGameBody = memo(function DcGameBody({ game, motion: motionApi, initialVi
     const cryptPrice = cryptOwner && (gs.players[cryptOwner]?.crypt ?? []).includes(c) ? passiveCryptPrice(gs, cryptOwner, c) : null
     const isKick = zoom.from === 'kick'
     const isSv = zoom.from === 'superVillain' && gs.superVillains[0] === c && gs.svFaceUp
-    const price = isSv ? svShown(gs, c) : cost
+    // a Victory Point's price now (Emerald Dawn: 1 more for each bought this turn; Lex Luthor's surcharge), not as printed
+    const price = isSv ? svShown(gs, c) : isKick && gs.wol ? priceOf(gs, { from: 'kick' }) ?? cost : cost
     const buy = (b: Parameters<typeof buyCard>[2]) => ({ label: `${isSv ? 'DEFEAT' : 'BUY'} FOR ${price}`, onPress: () => { motion.finish(); setZoom(null); void save(s => buyCard(s, me, b)) } })
     const affordable = can && price <= t.power && !(isSv && wlbSvLocked(gs))
     // War of Light, Atrocitus on top: who a Weakness played from the hand goes to

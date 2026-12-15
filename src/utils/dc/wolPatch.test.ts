@@ -5,6 +5,9 @@ import { WL_HEROES, WL_MAIN_DECK } from '../../data/dcWolCards'
 import { dcHero } from '../../data/dcCards'
 import { setBalancedOverride, syncWlPool, wlbRemade } from './wolPatch'
 import { WLB_RULES } from './wolbRules'
+// core first: wolLevers is read through it (an import cycle when the levers load first)
+import './core'
+import { WL_LEVERS } from './wolLevers'
 import WOLB from '../../data/wolBalanced.json'
 
 const BAL = { wol: true, wlPool: 'balanced' }
@@ -47,8 +50,11 @@ describe('War of Light Balanced: the overlay', () => {
   })
   it("Balanced's rules are on only in a Balanced room", () => {
     syncWlPool(BAL)
-    for (const [k, v] of Object.entries(WOLB.patch.rules)) expect(WLB_RULES[k as keyof typeof WLB_RULES]).toBe(v)
+    // most are Balanced's own rules; a few are War of Light's levers (vpStep, decision 659)
+    const now = (k: string) => (k in WLB_RULES ? WLB_RULES[k as keyof typeof WLB_RULES] : WL_LEVERS[k as keyof typeof WL_LEVERS])
+    for (const [k, v] of Object.entries(WOLB.patch.rules)) expect(now(k), k).toBe(v)
     syncWlPool({ wol: true })
     for (const v of Object.values(WLB_RULES)) expect(v).toBe(0)
+    for (const v of Object.values(WL_LEVERS)) expect(v).toBe(0)
   })
 })

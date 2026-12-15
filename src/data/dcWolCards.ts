@@ -158,6 +158,8 @@ export type WlWhen = 'turnStart' | 'discard' | 'destroyed' | 'resurrect' | 'mill
   /** War of Light Balanced: you play a Construct */
   | 'construct'
 export interface WlTrigger { when: WlWhen; ops: WlOp[]; limit?: number; type?: DcCardType; notType?: DcCardType[]; min?: number; key?: string
+  /** Emerald Dawn: only the nth time it is set off in a turn (Ra's al Ghul: the second play from the pile) */
+  nth?: number
   /** Lantern Forge, `met`: which keyword */
   kw?: 'mill' | 'delirium' | 'tithe' | 'evolved'
   /** Saltroad: only a card of this House (a pair card is of both) sets it off; only a card costing this or less */
