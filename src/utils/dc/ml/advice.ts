@@ -30,6 +30,9 @@ export interface AdviceRow {
   p: number
   /** a turn move: the Power expected to be made this turn if it is played first and the net plays on (search.ts, powerOutlook) */
   power?: number
+  /** a turn move: the seat's share of the game where the net would end this turn if it is played first (search.ts,
+   *  turnOutlook); the hint shows it against `Advice.win` as the win change (decision 657) */
+  win?: number
   /** every place on screen it can be done (two copies of a card are one choice) */
   spots: HintSpot[]
   /** a pick of several: what the net would pick after this one */

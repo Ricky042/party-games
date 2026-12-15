@@ -39,7 +39,20 @@ export interface CommitChanges {
 
 export const COMMIT_CHANGES: CommitChanges[] = [
   {
-    decision: 656, date: '2026-12-15',
+    decision: 657, date: '2026-12-16',
+    subject: 'Champion hints show each move’s win chance: WIN after the first choice, and the others against it',
+    changes: [{
+      title: 'Win chance on each hint',
+      was: 'A hint said how often the Champion would make each move and the Power it leads to, but not how it changes your chance to win.',
+      what: 'The first choice shows WIN and your chance of winning once the turn is played out its way; the second and third show how much more (▲) or less (▼) likely they leave you to win. War of Light and Emerald Dawn alike. When the order makes no difference they read ±0%.',
+      tries: [
+        { label: 'Emerald Dawn', lab: 'dc', entry: 'wlb-hints', look: 'After a few seconds each row has a third number: WIN on the first, ▲/▼/± on the others.' },
+        { label: 'War of Light', lab: 'dc', entry: 'wl-hints', look: 'The same column in a War of Light room.' },
+      ],
+    }],
+  },
+  {
+    decision: 656, hash: '2988250', date: '2026-12-15',
     subject: 'Emerald Dawn gets Champion hints, the win-chance bar, Move grades and "Why?" from its own Champion',
     changes: [{
       title: 'Hints in Emerald Dawn',

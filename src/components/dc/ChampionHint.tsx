@@ -42,6 +42,14 @@ export const powerText = (n: number) => (Math.round(n * 10) / 10).toFixed(1)
 
 export const percent = (p: number) => (p > 0 && p < 0.01 ? '<1%' : Math.round(p * 100) + '%')
 
+/** A move's win change (decision 657): its chance of winning once the turn is played out from it, against the first
+ *  choice's, in whole points with an arrow (▲ up, ▼ down, ± under half a point). Against the first choice and not "now":
+ *  in the middle of a turn the net rates unspent Power low, so against now nearly every move reads as a big gain. */
+export const winChange = (d: number) => {
+  const n = Math.round(d * 100)
+  return n > 0 ? '▲' + n + '%' : n < 0 ? '▼' + -n + '%' : '±0%'
+}
+
 const rowText = (r: AdviceRow) => r.label + (r.then?.length ? ', then ' + r.then.join(', ') : '')
 
 /** What there is to say instead of choices. */
@@ -92,8 +100,14 @@ export function ChampionHint({ state, why, whyFixed }: { state: HintState; why?:
   const predicted = a?.power !== undefined
   const powerNum = predicted ? powerText(a!.power!) : a?.made !== undefined ? String(a.made) : '–'
   const vpNum = a?.vp !== undefined ? String(a.vp) : '–'
+  // the first choice's chance of winning once its turn is played out, and each other choice's change against it
+  const lead = turn ? rows[0]?.win : undefined
+  const change = (r: AdviceRow) => (lead !== undefined && r.win !== undefined ? r.win - lead : null)
+  const winSay = (r: AdviceRow, i: number) => (i === 0 ? (lead !== undefined ? `, ${percent(lead)} to win after this turn` : '')
+    : change(r) === null ? '' : Math.round(change(r)! * 100) === 0 ? ', as likely to win as the first'
+    : `, ${Math.abs(Math.round(change(r)! * 100))} points ${change(r)! < 0 ? 'less' : 'more'} likely to win than the first`)
   const valueOf = (r: AdviceRow) => (turn ? (r.power !== undefined ? powerText(r.power) : '–') : percent(r.p))
-  const label = `Champion hint. ${a ? `${predicted ? 'Power expected this turn' : 'Power so far'} ${powerNum}, ${vpNum} VP. ` : ''}${say ?? rows.map((r, i) => `${i + 1}: ${rowText(r)}, ${turn ? `the Champion picks it ${percent(r.p)}${r.power !== undefined ? `, ${powerText(r.power)} Power` : ''}` : percent(r.p)}${best && !i ? (a?.ruled ? ', best' : ', best after looking ahead') : ''}`).join('. ')}`
+  const label = `Champion hint. ${a ? `${predicted ? 'Power expected this turn' : 'Power so far'} ${powerNum}, ${vpNum} VP. ` : ''}${say ?? rows.map((r, i) => `${i + 1}: ${rowText(r)}, ${turn ? `the Champion picks it ${percent(r.p)}${r.power !== undefined ? `, ${powerText(r.power)} Power` : ''}${winSay(r, i)}` : percent(r.p)}${best && !i ? (a?.ruled ? ', best' : ', best after looking ahead') : ''}`).join('. ')}`
 
   const whyRow = asked && asked.key === state.key && !stale ? asked.row : null
   const w = whyRow !== null ? whyOf(a, whyRow) : null
@@ -130,6 +144,11 @@ export function ChampionHint({ state, why, whyFixed }: { state: HintState; why?:
       {best && !i ? <span style={{ flex: 'none', border: '1px solid ' + color.hint, color: color.hint, borderRadius: 3, padding: '0 4px', fontFamily: font.body, fontWeight: 700, fontSize: 8.5, letterSpacing: '.06em', lineHeight: '13px' }}>BEST</span> : null}
       {/* a turn's choices: how often the Champion would make it (its pick odds), beside the Power it leads to */}
       {turn && !a?.forced ? <span style={{ flex: 'none', minWidth: 28, textAlign: 'right', color: i ? color.mutedOnInk : color.hint, fontFamily: font.body, fontWeight: 700, fontSize: i ? 10.5 : 11.5 }}>{percent(r.p)}</span> : null}
+      {/* the win chance it sees: the first choice's after the turn, then each other's change against it, up in the hint's
+          blue, down muted (decision 657) */}
+      {lead !== undefined && !a?.forced ? <span title={i ? 'Win chance against the first choice' : 'Win chance after this turn'} style={{ flex: 'none', minWidth: 38, textAlign: 'right', whiteSpace: 'nowrap', color: i ? (change(r) !== null && change(r)! >= 0.005 ? color.hint : color.mutedOnInk) : color.hint, fontFamily: font.body, fontWeight: 700, fontSize: i ? 10 : 11, letterSpacing: '-.01em' }}>
+        {i ? (change(r) !== null ? winChange(change(r)!) : '–') : <><span style={{ fontSize: 8, letterSpacing: '.06em', opacity: 0.85 }}>WIN </span>{percent(lead)}</>}
+      </span> : null}
       {a?.forced && !turn ? null : <span style={{ flex: 'none', minWidth: 32, textAlign: 'right', fontFamily: font.display, fontSize: i ? 13 : 15, letterSpacing: '.03em' }}>{valueOf(r)}</span>}
     </span>
   )

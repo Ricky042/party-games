@@ -808,6 +808,7 @@ actions or something like as an overlay while you play your turn? kind of like h
 the host's switch for everyone, the top 3 and a win chance (since #540 the Power it predicts and the current VP) with the first glowing, on turns and choices, straight to
 live. What a player sees is in `docs/games/dc-war-of-light.md`, "Champion hints".
 
+- **Win chance per move (decision 657):** `turnOutlook` (`search.ts`) gives each turn row the seat's share where the net would end the turn (`AdviceRow.win`, `worthAt`, same worlds as its Power). The first row shows WIN and that chance; rows two and three their change against it (`winChange`, ▲/▼/±), never against the mid-turn value, which reads unspent Power low.
 - **Advice** (`src/utils/dc/ml/advice.ts`, tests in `advice.test.ts`): `adviseTurn` ranks the turn's moves by the net's
   odds. `Advice` carries `vp`, `made` (Power made so far this turn, spent + left, on your own turn only) and `power`
   (the first row's); each `AdviceRow` has `power`. `win`/`even` (the value head's win share) are still computed but not

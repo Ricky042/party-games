@@ -14,6 +14,8 @@ import { fitsNet, netSetOf, publicRoom, redactFor } from './moment'
 import { Net, weightsFrom } from './net'
 import { winShares } from './odds'
 import { whyLines } from './why'
+import { powerOutlook, turnOutlook } from './search'
+import { winChange } from '../../../components/dc/ChampionHint'
 
 afterEach(() => syncWlPool(null))
 
@@ -90,4 +92,29 @@ describe('Emerald Dawn Champion hints', () => {
     }
     expect(advised).toBeGreaterThan(0)
   }, 120_000)
+})
+
+describe('the hints\' win change (decision 657)', () => {
+  it('gives each move the seat\'s chance at the turn\'s end beside its Power, the same Power powerOutlook gives', () => {
+    const champ = net()
+    let checked = 0
+    for (const st of rooms(6)) {
+      syncWlPool(st)
+      const me = st.turn?.pid
+      if (!me) continue
+      const red = redactFor(st, me)
+      if (promptOf(red, me) || waitingOn(red).length || !canAct(red, me)) continue
+      const moves = legalMoves(red, me).slice(0, 3)
+      const got = turnOutlook(champ, red, me, moves, { worlds: 2, minWorlds: 2 })
+      expect(got.map(x => x?.power ?? null)).toEqual(powerOutlook(champ, red, me, moves, { worlds: 2, minWorlds: 2 }))
+      for (const x of got) if (x) { expect(x.win).toBeGreaterThanOrEqual(0); expect(x.win).toBeLessThanOrEqual(1) }
+      checked++
+    }
+    expect(checked).toBeGreaterThan(0)
+  }, 120_000)
+  it('reads as whole points with an arrow', () => {
+    expect(winChange(0.034)).toBe('▲3%')
+    expect(winChange(-0.021)).toBe('▼2%')
+    expect(winChange(0.004)).toBe('±0%')
+  })
 })

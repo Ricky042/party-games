@@ -446,8 +446,8 @@ Play several doesn't follow them: it plays whatever you pick, Weaknesses and Vul
 The user asked for the Champion bot's recommended moves as an overlay on your own turn, "like how a chess bot does it".
 How it is worked out is in `docs/ml.md`, "Champion hints".
 
-- **The switch:** CHAMPION HINTS in the lobby's setup sheet, under THE TABLE, for War of Light only (the one set the net
-  knows). The host turns it on for the whole room, and THE GAME card shows a CHAMPION HINTS tag. It is kept through
+- **The switch:** CHAMPION HINTS in the lobby's setup sheet, under THE TABLE, for War of Light and (#656) Emerald Dawn, each from
+  its own net. The host turns it on for the whole room, and THE GAME card shows a CHAMPION HINTS tag. It is kept through
   Play again, and while War of Light is switched off. No switch once the game has started, and no per-seat choice.
 - **Who sees what:** each player sees advice for their own seat on their own phone, worked out from only what they can
   see. It never presses anything.
@@ -457,6 +457,9 @@ How it is worked out is in `docs/ml.md`, "Champion hints".
   choice is predicted to make this turn, one decimal, e.g. 7.4) with your current VP under it ("N VP"), then its top
   three choices. A blue ring marks where to tap for the first one, and follows you between the hand, the Line-Up, a
   card in full and your discard pile. The win chance is no longer shown (#540).
+- **Win chance per move (#657):** beside the pick odds, the first row shows WIN and your chance of winning once the turn
+  is played out its way; the second and third show how much more (▲) or less (▼) likely they leave you to win than the
+  first (± under half a point). Order-only differences usually read ±0%.
 - On your turn each row shows how often the Champion would pick that move (its first look's odds, small, #581) and the
   Power that move leads to, right-aligned (a dash until it arrives, about a second after
   the first look). In a question the header is POWER NOW (Power made so far this turn, only on your own turn, else a

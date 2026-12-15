@@ -20,7 +20,7 @@ import { fitsNet } from './moment'
 import { winShares } from './odds'
 import { whyLines } from './why'
 import { HABITS, type PassiveRules } from './rules'
-import { powerOutlook, thinkingBot } from './search'
+import { thinkingBot, turnOutlook } from './search'
 import type { NetSet } from './weights'
 
 export interface HintQuestion { key: string; st: DcState; pid: string; picked: string[] }
@@ -65,14 +65,15 @@ function gradeOne() {
   self.postMessage({ gradeId: g.id, grade } satisfies HintOut)
 }
 
-/** The turn's rows with the Power each is expected to lead to this turn, and the first one's for the header. */
+/** The turn's rows with the Power each is expected to lead to this turn and the seat's chance of winning once the turn is
+ *  played out from it (the win change, decision 657), and the first one's Power for the header. */
 function withPower(a: Advice, st: DcState, pid: string): Advice {
   if (!net) return a
   const at = a.rows.flatMap((r, i) => (r.move.kind === 'move' ? [{ i, m: r.move.move }] : []))
   if (!at.length) return a
-  const got = powerOutlook(net, st, pid, at.map(x => x.m), { rules, worlds: 8, minWorlds: 4, budgetMs: POWER_MS })
+  const got = turnOutlook(net, st, pid, at.map(x => x.m), { rules, worlds: 8, minWorlds: 4, budgetMs: POWER_MS })
   const rows = a.rows.map(r => ({ ...r }))
-  at.forEach((x, k) => { const v = got[k]; if (v !== null) rows[x.i].power = v })
+  at.forEach((x, k) => { const v = got[k]; if (v) { rows[x.i].power = v.power; rows[x.i].win = v.win } })
   const lead = rows[0].power
   return { ...a, rows, ...(lead !== undefined ? { power: lead } : {}) }
 }

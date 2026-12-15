@@ -113,11 +113,19 @@ export const powerMade = (st: DcState, pid: string): number | null => (st.turn?.
 /** For each move: the Power `pid` is expected to have made by the end of this turn if they play it first and the net plays
  *  on (the net's own plays and buys, the foes' answers too), averaged over guessed worlds. `st` is the seat's redacted
  *  room. A slow phone stops guessing after `minWorlds` once `budgetMs` has passed. A move that can't be played gives null. */
-export function powerOutlook(net: Net, st: DcState, pid: string, moves: readonly Move[], o: { rules?: PassiveRules; worlds?: number; minWorlds?: number; budgetMs?: number } = {}): (number | null)[] {
+export function powerOutlook(net: Net, st: DcState, pid: string, moves: readonly Move[], o: OutlookOptions = {}): (number | null)[] {
+  return turnOutlook(net, st, pid, moves, o).map(x => x?.power ?? null)
+}
+
+export interface OutlookOptions { rules?: PassiveRules; worlds?: number; minWorlds?: number; budgetMs?: number }
+
+/** powerOutlook, and with each move's Power `pid`'s share of the game where the net would end the turn (worthAt: the real
+ *  share if the game ends by then), averaged over the same guessed worlds: the hints' win change (decision 657). */
+export function turnOutlook(net: Net, st: DcState, pid: string, moves: readonly Move[], o: OutlookOptions = {}): ({ power: number; win: number } | null)[] {
   const see = sightFor(o.rules)
   const plain = netBot(net, { name: 'power', see })
   const bot = o.rules ? withPassiveRules(plain, o.rules) : plain
-  const sums = moves.map(() => ({ n: 0, sum: 0 }))
+  const sums = moves.map(() => ({ n: 0, sum: 0, win: 0 }))
   const worlds = o.worlds ?? 8
   const minWorlds = o.minWorlds ?? 4
   const started = Date.now()
@@ -126,11 +134,12 @@ export function powerOutlook(net: Net, st: DcState, pid: string, moves: readonly
     const g = guessWorld(st, pid, d)
     moves.forEach((m, i) => {
       const next = applyMove(g, m)
-      const made = next ? powerMade(playOut(bot, next, pid, mulberry32(mix(d, st.logCount, 5))), pid) : null
-      if (made !== null) { sums[i].n++; sums[i].sum += made }
+      const end = next ? playOut(bot, next, pid, mulberry32(mix(d, st.logCount, 5))) : null
+      const made = end ? powerMade(end, pid) : null
+      if (end && made !== null) { sums[i].n++; sums[i].sum += made; sums[i].win += worthAt(net, end, pid, see) }
     })
   }
-  return sums.map(x => (x.n ? x.sum / x.n : null))
+  return sums.map(x => (x.n ? { power: x.sum / x.n, win: x.win / x.n } : null))
 }
 
 /** A move that is part of playing the hand (calling a commander isn't). */
