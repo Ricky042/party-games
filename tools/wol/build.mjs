@@ -34,6 +34,7 @@ const { saltroadData } = await import('./saltroad.mjs')
 const SALTROAD = await saltroadData(s, art)
 // the Balanced tab: the overlay (src/utils/dc/wolPatch.ts) flips the live cards to War of Light Balanced while it is read
 const { syncWlPool, wlbRemade, pristineCard } = await s.ssrLoadModule('/src/utils/dc/wolPatch.ts')
+const { cardOf: cardOfB } = await s.ssrLoadModule('/src/utils/dc/core.ts')
 await s.close()
 const readJson = p => JSON.parse(readFileSync(new URL('../../' + p, import.meta.url), 'utf8'))
 const champ = f => readJson('src/data/ml/' + f)
@@ -55,6 +56,12 @@ const TIERS = [
   tierSet('wol', 'War of Light', 'src/data/wolTiers.json', WL_MAIN_DECK, 'E0', readJson('src/data/wolBuyMenu.json')),
   tierSet('base', 'Base set', 'src/data/baseTiers.json', BASE_DECK, champ('baseChampion.json').label ?? 'B'),
 ]
+// Emerald Dawn's (decision 658): its own Champion playing itself (tools/ml/wolb-study.ts), its cards read with the patch on
+if (existsSync(new URL('../../src/data/wolbTiers.json', import.meta.url))) {
+  syncWlPool({ wol: true, wlPool: 'balanced' })
+  try { TIERS.splice(1, 0, tierSet('wolb', 'Emerald Dawn', 'src/data/wolbTiers.json', WL_MAIN_DECK, champ('wolbChampion.json').label ?? 'G')) }
+  finally { syncWlPool({ wol: true, wlPool: 'wol' }) }
+}
 // the base set by the card value ledger (docs/sim.md, "The card value ledger"): a copy's whole worth over par for its
 // cost, from the latest valuation of the sim's pile (npm run sim:lab -- value --game base); left out when there is none
 function valueSet() {
@@ -345,6 +352,14 @@ data.brightest = (await import('./brightest.mjs')).brightestData()
   const houseFile = 'A:/claude-work/art-klein/cards10.json'
   const house = existsSync(houseFile) ? JSON.parse(readFileSync(houseFile, 'utf8')).styles?.house : null
   data.skywharf = (await import('./skywharf.mjs')).skywharfData(house)
+}
+// the Emerald Dawn report tab (tools/wol/wolb-report.mjs, decision 658): its shipped Champion's self-play study
+{
+  syncWlPool({ wol: true, wlPool: 'balanced' })
+  try {
+    const nameOf = id => { try { return cardOfB(id)?.name ?? id } catch { return id } }
+    data.wolbReport = (await import('./wolb-report.mjs')).wolbReport(champ('wolbChampion.json').label ?? 'G', nameOf)
+  } finally { syncWlPool({ wol: true, wlPool: 'wol' }) }
 }
 // An artifact holds at most 512 files and the page shows more pictures than that: the ones in tools/wol/inline-art
 // (small copies, 256 px) go inside the page as data URLs instead of beside it.

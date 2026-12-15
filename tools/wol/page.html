@@ -273,6 +273,7 @@ dialog.tsheet::backdrop { background: rgb(0 0 0 / .6) }
     <button type="button" role="tab" id="tabBtnChamp" aria-selected="false" aria-controls="tabChamp">Base Champion</button>
     <button type="button" role="tab" id="tabBtnSalt" aria-selected="false" aria-controls="tabSalt">Saltroad</button>
     <button type="button" role="tab" id="tabBtnArt" aria-selected="false" aria-controls="tabArt">Art &amp; Skywharf</button>
+    <button type="button" role="tab" id="tabBtnEdr" aria-selected="false" aria-controls="tabEdr">Emerald Dawn report</button>
   </nav>
   <div id="tabSet" class="tabpane" role="tabpanel" aria-labelledby="tabBtnSet">
   <header style="display:flex;flex-direction:column;gap:14px">
@@ -550,6 +551,10 @@ dialog.tsheet::backdrop { background: rgb(0 0 0 / .6) }
       <p class="note" id="cHeroNote"></p>
       <div class="hgrid" id="cHeroes"></div>
     </section>
+  </div>
+  <div id="tabEdr" class="tabpane" role="tabpanel" aria-labelledby="tabBtnEdr" hidden>
+    <h1>Emerald Dawn: what its Champion plays</h1>
+    <div id="edrBody"></div>
   </div>
   <div id="tabArt" class="tabpane" role="tabpanel" aria-labelledby="tabBtnArt" hidden>
     <header style="display:flex;flex-direction:column;gap:14px">
@@ -1227,8 +1232,8 @@ if (DATA.ideas) {
     save()
     document.getElementById('tSets').replaceChildren(...SETS.map(x => { const b = el('button', { type: 'button', 'aria-pressed': String(x.id === st.set), text: x.name }); b.addEventListener('click', () => { st.set = x.id; st.colours.clear(); st.types.clear(); st.costs.clear(); if (!x.menu) st.view = 'tiers'; draw() }); return b }))
     if (S.kind === 'value') document.getElementById('tLede').textContent = `Every base card the bots acquired, by what one copy was worth over the game it was bought in, from ${S.games.toLocaleString()} games at ${S.players.join(', ').replace(/, (\d+)$/, ' and $1')} players: Power and cards it made when played (counted in Power-equivalents), the attacks it stopped as a defence, and the VP it was worth at the end as its deck made it (Green Arrow, Utility Belt, Suicide Squad, Bizarro). The number on each card is its rating: that worth over par for its cost, × 100. Par is ${S.par.a} + ${S.par.b} × cost; 130 made 30% more than par. Under it, what a copy made. Tap a card for the breakdown.` + (S.blended ? ' The tiers blend that rating with win impact: at every buy where the card was affordable, how much more the players who took it won than those who took something else in the same spot (same player count, point in the game and Power). The big number is the score, the card\u2019s mean rank (0-100) on the two; under it, the rating and the win impact.' : '')
-    else document.getElementById('tLede').textContent = `Every main-deck card, as ${S.name === 'Base set' ? 'the base set’s' : 'War of Light’s'} Champion (${S.champion}) rates it, from ${S.games.toLocaleString()} games of it playing itself at ${S.players.join(', ').replace(/, (\d+)$/, ' and $1')} players. Under each card: the first number follows the ranking, the second is the other measure. Tap a card for its stats.`
-    const colours = S.id === 'wol' ? ORDER.filter(c => S.cards.some(x => x.colour === c)) : []
+    else document.getElementById('tLede').textContent = `Every main-deck card, as ${S.name === 'Base set' ? 'the base set’s' : S.id === 'wolb' ? 'Emerald Dawn’s' : 'War of Light’s'} Champion (${S.champion}) rates it, from ${S.games.toLocaleString()} games of it playing itself at ${S.players.join(', ').replace(/, (\d+)$/, ' and $1')} players. Under each card: the first number follows the ranking, the second is the other measure. Tap a card for its stats.`
+    const colours = S.id === 'wol' || S.id === 'wolb' ? ORDER.filter(c => S.cards.some(x => x.colour === c)) : []
     const types = Object.keys(TYPE).filter(t => S.cards.some(x => x.type === t))
     const row = (label, kids) => el('div', { class: 'row' }, [el('span', { class: 'label', text: label }), ...kids])
     const filtering = st.colours.size + st.costs.size + st.types.size > 0
@@ -1278,7 +1283,7 @@ if (DATA.ideas) {
       ])
     }))
     if (S.kind === 'value') { document.getElementById('tFoot').textContent = (S.blended ? 'Tiers by score (rank on rating and on win impact, 0-100): S 88 and up, A 72, B 56, C 40, D 22, F below. Win impact is measured only in games that recorded the buys, so it has fewer games than the rating; ± is one standard error.' : 'Tiers by rating: S 140 and up, A 120, B 105, C 95, D 80, F below.') + ` Expert bots playing each other; valued ${S.at}. A copy bought late plays fewer times, so a card the bots buy late for its cost reads lower (the late Super-Villains). Not priced: peeks (X-Ray Vision, Nth Metal), the Anti-Monitor cleaning the Line-Up, Cheetah taking a card a foe wanted; win impact catches what they are worth. Rebuilt from the sim's card value ledger (docs/sim.md).`; return }
-    document.getElementById('tFoot').textContent = `Tiers are set over all ${S.cards.length} cards (the best 6 in 100 are S, the worst 6 F), so a filter only dims cards. This is the Champion playing itself${S.id === 'wol' ? ' with random commanders, without its look-ahead' : ' with random heroes'}: a card it undervalues stays undervalued here. Rebuilt with tools/ml/card-tiers.ts after each new Champion.`
+    document.getElementById('tFoot').textContent = `Tiers are set over all ${S.cards.length} cards (the best 6 in 100 are S, the worst 6 F), so a filter only dims cards. This is the Champion playing itself${S.id === 'wol' ? ' with random commanders, without its look-ahead' : S.id === 'wolb' ? ' with Emerald Dawn’s cards and villains, calling its own commanders; rebuilt with tools/ml/wolb-study.ts after each new Emerald Dawn champion' : ' with random heroes'}: a card it undervalues stays undervalued here. Rebuilt with tools/ml/card-tiers.ts after each new Champion.`
   }
   if (SETS.length) draw()
   else document.getElementById('tabBtnTiers').hidden = true
@@ -1527,7 +1532,10 @@ if (DATA.skywharf) {
     : `<div class="fa noart">${esc(c.name)}: no picture yet</div>`).join('')
   document.getElementById('swWorld').innerHTML = W.world.map(w => `<figure><img src="${w.src}" alt="${esc(w.caption)}" loading="lazy"><figcaption>${esc(w.caption)}</figcaption></figure>`).join('')
 } else document.getElementById('tabBtnArt').hidden = true
-const tabs = [['tabBtnSet', 'tabSet'], ['tabBtnBal', 'tabBal'], ['tabBtnBd', 'tabBd'], ['tabBtnRework', 'tabRework'], ['tabBtnIdeas', 'tabIdeas'], ['tabBtnTiers', 'tabTiers'], ['tabBtnChamp', 'tabChamp'], ['tabBtnSalt', 'tabSalt'], ['tabBtnArt', 'tabArt']]
+// ── Emerald Dawn report (tools/wol/wolb-report.mjs, decision 658): its Champion playing itself, and what it suggests ──
+if (DATA.wolbReport) document.getElementById('edrBody').innerHTML = DATA.wolbReport.html
+else document.getElementById('tabBtnEdr').hidden = true
+const tabs = [['tabBtnSet', 'tabSet'], ['tabBtnBal', 'tabBal'], ['tabBtnBd', 'tabBd'], ['tabBtnRework', 'tabRework'], ['tabBtnIdeas', 'tabIdeas'], ['tabBtnTiers', 'tabTiers'], ['tabBtnChamp', 'tabChamp'], ['tabBtnSalt', 'tabSalt'], ['tabBtnArt', 'tabArt'], ['tabBtnEdr', 'tabEdr']]
 function showTab(id) {
   for (const [b, p] of tabs) { document.getElementById(b).setAttribute('aria-selected', String(p === id)); document.getElementById(p).hidden = p !== id }
   try { localStorage.setItem('wolTab', id) } catch { /* private window */ }
@@ -1539,5 +1547,5 @@ if (!DATA.balanced) document.getElementById('tabBtnBal').hidden = true
 if (!DATA.brightest) document.getElementById('tabBtnBd').hidden = true
 // no Ideas tab now either (the proposals stay in tools/wol/ideas.mjs; pass them as `ideas` in build.mjs to show them again)
 if (!DATA.ideas && !DATA.proposed) document.getElementById('tabBtnIdeas').hidden = true
-try { const t = localStorage.getItem('wolTab'); if ((t === 'tabIdeas' && (DATA.ideas || DATA.proposed)) || (t === 'tabRework' && DATA.rework) || (t === 'tabBal' && DATA.balanced) || (t === 'tabBd' && DATA.brightest) || (t === 'tabTiers' && DATA.tiers?.length) || (t === 'tabChamp' && DATA.champ) || (t === 'tabSalt' && DATA.saltroad) || (t === 'tabArt' && DATA.skywharf)) showTab(t) } catch { /* private window */ }
+try { const t = localStorage.getItem('wolTab'); if ((t === 'tabIdeas' && (DATA.ideas || DATA.proposed)) || (t === 'tabRework' && DATA.rework) || (t === 'tabBal' && DATA.balanced) || (t === 'tabBd' && DATA.brightest) || (t === 'tabTiers' && DATA.tiers?.length) || (t === 'tabChamp' && DATA.champ) || (t === 'tabSalt' && DATA.saltroad) || (t === 'tabArt' && DATA.skywharf) || (t === 'tabEdr' && DATA.wolbReport)) showTab(t) } catch { /* private window */ }
 </script>
