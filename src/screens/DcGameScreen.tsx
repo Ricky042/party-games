@@ -1107,8 +1107,8 @@ const DcGameBody = memo(function DcGameBody({ game, motion: motionApi, initialVi
     // the cover always shows a hero: the one tapped, else your own, else the first still on the rack
     const shownHero = charPick || p0?.hero || heroes.find(h => !h.takenBy)?.id || null
     // the Champion hints, on your pick: how often the set's champion wins with each hero at this table size (War of Light's
-    // commanders, the base set's heroes; Blackest Night's heroes were never measured and show none)
-    const odds = myPick && hintsOn(gs) ? draftAdvice(n, pool.filter(id => !takenBy[id]), gs.wol ? 'wol' : 'base') : null
+    // commanders, the base set's heroes; Blackest Night's heroes and Emerald Dawn's commanders were never measured and show none)
+    const odds = myPick && hintsOn(gs) && gs.wlPool !== 'balanced' ? draftAdvice(n, pool.filter(id => !takenBy[id]), gs.wol ? 'wol' : 'base') : null
     return (
       <DraftView seats={seats} order={order} heroes={heroes} selected={shownHero} onSelect={setCharPick} myPick={myPick} note={note} odds={odds ?? undefined}
         youPlay={at < 0 ? undefined : nth(n - at)}

@@ -39,7 +39,20 @@ export interface CommitChanges {
 
 export const COMMIT_CHANGES: CommitChanges[] = [
   {
-    decision: 640, date: '2026-12-10',
+    decision: 656, date: '2026-12-15',
+    subject: 'Emerald Dawn gets Champion hints, the win-chance bar, Move grades and "Why?" from its own Champion',
+    changes: [{
+      title: 'Hints in Emerald Dawn',
+      was: 'An Emerald Dawn room had no CHAMPION HINTS or MOVE GRADES switch: the only nets were War of Light’s and the base set’s.',
+      what: 'Both switches are back in an Emerald Dawn lobby. The hints strip shows the shipped Emerald Dawn Champion’s guess at your Power this turn, your VP, and its top three moves, each with how often it would pick it and the Power it leads to; each seat has the win-chance bar; moves are graded. A newer G champion, once shipped, gives the hints too (after a reload).',
+      tries: [
+        { label: 'Hints on your turn', lab: 'dc', entry: 'wlb-hints', look: 'After a few seconds the strip fills in above the bottom bar: Power, VP, then up to three moves with a percentage and a Power each (tap ▴ to open it on a smaller phone).' },
+        { label: 'The lobby', lab: 'dc', entry: 'wl-balanced-lobby', look: 'Tap CHANGE ›: CHAMPION HINTS and MOVE GRADES are under THE TABLE.' },
+      ],
+    }],
+  },
+  {
+    decision: 640, hash: 'bb7560f', date: '2026-12-10',
     subject: 'Champion trash talk, round two: harder lines, an opening monologue, and bots that take turns',
     changes: [{
       title: 'Well well well',

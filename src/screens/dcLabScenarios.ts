@@ -2118,6 +2118,11 @@ export const SCENARIOS: LabScenario[] = [
     build: () => wlbTable(), steps: [], intro: true,
   },
   {
+    id: 'wlb-hints', title: '226 · Emerald Dawn: Champion hints from its own Champion', me: 'p0',
+    note: 'Decision 656. CHAMPION HINTS on in an Emerald Dawn room: the strip above the bottom bar comes from Emerald Dawn’s own Champion (G12 and on, whichever is shipped), not War of Light’s: its guess at your Power this turn, your VP, its top three moves with how strongly it favours each and the Power each leads to, and the win-chance bar on each seat. The first one waits while it warms up.',
+    build: () => { const s = wlbTable(); s.champHints = true; return s }, steps: [],
+  },
+  {
     id: 'wlb-cine-defeat', title: '211 · Emerald Dawn: a villain is beaten', me: 'p0',
     note: 'You pay for Lobo: the original defeat screen plays.',
     build: () => { const s = wlbVillainTable('wlbSvLobo#0'); s.wlbReign = 0; s.turn!.power = 14; return s },

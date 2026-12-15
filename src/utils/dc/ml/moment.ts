@@ -2,6 +2,7 @@
 // seat can't know without loading any of it.
 import { SUPER_VILLAINS } from '../../../data/dcCards'
 import { WL_SUPER_VILLAINS } from '../../../data/dcWolCards'
+import { WLB_VILLAINS } from '../../../data/wolbVillains'
 import type { DcState } from '../../../types/dc'
 import { baseId, knownTopOf } from '../core'
 import { mix, mulberry32 } from '../bots/rng'
@@ -10,26 +11,29 @@ import type { NetSet } from './weights'
 /** After a failure this long passes before hints are tried again. */
 export const HINT_RETRY_MS = 30_000
 
-/** The Champion net a room's hints and grades come from: War of Light's in a War of Light room, the base set's in a
- *  plain base-set room (no Blackest Night, no Justice League Dark), none elsewhere. As drive.ts' botSetOf, without the
- *  bots. */
-export function netSetOf(st: Pick<DcState, 'wol' | 'bn' | 'set'>): NetSet | null {
-  if (st.wol) return 'wol'
+/** The Champion net a room's hints and grades come from: War of Light's in a War of Light room, Emerald Dawn's in an
+ *  Emerald Dawn (War of Light Balanced) room (decision 656), the base set's in a plain base-set room (no Blackest Night,
+ *  no Justice League Dark), none elsewhere. As drive.ts' botSetOf, without the bots. */
+export function netSetOf(st: Pick<DcState, 'wol' | 'bn' | 'set'> & { wlPool?: string }): NetSet | null {
+  if (st.wol) return st.wlPool === 'balanced' ? 'wolb' : 'wol'
   return !st.bn && !st.set ? 'base' : null
 }
 
 /** Whether a room's hint or grade may be worked out on a net for `set`: only its own set's (hints.worker.ts). */
-export const fitsNet = (st: Pick<DcState, 'wol' | 'bn' | 'set'>, set: NetSet | null): boolean => !!set && netSetOf(st) === set
+export const fitsNet = (st: Pick<DcState, 'wol' | 'bn' | 'set'> & { wlPool?: string }, set: NetSet | null): boolean => !!set && netSetOf(st) === set
 
 const sorted = (xs: readonly string[]) => [...xs].sort()
 
 /** The face-down Super-Villains as far as anyone can tell. War of Light and the base set leave some of their
  *  Super-Villains out of the game and nobody knows which, so which are in the stack is hidden too: that many are dealt,
- *  by public dice (`deal`), from every one not seen (not face up, not already somebody's, not destroyed). */
-function faceDown(st: DcState, from: number, deal: number): string[] {
+ *  by public dice (`deal`), from every one not seen (not face up, not already somebody's, not destroyed). Emerald Dawn
+ *  keeps the rest of its eighteen in a hidden pool (`wlbSvPool`): what the stack doesn't take goes there, sorted. */
+function faceDown(st: DcState, from: number, deal: number): { stack: string[]; pool?: string[] } {
   const hidden = st.superVillains.slice(from)
-  const all = st.wol ? WL_SUPER_VILLAINS : netSetOf(st) === 'base' ? SUPER_VILLAINS : null
-  if (!all) return sorted(hidden)
+  const wlb = netSetOf(st) === 'wolb'
+  const all = wlb ? WLB_VILLAINS : st.wol ? WL_SUPER_VILLAINS : netSetOf(st) === 'base' ? SUPER_VILLAINS : null
+  const keep = () => ({ stack: sorted(hidden), ...(wlb ? { pool: sorted(st.wlbSvPool ?? []) } : {}) })
+  if (!all) return keep()
   const seen = new Set([
     ...st.superVillains.slice(0, from), ...st.destroyed, ...(st.wlHoard ?? []), ...(st.wlWeapons ?? []),
     ...(st.turn ? [...st.turn.played, ...st.turn.borrowed.map(b => b.inst)] : []),
@@ -39,10 +43,12 @@ function faceDown(st: DcState, from: number, deal: number): string[] {
     }),
   ].map(baseId))
   const pool = sorted(all.map(c => c.id).filter(id => !seen.has(id)))
-  if (pool.length < hidden.length) return sorted(hidden)
+  if (pool.length < hidden.length) return keep()
   const rng = mulberry32(deal)
   for (let i = pool.length - 1; i > 0; i--) { const j = Math.floor(rng() * (i + 1)); [pool[i], pool[j]] = [pool[j], pool[i]] }
-  return sorted(pool.slice(0, hidden.length).map(id => `${id}#0`))
+  const stack = sorted(pool.slice(0, hidden.length).map(id => `${id}#0`))
+  if (!wlb) return { stack }
+  return { stack, pool: sorted(pool.slice(hidden.length, hidden.length + (st.wlbSvPool?.length ?? 0)).map(id => `${id}#0`)) }
 }
 
 /** The room with every pile `pid` can't know in a fixed order, so nothing worked out from it can depend on the real one:
@@ -63,9 +69,11 @@ export function redactFor(st: DcState, pid: string, deal = mix(st.logCount, 5236
     }
   }
   const from = st.svFaceUp ? 1 : 0
+  const down = faceDown(st, from, deal)
   return {
     ...st, seed: mix(st.logCount, 52361), mainDeck: sorted(st.mainDeck), players,
-    superVillains: [...st.superVillains.slice(0, from), ...faceDown(st, from, deal)],
+    superVillains: [...st.superVillains.slice(0, from), ...down.stack],
+    ...(down.pool ? { wlbSvPool: down.pool } : {}),
   }
 }
 
@@ -82,9 +90,11 @@ export function publicRoom(st: DcState, deal = mix(st.logCount, 52363)): DcState
     players[id] = q
   }
   const from = st.svFaceUp ? 1 : 0
+  const down = faceDown(st, from, deal)
   return {
     ...st, seed: mix(st.logCount, 52361), mainDeck: sorted(st.mainDeck), players,
-    superVillains: [...st.superVillains.slice(0, from), ...faceDown(st, from, deal)],
+    superVillains: [...st.superVillains.slice(0, from), ...down.stack],
+    ...(down.pool ? { wlbSvPool: down.pool } : {}),
   }
 }
 

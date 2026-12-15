@@ -551,10 +551,10 @@ export function setDcBaseOptions(st: DcState, o: { bn?: boolean; wol?: boolean; 
 
 /** Whether the room shows the Champion's advice: the host's switch, in War of Light or the plain base set (the sets with
  *  a Champion net; each room's advice comes from its own set's net, ml/moment.ts netSetOf). */
-export const hintsOn = (st: DcState) => !!st.champHints && !st.bn && !st.set && !st.wlAges && !st.wlPool
+export const hintsOn = (st: DcState) => !!st.champHints && !st.bn && !st.set && !st.wlAges && (!st.wlPool || st.wlPool === 'balanced')
 
 /** Whether the room marks each player's moves (Move grades): the host's switch, in War of Light or the plain base set. */
-export const gradesOn = (st: DcState) => !!st.champGrades && !st.bn && !st.set && !st.wlAges && !st.wlPool
+export const gradesOn = (st: DcState) => !!st.champGrades && !st.bn && !st.set && !st.wlAges && (!st.wlPool || st.wlPool === 'balanced')
 
 /** Back to the lobby with the same seats and set (Play again). */
 export function dcToLobby(st: DcState): DcState {

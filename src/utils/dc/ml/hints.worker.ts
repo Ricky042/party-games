@@ -3,7 +3,7 @@
 // redacted for the seat), the seat and what it has picked in; advice out. Only the newest question is worth answering,
 // so one that arrives while another waits takes its place. A War of Light turn move is answered twice: the net's first
 // look at once, then again when the play-order search (the same one its Champion bot plays by) has had its say; the
-// base set's Champion plays the net's own move, so its hints stop at the first look (and the Power each leads to). A
+// base set's and Emerald Dawn's Champions play the net's own move, so its hints stop at the first look (and the Power each leads to). A
 // question from a room of another set than this worker's net is never run on it: its reply is null. It also grades the
 // seat's moves once made (grades.ts, the room's MOVE GRADES): a hint's first look goes before a grade, a grade before
 // the hint's thinking.
@@ -15,6 +15,7 @@ import type { Bot, Move } from '../bots/types'
 import { adviseAnswer, adviseTurn, type Advice } from './advice'
 import { gradeTurnMove, type GradeResult } from './grades'
 import { Net, weightsFrom } from './net'
+import { syncWlPool } from '../wolPatch'
 import { fitsNet } from './moment'
 import { winShares } from './odds'
 import { whyLines } from './why'
@@ -129,6 +130,8 @@ self.onmessage = (e: MessageEvent<HintIn>) => {
   if ('weights' in m) {
     net = new Net(weightsFrom(new Float32Array(m.weights)))
     set = m.set
+    // Emerald Dawn's cards are War of Light's with its patch on: this worker only ever sees its rooms (decision 656)
+    if (m.set === 'wolb') syncWlPool({ wol: true, wlPool: 'balanced' })
     rules = m.set === 'wol' ? HABITS : undefined
     bot = m.set === 'wol' ? thinkingBot(net, { name: 'hints', budgetMs: BUDGET_MS, rules: HABITS }) : null
   } else if ('grade' in m) {

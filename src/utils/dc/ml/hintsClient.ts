@@ -1,6 +1,6 @@
 // The page's side of the Champion hints: fetch the weights, run the worker, ask it one question at a time. Loaded only
 // by a room with the hints or the move grades on. Its own worker, so a hint being thought out never delays a champion
-// bot's move. One worker per set with a Champion net (War of Light's, the base set's): a room's questions go only to
+// bot's move. One worker per set with a Champion net (War of Light's, Emerald Dawn's, the base set's): a room's questions go only to
 // its own set's (moment.ts netSetOf), and a room of any other set gets no hints at all.
 import type { GradeResult } from './grades'
 import type { GradeQuestion, HintIn, HintOut, HintQuestion, OddsQuestion, WhyQuestion } from './hints.worker'
