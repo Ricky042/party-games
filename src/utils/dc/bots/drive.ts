@@ -32,6 +32,16 @@ export function botSetOf(st: DcState): BotSet {
 /** The self-play nets, once their weights are in (ml/champion.ts): War of Light's and, since 2026-12-03, the base set's. */
 const champions: Partial<Record<BotSet, Bot>> = {}
 export const setChampion = (bot: Bot, set: BotSet = 'wol') => { champions[set] = bot }
+/** Emerald Dawn's (War of Light Balanced) net, run ppo7b (decision 655): its rooms are the 'wol' set, so it has a slot of its own. */
+let wolbChampion: Bot | null = null
+export const setWolbChampion = (bot: Bot) => { wolbChampion = bot }
+
+/** The bot an Emerald Dawn seat plays: Easy, its Champion net (Medium until the weights are in), and Medium for any other
+ *  level, since the search bots were tuned on War of Light's cards. */
+function wolbBot(level: BotLevel): Bot {
+  if (level === 'easy') return botFor('easy', 'wol')
+  return level === 'champion' && wolbChampion ? wolbChampion : PLANNER
+}
 
 /** easy: greedy buys with sensible answers; medium: the planner; hard: the planner with the tuned weights for the set;
  *  expert: the turn search and the learned buy values (War of Light and the base set; Hard's play on the other sets); master:
@@ -86,9 +96,9 @@ export function botStep(st: DcState, pid: string, tick = 0): BotStep | null {
   const set = botSetOf(st)
   // Lantern Ages: the Champion net was trained on the five-card Line-Up; a Champion seat plays as Master
   // Lantern Ages and Lantern Forge: the net doesn't know the structure or the Battery, so a Champion seat plays as Master
-  // War of Light Balanced: the stronger bots were trained on the original set, so a Balanced room offers Easy and Medium and any
-  // other level plays as Medium (a room switched to Balanced with a stronger seat)
-  const bot = botFor(wlbOn(st) && level !== 'easy' ? 'medium' : level === 'champion' && (st.wlAges || st.wlPool === 'forge') ? 'master' : level, set)
+  // War of Light Balanced: the stronger bots were trained on the original set, so a Balanced room offers Easy, Medium and its
+  // own Champion, and any other level plays as Medium (a room switched to Balanced with a stronger seat)
+  const bot = wlbOn(st) ? wolbBot(level) : botFor(level === 'champion' && (st.wlAges || st.wlPool === 'forge') ? 'master' : level, set)
   const rng = mulberry32(mix(st.seed, st.logCount, tick, 91))
   const found = promptOf(st, pid)
   if (found && waitingOn(st).includes(pid)) {

@@ -10,8 +10,9 @@ export const CHAMPION_SETS: readonly BotSet[] = ['wol', 'base']
 /** The levels a room's lobby offers. Master is the search bot's league-tuned best and Champion the self-play net: War of
  *  Light has both; the base set has Master (2026-12-02); the other sets stop at Expert. */
 export function levelsFor(set: BotSet, ages = false, balanced = false): BotLevel[] {
-  // War of Light Balanced (2026-12-09): the bots were trained on the original cards, so only the two that don't lean on them
-  if (set === 'wol' && balanced) return ['easy', 'medium']
+  // War of Light Balanced (2026-12-09): the bots were trained on the original cards, so only the two that don't lean on them,
+  // and its own Champion net (Emerald Dawn, run ppo7b, decision 655; the user: skip Hard, Expert and Master for it)
+  if (set === 'wol' && balanced) return ['easy', 'medium', 'champion']
   // Lantern Ages: the net was trained on the five-card Line-Up, so Champion stops at Master
   if (set === 'wol' && ages) return [...BOT_LEVELS]
   if (set === 'wol') return [...BOT_LEVELS, ...(CHAMPION_SETS.includes('wol') ? ['champion' as const] : [])]

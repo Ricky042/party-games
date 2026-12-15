@@ -297,8 +297,8 @@ describe('Balanced Super-Villains: while on top', () => {
 })
 
 describe('Balanced Super-Villains: the bots', () => {
-  it('a Balanced lobby offers Easy and Medium; any other level shows as Medium', () => {
-    expect(levelsFor('wol', false, true)).toEqual(['easy', 'medium'])
+  it('a Balanced lobby offers Easy, Medium and its own Champion (decision 655); any other level shows as Medium', () => {
+    expect(levelsFor('wol', false, true)).toEqual(['easy', 'medium', 'champion'])
     expect(levelsFor('wol')).toContain('expert')
     expect(levelIn('expert', 'wol', false, true)).toBe('medium')
     expect(levelIn('easy', 'wol', false, true)).toBe('easy')

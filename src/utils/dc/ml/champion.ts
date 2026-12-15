@@ -2,7 +2,8 @@
 // War of Light's turn moves are thought out in a worker (search.worker.ts): readyChampion asks for the next one, and botStep takes
 // it. Answers, and any move the worker didn't give in time, are the net's own. Only a room with a champion loads this.
 import type { DcState } from '../../../types/dc'
-import { botToAct, setChampion } from '../bots/drive'
+import { botToAct, setChampion, setWolbChampion } from '../bots/drive'
+import { wlbOn } from '../wolPatch'
 import type { Move } from '../bots/types'
 import { Net, weightsFrom } from './net'
 import { netBot } from './netBot'
@@ -83,33 +84,43 @@ export function loadChampion(): Promise<void> {
 
 // The base set's Champion (2026-12-03, run bppo1, docs/ml.md "The base set's net"): the net's own moves and answers,
 // as it was measured in training; no worker search and no War of Light habits.
-let baseLoading: Promise<void> | null = null
-let baseLoaded = false
-let baseWaited = false
-let baseFailedAt = 0
-
-/** Fetch the base set's weights and seat its net as the base 'champion' level, once a page load. */
-export function loadBaseChampion(): Promise<void> {
-  baseLoading ??= (async () => {
-    const { weights } = await championWeights('base')
-    setChampion(netBot(new Net(weightsFrom(new Float32Array(weights))), { name: 'champion' }), 'base')
-    console.info('base set champion bot: shipped')
-    baseLoaded = true
-  })().catch((e: unknown) => {
-    baseLoading = null
-    baseFailedAt = Date.now()
-    console.warn('base champion not ready', e)
-    throw e
-  })
-  return baseLoading
+// Emerald Dawn's (War of Light Balanced, run ppo7b, decision 655) is played the same plain way.
+type PlainSet = 'base' | 'wolb'
+const plain: Record<PlainSet, { loading: Promise<void> | null; loaded: boolean; waited: boolean; failedAt: number }> = {
+  base: { loading: null, loaded: false, waited: false, failedAt: 0 },
+  wolb: { loading: null, loaded: false, waited: false, failedAt: 0 },
 }
 
-async function readyBase(mine: boolean): Promise<void> {
-  if (baseLoaded) return
-  if (!baseLoading && Date.now() - baseFailedAt < RETRY_MS) return
-  const load = loadBaseChampion().catch(() => { /* warned in loadBaseChampion; Master plays on */ })
-  if (!mine || baseWaited) return
-  await Promise.race([load, new Promise<void>(done => setTimeout(() => { baseWaited = true; done() }, WAIT_MS))])
+function loadPlain(set: PlainSet): Promise<void> {
+  const s = plain[set]
+  s.loading ??= (async () => {
+    const { weights } = await championWeights(set)
+    const bot = netBot(new Net(weightsFrom(new Float32Array(weights))), { name: 'champion' })
+    if (set === 'base') setChampion(bot, 'base')
+    else setWolbChampion(bot)
+    console.info(`${set === 'base' ? 'base set' : 'Emerald Dawn'} champion bot: shipped`)
+    s.loaded = true
+  })().catch((e: unknown) => {
+    s.loading = null
+    s.failedAt = Date.now()
+    console.warn(`${set} champion not ready`, e)
+    throw e
+  })
+  return s.loading
+}
+
+/** Fetch the base set's weights and seat its net as the base 'champion' level, once a page load. */
+export const loadBaseChampion = (): Promise<void> => loadPlain('base')
+/** Fetch Emerald Dawn's weights and seat its net as an Emerald Dawn room's 'champion' level, once a page load. */
+export const loadWolbChampion = (): Promise<void> => loadPlain('wolb')
+
+async function readyPlain(set: PlainSet, mine: boolean): Promise<void> {
+  const s = plain[set]
+  if (s.loaded) return
+  if (!s.loading && Date.now() - s.failedAt < RETRY_MS) return
+  const load = loadPlain(set).catch(() => { /* warned in loadPlain; a lower level plays on */ })
+  if (!mine || s.waited) return
+  await Promise.race([load, new Promise<void>(done => setTimeout(() => { s.waited = true; done() }, WAIT_MS))])
 }
 
 /** Load the champion, and if it is its turn in `st`, have its next move thought out before botStep asks for it.
@@ -118,7 +129,8 @@ async function readyBase(mine: boolean): Promise<void> {
 export async function readyChampion(st: DcState): Promise<void> {
   const who = botToAct(st)
   const mine = !!who && st.players[who.pid]?.bot === 'champion'
-  if (!st.wol) return readyBase(mine)
+  if (!st.wol) return readyPlain('base', mine)
+  if (wlbOn(st)) return readyPlain('wolb', mine)
   if (!loaded) {
     if (!loading && Date.now() - failedAt < RETRY_MS) return
     const load = loadChampion().catch(() => { /* warned in loadChampion; Master plays on */ })
