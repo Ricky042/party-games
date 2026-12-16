@@ -1,6 +1,17 @@
-<!-- Written 2026-12-16 for G12 (ppo7b c012) on overlay v9, before it retrained on v9. Rewrite when a new champion changes the picture. -->
+<!-- Written 2026-12-16 for G13 (ppo7b) on overlay v9. Rewrite when a new champion changes the picture. -->
 <div class="sw">
-<p><b>Rules: overlay v9</b> (2026-12-16, decision 659), made from this report’s first findings. The text below was written for <b>G12</b>, which learned on the old rules (v8). <b>The tables under it are G13’s</b> (+1028 Elo against Master, the first champion trained partly on v9) playing v9, 600 games at 2 to 5 players; they are rebuilt for each new champion, and the text is rewritten once training on v9 has run a while. G13 so far: Ra’s al Ghul down to 1.04 of a fair share, Jessica Cruz up to 0.36, green cards taken 23% of the time (G12: 21%), red still 12%. Its card tiers are on the <b>Card tiers</b> tab (pick <b>Emerald Dawn</b>).</p>
+<p><b>Rules: overlay v9</b> (2026-12-16, decision 659). This report is <b>G13’s</b> (+1028 Elo against Master), the first champion trained on v9, playing 600 games at 2 to 5 players. Its card tiers are on the <b>Card tiers</b> tab (pick <b>Emerald Dawn</b>). The learner has trained about 280 more rounds on v9 since and lost to G13 at every check (35 to 80 Elo behind), so G13 is where the strategy stands for now.</p>
+
+<h2>What G13 plays on v9</h2>
+<p><b>Still a black, yellow and white graveyard deck, but less tied to Ra’s al Ghul, and it buys fewer Victory Points.</b></p>
+<ul>
+<li><b>The engine is the same.</b> Winners play 1.2 cards a turn from their discard pile, everyone else 0.7. The top cards are all black, yellow or white: Hal Jordan Reborn, the Black Power Battery, Mongul, Adara, The Blackest Night, Rage Eternal, Book of the Black, Purify.</li>
+<li><b>Ra’s al Ghul is now fair.</b> He is still called most (937 of 2,100 seats), but at 1.04 of a fair share, down from 1.24 on the old rules. <b>Karu-Sil is the best commander</b> (411 seats, 1.17), with Captain Boomerang (1.02) and Booster Gold (0.95) close.</li>
+<li><b>Fewer Victory Points.</b> A 2-player winner buys about 29 a game (35 on the old rules), and 580 of 600 games end on the villains.</li>
+<li><b>Every villain turns up.</b> The rarest, Doomsday, comes up in 92 games of 600; on the old rules some came up in 1 game in 20.</li>
+<li><b>Red and green are still bought least.</b> Of the cards it could afford, it took 12% of red, 23% of green and 25% of blue, against 48% of black, 41% of yellow and 39% of white. Green is up a little from G12 (21%); red has not moved.</li>
+<li><b>Jessica Cruz is called more but still loses:</b> 109 seats at 0.36 of a fair share (G12: 84 at 0.21). <b>Simon Baz</b> is the weakest called often: 42 seats at 0.19.</li>
+</ul>
 
 <h2>Decks across colours: Ember, Black Lanterns, Delve and Blue (G13, v9)</h2>
 <p>From <code>tools/ml/wolb-decks.ts</code>: 600 games of G13 at 2 to 5 players, every seat's bought cards profiled at the end. A seat that is ahead buys more of everything, so each figure is a <b>lift</b>: its share of wins against seats at the same table size with about as many cards (0 is even, +0.3 is a third of a fair share more).</p>
@@ -12,11 +23,8 @@
 <li><b>Blue works as a splash, not a core.</b> It is 17% of all cards bought, and decks with 15 to 30% blue are about even (−0.04). The 58 decks of 2,100 built mainly on blue (30%+) are the worst of any colour: 0.09 of a fair share, lift −0.44. They Recall more (6.6 a game against 4.5) but Surveil no more than anyone. Blue beside yellow is good (+0.22); beside green or white it is not.</li>
 </ul>
 
-<h2>What G12 found on the old rules</h2>
-<p><b>A black and white graveyard engine, called under Ra’s al Ghul, that cashes Power into Victory Points.</b> Half of all seats called Ra’s (fair share 1.24×). Winners played twice as many cards from their discard pile as everyone else, and a 2-player winner bought about 35 Victory Points a game. It bought 15% of the red cards and 19% of the green ones it could afford, against half of the black. It barely used Delve, Recall or spare Will. The 6-Power commanders and Locations went nearly unused, and some Super-Villains came up in 1 game in 20.</p>
-
-<h2>Was that a real weakness, or the bot’s habit?</h2>
-<p>A colour-lock test answers it: one seat may buy only some colours, or never some colours, and the others play freely (3 players, the old rules). It ran twice, once with the Champion and once with the hand-written planner bot, which never learned from self-play and so carries no habit.</p>
+<h2>Is red and green’s weakness real, or the bot’s habit?</h2>
+<p>On the old rules G12 bought 15% of the red cards and 19% of the green ones it could afford, against half of the black. A colour-lock test checked whether that was the cards or the bot: one seat may buy only some colours, or never some colours, and the others play freely (3 players). It ran with the Champion and with the hand-written planner bot, which never learned from self-play and so carries no habit.</p>
 <table class="sw"><thead><tr><th>Planner, 3 players</th><th>Old rules</th><th>v9</th></tr></thead><tbody>
 <tr><td>Plays freely</td><td>31%</td><td>30%</td></tr>
 <tr><td>Never buys red or green</td><td><b>33.5%</b></td><td>23%</td></tr>
@@ -42,26 +50,27 @@
 <li><b>Super-Villains:</b> the 3rd and 6th are drawn at random rather than to suit the table.</li>
 </ul>
 
-<h2>What already shows, before retraining</h2>
+<h2>What v9 did</h2>
 <ul>
-<li><b>Every villain turns up.</b> The rarest now come up in about 1 game in 6 (Cyborg Superman 100 of 600, Lobo 103, Doomsday 108), up from 1 in 20.</li>
-<li><b>Fewer Victory Points bought:</b> a 2-player winner buys about 29 a game, down from 35, and games end on the villains more often (96%).</li>
-<li><b>Ra’s al Ghul is less of a must:</b> still the most called (932 of 2,100 seats), but his fair share is down from 1.24 to 1.10. Captain Boomerang and Karu-Sil now do as well (1.02 and 1.14).</li>
-<li><b>Jessica Cruz is called twice as often</b> (84 seats), though still at 0.21 of a fair share. She may need more.</li>
-<li><b>G12 still buys like before:</b> 12% of red cards, 21% of green. That is its learned habit, not the rules: the planner test above says red and green are now worth buying. The test is whether the next champions, trained on v9, start to.</li>
+<li><b>Ra’s al Ghul, Victory Points and villains are fixed.</b> All three moved as hoped and held after retraining.</li>
+<li><b>Red did not come back.</b> The planner test says red and green decks are now worth playing, but the Champion, trained on v9, still buys red cards an eighth of the time. Delve does not pay as it plays: decks with 3 or more Delve cards win less than decks their size (lift −0.16 to −0.19), and Delving into Ember and Black Lanterns is no better than Delving anything.</li>
+<li><b>Green moved a little,</b> from 21% to 23%, likely from Will drawing a card.</li>
+<li><b>Jessica Cruz moved, but not enough.</b></li>
 </ul>
 
-<h2>What to watch as it retrains</h2>
+<h2>What to change next</h2>
 <ul>
-<li>The take rate of red and green cards. If it stays under 20% after a few champions, red and green need more, or black and white need less: Hal Jordan Reborn, the Black and White Power Batteries and The Blackest Night lead every list.</li>
-<li>Jessica Cruz’s fair share. Below 0.5 she needs a stronger Ongoing.</li>
-<li>Victory Points bought by winners. Under about 20 a game at 2 players, the step may be too steep.</li>
+<li><b>Red needs more.</b> It has stayed under 20% after retraining, the line set in the last report. Options: Delve that pays more when it destroys Ember or Black Lanterns (the loop is there, but nothing rewards it), cheaper red cards, or a stronger top Delve step.</li>
+<li><b>Jessica Cruz and Simon Baz need stronger Ongoings.</b> Both are under 0.5.</li>
+<li><b>Blue as a main colour.</b> Fine as a splash, but a mostly blue deck almost never wins, and blue beside green or white is poor. If blue should be a core colour, Recall needs to pay more; if a splash is the plan, leave it.</li>
+<li><b>Leave Ra’s al Ghul, the Victory Point step and the villain draw as they are.</b></li>
 </ul>
 
 <h2>How far to trust this</h2>
 <ul>
 <li><b>The tables are one bot playing itself.</b> A strategy it never tried may still be strong. The planner test is the check on that, and the planner is a much weaker player than the Champion.</li>
-<li><b>Win figures are skewed.</b> Seats that are ahead buy more of everything, so late cards look strong.</li>
-<li><b>Until a champion has trained on v9,</b> its card choices say more about the old rules than the new.</li>
+<li><b>Win figures are skewed.</b> Seats that are ahead buy more of everything, so late cards look strong. The deck section corrects for that; the tier tables do not.</li>
+<li><b>G13 trained on v9 only briefly</b> before it shipped, but nothing has beaten it since, so more training on these rules is unlikely to change the picture soon.</li>
+<li><b>Small samples:</b> Deathstorm (16 seats) and Isis (13) look strong, but too few seats to tell.</li>
 </ul>
 </div>
