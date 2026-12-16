@@ -6,7 +6,7 @@ import { CardArt } from './CardArt';
 import { Flourish, LevelBadgeMark, TransformReadyMark } from './jldMarks';
 import { useDcNight } from './night';
 import { HauntMark, LanternRingMark, MadnessMark, RiseMark, SurveilMark, TwoSidesMark, WhenDiscardedMark } from './bnMarks';
-import { BatteryMark, ConstructPips, DelveMark, DeliriumMark, EmberMark, EntombMark, FallenMark, RecallMark, StaysMark, MillMark, WillMark, WolSetMark } from './wlMarks';
+import { BatteryMark, ConstructPips, DelveMark, DeliriumMark, EmberMark, EntombMark, FallenMark, RebornMark, RecallMark, StaysMark, MillMark, WillMark, WolSetMark } from './wlMarks';
 import { wlPoolKey } from '../../utils/dc/wolPatch';
 import { BONE, SALT_GOLD, WL_TAG, corpsLook } from './wlLook';
 import { AlignMark, CacheMark, HOUSE_PATH, HouseMark, LegendMark, MirageMark, OfferMark, SR_TAG, SaltSetMark, TrailMark } from './srMarks';
@@ -329,6 +329,9 @@ const BN_TOKEN = /(When you discard this from your hand,|Threshold —|Madness �
 const SR_TOKEN = new RegExp('(' + BN_TOKEN.source.slice(1, -1) + '|Align \\d —|Trail —|Offer \\d —|Mirage \\d\\b|Cache \\d\\b)')
 function keywordTags(line: string, th?: CardFaceData['threshold'], met?: CardFaceData['wlMet'], construct?: boolean): React.ReactNode {
   const tokens = dcSkin() === 'salt' ? SR_TOKEN : BN_TOKEN
+  // Emerald Dawn (the user, 2026-12-16): its keyword marks a little larger, Surveil a box of its own, Resurrect the sprout
+  const ed = wlPoolKey() === 'balanced'
+  const ic = ed ? 14 : 11
   if (!tokens.test(line)) return line
   const tag = (bg: string, fg: string, extra: React.CSSProperties = {}): React.CSSProperties => ({
     // centred on the line's capitals, whatever the tag starts with (an icon used to set its baseline, #277)
@@ -337,7 +340,7 @@ function keywordTags(line: string, th?: CardFaceData['threshold'], met?: CardFac
   })
   return line.split(tokens).map((part, i) => {
     if (i % 2 === 0) return part || null
-    if (part.startsWith('When you discard')) return <span key={i} style={tag(color.white, color.ink, { boxShadow: 'inset 0 0 0 1.5px ' + color.ink })}><WhenDiscardedMark size={11} /><span style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis' }}>{ICON_ONLY ? '' : 'WHEN DISCARDED'}</span></span>
+    if (part.startsWith('When you discard')) return <span key={i} style={tag(color.white, color.ink, { boxShadow: 'inset 0 0 0 1.5px ' + color.ink })}><WhenDiscardedMark size={ic} /><span style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis' }}>{ICON_ONLY ? '' : 'WHEN DISCARDED'}</span></span>
     if (part === 'Threshold —') {
       const on = !!th?.on
       const n = th?.line && th.line !== 7 ? ' ' + th.line : ''
@@ -352,18 +355,18 @@ function keywordTags(line: string, th?: CardFaceData['threshold'], met?: CardFac
     }
     // #279: Madness takes When discarded's tag (it replaces it); Haunt is an ink tag with the Crypt's mark
     // Round B (final_A/dc-pass, 14, 15): Madness a crimson tag with its mask, Haunt a lantern-light tag with its ghost
-    if (part === 'Madness —') return <span key={i} style={tag(color.madness, color.white)}><MadnessMark size={11} /><span style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis' }}>{ICON_ONLY ? '' : 'MADNESS'}</span></span>
-    if (part === 'Haunt —') return <span key={i} style={tag(color.lanternLight, color.ink, { boxShadow: 'inset 0 0 0 1.5px ' + color.ink })}><HauntMark size={11} /><span style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis' }}>{ICON_ONLY ? '' : 'HAUNT'}</span></span>
-    if (part === 'Rise.') return <span key={i} style={tag(color.lantern, color.white)}><RiseMark size={10} />{ICON_ONLY ? null : 'RISE'}</span>
-    if (part === 'Black Lantern.') return <span key={i} style={tag(color.ink, color.lanternLight, { boxShadow: 'inset 0 0 0 1.5px ' + color.lantern })}><LanternRingMark size={11} /><span style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis' }}>{ICON_ONLY ? '' : 'BLACK LANTERN'}</span></span>
-    if (part === 'Undying.') return <span key={i} style={tag(color.lantern, color.white)}><RiseMark size={10} />{ICON_ONLY ? null : 'UNDYING'}</span>
+    if (part === 'Madness —') return <span key={i} style={tag(color.madness, color.white)}><MadnessMark size={ic} /><span style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis' }}>{ICON_ONLY ? '' : 'MADNESS'}</span></span>
+    if (part === 'Haunt —') return <span key={i} style={tag(color.lanternLight, color.ink, { boxShadow: 'inset 0 0 0 1.5px ' + color.ink })}><HauntMark size={ic} /><span style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis' }}>{ICON_ONLY ? '' : 'HAUNT'}</span></span>
+    if (part === 'Rise.') return <span key={i} style={tag(color.lantern, color.white)}><RiseMark size={ed ? 13 : 10} />{ICON_ONLY ? null : 'RISE'}</span>
+    if (part === 'Black Lantern.') return <span key={i} style={tag(color.ink, color.lanternLight, { boxShadow: 'inset 0 0 0 1.5px ' + color.lantern })}><LanternRingMark size={ic} /><span style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis' }}>{ICON_ONLY ? '' : 'BLACK LANTERN'}</span></span>
+    if (part === 'Undying.') return <span key={i} style={tag(color.lantern, color.white)}><RiseMark size={ed ? 13 : 10} />{ICON_ONLY ? null : 'UNDYING'}</span>
     const word = (w: string) => <span style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis' }}>{ICON_ONLY ? w.replace(/^\D+/, '') : w}</span>
     const gold = tag(color.gold, color.ink, { boxShadow: 'inset 0 0 0 1.5px ' + color.ink })
-    if (/^Devour \d —$/.test(part)) return <span key={i} style={tag(color.ink, color.white)}><FallenMark size={11} />{word('DEVOUR ' + part.slice(7, 8))}</span>
+    if (/^Devour \d —$/.test(part)) return <span key={i} style={tag(color.ink, color.white)}><FallenMark size={ic} />{word('DEVOUR ' + part.slice(7, 8))}</span>
     // (no mark, tight letters: RESURRECT N is the longest tag and has to fit a tile's text column at 375 wide)
-    if (/^Resurrect [\dX]\.?$/.test(part)) return <span key={i} style={tag(color.white, color.ink, { boxShadow: 'inset 0 0 0 1.5px ' + color.ink, letterSpacing: 0, padding: '2px 4px' })}>{word('RESURRECT ' + part.slice(10, 11))}</span>
+    if (/^Resurrect [\dX]\.?$/.test(part)) return <span key={i} style={tag(color.white, color.ink, { boxShadow: 'inset 0 0 0 1.5px ' + color.ink, letterSpacing: 0, padding: '2px 4px' })}>{ed && ICON_ONLY ? <RebornMark size={ic} /> : null}{word('RESURRECT ' + part.slice(10, 11))}</span>
     // Lantern Forge: the line a card works by while it is charged in a Battery
-    if (part === 'Battery —') return <span key={i} style={tag(WL_TAG.battery, color.white)}><BatteryMark size={11} />{word('BATTERY')}</span>
+    if (part === 'Battery —') return <span key={i} style={tag(WL_TAG.battery, color.white)}><BatteryMark size={ic} />{word('BATTERY')}</span>
     if (/^Dredge \d\.$/.test(part)) return <span key={i} style={tag(WL_TAG.dredge, color.white)}>{word('DREDGE ' + part.slice(7, 8))}</span>
     if (/^Evolves: \d$/.test(part)) return <span key={i} style={tag(color.lantern, color.white)}>{word('EVOLVE ' + part.slice(9))}</span>
     if (/^Tithe \d+ —$/.test(part)) {
@@ -372,34 +375,48 @@ function keywordTags(line: string, th?: CardFaceData['threshold'], met?: CardFac
       return <span key={i} style={on ? gold : tag(WL_TAG.tithe, color.white)}>{on ? '✓ ' : ''}{word('TITHE ' + n)}</span>
     }
     // Saltroad's tags
-    if (/^Align \d —$/.test(part)) return <span key={i} style={tag(SR_TAG.align, color.white)}><AlignMark size={11} />{word('ALIGN ' + part.slice(6, 7))}</span>
-    if (part === 'Trail —') return <span key={i} style={tag(SR_TAG.trail, color.white)}><TrailMark size={11} />{word('TRAIL')}</span>
-    if (/^Offer \d —$/.test(part)) return <span key={i} style={tag(SR_TAG.offer, color.white)}><OfferMark size={11} />{word('OFFER ' + part.slice(6, 7))}</span>
-    if (/^Mirage \d$/.test(part)) return <span key={i} style={tag(SR_TAG.mirage, color.white)}><MirageMark size={11} />{word('MIRAGE ' + part.slice(7, 8))}</span>
-    if (/^Cache \d$/.test(part)) return <span key={i} style={tag(SR_TAG.cache, color.white)}><CacheMark size={11} />{word('CACHE ' + part.slice(6, 7))}</span>
+    if (/^Align \d —$/.test(part)) return <span key={i} style={tag(SR_TAG.align, color.white)}><AlignMark size={ic} />{word('ALIGN ' + part.slice(6, 7))}</span>
+    if (part === 'Trail —') return <span key={i} style={tag(SR_TAG.trail, color.white)}><TrailMark size={ic} />{word('TRAIL')}</span>
+    if (/^Offer \d —$/.test(part)) return <span key={i} style={tag(SR_TAG.offer, color.white)}><OfferMark size={ic} />{word('OFFER ' + part.slice(6, 7))}</span>
+    if (/^Mirage \d$/.test(part)) return <span key={i} style={tag(SR_TAG.mirage, color.white)}><MirageMark size={ic} />{word('MIRAGE ' + part.slice(7, 8))}</span>
+    if (/^Cache \d$/.test(part)) return <span key={i} style={tag(SR_TAG.cache, color.white)}><CacheMark size={ic} />{word('CACHE ' + part.slice(6, 7))}</span>
     // War of Light Balanced's keywords (docs/games/dc-war-of-light-rework.md)
-    if (part === 'Delve —') return <span key={i} style={tag(WL_TAG.delve, color.white)}><DelveMark size={11} />{word('DELVE')}</span>
-    if (part === 'Ember —') return <span key={i} style={tag(WL_TAG.ember, color.ink)}><EmberMark size={11} />{word('EMBER')}</span>
-    if (/^Entomb \d\.?$/.test(part)) return <span key={i} style={tag(WL_TAG.entomb, color.white)}><EntombMark size={11} />{word('ENTOMB ' + part.slice(7, 8))}</span>
-    if (/^Recall \d\.?$/.test(part)) return <span key={i} style={tag(WL_TAG.recall, color.white)}><RecallMark size={11} />{word('RECALL ' + part.slice(7, 8))}</span>
-    if (/^spend \d+ Will —$/.test(part)) return <span key={i} style={tag(WL_TAG.will, color.white)}><WillMark size={11} color={color.white} />{word('WILL ' + /\d+/.exec(part)![0])}</span>
+    if (part === 'Delve —') return <span key={i} style={tag(WL_TAG.delve, color.white)}><DelveMark size={ic} />{word('DELVE')}</span>
+    if (part === 'Ember —') return <span key={i} style={tag(WL_TAG.ember, color.ink)}><EmberMark size={ic} />{word('EMBER')}</span>
+    if (/^Entomb \d\.?$/.test(part)) return <span key={i} style={tag(WL_TAG.entomb, color.white)}><EntombMark size={ic} />{word('ENTOMB ' + part.slice(7, 8))}</span>
+    if (/^Recall \d\.?$/.test(part)) return <span key={i} style={tag(WL_TAG.recall, color.white)}><RecallMark size={ic} />{word('RECALL ' + part.slice(7, 8))}</span>
+    if (/^spend \d+ Will —$/.test(part)) return <span key={i} style={tag(WL_TAG.will, color.white)}><WillMark size={ic} color={color.white} />{word('WILL ' + /\d+/.exec(part)![0])}</span>
     // a Construct stays in your Battery: its band, three pips (one lit)
     if (part === STAYS_TOKEN && construct) return <span key={i}><span data-dc="constructTag" style={tag(WL_TAG.will, color.white)}><ConstructPips on={1} size={6} lit={color.white} off="rgba(255,255,255,.5)" />{word('CONSTRUCT')}</span> </span>
-    if (part === STAYS_TOKEN) return <span key={i}><span style={tag(WL_TAG.stays, color.card)}><StaysMark size={11} />{word('STAYS')}</span> </span>
+    if (part === STAYS_TOKEN) return <span key={i}><span style={tag(WL_TAG.stays, color.card)}><StaysMark size={ic} />{word('STAYS')}</span> </span>
     if (/^Mill \d —$/.test(part)) {
       const n = Number(part.slice(5, 6))
       const on = !!met && met.mill >= n
-      return <span key={i + (on ? 'met' : '')} className={on ? 'dc-anim dc-pop dc-ease-snap' : undefined} style={on ? { ...gold, ['--d' as string]: '160ms' } as React.CSSProperties : tag(WL_TAG.mill, color.white)}>{on ? '✓ ' : ''}<MillMark size={11} color={on ? color.ink : color.white} />{word('MILL ' + n)}</span>
+      return <span key={i + (on ? 'met' : '')} className={on ? 'dc-anim dc-pop dc-ease-snap' : undefined} style={on ? { ...gold, ['--d' as string]: '160ms' } as React.CSSProperties : tag(WL_TAG.mill, color.white)}>{on ? '✓ ' : ''}<MillMark size={ic} color={on ? color.ink : color.white} />{word('MILL ' + n)}</span>
     }
     if (/^Delirium \d —$/.test(part)) {
       const n = Number(part.slice(9, 10))
       const on = !!met && met.delirium >= n
-      return <span key={i} style={on ? gold : tag(WL_TAG.delirium, color.white)}>{on ? '✓ ' : ''}<DeliriumMark size={11} color={on ? color.ink : color.white} />{word('DELIRIUM ' + n)}</span>
+      return <span key={i} style={on ? gold : tag(WL_TAG.delirium, color.white)}>{on ? '✓ ' : ''}<DeliriumMark size={ic} color={on ? color.ink : color.white} />{word('DELIRIUM ' + n)}</span>
     }
     // the words on the line's baseline, the eye centred beside them (inline-flex set the line by the icon, #277)
+    if (ed && /urveil \d/.test(part)) return <span key={i} style={tag(WL_TAG.surveil, color.white)}><SurveilMark size={ic} />{word('SURVEIL ' + /\d/.exec(part)![0])}</span>
     if (/urveil \d/.test(part)) return <span key={i} style={{ fontWeight: 700, whiteSpace: 'nowrap' }}><span style={{ display: 'inline-flex', verticalAlign: 'middle', position: 'relative', top: '-0.08em', marginRight: 2 }}><SurveilMark size={12} /></span>{part}</span>
     return <span key={i} style={{ fontFamily: font.display, fontWeight: 400, letterSpacing: '.04em' }}>{part}</span>
   })
+}
+
+/** Emerald Dawn's Line-Up rows (the user, 2026-12-16: "use the shortened symbol versions of the keywords… so we can read more
+ *  without tapping"): keyword tags as marks with their numbers, "+2 Power" as +2, a drawn card as +1 card, on two lines. */
+const edRow = (card: CardFaceData) => wlPoolKey() === 'balanced' && card.id.startsWith('wl')
+const shortRow = (t: string) => t.replace(/\+(\d+) Power\b/g, '+$1').replace(/\bdraw a card\b/g, '+1 card').replace(/\bdraw two cards\b/g, '+2 cards').replace(/\bdraw three cards\b/g, '+3 cards').replace(/,? then discard a card\b/g, ', discard 1').replace(/\.$/, '')
+function rowText(card: CardFaceData, stays: boolean): React.ReactNode {
+  const ed = edRow(card)
+  const text = (stays ? withStays(card.text) : card.text).split('\n').map(l => { const d = delveSteps(l); return d ? 'Delve — ' + d.steps.map(x => x.need + '+ ' + shortStep(x.text)).join(' / ') : ed ? shortRow(l) : l }).join(ed ? ' · ' : '  ·  ')
+  ICON_ONLY = ed
+  const out = keywordTags(text, card.threshold, card.wlMet, constructFace(card))
+  ICON_ONLY = false
+  return out
 }
 
 /** The full cover's reminders (Blackest Night only, never on tiles, rows or minis): a dashed rule, then one line per
@@ -538,7 +555,7 @@ export function CardFace(p: CardFaceProps) {
           ) : <div style={{ fontFamily: font.display, fontSize: 'clamp(' + size.rowName + 'px, 24cqh, 27px)', lineHeight: 1, letterSpacing: '.02em', ...(dark ? { whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' } : {}),
             // a Black Lantern side's long name keeps to one line, shrinking first
             ...(back ? oneLine(card.name, '100cqw - 190px', 27, 13) : {}) }}>{card.name}</div>}
-          <div style={{ fontFamily: font.body, fontWeight: 700, fontSize: 'clamp(12.5px, 14cqh, 16px)', lineHeight: 1.15, ...(p.wrap || /Delve —/.test(card.text) ? clamp(2) : { whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }) }}>{keywordTags((stays ? withStays(card.text) : card.text).split('\n').map(l => { const d = delveSteps(l); return d ? 'Delve — ' + d.steps.map(x => x.need + '+ ' + shortStep(x.text)).join(' / ') : l }).join('  ·  '), card.threshold, card.wlMet, constructFace(card))}</div>
+          <div style={{ fontFamily: font.body, fontWeight: 700, fontSize: 'clamp(12.5px, 14cqh, 16px)', lineHeight: 1.2, ...(edRow(card) ? { minHeight: '1.2em' } : {}), ...(p.wrap || /Delve —/.test(card.text) || edRow(card) ? clamp(2) : { whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }) }}>{rowText(card, !!stays)}</div>
           {readOnly ? null : (
             <div className="dc-row-meta" style={{ display: 'flex', alignItems: 'center', gap: 4, fontFamily: font.body, fontWeight: 600, fontSize: size.meta, lineHeight: 1, color: back ? color.mutedOnInk : L.meta, whiteSpace: 'nowrap', overflow: 'hidden' }}>
               {card.surged ? <span style={{ background: night.mysticDeep, color: color.white, padding: '2px 5px 1px', borderRadius: 3, fontWeight: 700, fontSize: 9.5, letterSpacing: '.07em', flex: 'none' }}>SURGED</span> : null}

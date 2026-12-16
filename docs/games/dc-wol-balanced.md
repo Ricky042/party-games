@@ -53,6 +53,8 @@ From the Emerald Dawn report (#658) and a colour check (`tools/ml/wolb-colour-te
 
 Tests: `src/utils/dc/wolbV9.test.ts`.
 
+**Line-Up rows (#660):** keywords as marks and numbers (`rowText` in `CardFace.tsx`), "+N Power" as +N, on two lines; Surveil a teal tag (`WL_TAG.surveil`), Resurrect with the sprout; Emerald Dawn's keyword marks 14 px.
+
 ## New commanders and Super-Villains (#606)
 
 Balanced only; original War of Light is unchanged (the golden test still passes). Design and plan: `A:\claude-work\wolb-villains-plan.md`. Overlay v5. The user's asks: no relic or trophy question and no First Appearances, more interesting passives, villains harder to chain-kill (so their effects last) without stonewalling a big power turn, villains as Construct-like cards that go straight into your Battery without using one of the 3 slots, 2 commanders and 3 villains a colour, and a bot that simply plays.

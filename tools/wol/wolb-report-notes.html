@@ -2,6 +2,16 @@
 <div class="sw">
 <p><b>Rules: overlay v9</b> (2026-12-16, decision 659), made from this report’s first findings. The text below was written for <b>G12</b>, which learned on the old rules (v8). <b>The tables under it are G13’s</b> (+1028 Elo against Master, the first champion trained partly on v9) playing v9, 600 games at 2 to 5 players; they are rebuilt for each new champion, and the text is rewritten once training on v9 has run a while. G13 so far: Ra’s al Ghul down to 1.04 of a fair share, Jessica Cruz up to 0.36, green cards taken 23% of the time (G12: 21%), red still 12%. Its card tiers are on the <b>Card tiers</b> tab (pick <b>Emerald Dawn</b>).</p>
 
+<h2>Decks across colours: Ember, Black Lanterns, Delve and Blue (G13, v9)</h2>
+<p>From <code>tools/ml/wolb-decks.ts</code>: 600 games of G13 at 2 to 5 players, every seat's bought cards profiled at the end. A seat that is ahead buys more of everything, so each figure is a <b>lift</b>: its share of wins against seats at the same table size with about as many cards (0 is even, +0.3 is a third of a fair share more).</p>
+<ul>
+<li><b>Decks are not one colour.</b> The average deck has 3.4 colours at 15% or more of its cost, and its main colour is only 28% of it. How many colours a deck spreads over makes no difference (lift −0.02 to +0.04).</li>
+<li><b>Yellow is the glue.</b> The best main pairs all have it: black+yellow +0.31, blue+yellow +0.22, white+yellow +0.17. The worst: blue+green −0.61, red+white −0.44, blue+white −0.25.</li>
+<li><b>Owning Ember and Black Lantern cards is neutral; setting Ember off is not.</b> Decks with 9+ of them win 1.48 shares raw, but that is deck size (lift 0.00). Seats that set Ember off 7 to 12 times a game lift +0.19, and 13+ times +0.57: the value is in a destroy engine that keeps firing them.</li>
+<li><b>Delve is not where that engine comes from.</b> A Delve destroys 3.7 cards; 30% of them are Ember or Black Lanterns, against 25% of decks, so it leans on them a little. Delving mostly Ember and Black Lanterns does no better than Delving anything (lift +0.03 against +0.04). Most Ember (about 5 in 6) goes off from other destroys. Decks with 3 or more Delve cards lift −0.16 to −0.19. So Delve-into-Ember is not paying off big as G13 plays it, though Ember and Black Lanterns come back from the Crypt at a reshuffle, so the loop is there to find.</li>
+<li><b>Blue works as a splash, not a core.</b> It is 17% of all cards bought, and decks with 15 to 30% blue are about even (−0.04). The 58 decks of 2,100 built mainly on blue (30%+) are the worst of any colour: 0.09 of a fair share, lift −0.44. They Recall more (6.6 a game against 4.5) but Surveil no more than anyone. Blue beside yellow is good (+0.22); beside green or white it is not.</li>
+</ul>
+
 <h2>What G12 found on the old rules</h2>
 <p><b>A black and white graveyard engine, called under Ra’s al Ghul, that cashes Power into Victory Points.</b> Half of all seats called Ra’s (fair share 1.24×). Winners played twice as many cards from their discard pile as everyone else, and a 2-player winner bought about 35 Victory Points a game. It bought 15% of the red cards and 19% of the green ones it could afford, against half of the black. It barely used Delve, Recall or spare Will. The 6-Power commanders and Locations went nearly unused, and some Super-Villains came up in 1 game in 20.</p>
 

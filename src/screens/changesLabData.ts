@@ -39,7 +39,17 @@ export interface CommitChanges {
 
 export const COMMIT_CHANGES: CommitChanges[] = [
   {
-    decision: 659, date: '2026-12-16',
+    decision: 660, date: '2026-12-16',
+    subject: 'Emerald Dawn Line-Up rows read at a glance: keyword marks with numbers, Surveil in a box of its own',
+    changes: [{
+      title: 'Line-Up rows as marks',
+      was: 'A Line-Up row spelled each keyword out on one line, so most of an Emerald Dawn card was cut off; Surveil was bold words with an eye.',
+      what: 'In Emerald Dawn each keyword is its mark and number (DELVE, RECALL 2, WILL 3, ENTOMB 3…), +2 Power reads +2, a drawn card +1 card, on two lines. Surveil has a teal box of its own, Resurrect the sprout, and the marks are a little larger.',
+      tries: [{ label: 'Emerald Dawn rack', lab: 'dc', entry: 'wlb-hints', look: 'Open the RACK: Saint Walker reads +1 · eye 2 · recall 2, the eye in a teal box.' }],
+    }],
+  },
+  {
+    decision: 659, hash: '0166e49', date: '2026-12-16',
     subject: 'Emerald Dawn v9: Delve and Will buffed, Ra’s al Ghul nerfed, each VP in a turn dearer, cheaper commanders and Locations',
     changes: [{
       title: 'Victory Points get dearer within a turn',
