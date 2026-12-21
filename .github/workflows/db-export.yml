@@ -36,7 +36,7 @@ jobs:
           rm "$RUNNER_TEMP/sa.json"
 
       - if: steps.creds.outputs.have == 'yes'
-        uses: actions/upload-artifact@v5
+        uses: actions/upload-artifact@v7
         with:
           name: database-export-${{ github.run_number }}
           path: export
