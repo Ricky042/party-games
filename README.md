@@ -1,6 +1,6 @@
 # Party Games
 
-[![CI](https://github.com/Ricky042/botc-controller/actions/workflows/ci.yml/badge.svg)](https://github.com/Ricky042/botc-controller/actions/workflows/ci.yml)
+> A public copy of a private repository, shared so people can read the code and its history. The live app deploys from the private one, so this copy may lag behind it.
 
 A mobile-first PWA that automates the Storyteller/host role for a bunch of social deduction and
 party games, so a group can play from their own phones with no physical host needed. Built with
@@ -67,3 +67,10 @@ npm run dev
 - [`HANDOFF.md`](./HANDOFF.md): where things stand and what's next.
 - [`docs/games/`](./docs/games/): how each game works.
 - [`docs/decisions.md`](./docs/decisions.md): every significant decision and why it was made.
+
+
+---
+
+## License
+
+© Eric Berg. All rights reserved. This code is shared for portfolio viewing only; no license is granted to copy, modify or reuse it.
